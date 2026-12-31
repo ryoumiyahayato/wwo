@@ -237,6 +237,9 @@ impl InitialWorld {
         self.navy.welding.sections.iter().any(|s|s.port==port && s.occupied()
             && self.port_owner(port).as_deref()==Some(&s.owner))
     }
+    pub(super) fn weld_shift_reserved(&self,port:&str)->bool{
+        self.navy.welding.reserved.iter().any(|p|p.1==port)
+    }
     pub(super) fn available_section(&self,owner:&str,port:&str)->Option<usize> {
         let b=&self.navy.welding;
         let i=b.open(owner,port)?;

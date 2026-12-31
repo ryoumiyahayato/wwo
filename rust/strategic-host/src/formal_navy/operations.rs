@@ -642,7 +642,9 @@ impl InitialWorld {
             return Ok(());
         }
         let ids: Vec<_> = self.navy.fleets.keys().cloned().collect();
+        let held=self.advance_fast(day)?;
         for id in &ids {
+            if held.contains(id){continue;}
             self.log_naval_departure(id);
             if self.serial_escort(id) {
                 let f=&self.navy.fleets[id];
@@ -661,6 +663,7 @@ impl InitialWorld {
                 }
                 if let Some(c)=id.strip_prefix("fleet:dreadnought:").and_then(|k|self.navy.dreadnoughts.get_mut(k)) {
                     c.service.sailed=Some(day);
+                    self.navy.fast.trials.entry(id.clone()).or_insert(day);
                 }
             }
             if f.voyage.is_some() || matches!(f.station, NavalStation::Sea { .. }) {
@@ -840,6 +843,7 @@ impl InitialWorld {
         self.review_sonar(day,&ids)?;
         self.review_convoys(&ids)?;
         self.review_ai_naval_departures(day, &ids)?;
+        self.plan_fast_coal(day)?;
         self.settle_series_contacts(day);
         self.navy.last_day = Some(day);
         self.refresh_naval_access()?;

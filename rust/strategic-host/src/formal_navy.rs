@@ -19,6 +19,8 @@ mod landing;
 mod operations;
 #[path = "formal_navy/destroyers.rs"]
 mod destroyers;
+#[path = "formal_navy/fast.rs"]
+mod fast;
 #[path = "formal_navy/welding.rs"]
 mod welding;
 #[path = "formal_navy/convoy.rs"]
@@ -184,6 +186,8 @@ pub(super) struct NavyBook {
     cruisers:BTreeMap<String,destroyers::Commission>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     dreadnoughts:BTreeMap<String,destroyers::Commission>,
+    #[serde(skip_serializing_if="fast::Fast::empty")]
+    fast:fast::Fast,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     convoys: BTreeMap<String, convoy::Mission>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -618,6 +622,7 @@ impl InitialWorld {
     }
     pub(super) fn validate_navy(&self) -> io::Result<()> {
         self.validate_welding()?;
+        self.validate_fast()?;
         let c = catalogue()?;
         let day = self.clock.current_day();
         let mut report = DiagnosticReport::new("integrity.navy");

@@ -91,6 +91,7 @@ impl InitialWorld {
             .chain(self.series_record(owner,self.clock.current_day(),true).then_some(SERIES.subject))
             .chain((yard && self.cruiser_demand(owner,None)).then_some("ocean_cruisers"))
             .chain(self.capital_study(owner).then_some("dreadnoughts"))
+            .chain(self.fast_study_record(owner,self.clock.current_day(),true).then_some("fast_battleships"))
             .chain((yard && self.declared_opponent(owner).is_some()).then_some("coastal_submarines"))
             .chain((self.declared_opponent(owner).is_some() && !self.technology_known_by(owner,"ocean_submarines",self.clock.current_day())
                 && self.ocean_demand(owner,None)).then_some("ocean_submarines"))
@@ -262,6 +263,7 @@ impl InitialWorld {
             .chain(self.navy.cruisers.keys().flat_map(|id|cruisers::CA.materials.map(|(g,_)|format!("{id}:{g}"))))
             .chain(self.submarine_receipts())
             .chain(self.capital_receipts())
+            .chain(self.fast_receipts())
             .chain(self.sonar_receipts())
             .chain(self.welding_receipts())
     }

@@ -170,6 +170,7 @@ impl InitialWorld {
                 break;
             }
         }
-        self.engine_shifts(day,local,&mut busy)
+        self.engine_shifts(day,local,&mut busy)?;
+        self.settle_fast_shifts(day,local,&mut busy)
     }
 }

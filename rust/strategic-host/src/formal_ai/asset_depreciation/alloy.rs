@@ -152,7 +152,9 @@ impl InitialWorld {
         receipts:&mut BTreeMap<String,(i64,i64)>)->io::Result<()> {
         let now=boundary.current_day();
         self.technology_v2.alloy.signed.retain(|_,s|s.signed+TERM>=now);
-        if jobs.is_empty() && self.technology_v2.alloy.yard.empty() && self.ocean_motors().next().is_none() {return Ok(());}
+        if jobs.is_empty() && self.technology_v2.alloy.yard.empty() && self.ocean_motors().next().is_none() {
+            return self.settle_fast_shifts(now,local,&mut BTreeSet::new());
+        }
         let day=u32::try_from(now).map_err(|_|invalid("合金钢交割日期越界"))?;
         // Competing railway and armament shops share one special melt per
         // working mill per day. More impaired lines get first refusal.

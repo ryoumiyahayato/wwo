@@ -119,6 +119,7 @@ enum Request {
     EscortSeries(String,i64), RetireEscort(String),
     Cruiser(String,i64),
     Dreadnought(String,i64), Magazine(String,i64),
+    FastWing(String,String,String,i64),
     Convoy(String,u64,String),
     Submarine(String,i64), BunkerOil(String,i64), CoastalPatrol(String,String),
     Sonar(String,i64),
@@ -325,6 +326,10 @@ fn execute(request: Request, w: &mut InitialWorld) -> io::Result<String> {
         Request::Cruiser(id,price) => {w.order_player_cruiser(&id,price)?; Ok("船坞已收款，远洋巡洋舰开工".into())}
         Request::Dreadnought(id,price) => {w.order_player_dreadnought(&id,price)?; Ok("船坞已收款，无畏舰开工".into())}
         Request::Magazine(id,price) => {w.load_player_magazine(&id,price)?; Ok("无畏舰已实装四次主炮齐射用弹".into())}
+        Request::FastWing(id,partner,edge,cap) => {
+            w.order_fast_wing(&id,&partner,&edge,cap)?;
+            Ok(if cap==0 {"已撤回次日高速同航班单"}else{"次日按上限核准实额。缺班、缺料、离港或航道失效则取消。"}.into())
+        }
         Request::BunkerDestroyer(id) => {w.bunker_player_destroyer(&id)?; Ok("已购买并装载舰用煤".into())}
         Request::Submarine(id,price) => {w.order_player_submarine(&id,price)?; Ok("船坞已收款，近海潜艇开工".into())}
         Request::Sonar(id,price) => {w.fit_player_sonar(&id,price)?; Ok("主动声呐已装舰，待驻港试机".into())}

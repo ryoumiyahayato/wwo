@@ -98,7 +98,19 @@ fn navy(list: &mut List, state: &State, w: &InitialWorld, en: bool) {
         NavalStation::Sea { zone, .. } => format!("巡弋 {}", sea_name(w, zone)),
     });
     let ships=&fleet.ships;
+    if let Some((other,port,zone,sailed,days,oil))=w.fast_at_sea(id){
+        let port=localized_port(w,port,en);
+        let zone=sea_name(w,zone);
+        list.text(if en {format!("Fast wing · {other} · {port} → {zone} · {sailed}/{days} days · {oil} kg oil left")}
+            else {format!("同航舰 {other} · {port} → {zone} · 已航 {sailed}/{days} 日 · 编队余油 {oil} 公斤")});
+    }
     if w.commissioned_dreadnought(id) {
+        for (partner,edge,cap,label) in w.fast_options(id) {
+            offer(list,state,label,
+                if en {"Both ships sail at the lower speed. Each keeps coal for its normal return and two extra days. One paid service per sortie."}
+                else {"同向同段，以较慢舰为准。各留常速返航及两日储煤。首班改装，以后每航次另付维护费。次日核工料，缺项失效。"},
+                Request::FastWing(id.into(),partner,edge,cap),true);
+        }
         let issues=w.capital_issues(id);
         list.text(if en {format!("Dreadnought · 12,000 t · {issues}/4 concentrated salvos")}
             else {format!("无畏舰 · 12000 吨 · 主炮集中齐射余 {issues}/4 次")});
