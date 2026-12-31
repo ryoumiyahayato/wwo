@@ -558,11 +558,13 @@ impl WorldBootstrap {
         world.character_engine = saved.character_engine;
         if world.economic_opening.salin_opening()
             && saved.production_methods.is_none() {
-            return Err(invalid("missing V4 production methods"));
+            return Err(invalid("missing historical production methods"));
         }
         world.restore_production_methods(saved.production_methods)?;
-        if let Some(line) = world.enterprises.lines.get_mut("firm:salin_solvay") {
-            line.project_salin_transfer(&saved.finance.private_credit);
+        for firm in ["firm:salin_solvay", "firm:new_russia_yuzovka"] {
+            if let Some(line) = world.enterprises.lines.get_mut(firm) {
+                line.project_salin_transfer(&saved.finance.private_credit);
+            }
         }
         world.restore_character_enterprises(&saved.finance.private_credit)?;
         world.livelihood = saved.livelihood;

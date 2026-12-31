@@ -1,4 +1,4 @@
-//! Reconstruct Salin's operator at the start of a retrofit. An acquisition
+//! Reconstruct the historical site's operator at the start of a retrofit. An acquisition
 //! price can be paid before its creditor waterfall has actually closed.
 use super::{InitialWorld, MINUTES_PER_DAY};
 use crate::{formal_bootstrap::finance::private_credit::PrivateCredit,
@@ -7,7 +7,7 @@ use crate::{formal_bootstrap::finance::private_credit::PrivateCredit,
 impl InitialWorld {
     pub(in crate::formal_bootstrap) fn salin_retrofit_operator(&self, plant: &IndustrialPlant,
         credit: &PrivateCredit, contract: Option<&Retrofit>) -> Option<String> {
-        if !plant.salin_site() { return None; }
+        if !plant.historical_operator_site() { return None; }
         let org = plant.organization();
         let minute = contract.map_or_else(|| self.clock.snapshot().total_minutes, |j| j.started_minute);
         let day = minute / MINUTES_PER_DAY;

@@ -68,9 +68,13 @@ impl WorldBootstrap {
         Self::load_industrial_revision(data, water, EconomicOpening::ParisClichyEquipmentNobel1900V3)
     }
 
-    /// The Salin installation belongs only to the explicit V4 roster.
+    /// The Salin installation enters the explicit roster at V4.
     pub fn load_joint_industry_v4_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
         Self::load_industrial_revision(data, water, EconomicOpening::ParisClichyEquipmentNobelSalin1900V4)
+    }
+
+    pub fn load_joint_industry_v6_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
+        Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryDonbas1900V6)
     }
 
     pub fn load_joint_industry_v5_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
@@ -219,7 +223,7 @@ impl WorldBootstrap {
             }
         }
         world.district_census.retain(|id, _| !ambiguous.contains(id));
-        enterprise_opening.load_industry(&districts, &administrative_opening, &markets, paris_clichy_opening, nobel, salin, |polity, pool| {
+        enterprise_opening.load_industry(&districts, &administrative_opening, &markets, paris_clichy_opening, nobel, salin, industrial_revision.donbas_opening(), |polity, pool| {
             world.polities.contains_key(polity) && (pool == polity || historical_population.partition_identities()
                 .any(|(id, parent, _)| id == pool && parent == polity))
         })?;
@@ -488,7 +492,7 @@ impl WorldBootstrap {
     pub(super) fn markets_for_economic_revision(&self, revision: EconomicOpening) -> &Arc<MarketInputs> {
         match revision {
             EconomicOpening::Legacy => &self.legacy_markets,
-            EconomicOpening::BatchX | EconomicOpening::ParisClichy1900V1 | EconomicOpening::EquipmentWorks1900V2 | EconomicOpening::ParisClichyEquipment1900V2 | EconomicOpening::ParisClichyEquipmentNobel1900V3 | EconomicOpening::ParisClichyEquipmentNobelSalin1900V4 | EconomicOpening::ParisClichyEquipmentNobelSalinBaku1900V5 => &self.markets,
+            EconomicOpening::BatchX | EconomicOpening::ParisClichy1900V1 | EconomicOpening::EquipmentWorks1900V2 | EconomicOpening::ParisClichyEquipment1900V2 | EconomicOpening::ParisClichyEquipmentNobel1900V3 | EconomicOpening::ParisClichyEquipmentNobelSalin1900V4 | EconomicOpening::ParisClichyEquipmentNobelSalinBaku1900V5 | EconomicOpening::JointIndustryDonbas1900V6 => &self.markets,
             EconomicOpening::EquipmentWorks1900V1 | EconomicOpening::ParisClichyEquipment1900V1 => unreachable!("retired V1 must be rejected before choosing market anchor"),
         }
     }
@@ -632,7 +636,7 @@ impl WorldBootstrap {
             economic_opening,
             district_resources: Arc::clone(match economic_opening {
                 EconomicOpening::Legacy => &self.legacy_district_resources,
-                EconomicOpening::BatchX | EconomicOpening::ParisClichy1900V1 | EconomicOpening::EquipmentWorks1900V2 | EconomicOpening::ParisClichyEquipment1900V2 | EconomicOpening::ParisClichyEquipmentNobel1900V3 | EconomicOpening::ParisClichyEquipmentNobelSalin1900V4 | EconomicOpening::ParisClichyEquipmentNobelSalinBaku1900V5 => &self.district_resources,
+                EconomicOpening::BatchX | EconomicOpening::ParisClichy1900V1 | EconomicOpening::EquipmentWorks1900V2 | EconomicOpening::ParisClichyEquipment1900V2 | EconomicOpening::ParisClichyEquipmentNobel1900V3 | EconomicOpening::ParisClichyEquipmentNobelSalin1900V4 | EconomicOpening::ParisClichyEquipmentNobelSalinBaku1900V5 | EconomicOpening::JointIndustryDonbas1900V6 => &self.district_resources,
                 EconomicOpening::EquipmentWorks1900V1 | EconomicOpening::ParisClichyEquipment1900V1 => unreachable!("retired V1 must be rejected before choosing resource anchor"),
             }),
             ai_calendar: Arc::clone(&self.ai_calendar),
@@ -770,7 +774,7 @@ impl WorldBootstrap {
         let inputs = world.local_economic_inputs(&BTreeMap::new());
         let book = world.administrative_market_book.as_ref().expect("opening market book");
         if matches!(self.industrial_revision, EconomicOpening::ParisClichy1900V1
-            | EconomicOpening::ParisClichyEquipment1900V2 | EconomicOpening::ParisClichyEquipmentNobel1900V3 | EconomicOpening::ParisClichyEquipmentNobelSalin1900V4 | EconomicOpening::ParisClichyEquipmentNobelSalinBaku1900V5) {
+            | EconomicOpening::ParisClichyEquipment1900V2 | EconomicOpening::ParisClichyEquipmentNobel1900V3 | EconomicOpening::ParisClichyEquipmentNobelSalin1900V4 | EconomicOpening::ParisClichyEquipmentNobelSalinBaku1900V5 | EconomicOpening::JointIndustryDonbas1900V6) {
             let plant = self.enterprise_opening.industry.get("firm:paris_clichy_1890")
                 .ok_or_else(|| invalid("missing Paris electricity site"))?;
             let national = &world.macro_economy.markets()[&plant.polity].id;

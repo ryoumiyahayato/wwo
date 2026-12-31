@@ -79,7 +79,7 @@ impl Line {
         }
         let mut plant = base.with_method(method);
         // New machinery does not consume warehouse stock.
-        if base.salin_site() && method.id == salin::METHOD
+        if base.historical_staff_site() && method.id == base.opening_method_id()
             && !state.contracts().any(|job| job.remaining_days == 0) {
             plant.apply_salin_staff();
         }
@@ -156,7 +156,7 @@ impl Line {
 impl IndustrialPlant {
     /// A source for a single installed line is not an organization research credential.
     pub(crate) fn is_historical_operation_only(&self) -> bool {
-        self.salin_site() || (self.key == "paris_clichy_1890" && self.recipe == "thermal_power"
+        self.historical_operator_site() || (self.key == "paris_clichy_1890" && self.recipe == "thermal_power"
             && self.polity == "country_fra" && self.district == "administrative_region:france_arrondissement_751")
             || (self.key == "ludvig_nobel" && self.recipe == "machine_works"
                 && self.polity == "russian_empire" && self.district == "modern_admin1_fallback:RUS-2337:russian_empire"
@@ -168,7 +168,7 @@ impl IndustrialPlant {
         if self.method.is_none() {
             if let Ok(pm) = crate::tech_pm::catalog().method(self.opening_method_id()) {
                 let mut opening = self.with_method(pm);
-                if self.salin_site() { opening.apply_salin_staff(); }
+                if self.historical_staff_site() { opening.apply_salin_staff(); }
                 return opening.opening_working_target(economy, center);
             }
         }
@@ -195,7 +195,7 @@ impl IndustrialPlant {
     pub(crate) fn batch_scale(&self) -> u32 {
         // Historical overlays use hundredth batches. The site record caps the
         // count per shift. Actual output still requires funded inputs and labor.
-        if self.salin_site() { 1 }
+        if self.historical_staff_site() { 1 }
         else if self.is_historical_operation_only() { 100 }
         else if self.source.contains("1/100 catalogue batch") { 100 } else { 1 }
     }
@@ -536,6 +536,7 @@ impl EnterpriseOpening {
         paris_clichy_opening: bool,
         nobel: bool,
         salin: bool,
+        donbas: bool,
         valid_pool: impl Fn(&str, &str) -> bool,
     ) -> io::Result<()> {
         #[derive(Deserialize)]
@@ -582,6 +583,16 @@ impl EnterpriseOpening {
             ))?;
             if sample.date != START_DATE || !matches!(sample.sites.as_slice(), [row] if salin::valid_record(row)) {
                 return Err(invalid("invalid Salin opening site"));
+            }
+            opening.sites.extend(sample.sites);
+        }
+        if donbas {
+            let sample: Opening = serde_json::from_slice(include_bytes!(
+                "../../../../data/world_map/historical/industrial_donbas_v6.json"
+            ))?;
+            if sample.date != START_DATE || !matches!(sample.sites.as_slice(), [furnace, machine]
+                if salin::valid_donbas(furnace, salin::FURNACE) && salin::valid_donbas(machine, salin::MACHINE)) {
+                return Err(invalid("invalid Donbas opening sites"));
             }
             opening.sites.extend(sample.sites);
         }
@@ -645,12 +656,17 @@ impl EnterpriseOpening {
                 outputs,
                 opening_stock_milli: row.opening_stock_milli,
             };
-            if plant.key == salin::KEY {
-                if !salin || !plant.salin_site() { return Err(invalid("invalid Salin roster")); }
-                plant = plant.with_method(crate::tech_pm::catalog().method(salin::METHOD)?);
+            if plant.key == salin::KEY && (!salin || !plant.salin_site()) {
+                return Err(invalid("invalid Salin roster"));
+            }
+            if matches!(plant.key.as_str(), salin::FURNACE | salin::MACHINE) && (!donbas || !plant.donbas_site()) {
+                return Err(invalid("invalid Donbas roster"));
+            }
+            if plant.historical_staff_site() {
+                plant = plant.with_method(crate::tech_pm::catalog().method(plant.opening_method_id())?);
                 plant.apply_salin_staff();
                 if plant.inputs.keys().chain(plant.outputs.keys()).any(|id| !markets.lists_industrial_good(id)) {
-                    return Err(invalid("missing Solvay market good"));
+                    return Err(invalid("missing historical installation market good"));
                 }
             }
             if plant.key == "ludvig_nobel" && (!nobel || !plant.is_historical_operation_only()) {

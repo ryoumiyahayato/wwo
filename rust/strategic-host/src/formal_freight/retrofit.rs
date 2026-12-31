@@ -334,7 +334,7 @@ impl InitialWorld {
         use crate::formal_bootstrap::EconomicOpening;
         matches!(self.economic_opening,
             EconomicOpening::EquipmentWorks1900V2 | EconomicOpening::ParisClichyEquipment1900V2
-                | EconomicOpening::ParisClichyEquipmentNobel1900V3 | EconomicOpening::ParisClichyEquipmentNobelSalin1900V4 | EconomicOpening::ParisClichyEquipmentNobelSalinBaku1900V5)
+                | EconomicOpening::ParisClichyEquipmentNobel1900V3 | EconomicOpening::ParisClichyEquipmentNobelSalin1900V4 | EconomicOpening::ParisClichyEquipmentNobelSalinBaku1900V5 | EconomicOpening::JointIndustryDonbas1900V6)
     }
 
     #[cfg(test)]
@@ -411,7 +411,7 @@ impl InitialWorld {
         let plant = &line.plant;
         let Some((operator, owner, payer)) = self.industrial_principal(plant) else { return Ok(None) };
         let org = plant.organization();
-        if plant.salin_site() && self.salin_retrofit_operator(plant, self.private_credit(), None)
+        if plant.historical_operator_site() && self.salin_retrofit_operator(plant, self.private_credit(), None)
             .as_deref() != Some(operator.as_str()) { return Ok(None); }
         if line.state.operating_id().is_none_or(|active| active == target)
             || plant.method.is_none() || self.pending_kit(&org).is_some()

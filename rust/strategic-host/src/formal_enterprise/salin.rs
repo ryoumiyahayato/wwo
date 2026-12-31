@@ -1,4 +1,4 @@
-//! The Salin opening installation owns its crew pattern, not its operator.
+//! Salin and Yuzovka carry their opening crew patterns on the original equipment.
 //! Added units use the catalogue. A completed conversion retires the pattern.
 use super::{IndustrialPlant, Line, SiteRecord, MacroEconomy};
 use crate::tech_pm::{catalog, ProductionMethod};
@@ -7,6 +7,21 @@ pub(super) const KEY: &str = "salin_solvay";
 pub(super) const METHOD: &str = "chemical_works.solvay";
 const DISTRICT: &str = "administrative_region:france_arrondissement_132";
 const UNITS: i64 = 10;
+pub(super) const FURNACE: &str = "new_russia_yuzovka";
+pub(super) const MACHINE: &str = "bosse_gennefeld";
+const FURNACE_BATCHES: i64 = 6 * 18;
+
+fn donbas(key: &str, recipe: &str, polity: &str, district: &str, pool: &str) -> bool {
+    matches!((key, recipe), (FURNACE, "blast_furnace") | (MACHINE, "machine_works"))
+        && polity == "russian_empire" && district == "administrative_region:ristat_district_504"
+        && pool == "administrative_region:ristat_province_54"
+}
+
+pub(super) fn valid_donbas(row: &SiteRecord, key: &str) -> bool {
+    row.key == key && donbas(&row.key, &row.recipe, &row.polity, &row.district, &row.labor_pool)
+        && row.daily_capacity == (if key == FURNACE { FURNACE_BATCHES } else { 2 })
+        && row.crew_from_unclassified == 0 && row.opening_stock_milli.is_empty()
+}
 
 fn anchored(key: &str, recipe: &str, polity: &str, district: &str, pool: &str) -> bool {
     key == KEY && recipe == "chemical_works" && polity == "country_fra"
@@ -24,19 +39,43 @@ impl IndustrialPlant {
         anchored(&self.key, &self.recipe, &self.polity, &self.district, &self.labor_pool)
     }
 
+    pub(crate) fn donbas_site(&self) -> bool {
+        donbas(&self.key, &self.recipe, &self.polity, &self.district, &self.labor_pool)
+    }
+
+    pub(crate) fn historical_operator_site(&self) -> bool {
+        self.salin_site() || self.donbas_site()
+    }
+
+    pub(crate) fn historical_staff_site(&self) -> bool {
+        self.salin_site() || (self.key == FURNACE && self.donbas_site())
+    }
+
+    fn original_units(&self) -> i64 {
+        if self.key == FURNACE { FURNACE_BATCHES } else { UNITS }
+    }
+
+    fn original_crew(&self) -> i64 {
+        if self.key == FURNACE { 30 } else { 25 }
+    }
+
     pub(crate) fn opening_method_id(&self) -> &str {
         if self.salin_site() { METHOD } else { &self.recipe }
     }
 
     pub(super) fn apply_salin_staff(&mut self) {
-        let method = std::sync::Arc::make_mut(self.method.as_mut().expect("installed Solvay method"));
-        debug_assert_eq!(method.id, METHOD);
+        debug_assert!(self.historical_staff_site());
+        let furnace = self.key == FURNACE;
+        let method = std::sync::Arc::make_mut(self.method.as_mut().expect("installed opening method"));
+        debug_assert_eq!(method.id, if furnace { "blast_furnace" } else { METHOD });
         for job in &mut method.labor {
             job.workers = match (job.occupation_id.as_str(), job.skill_id.as_deref()) {
+                ("laborer", None) if furnace => 24,
+                ("skilled_worker", None) if furnace => 6,
                 ("laborer", None) => 10,
                 ("skilled_worker", None) => 12,
                 ("skilled_worker", Some("engineering")) => 3,
-                _ => unreachable!("unexpected Solvay occupation"),
+                _ => unreachable!("unexpected opening occupation"),
             };
         }
         self.workers_per_batch = method.crew();
@@ -51,7 +90,7 @@ impl IndustrialPlant {
 
     pub(crate) fn salin_added_method(&self) -> Option<&'static ProductionMethod> {
         if !self.salin_original_staff() { return None; }
-        Some(catalog().method(METHOD).expect("registered Solvay method"))
+        Some(catalog().method(self.opening_method_id()).expect("registered opening method"))
     }
 
     /// Installed batches and crew per batch in dispatch order.
@@ -59,7 +98,7 @@ impl IndustrialPlant {
         let batches = units * self.shifts_per_line();
         if self.salin_original_staff() && units > self.salin_units() {
             let first = self.salin_first_batches();
-            let extra = catalog().method(METHOD).expect("registered Solvay method");
+            let extra = catalog().method(self.opening_method_id()).expect("registered opening method");
             vec![(first, self.workers_per_batch), (batches - first, extra.crew())]
         } else {
             vec![(batches, self.workers_per_batch)]
@@ -68,16 +107,17 @@ impl IndustrialPlant {
 
     pub(crate) fn salin_original_staff(&self) -> bool {
         // The projected method is never accepted from a serialized plant.
-        self.salin_site() && self.method.as_ref().is_some_and(|m| m.id == METHOD && m.crew() == 25)
+        self.historical_staff_site() && self.method.as_ref()
+            .is_some_and(|m| m.id == self.opening_method_id() && m.crew() == self.original_crew())
     }
 
     fn salin_units(&self) -> i64 {
-        self.salin_transfer.map_or(UNITS, |(_, units)| units)
+        self.salin_transfer.map_or(self.original_units(), |(_, units)| units)
     }
 
     pub(crate) fn salin_batches_on(&self, day: i64) -> i64 {
         self.salin_transfer.filter(|(transfer, _)| day > *transfer)
-            .map_or(UNITS, |(_, units)| units) * i64::from(catalog().method(METHOD).expect("registered Solvay method").batches_per_day)
+            .map_or(self.original_units(), |(_, units)| units) * i64::from(catalog().method(self.opening_method_id()).expect("registered opening method").batches_per_day)
     }
 
     pub(crate) fn salin_first_batches(&self) -> i64 {
@@ -86,7 +126,7 @@ impl IndustrialPlant {
 
     pub(crate) fn salin_payroll_milli(&self, method: &ProductionMethod,
         terms: &crate::tech_pm::LocalTerms<'_>) -> Option<i128> {
-        if !self.salin_original_staff() || method.id != METHOD { return None; }
+        if !self.salin_original_staff() || method.id != self.opening_method_id() { return None; }
         let historical = self.method.as_ref()?;
         let total = i64::from(method.batches_per_day);
         let old = total.min(self.salin_first_batches());
@@ -119,7 +159,7 @@ impl IndustrialPlant {
     /// Bound total employees and the ordinary posts that cannot be filled
     /// from the additional pool of certified skilled recruits.
     pub(crate) fn salin_regular_batches(&self, classified: i64, graduates: i64, watches: i64) -> i64 {
-        let extra = self.salin_expansion().expect("mixed Salin workforce");
+        let extra = self.salin_expansion().expect("mixed opening workforce");
         let ordinary = self.ordinary_posts();
         let added_ordinary = extra.labor.iter().filter(|j| j.occupation_id == "laborer")
             .map(|j| i64::from(j.workers)).sum::<i64>();
@@ -130,7 +170,7 @@ impl IndustrialPlant {
     }
 
     pub(crate) fn salin_watch(&self, batches: i64) -> (usize, f64) {
-        let extra = self.salin_expansion().expect("mixed Salin workforce");
+        let extra = self.salin_expansion().expect("mixed opening workforce");
         let first = batches.min(self.salin_first_batches());
         let added = batches - first;
         let posts = self.ordinary_posts();
@@ -175,7 +215,7 @@ impl MacroEconomy {
 
 impl Line {
     pub(crate) fn project_salin_transfer(&mut self, credit: &crate::formal_bootstrap::finance::private_credit::PrivateCredit) {
-        if !self.plant.salin_site() { return; }
+        if !self.plant.historical_staff_site() { return; }
         let id = self.plant.organization();
         self.plant.salin_transfer = credit.cases.get(&id).and_then(|case| {
             case.acquirer.as_ref()?;
@@ -189,21 +229,21 @@ impl Line {
                 // Liquidation zeroes today's capacity, but historical shifts still exist.
                 site.peak_capacity.saturating_sub(added).saturating_mul(7) / 10
             };
-            Some((case.resolved_day?, units.clamp(1, UNITS)))
+            Some((case.resolved_day?, units.clamp(1, self.plant.original_units())))
         });
     }
 
     /// A job signed at day close follows that day's production.
     pub(crate) fn salin_original_on(&self, day: i64) -> bool {
-        self.plant.salin_site() && self.state.contracts().next()
+        self.plant.historical_staff_site() && self.state.contracts().next()
             .is_none_or(|j| day <= j.started_minute / crate::formal_clock::MINUTES_PER_DAY)
     }
 
     pub(crate) fn staff_ceiling(&self, capacity: i64) -> i64 {
-        if !self.plant.salin_site() { return capacity * self.max_staff(); }
+        if !self.plant.historical_staff_site() { return capacity * self.max_staff(); }
         self.installed().enumerate().map(|(index, m)| {
             let old = if index == 0 { capacity.min(self.plant.salin_units()) } else { 0 };
-            (old * 25 + (capacity - old) * m.crew()) * i64::from(m.batches_per_day)
+            (old * self.plant.original_crew() + (capacity - old) * m.crew()) * i64::from(m.batches_per_day)
         }).max().unwrap_or(0)
     }
 
@@ -211,6 +251,6 @@ impl Line {
         let old = if self.salin_original_on(day) {
             batches.min(self.plant.salin_batches_on(day))
         } else { 0 };
-        old * 25 + (batches - old) * method.crew()
+        old * self.plant.original_crew() + (batches - old) * method.crew()
     }
 }

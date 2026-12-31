@@ -290,9 +290,10 @@ impl InitialWorld {
                 continue;
             }
             let salin = plant.salin_site();
-            if salin && (!v4 || !self.enterprise_opening.industry.get(&plant.firm())
-                .is_some_and(|original| std::ptr::eq(plant, original))) {
-                return Err(invalid("Salin method outside the V4 opening roster"));
+            let selected = if salin { v4 } else { self.economic_opening.donbas_opening() };
+            if plant.historical_operator_site() && (!selected || !self.enterprise_opening.industry.get(&plant.firm())
+                    .is_some_and(|original| std::ptr::eq(plant, original))) {
+                return Err(invalid("historical installation outside the selected opening roster"));
             }
             let Some(rows) = saved.as_mut().filter(|_| v4 || !(legacy && added(&plant.recipe) || before_495 && added_495(&plant.recipe))) else {
                 if salin {
@@ -354,9 +355,9 @@ impl InitialWorld {
             for job in line.state.contracts() {
                 let mut start = crate::formal_clock::GameClock::default();
                 start.advance_minutes(job.started_minute)?;
-                let org = if line.plant.salin_site() {
+                let org = if line.plant.historical_operator_site() {
                     self.salin_retrofit_operator(&line.plant, credit, Some(job))
-                        .ok_or_else(|| invalid("missing Salin retrofit operator evidence"))?
+                        .ok_or_else(|| invalid("missing historical retrofit operator evidence"))?
                 } else { line.plant.organization() };
                 if !crate::tech_pm::industrial::installation_valid(line.plant.registered_key(), &job.target_id)
                     || !catalog().method(&job.target_id)?.unlocked(start, |id| {
@@ -646,7 +647,7 @@ impl InitialWorld {
         let (Ok(active), Ok(target)) = (options.method(line.state.current_id()), options.method(&order.target))
             else { return "套件与当前生产线不匹配".into() };
         if !order.matches_bill(active, target) { return "到厂物料与改装清单不符".into(); }
-        let authority = if plant.salin_site() {
+        let authority = if plant.historical_operator_site() {
             if self.salin_retrofit_operator(plant, self.private_credit(), None).as_deref() != Some(operator) {
                 return "待确认改装签约日经营权".into();
             }
@@ -711,11 +712,11 @@ impl InitialWorld {
         let clock = self.clock;
         let now = clock.snapshot().total_minutes;
         let org = plant.organization();
-        let salin_authority = if plant.salin_site() {
+        let salin_authority = if plant.historical_operator_site() {
             self.salin_retrofit_operator(plant, self.private_credit(), line.state.retrofit())
         } else { None };
-        if plant.salin_site() && salin_authority.is_none() {
-            if line.state.retrofit().is_some() { return Err(invalid("unverified Salin retrofit contract")); }
+        if plant.historical_operator_site() && salin_authority.is_none() {
+            if line.state.retrofit().is_some() { return Err(invalid("unverified historical retrofit contract")); }
             return Ok(());
         }
         let authority = salin_authority.as_deref().unwrap_or(&org);
@@ -2607,7 +2608,9 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
             EconomicOpening::ParisClichyEquipmentNobelSalin1900V4, "V4"),
         Ok("v5") => (WorldBootstrap::load_joint_industry_v5_candidate(&data, &water)?,
             EconomicOpening::ParisClichyEquipmentNobelSalinBaku1900V5, "V5"),
-        _ => return Err(invalid("expected WWO_B3_INDUSTRY_VERSION=v2, v3, v4 or v5")),
+        Ok("v6") => (WorldBootstrap::load_joint_industry_v6_candidate(&data, &water)?,
+            EconomicOpening::JointIndustryDonbas1900V6, "V6"),
+        _ => return Err(invalid("expected WWO_B3_INDUSTRY_VERSION=v2, v3, v4, v5 or v6")),
     };
     let isolated = std::env::var_os("WWO_ISOLATED_LOCAL_ROOT").filter(|root| !root.is_empty());
     let resume = std::env::var_os("WWO_B3_SUPPLY_RESUME");
@@ -2638,6 +2641,9 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
     let org = base.organization();
     let center = w.credit_center(&base)?;
     let mut observed = vec![FIRM, "firm:standard_oil_nj", "firm:paris_clichy_1890"];
+    if revision.donbas_opening() {
+        observed.extend(["firm:new_russia_yuzovka", "firm:bosse_gennefeld"]);
+    }
     if revision.salin_opening() {
         observed.push("firm:salin_solvay");
     }
@@ -2831,7 +2837,7 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
                 let market = w.credit_center(&line.plant)?;
                 let product = match firm {
                     "firm:paris_clichy_1890" => "electricity_service",
-                    "firm:ludvig_nobel" => {
+                    "firm:ludvig_nobel" | "firm:bosse_gennefeld" => {
                         if revision.baku_rail() {
                             let rubber = "natural_rubber";
                             let node = &economy.local[&market];
@@ -2858,6 +2864,7 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
                         GOOD
                     },
                     "firm:salin_solvay" => "industrial_chemicals",
+                    "firm:new_russia_yuzovka" => "pig_iron",
                     _ => "kerosene",
                 };
                 let row = &economy.local[&market].goods[product];
@@ -2874,7 +2881,7 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
                     eprintln!("B3 D{day} firm={firm} kerosene inventory={} funded_daily={} household_bought={bought} household_funded_unmet={pending} export_bids={bids} available_reserve={} commission_batches={batches}",
                         row.inventory, node.funded_daily_orders("kerosene"), reserve(node));
                 }
-                if line.plant.salin_site() {
+                if line.plant.historical_operator_site() {
                     eprintln!("B3 D{day} firm={firm} staffed={:?}", w.enterprises.industry_staffed_positions.get(firm));
                 }
                 let balance = w.ledger.default_account(firm).unwrap();
