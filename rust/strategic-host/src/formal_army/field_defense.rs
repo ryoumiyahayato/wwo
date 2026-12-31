@@ -77,7 +77,7 @@ impl InitialWorld {
         // Government review precedes today's issue. Only the previous close
         // or today's actual issue can support a new proposal.
         let day = self.clock.current_day();
-        if self.armies.engaged(id) || self.armies.pending.contains(id)
+        if self.armies.engaged(id) || self.armies.pending.iter().any(|pending| pending == id)
             || !a.ordnance.last_day.is_some_and(|d| (day - 1..=day).contains(&d) && a.supplied_infantry(d))
             || !self.garrison_site(id, a)
         { return (false, false); }
@@ -91,7 +91,7 @@ impl InitialWorld {
         let next = if a.supplied_infantry(day) && self.garrison_site(id, a)
             && self.technology_known_by(&a.government, "field_fortification", day) {
             let prev = a.condition.post.as_ref();
-            if self.armies.engaged(id) || self.armies.pending.contains(id) {
+            if self.armies.engaged(id) || self.armies.pending.iter().any(|pending| pending == id) {
                 // A fighting unit can retain existing shelters, never build new ones.
                 prev.filter(|p| p.matches(a, day - 1) && p.prepared > 0).cloned()
                     .map(|mut p| { p.day = day; p })
