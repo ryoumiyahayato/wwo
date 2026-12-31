@@ -3,7 +3,7 @@
 use super::InitialWorld;
 use crate::formal_population::skill_pipeline::TERM;
 
-enum Requirement { Primary, Apprenticeship, Members, Press, Library }
+enum Requirement { Primary, Apprenticeship, Members, Press, Library, Prices, Housing }
 
 pub(super) struct Trial {
     use_case: Requirement,
@@ -16,6 +16,12 @@ pub(super) struct Trial {
 // Simulation cycles follow the actual three-term literacy curriculum and
 // twelve-term trade certificate. A completed study confers neither credential.
 pub(super) const TRIALS: &[Trial] = &[
+    // Round the existing census (90) and vital register (85) cycles up to
+    // four complete, comparable municipal reviews.
+    Trial { use_case: Requirement::Prices, id: "cost_of_living_surveys", direction: "population_statistics",
+        days: 4 * crate::formal_bootstrap::ai::REVIEW_DAYS as u16, basis: "人口制表九十日按四周市政审议期进位" },
+    Trial { use_case: Requirement::Housing, id: "housing_surveys", direction: "public_health",
+        days: 4 * crate::formal_bootstrap::ai::REVIEW_DAYS as u16, basis: "人口登记八十五日按四周市政审议期进位" },
     Trial { use_case: Requirement::Primary, id: "public_primary_schools", direction: "education",
         days: (3 * TERM) as u16, basis: "初等教学三学期" },
     Trial { use_case: Requirement::Apprenticeship, id: "vocational_education", direction: "education",
@@ -40,6 +46,7 @@ impl InitialWorld {
         let apprentice = practical && self.technology_known_by(owner, "public_primary_schools", day);
         let funded_members = self.audit_research_site(owner);
         let [press, library] = self.reading_research_sites(owner);
+        let [prices, housing] = self.survey_research_sites(owner);
         TRIALS.iter().filter_map(move |trial| {
             let eligible = match trial.use_case {
                 Requirement::Primary => basic,
@@ -47,6 +54,8 @@ impl InitialWorld {
                 Requirement::Members => funded_members,
                 Requirement::Press => press,
                 Requirement::Library => library,
+                Requirement::Prices => prices,
+                Requirement::Housing => housing,
             };
             eligible.then_some(trial.id)
         })

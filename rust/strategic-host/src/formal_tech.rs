@@ -722,7 +722,8 @@ impl InitialWorld {
             // Losses or demobilization after acceptance do not invalidate a paid study.
             if state.completed.keys().chain(state.active.iter().chain(&state.retired_project).map(|p| &p.technology))
                 .any(|id| {
-                    let invalid_owner = if foundation::service_trial(id) || foundation::FIELD_TRIALS.iter().any(|&(k, _)| k == id.as_str()) {
+                    let invalid_owner = if foundation::service_trial(id) || matches!(id.as_str(), "cost_of_living_surveys" | "housing_surveys")
+                        || foundation::FIELD_TRIALS.iter().any(|&(k, _)| k == id.as_str()) {
                         self.political_organization(owner).is_none()
                     } else if matches!(id.as_str(),"member_audits"|"cheap_press"|"public_libraries") {
                         !historical && self.organization(owner).is_none_or(|o| !o.kind.accepts_members())

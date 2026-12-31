@@ -13,6 +13,8 @@ use wwo_sim::p1_recovered_modules::{Housing, ServiceLoad, procurement_budget};
 mod municipal_works;
 #[path = "housing_works.rs"]
 mod housing_works;
+#[path = "civic_surveys.rs"]
+mod civic_surveys;
 
 type Residents = (u64, u64); // rural, urban
 
@@ -165,6 +167,7 @@ impl InitialWorld {
                 housing.add(local);
                 loads.push((center,demand,health,weight));
             }
+            self.compare_local_prices(&owner,&mut loads);
             let services = self.civic_quote(&anchor, &SERVICE_GOODS, &service);
             let civic = [housing.claim("housing"), services.claim("services")];
             let grants=if let Some((districts,limit))=stores.remove(&owner) {

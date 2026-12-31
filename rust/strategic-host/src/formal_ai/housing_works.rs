@@ -20,7 +20,7 @@ impl InitialWorld {
     }
 
     pub(super) fn settle_district_housing(&mut self,day:i64,minute:i64,inputs:&mut BTreeMap<String,LocalInputs>,
-        limits:&mut BTreeMap<String,[i64;2]>)->io::Result<()> {
+        limits:&mut BTreeMap<String,[i64;2]>, crowd:&BTreeMap<AdminId,u64>)->io::Result<()> {
         let Some(book)=self.administrative_market_book.as_ref() else {return Ok(())};
         let slot=(day-1).rem_euclid(REVIEW_DAYS) as usize;
         let units=&self.ai_calendar.days[slot].taxes;
@@ -40,9 +40,34 @@ impl InitialWorld {
                     .and_then(|_|self.fiscal_district_owner(d)).map(str::to_owned);
                 rows.push((d,people,urban,owner));
             }
+            if rows.iter().any(|(d,_,_,_)| crowd.contains_key(d)) {
+                // A pre-existing repair claim takes priority over a new build.
+                rows.sort_by_key(|(d,_,_,_)| {
+                    let repair = m.housing.as_ref().and_then(|h|h.districts.get(d)).is_some_and(|h| h.repair_needed() > 0);
+                    (!repair, std::cmp::Reverse(crowd.get(d).copied().unwrap_or(0)))
+                });
+            }
             tasks.push((center.clone(),rows,rate,n.population.classes,n.population.residents));
         }
-        for (center,rows,rate,classes,residents) in tasks {
+        // Reorder only the sampled centers of each payer, leaving the slots
+        // of all other authorities and unsurveyed centers untouched.
+        let mut order = BTreeMap::<(&str, &str), Vec<_>>::new();
+        for (i,(center, rows, ..)) in tasks.iter().enumerate() {
+            let Some(score) = rows.iter().filter_map(|(d,_,_,_)| crowd.get(d)).max() else { continue };
+            let Some(owner) = rows.iter().find_map(|(d,_,_,o)| crowd.contains_key(d).then_some(o.as_deref()).flatten()) else { continue };
+            let m = &self.macro_economy.local[center];
+            let repair = m.housing.as_ref().is_some_and(|h| h.districts.values().any(|s|s.repair_needed() > 0));
+            order.entry((owner, &m.unit)).or_default().push((!repair,std::cmp::Reverse(*score),i));
+        }
+        let mut ranks: Vec<usize> = (0..tasks.len()).collect();
+        for mut group in order.into_values() {
+            let slots: Vec<_> = group.iter().map(|r|r.2).collect();
+            group.sort_unstable();
+            for (slot,(_,_,index)) in slots.into_iter().zip(group) { ranks[index] = slot; }
+        }
+        let mut tasks = tasks.into_iter().enumerate().collect::<Vec<_>>();
+        tasks.sort_by_key(|(i,_)| ranks[*i]);
+        for (_, (center,rows,rate,classes,residents)) in tasks {
             let Some(input)=inputs.get_mut(&center) else {continue};
             let mut owner_people=BTreeMap::<String,u64>::new();
             for (_,n,_,owner) in &rows {

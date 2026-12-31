@@ -32,7 +32,9 @@ impl InitialWorld {
         inputs: &mut BTreeMap<String,LocalInputs>) -> io::Result<()> {
         if day < 1 { return Ok(()); }
         let mut limits=BTreeMap::new();
-        self.settle_district_housing(day, minute, inputs,&mut limits)?;
+        let due = &self.ai_calendar.days[(day-1).rem_euclid(REVIEW_DAYS) as usize].taxes;
+        let crowd = self.surveyed_crowding(day,due);
+        self.settle_district_housing(day, minute, inputs,&mut limits,&crowd)?;
         let Some(book) = self.administrative_market_book.as_ref() else { return Ok(()) };
         let calendar = Arc::clone(&self.ai_calendar);
         let slot = (day - 1).rem_euclid(REVIEW_DAYS) as usize;
@@ -58,17 +60,20 @@ impl InitialWorld {
             places.sort_by_key(|(d,center,_)|
                 !self.macro_economy.local.get(center).and_then(|m|m.town_works.get(d))
                     .is_some_and(|works|(0..4).any(|i|works.stage[i]>0 && works.stage[i]<TownWorks::STAGES[i])));
-            let mut weight = places.iter().map(|(_,_,u)|u128::from(*u)).sum::<u128>();
+            let priority = |d: &AdminId, urban:u64| u128::from(urban) *
+                (10_000 + u128::from(crowd.get(d).copied().unwrap_or(0))/5);
+            let mut weight = places.iter().map(|(d,_,u)|priority(d,*u)).sum::<u128>();
             for (district,center,urban) in places {
-                let share = (i128::from(budget.max(0)) * i128::from(urban) / weight as i128) as i64;
-                weight -= u128::from(urban);
+                let local = priority(&district,urban);
+                let share = (budget.max(0) as u128 * local / weight) as i64;
+                weight -= local;
                 let Some(input) = inputs.get_mut(&center) else { continue; };
                 let Some(node) = self.macro_economy.local.get(&center) else { continue; };
                 let rate = *wages.entry(center.clone()).or_insert_with(||
                     node.paid_sector_work(minute).into_iter().filter_map(|(rate,_)|rate).max().unwrap_or(0));
                 if rate > 0 && share > 0 {
                     budget -= self.buy_municipal_term(&owner, district, &center, day, minute, urban,
-                        share, rate, input,&mut slots)?;
+                        share, rate, input,&mut slots,crowd.get(&district).is_some_and(|&v|v>0))?;
                 }
             }
         }
@@ -76,7 +81,7 @@ impl InitialWorld {
     }
 
     fn buy_municipal_term(&mut self, owner: &str, d: AdminId, center: &str, day: i64, minute: i64,
-        urban: u64, budget: i64, rate: i64, input: &mut LocalInputs,new_slots:&mut usize) -> io::Result<i64> {
+        urban: u64, budget: i64, rate: i64, input: &mut LocalInputs,new_slots:&mut usize,crowded:bool) -> io::Result<i64> {
         let node = &self.macro_economy.local[center];
         let unit = node.unit.clone();
         let market = self.macro_economy.markets()[&unit].id.clone();
@@ -101,7 +106,10 @@ impl InitialWorld {
             .filter(|x|x.is_finite() && *x>0.).unwrap_or(0.);
         for operating in [true,false] {
             for k in 0..4 {
-                let i=(phase+k)%4;
+                // Leave maintenance and contracted phases in their original
+                // order. Prefer a new sewer only on an uncommitted site.
+                let start = if !operating && crowded && before.iter().all(|&s|s==0) { 1 } else { phase };
+                let i=(start+k)%4;
                 if operating != (before[i] == TownWorks::STAGES[i]) { continue; }
                 if i==0 && rain==0. {continue;}
                 let existing=works.blocks[i];
