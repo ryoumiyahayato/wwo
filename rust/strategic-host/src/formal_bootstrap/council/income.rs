@@ -239,7 +239,7 @@ impl InitialWorld {
             let Some(c)=&m.income else{continue};
             let site=format!("失业保障决议 #{}",m.number);
             if let Some((&day,_))=c.payments.last_key_value(){
-                out.used(TOPIC,day,site,c.amount-c.remaining(),"分失业补助");
+                out.used(TOPIC,day,format!("{site} · 原保额 {} 分",c.amount),c.amount-c.remaining(),"分累计失业补助");
             }else if m.stage==Stage::Executing{
                 out.signed(TOPIC,c.enrolled/MINUTES_PER_DAY,site,format!("在保一席，冻结 {} 分",c.amount));
             }
