@@ -282,6 +282,7 @@ impl InitialWorld {
     fn research_conversion(&self, plant: &crate::formal_enterprise::IndustrialPlant,
         current: &str, target: &crate::tech_pm::ProductionMethod) -> bool {
         conversion_path(plant.registered_key(), &plant.recipe, current, target, self.clock.current_date().year)
+            && self.extension_market_ready(plant, target, false)
             && (target.id != "arms_factory.field_sets" || self.administration().get(plant.district_id)
                 .and_then(|r| r.controlling_government_org_id.as_deref())
                 .and_then(|o| self.active_opponent(o)).is_some())
@@ -829,14 +830,28 @@ mod tests {
         for (index, t) in crate::tech_pm::expansion::TRIALS.iter().enumerate() {
             let full = c.method(t.method)?;
             let base = c.method(t.base)?;
-            assert_eq!(full.outputs_milli, base.outputs_milli);
-            assert!(full.daily_hours() < base.daily_hours());
+            match t.subject {
+                "continuous_rolling" => {
+                    assert_eq!(full.outputs_milli["steel"] - base.outputs_milli["steel"], 100);
+                    assert_eq!(base.losses_milli["steel"] - full.losses_milli["steel"], 100);
+                }
+                "synthetic_fibres" => {
+                    assert_eq!(full.outputs_milli, base.outputs_milli);
+                    assert_eq!(base.inputs_milli["raw_cotton"] - full.inputs_milli["raw_cotton"],
+                        full.inputs_milli["industrial_chemicals"]);
+                }
+                _ => {
+                    assert_eq!(full.outputs_milli, base.outputs_milli);
+                    assert!(full.daily_hours() < base.daily_hours());
+                }
+            }
             assert_eq!(w.technologies()[t.subject].research_days, w.technologies()[t.analogue].research_days);
             assert!(!w.autonomous_research_has_effect(&reference.organization(), t.subject));
             assert!(!full.unlocked(w.clock, |id| id != t.subject));
             if t.year > 1900 {
                 assert!(!full.unlocked(w.clock, |_| true));
-                w.clock.advance_minutes(10 * 366 * MINUTES_PER_DAY)?;
+                let target = crate::calendar::year_start_day(i64::from(t.year)) - crate::calendar::year_start_day(1900);
+                w.clock.advance_minutes((target - w.clock.current_day()) * MINUTES_PER_DAY)?;
             }
             let base = IndustrialPlant::workshop_plant(9001 + index as u64, "实作车间", &reference.polity,
                 &reference.district, reference.district_id, &reference.labor_pool, &full.recipe)?;
@@ -872,7 +887,11 @@ mod tests {
             assert_eq!(state.operating_id(), Some(t.method));
             let restored = FacilityPmState::restore(c, serde_json::from_value(serde_json::to_value(&state)?)?, &w.ledger, w.clock)?;
             let plant = Line::project(&base, &restored)?;
-            let key = if full.recipe == "machine_works" { "electricity_service" } else { "steel" };
+            let key = match full.recipe.as_str() {
+                "preserving" => "steel",
+                "cotton_mill" => "industrial_chemicals",
+                _ => "electricity_service",
+            };
             let good = &bill.primary_output;
             let minute = w.clock.snapshot().total_minutes;
             // A funded local bid. Machinery is both a consumable and an output.

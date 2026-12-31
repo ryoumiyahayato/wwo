@@ -171,8 +171,15 @@ impl InitialWorld {
     /// A paid PM contract needs dated authority, including after a save is loaded.
     /// Held papers and regional exposure are not retrospective commissioning evidence.
     pub(super) fn site_pm_known_on(&self, org: &str, polity: &str, recipe: &str, tech: &str, day: i64) -> bool {
-        let _=(polity,recipe);
-        self.technology_known_by(org,tech,day)
+
+        if !self.technology_known_by(org,tech,day) {return false;}
+        if !matches!(tech,"continuous_rolling"|"synthetic_fibres") {return true;}
+        let Some(plant)=self.organization(org).and_then(|o|o.firm.as_deref())
+            .and_then(|firm|self.funded_site_base(firm)) else {return false};
+        let Some(t)=crate::tech_pm::expansion::trial(tech) else {return false};
+        plant.polity==polity && plant.recipe==recipe && plant.organization()==org
+            && crate::tech_pm::catalog().method(t.method).is_ok_and(|m|
+                m.recipe==recipe && self.extension_market_ready(plant,m,true))
     }
 
     /// Only an existing, validated paid conversion can use pre-witness
@@ -181,7 +188,7 @@ impl InitialWorld {
         job:&crate::tech_pm::Retrofit,tech:&str)->bool {
         let day=job.started_minute/MINUTES_PER_DAY;
         let org=plant.organization();
-        self.site_pm_known_on(&org,&plant.polity,&plant.recipe,tech,day) ||
+        self.technology_known_by(&org,tech,day) ||
             self.technology_v2.legacy_pm_cutoff.is_some_and(|minute|job.started_minute<=minute) &&
             self.technology_v2.legacy_paid_pm.get(&job.receipt(&plant.site())).is_some_and(|v|
                 v.target==job.target_id && v.missing.contains(tech) &&
@@ -206,7 +213,7 @@ impl InitialWorld {
                     let day=job.started_minute/MINUTES_PER_DAY;
                     let method=crate::tech_pm::catalog().method(&job.target_id)?;
                     let missing:BTreeSet<_>=method.required_technologies().filter(|id|
-                        !self.site_pm_known_on(&org,&plant.polity,&plant.recipe,id,day) &&
+                        !self.technology_known_by(&org,id,day) &&
                         self.technology_v2.workshop_verified(&org,id,day))
                         .map(str::to_owned).collect();
                     if !missing.is_empty() {

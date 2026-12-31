@@ -18,7 +18,14 @@ pub(crate) const TRIALS: &[Trial] = &[
         method: "machine_works.individual_drives", base: "machine_works.ground", year: 1910 },
     Trial { subject: "food_canning", analogue: "chemical_processing",
         method: "preserving.metal_cans", base: "preserving.retort", year: 1900 },
+    // Steel sample inspection and high-pressure chemical plant trials set
+    // the simulation periods for the respective new lines.
+    Trial { subject: "continuous_rolling", analogue: "crystal_analysis",
+        method: "steelworks.continuous", base: "steelworks.inspected", year: 1928 },
+    Trial { subject: "synthetic_fibres", analogue: "high_pressure_catalysis",
+        method: "cotton_mill.blended", base: "cotton_mill.electric", year: 1939 },
 ];
+
 
 pub(crate) fn trial(subject: &str) -> Option<&'static Trial> {
     TRIALS.iter().find(|t| t.subject == subject)
@@ -53,6 +60,28 @@ pub(super) fn append(rows: &mut Vec<ProductionMethod>) -> io::Result<()> {
                 // (one post in a hundredth-batch bay), retaining skilled jobs.
                 m.labor.iter_mut().find(|j| j.occupation_id == "laborer")
                     .ok_or_else(|| invalid("missing packing crew"))?.workers = 340;
+            }
+            "continuous_rolling" => {
+                m.name_zh = "连续轧板".into();
+                m.equipment_zh = "钢样检验台与连轧机组".into();
+                // Recover one 100 kg lot from 210 kg rejected per heat.
+                // An extra powered stand uses one more inspection-line
+                // electricity allowance and a quarter of its equipment.
+                m.losses_milli.insert("steel".into(), 110);
+                m.outputs_milli.insert("steel".into(), 7750);
+                m.inputs_milli.insert("electricity_service".into(), 600);
+                m.equipment_milli.insert("machinery".into(), 6000);
+            }
+            "synthetic_fibres" => {
+                m.name_zh = "化纤棉混纺".into();
+                m.equipment_zh = "纺丝机、调湿机与混纺织机".into();
+                // Equal mass substitution for one fifth of the 5 t feed.
+                // The extra spinning bank uses one fifth more equipment
+                // and power. Cloth and non-saleable waste stay unchanged.
+                m.inputs_milli.insert("raw_cotton".into(), 4000);
+                m.inputs_milli.insert("industrial_chemicals".into(), 1000);
+                m.inputs_milli.insert("electricity_service".into(), 2520);
+                m.equipment_milli.insert("machinery".into(), 5100);
             }
             _ => return Err(invalid("missing production trial bill")),
         }

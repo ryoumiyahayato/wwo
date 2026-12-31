@@ -188,6 +188,16 @@ impl ProductionMethodCatalog {
             file.methods.push(field);
         }
         expansion::append(&mut file.methods)?;
+        // A derivative retains the whole adoption gate of its basis, including
+        // bridge knowledge which is not present in the original JSON bill.
+        for t in expansion::TRIALS {
+            if !matches!(t.subject, "continuous_rolling" | "synthetic_fibres") { continue; }
+            if let Some(gate) = promoted.get(t.base) {
+                let row = file.methods.iter_mut().find(|m| m.id == t.method)
+                    .ok_or_else(|| invalid("missing derived production bill"))?;
+                row.bridge_requires = gate.required_knowledge.clone();
+            }
+        }
         let mut methods = BTreeMap::new();
         let extra = industrial::definitions()?;
         for mut m in file.methods.into_iter().chain(extra.methods.iter().cloned()) {

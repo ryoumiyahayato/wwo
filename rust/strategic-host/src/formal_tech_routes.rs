@@ -13,6 +13,48 @@ fn net_gain(current:i128, target:i128, study:i128, down:u16, capital:i128) -> i1
 }
 
 impl InitialWorld {
+    // Research needs a local outlet and demonstrated input sources for one
+    // production shift. A new installation must be serviceable for one day
+    // across the financed capacity. Signed conversions never use this check.
+    pub(in crate::formal_bootstrap) fn extension_market_ready(&self,
+        plant:&crate::formal_enterprise::IndustrialPlant, target:&ProductionMethod, installing:bool) -> bool {
+        let industrial = match target.id.as_str() {
+            "steelworks.continuous" => true,
+            "cotton_mill.blended" => false,
+            _ => return true,
+        };
+        let Ok(center)=self.credit_center(plant) else {return false};
+        let Some(node)=self.macro_economy.local.get(&center) else {return false};
+        let output=&target.primary_output;
+        if !node.goods.contains_key(output) {return false;}
+        let (sold,open)=self.macro_economy.commissioned_orders(&center,output);
+        // Steel requires actual industrial input demand. Retail/export bids
+        // alone cannot establish use of rolled material by another works.
+        let orders=if industrial {
+            (sold+open).min(node.input_orders.get(output).copied().unwrap_or(0.))
+        } else {sold+open};
+        let Ok(full)=catalog().method(&target.id) else {return false};
+        let scale=plant.batch_scale();
+        let financed=self.private_credit().sites.get(&plant.organization());
+        let lines=financed.map_or(plant.daily_capacity,|s|s.daily_capacity);
+        if !(1..=1000).contains(&lines) {return false;}
+        let shifts=if installing {lines*i64::from(full.batches_per_day)} else {1};
+        if orders*1000. < f64::from(full.outputs_milli[output]/scale)*shifts as f64 {return false;}
+        full.inputs_milli.iter().all(|(good,&qty)| {
+            let Some(row)=node.goods.get(good) else {return false};
+            let need=i128::from(qty.div_ceil(scale))*i128::from(shifts);
+            let local=if installing && good!="electricity_service" {row.inventory}
+                else {row.inventory.max(row.produced)};
+            let held=if good=="electricity_service" {0} else {
+                let prepaid=financed.and_then(|s|s.prepaid_materials_milli.get(good)).copied().unwrap_or(0);
+                let spent=financed.and_then(|s|s.disposed_materials_milli.get(good)).copied().unwrap_or(0);
+                (i128::from(self.enterprises.opening_balance(plant,good))
+                    +i128::from(prepaid)-i128::from(spent)).max(0)
+            };
+            row.input_price().is_finite() && row.input_price()>0.
+                && held+(local.max(0.)*1000.).floor() as i128>=need
+        })
+    }
     pub(in crate::formal_bootstrap) fn local_research_returns(&self, owner:&str, crisis:&IndustryEffects)
         -> Option<BTreeMap<String,i128>> {
         let (plant,current)=self.research_line(owner)?;
