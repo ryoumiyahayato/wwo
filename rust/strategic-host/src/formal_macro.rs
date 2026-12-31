@@ -123,6 +123,17 @@ struct Commodity {
 pub(crate) struct FreightMass(u32);
 
 impl FreightMass {
+    pub(crate) fn grams_milli(self,milli:i64)->io::Result<u64>{
+        self.slots_milli(milli)?;
+        Ok(milli as u64*u64::from(self.0))
+    }
+    pub(crate) fn grams(self,units:f64)->u64 {
+        let milli=(units*1000.).round() as i64;
+        if milli as f64/1000.==units {
+            if let Ok(g)=self.grams_milli(milli){return g;}
+        }
+        (self.tonnes(units)*1_000_000.).ceil() as u64
+    }
     pub(crate) fn tonnes(self, units: f64) -> f64 { units * f64::from(self.0) / 1000.0 }
 
     pub(crate) fn slots(self, units: f64) -> io::Result<u32> {
@@ -1470,6 +1481,7 @@ impl MacroEconomy {
             marine_premium(transport.marine_cover_bp(plan.route()), value)
         } else { 0 };
         let cooled=self.voyage_cooling(&source,commodity,&plan,now)>0;
+        let plan=plan.with_goods(self.freight_mass(commodity)?.grams(units));
         let booking = transport.prepare_trade(plan)?;
         let plan = booking.plan();
         let arrival = plan.arrival_minute();
@@ -1684,6 +1696,9 @@ impl MacroEconomy {
         for shipment in self.shipments.values() {
             let Some(c) = &shipment.carriage else { continue };
             let plan = transport.plan(c.reservation).ok_or_else(|| invalid("macro freight reservation missing"))?;
+            if !plan.cargo_matches(self.freight_mass(&shipment.commodity)?.grams(shipment.units)){
+                return Err(invalid("货运过桥重量与原发货不符"));
+            }
             if !plan.heavy.is_empty() && (shipment.commodity!="iron_ore" || !matches!(&c.settlement,SettlementMode::OpenMarket)) {
                 return Err(invalid("重载车次与矿石现货单不符。"));
             }
@@ -1844,6 +1859,7 @@ impl MacroEconomy {
             let item = self.inputs.commodities.iter().find(|item| item.commodity_id == row.commodity)
                 .ok_or_else(|| invalid("unknown held cargo"))?;
             let slots = FreightMass(item.unit_mass_kg).slots(row.units)?;
+            let grams=FreightMass(item.unit_mass_kg).grams(row.units);
             let row = &self.shipments[&position];
             let c = row.carriage.as_ref().expect("held carriage");
             if matches!(c.settlement, SettlementMode::Relief(_)) && row.net_at(now) == 0. {
@@ -1863,7 +1879,8 @@ impl MacroEconomy {
                 let modes = if !c.refrigerated_hold && c.settlement.insured() && fresh_terms(&row.commodity).is_some() {
                     modes.intersection(FRESH_MODES)
                 } else { modes };
-                let plan = transport.quote_held_trade(c.reservation, &from, target, modes, slots, now).ok()?;
+                let origin=transport.plan(c.reservation)?.naval_origin().to_owned();
+                let plan = transport.quote_weighed(&from,target,Some(&origin),modes,slots,now,Traffic::Trade,Some(grams)).ok()?;
                 let plan = self.quote_pooled_sea(transport, plan, Traffic::Trade, i64::MAX).ok()?;
                 if plan.pooled_steam() && matches!(c.settlement, SettlementMode::DirectAllocation) { return None; }
                 if let SettlementMode::Relief(t) = &c.settlement {

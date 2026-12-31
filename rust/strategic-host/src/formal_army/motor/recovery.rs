@@ -50,6 +50,11 @@ impl Trip {
     fn key(&self)->String {format!("motor:recover:{self:?}")}
     fn batch(&self)->String {format!("recover:{}:{}",self.slot,self.day)}
     fn fuel(&self)->i64 {(6*(self.road+self.approach)+9999)/10000}
+    fn gross(&self,back:bool)->u32 {
+        let load=if back {self.kg+(3*(self.road+self.approach)+9999)/10000}
+            else {KIT_KG+self.fuel()};
+        3500+3*80+load as u32
+    }
     fn slots(&self)->u32 {((self.kg+self.fuel()+999)/1000) as u32}
     fn work(&self)->i64 {self.hours+if self.original.is_none() {4} else {0}}
     fn total(&self)->Option<i64> {
@@ -184,7 +189,7 @@ impl InitialWorld {
             rate,hours:0,oil:0,parts:0,steel:0,outward:0,inward:0};
         let mut at=minute;
         let out=if held.is_none() {
-            let plan=self.transport.recovery_road(&t.edge,&l.station,&t.pickup,1,at)?;
+            let plan=self.transport.recovery_road(&t.edge,&l.station,&t.pickup,1,at,t.gross(false))?;
             if t.fuel()+KIT_KG>1000 {return None;}
             t.outward=plan.fare_centimes();
             let quote=|g,n|self.macro_economy.construction_input_quote(&node.unit,&l.center,g,n).ok();
@@ -200,7 +205,7 @@ impl InitialWorld {
         for slots in [2,1] {
             t.kg=held.map_or((kg-self.recovered_kg(slot,serial)).min(slots*1000-t.fuel()),|r|r.trip.kg);
             if t.kg<=0 {return None;}
-            back=self.transport.recovery_road(&t.edge,&t.pickup,&l.station,t.slots(),at);
+            back=self.transport.recovery_road(&t.edge,&t.pickup,&l.station,t.slots(),at,t.gross(true));
             if back.is_some() || held.is_some() {break;}
         }
         let back=back?;
@@ -336,11 +341,13 @@ impl InitialWorld {
             if t.kg>total-*kg {return Err(bad());}
             if r.state==Arrival::Returned {*kg+=t.kg;}
             for ticket in r.out.into_iter().chain([id]) {
+                let gross=t.gross(ticket==id);
+                if !self.transport.vehicle_fits(&t.edge,gross) {return Err(bad());}
                 if r.state!=Arrival::Moving {
                     if self.transport.plan(ticket).is_some() {return Err(bad());}
                     continue;
                 }
-                let p=self.transport.plan(ticket).ok_or_else(bad)?;
+                let p=self.transport.plan(ticket).filter(|p|p.vehicle_matches(gross)).ok_or_else(bad)?;
                 let (a,z,n,f)=if ticket==id {(&t.pickup,&l.station,t.slots(),t.inward)}
                     else {(&l.station,&t.pickup,1,t.outward)};
                 if self.transport.traffic(ticket)!=Some(Traffic::Trade) || p.route().legs.len()!=1

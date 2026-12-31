@@ -901,6 +901,7 @@ impl LotLimit {
             let landed = value.saturating_add(fees);
             if landed - value.min(self.separate) > self.budget || landed > MAX_AMOUNT { return Ok(None); }
             let plan = if take_plan { last.take().unwrap().1.unwrap() } else { plan.clone() };
+            let plan=plan.with_goods(self.mass.grams(units));
             Ok(Some(Lot { units, value, landed, plan, meeting }))
         };
         if let Some(lot) = quote(desired, true)? { return Ok(Some(lot)); }

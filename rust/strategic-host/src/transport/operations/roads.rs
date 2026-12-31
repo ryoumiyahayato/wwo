@@ -8,6 +8,8 @@ use crate::transport::{NodeKind,SegmentProfile,TransportSegment};
 pub(super) struct Road {
     source:String,from:String,to:String,metres:u32,grade:u8,receipt:String,day:i64,
     first_booking:u64,
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    bridge:Option<(String,u32)>,
 }
 
 impl Road {
@@ -43,7 +45,7 @@ impl Road {
         let id=self.id();
         let profile=self.current(net,now/MINUTES_PER_DAY);
         if let Some(old)=prior.iter().rev().find(|r|r.source==self.source) {
-            if old.from!=self.from || old.to!=self.to || old.metres!=self.metres || old.grade+1!=self.grade
+            if self.bridge.is_some() || old.from!=self.from || old.to!=self.to || old.metres!=self.metres || old.grade+1!=self.grade
                 || old.day>=self.day {return Err(bad());}
             let i=*net.segment_ids.get(&id).ok_or_else(bad)?;
             let access=&mut net.availability[i];
@@ -55,6 +57,11 @@ impl Road {
         if self.grade>2 || net.segment_ids.contains_key(&id) || prior.iter().any(|r|
             r.from==self.from && r.to==self.to || r.from==self.to && r.to==self.from) {return Err(bad());}
         // Append in acceptance order, preserving every prior segment index.
+        if let Some((bridge,kg))=&self.bridge {
+            if self.grade!=1 || bridge!=&format!("road-bridge:{}:1",self.source)
+                || !matches!(*kg,10_000|30_000) {return Err(bad());}
+            net.bridge_limits.insert(id.clone(),*kg);
+        }
         let i=net.segments.len();
         net.segment_ids.insert(id.clone(),i);
         net.segments.push(TransportSegment{id,from:self.from.clone(),to:self.to.clone(),
@@ -70,9 +77,20 @@ impl Road {
 impl Operations {
     pub(crate) fn open_paid_road(&mut self,source:&str,from:&str,to:&str,metres:u32,grade:u8,receipt:&str,day:i64)
         ->io::Result<()> {
+        self.install_road(source,from,to,metres,grade,receipt,day,None)
+    }
+    pub(crate) fn open_bridge_road(&mut self,source:&str,from:&str,to:&str,metres:u32,grade:u8,receipt:&str,day:i64,
+        bridge:&str,limit_kg:u32)->io::Result<()> {
+        self.install_road(source,from,to,metres,grade,receipt,day,Some((bridge.into(),limit_kg)))
+    }
+    pub(crate) fn paid_bridges(&self)->impl Iterator<Item=(&str,&str,u32)> {
+        self.state.roads.iter().filter_map(|r|r.bridge.as_ref().map(|(id,kg)|(r.source.as_str(),id.as_str(),*kg)))
+    }
+    fn install_road(&mut self,source:&str,from:&str,to:&str,metres:u32,grade:u8,receipt:&str,day:i64,
+        bridge:Option<(String,u32)>)->io::Result<()> {
         if self.now/MINUTES_PER_DAY!=day {return Err(invalid("公路须在工程验收当日投运"));}
         let road=Road{source:source.into(),from:from.into(),to:to.into(),metres,grade,receipt:receipt.into(),day,
-            first_booking:self.state.next_id};
+            first_booking:self.state.next_id,bridge};
         if let Some((a,b,i))=road.install(&mut self.network,&self.state.roads,self.now,self.state.next_id)? {
             self.incoming[a].push((b,i));
             self.incoming[b].push((a,i));

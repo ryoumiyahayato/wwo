@@ -6,6 +6,7 @@ mod fleet;
 mod canal;
 mod heavy;
 mod roads;
+pub(super) mod decks;
 mod wear;
 mod meeting;
 pub(crate) use meeting::Meeting;
@@ -16,6 +17,8 @@ use std::{collections::{BTreeMap, BTreeSet}, io, sync::{Arc, RwLock}};
 
 #[derive(Clone, Serialize, Deserialize)]
 pub struct Plan {
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    crossing:Option<decks::Crossing>,
     #[serde(default,skip_serializing_if="BTreeMap::is_empty")]
     pub(crate) heavy:BTreeMap<usize,(u64,u32)>,
     #[serde(with = "shared_route")]
@@ -203,7 +206,7 @@ pub enum Traffic {
 }
 
 impl Traffic {
-    fn seats(self) -> bool { matches!(self, Self::Passenger | Self::Migration) }
+    pub(super) fn seats(self) -> bool { matches!(self, Self::Passenger | Self::Migration) }
     fn visible(self) -> bool { matches!(self, Self::Passenger | Self::PlayerFreight) }
 }
 
@@ -575,6 +578,8 @@ impl BulkTree {
                 let next = (if minimize_fare { fare + u64::from(edge.profile.cost_units) } else { 0 },
                     minutes + u64::from(edge.profile.travel_minutes));
                 if next >= costs[arc.to] || !ModeSet::ALL.contains(edge.mode)
+                    || net.bridge_limits.get(&edge.id).is_some_and(|&kg|traffic!=Traffic::Trade
+                        || decks::EMPTY_KG+1000*u64::from(load)>u64::from(kg))
                     || !net.availability[arc.segment].supports(load)
                     || net.freight_limits(arc.segment, edge.profile.capacity_units,
                         technology.get(node).copied().unwrap_or(0)).class_limit(traffic) < load
@@ -903,6 +908,7 @@ impl Operations {
             if reservation.traffic.visible() { operations.visible.insert(id); }
             operations.validate_plan_profiles(&reservation.plan, true, None)?;
             if !operations.valid_road_booking(id,reservation) {return Err(invalid("公路原票与订票日、验收次序或里程不符"));}
+            if !operations.deck_ok(&reservation.plan,reservation.traffic) {return Err(invalid("过桥重量与运单不符"));}
             if !reservation.plan.heavy.is_empty() && reservation.traffic!=Traffic::Trade {
                 return Err(invalid("重载矿车必须持有货运预约。"));
             }
@@ -1231,10 +1237,16 @@ impl Operations {
     #[allow(clippy::too_many_arguments)]
     fn quote_service_origin(&mut self, from: &str, to: &str, naval_origin: Option<&str>,
         modes: ModeSet, load: u32, departure: i64, traffic: Traffic) -> io::Result<Plan> {
+        self.quote_weighed(from,to,naval_origin,modes,load,departure,traffic,None)
+    }
+
+    pub(crate) fn quote_weighed(&mut self, from:&str,to:&str,naval_origin:Option<&str>,modes:ModeSet,
+        load:u32,departure:i64,traffic:Traffic,grams:Option<u64>)->io::Result<Plan> {
+        if naval_origin.is_some_and(|id|self.network.routing_node(id).is_none()) {return Err(invalid("货物原始出发地无效。"));}
         if from == to || departure < self.now { return Err(invalid("请选择不同的目的地和有效的出发时间。")); }
-        let route = self.network.route_with_origin(&TransportRequest {
+        let route = self.network.route_with_weight(&TransportRequest {
             from: from.into(), to: to.into(), allowed_modes: modes, capacity_units: load,
-        }, Some(traffic), &self.freight_technology, naval_origin).map_err(|error| invalid(match &error {
+        }, Some(traffic), &self.freight_technology, naval_origin,grams).map_err(|error| invalid(match &error {
             RouteError::RiverGap(_, reason) => reason.as_str(),
             RouteError::UnknownEndpoint(_) => "未知交通地点。",
             RouteError::UnrefinedEndpoint(_) => "地点已登记，交通连接尚未细化。",
@@ -1244,7 +1256,8 @@ impl Operations {
             RouteError::InvalidDemand => "运输载荷必须大于零。",
         }))?;
         if route.legs.is_empty() { return Err(invalid("出发地和目的地指向同一交通节点。")); }
-        self.schedule(route, load, departure, traffic, i64::MAX, naval_origin)
+        let p=self.schedule(route, load, departure, traffic, i64::MAX, naval_origin)?;
+        Ok(if let Some(g)=grams {p.with_goods(g)}else{p})
     }
 
     /// Retain the original contracting origin through neutral transshipment ports.
@@ -1479,11 +1492,13 @@ impl Operations {
         } else {
             let from = self.network.nodes[start].id.clone();
             let to = self.network.nodes[end].id.clone();
-            self.network.route_for_service(&TransportRequest { from, to,
-                allowed_modes: modes, capacity_units: load }, Some(Traffic::Trade), &self.freight_technology).ok()
+            self.network.route_with_weight(&TransportRequest { from, to,
+                allowed_modes: modes, capacity_units: load }, Some(Traffic::Trade), &self.freight_technology,None,Some(u64::from(load)*1_000_000)).ok()
             .filter(|route| !route.legs.is_empty()).map(|mut route| {
                 self.nominal_profiles(&mut route);
-                let ceiling = self.route_load_limit(&route, Traffic::Trade);
+                let ceiling = self.route_load_limit(&route, Traffic::Trade).min(route.legs.iter()
+                    .filter_map(|l|self.network.bridge_limits.get(&l.segment_id))
+                    .map(|kg|(kg-decks::EMPTY_KG as u32)/1000).min().unwrap_or(u32::MAX));
                 let lines = route.legs.iter().map(|leg| self.network.segment_ids[&leg.segment_id]).collect();
                 let departures = route.legs.iter().map(|leg| self.network.node_ids[&leg.from]).collect();
                 Arc::new(BulkRoute { heavy:BTreeMap::new(),route: Arc::new(route), lines, departures, ceiling })
@@ -1501,6 +1516,7 @@ impl Operations {
             let bonus = technology.get(from).copied().unwrap_or_default();
             net.freight_limits(i, net.segments[i].profile.capacity_units, bonus)
                 .cargo_limit.min(access.capacity_units)
+                .min(net.bridge_limits.get(&net.segments[i].id).map_or(u32::MAX,|kg|(kg-decks::EMPTY_KG as u32)/1000))
         }).min().unwrap_or_default()
     }
 
@@ -1536,7 +1552,7 @@ impl Operations {
 
     pub(crate) fn import_journey(&mut self, segment: &str, from: &str, to: &str, starts: i64, ends: i64) -> io::Result<u64> {
         let route = self.direct_route(segment, from, to)?;
-        let plan = Plan { heavy:BTreeMap::new(),freight_gates:false, route: Arc::new(route), naval_origin: None, steam_vessel: None, liner_fuel_fare: None, bunker_calls: BTreeMap::new(), pooled_steam: false, tier_berths: false, insured_merchant: false, load: 1, departure: starts, windows: vec![Window { starts, ends }], congestion_tariff: false, service_limits: false };
+        let plan = Plan { crossing:None,heavy:BTreeMap::new(),freight_gates:false, route: Arc::new(route), naval_origin: None, steam_vessel: None, liner_fuel_fare: None, bunker_calls: BTreeMap::new(), pooled_steam: false, tier_berths: false, insured_merchant: false, load: 1, departure: starts, windows: vec![Window { starts, ends }], congestion_tariff: false, service_limits: false };
         self.validate_plan(&plan)?;
         let limits = self.directional_limits(segment, from, plan.route.legs[0].profile.capacity_units);
         if !(starts <= self.now && self.now < ends)
@@ -1601,8 +1617,10 @@ impl Operations {
         if route.carrier_account_id.is_some() {
             Arc::make_mut(&mut route).carrier_account_id = None;
         }
-        self.schedule_itinerary(route, plan.load, plan.departure, traffic, latest,
-            plan.naval_origin.as_deref(), None, None, Some(calls),Some(&plan.heavy))
+        let mut booked=self.schedule_itinerary(route, plan.load, plan.departure, traffic, latest,
+            plan.naval_origin.as_deref(), None, None, Some(calls),Some(&plan.heavy))?;
+        booked.crossing=plan.crossing;
+        Ok(booked)
     }
 
     fn pooled_steam_kg(&self, cargo_slots: u32, travel_minutes: u32) -> Option<i64> {
@@ -1685,7 +1703,7 @@ impl Operations {
             }
             windows.push(window);
         }
-        let plan = Plan { heavy,freight_gates:!traffic.seats(), route, naval_origin: naval_origin.map(str::to_owned), steam_vessel: None, liner_fuel_fare: liner_fuel, pooled_steam: public_calls.is_some(), bunker_calls: public_calls.unwrap_or_default(), tier_berths: true, insured_merchant: false, load, departure, windows, congestion_tariff: true, service_limits: true };
+        let plan = Plan { crossing:None,heavy,freight_gates:!traffic.seats(), route, naval_origin: naval_origin.map(str::to_owned), steam_vessel: None, liner_fuel_fare: liner_fuel, pooled_steam: public_calls.is_some(), bunker_calls: public_calls.unwrap_or_default(), tier_berths: true, insured_merchant: false, load, departure, windows, congestion_tariff: true, service_limits: true };
         self.validate_plan_profiles(&plan, false, path)?;
         Ok(plan)
     }
@@ -1724,6 +1742,7 @@ impl Operations {
 
     fn prepare(&mut self, plan: Plan, traffic: Traffic) -> io::Result<PendingBooking<'_>> {
         self.validate_plan(&plan)?;
+        if !self.deck_ok(&plan,traffic) {return Err(invalid("公路桥缺少称重或超出核载。"));}
         if plan.merchant_cover() && traffic != Traffic::PlayerFreight {
             return Err(invalid("海运保单与托运种类不符。"));
         }
@@ -2527,6 +2546,7 @@ impl Operations {
 
     fn can_start(&self, id: u64) -> bool {
         let r = &self.state.reservations[&id];
+        if !self.deck_ok(&r.plan,r.traffic) {return false;}
         let leg = &r.plan.route.legs[r.leg];
         if self.network.blocked_for_trip(r.plan.naval_origin(), &r.plan.route.to).contains(&leg.segment_id) { return false; }
         let Some(mut capacity) = self.service_capacity(&leg.segment_id, &leg.from) else { return false };
@@ -3011,7 +3031,7 @@ mod tests {
             route.cost_units = u64::from(profile.cost_units);
             route.risk_points = u64::from(profile.risk_points);
             route.capacity_units = Some(profile.capacity_units);
-            let plan = Plan { heavy:BTreeMap::new(),freight_gates:false, route: Arc::new(route), naval_origin: None, steam_vessel: None, liner_fuel_fare: None, bunker_calls: BTreeMap::new(), pooled_steam: false, tier_berths: false, insured_merchant: false, load, departure,
+            let plan = Plan { crossing:None,heavy:BTreeMap::new(),freight_gates:false, route: Arc::new(route), naval_origin: None, steam_vessel: None, liner_fuel_fare: None, bunker_calls: BTreeMap::new(), pooled_steam: false, tier_berths: false, insured_merchant: false, load, departure,
                 windows: vec![Window { starts: departure, ends: departure + i64::from(profile.travel_minutes) }],
                 congestion_tariff: true, service_limits: true };
             state.reservations.insert(state.next_id, Reservation { road_booked:None, migration_rail_book:(traffic==Traffic::Migration).then(MigrationRailBook::default), migration_instant_hold:None, journey: (traffic == Traffic::Migration).then_some(

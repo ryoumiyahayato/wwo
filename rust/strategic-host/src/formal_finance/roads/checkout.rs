@@ -38,11 +38,13 @@ impl InitialWorld {
                 if selected.get(gov).is_none_or(|(best,_)|rank>*best) {selected.insert(gov.to_owned(),(rank,q));}
             }
         }
+        let busy=selected.keys().cloned().collect::<BTreeSet<_>>();
         for (_,(_,q)) in selected {
             let site=self.road_sites()[&q.source].clone();
             if self.road_owner(&site)!=Some(&q.work.owner) {continue;}
             self.pay_road_shift(&site,q,minute,local)?;
         }
+        self.settle_bridges(day,minute,local,&busy)?;
         self.settle_road_maintenance(day,minute,local)?;
         Ok(())
     }
@@ -53,6 +55,10 @@ impl InitialWorld {
         let d=site.districts[w.at];
         let first=w.hours==0;
         let final_shift=w.hours+q.shift.hours==required(site,w.grade);
+        let bridge=if final_shift && w.grade==1 && site.span_mm.is_some() {
+            let Some(limit)=self.bridge_for_road(site,&w.owner,day-1) else{return Ok(())};
+            Some(limit)
+        }else{None};
         let Some(input)=local.get_mut(&w.center) else{return Ok(())};
         let Some(budget)=input.resources.district_budget(d) else{return Ok(())};
         let time=f64::from(q.shift.hours);
@@ -91,7 +97,12 @@ impl InitialWorld {
         paid.hours+=q.shift.hours;
         paid.shifts.push(q.shift);
         if final_shift {
-            self.transport.open_paid_road(source,&site.ends[0],&site.ends[1],site.metres,paid.grade,&receipt(source,paid.grade),day)?;
+            if let Some(limit)=bridge {
+                self.transport.open_bridge_road(source,&site.ends[0],&site.ends[1],site.metres,paid.grade,&receipt(source,paid.grade),day,
+                    &bridges::id(source),limit)?;
+            } else {
+                self.transport.open_paid_road(source,&site.ends[0],&site.ends[1],site.metres,paid.grade,&receipt(source,paid.grade),day)?;
+            }
             self.finance.roads.orders.remove(source);
             self.refresh_administrative_markets();
         }

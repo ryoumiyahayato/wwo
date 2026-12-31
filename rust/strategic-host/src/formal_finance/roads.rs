@@ -10,6 +10,8 @@ mod records;
 mod checkout;
 #[path="roads/maintenance.rs"]
 mod maintenance;
+#[path="roads/bridges.rs"]
+mod bridges;
 #[path="roads/orders.rs"]
 mod orders;
 use sites::Site;
@@ -24,6 +26,8 @@ const LABEL:[&str;3]=["土路","跨区干线衔接","干线铺装"];
 pub(in crate::formal_bootstrap::finance) struct Book {
     #[serde(default,skip_serializing_if="maintenance::Maintenance::empty")]
     maintenance:maintenance::Maintenance,
+    #[serde(default,skip_serializing_if="bridges::Bridges::empty")]
+    bridges:bridges::Bridges,
     contracts:BTreeMap<String,Vec<Work>>,
     orders:BTreeMap<String,Order>,
     #[serde(skip)]
@@ -77,9 +81,12 @@ impl Work {
     }
 }
 impl Book {
-    pub(in crate::formal_bootstrap::finance) fn empty(&self)->bool {self.contracts.is_empty() && self.orders.is_empty() && self.maintenance.empty()}
+    pub(in crate::formal_bootstrap::finance) fn empty(&self)->bool {
+        self.contracts.is_empty() && self.orders.is_empty() && self.maintenance.empty() && self.bridges.empty()
+    }
     pub(super) fn retain(&self,live:&mut crate::formal_ledger::Retention) {
         self.maintenance.retain(live);
+        self.bridges.retain(live);
         for (edge,rows) in &self.contracts {
             for w in rows {live.ids.extend(w.shifts.iter().map(|s|w.batch(edge,s)));}
         }
@@ -104,7 +111,7 @@ impl InitialWorld {
     }
     pub(in crate::formal_bootstrap) fn open_road_count(&self,gov:&str)->usize {
         let book=&self.finance.roads;
-        book.contracts.iter().filter(|(k,v)|v.last().is_some_and(|w|w.owner==gov
+        self.open_bridges(gov)+book.contracts.iter().filter(|(k,v)|v.last().is_some_and(|w|w.owner==gov
             && self.road_sites().get(*k).is_some_and(|s|!w.finished(s) && self.road_owner(s)==Some(gov))
             && (!self.player_directs(gov) || book.orders.contains_key(*k)))).count()
     }
@@ -112,6 +119,7 @@ impl InitialWorld {
     fn road_bid(&self,site:&Site,gov:&str,at:usize,day:i64,available:u32)->Option<Bid> {
         let b=&self.finance.roads;
         let key=&site.source;
+        if site.span_mm.is_some() {self.bridge_for_road(site,gov,day-1)?;}
         let grade=b.grade(site);
         if !self.road_qualified(gov,grade,day-1) || self.road_owner(site)!=Some(gov)
             || GOODS.into_iter().any(|g|self.org_registry.allocation.stopped(gov,g)

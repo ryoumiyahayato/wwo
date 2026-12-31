@@ -19,13 +19,36 @@ struct Shape {lon_lat:Vec<Point>}
 #[derive(Deserialize)]
 struct Binding {edge_id:String}
 #[derive(Deserialize)]
-struct Bridge {edge_id:String,#[serde(default)]shared_edges:Vec<Binding>}
+struct Bridge {
+    edge_id:String,leg:u32,water_source:String,banks_lon_lat:[Point;2],span_meters:f64,
+    #[serde(default)]shared_edges:Vec<Binding>,
+}
+#[derive(Clone,Copy)]
+struct River {approaches:[Point;2],banks:[Point;2],span_mm:u32}
 
 fn lines(bytes:&[u8])->impl Iterator<Item=io::Result<String>>+'_ {
     BufReader::new(flate2::read::GzDecoder::new(bytes)).lines()
 }
 struct Alignment {
     terminals:[(String,Point);2],points:Vec<Point>,km:f64,
+    river:Option<River>,
+}
+fn crossing(p:&Bridge,legs:&[(Leg,Shape)],nodes:&BTreeMap<String,(String,Point)>)->Option<Alignment> {
+    let [(a,left),(b,over),(c,right)]=legs else{return None};
+    let [start,end]=over.lon_lat.as_slice() else{return None};
+    if (a.leg,b.leg,c.leg)!=(0,1,2) || a.mode!="land" || b.mode!="ferry" || c.mode!="land"
+        || a.from_id!=a.corridor_from || c.to_id!=a.corridor_to || a.to_id!=b.from_id || b.to_id!=c.from_id
+        || legs.iter().any(|(l,s)|l.corridor_from!=a.from_id || l.corridor_to!=c.to_id || l.km<=0. || s.lon_lat.len()<2)
+        || left.lon_lat.last()!=Some(start) || right.lon_lat.first()!=Some(end) || a.from_id==c.to_id {return None;}
+    let terminals=[nodes.get(&a.from_id)?.clone(),nodes.get(&c.to_id)?.clone()];
+    let [x,y]=p.banks_lon_lat;
+    // P77 pulls the dry ends back by up to half a metre on each bank.
+    // Match the P78 survey in the same direction, allowing rounding.
+    if terminals[0].0==terminals[1].0 || distance_km(*start,x)>0.001 || distance_km(*end,y)>0.001
+        || p.span_meters<=0. || (distance_km(x,y)*1000.-p.span_meters).abs()>0.05*p.span_meters {return None;}
+    let river=River{approaches:[*start,*end],banks:[x,y],span_mm:(1000.*p.span_meters).round() as u32};
+    let points=left.lon_lat.iter().chain(&right.lon_lat).copied().collect();
+    Some(Alignment{terminals,points,km:a.km+c.km+distance_km(*start,*end),river:Some(river)})
 }
 fn read()->io::Result<BTreeMap<String,Alignment>> {
     let mut nodes=BTreeMap::new();
@@ -38,15 +61,27 @@ fn read()->io::Result<BTreeMap<String,Alignment>> {
         }
     }
     let mut excluded=BTreeSet::new();
+    let mut bridges=BTreeMap::new();
+    let mut legs=BTreeMap::<String,Vec<(Leg,Shape)>>::new();
     for row in lines(include_bytes!("../../../../../data/world_map/corridors_1900/bridges_1900.jsonl.gz")) {
         let b:Bridge=serde_json::from_str(&row?)?;
-        excluded.insert(b.edge_id);
-        excluded.extend(b.shared_edges.into_iter().map(|b|b.edge_id));
+        let unique=excluded.insert(b.edge_id.clone());
+        for share in &b.shared_edges {
+            excluded.insert(share.edge_id.clone());
+            bridges.remove(&share.edge_id);
+        }
+        if unique && b.leg==1 && b.water_source=="qwg_river" {
+            bridges.insert(b.edge_id.clone(),b);
+        } else {bridges.remove(&b.edge_id);}
     }
     let mut result=BTreeMap::new();
     for row in lines(include_bytes!("../../../../../data/world_map/corridors_1900/corridors.jsonl.gz")) {
         let row=row?;
         let leg:Leg=serde_json::from_str(&row)?;
+        if bridges.contains_key(&leg.edge_id) && nodes.contains_key(&leg.corridor_from) && nodes.contains_key(&leg.corridor_to) {
+            legs.entry(leg.edge_id.clone()).or_default().push((leg,serde_json::from_str(&row)?));
+            continue;
+        }
         if leg.leg!=0 || leg.mode!="land" || leg.from_id!=leg.corridor_from || leg.to_id!=leg.corridor_to
             || leg.km<=0. || result.contains_key(&leg.edge_id) {
             result.remove(&leg.edge_id);
@@ -57,8 +92,11 @@ fn read()->io::Result<BTreeMap<String,Alignment>> {
         let (Some(a),Some(b))=(nodes.get(&leg.from_id),nodes.get(&leg.to_id)) else{continue};
         let shape:Shape=serde_json::from_str(&row)?;
         if a.0!=b.0 && shape.lon_lat.len()>=2 {
-            result.insert(leg.edge_id.to_owned(),Alignment{terminals:[a.clone(),b.clone()],points:shape.lon_lat,km:leg.km});
+            result.insert(leg.edge_id.to_owned(),Alignment{terminals:[a.clone(),b.clone()],points:shape.lon_lat,km:leg.km,river:None});
         }
+    }
+    for (key,parts) in legs {
+        if let Some(s)=crossing(&bridges[&key],&parts,&nodes) {result.insert(key,s);}
     }
     Ok(result)
 }
@@ -67,6 +105,7 @@ fn read()->io::Result<BTreeMap<String,Alignment>> {
 pub(super) struct Site {
     pub(super) source:String,pub(super) ends:[String;2],pub(super) districts:[AdminId;2],
     pub(super) metres:u32,pub(super) crosses:BTreeSet<AdminId>,
+    pub(super) span_mm:Option<u32>,
 }
 #[derive(Default)]
 pub(super) struct Survey {
@@ -89,7 +128,19 @@ impl InitialWorld {
             else {points.extend([*registered,real]);}
         }
         points.dedup();
+        let mut span_mm=None;
         for w in points.windows(2) {
+            if let Some(r)=a.river.filter(|r|w==r.approaches.as_slice()) {
+                if span_mm.replace(r.span_mm).is_some() {return None;}
+                let [left,right]=r.banks;
+                let inset=(250./f64::from(r.span_mm)).min(0.1);
+                let at=|t:f64|[left[0]+(right[0]-left[0])*t,left[1]+(right[1]-left[1])*t];
+                match opening.crossing_water(at(inset),at(1.-inset)) {
+                    Ok(true)=>continue,
+                    Ok(false)=>return None,
+                    Err(e)=>{issue.get_or_insert_with(||format!("桥位水文资料读取失败 · {source} · {e}"));return None;}
+                }
+            }
             match opening.land_segment(w[0],w[1]) {
                 Ok(true)=>{},
                 Ok(false)=>return None,
@@ -100,7 +151,8 @@ impl InitialWorld {
         let mut crosses=opening.districts_on_alignment(&points)?;
         crosses.extend(districts);
         let metres=(km*1000.).ceil() as u32;
-        (1..=1_000_000).contains(&metres).then(||Site{source:source.into(),ends,districts,crosses,metres})
+        if span_mm.is_some()!=a.river.is_some() {return None;}
+        (1..=1_000_000).contains(&metres).then(||Site{source:source.into(),ends,districts,crosses,metres,span_mm})
     }
     fn road_survey(&self)->&Survey {
         static RAW:std::sync::OnceLock<io::Result<BTreeMap<String,Alignment>>>=std::sync::OnceLock::new();

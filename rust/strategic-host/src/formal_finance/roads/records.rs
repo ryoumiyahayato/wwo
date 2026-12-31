@@ -59,7 +59,7 @@ impl InitialWorld {
                 for s in &w.shifts {
                     if bound && !s.bound {return Err(bad());}
                     bound=s.bound;
-                    if !(1..=now).contains(&s.day) || s.day<=prior || !crew.insert((&w.owner,s.day))
+                    if !(1..=now).contains(&s.day) || s.day<=prior || !crew.insert((w.owner.clone(),s.day))
                         || !(1..=1_000_000).contains(&s.rate) || !(8..=64).contains(&s.hours) || s.hours%8!=0
                         || hours+s.hours>full || hours+s.hours==full && s.hours!=8 {return Err(bad());}
                     let wage=i64::from(s.hours)*s.rate;
@@ -87,6 +87,7 @@ impl InitialWorld {
         }
         if !live.is_empty() {return Err(bad());}
         self.validate_road_maintenance(b)?;
+        self.validate_bridges(b,&mut crew)?;
         Ok(())
     }
 }

@@ -42,6 +42,11 @@ impl Patrol {
     fn batch(&self)->String {format!("scout-trip:{}:{}",self.slot,self.day)}
     fn key(&self)->String {format!("motor:chassis:patrol:{self:?}")}
     fn fuel(&self)->i64 {(self.metres*8+9999)/10000}
+    fn gross(&self,back:bool)->u32 {
+        // One machinery set, the installed plate and the three hired crew.
+        let fuel=if back {(self.metres*4+9999)/10000}else{self.fuel()};
+        3500+750+3*80+fuel as u32
+    }
     fn total(&self)->Option<i64> {
         if self.rate<=0 || self.inbound<=0 || !(1..=52_500).contains(&self.metres)
             || if self.held.is_some(){self.outbound!=0 || self.oil!=0}else{self.outbound<=0 || self.oil<=0} {return None;}
@@ -151,13 +156,13 @@ impl InitialWorld {
                 let out=if held.is_none() {
                     let near=self.armies.units.iter().any(|(id,a)|self.scout_target(o,id,a,end));
                     if !near {return None;}
-                    let p=self.transport.recovery_road(&e.id,from,to,5,at)?;
+                    let p=self.transport.recovery_road(&e.id,from,to,5,at,task.gross(false))?;
                     task.oil=self.macro_economy.construction_input_quote(&node.unit,&o.center,"kerosene",task.fuel()).ok()?;
                     task.outbound=p.fare_centimes();
                     ready=p.arrival_minute().max(at+(metres+249)/250)+60;
                     Some(p)
                 } else {None};
-                let back=self.transport.recovery_road(&e.id,to,from,5,ready)?;
+                let back=self.transport.recovery_road(&e.id,to,from,5,ready,task.gross(true))?;
                 if back.arrival_minute().max(ready+(metres+249)/250)>at+480 {return None;}
                 task.inbound=back.fare_centimes();
                 task.total()?;
@@ -342,12 +347,14 @@ impl InitialWorld {
                 {return Err(bad());}
             if r.held {held.insert(r.back,(&t.slot,&t.edge));}
             for id in r.out.into_iter().chain([r.back]) {
+                let gross=t.gross(id==r.back);
+                if !self.transport.vehicle_fits(&t.edge,gross) {return Err(bad());}
                 let plan=self.transport.plan(id);
                 if !r.underway() {
                     if plan.is_some() {return Err(bad());}
                     continue;
                 }
-                let p=plan.ok_or_else(bad)?;
+                let p=plan.filter(|p|p.vehicle_matches(gross)).ok_or_else(bad)?;
                 let (from,to,fare)=if id==r.back {(&t.to,&t.station,t.inbound)}else{(&t.station,&t.to,t.outbound)};
                 if self.transport.traffic(id)!=Some(Traffic::Trade) || p.load_units()!=5 || p.fare_centimes()!=fare
                     || p.route().legs.len()!=1 || p.route().legs[0].segment_id!=t.edge || p.route().from!=*from || p.route().to!=*to

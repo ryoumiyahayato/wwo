@@ -627,9 +627,11 @@ impl InitialWorld {
             .ok_or_else(|| invalid("现行贸易限制禁止本批货物发运。"))?;
         let from = from.to_owned();
         let origin = self.freight.lots[&id].origin.clone();
+        let lot=&self.freight.lots[&id];
+        let grams=self.macro_economy.freight_mass(&lot.good)?.grams_milli(lot.quantity_milli)?;
         let plan = self.transport
-            .quote_service_from_origin(&from, to, &origin, modes.intersection(allowed), units,
-                self.clock.snapshot().total_minutes, Traffic::PlayerFreight)?;
+            .quote_weighed(&from,to,Some(&origin),modes.intersection(allowed),units,
+                self.clock.snapshot().total_minutes,Traffic::PlayerFreight,Some(grams))?;
         self.macro_economy.quote_pooled_sea(&self.transport, plan, Traffic::PlayerFreight, i64::MAX)
     }
 
@@ -650,6 +652,7 @@ impl InitialWorld {
         let plan = if fuel.is_none() {
             self.macro_economy.quote_pooled_sea(&self.transport, plan, Traffic::PlayerFreight, i64::MAX)?
         } else { plan };
+        let plan=plan.with_goods(self.macro_economy.freight_mass(&lot.good)?.grams_milli(lot.quantity_milli)?);
         if self.named_cargo_yield(lot,plan.arrival_minute())==0. {
             return Err(invalid("此批鲜货无法在变质前抵达。"));
         }
@@ -1371,6 +1374,7 @@ impl InitialWorld {
                     .and_then(|p| self.ledger.default_account(p)).ok_or_else(|| invalid("invalid dispatch payer"))?;
                 let paid = dispatch.posted_fare(&self.ledger, payer.account_id)?;
                 if dispatch.mass_slots.is_some_and(|slots| mass.slots_milli(load).ok() != Some(slots))
+                    || self.transport.plan(reservation).is_some_and(|p|mass.grams_milli(load).ok().is_none_or(|g|!p.cargo_matches(g)))
                     || reservation == 0
                     || !used.insert(reservation)
                     || from.is_none() || to.is_none()
@@ -2211,7 +2215,8 @@ impl InitialWorld {
         let Some(modes) = self.trade_policy().modes_for_good(from, to, None, good) else { return Ok(None) };
         let mass = self.macro_economy.freight_mass(good)?;
         let now = self.clock.snapshot().total_minutes;
-        let quote=|transport:&mut crate::transport::operations::Operations,qty|transport.quote_service(from,to,modes,mass.slots_milli(qty)?,now,Traffic::PlayerFreight);
+        let quote=|transport:&mut crate::transport::operations::Operations,qty|transport.quote_weighed(from,to,None,modes,
+            mass.slots_milli(qty)?,now,Traffic::PlayerFreight,Some(mass.grams_milli(qty)?));
         let (milli,plan)=if let Ok(p)=quote(&mut self.transport,milli){(milli,p)}else{
             let Ok(one)=quote(&mut self.transport,1) else{return Ok(None)};
             let ceiling=one.route().legs.iter().filter_map(|l|self.transport.service_capacity(&l.segment_id,&l.from))
@@ -2376,8 +2381,9 @@ impl InitialWorld {
         }
         let Some(modes) = self.freight_trade_modes(lot, place, target, &self.trade_policy()) else { return Ok(None) };
         let slots = self.macro_economy.freight_mass(&lot.good)?.slots_milli(lot.quantity_milli)?;
-        let Ok(plan) = self.transport.quote_service_from_origin(place, target, &lot.origin, modes, slots,
-            self.clock.snapshot().total_minutes, Traffic::PlayerFreight) else { return Ok(None) };
+        let grams=self.macro_economy.freight_mass(&lot.good)?.grams_milli(lot.quantity_milli)?;
+        let Ok(plan) = self.transport.quote_weighed(place,target,Some(&lot.origin),modes,slots,
+            self.clock.snapshot().total_minutes,Traffic::PlayerFreight,Some(grams)) else {return Ok(None)};
         let Some(plan) = self.priced_depot_plan(plan, &lot.good, lot.quantity_milli) else { return Ok(None) };
         if plan.fare_centimes() > lot.freight_room() || plan.route().from != *place || plan.route().to != *target {
             return Ok(None);
@@ -2456,6 +2462,7 @@ impl InitialWorld {
             let network = self.transport.network();
             let payer = self.ledger.default_account(&lot.owner).ok_or_else(unrouted)?;
             let slots = self.macro_economy.freight_mass(&lot.good)?.slots_milli(lot.quantity_milli)?;
+            let grams=self.macro_economy.freight_mass(&lot.good)?.grams_milli(lot.quantity_milli)?;
             let mut net = 0;
             let mut previous = 0;
             let mut from = lot.origin.as_str();
@@ -2483,6 +2490,7 @@ impl InitialWorld {
                     self.validate_bunker_calls(reservation)?;
                     self.transport.traffic(reservation) == Some(Traffic::PlayerFreight)
                         && self.transport.plan(reservation).is_some_and(|p| Some(p.route().to.as_str()) == destination
+                            && p.cargo_matches(grams)
                             && network.routing_node(p.naval_origin()) == network.routing_node(&lot.origin)
                             && p.route().from == leg.from && p.route().carrier_account_id == leg.carrier_account_id
                             && p.fare_centimes() == paid && Some(p.load_units()) == leg.mass_slots)

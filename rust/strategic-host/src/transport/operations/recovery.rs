@@ -3,7 +3,8 @@
 use super::*;
 
 impl Operations {
-    pub(crate) fn recovery_road(&self,edge:&str,from:&str,to:&str,load:u32,at:i64)->Option<Plan> {
+    pub(crate) fn recovery_road(&self,edge:&str,from:&str,to:&str,load:u32,at:i64,gross_kg:u32)->Option<Plan> {
+        if !self.vehicle_fits(edge,gross_kg) {return None;}
         let road=self.network.segment(edge)?;
         if !road.bidirectional || road.prototype_only || road.mode!=TransportMode::Road
             || !((from==road.from && to==road.to) || (from==road.to && to==road.from))
@@ -11,7 +12,8 @@ impl Operations {
             || self.state.rail_out_of_service.contains_key(edge) || at<self.now
             || !self.network.availability(edge)?.supports(load) {return None;}
         let route=self.direct_route(edge,from,to).ok()?;
-        let p=self.schedule(route,load,at,Traffic::Trade,at,None).ok()?;
+        let mut p=self.schedule(route,load,at,Traffic::Trade,at,None).ok()?;
+        p.crossing=Some(decks::Crossing::VehicleKg(gross_kg));
         (p.first_departure_minute()==at && p.fare_centimes()>0 && p.arrival_minute()>at).then_some(p)
     }
 

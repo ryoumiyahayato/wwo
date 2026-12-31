@@ -28,8 +28,10 @@ impl InitialWorld {
                     self.road_name(&self.road_sites()[key]),self.organization_currency(gov).amount(o.limit),o.issued+28)));
             }
         }
+        self.bridge_choices(gov,&mut rows);
         if self.public_works_authorized(gov,Some(&self.player)) {
             for site in self.road_sites().values().filter(|s|self.road_owner(s)==Some(gov)) {
+                if site.span_mm.is_some() && self.bridge_for_road(site,gov,now).is_none() {continue;}
                 let name=self.road_name(site);
                 let source=&site.source;
                 if let Some(w)=b.last(source) {
@@ -68,6 +70,7 @@ impl InitialWorld {
     pub(in crate::formal_bootstrap) fn sign_road(&mut self,owner:&str,key:&str)->io::Result<()> {
         if key.is_empty() || !self.road_choices(owner).iter().any(|(k,_)|k==key) {return Err(invalid("道路工令已变"));}
         if let Some(k)=key.strip_prefix("care:") {return self.order_road_maintenance(owner,k);}
+        if let Some(k)=key.strip_prefix("river:") {return self.sign_bridge(owner,k);}
         if let Some(s)=key.strip_prefix("stop:") {self.finance.roads.orders.remove(s);return Ok(());}
         let mut p=key.splitn(4,':');
         let limit=p.next().unwrap().parse().unwrap();
@@ -77,6 +80,7 @@ impl InitialWorld {
         Ok(())
     }
     pub(in crate::formal_bootstrap) fn road_adoption(&self,gov:&str,out:&mut crate::formal_bootstrap::tech::Adoption<'_>) {
+        self.bridge_adoption(gov,out);
         for (id,grade) in [(LINK,2),(PAVE,3)] {
             if !out.has(id) {continue;}
             for (k,o) in &self.finance.roads.orders {

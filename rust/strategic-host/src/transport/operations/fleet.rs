@@ -292,7 +292,7 @@ impl Operations {
             || !self.fits_reserved(leg,window,seats,Traffic::Passenger,true,0,true,false) {
             return Err(invalid("临时桥面已占用或超载"));
         }
-        let plan=Plan{heavy:BTreeMap::new(),route:Arc::new(route),naval_origin:None,steam_vessel:None,liner_fuel_fare:None,
+        let plan=Plan{crossing:None,heavy:BTreeMap::new(),route:Arc::new(route),naval_origin:None,steam_vessel:None,liner_fuel_fare:None,
             bunker_calls:BTreeMap::new(),pooled_steam:false,tier_berths:true,insured_merchant:false,
             freight_gates:false,load:seats,departure:now,windows:vec![window],congestion_tariff:true,service_limits:true};
         self.validate_plan(&plan)?;
