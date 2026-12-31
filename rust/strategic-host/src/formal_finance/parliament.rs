@@ -13,7 +13,8 @@ impl InitialWorld {
             return None;
         }
         if self.civic_chapter(id).is_some() {
-            let (programme, voters) = self.hearing_delegation(id, government)?;
+            let (mut programme, voters) = self.hearing_delegation(id, government)?;
+            self.branch_program(id,government,&mut programme);
             let rates = self.statutory_rates(government)?;
             let preference = match bill {
                 Bill::Rates { domestic_delta, customs_delta } => {

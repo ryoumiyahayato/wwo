@@ -360,6 +360,11 @@ impl InitialWorld {
         self.sign_civic_mandate(id, officer, grant)
     }
 
+    pub(in crate::formal_bootstrap) fn branch_credentials(&self,id:&str)->Option<(i64,usize)> {
+        let m=self.civic_chapter(id)?.mandate.as_ref()?;
+        Some((m.minute,m.history))
+    }
+
     fn sign_civic_mandate(&mut self, id: &str, officer: &str, grant: bool) -> io::Result<()> {
         let key = network_key(id).ok_or_else(|| invalid("invalid organization"))?;
         let r = self.civic_registration(key).ok_or_else(|| invalid("invalid network"))?;
@@ -373,6 +378,7 @@ impl InitialWorld {
             minute: self.clock.snapshot().total_minutes,
             history: self.office_history_count(government).unwrap(),
         });
+        self.withdraw_branch_mail(id);
         self.civic_chapter_mut(id).ok_or_else(|| invalid("unknown bloc"))?.mandate = mandate;
         Ok(())
     }

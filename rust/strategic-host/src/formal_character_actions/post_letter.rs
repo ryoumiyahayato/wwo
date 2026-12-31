@@ -1,6 +1,8 @@
-//! A signed copy of one public vacancy. A letter is neither a referral
+//! A signed vacancy notice or chapter resolution. A notice is neither a referral
 //! nor an offer of employment. The recipient must still travel and apply.
 use super::*;
+#[path="branch.rs"]
+mod branch;
 use crate::formal_ledger::Ledger;
 use wwo_character_core::Language;
 
@@ -12,12 +14,18 @@ const PAPER:i64=1;
 #[derive(Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(in crate::formal_bootstrap) struct Letter {
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    resolution:Option<branch::Resolution>,
     sender:String, reader:String, language:Language, job:String, signed:i64,
     address:String, market:String, center:String, paper:i64, booking:u64,
 }
 
 impl Letter {
     fn batch(&self,id:&str)->String {
+        if let Some(r)=&self.resolution {
+            return format!("branch:{id}:{}:{}:{}:{}:{}:{}:{:?}:{}:{}",self.sender,self.reader,self.signed,
+                r.key(),self.address,self.center,self.language,self.paper,self.booking);
+        }
         format!("notice:{id}:{}:{}:{}:{}:{}:{}:{:?}:{}:{}",self.sender,self.reader,self.signed,
             self.job,self.address,self.center,self.language,self.paper,self.booking)
     }
@@ -83,7 +91,7 @@ impl InitialWorld {
         let center=self.stock_center(unit,origin);
         let paper=self.retail_quote_at(unit,&center,"paper",PAPER).ok()?.amount_centimes;
         if paper<=0 || self.ledger.default_account(&sender)?.available<paper.checked_add(plan.fare_centimes())? {return None;}
-        Some((Letter{sender,reader:reader.into(),job:job.id.clone(),signed:now,address,market,center,paper,language,booking:0},plan))
+        Some((Letter{resolution:None,sender,reader:reader.into(),job:job.id.clone(),signed:now,address,market,center,paper,language,booking:0},plan))
     }
 
     pub(in crate::formal_bootstrap) fn letter_choices(&self,id:&str)->Vec<(String,String)> {
@@ -99,9 +107,9 @@ impl InitialWorld {
 
     pub(in crate::formal_bootstrap) fn sign_letter(&mut self,id:&str,key:&str)->io::Result<()> {
         let bad=||invalid("岗位、收信人、签署权或邮资已变化");
-        let (mut l,plan)=self.notice_quote(id).ok_or_else(bad)?;
+        let (mut l,plan)=if key.starts_with("branch:") {self.sign_branch(id,key)} else {self.notice_quote(id)}.ok_or_else(bad)?;
         let fare=plan.fare_centimes();
-        if key!=format!("letter:{}:{fare}:{}",l.batch(id),plan.arrival_minute()) {return Err(bad());}
+        if l.resolution.is_none() && key!=format!("letter:{}:{fare}:{}",l.batch(id),plan.arrival_minute()) {return Err(bad());}
         let unit=self.market_unit_at(self.player_current_place().ok_or_else(bad)?).ok_or_else(bad)?.to_owned();
         let quote=self.retail_quote_at(&unit,&l.center,"paper",PAPER)?;
         if quote.amount_centimes!=l.paper {return Err(bad());}
@@ -128,7 +136,7 @@ impl InitialWorld {
 
     pub(in crate::formal_bootstrap) fn deliver_letters(&mut self,now:i64) {
         for (id,l) in &self.character_actions.letters {
-            if now-l.signed>=ISSUE_INTERVAL || self.transport.completed(l.booking)!=Some(l.address.as_str())
+            if l.resolution.is_some() || now-l.signed>=ISSUE_INTERVAL || self.transport.completed(l.booking)!=Some(l.address.as_str())
                 || l.tickets(id).iter().any(|k|self.ledger.disputed(k)) {continue;}
             let Some(job)=self.work_opening.entry_job(&l.job) else {continue};
             if self.work.knows_job(&self.work_opening,&l.reader,job,now/MINUTES_PER_DAY)
@@ -138,10 +146,21 @@ impl InitialWorld {
         }
     }
 
-    pub(super) fn letter_adoption(&self,owner:&str,out:&mut crate::formal_bootstrap::tech::Adoption<'_>) {
+    pub(in crate::formal_bootstrap) fn letter_adoption(&self,owner:&str,out:&mut crate::formal_bootstrap::tech::Adoption<'_>) {
         let Some(l)=self.character_actions.letters.get(owner) else {return};
         if l.tickets(owner).iter().any(|k|self.ledger.disputed(k)) {return;}
         let site=self.place_name(&l.address);
+        if let Some(r)=&l.resolution {
+            if !out.has(branch::BRANCH) {return;}
+            let day=l.signed/MINUTES_PER_DAY;
+            let status=self.branch_status(owner,l,r);
+            if !self.valid_branch_mail(owner,l,r) {return;}
+            if self.transport.completed(l.booking)==Some(l.address.as_str()) {
+                out.used(branch::BRANCH,day,site,1,"封已送达的本届决议函");
+            } else {out.signed(branch::BRANCH,day,site,status);}
+            return;
+        }
+        if !out.has(POST) {return;}
         let day=l.signed/MINUTES_PER_DAY;
         if self.transport.completed(l.booking)==Some(l.address.as_str()) {
             out.used(POST,day,site,1,"封岗位函签发，已到站");
@@ -152,6 +171,11 @@ impl InitialWorld {
 
     pub(in crate::formal_bootstrap) fn letter_lines(&self,id:&str)->Vec<String> {
         let Some(l)=self.character_actions.letters.get(id) else {return vec![]};
+        if let Some(r)=&l.resolution {
+            return if self.player==l.sender || self.player==l.reader && self.transport.completed(l.booking)==Some(l.address.as_str()) {
+                vec![self.branch_status(id,l,r)]
+            } else {vec![]};
+        }
         let Some(job)=self.work_opening.entry_job(&l.job) else {return vec![]};
         let now=self.clock.snapshot().total_minutes;
         let arrived=self.transport.completed(l.booking)==Some(l.address.as_str());
@@ -192,7 +216,10 @@ impl InitialWorld {
         let now=self.clock.snapshot().total_minutes;
         let mut writing=Vec::new();
         for (id,l) in &self.character_actions.letters {
-            let job=self.work_opening.entry_job(&l.job).ok_or_else(bad)?;
+            let (origin,subject)=if let Some(r)=&l.resolution {
+                if !l.job.is_empty() || !r.valid(l.signed) || !r.original_office(self,l) {return Err(bad());}
+                (r.origin(),branch::BRANCH)
+            } else {(self.work_opening.entry_job(&l.job).ok_or_else(bad)?.place.as_str(),POST)};
             let plan=self.transport.plan(l.booking).ok_or_else(bad)?;
             let account=self.ledger.default_account(&l.sender).ok_or_else(bad)?.account_id;
             let [paper,fare]=l.tickets(id);
@@ -201,12 +228,12 @@ impl InitialWorld {
             if !(0..=now).contains(&l.signed) || l.signed%MINUTES_PER_DAY+WRITE>MINUTES_PER_DAY
                 || l.reader==l.sender || !self.identities.contains_key(&l.reader) || !self.identities.contains_key(&l.sender)
                 || self.civic_retirement(id).is_some_and(|v|v.day<day)
-                || !self.held_before_retirement(id,POST,day-1)
+                || !self.held_before_retirement(id,subject,day-1)
                 || self.character_action_records().any(|a|a.actor==l.sender && a.start_minute<start
                     && a.completed_minute.unwrap_or(a.end_minute)>l.signed)
                 || plan.load_units()!=1 || plan.departure_minute()!=start || plan.arrival_minute()<=start
                 || plan.arrival_minute()-l.signed>=ISSUE_INTERVAL || plan.fare_centimes()<=0
-                || self.transport.network().routing_node(&job.place)!=Some(plan.route().from.as_str())
+                || self.transport.network().routing_node(origin)!=Some(plan.route().from.as_str())
                 || plan.route().to!=l.address || plan.route().legs.last().is_none_or(|leg|leg.mode!=TransportMode::Road)
                 || plan.route().legs.iter().any(|leg|leg.prototype_only || !matches!(leg.mode,TransportMode::Rail|TransportMode::Road))
                 || l.paper<=0 || !self.ledger.has_payment_batch(&l.batch(id))
