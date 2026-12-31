@@ -4,7 +4,7 @@ use super::*;
 use crate::formal_bootstrap::organization_registration::OrganizationRole;
 
 impl InitialWorld {
-    pub(super) fn pension_worker(&self,id:&OrgId,who:&str)->bool{
+    pub(in crate::formal_bootstrap::council) fn pension_worker(&self,id:&OrgId,who:&str)->bool{
         self.personal_signature_available(who) && self.eligible_for_civil_work(who)
             && self.regime_office_for(who).is_none() && !self.org_registry.office_held_by(id,who)
             && self.effective_organization_role(id.as_str(),who)==Some(OrganizationRole::Member)
