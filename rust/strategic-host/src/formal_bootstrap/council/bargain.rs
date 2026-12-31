@@ -376,3 +376,55 @@ impl InitialWorld {
         }
     }
 }
+
+
+// Short-lived opportunities use the ordinary research desk. They never
+// reopen the general agenda outside its scheduled four-week review.
+impl InitialWorld {
+    fn live_labor_topic(&self,id:&OrgId,key:&str,day:i64)->bool{
+        let Some(t)=self.technologies().get(key) else{return false};
+        i64::from(t.available_from)<=self.clock.current_date().year
+            && !self.technology_known_by(id.as_str(),key,day)
+            && self.retained_prerequisites(id.as_str(),t,day)
+    }
+
+    pub(in crate::formal_bootstrap) fn labor_study_windows(&self,day:i64)->BTreeMap<String,BTreeSet<&'static str>>{
+        let mut windows=BTreeMap::<String,BTreeSet<&'static str>>::new();
+        let book=&self.org_registry.councils;
+        for (&n,o) in &book.offers{
+            if o.funded.is_some() && self.live_labor_topic(&o.union,ENFORCEMENT,day)
+                && self.missed_payroll(&o.union,n).is_some(){
+                windows.entry(o.union.as_str().into()).or_default().insert(ENFORCEMENT);
+            }
+        }
+        // Filter the small active attendance index before touching chambers.
+        if self.work.factory_staff.iter().any(|(p,b)|b.end/MINUTES_PER_DAY==day
+            && self.work.factory_history.get(p).is_some_and(|v|v.len()>=2)){
+            for (id,c) in &book.sessions{
+                if c.participation.is_empty() || !self.live_labor_topic(id,WORKS,day){continue;}
+                if c.participation.keys().any(|p|self.work.factory_staff.get(p)
+                    .is_some_and(|b|b.end/MINUTES_PER_DAY==day) && self.shop_case(id,p).is_some()){
+                    windows.entry(id.as_str().into()).or_default().insert(WORKS);
+                }
+            }
+        }
+        windows
+    }
+
+    pub(in crate::formal_bootstrap) fn labor_study_evidence(&self,owner:&str)
+        ->Vec<(&'static str,usize,u32,(&'static str,&'static str))>{
+        let Ok(id)=OrgId::new(owner) else{return Vec::new()};
+        let day=self.clock.current_day();
+        let mut result=Vec::new();
+        if self.live_labor_topic(&id,ENFORCEMENT,day) && self.enforcement_site(owner){
+            result.push((ENFORCEMENT,1,day as u32,("双签合同欠薪","班")));
+        }
+        if self.live_labor_topic(&id,WORKS,day){
+            if let Some(b)=self.org_registry.councils.sessions.get(&id)
+                .and_then(|c|c.participation.keys().find_map(|p|self.shop_case(&id,p))){
+                if let Some(s)=b.shop{result.push((WORKS,1,s.observed_day(),("同岗时薪下降","次")));}
+            }
+        }
+        result
+    }
+}

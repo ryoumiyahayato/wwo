@@ -16,7 +16,7 @@ pub(super) struct Complaint{
 }
 
 impl InitialWorld {
-    fn missed_payroll(&self,id:&OrgId,n:u64)->Option<Complaint>{
+    pub(super) fn missed_payroll(&self,id:&OrgId,n:u64)->Option<Complaint>{
         let o=self.org_registry.councils.offers.get(&n)?;
         let (at,_,people)=o.funded.as_ref()?;
         let m=self.motion(id,n).ok()?;

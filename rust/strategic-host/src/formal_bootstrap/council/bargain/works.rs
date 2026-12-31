@@ -20,6 +20,7 @@ pub(super) struct ShopFloor {
 }
 
 impl ShopFloor {
+    pub(super) fn observed_day(&self)->u32{(self.recent/MINUTES_PER_DAY) as u32}
     pub(super) fn floor(&self,hours:i64)->Option<i64>{
         // Round the hourly floor down. Ignore a mere change of residual cents.
         if !(1..=24).contains(&self.prior_hours) || !(1..=24).contains(&hours)
@@ -70,7 +71,7 @@ impl ShopFloor {
 }
 
 impl InitialWorld {
-    fn shop_case(&self,id:&OrgId,person:&str)->Option<Bargain>{
+    pub(super) fn shop_case(&self,id:&OrgId,person:&str)->Option<Bargain>{
         let p=self.participation(id,person);
         let slot=p.joined?;
         if !self.represents_faction(id,slot,person) || !self.organization_has_member(id.as_str(),person){return None;}

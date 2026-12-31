@@ -5,7 +5,8 @@ use crate::formal_ledger::PersonalReceipt;
 use serde::{Deserialize, Serialize};
 use std::{collections::BTreeMap, io};
 
-const SUBJECTS: [&str; 2] = ["professional_civil_service", "budget_audit"];
+const MEMBERS:&str="member_audits";
+const SUBJECTS: [&str; 3] = ["professional_civil_service", "budget_audit", MEMBERS];
 // Discovery plus five four-week intervals covers both 120 and 130 study days.
 const COUNT: usize = 6;
 
@@ -17,6 +18,19 @@ struct Entry {
     issued: i128,
     order: String,
     dues: String,
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    review:Option<Review>,
+}
+
+#[derive(Serialize,Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Review{
+    publisher:String,
+    tickets:[String;2],
+    coordinator:String,
+    cash:i64,
+    reserved:i64,
+    available:i64,
 }
 
 #[derive(Default, Serialize, Deserialize)]
@@ -33,7 +47,8 @@ impl Records {
 
     pub(super) fn receipts(&self) -> impl Iterator<Item=String> + '_ {
         // Procurement keeps its own corrected historical invoice after finality.
-        self.0.values().flat_map(|r| r.values().flatten().map(|e| e.dues.clone()))
+        self.0.values().flat_map(|r| r.values().flatten().flat_map(|e|std::iter::once(e.dues.clone())
+            .chain(e.review.iter().flat_map(|a|a.tickets.iter().cloned()))))
     }
 
     pub(super) fn observations(&self, owner:&str) -> Vec<(&str, usize, u32)> {
@@ -53,6 +68,25 @@ fn recent(day:i64, minute:i64) -> bool {
 }
 
 impl InitialWorld {
+    pub(in crate::formal_bootstrap) fn civic_record_mastered(&self,owner:&str,id:&str,day:i64)->bool{
+        self.technology_v2.records.mastered(owner,id,day)
+    }
+
+    // A coordinator reconciles the posted issue, dues and local journal
+    // against the fund. No pre-existing member access to private entries.
+    fn close_member_review(&self,owner:&str,day:i64)->Option<Review>{
+        let coordinator=self.active_coordinator(owner)?;
+        self.require_coordinator(owner,coordinator).ok()?;
+        let (publisher,tickets)=self.local_conference_partner(owner)?;
+        if publisher==owner || tickets.iter().any(|t|self.ledger.disputed(t))
+            || !self.conference_receipts(owner,publisher,&tickets,day)
+            || self.disputed_civic_budget(owner)>0 {return None;}
+        let fund=self.organization_fund(owner)?;
+        if fund.reserved<0 || fund.available<0 || fund.available.checked_add(fund.reserved)!=Some(fund.cash){return None;}
+        Some(Review{coordinator:coordinator.into(),publisher:publisher.into(),tickets,cash:fund.cash,
+            reserved:fund.reserved,available:fund.available})
+    }
+
     pub(in crate::formal_bootstrap) fn audit_research_site(&self, owner:&str) -> bool {
         if self.organization(owner).is_none_or(|o| !o.kind.accepts_members())
             || !self.recent_civic_dues(owner)
@@ -71,6 +105,7 @@ impl InitialWorld {
         self.technology_v2.records.0.get(owner).and_then(|r|r.get(id)).is_some_and(|v|
             v.len()+1==COUNT && (0..=REVIEW_DAYS).contains(&(day-v[COUNT-2].day))
                 && v.iter().all(|e|!self.ledger.disputed(&e.dues)
+                    && e.review.as_ref().is_none_or(|a|a.tickets.iter().all(|t|!self.ledger.disputed(t)))
                     && self.printed_invoice(owner,&e.purpose,&e.order).is_some_and(|(_,p)|!self.ledger.disputed(&p))))
     }
 
@@ -111,8 +146,15 @@ impl InitialWorld {
                 .map(|e|e.order.clone());
         }
         let (Some(dues),Some(order))=(fee,invoice) else {return};
+        let review=if subject==MEMBERS{
+            let Some(a)=self.close_member_review(owner,day) else{return};
+            if past.and_then(|r|r.get(MEMBERS)).is_some_and(|v|v.iter().any(|e|
+                self.ledger.disputed(&e.dues) || e.review.as_ref().is_none_or(|r|r.tickets.iter().any(|t|self.ledger.disputed(t)))
+                || self.printed_invoice(owner,&e.purpose,&e.order).is_none_or(|(_,p)|self.ledger.disputed(&p)))){return;}
+            Some(a)
+        }else{None};
         self.technology_v2.records.0.entry(owner.into()).or_default().entry(subject.into()).or_default()
-            .push(Entry {day,purpose:key.into(),issued,order,dues});
+            .push(Entry {day,purpose:key.into(),issued,order,dues,review});
     }
 
     pub(in crate::formal_bootstrap) fn validate_civic_practice(&self) -> io::Result<()> {
@@ -130,6 +172,12 @@ impl InitialWorld {
                 let paid=self.research_committed_from(owner,subject);
                 if v.is_empty() || v.len()>COUNT || v.len()==COUNT && paid.is_some() {return Err(bad());}
                 for e in v {
+                    if (subject==MEMBERS)!=e.review.is_some() {return Err(bad());}
+                    if let Some(a)=&e.review{
+                        if !a.coordinator.starts_with("person:") || a.publisher==*owner
+                            || a.reserved<0 || a.available<0 || a.available.checked_add(a.reserved)!=Some(a.cash)
+                            || !self.conference_receipts(owner,&a.publisher,&a.tickets,e.day){return Err(bad());}
+                    }
                     let (minute,_)=self.printed_invoice(owner,&e.purpose,&e.order).ok_or_else(bad)?;
                     let issued=totals.entry(e.purpose.as_str()).or_insert(0);
                     if e.day<=0 || e.day>last || (minute/MINUTES_PER_DAY!=e.day

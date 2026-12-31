@@ -123,6 +123,17 @@ impl InitialWorld {
         let arrears=self.wages.unpaid_by_account().into_iter().map(|(id,v)|(id.to_owned(),v)).collect();
         let busy=self.private_credit().unavailable_industrial_operators(day);
         let crisis=self.dynamic_crises.industry_effects(day);
+        // Only the case itself may use a short review window. A failed
+        // budget or consent check never falls through to a different study.
+        for (id,topics) in self.labor_study_windows(day){
+            if due.contains(&id) || !self.vacant_unpaused_research(&id)
+                || self.patent_request(&id).is_some() || !self.research_slot_available(&id,false){continue;}
+            let Some((_,_,cap))=self.autonomous_civic_research_funds(&id) else{continue};
+            let choice=self.ranked_research(&id,None).filter(|(key,t,_)|topics.contains(*key)
+                && i64::from(t.research_days)<=cap && !self.defer_automatic_study(&id,key))
+                .min_by_key(|(key,t,rank)|(*rank,t.research_days,*key)).map(|(key,_,_)|key.to_owned());
+            if let Some(key)=choice{self.start_research(&id,&key)?;}
+        }
         let mut schools=BTreeMap::new();
         for id in due {
             self.review_patent_listing(&id);

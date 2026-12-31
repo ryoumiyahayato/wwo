@@ -498,7 +498,7 @@ impl InitialWorld {
     pub(super) fn held_before_retirement(&self, owner:&str, id:&str, day:i64) -> bool {
         if !self.civic_retired(owner) {return self.technology_known_by(owner,id,day);}
         self.civic_retirement(owner).is_some_and(|r|day<=r.day)
-            && (self.reading_mastered(owner,id,day)
+            && (self.reading_mastered(owner,id,day) || self.civic_record_mastered(owner,id,day)
                 || self.technology.research.get(owner).and_then(|s|s.completed.get(id)).is_some_and(|&end|end<=day))
     }
 

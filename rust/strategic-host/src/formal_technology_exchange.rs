@@ -119,6 +119,7 @@ impl InitialWorld {
         -> Vec<(&str, usize, u32, (&'static str,&'static str))> {
         let book=&self.technology_v2;
         let mut evidence=Vec::new();
+        evidence.extend(self.labor_study_evidence(owner));
         evidence.extend(self.print_evidence(owner));
         evidence.extend(self.field_study_evidence(owner));
         evidence.extend(self.spare_evidence(owner));
