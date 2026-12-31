@@ -152,7 +152,8 @@ impl InitialWorld {
             }
             let Some(&subject) = topics.iter().filter(|&&id| {
                 let samples = existing.and_then(|rows| rows.get(id)).map_or(&[][..], Vec::as_slice);
-                due(samples, day, self.technologies()[id].research_days, staff, contacts.supports(&owner, id))
+                !(id=="metric_standards" && self.technology_v2.comparisons.observations(&owner).is_some())
+                    && due(samples, day, self.technologies()[id].research_days, staff, contacts.supports(&owner, id))
                     && !self.technology_known_by(&owner, id, i64::from(day))
                     && self.research_committed_from(&owner, id).is_none()
                     && self.practice_prerequisites(&owner, id, day)

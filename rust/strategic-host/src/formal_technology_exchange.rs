@@ -118,6 +118,7 @@ impl InitialWorld {
         let Some(plant) = self.operating_workshop(owner) else { 
             let mut evidence = book.records.observations(owner);
             evidence.extend(book.municipal.observations(owner));
+            evidence.extend(book.comparisons.observations(owner));
             return evidence;
         };
         let workshop = book.workshops.get(owner).map(|w| (w.trade.tech(), w.shift_seals.as_slice()));
@@ -154,6 +155,7 @@ impl InitialWorld {
         self.pending_industrial_acceptance(owner,id,day)
             || self.pending_municipal_acceptance(owner,id,day)
             || self.pending_civic_acceptance(owner,id,day)
+            || self.pending_merchant_acceptance(owner,id,day)
     }
 
     pub(in crate::formal_bootstrap) fn workshop_acceptances(&self, owner:&str, id:&str) -> (usize,Option<usize>) {

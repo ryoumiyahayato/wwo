@@ -1,6 +1,9 @@
 //! Personally owned and company-owned merchandise stays in one lot from market purchase through delivery and sale.
 #[path = "formal_trade_arbitrage.rs"]
 mod trade_arbitrage;
+#[path = "formal_freight/measurement.rs"]
+mod measurement;
+pub(in crate::formal_bootstrap) use measurement::Comparisons;
 #[path = "formal_freight/equipment.rs"]
 mod equipment;
 #[path = "formal_freight/retrofit.rs"]
@@ -362,6 +365,7 @@ impl InitialWorld {
             lot.dispatches.iter().map(|leg| format!("transport:{}",leg.reservation_id))));
         let ledger = &self.ledger;
         let pending_ocean_bills = self.pending_ocean_bills();
+        let comparison_lots=self.technology_v2.comparisons.pins();
         let retired = &mut self.freight.settled;
         self.freight.lots.retain(|id, lot| {
             let mut ids = vec![format!("purchase:{}", lot.purchase_reference()), format!("arbitrage-funding:{id}")];
@@ -392,7 +396,7 @@ impl InitialWorld {
                 let sale = format!("sale:{}", lot.sale_reference(destination, self.transport.network()));
                 ids.push(sale.clone());
                 if !lot.fills().is_empty() { ids.push(format!("arbitrage-funding:freight-lot:{id}:{destination}")); }
-                if ledger.payment_minute(&sale).is_some_and(|m| m < now - WINDOW)
+                if !comparison_lots.contains(id) && ledger.payment_minute(&sale).is_some_and(|m| m < now - WINDOW)
                     && !pending_ocean_bills.contains(id)
                     && !ids.iter().any(|id| ledger.disputed(id)) {
                     *retired += 1;
@@ -1131,6 +1135,7 @@ impl InitialWorld {
         };
         self.collect_sea_sale(id, &reference, cumulative, (value - extra).max(0))?;
         self.observe_settled_trade(id, &reference);
+        self.observe_merchant_measurement(id);
         Ok(net)
     }
 
@@ -1522,6 +1527,7 @@ impl InitialWorld {
         if self.ledger.freight_transaction_counts() != (self.freight.lots.len(), sales, carrier_payments) {
             return Err(invalid("账载购销或承运人结算笔数与货批不符。"));
         }
+        self.validate_merchant_comparisons()?;
         // Old slots did not copy a forwarded lot's purchase origin into Plan.
         // Bind it only after the lot, dispatch chain and payments have validated;
         // reject conflicting explicit origins instead of laundering a saved plan.

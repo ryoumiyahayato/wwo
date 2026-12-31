@@ -65,6 +65,8 @@ pub(super) struct HostTechnology {
     records: member_audits::Records,
     #[serde(default, skip_serializing_if = "municipal::Reviews::empty")]
     municipal: municipal::Reviews,
+    #[serde(default,skip_serializing_if="super::freight::Comparisons::empty")]
+    pub(super) comparisons:super::freight::Comparisons,
     // Exact already-paid conversion contracts, not additional organization
     // knowledge. Only admitted when importing a genuine pre-witness slot.
     #[serde(default,skip_serializing_if="Option::is_none")]
@@ -120,7 +122,7 @@ impl HostTechnology {
         for (i, stable) in countries(sources) {
             state.bind_country(i, stable).map_err(core_error)?;
         }
-        Ok(Self { last_closed_day: None, last_workshop_shift_day: None, state, standards: Default::default(), workshops: BTreeMap::new(), practice: Default::default(), records: Default::default(), municipal: Default::default(), license_offers: BTreeSet::new(), rail_evidence: BTreeMap::new(),
+        Ok(Self { last_closed_day: None, last_workshop_shift_day: None, state, standards: Default::default(), workshops: BTreeMap::new(), practice: Default::default(), records: Default::default(), municipal: Default::default(), comparisons: Default::default(), license_offers: BTreeSet::new(), rail_evidence: BTreeMap::new(),
             furnace_remainder_kg: BTreeMap::new(), legacy_pm_cutoff:None,legacy_paid_pm:BTreeMap::new() })
     }
 
@@ -250,9 +252,14 @@ impl InitialWorld {
         Ok(())
     }
 
+    pub(super) fn industrial_observations_started(&self,owner:&str,id:&str)->bool {
+        self.technology_v2.practice.observations(owner).any(|(key,v)|key==id && !v.is_empty())
+    }
+
     pub(super) fn dated_holder_learning(&self, org:&str, tech:&str, day:i64) -> bool {
         if day<0 {return false;}
-        if self.technology_v2.records.mastered(org,tech,day)
+        if self.technology_v2.comparisons.mastered(org,tech,day)
+            || self.technology_v2.records.mastered(org,tech,day)
             || self.technology_v2.municipal.mastered(org,tech,day)
             || self.technology_v2.practice.mastered(org,tech,day) || self.exchange_verified_on(org,tech,day) {return true;}
         let Some(holder)=self.organization(org) else {return false;};
