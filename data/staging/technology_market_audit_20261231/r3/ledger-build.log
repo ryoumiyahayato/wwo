@@ -1,0 +1,13 @@
+warning: failed to save last-use data
+This may prevent cargo from accurately tracking what is being used in its global cache. This information is used for automatically removing unused data in the cache.
+
+database or disk is full
+
+Caused by:
+  Error code 13: database or disk is full
+   Compiling serde_core v1.0.229
+   Compiling serde_json v1.0.154
+   Compiling base64 v0.22.1
+   Compiling r1-read-own-economic-snapshot v0.1.0 (/tmp/r3-delivery/ledger_reader)
+    Finished `dev` profile [unoptimized] target(s) in 7.01s
+     Running `/tmp/r3-target/debug/r1-read-own-economic-snapshot /tmp/r1-restored/r1-industrial-world.wwob`

@@ -1,0 +1,1992 @@
+{
+  "all_posting_count": 20115,
+  "observed_accounts": {
+    "account:basf": "firm:basf",
+    "account:bayer": "firm:bayer",
+    "account:branobel": "firm:branobel",
+    "account:standard_oil_nj": "firm:standard_oil_nj",
+    "account:tata_empress_mills": "firm:tata_empress_mills"
+  },
+  "selected_postings": [
+    {
+      "amount_centimes": 173880,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:cohort:producers:market:center:place:bombay:3",
+      "id": "opening-plant-working:account:tata_empress_mills",
+      "kind": "equity_issue",
+      "minute": 0,
+      "reference": "market:center:place:bombay",
+      "to": "account:tata_empress_mills"
+    },
+    {
+      "amount_centimes": 5128,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:cohort:producers:market:center:place:cologne:3",
+      "id": "opening-plant-working:account:bayer",
+      "kind": "equity_issue",
+      "minute": 0,
+      "reference": "market:center:place:cologne",
+      "to": "account:bayer"
+    },
+    {
+      "amount_centimes": 50085,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:cohort:producers:market:center:place:munich:3",
+      "id": "opening-plant-working:account:basf",
+      "kind": "equity_issue",
+      "minute": 0,
+      "reference": "market:center:place:munich",
+      "to": "account:basf"
+    },
+    {
+      "amount_centimes": 34119,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:cohort:producers:market:center:place:new_york:3",
+      "id": "opening-plant-working:account:standard_oil_nj",
+      "kind": "equity_issue",
+      "minute": 0,
+      "reference": "market:center:place:new_york",
+      "to": "account:standard_oil_nj"
+    },
+    {
+      "amount_centimes": 108840,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:cohort:producers:market:legacy_aggregate:russian_empire:3",
+      "id": "opening-plant-working:account:branobel",
+      "kind": "equity_issue",
+      "minute": 0,
+      "reference": "market:legacy_aggregate:russian_empire",
+      "to": "account:branobel"
+    },
+    {
+      "amount_centimes": 129315,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:market_receipts:market:legacy_aggregate:german_empire",
+      "id": "opening-circulation-capital:german_empire:account:basf",
+      "kind": "opening_cash",
+      "minute": 0,
+      "reference": "german_empire",
+      "to": "account:basf"
+    },
+    {
+      "amount_centimes": 174272,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:market_receipts:market:legacy_aggregate:german_empire",
+      "id": "opening-circulation-capital:german_empire:account:bayer",
+      "kind": "opening_cash",
+      "minute": 0,
+      "reference": "german_empire",
+      "to": "account:bayer"
+    },
+    {
+      "amount_centimes": 183441,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:market_receipts:market:legacy_aggregate:united_states_1900",
+      "id": "opening-circulation-capital:united_states_1900:account:standard_oil_nj",
+      "kind": "opening_cash",
+      "minute": 0,
+      "reference": "united_states_1900",
+      "to": "account:standard_oil_nj"
+    },
+    {
+      "amount_centimes": 3071,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:market_receipts:market:legacy_aggregate:cshapes_gw_750",
+      "id": "plant:account:tata_empress_mills:1440",
+      "kind": "goods",
+      "minute": 1440,
+      "reference": "site:tata_empress_mills",
+      "to": "account:tata_empress_mills"
+    },
+    {
+      "amount_centimes": 2192,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:market_receipts:market:legacy_aggregate:german_empire",
+      "id": "plant:account:bayer:1440",
+      "kind": "goods",
+      "minute": 1440,
+      "reference": "site:bayer",
+      "to": "account:bayer"
+    },
+    {
+      "amount_centimes": 2192,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:market_receipts:market:legacy_aggregate:german_empire",
+      "id": "plant:account:basf:1440",
+      "kind": "goods",
+      "minute": 1440,
+      "reference": "site:basf",
+      "to": "account:basf"
+    },
+    {
+      "amount_centimes": 3276,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:market_receipts:market:legacy_aggregate:united_states_1900",
+      "id": "plant:account:standard_oil_nj:1440",
+      "kind": "goods",
+      "minute": 1440,
+      "reference": "site:standard_oil_nj",
+      "to": "account:standard_oil_nj"
+    },
+    {
+      "amount_centimes": 1825,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:market_receipts:market:legacy_aggregate:russian_empire",
+      "id": "plant:account:branobel:1440",
+      "kind": "goods",
+      "minute": 1440,
+      "reference": "site:branobel",
+      "to": "account:branobel"
+    },
+    {
+      "amount_centimes": 13,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:basf",
+      "id": "facility-service:firm:basf:1:steel",
+      "kind": "goods",
+      "minute": 1440,
+      "reference": "steel",
+      "to": "account:market_receipts:market:legacy_aggregate:german_empire"
+    },
+    {
+      "amount_centimes": 8,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:basf",
+      "id": "facility-service:firm:basf:1:machinery",
+      "kind": "goods",
+      "minute": 1440,
+      "reference": "machinery",
+      "to": "account:market_receipts:market:legacy_aggregate:german_empire"
+    },
+    {
+      "amount_centimes": 13,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "facility-service:firm:bayer:1:steel",
+      "kind": "goods",
+      "minute": 1440,
+      "reference": "steel",
+      "to": "account:market_receipts:market:legacy_aggregate:german_empire"
+    },
+    {
+      "amount_centimes": 8,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "facility-service:firm:bayer:1:machinery",
+      "kind": "goods",
+      "minute": 1440,
+      "reference": "machinery",
+      "to": "account:market_receipts:market:legacy_aggregate:german_empire"
+    },
+    {
+      "amount_centimes": 13,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:branobel",
+      "id": "facility-service:firm:branobel:1:steel",
+      "kind": "goods",
+      "minute": 1440,
+      "reference": "steel",
+      "to": "account:market_receipts:market:legacy_aggregate:russian_empire"
+    },
+    {
+      "amount_centimes": 8,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:branobel",
+      "id": "facility-service:firm:branobel:1:machinery",
+      "kind": "goods",
+      "minute": 1440,
+      "reference": "machinery",
+      "to": "account:market_receipts:market:legacy_aggregate:russian_empire"
+    },
+    {
+      "amount_centimes": 26,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:standard_oil_nj",
+      "id": "facility-service:firm:standard_oil_nj:1:steel",
+      "kind": "goods",
+      "minute": 1440,
+      "reference": "steel",
+      "to": "account:market_receipts:market:legacy_aggregate:united_states_1900"
+    },
+    {
+      "amount_centimes": 18,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:standard_oil_nj",
+      "id": "facility-service:firm:standard_oil_nj:1:machinery",
+      "kind": "goods",
+      "minute": 1440,
+      "reference": "machinery",
+      "to": "account:market_receipts:market:legacy_aggregate:united_states_1900"
+    },
+    {
+      "amount_centimes": 14,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:tata_empress_mills",
+      "id": "facility-service:firm:tata_empress_mills:1:steel",
+      "kind": "goods",
+      "minute": 1440,
+      "reference": "steel",
+      "to": "account:market_receipts:market:legacy_aggregate:cshapes_gw_750"
+    },
+    {
+      "amount_centimes": 8,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:tata_empress_mills",
+      "id": "facility-service:firm:tata_empress_mills:1:machinery",
+      "kind": "goods",
+      "minute": 1440,
+      "reference": "machinery",
+      "to": "account:market_receipts:market:legacy_aggregate:cshapes_gw_750"
+    },
+    {
+      "amount_centimes": 3407,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:basf",
+      "id": "purchase:freight-lot:1:hub:swiss_confederation:zurich:machinery:999:3410",
+      "kind": "purchase",
+      "minute": 1440,
+      "reference": "freight-lot:1:hub:swiss_confederation:zurich:machinery:999:3410",
+      "to": "account:market_receipts:market:legacy_aggregate:swiss_confederation"
+    },
+    {
+      "amount_centimes": 104,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:basf",
+      "id": "transport:fare:1",
+      "kind": "transport_fare",
+      "minute": 1440,
+      "reference": "transport:1",
+      "to": "account:transport_receipts"
+    },
+    {
+      "amount_centimes": 170,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:basf",
+      "id": "equipment-duty:1:0",
+      "kind": "import_duty",
+      "minute": 1440,
+      "reference": "freight-lot:1:hub:swiss_confederation:zurich:machinery:999:3410",
+      "to": "account:treasury:organization:gov_german_empire"
+    },
+    {
+      "amount_centimes": 3492,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:basf",
+      "id": "purchase:freight-lot:2:place:tokyo:machinery:1024:3410",
+      "kind": "purchase",
+      "minute": 1440,
+      "reference": "freight-lot:2:place:tokyo:machinery:1024:3410",
+      "to": "account:market_receipts:market:legacy_aggregate:empire_of_japan"
+    },
+    {
+      "amount_centimes": 412,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:basf",
+      "id": "transport:fare:2",
+      "kind": "transport_fare",
+      "minute": 1440,
+      "reference": "transport:2",
+      "to": "account:transport_receipts"
+    },
+    {
+      "amount_centimes": 174,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:basf",
+      "id": "equipment-duty:2:0",
+      "kind": "import_duty",
+      "minute": 1440,
+      "reference": "freight-lot:2:place:tokyo:machinery:1024:3410",
+      "to": "account:treasury:organization:gov_german_empire"
+    },
+    {
+      "amount_centimes": 3414,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:basf",
+      "id": "purchase:freight-lot:3:hub:empire_of_japan:kobe:machinery:1001:3410",
+      "kind": "purchase",
+      "minute": 1440,
+      "reference": "freight-lot:3:hub:empire_of_japan:kobe:machinery:1001:3410",
+      "to": "account:market_receipts:market:legacy_aggregate:empire_of_japan"
+    },
+    {
+      "amount_centimes": 480,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:basf",
+      "id": "transport:fare:3",
+      "kind": "transport_fare",
+      "minute": 1440,
+      "reference": "transport:3",
+      "to": "account:transport_receipts"
+    },
+    {
+      "amount_centimes": 170,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:basf",
+      "id": "equipment-duty:3:0",
+      "kind": "import_duty",
+      "minute": 1440,
+      "reference": "freight-lot:3:hub:empire_of_japan:kobe:machinery:1001:3410",
+      "to": "account:treasury:organization:gov_german_empire"
+    },
+    {
+      "amount_centimes": 4869,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:basf",
+      "id": "purchase:freight-lot:4:area:qing_empire:machinery:1428:3409",
+      "kind": "purchase",
+      "minute": 1440,
+      "reference": "freight-lot:4:area:qing_empire:machinery:1428:3409",
+      "to": "account:market_receipts:market:legacy_aggregate:qing_empire"
+    },
+    {
+      "amount_centimes": 725,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:basf",
+      "id": "transport:fare:4",
+      "kind": "transport_fare",
+      "minute": 1440,
+      "reference": "transport:4",
+      "to": "account:transport_receipts"
+    },
+    {
+      "amount_centimes": 191,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:basf",
+      "id": "equipment-duty:4:0",
+      "kind": "import_duty",
+      "minute": 1440,
+      "reference": "freight-lot:4:area:qing_empire:machinery:1428:3409",
+      "to": "account:treasury:organization:gov_german_empire"
+    },
+    {
+      "amount_centimes": 934,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:basf",
+      "id": "purchase:freight-lot:5:area:united_states_1900:machinery:263:3550",
+      "kind": "purchase",
+      "minute": 1440,
+      "reference": "freight-lot:5:area:united_states_1900:machinery:263:3550",
+      "to": "account:market_receipts:market:legacy_aggregate:united_states_1900"
+    },
+    {
+      "amount_centimes": 158,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:basf",
+      "id": "transport:fare:5",
+      "kind": "transport_fare",
+      "minute": 1440,
+      "reference": "transport:5",
+      "to": "account:transport_receipts"
+    },
+    {
+      "amount_centimes": 38,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:basf",
+      "id": "equipment-duty:5:0",
+      "kind": "import_duty",
+      "minute": 1440,
+      "reference": "freight-lot:5:area:united_states_1900:machinery:263:3550",
+      "to": "account:treasury:organization:gov_german_empire"
+    },
+    {
+      "amount_centimes": 114,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:basf",
+      "id": "purchase:freight-lot:6:hub:austria_hungary:budapest:machinery:32:3550",
+      "kind": "purchase",
+      "minute": 1440,
+      "reference": "freight-lot:6:hub:austria_hungary:budapest:machinery:32:3550",
+      "to": "account:market_receipts:market:legacy_aggregate:austria_hungary"
+    },
+    {
+      "amount_centimes": 23,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:basf",
+      "id": "transport:fare:6",
+      "kind": "transport_fare",
+      "minute": 1440,
+      "reference": "transport:6",
+      "to": "account:transport_receipts"
+    },
+    {
+      "amount_centimes": 5,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:basf",
+      "id": "equipment-duty:6:0",
+      "kind": "import_duty",
+      "minute": 1440,
+      "reference": "freight-lot:6:hub:austria_hungary:budapest:machinery:32:3550",
+      "to": "account:treasury:organization:gov_german_empire"
+    },
+    {
+      "amount_centimes": 153,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:basf",
+      "id": "purchase:freight-lot:7:hub:german_empire:hamburg:machinery:43:3550",
+      "kind": "purchase",
+      "minute": 1440,
+      "reference": "freight-lot:7:hub:german_empire:hamburg:machinery:43:3550",
+      "to": "account:market_receipts:market:legacy_aggregate:german_empire"
+    },
+    {
+      "amount_centimes": 53,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:basf",
+      "id": "transport:fare:7",
+      "kind": "transport_fare",
+      "minute": 1440,
+      "reference": "transport:7",
+      "to": "account:transport_receipts"
+    },
+    {
+      "amount_centimes": 497,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:basf",
+      "id": "purchase:freight-lot:8:area:cshapes_gw_750:machinery:140:3550",
+      "kind": "purchase",
+      "minute": 1440,
+      "reference": "freight-lot:8:area:cshapes_gw_750:machinery:140:3550",
+      "to": "account:market_receipts:market:legacy_aggregate:cshapes_gw_750"
+    },
+    {
+      "amount_centimes": 155,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:basf",
+      "id": "transport:fare:8",
+      "kind": "transport_fare",
+      "minute": 1440,
+      "reference": "transport:8",
+      "to": "account:transport_receipts"
+    },
+    {
+      "amount_centimes": 23,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:basf",
+      "id": "equipment-duty:8:0",
+      "kind": "import_duty",
+      "minute": 1440,
+      "reference": "freight-lot:8:area:cshapes_gw_750:machinery:140:3550",
+      "to": "account:treasury:organization:gov_german_empire"
+    },
+    {
+      "amount_centimes": 96,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:basf",
+      "id": "purchase:freight-lot:9:hub:kingdom_of_italy:milan:machinery:27:3550",
+      "kind": "purchase",
+      "minute": 1440,
+      "reference": "freight-lot:9:hub:kingdom_of_italy:milan:machinery:27:3550",
+      "to": "account:market_receipts:market:legacy_aggregate:kingdom_of_italy"
+    },
+    {
+      "amount_centimes": 37,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:basf",
+      "id": "transport:fare:9",
+      "kind": "transport_fare",
+      "minute": 1440,
+      "reference": "transport:9",
+      "to": "account:transport_receipts"
+    },
+    {
+      "amount_centimes": 4,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:basf",
+      "id": "equipment-duty:9:0",
+      "kind": "import_duty",
+      "minute": 1440,
+      "reference": "freight-lot:9:hub:kingdom_of_italy:milan:machinery:27:3550",
+      "to": "account:treasury:organization:gov_german_empire"
+    },
+    {
+      "amount_centimes": 153,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:basf",
+      "id": "purchase:freight-lot:10:area:country_fra:machinery:43:3550",
+      "kind": "purchase",
+      "minute": 1440,
+      "reference": "freight-lot:10:area:country_fra:machinery:43:3550",
+      "to": "account:market_receipts:market:legacy_aggregate:country_fra"
+    },
+    {
+      "amount_centimes": 59,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:basf",
+      "id": "transport:fare:10",
+      "kind": "transport_fare",
+      "minute": 1440,
+      "reference": "transport:10",
+      "to": "account:transport_receipts"
+    },
+    {
+      "amount_centimes": 6,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:basf",
+      "id": "equipment-duty:10:0",
+      "kind": "import_duty",
+      "minute": 1440,
+      "reference": "freight-lot:10:area:country_fra:machinery:43:3550",
+      "to": "account:treasury:organization:gov_german_empire"
+    },
+    {
+      "amount_centimes": 133,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:tata_empress_mills",
+      "id": "private-wage:site:tata_empress_mills:2880",
+      "kind": "wage",
+      "minute": 2880,
+      "reference": "site:tata_empress_mills",
+      "to": "account:cohort:producers:market:center:place:bombay:0"
+    },
+    {
+      "amount_centimes": 13,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:tata_empress_mills",
+      "id": "facility-service:firm:tata_empress_mills:2:steel",
+      "kind": "goods",
+      "minute": 2880,
+      "reference": "steel",
+      "to": "account:market_receipts:market:legacy_aggregate:cshapes_gw_750"
+    },
+    {
+      "amount_centimes": 3844,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "purchase:freight-lot:160:place:berlin:machinery:1042:3688",
+      "kind": "purchase",
+      "minute": 2880,
+      "reference": "freight-lot:160:place:berlin:machinery:1042:3688",
+      "to": "account:market_receipts:market:legacy_aggregate:german_empire"
+    },
+    {
+      "amount_centimes": 96,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "transport:fare:1454",
+      "kind": "transport_fare",
+      "minute": 2880,
+      "reference": "transport:1454",
+      "to": "account:transport_receipts"
+    },
+    {
+      "amount_centimes": 2525,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "purchase:freight-lot:161:hub:swiss_confederation:zurich:machinery:712:3545",
+      "kind": "purchase",
+      "minute": 2880,
+      "reference": "freight-lot:161:hub:swiss_confederation:zurich:machinery:712:3545",
+      "to": "account:market_receipts:market:legacy_aggregate:swiss_confederation"
+    },
+    {
+      "amount_centimes": 92,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "transport:fare:1455",
+      "kind": "transport_fare",
+      "minute": 2880,
+      "reference": "transport:1455",
+      "to": "account:transport_receipts"
+    },
+    {
+      "amount_centimes": 126,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "equipment-duty:1455:0",
+      "kind": "import_duty",
+      "minute": 2880,
+      "reference": "freight-lot:161:hub:swiss_confederation:zurich:machinery:712:3545",
+      "to": "account:treasury:organization:gov_german_empire"
+    },
+    {
+      "amount_centimes": 2408,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "purchase:freight-lot:162:place:tokyo:machinery:706:3410",
+      "kind": "purchase",
+      "minute": 2880,
+      "reference": "freight-lot:162:place:tokyo:machinery:706:3410",
+      "to": "account:market_receipts:market:legacy_aggregate:empire_of_japan"
+    },
+    {
+      "amount_centimes": 333,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "transport:fare:1456",
+      "kind": "transport_fare",
+      "minute": 2880,
+      "reference": "transport:1456",
+      "to": "account:transport_receipts"
+    },
+    {
+      "amount_centimes": 120,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "equipment-duty:1456:0",
+      "kind": "import_duty",
+      "minute": 2880,
+      "reference": "freight-lot:162:place:tokyo:machinery:706:3410",
+      "to": "account:treasury:organization:gov_german_empire"
+    },
+    {
+      "amount_centimes": 2432,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "purchase:freight-lot:163:hub:empire_of_japan:kobe:machinery:713:3410",
+      "kind": "purchase",
+      "minute": 2880,
+      "reference": "freight-lot:163:hub:empire_of_japan:kobe:machinery:713:3410",
+      "to": "account:market_receipts:market:legacy_aggregate:empire_of_japan"
+    },
+    {
+      "amount_centimes": 384,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "transport:fare:1457",
+      "kind": "transport_fare",
+      "minute": 2880,
+      "reference": "transport:1457",
+      "to": "account:transport_receipts"
+    },
+    {
+      "amount_centimes": 121,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "equipment-duty:1457:0",
+      "kind": "import_duty",
+      "minute": 2880,
+      "reference": "freight-lot:163:hub:empire_of_japan:kobe:machinery:713:3410",
+      "to": "account:treasury:organization:gov_german_empire"
+    },
+    {
+      "amount_centimes": 1126,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "purchase:freight-lot:164:area:russian_empire:machinery:305:3689",
+      "kind": "purchase",
+      "minute": 2880,
+      "reference": "freight-lot:164:area:russian_empire:machinery:305:3689",
+      "to": "account:market_receipts:market:legacy_aggregate:russian_empire"
+    },
+    {
+      "amount_centimes": 94,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "transport:fare:1458",
+      "kind": "transport_fare",
+      "minute": 2880,
+      "reference": "transport:1458",
+      "to": "account:transport_receipts"
+    },
+    {
+      "amount_centimes": 49,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "equipment-duty:1458:0",
+      "kind": "import_duty",
+      "minute": 2880,
+      "reference": "freight-lot:164:area:russian_empire:machinery:305:3689",
+      "to": "account:treasury:organization:gov_german_empire"
+    },
+    {
+      "amount_centimes": 340,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "purchase:freight-lot:165:area:german_empire:machinery:92:3691",
+      "kind": "purchase",
+      "minute": 2880,
+      "reference": "freight-lot:165:area:german_empire:machinery:92:3691",
+      "to": "account:market_receipts:market:legacy_aggregate:german_empire"
+    },
+    {
+      "amount_centimes": 29,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "transport:fare:1459",
+      "kind": "transport_fare",
+      "minute": 2880,
+      "reference": "transport:1459",
+      "to": "account:transport_receipts"
+    },
+    {
+      "amount_centimes": 972,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "purchase:freight-lot:166:area:qing_empire:machinery:285:3409",
+      "kind": "purchase",
+      "minute": 2880,
+      "reference": "freight-lot:166:area:qing_empire:machinery:285:3409",
+      "to": "account:market_receipts:market:legacy_aggregate:qing_empire"
+    },
+    {
+      "amount_centimes": 153,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "transport:fare:1460",
+      "kind": "transport_fare",
+      "minute": 2880,
+      "reference": "transport:1460",
+      "to": "account:transport_receipts"
+    },
+    {
+      "amount_centimes": 38,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "equipment-duty:1460:0",
+      "kind": "import_duty",
+      "minute": 2880,
+      "reference": "freight-lot:166:area:qing_empire:machinery:285:3409",
+      "to": "account:treasury:organization:gov_german_empire"
+    },
+    {
+      "amount_centimes": 263,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "purchase:freight-lot:167:area:austria_hungary:machinery:71:3691",
+      "kind": "purchase",
+      "minute": 2880,
+      "reference": "freight-lot:167:area:austria_hungary:machinery:71:3691",
+      "to": "account:market_receipts:market:legacy_aggregate:austria_hungary"
+    },
+    {
+      "amount_centimes": 48,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "transport:fare:1461",
+      "kind": "transport_fare",
+      "minute": 2880,
+      "reference": "transport:1461",
+      "to": "account:transport_receipts"
+    },
+    {
+      "amount_centimes": 12,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "equipment-duty:1461:0",
+      "kind": "import_duty",
+      "minute": 2880,
+      "reference": "freight-lot:167:area:austria_hungary:machinery:71:3691",
+      "to": "account:treasury:organization:gov_german_empire"
+    },
+    {
+      "amount_centimes": 178,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "purchase:freight-lot:168:place:vienna:machinery:48:3691",
+      "kind": "purchase",
+      "minute": 2880,
+      "reference": "freight-lot:168:place:vienna:machinery:48:3691",
+      "to": "account:market_receipts:market:legacy_aggregate:austria_hungary"
+    },
+    {
+      "amount_centimes": 41,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "transport:fare:1462",
+      "kind": "transport_fare",
+      "minute": 2880,
+      "reference": "transport:1462",
+      "to": "account:transport_receipts"
+    },
+    {
+      "amount_centimes": 8,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "equipment-duty:1462:0",
+      "kind": "import_duty",
+      "minute": 2880,
+      "reference": "freight-lot:168:place:vienna:machinery:48:3691",
+      "to": "account:treasury:organization:gov_german_empire"
+    },
+    {
+      "amount_centimes": 108,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "purchase:freight-lot:169:place:paris:machinery:29:3692",
+      "kind": "purchase",
+      "minute": 2880,
+      "reference": "freight-lot:169:place:paris:machinery:29:3692",
+      "to": "account:market_receipts:market:legacy_aggregate:country_fra"
+    },
+    {
+      "amount_centimes": 26,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "transport:fare:1463",
+      "kind": "transport_fare",
+      "minute": 2880,
+      "reference": "transport:1463",
+      "to": "account:transport_receipts"
+    },
+    {
+      "amount_centimes": 5,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "equipment-duty:1463:0",
+      "kind": "import_duty",
+      "minute": 2880,
+      "reference": "freight-lot:169:place:paris:machinery:29:3692",
+      "to": "account:treasury:organization:gov_german_empire"
+    },
+    {
+      "amount_centimes": 167,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "purchase:freight-lot:170:place:london:machinery:45:3692",
+      "kind": "purchase",
+      "minute": 2880,
+      "reference": "freight-lot:170:place:london:machinery:45:3692",
+      "to": "account:market_receipts:market:legacy_aggregate:british_isles_1900"
+    },
+    {
+      "amount_centimes": 41,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "transport:fare:1464",
+      "kind": "transport_fare",
+      "minute": 2880,
+      "reference": "transport:1464",
+      "to": "account:transport_receipts"
+    },
+    {
+      "amount_centimes": 8,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "equipment-duty:1464:0",
+      "kind": "import_duty",
+      "minute": 2880,
+      "reference": "freight-lot:170:place:london:machinery:45:3692",
+      "to": "account:treasury:organization:gov_german_empire"
+    },
+    {
+      "amount_centimes": 429,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "purchase:freight-lot:171:hub:qing_empire:nanjing:machinery:116:3691",
+      "kind": "purchase",
+      "minute": 2880,
+      "reference": "freight-lot:171:hub:qing_empire:nanjing:machinery:116:3691",
+      "to": "account:market_receipts:market:legacy_aggregate:qing_empire"
+    },
+    {
+      "amount_centimes": 156,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "transport:fare:1465",
+      "kind": "transport_fare",
+      "minute": 2880,
+      "reference": "transport:1465",
+      "to": "account:transport_receipts"
+    },
+    {
+      "amount_centimes": 21,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "equipment-duty:1465:0",
+      "kind": "import_duty",
+      "minute": 2880,
+      "reference": "freight-lot:171:hub:qing_empire:nanjing:machinery:116:3691",
+      "to": "account:treasury:organization:gov_german_empire"
+    },
+    {
+      "amount_centimes": 19,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "purchase:freight-lot:172:hub:german_empire:frankfurt:machinery:5:3692",
+      "kind": "purchase",
+      "minute": 2880,
+      "reference": "freight-lot:172:hub:german_empire:frankfurt:machinery:5:3692",
+      "to": "account:market_receipts:market:legacy_aggregate:german_empire"
+    },
+    {
+      "amount_centimes": 8,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "transport:fare:1466",
+      "kind": "transport_fare",
+      "minute": 2880,
+      "reference": "transport:1466",
+      "to": "account:transport_receipts"
+    },
+    {
+      "amount_centimes": 144,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "purchase:freight-lot:173:place:new_york:machinery:39:3692",
+      "kind": "purchase",
+      "minute": 2880,
+      "reference": "freight-lot:173:place:new_york:machinery:39:3692",
+      "to": "account:market_receipts:market:legacy_aggregate:united_states_1900"
+    },
+    {
+      "amount_centimes": 95,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "transport:fare:1467",
+      "kind": "transport_fare",
+      "minute": 2880,
+      "reference": "transport:1467",
+      "to": "account:transport_receipts"
+    },
+    {
+      "amount_centimes": 7,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "equipment-duty:1467:0",
+      "kind": "import_duty",
+      "minute": 2880,
+      "reference": "freight-lot:173:place:new_york:machinery:39:3692",
+      "to": "account:treasury:organization:gov_german_empire"
+    },
+    {
+      "amount_centimes": 167,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "purchase:freight-lot:174:hub:united_states_1900:chicago:machinery:45:3692",
+      "kind": "purchase",
+      "minute": 2880,
+      "reference": "freight-lot:174:hub:united_states_1900:chicago:machinery:45:3692",
+      "to": "account:market_receipts:market:legacy_aggregate:united_states_1900"
+    },
+    {
+      "amount_centimes": 142,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "transport:fare:1468",
+      "kind": "transport_fare",
+      "minute": 2880,
+      "reference": "transport:1468",
+      "to": "account:transport_receipts"
+    },
+    {
+      "amount_centimes": 8,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "equipment-duty:1468:0",
+      "kind": "import_duty",
+      "minute": 2880,
+      "reference": "freight-lot:174:hub:united_states_1900:chicago:machinery:45:3692",
+      "to": "account:treasury:organization:gov_german_empire"
+    },
+    {
+      "amount_centimes": 67,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "purchase:freight-lot:175:hub:sweden_norway_union:stockholm:machinery:18:3692",
+      "kind": "purchase",
+      "minute": 2880,
+      "reference": "freight-lot:175:hub:sweden_norway_union:stockholm:machinery:18:3692",
+      "to": "account:market_receipts:market:legacy_aggregate:sweden_norway_union"
+    },
+    {
+      "amount_centimes": 78,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "transport:fare:1469",
+      "kind": "transport_fare",
+      "minute": 2880,
+      "reference": "transport:1469",
+      "to": "account:transport_receipts"
+    },
+    {
+      "amount_centimes": 34,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "purchase:freight-lot:176:hub:united_states_1900:philadelphia:machinery:9:3692",
+      "kind": "purchase",
+      "minute": 2880,
+      "reference": "freight-lot:176:hub:united_states_1900:philadelphia:machinery:9:3692",
+      "to": "account:market_receipts:market:legacy_aggregate:united_states_1900"
+    },
+    {
+      "amount_centimes": 146,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "transport:fare:1470",
+      "kind": "transport_fare",
+      "minute": 2880,
+      "reference": "transport:1470",
+      "to": "account:transport_receipts"
+    },
+    {
+      "amount_centimes": 1,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "equipment-duty:1470:0",
+      "kind": "import_duty",
+      "minute": 2880,
+      "reference": "freight-lot:176:hub:united_states_1900:philadelphia:machinery:9:3692",
+      "to": "account:treasury:organization:gov_german_empire"
+    },
+    {
+      "amount_centimes": 4,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "purchase:freight-lot:177:station:fr:douai:machinery:1:3692",
+      "kind": "purchase",
+      "minute": 2880,
+      "reference": "freight-lot:177:station:fr:douai:machinery:1:3692",
+      "to": "account:market_receipts:market:legacy_aggregate:country_fra"
+    },
+    {
+      "amount_centimes": 34,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "transport:fare:1471",
+      "kind": "transport_fare",
+      "minute": 2880,
+      "reference": "transport:1471",
+      "to": "account:transport_receipts"
+    },
+    {
+      "amount_centimes": 22,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "purchase:freight-lot:178:hub:russian_empire:irkutsk:machinery:6:3550",
+      "kind": "purchase",
+      "minute": 2880,
+      "reference": "freight-lot:178:hub:russian_empire:irkutsk:machinery:6:3550",
+      "to": "account:market_receipts:market:legacy_aggregate:russian_empire"
+    },
+    {
+      "amount_centimes": 216,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "transport:fare:1472",
+      "kind": "transport_fare",
+      "minute": 2880,
+      "reference": "transport:1472",
+      "to": "account:transport_receipts"
+    },
+    {
+      "amount_centimes": 1,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "equipment-duty:1472:0",
+      "kind": "import_duty",
+      "minute": 2880,
+      "reference": "freight-lot:178:hub:russian_empire:irkutsk:machinery:6:3550",
+      "to": "account:treasury:organization:gov_german_empire"
+    },
+    {
+      "amount_centimes": 18,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "purchase:freight-lot:179:hub:kingdom_of_nepal:kathmandu:machinery:5:3550",
+      "kind": "purchase",
+      "minute": 2880,
+      "reference": "freight-lot:179:hub:kingdom_of_nepal:kathmandu:machinery:5:3550",
+      "to": "account:market_receipts:market:legacy_aggregate:kingdom_of_nepal"
+    },
+    {
+      "amount_centimes": 217,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "transport:fare:1473",
+      "kind": "transport_fare",
+      "minute": 2880,
+      "reference": "transport:1473",
+      "to": "account:transport_receipts"
+    },
+    {
+      "amount_centimes": 22,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "purchase:freight-lot:180:area:cshapes_gw_484:machinery:6:3550",
+      "kind": "purchase",
+      "minute": 2880,
+      "reference": "freight-lot:180:area:cshapes_gw_484:machinery:6:3550",
+      "to": "account:market_receipts:market:legacy_aggregate:cshapes_gw_484"
+    },
+    {
+      "amount_centimes": 274,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "transport:fare:1474",
+      "kind": "transport_fare",
+      "minute": 2880,
+      "reference": "transport:1474",
+      "to": "account:transport_receipts"
+    },
+    {
+      "amount_centimes": 1,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "equipment-duty:1474:0",
+      "kind": "import_duty",
+      "minute": 2880,
+      "reference": "freight-lot:180:area:cshapes_gw_484:machinery:6:3550",
+      "to": "account:treasury:organization:gov_german_empire"
+    },
+    {
+      "amount_centimes": 18,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "purchase:freight-lot:181:area:cshapes_gw_500:machinery:5:3550",
+      "kind": "purchase",
+      "minute": 2880,
+      "reference": "freight-lot:181:area:cshapes_gw_500:machinery:5:3550",
+      "to": "account:market_receipts:market:legacy_aggregate:cshapes_gw_500"
+    },
+    {
+      "amount_centimes": 230,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "transport:fare:1475",
+      "kind": "transport_fare",
+      "minute": 2880,
+      "reference": "transport:1475",
+      "to": "account:transport_receipts"
+    },
+    {
+      "amount_centimes": 22,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "purchase:freight-lot:182:area:cshapes_gw_540:machinery:6:3550",
+      "kind": "purchase",
+      "minute": 2880,
+      "reference": "freight-lot:182:area:cshapes_gw_540:machinery:6:3550",
+      "to": "account:market_receipts:market:legacy_aggregate:cshapes_gw_540"
+    },
+    {
+      "amount_centimes": 282,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "transport:fare:1476",
+      "kind": "transport_fare",
+      "minute": 2880,
+      "reference": "transport:1476",
+      "to": "account:transport_receipts"
+    },
+    {
+      "amount_centimes": 1,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "equipment-duty:1476:0",
+      "kind": "import_duty",
+      "minute": 2880,
+      "reference": "freight-lot:182:area:cshapes_gw_540:machinery:6:3550",
+      "to": "account:treasury:organization:gov_german_empire"
+    },
+    {
+      "amount_centimes": 15,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "purchase:freight-lot:183:area:kingdom_of_nepal:machinery:4:3550",
+      "kind": "purchase",
+      "minute": 2880,
+      "reference": "freight-lot:183:area:kingdom_of_nepal:machinery:4:3550",
+      "to": "account:market_receipts:market:legacy_aggregate:kingdom_of_nepal"
+    },
+    {
+      "amount_centimes": 196,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "transport:fare:1477",
+      "kind": "transport_fare",
+      "minute": 2880,
+      "reference": "transport:1477",
+      "to": "account:transport_receipts"
+    },
+    {
+      "amount_centimes": 22,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "purchase:freight-lot:184:hub:cshapes_gw_904:melbourne:machinery:6:3550",
+      "kind": "purchase",
+      "minute": 2880,
+      "reference": "freight-lot:184:hub:cshapes_gw_904:melbourne:machinery:6:3550",
+      "to": "account:market_receipts:market:legacy_aggregate:cshapes_gw_904"
+    },
+    {
+      "amount_centimes": 325,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "transport:fare:1478",
+      "kind": "transport_fare",
+      "minute": 2880,
+      "reference": "transport:1478",
+      "to": "account:transport_receipts"
+    },
+    {
+      "amount_centimes": 1,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "equipment-duty:1478:0",
+      "kind": "import_duty",
+      "minute": 2880,
+      "reference": "freight-lot:184:hub:cshapes_gw_904:melbourne:machinery:6:3550",
+      "to": "account:treasury:organization:gov_german_empire"
+    },
+    {
+      "amount_centimes": 15,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "purchase:freight-lot:185:hub:emirate_of_afghanistan:kabul:machinery:4:3550",
+      "kind": "purchase",
+      "minute": 2880,
+      "reference": "freight-lot:185:hub:emirate_of_afghanistan:kabul:machinery:4:3550",
+      "to": "account:market_receipts:market:legacy_aggregate:emirate_of_afghanistan"
+    },
+    {
+      "amount_centimes": 217,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "transport:fare:1479",
+      "kind": "transport_fare",
+      "minute": 2880,
+      "reference": "transport:1479",
+      "to": "account:transport_receipts"
+    },
+    {
+      "amount_centimes": 18,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "purchase:freight-lot:186:area:peru_1900:machinery:5:3550",
+      "kind": "purchase",
+      "minute": 2880,
+      "reference": "freight-lot:186:area:peru_1900:machinery:5:3550",
+      "to": "account:market_receipts:market:legacy_aggregate:peru_1900"
+    },
+    {
+      "amount_centimes": 304,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "transport:fare:1480",
+      "kind": "transport_fare",
+      "minute": 2880,
+      "reference": "transport:1480",
+      "to": "account:transport_receipts"
+    },
+    {
+      "amount_centimes": 8,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "purchase:freight-lot:187:hub:empire_of_japan:kyoto:machinery:2:3550",
+      "kind": "purchase",
+      "minute": 2880,
+      "reference": "freight-lot:187:hub:empire_of_japan:kyoto:machinery:2:3550",
+      "to": "account:market_receipts:market:legacy_aggregate:empire_of_japan"
+    },
+    {
+      "amount_centimes": 122,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "transport:fare:1481",
+      "kind": "transport_fare",
+      "minute": 2880,
+      "reference": "transport:1481",
+      "to": "account:transport_receipts"
+    },
+    {
+      "amount_centimes": 18,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "purchase:freight-lot:188:area:cshapes_gw_580:machinery:5:3550",
+      "kind": "purchase",
+      "minute": 2880,
+      "reference": "freight-lot:188:area:cshapes_gw_580:machinery:5:3550",
+      "to": "account:market_receipts:market:legacy_aggregate:cshapes_gw_580"
+    },
+    {
+      "amount_centimes": 314,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "transport:fare:1482",
+      "kind": "transport_fare",
+      "minute": 2880,
+      "reference": "transport:1482",
+      "to": "account:transport_receipts"
+    },
+    {
+      "amount_centimes": 8,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "purchase:freight-lot:189:hub:qing_empire:shanghai:machinery:2:3550",
+      "kind": "purchase",
+      "minute": 2880,
+      "reference": "freight-lot:189:hub:qing_empire:shanghai:machinery:2:3550",
+      "to": "account:market_receipts:market:legacy_aggregate:qing_empire"
+    },
+    {
+      "amount_centimes": 132,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "transport:fare:1483",
+      "kind": "transport_fare",
+      "minute": 2880,
+      "reference": "transport:1483",
+      "to": "account:transport_receipts"
+    },
+    {
+      "amount_centimes": 8,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "purchase:freight-lot:190:hub:kingdom_of_greece:athens:machinery:2:3550",
+      "kind": "purchase",
+      "minute": 2880,
+      "reference": "freight-lot:190:hub:kingdom_of_greece:athens:machinery:2:3550",
+      "to": "account:market_receipts:market:legacy_aggregate:kingdom_of_greece"
+    },
+    {
+      "amount_centimes": 135,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "transport:fare:1484",
+      "kind": "transport_fare",
+      "minute": 2880,
+      "reference": "transport:1484",
+      "to": "account:transport_receipts"
+    },
+    {
+      "amount_centimes": 4,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "purchase:freight-lot:191:area:kingdom_of_denmark:machinery:1:3550",
+      "kind": "purchase",
+      "minute": 2880,
+      "reference": "freight-lot:191:area:kingdom_of_denmark:machinery:1:3550",
+      "to": "account:market_receipts:market:legacy_aggregate:kingdom_of_denmark"
+    },
+    {
+      "amount_centimes": 67,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "transport:fare:1485",
+      "kind": "transport_fare",
+      "minute": 2880,
+      "reference": "transport:1485",
+      "to": "account:transport_receipts"
+    },
+    {
+      "amount_centimes": 8,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "purchase:freight-lot:192:station:fr:tours:machinery:2:3550",
+      "kind": "purchase",
+      "minute": 2880,
+      "reference": "freight-lot:192:station:fr:tours:machinery:2:3550",
+      "to": "account:market_receipts:market:legacy_aggregate:country_fra"
+    },
+    {
+      "amount_centimes": 141,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "transport:fare:1486",
+      "kind": "transport_fare",
+      "minute": 2880,
+      "reference": "transport:1486",
+      "to": "account:transport_receipts"
+    },
+    {
+      "amount_centimes": 11,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "purchase:freight-lot:193:hub:guatemala_1900:guatemala_city:machinery:3:3550",
+      "kind": "purchase",
+      "minute": 2880,
+      "reference": "freight-lot:193:hub:guatemala_1900:guatemala_city:machinery:3:3550",
+      "to": "account:market_receipts:market:legacy_aggregate:guatemala_1900"
+    },
+    {
+      "amount_centimes": 216,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "transport:fare:1487",
+      "kind": "transport_fare",
+      "minute": 2880,
+      "reference": "transport:1487",
+      "to": "account:transport_receipts"
+    },
+    {
+      "amount_centimes": 8,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "purchase:freight-lot:194:area:cshapes_gw_451:machinery:2:3550",
+      "kind": "purchase",
+      "minute": 2880,
+      "reference": "freight-lot:194:area:cshapes_gw_451:machinery:2:3550",
+      "to": "account:market_receipts:market:legacy_aggregate:cshapes_gw_451"
+    },
+    {
+      "amount_centimes": 146,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "transport:fare:1488",
+      "kind": "transport_fare",
+      "minute": 2880,
+      "reference": "transport:1488",
+      "to": "account:transport_receipts"
+    },
+    {
+      "amount_centimes": 15,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "purchase:freight-lot:195:area:cshapes_gw_553:machinery:4:3550",
+      "kind": "purchase",
+      "minute": 2880,
+      "reference": "freight-lot:195:area:cshapes_gw_553:machinery:4:3550",
+      "to": "account:market_receipts:market:legacy_aggregate:cshapes_gw_553"
+    },
+    {
+      "amount_centimes": 298,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "transport:fare:1489",
+      "kind": "transport_fare",
+      "minute": 2880,
+      "reference": "transport:1489",
+      "to": "account:transport_receipts"
+    },
+    {
+      "amount_centimes": 8,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "purchase:freight-lot:196:area:venezuela_1900:machinery:2:3550",
+      "kind": "purchase",
+      "minute": 2880,
+      "reference": "freight-lot:196:area:venezuela_1900:machinery:2:3550",
+      "to": "account:market_receipts:market:legacy_aggregate:venezuela_1900"
+    },
+    {
+      "amount_centimes": 155,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "transport:fare:1490",
+      "kind": "transport_fare",
+      "minute": 2880,
+      "reference": "transport:1490",
+      "to": "account:transport_receipts"
+    },
+    {
+      "amount_centimes": 8,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "purchase:freight-lot:197:hub:haiti_1900:port_au_prince:machinery:2:3550",
+      "kind": "purchase",
+      "minute": 2880,
+      "reference": "freight-lot:197:hub:haiti_1900:port_au_prince:machinery:2:3550",
+      "to": "account:market_receipts:market:legacy_aggregate:haiti_1900"
+    },
+    {
+      "amount_centimes": 158,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "transport:fare:1491",
+      "kind": "transport_fare",
+      "minute": 2880,
+      "reference": "transport:1491",
+      "to": "account:transport_receipts"
+    },
+    {
+      "amount_centimes": 11,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "purchase:freight-lot:198:hub:kingdom_of_siam:bangkok:machinery:3:3550",
+      "kind": "purchase",
+      "minute": 2880,
+      "reference": "freight-lot:198:hub:kingdom_of_siam:bangkok:machinery:3:3550",
+      "to": "account:market_receipts:market:legacy_aggregate:kingdom_of_siam"
+    },
+    {
+      "amount_centimes": 244,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "transport:fare:1492",
+      "kind": "transport_fare",
+      "minute": 2880,
+      "reference": "transport:1492",
+      "to": "account:transport_receipts"
+    },
+    {
+      "amount_centimes": 8,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "purchase:freight-lot:199:area:taiwan_under_japan:machinery:2:3550",
+      "kind": "purchase",
+      "minute": 2880,
+      "reference": "freight-lot:199:area:taiwan_under_japan:machinery:2:3550",
+      "to": "account:market_receipts:market:legacy_aggregate:taiwan_under_japan"
+    },
+    {
+      "amount_centimes": 169,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "transport:fare:1493",
+      "kind": "transport_fare",
+      "minute": 2880,
+      "reference": "transport:1493",
+      "to": "account:transport_receipts"
+    },
+    {
+      "amount_centimes": 4,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "purchase:freight-lot:200:hub:russian_empire:nizhny_novgorod:machinery:1:3550",
+      "kind": "purchase",
+      "minute": 2880,
+      "reference": "freight-lot:200:hub:russian_empire:nizhny_novgorod:machinery:1:3550",
+      "to": "account:market_receipts:market:legacy_aggregate:russian_empire"
+    },
+    {
+      "amount_centimes": 87,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "transport:fare:1494",
+      "kind": "transport_fare",
+      "minute": 2880,
+      "reference": "transport:1494",
+      "to": "account:transport_receipts"
+    },
+    {
+      "amount_centimes": 8,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "purchase:freight-lot:201:area:cshapes_gw_4781:machinery:2:3550",
+      "kind": "purchase",
+      "minute": 2880,
+      "reference": "freight-lot:201:area:cshapes_gw_4781:machinery:2:3550",
+      "to": "account:market_receipts:market:legacy_aggregate:cshapes_gw_4781"
+    },
+    {
+      "amount_centimes": 194,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "transport:fare:1495",
+      "kind": "transport_fare",
+      "minute": 2880,
+      "reference": "transport:1495",
+      "to": "account:transport_receipts"
+    },
+    {
+      "amount_centimes": 8,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "purchase:freight-lot:202:area:cshapes_gw_561:machinery:2:3550",
+      "kind": "purchase",
+      "minute": 2880,
+      "reference": "freight-lot:202:area:cshapes_gw_561:machinery:2:3550",
+      "to": "account:market_receipts:market:legacy_aggregate:cshapes_gw_561"
+    },
+    {
+      "amount_centimes": 202,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "transport:fare:1496",
+      "kind": "transport_fare",
+      "minute": 2880,
+      "reference": "transport:1496",
+      "to": "account:transport_receipts"
+    },
+    {
+      "amount_centimes": 8,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "purchase:freight-lot:203:area:cshapes_gw_821:machinery:2:3550",
+      "kind": "purchase",
+      "minute": 2880,
+      "reference": "freight-lot:203:area:cshapes_gw_821:machinery:2:3550",
+      "to": "account:market_receipts:market:legacy_aggregate:cshapes_gw_821"
+    },
+    {
+      "amount_centimes": 249,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "transport:fare:1497",
+      "kind": "transport_fare",
+      "minute": 2880,
+      "reference": "transport:1497",
+      "to": "account:transport_receipts"
+    },
+    {
+      "amount_centimes": 4,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "purchase:freight-lot:204:station:fr:bourges:machinery:1:3550",
+      "kind": "purchase",
+      "minute": 2880,
+      "reference": "freight-lot:204:station:fr:bourges:machinery:1:3550",
+      "to": "account:market_receipts:market:legacy_aggregate:country_fra"
+    },
+    {
+      "amount_centimes": 132,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "transport:fare:1498",
+      "kind": "transport_fare",
+      "minute": 2880,
+      "reference": "transport:1498",
+      "to": "account:transport_receipts"
+    },
+    {
+      "amount_centimes": 8,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "purchase:freight-lot:205:area:cshapes_gw_552:machinery:2:3550",
+      "kind": "purchase",
+      "minute": 2880,
+      "reference": "freight-lot:205:area:cshapes_gw_552:machinery:2:3550",
+      "to": "account:market_receipts:market:legacy_aggregate:cshapes_gw_552"
+    },
+    {
+      "amount_centimes": 267,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "transport:fare:1499",
+      "kind": "transport_fare",
+      "minute": 2880,
+      "reference": "transport:1499",
+      "to": "account:transport_receipts"
+    },
+    {
+      "amount_centimes": 4,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "purchase:freight-lot:206:station:fr:caen:machinery:1:3550",
+      "kind": "purchase",
+      "minute": 2880,
+      "reference": "freight-lot:206:station:fr:caen:machinery:1:3550",
+      "to": "account:market_receipts:market:legacy_aggregate:country_fra"
+    },
+    {
+      "amount_centimes": 134,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "transport:fare:1500",
+      "kind": "transport_fare",
+      "minute": 2880,
+      "reference": "transport:1500",
+      "to": "account:transport_receipts"
+    },
+    {
+      "amount_centimes": 8,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "purchase:freight-lot:207:hub:persia_qajar:tehran:machinery:2:3550",
+      "kind": "purchase",
+      "minute": 2880,
+      "reference": "freight-lot:207:hub:persia_qajar:tehran:machinery:2:3550",
+      "to": "account:market_receipts:market:legacy_aggregate:persia_qajar"
+    },
+    {
+      "amount_centimes": 279,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "transport:fare:1501",
+      "kind": "transport_fare",
+      "minute": 2880,
+      "reference": "transport:1501",
+      "to": "account:transport_receipts"
+    },
+    {
+      "amount_centimes": 4,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "purchase:freight-lot:208:area:cshapes_gw_6:machinery:1:3550",
+      "kind": "purchase",
+      "minute": 2880,
+      "reference": "freight-lot:208:area:cshapes_gw_6:machinery:1:3550",
+      "to": "account:market_receipts:market:legacy_aggregate:cshapes_gw_6"
+    },
+    {
+      "amount_centimes": 155,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "transport:fare:1502",
+      "kind": "transport_fare",
+      "minute": 2880,
+      "reference": "transport:1502",
+      "to": "account:transport_receipts"
+    },
+    {
+      "amount_centimes": 4,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "purchase:freight-lot:209:area:cshapes_gw_51:machinery:1:3550",
+      "kind": "purchase",
+      "minute": 2880,
+      "reference": "freight-lot:209:area:cshapes_gw_51:machinery:1:3550",
+      "to": "account:market_receipts:market:legacy_aggregate:cshapes_gw_51"
+    },
+    {
+      "amount_centimes": 163,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "transport:fare:1503",
+      "kind": "transport_fare",
+      "minute": 2880,
+      "reference": "transport:1503",
+      "to": "account:transport_receipts"
+    },
+    {
+      "amount_centimes": 4,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "purchase:freight-lot:210:area:cshapes_gw_531:machinery:1:3550",
+      "kind": "purchase",
+      "minute": 2880,
+      "reference": "freight-lot:210:area:cshapes_gw_531:machinery:1:3550",
+      "to": "account:market_receipts:market:legacy_aggregate:cshapes_gw_531"
+    },
+    {
+      "amount_centimes": 170,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "transport:fare:1504",
+      "kind": "transport_fare",
+      "minute": 2880,
+      "reference": "transport:1504",
+      "to": "account:transport_receipts"
+    },
+    {
+      "amount_centimes": 4,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "purchase:freight-lot:211:area:cshapes_gw_437:machinery:1:3550",
+      "kind": "purchase",
+      "minute": 2880,
+      "reference": "freight-lot:211:area:cshapes_gw_437:machinery:1:3550",
+      "to": "account:market_receipts:market:legacy_aggregate:cshapes_gw_437"
+    },
+    {
+      "amount_centimes": 186,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "transport:fare:1505",
+      "kind": "transport_fare",
+      "minute": 2880,
+      "reference": "transport:1505",
+      "to": "account:transport_receipts"
+    },
+    {
+      "amount_centimes": 4,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "purchase:freight-lot:212:area:cshapes_gw_460:machinery:1:3550",
+      "kind": "purchase",
+      "minute": 2880,
+      "reference": "freight-lot:212:area:cshapes_gw_460:machinery:1:3550",
+      "to": "account:market_receipts:market:legacy_aggregate:cshapes_gw_460"
+    },
+    {
+      "amount_centimes": 210,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "transport:fare:1506",
+      "kind": "transport_fare",
+      "minute": 2880,
+      "reference": "transport:1506",
+      "to": "account:transport_receipts"
+    },
+    {
+      "amount_centimes": 4,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "purchase:freight-lot:213:area:cshapes_gw_780:machinery:1:3550",
+      "kind": "purchase",
+      "minute": 2880,
+      "reference": "freight-lot:213:area:cshapes_gw_780:machinery:1:3550",
+      "to": "account:market_receipts:market:legacy_aggregate:cshapes_gw_780"
+    },
+    {
+      "amount_centimes": 218,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "transport:fare:1507",
+      "kind": "transport_fare",
+      "minute": 2880,
+      "reference": "transport:1507",
+      "to": "account:transport_receipts"
+    },
+    {
+      "amount_centimes": 4,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "purchase:freight-lot:214:area:cshapes_gw_5200:machinery:1:3550",
+      "kind": "purchase",
+      "minute": 2880,
+      "reference": "freight-lot:214:area:cshapes_gw_5200:machinery:1:3550",
+      "to": "account:market_receipts:market:legacy_aggregate:cshapes_gw_5200"
+    },
+    {
+      "amount_centimes": 234,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "transport:fare:1508",
+      "kind": "transport_fare",
+      "minute": 2880,
+      "reference": "transport:1508",
+      "to": "account:transport_receipts"
+    },
+    {
+      "amount_centimes": 4,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "purchase:freight-lot:215:area:south_african_republic:machinery:1:3550",
+      "kind": "purchase",
+      "minute": 2880,
+      "reference": "freight-lot:215:area:south_african_republic:machinery:1:3550",
+      "to": "account:market_receipts:market:legacy_aggregate:south_african_republic"
+    },
+    {
+      "amount_centimes": 248,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "transport:fare:1509",
+      "kind": "transport_fare",
+      "minute": 2880,
+      "reference": "transport:1509",
+      "to": "account:transport_receipts"
+    },
+    {
+      "amount_centimes": 4,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "purchase:freight-lot:216:hub:el_salvador_1900:san_salvador:machinery:1:3550",
+      "kind": "purchase",
+      "minute": 2880,
+      "reference": "freight-lot:216:hub:el_salvador_1900:san_salvador:machinery:1:3550",
+      "to": "account:market_receipts:market:legacy_aggregate:el_salvador_1900"
+    },
+    {
+      "amount_centimes": 284,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "transport:fare:1510",
+      "kind": "transport_fare",
+      "minute": 2880,
+      "reference": "transport:1510",
+      "to": "account:transport_receipts"
+    },
+    {
+      "amount_centimes": 4,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "purchase:freight-lot:217:area:bolivia_1900:machinery:1:3550",
+      "kind": "purchase",
+      "minute": 2880,
+      "reference": "freight-lot:217:area:bolivia_1900:machinery:1:3550",
+      "to": "account:market_receipts:market:legacy_aggregate:bolivia_1900"
+    },
+    {
+      "amount_centimes": 315,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "transport:fare:1511",
+      "kind": "transport_fare",
+      "minute": 2880,
+      "reference": "transport:1511",
+      "to": "account:transport_receipts"
+    },
+    {
+      "amount_centimes": 4,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "purchase:freight-lot:218:area:ecuador_1900:machinery:1:3550",
+      "kind": "purchase",
+      "minute": 2880,
+      "reference": "freight-lot:218:area:ecuador_1900:machinery:1:3550",
+      "to": "account:market_receipts:market:legacy_aggregate:ecuador_1900"
+    },
+    {
+      "amount_centimes": 351,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "transport:fare:1512",
+      "kind": "transport_fare",
+      "minute": 2880,
+      "reference": "transport:1512",
+      "to": "account:transport_receipts"
+    },
+    {
+      "amount_centimes": 4,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "purchase:freight-lot:219:area:cshapes_gw_5518:machinery:1:3550",
+      "kind": "purchase",
+      "minute": 2880,
+      "reference": "freight-lot:219:area:cshapes_gw_5518:machinery:1:3550",
+      "to": "account:market_receipts:market:legacy_aggregate:cshapes_gw_5518"
+    },
+    {
+      "amount_centimes": 360,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "transport:fare:1513",
+      "kind": "transport_fare",
+      "minute": 2880,
+      "reference": "transport:1513",
+      "to": "account:transport_receipts"
+    },
+    {
+      "amount_centimes": 4,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "purchase:freight-lot:220:area:cshapes_gw_911:machinery:1:3550",
+      "kind": "purchase",
+      "minute": 2880,
+      "reference": "freight-lot:220:area:cshapes_gw_911:machinery:1:3550",
+      "to": "account:market_receipts:market:legacy_aggregate:cshapes_gw_911"
+    },
+    {
+      "amount_centimes": 401,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "transport:fare:1514",
+      "kind": "transport_fare",
+      "minute": 2880,
+      "reference": "transport:1514",
+      "to": "account:transport_receipts"
+    },
+    {
+      "amount_centimes": 4,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "purchase:freight-lot:221:area:cshapes_gw_912:machinery:1:3550",
+      "kind": "purchase",
+      "minute": 2880,
+      "reference": "freight-lot:221:area:cshapes_gw_912:machinery:1:3550",
+      "to": "account:market_receipts:market:legacy_aggregate:cshapes_gw_912"
+    },
+    {
+      "amount_centimes": 409,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "transport:fare:1515",
+      "kind": "transport_fare",
+      "minute": 2880,
+      "reference": "transport:1515",
+      "to": "account:transport_receipts"
+    },
+    {
+      "amount_centimes": 45,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "purchase:freight-lot:222:area:qing_empire:machinery:13:3409",
+      "kind": "purchase",
+      "minute": 2880,
+      "reference": "freight-lot:222:area:qing_empire:machinery:13:3409",
+      "to": "account:market_receipts:market:legacy_aggregate:qing_empire"
+    },
+    {
+      "amount_centimes": 153,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "transport:fare:1516",
+      "kind": "transport_fare",
+      "minute": 2880,
+      "reference": "transport:1516",
+      "to": "account:transport_receipts"
+    },
+    {
+      "amount_centimes": 1,
+      "denomination": "denomination:formal_simulation_minor_v1",
+      "from": "account:bayer",
+      "id": "equipment-duty:1516:0",
+      "kind": "import_duty",
+      "minute": 2880,
+      "reference": "freight-lot:222:area:qing_empire:machinery:13:3409",
+      "to": "account:treasury:organization:gov_german_empire"
+    }
+  ]
+}

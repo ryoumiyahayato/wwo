@@ -1,0 +1,184 @@
+[
+  {
+    "account": "account:basf",
+    "day": 0,
+    "kind": "equity_issue",
+    "direction": "in",
+    "posted_centimes": 50085
+  },
+  {
+    "account": "account:basf",
+    "day": 0,
+    "kind": "opening_cash",
+    "direction": "in",
+    "posted_centimes": 129315
+  },
+  {
+    "account": "account:basf",
+    "day": 1,
+    "kind": "goods",
+    "direction": "in",
+    "posted_centimes": 2192
+  },
+  {
+    "account": "account:basf",
+    "day": 1,
+    "kind": "goods",
+    "direction": "out",
+    "posted_centimes": 21
+  },
+  {
+    "account": "account:basf",
+    "day": 1,
+    "kind": "import_duty",
+    "direction": "out",
+    "posted_centimes": 781
+  },
+  {
+    "account": "account:basf",
+    "day": 1,
+    "kind": "purchase",
+    "direction": "out",
+    "posted_centimes": 17129
+  },
+  {
+    "account": "account:basf",
+    "day": 1,
+    "kind": "transport_fare",
+    "direction": "out",
+    "posted_centimes": 2206
+  },
+  {
+    "account": "account:bayer",
+    "day": 0,
+    "kind": "equity_issue",
+    "direction": "in",
+    "posted_centimes": 5128
+  },
+  {
+    "account": "account:bayer",
+    "day": 0,
+    "kind": "opening_cash",
+    "direction": "in",
+    "posted_centimes": 174272
+  },
+  {
+    "account": "account:bayer",
+    "day": 1,
+    "kind": "goods",
+    "direction": "in",
+    "posted_centimes": 2192
+  },
+  {
+    "account": "account:bayer",
+    "day": 1,
+    "kind": "goods",
+    "direction": "out",
+    "posted_centimes": 21
+  },
+  {
+    "account": "account:bayer",
+    "day": 2,
+    "kind": "import_duty",
+    "direction": "out",
+    "posted_centimes": 529
+  },
+  {
+    "account": "account:bayer",
+    "day": 2,
+    "kind": "purchase",
+    "direction": "out",
+    "posted_centimes": 15675
+  },
+  {
+    "account": "account:bayer",
+    "day": 2,
+    "kind": "transport_fare",
+    "direction": "out",
+    "posted_centimes": 11955
+  },
+  {
+    "account": "account:branobel",
+    "day": 0,
+    "kind": "equity_issue",
+    "direction": "in",
+    "posted_centimes": 108840
+  },
+  {
+    "account": "account:branobel",
+    "day": 1,
+    "kind": "goods",
+    "direction": "in",
+    "posted_centimes": 1825
+  },
+  {
+    "account": "account:branobel",
+    "day": 1,
+    "kind": "goods",
+    "direction": "out",
+    "posted_centimes": 21
+  },
+  {
+    "account": "account:standard_oil_nj",
+    "day": 0,
+    "kind": "equity_issue",
+    "direction": "in",
+    "posted_centimes": 34119
+  },
+  {
+    "account": "account:standard_oil_nj",
+    "day": 0,
+    "kind": "opening_cash",
+    "direction": "in",
+    "posted_centimes": 183441
+  },
+  {
+    "account": "account:standard_oil_nj",
+    "day": 1,
+    "kind": "goods",
+    "direction": "in",
+    "posted_centimes": 3276
+  },
+  {
+    "account": "account:standard_oil_nj",
+    "day": 1,
+    "kind": "goods",
+    "direction": "out",
+    "posted_centimes": 44
+  },
+  {
+    "account": "account:tata_empress_mills",
+    "day": 0,
+    "kind": "equity_issue",
+    "direction": "in",
+    "posted_centimes": 173880
+  },
+  {
+    "account": "account:tata_empress_mills",
+    "day": 1,
+    "kind": "goods",
+    "direction": "in",
+    "posted_centimes": 3071
+  },
+  {
+    "account": "account:tata_empress_mills",
+    "day": 1,
+    "kind": "goods",
+    "direction": "out",
+    "posted_centimes": 22
+  },
+  {
+    "account": "account:tata_empress_mills",
+    "day": 2,
+    "kind": "goods",
+    "direction": "out",
+    "posted_centimes": 13
+  },
+  {
+    "account": "account:tata_empress_mills",
+    "day": 2,
+    "kind": "wage",
+    "direction": "out",
+    "posted_centimes": 133
+  }
+]

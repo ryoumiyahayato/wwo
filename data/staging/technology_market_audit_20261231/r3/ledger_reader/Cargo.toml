@@ -1,0 +1,12 @@
+[package]
+name="r1-read-own-economic-snapshot"
+version="0.1.0"
+edition="2021"
+[dependencies]
+serde_json={version="1",features=["float_roundtrip"]}
+base64="0.22"
+[profile.dev]
+debug=0
+incremental=false
+
+[workspace]

@@ -1,0 +1,132 @@
+{
+  "calendar.rs": {
+    "fixture_sha256": "3ca1f5250ad939b309c624af57ef0d4971492a19fb06d2c316ea515b6965372d",
+    "repository_sha256": "3ca1f5250ad939b309c624af57ef0d4971492a19fb06d2c316ea515b6965372d",
+    "byte_identical": true
+  },
+  "formal_bootstrap/market_party.rs": {
+    "fixture_sha256": "4b6c01eb20c3fda5d0b600092c88be02a44f0f5566737ba3886963ce7c653732",
+    "repository_sha256": "91bcf4918d257b8ca7a602be9fc04c98174a1ba22064f7d6176b1d3bec0b8cd4",
+    "byte_identical": false
+  },
+  "formal_bootstrap/mod.rs": {
+    "fixture_sha256": "d3b855212fbd8aaabd252e2da0135adf25e83ddfcb39b308554ed7bb497d5b96",
+    "repository_sha256": null,
+    "byte_identical": false
+  },
+  "formal_clock.rs": {
+    "fixture_sha256": "500f820e592f86f3f22c1c9e8c7b7bd0c0d3d9afdde1e1541bd1c7eebd9a6f05",
+    "repository_sha256": "500f820e592f86f3f22c1c9e8c7b7bd0c0d3d9afdde1e1541bd1c7eebd9a6f05",
+    "byte_identical": true
+  },
+  "formal_enterprise/production_subsidy.rs": {
+    "fixture_sha256": "5b8fe710442a4c2877a8918e4618a302af5bbdb18cc3c0de17f9f3cdca6a7971",
+    "repository_sha256": "5b8fe710442a4c2877a8918e4618a302af5bbdb18cc3c0de17f9f3cdca6a7971",
+    "byte_identical": true
+  },
+  "formal_ledger/batch_limits.rs": {
+    "fixture_sha256": "f34ddd682b40a2d556ffa92e4f232affd52eb37c2e4032b0254b6c44a7bd507a",
+    "repository_sha256": "f34ddd682b40a2d556ffa92e4f232affd52eb37c2e4032b0254b6c44a7bd507a",
+    "byte_identical": true
+  },
+  "formal_ledger/destination_order.rs": {
+    "fixture_sha256": "c88a2019e828ade3d71d7e736b49cb45714c6460e0d7d386c5e28c610e0bcf2e",
+    "repository_sha256": "c88a2019e828ade3d71d7e736b49cb45714c6460e0d7d386c5e28c610e0bcf2e",
+    "byte_identical": true
+  },
+  "formal_ledger/finality.rs": {
+    "fixture_sha256": "52a05c8baf892ed87f87db0958bbbc8d7f282d564b14266c41bc3d70ab4cdcc2",
+    "repository_sha256": "52a05c8baf892ed87f87db0958bbbc8d7f282d564b14266c41bc3d70ab4cdcc2",
+    "byte_identical": true
+  },
+  "formal_ledger/firm_budget.rs": {
+    "fixture_sha256": "0f672c6b62b2f084ff6f9082c03769f1b0044cb2df8a834fe2c282dd94d987ae",
+    "repository_sha256": "0f672c6b62b2f084ff6f9082c03769f1b0044cb2df8a834fe2c282dd94d987ae",
+    "byte_identical": true
+  },
+  "formal_ledger/import_duty.rs": {
+    "fixture_sha256": "f0300f881b0dc17ff1d02665a3ca30809855fa09e20b9b5f15d788f5fcce9d8b",
+    "repository_sha256": "f0300f881b0dc17ff1d02665a3ca30809855fa09e20b9b5f15d788f5fcce9d8b",
+    "byte_identical": true
+  },
+  "formal_ledger/market_budget.rs": {
+    "fixture_sha256": "1c1c2c0f1558e3b139ce0df0b0ccbe7b57c800505e29a3d3b2b1f41a9c01a54b",
+    "repository_sha256": "1c1c2c0f1558e3b139ce0df0b0ccbe7b57c800505e29a3d3b2b1f41a9c01a54b",
+    "byte_identical": true
+  },
+  "formal_ledger/producer_clearing/households.rs": {
+    "fixture_sha256": "3388fdb8997c88bae49c92b940655cf94b62af261de3572692db3f2c0993e6b3",
+    "repository_sha256": "3388fdb8997c88bae49c92b940655cf94b62af261de3572692db3f2c0993e6b3",
+    "byte_identical": true
+  },
+  "formal_ledger/producer_clearing.rs": {
+    "fixture_sha256": "7818744bc1d9795065b9fda4e7b43f590d543f94207fa171117ad9355b9495a3",
+    "repository_sha256": "7818744bc1d9795065b9fda4e7b43f590d543f94207fa171117ad9355b9495a3",
+    "byte_identical": true
+  },
+  "formal_ledger.rs": {
+    "fixture_sha256": "06dd9501e23c797ad830a37863714687f9b59de47527e6c0690e941b2a27472a",
+    "repository_sha256": "06dd9501e23c797ad830a37863714687f9b59de47527e6c0690e941b2a27472a",
+    "byte_identical": true
+  },
+  "formal_macro.rs": {
+    "fixture_sha256": "828569bd1cbdb39fff9b56109ddc9127fb1bf8fa682de52ae199d0653a46cf2e",
+    "repository_sha256": "1edb2c969f7a1ed7b378f966dbb3d3906f38b842c122d7a0f232bfaac46d9bae",
+    "byte_identical": false
+  },
+  "formal_population/mod.rs": {
+    "fixture_sha256": "31b4bc7bafd9d174ca2008771bf7e6d9e182e1d9b6274a20862bb62f1c2fcdf2",
+    "repository_sha256": null,
+    "byte_identical": false
+  },
+  "formal_population/workforce.rs": {
+    "fixture_sha256": "3c0895c0c0cfa4076c235b55195dcb7e21e75927cdf75dea77a22c464ad234ba",
+    "repository_sha256": "f175f4a5179b22dc264b5c1891260f649488cadeec414d4a1f4814d41c343665",
+    "byte_identical": false
+  },
+  "formal_save.rs": {
+    "fixture_sha256": "eeaae392b2e427eff31771c695644b0c3672cb40472b7e84874dcdb1b6d23bb3",
+    "repository_sha256": "eeee2c6031064f66021bb5791951056bd5d8fd0daa6a31eb78bf09ed2920768e",
+    "byte_identical": false
+  },
+  "main.rs": {
+    "fixture_sha256": "a467d90c87418ede2c7d01334b2d2e769d4c7ee51a5f513bf5c1d04b74bef13b",
+    "repository_sha256": null,
+    "byte_identical": false
+  },
+  "tech_pm/economics.rs": {
+    "fixture_sha256": "b788b1ef2f67d39a4d6e4632168aa13fb1cd919ce889b2f3d28661af0f730515",
+    "repository_sha256": "464303eb76cabd6dd17e17de17f356decda9af775e87cd0cbd7e8db097d50f82",
+    "byte_identical": false
+  },
+  "tech_pm/industrial.rs": {
+    "fixture_sha256": "62131309da94fb1f046d08db72698cbd31ac97f0d5e906c094e34baa632400e7",
+    "repository_sha256": "62131309da94fb1f046d08db72698cbd31ac97f0d5e906c094e34baa632400e7",
+    "byte_identical": true
+  },
+  "tech_pm/mod.rs": {
+    "fixture_sha256": "22f5f30f103ff0c9abd45129ef9045740d8903e94f18b7c05072130d76347029",
+    "repository_sha256": "22f5f30f103ff0c9abd45129ef9045740d8903e94f18b7c05072130d76347029",
+    "byte_identical": true
+  },
+  "tech_pm/state.rs": {
+    "fixture_sha256": "9c29fd0c1fa46cae722d4e142b1b0dd3504521626d3efa5e8e28388b4595d660",
+    "repository_sha256": "9c29fd0c1fa46cae722d4e142b1b0dd3504521626d3efa5e8e28388b4595d660",
+    "byte_identical": true
+  },
+  "tech_pm/tests.rs": {
+    "fixture_sha256": "ed00802c7f7abb09a0611364ad2f952b40934118a1f6fa20a1b01471b4bb8643",
+    "repository_sha256": "ed00802c7f7abb09a0611364ad2f952b40934118a1f6fa20a1b01471b4bb8643",
+    "byte_identical": true
+  },
+  "tech_v2/catalog_audit.rs": {
+    "fixture_sha256": "1ff9a5fd34af0b63e91b75b11f6c251bab29a4e9b2b592cac7cb2d834017e5e3",
+    "repository_sha256": "1ff9a5fd34af0b63e91b75b11f6c251bab29a4e9b2b592cac7cb2d834017e5e3",
+    "byte_identical": true
+  },
+  "tech_v2/mod.rs": {
+    "fixture_sha256": "4b8947a96cb6f9932d1a8f295daf1a6d3013fdb89f637341dc6d3e4b16c62158",
+    "repository_sha256": null,
+    "byte_identical": false
+  }
+}

@@ -1,0 +1,913 @@
+{
+  "files": {
+    "r1-method-boundaries.json": {
+      "baseline_sha256": "238af36b4572a9c0456cac48a643e3176f8eaed15610d4273d8629efa37c33d2",
+      "repeat_sha256": null,
+      "exact": null
+    },
+    "r1-day0.json": {
+      "baseline_sha256": "eaf0405e330998084b95fd65db00503135c626a743ab6cecbe79f7cccdddd869",
+      "repeat_sha256": null,
+      "exact": null
+    },
+    "r1-day1.json": {
+      "baseline_sha256": "8eed5518ecc1cb42c74a760ed742cc6aaf1ae5092d6c9789d72b8fe041e6b09e",
+      "repeat_sha256": null,
+      "exact": null
+    },
+    "r1-day2.json": {
+      "baseline_sha256": "bbc23d71c988cfbceb2714fea026f930ec527684b4269bf18a67f816169a21bb",
+      "repeat_sha256": null,
+      "exact": null
+    },
+    "r1-day2-restored.json": {
+      "baseline_sha256": "bbc23d71c988cfbceb2714fea026f930ec527684b4269bf18a67f816169a21bb",
+      "repeat_sha256": null,
+      "exact": null
+    },
+    "r1-industrial-world.wwob": {
+      "baseline_sha256": "93a5f158312e09430b4923bc8342e593241c3f2806e7778c9116853f77d10ce8",
+      "repeat_sha256": null,
+      "exact": null
+    }
+  },
+  "days": [
+    {
+      "day": 0,
+      "facility_count": 625,
+      "markets": 151,
+      "repeat_available": false,
+      "baseline_shipment_and_recent_arrivals_count": 0,
+      "samples": [
+        {
+          "site": "site:tata_empress_mills",
+          "baseline": {
+            "batch_scale": 1,
+            "cash": 173880,
+            "cum_batches": 0,
+            "gate": {
+              "machine_tools": false
+            },
+            "holders": {
+              "machine_tools": {
+                "exchange": false,
+                "legacy_org": false,
+                "legacy_state": false,
+                "local_blueprint": null
+              }
+            },
+            "input_balance_milli": {
+              "coal": 14000,
+              "raw_cotton": 70000
+            },
+            "installed_inputs": {
+              "coal": 1000,
+              "raw_cotton": 5000
+            },
+            "installed_outputs": {
+              "cotton_cloth": 4200
+            },
+            "last_batches": 0,
+            "legacy_all": [],
+            "method": "cotton_mill",
+            "operating_principal": [
+              "organization:tata_empress_mills",
+              "firm:tata_empress_mills"
+            ],
+            "org": "organization:tata_empress_mills",
+            "polity": "cshapes_gw_750",
+            "polity_stock_units": {
+              "cotton_cloth": 20188.49429658599
+            },
+            "recipe": "cotton_mill",
+            "site": "site:tata_empress_mills",
+            "site_name": "那格浦尔女皇棉纺织厂",
+            "stop": null,
+            "year": 1900
+          },
+          "repeat": null,
+          "market": {
+            "cotton_cloth": {
+              "baseline": {
+                "consumed": 0.0,
+                "demanded": 0.0,
+                "exports": 0.0,
+                "imports": 0.0,
+                "inventory": 20188.49429658599,
+                "price_centimes": 760,
+                "produced": 0.0,
+                "unmet": 0.0
+              },
+              "repeat": null
+            },
+            "raw_cotton": {
+              "baseline": {
+                "consumed": 0.0,
+                "demanded": 0.0,
+                "exports": 0.0,
+                "imports": 0.0,
+                "inventory": 9191.278438770854,
+                "price_centimes": 390,
+                "produced": 0.0,
+                "unmet": 0.0
+              },
+              "repeat": null
+            },
+            "coal": {
+              "baseline": {
+                "consumed": 0.0,
+                "demanded": 0.0,
+                "exports": 0.0,
+                "imports": 0.0,
+                "inventory": 17676.28188342065,
+                "price_centimes": 85,
+                "produced": 0.0,
+                "unmet": 0.0
+              },
+              "repeat": null
+            }
+          }
+        },
+        {
+          "site": "site:standard_oil_nj",
+          "baseline": {
+            "batch_scale": 1,
+            "cash": 217560,
+            "cum_batches": 0,
+            "gate": {
+              "petroleum_distillation": true
+            },
+            "holders": {
+              "petroleum_distillation": {
+                "exchange": false,
+                "legacy_org": true,
+                "legacy_state": true,
+                "local_blueprint": {
+                  "legible_copies": [],
+                  "retained_knowledge": true
+                }
+              }
+            },
+            "input_balance_milli": {
+              "coal": 14000,
+              "crude_petroleum": 280000
+            },
+            "installed_inputs": {
+              "coal": 500,
+              "crude_petroleum": 10000
+            },
+            "installed_outputs": {
+              "industrial_chemicals": 500,
+              "kerosene": 5200
+            },
+            "last_batches": 0,
+            "legacy_all": [
+              "chemical_processing",
+              "petroleum_distillation"
+            ],
+            "method": "oil_refinery",
+            "operating_principal": [
+              "organization:standard_oil_nj",
+              "firm:standard_oil_nj"
+            ],
+            "org": "organization:standard_oil_nj",
+            "polity": "united_states_1900",
+            "polity_stock_units": {
+              "industrial_chemicals": 5988.587330209955,
+              "kerosene": 21173.406923487288
+            },
+            "recipe": "oil_refinery",
+            "site": "site:standard_oil_nj",
+            "site_name": "贝永炼油厂",
+            "stop": null,
+            "year": 1900
+          },
+          "repeat": null,
+          "market": {
+            "kerosene": {
+              "baseline": {
+                "consumed": 0.0,
+                "demanded": 0.0,
+                "exports": 0.0,
+                "imports": 0.0,
+                "inventory": 21173.406923487288,
+                "price_centimes": 310,
+                "produced": 0.0,
+                "unmet": 0.0
+              },
+              "repeat": null
+            },
+            "crude_petroleum": {
+              "baseline": {
+                "consumed": 0.0,
+                "demanded": 0.0,
+                "exports": 0.0,
+                "imports": 0.0,
+                "inventory": 56774.39441351593,
+                "price_centimes": 130,
+                "produced": 0.0,
+                "unmet": 0.0
+              },
+              "repeat": null
+            },
+            "industrial_chemicals": {
+              "baseline": {
+                "consumed": 0.0,
+                "demanded": 0.0,
+                "exports": 0.0,
+                "imports": 0.0,
+                "inventory": 5988.587330209955,
+                "price_centimes": 680,
+                "produced": 0.0,
+                "unmet": 0.0
+              },
+              "repeat": null
+            }
+          }
+        },
+        {
+          "site": "site:basf",
+          "baseline": {
+            "batch_scale": 1,
+            "cash": 179400,
+            "cum_batches": 0,
+            "gate": {
+              "chemical_processing": true
+            },
+            "holders": {
+              "chemical_processing": {
+                "exchange": false,
+                "legacy_org": true,
+                "legacy_state": true,
+                "local_blueprint": {
+                  "legible_copies": [],
+                  "retained_knowledge": true
+                }
+              }
+            },
+            "input_balance_milli": {
+              "coal": 14000,
+              "nitrates": 28000,
+              "phosphate_guano": 28000,
+              "sulfur": 28000
+            },
+            "installed_inputs": {
+              "coal": 1000,
+              "nitrates": 2000,
+              "phosphate_guano": 2000,
+              "sulfur": 2000
+            },
+            "installed_outputs": {
+              "industrial_chemicals": 5000
+            },
+            "last_batches": 0,
+            "legacy_all": [
+              "chemical_processing",
+              "field_trials",
+              "machine_tools",
+              "superphosphate"
+            ],
+            "method": "chemical_works",
+            "operating_principal": [
+              "organization:basf",
+              "firm:basf"
+            ],
+            "org": "organization:basf",
+            "polity": "german_empire",
+            "polity_stock_units": {
+              "industrial_chemicals": 3216.4032665925256
+            },
+            "recipe": "chemical_works",
+            "site": "site:basf",
+            "site_name": "路德维希港化工厂",
+            "stop": null,
+            "year": 1900
+          },
+          "repeat": null,
+          "market": {
+            "industrial_chemicals": {
+              "baseline": {
+                "consumed": 0.0,
+                "demanded": 0.0,
+                "exports": 0.0,
+                "imports": 0.0,
+                "inventory": 3216.4032665925256,
+                "price_centimes": 680,
+                "produced": 0.0,
+                "unmet": 0.0
+              },
+              "repeat": null
+            },
+            "machinery": {
+              "baseline": {
+                "consumed": 0.0,
+                "demanded": 0.0,
+                "exports": 0.0,
+                "imports": 0.0,
+                "inventory": 0.28721553678024,
+                "price_centimes": 3550,
+                "produced": 0.0,
+                "unmet": 0.0
+              },
+              "repeat": null
+            }
+          }
+        }
+      ]
+    },
+    {
+      "day": 1,
+      "facility_count": 625,
+      "markets": 151,
+      "repeat_available": false,
+      "baseline_shipment_and_recent_arrivals_count": 1291,
+      "samples": [
+        {
+          "site": "site:tata_empress_mills",
+          "baseline": {
+            "batch_scale": 1,
+            "cash": 176797,
+            "cum_batches": 1,
+            "gate": {
+              "machine_tools": false
+            },
+            "holders": {
+              "machine_tools": {
+                "exchange": false,
+                "legacy_org": false,
+                "legacy_state": false,
+                "local_blueprint": null
+              }
+            },
+            "input_balance_milli": {
+              "coal": 13000,
+              "raw_cotton": 65000
+            },
+            "installed_inputs": {
+              "coal": 1000,
+              "raw_cotton": 5000
+            },
+            "installed_outputs": {
+              "cotton_cloth": 4200
+            },
+            "last_batches": 1,
+            "legacy_all": [],
+            "method": "cotton_mill",
+            "operating_principal": [
+              "organization:tata_empress_mills",
+              "firm:tata_empress_mills"
+            ],
+            "org": "organization:tata_empress_mills",
+            "polity": "cshapes_gw_750",
+            "polity_stock_units": {
+              "cotton_cloth": 16830.967942346164
+            },
+            "recipe": "cotton_mill",
+            "site": "site:tata_empress_mills",
+            "site_name": "那格浦尔女皇棉纺织厂",
+            "stop": null,
+            "year": 1900
+          },
+          "repeat": null,
+          "market": {
+            "cotton_cloth": {
+              "baseline": {
+                "consumed": 3424.0689999999995,
+                "demanded": 3424.0689999999995,
+                "exports": 0.0,
+                "imports": 0.0,
+                "inventory": 16830.967942346164,
+                "price_centimes": 955,
+                "produced": 365.3858739822236,
+                "unmet": 0.0
+              },
+              "repeat": null
+            },
+            "raw_cotton": {
+              "baseline": {
+                "consumed": 0.0,
+                "demanded": 0.0,
+                "exports": 244.769,
+                "imports": 0.0,
+                "inventory": 8505.83952308884,
+                "price_centimes": 402,
+                "produced": 0.0,
+                "unmet": 0.0
+              },
+              "repeat": null
+            },
+            "coal": {
+              "baseline": {
+                "consumed": 6971.987,
+                "demanded": 7722.513000000001,
+                "exports": 0.0,
+                "imports": 0.0,
+                "inventory": 4452.521447719377,
+                "price_centimes": 116,
+                "produced": 4214.347,
+                "unmet": 750.526
+              },
+              "repeat": null
+            }
+          }
+        },
+        {
+          "site": "site:standard_oil_nj",
+          "baseline": {
+            "batch_scale": 1,
+            "cash": 220528,
+            "cum_batches": 2,
+            "gate": {
+              "petroleum_distillation": true
+            },
+            "holders": {
+              "petroleum_distillation": {
+                "exchange": false,
+                "legacy_org": true,
+                "legacy_state": true,
+                "local_blueprint": {
+                  "legible_copies": [],
+                  "retained_knowledge": true
+                }
+              }
+            },
+            "input_balance_milli": {
+              "coal": 13000,
+              "crude_petroleum": 260000
+            },
+            "installed_inputs": {
+              "coal": 500,
+              "crude_petroleum": 10000
+            },
+            "installed_outputs": {
+              "industrial_chemicals": 500,
+              "kerosene": 5200
+            },
+            "last_batches": 2,
+            "legacy_all": [
+              "chemical_processing",
+              "petroleum_distillation"
+            ],
+            "method": "oil_refinery",
+            "operating_principal": [
+              "organization:standard_oil_nj",
+              "firm:standard_oil_nj"
+            ],
+            "org": "organization:standard_oil_nj",
+            "polity": "united_states_1900",
+            "polity_stock_units": {
+              "industrial_chemicals": 5795.242353793339,
+              "kerosene": 18713.642779679896
+            },
+            "recipe": "oil_refinery",
+            "site": "site:standard_oil_nj",
+            "site_name": "贝永炼油厂",
+            "stop": null,
+            "year": 1900
+          },
+          "repeat": null,
+          "market": {
+            "kerosene": {
+              "baseline": {
+                "consumed": 2748.181,
+                "demanded": 2748.181,
+                "exports": 0.0,
+                "imports": 0.0,
+                "inventory": 18713.642779679896,
+                "price_centimes": 342,
+                "produced": 299.99700191357624,
+                "unmet": 0.0
+              },
+              "repeat": null
+            },
+            "crude_petroleum": {
+              "baseline": {
+                "consumed": 0.0,
+                "demanded": 0.0,
+                "exports": 0.0,
+                "imports": 0.0,
+                "inventory": 56211.26689928965,
+                "price_centimes": 130,
+                "produced": 6205.683000000001,
+                "unmet": 0.0
+              },
+              "repeat": null
+            },
+            "industrial_chemicals": {
+              "baseline": {
+                "consumed": 0.0,
+                "demanded": 0.0,
+                "exports": 56.825,
+                "imports": 0.0,
+                "inventory": 5795.242353793339,
+                "price_centimes": 676,
+                "produced": 320.8891490415409,
+                "unmet": 0.0
+              },
+              "repeat": null
+            }
+          }
+        },
+        {
+          "site": "site:basf",
+          "baseline": {
+            "batch_scale": 1,
+            "cash": 161329,
+            "cum_batches": 1,
+            "gate": {
+              "chemical_processing": true
+            },
+            "holders": {
+              "chemical_processing": {
+                "exchange": false,
+                "legacy_org": true,
+                "legacy_state": true,
+                "local_blueprint": {
+                  "legible_copies": [],
+                  "retained_knowledge": true
+                }
+              }
+            },
+            "input_balance_milli": {
+              "coal": 13000,
+              "nitrates": 26000,
+              "phosphate_guano": 26000,
+              "sulfur": 26000
+            },
+            "installed_inputs": {
+              "coal": 1000,
+              "nitrates": 2000,
+              "phosphate_guano": 2000,
+              "sulfur": 2000
+            },
+            "installed_outputs": {
+              "industrial_chemicals": 5000
+            },
+            "last_batches": 1,
+            "legacy_all": [
+              "chemical_processing",
+              "field_trials",
+              "machine_tools",
+              "superphosphate"
+            ],
+            "method": "chemical_works",
+            "operating_principal": [
+              "organization:basf",
+              "firm:basf"
+            ],
+            "org": "organization:basf",
+            "polity": "german_empire",
+            "polity_stock_units": {
+              "industrial_chemicals": 2761.6644336756253
+            },
+            "recipe": "chemical_works",
+            "site": "site:basf",
+            "site_name": "路德维希港化工厂",
+            "stop": null,
+            "year": 1900
+          },
+          "repeat": null,
+          "market": {
+            "industrial_chemicals": {
+              "baseline": {
+                "consumed": 0.0,
+                "demanded": 0.0,
+                "exports": 162.0,
+                "imports": 0.0,
+                "inventory": 2761.6644336756253,
+                "price_centimes": 677,
+                "produced": 129.58355014972332,
+                "unmet": 0.0
+              },
+              "repeat": null
+            },
+            "machinery": {
+              "baseline": {
+                "consumed": 0.0,
+                "demanded": 0.0,
+                "exports": 0.0,
+                "imports": 0.0,
+                "inventory": 1.1593439564039665,
+                "price_centimes": 3643,
+                "produced": 1.005191953555107,
+                "unmet": 0.0
+              },
+              "repeat": null
+            }
+          }
+        }
+      ]
+    },
+    {
+      "day": 2,
+      "facility_count": 625,
+      "markets": 151,
+      "repeat_available": false,
+      "baseline_shipment_and_recent_arrivals_count": 2139,
+      "samples": [
+        {
+          "site": "site:tata_empress_mills",
+          "baseline": {
+            "batch_scale": 1,
+            "cash": 176664,
+            "cum_batches": 2,
+            "gate": {
+              "machine_tools": false
+            },
+            "holders": {
+              "machine_tools": {
+                "exchange": false,
+                "legacy_org": false,
+                "legacy_state": false,
+                "local_blueprint": null
+              }
+            },
+            "input_balance_milli": {
+              "coal": 12000,
+              "raw_cotton": 60000
+            },
+            "installed_inputs": {
+              "coal": 1000,
+              "raw_cotton": 5000
+            },
+            "installed_outputs": {
+              "cotton_cloth": 4200
+            },
+            "last_batches": 1,
+            "legacy_all": [],
+            "method": "cotton_mill",
+            "operating_principal": [
+              "organization:tata_empress_mills",
+              "firm:tata_empress_mills"
+            ],
+            "org": "organization:tata_empress_mills",
+            "polity": "cshapes_gw_750",
+            "polity_stock_units": {
+              "cotton_cloth": 13139.643551002358
+            },
+            "recipe": "cotton_mill",
+            "site": "site:tata_empress_mills",
+            "site_name": "那格浦尔女皇棉纺织厂",
+            "stop": null,
+            "year": 1900
+          },
+          "repeat": null,
+          "market": {
+            "cotton_cloth": {
+              "baseline": {
+                "consumed": 3396.527,
+                "demanded": 3396.527,
+                "exports": 0.0,
+                "imports": 0.0,
+                "inventory": 13139.643551002358,
+                "price_centimes": 982,
+                "produced": 4.2,
+                "unmet": 0.0
+              },
+              "repeat": null
+            },
+            "raw_cotton": {
+              "baseline": {
+                "consumed": 0.0,
+                "demanded": 0.0,
+                "exports": 8.686,
+                "imports": 0.0,
+                "inventory": 8487.229833214935,
+                "price_centimes": 402,
+                "produced": 0.0,
+                "unmet": 0.0
+              },
+              "repeat": null
+            },
+            "coal": {
+              "baseline": {
+                "consumed": 1772.424,
+                "demanded": 7400.216999999999,
+                "exports": 0.0,
+                "imports": 0.0,
+                "inventory": 2.0009500023579676,
+                "price_centimes": 119,
+                "produced": 4146.576,
+                "unmet": 5627.793
+              },
+              "repeat": null
+            }
+          }
+        },
+        {
+          "site": "site:standard_oil_nj",
+          "baseline": {
+            "batch_scale": 1,
+            "cash": 220528,
+            "cum_batches": 2,
+            "gate": {
+              "petroleum_distillation": true
+            },
+            "holders": {
+              "petroleum_distillation": {
+                "exchange": false,
+                "legacy_org": true,
+                "legacy_state": true,
+                "local_blueprint": {
+                  "legible_copies": [],
+                  "retained_knowledge": true
+                }
+              }
+            },
+            "input_balance_milli": {
+              "coal": 13000,
+              "crude_petroleum": 260000
+            },
+            "installed_inputs": {
+              "coal": 500,
+              "crude_petroleum": 10000
+            },
+            "installed_outputs": {
+              "industrial_chemicals": 500,
+              "kerosene": 5200
+            },
+            "last_batches": 0,
+            "legacy_all": [
+              "chemical_processing",
+              "petroleum_distillation"
+            ],
+            "method": "oil_refinery",
+            "operating_principal": [
+              "organization:standard_oil_nj",
+              "firm:standard_oil_nj"
+            ],
+            "org": "organization:standard_oil_nj",
+            "polity": "united_states_1900",
+            "polity_stock_units": {
+              "industrial_chemicals": 5526.726644644657,
+              "kerosene": 15971.75441146777
+            },
+            "recipe": "oil_refinery",
+            "site": "site:standard_oil_nj",
+            "site_name": "贝永炼油厂",
+            "stop": {
+              "assessment": {
+                "available_cash": 20848019.317469887,
+                "center": "market:center:place:new_york",
+                "commissioned_batches": 0,
+                "crew": 900,
+                "labor_batches": 584,
+                "missing_materials": [],
+                "replacement_margin": 307.29911719999984,
+                "required_cash": 2122.12,
+                "rounded_surplus": 1683
+              },
+              "day": 2,
+              "reason": "NoFundedDemand"
+            },
+            "year": 1900
+          },
+          "repeat": null,
+          "market": {
+            "kerosene": {
+              "baseline": {
+                "consumed": 2731.9210000000003,
+                "demanded": 2731.9210000000003,
+                "exports": 0.0,
+                "imports": 0.0,
+                "inventory": 15971.75441146777,
+                "price_centimes": 351,
+                "produced": 0.0,
+                "unmet": 0.0
+              },
+              "repeat": null
+            },
+            "crude_petroleum": {
+              "baseline": {
+                "consumed": 0.0,
+                "demanded": 0.0,
+                "exports": 0.0,
+                "imports": 0.0,
+                "inventory": 56205.2843791139,
+                "price_centimes": 130,
+                "produced": 6285.179,
+                "unmet": 0.0
+              },
+              "repeat": null
+            },
+            "industrial_chemicals": {
+              "baseline": {
+                "consumed": 0.0,
+                "demanded": 0.0,
+                "exports": 34.721,
+                "imports": 47.0,
+                "inventory": 5526.726644644657,
+                "price_centimes": 672,
+                "produced": 0.0,
+                "unmet": 0.0
+              },
+              "repeat": null
+            }
+          }
+        },
+        {
+          "site": "site:basf",
+          "baseline": {
+            "batch_scale": 1,
+            "cash": 161329,
+            "cum_batches": 1,
+            "gate": {
+              "chemical_processing": true
+            },
+            "holders": {
+              "chemical_processing": {
+                "exchange": false,
+                "legacy_org": true,
+                "legacy_state": true,
+                "local_blueprint": {
+                  "legible_copies": [],
+                  "retained_knowledge": true
+                }
+              }
+            },
+            "input_balance_milli": {
+              "coal": 13000,
+              "nitrates": 26000,
+              "phosphate_guano": 26000,
+              "sulfur": 26000
+            },
+            "installed_inputs": {
+              "coal": 1000,
+              "nitrates": 2000,
+              "phosphate_guano": 2000,
+              "sulfur": 2000
+            },
+            "installed_outputs": {
+              "industrial_chemicals": 5000
+            },
+            "last_batches": 0,
+            "legacy_all": [
+              "chemical_processing",
+              "field_trials",
+              "machine_tools",
+              "superphosphate"
+            ],
+            "method": "chemical_works",
+            "operating_principal": [
+              "organization:basf",
+              "firm:basf"
+            ],
+            "org": "organization:basf",
+            "polity": "german_empire",
+            "polity_stock_units": {
+              "industrial_chemicals": 2541.2997325211813
+            },
+            "recipe": "chemical_works",
+            "site": "site:basf",
+            "site_name": "路德维希港化工厂",
+            "stop": {
+              "assessment": {
+                "available_cash": 11468511.990346383,
+                "center": "market:center:place:munich",
+                "commissioned_batches": 0,
+                "crew": 900,
+                "labor_batches": 2085,
+                "missing_materials": [],
+                "replacement_margin": 445.28554899999995,
+                "required_cash": 3400.2,
+                "rounded_surplus": 2259
+              },
+              "day": 2,
+              "reason": "NoFundedDemand"
+            },
+            "year": 1900
+          },
+          "repeat": null,
+          "market": {
+            "industrial_chemicals": {
+              "baseline": {
+                "consumed": 0.0,
+                "demanded": 0.0,
+                "exports": 55.306,
+                "imports": 60.21,
+                "inventory": 2541.2997325211813,
+                "price_centimes": 671,
+                "produced": 0.0,
+                "unmet": 0.0
+              },
+              "repeat": null
+            },
+            "machinery": {
+              "baseline": {
+                "consumed": 0.0,
+                "demanded": 0.0,
+                "exports": 0.0,
+                "imports": 0.0,
+                "inventory": 0.011645975356546743,
+                "price_centimes": 3693,
+                "produced": 0.0,
+                "unmet": 0.0
+              },
+              "repeat": null
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

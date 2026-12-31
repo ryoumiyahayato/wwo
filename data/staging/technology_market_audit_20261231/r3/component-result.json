@@ -1,0 +1,140 @@
+[
+  {
+    "cash_conservation_difference": "0",
+    "checks": [
+      {
+        "case": "future_even_all_knowledge",
+        "cash_unchanged": true,
+        "equipment_unchanged": true,
+        "error": "technology not unlocked",
+        "operating": "oil_refinery"
+      },
+      {
+        "case": "date_but_no_knowledge",
+        "cash_unchanged": true,
+        "equipment_unchanged": true,
+        "error": "technology not unlocked",
+        "operating": "oil_refinery"
+      },
+      {
+        "case": "missing_equipment",
+        "cash_unchanged": true,
+        "equipment_unchanged": true,
+        "error": "insufficient free machinery",
+        "operating": "oil_refinery"
+      },
+      {
+        "case": "missing_cash",
+        "cash_unchanged": true,
+        "equipment_unchanged": true,
+        "error": "insufficient funds or payment bounds exceeded",
+        "operating": "oil_refinery"
+      },
+      {
+        "case": "active_save_missing_payment",
+        "error": "invalid retrofit progress or payment"
+      },
+      {
+        "case": "completed_save_missing_contract",
+        "error": "missing PM commissioning record"
+      },
+      {
+        "case": "opening_illegal_future_installed",
+        "error": "method predates commissioning"
+      }
+    ],
+    "commission_days": 38,
+    "conversion_fee_centimes": 39000,
+    "date": {
+      "day": 1,
+      "hour": 0,
+      "minute": 0,
+      "month": 1,
+      "weekday": 2,
+      "year": 1913
+    },
+    "date_before_recommendation": "oil_refinery",
+    "date_knowledge_recommendation": "oil_refinery.cracking",
+    "date_no_knowledge_recommendation": "oil_refinery",
+    "equipment_milli": 5000,
+    "missing_completion_knowledge_blocks": true,
+    "target": "oil_refinery.cracking",
+    "valid_active_restore": true,
+    "valid_completed_restore": true
+  },
+  {
+    "cash_conservation_difference": "0",
+    "checks": [
+      {
+        "case": "future_even_all_knowledge",
+        "cash_unchanged": true,
+        "equipment_unchanged": true,
+        "error": "technology not unlocked",
+        "operating": "chemical_works"
+      },
+      {
+        "case": "date_but_no_knowledge",
+        "cash_unchanged": true,
+        "equipment_unchanged": true,
+        "error": "technology not unlocked",
+        "operating": "chemical_works"
+      },
+      {
+        "case": "missing_equipment",
+        "cash_unchanged": true,
+        "equipment_unchanged": true,
+        "error": "insufficient free machinery",
+        "operating": "chemical_works"
+      },
+      {
+        "case": "missing_cash",
+        "cash_unchanged": true,
+        "equipment_unchanged": true,
+        "error": "insufficient funds or payment bounds exceeded",
+        "operating": "chemical_works"
+      },
+      {
+        "case": "active_save_missing_payment",
+        "error": "invalid retrofit progress or payment"
+      },
+      {
+        "case": "completed_save_missing_contract",
+        "error": "missing PM commissioning record"
+      },
+      {
+        "case": "opening_illegal_future_installed",
+        "error": "method predates commissioning"
+      }
+    ],
+    "commission_days": 90,
+    "conversion_fee_centimes": 66000,
+    "date": {
+      "day": 1,
+      "hour": 0,
+      "minute": 0,
+      "month": 1,
+      "weekday": 2,
+      "year": 1913
+    },
+    "date_before_recommendation": "chemical_works",
+    "date_knowledge_recommendation": "chemical_works.haber",
+    "date_no_knowledge_recommendation": "chemical_works",
+    "equipment_milli": 8500,
+    "missing_completion_knowledge_blocks": true,
+    "target": "chemical_works.haber",
+    "valid_active_restore": true,
+    "valid_completed_restore": true
+  },
+  {
+    "base": "cotton_mill",
+    "case": "legal_legacy_registration_restore",
+    "opening_knowledge_not_added": true,
+    "operating": "cotton_mill"
+  },
+  {
+    "base": "oil_refinery",
+    "case": "legal_legacy_registration_restore",
+    "opening_knowledge_not_added": true,
+    "operating": "oil_refinery"
+  }
+]
