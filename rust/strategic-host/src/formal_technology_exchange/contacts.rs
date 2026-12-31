@@ -57,8 +57,16 @@ impl Contacts {
     fn compare(&mut self, buyer: &str, source: &ProductionMethod, local: &ProductionMethod,
                known: impl Fn(&str) -> bool) {
         if source.recipe != local.recipe { return; }
+        // The advanced operator has actually run the corresponding downstream
+        // process. The receiving shop must still work the exact powered base.
+        for (method,id) in [("steelworks.continuous","continuous_rolling"),
+                            ("cotton_mill.blended","synthetic_fibres")] {
+            if source.id==method && subjects(local).contains(&id) && known(id) {
+                self.0.entry(buyer.into()).or_default().insert(id);
+            }
+        }
         for &id in subjects(source) {
-            if subjects(local).contains(&id) && known(id) {
+            if !matches!(id,"continuous_rolling"|"synthetic_fibres") && subjects(local).contains(&id) && known(id) {
                 self.0.entry(buyer.into()).or_default().insert(id);
             }
         }

@@ -717,7 +717,7 @@ mod pm_tests {
             assert_eq!(site.resource_lot().is_some(), m.source_kg.keys().any(|k| k != "air_water"), "{}", m.id);
             seen += 1;
         }
-        assert_eq!(seen, 82 + 5 + 1 + 4);
+        assert_eq!(seen, 82 + 5 + 1 + 5);
         Ok(())
     }
 }

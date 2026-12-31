@@ -627,7 +627,7 @@ fn coke_byproducts_and_woven_jute_sacks_are_accounted_once() -> io::Result<()> {
 fn personal_tech_migration_covers_all_bills_without_bonuses() -> io::Result<()> {
     let catalog = ProductionMethodCatalog::load()?;
     let groups = [
-        ("steelworks", "puddling converter open_hearth electric_arc inspected continuous"),
+        ("steelworks", "puddling converter open_hearth electric_arc inspected continuous regulated"),
         ("chemical_works", "leblanc solvay haber phosphate_acidulation"),
         ("paper_mill", "electric"),
         ("machine_works", "assembly inspected ground individual_drives"),
@@ -664,7 +664,7 @@ fn personal_tech_migration_covers_all_bills_without_bonuses() -> io::Result<()> 
     let old=legacy["methods"].as_array().unwrap();
     assert_eq!(old.len(),82);
     assert!(old.iter().all(|row| catalog.method(row["id"].as_str().unwrap()).is_ok()));
-    assert_eq!(catalog.methods().count(), 82 + 5 + 1 + 4);
+    assert_eq!(catalog.methods().count(), 82 + 5 + 1 + 5);
     for (group, suffixes) in groups {
         let expected: BTreeSet<_> = suffixes.split_whitespace().map(|s| format!("{group}.{s}"))
             .chain([group.to_string()]).collect();
@@ -677,7 +677,7 @@ fn personal_tech_migration_covers_all_bills_without_bonuses() -> io::Result<()> 
     // inspection is a separate public health prerequisite for the beef line.
     let extension: BTreeSet<_> = catalog.methods().flat_map(|m| &m.requires)
         .filter(|id| expansion::trial(id).is_some()).map(String::as_str).collect();
-    assert_eq!(extension, BTreeSet::from(["individual_electric_drives", "food_canning", "continuous_rolling", "synthetic_fibres"]));
+    assert_eq!(extension, BTreeSet::from(["individual_electric_drives", "food_canning", "continuous_rolling", "synthetic_fibres", "automatic_regulators"]));
     let prerequisites: BTreeSet<_> = catalog.methods()
         .filter(|m| !expansion::TRIALS.iter().any(|t| t.method == m.id))
         .flat_map(|m| &m.requires)

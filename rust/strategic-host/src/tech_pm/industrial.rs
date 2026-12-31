@@ -62,6 +62,7 @@ pub fn installed_hull(method: &ProductionMethod) -> Option<&'static Hull> {
 /// The burner and tank kit does not create a vessel. It can only refit an
 /// already commissioned steamship within its existing deadweight envelope.
 pub(crate) fn compatible_predecessor(from: &str, to: &str) -> bool {
+    if to=="steelworks.regulated" {return from=="steelworks.continuous";}
     to != "freight_network.marine_oil_boiler" ||
         matches!(from, "freight_network.marine_compound" | "freight_network.marine_triple")
 }

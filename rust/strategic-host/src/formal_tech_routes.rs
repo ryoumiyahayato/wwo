@@ -20,6 +20,12 @@ impl InitialWorld {
         plant:&crate::formal_enterprise::IndustrialPlant, target:&ProductionMethod, installing:bool) -> bool {
         let industrial = match target.id.as_str() {
             "steelworks.continuous" => true,
+            "steelworks.regulated" => {
+                let day=self.clock.current_day();
+                if !self.paid_rolling_pair(plant,day,true)
+                    || !self.technology_known_by(&plant.organization(),"continuous_rolling",day-2) {return false;}
+                true
+            }
             "cotton_mill.blended" => false,
             _ => return true,
         };

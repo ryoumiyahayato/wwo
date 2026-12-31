@@ -179,7 +179,7 @@ impl InitialWorld {
     pub(super) fn site_pm_known_on(&self, org: &str, polity: &str, recipe: &str, tech: &str, day: i64) -> bool {
 
         if !self.technology_known_by(org,tech,day) {return false;}
-        if !matches!(tech,"continuous_rolling"|"synthetic_fibres") {return true;}
+        if !matches!(tech,"continuous_rolling"|"synthetic_fibres"|"automatic_regulators") {return true;}
         let Some(plant)=self.organization(org).and_then(|o|o.firm.as_deref())
             .and_then(|firm|self.funded_site_base(firm)) else {return false};
         let Some(t)=crate::tech_pm::expansion::trial(tech) else {return false};

@@ -191,8 +191,9 @@ impl ProductionMethodCatalog {
         // A derivative retains the whole adoption gate of its basis, including
         // bridge knowledge which is not present in the original JSON bill.
         for t in expansion::TRIALS {
-            if !matches!(t.subject, "continuous_rolling" | "synthetic_fibres") { continue; }
-            if let Some(gate) = promoted.get(t.base) {
+            if !matches!(t.subject, "continuous_rolling" | "synthetic_fibres" | "automatic_regulators") { continue; }
+            let origin=if t.subject=="automatic_regulators" {"steelworks.inspected"} else {t.base};
+            if let Some(gate) = promoted.get(origin) {
                 let row = file.methods.iter_mut().find(|m| m.id == t.method)
                     .ok_or_else(|| invalid("missing derived production bill"))?;
                 row.bridge_requires = gate.required_knowledge.clone();
@@ -265,7 +266,7 @@ impl ProductionMethodCatalog {
             let mut available_from = 0;
             for key in m.required_technologies() {
                 if let Some(t) = expansion::trial(key) {
-                    if t.method != m.id { return Err(bad()); }
+                    if t.method != m.id && !(m.id=="steelworks.regulated" && t.method=="steelworks.continuous") { return Err(bad()); }
                     available_from = available_from.max(t.year);
                     continue;
                 }

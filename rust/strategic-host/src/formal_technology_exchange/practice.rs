@@ -32,6 +32,8 @@ impl Practice {
     }
 }
 
+fn requires_payroll(id:&str)->bool {matches!(id,"continuous_rolling"|"synthetic_fibres")}
+
 // These links describe what the *working* process can teach. The downstream
 // method need not be installed. A parts purchase is never an observation.
 pub(super) fn subjects(method: &ProductionMethod) -> &'static [&'static str] {
@@ -49,6 +51,10 @@ pub(super) fn subjects(method: &ProductionMethod) -> &'static [&'static str] {
             } else {
                 &["metric_standards", "abrasive_wheels", "gauge_blocks", "self_aligning_bearings"]
             },
+        "steelworks" if method.id=="steelworks.inspected" && consumes("electricity_service")
+            && consumes("pig_iron") && consumes("coal") && makes("steel")
+            && method.losses_milli.get("steel").is_some_and(|&n|n>0) =>
+            &["ironworks","foundry_reference_samples","metric_standards","continuous_rolling"],
         "steelworks" if consumes("pig_iron") && makes("steel") =>
             &["ironworks", "foundry_reference_samples", "metric_standards"],
         "railway_works" if consumes("steel") && makes("railway_equipment") =>
@@ -79,6 +85,9 @@ pub(super) fn subjects(method: &ProductionMethod) -> &'static [&'static str] {
             &["chemical_processing", "process_air_control"],
         "paper_mill" if consumes("paper_pulp") && consumes("industrial_chemicals") && makes("paper") =>
             &["process_air_control", "chemical_processing", "metric_standards"],
+        "cotton_mill" if method.id=="cotton_mill.electric" && consumes("electricity_service")
+            && consumes("raw_cotton") && makes("cotton_cloth") =>
+            &["process_air_control","metric_standards","self_aligning_bearings","synthetic_fibres"],
         "cotton_mill" if consumes("raw_cotton") && makes("cotton_cloth") =>
             &["process_air_control", "metric_standards", "self_aligning_bearings"],
         "wool_mill" if consumes("wool") && makes("wool_cloth") =>
@@ -150,6 +159,7 @@ impl InitialWorld {
             if existing.is_some_and(|rows| rows.values().any(|s| s.last().is_some_and(|v| v.day >= day))) {
                 continue;
             }
+            let wage=format!("private-wage:{}:{minute}",plant.site());
             let Some(&subject) = topics.iter().filter(|&&id| {
                 let samples = existing.and_then(|rows| rows.get(id)).map_or(&[][..], Vec::as_slice);
                 !(id=="metric_standards" && self.technology_v2.comparisons.observations(&owner).is_some())
@@ -157,12 +167,16 @@ impl InitialWorld {
                     && !self.technology_known_by(&owner, id, i64::from(day))
                     && self.research_committed_from(&owner, id).is_none()
                     && self.practice_prerequisites(&owner, id, day)
+                    && (!requires_payroll(id) || !self.ledger.disputed(&wage)
+                        && shift_present(&self.ledger,plant,day,&wage)
+                        && self.extension_practice_site(&owner,id))
             }).min_by_key(|&&id| !contacts.supports(&owner, id)) else { continue };
             if !self.organization_operating(&owner)
                 || !self.industrial_shift_principal(plant).is_some_and(|(operator, payer)|
                     operator == owner && payer == *firm) { continue; }
-            let candidates = [plant.production_payment_reference(minute), format!("private-wage:{}:{minute}", plant.site())];
-            let Some(receipt) = candidates.into_iter().find(|r| shift_present(&self.ledger, plant, day, r))
+            let candidates = [plant.production_payment_reference(minute),wage.clone()];
+            let Some(receipt) = candidates.into_iter().find(|r| (!requires_payroll(subject) || r==&wage)
+                && !self.ledger.disputed(r) && shift_present(&self.ledger, plant, day, r))
                 else { continue };
             self.technology_v2.practice.0.entry(owner).or_default().entry(subject.to_owned())
                 .or_default().push(ShiftSeal { day, receipt });
@@ -197,6 +211,7 @@ impl InitialWorld {
                         || !used.insert(s.day) || self.technology_v2.last_closed_day.is_none_or(|d| s.day > d)
                         || !self.practice_prerequisites(owner, id, s.day)
                         || line.method_on(day).is_none_or(|m| !subjects(m).contains(&id.as_str()))
+                        || requires_payroll(id) && s.receipt!=format!("private-wage:{}:{}",plant.site(),day*MINUTES_PER_DAY)
                         || !shift_present(&self.ledger, plant, s.day, &s.receipt)
                     {
                         return Err(invalid("unbacked industrial practice shift"));

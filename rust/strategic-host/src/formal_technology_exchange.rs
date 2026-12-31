@@ -159,6 +159,20 @@ impl InitialWorld {
         (count, shop.license.as_ref().map(|_|assisted))
     }
 
+    pub(in crate::formal_bootstrap) fn paid_rolling_pair(&self,p:&IndustrialPlant,day:i64,live:bool)->bool {
+        if day<2 || p.recipe!="steelworks" {return false;}
+        let firm=p.firm();
+        let line=self.enterprises.lines.get(&firm);
+        // The PM dispatcher temporarily removes the line during its own
+        // review. Its predecessor check still requires the continuous mill.
+        if !live && line.is_none() {return false;}
+        (day-1..=day).all(|d|{
+            let key=format!("private-wage:{}:{}",p.site(),d*MINUTES_PER_DAY);
+            line.is_none_or(|l|l.method_on(d).is_some_and(|m|m.id=="steelworks.continuous"))
+                && (!live || !self.ledger.disputed(&key))
+                && u32::try_from(d).is_ok_and(|n|shift_present(&self.ledger,p,n,&key))
+        })
+    }
     pub(in crate::formal_bootstrap) fn last_production_close(&self, owner: &str)
         -> Option<(u32, i64)> {
         let day = self.technology_v2.last_closed_day?;

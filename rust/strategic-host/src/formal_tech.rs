@@ -279,6 +279,14 @@ impl InitialWorld {
         Some((plant, current))
     }
 
+    // An advanced shift can qualify only at a live, convertible base plant.
+    // Market conditions govern the observation date, not replay of a past shift.
+    pub(in crate::formal_bootstrap) fn extension_practice_site(&self,owner:&str,subject:&str)->bool {
+        let Some(t)=crate::tech_pm::expansion::trial(subject) else {return false};
+        let Some((plant,current))=self.research_line(owner) else {return false};
+        current==t.base && crate::tech_pm::catalog().method(t.method)
+            .is_ok_and(|m|self.research_conversion(plant,current,m))
+    }
     fn research_conversion(&self, plant: &crate::formal_enterprise::IndustrialPlant,
         current: &str, target: &crate::tech_pm::ProductionMethod) -> bool {
         conversion_path(plant.registered_key(), &plant.recipe, current, target, self.clock.current_date().year)
@@ -713,11 +721,29 @@ impl InitialWorld {
         }
     }
 
+    // The drive project also has a narrowly scoped use in furnace control.
+    // Only a paid continuous mill can sponsor that cross-recipe dependency.
+    fn rolling_study_plant(&self,owner:&str,id:&str)->Option<&crate::formal_enterprise::IndustrialPlant> {
+        if !matches!(id,"automatic_regulators"|"individual_electric_drives") {return None;}
+        self.funded_site_base(self.organization(owner)?.firm.as_deref()?)
+            .filter(|p|p.recipe=="steelworks" && p.organization()==owner)
+    }
+
+    fn retained_rolling_wages(&self)->impl Iterator<Item=String>+'_ {
+        self.technology.research.iter().flat_map(move |(owner,state)|{
+            state.appropriations.iter().filter_map(move |(id,r)|{
+                let plant=self.rolling_study_plant(owner,id)?;
+                let day=self.ledger.payment_minute(&r.payment)?/MINUTES_PER_DAY;
+                Some([day-1,day].map(|d|format!("private-wage:{}:{}",plant.site(),d*MINUTES_PER_DAY)))
+            }).flatten()
+        })
+    }
     // Keep the exact posted receipt while the study or its earned result exists.
     // A cancelled project remains paid but no longer confers an active claim.
     pub(super) fn retained_research_payments(&self)->impl Iterator<Item=String> + '_ {
         self.technology.research.values().flat_map(|s|s.appropriations.values().map(|r|r.payment.clone()))
             .chain(self.field_project_receipts())
+            .chain(self.retained_rolling_wages())
     }
 
     pub(in crate::formal_bootstrap) fn paid_workshop_priority(&self,owner:&str,id:&str,closing:Option<u32>)->Option<i64> {
@@ -789,6 +815,16 @@ impl InitialWorld {
                     } else if social::trial(id) {
                         self.political_organization(owner).is_none() &&
                             self.organization(owner).is_none_or(|o| o.firm.is_none() || o.account.is_none())
+                    } else if let Some(plant)=self.rolling_study_plant(owner,id) {
+                        state.appropriations.get(id).and_then(|r|self.ledger.payment_minute(&r.payment))
+                            .is_none_or(|minute|{
+                                let close=minute/MINUTES_PER_DAY;
+                                crate::calendar::date_at_day(close).0<1936
+                                    || !self.paid_rolling_pair(plant,close,false)
+                                    || !(catalog.unlocked_on(owner,state,"continuous_rolling")
+                                        .is_some_and(|d|d<=close-2)
+                                        || self.dated_holder_learning(owner,"continuous_rolling",close-2))
+                            })
                     } else if let Some(t) = crate::tech_pm::expansion::trial(id) {
                         self.organization(owner).and_then(|o| o.firm.as_deref())
                             .and_then(|firm| self.funded_site_base(firm))
@@ -878,6 +914,11 @@ mod tests {
             let full = c.method(t.method)?;
             let base = c.method(t.base)?;
             match t.subject {
+                "automatic_regulators" => {
+                    assert_eq!(full.outputs_milli["steel"]-base.outputs_milli["steel"],50);
+                    assert_eq!(base.losses_milli["steel"]-full.losses_milli["steel"],50);
+                    assert!(full.inputs_milli["electricity_service"]>base.inputs_milli["electricity_service"]);
+                }
                 "continuous_rolling" => {
                     assert_eq!(full.outputs_milli["steel"] - base.outputs_milli["steel"], 100);
                     assert_eq!(base.losses_milli["steel"] - full.losses_milli["steel"], 100);
@@ -910,28 +951,34 @@ mod tests {
             let mut state = FacilityPmState::from_legacy(c, &site, &base.recipe)?;
             let terms = LocalTerms { unit_centimes: &|_| Some(1000), hourly_wage_milli: &|_,_| Some(1),
                 available_electricity_milli: 1000 };
-            // Isolate the paid PM contract from autonomous market ranking.
-            let cost = bill.equipment_milli.values().map(|&n| i64::from(n)).sum::<i64>();
-            let decision = options.evaluate_supplied(&state, w.clock, |_| true, &terms, 365,
-                |row| (row.id == base.recipe || row.id == t.method).then_some(i128::from(cost) * 1000),
-                |row| Ok(DailyAccount { revenue_milli: if row.id == t.method { 1_000_000 } else { 0 },
-                    ..Default::default() }))?;
-            let close = OldMethodClose { site_key: &site, method_id: &base.recipe,
-                through_minute: w.clock.snapshot().total_minutes, open_batches: 0, reserved_input_milli: 0,
-                undelivered_output_milli: 0, unpaid_centimes: 0 };
-            let mut machines = i64::from(bill.equipment_milli["machinery"]);
-            state.begin_funded(&options, t.method, &decision, w.clock, |_| true, close,
-                RetrofitResources { ledger: &mut w.ledger, payer: &payer, contractor,
-                    free_machinery_milli: &mut machines }, 1, base.batch_scale(), cost)?;
-            assert_eq!(machines, 0);
-            assert_eq!(w.ledger.default_account(&base.firm()).unwrap().cash,
-                100_000 - i64::from(bill.retrofit_centimes) - cost);
-            w.clock.advance_minutes(i64::from(bill.retrofit_days)*MINUTES_PER_DAY - 1)?;
-            state.advance(c, w.clock, |_| true)?;
-            assert!(state.operating_id().is_none());
-            w.clock.advance_minutes(1)?;
-            state.advance(c, w.clock, |_| true)?;
-            assert_eq!(state.operating_id(), Some(t.method));
+            let steps=if t.subject=="automatic_regulators" {vec![t.base,t.method]} else {vec![t.method]};
+            for target in steps {
+                let current=state.current_id().to_owned();
+                let before=w.ledger.default_account(&base.firm()).unwrap().cash;
+                let bill=options.method(target)?;
+                // Isolate the paid PM contract from autonomous market ranking.
+                let cost = bill.equipment_milli.values().map(|&n| i64::from(n)).sum::<i64>();
+                let decision = options.evaluate_supplied(&state, w.clock, |_| true, &terms, 365,
+                    |row| (row.id == current || row.id == target).then_some(i128::from(cost) * 1000),
+                    |row| Ok(DailyAccount { revenue_milli: if row.id == target { 1_000_000 } else { 0 },
+                        ..Default::default() }))?;
+                let close = OldMethodClose { site_key: &site, method_id: &current,
+                    through_minute: w.clock.snapshot().total_minutes, open_batches: 0, reserved_input_milli: 0,
+                    undelivered_output_milli: 0, unpaid_centimes: 0 };
+                let mut machines = i64::from(bill.equipment_milli["machinery"]);
+                state.begin_funded(&options, target, &decision, w.clock, |_| true, close,
+                    RetrofitResources { ledger: &mut w.ledger, payer: &payer, contractor,
+                        free_machinery_milli: &mut machines }, 1, base.batch_scale(), cost)?;
+                assert_eq!(machines, 0);
+                assert_eq!(w.ledger.default_account(&base.firm()).unwrap().cash,
+                    before - i64::from(bill.retrofit_centimes) - cost);
+                w.clock.advance_minutes(i64::from(bill.retrofit_days)*MINUTES_PER_DAY - 1)?;
+                state.advance(c, w.clock, |_| true)?;
+                assert!(state.operating_id().is_none());
+                w.clock.advance_minutes(1)?;
+                state.advance(c, w.clock, |_| true)?;
+                assert_eq!(state.operating_id(), Some(target));
+            }
             let restored = FacilityPmState::restore(c, serde_json::from_value(serde_json::to_value(&state)?)?, &w.ledger, w.clock)?;
             let plant = Line::project(&base, &restored)?;
             let key = match full.recipe.as_str() {

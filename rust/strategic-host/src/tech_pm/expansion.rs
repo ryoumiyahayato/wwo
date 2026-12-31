@@ -22,6 +22,9 @@ pub(crate) const TRIALS: &[Trial] = &[
     // the simulation periods for the respective new lines.
     Trial { subject: "continuous_rolling", analogue: "crystal_analysis",
         method: "steelworks.continuous", base: "steelworks.inspected", year: 1928 },
+    // Control signal pilot uses the original 140-day triode study.
+    Trial { subject: "automatic_regulators", analogue: "thermionic_triode",
+        method: "steelworks.regulated", base: "steelworks.continuous", year: 1936 },
     Trial { subject: "synthetic_fibres", analogue: "high_pressure_catalysis",
         method: "cotton_mill.blended", base: "cotton_mill.electric", year: 1939 },
 ];
@@ -71,6 +74,17 @@ pub(super) fn append(rows: &mut Vec<ProductionMethod>) -> io::Result<()> {
                 m.outputs_milli.insert("steel".into(), 7750);
                 m.inputs_milli.insert("electricity_service".into(), 600);
                 m.equipment_milli.insert("machinery".into(), 6000);
+            }
+            "automatic_regulators" => {
+                m.name_zh="连续轧板炉温自动调节".into();
+                m.equipment_zh="连轧机组、测温与电动调节装置".into();
+                // Within a single uninterrupted heat, recover half of the
+                // preceding 100 kg improvement, capped by its 110 kg reject.
+                // Controller and drives use a tenth of roll equipment/power.
+                m.losses_milli.insert("steel".into(),60);
+                m.outputs_milli.insert("steel".into(),7800);
+                m.inputs_milli.insert("electricity_service".into(),660);
+                m.equipment_milli.insert("machinery".into(),6600);
             }
             "synthetic_fibres" => {
                 m.name_zh = "化纤棉混纺".into();
