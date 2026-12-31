@@ -33,7 +33,7 @@ impl Wire {
 }
 
 impl InitialWorld {
-    fn news_editor(&self,p:&Publication)->bool {
+    pub(super) fn news_editor(&self,p:&Publication)->bool {
         !p.closed && !p.underground && self.current_place(&p.editor)==Some(p.place.as_str())
             && self.organization(&p.organization).is_some_and(|o|o.place==p.place)
             && self.organization_operating(&p.organization)
@@ -216,7 +216,7 @@ impl InitialWorld {
 
     pub(in crate::formal_bootstrap) fn news_choices(&self,owner:&str)->Vec<(String,String)> {
         let now=self.clock.snapshot().total_minutes;
-        let mut rows=Vec::new();
+        let mut rows=self.daily_choices(owner);
         for q in self.publications().filter(|q|q.organization==owner && q.editor==self.player && self.news_editor(q)) {
             let to=q.action_id;
             let desk=self.character_actions.news.get(&to);
@@ -252,6 +252,7 @@ impl InitialWorld {
     pub(in crate::formal_bootstrap) fn sign_news_choice(&mut self,owner:&str,key:&str)->io::Result<()> {
         self.ensure_no_incomplete_day()?;
         self.check_leisure()?;
+        if key.starts_with("daily") {return self.sign_daily(owner,key);}
         let bad=||invalid("报刊、签署人、时刻或稿费已变化");
         if key.is_empty() || !self.news_choices(owner).iter().any(|(k,_)|k==key) {return Err(bad());}
         let now=self.clock.snapshot().total_minutes;

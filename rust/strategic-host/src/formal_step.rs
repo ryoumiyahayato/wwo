@@ -689,12 +689,12 @@ impl InitialWorld {
         // including shortfalls after an unaffordable local purchase.
         // A completed or cancelled action still occupied part of this day.
         // Aggregate once for the roster rather than scanning history per person.
-        let mut action_minutes = BTreeMap::<&str, i64>::new();
+        let mut action_minutes = BTreeMap::<String, i64>::new();
         for action in self.character_action_records() {
             let start = action.start_minute.max(minute - MINUTES_PER_DAY);
             let end = action.completed_minute.unwrap_or(action.end_minute).min(minute);
             if end > start {
-                let occupied = action_minutes.entry(action.actor.as_str()).or_default();
+                let occupied = action_minutes.entry(action.actor.clone()).or_default();
                 *occupied = (*occupied + (end - start)).min(MINUTES_PER_DAY);
             }
         }
@@ -702,7 +702,8 @@ impl InitialWorld {
         // schedule. Travel and active service have no civilian rest allocation.
         // The current host has no treatment action, so care is known to be zero,
         // rather than missing (which would suppress even food/rest recovery).
-        let evening = self.settle_evening_classes(minute, &work, &action_minutes);
+        let mut evening = self.settle_evening_classes(minute, &work, &action_minutes);
+        self.close_daily_press(minute,&work,&action_minutes,&mut evening.occupied,lesson.is_some());
         let rest_by_person = self.identities.keys().map(|person| {
             let rest = if self.population.unit_for_person(person).is_none()
                 || self.service.named_target(person).is_some() || self.current_place(person).is_none()

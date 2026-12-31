@@ -1,6 +1,8 @@
 //! A current weekly issue, never a general licence or a new ideology score.
 //! The publisher's original purchase owns the paper. A separate signed
 //! transfer pays for access to copies from that run only.
+#[path = "daily.rs"]
+pub(super) mod daily;
 #[path = "evening.rs"]
 mod evening;
 #[path = "agency.rs"]
@@ -266,6 +268,7 @@ impl InitialWorld {
                 FundPayment::Transfer{recipient:&p.organization}).is_ok() {
                 sold+=copies;
                 self.observe_print_sale(&owner,p,&reading);
+                self.remember_weekly_sale(&owner,&reading);
                 self.character_actions.readings.insert(owner,reading);
             }
         }
@@ -316,6 +319,7 @@ impl InitialWorld {
         }
         if self.player_current_place()!=Some(p.place.as_str())
             || !self.character.system.language(&p.editor).is_some_and(|l|self.can_read_language(l)) {return rows;}
+        if let Some(row)=self.daily_line(id) {rows.push(row);}
         let archive=&self.research_foundation().society;
         let year=crate::calendar::date_at_day(r.minute/MINUTES_PER_DAY).0;
         if let Some(key)=self.reading_agenda_subject(id) {
@@ -352,6 +356,7 @@ impl InitialWorld {
 
     pub(super) fn validate_readings(&self)->io::Result<()> {
         self.validate_print_studies()?;
+        self.validate_daily()?;
         self.validate_wire_news()?;
         let bad=||invalid("invalid paid local reading or print run");
         let now=self.clock.snapshot().total_minutes;

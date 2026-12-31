@@ -3,7 +3,7 @@
 use super::InitialWorld;
 use crate::formal_population::skill_pipeline::TERM;
 
-enum Requirement { Institute, Planning, Protection, Poll, Primary, Apprenticeship, Members, Press, Agency, Reporting, Library, Prices, Housing, Evening, Adult }
+enum Requirement { Institute, Planning, Protection, Poll, Primary, Apprenticeship, Members, Press, Daily, Agency, Reporting, Library, Prices, Housing, Evening, Adult }
 
 pub(super) struct Trial {
     use_case: Requirement,
@@ -47,6 +47,8 @@ pub(super) const TRIALS: &[Trial] = &[
     // two such local cycles for circulation and return, without free stock.
     Trial { use_case: Requirement::Press, id: "cheap_press", direction: "press",
         days: 4 * 7, basis: "四期周刊定价试办" },
+    Trial { use_case: Requirement::Daily, id:"daily_newspapers", direction:"press",
+        days: 4*7, basis:"沿用廉价报刊试办的四个周刊结算期，逐期核对城内增印及投递" },
     Trial { use_case: Requirement::Agency, id: "news_agencies", direction: "press",
         days: 4 * 7, basis: "沿用廉价报刊四期周刊试办周期核对跨埠电稿" },
     // A full subscription review followed by a four-issue follow-up cycle.
@@ -71,6 +73,7 @@ impl InitialWorld {
         let reporting=authorized && self.reporting_opportunity(owner,false);
         let funded_members = authorized && self.audit_research_site(owner);
         let [press, library] = self.reading_research_sites(owner);
+        let daily=authorized && press && self.daily_press_site(owner);
         let agency=authorized && press && self.agency_site(owner);
         let [evening, adult] = self.evening_research_sites(owner);
         let [prices, housing] = self.survey_research_sites(owner);
@@ -85,6 +88,7 @@ impl InitialWorld {
                 Requirement::Members => funded_members,
                 Requirement::Press => authorized && press,
                 Requirement::Agency => agency,
+                Requirement::Daily => daily,
                 Requirement::Reporting => reporting,
                 Requirement::Library => authorized && library,
                 Requirement::Evening => authorized && evening,

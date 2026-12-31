@@ -36,7 +36,7 @@ impl InitialWorld {
     }
 
     pub(in crate::formal_bootstrap) fn settle_evening_classes(&self,minute:i64,
-        worked:&BTreeMap<String,String>,actions:&BTreeMap<&str,i64>)->Evening {
+        worked:&BTreeMap<String,String>,actions:&BTreeMap<String,i64>)->Evening {
         let mut plan=Evening::default();
         let day=minute/MINUTES_PER_DAY;
         let start=minute-MINUTES_PER_DAY;

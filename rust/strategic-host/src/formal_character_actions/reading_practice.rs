@@ -49,7 +49,7 @@ impl InitialWorld {
     }
 
     pub(in crate::formal_bootstrap) fn print_receipts(&self)->impl Iterator<Item=String> + '_ {
-        self.character_actions.print_studies.values().flat_map(|rows|rows.values().flatten().flat_map(Sale::tickets)).chain(self.wire_receipts())
+        self.character_actions.print_studies.values().flat_map(|rows|rows.values().flatten().flat_map(Sale::tickets)).chain(self.wire_receipts()).chain(self.daily_receipts())
     }
 
     pub(in crate::formal_bootstrap) fn print_evidence(&self,owner:&str)

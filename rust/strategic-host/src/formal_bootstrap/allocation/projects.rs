@@ -277,6 +277,13 @@ impl InitialWorld {
         (!p.stopped).then_some(p.player_target.or(p.charter_target)?)
     }
 
+    pub(in crate::formal_bootstrap) fn daily_press_authorized(&self,id:&str,day:i64)->bool {
+        if self.org_registry.allocation.policy(id,"daily_publication").is_none() {
+            return !self.player_directs(id);
+        }
+        self.approved_member_target(id,"daily_publication").is_some_and(|q|q.scheduled(1,day)>0)
+    }
+
     pub(in crate::formal_bootstrap) fn reading_budgets(&self) -> impl Iterator<Item=(&str,Satisfaction)> {
         self.org_registry.allocation.policies.iter().filter_map(|(owner,items)| {
             let p=items.get("reading_budget")?;
@@ -308,6 +315,10 @@ impl InitialWorld {
                 add("evening_classes","工会夜校教材授权",
                     "默认不开。按核准比例将下期实付公刊供教员读后授课，每份每晚一对一。降额或停止当期生效，不另付费。",None);
             }
+            add("daily_publication","本市行情日报发行",
+                "直属组织须另批增印，比例按每四日排期。编辑须单独同意个人纸款与投递工资。停项不影响原周刊或已投递日报。",None);
+            add("daily_reading","本市行情日报另订",
+                "默认不订。须先订周刊。每个非正期日限一份，按本期阅读额度扣除已付订费后的余额乘核准比例。缺稿、缺人或停项不续购。",None);
             add("reading_budget","本地公刊订阅授权",
                 "默认不订。每七日最多购一期，以扣除欠薪、纸张和争议款后结余的一半乘核准比例为限。停止后不再续购。",None);
             if self.historical_subscription_body(id) {
