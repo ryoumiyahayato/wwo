@@ -125,7 +125,18 @@ impl Foundation {
             (id,basis,if id=="submarine_cable_network" {Domain::Society} else {Domain::Production},super::Category::Transport));
         let mill=MILL_TRIALS.into_iter().map(|(id,basis)|
             (id,basis,Domain::Production,super::Category::Industry));
-        for (id, analogue, domain, category) in mill.chain(service).chain(production).chain(field).chain(carriage) {
+        // Collect only implemented trials. Archive-only additions cannot
+        // satisfy a bill, and a new trial cannot price another trial.
+        let trials=mill.chain(service).chain(production).chain(field).chain(carriage).collect::<Vec<_>>();
+        let mut payable=BTreeSet::new();
+        for id in trials.iter().map(|t|t.0).chain(super::social::TRIALS.iter().map(|t|t.id)) {
+            if rows.contains_key(id) || !payable.insert(id) {
+                return Err(invalid(format!("duplicate payable trial {id}")));
+            }
+        }
+        let implemented=|id:&str|rows.contains_key(id) || payable.contains(id);
+        let mut additions=BTreeMap::<String,Technology>::new();
+        for (id, analogue, domain, category) in trials {
             let candidate = self.research.additions.get(id).ok_or_else(|| invalid("missing trial"))?;
             let basis = rows.get(analogue).ok_or_else(|| invalid("missing trial duration basis"))?;
             if self.research.directions[&candidate.direction].domain != domain
@@ -141,7 +152,7 @@ impl Foundation {
                     })
                 || category == super::Category::Transport && candidate.direction != (if id=="submarine_cable_network" {"telecommunications"} else {"refrigeration"})
                 || basis.category != category || !self.research.existing.contains_key(analogue)
-                || !candidate.prerequisites.iter().all(|p| rows.contains_key(p))
+                || !candidate.prerequisites.iter().all(|p| implemented(p))
             {
                 return Err(invalid("unpriced or unreachable trial"));
             }
@@ -151,7 +162,7 @@ impl Foundation {
                 if t.year != candidate.available_from || t.year != bill.available_from
                     || bill.recipe != catalog.method(t.base)?.recipe
                     || !bill.required_technologies().any(|key| key == id)
-                    || bill.required_technologies().any(|key| key != id && !rows.contains_key(key))
+                    || bill.required_technologies().any(|key| !implemented(key))
                 {
                     return Err(invalid("production trial does not match its bill"));
                 }
@@ -163,18 +174,18 @@ impl Foundation {
                 history: format!("{}{}", candidate.effect_note, candidate.adoption_note),
                 source: format!("data/technology_foundation/research.json#{id} · 模拟工期参照{}", basis.name),
             };
-            rows.insert(id.into(), row);
+            additions.insert(id.into(), row);
         }
         for trial in super::social::TRIALS {
             let id = trial.id;
             let candidate = self.research.additions.get(id).ok_or_else(|| invalid("missing social trial"))?;
             if self.research.directions[&candidate.direction].domain != Domain::Society
-                || candidate.direction != trial.direction || trial.days == 0 || rows.contains_key(id)
-                || !candidate.prerequisites.iter().all(|p| rows.contains_key(p))
+                || candidate.direction != trial.direction || trial.days == 0
+                || !candidate.prerequisites.iter().all(|p| implemented(p))
             {
                 return Err(invalid("unpriced or unreachable social trial"));
             }
-            rows.insert(id.into(), Technology {
+            additions.insert(id.into(), Technology {
                 name: candidate.name.clone(), category: if id=="trade_protection" {super::Category::Industry}
                     else {super::Category::AgriculturePopulation},
                 available_from: candidate.available_from, research_days: trial.days,
@@ -183,6 +194,7 @@ impl Foundation {
                 source: format!("data/technology_foundation/research.json#{id} · 模拟工期参照{}", trial.basis),
             });
         }
+        rows.append(&mut additions);
         Ok(())
     }
 
