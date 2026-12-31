@@ -551,7 +551,7 @@ impl Display<'_> {
             }
             if let Some(note)=record.workshop_wait {list.note(note);}
             if !record.trucks.is_empty() {
-                list.note("厂车短驳 · 每辆耗当班机械1组。限同产地同货物，装载不低于报价量。每班最多2吨，空车回程占用司机和煤油。");
+                list.note("厂车与军车 · 每辆耗当班机械1组。限同产地同货物，装载不低于报价量。每班最多2吨，空车回程占用司机和煤油。军车载重含往返燃油。");
             }
             for (label,action) in record.trucks {
                 if let Some(order)=action {

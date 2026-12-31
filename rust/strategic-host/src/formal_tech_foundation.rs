@@ -52,7 +52,8 @@ pub(super) fn foundation() -> io::Result<&'static Foundation> {
 // Durations are simulation assumptions, not claims about historical trials:
 // uniform personal equipment uses the steel helmet cycle, gun crew trials
 // use the survey and ranging cycle of the existing military mapping project.
-pub(super) const SERVICE_TRIALS: [(&str, &str); 22] = [
+pub(super) const SERVICE_TRIALS: [(&str, &str); 23] = [
+    ("motor_supply","ambulance_trains"),
     // Simulation duration for sea trials follows the existing ship-to-shore trial.
     ("destroyers", "naval_wireless"),
     ("coastal_submarines", "naval_wireless"),
@@ -122,7 +123,7 @@ impl Foundation {
             (id,basis,if id=="submarine_cable_network" {Domain::Society} else {Domain::Production},super::Category::Transport));
         let mill=MILL_TRIALS.into_iter().map(|(id,basis)|
             (id,basis,Domain::Production,super::Category::Industry));
-        for (id, analogue, domain, category) in service.chain(production).chain(field).chain(carriage).chain(mill) {
+        for (id, analogue, domain, category) in mill.chain(service).chain(production).chain(field).chain(carriage) {
             let candidate = self.research.additions.get(id).ok_or_else(|| invalid("missing trial"))?;
             let basis = rows.get(analogue).ok_or_else(|| invalid("missing trial duration basis"))?;
             if self.research.directions[&candidate.direction].domain != domain

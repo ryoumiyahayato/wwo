@@ -159,7 +159,7 @@ impl ResearchOrder {
             Directive::Collaborate{..}=>"双方已实付，仅共享本题。按本地教员实到且工厂带薪生产的班日推进。",
             Directive::News(_)=>"已办理本期电稿指令，实际刊发仍须当地付印",
             Directive::Alloy(_)=>"含铜件授权已更新。仅在实际交割时付款。",
-            Directive::Truck(_)=>"已更新厂车指令。实际装车时才支付车款、往返煤油和司机工资。",
+            Directive::Truck(_)=>"已更新派车指令。实际装车时才支付车款、往返煤油和司机工资。",
             Directive::Drawings{..}=>"已签署许可购买指令。查本厂待办或许可班次确认成交。",
             Directive::RecallDrawings{..}=>"已撤回许可购买指令，未扣款",
             Directive::Patent{listed:true,..}=>"已撤牌，原有许可继续有效",
@@ -347,7 +347,7 @@ impl InitialWorld {
             }
         }
         let trucks=if authorized && category==Category::Industry {
-            self.truck_choices(owner).into_iter().map(|(key,label)|
+            self.truck_choices(owner).into_iter().chain(self.motor_choices(owner)).map(|(key,label)|
                 (label,(!key.is_empty()).then(||quote(Directive::Truck(key),0)))).collect()
         } else {Vec::new()};
         let alloy=if authorized && category==Category::Industry {
@@ -500,6 +500,7 @@ impl InitialWorld {
             Directive::Collaborate{firm,subject,closed}=>self.sign_partnership(&order.owner,firm,subject,*closed,true),
             Directive::News(key)=>self.sign_news_choice(&order.owner,key),
             Directive::Alloy(key)=>self.sign_alloy_choice(&order.owner,key),
+            Directive::Truck(key) if key.starts_with("motor:")=>self.sign_motor_choice(&order.owner,key),
             Directive::Truck(key)=>self.sign_truck_choice(&order.owner,key),
             Directive::RecallDrawings{seller,minute}=>{
                 if !self.patent_request(&order.owner).is_some_and(|(s,_,at)|s==seller && at==*minute) {

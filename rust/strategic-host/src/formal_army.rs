@@ -41,6 +41,8 @@ mod arms_trade;
 mod ordnance;
 #[path = "formal_army/supply_batch.rs"]
 mod supply_batch;
+#[path = "formal_army/motor.rs"]
+mod motor;
 #[path = "formal_army/rearm.rs"]
 mod rearm;
 #[path = "formal_army/service_equipment.rs"]
@@ -125,6 +127,8 @@ pub(super) struct Contact {
 #[derive(Default, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct ArmyBook {
+    #[serde(default,skip_serializing_if="motor::Book::empty")]
+    motors:motor::Book,
     pub(super) units: BTreeMap<String, StrategicArmy>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     occupation_duties: BTreeMap<AdminId, occupation::DistrictDuty>,
@@ -877,6 +881,7 @@ impl InitialWorld {
 
     pub(super) fn advance_army_day(&mut self) -> io::Result<()> {
         if self.armies.units.is_empty() {
+            self.release_motor_duties();
             self.settle_occupation_duties()?;
             self.settle_war_exhaustion()?;
             self.settle_battlefield_salvage();
@@ -908,6 +913,7 @@ impl InitialWorld {
                 (delivered, delayed)
             }))?;
         }
+        self.release_motor_duties();
         for id in &ids {
             let army = &self.armies.units[id];
             if self.army_unavailable_for_land(id) || army.strength == 0
@@ -1220,6 +1226,7 @@ impl InitialWorld {
     }
 
     pub(super) fn validate_armies(&self) -> io::Result<()> {
+        self.validate_motors()?;
         self.validate_arms_contracts()?;
         self.validate_war_state()?;
         self.validate_occupation_ledger()?;

@@ -153,6 +153,14 @@ impl InitialWorld {
         }
         self.draw_field_stores(&owner,&units,&mut rows,delivery.is_some(),false,true)?;
         self.fund_field_orders(&owner,&payer,&mut units,&mut rows,delivery.is_some(),false)?;
+        if delivery.is_some() {
+            for r in &mut rows {
+                let unit=&units[r.unit];
+                if unit.sources.is_empty() && r.freight.is_none() && r.open()>0 {
+                    r.issued+=self.dispatch_motor_load(&owner,&unit.id,&r.good,r.open())?;
+                }
+            }
+        }
         for unit in units {
             let range=unit.lines.clone();
             self.close_field_day(unit,&rows[range],opening)?;
@@ -314,7 +322,7 @@ impl InitialWorld {
         Ok(())
     }
 
-    fn debit_store(&mut self,owner:&str,id:&str,good:&str,center:Option<&str>,n:i64,kind:Draw) {
+    pub(super) fn debit_store(&mut self,owner:&str,id:&str,good:&str,center:Option<&str>,n:i64,kind:Draw) {
         if let Some(c)=center {
             self.draw_treasury_arms(owner,good,c,id,n,kind);
         } else {

@@ -4,6 +4,19 @@ use super::*;
 // Distance includes the existing slope, cover and wet-ground penalties.
 // A lorry returns empty in the same 8 h shift. No second dispatch that day.
 impl MacroEconomy {
+    pub(crate) fn reserve_motor_hours(&self,center:&str,day:i64,input:&mut LocalInputs,
+        id:AdminId,hours:i64)->bool {
+        let Some(node)=self.local.get(center) else {return false};
+        let due=node.short_legs.arrivals.range(..=day).flat_map(|(_,goods)|goods).map(|(good,qty)|
+            qty*f64::from(self.inputs.commodities[self.inputs.indexes[good]].unit_mass_kg)/1000.
+        ).sum::<f64>();
+        let Some(free)=input.resources.district_budget(id) else {return false};
+        if (*free).min(input.hours-due*UNLOAD_HOURS_PER_TONNE)<hours as f64 {return false;}
+        *free-=hours as f64;
+        input.hours-=hours as f64;
+        true
+    }
+
     pub(crate) fn factory_load(&self,center:&str,day:i64,input:&mut LocalInputs,
         accepts:impl Fn(AdminId,&str)->bool)->Option<(AdminId,String,i64,i64)> {
         let node=self.local.get(center)?;

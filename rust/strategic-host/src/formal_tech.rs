@@ -377,6 +377,7 @@ impl InitialWorld {
         for root in self.service_research_subjects(owner) {offer(root,Some(Category::Military),true);}
         for root in self.naval_research_subjects(owner) {offer(root,Some(Category::Military),true);}
         if self.rail_muster_site(owner) {offer("railway_mobilization",Some(Category::Military),true);}
+        if self.motor_study_site(owner) {offer("motor_supply",Some(Category::Military),true);}
         for root in self.field_research_subjects(owner) {offer(root,Some(Category::AgriculturePopulation),true);}
         for root in self.social_research_subjects(owner) {offer(root,None,true);}
         routes
@@ -442,7 +443,7 @@ impl InitialWorld {
         if self.alloy_study_site(owner) {
             for id in self.missing_research(owner,["alloy_steel"]) {effects.insert(id,1);}
         }
-        if self.truck_study_site(owner) {
+        if self.truck_study_site(owner) || self.motor_supplier_site(owner) {
             for id in self.missing_research(owner,["motor_trucks"]) {effects.insert(id,1);}
         }
         if self.cable_research_site(owner) {
@@ -492,7 +493,9 @@ impl InitialWorld {
     fn can_study(&self,owner:&str,state:&OwnerResearch,id:&str,day:i64,year:i64)->bool {
         if state.shop_waiting_for(id) {return false;}
         if id=="alloy_steel" && !self.alloy_study_site(owner) {return false;}
-        if id=="motor_trucks" && !self.truck_study_site(owner) {return false;}
+        if id=="motor_trucks" && !self.truck_study_site(owner) && !self.motor_supplier_site(owner)
+            && !self.motor_study_site(owner) {return false;}
+        if id=="motor_supply" && !self.motor_study_site(owner) {return false;}
         if id=="regional_variety_trials" && !self.received_seed_pair(owner,day) {return false;}
         self.technologies().get(id).is_some_and(|row|i64::from(row.available_from)<=year
             && self.technology.catalog.unlocked_on(owner,state,id).is_none()
@@ -870,6 +873,7 @@ impl InitialWorld {
             .chain(self.field_project_receipts())
             .chain(self.alloy_receipts())
             .chain(self.truck_receipts())
+            .chain(self.motor_receipts())
             .chain(self.retained_rolling_wages())
     }
 
@@ -949,7 +953,7 @@ impl InitialWorld {
                     } else if foundation::CARRIAGE_TRIALS.iter().any(|&(k,_)|k==id.as_str()) {
                         self.organization(owner).is_none_or(|o|!o.is_merchant())
                     } else if id=="motor_trucks" {
-                        self.organization(owner).and_then(|o|o.firm.as_deref())
+                        self.political_organization(owner).is_none() && self.organization(owner).and_then(|o|o.firm.as_deref())
                             .and_then(|f|self.funded_site_base(f))
                             .is_none_or(|p|p.organization()!=*owner || p.recipe!="machine_works")
                     } else if id=="alloy_steel" {

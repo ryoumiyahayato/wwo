@@ -127,7 +127,7 @@ impl InitialWorld {
                 && (1..=TERM).contains(&(i64::from(r.day)-s.day)))
     }
 
-    fn truck_shift(&self,p:&IndustrialPlant,day:u32)->Option<String> {
+    pub(in crate::formal_bootstrap) fn truck_shift(&self,p:&IndustrialPlant,day:u32)->Option<String> {
         let minute=i64::from(day)*MINUTES_PER_DAY;
         if !self.truck_site(p) || *self.enterprises.industry_daily_batches.get(&p.firm())?<=0 {return None;}
         [p.production_payment_reference(minute),format!("private-wage:{}:{minute}",p.site())]
@@ -266,6 +266,7 @@ impl InitialWorld {
                 break;
             }
         }
+        self.plan_military_trucks(day,&makers,&mut used);
         Ok(())
     }
 
@@ -303,7 +304,7 @@ impl InitialWorld {
 
     pub(in crate::formal_bootstrap) fn validate_trucks(&self)->io::Result<()> {
         let book=&self.activity.trucks;
-        let mut used=BTreeSet::new();
+        let mut used=self.motor_shifts()?;
         if book.signed.iter().any(|(f,s)|{
             !(0..=self.clock.current_day()).contains(&s.day) || !(1..=MAX_AMOUNT).contains(&s.limit)
                 || self.macro_economy.truck_payload_grams(&s.good,s.min_milli).is_none()
@@ -327,6 +328,7 @@ impl InitialWorld {
     }
 
     pub(in crate::formal_bootstrap) fn truck_adoption(&self,owner:&str,out:&mut crate::formal_bootstrap::tech::Adoption<'_>) {
+        self.motor_adoption(owner,out);
         if !out.has(SUBJECT) {return;}
         let Some(f)=self.organization(owner).and_then(|o|o.firm.as_deref()) else {return};
         let Some(p)=self.funded_site_base(f) else {return};
@@ -501,6 +503,7 @@ impl InitialWorld {
             if let Some(load)=self.truck_load(b,&center,day,input) {demand.insert(firm,load);}
         }
         self.activity.trucks.demand=demand;
+        self.reserve_motor_drivers(day,local);
         Ok(())
     }
 }
