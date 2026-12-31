@@ -116,6 +116,7 @@ enum Request {
     Army(army::Action),
     Blockade(String, Option<String>), Patrol(String, String, String), ReturnFleet(String),
     Destroyer(String,i64), BunkerDestroyer(String),
+    EscortSeries(String,i64), RetireEscort(String),
     Cruiser(String,i64),
     Dreadnought(String,i64), Magazine(String,i64),
     Convoy(String,u64,String),
@@ -319,6 +320,8 @@ fn execute(request: Request, w: &mut InitialWorld) -> io::Result<String> {
         Request::Patrol(id, route, zone) => { w.deploy_player_naval_fleet(&id, &route, &zone)?; Ok("舰队已接到出航命令".into()) }
         Request::ReturnFleet(id) => { w.return_player_naval_fleet(&id)?; Ok("舰队已接到返港命令".into()) }
         Request::Destroyer(id,price) => {w.order_player_destroyer(&id,price)?; Ok("船坞已收款，驱逐舰开工".into())}
+        Request::EscortSeries(id,price)=>{w.player_order_series(&id,price)?; Ok("同船台两艘护航舰已付工料开工".into())}
+        Request::RetireEscort(id)=>{w.retire_serial_escort(&id)?; Ok("该舰已退役，同批其他舰保留".into())}
         Request::Cruiser(id,price) => {w.order_player_cruiser(&id,price)?; Ok("船坞已收款，远洋巡洋舰开工".into())}
         Request::Dreadnought(id,price) => {w.order_player_dreadnought(&id,price)?; Ok("船坞已收款，无畏舰开工".into())}
         Request::Magazine(id,price) => {w.load_player_magazine(&id,price)?; Ok("无畏舰已实装四次主炮齐射用弹".into())}

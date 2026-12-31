@@ -28,7 +28,7 @@ impl InitialWorld {
             && self.navy.shipyards.get(k).is_some_and(|o|o.completed))
     }
     pub(in crate::formal_bootstrap::navy) fn surface_escort(&self,id:&str)->bool {
-        self.commissioned_destroyer(id) || self.commissioned_cruiser(id)
+        self.commissioned_destroyer(id) || self.commissioned_cruiser(id) || self.serial_escort(id)
     }
 
     pub fn player_cruiser_price(&self,id:&str)->io::Result<i64> {

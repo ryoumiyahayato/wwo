@@ -127,6 +127,7 @@ impl InitialWorld {
     }
 
     fn boat_offer(&self,id:&str,auto:bool,ocean:bool)->io::Result<Offer> {
+        if self.serial_escort(id){return Err(invalid("批量护航舰只接受护航任务"));}
         let f=self.navy.fleets.get(id).ok_or_else(||invalid("无订造舰队"))?;
         let NavalStation::Port(port)=&f.station else{return Err(invalid("须驻港订造"))};
         let day=self.clock.current_day();

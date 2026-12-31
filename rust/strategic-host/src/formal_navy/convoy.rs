@@ -65,7 +65,7 @@ impl InitialWorld {
         let now=self.transport.migration_clock();
         let changes:Vec<_>=self.navy.convoys.iter().filter_map(|(id,m)|{
             let f=&self.navy.fleets[id];
-            if !m.follow || m.assembling || now<m.rendezvous || f.voyage.is_some() || f.effective_power()==0
+            if !m.follow || m.assembling || now<m.rendezvous || f.voyage.is_some() || f.escort_power()==0
                 || !self.passage_open(&f.government,&m.edge)
                 || !matches!(&f.station,NavalStation::Sea{route_id,zone} if route_id==&m.edge && zone==&m.zone)
             {return None;}
@@ -82,14 +82,21 @@ impl InitialWorld {
         let now=self.transport.migration_clock();
         for (id,m) in &self.navy.convoys {
             let f=&self.navy.fleets[id];
-            if m.assembling || now<m.rendezvous || f.effective_power()==0
+            if m.assembling || now<m.rendezvous || f.escort_power()==0
                 || !self.live_merchant(m) || !self.domestic_merchant(&f.government,m.ticket)
                 || self.merchant_zone(m.ticket,&m.edge,now)!=Some(m.zone.as_str())
                 || !self.passage_open(&f.government,&m.edge)
                 || !matches!(&f.station,NavalStation::Sea{route_id,zone} if route_id==&m.edge && zone==&m.zone)
             {continue;}
+            if let Some(k)=id.strip_prefix("fleet:destroyer:").filter(|k|
+                self.navy.destroyers.get(*k).is_some_and(|d|d.service.delivered.is_some() && self.panel_count(d.section)==2)) {
+                self.navy.series_watch.entry(k.into()).or_insert_with(||(now/DAY,m.ticket,m.edge.clone()));
+            }
             if let Some(d)=id.strip_prefix("fleet:destroyer:").and_then(|k|self.navy.destroyers.get_mut(k)) {
                 d.service.escort=Some((now/DAY,m.ticket,m.edge.clone()));
+            }
+            if let Some((b,i))=self.serial_position(id) {
+                self.navy.series.get_mut(b).unwrap().record(i,now/DAY,m.ticket,&m.edge);
             }
             if let Some(c)=id.strip_prefix("fleet:ocean-cruiser:").and_then(|k|self.navy.cruisers.get_mut(k)) {
                 c.service.escort=Some((now/DAY,m.ticket,m.edge.clone()));
@@ -177,7 +184,7 @@ impl InitialWorld {
         self.navy.convoys.iter().find_map(|(id,m)|{
             let f=self.navy.fleets.get(id)?;
             (m.ticket==ticket && m.edge==edge && m.zone==zone && !m.assembling && now>=m.rendezvous
-                && m.last_search!=Some(now/DAY) && self.live_merchant(m) && f.effective_power()>0
+                && m.last_search!=Some(now/DAY) && self.live_merchant(m) && f.escort_power()>0
                 && self.naval_war(enemy,&f.government) && self.domestic_merchant(&f.government,ticket)
                 && matches!(&f.station,NavalStation::Sea{route_id,zone:z} if route_id==edge && z==zone))
                 .then(||id.clone())
@@ -272,7 +279,7 @@ impl InitialWorld {
         self.navy.convoys.iter().filter_map(|(id,m)|{
             let f=self.navy.fleets.get(id)?;
             let owner=&f.government;
-            if m.assembling || now<m.rendezvous || !self.live_merchant(m) || f.effective_power()==0
+            if m.assembling || now<m.rendezvous || !self.live_merchant(m) || f.escort_power()==0
                 || !self.domestic_merchant(owner,m.ticket)
                 || !exposure.get(owner).is_some_and(|edges|edges.contains(&m.edge))
                 || self.sea_control(owner,&m.zone)!=SeaControl::EnemyControl

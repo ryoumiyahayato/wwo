@@ -13,6 +13,10 @@ mod cruisers;
 #[path="dreadnoughts.rs"]
 mod dreadnoughts;
 use dreadnoughts::BB;
+#[path="serial_escorts.rs"]
+mod serial_escorts;
+pub(super) use serial_escorts::Batch;
+use serial_escorts::SERIES;
 #[derive(Clone,Copy)]
 struct Design {
     subject:&'static str, code:&'static str, prefix:&'static str,
@@ -84,6 +88,7 @@ impl InitialWorld {
         let cruiser=self.navy.fleets.values().any(|f|f.government==owner && self.commissioned_cruiser(&f.id)
             && self.naval_demand(owner,&f.home_port_id));
         yard.then_some("destroyers").into_iter().chain((escort || cruiser).then_some("convoy_escort"))
+            .chain(self.series_record(owner,self.clock.current_day(),true).then_some(SERIES.subject))
             .chain((yard && self.cruiser_demand(owner,None)).then_some("ocean_cruisers"))
             .chain(self.capital_study(owner).then_some("dreadnoughts"))
             .chain((yard && self.declared_opponent(owner).is_some()).then_some("coastal_submarines"))
@@ -99,7 +104,7 @@ impl InitialWorld {
         let f = self.navy.fleets.get(id).ok_or_else(||invalid("舰队不存在"))?;
         let owner = &f.government;
         let NavalStation::Port(port) = &f.station else {return Err(invalid("订造军舰须驻港"))};
-        if !self.public_works_authorized(owner, (!automatic).then_some(self.player.as_str()))
+        if self.serial_escort(id) || !self.public_works_authorized(owner, (!automatic).then_some(self.player.as_str()))
             || self.navy.convoys.contains_key(id) || f.voyage.is_some() || f.repairing || f.embarked_army.is_some()
             || !self.domestic_yard(owner,port) || !self.technology_known_by(owner,design.subject,self.clock.current_day())
             || design.code==BB.code && !dreadnoughts::capital_berth(port)
@@ -158,6 +163,7 @@ impl InitialWorld {
         // older saves or let one such ID abort a later automatic review.
         let key=(self.navy.shipyards.len()..).map(|n|format!("{}:{minute}:{n}",d.code)).find(|key|
             !self.navy.shipyards.contains_key(key) && !self.navy.fleets.contains_key(&format!("{}{key}",d.prefix))
+            && (d.code!=SERIES.code || (0..2).all(|i|!self.navy.fleets.contains_key(&format!("{}{i}:{key}",d.prefix))))
             && !self.ledger.has_payment_batch(key) && !self.ledger.retired_order(key)
             && d.materials.iter().all(|(g,_)|self.ledger.payment(&format!("{key}:{g}")).is_none() && !self.ledger.retired_order(&format!("{key}:{g}"))))
             .ok_or_else(||invalid("无可用造舰编号"))?;
@@ -176,6 +182,11 @@ impl InitialWorld {
         self.navy.shipyards.insert(key.clone(),ShipyardOrder{id:key.clone(),fleet:id.into(),port_id:port,
             ships,completes_day:self.clock.current_day()+d.days,completed:false});
         if let Some(i)=q.section {self.use_section(i,&key);}
+        if d.code==SERIES.code {
+            self.navy.series.insert(key,Batch::new(Commission{section:None,minute,market:q.market,prices:q.prices,
+                service:Default::default(),lookout:None,magazines:Vec::new()}));
+            return Ok(());
+        }
         let orders=if d.code==DD.code {&mut self.navy.destroyers} else if d.code==BB.code {
             &mut self.navy.dreadnoughts
         } else {&mut self.navy.cruisers};
@@ -247,6 +258,7 @@ impl InitialWorld {
 
     pub(in crate::formal_bootstrap) fn destroyer_receipts(&self)->impl Iterator<Item=String>+'_ {
         self.navy.destroyers.keys().flat_map(|id|MATERIALS.map(|(g,_)|format!("{id}:{g}")))
+            .chain(self.navy.series.keys().flat_map(|id|SERIES.materials.map(|(g,_)|format!("{id}:{g}"))))
             .chain(self.navy.cruisers.keys().flat_map(|id|cruisers::CA.materials.map(|(g,_)|format!("{id}:{g}"))))
             .chain(self.submarine_receipts())
             .chain(self.capital_receipts())
@@ -255,6 +267,7 @@ impl InitialWorld {
     }
 
     pub(super) fn validate_destroyer_orders(&self)->io::Result<()> {
+        self.validate_series()?;
         for (d,key,c) in self.navy.destroyers.iter().map(|(k,c)|(DD,k,c))
             .chain(self.navy.cruisers.iter().map(|(k,c)|(cruisers::CA,k,c)))
             .chain(self.navy.dreadnoughts.iter().map(|(k,c)|(BB,k,c))) {

@@ -115,6 +115,10 @@ impl NavalFleet {
         self.ships.tonnage().max(1)
     }
     pub fn effective_power(&self) -> u64 {
+        if self.id.starts_with("fleet:series:") {return 0;}
+        self.escort_power()
+    }
+    fn escort_power(&self)->u64 {
         if self.voyage.is_some() || self.repairing || self.fuel_milli < self.daily_coal_milli() {
             return 0;
         }
@@ -172,6 +176,10 @@ pub(super) struct NavyBook {
     // Legacy escort orders still join the ordering fleet on delivery.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     destroyers: BTreeMap<String, destroyers::Commission>,
+    #[serde(skip_serializing_if="BTreeMap::is_empty")]
+    series:BTreeMap<String,destroyers::Batch>,
+    #[serde(skip_serializing_if="BTreeMap::is_empty")]
+    series_watch:BTreeMap<String,(i64,u64,String)>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     cruisers:BTreeMap<String,destroyers::Commission>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -490,7 +498,7 @@ impl InitialWorld {
         fleet: &str,
         target: Option<&str>,
     ) -> io::Result<()> {
-        if self.navy.convoys.contains_key(fleet) || !self.diplomatic_actor(owner) || target.is_some_and(|t| !self.naval_war(owner, t)) {
+        if self.serial_escort(fleet) || self.navy.convoys.contains_key(fleet) || !self.diplomatic_actor(owner) || target.is_some_and(|t| !self.naval_war(owner, t)) {
             return Err(invalid("naval blockade requires an active declared war"));
         }
         let f = self

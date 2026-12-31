@@ -183,6 +183,7 @@ impl InitialWorld {
     }
 
     fn begin_naval_deployment(&mut self, owner: &str, id: &str, route_id: &str, zone: &str) -> io::Result<()> {
+        if self.serial_escort(id){return Err(invalid("须指定实际在途商船护航"));}
         if self.section_aboard(id) {return Err(invalid("运输舰已装运船段，须先交货"));}
         if self.navy.convoys.contains_key(id) && matches!(self.navy.fleets[id].station,NavalStation::Port(_)) {
             return Err(invalid("护航集结中"));
@@ -360,7 +361,7 @@ impl InitialWorld {
             return Err(invalid("insufficient treasury or local coal"));
         }
         self.navy.fleets.get_mut(id).unwrap().fuel_milli += coal_milli;
-        self.log_naval_bunker(id,&port,&reference,coal_milli);
+        if !self.serial_escort(id){self.log_naval_bunker(id,&port,&reference,coal_milli);}
         Ok(())
     }
     pub fn build_naval_ships(
@@ -501,6 +502,7 @@ impl InitialWorld {
         for id in ids {
             let f = &self.navy.fleets[id];
             let owner = f.government.clone();
+            if self.serial_escort(id){continue;}
             if (self.surface_escort(id) || self.commissioned_dreadnought(id))
                 && (self.commissioned_destroyer(id) && self.license_research_stopped(&owner)
                     || self.navy.convoys.contains_key(id) || !self.public_works_authorized(&owner,None)) {continue;}
@@ -642,6 +644,12 @@ impl InitialWorld {
         let ids: Vec<_> = self.navy.fleets.keys().cloned().collect();
         for id in &ids {
             self.log_naval_departure(id);
+            if self.serial_escort(id) {
+                let f=&self.navy.fleets[id];
+                if matches!(f.station,NavalStation::Port(_)) && f.voyage.is_some() && f.fuel_milli>=f.daily_coal_milli(){
+                    self.navy.series_departure(id,day);
+                }
+            }
             let f = self.navy.fleets.get_mut(id).unwrap();
             if matches!(f.station,NavalStation::Port(_)) && f.voyage.is_some()
                 && f.fuel_milli>=f.daily_coal_milli() {
@@ -798,6 +806,10 @@ impl InitialWorld {
             .map(|(id, _)| id.clone())
             .collect();
         for id in completed {
+            if self.navy.series.contains_key(&id) {
+                self.deliver_series(&id);
+                continue;
+            }
             if self.navy.submarines.contains_key(&id) {
                 self.deliver_submarine(&id);
                 continue;
@@ -820,6 +832,7 @@ impl InitialWorld {
         }
         self.receive_sections(day);
         self.review_sections(day)?;
+        self.review_series(&ids,day)?;
         self.review_destroyers(day,&ids)?;
         self.review_cruisers(day,&ids)?;
         self.review_capital_ships(day,&ids)?;
@@ -827,6 +840,7 @@ impl InitialWorld {
         self.review_sonar(day,&ids)?;
         self.review_convoys(&ids)?;
         self.review_ai_naval_departures(day, &ids)?;
+        self.settle_series_contacts(day);
         self.navy.last_day = Some(day);
         self.refresh_naval_access()?;
         self.advance_landings()?;

@@ -24,6 +24,7 @@ impl Service {
 impl InitialWorld {
     pub(in crate::formal_bootstrap) fn naval_adoption(&self,owner:&str,
         out:&mut crate::formal_bootstrap::tech::Adoption<'_>) {
+        self.series_adoption(owner,out);
         let dd=out.has("destroyers");
         let escort=out.has("convoy_escort");
         let sonar=out.has("active_sonar");

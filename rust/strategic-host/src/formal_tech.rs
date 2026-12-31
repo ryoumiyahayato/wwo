@@ -557,6 +557,7 @@ impl InitialWorld {
         if id=="alloy_steel" && !self.alloy_study_site(owner) && !self.armory_alloy_site(owner) {return false;}
         if id=="welded_hulls" && (!self.welding_site(owner) || !self.welding_record(owner,day)) {return false;}
         if id=="sectional_shipbuilding" && (!self.section_site(owner) || !self.section_record(owner,day)) {return false;}
+        if id=="standardized_escort_ships" && !self.series_record(owner,day,true) {return false;}
         if id=="catalytic_refining" && (!self.refining_site(owner) || !self.refining_record(owner,day)) {return false;}
         if id=="quick_freezing" && (!self.freezing_site(owner) || !self.freezing_record(owner,day)) {return false;}
         if id=="acceptance_sampling" && !self.spare_site(owner) {return false;}
@@ -1010,6 +1011,11 @@ impl InitialWorld {
     // The naval order book is restored after the research book.
     pub(in crate::formal_bootstrap) fn validate_welding_studies(&self)->io::Result<()> {
         for (owner,state) in &self.technology.research {
+            if let Some(r)=state.appropriations.get("standardized_escort_ships") {
+                if self.ledger.payment_minute(&r.payment).is_none_or(|m|!self.series_record(owner,m/MINUTES_PER_DAY,false)) {
+                    return Err(invalid("批量护航舰研究缺付款日前本国分段舰护航记录"));
+                }
+            }
             if let Some(r)=state.appropriations.get("sectional_shipbuilding") {
                 if self.ledger.payment_minute(&r.payment).is_none_or(|minute|!self.section_record(owner,minute/MINUTES_PER_DAY)) {
                     return Err(invalid("分段研究缺少付款日前两厂验收船段"));

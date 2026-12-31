@@ -117,6 +117,12 @@ fn navy(list: &mut List, state: &State, w: &InitialWorld, en: bool) {
             list.text(if en {format!("Escorting booking {ticket}")}else{format!("护航中 · 订舱号 {ticket}")});
         }
     }
+    if w.serial_escort(id) {
+        list.text(if en {"Standard escort · 500 t · Convoy only"}else{"批量护航舰 · 500 吨 · 仅护航"});
+        if let Some(t)=w.convoy_ticket(id){
+            list.text(if en {format!("Escorting booking {t}")}else{format!("护航中 · 订舱号 {t}")});
+        }
+    }
     if w.commissioned_destroyer(id) {
         list.text(if en {"Destroyer · 500 t"} else {"驱逐舰 · 500 吨"});
         if let Some((tested,contact))=w.sonar_report(id) {
@@ -195,6 +201,7 @@ fn navy(list: &mut List, state: &State, w: &InitialWorld, en: bool) {
         if matches!(fleet.station, NavalStation::Port(_)) && fleet.ships.transports > 0 {
             choices.push(((if en {"Amphibious landing"} else {"跨海登陆"}).into(), super::super::Control::Operations(Control::Picker(Picker::LandingArmy)), false));
         }
+        if w.serial_escort(id){choices.remove(0);}
         list.tabs(choices);
         if matches!(fleet.station, NavalStation::Port(_)) {
             if let Ok(price)=w.player_dreadnought_price(id) {
@@ -214,6 +221,17 @@ fn navy(list: &mut List, state: &State, w: &InitialWorld, en: bool) {
                     if en {"180 days · 2,800 t steel, 800 t coal and 40 machinery sets. Bunker and train after delivery. Convoy duty requires escort doctrine."}
                     else {"工期180日。钢2800吨、煤800吨、机械40组。交付后另行补煤训练。集结护航另需掌握商船护航。"},
                     Request::Cruiser(id.into(),price),true);
+            }
+            if let Ok(price)=w.player_series_price(id){
+                offer(list,state,if en {format!("Order two escorts · {price} centimes")}else{format!("订造两艘护航舰 · {price} 分")},
+                    if en {"100 days on one slip. 700 t steel, 180 t coal and 9 machinery sets. Each ship buys fuel separately. Convoy only."}
+                    else {"同一船台100日。钢700吨、煤180吨、机械9组。第二艘复用首舰工装。两舰分别购煤训练，仅护航。"},
+                    Request::EscortSeries(id.into(),price),true);
+            }
+            if w.can_retire_serial(id){
+                offer(list,state,if en {"Retire this escort"}else{"本舰退役"},
+                    if en {"Permanent. No refund for the hull or remaining coal. The sister ship keeps its own orders."}
+                    else {"永久除籍。舰体与余煤不退款。同批另一艘保留原任务。"},Request::RetireEscort(id.into()),true);
             }
             if let Ok(price)=w.player_destroyer_price(id) {
                 offer(list,state,if en {format!("Order destroyer · {price} centimes")}else{format!("订造驱逐舰 · {price} 分")},
@@ -239,7 +257,7 @@ fn navy(list: &mut List, state: &State, w: &InitialWorld, en: bool) {
                     else {"铜 500 千克，机械 1 组。驻港试机耗一日煤。航道未减容时，护航主动搜索另耗四分之一日煤。"},
                     Request::Sonar(id.into(),price),true);
             }
-            if (w.commissioned_destroyer(id) || w.commissioned_cruiser(id) || w.commissioned_dreadnought(id)) && fleet.fuel_milli<60*fleet.daily_coal_milli() {
+            if (w.serial_escort(id) || w.commissioned_destroyer(id) || w.commissioned_cruiser(id) || w.commissioned_dreadnought(id)) && fleet.fuel_milli<60*fleet.daily_coal_milli() {
                 offer(list,state,if en {"Bunker for 60 days"} else {"补足 60 日用煤"},
                     if en {"Buy local coal with treasury cash. Harbour drills burn one day's supply daily."}
                     else {"按本港现价由国库购买。驻港训练每日消耗一日用煤。"},Request::BunkerDestroyer(id.into()),true);
@@ -257,7 +275,9 @@ fn navy(list: &mut List, state: &State, w: &InitialWorld, en: bool) {
         list.disabled(if en {"Sailing and landing"} else {"出航与登陆"},
             if en {"Fleet under way, under repair or carrying troops"} else {"舰队正在航行、维修或搭载部队"});
     }
-    if w.convoy_ticket(id).is_some() {
+    if w.serial_escort(id){
+        list.note(if en {"May escort a specific booking or return to port. No patrol or blockade."}else{"只可接指定货单护航或返港，不能巡逻或封锁。"});
+    } else if w.convoy_ticket(id).is_some() {
         list.note(if en {"Redeploying or returning ends escort duty."}else{"调离或返航将终止护航。"});
     } else if let Some(target) = &fleet.blockade_target {
         offer(list, state, format!("解除对{}的封锁", org_name(w, target)), "", Request::Blockade(id.into(), None), false);
