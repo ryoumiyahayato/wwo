@@ -17,7 +17,20 @@ pub struct OrganizationTechnology<'a> {
     pub after: Option<ResearchOrder>,
     pub pause_after: bool,
     pub patent: Option<(bool,ResearchOrder)>,
+    pub automatic_listing:bool,
+    pub live_listing:bool,
+    pub drawings:Vec<DrawingOffer<'a>>,
+    pub pending_license:Option<(&'a str,ResearchOrder)>,
+    pub licensed_shifts:Option<usize>,
     pub workshop: Option<(usize, Option<usize>, bool)>,
+}
+
+pub struct DrawingOffer<'a> {
+    pub seller:&'a str,
+    pub place:&'a str,
+    pub name:&'a str,
+    pub here:bool,
+    pub order:ResearchOrder,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -39,6 +52,8 @@ struct Attempt {
 #[derive(Clone)]
 enum Directive {
     Patent { tech:String, listed:bool },
+    Drawings { seller:String, tech:String },
+    RecallDrawings { seller:String, minute:i64 },
     IdleToggle,
     CompletionToggle,
     Cancel,
@@ -57,6 +72,65 @@ pub struct ResearchOrder {
     was_pending: bool,
 }
 
+/// UI-only personal passenger quote. It neither holds a seat nor authorizes
+/// any withdrawal from the buyer's treasury.
+pub struct PatentFare {
+    order:ResearchOrder,
+    person:String,
+    origin:String,
+    destination:String,
+    departure:i64,
+    arrival:i64,
+    cost:i64,
+}
+
+impl PatentFare {
+    pub fn details(&self,order:&ResearchOrder)->Option<(i64,i64,i64)> {
+        if self.order.owner!=order.owner || self.order.days!=order.days || self.order.previous!=order.previous
+            || self.order.was_paused!=order.was_paused || self.order.was_pending!=order.was_pending {return None;}
+        match (&self.order.action,&order.action) {
+            (Directive::Drawings{seller:a,tech:t},Directive::Drawings{seller:b,tech:u}) if a==b && t==u =>
+                Some((self.cost,self.departure,self.arrival)),
+            _=>None,
+        }
+    }
+}
+
+impl InitialWorld {
+    pub fn quote_patent_trip(&mut self,order:&ResearchOrder)->io::Result<PatentFare> {
+        self.ensure_no_incomplete_day()?;
+        self.check_leisure()?;
+        let Directive::Drawings{seller,tech}=&order.action else {return Err(invalid("未选中工艺挂牌"));};
+        if !self.may_direct_research(&order.owner) || self.character_engine.commission.is_some()
+            || self.current_attempt(&order.owner)!=order.previous
+            || !self.public_drawings(&order.owner).iter().any(|&(s,t)|s==seller && t==tech)
+            || self.technologies().get(tech).is_none_or(|t|t.research_days!=order.days) {
+            return Err(invalid("工艺挂牌、买方权限或在途委任已变更"));
+        }
+        let destination=self.organization(seller).ok_or_else(||invalid("受访厂不存在"))?.place.clone();
+        let origin=self.player_current_place().ok_or_else(||invalid("尚未到站"))?.to_owned();
+        if origin==destination || !self.can_book_transport_to(&destination) {return Err(invalid("无须或不能前往该站"));}
+        let plan=self.quote_player_travel(&destination,crate::transport::ModeSet::ALL)?;
+        if plan.route().to!=destination {return Err(invalid("旅程无法直达登记接洽地点"));}
+        Ok(PatentFare{order:order.clone(),person:self.player.clone(),origin,destination,
+            departure:plan.first_departure_minute(),arrival:plan.arrival_minute(),cost:plan.fare_centimes()})
+    }
+
+    pub fn confirm_patent_trip(&mut self,quote:&PatentFare,order:&ResearchOrder)->io::Result<()> {
+        if quote.details(order).is_none() || quote.person!=self.player {
+            return Err(invalid("旅客或受访厂已变更"));
+        }
+        let current=self.quote_patent_trip(order)?;
+        if current.origin!=quote.origin || current.destination!=quote.destination || current.cost!=quote.cost
+            || current.departure!=quote.departure || current.arrival!=quote.arrival {
+            return Err(invalid("个人旅票报价或时刻已变更，请重新询价"));
+        }
+        let Directive::Drawings{seller,tech}=&order.action else {return Err(invalid("工艺挂牌已失效"));};
+        self.depart_career_visit(crate::formal_character::career_events::CareerVisit::PatentIntroduction{
+            buyer:order.owner.clone(),grantor:seller.clone(),process:tech.clone()})?;
+        Ok(())
+    }
+}
 impl ResearchOrder {
     pub fn shop_reservation(&self,world:&InitialWorld)->bool {
         matches!(&self.action,Directive::Assign{id,..} if world.shop_process_matches(&self.owner,id))
@@ -64,6 +138,8 @@ impl ResearchOrder {
     pub fn replacing(&self) -> bool { self.previous.is_some() }
     pub fn confirmation(&self) -> &'static str {
         match &self.action {
+            Directive::Drawings{..}=>"已签署许可购买指令。查本厂待办或许可班次确认成交。",
+            Directive::RecallDrawings{..}=>"已撤回许可购买指令，未扣款",
             Directive::Patent{listed:true,..}=>"已撤牌，原有许可继续有效",
             Directive::Patent{listed:false,..}=>"已挂牌，允许按公示价格签发工艺许可",
             Directive::IdleToggle if self.was_paused => "已恢复自主研究",
@@ -212,6 +288,27 @@ impl InitialWorld {
             self.patent_offer(owner).filter(|(tech,_)|tree[*tech].category==category)
                 .map(|(tech,listed)|(listed,quote(Directive::Patent{tech:tech.into(),listed},tree[tech].research_days)))
         } else {None};
+        let mut drawings=Vec::new();
+        let mut pending_license=None;
+        let mut licensed_shifts=None;
+        if authorized {
+            if let Some((seller,tech,minute))=self.patent_request(owner).filter(|(_,tech,_)|tree[*tech].category==category) {
+                pending_license=Some((seller,quote(Directive::RecallDrawings{seller:seller.into(),minute},tree[tech].research_days)));
+            }
+            for (seller,tech) in self.public_drawings(owner) {
+                if tree[tech].category!=category {continue;}
+                let Some(target)=self.organization(seller) else {continue};
+                let here=self.player_current_place()==Some(target.place.as_str());
+                if !here && !self.can_book_transport_to(&target.place) {continue;}
+                let order=quote(Directive::Drawings{seller:seller.into(),tech:tech.into()},tree[tech].research_days);
+                drawings.push(DrawingOffer{seller,place:&target.place,name:&tree[tech].name,here,order});
+            }
+            for tech in ["machine_tools","steam_railway"] {
+                if tree[tech].category==category && self.shop_process_matches(owner,tech) && current!=Some(tech) {
+                    licensed_shifts=self.workshop_acceptances(owner,tech).1;
+                }
+            }
+        }
         let autonomy = (authorized && current.is_none()).then(|| quote(Directive::IdleToggle,0));
         let after = (authorized && active.is_some()).then(|| quote(Directive::CompletionToggle,0));
         let workshop = active.as_ref().and_then(|(p,_)| {
@@ -251,7 +348,9 @@ impl InitialWorld {
             methods,
             factory_teaching: self.organization(owner).and_then(|o|o.firm.as_deref())
                 .is_some_and(|f|self.enterprises.lines.contains_key(f)),
-            observations, order, autonomy, paused, named, after, pause_after, workshop, patent,
+            observations, order, autonomy, paused, named, after, pause_after, workshop,
+            live_listing:patent.is_some() && self.live_patent_listing(owner),
+            automatic_listing:self.automatic_patent(owner),drawings,pending_license,licensed_shifts,patent,
         })
     }
 
@@ -320,6 +419,20 @@ impl InitialWorld {
             if !valid { return Err(invalid("无法核实在研项目凭据")); }
         }
         match &order.action {
+            Directive::RecallDrawings{seller,minute}=>{
+                if !self.patent_request(&order.owner).is_some_and(|(s,_,at)|s==seller && at==*minute) {
+                    return Err(invalid("许可购买指令已变更或到期"));
+                }
+                self.cancel_patent_request(&order.owner);
+                Ok(())
+            }
+            Directive::Drawings{seller,tech}=>{
+                if self.technologies().get(tech).is_none_or(|t|t.research_days!=order.days)
+                    || self.present_drawings(&order.owner,seller,tech)?==DrawingDecision::Rejected {
+                    return Err(invalid("须本人到场。请复核卖方挂牌、工场验收、停令和本厂可用结余"));
+                }
+                Ok(())
+            }
             Directive::Patent{tech,listed}=>{
                 if self.patent_offer(&order.owner)!=Some((tech.as_str(),*listed))
                     || self.technologies().get(tech).is_none_or(|t|t.research_days!=order.days)
@@ -329,11 +442,13 @@ impl InitialWorld {
                 Ok(())
             }
             Directive::IdleToggle if order.previous.is_none() => {
+                self.suspend_drawing_orders(&order.owner);
                 self.technology.research.entry(order.owner.clone()).or_default()
                     .autonomous_research_paused = !order.was_paused;
                 Ok(())
             }
             Directive::CompletionToggle if order.previous.is_some() => {
+                self.suspend_drawing_orders(&order.owner);
                 self.technology.research.get_mut(&order.owner).unwrap().pause_after_project = !order.was_pending;
                 Ok(())
             }

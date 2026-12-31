@@ -125,7 +125,8 @@ impl InitialWorld {
         let crisis=self.dynamic_crises.industry_effects(day);
         let mut schools=BTreeMap::new();
         for id in due {
-            if !self.vacant_unpaused_research(&id) {continue;}
+            self.review_patent_listing(&id);
+            if !self.vacant_unpaused_research(&id) || self.patent_request(&id).is_some() {continue;}
             let firm=self.organization(&id).is_some_and(|o|o.kind==OrganizationKind::Enterprise);
             if firm {
                 self.close_due_apprenticeship(&id,day);

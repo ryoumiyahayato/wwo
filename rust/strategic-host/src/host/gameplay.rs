@@ -368,14 +368,36 @@ impl Host {
             }
             Control::Category(i) => {
                 desk.category = i;
+                desk.patent_fare=None;
                 desk.offset = 0;
             }
             Control::Scroll(n) => desk.offset = n,
+            Control::DropPatentVisit(ticket)=>{
+                if w.patent_visit_status().map(|r|r.0)!=Some(ticket) {
+                    return Err(invalid("访厂委任已变更"));
+                }
+                w.withdraw_career_visit();
+                desk.patent_fare=None;
+                desk.message="已撤回委任，原旅票照常".into();
+            }
+            Control::PatentFare(i,confirm)=>{
+                let order=desk.research_orders.get_mut().get(i).ok_or_else(||invalid("访厂报价已过期"))?;
+                if confirm {
+                    let quote=desk.patent_fare.take().ok_or_else(||invalid("请重新查询个人旅票"))?;
+                    w.confirm_patent_trip(&quote,order)?;
+                    desk.message="访厂已订票。到站后请复核企业许可报价。".into();
+                } else {
+                    desk.patent_fare=Some(w.quote_patent_trip(order)?);
+                    desk.message="请核对个人票款与时刻。询价不占座。".into();
+                }
+                desk.research_orders.get_mut().clear();
+            }
             Control::Research(i) => {
                 let order = desk.research_orders.get_mut().get(i)
                     .ok_or_else(|| invalid("研究委托已失效"))?;
                 w.submit_research_order(order)?;
                 desk.message = order.confirmation().into();
+                desk.patent_fare=None;
                 desk.research_orders.get_mut().clear();
             }
             Control::Partner(i) => {
@@ -562,6 +584,8 @@ impl Host {
                 | Control::War
                 | Control::Embargo
                 | Control::Research(_)
+                | Control::PatentFare(_,true)
+                | Control::DropPatentVisit(_)
                 | Control::Operations(_)
                 | Control::Council(_)
                 | Control::Briefings(_)

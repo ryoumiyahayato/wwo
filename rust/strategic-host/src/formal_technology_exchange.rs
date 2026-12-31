@@ -1,6 +1,9 @@
 //! A local workshop may compare delivered equipment, buy technical drawings,
 //! or learn from arriving tradespeople. Only its own settled manufacturing
 //! shifts can validate the method. No additional goods or labor are booked here.
+#[path="formal_technology_exchange/licenses.rs"]
+mod licenses;
+pub(super) use licenses::LicenseDesk;
 use super::{countries, invalid, GameClock, HostTechnology, InitialWorld, MINUTES_PER_DAY};
 use crate::{formal_enterprise::IndustrialPlant, formal_macro::SettlementMode};
 use serde::{Deserialize, Serialize};
@@ -256,6 +259,7 @@ impl InitialWorld {
     }
     pub(in crate::formal_bootstrap) fn validate_exchange_workshops(&self) -> io::Result<()> {
         let now=self.clock.snapshot().total_minutes;
+        self.validate_license_desk()?;
         if self.technology_v2.license_offers.iter().any(|id| self.operating_workshop(id).and_then(Trade::line).is_none()){
             return Err(invalid("工艺许可挂牌记录无效。"));
         }
@@ -428,19 +432,13 @@ impl InitialWorld {
         }).collect::<Vec<_>>();
         for (org,seller,t) in rows {
             let fee=i64::from(self.technologies()[t.tech()].research_days);
-            if self.workshop_license_budget(&org).is_none_or(|cap|cap<fee) {continue;}
+            if self.patent_request(&org).is_some() {continue;}
             self.settle_workshop_license(&seller,&org,t,fee,minute)?;
         }
         Ok(())
     }
     fn settle_workshop_license(&mut self,seller:&str,buyer:&str,t:Trade,fee:i64,minute:i64)->io::Result<bool>{
-        if !self.technology_v2.license_offers.contains(seller) ||
-            self.finance.private_credit.active_operator(buyer)!=Some(buyer) ||
-            self.finance.private_credit.active_operator(seller)!=Some(seller) ||
-            !self.exchange_government(seller).zip(self.exchange_government(buyer)).is_some_and(|(a,b)|a!=b) ||
-            fee<=0 || self.technology_v2.workshops.get(buyer).is_some_and(|w| w.license.is_some()||w.verified.is_some()) {
-            return Ok(false);
-        }
+        if !self.useful_license(buyer,seller,t,fee,minute) {return Ok(false);}
         let Some(firm)=self.organization(buyer).and_then(|o|o.firm.as_deref()) else {return Ok(false)};
         let Some(line)=self.enterprises.lines.get(firm).filter(|l|Trade::line(&l.plant)==Some(t)) else {return Ok(false)};
         let b=&line.plant;
@@ -450,36 +448,14 @@ impl InitialWorld {
         let Some(from)=self.ledger.default_account(firm).filter(|a|a.account_id==b.account() && a.available>=fee) else {return Ok(false)};
         let Some(to)=s.firm.as_deref().and_then(|f|self.ledger.default_account(f))
             .filter(|a|s.account.as_deref()==Some(a.account_id)) else {return Ok(false)};
-        if from.account_id==to.account_id || from.denomination!=to.denomination {return Ok(false);}
+        if self.ledger.room_for_receipt(to.account_id).is_none_or(|n|n<fee)
+            || from.account_id==to.account_id || from.denomination!=to.denomination {return Ok(false);}
         let (from,to)=(from.account_id.to_owned(),to.account_id.to_owned());
         let reference=format!("patent:{}:{buyer}",t.tech());
         self.ledger.transfer(&format!("{reference}:grant"),&from,&to,fee,minute,"service_fee",&reference)?;
         self.technology_v2.workshops.entry(buyer.to_owned()).or_insert_with(||Workshop::new(t)).license=
             Some(License{grantor:seller.to_owned(),payer:from,payee:to,centimes:fee,at:minute});
         Ok(true)
-    }
-
-    /// Listing is a grantor decision, independent of selling any equipment.
-    /// Revocation withdraws future offers, never an existing paid grant.
-    pub fn list_workshop_patent(&mut self,grantor:&str,listed:bool)->io::Result<bool>{
-        if !self.player_controls_research(grantor) || self.finance.private_credit.active_operator(grantor)!=Some(grantor){
-            return Err(invalid("无权代表该厂签发工艺许可。"));
-        }
-        if !listed{return Ok(self.technology_v2.license_offers.remove(grantor))}
-        let Some(p)=self.operating_workshop(grantor) else{return Ok(false)};
-        let Some(t)=Trade::line(p) else{return Ok(false)};
-        if !self.exchange_supplier(grantor,&p.polity,t,self.clock.current_day()){return Ok(false)}
-        Ok(self.technology_v2.license_offers.insert(grantor.to_owned()))
-    }
-
-    /// A registered shop may purchase the owner's workshop drawings at the
-    /// published process fee (one centime per catalogue study day). The grant
-    /// stays with this shop and never itself certifies production.
-    pub fn purchase_workshop_license(&mut self,buyer:&str,grantor:&str,tech:&str)->io::Result<bool>{
-        let t=match tech {"machine_tools"=>Trade::Machine,"steam_railway"=>Trade::Railway,_=>return Ok(false)};
-        if !self.player_controls_research(buyer) {return Err(invalid("无权代表该厂购买工艺许可。"));}
-        let fee=i64::from(self.technologies()[tech].research_days);
-        self.settle_workshop_license(grantor,buyer,t,fee,self.clock.snapshot().total_minutes)
     }
 
     /// This migration callback proves arrival of a literate cohort, not their
@@ -491,7 +467,7 @@ impl InitialWorld {
         let p=self.operating_workshop(org)?;
         let t=Trade::line(p)?;
         let listed=self.technology_v2.license_offers.contains(org);
-        (listed || self.exchange_supplier(org,&p.polity,t,self.clock.current_day())).then_some((t.tech(),listed))
+        (listed || self.may_supply_drawings(org,t)).then_some((t.tech(),listed))
     }
 
     fn workshop_capacity(&self,pool:&str,day:u32)->u64 {

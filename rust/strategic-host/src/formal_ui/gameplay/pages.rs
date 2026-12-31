@@ -520,6 +520,10 @@ impl Display<'_> {
         orders.clear();
         let (category, field) = CATEGORIES[desk.category];
         let records = w.player_technology(category);
+        if let Some((ticket,arrived))=w.patent_visit_status() {
+            list.note(if arrived {"访厂已到站。须另行签署工艺购买指令。"} else {"访厂在途，到站后再核对挂牌与本厂验收。"});
+            list.button("撤回访厂委任（不取消旅票）",Control::DropPatentVisit(ticket));
+        }
         if records.is_empty() {
             list.heading("本类别暂无你能管理的研发机构或企业。");
         }
@@ -532,8 +536,45 @@ impl Display<'_> {
                 let fee=w.organization_currency(record.owner).amount(i64::from(offer.days));
                 let action=if listed {"撤下本厂工艺许可"} else {"挂牌出售本厂工艺许可"};
                 list.button(format!("{action} · 每份 {fee}"),Control::Research(orders.len()));
-                list.note("挂牌后可按此价签发许可。撤牌不影响已付许可。");
+                if record.automatic_listing {list.note("本厂自主挂牌。");}
+                if listed && !record.live_listing {list.note("当前挂牌已暂停，不能成交。可撤牌后由现任签字人重新挂牌。");}
+                list.note("撤牌后不再自动挂牌，已付许可继续有效。");
                 orders.push(offer);
+            }
+            if let Some((seller,order))=record.pending_license {
+                let fee=w.organization_currency(record.owner).amount(i64::from(order.days));
+                let name=w.organization_display_name(seller,self.skin.english());
+                list.button(format!("撤回待购许可 · {name} · 企业款 {fee}"),Control::Research(orders.len()));
+                list.note("须留在卖方所在地至日结。本厂无有效验收、实产付薪、下班可用导师和结余均符合时才成交，否则自动失效。");
+                orders.push(order);
+            }
+            if let Some(n)=record.licensed_shifts {
+                list.text(format!("已购工艺许可 · 签约后完整验收 {n}/3 班"));
+            }
+            if !record.drawings.is_empty() {
+                list.note("公开挂牌 · 到访后可签署企业购买指令。日界成交或委托至下一次日结，许可将四班减至签约后三个完整验收班。");
+            }
+            for offer in record.drawings {
+                let fee=w.organization_currency(record.owner).amount(i64::from(offer.order.days));
+                let seller=w.organization_display_name(offer.seller,self.skin.english());
+                let place=w.place_display_name(offer.place,self.skin.english());
+                let label=format!("{} · {seller} · {place} · 企业款 {fee}",offer.name);
+                if offer.here {
+                    list.button(format!("签署购买 · {label}"),Control::Research(orders.len()));
+                    orders.push(offer.order);
+                } else {
+                    if let Some((price,start,end))=desk.patent_fare.as_ref().and_then(|q|q.details(&offer.order)) {
+                        let fare=w.local_currency().amount(price);
+                        list.text(label);
+                        list.button(format!("确认个人购票 {fare} · {} 出发 · {} 到站",instant(start),instant(end)),
+                            Control::PatentFare(orders.len(),true));
+                        list.note("只扣个人票款。到站后仍需双方资格和企业余额，挂牌或验收进度可能变化。");
+                        orders.push(offer.order);
+                    } else if w.patent_visit_status().is_none() && !w.passenger_in_transit() {
+                        list.button(format!("查询访厂旅票 · {label}"),Control::PatentFare(orders.len(),false));
+                        orders.push(offer.order);
+                    } else {list.text(label);}
+                }
             }
             if record.factory_teaching {
                 list.note("自主研究空闲时，缺持证技工的厂可每四周用经营结余资助本厂一个实习班。暂停后不再新订，已付班次照常。");

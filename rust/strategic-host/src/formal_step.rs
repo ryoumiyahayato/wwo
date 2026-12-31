@@ -500,6 +500,7 @@ impl InitialWorld {
                 phase!("settle_population_development_day", self.settle_population_development_day(boundary, &inputs));
                 phase!("review_background_migration", self.review_background_migration(managed_population, &inputs))?;
                 mark("population_development");
+                phase!("close_patent_requests", self.close_patent_requests())?;
                 phase!("plan_household_orders", self.plan_household_orders())?;
                 mark("plan_household_orders");
                 phase!("settle_organization_employment", self.settle_organization_employment())?;

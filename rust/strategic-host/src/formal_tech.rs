@@ -5,7 +5,7 @@ use crate::diagnostics::Diagnostic;
 
 #[path = "formal_personal_tech.rs"]
 mod personal;
-pub use personal::{MethodStatus, OrganizationTechnology, ResearchOrder};
+pub use personal::{DrawingOffer, MethodStatus, OrganizationTechnology, PatentFare, ResearchOrder};
 #[path = "formal_tech_foundation.rs"]
 mod foundation;
 #[path = "formal_tech_social.rs"]
@@ -16,6 +16,8 @@ mod routes;
 #[path = "formal_tech_native_tests.rs"]
 mod native_tests;
 pub use foundation::Foundation;
+#[derive(Clone,Copy,PartialEq,Eq)]
+pub(in crate::formal_bootstrap) enum DrawingDecision {Rejected,Pending,Paid}
 use serde::{Deserialize, Serialize};
 use std::{collections::{BTreeMap, BTreeSet}, io, sync::Arc};
 
@@ -257,6 +259,10 @@ impl InitialWorld {
 
     pub fn research_foundation(&self) -> &'static Foundation {
         foundation::foundation().expect("validated on bootstrap")
+    }
+
+    pub(super) fn license_research_stopped(&self,owner:&str)->bool {
+        self.technology.research.get(owner).is_some_and(|s|s.autonomous_research_paused || s.pause_after_project)
     }
 
     pub(super) fn autonomous_research_paused(&self, owner: &str) -> bool {
@@ -619,6 +625,7 @@ impl InitialWorld {
         let owner = self.player_research_owner(owner)?.to_owned();
         if self.research_progress(&owner).is_some_and(|p| p.technology == id) { return Ok(()) }
         self.assign_research(&owner, id, true)?;
+        self.cancel_patent_request(&owner);
         self.technology.research.entry(owner).or_default().autonomous_research_paused=false;
         Ok(())
     }
@@ -631,6 +638,7 @@ impl InitialWorld {
         state.legacy_unreceipted.remove(&project.technology);
         state.pause_after_project=false;
         state.autonomous_research_paused=true;
+        self.suspend_drawing_orders(&owner);
         Ok(())
     }
 

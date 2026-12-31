@@ -86,6 +86,8 @@ pub(super) struct HostTechnology {
     legacy_paid_pm: BTreeMap<String,LegacyPaidPM>,
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     pub(super) license_offers: BTreeSet<String>,
+    #[serde(default,skip_serializing_if="exchange::LicenseDesk::empty")]
+    licenses:exchange::LicenseDesk,
     // Saturating values and a small, stable set of connected stations, never
     // one row per delivery or clock tick. Omit sites that have no evidence.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -133,7 +135,7 @@ impl HostTechnology {
         for (i, stable) in countries(sources) {
             state.bind_country(i, stable).map_err(core_error)?;
         }
-        Ok(Self { last_closed_day: None, last_workshop_shift_day: None, state, standards: Default::default(), workshops: BTreeMap::new(), practice: Default::default(), records: Default::default(), municipal: Default::default(), classes: Default::default(), tariffs: Default::default(), drills: Default::default(), comparisons: Default::default(), license_offers: BTreeSet::new(), rail_evidence: BTreeMap::new(),
+        Ok(Self { last_closed_day: None, last_workshop_shift_day: None, state, standards: Default::default(), workshops: BTreeMap::new(), practice: Default::default(), records: Default::default(), municipal: Default::default(), classes: Default::default(), tariffs: Default::default(), drills: Default::default(), comparisons: Default::default(), license_offers: BTreeSet::new(), licenses: Default::default(), rail_evidence: BTreeMap::new(),
             furnace_remainder_kg: BTreeMap::new(), legacy_pm_cutoff:None,legacy_paid_pm:BTreeMap::new() })
     }
 
