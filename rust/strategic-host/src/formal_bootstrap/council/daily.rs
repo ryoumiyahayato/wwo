@@ -390,8 +390,21 @@ impl InitialWorld {
             if let Some(draft)=self.conference_start(id).and_then(|m|schedule(lead,m)) {return Some(draft);}
         }
         if let Some(draft)=self.discussion_draft(row) {return Some(draft);}
-        self.chapter_request(row).and_then(|(slot, measure)| schedule(slot, measure))
-            .or_else(|| self.local_platform_request(row).and_then(|(slot, measure)| schedule(slot, measure)))
+        if let Some(draft)=self.chapter_request(row).and_then(|(slot, measure)| schedule(slot, measure))
+            .or_else(|| self.local_platform_request(row).and_then(|(slot, measure)| schedule(slot, measure))) {
+            return Some(draft);
+        }
+        if matches!(row.kind(),Kind::Party|Kind::Guild) && !self.player_directs(raw) {
+            if let Some(m)=self.home_petition(id){
+                if let Some(mut draft)=(1..row.factions().len())
+                    .filter(|&s|!self.represents_faction(id,s,&self.player))
+                    .find_map(|s|schedule(s,m.clone())) {
+                    draft.discussion=Some("anti_colonialism");
+                    return Some(draft);
+                }
+            }
+        }
+        None
     }
 
     pub(in crate::formal_bootstrap) fn advance_councils(&mut self) -> io::Result<()> {
@@ -404,10 +417,10 @@ impl InitialWorld {
             .map(|(id, _)| id.clone()).collect();
         for id in &active { self.process_chamber(id, day)?; }
         self.hear_sector_invitations();
-        for id in active {
-            if let Some(n)=self.organization_motions(&id).iter().find(|m|m.stage==Stage::Executing
+        for id in &active {
+            if let Some(n)=self.organization_motions(id).iter().find(|m|m.stage==Stage::Executing
                 && m.signature.is_some() && matches!(m.measure,Measure::Conference(_))).map(|m|m.number) {
-                self.settle_conference(&id,n)?;
+                self.settle_conference(id,n)?;
             }
         }
         self.settle_placements(day)?;
@@ -476,6 +489,7 @@ impl InitialWorld {
                 }
             }
         }
+        self.hear_home_petitions(day,&active);
         self.org_registry.councils.day = Some(day);
         Ok(())
     }

@@ -15,6 +15,61 @@ impl InitialWorld {
         (self.elected_revenue(issuer.id())==Some(true)).then_some((issuer,row.affiliation_revision()))
     }
 
+    // A petition can request agenda rights only for an actual local project.
+    // Members do not legislate on behalf of the superior assembly.
+    pub(super) fn petition_jurisdiction(&self,id:&OrgId)->Option<(&str,&str,u64)> {
+        let raw=id.as_str();
+        self.local_delegate(id)?;
+        let org=self.organization(raw)?;
+        let district=self.civic_organization(raw).and_then(|c|c.district_id)
+            .or_else(||self.character_location_at(&org.place).admin_id)?;
+        let (local,parent)=self.imperial_district(district)?;
+        let child=OrgId::new(&local.organization).ok()?;
+        let (issuer,link)=self.home_authority(&child)?;
+        if issuer.id().as_str()!=parent.organization || self.home_act(&child).is_some()
+            || !self.technology_known_by(&parent.organization,TOPIC,self.clock.current_day())
+            || self.municipal_options(&local.organization,Some(district)).is_empty(){return None;}
+        Some((&local.organization,&parent.organization,link))
+    }
+
+    pub(super) fn home_petition(&self,id:&OrgId)->Option<Measure>{
+        let (publisher,tickets)=self.local_conference_partner(id.as_str())?;
+        let (child,parent,link)=self.petition_jurisdiction(id)?;
+        let local=OrgId::new(child).ok()?;
+        if !self.local_elector_discussion(id.as_str(),&local)
+            || tickets.iter().any(|t|self.ledger.disputed(t))
+            || self.under_review_or_recent(&OrgId::new(parent).ok()?,&Measure::HomeAct{child:child.into(),link}){
+            return None;
+        }
+        Some(Measure::HomePetition{child:child.into(),parent:parent.into(),link,publisher:publisher.into(),tickets})
+    }
+
+    // Enter only the unused docket after the ordinary review. The civic vote
+    // is not included in the assembly's subsequent tally.
+    pub(super) fn hear_home_petitions(&mut self,day:i64,active:&[OrgId]) {
+        let requests=active.iter().flat_map(|id|self.organization_motions(id).iter().filter_map(move |m|{
+            let Measure::HomePetition{parent,child,link,tickets,..}=&m.measure else{return None};
+            (m.stage==Stage::Completed && m.closed==Some(day)).then(||
+                (id.clone(),m.number,parent.clone(),child.clone(),*link,tickets.clone()))
+        })).collect::<Vec<_>>();
+        for (id,n,parent,child,link,tickets) in requests {
+            let Ok(issuer)=OrgId::new(&parent) else{continue};
+            if self.player_directs(&parent) || self.player_directs(&child)
+                || self.organization_motions(&issuer).iter().any(|m|!m.stage.finished())
+                || tickets.iter().any(|t|self.ledger.disputed(t))
+                || !self.petition_jurisdiction(&id).is_some_and(|(c,p,l)|c==child && p==parent && l==link){continue;}
+            let Ok(row)=self.meeting_body(&issuer) else{continue};
+            let slot=row.ruling_faction();
+            let act=Measure::HomeAct{child,link};
+            if self.represents_faction(&issuer,slot,&self.player) || self.under_review_or_recent(&issuer,&act){continue;}
+            if let Ok(number)=self.file_motion(&issuer,slot,act) {
+                if let Some(m)=self.chamber_mut(&id).motions.iter_mut().find(|m|m.number==n) {
+                    m.note=format!("已提交地方议事权请愿 · 宗主议会另案 #{}，须独立表决",number);
+                }
+            }
+        }
+    }
+
     fn home_act(&self,local:&OrgId)->Option<u64>{
         let (issuer,revision)=self.home_authority(local)?;
         self.organization_motions(issuer.id()).iter().find(|m|m.stage==Stage::Completed
@@ -103,6 +158,13 @@ impl InitialWorld {
 
     pub(super) fn valid_home_record(&self,id:&OrgId,m:&Motion)->bool{
         match &m.measure {
+            Measure::HomePetition{child,parent,publisher,tickets,..}=>m.basis==Power::Members
+                && self.fiscal_subject(child).is_some_and(|(c,p)|c.status==GovernmentStatus::Dominion && p.organization==*parent)
+                && self.conference_receipts(id.as_str(),publisher,tickets,m.opened)
+                && self.ledger.payment_minute(&tickets[0]).is_some_and(|minute|
+                    crate::calendar::date_at_day(minute/crate::formal_clock::MINUTES_PER_DAY).0>=
+                    i64::from(self.research_foundation().society.topics["anti_colonialism"].reference_year))
+                && (m.stage!=Stage::Completed || m.tally.carried(false)),
             Measure::HomeAct{child,..}=>m.basis==Power::Members && self.held_before_retirement(id.as_str(),TOPIC,m.opened)
                 && self.fiscal_subject(child).is_some_and(|(c,p)|c.status==GovernmentStatus::Dominion && p.organization==id.as_str())
                 && (m.stage!=Stage::Completed || m.tally.carried(true)),

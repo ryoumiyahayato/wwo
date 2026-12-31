@@ -111,6 +111,7 @@ impl InitialWorld {
                 if let Measure::Bargain(b)=&m.measure {
                     if let Some(t)=b.mediation_receipts(){live.ids.extend(t.iter().cloned());}
                 }
+                if let Measure::HomePetition{tickets,..}=&m.measure {live.ids.extend(tickets.iter().cloned());}
                 if let Measure::Conference(c)=&m.measure {
                     if let Some(tickets)=&c.tickets {live.ids.extend(tickets.iter().cloned());}
                 }

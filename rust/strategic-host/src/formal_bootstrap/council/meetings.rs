@@ -31,6 +31,9 @@ impl InitialWorld {
         if matches!(measure,Measure::Bargain(b) if !self.fresh_wage_draft(id,slot,b)) {
             return Err(invalid("须由当班代表凭原件提出当前条件"));
         }
+        if matches!(measure,Measure::HomePetition{..}) && self.home_petition(id).as_ref()!=Some(measure){
+            return Err(invalid("须有本地选民当期读刊、原件和未获授权的地方议事需求"));
+        }
         if matches!(measure,Measure::Conference(c) if !self.conference_contact(id,c)) {
             return Err(invalid("联席所据的本地公刊已失效"));
         }
@@ -321,6 +324,7 @@ impl InitialWorld {
             Measure::Bargain(_) => if grassroots || unhappy {32} else {12},
             Measure::Conference(c) => self.issue_preference(row,principal,&c.terms.text()) / 2,
             Measure::HomeAct{..}=>if grassroots {32} else {13},
+            Measure::HomePetition{..}=>if grassroots {26} else if unhappy {12} else {-8},
             Measure::LocalWorks{..}=>if debt {-14} else if grassroots {32} else {18},
             Measure::Secrecy(true) => if grassroots || unhappy {32} else {8},
             Measure::Secrecy(false) => if grassroots || unhappy {-18} else {18},

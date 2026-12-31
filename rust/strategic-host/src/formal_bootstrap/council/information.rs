@@ -302,6 +302,8 @@ impl InitialWorld {
             Measure::Mandate{person,slot,topic,..} => format!("委任{} · {} · 代提或代议一次 · {}",
                 self.principal_name(id,&Principal::Person(person.clone())),self.faction_name(id,*slot),
                 self.measure_name(id,&topic.text())),
+            Measure::HomePetition{child,parent,..}=>format!("反殖民运动 · 请{}开放{}按本级预算提请市政工程的权利 · 须另议授权",
+                self.org_label(parent),self.org_label(child)),
             Measure::PeacePetition{government,opponent,..} =>
                 format!("和平主义 · 就征兵争议公开请愿 · 请{}停止对{}作战 · 仅表达意见",
                     self.org_label(government),self.org_label(opponent)),

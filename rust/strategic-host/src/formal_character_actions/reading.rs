@@ -238,6 +238,17 @@ impl InitialWorld {
         })
     }
 
+    pub(in crate::formal_bootstrap) fn local_elector_discussion(&self,id:&str,
+        local:&crate::formal_bootstrap::market_party::OrgId)->bool {
+        let Some((r,p))=self.current_reading(id) else{return false};
+        let year=self.research_foundation().society.topics["anti_colonialism"].reference_year;
+        crate::calendar::date_at_day(r.minute/MINUTES_PER_DAY).0>=i64::from(year)
+            && self.civic_legality(&p.organization)==Some(CivicLegality::Legal)
+            && self.organization_operating(&p.organization)
+            && self.seated_readers(id,r,p).is_some_and(|v|v.into_iter()
+                .filter(|who|self.domiciled_elector(local,who)).take(2).count()==2)
+    }
+
     pub(in crate::formal_bootstrap) fn local_conference_partner(&self,id:&str)->Option<(&str,[String;2])> {
         let (r,p)=self.current_reading(id)?;
         if p.closed || p.underground || self.organization(id)?.place!=p.place
@@ -424,7 +435,8 @@ impl InitialWorld {
         let archive=&self.research_foundation().society;
         let year=crate::calendar::date_at_day(r.minute/MINUTES_PER_DAY).0;
         if let Some(key)=self.reading_agenda_subject(id) {
-            let effect=if key=="pacifism" {"拟请愿反对继续战争，须经会员表决"} else {"仅建议议程先后，须经本会审议"};
+            let effect=if key=="pacifism" {"拟请愿反对继续战争，须经会员表决"}
+                else if key=="anti_colonialism" {"拟请愿开放本级市政提案权，须先经会员表决"} else {"仅建议议程先后，须经本会审议"};
             rows.push(format!("本地读者讨论 · {} · {effect}",archive.topics[key].name));
         }
         let article=&archive.topics[topic(p.ideology)];

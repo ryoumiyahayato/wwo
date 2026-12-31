@@ -152,6 +152,7 @@ pub enum Measure {
     Affiliation { other: String, action: AffiliationAction },
     Revoke(u64),
     FillDesignation { nominee: Principal, vacancy_day: i64 },
+    HomePetition{child:String,parent:String,link:u64,publisher:String,tickets:[String;2]},
 }
 
 #[derive(Debug, Eq, PartialEq)]
@@ -159,7 +160,7 @@ enum Subject<'a> {
     Fund, Subscriptions, LayoffAid, Pension, InjuryAid, StrikeAid, Bargain, Conference, Recall(usize), Mandate(usize), PeacePetition, Programme, Position(PolicyAxis), Levy(Levy),
     Investment(&'a str), NewCapital,
     HomeAct(&'a str), LocalWorks, Secrecy, Disclosure, Franchise, Succession, Distribution, Office, Affiliation(&'a str),
-    Priority(&'a str), Share(&'a str), Target(&'a str), Project(&'a str), Revocation(u64),
+    Priority(&'a str), Share(&'a str), Target(&'a str), Project(&'a str), Revocation(u64), HomePetition,
 }
 
 impl Measure {
@@ -188,6 +189,7 @@ impl Measure {
             Self::Recall{slot,..} => Subject::Recall(*slot),
             Self::Mandate{slot,..} => Subject::Mandate(*slot),
             Self::PeacePetition{..} => Subject::PeacePetition,
+            Self::HomePetition{..} => Subject::HomePetition,
             Self::Position(axis, _) => Subject::Position(*axis),
             Self::Levy { axis, .. } => Subject::Levy(*axis),
             Self::HomeAct{child,..}=>Subject::HomeAct(child),

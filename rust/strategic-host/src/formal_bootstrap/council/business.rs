@@ -9,7 +9,7 @@ impl InitialWorld {
         let ordinary = row.charter().power;
         let basis = match measure {
             Measure::Allocate(change) if change.item()=="research_dues" => Power::Members,
-            Measure::HomeAct{..} | Measure::LocalWorks{..} | Measure::Secrecy(_) | Measure::LayoffAid{..} | Measure::Pension{..} | Measure::InjuryAid{..} | Measure::StrikeAid{..} | Measure::Bargain(_) | Measure::Conference(_) | Measure::Recall{..} | Measure::Mandate{..} | Measure::PeacePetition{..} | Measure::Programme(_) | Measure::Position(..) | Measure::OpenFund | Measure::Subscriptions(_) => Power::Members,
+            Measure::HomeAct{..} | Measure::LocalWorks{..} | Measure::Secrecy(_) | Measure::LayoffAid{..} | Measure::Pension{..} | Measure::InjuryAid{..} | Measure::StrikeAid{..} | Measure::Bargain(_) | Measure::Conference(_) | Measure::Recall{..} | Measure::Mandate{..} | Measure::PeacePetition{..} | Measure::HomePetition{..} | Measure::Programme(_) | Measure::Position(..) | Measure::OpenFund | Measure::Subscriptions(_) => Power::Members,
             Measure::Invest { .. } => Power::Members,
             Measure::Issue { .. } => Power::Capital,
             Measure::Levy { .. } => if self.elected_revenue(id) == Some(true) { Power::Members } else { Power::Command },
@@ -94,6 +94,13 @@ impl InitialWorld {
             Measure::StrikeAid{agent,limit} => self.check_aid(id,agent,*limit),
             Measure::Bargain(b) => self.check_wage_offer(id,b),
             Measure::Conference(c) => self.check_conference(id,c),
+            Measure::HomePetition{child,parent,link,tickets,..} => {
+                if tickets.iter().any(|t|self.ledger.disputed(t)) ||
+                    !self.petition_jurisdiction(id).is_some_and(|(c,p,l)|c==child && p==parent && l==*link){
+                    return Err(invalid("原订阅、地方议事资格、拨款或隶属关系已变化"));
+                }
+                Ok(())
+            }
             Measure::HomeAct{..} | Measure::LocalWorks{..} => self.check_home_decision(id,measure),
             Measure::Secrecy(_) => self.secret_rule_change(id).filter(|m|m==measure)
                 .map(|_|()).ok_or_else(||invalid("须有会员选举权、在任代表、可提名人选及可变更的投票规则")),
@@ -166,7 +173,7 @@ impl InitialWorld {
             Measure::Invest { .. } | Measure::Issue { .. } => return Err(invalid("须核对认购与增发两项决定")),
             Measure::Subscriptions(bp) => self.adopt_subscription_rule(id, *bp),
             Measure::Levy { axis, before, after } => self.enact_rate(raw, *axis, *before, *after)?,
-            Measure::HomeAct{..} | Measure::Secrecy(_) => (), // The completed resolution is the rule.
+            Measure::HomeAct{..} | Measure::HomePetition{..} | Measure::Secrecy(_) => (), // The completed resolution is the rule.
             Measure::Recall{..} => self.recall_delegate(id,measure)?,
             Measure::PeacePetition{government,opponent,..} =>
                 self.report_peace_petition(raw,government,opponent),
@@ -277,6 +284,7 @@ impl InitialWorld {
         choices.extend(self.recall_agenda(id));
         choices.extend(self.secret_rule_change(id));
         choices.extend(self.home_agenda(row));
+        choices.extend(self.home_petition(id));
         choices.extend(self.income_agenda(id));
         choices.extend(self.pension_agenda(id));
         choices.extend(self.injury_agenda(id));
