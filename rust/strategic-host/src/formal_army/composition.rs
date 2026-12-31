@@ -178,6 +178,23 @@ impl InitialWorld {
         }
     }
 
+    pub(in crate::formal_bootstrap) fn rail_muster_site(&self,owner:&str)->bool {
+        if self.technology_known_by(owner,"railway_mobilization",self.clock.current_day()) {return false;}
+        let net=self.transport.network();
+        self.armies.units.iter().any(|(id,a)|{
+            if a.government!=owner || a.strength==0 || a.destination.is_some()
+                || !self.can_order_army_march(owner,id) || self.armies.troop_transits.values().any(|r|r.army==*id)
+            {return false;}
+            let Some(d)=self.deployed_district(a) else{return false};
+            if d==a.district || !self.reinforcement_authorized(owner,a,d)
+                || !self.army_volunteers(owner,a.district,&a.pool,1).is_ok_and(|(n,_)|n==1)
+                || self.reinforce_issue(id,d,1).is_err() {return false;}
+            let Some(from)=net.routing_node(&a.recruiting_place) else{return false};
+            self.administrative_opening.station_district(net,from)==Some(a.district)
+                && self.reinforcement_station(owner,d,a.point).is_some_and(|to|self.transport.rail_passenger_link(from,to))
+        })
+    }
+
     /// Only a refusal before enlistment or booking permits trying a different unit.
     pub(super) fn try_reinforce_army(&mut self, owner:&str, id:&str, members:u64,
         fare_limit: i64) -> io::Result<Reinforcement> {
@@ -226,12 +243,35 @@ impl InitialWorld {
         if from == to || self.administrative_opening.station_district(self.transport.network(), &from) != Some(a.district) {
             return Ok(Declined(invalid("cross-district reinforcement requires a physical journey")));
         }
-        let plan = match self.transport.quote_service(&from, &to, ModeSet::ALL, seats,
-            self.clock.snapshot().total_minutes, Traffic::Passenger) {
-            Ok(plan) => plan,
-            Err(e) if e.kind() == io::ErrorKind::InvalidInput => return Ok(Declined(e)),
-            Err(e) => return Err(e),
-        };
+        let now=self.clock.snapshot().total_minutes;
+        let mobilized=self.technology_known_by(owner,"railway_mobilization",self.clock.current_day());
+        let available=self.ledger.default_account(owner).map_or(0,|a|a.available).min(fare_limit);
+        let mut choice=self.transport.quote_service(&from,&to,ModeSet::ALL,seats,now,Traffic::Passenger);
+        if choice.as_ref().is_err_and(|e|e.kind()!=io::ErrorKind::InvalidInput) {return Err(choice.err().unwrap());}
+        if mobilized {
+            // Ask for a through rail service separately. If its first slot
+            // is occupied, muster for that booked train instead of queueing
+            // at the station from now. The actual fare comes from the carrier.
+            let rail=ModeSet::only(crate::transport::TransportMode::Rail);
+            let mut depart=now;
+            for _ in 0..2 {
+                let candidate=match self.transport.quote_service(&from,&to,rail,seats,depart,Traffic::Passenger) {
+                    Ok(plan)=>plan,
+                    Err(e) if e.kind()==io::ErrorKind::InvalidInput=>break,
+                    Err(e)=>return Err(e),
+                };
+                let slot=candidate.first_departure_minute();
+                let cost=candidate.fare_centimes();
+                if cost>0 && cost<=available && choice.as_ref().map_or(true,|old|
+                    old.fare_centimes()<=0 || old.fare_centimes()>available ||
+                    (candidate.arrival_minute(),cost)<(old.arrival_minute(),old.fare_centimes())) {
+                    choice=Ok(candidate);
+                }
+                if slot<=depart {break;}
+                depart=slot;
+            }
+        }
+        let plan=match choice {Ok(p)=>p,Err(e)=>return Ok(Declined(e))};
         let fare = plan.fare_centimes();
         if fare <= 0 || fare > fare_limit || self.ledger.default_account(owner).is_none_or(|row| row.available < fare) {
             return Ok(Declined(invalid("insufficient treasury cash to buy reinforcement tickets")));

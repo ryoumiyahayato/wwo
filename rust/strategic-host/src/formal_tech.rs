@@ -337,6 +337,7 @@ impl InitialWorld {
         if self.political_organization(owner).is_some() {
             general.extend(["triangulation_mapping","machine_tools","ac_distribution"]);
             general.extend(self.service_research_subjects(owner));
+            if self.rail_muster_site(owner) {general.push("railway_mobilization");}
             general.extend(self.field_research_subjects(owner));
         }
         let mut effects: BTreeMap<_, _> = self.missing_research(owner, general).into_iter()

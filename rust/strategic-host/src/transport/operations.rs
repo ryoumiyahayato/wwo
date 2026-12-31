@@ -1124,6 +1124,28 @@ impl Operations {
             })
     }
 
+    // A civilian timetable can be studied only on connected operating lines.
+    // A research query neither books a seat nor inspects future calendars.
+    pub(crate) fn rail_passenger_link(&self,from:&str,to:&str)->bool {
+        let net=&self.network;
+        let (Some(&start),Some(&end))=(net.node_ids.get(from),net.node_ids.get(to)) else{return false};
+        if start==end {return false;}
+        let mut seen=std::collections::BTreeSet::from([start]);
+        let mut todo=vec![start];
+        while let Some(i)=todo.pop() {
+            for a in &net.outgoing[i] {
+                let s=&net.segments[a.segment];
+                if seen.contains(&a.to) || s.mode!=TransportMode::Rail || s.prototype_only
+                    || !self.service_capacity(&s.id,&net.nodes[i].id).is_some_and(|c|c.admits(1,Traffic::Passenger,true))
+                {continue;}
+                if a.to==end {return true;}
+                seen.insert(a.to);
+                todo.push(a.to);
+            }
+        }
+        false
+    }
+
     pub(crate) fn has_local_shipping(&self,place:&str)->bool {
         use super::TransportMode::{Shipping,PortTransfer};
         let Some(&i)=self.network.routing_node(place).and_then(|id|self.network.node_ids.get(id)) else{return false};
