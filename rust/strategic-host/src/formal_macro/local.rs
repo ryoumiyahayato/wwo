@@ -10,6 +10,7 @@ use crate::formal_ledger::producer_clearing::PlantInvoice;
 
 mod carryover;
 mod alloy;
+mod trucks;
 mod opening_orders;
 mod living;
 mod farming;

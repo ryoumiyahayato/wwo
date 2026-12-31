@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 use std::{collections::BTreeMap, io};
 
 const UNLOAD_HOURS_PER_TONNE: f64 = 0.25;
+mod trucks;
 
 #[derive(Clone,Copy)]
 pub(crate) struct Leg { pub effort_km: f64 }
@@ -143,6 +144,9 @@ impl Manifest {
 #[derive(Clone,Debug,Default,Deserialize,Serialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Book {
+    // Available only between the cart and industrial closes of this day.
+    #[serde(skip)]
+    free_dock:f64,
     last_day: Option<i64>,
     // Capacity for an unloading shift, observed before dock/crew hours are spent.
     #[serde(default)]
@@ -356,6 +360,7 @@ impl Book {
             *self.arrivals.entry(due).or_default().entry(good).or_default()+=qty;
         }
         self.origin.retain(|_,stock|{stock.retain(|_,s|s.units>0.);!stock.is_empty()});
+        self.free_dock=dock;
         let fee=opening-cash;
         if let Some((minute,account))=carrier.filter(|_|fee>0) {
             let m=self.manifest.as_mut().expect("booked cart");

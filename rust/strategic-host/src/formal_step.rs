@@ -775,6 +775,7 @@ impl InitialWorld {
         checkpoint()?;
         self.work.industrial.retain(|who,_| character.work_eligible.contains(who));
         phase!("settle_factory_shifts", self.settle_factory_shifts(boundary, &mut local))?;
+        phase!("settle_factory_trucks", self.settle_factory_trucks(boundary, &mut local))?;
         let mut player_worked = player_worked;
         for (person, b) in &self.work.factory_staff {
             if b.end != minute { continue; }

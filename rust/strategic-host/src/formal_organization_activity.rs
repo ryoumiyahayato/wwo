@@ -12,6 +12,8 @@ use crate::{
 use serde::{Deserialize, Serialize};
 #[path = "formal_organization_activity/dock.rs"]
 mod dock;
+#[path = "formal_organization_activity/trucks.rs"]
+mod trucks;
 #[path = "formal_organization_activity/industrial.rs"]
 mod industrial;
 use std::{cmp::Reverse, collections::{BTreeMap, BTreeSet}, io};
@@ -19,6 +21,8 @@ use std::{cmp::Reverse, collections::{BTreeMap, BTreeSet}, io};
 #[derive(Default, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct OrganizationActivity {
+    #[serde(default,skip_serializing_if="trucks::Orders::empty")]
+    trucks:trucks::Orders,
     pending: Vec<MaterialOrder>,
     events: Vec<OrganizationEvent>,
     /// Only changes of signatory at an active referral service are needed.

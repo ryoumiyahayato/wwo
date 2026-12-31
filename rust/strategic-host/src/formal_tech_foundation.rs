@@ -101,7 +101,7 @@ pub(super) const FIELD_TRIALS: [(&str, &str); 6] = [
 // Simulation durations follow the underlying network (90 days) and refrigerated shipping (145 days).
 pub(super) const CARRIAGE_TRIALS:[(&str,&str);2]=[("submarine_cable_network","civil_telegraph"),("cold_storage_transshipment","refrigerated_shipping")];
 
-const MILL_TRIALS:[(&str,&str);1]=[("alloy_steel","crystal_analysis")];
+const MILL_TRIALS:[(&str,&str);2]=[("alloy_steel","crystal_analysis"),("motor_trucks","internal_combustion")];
 
 pub(super) fn service_trial(id: &str) -> bool {
     SERVICE_TRIALS.iter().any(|&(subject, _)| subject == id)
@@ -126,6 +126,7 @@ impl Foundation {
             let basis = rows.get(analogue).ok_or_else(|| invalid("missing trial duration basis"))?;
             if self.research.directions[&candidate.direction].domain != domain
                 || id=="alloy_steel" && candidate.direction!="metallurgy"
+                || id=="motor_trucks" && candidate.direction!="combustion_engines"
                 || category == super::Category::AgriculturePopulation && candidate.direction !=
                     (match id {
                         "combine_harvesters" | "universal_tractor_hitch" => "agricultural_machinery",

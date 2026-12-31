@@ -67,6 +67,7 @@ impl InitialWorld {
             self.shop_adoption(owner,firm,&mut out);
             if out.has("alloy_steel") {self.alloy_adoption(owner,&mut out);}
         }
+        self.truck_adoption(owner, &mut out);
         out.finish()
     }
 

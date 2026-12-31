@@ -445,6 +445,9 @@ impl InitialWorld {
         if self.alloy_study_site(owner) {
             for id in self.missing_research(owner,["alloy_steel"]) {effects.insert(id,1);}
         }
+        if self.truck_study_site(owner) {
+            for id in self.missing_research(owner,["motor_trucks"]) {effects.insert(id,1);}
+        }
         if self.cable_research_site(owner) {
             for id in self.missing_research(owner,["submarine_cable_network"]) {effects.insert(id,1);}
         }
@@ -492,6 +495,7 @@ impl InitialWorld {
     fn can_study(&self,owner:&str,state:&OwnerResearch,id:&str,day:i64,year:i64)->bool {
         if state.shop_waiting_for(id) {return false;}
         if id=="alloy_steel" && !self.alloy_study_site(owner) {return false;}
+        if id=="motor_trucks" && !self.truck_study_site(owner) {return false;}
         self.technologies().get(id).is_some_and(|row|i64::from(row.available_from)<=year
             && self.technology.catalog.unlocked_on(owner,state,id).is_none()
             && !self.dated_holder_learning(owner,id,day) && self.owner_prerequisites(owner,state,row,day))
@@ -862,6 +866,7 @@ impl InitialWorld {
             .chain(self.institute_receipts())
             .chain(self.field_project_receipts())
             .chain(self.alloy_receipts())
+            .chain(self.truck_receipts())
             .chain(self.retained_rolling_wages())
     }
 
@@ -934,6 +939,10 @@ impl InitialWorld {
                                 .is_none_or(|fund| fund.account_id != r.payer))
                     } else if foundation::CARRIAGE_TRIALS.iter().any(|&(k,_)|k==id.as_str()) {
                         self.organization(owner).is_none_or(|o|!o.is_merchant())
+                    } else if id=="motor_trucks" {
+                        self.organization(owner).and_then(|o|o.firm.as_deref())
+                            .and_then(|f|self.funded_site_base(f))
+                            .is_none_or(|p|p.organization()!=*owner || p.recipe!="machine_works")
                     } else if id=="alloy_steel" {
                         state.appropriations.get(id).and_then(|r|self.ledger.payment_minute(&r.payment))
                             .is_none_or(|minute|!self.alloy_study_record(owner,minute/MINUTES_PER_DAY))
