@@ -532,7 +532,11 @@ fn commit(w: &mut InitialWorld, id: &OrgId, decision: Decision) -> io::Result<(T
         }
         Decision::Vote(n, voice, vote) => {
             w.cast_organization_vote(id, n, voice, vote)?;
-            (Tab::Motions, format!("第 {n} 号议案已登记{}。表决日前可调整未承诺的立场。", vote.label()))
+            if w.organization_motions(id).iter().any(|m|m.number==n && m.secret_ballot()) {
+                (Tab::Motions,format!("第 {n} 号议案已封票。表决日前本人可调整。"))
+            } else {
+                (Tab::Motions, format!("第 {n} 号议案已登记{}。表决日前可调整未承诺的立场。", vote.label()))
+            }
         }
     })
 }

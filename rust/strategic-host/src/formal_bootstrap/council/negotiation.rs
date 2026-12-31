@@ -89,6 +89,7 @@ impl InitialWorld {
             }
             Request::Endorsement(n) => {
                 let Ok(m) = self.motion(id, *n) else { return vec![] };
+                if m.secret.is_some() {return vec![];}
                 self.measure_voters(id, m.basis, &m.measure).into_iter().map(|(p, _)| p)
                     .filter(|p| !self.speaks_on_motion(id, m, p, &self.player))
                     // The unnamed capital pool cannot enter a private pact
@@ -144,7 +145,7 @@ impl InitialWorld {
         let Request::Endorsement(number) = terms.request else { return Err(invalid("只可在审议中交换支持票")); };
         let wanted = self.motion(id, number)?;
         let other = self.motion(id, n)?;
-        if wanted.stage != Stage::Review || wanted.measure.subject() == other.measure.subject()
+        if wanted.secret.is_some() || other.secret.is_some() || wanted.stage != Stage::Review || wanted.measure.subject() == other.measure.subject()
             || voice == &terms.counterpart || !self.may_read_ballots(id, other.basis)
             || !self.may_cast_ballot(id, n, voice, Ballot::Support)
             || self.standing_instruction(id, other, voice).is_some_and(|s| s.ballot == Ballot::Support) {

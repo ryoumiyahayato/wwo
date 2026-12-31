@@ -23,6 +23,7 @@ pub use bargain::Bargain;
 mod conference;
 pub use conference::Conference;
 mod recall;
+mod secrecy;
 mod mandates;
 pub use mandates::Brief;
 mod negotiation;
@@ -131,6 +132,7 @@ pub enum Measure {
     PeacePetition { government:String, opponent:String, declaration:String, declared:i64 },
     Position(PolicyAxis, u16),
     Levy { axis: Levy, before: u16, after: u16 },
+    Secrecy(bool),
     Disclosure(u8),
     Franchise(Power),
     Succession(Succession),
@@ -146,7 +148,7 @@ pub enum Measure {
 enum Subject<'a> {
     Fund, Subscriptions, StrikeAid, Bargain, Conference, Recall(usize), Mandate(usize), PeacePetition, Programme, Position(PolicyAxis), Levy(Levy),
     Investment(&'a str), NewCapital,
-    Disclosure, Franchise, Succession, Distribution, Office, Affiliation(&'a str),
+    Secrecy, Disclosure, Franchise, Succession, Distribution, Office, Affiliation(&'a str),
     Priority(&'a str), Share(&'a str), Target(&'a str), Project(&'a str), Revocation(u64),
 }
 
@@ -175,6 +177,7 @@ impl Measure {
             Self::PeacePetition{..} => Subject::PeacePetition,
             Self::Position(axis, _) => Subject::Position(*axis),
             Self::Levy { axis, .. } => Subject::Levy(*axis),
+            Self::Secrecy(_) => Subject::Secrecy,
             Self::Disclosure(_) => Subject::Disclosure,
             Self::Franchise(_) => Subject::Franchise,
             Self::Succession(_) => Subject::Succession,
@@ -194,7 +197,7 @@ impl Measure {
     }
 
     fn protected(&self) -> bool {
-        matches!(self, Self::Disclosure(_) | Self::Franchise(_) | Self::Succession(_)
+        matches!(self, Self::Secrecy(_) | Self::Disclosure(_) | Self::Franchise(_) | Self::Succession(_)
             | Self::Distribution(_) | Self::Subscriptions(_) | Self::Allocate(AllocationChange::Share(..)))
     }
 
@@ -266,11 +269,14 @@ pub struct Motion {
     /// The actual decision-day voice. No entry for a bloc without this right.
     #[serde(default, skip_serializing_if = "coalitions::no_votes")]
     pub faction_votes: [Option<Ballot>; 4],
-    pub stances: Vec<Stance>,
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    secret:Option<u64>,
+    pub(super) stances: Vec<Stance>,
     pub note: String,
 }
 
 impl Motion {
+    pub fn secret_ballot(&self)->bool {self.secret.is_some()}
     pub fn review_day(&self) -> i64 { self.opened + DRAFT_DAYS }
 
     pub fn implementation_day(&self) -> i64 {

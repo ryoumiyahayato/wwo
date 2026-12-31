@@ -107,6 +107,7 @@ impl Sheet {
         self.fact("提案派系", format!("{}   ·   按{}权表决", w.faction_name(id,m.sponsor), m.basis.label()));
         self.fact("日程", format!("起草 {}   审议 {}   决定 {}", date(m.opened), date(m.review_day()), date(m.decide)));
         self.note(m.note.clone());
+        if m.secret_ballot() {self.note("秘密票 · 按本会派系票重、原出席门槛及否决权计票。仅公示合计，不可交易支持票。");}
         if matches!(m.measure,Measure::Conference(_)) && !m.stage.finished() {
             self.fact("联席授权期限",format!("{} 生效，{} 失效",date(m.implementation_day()),date(m.deadline)));
             if let Some(label)=w.conference_signature(id,n) {self.confirm(label,Decision::Conference(n));}

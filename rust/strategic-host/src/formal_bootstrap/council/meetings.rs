@@ -92,8 +92,9 @@ impl InitialWorld {
         let affiliation_revision = measure.affiliation_subject(id)
             .and_then(|subject| self.org_registry.reporting_row(subject))
             .map(Org::affiliation_revision);
+        let secret=self.ballot_authority(id,basis,&measure,decide);
         self.chamber_mut(id).motions.push(Motion {
-            number, sponsor: slot, measure, basis, opened: day, decide, affiliation_revision,
+            number, sponsor: slot, measure, basis, secret, opened: day, decide, affiliation_revision,
             deadline: decide + COMMISSION_DAYS, stage: Stage::Draft, closed: None,
             tally: Tally::default(), faction_votes: [None; 4], stances: Vec::new(), project: None, seal:None, signature:None, departed:false,
             note: "派系起草中，允许其他派系提交替案".into(),
@@ -158,7 +159,7 @@ impl InitialWorld {
         if m.stage != Stage::Review || !self.motion_voices(id, m).iter().any(|(p, _)| p == voice) {
             return None;
         }
-        self.standing_instruction(id, m, voice).map(|s| (s.ballot, s.agreement))
+        self.standing_instruction(id, m, voice).filter(|s|m.secret.is_none() || s.author.as_ref()==Some(&self.player)).map(|s| (s.ballot, s.agreement))
     }
 
     pub fn may_cast_ballot(&self, id: &OrgId, n: u64, voice: &Principal, vote: Ballot) -> bool {
@@ -168,7 +169,7 @@ impl InitialWorld {
 
     pub fn current_instructions<'a>(&'a self, id: &OrgId, n: u64) -> Vec<&'a Stance> {
         let Ok(m) = self.motion(id, n) else { return vec![] };
-        if !m.stage.open() || m.stances.is_empty() || !self.may_read_ballots(id, m.basis) { return vec![]; }
+        if m.secret.is_some() || !m.stage.open() || m.stances.is_empty() || !self.may_read_ballots(id, m.basis) { return vec![]; }
         self.measure_voters(id, m.basis, &m.measure).into_iter().filter(|(p, _)| !self.vote_suspended(p))
             .filter_map(|(p, _)| self.standing_instruction(id, m, &p)).collect()
     }
@@ -223,6 +224,11 @@ impl InitialWorld {
         if self.vote_suspended(principal) { return Err(invalid("出资组织暂时无法行使票权")); }
         if vote == Ballot::Veto && !self.has_veto(id, m, principal) {
             return Err(invalid("没有本事项的主动否决权"));
+        }
+        if m.secret.is_some() && self.organization_motions(id).iter().any(|other|
+            other.stage.open() && other.decide==m.decide && other.measure.subject()==m.measure.subject()
+            && self.standing_instruction(id,other,principal).is_some_and(|s|s.author.as_ref()!=Some(&self.player))) {
+            return Err(invalid("本轮该派已由另一名有效代表行使票权"));
         }
         if m.stances.iter().any(|s| &s.principal == principal && s.agreement) {
             return Err(invalid("该权利主体已有有效承诺"));
@@ -314,6 +320,8 @@ impl InitialWorld {
             Measure::StrikeAid{..} => if debt {-30} else if grassroots || unhappy {29} else {6},
             Measure::Bargain(_) => if grassroots || unhappy {32} else {12},
             Measure::Conference(c) => self.issue_preference(row,principal,&c.terms.text()) / 2,
+            Measure::Secrecy(true) => if grassroots || unhappy {32} else {8},
+            Measure::Secrecy(false) => if grassroots || unhappy {-18} else {18},
             Measure::Recall{slot,..} => {
                 let pressure=row.factions().get(*slot).map_or(0,|f|f.discontent.get());
                 if pressure>=40 && row.demand(*slot).is_some_and(|d|d.progress.get()>=40) {32}
@@ -405,7 +413,7 @@ impl InitialWorld {
     pub fn own_ballot_preview(&self, id: &OrgId, number: u64, voice: &Principal) -> Option<Ballot> {
         let row = self.meeting_body(id).ok()?;
         let motion = self.motion(id, number).ok()?;
-        if !motion.stage.open() || !self.speaks_on_motion(id, motion, voice, &self.player)
+        if motion.secret.is_some() || !motion.stage.open() || !self.speaks_on_motion(id, motion, voice, &self.player)
             || !self.measure_voters(id, motion.basis, &motion.measure).iter().any(|(v, n)| v == voice && *n > 0) {
             return None;
         }
@@ -463,7 +471,7 @@ impl InitialWorld {
             let won = prevailed && !fiscal_rejection;
             let m = self.chamber_mut(id).motions.iter_mut().find(|m| m.number == n).unwrap();
             m.tally = tally;
-            m.faction_votes = voices[i];
+            if m.secret.is_some(){m.stances.clear();}else{m.faction_votes = voices[i];}
             if won {
                 m.stage = Stage::Approved;
                 m.note = "已定案，按程序自动落实".into();

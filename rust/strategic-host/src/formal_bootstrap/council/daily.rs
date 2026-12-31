@@ -49,7 +49,7 @@ fn equipment_fare_keeps_voted_deadline_and_repeal_target_after_reload() -> io::R
         number: 12, sponsor: 0, basis: Power::Capital,
         measure: Measure::Allocate(AllocationChange::Start(item.into())),
         opened: 0, decide: 6, deadline: 6 + COMMISSION_DAYS, stage: Stage::Executing, closed: None,
-        project: Some(8), seal:None, departed:false, affiliation_revision: None, tally: Tally { support: 100, ..Tally::default() },
+        project: Some(8), seal:None, signature:None, secret:None, departed:false, affiliation_revision: None, tally: Tally { support: 100, ..Tally::default() },
         faction_votes: [None; 4], stances: Vec::new(), note: String::new(),
     };
     let mut restored: Vec<Motion> = serde_json::from_str(&serde_json::to_string(&[motion])?)?;
@@ -238,12 +238,15 @@ impl InitialWorld {
             let referenced = motions.iter().filter(|m| !m.stage.finished())
                 .filter_map(|m| match m.measure { Measure::Revoke(n) => Some(n), _ => None }).collect::<Vec<_>>();
             let live: BTreeSet<_>=motions.iter().filter(|m|m.stage.open()).map(|m|m.number).collect();
+            let mut rules:BTreeSet<_>=motions.iter().filter_map(|m|m.secret).collect();
+            if let Some(m)=secrecy::rule(motions,i64::MAX){rules.insert(m.number);}
+            if let Some(m)=secrecy::rule(motions,day){rules.insert(m.number);}
             motions.retain(|m| {
                 let authority = m.stage == Stage::Completed &&
                     (m.seal.is_some_and(|s|live.contains(&s.target))
                     || matches!(m.measure, Measure::Subscriptions(_)) && m.closed == receipt
                     || matches!(m.measure, Measure::Allocate(AllocationChange::KitExecution { .. })));
-                if remove > 0 && m.stage.finished() && !authority && !referenced.contains(&m.number) {
+                if remove > 0 && m.stage.finished() && !rules.contains(&m.number) && !authority && !referenced.contains(&m.number) {
                     remove -= 1;
                     false
                 } else { true }
@@ -335,6 +338,10 @@ impl InitialWorld {
             if let Some(draft)=schedule(slot,Measure::Disclosure(next)) {return Some(draft);}
         }
         if matches!(row.kind(),Kind::Party|Kind::Guild) {
+            if pressure>=35 && !self.player_directs(raw) && self.secret_rule_change(row.id())==Some(Measure::Secrecy(true))
+                && !self.organization_motions(row.id()).iter().any(|m|matches!(m.measure,Measure::Secrecy(_))) {
+                if let Some(draft)=schedule(slot,Measure::Secrecy(true)){return Some(draft);}
+            }
             if let Some((s,m))=self.disputed_seat(row) {
                 if let Some(draft)=schedule(s,m) {return Some(draft);}
             }
@@ -477,7 +484,7 @@ impl InitialWorld {
                     || m.stage.open() && (m.decide <= today || m.tally != Tally::default())
                     || m.tally.checked_total().is_none()
                     || !self.valid_mandate_record(id,m,seats)
-                    || !self.valid_recall(id,m,seats)
+                    || !self.valid_recall(id,m,seats) || !self.valid_secrecy(id,chamber,m)
                     || !self.valid_aid(id,m)
                     || !self.valid_wage_terms(id,m)
                     || !self.valid_conference(id,m,today)

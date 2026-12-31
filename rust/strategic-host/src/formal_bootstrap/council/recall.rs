@@ -74,11 +74,13 @@ impl InitialWorld {
     }
 
     pub(in crate::formal_bootstrap) fn delegation_adoption(&self,owner:&str,out:&mut crate::formal_bootstrap::tech::Adoption<'_>) {
-        if !out.has("delegate_mandates") && !out.has("delegate_recall") && !out.has("federated_associations") {return;}
+
         let Ok(id)=OrgId::new(owner) else {return};
+        self.secret_adoption(&id,out);
         self.relief_adoption(&id,out);
         self.wage_adoption(&id,out);
         self.conference_adoption(&id,out);
+        if !out.has("delegate_mandates") && !out.has("delegate_recall"){return;}
         let Some(body)=self.org_registry.councils.sessions.get(&id) else {return};
         for m in &body.motions {
             let subject=match m.measure {
