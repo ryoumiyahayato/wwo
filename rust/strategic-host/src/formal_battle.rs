@@ -627,10 +627,14 @@ impl InitialWorld {
             Some((key, e.admin_id))
         });
         let mut extra_rounds=[0_i64;2];
+        let mut sorties=[0_u64;2];
+        let mut wrecks=[None;2];
         let mut left_post = [false; 2];
         let controls = state.battle.advance_reporting(1, terrain, controls, modifiers, |activity| {
             let (position, impact, contact) = match activity {
                 LandBattleActivity::Burst(team) => { extra_rounds[team_index(team)]+=1; return; }
+                LandBattleActivity::Tank(team) => { sorties[team_index(team)]+=1; return; }
+                LandBattleActivity::TankLost(team,p) => { wrecks[team_index(team)]=Some(region.local_to_lon_lat(p.map(f64::from))); return; }
                 LandBattleActivity::LeftPost(team) => { left_post[team_index(team)] = true; return; }
                 _ if !formal => return,
                 LandBattleActivity::Fired(position) => (position, false, false),
@@ -680,6 +684,12 @@ impl InitialWorld {
                 if let Some(id)=self.battle_army_id(team).map(str::to_owned) {
                     let stores=&mut self.armies.units.get_mut(&id).unwrap().ordnance.field_stores_milli;
                     if let Some(rounds)=stores.get_mut("ammunition") { *rounds-=used; }
+                    self.record_tank_use(&id,sorties[team_index(team)]);
+                }
+            }
+            if let Some(point)=wrecks[team_index(team)] {
+                if let Some(id)=self.battle_army_id(team).map(str::to_owned) {
+                    self.record_tank_loss(&id,point);
                 }
             }
             if left_post[team_index(team)] {

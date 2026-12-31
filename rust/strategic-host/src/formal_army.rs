@@ -1144,7 +1144,8 @@ impl InitialWorld {
             let slots = (u128::from(capacity) * u128::from(members))
                 .div_ceil(u128::from(largest))
                 .min(u128::from(members)) as u8;
-            let armor=force.map_or(0,|army|army.deployed_armor_bp()*u64::from(slots)/10_000);
+            let tank=slots>0 && !artillery && id.is_some_and(|id|self.tank_sorties(id)>0);
+            let armor=force.map_or(0,|army|army.deployed_armor_bp()*u64::from(slots)/10_000).max(u64::from(tank));
             let gun_crews=force.map_or(0,|army|army.deployed_guns()).min(u64::from(slots)-armor);
             for (i, unit) in battle
                 .units
@@ -1157,6 +1158,7 @@ impl InitialWorld {
                 } else {
                     unit.artillery = artillery;
                     unit.armored=i<armor as usize;
+                    unit.tank=tank && i==0;
                     unit.anti_tank=i>=armor as usize && i<(armor+gun_crews) as usize;
                 }
             }

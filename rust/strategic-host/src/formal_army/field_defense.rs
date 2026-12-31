@@ -169,8 +169,11 @@ impl InitialWorld {
             .saturating_sub(a.deployed_guns());
         let share=|n:u64|(u128::from(n)*10_000/u128::from(a.strength.max(1))) as u64;
         let detached=share(artillery)-share(ordinary);
+        let armor=a.effective_composition().armor;
+        let assigned=self.assigned_tank(id);
+        let tank_crew=if assigned {share(armor)-share(armor.saturating_sub(6))} else {0};
         if !a.supplied_infantry(day) || self.army_unavailable_for_land(id)
-            || !self.home_commands_army(a) { return FieldDefense {armor_target,detached,..Default::default()}; }
+            || !self.home_commands_army(a) { return FieldDefense {armor_target,detached,tank_crew,..Default::default()}; }
 
         let sheltered = a.condition.post.as_ref().filter(|p| p.matches(a, day) && p.prepared > 0
             && self.garrison_site(id, a)).map_or(0, |p| share(p.prepared));
@@ -178,7 +181,13 @@ impl InitialWorld {
             && self.technology_known_by(&a.government, "field_telegraph", day) {
             share(self.skirmishers(id, a, day)) * u64::from(a.condition.organization_bp) / 10_000
         } else { 0 };
-        let mut defense = FieldDefense { armor_target, detached, sheltered, dispersed, ..Default::default() };
+        let mut defense = FieldDefense { armor_target, detached, tank_crew, sheltered, dispersed, ..Default::default() };
+        if assigned && armor>=6 {
+            defense.tanks=self.tank_sorties(id);
+            defense.strength=a.strength;
+            defense.training=u64::from(a.condition.organization_bp);
+            defense.rounds=a.ordnance.field_stores_milli.get("ammunition").copied().unwrap_or(0);
+        }
         if a.deployed_guns()>0 && self.garrison_site(id,a) && a.condition.organization_bp>=7500
             && self.technology_known_by(&a.government,"anti_tank_guns",day) {
             defense.guns=a.deployed_guns();

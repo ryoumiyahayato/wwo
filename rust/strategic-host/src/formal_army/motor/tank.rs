@@ -1,0 +1,214 @@
+// One vehicle follows the existing armored section. Six assaults empty its
+// separate 120 kg tank and require a workshop overhaul (simulation quantities).
+use super::*;
+
+pub(super) const FILL:i64=120;
+const BURN:i64=20;
+const LIMIT:u64=(FILL/BURN) as u64;
+const SUBJECT:&str="early_tanks";
+
+#[derive(Serialize,Deserialize,Clone,PartialEq,Eq)]
+#[serde(deny_unknown_fields)]
+pub(super) struct Target {
+    pub(super) army:String,
+    pub(super) fuel:String,
+    repair:bool,
+    rebuild:bool,
+}
+
+#[derive(Serialize,Deserialize,Clone)]
+#[serde(deny_unknown_fields)]
+pub(super) struct Kit {
+    pub(super) target:Target,
+    pub(super) oil:i64,
+}
+
+impl Kit {
+    pub(super) fn hours(&self)->i64 {if self.target.repair && !self.target.rebuild {16} else {96}}
+    pub(super) fn steel(&self)->i64 {if self.target.repair && !self.target.rebuild {100} else {2000}}
+}
+
+#[derive(Serialize,Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Loss {day:i64,point:[f64;2],unused:u64}
+
+#[derive(Default,Serialize,Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct Vehicle {
+    pub(super) jobs:Vec<Order>,
+    sorties:u64,
+    last:Option<i64>,
+    losses:BTreeMap<u32,Loss>,
+}
+
+impl Vehicle {
+    fn available(&self)->u64 {
+        let used=self.losses.values().fold(self.sorties,|n,l|n.saturating_add(l.unused));
+        (self.jobs.len() as u64*LIMIT).saturating_sub(used)
+    }
+    fn wreck(&self)->Option<&Loss> {self.losses.get(&self.jobs.last()?.day)}
+    fn crew(&self)->&str {self.jobs.first().map_or("",|o|o.army.as_str())}
+}
+
+impl InitialWorld {
+    fn tank_crew(&self,id:&str,owner:&str)->bool {
+        let Some(a)=self.armies.units.get(id) else {return false};
+        let roster=a.effective_composition();
+        a.government==owner && self.home_commands_army(a) && !self.military_refuses_orders(id)
+            && roster.armor>=6 && roster.infantry>0 && self.army_specialist_limit(id).unwrap_or(0)>=roster.artillery.saturating_add(6)
+            && a.condition.organization_bp>=7500 && a.morale>0 && a.equipment_coverage()==10_000
+    }
+
+    fn tank_candidate(&self,o:&Order,site:AdminId)->Option<String> {
+        let w=&self.armies.motors.chassis;
+        if !self.uncontested_chassis(o) || self.supply_controller(site)!=Some(o.owner.as_str()) {return None;}
+        let present=|id:&str|self.chassis_unit(id,site,&o.owner) && self.tank_crew(id,&o.owner);
+        if let Some(v)=w.tanks.get(&o.slot()) {
+            if let Some(loss)=v.wreck() {
+                let node=self.macro_economy.local.get(&o.center)?;
+                let station=o.center.strip_prefix("market:center:").or_else(||self.transport.network().area_node(&node.unit))?;
+                let yard=self.place_coordinates(station)?;
+                if ground_distance_metres(yard,loss.point)>250. || !self.administrative_opening.land_segment(yard,loss.point).ok()? {
+                    return None;
+                }
+            }
+            return (v.available()==0 && present(v.crew()) && self.tank_paid(v)).then(||v.crew().into());
+        }
+        self.armies.units.keys().find(|id|present(id) && !w.tanks.values().any(|v|v.crew()==id.as_str())).cloned()
+    }
+
+    pub(in crate::formal_bootstrap) fn tank_study_site(&self,owner:&str)->bool {
+        self.armies.motors.chassis.deliveries.values().any(|o|o.owner==owner &&
+            self.funded_site_base(&o.maker).is_some_and(|p|self.tank_candidate(o,p.district_id).is_some()))
+    }
+
+    pub(super) fn tank_kit(&self,day:u32,o:&Order,maker:&str,site:AdminId)->Option<Kit> {
+        if maker!=o.maker || day<=o.day || !self.technology_known_by(&o.owner,SUBJECT,i64::from(day)-1) {return None;}
+        let army=self.tank_candidate(o,site)?;
+        let repair=self.armies.motors.chassis.tanks.contains_key(&o.slot());
+        let rebuild=self.armies.motors.chassis.tanks.get(&o.slot()).and_then(Vehicle::wreck).is_some();
+        let node=self.macro_economy.local.get(&o.center)?;
+        let fuel="kerosene";
+        let oil=self.macro_economy.construction_input_quote(&node.unit,&o.center,fuel,FILL).ok()?;
+        Some(Kit{target:Target{army,fuel:fuel.into(),repair,rebuild},oil})
+    }
+
+    pub(super) fn tank_live(&self,o:&Order)->bool {
+        let Some(k)=&o.kit else {return false};
+        let w=&self.armies.motors.chassis;
+        let Some(base)=w.deliveries.get(&o.slot()) else {return false};
+        let Some(p)=self.funded_site_base(&o.maker) else {return false};
+        base.maker==o.maker && self.tank_candidate(base,p.district_id).as_deref()==Some(o.army.as_str())
+            && !self.org_registry.allocation.stopped(&o.owner,&k.target.fuel)
+            && !self.org_registry.allocation.stopped(&o.army,&k.target.fuel)
+            && self.technology_known_by(&o.owner,SUBJECT,i64::from(o.day)-1)
+    }
+
+    fn tank_paid(&self,v:&Vehicle)->bool {
+        v.jobs.iter().all(|o|self.uncontested_chassis(o) && !self.ledger.disputed(&format!("{}:oil",o.batch())))
+    }
+
+    pub(in crate::formal_bootstrap) fn assigned_tank(&self,id:&str)->bool {
+        self.armies.motors.chassis.tanks.values().any(|v|v.crew()==id)
+    }
+
+    pub(in crate::formal_bootstrap) fn tank_sorties(&self,id:&str)->u64 {
+        let w=&self.armies.motors.chassis;
+        let Some((slot,v))=w.tanks.iter().find(|(_,v)|v.crew()==id) else {return 0};
+        let Some(base)=w.deliveries.get(slot) else {return 0};
+        if v.available()==0 || !self.uncontested_chassis(base) || !self.tank_paid(v)
+            || !self.tank_crew(id,&base.owner) || !self.armies.units[id].supplied_infantry(self.clock.current_day())
+            || !self.technology_known_by(&base.owner,SUBJECT,self.clock.current_day()) {return 0;}
+        v.available()
+    }
+
+    pub(in crate::formal_bootstrap) fn record_tank_use(&mut self,id:&str,amount:u64) {
+        if amount==0 {return;}
+        let Some(v)=self.armies.motors.chassis.tanks.values_mut().find(|v|v.crew()==id) else {return};
+        v.sorties+=amount;
+        v.last=Some(self.clock.current_day());
+    }
+
+    pub(in crate::formal_bootstrap) fn record_tank_loss(&mut self,id:&str,point:[f64;2]) {
+        let Some(v)=self.armies.motors.chassis.tanks.values_mut().find(|v|v.crew()==id) else {return};
+        let unused=v.available();
+        if let Some(job)=v.jobs.last() {
+            v.losses.entry(job.day).or_insert(Loss{day:self.clock.current_day(),point,unused});
+        }
+    }
+
+    pub(super) fn validate_tanks(&self)->io::Result<()> {
+        let w=&self.armies.motors.chassis;
+        let mut assigned=BTreeSet::new();
+        let today=self.clock.current_day();
+        for (slot,v) in &w.tanks {
+            if v.losses.values().any(|l|l.unused>LIMIT) {return Err(invalid("坦克战损余油超限"));}
+            let used=v.sorties.saturating_add(v.losses.values().map(|l|l.unused).sum::<u64>());
+            if v.jobs.is_empty() || !assigned.insert(v.crew()) || used>LIMIT*v.jobs.len() as u64
+                || v.available()>LIMIT || (v.sorties==0)!=v.last.is_none()
+                || v.wreck().is_some() && v.available()>0
+                || v.last.is_some_and(|d|d>today || d<i64::from(v.jobs[(v.sorties.saturating_sub(1)/LIMIT) as usize].day)) {
+                return Err(invalid("坦克出勤、乘员或余油记录不符"));
+            }
+            let mut prev=0;
+            let mut losses=0;
+            for (i,o) in v.jobs.iter().enumerate() {
+                if *slot!=o.slot() || o.army!=v.crew() || o.day<=prev || o.kit.as_ref().is_none_or(|k|
+                    k.target.repair!=(i>0) || k.target.rebuild!=v.losses.contains_key(&prev)) {
+                    return Err(invalid("坦克修造单的底盘、部队或日期不符"));
+                }
+                if let Some(l)=v.losses.get(&o.day) {
+                    losses+=1;
+                    if l.day<i64::from(o.day) || l.day>today || v.jobs.get(i+1).is_some_and(|n|i64::from(n.day)<l.day)
+                        || !(-180.0..=180.0).contains(&l.point[0]) || !(-90.0..=90.0).contains(&l.point[1]) {
+                        return Err(invalid("坦克战损日期或地点无效"));
+                    }
+                }
+                prev=o.day;
+            }
+            if losses!=v.losses.len() {return Err(invalid("坦克战损与装车记录不符"));}
+        }
+        if w.deliveries.values().any(|o|o.kit.is_some()) {return Err(invalid("底盘重复装甲"));}
+        for o in w.quotes.values().chain(w.paid()) {
+            let Some(k)=&o.kit else {continue};
+            if k.target.fuel!="kerosene" || k.target.army!=o.army
+                || w.deliveries.get(&o.slot()).is_none_or(|b|b.maker!=o.maker || b.day>=o.day)
+                || !self.technology_known_by(&o.owner,SUBJECT,i64::from(o.day)-1) {
+                return Err(invalid("坦克整合资格、燃料或厂方不符"));
+            }
+        }
+        for p in w.permits.values() {
+            if let Some(t)=&p.kit {
+                if t.army.is_empty() || t.fuel!="kerosene" || !self.technology_known_by(&p.owner,SUBJECT,p.day)
+                    || w.deliveries.get(&depot(&p.owner,&p.center)).is_none_or(|o|o.maker!=p.maker || i64::from(o.day)>=p.day) {
+                    return Err(invalid("坦克委托与供货厂不符"));
+                }
+            }
+        }
+        Ok(())
+    }
+
+    pub(super) fn tank_report(&self,o:&Order)->String {
+        let Some(v)=self.armies.motors.chassis.tanks.get(&o.slot()) else {return "尚未装甲".into()};
+        let status=if v.wreck().is_some() {"战损停机，需回收重装"} else if v.available()==0 {"需回厂检修补油"} else if self.tank_sorties(v.crew())>0 {"可突击"} else {"待整备"};
+        format!("已装早期坦克 · {} · {status} · 余油{}千克 · 累计突击{}次",v.crew(),v.available() as i64*BURN,v.sorties)
+    }
+
+    pub(super) fn tank_adoption(&self,owner:&str,out:&mut crate::formal_bootstrap::tech::Adoption<'_>) {
+        if !out.has(SUBJECT) {return;}
+        let w=&self.armies.motors.chassis;
+        if let Some(p)=w.permits.get(owner).filter(|p|p.kit.is_some()) {
+            out.signed(SUBJECT,p.day,&p.center,"装甲整合或返厂检修委托");
+        }
+        for (slot,v) in &w.tanks {
+            let o=&v.jobs[0];
+            if o.owner!=owner || !self.tank_paid(v) || !self.uncontested_chassis(&w.deliveries[slot]) {continue;}
+            out.installed(SUBJECT,i64::from(o.day),&o.center,format!("整车实领 · {} · {}",v.crew(),o.batch()));
+            if let Some(day)=v.last {out.used(SUBJECT,day,v.crew(),v.sorties as i64,"次壕前突击");}
+        }
+    }
+}
+
+impl Target {
+    pub(super) fn task(&self)->&'static str {if self.rebuild {"战损重装"} else if self.repair {"检修补油"} else {"装甲整合"}}
+}

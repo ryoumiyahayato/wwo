@@ -383,6 +383,7 @@ impl InitialWorld {
         if self.gun_study_site(owner) {offer("anti_tank_guns",Some(Category::Military),true);}
         if self.armory_alloy_site(owner) {offer("alloy_steel",Some(Category::Military),true);}
         if self.chassis_study_site(owner) {offer("tracked_chassis",Some(Category::Military),true);}
+        if self.tank_study_site(owner) {offer("early_tanks",Some(Category::Military),true);}
         if self.engineer_study_site(owner) {offer("mechanized_engineers",Some(Category::Military),true);}
         for root in self.field_research_subjects(owner) {offer(root,Some(Category::AgriculturePopulation),true);}
         for root in self.social_research_subjects(owner) {offer(root,None,true);}
@@ -530,6 +531,7 @@ impl InitialWorld {
             && !self.motor_study_site(owner) {return false;}
         if id=="motor_supply" && !self.motor_study_site(owner) {return false;}
         if id=="tracked_chassis" && !self.chassis_study_site(owner) {return false;}
+        if id=="early_tanks" && !self.tank_study_site(owner) {return false;}
         if id=="motorized_artillery" && !self.tow_study_site(owner) {return false;}
         if id=="motorized_infantry" && !self.ride_study_site(owner) {return false;}
         if id=="anti_tank_guns" && !self.gun_study_site(owner) {return false;}
@@ -981,7 +983,8 @@ impl InitialWorld {
                             || state.appropriations.get(id).and_then(|r|self.ledger.payment_minute(&r.payment))
                                 .is_none_or(|minute|![b.lots.get(owner),b.originals.get(owner)].into_iter()
                                     .flatten().any(|l|l.arrived(minute/MINUTES_PER_DAY)))
-                    } else if id=="tracked_chassis" {
+                    } else if id=="tracked_chassis" || id=="early_tanks" {
+                        id=="early_tanks" && self.political_organization(owner).is_none() ||
                         state.appropriations.get(id).and_then(|r|self.ledger.payment_minute(&r.payment))
                             .is_none_or(|minute|!self.chassis_study_record(owner,minute/MINUTES_PER_DAY))
                     } else if foundation::service_trial(id) || matches!(id.as_str(), "cost_of_living_surveys" | "housing_surveys" | "economic_planning" | "university_research_institutes")
