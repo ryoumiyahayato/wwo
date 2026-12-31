@@ -50,7 +50,7 @@ pub(super) fn subjects(method: &ProductionMethod) -> &'static [&'static str] {
                 &["metric_standards", "abrasive_wheels", "gauge_blocks", "self_aligning_bearings"]
             },
         "steelworks" if consumes("pig_iron") && makes("steel") =>
-            &["ironworks", "foundry_reference_samples"],
+            &["ironworks", "foundry_reference_samples", "metric_standards"],
         "railway_works" if consumes("steel") && makes("railway_equipment") =>
             &["machine_tools", "metric_standards", "rail_air_brakes"],
         // Inspection and tooling at a manufacturer do not qualify a government for weapons trials.

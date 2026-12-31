@@ -26,6 +26,25 @@ fn paid_method(w: &InitialWorld, who: &str, b: &FactoryBooking, cutoff: i64) -> 
     line.method_on(b.end / MINUTES_PER_DAY)
 }
 
+fn operating_shift<'a>(w:&'a InitialWorld,party:&crate::formal_bootstrap::market_party::MarketFirm,
+                       unit:&str,center:&str,minute:i64)->Option<&'a ProductionMethod> {
+    let line=w.enterprises.lines.get(&party.firm)?;
+    let plant=&line.plant;
+    let method=plant.method.as_deref()?;
+    let day=u32::try_from(minute/MINUTES_PER_DAY).ok()?;
+    let batches=*w.enterprises.industry_daily_batches.get(&party.firm)?;
+    if batches<=0 || plant.polity!=unit || plant.organization()!=party.org.as_str()
+        || !w.organization_operating(party.org.as_str())
+        || line.state.operating_id()!=Some(method.id.as_str())
+        || w.credit_center(plant).ok().as_deref()!=Some(center)
+        || method.crew().checked_mul(batches)!=w.enterprises.industry_staffed_positions.get(&party.firm).copied()
+        || !w.industrial_shift_principal(plant).is_some_and(|(o,f)|o==party.org.as_str() && f==party.firm) {
+        return None;
+    }
+    [plant.production_payment_reference(minute),format!("private-wage:{}:{minute}",plant.site())]
+        .iter().any(|r|!w.ledger.disputed(r) && super::exchange::shift_present(&w.ledger,plant,day,r)).then_some(method)
+}
+
 impl Contacts {
     pub(super) fn supports(&self, org: &str, id: &str) -> bool {
         self.0.get(org).is_some_and(|topics| topics.contains(id))
@@ -54,6 +73,82 @@ impl Contacts {
         self.compare(buyer, source, local, |id| w.technology_known_by(seller, id, day));
     }
 
+
+    // The shared task is bounded by both working recipes and by the material
+    // connecting them. A generic "machinery" label cannot confer a patent.
+    fn compare_operation(&mut self, buyer:&str, source:&ProductionMethod, local:&ProductionMethod,
+                         good:&str, known:impl Fn(&str)->bool) {
+        if source.recipe==local.recipe || source.outputs_milli.get(good).is_none_or(|&n|n==0)
+            || local.inputs_milli.get(good).is_none_or(|&n|n==0) {return;}
+        let operations:&[&'static str]=match good {
+            "steel"|"copper"|"copper_ore"=>&["metric_standards","foundry_reference_samples"],
+            "pig_iron"=>&["ironworks","foundry_reference_samples"],
+            "machinery"=>&["metric_standards","gauge_blocks","abrasive_wheels","self_aligning_bearings"],
+            "industrial_chemicals"=>&["chemical_processing","process_air_control"],
+            "wheat"=>&["grain_grading"],
+            "meat"=>&["meat_inspection"],
+            _=>return,
+        };
+        for &id in operations {
+            if subjects(source).contains(&id) && subjects(local).contains(&id) && known(id) {
+                self.0.entry(buyer.to_owned()).or_default().insert(id);
+            }
+        }
+    }
+
+    pub(super) fn named_materials(&mut self,w:&InitialWorld,minute:i64) {
+        for shipment in w.macro_economy.last_arrivals() {
+            let Some(c)=&shipment.carriage else {continue};
+            let crate::formal_macro::SettlementMode::InternalReference(terms)=&c.settlement else {continue};
+            let Some([from,to])=&c.stock_markets else {continue};
+            let good=shipment.commodity.as_str();
+            if c.held || c.returning || c.import_duties.is_none() || c.fare_centimes<=0
+                || c.arrival_minute<=minute-MINUTES_PER_DAY || c.arrival_minute>minute
+                || shipment.dispatch_hour<0 || shipment.value_centimes<=0
+                || terms.invoice((shipment.units*1000.).round() as i64).ok()!=Some(shipment.value_centimes)
+                || good=="machinery" && !c.locally_made_equipment
+                || w.market_firm(&terms.buyer.org).ok().as_ref()!=Some(&terms.buyer)
+                || w.market_firm(&terms.seller.org).ok().as_ref()!=Some(&terms.seller) {continue;}
+            let goods=format!("goods:{}",shipment.id);
+            let freight=format!("carriage:{}",c.reservation);
+            let Some(dispatch)=w.ledger.payment_minute(&goods) else {continue};
+            if dispatch<0 || dispatch/60!=shipment.dispatch_hour || dispatch>c.arrival_minute
+                || w.ledger.payment_minute(&freight).is_none_or(|at|at<dispatch || at>c.arrival_minute)
+                || w.ledger.disputed(&goods) || w.ledger.disputed(&freight)
+                || !w.ledger.has_payment(&goods,&terms.buyer.account,&terms.seller.account,
+                    shipment.value_centimes,"goods",&shipment.id)
+                || !w.ledger.has_payment(&freight,&terms.buyer.account,crate::formal_ledger::TRANSPORT_ACCOUNT,
+                    c.fare_centimes,"freight",&shipment.id) {continue;}
+            // Dispatch is out of a stock market. It never proves provenance.
+            // Require both actual paid plants at the two contracting centers
+            // today, and the seller's relevant process already at dispatch.
+            let Some(source)=operating_shift(w,&terms.seller,&shipment.origin,from,minute) else {continue};
+            let Some(local)=operating_shift(w,&terms.buyer,&shipment.destination,to,minute) else {continue};
+            let Some(&batch)=local.inputs_milli.get(good) else {continue};
+            let received=shipment.received_units();
+            let day=dispatch/MINUTES_PER_DAY;
+            if !received.is_finite() || received * 1000.0 < f64::from(batch)
+                || w.enterprises.lines[&terms.seller.firm].method_on(day+1)
+                    .is_none_or(|m|m.id!=source.id) {continue;}
+            self.compare_operation(terms.buyer.org.as_str(),source,local,good,
+                |id|w.technology_known_by(terms.seller.org.as_str(),id,day-1));
+        }
+    }
+    pub(super) fn commissioning(&mut self,w:&InitialWorld,minute:i64) {
+        for owner in w.commissioned_machines(minute) {
+            let Some(firm)=w.organization(&owner).and_then(|o|o.firm.as_deref()) else {continue};
+            let Some(m)=w.enterprises.lines.get(firm).and_then(|l|l.plant.method.as_deref()) else {continue};
+            // Installation supports calibration and mechanical operation only.
+            // The usual shift receipt, staffing, date and study minimum still apply.
+            for &id in subjects(m) {
+                if matches!(id,"metric_standards"|"gauge_blocks"|"abrasive_wheels"|"self_aligning_bearings"
+                    |"individual_electric_drives"|"mechanical_reaping"|"process_air_control"|"turbine_generation") {
+                    self.0.entry(owner.clone()).or_default().insert(id);
+                }
+            }
+        }
+    }
+
     pub(super) fn employees(&mut self, w: &InitialWorld, minute: i64) {
         for (who, current) in &w.work.factory_staff {
             if current.end != minute || w.population.unit_for_person(who).is_none() { continue; }
@@ -61,6 +156,12 @@ impl Contacts {
             for old in history.iter().rev().filter(|b| transfer(b, current)) {
                 let Some(source) = paid_method(w, who, old, current.start) else { continue };
                 let Some(local) = paid_method(w, who, current, minute) else { break };
+                if source.recipe!=local.recipe {
+                    for good in source.outputs_milli.keys() {
+                        self.compare_operation(&current.operator,source,local,good,
+                            |id|w.technology_known_by(&old.operator,id,old.end/MINUTES_PER_DAY-1));
+                    }
+                }
                 self.compare(&current.operator, source, local, |id|
                     w.technology_known_by(&old.operator, id, old.end / MINUTES_PER_DAY - 1));
             }
@@ -83,6 +184,11 @@ mod tests {
         c.compare("a", machine, machine, |id| id == "abrasive_wheels");
         assert!(c.supports("a", "abrasive_wheels"));
         assert!(!c.supports("a", "metric_standards"));
+        c.compare_operation("mill",catalog.method("farm_wheat")?,catalog.method("flour_mill")?,"wheat",|_|true);
+        assert!(c.supports("mill","grain_grading"));
+        assert!(!c.supports("mill","seed_testing"));
+        c.compare_operation("other",machine,rail,"steel",|_|true);
+        assert!(!c.supports("other","metric_standards"));
         c.measured("b");
         assert!(c.supports("b", "metric_standards"));
         assert!(!c.supports("b", "abrasive_wheels"));

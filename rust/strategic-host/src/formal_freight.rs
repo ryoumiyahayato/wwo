@@ -5,6 +5,8 @@ mod trade_arbitrage;
 mod equipment;
 #[path = "formal_freight/retrofit.rs"]
 mod retrofit;
+#[path = "formal_freight/commissioning.rs"]
+mod commissioning;
 #[path = "formal_freight/logistics.rs"]
 pub mod logistics;
 use equipment::OwnedEquipment;

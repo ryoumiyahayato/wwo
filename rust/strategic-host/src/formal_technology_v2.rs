@@ -443,6 +443,8 @@ impl InitialWorld {
         let catalog = catalogs()?;
         self.verify_exchange_shifts(day);
         contacts.employees(self, minute);
+        contacts.named_materials(self,minute);
+        contacts.commissioning(self,minute);
         self.observe_industrial_practice(day, &contacts);
         let mut milestone_facts = self.constitutional_technology_facts(minute);
         // The furnace's installed recipe, paid batch counter and issued
