@@ -210,6 +210,7 @@ impl InitialWorld {
         let owner=self.boat_owner(key)?.0.to_owned();
         let loaded=self.navy.submarines[key].tank()-self.navy.submarines[key].fuel;
         let fill=self.pay_yard(&owner,&format!("bunker:{key}"),&[(OIL,loaded)],q)?;
+        self.log_boat_bunker(key,&owner,&fill.market,&fill.batch,fill.minute);
         let b=self.navy.submarines.get_mut(key).unwrap();
         b.fill=Some(fill);
         b.loaded=loaded;
@@ -240,7 +241,11 @@ impl InitialWorld {
         self.naval_zone_open(&p.zone) && (old==Some(&p.zone) || self.coastal_zone(port,&p.edge)==Some(p.zone.as_str()))
     }
 
-    pub(super) fn hostile_sailing(&self,owner:&str,id:u64)->bool {
+    pub(in crate::formal_bootstrap) fn is_coastal_contract(&self,id:&str)->bool {
+        self.navy.submarines.get(id).is_some_and(|b|!b.ocean)
+    }
+
+    pub(in crate::formal_bootstrap) fn hostile_sailing(&self,owner:&str,id:u64)->bool {
         let Some(plan)=self.transport.plan(id) else{return false};
         self.administrative_opening.station_district(self.transport.network(),plan.naval_origin())
             .and_then(|d|self.jurisdiction_controller(d)).is_some_and(|enemy|self.naval_war(owner,enemy))
@@ -304,6 +309,7 @@ impl InitialWorld {
                 let b=self.navy.submarines.get_mut(key).unwrap();
                 b.fuel-=BURN;
                 b.patrol=None;
+                self.accept_naval_return(key);
             }
             return Ok(());
         }
@@ -317,6 +323,8 @@ impl InitialWorld {
             })
         }else{None};
         let search=target.and_then(|ticket|Some((ticket,owner.to_owned(),self.coastal_zone(port,&edge)?)));
+        let departure=p.departed;
+        if authorized && elapsed==1 {self.log_coastal_search(key,&edge,departure,target);}
         let b=self.navy.submarines.get_mut(key).unwrap();
         b.fuel-=BURN;
         b.readiness=b.readiness.saturating_sub(1000);
@@ -339,10 +347,11 @@ impl InitialWorld {
             let (owner,port)=self.boat_owner(&key)?;
             if !self.domestic_yard(owner,port){continue;}
             let auto=!self.player_directs(owner) && !self.license_research_stopped(owner)
-                && self.declared_opponent(owner).is_some() && self.naval_demand(owner,port)
+                && self.declared_opponent(owner).is_some() && (self.navy.submarines[&key].ocean || self.naval_demand(owner,port))
                 && !self.fiscal_standing(owner).is_some_and(|s|s.under_pressure);
             let ocean=self.navy.submarines[&key].ocean;
-            if auto && self.navy.submarines[&key].fuel<if ocean{DEEP_TANK}else{3*BURN} {
+            if auto && self.navy.submarines[&key].fuel<(if ocean{DEEP_TANK}else{3*BURN})
+                && (!ocean || self.ocean_refuel_needed(&key)) {
                 if let Ok(q)=self.oil_offer(&key,true){self.load_oil(&key,q)?;}
             }
             if auto && ocean && self.send_ocean_boat(&key){continue;}
@@ -364,13 +373,13 @@ impl InitialWorld {
             let NavalStation::Port(port)=&f.station else {continue};
             if self.player_directs(owner) || reviewed.contains(owner) || self.declared_opponent(owner).is_none()
                 || !self.technology_known_by(owner,"coastal_submarines",day)
-                || !self.naval_demand(owner,port)
             {continue;}
             for ocean in [true,false] {
                 if self.navy.submarines.iter().any(|(k,b)|b.ocean==ocean && self.navy.shipyards[k].port_id==*port
                     && self.navy.fleets[&self.navy.shipyards[k].fleet].government==*owner) {continue;}
                 let Ok(q)=self.boat_offer(id,true,ocean) else {continue};
-                if ocean && !self.ocean_demand(owner) || self.yard_offer(owner,port,&[(OIL,if ocean{DEEP_TANK}else{TANK})],true).is_err()
+                if ocean && !self.ocean_demand(owner,Some(port)) || !ocean && !self.naval_demand(owner,port)
+                    || self.yard_offer(owner,port,&[(OIL,if ocean{DEEP_TANK}else{TANK})],true).is_err()
                 {continue;}
                 reviewed.insert(owner.clone());
                 let sponsor=id.clone();

@@ -28,6 +28,8 @@ mod municipal;
 mod classes;
 #[path = "formal_technology_exchange/service.rs"]
 mod service;
+#[path = "formal_technology_exchange/naval.rs"]
+mod naval;
 #[path = "formal_technology_exchange/contacts.rs"]
 mod contacts;
 #[path = "formal_technology_exchange/standards.rs"]
@@ -82,6 +84,8 @@ pub(super) struct HostTechnology {
     pub(super) tariffs:super::ai::Tariffs,
     #[serde(default, skip_serializing_if = "service::Drills::empty")]
     drills: service::Drills,
+    #[serde(default,skip_serializing_if="naval::Log::empty")]
+    sea_trials: naval::Log,
     #[serde(default,skip_serializing_if="super::freight::Comparisons::empty")]
     pub(super) comparisons:super::freight::Comparisons,
     // Exact already-paid conversion contracts, not additional organization
@@ -143,6 +147,7 @@ impl HostTechnology {
         }
         Ok(Self { last_closed_day: None, last_workshop_shift_day: None, state, standards: Default::default(), workshops: BTreeMap::new(), practice: Default::default(), records: Default::default(), municipal: Default::default(), classes: Default::default(), tariffs: Default::default(), drills: Default::default(), comparisons: Default::default(), license_offers: BTreeSet::new(), licenses: Default::default(), rail_evidence: BTreeMap::new(),
             field_studies: Default::default(),
+            sea_trials: Default::default(),
             field_orders: Default::default(),
             alloy: Default::default(),
             furnace_remainder_kg: BTreeMap::new(), legacy_pm_cutoff:None,legacy_paid_pm:BTreeMap::new() })
@@ -293,6 +298,7 @@ impl InitialWorld {
             || self.field_study_mastered(org,tech,day)
             || self.technology_v2.tariffs.mastered(org,tech,day)
             || self.technology_v2.drills.mastered(org,tech,day)
+            || self.technology_v2.sea_trials.mastered(org,tech,day)
             || self.technology_v2.practice.mastered(org,tech,day) || self.exchange_verified_on(org,tech,day) {return true;}
         let Some(holder)=self.organization(org) else {return false;};
         let polity=self.sources.place_polity(&holder.place).map_or(holder.unit.as_str(), |p|p.id.as_str());

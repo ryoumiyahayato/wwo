@@ -33,7 +33,7 @@ impl InitialWorld {
     // Open-water positions interpolate on the unit sphere (no longitude
     // discontinuity at the date line). Both vessel types share the same
     // one-day port approach, even on services shorter than two days.
-    pub(super) fn merchant_zone(&self,ticket:u64,edge:&str,at:i64)->Option<&'static str>{
+    pub(in crate::formal_bootstrap) fn merchant_zone(&self,ticket:u64,edge:&str,at:i64)->Option<&'static str>{
         let (start,end,_)=self.transport.convoy_leg(ticket,edge)?;
         if at<start || at>=end {return None;}
         let (from,to)=self.transport.merchant_endpoints(ticket,edge)?;
@@ -82,7 +82,7 @@ impl InitialWorld {
         self.transport.convoy_leg(m.ticket,&m.edge)==Some((m.starts,m.ends,m.slots))
     }
 
-    fn domestic_merchant(&self,owner:&str,ticket:u64)->bool {
+    pub(in crate::formal_bootstrap) fn domestic_merchant(&self,owner:&str,ticket:u64)->bool {
         self.transport.plan(ticket).is_some_and(|p|[p.naval_origin(),p.route().to.as_str()].into_iter()
             .any(|node|self.administrative_opening.station_district(self.transport.network(),node)
                 .and_then(|d|self.jurisdiction_controller(d))==Some(owner)))

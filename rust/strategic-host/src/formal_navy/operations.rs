@@ -346,6 +346,7 @@ impl InitialWorld {
             return Err(invalid("insufficient treasury or local coal"));
         }
         self.navy.fleets.get_mut(id).unwrap().fuel_milli += coal_milli;
+        self.log_naval_bunker(id,&port,&reference,coal_milli);
         Ok(())
     }
     pub fn build_naval_ships(
@@ -620,6 +621,7 @@ impl InitialWorld {
         }
         let ids: Vec<_> = self.navy.fleets.keys().cloned().collect();
         for id in &ids {
+            self.log_naval_departure(id);
             let f = self.navy.fleets.get_mut(id).unwrap();
             if f.voyage.is_some() || matches!(f.station, NavalStation::Sea { .. }) {
                 f.fuel_milli = f.fuel_milli.saturating_sub(f.daily_coal_milli());
@@ -660,6 +662,7 @@ impl InitialWorld {
         self.retire_convoys();
         self.dispatch_assembled_convoys(day);
         self.follow_convoys();
+        for id in &ids {self.log_naval_station(id);}
         self.review_ai_naval_returns(day)?;
         // Simultaneous damage from snapshots avoids fleet-ID initiative advantages.
         let mut damage = BTreeMap::<String, u16>::new();

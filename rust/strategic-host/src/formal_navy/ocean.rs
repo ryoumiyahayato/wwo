@@ -43,11 +43,21 @@ impl Boat {
 }
 
 impl InitialWorld {
-    pub(in crate::formal_bootstrap::navy) fn ocean_demand(&self,owner:&str)->bool {
+    pub(in crate::formal_bootstrap::navy) fn ocean_demand(&self,owner:&str,port:Option<&str>)->bool {
         let Ok(c)=catalogue() else{return false};
-        c.routes.keys().any(|edge|self.transport.network().segment(edge).is_some_and(|s|
+        let ports:BTreeSet<&str>=self.navy.fleets.values().filter(|f|f.government==owner).filter_map(|f|{
+            let NavalStation::Port(p)=&f.station else{return None};
+            (port.is_none_or(|id|id==p) && f.voyage.is_none() && !f.repairing && f.embarked_army.is_none()
+                && !self.navy.convoys.contains_key(&f.id) && self.domestic_yard(owner,p)
+                && !self.navy.shipyards.values().any(|o|!o.completed && o.port_id==*p))
+                .then_some(p.as_str())
+        }).collect();
+        if ports.is_empty(){return false;}
+        c.routes.keys().filter(|edge|self.transport.network().segment(edge).is_some_and(|s|
             i64::from(s.profile.travel_minutes)>2*DAY && self.transport.reserved_legs(edge).any(|l|
                 l.moving && self.transport.convoy_leg(l.id,edge).is_some() && self.hostile_sailing(owner,l.id))))
+            .any(|edge|ports.iter().any(|&p|self.ocean_passage(owner,&c.ports[p].transport_node_id,edge,true)
+                .is_some_and(|e|(e.total()+1)*DAILY<=DEEP_TANK)))
     }
 
     pub fn ocean_progress(&self,key:&str)->Option<(i64,i64,i64)>{
@@ -154,6 +164,17 @@ impl InitialWorld {
         let Some(e)=self.ocean_options(key,true,None).into_iter().next() else{return false};
         self.navy.submarines.get_mut(key).unwrap().expedition=Some(e);
         true
+    }
+
+    pub(super) fn ocean_refuel_needed(&self,key:&str)->bool {
+        let Ok((owner,port))=self.boat_owner(key) else{return false};
+        let Ok(c)=catalogue() else{return false};
+        let b=&self.navy.submarines[key];
+        if b.readiness<7500 && b.fuel>=DAILY{return false;}
+        c.routes.keys().filter(|edge|self.transport.reserved_legs(edge).any(|l|l.moving
+            && self.transport.convoy_leg(l.id,edge).is_some() && self.hostile_sailing(owner,l.id)))
+            .any(|edge|self.ocean_passage(owner,&c.ports[port].transport_node_id,edge,true)
+                .is_some_and(|e|(e.total()+1)*DAILY<=DEEP_TANK && (e.total()+1)*DAILY>b.fuel))
     }
 
     pub(super) fn advance_expedition(&mut self,key:&str,day:i64)->io::Result<()> {

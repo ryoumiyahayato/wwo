@@ -62,7 +62,8 @@ impl InitialWorld {
             && self.naval_demand(owner,&f.home_port_id));
         yard.then_some("destroyers").into_iter().chain(escort.then_some("convoy_escort"))
             .chain((yard && self.declared_opponent(owner).is_some()).then_some("coastal_submarines"))
-            .chain((yard && self.declared_opponent(owner).is_some() && self.ocean_demand(owner)).then_some("ocean_submarines"))
+            .chain((self.declared_opponent(owner).is_some() && !self.technology_known_by(owner,"ocean_submarines",self.clock.current_day())
+                && self.ocean_demand(owner,None)).then_some("ocean_submarines"))
             .chain((escort && self.technology_known_by(owner,"convoy_escort",self.clock.current_day())).then_some("active_sonar"))
     }
 

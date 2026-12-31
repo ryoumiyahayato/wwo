@@ -66,7 +66,7 @@ impl InitialWorld {
                 && v.iter().all(|e|!self.ledger.disputed(&e.ticket())))
     }
 
-    fn service_observation_allowed(&self,owner:&str,id:&str,day:i64)->bool {
+    pub(super) fn service_observation_allowed(&self,owner:&str,id:&str,day:i64)->bool {
         let row=&self.technologies()[id];
         day>0 && self.political_organization(owner).is_some_and(|g|g.founded_minute<=day*MINUTES_PER_DAY)
             && i64::from(row.available_from)<=crate::calendar::date_at_day(day-1).0
@@ -102,6 +102,7 @@ impl InitialWorld {
     }
 
     pub(in crate::formal_bootstrap) fn validate_service_issues(&self)->io::Result<()> {
+        self.validate_naval_practice()?;
         let bad=||invalid("invalid service practice or ammunition payment");
         for (owner,rows) in &self.technology_v2.drills.0 {
             let mut days=BTreeSet::new();

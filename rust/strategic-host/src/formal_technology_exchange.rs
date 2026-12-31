@@ -128,6 +128,7 @@ impl InitialWorld {
         evidence.extend(book.records.observations(owner).into_iter().map(|(id,n,d)|(id,n,d,("会务核账","期"))));
         evidence.extend(book.municipal.observations(owner).into_iter().map(|(id,n,d)|(id,n,d,("市政实付调查","期"))));
         evidence.extend(book.drills.observations(owner).map(|(id,n,d)|(id,n,d,("驻军实装勤务","次"))));
+        evidence.extend(book.sea_trials.observations(owner).map(|(id,n,d)|(id,n,d,("舰艇实付返航","次"))));
         evidence.extend(book.comparisons.observations(owner).map(|(id,n,d)|(id,n,d,("商号异地交收","批"))));
         let (Some(day),Some(plant))=(book.last_closed_day,self.operating_workshop(owner)) else{return evidence};
         let workshop = book.workshops.get(owner).map(|w| (w.trade.tech(), w.shift_seals.as_slice()));
@@ -159,6 +160,7 @@ impl InitialWorld {
             || self.technology_v2.tariffs.pending(owner,id,day)
             || self.pending_municipal_acceptance(owner,id,day)
             || self.pending_service_acceptance(owner,id,day)
+            || self.pending_naval_acceptance(owner,id,day)
             || self.pending_civic_acceptance(owner,id,day)
             || self.pending_merchant_acceptance(owner,id,day)
     }
@@ -325,6 +327,7 @@ impl InitialWorld {
             .chain(self.technology_v2.tariffs.receipts())
             .chain(self.technology_v2.municipal.receipts())
             .chain(self.technology_v2.drills.receipts())
+            .chain(self.technology_v2.sea_trials.receipts())
             .chain(self.technology_v2.workshops.values().flat_map(|w|w.shift_seals.iter().map(|s|s.receipt.clone())
                 .chain(w.delivered.iter().flat_map(|d|[d.goods.clone(),d.carriage.clone()]))))
     }
