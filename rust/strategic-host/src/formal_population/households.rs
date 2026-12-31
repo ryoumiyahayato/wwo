@@ -4,6 +4,10 @@ use crate::{formal_bootstrap::InitialWorld, formal_clock::GameClock};
 use serde::Serialize;
 use std::collections::BTreeMap;
 
+pub(crate) const URBAN_HOUSEHOLD_SIZE: f64 = 4.7;
+pub(crate) const ANNUAL_POWER_MWH_PER_PERSON: f64 = 0.002;
+pub(crate) const DEMAND_YEAR_DAYS: f64 = 365.;
+
 mod receipts;
 pub use receipts::{DailyHouseholdUse, SettledHouseholdGoods};
 
@@ -344,11 +348,11 @@ fn regional_basket<'a>(
         commodity(id, Year, tier, rate * total / items_per_unit, false);
     }
     if urban && matches!(region, Region::Atlantic | Region::Continental | Region::NorthAmerica) {
-        commodity("electricity_service", Year, Improvement, 0.002 * total, false);
+        commodity("electricity_service", Year, Improvement, ANNUAL_POWER_MWH_PER_PERSON * total, false);
     }
     let school_age = people.age_dist[1];
     let adults = people.age_dist[3] + people.age_dist[4];
-    let household_size = if urban { 4.7 } else { 5.6 };
+    let household_size = if urban { URBAN_HOUSEHOLD_SIZE } else { 5.6 };
     let mut service = |id, unit: &'static str, period, tier, quantity, eligible| {
         rows.push(HouseholdNeed { id, commodity_id: None, unit, period, tier, quantity,
             eligible_people: eligible, last_checkout: None });

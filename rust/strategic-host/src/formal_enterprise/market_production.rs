@@ -1080,8 +1080,16 @@ impl MacroEconomy {
                 // The invoice has settled and every input/crew gate passed. Make
                 // power usable now on this bus only. Totals are not another bus.
                 if let Some(node) = self.local.get_mut(center) {
-                    node.goods.get_mut(good).unwrap().inventory += quantity as f64 / 1000.;
-                    self.markets.get_mut(&plant.polity).unwrap().commodities.get_mut(good).unwrap().inventory += quantity as f64 / 1000.;
+                    let residential = if let Some(power) = &mut node.power {
+                        let firm = plant.firm();
+                        let residential = firm == "firm:paris_clichy_1890";
+                        *power.generation_milli_mwh.entry(firm).or_default() += quantity;
+                        residential
+                    } else { false };
+                    if !residential {
+                        node.goods.get_mut(good).unwrap().inventory += quantity as f64 / 1000.;
+                        self.markets.get_mut(&plant.polity).unwrap().commodities.get_mut(good).unwrap().inventory += quantity as f64 / 1000.;
+                    }
                 }
             }
             if plant.resource_lot().is_some() && self.inputs.commodities[self.inputs.indexes[good]].unit_mass_kg>0 {

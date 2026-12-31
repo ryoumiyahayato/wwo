@@ -896,7 +896,7 @@ impl MarketBook {
                     let Some(good) = need.commodity_id else { continue };
                     let daily = match need.period {
                         NeedPeriod::Day => need.quantity,
-                        NeedPeriod::Year => need.quantity / 365.0,
+                        NeedPeriod::Year => need.quantity / crate::formal_population::households::DEMAND_YEAR_DAYS,
                         NeedPeriod::Occupancy => continue,
                     };
                     *population.household_demand.entry(good).or_default() += daily * ratio;

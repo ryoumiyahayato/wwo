@@ -240,6 +240,43 @@ impl InitialWorld {
         Exposure { groups, mothers, available }
     }
 
+    // MEGE, Info MEGE 20, p. 2: 1,641 supplied dwellings in 1896.
+    // Neither wired buildings nor non-residential subscribers are households.
+    fn clichy_connections(&self, book: &super::administration::MarketBook) -> u64 {
+        let firm = "firm:paris_clichy_1890";
+        if self.enterprise_opening.industry.get(firm).is_some_and(|p|
+            !self.enterprises.construction.removed(firm)
+                && book.plant_market(p, "") == Some("market:center:place:paris")) {
+            1_641
+        } else { 0 }
+    }
+
+    pub(super) fn open_power_meters(&mut self, day: i64,
+        inputs: &BTreeMap<String, crate::formal_macro::LocalInputs>) {
+        if self.economic_opening != super::EconomicOpening::ParisClichyEquipmentNobel1900V3 {
+            return;
+        }
+        let book = self.administrative_market_book.as_ref().expect("opening market book");
+        let connections = self.clichy_connections(book);
+        for (id, input) in inputs {
+            let pop = &book.nodes[id].population;
+            let demand = pop.household_demand.get("electricity_service").copied().unwrap_or_default();
+            let node = self.macro_economy.local.get_mut(id).expect("local power center");
+            node.power = Some(Box::new(crate::formal_macro::LocalPowerSettlement {
+                day,
+                residential_connection_limit: if id == "market:center:place:paris" { connections } else { 0 },
+                potential_mwh: demand * input.people / pop.residents.max(1) as f64,
+                connected_mwh: input.basket.get("electricity_service").copied().unwrap_or_default(),
+                ..Default::default()
+            }));
+        }
+    }
+
+    /// None before a successful live V3 checkout or after loading a native save.
+    pub fn local_power_settlement(&self, center: &str) -> Option<&crate::formal_macro::LocalPowerSettlement> {
+        self.macro_economy.local.get(center)?.power.as_deref().filter(|p| p.settled)
+    }
+
     pub(super) fn local_economic_inputs(
         &mut self,
         managed: &BTreeMap<String, u64>,
@@ -250,6 +287,12 @@ impl InitialWorld {
             .take()
             .expect("opening markets");
         book.collect_population(self);
+        use crate::formal_population::households::{
+            ANNUAL_POWER_MWH_PER_PERSON, DEMAND_YEAR_DAYS, URBAN_HOUSEHOLD_SIZE,
+        };
+        let residential_limit = (self.economic_opening == super::EconomicOpening::ParisClichyEquipmentNobel1900V3)
+            .then(|| self.clichy_connections(&book) as f64 * URBAN_HOUSEHOLD_SIZE
+                * ANNUAL_POWER_MWH_PER_PERSON / DEMAND_YEAR_DAYS);
         let mut market_open = BTreeMap::<&str, bool>::new();
         for (&district, (center, _)) in &book.districts {
             *market_open.entry(center.as_str()).or_default() |= self.administration()
@@ -305,10 +348,14 @@ impl InitialWorld {
                             .household_demand
                             .iter()
                             .map(|(&g, &q)| {
-                                (
-                                    g,
-                                    q * free * pop.background as f64 / pop.residents.max(1) as f64,
-                                )
+                                let potential = q * free * pop.background as f64 / pop.residents.max(1) as f64;
+                                let quantity = match (g, residential_limit) {
+                                    ("electricity_service", Some(limit)) if id == "market:center:place:paris" =>
+                                        potential.min(limit),
+                                    ("electricity_service", Some(_)) => 0.,
+                                    _ => potential,
+                                };
+                                (g, quantity)
                             })
                             .collect(),
                         technology: tech,

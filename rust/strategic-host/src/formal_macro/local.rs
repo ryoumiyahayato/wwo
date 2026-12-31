@@ -187,9 +187,31 @@ pub(crate) struct LocalInputs {
     pub technology: Productivity,
 }
 
+/// Last live V3 checkout only. A native restore has no itemized payment record.
+/// Quantities are MWh except for the explicitly marked milli-MWh readings.
+#[derive(Clone, Default, Serialize)]
+pub struct LocalPowerSettlement {
+    pub day: i64,
+    pub residential_connection_limit: u64,
+    pub potential_mwh: f64,
+    pub connected_mwh: f64,
+    pub generation_milli_mwh: BTreeMap<String, i64>,
+    pub industrial_use_mwh: f64,
+    pub ordered_milli_mwh: u64,
+    pub purchased_milli_mwh: u64,
+    pub funded_shortfall_milli_mwh: u64,
+    /// Included in each class's combined retail payment. No separate transfer.
+    pub paid_centimes_by_class: [u64; 5],
+    pub discarded_mwh: f64,
+    #[serde(skip)]
+    pub(crate) settled: bool,
+}
+
 #[derive(Clone, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct LocalMarket {
+    #[serde(skip)]
+    pub(crate) power: Option<Box<LocalPowerSettlement>>,
     #[serde(default)]
     pub(crate) short_legs:short_legs::Book,
     #[serde(skip)] named_origin_milli:BTreeMap<String,i64>,
@@ -1025,7 +1047,7 @@ impl MacroEconomy {
             self.local.insert(
                 id.into(),
                 LocalMarket {
-                    farm: Default::default(), staffed_jobs: None, disappointment: 0.,
+                    power: None, farm: Default::default(), staffed_jobs: None, disappointment: 0.,
                     short_legs:Default::default(), named_origin_milli:Default::default(), off_market_output:Default::default(), meal_bids:Vec::new(),
                     paid_workshop_hours: 0., plant_hours: 0.,
                     warehouse: Some(warehouse::Warehouse::open(n, self.inputs.countries[unit].industry)),
@@ -1605,6 +1627,9 @@ impl MacroEconomy {
             let mut wholesale = commission + withholding;
             if let Some((ledger, minute)) = &mut payment {
                 ledger.pay_household_orders(LocalPopulation { center: id }, &market.id, *minute, spent)?;
+                if let Some(power) = &mut node.power {
+                    power.settled = power.day == *minute / crate::formal_clock::MINUTES_PER_DAY;
+                }
                 let near = inbound.get(id);
                 let gap = catalog.commodities.iter().zip(&rows).filter(|(g, _)| staple(&g.commodity_id)
                     && g.unit_mass_kg > 0 && g.international_liquidity_units > 0).map(|(g, row)| {
@@ -2217,6 +2242,13 @@ impl LocalMarket {
         // Yesterday's closing receipts fund this checkout. They were already
         // reported as income yesterday and must not enter today's report twice.
         let carried = self.class_accounts.unwrap_or_default().map(|a| a.closing_income.unwrap_or(0));
+        // The residential feeder was never on the industrial bus. Release
+        // its actual output once, after production and before household checkout.
+        if let Some(power) = self.power.as_ref().filter(|p| !p.settled) {
+            if let Some(&generated) = power.generation_milli_mwh.get("firm:paris_clichy_1890") {
+                rows[catalog.indexes["electricity_service"]].inventory += generated as f64 / 1000.;
+            }
+        }
         let (effective, consumed, spending, stock_sales) = self.checkout_with_reserves(
             goods,
             rows,
@@ -2293,7 +2325,13 @@ impl LocalMarket {
             row.price_centimes = quote.price_centimes;
             row.precise_price = quote.precise_price;
             // Metered output/consumption and the price survive. Energy does not.
-            if g.commodity_id == "electricity_service" { row.inventory = 0.; }
+            if g.commodity_id == "electricity_service" {
+                if let Some(power) = &mut self.power {
+                    power.industrial_use_mwh = inputs_used[i];
+                    power.discarded_mwh = row.inventory;
+                }
+                row.inventory = 0.;
+            }
         }
         let fulfillment = |[bought, needed]: [f64; 2]| {
             if needed > 0. {
@@ -3061,6 +3099,16 @@ impl LocalMarket {
             if row.produced > 0. && purchases.by_class[i][SMALLHOLDER] > 0 {
                 soak::smallholder_purchase(id);
             }
+            if id == "electricity_service" {
+                if let Some(power) = &mut self.power {
+                    power.ordered_milli_mwh = purchases.demand[i];
+                    power.purchased_milli_mwh = purchases.bought[i];
+                    power.funded_shortfall_milli_mwh = purchases.unfilled_funded[i];
+                    // clear() charges increments of this same rounded invoice.
+                    power.paid_centimes_by_class = purchases.by_class[i]
+                        .map(|q| demand::precise_expense(q, fixed_goods[i].price));
+                }
+            }
             let filled = purchases.bought[i] as f64 / 1000.;
             let pending = purchases.unfilled_funded[i] as f64 / 1000.;
             // In-kind meals satisfy equal quantities of demand and consumption.
@@ -3238,7 +3286,7 @@ mod migration_cash_tests {
 
     fn household_fixture() -> (LocalMarket, Commodity) {
         let market = LocalMarket {
-            farm: Default::default(), staffed_jobs: None, disappointment: 0.,
+            power: None, farm: Default::default(), staffed_jobs: None, disappointment: 0.,
             short_legs:Default::default(), named_origin_milli:Default::default(), off_market_output:Default::default(), meal_bids:Vec::new(),
                     paid_workshop_hours: 0., plant_hours: 0.,
             warehouse: None,

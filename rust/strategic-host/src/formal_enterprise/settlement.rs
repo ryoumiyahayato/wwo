@@ -235,6 +235,7 @@ impl InitialWorld {
         boundary: GameClock,
         local: &mut BTreeMap<String, crate::formal_macro::LocalInputs>,
     ) -> std::io::Result<BTreeMap<String,i64>> {
+        self.open_power_meters(boundary.current_day(), local);
         let bids = self.macro_economy.capital_bids(&self.ledger);
         let paper=self.paper_orders()?;
         if !bids.is_empty() || !paper.is_empty() {
@@ -327,6 +328,16 @@ impl InitialWorld {
         self.enterprises.industry_batches.get_or_insert_with(BTreeMap::new);
         for (plant, recruiting) in shifts {
             let firm = plant.firm();
+            // Register stopped generators too. Absence and a zero shift are distinct.
+            if !measuring && self.economic_opening == super::EconomicOpening::ParisClichyEquipmentNobel1900V3
+                && plant.outputs.contains_key("electricity_service") && !self.enterprises.construction.removed(&firm) {
+                let book = self.administrative_market_book.as_ref().expect("opening market catchments");
+                let domestic = &self.macro_economy.markets()[&plant.polity].id;
+                let center = book.plant_market(plant, domestic).unwrap_or(domestic).to_owned();
+                if let Some(meter) = self.macro_economy.local.get_mut(&center).and_then(|node| node.power.as_mut()) {
+                    meter.generation_milli_mwh.entry(firm.clone()).or_default();
+                }
+            }
             let line = self.enterprises.lines.get(&firm);
             if line.is_some_and(|l| l.state.retrofit().is_some()) {
                 if measuring { continue; }
