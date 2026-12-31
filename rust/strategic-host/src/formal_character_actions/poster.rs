@@ -20,8 +20,8 @@ impl Poster {
         format!("poster:{}:{}:{}:{:?}:{}:{:?}:{}",self.owner,self.signer,self.job,self.language,self.signed,self.labor,self.cost)
     }
     pub(super) fn receipt(&self)->String {format!("{}:paper",self.batch())}
-    pub(super) fn display_shift(&self)->Option<(&str,i64)> {
-        self.show.as_ref().map(|s|(self.signer.as_str(),s.signed))
+    pub(super) fn display_shift(&self)->impl Iterator<Item=(&str,i64)>+'_ {
+        self.show.iter().flat_map(move |s|s.shifts(self))
     }
     pub(super) fn display_receipts(&self)->Vec<String> {
         self.show.as_ref().map(|s|s.receipts(self)).unwrap_or_default()

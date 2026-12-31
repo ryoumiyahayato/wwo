@@ -87,6 +87,7 @@ impl InitialWorld {
                 }
             }
         }
+        if out.has("illustrated_weeklies") {self.illustrated_adoption(owner,out);}
         if out.has("daily_newspapers") {self.daily_adoption(owner,out);}
         if out.has("news_agencies") || out.has("wartime_press_censorship") {self.wire_adoption(owner,out);}
         if out.has("rural_post") {self.post_adoption(owner,out);} else if out.has("party_branches") {self.letter_adoption(owner,out);}

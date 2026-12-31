@@ -15,7 +15,7 @@ pub(in crate::formal_bootstrap) struct Evening {
     pub(in crate::formal_bootstrap) occupied:BTreeMap<String,i64>,
     pub(in crate::formal_bootstrap) studies:Vec<super::practice::classroom::Planned>,
     pub(in crate::formal_bootstrap) lessons:Vec<(String,String,Language,u16)>,
-    pub(in crate::formal_bootstrap) sites:BTreeMap<String,(i64,i64,[bool;2],[usize;10],[usize;2])>,
+    pub(in crate::formal_bootstrap) sites:BTreeMap<String,(i64,i64,[bool;2],[usize;11],[usize;2])>,
 }
 
 impl InitialWorld {
@@ -102,7 +102,7 @@ impl InitialWorld {
             }
             if teachers.is_empty() || workers.is_empty() && adults.is_empty() {continue;}
             let trained=self.technology_known_by(id,"workers_evening_schools",day-1);
-            plan.sites.insert(id.clone(),(day,r.minute,[!workers.is_empty(),trained && !adults.is_empty()],[0;10],[0;2]));
+            plan.sites.insert(id.clone(),(day,r.minute,[!workers.is_empty(),trained && !adults.is_empty()],[0;11],[0;2]));
             if seats==0 {continue;}
             if !trained {
                 // Approved materials and an actual working adult. The
@@ -123,7 +123,7 @@ impl InitialWorld {
             // A discussion happens inside the preparation hour. Only seated
             // readers actually scheduled to teach may volunteer. The paper,
             // curriculum, copy count and lesson duration remain unchanged.
-            let mut matches=[0_usize;10];
+            let mut matches=[0_usize;11];
             let mut paired=std::collections::BTreeSet::new();
             // Only one paid, locally printed issue and one preparation hour.
             // Written comparison needs no inferred proficiency in speech.
@@ -297,6 +297,17 @@ impl InitialWorld {
                             }
                         }else{first=Some((i,role));}
                     }
+                }
+            }
+            // The insert occupies one additional hour for an existing
+            // pair. Earlier translations, visits and rehearsals keep priority.
+            if public && r.room && actual>0 && self.character_actions.panels.contains_key(&p.place) {
+                if let Some(i)=(0..actual.min(employee_count)).find(|&i|
+                    !paired.contains(&i) && !choir.contains(&i)
+                    && extended.contains(teachers[i]) && extended.contains(workers[i])
+                    && self.picture_pair(id,r,p,minute,teachers[i],workers[i])) {
+                    paired.insert(i);
+                    matches[10]=1;
                 }
             }
             if let Some(site)=plan.sites.get_mut(id) {

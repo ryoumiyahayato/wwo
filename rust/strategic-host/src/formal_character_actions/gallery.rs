@@ -1,6 +1,8 @@
 //! Temporary loan of a signed poster design, not a permanent gallery.
 //! The panel stays in town. The host buys and prints a separate display sheet.
 use super::*;
+#[path="illustrated.rs"]
+mod illustrated;
 use crate::formal_bootstrap::character_actions::reading::evening::Evening;
 
 #[derive(Serialize,Deserialize)]
@@ -9,6 +11,8 @@ pub(super) struct Show {
     pub(super) signed:i64,
     issue:i64, subscription:String, market:String, center:String, paper:i64, fee:i64,
     visit:Visit, opened:bool,
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    insert:Option<illustrated::Insert>,
     #[serde(default)]
     closed:bool,
 }
@@ -18,6 +22,10 @@ pub(super) struct Show {
 struct Visit { guide:String, guest:String }
 
 impl Show {
+    pub(super) fn shifts<'a>(&'a self,p:&'a Poster)->impl Iterator<Item=(&'a str,i64)>+'a {
+        std::iter::once((p.signer.as_str(),self.signed))
+            .chain(self.insert.iter().flat_map(move |i|i.shifts(p)))
+    }
     fn close(&self)->i64 {(self.signed/MINUTES_PER_DAY+1)*MINUTES_PER_DAY}
     fn batch(&self,p:&Poster)->String {
         format!("gallery:{}:{}:{}:{}:{}:{}:{}",p.batch(),self.signed,self.subscription,self.paper,self.fee,self.visit.guide,self.visit.guest)
@@ -26,6 +34,7 @@ impl Show {
     fn payment(&self,p:&Poster)->String {format!("{}:session",self.batch(p))}
     pub(in crate::formal_bootstrap) fn receipts(&self,p:&Poster)->Vec<String>{
         let mut keys=vec![format!("{}:paper",self.batch(p)),self.subscription.clone()];
+        if let Some(i)=&self.insert {keys.push(i.receipt(p,self));}
         if self.opened {keys.push(format!("{}:guide",self.payment(p)));}
         keys
     }
@@ -83,7 +92,7 @@ impl InitialWorld {
             && self.gallery_seeker(who,guide,place,p,j,now))
             .min_by_key(|&who|self.character_is_member(id,who))?;
         let visit=Visit{guide:guide.into(),guest:guest.into()};
-        Some(Show{signed:now,issue:r.minute,subscription:r.tickets()[0].clone(),market,center,paper,fee,visit,opened:false,closed:false})
+        Some(Show{signed:now,issue:r.minute,subscription:r.tickets()[0].clone(),market,center,paper,fee,visit,insert:None,opened:false,closed:false})
     }
 
     pub(in crate::formal_bootstrap) fn gallery_choice(&self,id:&str)->Option<(String,String)> {
@@ -228,6 +237,7 @@ impl InitialWorld {
         for p in self.character_actions.panels.values() {
             let Some(s)=&p.show else {continue};
             let v=&s.visit;
+            self.validate_insert(p,s,now)?;
             let payer=self.ledger.default_account(&p.signer).ok_or_else(bad)?.account_id;
             let batch=s.batch(p);
             let ticket=format!("{batch}:paper");

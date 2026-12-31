@@ -5,7 +5,7 @@ use crate::formal_population::skill_pipeline::TERM;
 
 enum Requirement { Brief, Higher, Demand, Roads, Settlement, Appeals, Accounts, Arts, HomeRule, Institute, Planning, Protection, Primary, Apprenticeship, Prices, Housing, Civic(MemberUse) }
 #[derive(Clone,Copy)]
-enum MemberUse { Pool, Pension, Income, Injury, Sector, Secret, Relief, Enforcement, Arbitration, Works, Bargaining, Federation, Branch, Recall, Delegation, Poll, Members, Press, Postal, Daily, Agency, Reporting, Library, Exchange, Evening, Adult }
+enum MemberUse { Pool, Pension, Income, Injury, Sector, Secret, Relief, Enforcement, Arbitration, Works, Bargaining, Federation, Branch, Recall, Delegation, Poll, Members, Press, Postal, Illustrated, Daily, Agency, Reporting, Library, Exchange, Evening, Adult }
 
 pub(super) struct Trial {
     use_case: Requirement,
@@ -18,6 +18,8 @@ pub(super) struct Trial {
 // Simulation cycles follow the actual three-term literacy curriculum and
 // twelve-term trade certificate. A completed study confers neither credential.
 pub(super) const TRIALS: &[Trial] = &[
+    Trial { use_case:Requirement::Civic(MemberUse::Illustrated),id:"illustrated_weeklies",direction:"press",
+        days:4*7,basis:"沿用通讯社四期周报试行，核对现场交图、校印与订户图文教学" },
     Trial { use_case:Requirement::Brief,id:"wartime_press_censorship",direction:"press",
         days:4*7,basis:"沿用通讯社四期周刊试行，核对单份缓发与抗议解限" },
     Trial { use_case:Requirement::Demand,id:"effective_demand",direction:"economic_thought",
@@ -146,6 +148,7 @@ impl InitialWorld {
                 MemberUse::Members=>self.audit_research_site(owner),
                 MemberUse::Press=>press,
                 MemberUse::Postal=>self.rural_study_site(owner),
+                MemberUse::Illustrated=>press && self.illustrated_site(owner),
                 MemberUse::Daily=>press && self.daily_press_site(owner),
                 MemberUse::Agency=>press && self.agency_site(owner),
                 MemberUse::Reporting=>self.reporting_opportunity(owner,false),

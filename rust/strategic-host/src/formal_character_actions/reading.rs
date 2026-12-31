@@ -434,6 +434,7 @@ impl InitialWorld {
         }
         if self.player_current_place()!=Some(p.place.as_str())
             || !self.character.system.language(&p.editor).is_some_and(|l|self.can_read_language(l)) {return rows;}
+        rows.extend(self.illustrated_line(id,r,p));
         if let Some(row)=self.daily_line(id) {rows.push(row);}
         let archive=&self.research_foundation().society;
         let year=crate::calendar::date_at_day(r.minute/MINUTES_PER_DAY).0;
@@ -465,6 +466,7 @@ impl InitialWorld {
         }
         if let Some(&(day,issue,_,counts,_))=self.character_actions.evening_sites.get(id) {
             if day==self.clock.current_day() && issue==r.minute {
+                if counts[10]>0 {rows.push("图片周刊 · 一名尚不能读正文的在岗学员与导师各用一小时，对照现场图和题注加练识字".into());}
                 if counts[8]==2 {rows.push("工人合唱团 · 两个工种的在岗教员在本会阅览室各排练一小时，原班不计加课".into());}
                 if counts[7]>0 {rows.push("本人到访 · 作者亲签对照译页已供一对师生各加练一小时".into());}
                 if counts[6]>0 {rows.push(format!("作品交换 · 异地稿件对照读写 {} 对，每对另用一份实付教材，师生各加一小时",counts[6]));}
