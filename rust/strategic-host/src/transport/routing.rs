@@ -160,6 +160,14 @@ impl TransportNetwork {
         self.search(&request,*self.node_ids.get(from)?,*self.node_ids.get(to)?,
             Some(operations::Traffic::PlayerFreight),technology,&blocked).0.ok()
     }
+    pub(crate) fn passenger_link(&self,from:&str,to:&str,seats:u32)->bool {
+        let (Some(&a),Some(&b))=(self.node_ids.get(from),self.node_ids.get(to)) else{return false};
+        let q=TransportRequest{from:from.into(),to:to.into(),allowed_modes:ModeSet::ALL,capacity_units:seats};
+        let mut blocked=self.blocked_for_trip(from,to);
+        blocked.extend(self.bridge_limits.iter().filter(|(_,kg)|operations::decks::EMPTY_KG+80*u64::from(seats)>u64::from(**kg))
+            .map(|(id,_)|id.clone()));
+        self.search(&q,a,b,Some(operations::Traffic::Passenger),&[],&blocked).0.is_ok()
+    }
     fn search(
         &self,
         request: &TransportRequest,

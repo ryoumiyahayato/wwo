@@ -8,6 +8,7 @@ mod heavy;
 mod roads;
 pub(super) mod decks;
 mod wear;
+mod bridge_damage;
 mod meeting;
 pub(crate) use meeting::Meeting;
 #[cfg(test)]
@@ -2073,6 +2074,7 @@ impl Operations {
     }
 
     pub(crate) fn complete_land_repair(&mut self, segment: &str, restored: u32) {
+        if self.paid_bridge_out(segment) {return;}
         if self.road_work_open(segment) && restored==1 {
             self.repair_surface(segment);
             return;
@@ -2120,6 +2122,16 @@ impl Operations {
     }
 
     pub(crate) fn apply_access(&mut self, segment: &str, access: SegmentAvailability) -> io::Result<()> {
+        if self.paid_bridge_out(segment) {
+            if self.state.restrictions.get(segment)==Some(&access){return Ok(());}
+            return Err(invalid("断桥须完成结构修复和复验"));
+        }
+        if self.network.bridge_limits.contains_key(segment) && access.cause==Some(super::InterruptionCause::BrokenBridge) {
+            return Err(invalid("已建桥须由实战弹着记录封路"));
+        }
+        self.change_access(segment,access)
+    }
+    fn change_access(&mut self, segment:&str, access:SegmentAvailability)->io::Result<()> {
         let installed = self.network.segment(segment).ok_or_else(|| invalid("运输线路不存在。"))?.profile.capacity_units;
         if access.capacity_units > installed || (access.open && access.capacity_units == installed && access.cause.is_some()) {
             return Err(invalid("运输线路限制不符合已安装容量。"));

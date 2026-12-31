@@ -26,6 +26,8 @@ struct Job {
     metres:i64,rate:i64,oil:i64,steel:i64,lumber:i64,
     #[serde(default,skip_serializing_if="Option::is_none")]
     surface:Option<([i64;3],[i64;3])>,
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    damage:Option<i64>,
 }
 
 impl Job {
@@ -36,7 +38,8 @@ impl Job {
     fn total(&self)->Option<i64> {
         if !(1..=56_250).contains(&self.metres) || self.rate<=0 || self.oil<=0
             || self.survey && (self.steel!=0 || self.lumber!=0)
-            || self.edge.starts_with("paid-road:")!=self.surface.is_some()
+            || self.edge.starts_with("paid-road:")!=(self.surface.is_some() || self.damage.is_some())
+            || self.damage.is_some_and(|d|!self.survey || d<0 || d>=self.day)
             || self.surface.is_some_and(|(q,p)|self.survey || self.steel!=0 || self.lumber!=0
                 || q.into_iter().chain(p).any(|n|n<=0))
             || self.surface.is_none() && !self.survey && (self.steel<=0 || self.lumber<=0) {return None;}
@@ -47,6 +50,7 @@ impl Job {
         let mut key=format!("motor:{}:{}:{}:{}:{}:{}:{}:{}:{}:{}",self.id(),self.crew,self.edge,self.survey,self.manual,
             self.metres,self.rate,self.oil,self.steel,self.lumber);
         if let Some(s)=self.surface{key.push_str(&format!(":{s:?}"));}
+        if let Some(d)=self.damage{key.push_str(&format!(":bridge-hit:{d}"));}
         key
     }
     fn goods(&self)->Vec<(&'static str,i64,i64)> {
@@ -105,8 +109,16 @@ impl InitialWorld {
         let a=self.armies.units.get(id)?;
         let owner=&a.government;
         let (edge,survey)=self.engineer_shift(id,day)?;
-        if edge.starts_with("paid-road:") && (survey || !self.road_crew_authorized(edge,owner)) {return None;}
         let station=self.engineer_site(id,a)?;
+        let damage=if edge.starts_with("paid-road:") && survey {
+            let d=self.bridge_damage_day(edge)?;
+            if d>=day || !self.transport.paid_bridge_out(edge) || self.org_registry.allocation.stopped(owner,"kerosene")
+                || self.org_registry.allocation.stopped(edge,"kerosene") {return None;}
+            Some(d)
+        }else{
+            if edge.starts_with("paid-road:") && !self.road_crew_authorized(edge,owner){return None;}
+            None
+        };
         let b=&self.armies.motors;
         let slot=b.slot(owner,station);
         let v=b.fleet.get(&slot)?;
@@ -127,14 +139,15 @@ impl InitialWorld {
             || [&e.from,&e.to].into_iter().any(|s|net.node(s).is_none() ||
                 self.administrative_opening.station_district(net,s).is_none_or(|d|self.supply_controller(d)!=Some(owner)))
             {return None;}
-        let (p,q)=self.approach(station,edge)?;
+        let (p,q)=if damage.is_some(){(self.place_coordinates(station)?,self.bridge_survey_target(edge,owner,station)?)}
+            else{self.approach(station,edge)?};
         let metres=self.tow_path(owner,p,q)?;
         let node=self.macro_economy.local.get(&l.center)?;
         let rate=node.paid_sector_work(day*MINUTES_PER_DAY)[1].0?;
-        let mut j=Job{day,slot,crew:id.into(),edge:edge.into(),survey,metres,rate,manual,oil:0,steel:0,lumber:0,surface:None};
+        let mut j=Job{day,slot,crew:id.into(),edge:edge.into(),survey,metres,rate,manual,oil:0,steel:0,lumber:0,surface:None,damage};
         let cost=|g,n|self.macro_economy.construction_input_quote(&node.unit,&l.center,g,n).ok();
         j.oil=cost("kerosene",j.fuel())?;
-        if edge.starts_with("paid-road:") {
+        if !survey && edge.starts_with("paid-road:") {
             let (_,kit)=self.road_shift_materials(edge,day-1)?;
             let [wood,tools,cement]=kit.map(|(g,n)|cost(g,n));
             let mass=kit.into_iter().try_fold(j.fuel()*1000,|m,(g,n)|m.checked_add(self.macro_economy.truck_payload_grams(g,n)?))?;
@@ -274,7 +287,7 @@ impl InitialWorld {
                         .is_none_or(|(_,kit)|kit.map(|x|x.1)!=q))
                     || self.transport.network().segment(&j.edge).is_none_or(|e|e.prototype_only
                         || e.mode!=TransportMode::Road && (!j.survey || e.mode!=TransportMode::Rail))
-                    || j.metres!=ground_distance_metres(p,q).ceil() as i64
+                    || j.damage.is_none() && j.metres!=ground_distance_metres(p,q).ceil() as i64
                     || !self.technology_known_by(&l.owner,TECH,j.day-1)
                     || !crews.insert((&j.crew,j.day)) || b.towing.ran(&j.slot,j.day)
                     || v.trips().any(|r|i64::from(r.day)==j.day)
@@ -287,13 +300,32 @@ impl InitialWorld {
         Ok(())
     }
 
+    // Army receipts load before the finance book. Verify the exact lost
+    // span after its paid acceptance and past damage events are available.
+    pub(in crate::formal_bootstrap) fn validate_engineer_road_jobs(&self)->io::Result<()> {
+        self.validate_bridge_departures()?;
+        let corps=&self.armies.motors.engineers;
+        let bad=||invalid("军桥勘测里程、桥损日期或站点不符");
+        for (paid,entries) in [(true,&corps.runs),(false,&corps.orders)] {
+            for j in entries.values(){
+                let Some(d)=j.damage else{continue;};
+                let l=self.job_site(j).ok_or_else(bad)?;
+                let end=self.bridge_survey_record(&j.edge,&l.owner,&l.station,d,if paid {j.day}else{j.day-1}).ok_or_else(bad)?;
+                let start=self.place_coordinates(&l.station).ok_or_else(bad)?;
+                if j.metres!=ground_distance_metres(start,end).ceil() as i64{return Err(bad());}
+            }
+        }
+        Ok(())
+    }
+
     pub(super) fn engineer_choices(&self,owner:&str)->Vec<(String,String)> {
         let mut out=Vec::new();
         let corps=&self.armies.motors.engineers;
         let describe=|j:&Job|format!("{} · {} · {} · 单程{}米 · 煤油{}千克 · 司机{}小时 · 合计{}",
             j.crew,j.edge,if let Some(([wood,tools,cement],_))=j.surface {
                 format!("抢修路面1位 · 木{wood}千克、机械{tools}千分组、水泥{cement}千克 · 技工8小时")
-            } else if j.survey {"临时桥接近段勘测".into()} else {"抢修道路1位 · 钢500千克 · 木材650千克 · 技工8小时".into()},
+            } else if let Some(d)=j.damage {format!("第{d}日断桥近岸实勘，仅供步行增援")}
+            else if j.survey {"临时桥接近段勘测".into()} else {"抢修道路1位 · 钢500千克 · 木材650千克 · 技工8小时".into()},
             j.metres,j.fuel(),j.hours(),self.organization_currency(owner).amount(j.total().unwrap()));
         for j in corps.orders.values().filter(|j|self.job_site(j).is_some_and(|l|l.owner==owner)) {
             out.push((format!("motor:engineer-cancel:{}",j.key()),format!("撤回工兵车单 · {}",describe(j))));

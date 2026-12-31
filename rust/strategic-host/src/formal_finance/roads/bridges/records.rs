@@ -4,6 +4,7 @@ impl InitialWorld {
     pub(in crate::formal_bootstrap::finance::corridor_works::roads) fn bridge_choices(&self,gov:&str,out:&mut Vec<(String,String)>) {
         let b=&self.finance.roads.bridges;
         let now=self.clock.current_day();
+        self.bridge_repair_choices(gov,out);
         for (k,p) in &b.orders {
             if p.owner==gov {out.push((format!("river:stop:{k}"),format!("暂停跨河工程 · {} · 每日限{} · 至第{}日",
                 self.road_name(&self.road_sites()[k]),self.organization_currency(gov).amount(p.limit),p.issued+28)));}
@@ -16,7 +17,9 @@ impl InitialWorld {
             if let Some(r)=prior {
                 if r.owner!=gov || !b.clear(k,&self.ledger) {out.push((String::new(),format!("{name} · 跨河合同权属或付款待核")));continue;}
                 if r.proof() {
-                    out.push((String::new(),format!("{name} · 桥面核准单车总重{}吨 · 须接线验收后通车",r.load/1000)));
+                    if !self.finance.roads.contracts.get(k).is_some_and(|v|v.first().is_some_and(|w|w.finished(s))) {
+                        out.push((String::new(),format!("{name} · 桥面核准单车总重{}吨 · 须接线验收后通车",r.load/1000)));
+                    }
                     continue;
                 }
                 if r.load==0 && !self.technology_known_by(gov,TOPIC,now) {
@@ -44,6 +47,7 @@ impl InitialWorld {
         }
     }
     pub(in crate::formal_bootstrap::finance::corridor_works::roads) fn sign_bridge(&mut self,gov:&str,key:&str)->io::Result<()> {
+        if let Some(k)=key.strip_prefix("fix:"){return self.sign_bridge_repair(gov,k);}
         let orders=&mut self.finance.roads.bridges.orders;
         if let Some(k)=key.strip_prefix("stop:"){orders.remove(k);return Ok(());}
         let mut f=key.splitn(4,':');
@@ -97,7 +101,7 @@ impl InitialWorld {
             let mut progress=0;
             let mut done=false;
             for (i,q) in rows.iter().enumerate() {
-                if done || q.day<=day || q.day>now || q.span!=span || q.at>=2 || q.at!=first.at
+                if done || q.hit.is_some() || q.day<=day || q.day>now || q.span!=span || q.at>=2 || q.at!=first.at
                     || q.owner!=first.owner || q.center!=first.center || q.market!=first.market || q.unit!=first.unit
                     || self.political_organization(&q.owner).is_none() || self.macro_economy.markets().get(&q.unit).is_none_or(|m|m.id!=q.market)
                     || self.macro_economy.local.get(&q.center).is_none_or(|v|v.unit!=q.unit)
@@ -134,6 +138,7 @@ impl InitialWorld {
             if w.finished(s) && live.remove(key.as_str()).is_none_or(|(name,n)|name!=id(key) || load!=n) {return Err(bad());}
         }
         if !live.is_empty(){return Err(bad());}
+        self.validate_bridge_damage(book,crew)?;
         Ok(())
     }
 }

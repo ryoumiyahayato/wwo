@@ -440,6 +440,9 @@ impl InitialWorld {
     pub(super) fn validate_troop_transits(&self) -> io::Result<()> {
         use crate::{formal_ledger::TRANSPORT_ACCOUNT, transport::operations::Traffic};
         let bad = || invalid("invalid saved reinforcement passage or cohort roster");
+        if self.transport.temporary_parties().any(|id|self.armies.troop_transits.get(&id).is_none_or(|r|r.bridge.is_none())){
+            return Err(bad());
+        }
         let mut counts = BTreeMap::<u64, u64>::new();
         for (pool, target, n) in self.service.strategic_assignments() {
             let ServiceTarget::Strategic(target) = target else { continue; };

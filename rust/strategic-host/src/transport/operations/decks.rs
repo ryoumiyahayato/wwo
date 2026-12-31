@@ -8,9 +8,11 @@ pub(in crate::transport) const EMPTY_KG:u64=3500+80;
 pub(super) enum Crossing {
     GoodsGrams(u64),
     VehicleKg(u32),
+    FootParty(u32),
 }
 
 impl Plan {
+    pub(crate) fn temporary_party(&self)->bool {matches!(self.crossing,Some(Crossing::FootParty(_)))}
     pub(crate) fn gross_goods_kg(&self)->Option<u64>{
         let Crossing::GoodsGrams(g)=self.crossing? else{return None};
         Some(EMPTY_KG+g.div_ceil(1000))
@@ -34,6 +36,9 @@ impl Plan {
 }
 
 impl Operations {
+    pub(crate) fn temporary_parties(&self)->impl Iterator<Item=u64>+'_ {
+        self.state.reservations.iter().filter_map(|(&id,r)|r.plan.temporary_party().then_some(id))
+    }
     pub(crate) fn bulk_payload_kg(&self,path:&BulkRoute)->Option<u32> {
         if self.network.bridge_limits.is_empty(){return None;}
         path.route.legs.iter().filter_map(|l|self.network.bridge_limits.get(&l.segment_id))
@@ -65,6 +70,11 @@ impl Operations {
     pub(super) fn deck_ok(&self,p:&Plan,t:Traffic)->bool {
         let kg=match p.crossing {
             None if t.seats()=>Some(EMPTY_KG+80*u64::from(p.load)),
+            // Temporary infantry deck. 80 kg per person plus 20 kg of kit.
+            // Materials used to erect it stay on the site.
+            Some(Crossing::FootParty(kg)) if t==Traffic::Passenger && (6..=12).contains(&p.load)
+                && kg==100*p.load && p.route.legs.len()==1 && self.network.bridge_limits.contains_key(&p.route.legs[0].segment_id)
+                =>Some(u64::from(kg)),
             None=>None,
             Some(Crossing::GoodsGrams(g)) if !t.seats() && g>0 && g.div_ceil(1_000_000)==u64::from(p.load)
                 =>Some(EMPTY_KG+g.div_ceil(1000)),

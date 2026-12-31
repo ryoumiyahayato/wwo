@@ -269,6 +269,7 @@ impl Operations {
         let blocked=self.network.blocked_for_trip(from,to);
         self.state.restrictions.iter().find_map(|(id,access)| {
             if access.open || access.cause!=Some(BrokenBridge)
+                || id.starts_with("paid-road:") && (!self.paid_bridge_out(id) || !(6..=12).contains(&seats))
                 || self.network.catalogue.retired_access.contains(id) || blocked.contains(id)
                 || self.state.rail_out_of_service.contains_key(id) {return None;}
             let edge=self.network.segment(id)?;
@@ -292,10 +293,12 @@ impl Operations {
             || !self.fits_reserved(leg,window,seats,Traffic::Passenger,true,0,true,false) {
             return Err(invalid("临时桥面已占用或超载"));
         }
-        let plan=Plan{crossing:None,heavy:BTreeMap::new(),route:Arc::new(route),naval_origin:None,steam_vessel:None,liner_fuel_fare:None,
+        let crossing=self.paid_bridge_out(edge).then(||decks::Crossing::FootParty(seats*100));
+        let plan=Plan{crossing,heavy:BTreeMap::new(),route:Arc::new(route),naval_origin:None,steam_vessel:None,liner_fuel_fare:None,
             bunker_calls:BTreeMap::new(),pooled_steam:false,tier_berths:true,insured_merchant:false,
             freight_gates:false,load:seats,departure:now,windows:vec![window],congestion_tariff:true,service_limits:true};
         self.validate_plan(&plan)?;
+        if !self.deck_ok(&plan,Traffic::Passenger){return Err(invalid("临时步桥核载不足"));}
         self.pending(plan,Traffic::Passenger,Status::Moving)
     }
 

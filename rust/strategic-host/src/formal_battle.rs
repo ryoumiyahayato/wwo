@@ -612,6 +612,7 @@ impl InitialWorld {
         self.review_active_engagement(controls.manual);
         let state = self.land_battle.as_mut().expect("active land battle");
         let mut impacts = Vec::new();
+        let mut shell_hits=Vec::new();
         let administrative = &mut self.administrative_state;
         let region = state.region;
         let contests = &mut state.contested;
@@ -644,6 +645,7 @@ impl InitialWorld {
             };
             let lon_lat = region.local_to_lon_lat(position.map(f64::from));
             if MilitaryCell::at_with_topology(lon_lat, 50, region.topology()) != Some(region) { return; }
+            if impact {shell_hits.push(lon_lat);}
             let Some(BattleWorldSite { admin_id, building_parcel }) = terrain.world_site_at(lon_lat) else { return; };
             if let Some(id) = admin_id.filter(|id| administrative.get(*id).is_some()) {
                 if contests.insert(id) {
@@ -704,6 +706,7 @@ impl InitialWorld {
             }
         }
         if !rail_disruption.is_empty() { self.record_rail_disruption(&rail_disruption); }
+        if !shell_hits.is_empty() {self.record_bridge_hits(&shell_hits);}
         for parcel in impacts {
             if !self.city_parcel_is_damaged(&parcel) {
                 self.record_parcel_event(parcel, BuildingState::Damaged);

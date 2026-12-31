@@ -31,6 +31,8 @@ pub(in crate::formal_bootstrap::army) struct Detail {
 #[derive(Clone,Debug,Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Crossing {
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    damage:Option<i64>,
     segment:String,
     market:String,
     prices:[i64;3],
@@ -39,6 +41,13 @@ pub(super) struct Crossing {
 }
 
 impl InitialWorld {
+    // A paid crossing may be surveyed only for a real gap in service.
+    // Do not re-evaluate this live condition against tickets already issued.
+    fn field_gap(&self,edge:&str,from:&str,to:&str,owner:&str,target:&str)->bool {
+        !edge.starts_with("paid-road:") || self.bridge_survey_target(edge,owner,from).is_some()
+            && self.paid_replacement_need(target).is_some_and(|n|n>=u64::from(CREW))
+            && !self.transport.network().passenger_link(from,to,CREW)
+    }
     pub(in crate::formal_bootstrap::army) fn trained_bridge_crew(&self,id:&str,day:i64)->Option<(&str,i64)> {
         let a=self.armies.units.get(id)?;
         let e=a.condition.engineers.as_ref()?;
@@ -75,6 +84,10 @@ impl InitialWorld {
             let Some(to)=self.reinforcement_station(&e.owner,d,b.point) else {return false};
             self.reinforcement_authorized(&e.owner,b,d)
                 && self.transport.military_bridge(&e.from,to,CREW)==Some(e.segment.as_str())
+                && self.field_gap(&e.segment,&e.from,to,&e.owner,target)
+                && (!e.segment.starts_with("paid-road:") || self.bridge_damage_day(&e.segment).is_some_and(|d|e.started>=d)
+                    && self.army_volunteers(&e.owner,b.district,&b.pool,u64::from(CREW)).is_ok_and(|(n,_)|n==u64::from(CREW))
+                    && self.reinforce_issue(target,d,u64::from(CREW)).is_ok())
         }).then_some((&e.segment,true))
     }
 
@@ -113,12 +126,14 @@ impl InitialWorld {
                 {return None;}
                 let d=self.deployed_district(b)?;
                 if !self.reinforcement_authorized(owner,b,d){return None;}
-                self.transport.military_bridge(from,self.reinforcement_station(owner,d,b.point)?,CREW)
+                let to=self.reinforcement_station(owner,d,b.point)?;
+                self.transport.military_bridge(from,to,CREW).filter(|edge|self.field_gap(edge,from,to,owner,target))
             }).or_else(||self.motor_road_site(owner,from))?;
             if self.armies.units.iter().any(|(other,b)|other!=id && b.condition.engineers.as_ref()
                 .is_some_and(|e|e.owner==owner && e.segment==segment && e.close>=day-1)) {return None;}
             let started=a.condition.engineers.as_ref().filter(|e|e.owner==owner && e.point==a.point
-                && e.segment==segment && e.from==from && (day-1..=day).contains(&e.close)).map_or(day,|e|e.started);
+                && e.segment==segment && e.from==from && (day-1..=day).contains(&e.close)
+                && self.bridge_damage_day(segment).is_none_or(|hit|e.started>=hit)).map_or(day,|e|e.started);
             Some(Detail{owner:owner.into(),point:a.point,infantry:a.effective_composition().infantry,
                 from:from.into(),segment:segment.into(),started,close:day})
         })();
@@ -143,7 +158,7 @@ impl InitialWorld {
             let Some(d)=self.deployed_district(a) else {return false};
             let Some(from)=network.routing_node(&a.recruiting_place) else {return false};
             let Some(to)=self.reinforcement_station(owner,d,a.point) else {return false};
-            self.transport.military_bridge(from,to,CREW).is_some()
+            self.transport.military_bridge(from,to,CREW).is_some_and(|edge|self.field_gap(edge,from,to,owner,id))
                 && self.armies.units.iter().any(|(other,b)|other!=id && b.government==owner && self.engineer_site(other,b)==Some(from))
                 && self.administrative_opening.station_district(network,from)==Some(a.district)
                 && self.reinforcement_authorized(owner,a,d)
@@ -162,10 +177,16 @@ impl InitialWorld {
             || self.military_pay_overdue(owner) {return Ok(None);}
         let district=self.armies.units[id].district;
         let Some(edge)=self.transport.military_bridge(from,to,seats) else {return Ok(None)};
+        let damage=self.bridge_damage_day(edge);
+        if edge.starts_with("paid-road:") && (self.bridge_survey_target(edge,owner,from).is_none()
+            || self.paid_replacement_need(id).is_none_or(|n|n<u64::from(seats))
+            || KIT.iter().any(|g|self.org_registry.allocation.stopped(owner,g) || self.org_registry.allocation.stopped(edge,g)))
+        {return Ok(None);}
         let day=self.clock.current_day();
         let Some((engineer,work))=self.armies.units.iter().find_map(|(other,a)|{
             let e=a.condition.engineers.as_ref()?;
             (other!=id && a.government==owner && e.owner==owner && e.segment==edge && e.from==from
+                && (!edge.starts_with("paid-road:") || self.bridge_damage_day(edge).is_some_and(|d|e.started>=d))
                 && e.point==a.point && self.prepared_bridge(other,e) && (day-1..=day).contains(&e.close)
                 && self.engineer_site(other,a)==Some(from)).then(||(other.clone(),e.clone()))
         }) else {return Ok(None)};
@@ -229,7 +250,19 @@ impl InitialWorld {
         }
         let booking=pending.commit();
         self.armies.units.get_mut(&engineer).unwrap().condition.engineers=None;
-        Ok(Some(Pass::Booked(booking,Crossing{segment,market,prices,engineer,work})))
+        Ok(Some(Pass::Booked(booking,Crossing{segment,market,prices,engineer,work,damage})))
+    }
+
+    pub(in crate::formal_bootstrap) fn validate_bridge_departures(&self)->io::Result<()> {
+        for (&booking,t) in &self.armies.troop_transits {
+            let Some(c)=&t.bridge else{continue};
+            let Some(hit)=c.damage else{continue};
+            let day=self.transport.plan(booking).ok_or_else(||invalid("临时步桥无票"))?.departure_minute()/MINUTES_PER_DAY;
+            if c.work.started<hit || self.bridge_survey_record(&c.segment,&t.owner,&t.from,hit,day).is_none(){
+                return Err(invalid("临时步桥与桥损记录不符"));
+            }
+        }
+        Ok(())
     }
 
     pub(super) fn valid_bridge_batch(&self,booking:u64,row:&TroopTransit)->bool {
@@ -240,6 +273,8 @@ impl InitialWorld {
         let Some(payer)=self.ledger.default_account(&row.owner) else {return false};
         let seller=Ledger::market_account_id(&c.market);
         self.ledger.has_payment_batch(&batch) && (CREW..=MAX_PARTY).contains(&row.members)
+            && c.segment.starts_with("paid-road:")==plan.temporary_party()
+            && plan.temporary_party()==c.damage.is_some()
             && c.engineer!=row.army && self.armies.units.contains_key(&c.engineer)
             && c.work.owner==row.owner && c.work.from==row.from && c.work.segment==c.segment
             && c.work.infantry>=u64::from(CREW)

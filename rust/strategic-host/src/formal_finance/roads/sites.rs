@@ -106,6 +106,8 @@ pub(super) struct Site {
     pub(super) source:String,pub(super) ends:[String;2],pub(super) districts:[AdminId;2],
     pub(super) metres:u32,pub(super) crosses:BTreeSet<AdminId>,
     pub(super) span_mm:Option<u32>,
+    pub(super) banks:Option<[Point;2]>,
+    pub(super) approaches:Option<[Point;2]>,
 }
 #[derive(Default)]
 pub(super) struct Survey {
@@ -152,7 +154,8 @@ impl InitialWorld {
         crosses.extend(districts);
         let metres=(km*1000.).ceil() as u32;
         if span_mm.is_some()!=a.river.is_some() {return None;}
-        (1..=1_000_000).contains(&metres).then(||Site{source:source.into(),ends,districts,crosses,metres,span_mm})
+        (1..=1_000_000).contains(&metres).then(||Site{source:source.into(),ends,districts,crosses,metres,span_mm,
+            banks:a.river.map(|r|r.banks),approaches:a.river.map(|r|r.approaches)})
     }
     fn road_survey(&self)->&Survey {
         static RAW:std::sync::OnceLock<io::Result<BTreeMap<String,Alignment>>>=std::sync::OnceLock::new();

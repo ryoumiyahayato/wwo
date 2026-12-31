@@ -4,11 +4,13 @@ impl InitialWorld {
     pub(in crate::formal_bootstrap::finance::corridor_works) fn settle_roads(&mut self,day:i64,minute:i64,
         local:&mut BTreeMap<String,LocalInputs>)->io::Result<()> {
         self.finance.roads.orders.retain(|_,o|day-o.issued<=28);
+        let mut busy=self.repair_damaged_bridges(day,minute,local)?;
         let mut selected=BTreeMap::new();
         // A government services one crew at a time. Reopening a signed
         // contract takes precedence over surveying another alignment.
         for site in self.road_sites().values() {
             let Some(gov)=self.road_owner(site) else{continue};
+            if busy.contains(gov) {continue;}
             let direct=self.player_directs(gov);
             let order=self.finance.roads.orders.get(&site.source);
             // A former signatory's remaining permit cannot be taken over
@@ -38,7 +40,7 @@ impl InitialWorld {
                 if selected.get(gov).is_none_or(|(best,_)|rank>*best) {selected.insert(gov.to_owned(),(rank,q));}
             }
         }
-        let busy=selected.keys().cloned().collect::<BTreeSet<_>>();
+        busy.extend(selected.keys().cloned());
         for (_,(_,q)) in selected {
             let site=self.road_sites()[&q.source].clone();
             if self.road_owner(&site)!=Some(&q.work.owner) {continue;}

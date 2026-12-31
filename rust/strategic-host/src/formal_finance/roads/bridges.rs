@@ -3,6 +3,8 @@
 use super::*;
 #[path="bridges/records.rs"]
 mod records;
+#[path="bridges/damage.rs"]
+mod damage;
 const TOPIC:&str="reinforced_concrete_bridges";
 const CLASSES:[u32;2]=[10_000,30_000];
 const INPUTS:[&str;4]=["lumber","machinery","steel","cement"];
@@ -12,6 +14,8 @@ pub(super) fn id(key:&str)->String {format!("road-bridge:{key}:1")}
 #[derive(Default,Deserialize,Serialize)]
 #[serde(default,deny_unknown_fields)]
 pub(super) struct Bridges {
+    #[serde(default,skip_serializing_if="BTreeMap::is_empty")]
+    damage:BTreeMap<String,Vec<damage::Hit>>,
     orders:BTreeMap<String,Permit>,
     builds:BTreeMap<String,Vec<Day>>,
 }
@@ -21,6 +25,8 @@ struct Permit {owner:String,issued:i64,limit:i64,at:usize,load:u32}
 #[derive(Deserialize,Serialize)]
 #[serde(deny_unknown_fields)]
 struct Day {
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    hit:Option<i64>,
     owner:String,at:usize,day:i64,center:String,unit:String,market:String,
     span:u32,load:u32,start:u32,length:u32,rate:i64,prices:Vec<i64>,permit:Option<(i64,i64)>,
 }
@@ -28,8 +34,10 @@ impl Day {
     fn proof(&self)->bool {self.load>0 && self.length==0}
     fn hours(&self)->u32 {if self.length==0 {8} else {self.length*if self.load==CLASSES[1] {16} else {8}}}
     fn batch(&self,key:&str)->String {
-        format!("{}:{}:{}:{}:{}:{}:{}:{}:{}:{}:{:?}",id(key),self.day,self.at,self.center,self.unit,
-            self.span,self.load,self.start,self.length,self.rate,self.permit)
+        let mut id=format!("{}:{}:{}:{}:{}:{}:{}:{}:{}:{}:{:?}",id(key),self.day,self.at,self.center,self.unit,
+            self.span,self.load,self.start,self.length,self.rate,self.permit);
+        if let Some(t)=self.hit {id.push_str(&format!(":repair:{t}"));}
+        id
     }
     fn lots(&self)->Vec<(&'static str,i64)> {
         // Game quantities per started metre. A separate day measures
@@ -50,9 +58,10 @@ impl Day {
     }
 }
 impl Bridges {
-    pub(super) fn empty(&self)->bool {self.orders.is_empty() && self.builds.is_empty()}
+    pub(super) fn empty(&self)->bool {self.orders.is_empty() && self.builds.is_empty() && self.damage.is_empty()}
     pub(super) fn retain(&self,live:&mut crate::formal_ledger::Retention) {
         for (k,rows) in &self.builds {live.ids.extend(rows.iter().map(|r|r.batch(k)));}
+        for (k,hits) in &self.damage {live.ids.extend(hits.iter().flat_map(|h|&h.work).map(|r|r.batch(k)));}
     }
     fn prior(&self,k:&str)->Option<&Day> {self.builds.get(k)?.last()}
     pub(super) fn certified(&self,key:&str,gov:&str,day:i64)->Option<u32> {
@@ -66,6 +75,7 @@ impl Bridges {
 
 impl InitialWorld {
     pub(super) fn bridge_for_road(&self,s:&Site,gov:&str,day:i64)->Option<u32> {
+        if self.transport.paid_bridge_out(&format!("paid-road:{}",s.source)) {return None;}
         let b=&self.finance.roads;
         let original=b.contracts.get(&s.source).and_then(|v|v.first()).map_or(gov,|w|w.owner.as_str());
         let load=b.bridges.certified(&s.source,original,day)?;
@@ -103,7 +113,7 @@ impl InitialWorld {
         let length=if load==0 {0} else {(span.div_ceil(1000)-start).min(free.min(64)/if load==CLASSES[1]{16}else{8})};
         if load>0 && length==0 && (start<span.div_ceil(1000) || prior.is_none_or(|r|day-r.day<CURE)) {return None;}
         let rate=local.paid_sector_work(day*DAY)[1].0.filter(|n|(1..=1_000_000).contains(n))?;
-        let mut q=Day{owner:gov.into(),at,day,center,unit,market,span,load,start,length,rate,prices:vec![],permit:None};
+        let mut q=Day{owner:gov.into(),at,day,center,unit,market,span,load,start,length,rate,prices:vec![],permit:None,hit:None};
         let cash=self.discretionary_cash(gov).saturating_sub(i64::try_from(self.wages.unpaid_for(&format!("account:treasury:{gov}"))).unwrap_or(i64::MAX));
         let limit=if self.player_directs(gov) {cash} else {cash/28};
         loop {
@@ -192,6 +202,16 @@ impl InitialWorld {
         *hours-=time;
         input.hours-=time;
         let b=&mut self.finance.roads.bridges;
+        if q.hit.is_some() {
+            let h=b.damage.get_mut(key).unwrap().last_mut().unwrap();
+            if q.proof() {
+                self.transport.reopen_paid_bridge(&format!("paid-road:{key}"),h.previous)?;
+            }
+            h.permit=None;
+            h.work.push(q);
+            if h.work.len()==2 {self.refresh_administrative_markets();}
+            return Ok(());
+        }
         if q.load==0 || q.proof() {b.orders.remove(key);}
         b.builds.entry(key.into()).or_default().push(q);
         Ok(())
