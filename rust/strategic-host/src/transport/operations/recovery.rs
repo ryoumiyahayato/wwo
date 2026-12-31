@@ -1,0 +1,39 @@
+// A road truck uses two ordinary one-leg freight reservations. The outward
+// movement starts now. The second leg cannot take a slot until loading ends.
+use super::*;
+
+impl Operations {
+    pub(crate) fn recovery_road(&self,edge:&str,from:&str,to:&str,load:u32,at:i64)->Option<Plan> {
+        let road=self.network.segment(edge)?;
+        if !road.bidirectional || road.prototype_only || road.mode!=TransportMode::Road
+            || !((from==road.from && to==road.to) || (from==road.to && to==road.from))
+            || self.network.catalogue.retired_access.contains(edge)
+            || self.state.rail_out_of_service.contains_key(edge) || at<self.now
+            || !self.network.availability(edge)?.supports(load) {return None;}
+        let route=self.direct_route(edge,from,to).ok()?;
+        let p=self.schedule(route,load,at,Traffic::Trade,at,None).ok()?;
+        (p.first_departure_minute()==at && p.fare_centimes()>0 && p.arrival_minute()>at).then_some(p)
+    }
+
+    pub(crate) fn book_recovery(&mut self,out:Option<Plan>,back:Plan,
+        pay:impl FnOnce(Option<u64>,u64)->io::Result<()>)->io::Result<(Option<u64>,u64)> {
+        let first=self.state.next_id;
+        let outward=out.is_some();
+        if first>u64::MAX-1-u64::from(outward) || back.route.legs.len()!=1
+            || back.route.legs[0].mode!=TransportMode::Road
+            || out.as_ref().is_some_and(|p|p.first_departure_minute()!=self.now || p.route.legs.len()!=1
+                || p.route.legs[0].segment_id!=back.route.legs[0].segment_id
+                || p.route.from!=back.route.to || p.route.to!=back.route.from
+                || p.arrival_minute()>=back.first_departure_minute()) {
+            return Err(invalid("回收车公路时段无效"));
+        }
+        // Preflight both disjoint windows before authorizing any debit.
+        if let Some(p)=&out {self.prepare_trade(p.clone())?;}
+        let status=self.prepare_trade(back.clone())?.status;
+        let ids=(outward.then_some(first),first+u64::from(outward));
+        pay(ids.0,ids.1)?;
+        if let Some(p)=out {self.insert(p,Traffic::Trade,Status::Moving);}
+        self.insert(back,Traffic::Trade,status);
+        Ok(ids)
+    }
+}

@@ -178,7 +178,7 @@ impl InitialWorld {
         let v=book.fleet.get(slot)?;
         let l=&v.purchase.load;
         if book.held.contains_key(slot) || book.duty.contains_key(slot) || book.engineers.busy(slot,day)
-            || book.engineers.ordered(slot)
+            || book.engineers.ordered(slot) || book.rescue.occupied(slot,day)
             || v.latest.as_ref().unwrap_or(&v.purchase).day>=u32::try_from(day).ok()?
             || book.towing.ran(slot,day) {return None;}
         let a=&self.armies.units[id];

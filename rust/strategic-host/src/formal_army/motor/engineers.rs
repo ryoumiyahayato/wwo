@@ -100,6 +100,7 @@ impl InitialWorld {
             || self.org_registry.allocation.stopped(owner,"consumables") || self.military_refuses_orders(id)
             || b.held.contains_key(&slot) || b.permit(owner,station).is_some() || b.towing.ordered(&slot)
             || b.towing.ran(&slot,day) || b.engineers.busy(&slot,day)
+            || b.rescue.occupied(&slot,day)
             || missing.get(edge).copied().unwrap_or(0)==0
             || !manual && self.fiscal_standing(owner).is_some_and(|s|s.under_pressure) {return None;}
         let net=self.transport.network();

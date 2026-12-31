@@ -104,6 +104,7 @@ impl InitialWorld {
                 break;
             }
         }
+        self.dispatch_recovery(day,minute,local)?;
         changed |= self.settle_motor_engineers(day,minute,local)?;
         if changed { self.refresh_administrative_markets(); }
         Ok(())

@@ -59,6 +59,21 @@ impl Vehicle {
 }
 
 impl InitialWorld {
+    pub(in crate::formal_bootstrap::army::motor) fn wreck_at(&self,owner:&str,center:&str,serial:Option<u32>)
+        ->Option<(u32,i64,[f64;2],i64)> {
+        let w=&self.armies.motors.chassis;
+        let slot=depot(owner,center);
+        let v=w.tanks.get(&slot)?;
+        let job=serial.unwrap_or(v.jobs.last()?.day);
+        let loss=v.losses.get(&job)?;
+        if serial.is_none() && (!self.uncontested_chassis(w.deliveries.get(&slot)?) || !self.tank_paid(v)) {return None;}
+        let kit=v.jobs.first()?.kit.as_ref()?;
+        // Grams per milli-set equal kilograms per full set. The whole
+        // vehicle exceeds the payload query's single-truck ceiling.
+        let kg=self.macro_economy.truck_payload_grams("machinery",1)?*2+STEEL+kit.steel();
+        Some((job,loss.day,loss.point,kg))
+    }
+
     fn tank_crew(&self,id:&str,owner:&str)->bool {
         let Some(a)=self.armies.units.get(id) else {return false};
         let roster=a.effective_composition();
@@ -77,7 +92,8 @@ impl InitialWorld {
                 let station=o.center.strip_prefix("market:center:").or_else(||self.transport.network().area_node(&node.unit))?;
                 let yard=self.place_coordinates(station)?;
                 if ground_distance_metres(yard,loss.point)>250. || !self.administrative_opening.land_segment(yard,loss.point).ok()? {
-                    return None;
+                    let (serial,_,_,kg)=self.wreck_at(&o.owner,&o.center,None)?;
+                    if !self.recovery_delivered(&o.owner,station,serial,kg) {return None;}
                 }
             }
             return (v.available()==0 && present(v.crew()) && self.tank_paid(v)).then(||v.crew().into());

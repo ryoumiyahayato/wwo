@@ -1,6 +1,8 @@
 //! Paid freight equipment changes the cargo allowance, never the track,
 //! quay, passenger allocation or a signed route profile.
 use super::*;
+#[path="recovery.rs"]
+mod recovery;
 use crate::{
     formal_clock::MINUTES_PER_DAY,
     formal_ledger::{Ledger, CURRENCY, MAX_AMOUNT, TRANSPORT_ACCOUNT},

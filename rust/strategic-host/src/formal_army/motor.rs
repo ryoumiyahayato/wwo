@@ -22,10 +22,14 @@ mod practice;
 mod farm;
 #[path="motor/chassis.rs"]
 mod chassis;
+#[path="motor/recovery.rs"]
+mod recovery;
 
 #[derive(Default,Serialize,Deserialize)]
 #[serde(default,deny_unknown_fields)]
 pub(super) struct Book {
+    #[serde(skip_serializing_if="recovery::Rescue::empty")]
+    rescue:recovery::Rescue,
     #[serde(skip_serializing_if="chassis::Works::empty")]
     chassis:chassis::Works,
     #[serde(skip)]
@@ -51,6 +55,7 @@ impl Book {
     pub(super) fn empty(&self)->bool {
         self.offers.is_empty() && self.signed.is_empty() && self.held.is_empty() && self.fleet.is_empty()
             && self.towing.empty() && self.engineers.empty() && self.practice.empty() && self.farms.is_empty() && self.chassis.empty()
+            && self.rescue.empty()
     }
 }
 
@@ -248,7 +253,7 @@ impl InitialWorld {
         let key=book.slot(owner,station);
         if book.duty.values().any(|r|r.load.owner==*owner && r.load.station==station)
             || book.held.contains_key(&key) || book.towing.busy(&key)
-            || book.engineers.busy(&key,i64::from(day)) {return None;}
+            || book.engineers.busy(&key,i64::from(day)) || book.rescue.occupied(&key,i64::from(day)) {return None;}
         let fleet=book.fleet.get(&key);
         if fleet.is_some_and(|v|v.purchase.load.center!=center || v.purchase.load.station!=station)
             || fleet.is_none() && !makers.contains_key(center) {return None;}
@@ -502,6 +507,7 @@ impl InitialWorld {
             .chain(b.engineers.receipts())
             .chain(b.farms.values().map(|s|s.output.clone()))
             .chain(b.chassis.receipts())
+            .chain(b.rescue.receipts())
     }
 
     pub(in crate::formal_bootstrap) fn motor_shifts(&self)->io::Result<BTreeSet<(Option<&str>,u32)>> {
@@ -560,6 +566,7 @@ impl InitialWorld {
         self.validate_chassis()?;
         self.validate_tows()?;
         self.validate_motor_engineers()?;
+        self.validate_recovery()?;
         self.validate_motor_learning()?;
         let b=&self.armies.motors;
         let fits=|o:&str,r:&Run|{
@@ -614,6 +621,7 @@ impl InitialWorld {
         rows.extend(self.tow_choices(owner));
         rows.extend(self.engineer_choices(owner));
         rows.extend(self.chassis_choices(owner));
+        rows.extend(self.recovery_choices(owner));
         let book=&self.armies.motors;
         let describe=|r:&Run| {
             let l=&r.load;
@@ -640,6 +648,7 @@ impl InitialWorld {
             let l=&r.load;
             if book.permit(owner,&l.station).is_some() || book.towing.ordered(&book.slot(&l.owner,&l.station))
                 || book.engineers.ordered(&book.slot(&l.owner,&l.station))
+                || book.rescue.occupied(&book.slot(&l.owner,&l.station),today+1)
                 || !self.technology_known_by(&l.owner,SUPPLY,today)
                 || l.owner==owner && !self.public_works_authorized(owner,Some(&self.player))
                 || self.motor_stock(l).is_none_or(|n|n<l.milli) || self.motor_need(&l.army,&l.good)<l.milli {continue;}
@@ -658,6 +667,7 @@ impl InitialWorld {
             return Err(invalid("军车报价或签署权限已变更"));
         }
         if key.starts_with("motor:chassis:") {return self.sign_chassis(owner,key);}
+        if key.starts_with("motor:recover:") || key.starts_with("motor:recover-cancel:") {return self.sign_recovery(owner,key);}
         if key.starts_with("motor:tow:") || key.starts_with("motor:tow-cancel:") {
             return self.sign_tow(owner,key);
         }
@@ -679,6 +689,7 @@ impl InitialWorld {
         self.tow_adoption(owner,out);
         self.engineer_adoption(owner,out);
         self.chassis_adoption(owner,out);
+        self.recovery_adoption(owner,out);
         if !out.has(TRUCK) && !out.has(SUPPLY) {return;}
         let book=&self.armies.motors;
         for (key,s) in &book.signed {
