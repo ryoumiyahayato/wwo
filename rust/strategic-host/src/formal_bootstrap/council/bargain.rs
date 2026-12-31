@@ -4,6 +4,8 @@ use super::*;
 use crate::{formal_clock::MINUTES_PER_DAY,formal_ledger::PaymentLeg};
 use crate::formal_bootstrap::organization_registration::{CivicLegality,OrganizationKind};
 
+mod arbitration;
+use arbitration::{ARBITRATION,Mediation};
 mod works;
 use works::{ShopFloor,WORKS};
 
@@ -20,6 +22,8 @@ pub struct Bargain {
     scope:Option<Trade>,
     #[serde(default,skip_serializing_if="Option::is_none")]
     shop:Option<ShopFloor>,
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    mediation:Option<Mediation>,
     hours:i64,
     limit:i64,
     seats:usize,
@@ -34,10 +38,13 @@ struct Trade {
 
 impl Bargain {
     pub(super) fn label(&self)->String {
+        if let Some(a)=&self.mediation{return format!("{} · {} 小时新班 · {} 人 · {}",self.site,self.hours,self.seats,a.title(self.limit));}
         if let Some(s)=&self.shop{return format!("{} · {} · 最多 {} 人，每人新班补降薪上限 {} 分",self.site,s.label(self.hours),self.seats,self.limit);}
         format!("{} · {} 新班限 {} 小时 · 最多 {} 人 · 每人补足生活差额上限 {} 分",self.site,match self.scope.as_ref().map(|s|s.occupation.as_str()){Some("farmer")=>"农工",Some(_)=>"普工",None=>"原班"},self.hours,self.seats,self.limit)
     }
-    fn total(&self)->Option<i64>{self.limit.checked_mul(i64::try_from(self.seats).ok()?)}
+    pub(super) fn mediation_receipts(&self)->Option<&[String;2]>{self.mediation.as_ref().map(Mediation::receipts)}
+    fn payable(&self)->i64{self.mediation.as_ref().map_or(self.limit,|a|a.ceiling(self.limit))}
+    fn total(&self)->Option<i64>{self.payable().checked_mul(i64::try_from(self.seats).ok()?)}
 }
 
 #[derive(Serialize,Deserialize)]
@@ -106,7 +113,7 @@ impl InitialWorld {
         let charter=row.charter();
         let occupation=self.shift_occupation(person)?;
         if row.status()!=Status::Active{return None;}
-        let mut b=Bargain{operator,site,agent:agent.into(),officer,scope:Some(Trade{charter,occupation}),shop,hours,limit:0,seats:0};
+        let mut b=Bargain{operator,site,agent:agent.into(),officer,scope:Some(Trade{charter,occupation}),shop,mediation:None,hours,limit:0,seats:0};
         let group=self.wage_group(id,&b);
         b.seats=group.len(); if b.seats>512{return None;}
         b.limit=(*group.values().max()?).min(self.workshop_license_budget(&b.operator)?/b.seats as i64);
@@ -115,7 +122,8 @@ impl InitialWorld {
     }
 
     pub(super) fn fresh_wage_draft(&self,id:&OrgId,slot:usize,b:&Bargain)->bool{
-        b.shop.as_ref().is_none_or(|s|s.has_voice(slot,&self.player)
+        b.mediation.as_ref().is_none_or(|a|a.pending() && self.arbitration_agenda(id).as_ref()==Some(&Measure::Bargain(b.clone())))
+            && b.shop.as_ref().is_none_or(|s|s.has_voice(slot,&self.player)
             && self.works_agenda(id).as_ref()==Some(&Measure::Bargain(b.clone())))
     }
 
@@ -134,7 +142,10 @@ impl InitialWorld {
             .or_else(||self.organization(&b.operator)?.principal()).unwrap_or(&b.operator);
         let row=self.meeting_body(&key)?;
         let group=self.wage_group(id,b);
-        if b.shop.as_ref().is_some_and(|s|!s.authorized(self,id) || !s.included(&group))
+        if b.mediation.as_ref().is_some_and(|a|!a.available(self,id,b)
+                || !self.technology_known_by(id.as_str(),ARBITRATION,self.clock.current_day())
+                || self.org_registry.councils.offers.values().any(|o|o.funded.as_ref().is_some_and(|(_,_,people)|group.keys().any(|p|people.contains(p)))))
+            || b.shop.as_ref().is_some_and(|s|!s.authorized(self,id) || !s.included(&group))
             || row.status()!=Status::Active || b.scope.as_ref().is_some_and(|s|row.charter()!=s.charter) || !self.enterprise_consent(&b.operator,officer)
             || !self.technology_known_by(id.as_str(),TOPIC,self.clock.current_day())
             || self.bargaining_agent(id)!=Some(b.agent.as_str()) || officer!=b.officer || officer==b.agent
@@ -196,6 +207,11 @@ impl InitialWorld {
             self.chamber_mut(id).motions.iter_mut().find(|m|m.number==n).unwrap().note="待复核在岗名册、签署人及企业可付余款".into();
             return Ok(());
         }
+        if let Some(a)=b.mediation.as_ref().filter(|a|a.pending()){
+            if a.automatic(self){self.sign_arbitration(id,n,false)?;}
+            else{self.chamber_mut(id).motions.iter_mut().find(|m|m.number==n).unwrap().note="待受托协调人提出一班调解额，双方尚未签收".into();}
+            return Ok(());
+        }
         if !offered {
             if b.agent==self.player || self.player_directs(id.as_str()){
                 self.chamber_mut(id).motions.iter_mut().find(|m|m.number==n).unwrap().note="会员已授权，待工会代表提交".into();
@@ -211,11 +227,11 @@ impl InitialWorld {
     }
 
     pub fn wage_signatures(&self,id:&OrgId)->Vec<(u64,String)>{
-        let mut result=Vec::new();
+        let mut result:Vec<_>=self.arbitration_inbox(id).into_iter().map(|(_,n,text)|(n,text)).collect();
         let offers=&self.org_registry.councils.offers;
         let mut add=|host:&OrgId,m:&Motion,firm:bool|{
             let Measure::Bargain(b)=&m.measure else{return};
-            if m.stage!=Stage::Executing || self.clock.current_day()>=m.deadline
+            if b.mediation.as_ref().is_some_and(Mediation::pending) || m.stage!=Stage::Executing || self.clock.current_day()>=m.deadline
                 || if firm { b.operator!=id.as_str() || b.officer!=self.player }
                    else {b.agent!=self.player || offers.contains_key(&m.number)} {return;}
             if self.check_wage_offer(host,b).is_ok(){
@@ -231,6 +247,9 @@ impl InitialWorld {
     pub fn sign_wage_terms(&mut self,id:&OrgId,n:u64)->io::Result<()>{
         self.ensure_no_incomplete_day()?;
         if !self.wage_signatures(id).iter().any(|q|q.0==n){return Err(invalid("授权或班款已变化"));}
+        if let Some((union,_,_))=self.arbitration_inbox(id).into_iter().find(|(_,key,_)|*key==n){
+            return self.sign_arbitration(&union,n,true);
+        }
         if let Some(o)=self.org_registry.councils.offers.get(&n){
             let host=o.union.clone();
             let Measure::Bargain(b)=self.motion(&host,n)?.measure.clone() else{return Err(invalid("缺原授权"));};
@@ -269,7 +288,7 @@ impl InitialWorld {
                 let watch=self.work.factory_staff.get(&who)?;
                 if !people.contains(&who) || watch.end!=now || watch.start<(*at/MINUTES_PER_DAY+1)*MINUTES_PER_DAY{return None;}
                 let wallet=self.ledger.default_account(&who)?;
-                let amount=gap.min(b.limit);
+                let amount=gap.min(b.payable());
                 if wallet.cash>crate::formal_ledger::MAX_AMOUNT-amount{return None;}
                 Some((format!("{batch}:{who}"),wallet.account_id.to_owned(),amount))
             }).collect();
@@ -306,7 +325,8 @@ impl InitialWorld {
 
     pub(super) fn valid_wage_terms(&self,id:&OrgId,m:&Motion)->bool{
         let Measure::Bargain(b)=&m.measure else{return true};
-        b.shop.as_ref().is_none_or(|s|s.valid(b,m) && self.held_before_retirement(id.as_str(),WORKS,m.opened))
+        b.mediation.as_ref().is_none_or(|a|a.valid(self,id,b,m))
+            && b.shop.as_ref().is_none_or(|s|s.valid(b,m) && self.held_before_retirement(id.as_str(),WORKS,m.opened))
             && m.basis==Power::Members && b.agent.starts_with("person:") && b.agent!=b.officer
             && b.scope.as_ref().is_none_or(|s|matches!(s.occupation.as_str(),"farmer"|"laborer")) && !b.site.is_empty() && OrgId::new(&b.operator).is_ok() && id.as_str()!=b.operator
             && (1..=24).contains(&b.hours) && (1..=512).contains(&b.seats) && b.limit>0 && b.total().is_some()
@@ -316,10 +336,10 @@ impl InitialWorld {
     }
 
     pub(super) fn wage_adoption(&self,id:&OrgId,out:&mut crate::formal_bootstrap::tech::Adoption<'_>){
-        if !out.has(TOPIC) && !out.has(WORKS){return;}
+        if !out.has(TOPIC) && !out.has(WORKS) && !out.has(ARBITRATION){return;}
         for m in self.organization_motions(id){
             let Measure::Bargain(b)=&m.measure else{continue};
-            let topic=if b.shop.is_some(){WORKS}else{TOPIC};
+            let topic=if b.shop.is_some(){WORKS}else if b.mediation.is_some(){ARBITRATION}else{TOPIC};
             if !out.has(topic){continue;}
             if m.stage==Stage::Completed && self.ledger.has_payment_batch(&payroll(m.number)){
                 out.used(topic,m.closed.unwrap_or(m.decide),b.site.clone(),1,"次新班实付");

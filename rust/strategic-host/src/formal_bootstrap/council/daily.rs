@@ -361,6 +361,7 @@ impl InitialWorld {
         }
         if matches!(row.kind(),Kind::Party|Kind::Guild) && !self.player_directs(raw) {
             if let Some(draft)=self.relief_agenda(id).and_then(|m|schedule(lead,m)){return Some(draft);}
+            if let Some(draft)=self.arbitration_agenda(id).and_then(|m|schedule(lead,m)){return Some(draft);}
             if let Some(draft)=self.wage_agenda(id).and_then(|m|schedule(lead,m)){return Some(draft);}
             if let Some(draft)=self.conference_start(id).and_then(|m|schedule(lead,m)) {return Some(draft);}
         }

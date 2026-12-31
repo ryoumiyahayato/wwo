@@ -270,6 +270,7 @@ impl InitialWorld {
         choices.extend(self.recall_agenda(id));
         choices.extend(self.relief_agenda(id));
         choices.extend(self.works_agenda(id));
+        choices.extend(self.arbitration_agenda(id));
         choices.extend(self.wage_agenda(id));
         choices.extend(self.conference_agenda(id));
         if row.kind().is_government() { choices.extend(self.levy_agenda(id)); }

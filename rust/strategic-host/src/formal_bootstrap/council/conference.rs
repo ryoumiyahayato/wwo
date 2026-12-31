@@ -38,7 +38,7 @@ pub(super) struct Signature {
 }
 
 impl InitialWorld {
-    fn local_delegate(&self,id:&OrgId)->Option<&str> {
+    pub(super) fn local_delegate(&self,id:&OrgId)->Option<&str> {
         let raw=id.as_str();
         let row=self.meeting_body(id).ok()?;
         if !matches!(row.kind(),Kind::Party|Kind::Guild) || row.parent().is_some()

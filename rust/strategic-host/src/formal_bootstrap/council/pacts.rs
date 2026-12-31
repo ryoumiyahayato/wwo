@@ -102,6 +102,9 @@ impl InitialWorld {
             for m in &body.motions {
                 if matches!(m.measure,Measure::StrikeAid{..}) && m.stage==Stage::Completed {live.ids.insert(strike_aid::receipt(m.number));}
                 if matches!(m.measure,Measure::Bargain(_)) && m.stage==Stage::Completed {live.ids.insert(bargain::payroll(m.number));}
+                if let Measure::Bargain(b)=&m.measure {
+                    if let Some(t)=b.mediation_receipts(){live.ids.extend(t.iter().cloned());}
+                }
                 if let Measure::Conference(c)=&m.measure {
                     if let Some(tickets)=&c.tickets {live.ids.extend(tickets.iter().cloned());}
                 }

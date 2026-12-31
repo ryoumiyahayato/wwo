@@ -507,7 +507,7 @@ fn commit(w: &mut InitialWorld, id: &OrgId, decision: Decision) -> io::Result<(T
         }
         Decision::WageTerms(n) => {
             w.sign_wage_terms(id,n)?;
-            (Tab::Motions,format!("第 {n} 号谈判已签署。补薪须等新班结算。"))
+            (Tab::Motions,format!("第 {n} 号已签署当前阶段。调解建议须双方签收，补薪须等新班结算。"))
         }
         Decision::Conference(n) => {
             w.sign_conference(id,n)?;
