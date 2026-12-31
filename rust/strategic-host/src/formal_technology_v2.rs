@@ -21,6 +21,8 @@ mod exchange;
 mod practice;
 #[path = "formal_technology_exchange/member_audits.rs"]
 mod member_audits;
+#[path = "formal_technology_exchange/municipal.rs"]
+mod municipal;
 #[path = "formal_technology_exchange/contacts.rs"]
 mod contacts;
 #[path = "formal_technology_exchange/standards.rs"]
@@ -61,6 +63,8 @@ pub(super) struct HostTechnology {
     practice: practice::Practice,
     #[serde(default, skip_serializing_if = "member_audits::Records::empty")]
     records: member_audits::Records,
+    #[serde(default, skip_serializing_if = "municipal::Reviews::empty")]
+    municipal: municipal::Reviews,
     // Exact already-paid conversion contracts, not additional organization
     // knowledge. Only admitted when importing a genuine pre-witness slot.
     #[serde(default,skip_serializing_if="Option::is_none")]
@@ -116,7 +120,7 @@ impl HostTechnology {
         for (i, stable) in countries(sources) {
             state.bind_country(i, stable).map_err(core_error)?;
         }
-        Ok(Self { last_closed_day: None, last_workshop_shift_day: None, state, standards: Default::default(), workshops: BTreeMap::new(), practice: Default::default(), records: Default::default(), license_offers: BTreeSet::new(), rail_evidence: BTreeMap::new(),
+        Ok(Self { last_closed_day: None, last_workshop_shift_day: None, state, standards: Default::default(), workshops: BTreeMap::new(), practice: Default::default(), records: Default::default(), municipal: Default::default(), license_offers: BTreeSet::new(), rail_evidence: BTreeMap::new(),
             furnace_remainder_kg: BTreeMap::new(), legacy_pm_cutoff:None,legacy_paid_pm:BTreeMap::new() })
     }
 
@@ -242,6 +246,7 @@ impl InitialWorld {
     pub(super) fn dated_holder_learning(&self, org:&str, tech:&str, day:i64) -> bool {
         if day<0 {return false;}
         if self.technology_v2.records.mastered(org,tech,day)
+            || self.technology_v2.municipal.mastered(org,tech,day)
             || self.technology_v2.practice.mastered(org,tech,day) || self.exchange_verified_on(org,tech,day) {return true;}
         let Some(holder)=self.organization(org) else {return false;};
         let polity=self.sources.place_polity(&holder.place).map_or(holder.unit.as_str(), |p|p.id.as_str());

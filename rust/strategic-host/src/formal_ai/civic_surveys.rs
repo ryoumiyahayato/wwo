@@ -2,7 +2,7 @@
 //! The survey is a scheduling input. It creates no money, slots or housing.
 use super::*;
 
-type Sample = (String, u64, Vec<(AdminId,u64)>);
+pub(in crate::formal_bootstrap) type Sample = (String, u64, Vec<(AdminId,u64)>);
 
 fn transfer(a: u128, b: u128, low: u64, high: u64) -> u128 {
     // At most one fifth of the smaller offer changes priority. Keep the
@@ -11,7 +11,7 @@ fn transfer(a: u128, b: u128, low: u64, high: u64) -> u128 {
 }
 
 impl InitialWorld {
-    fn survey_sample<'a>(&'a self, center: &str, day: i64) -> Option<(&'a str, u8, Sample)> {
+    pub(in crate::formal_bootstrap) fn survey_sample<'a>(&'a self, center: &str, day: i64) -> Option<(&'a str, u8, Sample)> {
         let node = self.administrative_market_book()?.nodes.get(center)?;
         let pop = &node.population;
         let local = self.macro_economy.local.get(center)?;

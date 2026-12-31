@@ -577,6 +577,8 @@ impl Display<'_> {
                 } else if count == 1 { "已发现" } else { "学习中" };
                 let proof = if matches!(id, "professional_civil_service" | "budget_audit") {
                     format!("会务核账 {count} 期")
+                } else if matches!(id, "census_tabulation" | "cost_of_living_surveys" | "housing_surveys") {
+                    format!("市政实付调查 {count} 期")
                 } else { format!("本厂验收 {count} 班") };
                 list.text(format!("{label} · {name} · {proof} · 最近第 {last} 日"));
                 if let Some(order) = named.remove(id) {

@@ -181,6 +181,7 @@ impl InitialWorld {
             let mut free_weight = loads.iter().map(|load| load.3).sum::<u128>();
             let mut remaining = housing_cap;
             let mut paid = [0i64;2];
+            let mut paid_centers = Vec::new();
             for (center,demand,health,weight) in loads {
                 let share = (remaining as u128 * weight / free_weight.max(1)) as i64;
                 free_weight -= weight;
@@ -197,6 +198,7 @@ impl InitialWorld {
                     &mut self.ledger, &center, &owner, now, [share - instruction, services_share], demand, service_here, health,
                 )?;
                 // Unspent service appropriation cannot be reused by another housing market.
+                if housing_paid > 0 { paid_centers.push(center.clone()); }
                 remaining -= housing_paid;
                 paid[0] += housing_paid;
                 paid[1] += services_paid;
@@ -226,6 +228,7 @@ impl InitialWorld {
                 }
             }
             self.record_civic_receipts(&owner, &civic, paid);
+            self.observe_municipal_review(&owner, &area.unit, &paid_centers);
         }
         Ok(())
     }

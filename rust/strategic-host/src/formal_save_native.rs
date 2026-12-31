@@ -814,6 +814,7 @@ impl WorldBootstrap {
             world.refresh_administrative_markets();
         }
         world.validate_field_projects()?;
+        world.validate_municipal_practice()?;
         world.validate_kits()?;
         world.restore_finance_mode(saved.finance, compact_diplomacy)?;
         // The reservation union is checked below, after migrating legacy funds
