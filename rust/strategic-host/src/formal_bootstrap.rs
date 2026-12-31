@@ -351,6 +351,7 @@ pub(crate) enum EconomicOpening {
     ParisClichyEquipment1900V1,
     EquipmentWorks1900V2,
     ParisClichyEquipment1900V2,
+    ParisClichyEquipmentNobel1900V3,
 }
 
 impl EconomicOpening {
@@ -362,15 +363,18 @@ impl EconomicOpening {
             (true, true) => Self::ParisClichyEquipment1900V2,
         }
     }
+    #[cfg(test)]
     fn matches_industrial_options(self, paris: bool, equipment: bool) -> bool {
-        self == Self::from_industrial_options(paris, equipment) || (self == Self::Legacy && !paris && !equipment)
+        self.matches_revision(Self::from_industrial_options(paris, equipment))
+    }
+    fn matches_revision(self, selected: Self) -> bool {
+        self == selected || (self == Self::Legacy && selected == Self::BatchX)
     }
     pub(crate) fn is_legacy(&self) -> bool { *self == Self::Legacy }
 }
 
 pub struct WorldBootstrap {
-    paris_clichy_opening: bool,
-    equipment_opening: bool,
+    industrial_revision: EconomicOpening,
     district_resources: Arc<crate::formal_macro::resources::ResourceOpening>,
     legacy_district_resources: Arc<crate::formal_macro::resources::ResourceOpening>,
     ai_calendar: Arc<ai::Calendar>,

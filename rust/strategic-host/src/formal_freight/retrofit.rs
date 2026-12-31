@@ -274,12 +274,14 @@ impl InitialWorld {
     fn local_machine_orders(&self) -> bool {
         use crate::formal_bootstrap::EconomicOpening;
         matches!(self.economic_opening,
-            EconomicOpening::EquipmentWorks1900V2 | EconomicOpening::ParisClichyEquipment1900V2)
+            EconomicOpening::EquipmentWorks1900V2 | EconomicOpening::ParisClichyEquipment1900V2
+                | EconomicOpening::ParisClichyEquipmentNobel1900V3)
     }
 
     fn local_machine_supply(
         &self, center: &str, polity: &str, qty: i64, limit: i64, pending: i64,
     ) -> Option<Supply> {
+        if !self.local_machine_orders() || !center.starts_with("market:center:") { return None; }
         let node = self.macro_economy.local.get(center).filter(|n| n.unit == polity)?;
         let stock = node.goods.get("machinery")?;
         let mut quote = self.macro_economy.construction_input_quotes(
@@ -306,7 +308,12 @@ impl InitialWorld {
     // lot. Only this form of delivery has no carrier or transport reservation.
     pub(super) fn local_kit_delivery(&self, lot: &FreightLot) -> bool {
         let Some(e) = &lot.equipment else { return false };
-        self.local_machine_orders() && e.is_conversion() && lot.good == "machinery"
+        // Preserve already signed V2 aggregate receipts. New quotes and checkout
+        // require a located center, and V3 never accepts an aggregate handover.
+        let located = e.source_stock.starts_with("market:center:");
+        let old_receipt = self.economic_opening != crate::formal_bootstrap::EconomicOpening::ParisClichyEquipmentNobel1900V3
+            && e.source_stock.starts_with("market:legacy_aggregate:");
+        self.local_machine_orders() && (located || old_receipt) && e.is_conversion() && lot.good == "machinery"
             && e.source_stock == e.destination_stock && lot.dispatches.is_empty()
             && matches!(&lot.state, FreightState::Delivered { destination } if destination == &lot.origin)
             && lot.freight_centimes == 0 && lot.carrier_account_id.is_none()
@@ -350,7 +357,7 @@ impl InitialWorld {
         let Some(to) = terminal(self, center) else {
             return Ok(None);
         };
-        let local_terminal = (self.local_machine_orders()
+        let local_terminal = (self.local_machine_orders() && center.starts_with("market:center:")
             && self.credit_center(plant).is_ok_and(|id| id == center))
             .then(|| self.transport.freight_terminal(&to))
             .flatten().filter(|p| self.market_unit_at(p) == Some(plant.polity.as_str()))
@@ -750,7 +757,8 @@ impl InitialWorld {
             let Some(from)=terminal(self,&e.source_stock) else {return Ok(())};
             let Some(to)=terminal(self,&e.destination_stock) else {return Ok(())};
             let Some(plan) = plan else {
-                if !self.local_kit_delivery(lot) || self.transport.freight_terminal(&to) != Some(lot.origin.as_str())
+                if !e.source_stock.starts_with("market:center:") || !self.local_kit_delivery(lot)
+                    || self.transport.freight_terminal(&to) != Some(lot.origin.as_str())
                     || parse_key(&e.hold).is_none_or(|(minute, ..)| minute != now)
                     || self.macro_economy.credit_spot_quote(&self.macro_economy.local[&e.source_stock].unit,
                         &e.source_stock, &lot.good, lot.quantity_milli).ok()
@@ -1245,12 +1253,17 @@ fn batch3_v2_local_machinery_short_kit_keeps_stock_and_cash() -> io::Result<()> 
     let budget = before.2 - w.ledger.dividend_guard(&plant.account(), firm)
         - i64::from(target.retrofit_centimes);
     assert!(w.local_machine_orders());
-    let mut local = [w.local_machine_supply(&center, &plant.polity, need, budget, 0).unwrap()];
-    let available = wave_limit(need, before.0, 0);
+    assert!(center.starts_with("market:legacy_aggregate:"));
+    assert!(w.local_machine_supply(&center, &plant.polity, need, budget, 0).is_none());
+    let mut local = [w.macro_economy.local.keys()
+        .find_map(|id| w.local_machine_supply(id, &plant.polity, need, budget, 0))
+        .expect("located Russian machinery shelf")];
+    let source = local[0].source.clone();
+    let available = wave_limit(need, w.macro_economy.local[&source].goods["machinery"].inventory, 0);
     assert!(available > 0 && available < need);
     assert_eq!(local[0].costs.len(), available as usize + 1);
     assert!(local[0].plans.is_empty());
-    let (_, price) = w.macro_economy.credit_spot_quote(&plant.polity, &center, "machinery", available)?;
+    let (_, price) = w.macro_economy.credit_spot_quote(&plant.polity, &source, "machinery", available)?;
     assert_eq!(local[0].costs[available as usize], price);
     assert_eq!(cheapest(&mut local, available, price), Some(vec![(0, available)]));
     assert!(cheapest(&mut local, available, price - 1).is_none());

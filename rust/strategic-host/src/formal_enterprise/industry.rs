@@ -146,8 +146,11 @@ impl Line {
 impl IndustrialPlant {
     /// A source for a single installed line is not an organization research credential.
     pub(crate) fn is_historical_operation_only(&self) -> bool {
-        self.key == "paris_clichy_1890" && self.recipe == "thermal_power"
-            && self.polity == "country_fra" && self.district == "administrative_region:france_arrondissement_751"
+        (self.key == "paris_clichy_1890" && self.recipe == "thermal_power"
+            && self.polity == "country_fra" && self.district == "administrative_region:france_arrondissement_751")
+            || (self.key == "ludvig_nobel" && self.recipe == "machine_works"
+                && self.polity == "russian_empire" && self.district == "modern_admin1_fallback:RUS-2337:russian_empire"
+                && self.labor_pool == "administrative_region:ristat_province_2")
     }
 
     pub(crate) fn opening_working_target(&self, economy: &MacroEconomy, center: &str) -> io::Result<i64> {
@@ -178,8 +181,8 @@ impl IndustrialPlant {
     }
 
     pub(crate) fn batch_scale(&self) -> u32 {
-        // One documented 80 kW unit, modeled for one 8h shift at no more
-        // than its nameplate. This is a ceiling, not output or a demand forecast.
+        // Historical overlays use hundredth batches. The site record caps the
+        // count per shift. Actual output still requires funded inputs and labor.
         if self.is_historical_operation_only() { 100 }
         else if self.source.contains("1/100 catalogue batch") { 100 } else { 1 }
     }
@@ -518,6 +521,7 @@ impl EnterpriseOpening {
         map: &AdministrativeOpening,
         markets: &crate::formal_macro::MarketInputs,
         paris_clichy_opening: bool,
+        nobel: bool,
         valid_pool: impl Fn(&str, &str) -> bool,
     ) -> io::Result<()> {
         #[derive(Deserialize)]
@@ -540,6 +544,21 @@ impl EnterpriseOpening {
                 sample.sites[0].recipe != "thermal_power" || !sample.sites[0].opening_stock_milli.is_empty() ||
                 sample.sites[0].crew_from_unclassified != 0 {
                 return Err(invalid("invalid Paris Clichy bounded sample"));
+            }
+            opening.sites.extend(sample.sites);
+        }
+        if nobel {
+            let sample: Opening = serde_json::from_slice(include_bytes!(
+                "../../../../data/world_map/historical/industrial_ludvig_nobel_v3.json"
+            ))?;
+            let anchor = opening.sites.iter().find(|row| row.key == "putilov")
+                .ok_or_else(|| invalid("missing St Petersburg district anchor"))?;
+            let [row] = sample.sites.as_slice() else { return Err(invalid("expected one Nobel works")); };
+            if sample.date != START_DATE || row.key != "ludvig_nobel" || row.recipe != "machine_works"
+                || row.polity != anchor.polity || row.district != anchor.district || row.labor_pool != anchor.labor_pool
+                || row.daily_capacity != 1 || row.crew_from_unclassified != 0 || !row.opening_stock_milli.is_empty()
+            {
+                return Err(invalid("invalid St Petersburg engineering works"));
             }
             opening.sites.extend(sample.sites);
         }
@@ -602,6 +621,9 @@ impl EnterpriseOpening {
                 outputs,
                 opening_stock_milli: row.opening_stock_milli,
             };
+            if plant.key == "ludvig_nobel" && (!nobel || !plant.is_historical_operation_only()) {
+                return Err(invalid("Nobel works must retain its installation-only status"));
+            }
             if self.has_firm(&plant.firm()) {
                 return Err(invalid("duplicate industrial firm"));
             }

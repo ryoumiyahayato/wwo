@@ -2326,11 +2326,18 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
     const GOOD: &str = "machinery";
     let data = crate::formal_population::default_data_directory()?;
     let water = data.join("worldcrs84quad-15s-v2-hydrology/water-geometry.qwg");
-    let bootstrap = WorldBootstrap::load_joint_industry_candidate(&data, &water)?;
+    use crate::formal_bootstrap::EconomicOpening;
+    let (bootstrap, revision, label) = match std::env::var("WWO_B3_INDUSTRY_VERSION").as_deref() {
+        Err(std::env::VarError::NotPresent) | Ok("v2") => (WorldBootstrap::load_joint_industry_candidate(&data, &water)?,
+            EconomicOpening::ParisClichyEquipment1900V2, "V2"),
+        Ok("v3") => (WorldBootstrap::load_joint_industry_v3_candidate(&data, &water)?,
+            EconomicOpening::ParisClichyEquipmentNobel1900V3, "V3"),
+        _ => return Err(invalid("expected WWO_B3_INDUSTRY_VERSION=v2 or v3")),
+    };
     let isolated = std::env::var_os("WWO_ISOLATED_LOCAL_ROOT").filter(|root| !root.is_empty());
     let resume = std::env::var_os("WWO_B3_SUPPLY_RESUME");
     let mut w = if let Some(path) = &resume {
-        let bad = || invalid("expected an isolated joint V2 supply checkpoint");
+        let bad = || invalid(format!("expected an isolated joint {label} supply checkpoint"));
         let root = std::fs::canonicalize(isolated.as_ref().ok_or_else(bad)?)?;
         let slot = std::fs::canonicalize(path)?;
         let dir = slot.parent().filter(|d| d.parent() == Some(root.as_path())).ok_or_else(bad)?;
@@ -2338,15 +2345,16 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
             .and_then(|s| s.strip_prefix("wwo-b3-joint-"))
             .and_then(|s| s.split_once('-')).ok_or_else(bad)?;
         if pid.parse::<u32>().is_err() || stamp.parse::<u128>().is_err() { return Err(bad()); }
+        // Previous versions allowed D1–D7 filenames. Loading one does not run another natural day.
         let day = (1_i64..=7).find(|n| slot.file_name().and_then(|s| s.to_str())
             == Some(format!("joint-d{n}.wwob").as_str())).ok_or_else(bad)?;
         let summary = crate::formal_save::native_slot_summary(&slot)?;
         if summary.opening != "country_fra"
-            || summary.economic_opening != crate::formal_bootstrap::EconomicOpening::ParisClichyEquipment1900V2
+            || summary.economic_opening != revision
             || summary.clock.total_minutes != day * MINUTES_PER_DAY || summary.clock.subminute_millis != 0 {
             return Err(bad());
         }
-        eprintln!("B3 resuming natural D{day} from {}", slot.display());
+        eprintln!("B3 joint {label} reading D{day} checkpoint from {}", slot.display());
         read_native_slot(&slot, &bootstrap)?
     } else {
         bootstrap.create("country_fra")?
@@ -2354,6 +2362,13 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
     let base = w.enterprises.lines[FIRM].plant.clone();
     let org = base.organization();
     let center = w.credit_center(&base)?;
+    let mut observed = vec![FIRM, "firm:standard_oil_nj", "firm:paris_clichy_1890"];
+    if revision == EconomicOpening::ParisClichyEquipmentNobel1900V3 {
+        let plant = &w.enterprises.lines["firm:ludvig_nobel"].plant;
+        let supplier = w.credit_center(plant)?;
+        eprintln!("B3 joint {label} Nobel center={supplier} Branobel center={center}");
+        observed.push("firm:ludvig_nobel");
+    }
     let lines = base.daily_capacity as u32;
     let options = catalog().site_options(&base.recipe, lines, base.batch_scale());
     let target = options.method(TARGET)?;
@@ -2367,7 +2382,7 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
     assert_eq!(need, 5000);
     assert!(!known(&w, "refinery_cracking"));
     let days = std::env::var("WWO_B3_SUPPLY_DAYS").ok()
-        .and_then(|s| s.parse::<i64>().ok()).unwrap_or(3).clamp(1, 7);
+        .and_then(|s| s.parse::<i64>().ok()).unwrap_or(3).clamp(1, 3);
     let reconcile = |w: &InitialWorld| -> io::Result<()> {
         let cash = w.ledger.cash_difference_centimes();
         let credit = w.market_debug_snapshot(None)?.credit_reconciliation_difference;
@@ -2443,7 +2458,7 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
                 retained += g.inventory - spare;
                 exportable += (spare * 1000.).floor() as i64;
             }
-            eprintln!("B3 D{day} shelf={shelf} local={} retained_or_export_capped={retained} external_milli_before_route={exportable} budget={} quote={:?} delivered_milli={}",
+            eprintln!("B3 D{day} shelf={shelf} buyer_market={center} buyer_market_stock={} retained_or_export_capped={retained} external_milli_before_route={exportable} budget={} quote={:?} delivered_milli={}",
                 economy.local[&center].goods[GOOD].inventory, budget(&w), kit.as_ref().map(|k| k.total),
                 w.delivered_machinery(FIRM));
             for good in [GOOD, "kerosene", "electricity_service"] {
@@ -2483,11 +2498,16 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
                 }
             }
             eprintln!("B3 D{day} kerosene before_route center_surplus={centers} aggregate_surplus_after_cap={aggregates}");
-            for firm in [FIRM, "firm:standard_oil_nj", "firm:paris_clichy_1890"] {
+            for &firm in &observed {
                 let line = &w.enterprises.lines[firm];
                 let market = w.credit_center(&line.plant)?;
-                let row = &economy.local[&market].goods[if firm == "firm:paris_clichy_1890" { "electricity_service" } else { "kerosene" }];
-                if firm != "firm:paris_clichy_1890" {
+                let product = match firm {
+                    "firm:paris_clichy_1890" => "electricity_service",
+                    "firm:ludvig_nobel" => GOOD,
+                    _ => "kerosene",
+                };
+                let row = &economy.local[&market].goods[product];
+                if product == "kerosene" {
                     let node = &economy.local[&market];
                     let [bought, pending] = node.funded_household_orders("kerosene");
                     let bids = node.export_bids.get("kerosene").copied().unwrap_or_default();
@@ -2518,7 +2538,7 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
         let slot = directory.join(format!("joint-d{day}.wwob"));
         write_native_slot(&slot, &w)?;
         drop(w);
-        if isolated.is_some() { eprintln!("B3 joint V2 native slot={}", slot.display()); }
+        if isolated.is_some() { eprintln!("B3 joint {label} native slot={}", slot.display()); }
         let restored = read_native_slot(&slot, &bootstrap);
         if isolated.is_none() {
             std::fs::remove_file(&slot)?;
@@ -2532,7 +2552,7 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
     }
     let day = w.clock.current_day();
     ownership(&w, "restored", &mut BTreeSet::new())?;
-    eprintln!("B3 D{day} joint V2 restored. Beginning controlled research and freight dates.");
+    eprintln!("B3 D{day} joint {label} restored. Beginning controlled research and freight dates.");
     w.clock.advance_minutes((13 * 365 + 3 - day) * MINUTES_PER_DAY)?;
     assert_eq!(w.clock.current_date().year, 1913);
     for id in ["petroleum_distillation", "refinery_cracking"] {
@@ -2600,6 +2620,7 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
         paid_total += lot.purchase_centimes + lot.freight_centimes + duty;
         if lot.good == GOOD { *withdrawn.entry(source.to_owned()).or_insert(0_i64) += qty; }
         if source == dest {
+            assert!(source.starts_with("market:center:"));
             assert_eq!(lot.good, GOOD);
             local_milli += qty;
         } else {
