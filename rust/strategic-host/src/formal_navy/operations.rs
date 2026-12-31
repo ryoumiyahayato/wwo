@@ -46,7 +46,7 @@ impl InitialWorld {
         self.fleet_voyage_from(id, &f.station, destination)
     }
 
-    fn fleet_voyage_from(&self, id: &str, station: &NavalStation, destination: NavalStation)
+    pub(super) fn fleet_voyage_from(&self, id: &str, station: &NavalStation, destination: NavalStation)
         -> io::Result<FleetVoyage>
     {
         let c = catalogue()?;
@@ -128,7 +128,7 @@ impl InitialWorld {
             arrival_day: self.clock.current_day() + minutes.div_ceil(1440).max(1) as i64,
         })
     }
-    fn voyage_coal(fleet: &NavalFleet, voyage: &FleetVoyage) -> io::Result<u64> {
+    pub(super) fn voyage_coal(fleet: &NavalFleet, voyage: &FleetVoyage) -> io::Result<u64> {
         let days = voyage
             .arrival_day
             .checked_sub(voyage.departure_day)
@@ -167,11 +167,15 @@ impl InitialWorld {
         zone: &str,
     ) -> io::Result<()> {
         self.begin_naval_deployment(owner, id, route_id, zone)?;
+        self.navy.convoys.remove(id);
         self.navy.ai_patrols.remove(id);
         self.refresh_naval_access()
     }
 
     fn begin_naval_deployment(&mut self, owner: &str, id: &str, route_id: &str, zone: &str) -> io::Result<()> {
+        if self.navy.convoys.contains_key(id) && matches!(self.navy.fleets[id].station,NavalStation::Port(_)) {
+            return Err(invalid("护航集结中"));
+        }
         let f = self
             .navy
             .fleets
@@ -213,6 +217,9 @@ impl InitialWorld {
     }
 
     fn begin_naval_docking(&mut self, owner: &str, id: &str, port: &str) -> io::Result<bool> {
+        if self.navy.convoys.contains_key(id) && matches!(self.navy.fleets[id].station,NavalStation::Port(_)) {
+            return Err(invalid("护航集结中"));
+        }
         let f = self
             .navy
             .fleets
@@ -231,6 +238,7 @@ impl InitialWorld {
         }
         let voyage = self.fleet_voyage(id, NavalStation::Port(port.into()))?;
         self.commit_fleet_voyage(id, voyage)?;
+        self.navy.convoys.remove(id);
         self.navy.fleets.get_mut(id).unwrap().blockade_target = None;
         Ok(true)
     }
@@ -312,6 +320,7 @@ impl InitialWorld {
         Ok(true)
     }
     pub fn refuel_naval_fleet(&mut self, owner: &str, id: &str, coal_milli: u64) -> io::Result<()> {
+        if self.navy.convoys.contains_key(id) {return Err(invalid("舰队正在护航"));}
         let f = self
             .navy
             .fleets
@@ -411,6 +420,7 @@ impl InitialWorld {
         Ok(())
     }
     pub fn repair_naval_fleet(&mut self, owner: &str, id: &str) -> io::Result<()> {
+        if self.navy.convoys.contains_key(id) {return Err(invalid("舰队正在护航"));}
         let f = self
             .navy
             .fleets
@@ -474,6 +484,8 @@ impl InitialWorld {
         for id in ids {
             let f = &self.navy.fleets[id];
             let owner = f.government.clone();
+            if self.commissioned_destroyer(id) && (self.license_research_stopped(&owner)
+                || self.navy.convoys.contains_key(id) || !self.public_works_authorized(&owner,None)) {continue;}
             let slot = owner.bytes().fold(0u64, |hash, byte|
                 hash.wrapping_mul(131).wrapping_add(u64::from(byte))) % 7;
             let routine = day.rem_euclid(7) as u64 == slot;
@@ -645,11 +657,14 @@ impl InitialWorld {
                 }
             }
         }
+        self.retire_convoys();
+        self.dispatch_assembled_convoys(day);
         self.review_ai_naval_returns(day)?;
         // Simultaneous damage from snapshots avoids fleet-ID initiative advantages.
         let mut damage = BTreeMap::<String, u16>::new();
         for (i, a) in ids.iter().enumerate() {
             for b in &ids[i + 1..] {
+                if self.navy.convoys.contains_key(a) || self.navy.convoys.contains_key(b) {continue;}
                 let (fa, fb) = (&self.navy.fleets[a], &self.navy.fleets[b]);
                 let (NavalStation::Sea { zone: za, .. }, NavalStation::Sea { zone: zb, .. }) =
                     (&fa.station, &fb.station)
@@ -720,6 +735,7 @@ impl InitialWorld {
             // does not require hull damage, steel or a shipyard repair order.
             let f = &self.navy.fleets[id];
             if f.voyage.is_none()
+                && !self.navy.convoys.contains_key(id)
                 && f.readiness_bp < 10000
                 && f.fuel_milli >= f.daily_coal_milli()
             {
@@ -756,6 +772,7 @@ impl InitialWorld {
             }
         }
         self.review_destroyers(day,&ids)?;
+        self.review_convoys(&ids)?;
         self.review_ai_naval_departures(day, &ids)?;
         self.navy.last_day = Some(day);
         self.refresh_naval_access()?;

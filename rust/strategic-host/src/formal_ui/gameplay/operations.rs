@@ -114,6 +114,7 @@ enum Request {
     Army(army::Action),
     Blockade(String, Option<String>), Patrol(String, String, String), ReturnFleet(String),
     Destroyer(String,i64), BunkerDestroyer(String),
+    Convoy(String,u64,String),
     Landing { army: String, fleet: String, origin: String, destination: String },
     Loan(LoanOrder), Invest(String), Acquire(String, String),
 }
@@ -311,6 +312,7 @@ fn execute(request: Request, w: &mut InitialWorld) -> io::Result<String> {
         Request::ReturnFleet(id) => { w.return_player_naval_fleet(&id)?; Ok("舰队已接到返港命令".into()) }
         Request::Destroyer(id,price) => {w.order_player_destroyer(&id,price)?; Ok("船坞已收款，驱逐舰开工".into())}
         Request::BunkerDestroyer(id) => {w.bunker_player_destroyer(&id)?; Ok("已购买并装载舰用煤".into())}
+        Request::Convoy(id,ticket,edge) => {w.order_player_convoy(&id,ticket,&edge)?; Ok(format!("已集结护航，商船订舱号 {ticket}"))}
         Request::Landing { army, fleet, origin, destination } => {
             let id = format!("player_landing_{}_{}", w.clock().snapshot().total_minutes, w.amphibious_landings().len());
             w.order_player_amphibious_landing(&id, &army, &fleet, &origin, wwo_map_lab::formal_bootstrap::navy::LandingTarget::Port(destination))?;

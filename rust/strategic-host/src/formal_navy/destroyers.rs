@@ -58,7 +58,9 @@ impl InitialWorld {
         -> impl Iterator<Item=&'static str> {
         let yard = self.navy.fleets.values().any(|f| f.government == owner
             && self.domestic_yard(owner,&f.home_port_id) && self.naval_demand(owner,&f.home_port_id));
-        yard.then_some("destroyers").into_iter()
+        let escort = self.navy.fleets.values().any(|f|f.government==owner && self.commissioned_destroyer(&f.id)
+            && self.naval_demand(owner,&f.home_port_id));
+        yard.then_some("destroyers").into_iter().chain(escort.then_some("convoy_escort"))
     }
 
     fn destroyer_quote(&self, id: &str, automatic: bool) -> io::Result<Quote> {
@@ -66,7 +68,7 @@ impl InitialWorld {
         let owner = &f.government;
         let NavalStation::Port(port) = &f.station else {return Err(invalid("订造驱逐舰须驻港"))};
         if !self.public_works_authorized(owner, (!automatic).then_some(self.player.as_str()))
-            || f.voyage.is_some() || f.repairing || f.embarked_army.is_some()
+            || self.navy.convoys.contains_key(id) || f.voyage.is_some() || f.repairing || f.embarked_army.is_some()
             || !self.domestic_yard(owner,port) || !self.technology_known_by(owner,"destroyers",self.clock.current_day())
             || self.navy.shipyards.values().any(|o| o.port_id == *port && !o.completed)
         {return Err(invalid("须有本国空闲船坞、军政及国库授权和驱逐舰技术"));}
@@ -109,10 +111,13 @@ impl InitialWorld {
         let owner=f.government.clone();
         let NavalStation::Port(port)=f.station.clone() else {return Err(invalid("舰队已离港"))};
         let minute=self.clock.snapshot().total_minutes;
-        let key=format!("dd:{minute}:{}",self.navy.shipyards.len());
-        if self.navy.shipyards.contains_key(&key) || self.navy.fleets.contains_key(&format!("{PREFIX}{key}")) {
-            return Err(invalid("重复造舰编号"));
-        }
+        // Legacy shipyard IDs are caller-supplied. Never reserve a prefix in
+        // older saves or let one such ID abort a later automatic review.
+        let key=(self.navy.shipyards.len()..).map(|n|format!("dd:{minute}:{n}")).find(|key|
+            !self.navy.shipyards.contains_key(key) && !self.navy.fleets.contains_key(&format!("{PREFIX}{key}"))
+            && !self.ledger.has_payment_batch(key) && !self.ledger.retired_order(key)
+            && MATERIALS.iter().all(|(g,_)|self.ledger.payment(&format!("{key}:{g}")).is_none()))
+            .ok_or_else(||invalid("无可用造舰编号"))?;
         self.review_budget_bill(&owner,Bill::Navy(hull().tonnage()))?;
         let payer=self.ledger.treasury_account(&owner)?;
         let seller=Ledger::market_account_id(&q.market);
@@ -138,7 +143,7 @@ impl InitialWorld {
             let owner=f.government.clone();
             if self.player_directs(&owner) || !self.technology_known_by(&owner,"destroyers",day)
                 || self.license_research_stopped(&owner) || self.fiscal_standing(&owner).is_some_and(|s|s.under_pressure)
-                || !self.public_works_authorized(&owner,None) || f.voyage.is_some() || f.repairing
+                || self.navy.convoys.contains_key(id) || !self.public_works_authorized(&owner,None) || f.voyage.is_some() || f.repairing
                 || f.embarked_army.is_some() {continue;}
             let NavalStation::Port(port)=&f.station else {continue};
             if self.commissioned_destroyer(id) {
@@ -200,7 +205,8 @@ impl InitialWorld {
             let day=c.minute/MINUTES_PER_DAY;
             let delivered=self.navy.fleets.get(&format!("{PREFIX}{key}"));
             if !(0..=self.clock.snapshot().total_minutes).contains(&c.minute)
-                || !key.starts_with(&format!("dd:{}:",c.minute)) || o.ships!=hull()
+                || !key.strip_prefix(&format!("dd:{}:",c.minute)).is_some_and(|n|n.parse::<u64>().is_ok_and(|v|v.to_string()==n))
+                || !self.ledger.has_payment_batch(key) || o.ships!=hull()
                 || o.completes_day!=day+BUILD_DAYS || !self.technology_known_by(owner,"destroyers",day)
                 || o.completed!=delivered.is_some() || o.completed && o.completes_day>self.clock.current_day()
                 || delivered.is_some_and(|f| f.government!=*owner || f.home_port_id!=o.port_id || f.ships!=hull())

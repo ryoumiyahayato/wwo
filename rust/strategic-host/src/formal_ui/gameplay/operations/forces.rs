@@ -100,6 +100,9 @@ fn navy(list: &mut List, state: &State, w: &InitialWorld, en: bool) {
     let ships=&fleet.ships;
     if w.commissioned_destroyer(id) {
         list.text(if en {"Destroyer · 500 t"} else {"驱逐舰 · 500 吨"});
+        if let Some(ticket)=w.convoy_ticket(id) {
+            list.text(if en {format!("Escorting booking {ticket}")}else{format!("护航中 · 订舱号 {ticket}")});
+        }
     }
     for order in w.naval_shipyard_orders().values().filter(|o|o.fleet==id && !o.completed) {
         let due=order.completes_day;
@@ -109,7 +112,8 @@ fn navy(list: &mut List, state: &State, w: &InitialWorld, en: bool) {
         else { format!("战列舰 {} · 巡洋舰 {} · 护航舰 {} · 运输舰 {}", ships.battleships, ships.cruisers, ships.escorts, ships.transports) });
     progress(list, format!("{} {:.1}%", if en {"Integrity"} else {"完好度"}, fleet.integrity_bp as f32 / 100.), fleet.integrity_bp);
     progress(list, format!("{} {:.1}%", if en {"Readiness"} else {"战备度"}, fleet.readiness_bp as f32 / 100.), fleet.readiness_bp);
-    let ready = fleet.voyage.is_none() && !fleet.repairing && fleet.embarked_army.is_none();
+    let ready = fleet.voyage.is_none() && !fleet.repairing && fleet.embarked_army.is_none()
+        && !(w.convoy_ticket(id).is_some() && matches!(fleet.station,NavalStation::Port(_)));
     back(list, Control::Tab(Panel::Forces, 1));
     if ready {
         let mut choices = vec![
@@ -132,12 +136,22 @@ fn navy(list: &mut List, state: &State, w: &InitialWorld, en: bool) {
                     if en {"Buy local coal with treasury cash. Harbour drills burn one day's supply daily."}
                     else {"按本港现价由国库购买。驻港训练每日消耗一日用煤。"},Request::BunkerDestroyer(id.into()),true);
             }
+            for (ticket,edge,slots,day) in w.player_convoys(id) {
+                let route=names::entity("shipping_routes",&edge,en);
+                offer(list,state,if en {format!("Escort {ticket} · {route} · {slots} slots")}
+                    else {format!("护航 {ticket} · {route} · {slots} 货位")},
+                    if en {format!("One day to assemble. Rendezvous on day {day}. Blockade still forces return.")}
+                    else {format!("集结一日，第 {day} 日会合。只保护本航次，遇封锁仍须返航。")},
+                    Request::Convoy(id.into(),ticket,edge),true);
+            }
         }
     } else {
         list.disabled(if en {"Sailing and landing"} else {"出航与登陆"},
             if en {"Fleet under way, under repair or carrying troops"} else {"舰队正在航行、维修或搭载部队"});
     }
-    if let Some(target) = &fleet.blockade_target {
+    if w.convoy_ticket(id).is_some() {
+        list.note(if en {"Redeploying or returning ends escort duty."}else{"调离或返航将终止护航。"});
+    } else if let Some(target) = &fleet.blockade_target {
         offer(list, state, format!("解除对{}的封锁", org_name(w, target)), "", Request::Blockade(id.into(), None), false);
     } else { button(list, if en {"Blockade a sea zone or strait"} else {"设定海区／海峡封锁"}, Control::Picker(Picker::Blockade)); }
     let coal = fleet.fuel_milli as f64 / 1000.;

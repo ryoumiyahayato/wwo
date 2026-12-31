@@ -19,6 +19,8 @@ mod landing;
 mod operations;
 #[path = "formal_navy/destroyers.rs"]
 mod destroyers;
+#[path = "formal_navy/convoy.rs"]
+mod convoy;
 pub use landing::{AmphibiousLanding, LandingStatus, LandingTarget};
 #[cfg(test)]
 #[path = "formal_navy/tests.rs"]
@@ -160,6 +162,8 @@ pub(super) struct NavyBook {
     // Legacy escort orders still join the ordering fleet on delivery.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     destroyers: BTreeMap<String, destroyers::Commission>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    convoys: BTreeMap<String, convoy::Mission>,
 }
 impl NavyBook {
     pub(super) fn trim_encounters(&mut self) {
@@ -446,7 +450,8 @@ impl InitialWorld {
             .navy
             .fleets
             .values()
-            .filter(|f| matches!(&f.station,NavalStation::Sea {zone:z,..} if z==zone))
+            .filter(|f| !self.navy.convoys.contains_key(&f.id)
+                && matches!(&f.station,NavalStation::Sea {zone:z,..} if z==zone))
         {
             if self.naval_friend(owner, &f.government) {
                 friendly += f.effective_power();
@@ -467,7 +472,7 @@ impl InitialWorld {
         fleet: &str,
         target: Option<&str>,
     ) -> io::Result<()> {
-        if !self.diplomatic_actor(owner) || target.is_some_and(|t| !self.naval_war(owner, t)) {
+        if self.navy.convoys.contains_key(fleet) || !self.diplomatic_actor(owner) || target.is_some_and(|t| !self.naval_war(owner, t)) {
             return Err(invalid("naval blockade requires an active declared war"));
         }
         let f = self
@@ -561,7 +566,13 @@ impl InitialWorld {
         for (owner, edges) in protected {
             if let Some(eligible) = exposure.get_mut(&owner) { eligible.retain(|id| !edges.contains(id)); }
         }
-        self.transport.apply_naval_access(owners, restrictions, &exposure)
+        let cover=self.convoy_cover(&exposure);
+        self.transport.apply_naval_access(owners, restrictions, &exposure)?;
+        for (ticket,edge,start,end,minute) in cover {
+            self.transport.cover_new_interception(ticket,&edge,start,end,minute);
+        }
+        self.retire_convoys();
+        Ok(())
     }
 
     pub(super) fn refresh_naval_access(&mut self) -> io::Result<()> {
@@ -663,6 +674,9 @@ impl InitialWorld {
         }
         if let Err(error) = self.validate_destroyer_orders() {
             report.push(state_error("navy", "destroyers", &error.to_string()));
+        }
+        if let Err(error) = self.validate_convoys() {
+            report.push(state_error("navy", "convoys", &error.to_string()));
         }
         if let Err(error) = self.validate_landings() {
             report.push(state_error("navy", "landings", &error.to_string()));

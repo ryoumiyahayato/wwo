@@ -258,6 +258,26 @@ impl Operations {
         Ok(())
     }
 
+    // A naval order refers to the current signed leg only. A ship already
+    // turning back cannot acquire an escort, even within the same minute.
+    pub(crate) fn convoy_leg(&self,id:u64,edge:&str)->Option<(i64,i64,u32)> {
+        let r=self.state.reservations.get(&id)?;
+        let w=r.plan.windows.get(r.leg)?;
+        (r.claimable_merchant() && r.status==Status::Moving && r.intercepted_at.is_none()
+            && r.plan.route.legs.get(r.leg)?.segment_id==edge && w.starts<=self.now && self.now<w.ends)
+            .then_some((w.starts,w.ends,r.plan.load_units()))
+    }
+
+    pub(crate) fn cover_new_interception(&mut self,id:u64,edge:&str,start:i64,end:i64,minute:i64) {
+        let Some(r)=self.state.reservations.get_mut(&id) else {return};
+        if self.now==minute && r.status==Status::Returning && r.intercepted_at==Some(minute)
+            && r.merchant_casualty && r.claimable_merchant()
+            && r.plan.windows.get(r.leg).is_some_and(|w|w.starts==start && w.ends==end && start<minute && minute<end)
+            && r.plan.route.legs.get(r.leg).is_some_and(|leg|leg.segment_id==edge) {
+            r.merchant_casualty=false;
+        }
+    }
+
     // A damaged merchant booking settles only after regaining the terminal,
     // never merely because a future departure was denied. Do not impair
     // already signed capacity windows on the passage, including older profiles.
