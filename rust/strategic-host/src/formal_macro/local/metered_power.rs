@@ -174,9 +174,14 @@ impl MacroEconomy {
             limit.min(plant.remaining_material_milli(id).saturating_add(stock) / qty)
         });
         let capacity = capacity.min(on_shelf.max(1));
+        let direct = self.clichy_dispatch(plant, center);
+        let lighting = direct && self.inputs.industry_clichy_lighting;
+        let home_limit = dispatch::lighting::home_limit(meter.day, lighting);
         let mut best = MeterContract {
             minute, status: "no_profitable_bid", commission_rate: RETAIL_COMMISSION,
-            quote_source: if self.clichy_dispatch(plant, center) {
+            quote_source: if lighting {
+                "clichy_evening_coal_shift_pay_and_retail_commission"
+            } else if direct {
                 "clichy_direct_coal_shift_pay_and_retail_commission"
             } else { "local_replacement_shift_pay_and_retail_commission" },
             ..Default::default()
@@ -185,7 +190,9 @@ impl MacroEconomy {
         // part of a final batch. For each quantity the lowest viable price is
         // the first tick above replacement and payroll, net of distribution.
         let (maximum, _, mut budget, _) = bid(1);
-        let bound = maximum.iter().sum::<u64>().min(lot.saturating_mul(capacity.max(0) as u64));
+        let bound = maximum.iter().sum::<u64>().min(lot.saturating_mul(capacity.max(0) as u64))
+            .min(home_limit);
+        if home_limit == 0 { best.status = "no_home_lighting_window"; }
         if capacity <= 0 { best.status = "no_shift"; }
         if budget.connected <= 0. { best.status = "not_connected"; }
         for units in (1..=bound).rev() {
@@ -226,12 +233,15 @@ impl MacroEconomy {
         }
         let mut avenue = meter.circuits.as_ref().and_then(|c| c.avenue.clone());
         if let Some(service) = &mut avenue {
-            let direct = self.clichy_dispatch(plant, center);
-            let homes = best.affordable_kwh.iter().sum::<u64>();
-            if direct && !dispatch::fits(service.day, homes, true) {
+            // Preserve the uncapped funded amount for the unsigned balance.
+            // Only the part physically serviceable tonight can be contracted.
+            let eligible = demand::allocate_stock(home_limit, best.affordable_kwh);
+            let homes = eligible.iter().sum::<u64>();
+            if direct && (lighting && service.day != meter.day
+                || dispatch::lighting::shift_peak(service.day, homes, true, lighting).is_none()) {
                 service.status = "outside_direct_shift";
             } else {
-                best.add_avenue(service, ledger, &self.markets[&node.unit].id, capacity, lot, material,
+                best.add_avenue(service, eligible, ledger, &self.markets[&node.unit].id, capacity, lot, material,
                     |n| pay.total(n), spot_cost, MAX_AMOUNT - node.receipts_due, commit);
             }
         }

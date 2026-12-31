@@ -9,7 +9,7 @@ use crate::formal_macro::paris_lighting::{
 
 impl MeterContract {
     #[allow(clippy::too_many_arguments)]
-    pub(super) fn add_avenue(&mut self, service: &mut ArcService, ledger: &Ledger, market: &str,
+    pub(super) fn add_avenue(&mut self, service: &mut ArcService, eligible: [u64; 5], ledger: &Ledger, market: &str,
         capacity: i64, lot: u64, material: f64, payroll: impl Fn(i64) -> f64,
         spot: impl Fn(i64) -> f64, available: i64, commit: bool) {
         service.status = "no_spare_capacity";
@@ -18,7 +18,7 @@ impl MeterContract {
         if self.batches <= 0 || lot == 0 || self.minute / 1440 != service.day { return; }
         // Include even the previously unsigned, funded household tail before
         // the 11 kWh block. A partial shift can therefore supply only homes.
-        let home = self.affordable_kwh.iter().sum::<u64>();
+        let home = eligible.iter().sum::<u64>();
         let total = home.saturating_add(KWH);
         let n = total.div_ceil(lot) as i64;
         if n > capacity || n > self.batches + 1 { return; }
@@ -32,7 +32,7 @@ impl MeterContract {
         let minimum = (spot(n).round() + payroll(n).round() - domestic.round()) as i64;
         let ceiling = demand::precise_expense(KWH, self.retail_ticks_per_mwh);
         if !service.quote(ledger, market, cost, rate, ceiling, minimum, commit, available) { return; }
-        self.signed_kwh = self.affordable_kwh;
+        self.signed_kwh = eligible;
         self.batches = n;
         self.replacement_centimes = material * n as f64;
         self.payroll_centimes = payroll(n);

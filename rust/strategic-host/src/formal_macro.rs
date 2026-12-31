@@ -235,6 +235,7 @@ pub(crate) struct MarketInputs {
     pub(crate) industry_raj_lighting: bool,
     pub(crate) industry_registered_stills: bool,
     pub(crate) industry_clichy_dispatch: bool,
+    pub(crate) industry_clichy_lighting: bool,
     // Inventory estimates describe the opening state, not current permission
     // to operate an anonymous industrial line. Populated only for the
     // explicitly selected equipment restriction; no per-world/save state.
@@ -2658,6 +2659,7 @@ impl MarketInputs {
             industry_raj_lighting: false,
             industry_registered_stills: false,
             industry_clichy_dispatch: false,
+            industry_clichy_lighting: false,
             opening_stock_processes: None, heating, milling_grains: goods.milling_grains })
     }
 }

@@ -1,5 +1,6 @@
 //! The closed direct-current shift is a receipt, never an entitlement.
 use super::*;
+pub(super) mod lighting;
 use crate::formal_macro::paris_lighting::{arcs::{evening_window, KWH}, carbon::Job};
 
 const FIRM: &str = "firm:paris_clichy_1890";
@@ -39,7 +40,7 @@ pub struct ShiftMeter {
 }
 
 impl LocalMarket {
-    pub(crate) fn clichy_notes(&self, day: i64) -> Vec<String> {
+    pub(crate) fn clichy_notes(&self, day: i64, lighting: bool) -> Vec<String> {
         let Some(r) = self.last_clichy.as_deref().filter(|r| r.day == day) else { return Vec::new() };
         let bought = r.purchased_kwh.iter().sum::<u64>();
         let paid = r.retail_paid_centimes.iter().sum::<u64>();
@@ -49,6 +50,9 @@ impl LocalMarket {
             format!("住宅送出 {} 千瓦时 · 实购 {bought} 千瓦时 · 实付 {paid} 生丁", r.home_sent_kwh),
             format!("电厂批发票 {} 生丁 · 含市政电费，收现见生产账", r.wholesale_invoice_centimes),
         ];
+        if lighting {
+            notes.extend(lighting::window_note(day));
+        }
         if r.avenue_kwh > 0 {
             notes.push(format!("街灯 50 分钟 · 灯弧 9 度 · 调节损耗 2 度 · 电费 {} 生丁 · 维护 {} 生丁",
                 r.avenue_paid_centimes, r.maintenance_centimes));
@@ -63,7 +67,7 @@ impl LocalMarket {
 
     pub(crate) fn has_clichy_shift(&self) -> bool { self.last_clichy.is_some() }
 
-    pub(crate) fn valid_clichy_shift(&self, day: i64, ledger: &Ledger, market: &str) -> bool {
+    pub(crate) fn valid_clichy_shift(&self, day: i64, ledger: &Ledger, market: &str, lighting: bool) -> bool {
         let Some(r) = self.last_clichy.as_deref() else { return false };
         if r.day != day || day <= 0 || !(1..=10).contains(&r.lots)
             || r.wire_loss_wh.is_some() || r.generated_kwh > MAX_KWH
@@ -71,13 +75,13 @@ impl LocalMarket {
             || r.signed_kwh.iter().any(|&q| q > MAX_KWH)
             || !(1..=i32::MAX as u64 * PRICE_SCALE as u64).contains(&r.retail_ticks_per_mwh)
             || !matches!(r.avenue_kwh, 0 | KWH)
-            || !fits(day, r.home_sent_kwh, r.avenue_kwh > 0)
-            || r.generated_kwh != r.home_sent_kwh + r.avenue_kwh
-            || r.peak_w != r.home_sent_kwh * 1000 / HOURS + r.avenue_kwh * 60_000 / 50 {
+            || lighting::shift_peak(day, r.home_sent_kwh, r.avenue_kwh > 0, lighting) != Some(r.peak_w)
+            || r.generated_kwh != r.home_sent_kwh + r.avenue_kwh {
             return false;
         }
         let signed = r.signed_kwh.iter().sum::<u64>();
-        if signed > MAX_KWH || r.home_sent_kwh != signed.min(r.lots as u64 * LOT)
+        if signed > MAX_KWH || signed > lighting::home_limit(day, lighting)
+            || r.home_sent_kwh != signed.min(r.lots as u64 * LOT)
             || r.avenue_kwh > 0 && signed != r.home_sent_kwh { return false; }
         if r.purchased_kwh != demand::allocate_stock(r.home_sent_kwh, r.signed_kwh) { return false; }
         let Some(balance) = self.clichy_meter_prepayment else { return false };
@@ -126,7 +130,7 @@ impl LocalMarket {
             && self.goods.get(POWER).is_some_and(|row| row.produced * 1000. + 1e-6 >= r.generated_kwh as f64)
     }
 
-    pub(crate) fn close_clichy_shift(&mut self) -> io::Result<()> {
+    pub(crate) fn close_clichy_shift(&mut self, lighting: bool) -> io::Result<()> {
         self.last_clichy = None;
         let Some(power) = self.power.as_mut() else { return Ok(()) };
         let Some(circuits) = power.circuits.as_mut() else { return Ok(()) };
@@ -148,7 +152,9 @@ impl LocalMarket {
             avenue_paid_centimes: avenue.map_or(0, |a| a.paid_centimes),
             maintenance_centimes: avenue.map_or(0, |a| a.maintenance_centimes),
             wholesale_invoice_centimes: station.wholesale_invoice_centimes,
-            peak_w: home * 1000 / HOURS + avenue_kwh * 60_000 / 50, wire_loss_wh: None,
+            peak_w: lighting::shift_peak(power.day, home, avenue_kwh > 0, lighting)
+                .ok_or_else(|| invalid("Clichy dispatch outside the metered window"))?,
+            wire_loss_wh: None,
         });
         receipt.dispatch = Some(reading.clone());
         self.last_clichy = Some(reading);

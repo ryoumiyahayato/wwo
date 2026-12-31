@@ -245,7 +245,7 @@ impl InitialWorld {
         }
         if firm == "firm:paris_clichy_1890" {
             return self.macro_economy.local.get("market:center:place:paris")
-                .map_or_else(Vec::new, |node| node.clichy_notes(day));
+                .map_or_else(Vec::new, |node| node.clichy_notes(day, self.economic_opening.industry_clichy_lighting()));
         }
         if !self.economic_opening.industry_branobel()
             || self.enterprises.lines.get(firm).is_none_or(|line| !line.plant.branobel_original) {
@@ -2946,6 +2946,8 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
             EconomicOpening::JointIndustryMachineTranches1900V30, "V30"),
         Ok("v31") => (WorldBootstrap::load_joint_industry_v31_candidate(&data, &water)?,
             EconomicOpening::JointIndustryRajDistribution1900V31, "V31"),
+        Ok("v32") => (WorldBootstrap::load_joint_industry_v32_candidate(&data, &water)?,
+            EconomicOpening::JointIndustryClichyLighting1900V32, "V32"),
         Ok("v25") => (WorldBootstrap::load_joint_industry_v25_candidate(&data, &water)?,
             EconomicOpening::JointIndustryBakuRailFuel1900V25, "V25"),
         Ok("v24") => (WorldBootstrap::load_joint_industry_v24_candidate(&data, &water)?,
@@ -2984,7 +2986,7 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
             EconomicOpening::JointIndustryRailwayWorks1900V8, "V8"),
         Ok("v7") => (WorldBootstrap::load_joint_industry_v7_candidate(&data, &water)?,
             EconomicOpening::JointIndustryBlackSea1900V7, "V7"),
-        _ => return Err(invalid("expected WWO_B3_INDUSTRY_VERSION=v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18, v19 or v20")),
+        _ => return Err(invalid("expected WWO_B3_INDUSTRY_VERSION=v2 through v32")),
     };
     let isolated = std::env::var_os("WWO_ISOLATED_LOCAL_ROOT").filter(|root| !root.is_empty());
     let resume = std::env::var_os("WWO_B3_SUPPLY_RESUME");

@@ -1494,7 +1494,8 @@ impl MacroEconomy {
             let metered = self.inputs.industry_supply && id == "market:center:place:paris";
             if node.has_clichy_shift() && (!self.inputs.industry_clichy_dispatch || !metered
                 || node.unit != "country_fra" || self.markets.get(&node.unit).is_none_or(|market|
-                    !node.valid_clichy_shift(self.last_settlement_hour() / 24, ledger, &market.id))) {
+                    !node.valid_clichy_shift(self.last_settlement_hour() / 24, ledger, &market.id,
+                        self.inputs.industry_clichy_lighting))) {
                 return Err(invalid("invalid Clichy shift receipt"));
             }
             if node.clichy_meter_prepayment.is_some() != metered
@@ -1954,7 +1955,7 @@ impl MacroEconomy {
                     node.finish_meter_receipt(*minute, before);
                 }
                 if catalog.industry_clichy_dispatch && id == "market:center:place:paris" {
-                    node.close_clichy_shift()?;
+                    node.close_clichy_shift(catalog.industry_clichy_lighting)?;
                 }
                 for a in node.class_accounts.as_mut().unwrap().iter_mut().take(4) {
                     a.living.surplus = a.living.surplus.saturating_add(a.income as i64 - a.spending as i64);

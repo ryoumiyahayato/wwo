@@ -70,7 +70,7 @@ pub(crate) fn fuel(blocks: u8, electric: bool) -> Vec<(&'static str, i64)> {
 
 // Local solar time in Paris. Round the end of evening civil twilight up
 // and the next morning's start down. Use each date's own declination.
-fn twilight(day: i64, evening: bool) -> u32 {
+pub(crate) fn twilight(day: i64, evening: bool) -> u32 {
     let year = date_at_day(day).0;
     let ordinal = day + year_start_day(1900) - year_start_day(year) + 1;
     let angle = (360. * (ordinal as f64 - 81.) / 365.).to_radians();
