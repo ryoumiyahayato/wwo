@@ -12,6 +12,10 @@ pub struct OrganizationTechnology<'a> {
     pub order: Option<ResearchOrder>,
     pub autonomy: Option<ResearchOrder>,
     pub paused: bool,
+    pub named: BTreeMap<&'a str, ResearchOrder>,
+    pub after: Option<ResearchOrder>,
+    pub pause_after: bool,
+    pub workshop: Option<(usize, Option<usize>, bool)>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -23,30 +27,56 @@ pub enum MethodStatus {
     Researching,
 }
 
-/// Keep undiscovered project identities out of the UI. A character can fund a
-/// field of study at a quoted cost, then inspect the actual funded project.
+#[derive(Clone, PartialEq, Eq)]
+struct Attempt {
+    id: String,
+    start: i64,
+    payment: Option<String>,
+}
+
+#[derive(Clone)]
+enum Directive {
+    IdleToggle,
+    CompletionToggle,
+    Cancel,
+    Assign { id: String, named: bool },
+}
+
+// Undiscovered project names remain private, even in the quote. All
+// changes bind to the exact live attempt, including same-minute restarts.
 #[derive(Clone)]
 pub struct ResearchOrder {
     owner: String,
-    project: Option<String>,
-    previous: Option<String>,
+    action: Directive,
+    previous: Option<Attempt>,
     pub days: u16,
     was_paused: bool,
-    toggle: bool,
+    was_pending: bool,
 }
 
 impl ResearchOrder {
+    pub fn replacing(&self) -> bool { self.previous.is_some() }
     pub fn confirmation(&self) -> &'static str {
-        match (self.toggle, self.was_paused, self.project.is_some()) {
-            (true, true, _) => "已恢复自主研究",
-            (true, false, _) => "已暂停自主研究",
-            (_, _, true) => "研究项目已启动",
-            _ => "研究已取消，自主研究已暂停",
+        match &self.action {
+            Directive::IdleToggle if self.was_paused => "已恢复自主研究",
+            Directive::IdleToggle => "已暂停自主研究",
+            Directive::CompletionToggle if self.was_pending => "已撤回完成后暂停指令",
+            Directive::CompletionToggle => "本项目完成后将暂停自主研究",
+            Directive::Cancel => "研究已取消，自主研究已暂停",
+            Directive::Assign { .. } if self.was_paused || self.was_pending =>
+                "研究已启动，完成后将继续自主研究",
+            Directive::Assign { .. } => "研究项目已启动",
         }
     }
 }
 
 impl InitialWorld {
+    fn current_attempt(&self, owner:&str) -> Option<Attempt> {
+        let state = self.technology.research.get(owner)?;
+        let active = state.active.as_ref()?;
+        Some(Attempt { id: active.technology.clone(), start: active.start_day,
+            payment: state.appropriations.get(&active.technology).map(|r| r.payment.clone()) })
+    }
     fn may_direct_research(&self, owner: &str) -> bool {
         self.finance.private_credit.active_operator(owner) == Some(owner)
             && self.player_research_owner(owner).is_ok()
@@ -148,7 +178,7 @@ impl InitialWorld {
             })
             .map(|(id, row)| (id.as_str(), row))
             .collect();
-        let observations = self.local_study_evidence(owner).into_iter().filter_map(|(id, count, last)| {
+        let observations: Vec<_> = self.local_study_evidence(owner).into_iter().filter_map(|(id, count, last)| {
             let row = tree.get(id)?;
             (row.category == category).then_some((id, row, count, last))
         }).collect();
@@ -163,42 +193,51 @@ impl InitialWorld {
             });
         let paused = self.autonomous_research_paused(owner);
         let authorized = self.may_direct_research(owner);
-        let autonomy = (authorized && current.is_none()).then(|| ResearchOrder {
-            owner: owner.into(), project: None, previous: None, days: 0,
-            was_paused: paused, toggle: true,
-        });
-        let order = if !authorized {
-            None
-        } else if let Some((p, _)) = &active {
-            Some(ResearchOrder {
-                owner: owner.into(),
-                project: None,
-                previous: Some(p.technology.into()),
-                was_paused: paused, toggle: false,
-                days: 0,
-            })
-        } else if current.is_none() && self.research_slot_available(owner, false) {
-            self.research_funding(owner).ok().and_then(|(_, _, cash)| {
-                self.eligible_research(owner)
-                    .filter(|(_, t, _)| t.category == category && i64::from(t.research_days) <= cash)
-                    .min_by_key(|(id, t, rank)| (*rank, t.research_days, *id))
-                    .map(|(id, t, _)| ResearchOrder {
-                        owner: owner.into(),
-                        project: Some(id.into()),
-                        previous: None,
-                        days: t.research_days,
-                        was_paused: paused, toggle: false,
-                    })
-            })
-        } else {
-            None
+        let state = self.technology.research.get(owner);
+        let pause_after = state.is_some_and(|s| s.pause_after_project);
+        let previous = self.current_attempt(owner);
+        let quote = |action, days| ResearchOrder {
+            owner: owner.into(), action, previous: previous.clone(), days,
+            was_paused: paused, was_pending: pause_after,
         };
+        let autonomy = (authorized && current.is_none()).then(|| quote(Directive::IdleToggle,0));
+        let after = (authorized && active.is_some()).then(|| quote(Directive::CompletionToggle,0));
+        let workshop = active.as_ref().and_then(|(p,_)| {
+            let s = state?;
+            if !s.active.as_ref()?.workshop_required { return None; }
+            let (count,licensed) = self.workshop_acceptances(owner,p.technology);
+            Some((count,licensed,s.legacy_unreceipted.contains(p.technology)))
+        });
+        let mut named = BTreeMap::new();
+        let mut order = (authorized && active.is_some()).then(|| quote(Directive::Cancel,0));
+        if authorized && self.research_slot_available(owner,current.is_some())
+            && (current.is_none() || !observations.is_empty()) {
+            if let Ok((_,_,cash)) = self.research_funding(owner) {
+                if current.is_none() {
+                    order = self.eligible_research(owner)
+                        .filter(|(id,t,_)| t.category == category && i64::from(t.research_days) <= cash
+                            && !observations.iter().any(|(seen,_,_,_)| seen == id))
+                        .min_by_key(|(id,t,rank)| (*rank,t.research_days,*id))
+                        .map(|(id,t,_)| quote(Directive::Assign { id: id.into(), named:false },t.research_days));
+                }
+                if !observations.is_empty() {
+                    let effects = self.research_effects(owner);
+                    let empty = OwnerResearch::default();
+                    for &(id,t,_,_) in &observations {
+                        if current != Some(id) && i64::from(t.research_days) <= cash && effects.contains_key(id)
+                            && self.can_study(owner,state.unwrap_or(&empty),id,self.clock.current_day(),self.clock.current_date().year) {
+                            named.insert(id,quote(Directive::Assign { id:id.into(), named:true },t.research_days));
+                        }
+                    }
+                }
+            }
+        }
         Some(OrganizationTechnology {
             owner,
             known,
             active,
             methods,
-            observations, order, autonomy, paused,
+            observations, order, autonomy, paused, named, after, pause_after, workshop,
         })
     }
 
@@ -253,23 +292,38 @@ impl InitialWorld {
         if !self.may_direct_research(&order.owner) {
             return Err(invalid("当前无权签署该组织研究命令"));
         }
-        if self.autonomous_research_paused(&order.owner) != order.was_paused {
-            return Err(invalid("自主研究状态已变更，请刷新"));
+        let state = self.technology.research.get(&order.owner);
+        if self.autonomous_research_paused(&order.owner) != order.was_paused
+            || state.is_some_and(|s|s.pause_after_project) != order.was_pending
+            || self.current_attempt(&order.owner) != order.previous {
+            return Err(invalid("研究委托或后续安排已变更，请刷新"));
         }
-        if self.research_progress(&order.owner).map(|p| p.technology) != order.previous.as_deref() {
-            return Err(invalid("研究项目已变更，请刷新"));
+        if let Some(attempt) = &order.previous {
+            let s = state.ok_or_else(||invalid("在研项目不存在"))?;
+            let valid = s.appropriations.get(&attempt.id).map_or_else(
+                || s.legacy_unreceipted.contains(&attempt.id),
+                |r| self.verify_appropriation(&order.owner,&attempt.id,r,attempt.start));
+            if !valid { return Err(invalid("无法核实在研项目凭据")); }
         }
-        if order.toggle {
-            if order.previous.is_some() || order.project.is_some() {
-                return Err(invalid("有在研项目时不能切换自主研究"));
+        match &order.action {
+            Directive::IdleToggle if order.previous.is_none() => {
+                self.technology.research.entry(order.owner.clone()).or_default()
+                    .autonomous_research_paused = !order.was_paused;
+                Ok(())
             }
-            self.technology.research.entry(order.owner.clone()).or_default()
-                .autonomous_research_paused = !order.was_paused;
-            return Ok(());
-        }
-        match &order.project {
-            Some(id) => self.switch_research(&order.owner, id),
-            None => self.cancel_research(&order.owner),
+            Directive::CompletionToggle if order.previous.is_some() => {
+                self.technology.research.get_mut(&order.owner).unwrap().pause_after_project = !order.was_pending;
+                Ok(())
+            }
+            Directive::Cancel if order.previous.is_some() => self.cancel_research(&order.owner),
+            Directive::Assign { id, named } => {
+                let seen = self.local_study_evidence(&order.owner).iter().any(|(k,_,_)| *k == id.as_str());
+                if *named != seen || self.technologies().get(id).is_none_or(|t|t.research_days != order.days) {
+                    return Err(invalid("研究发现或报价已变更，请刷新"));
+                }
+                self.switch_research(&order.owner,id)
+            }
+            _ => Err(invalid("研究安排不符合当前状态")),
         }
     }
 }
@@ -328,12 +382,22 @@ mod tests {
         assert_eq!(record.active.unwrap().0.technology, "metric_standards");
         assert!(record.methods.is_empty() && record.autonomy.is_none());
         let cancel = record.order.unwrap();
+        let after = record.after.unwrap();
+        let paid_balance = cash(&world);
+        world.submit_research_order(&after)?;
+        assert!(world.submit_research_order(&after).is_err());
+        assert!(world.submit_research_order(&cancel).is_err());
+        assert_eq!(cash(&world), paid_balance);
         let mut restored = bootstrap.restore_native(serde_json::from_value(world.snapshot())?)?;
         assert!(restored
             .player_organization_technology(shop, Industry)
             .unwrap()
             .active
             .is_some());
+        let live = restored.player_organization_technology(shop, Industry).unwrap();
+        assert!(live.pause_after);
+        restored.submit_research_order(&live.after.unwrap())?;
+        assert_eq!(cash(&restored), paid_balance);
         restored.submit_research_order(&cancel)?;
         assert!(restored.submit_research_order(&cancel).is_err());
         assert!(restored

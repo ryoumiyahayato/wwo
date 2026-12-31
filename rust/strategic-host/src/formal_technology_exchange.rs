@@ -76,14 +76,18 @@ pub(super) fn shift_present(ledger:&crate::formal_ledger::Ledger,p:&IndustrialPl
 }
 impl Workshop {
     fn earned_at(&self,day:i64)->bool {
+        let (shifts,assisted) = self.acceptances(day, |_| true);
+        shifts >= 4 || assisted >= 3
+    }
+    fn acceptances(&self,day:i64,valid:impl Fn(&ShiftSeal)->bool)->(usize,usize) {
         let mut shifts=0; let mut assisted=0;
-        for s in self.shift_seals.iter().filter(|s|i64::from(s.day)<=day) {
+        for s in self.shift_seals.iter().filter(|s|i64::from(s.day)<=day && valid(s)) {
             shifts+=1;
             let opening=i64::from(s.day.saturating_sub(1))*MINUTES_PER_DAY;
             // Sample delivery does not itself prove acquisition, nor does an anonymous crew.
             if self.license.as_ref().is_some_and(|l|l.at<=opening){assisted+=1;}
         }
-        shifts>=4 || assisted>=3
+        (shifts,assisted)
     }
 }
 impl Workshop {
@@ -124,6 +128,15 @@ impl InitialWorld {
             }
             Some((subject, count, last?))
         }).collect()
+    }
+
+    pub(in crate::formal_bootstrap) fn workshop_acceptances(&self, owner:&str, id:&str) -> (usize,Option<usize>) {
+        let Some(plant) = self.operating_workshop(owner) else {return (0,None)};
+        let Some(shop) = self.technology_v2.workshops.get(owner).filter(|s|s.trade.tech()==id)
+            else {return (0,None)};
+        let (count,assisted) = shop.acceptances(self.clock.current_day(),
+            |s|shift_present(&self.ledger,plant,s.day,&s.receipt));
+        (count, shop.license.as_ref().map(|_|assisted))
     }
 
     pub(in crate::formal_bootstrap) fn last_production_close(&self, owner: &str)

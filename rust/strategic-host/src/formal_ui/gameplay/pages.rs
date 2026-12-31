@@ -536,20 +536,40 @@ impl Display<'_> {
             if let Some((p, tech)) = record.active {
                 let name = names::entity_or("technologies", p.technology, &tech.name, self.skin.english());
                 list.text(format!("在研 · {name}"));
-                list.entries.push(Entry::Progress(
-                    format!("{} / {} 天", p.elapsed_days, p.required_days),
-                    p.elapsed_days as f32 / f32::from(p.required_days),
-                ));
+                if let Some((count,licensed,legacy)) = record.workshop {
+                    list.text(format!("已用 {} 天 · 计划 {} 天 · 工场验收中",p.elapsed_days,p.required_days));
+                    if legacy {
+                        list.note("旧项目按原工场验收记录办理。");
+                    } else {
+                        let assisted = licensed.map_or_else(||"无许可".to_owned(),
+                            |n|format!("许可生效后开工 {n}/3 班"));
+                        list.text(format!("本厂有效验收 {count}/4 班 · {assisted}"));
+                        list.note("须有技师和实产凭据。累计四班或许可后三班，最早于开工后首个日结验收。");
+                    }
+                } else {
+                    list.entries.push(Entry::Progress(
+                        format!("{} / {} 天", p.elapsed_days, p.required_days),
+                        (p.elapsed_days as f32 / f32::from(p.required_days)).min(1.0),
+                    ));
+                }
+                if record.pause_after { list.note("已安排本项目完成后暂停自主研究。"); }
+                if let Some(after) = record.after {
+                    let label = if record.pause_after { "撤回完成后暂停指令" } else { "完成后暂停自主研究" };
+                    list.button(label.to_owned(),Control::Research(orders.len()));
+                    orders.push(after);
+                }
             }
             if let Some(order) = record.order {
                 let label = if order.days == 0 {
                     "取消研究、放弃进度并暂停自主研究".to_string()
                 } else {
+                    if record.paused { list.note("签署新委托会恢复自主研究。"); }
                     format!("委托{field}研究 · {} 天 · {}", order.days, w.organization_currency(record.owner).amount(i64::from(order.days)))
                 };
                 list.button(label, Control::Research(orders.len()));
                 orders.push(order);
             }
+            let mut named = record.named;
             for (id, tech, count, last) in record.observations {
                 let name = names::entity_or("technologies", id, &tech.name, self.skin.english());
                 let label = if record.known.iter().any(|(held, _)| *held == id) {
@@ -559,6 +579,18 @@ impl Display<'_> {
                     format!("会务核账 {count} 期")
                 } else { format!("本厂验收 {count} 班") };
                 list.text(format!("{label} · {name} · {proof} · 最近第 {last} 日"));
+                if let Some(order) = named.remove(id) {
+                    let action = if order.replacing() {
+                        list.note("改签将放弃当前进度，原款不退，完成后继续自主研究。");
+                        "改签"
+                    } else {
+                        if record.paused { list.note("签署新委托会恢复自主研究。"); }
+                        "委托"
+                    };
+                    let fee = w.organization_currency(record.owner).amount(i64::from(order.days));
+                    list.button(format!("{action}{name} · 计划 {} 天 · {fee}",order.days),Control::Research(orders.len()));
+                    orders.push(order);
+                }
             }
             if record.known.is_empty() && record.methods.is_empty() {
                 list.note("本领域暂无已掌握的科技或工艺。");

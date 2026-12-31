@@ -181,6 +181,9 @@ pub(super) struct OwnerResearch {
     workshop_starts: BTreeMap<String, i64>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     autonomous_research_paused: bool,
+    // Applies only to the current paid attempt. Idle pauses remain separate.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pause_after_project: bool,
     active: Option<Project>,
     // Once a civic identity is legally retired, preserve the last actually
     // paid unfinished order as history, not a transferable slot or discovery.
@@ -533,6 +536,7 @@ impl InitialWorld {
         let project=state.active.take().ok_or_else(||invalid("no active research project"))?;
         state.appropriations.remove(&project.technology);
         state.legacy_unreceipted.remove(&project.technology);
+        state.pause_after_project=false;
         state.autonomous_research_paused=true;
         Ok(())
     }
@@ -634,6 +638,7 @@ impl InitialWorld {
         let state=self.technology.research.entry(owner).or_default();
         if let Some(old)=state.active.take(){state.appropriations.remove(&old.technology);state.legacy_unreceipted.remove(&old.technology);}
         state.appropriations.insert(id.into(),Appropriation{payment,payer:account,market,start_day:project.start_day});
+        state.pause_after_project=false;
         state.active=Some(project);
         Ok(())
     }
@@ -647,10 +652,12 @@ impl InitialWorld {
         let catalog = &self.technology.catalog;
         for (owner, state) in &mut self.technology.research {
             if retired_civic.contains(owner) {
+                state.pause_after_project=false;
                 if let Some(project)=state.active.take(){state.retired_project=Some(project);}
                 continue;
             }
             if retired.contains(owner) {
+                state.pause_after_project=false;
                 if let Some(old)=state.active.take(){state.appropriations.remove(&old.technology);state.legacy_unreceipted.remove(&old.technology);}
                 continue;
             }
@@ -664,6 +671,7 @@ impl InitialWorld {
                     state.workshop_starts.insert(project.technology.clone(),project.start_day);
                 }
                 let project = state.active.take().expect("active research");
+                state.autonomous_research_paused = std::mem::take(&mut state.pause_after_project);
                 state.completed.insert(project.technology, day);
             }
         }
@@ -708,6 +716,7 @@ impl InitialWorld {
                 }
             } else if state.retired_project.is_some(){return Err(invalid("live owner has retired research"));}
 
+            if state.pause_after_project && state.active.is_none() {return Err(invalid("missing project for completion order"));}
             if state.autonomous_research_paused && state.active.is_some(){return Err(invalid("paused research contains active order"));}
             let founded = self.political_organization(owner).map_or(0, |org| org.founded_minute);
             let first_day = (founded + MINUTES_PER_DAY - 1) / MINUTES_PER_DAY;
@@ -792,7 +801,7 @@ impl InitialWorld {
                 }
                 free_day = end;
             }
-            if historical { if let Some(project)=state.active.take(){state.retired_project=Some(project);} }
+            if historical { state.pause_after_project=false; if let Some(project)=state.active.take(){state.retired_project=Some(project);} }
         }
         // Older slots have no research records. Keep opening knowledge and start
         // subsequent projects on the regular funded review schedule.
