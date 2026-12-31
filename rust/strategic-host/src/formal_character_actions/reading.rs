@@ -337,12 +337,15 @@ impl InitialWorld {
                 rows.push(format!("本地讨论材料 · {} · {subject}",work.name));
             }
         }
-        let practice=if self.labor_union(id).is_some() && r.room {"workers_choirs"}
-            else if r.cheap {"literary_modernism"} else {"realism"};
-        if let Some(row)=archive.practices.get(practice).filter(|row| i64::from(row.reference_year)<=year
-            && row.related_research.iter().all(|key|self.technology_known_by(id,key,r.minute/MINUTES_PER_DAY-1))
-            && row.related_practices.is_empty()) {
-            rows.push(format!("本地讨论材料 · {} · {} · {}",row.name,row.example,row.limit));
+        if let Some(&(day,issue,_,counts))=self.character_actions.evening_sites.get(id) {
+            if day==self.clock.current_day() && issue==r.minute {
+                for ((key,reason),count) in [("new_literature","原刊日常语讲读"),("realism","同一雇主的带薪师生讲述工作经历")]
+                    .into_iter().zip(counts) {
+                    if count>0 {
+                        rows.push(format!("本期夜校备课讨论 · {} · {reason} · {count} 对师生",archive.practices[key].name));
+                    }
+                }
+            }
         }
         rows
     }

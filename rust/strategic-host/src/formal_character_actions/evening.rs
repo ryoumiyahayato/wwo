@@ -1,7 +1,7 @@
 //! Reserve the final hour of the closed day, after a separate preparation
 //! hour for the tutor. Earlier shifts have already accrued their wages.
 //! Factory and dock assignments settle later and are never presumed free.
-use super::{InitialWorld, MINUTES_PER_DAY, OrganizationRole};
+use super::{CivicLegality, InitialWorld, MINUTES_PER_DAY, OrganizationRole};
 use crate::formal_bootstrap::organization_registration::OrganizationKind;
 use std::collections::BTreeMap;
 use wwo_character_core::Language;
@@ -13,12 +13,12 @@ const REST:i64=8*HOUR;
 pub(in crate::formal_bootstrap) struct Evening {
     pub(in crate::formal_bootstrap) occupied:BTreeMap<String,i64>,
     pub(in crate::formal_bootstrap) lessons:Vec<(String,String,Language,u16)>,
-    pub(in crate::formal_bootstrap) sites:BTreeMap<String,(i64,i64,[bool;2])>,
+    pub(in crate::formal_bootstrap) sites:BTreeMap<String,(i64,i64,[bool;2],[usize;2])>,
 }
 
 impl InitialWorld {
     pub(in crate::formal_bootstrap) fn evening_research_sites(&self,id:&str)->[bool;2] {
-        let Some(&(day,issue,sites))=self.character_actions.evening_sites.get(id) else {return [false;2]};
+        let Some(&(day,issue,sites,_))=self.character_actions.evening_sites.get(id) else {return [false;2]};
         if day!=self.clock.current_day()
             || !self.reading_budgets().any(|(owner,_)|owner==id)
             || self.current_reading(id).is_none_or(|(r,p)| r.minute!=issue || p.closed
@@ -28,7 +28,7 @@ impl InitialWorld {
     }
 
     pub(in crate::formal_bootstrap) fn proposed_teaching_copies(&self,id:&str)->Option<i64> {
-        let &(day,issue,sites)=self.character_actions.evening_sites.get(id)?;
+        let &(day,issue,sites,_)=self.character_actions.evening_sites.get(id)?;
         let (r,p)=self.current_reading(id)?;
         (day==self.clock.current_day() && issue==r.minute && !p.closed
             && sites.into_iter().any(|eligible|eligible)
@@ -87,9 +87,63 @@ impl InitialWorld {
             }
             if teachers.is_empty() || workers.is_empty() && adults.is_empty() {continue;}
             let trained=self.technology_known_by(id,"workers_evening_schools",day-1);
-            plan.sites.insert(id.clone(),(day,r.minute,[!workers.is_empty(),trained && !adults.is_empty()]));
+            plan.sites.insert(id.clone(),(day,r.minute,[!workers.is_empty(),trained && !adults.is_empty()],[0;2]));
             if !trained || seats==0 {continue;}
+            let employee_count=workers.len();
             if self.technology_known_by(id,"adult_literacy",day-1) {workers.extend(adults);}
+            let actual=teachers.len().min(workers.len()).min(seats as usize);
+            // A discussion happens inside the preparation hour. Only seated
+            // readers actually scheduled to teach may volunteer. The paper,
+            // curriculum, copy count and lesson duration remain unchanged.
+            let mut matches=[0_usize;2];
+            if actual>=2 && self.reprinted_source(r).is_none()
+                && self.civic_legality(id)==Some(CivicLegality::Legal)
+                && self.civic_legality(&p.organization)==Some(CivicLegality::Legal)
+                && self.current_place(&p.editor)==Some(p.place.as_str())
+                && self.organization_operating(&p.organization) {
+                let seated=self.seated_readers(id,r,p).unwrap_or_default();
+                let oral=|person:&str|self.character.system.literacy(person).is_ok_and(|lit|
+                    lit.language()==Some(language) && lit.can_speak(language) && lit.can_listen(language));
+                let volunteers=teachers[..actual].iter().copied().filter(|t|
+                    seated.contains(t) && oral(t)).collect::<std::collections::BTreeSet<_>>();
+                if volunteers.len()>=2 {
+                    let available=|key:&str|self.research_foundation().society.practices.get(key)
+                        .is_some_and(|row|i64::from(row.reference_year)<=crate::calendar::date_at_day(r.minute/MINUTES_PER_DAY).0
+                            && row.related_research.is_empty() && row.related_practices.is_empty());
+                    let vernacular=available("new_literature") && oral(&p.editor);
+                    let workplace=available("realism");
+                    let employer=|who:&str| {
+                        if !worked.contains_key(who) || !self.employed_reader(who,&p.place,r.minute) {return None;}
+                        let job=self.work.contract(&self.work_opening,who)?;
+                        (!self.work_opening.market_employer(&job.employer)).then(||job.employer.clone())
+                    };
+                    // No adult can jump a waiting worker. In each group keep
+                    // the original order on ties. An oral presentation needs
+                    // a listener, and a first-person account needs a real shift.
+                    for (i,&tutor) in teachers[..actual].iter().enumerate() {
+                        if !volunteers.contains(tutor) {continue;}
+                        let end=if i<employee_count {employee_count} else {workers.len()};
+                        let staff=if workplace {employer(tutor)} else {None};
+                        let score=|pupil:&str| {
+                            if !oral(pupil) {return 0_usize;}
+                            if staff.is_some() && staff==employer(pupil) {2}
+                            else {usize::from(vernacular)}
+                        };
+                        let mut best=i;
+                        let mut rank=score(workers[i]);
+                        for next in i+1..end {
+                            if rank==2 || (staff.is_none() && rank==1) {break;}
+                            let n=score(workers[next]);
+                            if n>rank {best=next;rank=n;}
+                        }
+                        if rank>0 {
+                            workers[i..=best].rotate_right(1);
+                            matches[rank-1]+=1;
+                        }
+                    }
+                }
+            }
+            if let Some(site)=plan.sites.get_mut(id) {site.3=matches;}
             // One hour at the ordinary lesson rate. No full-session credit
             // for a shorter sitting and no teacher can supervise two pupils.
             let effort=(i64::from(self.activities.lesson_effort)/self.activities.lesson_hours).max(1) as u16;
