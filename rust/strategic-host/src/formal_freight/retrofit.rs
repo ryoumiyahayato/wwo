@@ -2,6 +2,7 @@
 //! covers every cargo, carrier and duty. Only delivered lots can be installed.
 use super::*;
 use std::time::{Duration, Instant};
+use crate::transport::operations::{BulkRoute, BunkerRoutes};
 use crate::formal_bootstrap::bulk_trade::export_reserve;
 use crate::formal_bootstrap::finance::CustomsEndpoint;
 use crate::formal_bootstrap::finance::retrofit_loan::{fund, RetrofitLoan};
@@ -330,23 +331,33 @@ fn cheapest_counted<const OBSERVE: bool>(
 }
 
 impl InitialWorld {
-    fn quote_kit_freight(&self, route: &crate::transport::operations::BulkRoute,
-        slots: u32, start: i64, latest: i64) -> Result<Plan, &'static str> {
+    fn quote_kit_freight(&self, primary: &std::sync::Arc<BulkRoute>, modes: ModeSet,
+        routes: &mut BunkerRoutes, slots: u32, start: i64, latest: i64) -> Result<Plan, &'static str> {
+        // Each load checks its own fuel weight. Never reuse a fuel detour
+        // as the primary path for the next, heavier lot.
+        let supplied = if self.economic_opening.chemnitz_opening() {
+            self.transport.bunker_route(primary.clone(), modes, slots, routes,
+                |port, kg| self.can_supply_bulk_quay(port, kg))
+        } else { Some(primary.clone()) };
+        // When all paths fail, retain the original quote's diagnostic only.
+        // Even a priced voyage cannot override a closed loading quay.
+        let route = supplied.as_ref().unwrap_or(primary);
         let plan = self.transport.quote_bulk(route, slots, start, latest).map_err(|_| "no_transport_slot")?;
         if self.economic_opening.black_sea_opening()
             && plan.route().legs.iter().any(|leg| leg.mode == crate::transport::TransportMode::Shipping)
         {
             let mut failure = "no_steam_service";
-            return self.transport.price_pooled_steam(plan, Traffic::PlayerFreight, latest, |shore, kg| {
+            let priced = self.transport.price_pooled_steam(plan, Traffic::PlayerFreight, latest, |shore, kg| {
                 self.macro_economy.quote_pooled_call(&self.transport, shore, kg).map_err(|err| {
                     failure = if self.macro_economy.pooled_bunker_market(&self.transport, shore).is_none() {
                         "no_bunker_market"
                     } else { "no_bunker_quote" };
                     err
                 })
-            }).map_err(|_| failure);
+            }).map_err(|_| failure)?;
+            return supplied.map(|_| priced).ok_or("no_steam_service");
         }
-        Ok(plan)
+        supplied.map(|_| plan).ok_or("no_steam_service")
     }
 
     fn local_machine_orders(&self) -> bool {
@@ -520,6 +531,7 @@ impl InitialWorld {
         let suffix = if works { "|works" } else { "" };
         let key = format!("{PREFIX}{now}|{}|{}|{lines}{suffix}", plant.firm(), target.id);
         let policy = self.trade_policy();
+        let mut bunker_routes = BunkerRoutes::default();
         let mut kit = Kit {
             cargo: Vec::new(),
             total: 0,
@@ -679,7 +691,7 @@ impl InitialWorld {
                             }
                             count_work::<OBSERVE>(work, 2, 1);
                             let plan = match self.quote_kit_freight(
-                                &route,
+                                &route, modes, &mut bunker_routes,
                                 slots,
                                 start,
                                 if good == "machinery" && load == 0 {
@@ -817,13 +829,21 @@ impl InitialWorld {
                             ) else {
                                 return incomplete(report, "no_load_capacity");
                             };
-                            let later = match self.quote_kit_freight(&route, plan.load_units(), at, deadline.unwrap_or(i64::MAX)) {
+                            let later = match self.quote_kit_freight(&route, modes, &mut bunker_routes, plan.load_units(), at, deadline.unwrap_or(i64::MAX)) {
                                 Ok(plan) => plan,
                                 Err(reason) => {
                                     note_limit(&mut item, reason);
                                     return incomplete(report, reason);
                                 }
                             };
+                            if self.economic_opening.chemnitz_opening() && kit.cargo.iter()
+                                .filter_map(|(_, earlier, _)| earlier.as_ref()).any(|earlier|
+                                    earlier.arrival_minute() > later.first_departure_minute()
+                                    && earlier.route().legs.iter().any(|a|
+                                        later.route().legs.iter().any(|b| a.segment_id == b.segment_id))) {
+                                note_limit(&mut item, "no_transport_slot");
+                                return incomplete(report, "no_transport_slot");
+                            }
                             plan = later;
                         }
                         if deadline.is_some_and(|by| plan.arrival_minute() > by) {
@@ -1173,7 +1193,7 @@ impl InitialWorld {
         let slots = self.macro_economy.freight_terms("machinery")?.0.slots_milli(qty).ok()?;
         let path = self.transport.bulk_route_for_load(&from, &to, modes, slots)?;
         if self.market_unit_at(&path.route.from)? != node.unit { return None; }
-        let plan = self.quote_kit_freight(&path, slots, ready, i64::MAX).ok()?;
+        let plan = self.quote_kit_freight(&path, modes, &mut BunkerRoutes::default(), slots, ready, i64::MAX).ok()?;
         if plan.fare_centimes() <= 0 { return None; }
         let places = (source.starts_with("market:center:") && center.starts_with("market:center:"))
             .then_some((from.as_str(), to.as_str()));
