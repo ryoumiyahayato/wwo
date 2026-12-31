@@ -6,10 +6,21 @@ use super::*;
 impl MacroEconomy {
     pub(crate) fn factory_load(&self,center:&str,day:i64,input:&mut LocalInputs,
         accepts:impl Fn(AdminId,&str)->bool)->Option<(AdminId,String,i64,i64)> {
-        let book=&self.local.get(center)?.short_legs;
-        if book.last_day!=Some(day) || book.free_dock<0.001 {return None;}
+        let node=self.local.get(center)?;
+        let book=&node.short_legs;
+        if book.last_day? > day {return None;}
         input.resources.short_leg_station()?;
-        let free=input.hours-self.industrial_hours.get(center).copied().unwrap_or_default();
+        let (dock,free)=if book.last_day==Some(day) {
+            (book.free_dock,input.hours-self.industrial_hours.get(center).copied().unwrap_or_default())
+        } else {
+            // Protect the entire manifest, including anonymous unloading
+            // hours. Named workers can replace hours only at settlement.
+            let due=book.arrivals.range(..=day).flat_map(|(_,goods)|goods).map(|(good,qty)|
+                qty*f64::from(self.inputs.commodities[self.inputs.indexes[good]].unit_mass_kg)/1000.
+            ).sum::<f64>();
+            (node.warehouse.as_ref()?.transfer_tonnes()-due-book.early_load,input.hours-due*UNLOAD_HOURS_PER_TONNE)
+        };
+        if dock<0.001 || free<1. {return None;}
         let mut best=None;
         for (&id,goods) in &book.origin {
             let Some(leg)=input.resources.short_leg(id) else {continue};
@@ -24,7 +35,7 @@ impl MacroEconomy {
                 let mass=i64::from(self.inputs.commodities[self.inputs.indexes[good]].unit_mass_kg);
                 if mass<=0 {continue;}
                 let qty=(stock.units*1000.).floor() as i64;
-                let limit=(book.free_dock.min(2.)*1_000_000./mass as f64).floor() as i64;
+                let limit=(dock.min(2.)*1_000_000./mass as f64).floor() as i64;
                 let qty=qty.min(limit);
                 if qty<=0 {continue;}
                 let key=(stock.since,std::cmp::Reverse(qty*mass),metres,id,good.as_str(),qty);
@@ -50,7 +61,8 @@ impl MacroEconomy {
         stock.since=day;
         if stock.units<=0. {goods.remove(good);}
         if goods.is_empty() {book.origin.remove(&id);}
-        book.free_dock=(book.free_dock-tonnes).max(0.);
+        if book.last_day==Some(day) {book.free_dock=(book.free_dock-tonnes).max(0.);}
+        else {book.early_load+=tonnes;}
         input.hours-=hours as f64;
         *input.resources.district_budget(id).unwrap()-=hours as f64;
         // Customer-operated lorries have no cart fee. Normal loss and actual

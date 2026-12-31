@@ -768,6 +768,7 @@ impl InitialWorld {
         self.reserve_research_posts(boundary.current_day(),&mut local);
         phase!("prepare_mineral_shifts", self.prepare_mineral_shifts(boundary.current_day(), &mut local))?;
         phase!("settle_corridor_works", self.settle_corridor_works(boundary.current_day(), minute, &mut local))?;
+        phase!("dispatch_factory_trucks", self.dispatch_factory_trucks(boundary, &mut local))?;
         phase!("collect_short_legs", self.settle_dock_workers(minute, &mut local, &mut character))?;
         mark("local_economic_inputs");
         self.observe_replacement_costs();

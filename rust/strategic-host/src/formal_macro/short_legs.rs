@@ -147,6 +147,8 @@ pub(crate) struct Book {
     // Available only between the cart and industrial closes of this day.
     #[serde(skip)]
     free_dock:f64,
+    #[serde(skip)]
+    early_load:f64,
     last_day: Option<i64>,
     // Capacity for an unloading shift, observed before dock/crew hours are spent.
     #[serde(default)]
@@ -315,6 +317,8 @@ impl Book {
         if worked > 0 {
             input.hours = (input.hours + f64::from(worked)).min(available);
         }
+        // Motor loads already reserved room behind all due unloads.
+        dock=(dock-std::mem::take(&mut self.early_load)).max(0.);
         // Keep FIFO across days. Within one vintage dispatch the short-lived
         // goods first, then short hauls: a graph/commodity ID isn't a priority.
         // Split a vintage's dock shift between eligible lots. Unused capacity
