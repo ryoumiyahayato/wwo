@@ -7,13 +7,17 @@ pub struct OrganizationTechnology<'a> {
     pub owner: &'a str,
     pub known: Vec<(&'a str, &'a Technology)>,
     pub active: Option<(ResearchProgress<'a>, &'a Technology)>,
+    pub observations: Vec<(&'a str, &'a Technology, usize, u32)>,
     pub methods: Vec<(&'static ProductionMethod, MethodStatus)>,
     pub order: Option<ResearchOrder>,
+    pub autonomy: Option<ResearchOrder>,
+    pub paused: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum MethodStatus {
     Installed,
+    Produced { day: u32, batches: i64 },
     Converting,
     Mastered,
     Researching,
@@ -27,9 +31,28 @@ pub struct ResearchOrder {
     project: Option<String>,
     previous: Option<String>,
     pub days: u16,
+    was_paused: bool,
+    toggle: bool,
+}
+
+impl ResearchOrder {
+    pub fn confirmation(&self) -> &'static str {
+        match (self.toggle, self.was_paused, self.project.is_some()) {
+            (true, true, _) => "已恢复自主研究",
+            (true, false, _) => "已暂停自主研究",
+            (_, _, true) => "研究项目已启动",
+            _ => "研究已取消，自主研究已暂停",
+        }
+    }
 }
 
 impl InitialWorld {
+    fn may_direct_research(&self, owner: &str) -> bool {
+        self.finance.private_credit.active_operator(owner) == Some(owner)
+            && self.player_research_owner(owner).is_ok()
+            && self.organization(owner).is_none_or(|o| !o.kind.accepts_members()
+                || self.civic_research_limit(owner, 1).is_some())
+    }
     // The 1900 baseline is a one-time source for an opening firm's trade.
     // No later government discovery or other firm's project is inherited.
     pub(in crate::formal_bootstrap) fn seed_enterprise_technology(&mut self) {
@@ -101,7 +124,9 @@ impl InitialWorld {
         }
         // A commissioned branch can be signed for by an organization.
         // Use the detail view's live operator check even before its first project.
-        owners.extend(self.organizations().filter(|o| o.firm.is_some()).map(|o| o.id.as_str()));
+        owners.extend(self.organizations().filter(|o| o.firm.is_some()
+            || o.kind.accepts_members() && self.civic_research_limit(&o.id, 1).is_some())
+            .map(|o| o.id.as_str()));
         owners.extend(self.technology.research.keys().map(String::as_str));
         owners
             .into_iter()
@@ -123,8 +148,63 @@ impl InitialWorld {
             })
             .map(|(id, row)| (id.as_str(), row))
             .collect();
+        let observations = self.local_study_evidence(owner).into_iter().filter_map(|(id, count, last)| {
+            let row = tree.get(id)?;
+            (row.category == category).then_some((id, row, count, last))
+        }).collect();
         let progress = self.research_progress(owner);
         let current = progress.as_ref().map(|p| p.technology);
+        let methods = self.organization_method_rows(owner, category, current);
+        let active = progress
+            .filter(|p| tree[p.technology].category == category)
+            .map(|p| {
+                let row = &tree[p.technology];
+                (p, row)
+            });
+        let paused = self.autonomous_research_paused(owner);
+        let authorized = self.may_direct_research(owner);
+        let autonomy = (authorized && current.is_none()).then(|| ResearchOrder {
+            owner: owner.into(), project: None, previous: None, days: 0,
+            was_paused: paused, toggle: true,
+        });
+        let order = if !authorized {
+            None
+        } else if let Some((p, _)) = &active {
+            Some(ResearchOrder {
+                owner: owner.into(),
+                project: None,
+                previous: Some(p.technology.into()),
+                was_paused: paused, toggle: false,
+                days: 0,
+            })
+        } else if current.is_none() && self.research_slot_available(owner, false) {
+            self.research_funding(owner).ok().and_then(|(_, _, cash)| {
+                self.eligible_research(owner)
+                    .filter(|(_, t, _)| t.category == category && i64::from(t.research_days) <= cash)
+                    .min_by_key(|(id, t, rank)| (*rank, t.research_days, *id))
+                    .map(|(id, t, _)| ResearchOrder {
+                        owner: owner.into(),
+                        project: Some(id.into()),
+                        previous: None,
+                        days: t.research_days,
+                        was_paused: paused, toggle: false,
+                    })
+            })
+        } else {
+            None
+        };
+        Some(OrganizationTechnology {
+            owner,
+            known,
+            active,
+            methods,
+            observations, order, autonomy, paused,
+        })
+    }
+
+    fn organization_method_rows(&self, owner: &str, category: Category, current: Option<&str>)
+        -> Vec<(&'static ProductionMethod, MethodStatus)> {
+        let tree = self.technologies();
         let line = self
             .organization(owner)
             .and_then(|o| o.firm.as_deref())
@@ -132,7 +212,7 @@ impl InitialWorld {
         let own_plant=self.organization(owner).and_then(|o|o.firm.as_deref())
             .and_then(|firm|self.funded_site_base(firm));
         let upgrade = self.research_line(owner);
-        let methods = catalog()
+        catalog()
             .methods()
             .filter_map(|m| {
                 if own_plant.is_none_or(|p|p.recipe!=m.recipe ||
@@ -141,7 +221,8 @@ impl InitialWorld {
                     return None;
                 }
                 let status = if line.is_some_and(|l| l.current_id() == m.id) {
-                    MethodStatus::Installed
+                    self.last_production_close(owner).map_or(MethodStatus::Installed,
+                        |(day, batches)| MethodStatus::Produced { day, batches })
                 } else if line
                     .and_then(|l| l.retrofit())
                     .is_some_and(|j| j.target_id == m.id)
@@ -165,50 +246,26 @@ impl InitialWorld {
                 };
                 Some((m, status))
             })
-            .collect();
-        let active = progress
-            .filter(|p| tree[p.technology].category == category)
-            .map(|p| {
-                let row = &tree[p.technology];
-                (p, row)
-            });
-        let order = if self.player_research_owner(owner).is_err() {
-            None
-        } else if let Some((p, _)) = &active {
-            Some(ResearchOrder {
-                owner: owner.into(),
-                project: None,
-                previous: Some(p.technology.into()),
-                days: 0,
-            })
-        } else if current.is_none() && self.research_slot_available(owner, false) {
-            self.research_funding(owner).ok().and_then(|(_, _, cash)| {
-                self.eligible_research(owner)
-                    .filter(|(_, t, _)| t.category == category && i64::from(t.research_days) <= cash)
-                    .min_by_key(|(id, t, rank)| (*rank, t.research_days, *id))
-                    .map(|(id, t, _)| ResearchOrder {
-                        owner: owner.into(),
-                        project: Some(id.into()),
-                        previous: None,
-                        days: t.research_days,
-                    })
-            })
-        } else {
-            None
-        };
-        Some(OrganizationTechnology {
-            owner,
-            known,
-            active,
-            methods,
-            order,
-        })
+            .collect()
     }
 
     pub fn submit_research_order(&mut self, order: &ResearchOrder) -> io::Result<()> {
-        self.player_research_owner(&order.owner)?;
+        if !self.may_direct_research(&order.owner) {
+            return Err(invalid("当前无权签署该组织研究命令"));
+        }
+        if self.autonomous_research_paused(&order.owner) != order.was_paused {
+            return Err(invalid("自主研究状态已变更，请刷新"));
+        }
         if self.research_progress(&order.owner).map(|p| p.technology) != order.previous.as_deref() {
             return Err(invalid("研究项目已变更，请刷新"));
+        }
+        if order.toggle {
+            if order.previous.is_some() || order.project.is_some() {
+                return Err(invalid("有在研项目时不能切换自主研究"));
+            }
+            self.technology.research.entry(order.owner.clone()).or_default()
+                .autonomous_research_paused = !order.was_paused;
+            return Ok(());
         }
         match &order.project {
             Some(id) => self.switch_research(&order.owner, id),
@@ -249,14 +306,27 @@ mod tests {
             .player_technology_name("state:german_empire", "ironworks")
             .is_none());
         assert!(world.switch_research(government, "abrasive_wheels").is_err());
-        world.switch_research(shop, "machine_tools")?;
+        assert!(world.switch_research(shop, "machine_tools").is_err());
+        let before = world.player_organization_technology(shop, Industry).unwrap();
+        let pause = before.autonomy.unwrap();
+        let old_order = before.order.unwrap();
+        let firm = world.organization(shop).unwrap().firm.clone().unwrap();
+        let cash = |w: &InitialWorld| w.ledger.default_account(&firm).unwrap().cash;
+        let initial = cash(&world);
+        world.submit_research_order(&pause)?;
+        assert!(world.submit_research_order(&pause).is_err());
+        assert!(world.submit_research_order(&old_order).is_err());
+        let paused = world.player_organization_technology(shop, Industry).unwrap();
+        assert!(paused.paused);
+        let resume = paused.autonomy.unwrap();
+        world.submit_research_order(&resume)?;
+        assert!(!world.autonomous_research_paused(shop));
+        assert_eq!(cash(&world), initial);
+        world.switch_research(shop, "metric_standards")?;
+        assert!(world.submit_research_order(&pause).is_err());
         let record = world.player_organization_technology(shop, Industry).unwrap();
-        assert_eq!(record.active.unwrap().0.technology, "machine_tools");
-        assert!(record
-            .methods
-            .iter()
-            .any(|(m, s)| m.id == "machine_works" && *s == MethodStatus::Researching));
-        assert!(record.methods.iter().all(|(m, _)| m.id != "machine_works.ground"));
+        assert_eq!(record.active.unwrap().0.technology, "metric_standards");
+        assert!(record.methods.is_empty() && record.autonomy.is_none());
         let cancel = record.order.unwrap();
         let mut restored = bootstrap.restore_native(serde_json::from_value(world.snapshot())?)?;
         assert!(restored
@@ -293,7 +363,7 @@ mod tests {
             let owner = format!("organization:gov_{country}");
             let rival = "organization:gov_qing_empire";
             world.fund_research_fixture(rival, 500);
-            world.start_research(rival, "field_trials")?;
+            world.start_research(rival, "vital_registers")?;
             assert!(world.player_organization_technology(rival, Agriculture).is_none());
             assert!(world
                 .player_organization_technology("organization:standard_oil_nj", Industry)
@@ -302,13 +372,32 @@ mod tests {
             let ours = records.iter().find(|r| r.owner == owner).unwrap();
             assert!(ours.known.iter().any(|(id, _)| *id == "field_trials"));
             assert!(ours.known.iter().all(|(id, _)| *id != "mendelian_breeding"));
-            assert!(ours
-                .methods
-                .iter()
-                .any(|(m, s)| m.id == "farm_wheat" && *s == MethodStatus::Mastered));
+            assert!(ours.methods.is_empty(), "the treasury owns no wheat farm");
             assert!(ours.methods.iter().all(|(m, _)| m.id != "farm_wheat.spring"));
             assert!(!records.iter().any(|r| r.owner == rival));
         }
+        Ok(())
+    }
+
+    #[test]
+    fn tech_panel_paid_refinery_project_only_reveals_its_own_method() -> io::Result<()> {
+        let mut world = WorldBootstrap::load()?.create("german_empire")?;
+        let owner = "organization:standard_oil_nj";
+        let unauthorized = "organization:opening_berlin_merchant";
+        let days = crate::calendar::year_start_day(1913) - crate::calendar::year_start_day(1900);
+        world.clock.advance_minutes(days * MINUTES_PER_DAY)?;
+        let rows = |w: &InitialWorld| w.organization_method_rows(owner, Industry,
+            w.research_progress(owner).map(|r| r.technology));
+        assert!(rows(&world).iter().all(|(m, _)| m.id != "oil_refinery.cracking"));
+        world.start_research(owner, "refinery_cracking")?;
+        assert!(world.player_organization_technology(owner, Industry).is_none());
+        assert!(rows(&world).iter().any(|(m, s)| m.id == "oil_refinery.cracking" && *s == MethodStatus::Researching));
+        assert!(world.organization_method_rows(unauthorized, Industry, None).is_empty());
+        let duration = world.technologies()["refinery_cracking"].research_days;
+        world.clock.advance_minutes(i64::from(duration) * MINUTES_PER_DAY)?;
+        world.settle_research_day(world.clock);
+        assert!(rows(&world).iter().any(|(m, s)| m.id == "oil_refinery.cracking" && *s == MethodStatus::Mastered));
+        assert!(rows(&world).iter().any(|(m, s)| m.id == "oil_refinery" && *s == MethodStatus::Installed));
         Ok(())
     }
 
@@ -355,14 +444,14 @@ mod tests {
         assert!(!world.technology_known_by(mill, "cream_separator", 0));
         assert!(world.technology_known_by(gov, "cream_separator", 0));
         world.fund_research_fixture(gov, 500);
-        world.start_research(gov, "abrasive_wheels")?;
+        world.start_research(gov, "census_tabulation")?;
         let mut boundary = world.clock;
         boundary.advance_minutes(
-            i64::from(world.technologies()["abrasive_wheels"].research_days) * MINUTES_PER_DAY,
+            i64::from(world.technologies()["census_tabulation"].research_days) * MINUTES_PER_DAY,
         )?;
         world.settle_research_day(boundary);
-        assert!(world.technology_known_by(gov, "abrasive_wheels", boundary.current_day()));
-        assert!(!world.technology_known_by(mill, "abrasive_wheels", boundary.current_day()));
+        assert!(world.technology_known_by(gov, "census_tabulation", boundary.current_day()));
+        assert!(!world.technology_known_by(mill, "census_tabulation", boundary.current_day()));
         Ok(())
     }
 }

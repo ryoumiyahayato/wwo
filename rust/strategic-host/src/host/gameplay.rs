@@ -375,7 +375,7 @@ impl Host {
                 let order = desk.research_orders.get_mut().get(i)
                     .ok_or_else(|| invalid("研究委托已失效"))?;
                 w.submit_research_order(order)?;
-                desk.message = if order.days == 0 { "研究项目已取消" } else { "研究项目已启动" }.into();
+                desk.message = order.confirmation().into();
                 desk.research_orders.get_mut().clear();
             }
             Control::Partner(i) => {

@@ -22,6 +22,11 @@ impl Practice {
                 && i64::from(samples[OBSERVATIONS - 1].day) <= day)
     }
 
+    pub(super) fn observations(&self, owner: &str) -> impl Iterator<Item = (&str, &[ShiftSeal])> {
+        self.0.get(owner).into_iter().flat_map(|rows| rows.iter())
+            .map(|(id, seals)| (id.as_str(), seals.as_slice()))
+    }
+
     pub(super) fn receipts(&self) -> impl Iterator<Item = String> + '_ {
         self.0.values().flat_map(|topics| topics.values().flatten().map(|s| s.receipt.clone()))
     }

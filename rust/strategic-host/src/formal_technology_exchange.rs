@@ -106,6 +106,42 @@ impl HostTechnology {
 }
 
 impl InitialWorld {
+    // Return only dated local acceptances. The old workshop flags and
+    // undelivered orders cannot reveal a subject or add to these counts.
+    pub(in crate::formal_bootstrap) fn local_study_evidence(&self, owner: &str) -> Vec<(&str, usize, u32)> {
+        let book = &self.technology_v2;
+        let Some(day) = book.last_closed_day else { return Vec::new() };
+        let Some(plant) = self.operating_workshop(owner) else { return Vec::new() };
+        let workshop = book.workshops.get(owner).map(|w| (w.trade.tech(), w.shift_seals.as_slice()));
+        book.practice.observations(owner).chain(workshop).filter_map(|(subject, samples)| {
+            let mut count = 0;
+            let mut last = None;
+            for s in samples {
+                if s.day <= day && shift_present(&self.ledger, plant, s.day, &s.receipt) {
+                    count += 1;
+                    last = Some(s.day);
+                }
+            }
+            Some((subject, count, last?))
+        }).collect()
+    }
+
+    pub(in crate::formal_bootstrap) fn last_production_close(&self, owner: &str)
+        -> Option<(u32, i64)> {
+        let day = self.technology_v2.last_closed_day?;
+        if i64::from(day) != self.clock.current_day() || day == 0 { return None; }
+        let minute = i64::from(day) * MINUTES_PER_DAY;
+        let plant = self.operating_workshop(owner)?;
+        let firm = plant.firm();
+        let shift = self.production_shift(&firm)?;
+        let batches = shift.batches;
+        if batches <= 0 || self.production_method(&firm)?.operating_id() != Some(shift.method.id.as_str())
+            || shift.method.crew().checked_mul(batches) != self.enterprises.industry_staffed_positions.get(&firm).copied()
+        { return None; }
+        [plant.production_payment_reference(minute), format!("private-wage:{}:{minute}", plant.site())]
+            .iter().any(|receipt| shift_present(&self.ledger, plant, day, receipt)).then_some((day, batches))
+    }
+
     fn operating_workshop(&self, org:&str)->Option<&IndustrialPlant>{
         let firm=format!("firm:{}",org.strip_prefix("organization:")?);
         let p=&self.enterprises.lines.get(&firm)?.plant;

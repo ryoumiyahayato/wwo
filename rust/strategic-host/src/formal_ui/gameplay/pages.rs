@@ -528,6 +528,11 @@ impl Display<'_> {
         }
         for record in records {
             list.heading(w.organization_display_name(record.owner, self.skin.english()));
+            if let Some(toggle) = record.autonomy {
+                let label = if record.paused { "恢复自主研究" } else { "暂停自主研究" };
+                list.button(label.to_owned(), Control::Research(orders.len()));
+                orders.push(toggle);
+            }
             if let Some((p, tech)) = record.active {
                 let name = names::entity_or("technologies", p.technology, &tech.name, self.skin.english());
                 list.text(format!("在研 · {name}"));
@@ -538,12 +543,19 @@ impl Display<'_> {
             }
             if let Some(order) = record.order {
                 let label = if order.days == 0 {
-                    "取消研究并放弃未完成进度".to_string()
+                    "取消研究、放弃进度并暂停自主研究".to_string()
                 } else {
                     format!("委托{field}研究 · {} 天 · {}", order.days, w.organization_currency(record.owner).amount(i64::from(order.days)))
                 };
                 list.button(label, Control::Research(orders.len()));
                 orders.push(order);
+            }
+            for (id, tech, count, last) in record.observations {
+                let name = names::entity_or("technologies", id, &tech.name, self.skin.english());
+                let label = if record.known.iter().any(|(held, _)| *held == id) {
+                    "掌握凭据"
+                } else if count == 1 { "已发现" } else { "学习中" };
+                list.text(format!("{label} · {name} · 本厂验收 {count} 班 · 最近第 {last} 日"));
             }
             if record.known.is_empty() && record.methods.is_empty() {
                 list.note("本领域暂无已掌握的科技或工艺。");
@@ -554,9 +566,14 @@ impl Display<'_> {
             }
             for (method, status) in record.methods {
                 let label = match status {
-                    MethodStatus::Installed => "已安装",
+                    MethodStatus::Installed => "已安装 · 上次日结无已核实生产",
+                    MethodStatus::Produced { day, batches } => {
+                        let name = if self.skin.english() { &method.id } else { &method.name_zh };
+                        list.text(format!("工艺 · 已运行 · {name} · 第 {day} 日结算 {batches} 批"));
+                        continue;
+                    }
                     MethodStatus::Converting => "改造中",
-                    MethodStatus::Mastered => "已掌握",
+                    MethodStatus::Mastered => "已掌握 · 尚未安装",
                     MethodStatus::Researching => "在研",
                 };
                 let name = if self.skin.english() { &method.id } else { &method.name_zh };
