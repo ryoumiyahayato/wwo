@@ -1,0 +1,44 @@
+[
+  {
+    "day": 1,
+    "centers": 344,
+    "explicit_zero_vs_omitted_only": 300,
+    "other_diffs": []
+  },
+  {
+    "day": 2,
+    "centers": 344,
+    "explicit_zero_vs_omitted_only": 184,
+    "other_diffs": []
+  },
+  {
+    "day": 3,
+    "centers": 344,
+    "explicit_zero_vs_omitted_only": 292,
+    "other_diffs": []
+  },
+  {
+    "day": 4,
+    "centers": 344,
+    "explicit_zero_vs_omitted_only": 284,
+    "other_diffs": []
+  },
+  {
+    "day": 5,
+    "centers": 344,
+    "explicit_zero_vs_omitted_only": 291,
+    "other_diffs": []
+  },
+  {
+    "day": 6,
+    "centers": 344,
+    "explicit_zero_vs_omitted_only": 292,
+    "other_diffs": []
+  },
+  {
+    "day": 7,
+    "centers": 344,
+    "explicit_zero_vs_omitted_only": 293,
+    "other_diffs": []
+  }
+]

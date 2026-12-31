@@ -1,0 +1,139 @@
+{
+  "day": 3,
+  "section_equal": {
+    "enterprises": true,
+    "last_arrivals": true,
+    "ledger": true,
+    "local_markets": false,
+    "markets": true,
+    "population": true,
+    "settled_cargo": true
+  },
+  "ledger_sections_equal": {
+    "accounts": true,
+    "factory_budgets": true,
+    "monetary_vouchers": true,
+    "payment_batches": true,
+    "r1_reservations": true,
+    "scenario_budget": true,
+    "transactions": true
+  },
+  "total_saved_tx_rows": [
+    26783,
+    26783
+  ],
+  "transaction_id_duplicates": [
+    0,
+    0
+  ],
+  "ordered_transactions_exact": true,
+  "retained_arrivals": [
+    636,
+    636
+  ],
+  "retained_settled_cargo": [
+    533,
+    533
+  ],
+  "paid_cross_border_delivered_example": {
+    "cargo": {
+      "arrival_hour": 48,
+      "carriage": {
+        "arrival_minute": 2838,
+        "centers": [
+          "place:paris",
+          "place:amsterdam"
+        ],
+        "fare_centimes": 672,
+        "from": "place:paris",
+        "held": false,
+        "import_duties": [
+          [
+            "organization:gov_kingdom_of_netherlands",
+            612
+          ]
+        ],
+        "mass_slots": 24,
+        "reservation": 215,
+        "returning": false,
+        "stock_markets": [
+          "market:center:place:paris",
+          "market:center:place:amsterdam"
+        ]
+      },
+      "commodity": "wool",
+      "destination": "kingdom_of_netherlands",
+      "dispatch_hour": 24,
+      "id": "formal_shipment:99",
+      "origin": "country_fra",
+      "route_id": "rail_paris_lille",
+      "units": 23.616,
+      "value_centimes": 12243
+    },
+    "posted": [
+      {
+        "transaction_id": "goods:formal_shipment:99",
+        "kind": "goods",
+        "from_account_id": "account:market_receipts:market:legacy_aggregate:kingdom_of_netherlands",
+        "to_account_id": "account:market_receipts:market:legacy_aggregate:country_fra",
+        "amount": [
+          "int",
+          "12243"
+        ],
+        "effective_minute": [
+          "int",
+          "1440"
+        ],
+        "reference_id": "formal_shipment:99"
+      },
+      {
+        "transaction_id": "carriage:215",
+        "kind": "freight",
+        "from_account_id": "account:market_receipts:market:legacy_aggregate:kingdom_of_netherlands",
+        "to_account_id": "account:transport_receipts",
+        "amount": [
+          "int",
+          "672"
+        ],
+        "effective_minute": [
+          "int",
+          "1440"
+        ],
+        "reference_id": "formal_shipment:99"
+      },
+      {
+        "transaction_id": "carriage-earned:215",
+        "kind": "freight",
+        "from_account_id": "account:transport_receipts",
+        "to_account_id": "account:opening_lille_merchant",
+        "amount": [
+          "int",
+          "672"
+        ],
+        "effective_minute": [
+          "int",
+          "2838"
+        ],
+        "reference_id": "formal_shipment:99"
+      }
+    ],
+    "matched_duty_postings": [
+      {
+        "transaction_id": "arrival-duty:formal_shipment:99:0",
+        "kind": "import_duty",
+        "from_account_id": "account:market_receipts:market:legacy_aggregate:kingdom_of_netherlands",
+        "to_account_id": "account:treasury:organization:gov_kingdom_of_netherlands",
+        "amount": [
+          "int",
+          "612"
+        ],
+        "effective_minute": [
+          "int",
+          "2838"
+        ],
+        "reference_id": "kingdom_of_netherlands"
+      }
+    ]
+  },
+  "timing_note": "Daily postings by effective minute in (dayStart,dayEnd]; repeated ids in 7-day retained list not summed across days."
+}

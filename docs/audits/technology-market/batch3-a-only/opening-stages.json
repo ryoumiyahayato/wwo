@@ -1,0 +1,192 @@
+[
+  {
+    "stage": "01_initialize.json",
+    "polities": 151,
+    "centers": 0,
+    "formal_plants": 72,
+    "formal_plants_equal": true,
+    "centers_changed_cash": 0,
+    "macro_changes": {
+      "freight_service/inventory": 151
+    },
+    "macro_changed_quantities": {
+      "freight_service/inventory": [
+        148707.79377308287,
+        0.0
+      ]
+    },
+    "local_changes": {}
+  },
+  {
+    "stage": "02_open_local.json",
+    "polities": 151,
+    "centers": 344,
+    "formal_plants": 72,
+    "formal_plants_equal": true,
+    "centers_changed_cash": 0,
+    "macro_changes": {
+      "freight_service/inventory": 151
+    },
+    "macro_changed_quantities": {
+      "freight_service/inventory": [
+        148707.79377308287,
+        0.0
+      ]
+    },
+    "local_changes": {
+      "freight_service/inventory": 309
+    }
+  },
+  {
+    "stage": "03_market_subscription-ledger.json",
+    "ledger_bytes_equal": true,
+    "old_sha256": "8c1c0da57c4288cccb5fec1a9ab47ed0dde3d99055490958534776894d6be95a",
+    "new_sha256": "8c1c0da57c4288cccb5fec1a9ab47ed0dde3d99055490958534776894d6be95a"
+  },
+  {
+    "stage": "03_market_subscription.json",
+    "polities": 151,
+    "centers": 344,
+    "formal_plants": 625,
+    "formal_plants_equal": true,
+    "centers_changed_cash": 0,
+    "macro_changes": {
+      "freight_service/inventory": 151
+    },
+    "macro_changed_quantities": {
+      "freight_service/inventory": [
+        148707.79377308287,
+        0.0
+      ]
+    },
+    "local_changes": {
+      "freight_service/inventory": 309
+    }
+  },
+  {
+    "stage": "04_before_workshop.json",
+    "polities": 151,
+    "centers": 344,
+    "formal_plants": 625,
+    "formal_plants_equal": true,
+    "centers_changed_cash": 0,
+    "macro_changes": {
+      "freight_service/inventory": 151
+    },
+    "macro_changed_quantities": {
+      "freight_service/inventory": [
+        148707.79377308287,
+        0.0
+      ]
+    },
+    "local_changes": {
+      "freight_service/inventory": 309
+    }
+  },
+  {
+    "stage": "05_workshop_revalue.json",
+    "polities": 151,
+    "centers": 344,
+    "formal_plants": 625,
+    "formal_plants_equal": true,
+    "centers_changed_cash": 0,
+    "macro_changes": {
+      "freight_service/inventory": 151
+    },
+    "macro_changed_quantities": {
+      "freight_service/inventory": [
+        148707.79377308287,
+        0.0
+      ]
+    },
+    "local_changes": {
+      "freight_service/inventory": 309
+    }
+  },
+  {
+    "stage": "06_before_previous_harvest.json",
+    "polities": 151,
+    "centers": 344,
+    "formal_plants": 625,
+    "formal_plants_equal": true,
+    "centers_changed_cash": 0,
+    "macro_changes": {
+      "freight_service/inventory": 151
+    },
+    "macro_changed_quantities": {
+      "freight_service/inventory": [
+        148707.79377308287,
+        0.0
+      ]
+    },
+    "local_changes": {
+      "freight_service/inventory": 309
+    }
+  },
+  {
+    "stage": "07_previous_harvest.json",
+    "polities": 151,
+    "centers": 344,
+    "formal_plants": 625,
+    "formal_plants_equal": true,
+    "centers_changed_cash": 0,
+    "macro_changes": {
+      "freight_service/inventory": 151
+    },
+    "macro_changed_quantities": {
+      "freight_service/inventory": [
+        148707.79377308287,
+        0.0
+      ]
+    },
+    "local_changes": {
+      "freight_service/inventory": 309
+    }
+  },
+  {
+    "stage": "08_before_carried_orders.json",
+    "polities": 151,
+    "centers": 344,
+    "formal_plants": 625,
+    "formal_plants_equal": true,
+    "centers_changed_cash": 0,
+    "macro_changes": {
+      "freight_service/inventory": 151
+    },
+    "macro_changed_quantities": {
+      "freight_service/inventory": [
+        148707.79377308287,
+        0.0
+      ]
+    },
+    "local_changes": {
+      "freight_service/inventory": 309
+    }
+  },
+  {
+    "stage": "09_carried_orders-ledger.json",
+    "ledger_bytes_equal": true,
+    "old_sha256": "67adc44ef41e73e97b50e28d8fd8ad2d87c8d8340171cfe4025d5fcc08cfa6ed",
+    "new_sha256": "67adc44ef41e73e97b50e28d8fd8ad2d87c8d8340171cfe4025d5fcc08cfa6ed"
+  },
+  {
+    "stage": "09_carried_orders.json",
+    "polities": 151,
+    "centers": 344,
+    "formal_plants": 625,
+    "formal_plants_equal": true,
+    "centers_changed_cash": 0,
+    "macro_changes": {
+      "freight_service/inventory": 151
+    },
+    "macro_changed_quantities": {
+      "freight_service/inventory": [
+        148707.79377308287,
+        0.0
+      ]
+    },
+    "local_changes": {
+      "freight_service/inventory": 309
+    }
+  }
+]

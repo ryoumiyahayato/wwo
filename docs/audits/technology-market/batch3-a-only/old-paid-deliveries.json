@@ -1,0 +1,320 @@
+[
+  {
+    "d2_cutoff_minute": 2880,
+    "d3_cutoff_minute": 4320,
+    "arrived_in_original_D2": false,
+    "shipment": {
+      "arrival_hour": 50,
+      "carriage": {
+        "arrival_minute": 2966,
+        "centers": [
+          "place:cologne",
+          "place:calais"
+        ],
+        "fare_centimes": 22,
+        "from": "place:cologne",
+        "held": false,
+        "import_duties": [
+          [
+            "organization:gov_country_fra",
+            8
+          ]
+        ],
+        "mass_slots": 1,
+        "reservation": 700,
+        "returning": false,
+        "stock_markets": [
+          "market:center:place:cologne",
+          "market:center:place:calais"
+        ]
+      },
+      "commodity": "sulfur",
+      "destination": "country_fra",
+      "dispatch_hour": 24,
+      "id": "formal_shipment:584",
+      "origin": "german_empire",
+      "route_id": "rail:be:ghent_lille",
+      "units": 0.85,
+      "value_centimes": 165
+    },
+    "d2_actual_goods_and_freight_prepaid": [
+      {
+        "transaction_id": "goods:formal_shipment:584",
+        "kind": "goods",
+        "from_account_id": "account:market_receipts:market:legacy_aggregate:country_fra",
+        "to_account_id": "account:market_receipts:market:legacy_aggregate:german_empire",
+        "amount": [
+          "int",
+          "165"
+        ],
+        "effective_minute": [
+          "int",
+          "1440"
+        ],
+        "reference_id": "formal_shipment:584"
+      },
+      {
+        "transaction_id": "carriage:700",
+        "kind": "freight",
+        "from_account_id": "account:market_receipts:market:legacy_aggregate:country_fra",
+        "to_account_id": "account:transport_receipts",
+        "amount": [
+          "int",
+          "22"
+        ],
+        "effective_minute": [
+          "int",
+          "1440"
+        ],
+        "reference_id": "formal_shipment:584"
+      }
+    ],
+    "d2_no_freight_earning_or_duty_yet": true,
+    "d3_old_prepaid_rows_unchanged": true,
+    "d3_new_freight_earning_and_duty": [
+      {
+        "transaction_id": "carriage-earned:700",
+        "kind": "freight",
+        "from_account_id": "account:transport_receipts",
+        "to_account_id": "account:opening_calais_merchant",
+        "amount": [
+          "int",
+          "22"
+        ],
+        "effective_minute": [
+          "int",
+          "2966"
+        ],
+        "reference_id": "formal_shipment:584"
+      },
+      {
+        "transaction_id": "arrival-duty:formal_shipment:584:0",
+        "kind": "import_duty",
+        "from_account_id": "account:market_receipts:market:legacy_aggregate:country_fra",
+        "to_account_id": "account:treasury:organization:gov_country_fra",
+        "amount": [
+          "int",
+          "8"
+        ],
+        "effective_minute": [
+          "int",
+          "2966"
+        ],
+        "reference_id": "country_fra"
+      }
+    ],
+    "d3_no_duplicate_transaction_ids": true
+  },
+  {
+    "d2_cutoff_minute": 2880,
+    "d3_cutoff_minute": 4320,
+    "arrived_in_original_D2": false,
+    "shipment": {
+      "arrival_hour": 50,
+      "carriage": {
+        "arrival_minute": 2977,
+        "centers": [
+          "place:cologne",
+          "place:lille"
+        ],
+        "fare_centimes": 428,
+        "from": "place:cologne",
+        "held": false,
+        "import_duties": [
+          [
+            "organization:gov_country_fra",
+            297
+          ]
+        ],
+        "mass_slots": 22,
+        "reservation": 625,
+        "returning": false,
+        "stock_markets": [
+          "market:center:place:cologne",
+          "market:center:place:lille"
+        ]
+      },
+      "commodity": "nitrates",
+      "destination": "country_fra",
+      "dispatch_hour": 24,
+      "id": "formal_shipment:509",
+      "origin": "german_empire",
+      "route_id": "rail:be:ghent_lille",
+      "units": 21.215,
+      "value_centimes": 5952
+    },
+    "d2_actual_goods_and_freight_prepaid": [
+      {
+        "transaction_id": "goods:formal_shipment:509",
+        "kind": "goods",
+        "from_account_id": "account:market_receipts:market:legacy_aggregate:country_fra",
+        "to_account_id": "account:market_receipts:market:legacy_aggregate:german_empire",
+        "amount": [
+          "int",
+          "5952"
+        ],
+        "effective_minute": [
+          "int",
+          "1440"
+        ],
+        "reference_id": "formal_shipment:509"
+      },
+      {
+        "transaction_id": "carriage:625",
+        "kind": "freight",
+        "from_account_id": "account:market_receipts:market:legacy_aggregate:country_fra",
+        "to_account_id": "account:transport_receipts",
+        "amount": [
+          "int",
+          "428"
+        ],
+        "effective_minute": [
+          "int",
+          "1440"
+        ],
+        "reference_id": "formal_shipment:509"
+      }
+    ],
+    "d2_no_freight_earning_or_duty_yet": true,
+    "d3_old_prepaid_rows_unchanged": true,
+    "d3_new_freight_earning_and_duty": [
+      {
+        "transaction_id": "carriage-earned:625",
+        "kind": "freight",
+        "from_account_id": "account:transport_receipts",
+        "to_account_id": "account:opening_lille_merchant",
+        "amount": [
+          "int",
+          "428"
+        ],
+        "effective_minute": [
+          "int",
+          "2977"
+        ],
+        "reference_id": "formal_shipment:509"
+      },
+      {
+        "transaction_id": "arrival-duty:formal_shipment:509:0",
+        "kind": "import_duty",
+        "from_account_id": "account:market_receipts:market:legacy_aggregate:country_fra",
+        "to_account_id": "account:treasury:organization:gov_country_fra",
+        "amount": [
+          "int",
+          "297"
+        ],
+        "effective_minute": [
+          "int",
+          "2977"
+        ],
+        "reference_id": "country_fra"
+      }
+    ],
+    "d3_no_duplicate_transaction_ids": true
+  },
+  {
+    "d2_cutoff_minute": 2880,
+    "d3_cutoff_minute": 4320,
+    "arrived_in_original_D2": false,
+    "shipment": {
+      "arrival_hour": 51,
+      "carriage": {
+        "arrival_minute": 3003,
+        "centers": [
+          "place:cologne",
+          "place:amsterdam"
+        ],
+        "fare_centimes": 1200,
+        "from": "place:cologne",
+        "held": false,
+        "import_duties": [
+          [
+            "organization:gov_kingdom_of_netherlands",
+            1991
+          ]
+        ],
+        "mass_slots": 68,
+        "reservation": 1213,
+        "returning": false,
+        "stock_markets": [
+          "market:center:place:cologne",
+          "market:center:place:amsterdam"
+        ]
+      },
+      "commodity": "glass",
+      "destination": "kingdom_of_netherlands",
+      "dispatch_hour": 24,
+      "id": "formal_shipment:1097",
+      "origin": "german_empire",
+      "route_id": "rail:de:emmerich_dusseldorf",
+      "units": 67.666,
+      "value_centimes": 39827
+    },
+    "d2_actual_goods_and_freight_prepaid": [
+      {
+        "transaction_id": "goods:formal_shipment:1097",
+        "kind": "goods",
+        "from_account_id": "account:market_receipts:market:legacy_aggregate:kingdom_of_netherlands",
+        "to_account_id": "account:market_receipts:market:legacy_aggregate:german_empire",
+        "amount": [
+          "int",
+          "39827"
+        ],
+        "effective_minute": [
+          "int",
+          "1440"
+        ],
+        "reference_id": "formal_shipment:1097"
+      },
+      {
+        "transaction_id": "carriage:1213",
+        "kind": "freight",
+        "from_account_id": "account:market_receipts:market:legacy_aggregate:kingdom_of_netherlands",
+        "to_account_id": "account:transport_receipts",
+        "amount": [
+          "int",
+          "1200"
+        ],
+        "effective_minute": [
+          "int",
+          "1440"
+        ],
+        "reference_id": "formal_shipment:1097"
+      }
+    ],
+    "d2_no_freight_earning_or_duty_yet": true,
+    "d3_old_prepaid_rows_unchanged": true,
+    "d3_new_freight_earning_and_duty": [
+      {
+        "transaction_id": "carriage-earned:1213",
+        "kind": "freight",
+        "from_account_id": "account:transport_receipts",
+        "to_account_id": "account:opening_cologne_merchant",
+        "amount": [
+          "int",
+          "1200"
+        ],
+        "effective_minute": [
+          "int",
+          "3003"
+        ],
+        "reference_id": "formal_shipment:1097"
+      },
+      {
+        "transaction_id": "arrival-duty:formal_shipment:1097:0",
+        "kind": "import_duty",
+        "from_account_id": "account:market_receipts:market:legacy_aggregate:kingdom_of_netherlands",
+        "to_account_id": "account:treasury:organization:gov_kingdom_of_netherlands",
+        "amount": [
+          "int",
+          "1991"
+        ],
+        "effective_minute": [
+          "int",
+          "3003"
+        ],
+        "reference_id": "kingdom_of_netherlands"
+      }
+    ],
+    "d3_no_duplicate_transaction_ids": true
+  }
+]

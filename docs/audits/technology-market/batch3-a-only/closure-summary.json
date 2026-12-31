@@ -1,0 +1,230 @@
+{
+  "source_commit": "1c5e1c9308f858079f92a6ba98d111abd6eb4dbb 3d1d3f6cc20040c22870b20ebe5b051af988685c 1fb9b25582e199c4465a72a1f8d14010d72ba38a",
+  "A_sha": "33d0b96fb7e553add837191db7f9c3ce9e1bf5c6b7e7fb73ee60bba6610ca301",
+  "D0_market_field_diffs": {
+    "inventory": 151,
+    "produced": 0,
+    "imports": 0,
+    "exports": 0,
+    "demanded": 0,
+    "consumed": 0,
+    "unmet": 0,
+    "price_centimes": 0
+  },
+  "D0_field_goods": {
+    "freight_service": 151
+  },
+  "D0_unchanged_except_service": true,
+  "market_days": 80936,
+  "metric_values_compared": 647488,
+  "registered_site_days": 5000,
+  "same_daily_snapshots_after_day0": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+  ],
+  "production_event_multisets": [
+    {
+      "day": 1,
+      "base_events": 10096,
+      "A_events": 10096,
+      "excess_base": 0,
+      "excess_A": 0,
+      "multiset_equal": true,
+      "base_sorted_SHA256": "8cb938bf80639f70a2f574cbd1ecf90e97cdf7019bece549fc2e971eeb926a72",
+      "A_sorted_SHA256": "8cb938bf80639f70a2f574cbd1ecf90e97cdf7019bece549fc2e971eeb926a72"
+    },
+    {
+      "day": 2,
+      "base_events": 8254,
+      "A_events": 8254,
+      "excess_base": 0,
+      "excess_A": 0,
+      "multiset_equal": true,
+      "base_sorted_SHA256": "4e8a8f419405f0ba810fa5ce529a761582c91fa6bd462460a750de5174497271",
+      "A_sorted_SHA256": "4e8a8f419405f0ba810fa5ce529a761582c91fa6bd462460a750de5174497271"
+    },
+    {
+      "day": 3,
+      "base_events": 6855,
+      "A_events": 6855,
+      "excess_base": 0,
+      "excess_A": 0,
+      "multiset_equal": true,
+      "base_sorted_SHA256": "4836d0539377f503802cabaa4e24558a26481f5b1fe13efc3564a53b89bc9989",
+      "A_sorted_SHA256": "4836d0539377f503802cabaa4e24558a26481f5b1fe13efc3564a53b89bc9989"
+    },
+    {
+      "day": 4,
+      "base_events": 6152,
+      "A_events": 6152,
+      "excess_base": 0,
+      "excess_A": 0,
+      "multiset_equal": true,
+      "base_sorted_SHA256": "c51bbd5f00d7ba3a11ac9f15d50f1cc225884185ecf4e7abb4a457a4ecbb2add",
+      "A_sorted_SHA256": "c51bbd5f00d7ba3a11ac9f15d50f1cc225884185ecf4e7abb4a457a4ecbb2add"
+    },
+    {
+      "day": 5,
+      "base_events": 5973,
+      "A_events": 5973,
+      "excess_base": 0,
+      "excess_A": 0,
+      "multiset_equal": true,
+      "base_sorted_SHA256": "b00dfde056f266551e1fdbbcaffe04a39ba6f13c0b1b355e3d0ea6f42a602960",
+      "A_sorted_SHA256": "b00dfde056f266551e1fdbbcaffe04a39ba6f13c0b1b355e3d0ea6f42a602960"
+    },
+    {
+      "day": 6,
+      "base_events": 5719,
+      "A_events": 5719,
+      "excess_base": 0,
+      "excess_A": 0,
+      "multiset_equal": true,
+      "base_sorted_SHA256": "c3f85b9bb6fd6ac89b7a408c1222653f772a3359c3c50eb669b5db5fa9a4f34e",
+      "A_sorted_SHA256": "c3f85b9bb6fd6ac89b7a408c1222653f772a3359c3c50eb669b5db5fa9a4f34e"
+    },
+    {
+      "day": 7,
+      "base_events": 5682,
+      "A_events": 5682,
+      "excess_base": 0,
+      "excess_A": 0,
+      "multiset_equal": true,
+      "base_sorted_SHA256": "9a68dd811ade1a11b2b95885d7273a60407db55cd9518dfaedafefe9d98f1537",
+      "A_sorted_SHA256": "9a68dd811ade1a11b2b95885d7273a60407db55cd9518dfaedafefe9d98f1537"
+    }
+  ],
+  "ledger_all_days_identical": true,
+  "posted_arrays_equal_by_day": [
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true
+  ],
+  "ledger_rows_retained_per_day": [
+    [
+      13644,
+      13644
+    ],
+    [
+      20115,
+      20115
+    ],
+    [
+      26783,
+      26783
+    ],
+    [
+      34118,
+      34118
+    ],
+    [
+      42048,
+      42048
+    ],
+    [
+      50018,
+      50018
+    ],
+    [
+      57799,
+      57799
+    ]
+  ],
+  "duplicate_tx_ids_per_day": [
+    [
+      0,
+      0
+    ],
+    [
+      0,
+      0
+    ],
+    [
+      0,
+      0
+    ],
+    [
+      0,
+      0
+    ],
+    [
+      0,
+      0
+    ],
+    [
+      0,
+      0
+    ],
+    [
+      0,
+      0
+    ]
+  ],
+  "cargo_sections_equal_by_day": [
+    {},
+    {
+      "last_arrivals": true
+    },
+    {
+      "last_arrivals": true,
+      "settled_cargo": true
+    },
+    {
+      "last_arrivals": true,
+      "settled_cargo": true
+    },
+    {
+      "last_arrivals": true,
+      "settled_cargo": true
+    },
+    {
+      "last_arrivals": true,
+      "settled_cargo": true
+    },
+    {
+      "last_arrivals": true,
+      "settled_cargo": true
+    }
+  ],
+  "old_slot": {
+    "2": {
+      "baseline_snapshot_sha": "bbc23d71c988cfbceb2714fea026f930ec527684b4269bf18a67f816169a21bb",
+      "old_read_snapshot_sha": "bbc23d71c988cfbceb2714fea026f930ec527684b4269bf18a67f816169a21bb",
+      "actual_world_observation_bytes_equal": true,
+      "old_saved_original_sha": "93a5f158312e09430b4923bc8342e593241c3f2806e7778c9116853f77d10ce8",
+      "reencoded_old_snapshot_sha": "93a5f158312e09430b4923bc8342e593241c3f2806e7778c9116853f77d10ce8",
+      "saved_bytes_equal": true,
+      "decoded_selected_native_sections_bytes_equal": true
+    },
+    "3": {
+      "baseline_snapshot_sha": "cad5502e0bcf5f7928d6378ce3ed34916f00cd0598ab1b413e8d4b81f39f4f27",
+      "old_read_snapshot_sha": "cad5502e0bcf5f7928d6378ce3ed34916f00cd0598ab1b413e8d4b81f39f4f27",
+      "actual_world_observation_bytes_equal": true,
+      "old_saved_original_sha": "23a5c9fd144df0cc1445393346dd0b40b9ae08cc45ccb96cf745c5772795fe11",
+      "reencoded_old_snapshot_sha": "23a5c9fd144df0cc1445393346dd0b40b9ae08cc45ccb96cf745c5772795fe11",
+      "saved_bytes_equal": true,
+      "decoded_selected_native_sections_bytes_equal": true
+    }
+  },
+  "days_effective_times": [
+    0.0,
+    87.752496,
+    76.753932,
+    94.608391,
+    105.446569,
+    113.123247,
+    95.271755,
+    118.675407
+  ],
+  "historical_baseline_unchanged": true,
+  "raw_world_no_tech_industry_or_B_edits": true
+}

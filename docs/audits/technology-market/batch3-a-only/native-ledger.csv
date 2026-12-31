@@ -1,0 +1,8 @@
+day,exact_full_ledger,transactions_retained,transactions_exact_order,duplicate_ids,actual_arrivals_rows_base,actual_arrivals_rows_A,settled_cargo_rows_base,settled_cargo_rows_A
+1,True,13644,True,0,0,0,0,0
+2,True,20115,True,0,533,533,0,0
+3,True,26783,True,0,636,636,533,533
+4,True,34118,True,0,732,732,1169,1169
+5,True,42048,True,0,734,734,1901,1901
+6,True,50018,True,0,844,844,2635,2635
+7,True,57799,True,0,822,822,3479,3479
