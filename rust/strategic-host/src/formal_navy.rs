@@ -17,6 +17,8 @@ use std::{
 mod landing;
 #[path = "formal_navy/operations.rs"]
 mod operations;
+#[path = "formal_navy/destroyers.rs"]
+mod destroyers;
 pub use landing::{AmphibiousLanding, LandingStatus, LandingTarget};
 #[cfg(test)]
 #[path = "formal_navy/tests.rs"]
@@ -154,6 +156,10 @@ pub(super) struct NavyBook {
     // One current order per existing fleet. No retained history or new ship pool.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     ai_patrols: BTreeMap<String, AiNavalPatrol>,
+    // Only contracts of the new type create a separately crewed flotilla.
+    // Legacy escort orders still join the ordering fleet on delivery.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    destroyers: BTreeMap<String, destroyers::Commission>,
 }
 impl NavyBook {
     pub(super) fn trim_encounters(&mut self) {
@@ -501,6 +507,7 @@ impl InitialWorld {
             // The existing control result decides whether a passage closes.
             // An active friendly escort protects the cargo; it does not open the passage.
             let escorted = live && self.navy.fleets.values().any(|e| e.ships.escorts > 0
+                && !self.commissioned_destroyer(&e.id)
                 && e.effective_power() > 0 && self.naval_friend(target, &e.government)
                 && matches!(&e.station, NavalStation::Sea {zone:z,..} if z == zone));
             for r in c.routes.values().filter(|r| r.sea_zones.contains(zone)) {
@@ -653,6 +660,9 @@ impl InitialWorld {
             if o.completes_day < 0 {
                 report.push(state_error(id, "completes_day", "船坞订单完成日期早于开局"));
             }
+        }
+        if let Err(error) = self.validate_destroyer_orders() {
+            report.push(state_error("navy", "destroyers", &error.to_string()));
         }
         if let Err(error) = self.validate_landings() {
             report.push(state_error("navy", "landings", &error.to_string()));

@@ -98,6 +98,13 @@ fn navy(list: &mut List, state: &State, w: &InitialWorld, en: bool) {
         NavalStation::Sea { zone, .. } => format!("巡弋 {}", sea_name(w, zone)),
     });
     let ships=&fleet.ships;
+    if w.commissioned_destroyer(id) {
+        list.text(if en {"Destroyer · 500 t"} else {"驱逐舰 · 500 吨"});
+    }
+    for order in w.naval_shipyard_orders().values().filter(|o|o.fleet==id && !o.completed) {
+        let due=order.completes_day;
+        list.text(if en {format!("Dockyard · due day {due}")}else{format!("船坞在建 · 第 {due} 日到期")});
+    }
     list.text(if en { format!("Battleships {} · Cruisers {} · Escorts {} · Transports {}", ships.battleships, ships.cruisers, ships.escorts, ships.transports) }
         else { format!("战列舰 {} · 巡洋舰 {} · 护航舰 {} · 运输舰 {}", ships.battleships, ships.cruisers, ships.escorts, ships.transports) });
     progress(list, format!("{} {:.1}%", if en {"Integrity"} else {"完好度"}, fleet.integrity_bp as f32 / 100.), fleet.integrity_bp);
@@ -113,6 +120,19 @@ fn navy(list: &mut List, state: &State, w: &InitialWorld, en: bool) {
             choices.push(((if en {"Amphibious landing"} else {"跨海登陆"}).into(), super::super::Control::Operations(Control::Picker(Picker::LandingArmy)), false));
         }
         list.tabs(choices);
+        if matches!(fleet.station, NavalStation::Port(_)) {
+            if let Ok(price)=w.player_destroyer_price(id) {
+                offer(list,state,if en {format!("Order destroyer · {price} centimes")}else{format!("订造驱逐舰 · {price} 分")},
+                    if en {"60 days · 350 t steel, 100 t coal and 5 machinery sets. Bunker and train after delivery."}
+                    else {"工期 60 日。钢 350 吨、煤 100 吨、机械 5 组。交付后另行补煤训练。"},
+                    Request::Destroyer(id.into(),price),true);
+            }
+            if w.commissioned_destroyer(id) && fleet.fuel_milli<60*fleet.daily_coal_milli() {
+                offer(list,state,if en {"Bunker for 60 days"} else {"补足 60 日用煤"},
+                    if en {"Buy local coal with treasury cash. Harbour drills burn one day's supply daily."}
+                    else {"按本港现价由国库购买。驻港训练每日消耗一日用煤。"},Request::BunkerDestroyer(id.into()),true);
+            }
+        }
     } else {
         list.disabled(if en {"Sailing and landing"} else {"出航与登陆"},
             if en {"Fleet under way, under repair or carrying troops"} else {"舰队正在航行、维修或搭载部队"});

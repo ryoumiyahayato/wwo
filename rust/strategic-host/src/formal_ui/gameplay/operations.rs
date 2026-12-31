@@ -113,6 +113,7 @@ enum Request {
     Challenge(PoliticalChallenge), Endorse(String), ResolveChallenge(String),
     Army(army::Action),
     Blockade(String, Option<String>), Patrol(String, String, String), ReturnFleet(String),
+    Destroyer(String,i64), BunkerDestroyer(String),
     Landing { army: String, fleet: String, origin: String, destination: String },
     Loan(LoanOrder), Invest(String), Acquire(String, String),
 }
@@ -308,6 +309,8 @@ fn execute(request: Request, w: &mut InitialWorld) -> io::Result<String> {
         Request::Blockade(id, target) => { w.set_player_naval_blockade(&id, target.as_deref())?; Ok("舰队封锁命令已更新".into()) }
         Request::Patrol(id, route, zone) => { w.deploy_player_naval_fleet(&id, &route, &zone)?; Ok("舰队已接到出航命令".into()) }
         Request::ReturnFleet(id) => { w.return_player_naval_fleet(&id)?; Ok("舰队已接到返港命令".into()) }
+        Request::Destroyer(id,price) => {w.order_player_destroyer(&id,price)?; Ok("船坞已收款，驱逐舰开工".into())}
+        Request::BunkerDestroyer(id) => {w.bunker_player_destroyer(&id)?; Ok("已购买并装载舰用煤".into())}
         Request::Landing { army, fleet, origin, destination } => {
             let id = format!("player_landing_{}_{}", w.clock().snapshot().total_minutes, w.amphibious_landings().len());
             w.order_player_amphibious_landing(&id, &army, &fleet, &origin, wwo_map_lab::formal_bootstrap::navy::LandingTarget::Port(destination))?;

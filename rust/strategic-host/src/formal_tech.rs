@@ -360,6 +360,7 @@ impl InitialWorld {
             offer(id,industrial.then_some(Category::Industry),false);
         }
         for root in self.service_research_subjects(owner) {offer(root,Some(Category::Military),true);}
+        for root in self.naval_research_subjects(owner) {offer(root,Some(Category::Military),true);}
         if self.rail_muster_site(owner) {offer("railway_mobilization",Some(Category::Military),true);}
         for root in self.field_research_subjects(owner) {offer(root,Some(Category::AgriculturePopulation),true);}
         for root in self.social_research_subjects(owner) {offer(root,None,true);}

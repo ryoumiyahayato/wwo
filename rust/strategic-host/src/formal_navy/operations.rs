@@ -359,7 +359,7 @@ impl InitialWorld {
         let NavalStation::Port(port) = &f.station else {
             return Err(invalid("shipbuilding requires a dockyard"));
         };
-        if !self.diplomatic_actor(owner)
+        if self.commissioned_destroyer(id) || !self.diplomatic_actor(owner)
             || !catalogue()?.ports[port].dockyard
             || !ships.valid()
             || ships.count() > 1000
@@ -434,7 +434,7 @@ impl InitialWorld {
         Ok(())
     }
 
-    fn funded_patrol_coaling(&mut self, owner: &str, id: &str, port: &PortRecord, need: u64)
+    pub(super) fn funded_patrol_coaling(&mut self, owner: &str, id: &str, port: &PortRecord, need: u64)
         -> io::Result<bool>
     {
         let missing = need.saturating_sub(self.navy.fleets[id].fuel_milli);
@@ -740,6 +740,10 @@ impl InitialWorld {
             .map(|(id, _)| id.clone())
             .collect();
         for id in completed {
+            if self.navy.destroyers.contains_key(&id) {
+                self.deliver_destroyer(&id);
+                continue;
+            }
             let o = &self.navy.shipyards[&id];
             let f = &self.navy.fleets[&o.fleet];
             if f.voyage.is_none()
@@ -751,6 +755,7 @@ impl InitialWorld {
                 self.navy.shipyards.get_mut(&id).unwrap().completed = true;
             }
         }
+        self.review_destroyers(day,&ids)?;
         self.review_ai_naval_departures(day, &ids)?;
         self.navy.last_day = Some(day);
         self.refresh_naval_access()?;
