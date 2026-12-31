@@ -2797,6 +2797,8 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
             EconomicOpening::ParisClichyEquipmentNobelSalinBaku1900V5, "V5"),
         Ok("v6") => (WorldBootstrap::load_joint_industry_v6_candidate(&data, &water)?,
             EconomicOpening::JointIndustryDonbas1900V6, "V6"),
+        Ok("v26") => (WorldBootstrap::load_joint_industry_v26_candidate(&data, &water)?,
+            EconomicOpening::JointIndustryRegisteredStills1900V26, "V26"),
         Ok("v25") => (WorldBootstrap::load_joint_industry_v25_candidate(&data, &water)?,
             EconomicOpening::JointIndustryBakuRailFuel1900V25, "V25"),
         Ok("v24") => (WorldBootstrap::load_joint_industry_v24_candidate(&data, &water)?,
@@ -2932,12 +2934,27 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
                 eprintln!("B3 D{day} {stage} firm={firm} still_fuel=unknown");
             }
         }
-        for node in w.macro_economy.local.values() {
+        if revision.industry_registered_stills() {
+            for unit in [None, Some("qing_empire"), Some("cshapes_gw_850")] {
+                eprintln!("B3 D{day} {stage} {} refinery_output={}", unit.unwrap_or("world"),
+                    serde_json::to_string(&w.refinery_output_in(unit))?);
+            }
+        }
+        for (center, node) in &w.macro_economy.local {
+            if let Some(output) = node.refinery_output.as_deref().filter(|r| r.settled && r.day == day
+                && (r.produced_tonnes != 0. || r.unclassified_tonnes != 0.
+                    || r.arrivals_through_boundary_tonnes != 0. || r.shanghai_counter_kg != 0
+                    || center == "market:center:place:shanghai" || center == crate::formal_macro::susu::CENTER)) {
+                eprintln!("B3 D{day} {stage} market={center} refinery_output={}", serde_json::to_string(output)?);
+            }
             if let Some(port) = node.susu.as_deref() {
                 if revision.industry_indies_lighting() && port == &Default::default() {
                     eprintln!("B3 D{day} {stage} susu=idle");
                 } else {
                     eprintln!("B3 D{day} {stage} susu={}", serde_json::to_string(port)?);
+                }
+                if revision.industry_registered_stills() {
+                    eprintln!("B3 D{day} {stage} susu_inquiry={}", serde_json::to_string(&w.susu_inquiry_record())?);
                 }
             }
             let g = &node.goods[GOOD];

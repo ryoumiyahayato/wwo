@@ -94,7 +94,7 @@ impl ConstructionBook {
 }
 
 impl InitialWorld {
-    fn construction_plant(&self, project: &ConstructionStart) -> io::Result<(String, IndustrialPlant)> {
+    fn construction_plant(&self, project: &ConstructionStart, require_still: bool) -> io::Result<(String, IndustrialPlant)> {
         let org = self.organization(&project.organization).ok_or_else(|| invalid("unknown construction sponsor"))?;
         let mut places = self.ai_calendar.sites.places.iter().filter(|(_, city)| **city == project.parcel.city_id);
         let place = places.next().filter(|_| places.next().is_none())
@@ -116,6 +116,9 @@ impl InitialWorld {
             _ => &org.goods[..],
         };
         let recipe = crate::formal_population::workforce::production_recipes().iter()
+            // Only a specified capital project pays the process equipment
+            // bill. A powered building hoist cannot run a distillation line.
+            .filter(|r| !require_still || selected.is_some() || r.recipe_id != "oil_refinery")
             .filter(|r| selected.is_none_or(|id| r.recipe_id == id && org.is_merchant()
                 && crate::tech_pm::catalog().method(id).is_ok()))
             .filter(|r| !r.inputs.is_empty() && r.outputs.iter().any(|g| goods.contains(&g.commodity_id)))
@@ -133,7 +136,7 @@ impl InitialWorld {
 
     pub(in crate::formal_bootstrap) fn prepare_construction_economy(&self, project: &ConstructionStart,
         government: Option<&str>) -> io::Result<ConstructionEconomy> {
-        let economy = self.construction_terms(project, government)?;
+        let economy = self.construction_terms(project, government, self.economic_opening.industry_registered_stills())?;
         // The investor commissions the new plant even when a treasury pays.
         // A former operator cannot sign using its buyer's knowledge or wallet.
         if !self.can_commission_method(&project.organization, &economy.plant, &economy.plant.recipe) {
@@ -143,8 +146,8 @@ impl InitialWorld {
     }
 
     fn construction_terms(&self, project: &ConstructionStart,
-        government: Option<&str>) -> io::Result<ConstructionEconomy> {
-        let (place, plant) = self.construction_plant(project)?;
+        government: Option<&str>, require_still: bool) -> io::Result<ConstructionEconomy> {
+        let (place, plant) = self.construction_plant(project, require_still)?;
         let market = &self.macro_economy.markets()[&plant.polity].id;
         let payer = match government {
             Some(owner) => self.ledger.default_account(owner)
@@ -206,7 +209,7 @@ impl InitialWorld {
                 Some(e) => e.clone(),
                 None => {
                     // A prior signed contract needs its original terms, not a new application.
-                    let Ok(mut e) = self.construction_terms(&project, None) else { continue };
+                    let Ok(mut e) = self.construction_terms(&project, None, false) else { continue };
                     // The original contract predates the hoist option.
                     e.work_method = None;
                     e.building_minutes = build_minutes(project.footprint_m2, None);
@@ -279,7 +282,11 @@ impl InitialWorld {
         for record in self.enterprises.construction.0.values() {
             self.validate_construction_delivery(record)?;
             let Some(e) = &record.economy else { continue };
-            let (place, expected) = self.construction_plant(&record.project)?;
+            // A signed legacy still keeps its original catalogue selection.
+            // Rebuild all other projects using their opening's selection rule.
+            let require_still = self.economic_opening.industry_registered_stills()
+                && e.plant.recipe != "oil_refinery";
+            let (place, expected) = self.construction_plant(&record.project, require_still)?;
             if place != e.place || expected != e.plant || e.cost != i64::from(record.project.footprint_m2)
                 || e.building_minutes != build_minutes(record.project.footprint_m2, e.work_method)
                 || e.work_method.is_some() && record.project.footprint_m2 < 144

@@ -413,6 +413,12 @@ impl InitialWorld {
         let mut commissioned_meals = BTreeMap::<String, f64>::new();
         let mut rubber = rubber::Requests::default();
         for bid in bids {
+            // Forward production inquiries only. Dispatch of warehouse stock
+            // has already run and requires no distillation equipment.
+            if self.economic_opening.industry_registered_stills() && bid.good.as_str() == "kerosene"
+                && (bid.shift_supply.is_none() || !refineries.contains_key(&bid.origin.pool.stock)) {
+                continue;
+            }
             if bid.good.as_str() == "natural_rubber" && bid.fallback.is_some() {
                 rubber.extra.push(bid);
                 continue;
@@ -1557,7 +1563,8 @@ fn match_quotes(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
             let seller = &world.macro_economy.local[center];
             for recipe in crate::formal_population::workforce::production_recipes() {
                 if recipe.inputs.is_empty() { continue; }
-                if node.resources.named_oil_only && recipe.recipe_id == "oil_refinery" { continue; }
+                if recipe.recipe_id == "oil_refinery" && (node.resources.named_oil_only
+                    || world.economic_opening.industry_registered_stills()) { continue; }
                 // Qualify a joint process for each export separately. Only
                 // existing local orders can cover its other outputs.
                 for out in &recipe.outputs {

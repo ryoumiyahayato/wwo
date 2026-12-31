@@ -1398,6 +1398,14 @@ impl MacroEconomy {
                     (plant.assigned_posts(batches, crew) * plant.shift_hours()) as f64,
                     plant.inputs.iter().map(|(id, q)| (id.clone(), (batches * q) as f64 / 1000.)));
             }
+            if good == "kerosene" && plant.recipe == "oil_refinery" {
+                // Use the same completed output lots as the warehouse. An
+                // original still and an added bay can have different yields.
+                if let Some(book) = self.local.get_mut(center).and_then(|n| n.refinery_output.as_deref_mut()) {
+                    book.post(plant.firm(), plant.site(), plant.method.as_ref().map(|m| m.id.as_str()),
+                        batches, quantity);
+                }
+            }
             if good == "electricity_service" {
                 // The invoice has settled and every input/crew gate passed. Make
                 // power usable now on this bus only. Totals are not another bus.

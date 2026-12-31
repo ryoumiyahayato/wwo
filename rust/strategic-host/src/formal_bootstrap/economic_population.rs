@@ -265,6 +265,11 @@ impl InitialWorld {
             if node.power.as_ref().is_some_and(|power| power.day == day && power.released) {
                 return Err(io::Error::other("power already released for this settlement day"));
             }
+            // Keep the production book independent of household basket coverage.
+            // Imports have already landed. Do not add them to production again.
+            if self.economic_opening.industry_registered_stills() {
+                node.open_refinery_output(day);
+            }
             if node.unit == "qing_empire" || (node.unit == "cshapes_gw_850"
                 && self.economic_opening.industry_indies_lighting()) {
                 // begin_settlement has already posted intraday and boundary

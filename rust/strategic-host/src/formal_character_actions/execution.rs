@@ -86,6 +86,12 @@ impl InitialWorld {
         Ok(plant)
     }
     pub fn quote_character_action(&self, actor: &str, order: &CharacterAction) -> io::Result<ActionQuote> {
+        // Only a new application passes here. Existing action tickets are
+        // settled and restored against their original terms.
+        if self.economic_opening.industry_registered_stills()
+            && matches!(order, CharacterAction::FoundWorkshop { recipe, .. } if recipe == "oil_refinery") {
+            return Err(invalid("炼油须通过企业建厂采购并安装蒸馏设备。普通作坊只缴资本，无法开办炼厂。"));
+        }
         self.eligible_character_order(actor, order)?;
         if self.character_action_busy(actor) || self.work.booking(actor).is_some()
             || actor == self.player && (self.player_day.booking.is_some() || self.commute_base().is_some()) {

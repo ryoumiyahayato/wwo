@@ -17,6 +17,7 @@ mod living;
 mod farming;
 mod seasonal;
 pub(crate) mod shanghai_oil;
+pub(crate) mod refinery_output;
 mod background_wages;
 pub(crate) use background_wages::{IndustryAttendance,IndustryWorker};
 use background_wages::{BackgroundWages, Shift as BackgroundShift, Source as WorkSource, Window as WageWindow, WorkKind};
@@ -351,6 +352,8 @@ pub(crate) struct LocalMarket {
     pub(crate) power: Option<Box<LocalPowerSettlement>>,
     #[serde(skip)]
     pub(crate) lighting_oil: Option<Box<LightingOilSettlement>>,
+    #[serde(skip)]
+    pub(crate) refinery_output: Option<Box<refinery_output::RefineryOutput>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) shanghai_oil: Option<Box<shanghai_oil::ShanghaiOil>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -873,9 +876,9 @@ impl MarketInputs {
         // Filter after the full graph is linked: removing an output before then
         // could synthesize a fallback "primary" source or reject lawful users of
         // imported machinery. Importing, operating and making it are distinct.
-        let separate_power = self.separate_power_circuits;
-        self.processes.retain(|p| !p.recipe.is_some_and(|id|
-            registered_equipment_recipe(id) || separate_power && id == "thermal_power"));
+        let mut processes = std::mem::take(&mut self.processes);
+        processes.retain(|p| p.recipe.is_none_or(|id| self.anonymous_quote_permitted(id)));
+        self.processes = processes;
         self
     }
 
@@ -885,6 +888,9 @@ impl MarketInputs {
 
     pub(super) fn anonymous_quote_permitted(&self, recipe: &str) -> bool {
         !self.registered_equipment_only || !(registered_equipment_recipe(recipe)
+            // A registered still already runs through its own plant invoice.
+            // No district has a second, independently equipped anonymous line.
+            || self.industry_registered_stills && recipe == "oil_refinery"
             || self.separate_power_circuits && recipe == "thermal_power")
     }
 }
@@ -1273,7 +1279,7 @@ impl MacroEconomy {
             self.local.insert(
                 id.into(),
                 LocalMarket {
-                    power: None, lighting_oil: None, farm: Default::default(), staffed_jobs: None, disappointment: 0.,
+                    power: None, lighting_oil: None, refinery_output: None, farm: Default::default(), staffed_jobs: None, disappointment: 0.,
                     short_legs:Default::default(), named_origin_milli:Default::default(), off_market_output:Default::default(), meal_bids:Vec::new(),
                     paid_workshop_hours: 0., plant_hours: 0.,
                     warehouse: Some(warehouse::Warehouse::open(n, self.inputs.countries[unit].industry)),
@@ -1914,6 +1920,9 @@ impl MacroEconomy {
                 }
                 if let Some(oil) = &mut node.lighting_oil {
                     oil.settled = oil.day == *minute / crate::formal_clock::MINUTES_PER_DAY;
+                }
+                if let Some(output) = &mut node.refinery_output {
+                    output.settled = output.day == *minute / crate::formal_clock::MINUTES_PER_DAY;
                 }
                 let near = inbound.get(id);
                 let gap = catalog.commodities.iter().zip(&rows).filter(|(g, _)| staple(&g.commodity_id)
@@ -2704,6 +2713,9 @@ impl LocalMarket {
             row.price_centimes = quote.price_centimes;
             row.precise_price = quote.precise_price;
             if g.commodity_id == "kerosene" {
+                if let Some(output) = &mut self.refinery_output {
+                    output.close(row.produced);
+                }
                 if let Some(oil) = &mut self.lighting_oil {
                     oil.produced_tonnes = row.produced;
                     oil.stock_at_checkout_close_tonnes = quote.inventory;
@@ -3250,6 +3262,11 @@ impl LocalMarket {
                         rows[i].add_local_output(saleable);
                     }
                     rows[i].produced += output;
+                    if process.recipe == Some("oil_refinery") && goods[i].commodity_id == "kerosene" {
+                        if let Some(book) = &mut self.refinery_output {
+                            book.anonymous_tonnes += output;
+                        }
+                    }
                     added_value += saleable * rows[i].unit_price();
                 }
                 self.worked_hours += worked;
@@ -3523,6 +3540,9 @@ impl LocalMarket {
             stock[i] = shelf.saturating_sub(purchases.bought[i]);
             if draw > 0 {
                 self.shanghai_oil.as_mut().unwrap().counter(draw);
+                if let Some(output) = &mut self.refinery_output {
+                    output.shanghai_counter_kg += draw;
+                }
                 rows[i].inventory += draw as f64 / 1000.;
             }
         }
@@ -3884,7 +3904,7 @@ mod migration_cash_tests {
 
     fn household_fixture() -> (LocalMarket, Commodity) {
         let market = LocalMarket {
-            power: None, lighting_oil: None, farm: Default::default(), staffed_jobs: None, disappointment: 0.,
+            power: None, lighting_oil: None, refinery_output: None, farm: Default::default(), staffed_jobs: None, disappointment: 0.,
             short_legs:Default::default(), named_origin_milli:Default::default(), off_market_output:Default::default(), meal_bids:Vec::new(),
                     paid_workshop_hours: 0., plant_hours: 0.,
             warehouse: None,
