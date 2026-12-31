@@ -289,7 +289,7 @@ impl InitialWorld {
             let workers=self.population.school_qualifications(pool)[0];
             (workers>0).then(||(pool.clone(),workers.saturating_sub(self.migration_reserved_at(pool)) as i64))
         }).collect();
-        for pool in local.values().flat_map(|row| &row.resources.combine_drivers) {
+        for pool in local.values().flat_map(|row| &row.resources.combine_drivers).chain(self.yard_shifts()) {
             if let Some(available) = certified.get_mut(pool) {
                 *available = (*available - 1).max(0);
             }

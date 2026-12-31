@@ -19,6 +19,8 @@ mod landing;
 mod operations;
 #[path = "formal_navy/destroyers.rs"]
 mod destroyers;
+#[path = "formal_navy/welding.rs"]
+mod welding;
 #[path = "formal_navy/convoy.rs"]
 mod convoy;
 #[path = "formal_navy/submarines.rs"]
@@ -159,6 +161,8 @@ pub(super) struct NavyBook {
     pub(super) fleets: BTreeMap<String, NavalFleet>,
     pub(super) encounters: Vec<NavalEncounter>,
     pub(super) shipyards: BTreeMap<String, ShipyardOrder>,
+    #[serde(default,skip_serializing_if="welding::Book::empty")]
+    welding:welding::Book,
     pub(super) landings: BTreeMap<String, AmphibiousLanding>,
     pub(super) last_day: Option<i64>,
     // One current order per existing fleet. No retained history or new ship pool.
@@ -603,6 +607,7 @@ impl InitialWorld {
         self.transport.network().has_sea_blockade(owner)
     }
     pub(super) fn validate_navy(&self) -> io::Result<()> {
+        self.validate_welding()?;
         let c = catalogue()?;
         let day = self.clock.current_day();
         let mut report = DiagnosticReport::new("integrity.navy");

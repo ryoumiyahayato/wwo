@@ -96,6 +96,13 @@ fn paid(ledger:&Ledger,p:&IndustrialPlant,day:i64)->Option<String> {
 }
 
 impl InitialWorld {
+    pub(in crate::formal_bootstrap) fn local_utility_shift(&self,center:&str,day:i64)->bool {
+        self.enterprises.industry_daily_batches.iter().any(|(key,n)|{
+            if *n<=0 {return false;}
+            let Some(p)=self.utility(key) else {return false};
+            self.credit_center(p).is_ok_and(|c|c==center) && paid(&self.ledger,p,day).is_some()
+        })
+    }
     fn grid_station(&self,center:&str)->Option<&str> {
         self.administrative_market_book()?.nodes.get(center)?.resources.short_leg_station()
     }

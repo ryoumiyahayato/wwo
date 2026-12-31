@@ -34,6 +34,7 @@ pub struct OrganizationTechnology<'a> {
     pub refining:Vec<(String,Option<ResearchOrder>)>,
     pub freezing:Vec<(String,Option<ResearchOrder>)>,
     pub tracks:Vec<(String,Option<ResearchOrder>)>,
+    pub welding:Vec<(String,Option<ResearchOrder>)>,
     pub intermodal:Vec<(String,Option<ResearchOrder>)>,
     pub trucks:Vec<(String,Option<ResearchOrder>)>,
     pub workshop_wait:Option<String>,
@@ -74,6 +75,7 @@ enum Directive {
     Grid(String),
     Refine(String),
     Track(String),
+    Weld(String),
     Freeze(String),
     Through(String),
     Truck(String),
@@ -178,6 +180,7 @@ impl ResearchOrder {
             Directive::Grid(_)=>"电网委托已更新。建线须复核两端工厂、区间和实付工料。",
             Directive::Refine(_)=>"催化炼油单已更新。到班复核工料、油罐和购油需求。",
             Directive::Track(_)=>"铁路改造令已更新。施工前复核工料、权限和预算。",
+            Directive::Weld(_)=>"船段工令已更新。逐班复核工料、技工资格和军费上限。",
             Directive::Freeze(_)=>"速冻单已更新。复核肉厂实班、家庭缺口、冷库和运力后发运。",
             Directive::Through(_)=>"联运签认已更新。续运须三方同意，重新核定余货、运费与铁路运力。",
             Directive::Truck(key) if key.starts_with("motor:chassis:cancel:")=>"已撤回履带车辆委托，未扣款。",
@@ -389,6 +392,10 @@ impl InitialWorld {
             self.intermodal_choices(owner).into_iter().map(|(key,label)|
                 (label,(!key.is_empty()).then(||quote(Directive::Through(key),0)))).collect()
         } else {Vec::new()};
+        let welding=if authorized && category==Category::Industry {
+            self.welding_choices(owner).into_iter().map(|(key,label)|
+                (label,(!key.is_empty()).then(||quote(Directive::Weld(key),0)))).collect()
+        } else {Vec::new()};
         let tracks=if authorized && category==Category::Transport {
             self.rail_choices(owner).into_iter().map(|(key,label)|
                 (label,(!key.is_empty()).then(||quote(Directive::Track(key),0)))).collect()
@@ -498,7 +505,7 @@ impl InitialWorld {
             methods,
             factory_teaching: self.organization(owner).and_then(|o|o.firm.as_deref())
                 .is_some_and(|f|self.enterprises.lines.contains_key(f)),
-            observations, partnerships,proposal_note,partner,news,alloy,spares,grid,refining,freezing,intermodal,tracks,trucks, order, autonomy, paused, named, after, pause_after, workshop,
+            observations, partnerships,proposal_note,partner,news,alloy,spares,grid,refining,freezing,intermodal,tracks,welding,trucks, order, autonomy, paused, named, after, pause_after, workshop,
             live_listing:patent.is_some() && self.live_patent_listing(owner),
             automatic_listing:self.automatic_patent(owner),drawings,pending_license,licensed_shifts,patent,
         })
@@ -578,6 +585,7 @@ impl InitialWorld {
             Directive::Grid(key)=>self.sign_grid(&order.owner,key),
             Directive::Refine(key)=>self.sign_refining(&order.owner,key),
             Directive::Track(key)=>self.sign_track(&order.owner,key),
+            Directive::Weld(key)=>self.sign_welding(&order.owner,key),
             Directive::Freeze(key)=>self.sign_freezing(&order.owner,key),
             Directive::Through(key)=>self.sign_intermodal(&order.owner,key),
             Directive::Truck(key) if key.starts_with("motor:")=>self.sign_motor_choice(&order.owner,key),

@@ -133,7 +133,7 @@ impl InitialWorld {
         if f.voyage.is_some() || f.embarked_army.is_some() || f.repairing || self.navy.convoys.contains_key(id)
             || !["compression_ignition","coastal_submarines"].into_iter().all(|t|self.technology_known_by(&f.government,t,day))
             || ocean && !["ocean_submarines","naval_wireless"].into_iter().all(|t|self.technology_known_by(&f.government,t,day))
-            || self.navy.shipyards.values().any(|o|o.port_id==*port && !o.completed)
+            || self.yard_occupied(port) || self.navy.shipyards.values().any(|o|o.port_id==*port && !o.completed)
         {return Err(invalid("缺少压燃机、潜艇技术或空闲船坞"));}
         self.yard_offer(&f.government,port,if ocean{&DEEP}else{&HULL},auto)
     }

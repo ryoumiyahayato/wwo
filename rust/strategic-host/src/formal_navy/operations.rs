@@ -379,6 +379,7 @@ impl InitialWorld {
             || ships.count() > 1000
             || ships.count() + f.ships.count() > 100_000
             || self.navy.shipyards.contains_key(order_id)
+            || self.yard_occupied(port)
             || order_id.is_empty()
             || order_id.len() > 128
             || self

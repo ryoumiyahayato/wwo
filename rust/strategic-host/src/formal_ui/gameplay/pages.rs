@@ -560,6 +560,12 @@ impl Display<'_> {
                     orders.push(order);
                 } else {list.note(&label);}
             }
+            for (label,action) in record.welding {
+                if let Some(order)=action {
+                    list.button(label,Control::Research(orders.len()));
+                    orders.push(order);
+                } else {list.note(&label);}
+            }
             for (label,action) in record.tracks {
                 if let Some(order)=action {
                     list.button(label,Control::Research(orders.len()));

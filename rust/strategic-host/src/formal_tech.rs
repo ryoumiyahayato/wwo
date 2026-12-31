@@ -382,6 +382,7 @@ impl InitialWorld {
         if self.ride_study_site(owner) {offer("motorized_infantry",Some(Category::Military),true);}
         if self.gun_study_site(owner) {offer("anti_tank_guns",Some(Category::Military),true);}
         if self.armory_alloy_site(owner) {offer("alloy_steel",Some(Category::Military),true);}
+        if self.welding_site(owner) {offer("welded_hulls",Some(Category::Industry),true);}
         if self.rail_study_site(owner) {offer("heavy_haul_rail",Some(Category::Transport),true);}
         if self.control_site(owner) {offer("centralized_traffic_control",Some(Category::Transport),true);}
         if self.chassis_study_site(owner) {offer("tracked_chassis",Some(Category::Military),true);}
@@ -543,6 +544,7 @@ impl InitialWorld {
         if id=="centralized_traffic_control" && (!self.control_site(owner) || !self.control_record(owner,day)) {return false;}
         if id=="intermodal_bills" && (!self.intermodal_site(owner) || !self.intermodal_record(owner,day)) {return false;}
         if id=="alloy_steel" && !self.alloy_study_site(owner) && !self.armory_alloy_site(owner) {return false;}
+        if id=="welded_hulls" && (!self.welding_site(owner) || !self.welding_record(owner,day)) {return false;}
         if id=="catalytic_refining" && (!self.refining_site(owner) || !self.refining_record(owner,day)) {return false;}
         if id=="quick_freezing" && (!self.freezing_site(owner) || !self.freezing_record(owner,day)) {return false;}
         if id=="acceptance_sampling" && !self.spare_site(owner) {return false;}
@@ -971,6 +973,18 @@ impl InitialWorld {
                 i64::from(row.research_days),"research",id)
     }
 
+    // The naval order book is restored after the research book.
+    pub(in crate::formal_bootstrap) fn validate_welding_studies(&self)->io::Result<()> {
+        for (owner,state) in &self.technology.research {
+            if let Some(r)=state.appropriations.get("welded_hulls") {
+                if self.ledger.payment_minute(&r.payment).is_none_or(|minute|!self.welding_record(owner,minute/MINUTES_PER_DAY)) {
+                    return Err(invalid("焊接研究缺少付款日前本国实收驱逐舰"));
+                }
+            }
+        }
+        Ok(())
+    }
+
     pub(super) fn restore_research(&mut self, mut saved: ResearchBook) -> io::Result<()> {
         let catalog = &self.technology.catalog;
         let day = self.clock.current_day();
@@ -1060,6 +1074,8 @@ impl InitialWorld {
                     } else if id=="catalytic_refining" {
                         state.appropriations.get(id).and_then(|r|self.ledger.payment_minute(&r.payment))
                             .is_none_or(|minute|!self.refining_record(owner,minute/MINUTES_PER_DAY))
+                    } else if id=="welded_hulls" {
+                        self.political_organization(owner).is_none() || !state.appropriations.contains_key(id)
                     } else if id=="alloy_steel" {
                         state.appropriations.get(id).and_then(|r|self.ledger.payment_minute(&r.payment))
                             .is_none_or(|minute|!self.alloy_study_record(owner,minute/MINUTES_PER_DAY)

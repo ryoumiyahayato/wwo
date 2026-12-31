@@ -42,7 +42,7 @@ impl InitialWorld {
         self.field_driver(center,d,day)
     }
 
-    pub(super) fn field_driver(&self,center:&str,d:AdminId,day:i64) -> Option<String> {
+    pub(in crate::formal_bootstrap) fn field_driver(&self,center:&str,d:AdminId,day:i64) -> Option<String> {
         let book = self.administrative_market_book.as_ref()?;
         // A vocational trade graduate operates the machine. Engineering
         // graduates remain in the separate workshop mentor pool. Exclude

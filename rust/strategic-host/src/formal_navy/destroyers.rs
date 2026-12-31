@@ -21,6 +21,8 @@ const DD:Design=Design{subject:"destroyers",code:"dd",prefix:PREFIX,materials:MA
 #[serde(deny_unknown_fields)]
 pub(super) struct Commission {
     #[serde(default,skip_serializing_if="Option::is_none")]
+    pub(super) section:Option<usize>,
+    #[serde(default,skip_serializing_if="Option::is_none")]
     lookout:Option<cruisers::Contact>,
     #[serde(default)]
     pub(super) service:adoption::Service,
@@ -30,6 +32,7 @@ pub(super) struct Commission {
 }
 
 struct Quote {
+    section:Option<usize>,
     design:Design,
     unit: String,
     center: String,
@@ -93,8 +96,14 @@ impl InitialWorld {
         if !self.public_works_authorized(owner, (!automatic).then_some(self.player.as_str()))
             || self.navy.convoys.contains_key(id) || f.voyage.is_some() || f.repairing || f.embarked_army.is_some()
             || !self.domestic_yard(owner,port) || !self.technology_known_by(owner,design.subject,self.clock.current_day())
-            || self.navy.shipyards.values().any(|o| o.port_id == *port && !o.completed)
+            || self.yard_occupied(port) || self.navy.shipyards.values().any(|o| o.port_id == *port && !o.completed)
         {return Err(invalid("须有本国空闲船坞、军政及国库授权和相应舰种技术"));}
+        let mut design=design;
+        let section=if design.code==DD.code {self.available_section(owner,port)} else {None};
+        if section.is_some() {
+            design.materials[0].1-=1000;
+            design.days-=1;
+        }
         let p = &catalogue()?.ports[port];
         let unit = self.market_unit_at(&p.transport_node_id).unwrap_or(&p.market_unit).to_owned();
         let center = self.stock_center(&unit,&p.transport_node_id);
@@ -114,7 +123,7 @@ impl InitialWorld {
             || self.ledger.room_for_receipt(&Ledger::market_account_id(&market.id)).unwrap_or(MAX_AMOUNT)<total
             || self.macro_economy.local.get(&center).is_none_or(|m|m.receipts_due>MAX_AMOUNT-total)
         {return Err(invalid("造舰可用预算或港市收款额度不足"));}
-        Ok(Quote {design,unit,center,market:market.id.clone(),prices,total})
+        Ok(Quote {section,design,unit,center,market:market.id.clone(),prices,total})
     }
 
     pub fn player_destroyer_price(&self,id:&str)->io::Result<i64> {
@@ -157,8 +166,9 @@ impl InitialWorld {
         })?;
         self.navy.shipyards.insert(key.clone(),ShipyardOrder{id:key.clone(),fleet:id.into(),port_id:port,
             ships,completes_day:self.clock.current_day()+d.days,completed:false});
+        if let Some(i)=q.section {self.use_section(i,&key);}
         let orders=if d.code==DD.code {&mut self.navy.destroyers} else {&mut self.navy.cruisers};
-        orders.insert(key,Commission{minute,market:q.market,prices:q.prices,service:Default::default(),lookout:None});
+        orders.insert(key,Commission{section:q.section,minute,market:q.market,prices:q.prices,service:Default::default(),lookout:None});
         Ok(())
     }
 
@@ -225,6 +235,7 @@ impl InitialWorld {
             .chain(self.navy.cruisers.keys().flat_map(|id|cruisers::CA.materials.map(|(g,_)|format!("{id}:{g}"))))
             .chain(self.submarine_receipts())
             .chain(self.sonar_receipts())
+            .chain(self.welding_receipts())
     }
 
     pub(super) fn validate_destroyer_orders(&self)->io::Result<()> {
@@ -241,7 +252,8 @@ impl InitialWorld {
                 || !c.service.valid(o,self.clock.current_day(),true)
                 || !key.strip_prefix(&format!("{}:{}:",d.code,c.minute)).is_some_and(|n|n.parse::<u64>().is_ok_and(|v|v.to_string()==n))
                 || !self.ledger.has_payment_batch(key) || o.ships!=(d.ships)()
-                || o.completes_day!=day+d.days || !self.technology_known_by(owner,d.subject,day)
+                || o.completes_day!=day+d.days-i64::from(c.section.is_some()) || !self.technology_known_by(owner,d.subject,day)
+                || c.section.is_some_and(|i|d.code!=DD.code || !self.section_used(i,key,owner,&o.port_id,day))
                 || c.lookout.as_ref().is_some_and(|l|d.code==DD.code || !l.valid(self,c,owner))
                 || d.code==cruisers::CA.code && (o.completed!=c.service.delivered.is_some()
                     || delivered.is_some_and(|f|f.fuel_milli>60*f.daily_coal_milli()))
