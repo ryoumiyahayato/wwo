@@ -7,7 +7,7 @@ use wwo_map_lab::formal_bootstrap::{
 
 const CATEGORIES: [(Category, &str); 4] = [
     (Category::Industry, "工业"),
-    (Category::AgriculturePopulation, "农业与人口"),
+    (Category::AgriculturePopulation, "农业、人口与社会"),
     (Category::Transport, "交通"),
     (Category::Military, "军事"),
 ];
@@ -651,9 +651,11 @@ impl Display<'_> {
                 list.button(label.to_owned(), Control::Research(orders.len()));
                 orders.push(toggle);
             }
-            if let Some((p, tech)) = record.active {
+            if let Some((p, tech)) = record.active.as_ref() {
                 let name = names::entity_or("technologies", p.technology, &tech.name, self.skin.english());
-                list.text(format!("在研 · {name}"));
+                let (direction,basis)=&record.guidance[p.technology];
+                list.text(format!("在研 · {direction} · {name}"));
+                if let Some(note)=basis {list.note(note.as_str());}
                 if let Some(partner)=record.partner {
                     list.text(format!("共研方 · {partner} · 有效研究班日 {}/{}",p.elapsed_days,p.required_days));
                     list.note("须有同池可用教员和合作厂带薪生产。双方只共享本题，单方取消同时结束两项且不退款。");
@@ -698,7 +700,11 @@ impl Display<'_> {
                     "掌握凭据"
                 } else if count == 1 { "已发现" } else { "学习中" };
                 let proof=format!("{source} {count} {unit}");
-                list.text(format!("{label} · {name} · {proof} · 最近第 {last} 日"));
+                let (direction,basis)=&record.guidance[id];
+                list.text(format!("{label} · {direction} · {name} · {proof} · 最近第 {last} 日"));
+                if label!="掌握凭据" && record.active.as_ref().is_none_or(|(p,_)|p.technology!=id){
+                    if let Some(note)=basis {list.note(note.as_str());}
+                }
                 if let Some(order) = named.remove(id) {
                     if order.shop_reservation(w) {list.note("付费仅优先预约同池技师。无排队时可等自然验收，班数相同。");}
                     let action = if order.replacing() {
@@ -718,7 +724,9 @@ impl Display<'_> {
             }
             for (id, tech) in record.known {
                 let name = names::entity_or("technologies", id, &tech.name, self.skin.english());
-                list.text(format!("已掌握 · {name}"));
+                let (direction,basis)=&record.guidance[id];
+                list.text(format!("已掌握 · {direction} · {name}"));
+                if let Some(note)=basis {list.note(note.as_str());}
                 if let Some(rows)=record.adoption.get(id) {
                     for row in rows {list.note(row.as_str());}
                 }

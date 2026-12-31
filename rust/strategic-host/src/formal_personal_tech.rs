@@ -8,6 +8,7 @@ pub(in crate::formal_bootstrap) use adoption::Adoption;
 
 pub struct OrganizationTechnology<'a> {
     pub owner: &'a str,
+    pub guidance:BTreeMap<&'a str,(&'static str,Option<String>)>,
     pub known: Vec<(&'a str, &'a Technology)>,
     pub adoption:BTreeMap<String,Vec<String>>,
     pub active: Option<(ResearchProgress<'a>, &'a Technology)>,
@@ -292,14 +293,14 @@ impl InitialWorld {
     ) -> Option<OrganizationTechnology<'_>> {
         let owner = self.visible_technology_owner(owner)?;
         let tree = self.technologies();
-        let known:Vec<_> = tree
+        let mut known:Vec<_> = tree
             .iter()
             .filter(|(id, row)| {
                 row.category == category && self.technology_known_by(owner, id, self.clock.current_day())
             })
             .map(|(id, row)| (id.as_str(), row))
             .collect();
-        let observations: Vec<_> = self.local_study_evidence(owner).into_iter().filter_map(|(id, count, last, source)| {
+        let mut observations: Vec<_> = self.local_study_evidence(owner).into_iter().filter_map(|(id, count, last, source)| {
             let row = tree.get(id)?;
             (row.category == category).then_some((id, row, count, last, source))
         }).collect();
@@ -450,7 +451,26 @@ impl InitialWorld {
                 }
             }
         }
+        // Never project the unopened catalogue or names used as duration analogues.
+        let archive=&self.research_foundation().research;
+        let direction=|id:&str|archive.existing.get(id).map(|r|&r.direction)
+            .or_else(||archive.additions.get(id).map(|r|&r.direction))
+            .and_then(|key|archive.directions.get(key)).map_or("其他",|d|d.name.as_str());
+        known.sort_by_key(|(id,_)|(direction(id),*id));
+        observations.sort_by_key(|(id,..)|(direction(id),*id));
+        let guidance=known.iter().copied()
+            .chain(observations.iter().map(|&(id,row,..)|(id,row)))
+            .chain(active.iter().map(|(p,row)|(p.technology,*row)))
+            .map(|(id,row)|{
+                let price=authorized.then(||{
+                    let basis=if archive.existing.contains_key(id){"目录工期"}else{"同类项目试办工期"};
+                    let fee=self.organization_currency(owner).amount(i64::from(row.research_days));
+                    format!("单独立项基准 · {basis} {} 天 × 每天 1 账簿分 = {fee}",row.research_days)
+                });
+                (id,(direction(id),price))
+            }).collect();
         Some(OrganizationTechnology {
+            guidance,
             owner,
             workshop_wait:self.shop_wait_note(owner,category),
             adoption:self.adoption_rows(owner,&known),
