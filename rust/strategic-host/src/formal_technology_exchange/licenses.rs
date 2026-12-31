@@ -144,6 +144,7 @@ impl InitialWorld {
     fn prospective_license(&self,buyer:&str,seller:&str,t:Trade)->bool {
         let Some((b,s))=self.operating_workshop(buyer).zip(self.operating_workshop(seller)) else {return false};
         b.polity!=s.polity && self.live_offer(seller,t) && self.open_license_slot(buyer,t)
+            && !self.exchange_supplier(buyer,&b.polity,t,self.clock.current_day())
             && self.exchange_government(seller)!=self.exchange_government(buyer)
             && self.ledger.default_account(&b.firm()).zip(self.ledger.default_account(&s.firm()))
                 .is_some_and(|(a,z)|a.account_id==b.account() && z.account_id==s.account()
