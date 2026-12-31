@@ -38,6 +38,19 @@ impl InitialWorld {
         (pairs>0).then_some(([pairs as u64,engineers.min(pairs) as u64],skilled as u64))
     }
 
+    // The ordinary population close follows the research review. Settle
+    // only this sponsor's original placement, under the same day watermark.
+    pub(in crate::formal_bootstrap) fn close_due_apprenticeship(&mut self,owner:&str,day:i64) {
+        let Some(line)=self.organization(owner).and_then(|o|o.firm.as_deref())
+            .and_then(|firm|self.enterprises.lines.get(firm)) else {return};
+        let pool=&line.plant.labor_pool;
+        if self.population.school_booking(pool).is_some_and(|(s,d)|s==owner && d+TERM<=day)
+            && self.population.assigned_training_site(pool).is_some_and(|site|
+                site==line.plant.site() && !self.training_site_gone(owner,site)) {
+            let pool=pool.clone();
+            self.close_school_pool(&pool,day,&Practice::default());
+        }
+    }
     pub(in crate::formal_bootstrap) fn offer_local_apprenticeship(&mut self,owner:&str,budget:i64,
         hours:&mut BTreeMap<String,u64>)->io::Result<()> {
         let Some(o)=self.organization(owner) else {return Ok(())};

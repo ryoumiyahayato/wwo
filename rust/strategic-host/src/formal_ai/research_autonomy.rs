@@ -127,6 +127,7 @@ impl InitialWorld {
         for id in due {
             if !self.vacant_unpaused_research(&id) {continue;}
             let firm=self.organization(&id).is_some_and(|o|o.kind==OrganizationKind::Enterprise);
+            if firm {self.close_due_apprenticeship(&id,day);}
             let cap=if firm {self.enterprise_research_cap(&id,&arrears,&busy,&crisis)}
                 else {self.autonomous_civic_research_funds(&id).map(|(_,_,n)|n)};
             let Some(cap)=cap else {continue};
@@ -134,8 +135,7 @@ impl InitialWorld {
                 .filter(|_|self.research_slot_available(&id,false)) {
                 self.start_research(&id,&subject)?;
             } else if firm && self.research_slot_available(&id,false)
-                && self.finance.private_credit.active_operator(&id)==Some(id.as_str())
-                && !self.technology_known_by(&id,"vocational_education",day) {
+                && self.finance.private_credit.active_operator(&id)==Some(id.as_str()) {
                 // Lower priority than every affordable study. The same surplus
                 // and signature are still live. No research subsidy is issued.
                 self.offer_local_apprenticeship(&id,cap,&mut schools)?;
