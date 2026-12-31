@@ -165,6 +165,14 @@ impl WorldBootstrap {
         Self::load_industrial_revision(data, water, EconomicOpening::JointIndustrySusuDelivery1900V56)
     }
 
+    pub fn load_joint_industry_v58_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
+        Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryQuayRail1900V58)
+    }
+
+    pub fn load_joint_industry_v57_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
+        Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryRajLampUse1900V57)
+    }
+
     pub fn load_joint_industry_v54_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
         Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryBlackTown1900V54)
     }
@@ -332,6 +340,7 @@ impl WorldBootstrap {
         markets.industry_indies_lighting = industrial_revision.industry_indies_lighting();
         markets.industry_raj_lighting = industrial_revision.industry_raj_lighting();
         markets.industry_raj_lamp_budget = industrial_revision.industry_raj_lamp_budget();
+        markets.industry_raj_lamp_use = industrial_revision.industry_raj_lamp_use();
         markets.industry_clichy_settlement = industrial_revision.industry_clichy_settlement();
         markets.industry_clichy_tail = industrial_revision.industry_clichy_tail();
         markets.industry_registered_stills = industrial_revision.industry_registered_stills();

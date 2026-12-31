@@ -2703,6 +2703,7 @@ impl LocalMarket {
             proprietor_income,
             checkout,
             catalog.industry_raj_lamp_budget && self.unit == "cshapes_gw_750",
+            catalog.industry_raj_lamp_use && self.unit == "cshapes_gw_750",
         )?;
         if let Some(receipt) = &mut self.class_checkout {
             for (id, issued) in public_rations {
@@ -3424,7 +3425,7 @@ impl LocalMarket {
     ) -> io::Result<(Vec<f64>, Vec<f64>, f64)> {
         let old = self.seasonal.clone();
         match self.checkout_with_reserves(goods, rows, needs, smallholder_needs, shares,
-            reserved, wages, proprietor_income, checkout, false) {
+            reserved, wages, proprietor_income, checkout, false, false) {
             Ok((demand,eaten,spent,_)) => Ok((demand,eaten,spent)),
             Err(error) => { self.seasonal = old; Err(error) }
         }
@@ -3442,6 +3443,7 @@ impl LocalMarket {
         proprietor_income: f64,
         checkout: Option<Checkout<'_>>,
         defer_lamp_reserve: bool,
+        score_lamp_use: bool,
     ) -> io::Result<(Vec<f64>, Vec<f64>, f64, Vec<u64>)> {
         let wallets = match &checkout {
             Some(Checkout::Planned { ledger, center, minute, .. }) =>
@@ -3603,7 +3605,7 @@ impl LocalMarket {
             Some(demand::LampBid { kerosene: k, vegetable: v, burn_limit, receipt, daily_limit })
         });
         let split_lamp_order = choice.as_ref().is_some_and(|bid| bid.daily_limit.is_some());
-        let (mut purchases, basic) = demand::settle_with_lamps(&fixed_goods, &mut stock, &mut fixed_accounts, &retail, day as u64, service.as_mut(), choice.as_mut(),
+        let (purchases, basic) = demand::settle_with_lamps(&fixed_goods, &mut stock, &mut fixed_accounts, &retail, day as u64, service.as_mut(), choice.as_mut(),
             |i, c, factor| {
                 if let Some((_, signed)) = contract.filter(|(index, _)| *index == i) {
                     class_use[i][c][0] += signed[c] as f64 / 1000.;
@@ -3684,25 +3686,6 @@ impl LocalMarket {
                 stored[i] += quantity;
             }
             stock[i] -= stored[i];
-        }
-        // Count both fuels against one ordinary lighting need for living
-        // standards. Restore the physical commodity lines before posting.
-        let physical = choice.as_ref().map(|bid| {
-            let row = &mut purchases.by_class[bid.kerosene];
-            let original = *row;
-            for c in 0..5 { row[c] += bid.receipt.substituted_kg[c]; }
-            (bid.kerosene, original)
-        });
-        self.disappointment = 0.;
-        for c in 0..4 {
-            if shares[c] <= 0. { continue; }
-            let level = &mut accounts[c].living;
-            level.checkout(&fixed_goods, &class_needs[c], &purchases.by_class, c);
-            self.disappointment += shares[c] * level.disappointment;
-        }
-        self.disappointment = self.disappointment.min(1.);
-        if let Some((i, original)) = physical {
-            purchases.by_class[i] = original;
         }
         let spending = fixed_accounts.map(|a| a.spending as i64);
         match checkout {
@@ -3876,6 +3859,27 @@ impl LocalMarket {
             }
         }
         self.class_checkout = Some(receipt);
+        // Only the completed draw can distinguish fuel burned tonight
+        // from paid oil that is still in this household's pantry.
+        let lamp_use = self.lighting_oil.as_ref().and_then(|oil| oil.household_oil.as_deref())
+            .filter(|_| score_lamp_use && split_lamp_order);
+        self.disappointment = 0.;
+        for c in 0..4 {
+            if shares[c] <= 0. { continue; }
+            let lighting = choice.as_ref().map(|bid| {
+                let k = bid.kerosene;
+                let vegetable = bid.receipt.substituted_kg[c];
+                if let Some(book) = lamp_use {
+                    (k, book.lighting_need_tonnes[c], book.burned_tonnes[c] * 1000. + vegetable as f64)
+                } else {
+                    (k, class_needs[c][k], (purchases.by_class[k][c] + vegetable) as f64)
+                }
+            });
+            let level = &mut accounts[c].living;
+            level.checkout(&fixed_goods, &class_needs[c], &purchases.by_class, c, lighting);
+            self.disappointment += shares[c] * level.disappointment;
+        }
+        self.disappointment = self.disappointment.min(1.);
         let mut bought: Vec<_> = purchases.bought.into_iter().zip(&pantry_meals).map(|(q,m)| q as f64 / 1000. + m).collect();
         let mut demand: Vec<_> = purchases.demand.into_iter().zip(pantry_meals).map(|(q,m)| q as f64 / 1000. + m).collect();
         if let Some(book) = self.lighting_oil.as_ref().and_then(|o| o.household_oil.as_ref()) {
