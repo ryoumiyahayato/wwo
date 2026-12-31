@@ -253,6 +253,8 @@ pub(super) struct CharacterActions {
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     readings: BTreeMap<String, reading::Reading>,
     #[serde(default,skip_serializing_if="BTreeMap::is_empty")]
+    visits:BTreeMap<String,reading::guest::Visit>,
+    #[serde(default,skip_serializing_if="BTreeMap::is_empty")]
     news: BTreeMap<u64, reading::agency::Desk>,
     #[serde(default,skip_serializing_if="BTreeMap::is_empty")]
     daily: BTreeMap<u64,reading::daily::Daily>,

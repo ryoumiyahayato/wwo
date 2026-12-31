@@ -12,6 +12,8 @@ pub(super) mod daily;
 pub(super) mod post;
 #[path = "evening.rs"]
 mod evening;
+#[path="guest_author.rs"]
+pub(super) mod guest;
 #[path = "agency.rs"]
 pub(super) mod agency;
 #[path = "reading_practice.rs"]
@@ -86,6 +88,7 @@ fn topic(ideology:Ideology)->&'static str {
 
 impl InitialWorld {
     pub(super) fn expire_readings(&mut self,now:i64) {
+        self.close_guest_terms(now);
         self.expire_post(now);
         self.expire_wire_news(now);
         self.character_actions.readings.retain(|_,r|r.live(now));
@@ -392,6 +395,7 @@ impl InitialWorld {
         }
         if let Some(&(day,issue,_,counts,_))=self.character_actions.evening_sites.get(id) {
             if day==self.clock.current_day() && issue==r.minute {
+                if counts[7]>0 {rows.push("本人到访 · 作者亲签对照译页已供一对师生各加练一小时".into());}
                 if counts[6]>0 {rows.push(format!("作品交换 · 异地稿件对照读写 {} 对，每对另用一份实付教材，师生各加一小时",counts[6]));}
                 for ((key,reason),count) in [("new_literature","原刊日常语讲读"),("realism","同一雇主的带薪师生讲述工作经历"),("war_literature","原刊亲历者署名战地回忆讲读"),
                     ("literary_modernism","异地署名电稿再印，双语教员优先辅导读不通原文的学员"),
@@ -407,6 +411,7 @@ impl InitialWorld {
     }
 
     pub(super) fn validate_readings(&self)->io::Result<()> {
+        self.validate_visits()?;
         self.validate_print_studies()?;
         self.validate_daily()?;
         self.validate_wire_news()?;

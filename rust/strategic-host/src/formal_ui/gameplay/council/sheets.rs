@@ -141,6 +141,7 @@ impl Sheet {
         self.section("本人身份");
         self.fact(w.principal_name(id, &Principal::Person(actor.clone())), role);
         for line in w.local_reading_lines(id.as_str()) { self.text(line); }
+        if let Some((key,label))=w.guest_author_choice(raw){self.confirm(label,Decision::GuestAuthor(key));}
         for (n,label) in w.wage_signatures(id){self.confirm(label,Decision::WageTerms(n));}
         for line in w.member_audit_lines(id) { self.text(line); }
         if w.domiciled_elector(id, actor) {

@@ -20,7 +20,7 @@ impl InitialWorld {
     pub(in crate::formal_bootstrap) fn exchange_class_site(&self,id:&str)->bool{
         let Some(&(day,issue,_,counts,_))=self.character_actions.evening_sites.get(id) else{return false};
         day==self.clock.current_day() && counts[5]>0 && self.evening_research_sites(id).into_iter().any(|v|v)
-            && self.current_reading(id).is_some_and(|(r,_)|r.minute==issue && r.room && self.reprinted_source(r).is_some())
+            && self.current_reading(id).is_some_and(|(r,_)|r.minute==issue && r.room && (self.reprinted_source(r).is_some() || self.guest_text(id,day*MINUTES_PER_DAY).is_some()))
     }
 
     pub(in crate::formal_bootstrap) fn evening_research_sites(&self,id:&str)->[bool;2] {
@@ -228,6 +228,21 @@ impl InitialWorld {
                         if rank>0 {
                             workers[i..=best].rotate_right(1);
                             matches[rank-1]+=1;
+                        }
+                    }
+                }
+            }
+            // A signed sheet replaces only the extra workbook. It is for
+            // this evening and one pair; it never creates another base seat.
+            if r.room && actual>0 && r.minute<=minute-3*HOUR {
+                if let Some((guest,from))=self.guest_text(id,minute){
+                    if let Some(i)=(0..actual).find(|&i|!paired.contains(&i) && teachers[i]!=guest
+                        && workers[i]!=guest && extended.contains(teachers[i]) && extended.contains(workers[i])
+                        && self.character.system.can_read(teachers[i],from) && !self.character.system.can_read(workers[i],from)){
+                        matches[5]+=1;
+                        if self.technology_known_by(id,"cultural_exchange",day-1){
+                            paired.insert(i);
+                            matches[7]=1;
                         }
                     }
                 }

@@ -70,6 +70,7 @@ enum Decision {
     Constitution(ConstitutionCommand),
     Issue(Measure),
     Sponsor(usize, Measure),
+    GuestAuthor(String),
     WageTerms(u64),
     Conference(u64),
     Mandate(u64,Option<(u64,bool)>),
@@ -504,6 +505,10 @@ fn commit(w: &mut InitialWorld, id: &OrgId, decision: Decision) -> io::Result<(T
         Decision::LaborEntry(q) => {
             w.sign_labor_entry(id.as_str(),&q)?;
             (Tab::Motions,"已付入会费并记入本会实名簿。".into())
+        }
+        Decision::GuestAuthor(key) => {
+            w.sign_guest_author(id.as_str(),&key)?;
+            (Tab::Motions,"本人已付稿纸款，本小时撰写。译页仅限本日晚课。".into())
         }
         Decision::WageTerms(n) => {
             w.sign_wage_terms(id,n)?;

@@ -53,7 +53,7 @@ impl InitialWorld {
                 && self.local_readers(id,p)>0))).then_some(minute)
     }
 
-    fn original_issue(&self,to:u64,minute:i64)->bool {
+    pub(super) fn original_issue(&self,to:u64,minute:i64)->bool {
         !self.character_actions.news.get(&to).is_some_and(|d|
             d.orders.iter().any(|w|w.edition==minute && w.accepted.is_some()))
     }

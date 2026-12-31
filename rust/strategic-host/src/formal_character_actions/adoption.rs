@@ -44,6 +44,7 @@ impl InitialWorld {
                 }
                 if let Some(&(closed,issue,_,topics,counts))=self.character_actions.evening_sites.get(owner) {
                     if issue==r.minute && closed==self.clock.current_day() {
+                        if out.has("cultural_exchange") && topics[7]>0{out.used("cultural_exchange",closed,local.to_string(),1,"对到访作者译页练习");}
                         if out.has("cultural_exchange") && topics[6]>0{out.used("cultural_exchange",closed,local.to_string(),topics[6] as i64,"对作品交换练习");}
                         for (id,pairs) in ["workers_evening_schools","adult_literacy"].into_iter().zip(counts) {
                             if out.has(id) && pairs>0 {out.used(id,closed,local.to_string(),pairs as i64,"对师生");}

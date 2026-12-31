@@ -413,6 +413,11 @@ impl Sheet {
                 self.text(format!("雇主 {} · 班末 {} 分钟 · 第 {} 日有效",q.0,q.1,q.3));
                 self.note("按本地已领厂薪和生活篮子登记。本人付款，不同时签署谈判或罢工。");
             }
+            Decision::GuestAuthor(key)=>{
+                let Some((_,label))=w.guest_author_choice(id.as_str()).filter(|(k,_)|k==key) else {self.note("接待或纸价已变化");return;};
+                self.text(label);
+                self.note("稿纸付款后不退。今晚须本会已掌握文化交流，并有能读原作的导师、学员和额外一小时，方能加练。");
+            }
             Decision::WageTerms(n) => {
                 let Some((_,label))=w.wage_signatures(id).into_iter().find(|q|q.0==*n) else {self.note("谈判条件已变更。");return;};
                 self.text(label);

@@ -39,11 +39,18 @@ impl Letter {
 
 impl InitialWorld {
     pub(in crate::formal_bootstrap) fn writing_letter(&self,actor:&str)->bool {
-        !self.character_actions.letters.is_empty() && self.character_actions.letters.values()
+        let now=self.clock.snapshot().total_minutes;
+        self.character_actions.visits.values().filter_map(|v|v.writing())
+            .any(|(who,s)|who==actor && (s..s+WRITE).contains(&now))
+            || !self.character_actions.letters.is_empty() && self.character_actions.letters.values()
             .any(|l|l.working(actor,self.clock.snapshot().total_minutes))
     }
 
     pub(in crate::formal_bootstrap) fn writing_minutes(&self,minute:i64,minutes:&mut BTreeMap<String,i64>) {
+        for (who,s) in self.character_actions.visits.values().filter_map(|v|v.writing()){
+            let n=(s+WRITE).min(minute)-s.max(minute-MINUTES_PER_DAY);
+            if n>0{*minutes.entry(who.into()).or_default()+=n;}
+        }
         for l in self.character_actions.letters.values() {
             let n=(l.signed+WRITE).min(minute)-l.signed.max(minute-MINUTES_PER_DAY);
             if n>0 {*minutes.entry(l.sender.clone()).or_default()+=n;}
