@@ -488,6 +488,8 @@ impl InitialWorld {
                     let unit = self.battle_army(team);
                     side.readiness = unit.map_or(BASIS_POINTS, |army| army.combat_readiness_bp());
                     side.service_firepower = unit.map_or(0, |army| self.service_firepower_bp(army));
+                    side.defense = self.battle_army_id(team).zip(unit)
+                        .map_or_else(Default::default, |(id, a)| self.field_defense(id, a));
                     if let Some(army) = unit {
                         let formation = army.formation_modifiers();
                         side.cavalry = formation.cavalry; side.artillery = formation.artillery;
@@ -598,6 +600,8 @@ impl InitialWorld {
                 observation: bonus(Modifier::MilitaryObservation),
                 protection: bonus(Modifier::MilitaryProtection),
                 service_firepower: army.map_or(0, |a| self.service_firepower_bp(a)),
+                defense: self.battle_army_id(team).zip(army)
+                    .map_or_else(Default::default, |(id, a)| self.field_defense(id, a)),
                 ..army.map_or_else(LandCombatModifiers::default, |a| a.formation_modifiers())
             }
         })
@@ -622,9 +626,11 @@ impl InitialWorld {
             };
             Some((key, e.admin_id))
         });
+        let mut left_post = [false; 2];
         let controls = state.battle.advance_reporting(1, terrain, controls, modifiers, |activity| {
-            if !formal { return; }
             let (position, impact, contact) = match activity {
+                LandBattleActivity::LeftPost(team) => { left_post[team_index(team)] = true; return; }
+                _ if !formal => return,
                 LandBattleActivity::Fired(position) => (position, false, false),
                 LandBattleActivity::Impact(position, artillery) => (position, artillery, true),
             };
@@ -664,6 +670,13 @@ impl InitialWorld {
             if !contests.contains(&id) && engagement.objective_is_held(&state.battle, terrain) {
                 contests.insert(id);
                 AdminStateTable::set_contested(administrative, id, true);
+            }
+        }
+        for team in [LandTeam::Friendly, LandTeam::Opposing] {
+            if left_post[team_index(team)] {
+                if let Some(id) = self.battle_army_id(team).map(str::to_owned) {
+                    self.armies.units.get_mut(&id).unwrap().leave_post();
+                }
             }
         }
         if !rail_disruption.is_empty() { self.record_rail_disruption(&rail_disruption); }

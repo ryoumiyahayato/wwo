@@ -7,6 +7,8 @@ const FULL: u16 = 10_000;
 #[serde(deny_unknown_fields)]
 pub struct ArmyCondition {
     pub organization_bp: u16,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(super) post: Option<super::field_defense::Post>,
     #[serde(default)]
     pub conscripted: bool,
     #[serde(default,skip_serializing_if="Option::is_none")]
@@ -41,6 +43,7 @@ impl Default for ArmyCondition {
     fn default() -> Self {
         Self {
             organization_bp: FULL,
+            post: None,
             conscripted: false, last_field_day: None,
             shortage_days: 0,
             legacy_unpaid: 0, arrears_centimes: 0, payees: BTreeMap::new(),
@@ -464,6 +467,7 @@ impl InitialWorld {
             let unit=self.armies.units.get_mut(*id).unwrap();
             unit.condition.last_field_day=Some(day);
             unit.morale=result.morale;
+            if result.morale == 0 || result.surviving == 0 { unit.leave_post(); }
             unit.ordnance.field_stores_milli=result.supplies_milli.clone();
             unit.ordnance.field_stores_milli.retain(|_,n|*n>0);
             if result.ammunition_milli>0 {
@@ -538,6 +542,7 @@ impl InitialWorld {
                 if let Some(point)=self.land_march_point(c)? {
                     if self.land_march_connected(army.point,point)? {
                         let a=self.armies.units.get_mut(id).unwrap();
+                        a.leave_post();
                         a.destination=(a.strength>0).then_some(c);
                         break;
                     }
@@ -577,6 +582,7 @@ impl InitialWorld {
         }
         a.condition.recovery_credit=0;
         a.morale=0;
+        a.leave_post();
         a.destination=None;
         let equipment=std::mem::take(&mut a.ordnance.equipment_milli);
         a.ordnance.close_field_issue();

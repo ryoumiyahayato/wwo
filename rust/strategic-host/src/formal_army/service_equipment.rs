@@ -5,7 +5,7 @@ use super::*;
 impl StrategicArmy {
     // Targets use the same milli-units as rearm_present_group. Armor's
     // machinery is never a field set. A gun also needs its steel equipment.
-    fn equipped_personnel(&self) -> (u64, u64) {
+    pub(super) fn equipped_personnel(&self) -> (u64, u64) {
         let stores = &self.ordnance;
         if self.strength == 0 || stores.pattern_issue.empty() { return (0, 0); }
         let carried = |good: &str| stores.equipment_milli.get(good).copied().unwrap_or(0).max(0);
@@ -22,13 +22,23 @@ impl InitialWorld {
         -> impl Iterator<Item = &'static str> {
         let mut rifle = false;
         let mut field = false;
-        for unit in self.armies.units.values().filter(|a| a.government == owner) {
+        let mut works = false;
+        let mut open = false;
+        for (id, unit) in self.armies.units.iter().filter(|(_, a)| a.government == owner) {
             let (r, f) = unit.equipped_personnel();
             rifle |= r > 0;
             field |= f > 0;
-            if rifle && field { break; }
+            if !works || !open {
+                let (post, dispersed) = self.field_trial_site(id, unit);
+                works |= post;
+                open |= dispersed;
+            }
+            if rifle && field && works && open { break; }
         }
+        let communications = self.technology_known_by(owner, "field_telegraph", self.clock.current_day());
+        let tactics = if communications { "open_order_tactics" } else { "field_telegraph" };
         rifle.then_some("service_rifles").into_iter().chain(field.then_some("quick_firing_field_guns"))
+            .chain(works.then_some("field_fortification")).chain(open.then_some(tactics))
     }
 
     pub(in crate::formal_bootstrap) fn service_firepower_bp(&self, army: &StrategicArmy) -> u64 {

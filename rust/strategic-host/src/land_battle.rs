@@ -41,6 +41,7 @@ pub(crate) const BASIS_POINTS: u64 = 10_000;
 
 #[derive(Clone, Copy)]
 pub(crate) struct LandCombatModifiers {
+    pub defense: FieldDefense,
     pub communications: u64,
     pub observation: u64,
     pub protection: u64,
@@ -55,12 +56,32 @@ pub(crate) struct LandCombatModifiers {
 
 impl Default for LandCombatModifiers {
     fn default() -> Self {
-        Self { communications: 0, observation: 0, protection: 0, readiness: BASIS_POINTS, service_firepower: 0, cavalry: 0, artillery: 0, armor: 0, rail: false, mobility_readiness: BASIS_POINTS }
+        Self { defense: FieldDefense::default(), communications: 0, observation: 0, protection: 0, readiness: BASIS_POINTS, service_firepower: 0, cavalry: 0, artillery: 0, armor: 0, rail: false, mobility_readiness: BASIS_POINTS }
     }
 }
 
 #[derive(Clone, Copy, Debug)]
 pub enum FormationTerrain { Open, Rough, Urban }
+// Share of the force actually sheltered or trained and issued rifles.
+// Simulation balance: up to 1/4 extra cover for a prepared position;
+// skirmishers gain half a frontage in open ground against concentrated fire.
+// A soldier uses the better cover, never both for the same impact.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct FieldDefense {
+    pub sheltered: u64,
+    pub dispersed: u64,
+}
+
+impl FieldDefense {
+    fn frontage(self, terrain: FormationTerrain) -> u64 {
+        if matches!(terrain, FormationTerrain::Open) { self.dispersed / 2 } else { 0 }
+    }
+
+    pub(crate) fn cover(self, terrain: FormationTerrain, concentrated: u64) -> u64 {
+        (self.sheltered / 4).max(self.frontage(terrain) * concentrated.min(BASIS_POINTS) / BASIS_POINTS)
+    }
+}
+
 impl LandCombatModifiers {
     pub(crate) fn mobility_bp(self, terrain: FormationTerrain) -> u64 {
         let heavy = if self.rail { 0 } else { self.artillery * 3 / 10 };
@@ -176,6 +197,7 @@ pub struct LandBattleControls {
 }
 
 pub(crate) enum LandBattleActivity {
+    LeftPost(LandTeam),
     Fired([f32; 2]),
     Impact([f32; 2], bool),
 }
@@ -421,6 +443,7 @@ impl LandBattle {
         modifiers: [LandCombatModifiers; 2],
         activity: &mut impl FnMut(LandBattleActivity),
     ) {
+        let mut modifiers = modifiers;
         let mut orders = [UnitOrder::default(); UNIT_COUNT];
         for (index, unit) in self
             .units
@@ -435,7 +458,14 @@ impl LandBattle {
             if self.units[index].health == 0 {
                 continue;
             }
-            moved |= self.move_unit(index, order, terrain, modifiers[self.units[index].team.index()]);
+            let team = self.units[index].team;
+            if self.move_unit(index, order, terrain, modifiers[team.index()]) {
+                moved = true;
+                if modifiers[team.index()].defense.sheltered > 0 {
+                    modifiers[team.index()].defense.sheltered = 0;
+                    activity(LandBattleActivity::LeftPost(team));
+                }
+            }
             if self.fire(index, order, terrain) {
                 activity(LandBattleActivity::Fired(self.units[index].position));
             }
@@ -477,7 +507,11 @@ impl LandBattle {
     ) -> UnitOrder {
         let position = Vec2::from_array(unit.position);
         let formation = unit.formation as usize;
-        let offset = formation_offset(formation, index % VEHICLES_PER_FORMATION);
+        let mut offset = formation_offset(formation, index % VEHICLES_PER_FORMATION);
+        if modifiers.defense.dispersed > 0 && !unit.artillery {
+            let frontage = modifiers.defense.frontage(formation_terrain(terrain, unit.position));
+            offset.x *= 1. + frontage as f32 / BASIS_POINTS as f32;
+        }
         let ordered = self.destinations[formation].map(|point| {
             let [west, south, east, north] = REGION_BOUNDS.map(|edge| edge as f32);
             (Vec2::from_array(point) + offset).clamp(Vec2::new(west, south), Vec2::new(east, north))
@@ -524,7 +558,7 @@ impl LandBattle {
         let range = ENGAGE_DISTANCE * modifiers.observation_factor();
         let visible = position.distance_squared(target) < range * range
             && clear_shot(terrain, position, target);
-        let destination = ordered.or_else(|| (!visible).then_some(target + offset));
+        let destination = ordered.or_else(|| (!visible && modifiers.defense.sheltered == 0).then_some(target + offset));
         let mut order =
             destination.map_or_else(UnitOrder::default, |point| drive_toward(unit, point));
         order.aim_heading = Some(bearing(target - position));
@@ -645,9 +679,16 @@ impl LandBattle {
                 activity(LandBattleActivity::Impact([point.x, point.z], shot.source.0.checked_sub(1).and_then(|i| units.get(i as usize)).is_some_and(|unit| unit.artillery)));
                 if units[index].team != shot.team {
                     let shooter = shot.source.0 as usize - 1;
+                    let mut defender = modifiers[units[index].team.index()];
+                    if !units[index].artillery && defender.defense != FieldDefense::default() {
+                        let terrain = formation_terrain(terrain, units[index].position);
+                        let concentration = if units[shooter].artillery { BASIS_POINTS }
+                            else { modifiers[shot.team.index()].artillery };
+                        defender.protection += defender.defense.cover(terrain, concentration);
+                    }
                     let damage = modifiers[shot.team.index()]
                         .on_terrain(formation_terrain(terrain, units[shooter].position))
-                        .hit_damage(modifiers[units[index].team.index()], units[shooter].hits);
+                        .hit_damage(defender, units[shooter].hits);
                     let target = &mut units[index];
                     target.health = target.health.saturating_sub(damage);
                     if target.health == 0 {

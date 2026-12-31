@@ -45,6 +45,8 @@ mod supply_batch;
 mod rearm;
 #[path = "formal_army/service_equipment.rs"]
 mod service_equipment;
+#[path = "formal_army/field_defense.rs"]
+mod field_defense;
 pub(super) use rearm::{ArsenalOffer, ShiftOffers};
 #[path = "formal_army/rations.rs"]
 mod rations;
@@ -277,6 +279,7 @@ impl InitialWorld {
             return Err(invalid("接收政府尚不能维持该军团的装甲编制"));
         }
         let sites = self.army_sites()?;
+        army.leave_post();
         army.government = government.into();
         army.supply = if sites.army_supplied_excluding(self, &army, Some(id)) { ArmySupply::Connected } else { ArmySupply::CutOff };
         Ok(army)
@@ -721,7 +724,9 @@ impl InitialWorld {
         destination: MilitaryCell,
     ) -> io::Result<()> {
         self.validate_army_march(owner, id, destination)?;
-        self.armies.units.get_mut(id).expect("validated military order").destination = Some(destination);
+        let army = self.armies.units.get_mut(id).expect("validated military order");
+        army.leave_post();
+        army.destination = Some(destination);
         Ok(())
     }
 
@@ -747,6 +752,7 @@ impl InitialWorld {
     pub(in crate::formal_bootstrap) fn stage_army_on_land(&mut self, id: &str, cell: MilitaryCell) {
         let point = self.land_march_point(cell).unwrap().expect("fixture cell has no dry ground");
         let army = self.armies.units.get_mut(id).unwrap();
+        army.leave_post();
         army.point = point;
         army.cell = cell;
     }
@@ -966,6 +972,7 @@ impl InitialWorld {
                     }
                 }
                 let army = self.armies.units.get_mut(id).unwrap();
+                army.leave_post();
                 army.point = next;
                 army.cell = cell;
                 if arrived { army.destination = None; break; }
@@ -976,11 +983,13 @@ impl InitialWorld {
         for id in ids {
             let army = &self.armies.units[&id];
             if self.army_detained(&id) || army.strength == 0 && army.condition.wounded == 0 {
+                self.armies.units.get_mut(&id).unwrap().leave_post();
                 continue;
             }
             let supplied = self.army_supplied_by_home(army) &&
                 (self.navy_army_supplied(&id) || (!self.army_unavailable_for_land(&id) && sites.army_supplied(self, army)));
             self.settle_army_condition(&id, supplied && !self.army_delivery_delayed(&id))?;
+            self.close_field_post(&id);
             let army = &self.armies.units[&id];
             if army.strength > 0
                 && !self.army_unavailable_for_land(&id)
@@ -1194,6 +1203,7 @@ impl InitialWorld {
         ] {
             if let Some(side) = side {
                 let army = self.armies.units.get_mut(&side.id).unwrap();
+                army.leave_post();
                 army.morale = if army.strength == 0 {
                     0
                 } else if won {
@@ -1255,6 +1265,7 @@ impl InitialWorld {
                 || id.len() > 128
                 || a.morale > 100
                 || !a.condition.valid()
+                || !self.valid_field_post(id, a)
                 || a.composition.is_some_and(|c| c.total() != Some(a.strength) || c.armor > 0 && !self.armor_available(&a.government))
                 || !a.ordnance.valid(self.clock.current_day())
                 || a.ordnance.rations.as_ref().is_some_and(|r| !r.valid(self, id, &a.ordnance))
@@ -1380,6 +1391,7 @@ impl InitialWorld {
         let army = self.armies.units.get_mut(id).ok_or_else(|| invalid("unknown returning army"))?;
         let cell = MilitaryCell::at_with_topology(point, army.cell.size_km, topology)
             .ok_or_else(|| invalid("invalid return port position"))?;
+        army.leave_post();
         army.point = point;
         army.cell = cell;
         army.destination = None;
@@ -1407,6 +1419,7 @@ impl InitialWorld {
         }
         let objective = self.world_military_cell_at(point, 1).ok_or_else(||invalid("invalid landing objective"))?;
         let army = self.armies.units.get_mut(id).ok_or_else(||invalid("unknown landing army"))?;
+        army.leave_post();
         army.point = point; army.cell = cell; army.destination = None;
         // Disembarkation disrupts the formation even with naval superiority.
         army.morale = army.morale.saturating_sub(15);

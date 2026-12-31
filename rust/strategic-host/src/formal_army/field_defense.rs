@@ -1,0 +1,128 @@
+//! Stationary field works are tied to one military unit and its actual site.
+//! Two consecutive closes prove a full interval. The first only sets a marker.
+use super::*;
+use crate::land_battle::FieldDefense;
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct Post {
+    owner: String,
+    cell: MilitaryCell,
+    point: [f64; 2],
+    day: i64,
+    infantry: u64,
+    prepared: u64,
+}
+
+impl StrategicArmy {
+    pub(in crate::formal_bootstrap) fn leave_post(&mut self) {
+        self.condition.post = None;
+    }
+
+    pub(super) fn resize_post(&mut self) {
+        let infantry = self.effective_composition().infantry;
+        if infantry == 0 { self.leave_post(); }
+        if let Some(p) = &mut self.condition.post {
+            p.infantry = p.infantry.min(infantry);
+            p.prepared = p.prepared.min(p.infantry);
+        }
+    }
+
+    fn supplied_infantry(&self, day: i64) -> bool {
+        let o = &self.ordnance;
+        self.strength > 0 && self.effective_composition().infantry > 0
+            && self.supply == ArmySupply::Connected && self.condition.shortage_days == 0
+            && self.morale > 0 && self.condition.organization_bp >= 5_000
+            && o.last_day == Some(day) && o.equipment_bp == 10_000
+            && o.ammunition_bp == 10_000 && o.maintenance_bp == 10_000
+            && o.field_stores_milli.get("ammunition").is_some_and(|&n| n > 0)
+            && o.rations.as_ref().is_some_and(|r| r.personnel >= self.strength
+                && r.required_milli > 0 && r.shortfall_milli() == 0)
+    }
+}
+
+impl Post {
+    fn matches(&self, a: &StrategicArmy, day: i64) -> bool {
+        self.day == day && self.owner == a.government && self.point == a.point
+            && self.cell == a.cell && a.destination.is_none()
+    }
+}
+
+impl InitialWorld {
+    fn garrison_site(&self, id: &str, a: &StrategicArmy) -> bool {
+        if self.army_unavailable_for_land(id) || a.destination.is_some()
+            || !self.home_commands_army(a) || self.military_refuses_orders(id) || self.army_directive(id).posture == ArmyPosture::Guerrilla
+        { return false; }
+        self.deployed_district(a).is_some_and(|district| {
+            (self.army_directive(id).posture == ArmyPosture::Defend
+                || self.place_coordinates(&a.recruiting_place) == Some(a.point))
+                && self.administration().get(district).is_some_and(|d|
+                    d.controlling_government_org_id.as_deref() == Some(a.government.as_str()))
+        })
+    }
+
+    // Conservative issue allocation: cavalry may hold the first rifles.
+    // Only actual infantry with the new pattern can train in extended order.
+    fn skirmishers(&self, id: &str, a: &StrategicArmy, day: i64) -> u64 {
+        if a.condition.organization_bp < 7_500 || !self.technology_known_by(&a.government, "service_rifles", day)
+            || self.military_refuses_orders(id)
+            || !a.ordnance.rations.as_ref().is_some_and(|r| r.linked)
+            || self.military_organization(&a.organization).is_none_or(|o| o.efficiency_bp() < 7_500)
+        { return 0; }
+        let roster = a.effective_composition();
+        a.equipped_personnel().0.saturating_sub(roster.cavalry).min(roster.infantry)
+    }
+
+    pub(super) fn field_trial_site(&self, id: &str, a: &StrategicArmy) -> (bool, bool) {
+        // Government review precedes today's issue. Only the previous close
+        // or today's actual issue can support a new proposal.
+        let day = self.clock.current_day();
+        if self.armies.engaged(id) || self.armies.pending.contains(id)
+            || !a.ordnance.last_day.is_some_and(|d| (day - 1..=day).contains(&d) && a.supplied_infantry(d))
+            || !self.garrison_site(id, a)
+        { return (false, false); }
+        (true, self.skirmishers(id, a, day) > 0)
+    }
+
+    pub(super) fn close_field_post(&mut self, id: &str) {
+        let day = self.clock.current_day();
+        let a = &self.armies.units[id];
+        if a.condition.post.as_ref().is_some_and(|p| p.matches(a, day)) { return; }
+        let next = if a.supplied_infantry(day) && self.garrison_site(id, a)
+            && self.technology_known_by(&a.government, "field_fortification", day) {
+            let prev = a.condition.post.as_ref();
+            if self.armies.engaged(id) || self.armies.pending.contains(id) {
+                // A fighting unit can retain existing shelters, never build new ones.
+                prev.filter(|p| p.matches(a, day - 1) && p.prepared > 0).cloned()
+                    .map(|mut p| { p.day = day; p })
+            } else {
+                let infantry = a.effective_composition().infantry;
+                let prepared = prev.filter(|p| p.matches(a, day - 1)).map_or(0, |p| p.infantry.min(infantry));
+                Some(Post { owner: a.government.clone(), cell: a.cell, point: a.point, day, infantry, prepared })
+            }
+        } else { None };
+        self.armies.units.get_mut(id).unwrap().condition.post = next;
+    }
+
+    pub(super) fn valid_field_post(&self, id: &str, a: &StrategicArmy) -> bool {
+        let Some(p) = &a.condition.post else { return true };
+        p.matches(a, self.clock.current_day()) && p.day > 0 && p.infantry > 0
+            && p.infantry <= a.effective_composition().infantry && p.prepared <= p.infantry
+            && a.ordnance.last_day == Some(p.day) && !self.army_unavailable_for_land(id)
+            && self.technology_known_by(&a.government, "field_fortification", p.day - i64::from(p.prepared > 0))
+    }
+
+    pub(in crate::formal_bootstrap) fn field_defense(&self, id: &str, a: &StrategicArmy) -> FieldDefense {
+        let day = self.clock.current_day();
+        if !a.supplied_infantry(day) || self.army_unavailable_for_land(id)
+            || !self.home_commands_army(a) { return FieldDefense::default(); }
+        let share = |n: u64| (u128::from(n) * 10_000 / u128::from(a.strength)) as u64;
+        let sheltered = a.condition.post.as_ref().filter(|p| p.matches(a, day) && p.prepared > 0
+            && self.garrison_site(id, a)).map_or(0, |p| share(p.prepared));
+        let dispersed = if self.technology_known_by(&a.government, "open_order_tactics", day)
+            && self.technology_known_by(&a.government, "field_telegraph", day) {
+            share(self.skirmishers(id, a, day)) * u64::from(a.condition.organization_bp) / 10_000
+        } else { 0 };
+        FieldDefense { sheltered, dispersed }
+    }
+}

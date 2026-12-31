@@ -898,7 +898,7 @@ mod tests {
         assert_eq!((f.research.existing.len(),f.research.additions.len(),f.society.topics.len(),f.society.practices.len()),(109,191,16,19));
         for id in f.research.additions.keys() {
             assert_eq!(w.technologies().contains_key(id),
-                matches!(id.as_str(), "service_rifles" | "quick_firing_field_guns" | "individual_electric_drives" | "food_canning" | "public_primary_schools" | "vocational_education"), "{id}");
+                matches!(id.as_str(), "service_rifles" | "quick_firing_field_guns" | "field_fortification" | "open_order_tactics" | "individual_electric_drives" | "food_canning" | "public_primary_schools" | "vocational_education"), "{id}");
         }
         assert!(f.society.topics.keys().chain(f.society.practices.keys()).all(|id|!w.technologies().contains_key(id)));
         Ok(())

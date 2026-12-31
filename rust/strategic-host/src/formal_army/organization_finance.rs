@@ -682,6 +682,7 @@ impl InitialWorld {
             for (id, side) in &result.allegiance {
                 if *side == Side::Challenger {
                     let unit = self.armies.units.get_mut(id).unwrap();
+                    unit.leave_post();
                     unit.government = breakaway.as_str().to_owned();
                     unit.destination = None;
                 }

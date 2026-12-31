@@ -102,6 +102,7 @@ pub struct TacticalForce {
     wound_terms: (u64, u16),
     readiness_bp: u64,
     service_firepower: u64,
+    defense: crate::land_battle::FieldDefense,
     rail: bool,
     cut_off: bool,
 }
@@ -146,6 +147,7 @@ impl TacticalForce {
             wound_terms: world.battle_wound_terms(id),
             readiness_bp: army.combat_readiness_bp(),
             service_firepower: world.service_firepower_bp(army),
+            defense: world.field_defense(id, army),
             rail: army.ordnance.rail_supported,
             cut_off: army.supply == ArmySupply::CutOff,
         })
@@ -355,7 +357,21 @@ impl TacticalBattle {
         } else { 0 };
         let loss = (effect * u128::from(BASIS_POINTS + bonus))
             .div_ceil(16 * 100 * u128::from(BASIS_POINTS).pow(3) * cover);
-        loss.min(u128::from(self.sides[1 - i].surviving)) as u64
+        let target = 1 - i;
+        let mut defense = self.entry.forces[target].defense;
+        if self.sides[target].route_index > 0 { defense.sheltered = 0; }
+        if self.sides[target].ammunition_milli == 0 ||
+            self.entry.forces[target].supplies_milli.values().any(|&n| n < i64::from(self.turn)) {
+            defense = Default::default();
+        }
+        let terrain = self.tile(target).terrain(self.tile(i));
+        let protection = defense.cover(terrain, force.composition.modifiers(force.rail).artillery);
+        // Apply before rounding; a positive volley always consumes its issue.
+        let loss = if protection == 0 { loss } else {
+            (effect * u128::from(BASIS_POINTS + bonus) * u128::from(BASIS_POINTS))
+                .div_ceil(16 * 100 * u128::from(BASIS_POINTS).pow(3) * cover * u128::from(BASIS_POINTS + protection))
+        };
+        loss.min(u128::from(self.sides[target].surviving)) as u64
     }
 
     fn exchange(&mut self) {
@@ -704,6 +720,24 @@ mod tests {
                 assert_eq!(side.surviving + side.killed + side.wounded + side.captured, 1003);
             }
         }
+    }
+
+    #[test]
+    fn tech_field_cover_ends_after_moving_and_spacing_requires_concentration() {
+        let mut battle = encounter(1_000, 10).start();
+        let exposed = battle.volley(0);
+        battle.entry.forces[1].defense.sheltered = BASIS_POINTS;
+        assert!(battle.volley(0) < exposed);
+        let tile = battle.entry.routes[1][0];
+        battle.entry.routes[1].push(tile);
+        battle.sides[1].route_index = 1;
+        assert_eq!(battle.volley(0), exposed);
+        battle.entry.forces[1].defense.dispersed = BASIS_POINTS;
+        assert_eq!(battle.volley(0), exposed);
+        battle.entry.forces[0].composition = ArmyComposition { artillery: 1_000, ..Default::default() };
+        let dispersed = battle.volley(0);
+        battle.entry.forces[1].defense.dispersed = 0;
+        assert!(battle.volley(0) > dispersed);
     }
 
     #[test]

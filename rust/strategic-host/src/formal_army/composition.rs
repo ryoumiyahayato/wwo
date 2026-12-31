@@ -58,6 +58,7 @@ impl StrategicArmy {
 
     pub(super) fn resize_composition(&mut self) {
         if let Some(c) = self.composition { self.composition = Some(c.resized(self.strength)); }
+        self.resize_post();
     }
     pub(crate) fn formation_modifiers(&self) -> LandCombatModifiers {
         let mut result = self.effective_composition().modifiers(self.ordnance.rail_supported);
@@ -94,6 +95,7 @@ impl InitialWorld {
             return Err(invalid("deployment exceeds the recruiting pool's literacy or skilled workforce"));
         }
         let army = self.armies.units.get_mut(id).unwrap();
+        army.leave_post();
         army.composition = Some(composition);
         army.ordnance.ammunition_bp = 0;
         army.ordnance.maintenance_bp = 0;
@@ -271,6 +273,7 @@ impl InitialWorld {
             / u128::from(combined)) as u16;
         let mut roster = army.effective_composition();
         roster.infantry += members;
+        army.leave_post();
         army.strength = combined;
         army.composition = Some(roster);
         army.condition.organization_bp = cohesion;
