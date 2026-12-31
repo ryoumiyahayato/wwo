@@ -431,13 +431,13 @@ impl WorldBootstrap {
         health: Option<wwo_character_core::OpeningHealth>, version: Option<u32>, office: bool,
         saved_ledger: Option<&Ledger>, market_layout: MarketLayout, player_cash_bonus: i64) -> io::Result<InitialWorld> {
         self.opening_with_economic_revision(source_id, place, prologue, health, version, office,
-            saved_ledger, market_layout, player_cash_bonus, EconomicOpening::BatchX, GridTopology::EdgeV2)
+            saved_ledger, market_layout, player_cash_bonus, EconomicOpening::LocalServiceStockV2, GridTopology::EdgeV2)
     }
 
     pub(super) fn markets_for_economic_revision(&self, revision: EconomicOpening) -> &Arc<MarketInputs> {
         match revision {
             EconomicOpening::Legacy => &self.legacy_markets,
-            EconomicOpening::BatchX => &self.markets,
+            EconomicOpening::BatchX | EconomicOpening::LocalServiceStockV2 => &self.markets,
         }
     }
 
@@ -566,14 +566,15 @@ impl WorldBootstrap {
         });
         let fixed_market_supply = version.is_some_and(|version| version >= 5);
         let market_seed = if fixed_market_supply { &self.market_opening_population } else { population.totals() };
-        let macro_economy = MacroEconomy::initialize(Arc::clone(self.markets_for_economic_revision(economic_opening)), market_seed);
+        let macro_economy = MacroEconomy::initialize_for_opening(
+            Arc::clone(self.markets_for_economic_revision(economic_opening)), market_seed, economic_opening);
         let mut world = InitialWorld {
             market_layout,
             native_opening: Arc::new(Value::Null),
             economic_opening,
             district_resources: Arc::clone(match economic_opening {
                 EconomicOpening::Legacy => &self.legacy_district_resources,
-                EconomicOpening::BatchX => &self.district_resources,
+                EconomicOpening::BatchX | EconomicOpening::LocalServiceStockV2 => &self.district_resources,
             }),
             ai_calendar: Arc::clone(&self.ai_calendar),
             technology: super::tech::TechnologySystem::opening(Arc::clone(&self.technology_catalog)),

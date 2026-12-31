@@ -459,7 +459,15 @@ pub(crate) struct Cargo<'a> {
 }
 
 impl MacroEconomy {
+    // Keep the original initializer for legacy catalogue migration and
+    // fixtures reconstructing old opening balances. New worlds select their
+    // neutral opening explicitly, so old delta slots cannot silently rebase.
     pub(crate) fn initialize(inputs: Arc<MarketInputs>, population: &BTreeMap<String, u64>) -> Self {
+        Self::initialize_for_opening(inputs, population, crate::formal_bootstrap::EconomicOpening::BatchX)
+    }
+
+    pub(crate) fn initialize_for_opening(inputs: Arc<MarketInputs>, population: &BTreeMap<String, u64>,
+        revision: crate::formal_bootstrap::EconomicOpening) -> Self {
         let ceilings = opening_money::metal_ceilings(&inputs, population);
         let mut markets = BTreeMap::new();
         for (unit, country) in &inputs.countries {
@@ -467,7 +475,8 @@ impl MacroEconomy {
             let commodities = inputs.commodities.iter().map(|commodity| {
                 let demand = commodity.daily_demand(population, country.income);
                 let factor = country.production_factor(commodity);
-                let inventory = if commodity.commodity_id == "electricity_service" { 0. } else {
+                let inventory = if commodity.commodity_id == "electricity_service"
+                    || revision.excludes_service_stock() && commodity.category == "local_service" { 0. } else {
                     (demand * (8.0 + 22.0 * factor)).max(factor * 40.0)
                 };
                 (commodity.commodity_id.clone(), CommodityState {
@@ -2542,6 +2551,34 @@ fn load_routes(countries: &BTreeMap<String, CountryInputs>) -> io::Result<Vec<Tr
 mod staple_funding_tests {
     use super::*;
     use crate::formal_bootstrap::WorldBootstrap;
+
+    #[test]
+    fn r6_nonstorable_services_start_without_inventory() {
+        use crate::formal_bootstrap::EconomicOpening;
+        let unit = "german_empire";
+        let population = BTreeMap::from([(unit.to_owned(), 1_000_000)]);
+        let inputs = Arc::new(MarketInputs::load(BTreeMap::from([(unit.to_owned(), CountryInputs {
+            income: 2200, confidence: 10_000, agriculture: 100, industry: 100, minerals: [70; 5],
+        })])).unwrap());
+        let old = MacroEconomy::initialize_for_opening(inputs.clone(), &population, EconomicOpening::BatchX);
+        let mut new = MacroEconomy::initialize_for_opening(inputs.clone(), &population, EconomicOpening::LocalServiceStockV2);
+        assert!(old.markets[unit].commodities["freight_service"].inventory > 0.);
+        assert!(!new.purchasable("freight_service"));
+        for g in &inputs.commodities {
+            let id = &g.commodity_id;
+            let actual = new.markets[unit].commodities[id];
+            assert_eq!(actual.produced, 0.);
+            assert_eq!(actual.imports, 0.);
+            let expected = if g.category == "local_service" { 0. } else { old.markets[unit].commodities[id].inventory };
+            assert_eq!(actual.inventory, expected, "{id}");
+        }
+        new.open_local([("a", unit, 350_000), ("b", unit, 650_000)].into_iter());
+        for center in ["a", "b"] {
+            for service in ["freight_service", "electricity_service"] {
+                assert_eq!(new.local[center].goods[service].inventory, 0.);
+            }
+        }
+    }
 
     #[test]
     fn p73b_staple_budget_protects_both_sources_and_keeps_seller_cash_separate() {
