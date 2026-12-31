@@ -108,6 +108,11 @@ pub struct TacticalForce {
 }
 
 impl TacticalForce {
+    fn ordinary_fire(&self)->crate::land_battle::LandCombatModifiers {
+        let mut base=self.composition.modifiers(self.rail);
+        base.defense=self.defense;
+        base.ordinary_fire()
+    }
     fn from_contact(state: &WorldLandBattle, world: &InitialWorld, team: LandTeam) -> io::Result<Self> {
         let roster = state.battle.report(team);
         let Some(id) = world.battle_army_id(team) else {
@@ -366,9 +371,11 @@ impl TacticalBattle {
         if defender.surviving==0 {return 0;}
         if defender.route_index>0 {enemy.sheltered=0;}
         let protection=if defender.ammunition_milli>0 && self.entry.forces[1-i].supplies_milli.values()
-            .all(|&n|n>=i64::from(self.turn)) {enemy.cover(target.terrain(own),force.composition.modifiers(force.rail).artillery)} else {0};
-        force.defense.burst(side.surviving,side.moved,own.cell==target.cell,target.terrain(own),
-            enemy.armor_target,protection).map_or(0,|(_,power)|power)
+            .all(|&n|n>=i64::from(self.turn)) {enemy.cover(target.terrain(own),force.ordinary_fire().artillery)} else {0};
+        let mut support=force.defense;
+        if side.route_index>0 || side.marching {support.sheltered=0;}
+        support.burst(side.surviving,side.moved,own.cell==target.cell,target.terrain(own),
+            enemy.armor_target,protection,enemy.sheltered>0 && protection>0).map_or(0,|(_,power)|power)
     }
 
     // The reserve stays on the casualty roll and consumes maintenance.
@@ -393,7 +400,7 @@ impl TacticalBattle {
             return 0;
         }
         let terrain = self.tile(i).terrain(self.tile(1 - i));
-        let power = force.composition.modifiers(force.rail).firepower_bp(terrain);
+        let power = force.ordinary_fire().firepower_bp(terrain);
         let cover = cover_divisor(self.tile(1 - i).ground);
         let effect = u128::from(side.surviving-self.uncommitted(i))
             * u128::from(power)
@@ -423,7 +430,7 @@ impl TacticalBattle {
         } else { 0 };
         let loss = (effect * u128::from(BASIS_POINTS + bonus))
             .div_ceil(16 * 100 * u128::from(BASIS_POINTS).pow(3) * cover);
-        let protection = defense.cover(terrain, force.composition.modifiers(force.rail).artillery);
+        let protection = defense.cover(terrain, force.ordinary_fire().artillery);
         // Apply before rounding; a positive volley always consumes its issue.
         let loss = if protection == 0 { loss } else {
             (effect * u128::from(BASIS_POINTS + bonus) * u128::from(BASIS_POINTS))
@@ -832,7 +839,7 @@ mod tests {
     fn tech_service_defensive_issue_requires_armor() {
         let mut b=encounter(1_600,4).start();
         b.entry.forces[0].defense=crate::land_battle::FieldDefense {
-            strength:1_600,sections:[0,0,200],training:BASIS_POINTS,..Default::default()
+            strength:1_600,sections:[0,0,200,0],training:BASIS_POINTS,..Default::default()
         };
         assert_eq!(b.burst(0),0);
         b.entry.forces[1].composition=ArmyComposition {armor:1_600,..Default::default()};
@@ -850,7 +857,7 @@ mod tests {
     fn tech_service_moving_sections_pay_for_bursts() {
         let mut b=encounter(1_600,4).start();
         b.entry.forces[0].defense=crate::land_battle::FieldDefense {
-            strength:1_600,sections:[200,0,0],training:BASIS_POINTS,..Default::default()
+            strength:1_600,sections:[200,0,0,0],training:BASIS_POINTS,..Default::default()
         };
         let regular=b.volley(0);
         b.entry.forces[0].volleys=4;

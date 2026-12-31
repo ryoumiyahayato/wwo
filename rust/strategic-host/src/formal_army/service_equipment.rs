@@ -11,9 +11,9 @@ impl StrategicArmy {
         let carried = |good: &str| stores.equipment_milli.get(good).copied().unwrap_or(0).max(0);
         let c = self.effective_composition();
         let rifles = stores.pattern_issue.rifles.saturating_sub(stores.pattern_issue.sections.total()).min(carried("small_arms")).max(0) as u64;
-        let guns = stores.pattern_issue.field_sets.min(carried("machinery")).max(0) / 2;
+        let guns=self.complete_sets().saturating_sub(stores.pattern_issue.sections.reserved() as u64);
         (rifles.min(c.infantry.saturating_add(c.cavalry)),
-            (guns.min(carried("steel") / 30) as u64).min(c.artillery))
+            guns)
     }
 }
 
@@ -38,6 +38,8 @@ impl InitialWorld {
         let mut crews = false;
         let mut line = false;
         let mut depth=false;
+        let mut heavy=false;
+        let mut launchers=false;
         for (id, unit) in self.armies.units.iter().filter(|(_, a)| a.government == owner) {
             let (r, f) = unit.equipped_personnel();
             rifle |= r > 0;
@@ -48,17 +50,21 @@ impl InitialWorld {
             if dispersed {
                 sections |= unit.effective_composition().infantry>=8 && r>=8
                     && unit.ordnance.field_stores_milli.get("ammunition").is_some_and(|&n| n>=2);
+                let ammo=unit.ordnance.field_stores_milli.get("ammunition").copied().unwrap_or(0);
+                launchers |= f>0 && r>=8 && unit.effective_composition().infantry>=8 && ammo>=2;
+                heavy |= f>=4 && ammo>=2 && unit.prepared_teams(self.clock.current_day())>0;
                 let teams = unit.support_capacity();
                 crews |= teams > 0;
                 depth |= unit.depth_reserve(self.clock.current_day())>0;
                 line |= teams >= 2 && unit.prepared_teams(self.clock.current_day()) >= 2;
             }
-            if rifle && field && works && open && crews && line && depth && sections { break; }
+            if rifle && field && works && open && crews && line && depth && sections && heavy && launchers { break; }
         }
         let communications = self.technology_known_by(owner, "field_telegraph", self.clock.current_day());
         let tactics = if communications { "open_order_tactics" } else { "field_telegraph" };
         rifle.then_some("service_rifles").into_iter().chain(field.then_some("quick_firing_field_guns"))
-            .chain(super::sections::SPECIAL.into_iter().filter(move |_|sections))
+            .chain(super::sections::SPECIAL.into_iter().filter(move |&id|if id=="infantry_anti_tank_weapons" {launchers} else {sections}))
+            .chain(heavy.then_some("heavy_howitzers"))
             .chain(works.then_some("field_fortification")).chain(open.then_some(tactics))
             .chain(crews.then_some("heavy_machine_guns")).chain(crews.then_some("mortars"))
             .chain(crews.then_some("artillery_spotting"))

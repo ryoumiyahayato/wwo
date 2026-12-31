@@ -72,7 +72,9 @@ pub(crate) struct FieldDefense {
     pub sheltered: u64,
     pub dispersed: u64,
     pub strength: u64,
-    pub sections:[u64;3],
+    pub sections:[u64;4],
+    pub heavy:u64,
+    pub detached:u64,
     pub armor_target:u64,
     pub rounds:i64,
     pub teams: u64,
@@ -86,20 +88,29 @@ pub(crate) struct FieldDefense {
 }
 
 #[derive(Clone,Copy,Debug,PartialEq,Eq,Deserialize,Serialize)]
-pub(crate) enum BurstRole { Advance, Close, AntiArmor }
+pub(crate) enum BurstRole { Advance, Close, AntiArmor, Launcher, Heavy }
 
 impl FieldDefense {
     // The designated troops have already left the ordinary rifle and
     // heavy-crew counts. Additional ammunition buys one role per burst.
     pub(crate) fn burst(self, remaining:u64, moving:bool, close:bool,
-        terrain:FormationTerrain, armored_bp:u64, protection:u64)->Option<(BurstRole,u64)> {
+        terrain:FormationTerrain, armored_bp:u64, protection:u64, trench:bool)->Option<(BurstRole,u64)> {
         if self.strength==0 || remaining==0 {return None;}
         // Armored share measures exposure only. Protection attenuates the
         // defensive shot independently; the roster has no model thickness.
-        let (role,n,rate)=if close && !moving && armored_bp>0 && self.sections[2]>0 {
+        // A covered close assault uses the dedicated issue first. The heavy
+        // battery answers a forward call only against prepared infantry.
+        let (role,n,rate)=if close && !moving && armored_bp>0 && self.sections[3]>0
+            && (self.sheltered>0 || !matches!(terrain,FormationTerrain::Open)) {
+            let rate=45_000u128*u128::from(armored_bp)/(10_000+u128::from(protection));
+            (BurstRole::Launcher,self.sections[3],rate)
+        } else if close && !moving && armored_bp>0 && self.sections[2]>0 {
             let rate=7_500u128*u128::from(armored_bp)/(10_000+u128::from(protection));
             (BurstRole::AntiArmor,self.sections[2],rate)
         } else if armored_bp==BASIS_POINTS {return None}
+        else if !moving && self.sheltered>0 && trench && self.heavy>0 {
+            (BurstRole::Heavy,self.heavy,2*50_000u128)
+        }
         else if close && matches!(terrain,FormationTerrain::Urban) && self.sections[1]>0 {
             (BurstRole::Close,self.sections[1],5_000u128)
         } else if moving && (close || matches!(terrain,FormationTerrain::Open)) {
@@ -107,7 +118,7 @@ impl FieldDefense {
         } else {return None};
         let crew=u128::from(n)*u128::from(remaining)/u128::from(self.strength);
         let power=(crew*rate*u128::from(self.training)/(u128::from(remaining)*10_000)) as u64;
-        let power=if role==BurstRole::AntiArmor {power} else {power*(BASIS_POINTS-armored_bp)/BASIS_POINTS};
+        let power=if matches!(role,BurstRole::AntiArmor|BurstRole::Launcher) {power} else {power*(BASIS_POINTS-armored_bp)/BASIS_POINTS};
         (power>0).then_some((role,power))
     }
     // One volley assigns a team to exactly one job. Replace the ordinary
@@ -150,6 +161,10 @@ impl FieldDefense {
 }
 
 impl LandCombatModifiers {
+    pub(crate) fn ordinary_fire(mut self)->Self {
+        self.artillery=self.artillery.saturating_sub(self.defense.detached);
+        self
+    }
     pub(crate) fn mobility_bp(self, terrain: FormationTerrain) -> u64 {
         let heavy = if self.rail { 0 } else { self.artillery * 3 / 10 };
         let base = 10_000 + self.cavalry / 2 - heavy - self.armor / 5;
@@ -571,7 +586,8 @@ impl LandBattle {
                         // establishes the identity of a specific armored piece.
                         let armor=if !target.artillery && opponent.armor_target==BASIS_POINTS {BASIS_POINTS} else {0};
                         if let Some((role,_))=support.burst(support.strength,source.speed>0.,
-                            distance<=ENGAGE_DISTANCE/2.,formation_terrain(terrain,target.position),armor,0)
+                            distance<=ENGAGE_DISTANCE/2.,formation_terrain(terrain,target.position),armor,0,
+                            opponent.sheltered>0 && !target.artillery)
                             .filter(|_|distance<=ENGAGE_DISTANCE) {
                             let shot=self.projectiles.last_mut().unwrap();
                             shot.burst_target=Some(target.id);
@@ -843,10 +859,10 @@ impl LandBattle {
                     if !units[index].artillery && defender.defense != FieldDefense::default() {
                         let terrain = formation_terrain(terrain, units[index].position);
                         let concentration = if units[shooter].artillery { BASIS_POINTS }
-                            else { modifiers[shot.team.index()].artillery };
+                            else { modifiers[shot.team.index()].ordinary_fire().artillery };
                         defender.protection += defender.defense.cover(terrain, concentration);
                     }
-                    let mut attacker = modifiers[shot.team.index()];
+                    let mut attacker = modifiers[shot.team.index()].ordinary_fire();
                     let source = &units[shooter];
                     if (attacker.defense.teams > 0 || shot.burst_target.is_some() && attacker.defense.strength>0)
                         && !source.artillery && source.health > 0 {
@@ -859,8 +875,9 @@ impl LandBattle {
                                 BASIS_POINTS
                             } else {0};
                             if let Some((role,power))=attacker.defense.burst(remaining,source.speed>0.,
-                                d<=ENGAGE_DISTANCE/2.,formation_terrain(terrain,units[index].position),armor,defender.protection) {
-                                if shot.burst_role.map_or(role!=BurstRole::AntiArmor,|paid|paid==role) {
+                                d<=ENGAGE_DISTANCE/2.,formation_terrain(terrain,units[index].position),armor,defender.protection,
+                                defender.defense.sheltered>0 && !units[index].artillery) {
+                                if shot.burst_role.map_or(matches!(role,BurstRole::Advance|BurstRole::Close),|paid|paid==role) {
                                     attacker.service_firepower+=power;
                                 }
                             }

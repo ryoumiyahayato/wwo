@@ -157,24 +157,39 @@ impl InitialWorld {
     pub(in crate::formal_bootstrap) fn field_defense(&self, id: &str, a: &StrategicArmy) -> FieldDefense {
         let day = self.clock.current_day();
         let armor_target=a.deployed_armor_bp();
+        // Retain the full weight for marching. Subtract shares after rounding
+        // the remaining ordinary roster so no fractional gun survives twice.
+        let artillery=a.effective_composition().artillery;
+        let ordinary=artillery.saturating_sub(a.ordnance.pattern_issue.sections.reserved() as u64);
+        let share=|n:u64|(u128::from(n)*10_000/u128::from(a.strength.max(1))) as u64;
+        let detached=share(artillery)-share(ordinary);
         if !a.supplied_infantry(day) || self.army_unavailable_for_land(id)
-            || !self.home_commands_army(a) { return FieldDefense {armor_target,..Default::default()}; }
-        let share = |n: u64| (u128::from(n) * 10_000 / u128::from(a.strength)) as u64;
+            || !self.home_commands_army(a) { return FieldDefense {armor_target,detached,..Default::default()}; }
+
         let sheltered = a.condition.post.as_ref().filter(|p| p.matches(a, day) && p.prepared > 0
             && self.garrison_site(id, a)).map_or(0, |p| share(p.prepared));
         let dispersed = if self.technology_known_by(&a.government, "open_order_tactics", day)
             && self.technology_known_by(&a.government, "field_telegraph", day) {
             share(self.skirmishers(id, a, day)) * u64::from(a.condition.organization_bp) / 10_000
         } else { 0 };
-        let mut defense = FieldDefense { armor_target, sheltered, dispersed, ..Default::default() };
+        let mut defense = FieldDefense { armor_target, detached, sheltered, dispersed, ..Default::default() };
         let sections=a.section_strength();
         if sections.iter().any(|&n|n>0) && !self.military_refuses_orders(id)
             && a.condition.organization_bp>=7_500 {
             defense.sections=sections;
-            if a.destination.is_some() {defense.sections[2]=0;}
+            if a.destination.is_some() {defense.sections[2..].fill(0);}
             defense.strength=a.strength;
             defense.training=u64::from(a.condition.organization_bp);
             defense.rounds=a.ordnance.field_stores_milli.get("ammunition").copied().unwrap_or(0);
+        }
+        if sheltered>0 && a.condition.organization_bp>=7_500 && !self.military_refuses_orders(id)
+            && self.technology_known_by(&a.government,"heavy_howitzers",day) {
+            defense.heavy=a.deployed_heavy(day);
+            if defense.heavy>0 {
+                defense.strength=a.strength;
+                defense.training=u64::from(a.condition.organization_bp);
+                defense.rounds=a.ordnance.field_stores_milli.get("ammunition").copied().unwrap_or(0);
+            }
         }
         let teams = a.support_capacity();
         if teams == 0 || a.destination.is_some() || self.skirmishers(id, a, day) < 6 {
