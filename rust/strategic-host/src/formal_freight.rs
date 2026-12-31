@@ -267,11 +267,41 @@ impl FreightLot {
     #[cfg(test)]
     pub(crate) fn test_purchase_reference(&self) -> String { self.purchase_reference() }
 
+    #[cfg(test)]
+    pub(in crate::formal_bootstrap) fn test_equipment_terms(
+        &self, ledger: &Ledger,
+    ) -> io::Result<(&str, &str, Option<i64>, i64, i64, i64)> {
+        let e = self.equipment.as_ref().ok_or_else(|| invalid("missing equipment terms"))?;
+        let payer = ledger.default_account(&self.owner).ok_or_else(|| invalid("missing equipment payer"))?;
+        let mut fare = 0;
+        for dispatch in &self.dispatches {
+            fare += dispatch.posted_fare(ledger, payer.account_id)? - dispatch.refund_centimes;
+        }
+        assert_eq!(fare, self.freight_centimes);
+        let receipt = format!("purchase:{}", self.purchase_reference());
+        let payment = ledger.payment(&receipt).ok_or_else(|| invalid("missing equipment purchase"))?;
+        assert_eq!(payment.amount, self.purchase_centimes);
+        assert_eq!(ledger.payment_party(&receipt, true), Some(self.owner()));
+        assert!(ledger.has_payment_batch(&e.hold));
+        if e.source_stock == e.destination_stock {
+            assert!(self.dispatches.is_empty() && e.duties.is_empty() && fare == 0);
+            assert!(matches!(&self.state, FreightState::Delivered { destination } if destination == &self.origin));
+        }
+        Ok((&e.source_stock, &e.destination_stock, e.installed_minute, payment.minute,
+            self.purchase_quantity(), e.duties.iter().map(|(_, amount)| amount).sum()))
+    }
+
     fn purchase_reference(&self) -> String {
         let reference = format!(
             "freight-lot:{}:{}:{}:{}:{}",
             self.id, self.origin, self.good, self.purchase_quantity(), self.purchase_unit_price
         );
+        // A routed invoice cannot be replayed as a same-center handover.
+        if let Some(e) = self.equipment.as_ref()
+            .filter(|e| e.is_conversion() && e.source_stock == e.destination_stock)
+        {
+            return format!("{reference}:local:{}:{}", e.source_stock, e.hold);
+        }
         match &self.arbitrage {
             Some(order) => format!("{reference}:arbitrage:{}:{}", order.ticks, order.bid),
             None => match self.retail_ticks {
@@ -1433,7 +1463,7 @@ impl InitialWorld {
                 }
                 FreightState::Delivered { destination } => {
                     place == node(destination) && place.is_some()
-                        && last.is_some_and(|d| node(&d.to) == place)
+                        && (last.is_some_and(|d| node(&d.to) == place) || self.local_kit_delivery(lot))
                 }
                 FreightState::Sold {
                     destination,

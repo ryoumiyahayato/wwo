@@ -614,6 +614,7 @@ impl InitialWorld {
         if pending
             .as_ref()
             .is_some_and(|o| !o.ready || i64::from(o.lines) != lines
+                || self.kit_purchase_day(&o.key) == Some(clock.current_day())
                 || self.org_registry.allocation.kit_stored(&o.key))
         {
             return Ok(());
@@ -2374,13 +2375,56 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
         assert_eq!((cash, credit), (0, 0));
         Ok(())
     };
+    use crate::formal_bootstrap::freight::FreightState;
+    let ownership = |w: &InitialWorld, stage: &str, seen: &mut BTreeSet<u64>| -> io::Result<()> {
+        let day = w.clock.current_day();
+        let mut rows = BTreeMap::new();
+        let mut flows = [0_f64; 6];
+        for node in w.macro_economy.local.values() {
+            let g = &node.goods[GOOD];
+            let lost = node.warehouse.as_ref().and_then(|wh| wh.last_day.lost_units.get(GOOD)).copied().unwrap_or(0.);
+            for (v, q) in flows.iter_mut().zip([node.public_flows(GOOD).1, g.consumed,
+                node.settled_factory_material_milli(GOOD) as f64 / 1000.,
+                node.funded_household_orders(GOOD)[0], lost, node.short_legs.off_shelf(GOOD)]) { *v += q; }
+        }
+        eprintln!("B3 D{day} machinery local hub_output/consumed/factory_material/household_bought/warehouse_loss/short_leg_stock={flows:?}");
+        let mut total = [0_i64; 8];
+        let mut mixed = BTreeMap::new();
+        for lot in w.allocation_lots().filter(|l| l.good == GOOD) {
+            let Some(contract) = lot.equipment_order() else { continue };
+            let (source, dest, installed, minute, qty, duty) = lot.test_equipment_terms(&w.ledger)?;
+            let mut row = [qty, 0, 0, 0, 0, lot.purchase_centimes, lot.freight_centimes, duty];
+            let bucket = match &lot.state {
+                FreightState::InTransit { .. } => 1,
+                FreightState::Delivered { .. } if installed.is_none() => 2,
+                FreightState::Delivered { .. } => 3,
+                _ => 4,
+            };
+            row[bucket] = lot.quantity_milli;
+            if installed.is_some() { assert_eq!(bucket, 3); }
+            let mask = mixed.entry(contract).or_insert(0_u8);
+            *mask |= if source == dest { 1 } else { 2 };
+            for (v, q) in total.iter_mut().zip(row) { *v += q; }
+            if !seen.insert(lot.id) { continue; }
+            let group = rows.entry((minute, contract, lot.owner(), source, dest)).or_insert([0_i64; 8]);
+            for (v, q) in group.iter_mut().zip(row) { *v += q; }
+        }
+        let both: Vec<_> = mixed.iter().filter_map(|(key, mask)| (*mask == 3).then_some(key)).collect();
+        eprintln!("B3 D{day} {stage} enterprise_machinery all signed/transit/delivered_uninstalled/installed/other_milli/goods/net_fare/duty={total:?} mixed={both:?}");
+        for ((minute, contract, owner, source, dest), row) in rows {
+            eprintln!("B3 D{day} {stage} minute={minute} contract={contract} owner={owner} {source}->{dest} row={row:?}");
+        }
+        Ok(())
+    };
     if resume.is_none() {
+        let mut seen = BTreeSet::new();
         for day in 0..=days {
             if day > 0 {
                 w.advance_migrated_domains(MINUTES_PER_DAY, &Default::default())?;
             }
             assert_eq!(w.clock.current_day(), day);
             reconcile(&w)?;
+            ownership(&w, "new", &mut seen)?;
             let kit = w.quote_kit(&base, &center, target, lines, FIRM, budget(&w))?;
             let economy = &w.macro_economy;
             let (_, cover, _) = economy.freight_terms(GOOD).unwrap();
@@ -2420,7 +2464,7 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
                         w.ledger.payment(&format!("carriage:{}", c.reservation)).map(|r| r.amount));
                     let received = (stage == "arrived").then(|| shipment.received_units());
                     let custody = shipment.carriage.as_ref().map(|c| (c.held, c.returning));
-                    eprintln!("B3 D{day} {stage} {} {}->{} units={} received={received:?} held/returning={custody:?} goods_receipt={goods_paid:?} fare_receipt={fare_paid:?}",
+                    eprintln!("B3 D{day} market_shipment {stage} {} {}->{} units={} received={received:?} held/returning={custody:?} goods_receipt={goods_paid:?} fare_receipt={fare_paid:?}",
                         shipment.id, shipment.origin, shipment.destination, shipment.units);
                 }
             }
@@ -2487,6 +2531,7 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
         reconcile(&w)?;
     }
     let day = w.clock.current_day();
+    ownership(&w, "restored", &mut BTreeSet::new())?;
     eprintln!("B3 D{day} joint V2 restored. Beginning controlled research and freight dates.");
     w.clock.advance_minutes((13 * 365 + 3 - day) * MINUTES_PER_DAY)?;
     assert_eq!(w.clock.current_date().year, 1913);
@@ -2524,6 +2569,8 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
         result
     };
     let before = w.ledger.default_account(FIRM).unwrap().available;
+    let opening: BTreeMap<_, _> = w.macro_economy.local.iter()
+        .filter_map(|(id, node)| Some((id.clone(), node.goods.get(GOOD)?.inventory))).collect();
     review(&mut w)?;
     let Some(order) = w.pending_kit(&org) else {
         assert_eq!(w.ledger.default_account(FIRM).unwrap().available, before);
@@ -2533,24 +2580,54 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
     };
     assert_eq!(order.target, TARGET);
     assert_eq!(order.machinery, need);
-    assert!(!order.ready);
     assert!(w.ledger.has_payment_batch(&order.key));
     let invoice = w.retrofit_invoice(&order.key, FIRM, w.clock.current_day()).unwrap();
     let goods = w.retrofit_machinery_invoice(&order.key, FIRM, w.clock.current_day()).unwrap();
-    assert!(invoice > goods && goods > 0);
+    assert!(invoice >= goods && goods > 0);
     w.validate_freight()?;
     w.validate_kits()?;
-    let mut arrival = w.clock.snapshot().total_minutes;
-    for lot in w.allocation_lots().filter(|l| l.owner() == FIRM && l.good == GOOD) {
-        if let crate::formal_bootstrap::freight::FreightState::InTransit { reservation_id, .. } = &lot.state {
+    let now = w.clock.snapshot().total_minutes;
+    let mut arrival = now;
+    let mut withdrawn = BTreeMap::new();
+    let (mut paid_total, mut local_milli, mut routed_milli) = (0_i64, 0_i64, 0_i64);
+    let mut waiting = false;
+    for lot in w.allocation_lots().filter(|l| l.equipment_order() == Some(order.key.as_str())) {
+        let (source, dest, installed, minute, qty, duty) = lot.test_equipment_terms(&w.ledger)?;
+        assert_eq!(lot.owner(), FIRM);
+        assert_eq!(dest, center);
+        assert_eq!(minute, now);
+        assert!(installed.is_none());
+        paid_total += lot.purchase_centimes + lot.freight_centimes + duty;
+        if lot.good == GOOD { *withdrawn.entry(source.to_owned()).or_insert(0_i64) += qty; }
+        if source == dest {
+            assert_eq!(lot.good, GOOD);
+            local_milli += qty;
+        } else {
+            waiting = true;
+            if lot.good == GOOD { routed_milli += qty; }
+            let FreightState::InTransit { reservation_id, .. } = &lot.state else {
+                panic!("signed external equipment has no active carriage");
+            };
             arrival = arrival.max(w.transport.plan(*reservation_id).unwrap().arrival_minute());
         }
-        eprintln!("B3 controlled origin={} qty_milli={} purchase={} freight={} state={:?}",
-            lot.origin, lot.quantity_milli, lot.purchase_centimes, lot.freight_centimes, lot.state);
+    }
+    assert_eq!(order.ready, !waiting);
+    assert_eq!(local_milli + routed_milli, need);
+    assert_eq!(paid_total, invoice);
+    if !waiting { assert_eq!(invoice, goods); }
+    for (id, qty) in &withdrawn {
+        let left = w.macro_economy.local[id].goods[GOOD].inventory;
+        assert!((opening[id] - left - *qty as f64 / 1000.).abs() <= crate::formal_macro::QUANTITY_EPSILON);
     }
     let paid = w.ledger.default_account(FIRM).unwrap().available;
-    eprintln!("B3 controlled invoice={invoice} goods={goods} balance={paid}");
-    let now = w.clock.snapshot().total_minutes;
+    let financed: i64 = w.private_credit().retrofit_loans().filter(|l| l.order() == order.key)
+        .map(|l| l.principal).sum();
+    assert_eq!(paid, before + financed - invoice);
+    eprintln!("B3 controlled contract={} invoice={invoice} goods={goods} credit={financed} balance={paid} local_milli={local_milli} routed_milli={routed_milli} sources={withdrawn:?}", order.key);
+    review(&mut w)?;
+    assert!(w.production_method(FIRM).unwrap().retrofit().is_none());
+    assert_eq!(w.pending_kit(&org).unwrap().key, order.key);
+    assert_eq!(w.ledger.default_account(FIRM).unwrap().available, paid);
     let travel_days = (arrival - now + MINUTES_PER_DAY - 1) / MINUTES_PER_DAY;
     w.clock.advance_minutes(travel_days.max(1) * MINUTES_PER_DAY)?;
     w.transport.advance(w.clock.snapshot().total_minutes);
