@@ -1,6 +1,8 @@
 // Only a new paid collection at the mill can identify rolled plate. Quote a
 // 50 kg fitting inside the required steel mass; the shelf sells the balance.
 use super::*;
+#[path="plate_quality.rs"]
+mod quality;
 const KG:i64=50;
 const ID_ROLL:&str="continuous_rolling";
 

@@ -290,6 +290,7 @@ impl InitialWorld {
         if o.car {w.cars.insert(o.slot(),o.clone());}
         else if o.kit.is_some() {w.tanks.entry(o.slot()).or_default().jobs.push(o.clone());}
         else {w.deliveries.insert(o.slot(),o.clone());}
+        self.accept_mill_plate(o);
         Ok(true)
     }
 }
@@ -373,7 +374,7 @@ impl InitialWorld {
                     return Err(invalid("履带底盘付款或资格不符"));
                 }
         }
-        Ok(())
+        self.validate_plate_returns()
     }
 
     pub(super) fn chassis_choices(&self,owner:&str)->Vec<(String,String)> {

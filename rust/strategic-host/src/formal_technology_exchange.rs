@@ -123,6 +123,7 @@ impl InitialWorld {
         evidence.extend(self.print_evidence(owner));
         evidence.extend(self.field_study_evidence(owner));
         evidence.extend(self.spare_evidence(owner));
+        evidence.extend(self.plate_evidence(owner));
         evidence.extend(self.lorry_evidence(owner));
         evidence.extend(self.refinery_evidence(owner));
         evidence.extend(self.standard_evidence(owner));
@@ -161,6 +162,7 @@ impl InitialWorld {
         }
         self.pending_industrial_acceptance(owner,id,day)
             || self.pending_spare_acceptance(owner,id,day)
+            || self.pending_plate_acceptance(owner,id,day)
             || self.pending_lorry(owner,id,day)
             || self.pending_refinery_run(owner,id)
             || self.pending_print_acceptance(owner,id,day)
