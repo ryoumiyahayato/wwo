@@ -105,9 +105,85 @@ fn enterprises(list: &mut List, state: &State, w: &InitialWorld, en: bool) {
         list.text(format!("经营状态：{} · 设备账面值 {}", status(site.status), money.amount(site.equipment_value)));
         list.text(format!("就业 {} 人 · 流动性不足 {} 天", site.employed, site.illiquid_days));
     }
+    show_retrofits(list, state, w, &id, &plant.firm());
+    for operated in w.private_credit().sites().filter(|s| s.operator == id && s.organization != id) {
+        show_retrofits(list, state, w, &operated.organization, &operated.firm);
+    }
     if can_borrow {
         button(list, "申请扩产贷款", Control::Picker(Picker::Loan));
     } else { list.disabled("申请扩产贷款", "当前无借款权限或企业资产已冻结"); }
+}
+
+fn show_retrofits(list: &mut List, state: &State, w: &InitialWorld, site: &str, firm: &str) {
+    let Some(operator) = w.player_retrofit_operator(firm) else { return };
+    let Some(line) = w.player_production_method(firm) else { return };
+    let catalog = wwo_map_lab::tech_pm::catalog();
+    let Ok(active) = catalog.method(line.current_id()) else { return };
+    let mut choices = catalog.methods().filter(|m| m.recipe == active.recipe && m.id != active.id
+        && !m.equipment_milli.is_empty()).peekable();
+    if choices.peek().is_none() && line.retrofit().is_none() { return; }
+    list.heading(format!("{} · 设备改装", org_name(w, site)));
+    if operator != site { list.note(format!("经营及付款方 · {}", org_name(w, &operator))); }
+    offer(list, state, "查设备进度与安装条件", "", Request::KitStatus(firm.into(), site.into()), false);
+    if line.retrofit().is_some() { return; }
+    list.note("询价不扣款。每日 00:00 暂停后可询价签购整套设备。技术、年代和场址须先满足条件。");
+    for method in choices {
+        offer(list, state, format!("询价 · {}", method.name_zh), "",
+            Request::QuoteKit(firm.into(), method.id.clone()), false);
+    }
+}
+
+fn kit_limit(reason: &str) -> &'static str {
+    match reason {
+        "no_destination_terminal" | "no_source_terminal" | "source_terminal_mismatch"
+            | "no_located_counter" => "缺有效装卸站或本地柜台",
+        "no_transport_route" | "no_steam_service" => "缺可用运输线路或轮船班次",
+        "no_transport_slot" | "no_load_capacity" | "deadline" => "运力或班期不符",
+        "no_bunker_market" | "no_bunker_quote" => "沿途装煤市场或燃煤报价不足",
+        "equipment_shelf_shortfall" | "national_stock_limit" => "设备库存不足",
+        "startup_material_shortfall" => "开工材料不足",
+        "protected_or_capped" => "本地留存或交易上限限制供货",
+        "trade_restricted" => "贸易限制",
+        "landed_over_budget" | "budget" => "采购预算不足",
+        "seller_receipts" => "卖方收款空间不足",
+        "source_price" | "local_price" | "landed_price" | "no_freight_terms" | "no_carrier_fare" => "缺有效货价或运费报价",
+        _ => "整套未配齐",
+    }
+}
+
+pub(super) fn show_quote(list: &mut List, w: &InitialWorld,
+    quote: &wwo_map_lab::formal_bootstrap::freight::RetrofitCashQuote, operator: &str, minute: i64) {
+    let money = w.organization_currency(operator);
+    list.text(format!("付款方 · {}", org_name(w, operator)));
+    list.text(format!("询价时刻 · {}", super::super::pages::instant(minute)));
+    list.text(format!("标准机组 {:.3} 组 · 采购预算 {}", quote.machinery_milli as f64 / 1000.,
+        money.amount(quote.budget_centimes.max(0))));
+    list.note(format!("安装费 {} 另付，未冻结。设备到齐后最早在签购次日结算时复核收益和余款。",
+        money.amount(quote.installation_centimes)));
+    list.note(format!("安装开工后停产 {} 整天。完工后下一班仍需备齐人手和原料。", quote.downtime_days));
+    let Some(total) = quote.delivered_cost_centimes else {
+        let good = quote.incomplete_good.as_deref().and_then(|id| w.macro_economy().commodity_info(id))
+            .map_or("设备", |g| g.0);
+        list.text(format!("{good} · {}", kit_limit(quote.outcome)));
+        let limits = quote.limits.iter().map(|s| kit_limit(s)).filter(|s| *s != kit_limit(quote.outcome))
+            .collect::<std::collections::BTreeSet<_>>();
+        for limit in limits { list.note(limit); }
+        return;
+    };
+    list.text(format!("货款 {} · 运费 {} · 关税 {}", money.amount(quote.goods_centimes),
+        money.amount(quote.fare_centimes), money.amount(quote.duty_centimes)));
+    list.text(format!("整套到厂合计 {}", money.amount(total)));
+    if let Some(at) = quote.arrival_minute {
+        list.note(format!("预计到齐 · {}", super::super::pages::instant(at)));
+    }
+    if let Some(reason) = quote.signing_block {
+        list.disabled("签购整套设备", reason);
+    } else if !quote.can_sign() || minute != w.clock().snapshot().total_minutes {
+        list.disabled("签购整套设备", "报价已失效，请重新询价");
+    } else {
+        list.note("确认后实付企业现金并订舱。货源、价格、班次或经营条件变化须重报。");
+        button(list, format!("确认签购并支付 {}", money.amount(total)), Control::Confirm);
+    }
 }
 
 fn draw_loan_application(list: &mut List, state: &State, w: &InitialWorld, borrower: &str) {
