@@ -355,8 +355,11 @@ impl InitialWorld {
                 partnerships.push((label,quote(Directive::Collaborate{firm,subject,closed},row.research_days)));
             }
         }
-        let trucks=if authorized && category==Category::Industry {
-            self.truck_choices(owner).into_iter().chain(self.motor_choices(owner)).map(|(key,label)|
+        let military=self.political_organization(owner).is_some();
+        let trucks=if authorized && category==(if military {Category::Military} else {Category::Industry}) {
+            let mut rows=if military {Vec::new()} else {self.truck_choices(owner)};
+            rows.extend(self.motor_choices(owner));
+            rows.into_iter().map(|(key,label)|
                 (label,(!key.is_empty()).then(||quote(Directive::Truck(key),0)))).collect()
         } else {Vec::new()};
         let alloy=if authorized && category==Category::Industry {
