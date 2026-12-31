@@ -67,7 +67,11 @@ impl InitialWorld {
                 }
             }
             let Some(lot) = quote else {
-                if path.primary.is_none() && buyer.has_room() { reserve.failed(candidate.index, o); }
+                if path.primary.is_none() && (buyer.has_room()
+                    || self.economic_opening.industry_rubber_reserve() && !secondary
+                        && o.good.as_str() == "natural_rubber" && !o.aggregate) {
+                    reserve.failed(candidate.index, o);
+                }
                 if !secondary && self.economic_opening.industry_service() && path.primary.is_some() {
                     rail.push(candidate);
                 }

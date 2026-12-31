@@ -32,6 +32,8 @@ pub(super) fn fits(day: i64, homes: u64, avenue: bool) -> bool {
 pub struct ShiftMeter {
     day: i64,
     lots: i64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    original_batches: Option<i64>,
     generated_kwh: u64,
     home_sent_kwh: u64,
     signed_kwh: [u64; 5],
@@ -56,12 +58,16 @@ impl LocalMarket {
         let Some(r) = self.last_clichy.as_deref().filter(|r| r.day == day) else { return Vec::new() };
         let bought = r.purchased_kwh.iter().sum::<u64>();
         let paid = r.retail_paid_centimes.iter().sum::<u64>();
+        let added = r.lots - r.original_batches.unwrap_or(r.lots);
         let mut notes = vec![
-            format!("第 {day} 日 · 16–24 时 · 9 岗 72 工时 · 煤 {} 千克", r.lots * 50),
+            format!("第 {day} 日 · 16–24 时 · {} 岗 {} 工时 · 煤 {} 千克", (1 + added) * 9, (1 + added) * 72, r.lots * 50),
             format!("直送发电 {} 千瓦时 · 模型峰值 {:.3} 千瓦 · 线损未知", r.generated_kwh, r.peak_w as f64 / 1000.),
             format!("住宅送出 {} 千瓦时 · 实购 {bought} 千瓦时 · 实付 {paid} 生丁", r.home_sent_kwh),
             format!("电厂批发票 {} 生丁 · 含市政电费，收现见生产账", r.wholesale_invoice_centimes),
         ];
+        if let Some(original) = r.original_batches {
+            notes.push(format!("原机 {original} 批 · 新增机 {added} 批 · 新增机水泥 {added} 千克"));
+        }
         if lighting {
             notes.extend(lighting::window_note(day));
         }
@@ -83,12 +89,17 @@ impl LocalMarket {
 
     pub(crate) fn has_clichy_shift(&self) -> bool { self.last_clichy.is_some() }
 
+    pub(crate) fn clichy_original_batches(&self) -> Option<i64> {
+        self.last_clichy.as_deref()?.original_batches
+    }
+
     pub(crate) fn valid_clichy_shift(&self, day: i64, ledger: &Ledger, market: &str, lighting: bool,
         batignolles: bool) -> bool {
         let Some(r) = self.last_clichy.as_deref() else { return false };
         if r.square.as_ref().is_some_and(|s| !batignolles || s.kwh != KWH) { return false; }
         let public = r.avenue_kwh.saturating_add(r.square.as_ref().map_or(0, |s| s.kwh));
         if r.day != day || day <= 0 || !(1..=10).contains(&r.lots)
+            || r.original_batches.is_some_and(|n| n < 1 || n >= r.lots || public != 0)
             || r.wire_loss_wh.is_some() || r.generated_kwh > MAX_KWH
             || r.generated_kwh.div_ceil(LOT) != r.lots as u64
             || r.signed_kwh.iter().any(|&q| q > MAX_KWH)
@@ -177,7 +188,8 @@ impl LocalMarket {
         let home = generated.checked_sub(avenue_kwh + square.as_ref().map_or(0, |s| s.kwh))
             .ok_or_else(|| invalid("Clichy feeder overdraw"))?;
         let reading = Box::new(ShiftMeter {
-            day: power.day, lots, generated_kwh: generated, home_sent_kwh: home,
+            day: power.day, lots, original_batches: line.original_batches,
+            generated_kwh: generated, home_sent_kwh: home,
             signed_kwh: line.signed_kwh, purchased_kwh: circuits.residential_purchase_milli_mwh_by_class,
             retail_ticks_per_mwh: line.retail_ticks_per_mwh, opening_ticks,
             retail_paid_centimes: power.paid_centimes_by_class, avenue_kwh,

@@ -63,6 +63,8 @@ pub struct MeterContract {
     pub(super) minute: i64,
     #[serde(skip)]
     pub(crate) direct_batches: Option<i64>,
+    #[serde(skip)]
+    pub(crate) original_batches: Option<i64>,
 }
 
 impl MeterContract {
@@ -95,11 +97,21 @@ impl MeterContract {
 
 impl MacroEconomy {
     pub(crate) fn clichy_dispatch(&self, plant: &IndustrialPlant, center: &str) -> bool {
-        self.inputs.industry_clichy_dispatch && plant.shared_crew()
+        if !self.inputs.industry_clichy_dispatch || !plant.shared_crew() { return false; }
+        let original = if self.inputs.industry_clichy_crew { plant.salin_first_batches() } else { plant.daily_capacity };
+        (1..=10).contains(&original)
             && center == crate::formal_macro::paris_lighting::CENTER
-            && (1..=10).contains(&plant.daily_capacity) && plant.outputs.get(POWER) == Some(&60)
+            && plant.outputs.get(POWER) == Some(&60)
             && plant.inputs.get("coal") == Some(&50)
             && plant.workers_per_batch == 9 && plant.shift_hours() == 8
+    }
+
+    // Only the retained installation used river water without a catalogue
+    // construction input. An additional bay keeps its own full recipe.
+    pub(crate) fn clichy_cement_offset(&self, plant: &IndustrialPlant, center: &str) -> i64 {
+        if self.inputs.industry_clichy_crew && self.clichy_dispatch(plant, center) {
+            plant.salin_first_batches()
+        } else { 0 }
     }
 
     pub(crate) fn metered_contract(&self, plant: &IndustrialPlant, center: &str) -> Option<(u64, f64)> {
@@ -168,18 +180,26 @@ impl MacroEconomy {
             (wanted, offers.by_class[i], budget, residues)
         };
         let pay = self.shift_pay(plant, center, crew, wage_bp);
-        let material = plant.inputs.iter().map(|(id, q)|
+        let retained = self.clichy_cement_offset(plant, center);
+        if retained > 0 && plant.shift_capacity() > retained && plant.inputs.get("cement") != Some(&1) {
+            return Err(invalid("invalid Clichy additional generator inputs"));
+        }
+        let skip = |id: &str| if id == "cement" { retained } else { 0 };
+        let material = plant.inputs.iter().filter(|(id, _)| skip(id) == 0).map(|(id, q)|
             node.goods[id].input_price() * *q as f64 / 1000.).sum::<f64>();
+        let added = if retained == 0 { 0. } else {
+            plant.inputs.get("cement").map_or(0., |q| node.goods["cement"].input_price() * *q as f64 / 1000.)
+        };
         let lot = plant.outputs[POWER] as u64;
         let spot_cost = |n: i64| plant.inputs.iter().map(|(id, qty)| {
-            let q = (n.saturating_mul(*qty) - plant.remaining_material_milli(id)).max(0);
+            let q = ((n - skip(id)).max(0).saturating_mul(*qty) - plant.remaining_material_milli(id)).max(0);
             q as f64 / 1000. * node.goods[id].input_price()
         }).sum::<f64>();
         // As in the funding pass, an absent input permits one conditional
         // procurement inquiry. Never quote a long run on an empty shelf.
         let on_shelf = plant.inputs.iter().fold(capacity, |limit, (id, qty)| {
             let stock = (node.goods[id].inventory.max(0.) * 1000.).floor() as i64;
-            limit.min(plant.remaining_material_milli(id).saturating_add(stock) / qty)
+            limit.min((plant.remaining_material_milli(id).saturating_add(stock) / qty).saturating_add(skip(id)))
         });
         let capacity = capacity.min(on_shelf.max(1));
         let direct = self.clichy_dispatch(plant, center);
@@ -208,8 +228,9 @@ impl MacroEconomy {
             let tail = units - (n - 1) as u64 * lot;
             if tail * 40 < lot { continue; }
             let payroll = pay.total(n);
-            let cost = material * n as f64 + payroll;
-            let marginal = material + payroll - pay.total(n - 1);
+            let replacement = material * n as f64 + added * (n - retained).max(0) as f64;
+            let cost = replacement + payroll;
+            let marginal = material + (if n > retained { added } else { 0. }) + payroll - pay.total(n - 1);
             let floor = (cost / units as f64).max(marginal / tail as f64);
             let spot = spot_cost(n);
             let scale = 1000. * PRICE_SCALE as f64 / (1. - RETAIL_COMMISSION);
@@ -231,7 +252,7 @@ impl MacroEconomy {
             best.wanted_kwh = wanted;
             best.carry = Some(carry);
             best.affordable_kwh = affordable;
-            best.replacement_centimes = material * n as f64;
+            best.replacement_centimes = replacement;
             best.payroll_centimes = payroll;
             if accepted {
                 best.status = "accepted";
@@ -239,6 +260,12 @@ impl MacroEconomy {
                 best.signed_kwh = demand::allocate_stock(units, affordable);
             }
         }
+        if retained > 0 && best.batches > retained {
+            best.quote_source = "clichy_evening_coal_added_cement_crews_and_retail_commission";
+        }
+        // Neither municipal service has an independent connection to an
+        // added bay. Never shrink a household award to fit an arc order.
+        let capacity = if retained > 0 { capacity.min(retained) } else { capacity };
         let mut avenue = meter.circuits.as_ref().and_then(|c| c.avenue.clone());
         let mut square = meter.circuits.as_ref().and_then(|c| c.square.clone());
         let paired = self.inputs.industry_batignolles;

@@ -238,7 +238,9 @@ impl MacroEconomy {
             // The catalogue rounds a fraction of a construction input to a
             // whole kg per lot. River-water treatment did not consume cement.
             let mut line = plant.clone();
-            line.inputs.remove("cement");
+            if self.clichy_cement_offset(plant, center) == 0 || plant.shift_capacity() <= plant.salin_first_batches() {
+                line.inputs.remove("cement");
+            }
             return Some(line);
         }
         if let (Some(resources), Some((id, units))) = (resources, plant.resource_lot()) {
@@ -843,6 +845,9 @@ impl MacroEconomy {
         } else { f64::INFINITY };
         let contract = self.metered_contract(plant, center);
         let limited_dispatch = self.clichy_dispatch(plant, center) && mandate.is_none();
+        let retained = self.clichy_cement_offset(plant, center);
+        let skip = |id: &str| if id == "cement" { retained } else { 0 };
+        let input_lots = |id: &str, n: i64| (n - skip(id)).max(0);
         let avenue = if metered && mandate.is_none() && commission.is_some() {
             self.avenue_terms(plant, center)
         } else { None };
@@ -883,10 +888,15 @@ impl MacroEconomy {
             }
             stock(good).input_price()
         };
-        let unit_materials = |n| plant.inputs.iter()
+        let unit_materials = |n| plant.inputs.iter().filter(|(id, _)| skip(id) == 0)
             .map(|(good, qty)| replacement_price(good,n) * *qty as f64 / 1000.).sum::<f64>();
         let materials = unit_materials(1);
-        let budget = |n| if n > 1 && plant.balakhany_cost.is_some() { unit_materials(n) } else { materials };
+        let added = if retained > 0 {
+            plant.inputs.get("cement").map_or(0., |q| stock("cement").input_price() * *q as f64 / 1000.)
+        } else { 0. };
+        let budget = |n: i64| if n > 1 && plant.balakhany_cost.is_some() { unit_materials(n) }
+            else if retained > 0 && n > retained { materials + added * (n - retained) as f64 / n as f64 }
+            else { materials };
         let mixed_still = plant.branobel_original && plant.shift_capacity() > 1;
         let shared = (pay.shared || mixed_still) && mandate.is_none();
         let gross_sale = |n: i64| {
@@ -914,7 +924,8 @@ impl MacroEconomy {
             if gross_sale(2) - gross_sale(1) <= public + pay.total(2) - pay.total(1) { cap = 1; }
         }
         if cap > 1 && sale_limit < cap as f64
-            && gross_sale(cap) - gross_sale(cap - 1) <= materials + pay.total(cap) - pay.total(cap - 1) {
+            && gross_sale(cap) - gross_sale(cap - 1) <= materials + (if cap > retained { added } else { 0. })
+                + pay.total(cap) - pay.total(cap - 1) {
             cap -= 1;
         }
         let priced = shift.batches.min(cap).min(if mixed_still { joint_capacity } else { i64::MAX })
@@ -929,7 +940,7 @@ impl MacroEconomy {
                 .max(0.)
         });
         let spot_value = |batches: i64| plant.inputs.iter().map(|(id, qty)| {
-            let spot = (batches.saturating_mul(*qty) - plant.remaining_material_milli(id)).max(0);
+            let spot = (input_lots(id, batches).saturating_mul(*qty) - plant.remaining_material_milli(id)).max(0);
             spot as f64 / 1000. * stock(id).input_price()
         }).sum::<f64>();
         let settlement = |batches: i64| {
@@ -972,7 +983,7 @@ impl MacroEconomy {
                         shelf_centimes_per_unit: row.unit_price(),
                         landed_centimes_per_unit: row.landed_unit_cost.filter(|_| row.inventory > super::QUANTITY_EPSILON),
                         replacement_centimes_per_unit: row.input_price(),
-                        quoted_milli: n * qty,
+                        quoted_milli: input_lots(id, n) * qty,
                         spot_withdrawn_milli: 0,
                         direct_milli: 0,
                     })
@@ -1008,7 +1019,7 @@ impl MacroEconomy {
             gross > 0 && gross <= invoice_ceiling.saturating_sub(outstanding)
                 && pay > 0 && pay <= workers_room && (0..=sellers_room).contains(&materials) && materials.checked_add(pay).is_some_and(|cost|
                 cost <= own_cash && cost <= gross && gross <= super::MAX_AMOUNT)
-                && plant.inputs.iter().all(|(id,q)| n.saturating_mul(*q) <=
+                && plant.inputs.iter().all(|(id,q)| input_lots(id, n).saturating_mul(*q) <=
                     plant.remaining_material_milli(id).saturating_add(market_stock_milli(id)))
         };
         // Evaluate evidence lazily only for zero output. Include simultaneous
@@ -1016,7 +1027,7 @@ impl MacroEconomy {
         let stopped = |reason| {
             let (invoice, draw, rounded_surplus) = settlement(if shared { priced } else { 1 });
             let missing_materials = plant.inputs.iter().filter_map(|(good, &required_milli)| {
-                let required_milli = required_milli * minimum;
+                let required_milli = required_milli * input_lots(good, minimum);
                 let reserve_milli = plant.remaining_material_milli(good);
                 let local_milli = market_stock_milli(good);
                 (reserve_milli.saturating_add(local_milli) < required_milli).then(|| MaterialShortfall {
@@ -1038,7 +1049,7 @@ impl MacroEconomy {
             return Ok(stopped(if replacement_margin < 0. { StopReason::NegativeMargin } else { StopReason::ZeroMargin }));
         }
         // The original section cannot subsidize an unprofitable added batch.
-        let marginal_limit = pay.added.filter(|(_, wage)| mandate.is_none() && revenue - materials <= *wage)
+        let marginal_limit = pay.added.filter(|(_, wage)| mandate.is_none() && revenue - materials - added <= *wage)
             .map_or(i64::MAX, |(first, _)| first);
         let demand = shift.batches.max(0).min(marginal_limit).min(joint_capacity).min(cap)
             .min(mandate.map_or(i64::MAX, |m| m.batches));
@@ -1046,7 +1057,7 @@ impl MacroEconomy {
             if feeder == Some(0) { return Ok(IndustrialRun::Produced(0)); }
             if operating && local.is_some() && demand > 0 {
                 let on_shelf = plant.inputs.iter().fold(demand, |limit, (id, qty)| {
-                    limit.min(plant.remaining_material_milli(id).saturating_add(market_stock_milli(id)) / qty)
+                    limit.min((plant.remaining_material_milli(id).saturating_add(market_stock_milli(id)) / qty).saturating_add(skip(id)))
                 });
                 *ready = on_shelf > 0 && viable(on_shelf);
                 // A physically missing ingredient can get one conditional
@@ -1115,7 +1126,7 @@ impl MacroEconomy {
             // the single direct-delivery lot if local materials are missing.
             batches = plant.inputs.iter().fold(batches, |limit, (id, qty)| {
                 let reserve = plant.remaining_material_milli(id);
-                limit.min(reserve.saturating_add(market_stock_milli(id)) / qty)
+                limit.min((reserve.saturating_add(market_stock_milli(id)) / qty).saturating_add(skip(id)))
             }).max(1);
             if settlement(batches).2 < -policy.budget {
                 return Ok(stopped(StopReason::SubsidySuspended));
@@ -1145,7 +1156,7 @@ impl MacroEconomy {
             if extend && spare > 0 && id == "natural_rubber" { days } else { days.min(7.) }
         };
         let needs_import = |id: &str, qty: i64, extend: bool| {
-            (funded * qty) as f64 * horizon(id, extend) > market_stock_milli(id) as f64
+            (input_lots(id, funded) * qty) as f64 * horizon(id, extend) > market_stock_milli(id) as f64
         };
         let scarce = plant.inputs.iter().filter(|(id, qty)| needs_import(id, **qty, false)).count();
         let fallback = self.inputs.industry_supply && spare > 0 && !shared
@@ -1175,7 +1186,7 @@ impl MacroEconomy {
             // The opening buffer belongs to the factory. It covers today's
             // input, but withdrawing it must not hide orders until it runs dry.
             let days = self.inputs.commodities[self.inputs.indexes[good]].target_stock_days.max(1.);
-            let committed = (funded * per_batch) as f64;
+            let committed = (input_lots(good, funded) * per_batch) as f64;
             let covered = reserve as f64 / days;
             let market_milli = market_stock_milli(good);
             let order = if operating || reserve.saturating_add(market_milli) < *per_batch {
@@ -1192,7 +1203,7 @@ impl MacroEconomy {
                 }
                 let book = orders.entry(good.clone()).or_default();
                 book.ordered += order;
-                if operating && reserve < funded.saturating_mul(*per_batch)
+                if operating && reserve < input_lots(good, funded).saturating_mul(*per_batch)
                     && !(self.inputs.industrial_feeders && good == "electricity_service") {
                     book.next_batch += order.min(*per_batch as f64 / 1000.);
                 }
@@ -1218,7 +1229,7 @@ impl MacroEconomy {
                         .or_default().push(IndustrialBid { units_per_day: order, landed_limit, cover });
                 }
             }
-            batches = batches.min(reserve.saturating_add(market_milli) / per_batch);
+            batches = batches.min((reserve.saturating_add(market_milli) / per_batch).saturating_add(skip(good)));
         }
         // A smaller material-constrained batch can use more prepaid stock per
         // unit, so recompute its net payout instead of assuming cash scales linearly.
@@ -1248,7 +1259,7 @@ impl MacroEconomy {
                 let mut resources = inputs.resources.clone();
                 let country = &self.inputs.countries[&node.unit];
                 let complete = plant.inputs.iter().all(|(id, &qty)| {
-                    let missing = (qty - plant.remaining_material_milli(id)).max(0) - market_stock_milli(id);
+                    let missing = (input_lots(id, 1) * qty - plant.remaining_material_milli(id)).max(0) - market_stock_milli(id);
                     if missing <= 0 { return true; }
                     if self.inputs.industrial_feeders && id == "electricity_service" { return false; }
                     if id == "crude_petroleum" && resources.named_oil_only() { return false; }
@@ -1404,7 +1415,7 @@ impl MacroEconomy {
         }
         for (good, per_batch) in &plant.inputs {
             let reserve = plant.remaining_material_milli(good);
-            let withdrawal = (batches * per_batch - reserve).max(0);
+            let withdrawal = (input_lots(good, batches) * per_batch - reserve).max(0);
             if let Some(record) = dispatch {
                 let row = record.materials.get_mut(good).expect("quoted generator input");
                 row.spot_withdrawn_milli = withdrawal;
@@ -1461,7 +1472,7 @@ impl MacroEconomy {
                 crate::formal_macro::l1_split_ledger::factory_output(center, &plant.firm(), good,
                     quantity as f64 / 1000.,
                     (plant.assigned_posts(batches, crew) * plant.shift_hours()) as f64,
-                    plant.inputs.iter().map(|(id, q)| (id.clone(), (batches * q) as f64 / 1000.)));
+                    plant.inputs.iter().map(|(id, q)| (id.clone(), (input_lots(id, batches) * q) as f64 / 1000.)));
             }
             if good == "kerosene" && plant.recipe == "oil_refinery" {
                 // Use the same completed output lots as the warehouse. An
@@ -1609,7 +1620,11 @@ mod tests {
             let wage = self.industrial_wage_bill(plant, &q.center, q.crew, wage_bp);
             let limit = if self.metered_output(plant) && mandate.is_none() { self.power_sale_batches(plant, &q.center) }
                 else { f64::INFINITY };
-            let unit_cost = plant.inputs.iter().map(|(id, qty)| node.goods[id].input_price() * *qty as f64 / 1000.).sum::<f64>();
+            let retained = self.clichy_cement_offset(plant, &q.center);
+            // The stop assessment prices a prefix of the original section.
+            // Only later lots can have a catalogue cement requirement.
+            let unit_cost = plant.inputs.iter().filter(|(id, _)| retained == 0 || id.as_str() != "cement")
+                .map(|(id, qty)| node.goods[id].input_price() * *qty as f64 / 1000.).sum::<f64>();
             let shared = plant.shared_crew() && mandate.is_none();
             let mixed = plant.branobel_original && plant.shift_capacity() > 1 && mandate.is_none();
             let public = if mandate.is_none() && plant.clichy_meter() {
@@ -1637,6 +1652,13 @@ mod tests {
             let priced = if mixed && (starting || added_loss) { 1 } else if mixed {
                 capacity.min(q.commissioned_batches.unwrap_or(i64::MAX))
                     .min(self.joint_capacity(plant, &q.center, wage)).max(1)
+            } else if shared && retained > 0 && orders > retained {
+                let added = plant.inputs.get("cement")
+                    .map_or(0., |q| node.goods["cement"].input_price() * *q as f64 / 1000.);
+                let drop_tail = limit < orders as f64 && sale_at(orders) - sale_at(orders - 1)
+                    <= unit_cost + added + wage * (orders - retained + 1) as f64
+                        - wage * (orders - retained) as f64;
+                (orders - i64::from(drop_tail)).min(capacity).min(retained).max(1)
             } else if shared && public.is_some() {
                 let drop_tail = orders > 1 && limit < orders as f64
                     && sale_at(orders) - sale_at(orders - 1) <= unit_cost + wage - wage;
@@ -1660,6 +1682,10 @@ mod tests {
             } else if shared { (1..=priced).find(|&n| sale_at(n) > unit_cost * n as f64 + wage).unwrap_or(1) } else { 1 };
             let mut missing = q.missing_materials.iter();
             for (good, &qty) in &plant.inputs {
+                if retained > 0 && good == "cement" {
+                    assert!(priced <= retained && minimum <= retained);
+                    continue;
+                }
                 let stock = node.goods[good];
                 let reserve = plant.remaining_material_milli(good);
                 let mut local = (stock.inventory.max(0.) * 1000.).floor() as i64;

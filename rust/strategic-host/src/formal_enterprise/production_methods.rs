@@ -20,6 +20,9 @@ use std::{
 #[path = "salin_rights.rs"]
 mod salin_rights;
 
+#[path = "branobel/outlets.rs"]
+mod outlets;
+
 #[path = "retrofit_propensity.rs"]
 mod propensity;
 #[path = "retrofit_queue.rs"]
@@ -250,18 +253,27 @@ impl InitialWorld {
             && !line.state.contracts().any(|job| job.started_minute / MINUTES_PER_DAY < day));
         if node.has_clichy_shift() {
             let line = original.ok_or_else(|| invalid("Clichy reading on another machine"))?;
+            if !(1..=10).contains(&lots) {
+                return Err(invalid("invalid Clichy watch length"));
+            }
+            let retained = line.plant.salin_batches_on(day);
+            let split = (self.economic_opening.industry_clichy_crew() && lots > retained).then_some(retained);
+            let extra = lots - split.unwrap_or(lots);
+            let posts = 9 * (1 + extra);
             if node.clichy_generation(day, lots).is_none()
-                || self.enterprises.industry_staffed_positions.get(FIRM) != Some(&9) {
+                || node.clichy_original_batches() != split
+                || self.enterprises.industry_staffed_positions.get(FIRM) != Some(&posts) {
                 return Err(invalid("Clichy dispatch differs from the actual shift"));
             }
             let org = line.plant.organization();
             if self.private_credit().sites.get(&org).is_some_and(|s| day > s.enrolled_day)
                 && !self.private_credit().production.iter().any(|r| r.day == day && r.organization == org
-                    && r.batches == lots && r.workers == 9 && !r.prepaid_used.contains_key("cement")) {
+                    && r.batches == lots && r.workers == posts
+                    && r.prepaid_used.get("cement").is_none_or(|q| *q > 0 && *q <= extra)) {
                 return Err(invalid("Clichy dispatch differs from financed production"));
             }
-        } else if lots > 0 && original.is_some_and(|l| self.private_credit().sites.get(&l.plant.organization())
-            .is_none_or(|s| s.peak_capacity <= 10)) {
+        } else if lots > 0 && original.is_some_and(|l| self.economic_opening.industry_clichy_crew()
+            || self.private_credit().sites.get(&l.plant.organization()).is_none_or(|s| s.peak_capacity <= 10)) {
             return Err(invalid("missing original Clichy shift reading"));
         }
         Ok(())
@@ -795,9 +807,11 @@ impl InitialWorld {
         // Only this shift's material feasibility can use the retained charge.
         // The daily margin and working-capital reserve still use the installed bill.
         let field = self.field_owner(plant);
+        let sales = self.black_town_sales(plant);
         let measured = measured_still.filter(|s| (field || plant.branobel_original && s.branobel_original)
             && s.site() == plant.site() && s.firm() == plant.firm());
-        let reviewed = ((plant.branobel_original || field) && measured.is_none()).then(|| self.branobel_review_stock(line));
+        let reviewed = ((plant.branobel_original || field || sales.is_some()) && measured.is_none())
+            .then(|| self.branobel_review_stock(line));
         let original_stock = measured.or(reviewed.as_ref());
         let field_quote = if !field { None } else if let Some(current) = measured {
             current.balakhany_cost
@@ -832,6 +846,10 @@ impl InitialWorld {
                         .all(|(id, &qty)| {
                             if let Some(stock) = original_stock {
                                 let required = stock.inputs.get(id).copied().unwrap_or(0) as u64;
+                                if sales.is_some() {
+                                    // An input shortage on a later line does not idle the first still.
+                                    return available(id).saturating_add(stock.remaining_material_milli(id) as u64) >= required;
+                                }
                                 return available(id).saturating_add(stock.remaining_material_milli(id) as u64)
                                     >= required * u64::from(m.batches_per_day);
                             }
@@ -849,6 +867,11 @@ impl InitialWorld {
             },
             |m| {
                 let mut daily = m.daily_account(terms)?;
+                if let (Some(book), Some(stock)) = (&sales, original_stock) {
+                    let active = m.id == line.state.current_id();
+                    return Ok(book.operating_day(m, active && plant.branobel_original, node,
+                        stock, active, field_quote, daily.payroll_milli));
+                }
                 if let Some(payroll) = plant.salin_payroll_milli(m, terms) {
                     daily.payroll_milli = payroll;
                 }
@@ -3106,6 +3129,14 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
             EconomicOpening::JointIndustryBakuWorks1900V37, "V37"),
         Ok("v38") => (WorldBootstrap::load_joint_industry_v38_candidate(&data, &water)?,
             EconomicOpening::JointIndustryAdenCoal1900V38, "V38"),
+        Ok("v62") => (WorldBootstrap::load_joint_industry_v62_candidate(&data, &water)?,
+            EconomicOpening::JointIndustryKitRoute1900V62, "V62"),
+        Ok("v61") => (WorldBootstrap::load_joint_industry_v61_candidate(&data, &water)?,
+            EconomicOpening::JointIndustryRubberReserve1900V61, "V61"),
+        Ok("v60") => (WorldBootstrap::load_joint_industry_v60_candidate(&data, &water)?,
+            EconomicOpening::JointIndustryClichyCrew1900V60, "V60"),
+        Ok("v59") => (WorldBootstrap::load_joint_industry_v59_candidate(&data, &water)?,
+            EconomicOpening::JointIndustryBakuSales1900V59, "V59"),
         Ok("v58") => (WorldBootstrap::load_joint_industry_v58_candidate(&data, &water)?,
             EconomicOpening::JointIndustryQuayRail1900V58, "V58"),
         Ok("v57") => (WorldBootstrap::load_joint_industry_v57_candidate(&data, &water)?,
@@ -3190,7 +3221,7 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
             EconomicOpening::JointIndustryRailwayWorks1900V8, "V8"),
         Ok("v7") => (WorldBootstrap::load_joint_industry_v7_candidate(&data, &water)?,
             EconomicOpening::JointIndustryBlackSea1900V7, "V7"),
-        _ => return Err(invalid("expected WWO_B3_INDUSTRY_VERSION=v2 through v58")),
+        _ => return Err(invalid("expected WWO_B3_INDUSTRY_VERSION=v2 through v62")),
     };
     let isolated = std::env::var_os("WWO_ISOLATED_LOCAL_ROOT").filter(|root| !root.is_empty());
     let resume = std::env::var_os("WWO_B3_SUPPLY_RESUME");

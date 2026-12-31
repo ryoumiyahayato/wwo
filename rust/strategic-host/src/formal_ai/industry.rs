@@ -9,6 +9,7 @@ pub(in crate::formal_bootstrap) struct Opportunity {
     pub gap: f64,
     pub margin: f64,
     pub expansion_margin: f64,
+    baku_full_outlet: Option<bool>,
     pub high_margin: bool,
     pub feasible: bool,
     pub can_restart: bool,
@@ -89,8 +90,14 @@ impl InitialWorld {
         let plant = line.map_or(plant, |l| &l.plant);
         let center = self.credit_center(plant).ok()?;
         self.macro_economy.local.get(&center)?;
-        let line = plant.shift_stock(self.enterprises.material_stock(&plant.firm()),
+        let mut line = plant.shift_stock(self.enterprises.material_stock(&plant.firm()),
             self.private_credit().sites.get(&plant.organization()));
+        if self.economic_opening.industry_baku_sales() && self.field_owner(&line) {
+            self.include_field_stock(&mut line);
+            let at = self.clock.current_day() * crate::formal_bootstrap::MINUTES_PER_DAY;
+            line.balakhany_cost = self.macro_economy.local[&center].balakhany.as_ref()
+                .and_then(|pipe| pipe.last_quote(at));
+        }
         let recipe = self.macro_economy.shift_recipe(&line, &center, None).unwrap_or(line);
         Some((center, recipe))
     }
@@ -100,6 +107,7 @@ impl InitialWorld {
     ) -> Option<Opportunity> {
         let local = self.macro_economy.local.get(&center)?;
         let domestic = &self.macro_economy.markets().get(&plant.polity)?.commodities;
+        let outlets = self.black_town_sales(plant);
         let mut ordered_batches = 0_i64;
         let mut batch_spot_cost = 0.;
         let mut gap = 0.0_f64;
@@ -124,13 +132,16 @@ impl InitialWorld {
         feasible &= room >= expanded;
         for (good, qty) in &plant.outputs {
             let row = local.goods.get(good)?;
-            let lots = self.macro_economy.plant_commission(plant, &center, good, *qty);
+            let lots = outlets.as_ref().map_or_else(
+                || self.macro_economy.plant_commission(plant, &center, good, *qty),
+                |book| plant.output_lots(good, *qty).funded_batches(book.orders(good)));
             ordered_batches = ordered_batches.max(lots);
             let circuit = self.macro_economy.circuit_orders(Some(plant), &center, good);
             let (orders, missing) = circuit.unwrap_or_else(|| {
                 let (turnover, open) = self.macro_economy.commissioned_orders(&center, good);
                 let missing = if plant.clichy_meter() { lots as f64 * *qty as f64 / 1000. } else if lots > 0 {
-                    self.macro_economy.commissioning_shortfall(&center, good)
+                    outlets.as_ref().map_or_else(|| self.macro_economy.commissioning_shortfall(&center, good),
+                        |book| book.orders(good))
                 } else { 0. };
                 (turnover + open, missing)
             });
@@ -148,7 +159,12 @@ impl InitialWorld {
             can_restart &= self.supports_extraction(plant.district_id, primary, lot);
             feasible &= self.supports_extraction(plant.district_id, primary, required);
         }
+        // A retained Clichy crew can restart without a catalogue cement lot.
+        // An additional bay must cover it even on the first expansion.
+        let original = self.economic_opening.industry_clichy_crew()
+            && self.macro_economy.clichy_dispatch(plant, &center);
         for (good, qty) in &plant.inputs {
+            if original && good == "cement" { continue; }
             let row = local.goods.get(good)?;
             let stock = row.inventory * 1000. + plant.remaining_material_milli(good) as f64;
             can_restart &= stock >= *qty as f64;
@@ -160,6 +176,16 @@ impl InitialWorld {
             value -= price * *qty as f64 / 1000.;
         }
         let mut expansion_margin = pay.added.map_or(value, |(_, wage)| value + pay.first - wage);
+        if original {
+            let retained = plant.salin_first_batches();
+            let qty = f64::from(*plant.method.as_ref()?.inputs_milli.get("cement")?);
+            let prepaid = plant.remaining_material_milli("cement") as f64;
+            let price = self.macro_economy.industrial_input_price(&center, "cement");
+            feasible &= local.goods.get("cement")?.inventory * 1000. + prepaid >= qty * (expanded - retained) as f64;
+            let existing = (plant.shift_capacity() - retained) as f64 * REVIEW_DAYS as f64;
+            working_cost += price * (existing * qty - prepaid).max(0.) / 1000.;
+            expansion_margin -= price * qty / 1000.;
+        }
         if plant.branobel_original {
             // Value only the additional equipment at catalogue yield. The
             // existing still cannot earn the added line's chemical sales.
@@ -179,6 +205,14 @@ impl InitialWorld {
             if !pay.shared {
                 value -= revenue * (1. - available).clamp(0., 1.);
                 can_restart &= value > 0.;
+            }
+        }
+        // A paid field shift can replace feed on the first lot only.
+        // Later batches still face the public price above.
+        if outlets.is_some() && ordered_batches > 0 {
+            if let Some(quote) = plant.balakhany_cost {
+                value += quote.saving_milli(plant.inputs["crude_petroleum"],
+                    local.goods["crude_petroleum"].input_price()) / 1000.;
             }
         }
         let mut startup_batches = 1;
@@ -202,6 +236,7 @@ impl InitialWorld {
         } else if pay.shared {
             let mut n = ordered_batches.min(plant.salin_first_batches());
             for (good, qty) in &plant.inputs {
+                if original && good == "cement" { continue; }
                 let stock = plant.remaining_material_milli(good) + (local.goods[good].inventory * 1000.).floor() as i64;
                 n = n.min(stock / *qty);
             }
@@ -213,14 +248,37 @@ impl InitialWorld {
             can_restart &= minimum.is_some();
             startup_batches = minimum.unwrap_or(1);
             value = profit(n.max(1)) / n.max(1) as f64;
-            batch_spot_cost = plant.inputs.iter().map(|(good, qty)| {
+            batch_spot_cost = plant.inputs.iter().filter(|(id, _)| !original || id.as_str() != "cement").map(|(good, qty)| {
                 (*qty * startup_batches - plant.remaining_material_milli(good)).max(0) as f64
                     * self.macro_economy.industrial_input_price(&center, good) / 1000.
             }).sum();
         }
+        let mut baku_full_outlet = None;
+        if let Some(book) = outlets {
+            let method = plant.method.as_ref()?;
+            let prior = plant.shift_capacity();
+            // Existing lines get first call on the book. No second award of
+            // a 10-ton field shift, opening material, cash or product space.
+            let sale = |n: i64| {
+                let spot = plant.inputs.iter().map(|(id, &kg)|
+                    (kg * n - plant.remaining_material_milli(id)).max(0) as f64
+                        * local.goods[id].input_price() / 1000.).sum();
+                book.run(method, plant.branobel_original, n, spot, pay.total(n))
+            };
+            let (extra, rate) = sale(prior).zip(sale(expanded))
+                .map_or((0., 0.), |((old, _), (new, rate))| (new - old, rate));
+            let materials = plant.inputs.iter().map(|(id, &qty)|
+                local.goods[id].input_price() * qty as f64 / 1000.).sum::<f64>();
+            revenue = extra * rate;
+            baku_full_outlet = Some(rate >= 1.);
+            expansion_margin = rate * (extra - materials * (expanded - prior) as f64
+                - (pay.total(expanded) - pay.total(prior)));
+            feasible &= revenue > 0. && expansion_margin > 0.;
+        }
         Some(Opportunity {
             startup_batches,
             expansion_margin,
+            baku_full_outlet,
             center,
             ordered_batches,
             batch_wages,
@@ -469,7 +527,8 @@ impl InitialWorld {
                 && plant.outputs.iter().any(|(good, qty)| {
                     let price = self.macro_economy.local[&signal.center].goods[good].unit_price();
                     let next = plant.output_lots(good, *qty).interval(plant.shift_capacity(), 1);
-                    self.macro_economy.plant_shortfall(plant, &signal.center, good) >= next as f64 / 1000.
+                    signal.baku_full_outlet.unwrap_or_else(||
+                        self.macro_economy.plant_shortfall(plant, &signal.center, good) >= next as f64 / 1000.)
                         && (self.sustained_gap(&signal.center, good) || signal.high_margin
                             && self.sustained_sales(&signal.center, good, price - signal.expansion_margin * 1000. / next as f64))
                 });

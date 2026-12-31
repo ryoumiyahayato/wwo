@@ -31,16 +31,20 @@ impl MacroEconomy {
         }
         let mut can_expand = expansion_limit > 0 && shift == plant.shift_capacity() && plant.daily_capacity < 1000
             && excess_demand && !plant.inputs.is_empty();
+        let retained = self.clichy_cement_offset(plant, center);
+        let lots = |good: &str, n: i64| if good == "cement" && retained > 0 { (n - retained).max(0) } else { n };
+        let mut extra_input = 0.;
         for (good, qty) in &plant.inputs {
-            cost += self.industrial_input_price(center, good) * *qty as f64 / 1000.;
+            let price = self.industrial_input_price(center, good) * *qty as f64 / 1000.;
+            if good == "cement" && retained > 0 { extra_input = price; } else { cost += price; }
             let stock = plant.remaining_material_milli(good)
                 .saturating_add((local.goods.get(good)?.inventory * 1000.).floor() as i64);
-            can_expand &= stock >= *qty * (shift + plant.shifts_per_line());
+            can_expand &= stock >= *qty * lots(good, shift + plant.shifts_per_line());
         }
         if !pay.shared && revenue <= cost { return None; }
-        let added_cost = pay.added.map_or(cost, |(_, wage)| cost - pay.first + wage);
+        let added_cost = pay.added.map_or(cost, |(_, wage)| cost - pay.first + wage) + extra_input;
         let daily = if pay.added.is_some() {
-            (cost - pay.first) * shift as f64 + pay.total(shift)
+            (cost - pay.first) * shift as f64 + pay.total(shift) + extra_input * lots("cement", shift) as f64
         } else { cost * shift as f64 };
         let metered = self.inputs.separate_power_circuits && self.metered_output(plant);
         if (pay.shared || metered) && revenue * self.power_sale_batches(plant, center).min(shift as f64) <= daily { return None; }
@@ -74,7 +78,7 @@ impl MacroEconomy {
             let affordable = (i128::from(working_limit) + i128::from(contribution)) * 1000 * i128::from(crate::formal_macro::PRICE_SCALE)
                 / i128::from(price);
             let available = (local.goods[good].inventory * 1000.).floor() as i64;
-            let milli = (shift * 7 * qty - stock).min(available)
+            let milli = (lots(good, shift) * 7 * qty - stock).min(available)
                 .min(affordable.min(1_000_000_000) as i64) / qty * qty;
             if milli <= 0 { return None; }
             let (_, invoice) = self.credit_spot_quote(&plant.polity, center, good, milli).ok()?;

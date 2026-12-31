@@ -958,7 +958,12 @@ impl InitialWorld {
                     .and_then(|node| node.power.as_mut()).and_then(|p| p.circuits.as_mut())
                     .and_then(|c| c.contract.as_mut())
                     .ok_or_else(|| crate::formal_save::invalid("missing Clichy dispatch contract"))?;
-                if worked_posts != 9 || completed > line.batches || line.direct_batches.replace(completed).is_some() {
+                let original = plant.salin_first_batches();
+                if self.economic_opening.industry_clichy_crew() && completed > original {
+                    line.original_batches = Some(original);
+                }
+                let runs = line.original_batches.map_or(1, |old| 1 + completed - old);
+                if worked_posts != 9 * runs || completed > line.batches || line.direct_batches.replace(completed).is_some() {
                     return Err(crate::formal_save::invalid("invalid Clichy shift allocation"));
                 }
             }
@@ -968,7 +973,19 @@ impl InitialWorld {
                     self.enterprises.industry_materials_milli.get_or_insert_with(BTreeMap::new)
                         .entry(firm.clone()).or_insert_with(|| original.initial_materials().clone())
                 };
-                plant.withdraw_prepaid(completed, stock, credit.as_deref_mut().map(|s| &mut s.prepaid_materials_milli))
+                let offset = self.macro_economy.clichy_cement_offset(plant, &center).min(completed);
+                let mut prepaid = credit.as_deref_mut().map(|s| &mut s.prepaid_materials_milli);
+                if offset == 0 || !plant.inputs.contains_key("cement") {
+                    plant.withdraw_prepaid(completed, stock, prepaid)
+                } else {
+                    let mut first = plant.clone();
+                    first.inputs.remove("cement");
+                    let mut used = first.withdraw_prepaid(offset, stock, prepaid.as_deref_mut());
+                    for (id, qty) in plant.withdraw_prepaid(completed - offset, stock, prepaid) {
+                        *used.entry(id).or_default() += qty;
+                    }
+                    used
+                }
             } else { BTreeMap::new() };
             if record_still {
                 if let Some(row) = self.enterprises.still_cost.as_mut() {

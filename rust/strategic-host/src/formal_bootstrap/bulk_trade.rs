@@ -1114,7 +1114,7 @@ impl InitialWorld {
         for entry in quay {self.susu_dispatch(entry,book,&mut buyers)?;}
         if !aden.is_empty() { self.aden_dispatch(aden, reserve, &mut buyers)?; }
         if gathering {
-            reserve.collect(self, book, &offers, &buyers, &used)?;
+            reserve.collect(self, book, &offers, &mut buyers, &used)?;
         }
         for (label, elapsed) in ["dispatch_primary", "dispatch_wider", "quote_routes", "commit_auction"].into_iter().zip(phases) {
             crate::runtime_perf::stage(self.clock.snapshot().total_minutes - 15, label, elapsed);

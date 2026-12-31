@@ -87,6 +87,7 @@ pub(super) fn return_offer(economy: &MacroEconomy, plant: &IndustrialPlant, cent
         if amount(mid as u16) < target { lo = mid + 1; } else { hi = mid; }
     }
     if plant.shared_crew() {
+        let retained = economy.clichy_cement_offset(plant, center);
         let n = plant.outputs.iter().map(|(id, qty)| economy.plant_commission(plant, center, id, *qty))
             .max().unwrap_or(0).min(plant.salin_first_batches());
         let revenue = plant.outputs.iter().map(|(id, qty)|
@@ -95,7 +96,7 @@ pub(super) fn return_offer(economy: &MacroEconomy, plant: &IndustrialPlant, cent
             let sale = (revenue * economy.power_sale_batches(plant, center).min(k as f64)).round() as i64;
             let cost = amount(lo as u16) + (input_cost(economy, plant, center) * k as f64).ceil() as i64;
             cost <= cash && sale > cost && sale <= economy.local[center].producer_cash.floor() as i64
-                && plant.inputs.iter().all(|(id, qty)| plant.remaining_material_milli(id)
+                && plant.inputs.iter().all(|(id, qty)| id == "cement" && k <= retained || plant.remaining_material_milli(id)
                     + (economy.local[center].goods[id].inventory * 1000.).floor() as i64 >= k * *qty)
         }).map(|_| lo as u16);
     }
@@ -108,7 +109,8 @@ pub(super) fn return_offer(economy: &MacroEconomy, plant: &IndustrialPlant, cent
 }
 
 fn input_cost(economy: &MacroEconomy, plant: &IndustrialPlant, center: &str) -> f64 {
-    plant.inputs.iter().map(|(id, units)|
+    let retained = economy.clichy_cement_offset(plant, center);
+    plant.inputs.iter().filter(|(id, _)| retained == 0 || id.as_str() != "cement").map(|(id, units)|
         economy.industrial_input_price(center, id) * *units as f64 / 1000.).sum()
 }
 
@@ -125,7 +127,12 @@ impl Distribution {
         let pay = economy.shift_pay(plant, center, crew, wage_bp);
         let materials = input_cost(economy, plant, center);
         let n = batches.max(1);
-        let cost = if pay.added.is_some() { pay.total(n) + materials * n as f64 }
+        let retained = economy.clichy_cement_offset(plant, center);
+        let added = if retained > 0 && n > retained {
+            let qty = plant.inputs.get("cement").copied().unwrap_or_default();
+            economy.industrial_input_price(center, "cement") * ((n - retained) * qty) as f64 / 1000.
+        } else { 0. };
+        let cost = if pay.added.is_some() { pay.total(n) + materials * n as f64 + added }
             else { (pay.first + materials) * n as f64 };
         let expansion = economy.industrial_input_price(center, "machinery");
         let reserve = (cost * WEEK as f64 + expansion).ceil() as i64;

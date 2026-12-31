@@ -174,15 +174,74 @@ impl InitialWorld {
 
     pub(super) fn quote_remaining_freight(&mut self, id: u64, place: &str, to: &str,
         policy: &TradePolicy, units: u32) -> io::Result<Plan> {
+        self.remaining_freight_route(id, place, to, policy, units).map(|(plan, _)| plan)
+    }
+
+    fn detour_coal_available(&self, plan: &Plan) -> bool {
+        let aden = crate::formal_macro::aden::SHORE;
+        let mut required = BTreeMap::new();
+        for (port, call) in plan.bunker_stops() {
+            let Some(shore) = self.transport.bunker_shore(port) else { return false };
+            let entry = required.entry((call.center.as_str(), shore == aden)).or_insert((shore, 0_i64));
+            entry.1 = entry.1.saturating_add(call.kg);
+        }
+        if required.is_empty() { return true; }
+        for (ticket, _, _) in self.transport.active_bunker_tickets() {
+            for (_, leg, call, _, boarded) in self.transport.booked_bunker_calls(ticket) {
+                if boarded || call.good != "coal" { continue; }
+                let key = (call.center.as_str(), self.transport.bunker_shore(&leg.from) == Some(aden));
+                if let Some((_, kg)) = required.get_mut(&key) { *kg = kg.saturating_add(call.kg); }
+            }
+        }
+        required.values().all(|&(shore, kg)|
+            self.macro_economy.quote_pooled_call(&self.transport, shore, kg).is_ok())
+    }
+
+    fn remaining_freight_route(&mut self, id: u64, place: &str, to: &str,
+        policy: &TradePolicy, units: u32) -> io::Result<(Plan, bool)> {
         let lot = &self.freight.lots[&id];
         let modes = self.freight_trade_modes(lot, place, to, policy)
             .ok_or_else(|| invalid(self.equipment_stop_reason(lot,place,to,policy)))?;
         let plan = self.transport.quote_service_from_origin(place, to, &lot.origin, modes, units,
             self.clock.snapshot().total_minutes, Traffic::PlayerFreight)?;
         if self.marine_manifest(&plan, &lot.good, lot.quantity_milli)?.is_some() {
-            return Ok(plan);
+            return Ok((plan, false));
         }
-        self.macro_economy.quote_pooled_sea(&self.transport, plan, Traffic::PlayerFreight, i64::MAX)
+        let interrupted = self.economic_opening.industry_kit_route() && lot.quantity_milli > 0
+            && matches!(&lot.state, FreightState::Interrupted { place: stop } if stop == place)
+            && lot.dispatches.first().is_some_and(|d| d.to == to)
+            && lot.pending_equipment_site().is_some()
+            && !lot.pending_equipment_order().is_some_and(|h| self.org_registry.allocation.kit_terminated(h));
+        if !interrupted {
+            return self.macro_economy.quote_pooled_sea(&self.transport, plan, Traffic::PlayerFreight, i64::MAX)
+                .map(|plan| (plan, false));
+        }
+        let failure = match self.macro_economy.quote_pooled_sea(&self.transport, plan.clone(),
+            Traffic::PlayerFreight, i64::MAX) {
+            Ok(primary) => return Ok((primary, false)),
+            Err(err) => err,
+        };
+        let Some(org) = self.equipment_operator(lot) else { return Err(failure) };
+        let Some(alternate) = self.transport.equipment_bunker_detour(&plan, modes,
+            |port, kg| self.can_supply_bulk_quay(port, kg)) else { return Err(failure) };
+        let alternate = self.macro_economy.quote_pooled_sea(&self.transport, alternate,
+            Traffic::PlayerFreight, i64::MAX)?;
+        let fare = alternate.fare_centimes();
+        if !alternate.canal_dues_allowed(&self.ledger, true) || !self.detour_coal_available(&alternate)
+            || self.ledger.default_account(&lot.owner).is_none_or(|a| a.available < fare) {
+            return Err(failure);
+        }
+        // A detour is not a new request for money. Only an existing,
+        // unexpired authorization for this exact interruption can add room.
+        let extra = fare.saturating_sub(lot.freight_room());
+        if extra > 0 {
+            let Some((key, cap, _, _)) = self.operated_offer(lot, org) else { return Err(failure) };
+            if extra > cap || !self.org_registry.allocation.pending(org, &key) { return Err(failure); }
+            let Some(serial) = self.allocation_serial(org, &key) else { return Err(failure) };
+            if self.equipment_fare_authority(&OrgId::new(org)?, &key, serial)
+                .is_none_or(|(_, day)| day < self.clock.current_day()) { return Err(failure); }
+        }
+        Ok((alternate, true))
     }
 
     #[cfg(test)]
@@ -245,7 +304,7 @@ impl InitialWorld {
         for (id,place,to,org) in stuck {
             let lot=&self.freight.lots[&id];
             let units=self.macro_economy.freight_mass(&lot.good)?.slots_milli(lot.quantity_milli)?;
-            let Ok(plan)=self.quote_remaining_freight(id,&place,&to,&policy,units) else {continue;};
+            let Ok((plan,detour))=self.remaining_freight_route(id,&place,&to,&policy,units) else {continue;};
             let lot=&self.freight.lots[&id];
             let room=lot.freight_room();
             let extra=(plan.fare_centimes()-room).max(0);
@@ -272,12 +331,13 @@ impl InitialWorld {
                 if day > deadline { continue; }
             }
             let priority=self.org_registry.allocation.priority(&org,&key);
-            bids.push((priority,id,org,key,serial,cap,room,plan,place,units));
+            bids.push((priority,id,org,key,serial,cap,room,plan,place,units,detour));
         }
         // A carrier takes a complete fare. Recheck the unreserved balance
         // after each signed departure, including earlier lots of this kit.
         bids.sort_by_key(|(priority,id,..)|(*priority,*id));
-        for (_,id,org,key,serial,cap,room,plan,place,units) in bids {
+        for (_,id,org,key,serial,cap,room,plan,place,units,detour) in bids {
+            if detour && !self.detour_coal_available(&plan) { continue; }
             let lot=&self.freight.lots[&id];
             if self.ledger.default_account(&lot.owner).is_none_or(|a|a.available<plan.fare_centimes()) {continue;}
             let reservation=match self.dispatch_authorized_lot(id,plan,&place,units) {

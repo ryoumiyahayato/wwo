@@ -25,6 +25,8 @@ pub(crate) struct Watch {
     coal_shelf_kg: i64,
     coal_direct_kg: i64,
     coal_replacement_centimes: f64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    added_cement: Option<Cement>,
     materials_netted_centimes: i64,
     materials_advanced_centimes: i64,
     wages_accrued_centimes: f64,
@@ -32,6 +34,13 @@ pub(crate) struct Watch {
     home_wholesale_centimes: i64,
     street_wholesale_centimes: i64,
     square_wholesale_centimes: i64,
+}
+
+#[derive(Clone, Serialize)]
+struct Cement {
+    prepaid_kg: i64,
+    shelf_kg: i64,
+    replacement_centimes: f64,
 }
 
 impl Watch {
@@ -70,6 +79,17 @@ impl Watch {
         }
         let coal = station.materials.get("coal").ok_or_else(|| invalid("missing Clichy coal"))?;
         let charged = r.lots * 50;
+        let added_cement = if let Some(original) = r.original_batches {
+            let kg = r.lots - original;
+            let supply = station.materials.get("cement")
+                .filter(|m| (0..=kg).contains(&m.spot_withdrawn_milli) && m.direct_milli == 0)
+                .ok_or_else(|| invalid("missing Clichy added bay materials"))?;
+            Some(Cement {
+                prepaid_kg: kg - supply.spot_withdrawn_milli,
+                shelf_kg: supply.spot_withdrawn_milli,
+                replacement_centimes: kg as f64 * supply.replacement_centimes_per_unit / 1000.,
+            })
+        } else { None };
         let municipal = r.square.as_ref().map_or(0, |s| s.paid_centimes);
         let domestic = station.wholesale_invoice_centimes - r.avenue_paid_centimes - municipal;
         if generated_wh != r.generated_kwh * 1000 || peak != r.peak_w || domestic < 0
@@ -78,11 +98,12 @@ impl Watch {
             return Err(invalid("unbalanced Clichy watch"));
         }
         Ok(Self {
-            intervals, staffed_hours: HOURS * 9, generated_wh,
+            intervals, staffed_hours: HOURS * 9 * (1 + r.lots - r.original_batches.unwrap_or(r.lots)) as u64, generated_wh,
             coal_prepaid_kg: charged - coal.spot_withdrawn_milli,
             coal_shelf_kg: coal.spot_withdrawn_milli - coal.direct_milli,
             coal_direct_kg: coal.direct_milli,
             coal_replacement_centimes: charged as f64 * coal.replacement_centimes_per_unit / 1000.,
+            added_cement,
             materials_netted_centimes: station.netted_material_centimes,
             materials_advanced_centimes: station.advanced_material_centimes,
             wages_accrued_centimes: station.actual_payroll_centimes.ok_or_else(|| invalid("missing Clichy payroll"))?,

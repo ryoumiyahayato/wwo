@@ -89,7 +89,7 @@ impl Reserve {
     }
 
     pub(super) fn collect(&mut self, world: &mut InitialWorld, book: &mut InboundBook,
-        offers: &[Offer], buyers: &[Option<DailyBuyer>], used: &[f64]) -> io::Result<()> {
+        offers: &[Offer], buyers: &mut [Option<DailyBuyer>], used: &[f64]) -> io::Result<()> {
         if self.failed.is_empty() && !world.economic_opening.industry_aden_coal() || self.carrier <= 0 { return Ok(()); }
         // New paid voyages and shipments in the ordinary auction take priority.
         book.bunkers = BunkerOrders::funded(world);
@@ -121,18 +121,43 @@ impl Reserve {
             book.quay_coal.insert(crate::formal_macro::aden::SHORE.into(), paid);
         }
         let mut seen = BTreeSet::new();
+        let mut restarts = Vec::new();
         for &index in &self.failed {
             let o = &offers[index];
             if !seen.insert(index) { continue; }
-            let Some(buyer) = buyers[o.target].as_ref().filter(|b| b.has_room()) else { continue };
+            let Some(buyer) = buyers[o.target].as_ref() else { continue };
+            let restart = !buyer.has_room();
+            if restart && (!world.economic_opening.industry_rubber_reserve() || o.aggregate
+                || o.good.as_str() != "natural_rubber" || o.fallback.is_none()) { continue; }
             let d = &o.destination.pool;
             let incoming = book.all.get(&(d.stock.clone(), o.good.as_ref().clone())).copied().unwrap_or_default();
             let amount = (o.need - incoming).min(o.supply - used[o.source]);
             let source = &world.macro_economy.local[&o.origin.pool.stock];
             let capital = world.macro_economy.local[&d.stock].producer_cash.floor();
             let budget = world.macro_economy.trade_budget(&d.unit, &world.ledger);
-            let Some(limit) = o.limit(world, source.bulk_inventory(&o.good),
-                capital, amount, budget, buyer) else { continue };
+            let mut account = None;
+            let limit = if restart {
+                if o.fallback != Some(o.need - incoming) { continue; }
+                let market = &world.macro_economy.local[&d.stock];
+                let Some((payer, cap)) = world.macro_economy.rubber_buyer(&d.stock, o.bid,
+                    incoming, &world.ledger) else { continue };
+                let Some(request) = world.macro_economy.rubber_requests(&d.stock, market.bulk_inventory(&o.good),
+                    incoming, o.need, o.bid, &world.ledger).into_iter().find(|r| r.bid == o.bid
+                        && world.macro_economy.input_inquiries[&d.stock]["natural_rubber"]
+                            .buyers.get(&r.firm).is_some_and(|p| p == payer)) else { continue };
+                let amount = amount.min(source.bulk_inventory(&o.good)).min(cap - incoming).min(request.maximum);
+                if !o.can_cover_fare(amount) { continue; }
+                let (budget, separate, capital) = buyer.restart_limits(&self.room,
+                    o.origin.pool.unit == d.unit, budget, world.macro_economy.reorder_cash(&d.stock),
+                    world.macro_economy.discretionary_import_budget(&d.unit), capital);
+                if capital < 1. || budget <= 0 { continue; }
+                account = Some(payer.to_owned());
+                LotLimit { mass: o.mass, amount, ask: o.ask, capital, budget, separate, whole_units: false }
+            } else {
+                let Some(limit) = o.limit(world, source.bulk_inventory(&o.good),
+                    capital, amount, budget, buyer) else { continue };
+                limit
+            };
             let Some(path) = world.transport.station_route(o.origin.station, o.destination.station, o.modes, 1) else { continue };
             if !path.route.legs.iter().any(|leg| leg.mode == TransportMode::Shipping) { continue; }
             let window = DeliveryWindow { cutoff: world.spot_cutoff(), ordinary: o.baseline - incoming };
@@ -188,6 +213,7 @@ impl Reserve {
             if let Some((kg, _)) = ports.remove(crate::formal_macro::aden::SHORE) {
                 let target = paid + kg as f64 / 1000.;
                 if target > covered {
+                    if restart { continue; }
                     if ports.iter().all(|(id, &(amount, _))| world.macro_economy.local[id].goods["coal"].inventory
                         >= book.bunkers.target(id,"coal") + amount as f64 / 1000.) {
                         let peak = book.quay_coal.entry(crate::formal_macro::aden::SHORE.into()).or_default();
@@ -205,13 +231,31 @@ impl Reserve {
                 let stock = local.goods["coal"].inventory;
                 let inbound = book.all.get(&(center.clone(), "coal".into())).copied().unwrap_or_default();
                 let needed = book.bunkers.target(&center, "coal") + kg as f64 / 1000.;
-                if stock + inbound + 1e-9 >= needed { continue; }
+                if stock + inbound + 1e-9 >= needed {
+                    if restart && stock + 1e-9 < needed { valid = false; break; }
+                    continue;
+                }
                 let (cash, capital) = self.room.1.get(&center).copied().unwrap_or_default();
                 let common = self.room.0.get(&local.unit).map_or(0, |r| r.0);
                 if capital <= 0 || cash.max(common) <= 0 { valid = false; break; }
                 needs.push((center, needed, needed - stock - inbound));
             }
             if !valid || needs.is_empty() { continue; }
+            if let Some(account) = account {
+                // Only a single missing ordinary quay can justify a new
+                // residual voucher. Neither an inland depot nor a forecast
+                // delivery supplies an earlier leg.
+                if needs.len() != 1 { continue; }
+                let (center, needed, shortage) = needs.pop().unwrap();
+                let Some((id, first_shortage)) = first else { continue };
+                if id != center || first_shortage < 0.001 || shortage > first_shortage + 1e-9 { continue; }
+                let foreign = o.origin.pool.unit != d.unit;
+                let bill = if foreign { lot.landed } else { lot.landed - lot.value };
+                if bill <= 0 { continue; }
+                restarts.push((bill, lot.value, index, foreign, account, center, needed,
+                    Sailing {offer:index, target:o.target, cost, shortage, first_shortage}));
+                continue;
+            }
             // No hold for an indicative route. Preserve alternate suppliers
             // until the coal auction actually chooses a payable shipment.
             for (center, needed, shortage) in needs {
@@ -222,6 +266,45 @@ impl Reserve {
                 self.alternatives.entry(center).or_default().push(Sailing {
                     offer: index, target: o.target, cost, shortage, first_shortage,
                 });
+            }
+        }
+        // Allocate only after the last ordinary restart and detour.
+        // This temporary allowance ends with the coal clearing. There is
+        // no rubber booking, claim on stock or carry-over to the next day.
+        if !restarts.is_empty() {
+            restarts.sort_by_key(|r| (r.0, r.1, r.2));
+            let mut accounts = BTreeSet::new();
+            let mut sources = BTreeSet::new();
+            let mut grants = BTreeMap::new();
+            let prior_units: BTreeSet<_> = book.quay_coal.keys().filter_map(|key| {
+                let stock = if key == crate::formal_macro::aden::SHORE {
+                    crate::formal_macro::aden::CENTER
+                } else { key.as_str() };
+                world.macro_economy.local.get(stock).map(|m| m.unit.as_str())
+            }).collect();
+            restarts.retain(|(bill,value,index,foreign,account,center,_,_)| {
+                let o = &offers[*index];
+                if grants.contains_key(&o.target) || accounts.contains(account) || sources.contains(&o.source)
+                    || prior_units.contains(o.destination.pool.unit.as_str())
+                    || prior_units.contains(world.macro_economy.local[center].unit.as_str()) { return false; }
+                accounts.insert(account.clone());
+                sources.insert(o.source);
+                grants.insert(o.target, (*value,*bill,*foreign));
+                true
+            });
+            MacroEconomy::approve_restarts(world.clock.current_day(), buyers, &grants, &mut self.room);
+            for (bill,value,index,foreign,_,center,needed,sailing) in restarts {
+                let o = &offers[index];
+                let d = &o.destination.pool;
+                let buyer = buyers[o.target].as_ref().unwrap();
+                let (fees, principal) = buyer.limits(!foreign, world.macro_economy.trade_budget(&d.unit, &world.ledger),
+                    0, world.macro_economy.reorder_cash(&d.stock), world.macro_economy.discretionary_import_budget(&d.unit));
+                let imported = if foreign { principal.min(value) } else { 0 };
+                if !buyer.has_room() || buyer.receiving_cap(world.macro_economy.local[&d.stock].producer_cash.floor()) < value as f64
+                    || fees < bill - imported { continue; }
+                let peak = book.quay_coal.entry(center.clone()).or_default();
+                *peak = (*peak).max(needed);
+                self.alternatives.entry(center).or_default().push(sailing);
             }
         }
         Ok(())
