@@ -56,6 +56,12 @@ impl InitialWorld {
     fn field_sample_valid(&self, owner:&str, id:&str, center:&str, d:AdminId, n:&FieldSample) -> bool {
         let day = n.day;
         let Some(crop) = self.district_crop_day(d,day-1) else { return false };
+        if n.harvested_kg > 0 {
+            let Some(field) = self.macro_economy.local.get(center).and_then(|m|m.farm_fields.get(&d)) else {return false};
+            let Some(good) = self.macro_economy.commodity_index(CEREALS[usize::from(field.crop)]) else {return false};
+            if self.district_resources.districts.get(&d)
+                .is_none_or(|slot| slot.surveyed_ceiling_kg(good,crop)<n.harvested_kg) {return false;}
+        }
         let relevant = match id {
             "irrigation_drainage" => lowland(d) && crop.shock == Shock::Flood && crop.yield_bp < 10_000,
             "crop_rotation" => fertility(d).is_some_and(|v| v < 0.6)

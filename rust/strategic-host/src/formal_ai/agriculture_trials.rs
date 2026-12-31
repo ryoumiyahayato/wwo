@@ -50,7 +50,12 @@ impl InitialWorld {
                 if year >= 1935 && self.grain_drying_site(center,d,f.crop,now+1) {
                     choices.insert("mechanical_grain_drying");
                 }
-                if choices.len() == 5 { return choices.into_iter().collect(); }
+                if year >= 1924 && self.tractor_study_site(center,d,owner,f,now) {
+                    choices.insert(if f.projects.tractor > 0 && year >= 1940 {
+                        "universal_tractor_hitch"
+                    } else {"row_crop_tractors"});
+                }
+                if choices.len() == 7 { return choices.into_iter().collect(); }
             }
         }
         choices.into_iter().collect()
@@ -91,6 +96,12 @@ impl InitialWorld {
                 let market = Ledger::market_account_id(&self.macro_economy.markets()[&node.unit].id);
                 for (action,day) in p.bills().into_iter().filter(|&(_,day)| day != 0) {
                     let (topic, goods, valid): (&str, &[&str], bool) = match action {
+                        "tractor" | "hitch" | "passes" => {
+                            let coupled = p.hitch > 0 && p.hitch <= day;
+                            (if coupled {"universal_tractor_hitch"} else {"row_crop_tractors"},
+                                if action == "passes" {tractor::RUN_GOODS} else {tractor::INSTALL_GOODS},
+                                self.tractor_plot(d,day))
+                        }
                         "drying" => ("mechanical_grain_drying", &["coal","machinery"],
                             self.wet_harvest(d,day)),
                         "combine" => ("combine_harvesters", &["kerosene","machinery"],
@@ -113,6 +124,8 @@ impl InitialWorld {
                         .is_some_and(|bill| bill.amount > 0 && bill.minute == day * MINUTES_PER_DAY
                             && self.ledger.has_payment(id,&account,to,bill.amount,kind,reference));
                     if !valid || !self.ledger.has_payment_batch(&batch)
+                        || matches!(action,"tractor"|"hitch"|"passes")
+                            && !self.tractor_methods(owner,day-1)
                         || !self.technology_known_by(owner,topic,day-1)
                         || !paid(&wage,&worker,"wage",center)
                         || !goods.iter().all(|g| paid(&format!("{batch}:{g}"), &market, "goods",g))
@@ -137,6 +150,11 @@ impl InitialWorld {
         if *room <= 0 { return Ok(false); }
         let payer = format!("account:treasury:{owner}");
         let mut p = field.projects;
+        if phase == CropPhase::Growing && p.ditch > 0 && self.tractor_plot(d,day)
+            && self.tractor_methods(&owner,day-1)
+            && self.operate_tractor(center,d,day,minute,rate,hectares,field,input,room,&owner)? {
+            return Ok(true);
+        }
         if phase == CropPhase::Harvest && self.technology_known_by(&owner,"mechanical_grain_drying",day-1)
             && self.grain_drying_site(center,d,field.crop,day)
             && input.resources.reserve_window(self.macro_economy.commodity_index(CEREALS[usize::from(field.crop)]).unwrap()).stocking {

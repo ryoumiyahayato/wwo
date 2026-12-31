@@ -7,6 +7,8 @@ mod trials;
 mod observations;
 #[path = "agriculture_machinery.rs"]
 mod machinery;
+#[path = "agriculture_tractor.rs"]
+mod tractor;
 use crate::{
     formal_ledger::{Ledger, PaymentLeg, MAX_AMOUNT},
     formal_macro::{ag_modernization::{Field, CEREALS}, LocalInputs},

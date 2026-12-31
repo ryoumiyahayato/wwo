@@ -121,6 +121,20 @@ fn natural_crop_factor(traits: Option<&crate::resource_geography::DistrictNatura
 
 impl DistrictSlots {
     pub(crate) fn combine_area(&self) -> bool { self.cropland_m2 >= 200_000 }
+    pub(crate) fn surveyed_ceiling_kg(&self,good:usize,crop:CropDay) -> u32 {
+        if crop.yield_bp == 0 || crop.output_bp == 0 {return 0;}
+        let Some((_,base,_)) = self.annual_slots().find(|&(i,_,c)| i == good && c) else {return 0;};
+        let plot = base.min(40. / 365.) * self.natural_crop_factor * f64::from(crop.output_bp) / 10.;
+        let loss = (10_000. / f64::from(crop.yield_bp) - 1.).max(0.);
+        let recoverable = match crop.shock {
+            crate::l0_seasons::Shock::Flood => plot * loss / 3.,
+            crate::l0_seasons::Shock::Drought | crate::l0_seasons::Shock::WeakMonsoon =>
+                (base*self.natural_crop_factor*f64::from(crop.output_bp)/10.*loss).min((8_000_f64/57.).ceil()),
+            _ => 0.,
+        };
+        // The steepest release of a declining term is ceil(2Q/(span+1)).
+        (plot+recoverable+(16_000_f64/113.).ceil()*(f64::from(crop.yield_bp)/10_000.).min(1.)).ceil() as u32
+    }
     pub(crate) fn undeveloped_milli(&self, good: usize) -> u64 {
         let opening = self.limits.iter().find(|(g, _)| *g == good)
             .map_or(0, |(_, limit)| (limit.base * 1000.).round() as u64);

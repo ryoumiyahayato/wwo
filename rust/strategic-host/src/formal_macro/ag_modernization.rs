@@ -80,6 +80,9 @@ impl Field {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub(crate) struct FieldProjects {
+    pub tractor: i64,
+    pub hitch: i64,
+    pub tractor_shift: i64,
     pub drying: i64,
     pub combine: i64,
     pub ditch: i64,
@@ -93,14 +96,25 @@ impl FieldProjects {
     fn empty(&self) -> bool { *self == Self::default() }
     fn valid(self, day: i64) -> bool {
         self.bills().iter().all(|(_, d)| (0..=day).contains(d))
+            && (self.tractor == 0 && self.hitch == 0 && self.tractor_shift == 0
+                || self.tractor > 0 && self.ditch > 0 && self.tractor - self.ditch >= 28
+                    && self.tractor_shift >= self.tractor && self.tractor_shift <= self.maintained
+                    && self.tractor_shift <= self.analysis
+                    && (self.hitch == 0 || self.hitch - self.tractor >= 28 && self.hitch <= self.tractor_shift))
             && (self.maintained == 0 || self.ditch > 0 && self.maintained - self.ditch >= 28)
             && (self.returned == 0 || self.rest > 0 && (112..=420).contains(&(self.returned - self.rest)))
             && (self.analysis == 0 || self.analysis != self.returned)
     }
 
-    pub(crate) fn bills(self) -> [(&'static str, i64); 7] {
-        [("drying", self.drying), ("combine", self.combine), ("ditch", self.ditch), ("clear", self.maintained), ("rest", self.rest),
-            ("return", self.returned), ("analysis", self.analysis)]
+    pub(crate) fn bills(self) -> [(&'static str, i64); 10] {
+        // A combined invoice proves both passes. Keep installation and
+        // coupling invoices even after later shifts replace their dates.
+        let single = |day| if day == self.tractor_shift {0} else {day};
+        let later = if [self.tractor,self.hitch].contains(&self.tractor_shift) {0} else {self.tractor_shift};
+        [("tractor",self.tractor), ("hitch",self.hitch), ("passes",later),
+            ("drying", self.drying), ("combine", self.combine), ("ditch", self.ditch),
+            ("clear", single(self.maintained)), ("rest", self.rest),
+            ("return", self.returned), ("analysis", single(self.analysis))]
     }
 
     pub(crate) fn effect(self, day: i64, plot: f64, flood_loss: f64) -> f64 {

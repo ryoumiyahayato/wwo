@@ -39,6 +39,10 @@ impl InitialWorld {
         for &(g,q) in SHIFT {
             if self.macro_economy.construction_input_quote(&node.unit,center,g,q).ok()? <= 0 {return None;}
         }
+        self.field_driver(center,d,day)
+    }
+
+    pub(super) fn field_driver(&self,center:&str,d:AdminId,day:i64) -> Option<String> {
         let book = self.administrative_market_book.as_ref()?;
         // A vocational trade graduate operates the machine. Engineering
         // graduates remain in the separate workshop mentor pool. Exclude

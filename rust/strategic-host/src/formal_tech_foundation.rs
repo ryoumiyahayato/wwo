@@ -85,7 +85,8 @@ pub(super) const SERVICE_TRIALS: [(&str, &str); 18] = [
 
 // Field rotations use the existing plot cycle, channels the irrigation
 // works cycle, and nutrient comparisons the replicated field trial cycle.
-pub(super) const FIELD_TRIALS: [(&str, &str); 5] = [
+pub(super) const FIELD_TRIALS: [(&str, &str); 6] = [
+    ("universal_tractor_hitch", "row_crop_tractors"),
     ("mechanical_grain_drying", "grain_grading"),
     ("combine_harvesters", "farm_tractors"),
     ("crop_rotation", "field_trials"),
@@ -118,7 +119,7 @@ impl Foundation {
             if self.research.directions[&candidate.direction].domain != domain
                 || category == super::Category::AgriculturePopulation && candidate.direction !=
                     (match id {
-                        "combine_harvesters" => "agricultural_machinery",
+                        "combine_harvesters" | "universal_tractor_hitch" => "agricultural_machinery",
                         "mechanical_grain_drying" => "food_processing",
                         _ => "agronomy",
                     })
