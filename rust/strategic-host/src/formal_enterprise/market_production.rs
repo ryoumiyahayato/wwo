@@ -568,8 +568,10 @@ impl MacroEconomy {
         }
     }
 
+    // One-off print and overhaul orders share the session book. Equipment
+    // remains on its own capital path and is never annualized here.
     fn paper_session(&self,center:&str,good:&str)->f64 {
-        if good!="paper" {return 0.;}
+        if !matches!(good, "paper" | "coal" | "pig_iron" | "lumber" | "steel") {return 0.;}
         self.industrial_orders.get(center).and_then(|rows|rows.get(good)).map_or(0.,|q|q.pending_assets)
     }
 
@@ -693,7 +695,7 @@ impl MacroEconomy {
             // A net inquiry is a single lot, not a recurring daily order.
             // Existing stock cannot cover it again at the joint-output gate.
             let export = node.export_bids.get(good).copied().unwrap_or_default();
-            let domestic = (paid + open - export).max(0.) * days;
+            let domestic = (paid + open - export).max(0.) * days + self.paper_session(center, good);
             return (stock.min(domestic) + committed, domestic + export);
         }
         (stock + committed, (paid + open) * days + self.paper_session(center, good))
@@ -874,15 +876,11 @@ impl MacroEconomy {
                         .map_or_else(|| stock(good).unit_price(), |m| m.price);
                     price * plant.output_lots(good, *qty).total(n) as f64 / 1000.
                 }).sum::<f64>()
-            } else if let Some((home, invoice)) = avenue {
+            } else if let Some(orders) = avenue {
                 let lot = plant.outputs["electricity_service"] as u64;
                 let generated = (n.max(0) as u64).saturating_mul(lot);
-                let domestic = revenue * (generated.min(home) as f64 / lot as f64);
-                // No prorating the complete municipal circuit. A short
-                // shift can sell the household portion only.
-                if generated.saturating_sub(home) >= crate::formal_macro::paris_lighting::arcs::KWH {
-                    domestic + invoice as f64
-                } else { domestic }
+                let domestic = revenue * (generated.min(orders.home) as f64 / lot as f64);
+                domestic + orders.supply(generated).1 as f64
             } else { revenue * sale_limit.min(n as f64) }
         };
         let mut cap = commission.unwrap_or(i64::MAX);
@@ -1403,8 +1401,7 @@ impl MacroEconomy {
                 // generated nor carried over to another bus or another day.
                 let capacity = quantity.max(0) as u64;
                 let (signed, _) = contract.unwrap_or_default();
-                let home = avenue.map_or(signed, |(home, _)| home);
-                quantity = (if capacity >= signed { signed } else { capacity.min(home) }) as i64;
+                quantity = avenue.map_or_else(|| capacity.min(signed), |orders| orders.supply(capacity).0) as i64;
             }
             if quantity == 0 { continue; }
             #[cfg(test)]
@@ -1563,9 +1560,31 @@ mod tests {
             let unit_cost = plant.inputs.iter().map(|(id, qty)| node.goods[id].input_price() * *qty as f64 / 1000.).sum::<f64>();
             let shared = plant.shared_crew() && mandate.is_none();
             let mixed = plant.branobel_original && plant.shift_capacity() > 1 && mandate.is_none();
+            let public = if mandate.is_none() && plant.clichy_meter() {
+                self.avenue_terms(plant, &q.center)
+            } else { None };
+            // Independently count complete municipal deliveries at their
+            // signed invoice amounts. Only residential energy is pro rata.
+            let sale_at = |n: i64| {
+                let Some(blocks) = public else { return sale * limit.min(n as f64) };
+                let lot = plant.outputs["electricity_service"] as u64;
+                let capacity = n.max(0) as u64 * lot;
+                let domestic = sale * (capacity.min(blocks.home) as f64 / lot as f64);
+                let spare = capacity.saturating_sub(blocks.home);
+                let block = crate::formal_macro::paris_lighting::arcs::KWH;
+                let first = u64::from(blocks.avenue > 0) * block;
+                let invoice = if spare >= first + block {
+                    blocks.avenue + blocks.square
+                } else if !blocks.joint && spare >= first { blocks.avenue } else { 0 };
+                domestic + invoice as f64
+            };
             let priced = if mixed {
                 capacity.min(q.commissioned_batches.unwrap_or(i64::MAX))
                     .min(self.joint_capacity(plant, &q.center, wage)).max(1)
+            } else if shared && public.is_some() {
+                let drop_tail = orders > 1 && limit < orders as f64
+                    && sale_at(orders) - sale_at(orders - 1) <= unit_cost + wage - wage;
+                (orders - i64::from(drop_tail)).min(capacity).min(plant.salin_first_batches()).max(1)
             } else if shared {
                 let n = orders.min(capacity).min(plant.salin_first_batches()).max(1);
                 if n > 1 && limit < n as f64 && sale * limit - sale * (n - 1) as f64 <= unit_cost + wage - wage { n - 1 } else { n }
@@ -1578,7 +1597,7 @@ mod tests {
             }).sum::<f64>();
             let minimum = if mixed {
                 (1..=priced).find(|&n| mixed_sale(n) > unit_cost * n as f64 + wage * n as f64).unwrap_or(1)
-            } else if shared { (1..=priced).find(|&n| sale * limit.min(n as f64) > unit_cost * n as f64 + wage).unwrap_or(1) } else { 1 };
+            } else if shared { (1..=priced).find(|&n| sale_at(n) > unit_cost * n as f64 + wage).unwrap_or(1) } else { 1 };
             let mut missing = q.missing_materials.iter();
             for (good, &qty) in &plant.inputs {
                 let stock = node.goods[good];
@@ -1602,7 +1621,7 @@ mod tests {
             }
             assert!(missing.next().is_none());
             let wage = if mixed { wage * priced as f64 } else { wage };
-            sale = if plant.branobel_original { mixed_sale(priced) } else { sale * limit.min(priced as f64) };
+            sale = if plant.branobel_original { mixed_sale(priced) } else { sale_at(priced) };
             if plant.clichy_meter() {
                 let price = mandate.filter(|m| m.good == "electricity_service")
                     .map_or_else(|| self.metered_contract(plant, &q.center)

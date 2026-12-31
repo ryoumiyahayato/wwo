@@ -302,6 +302,10 @@ impl InitialWorld {
             let investments: Vec<_> = credit.investments.values().filter(|i| i.organization == *id).collect();
             let prior = credit.site_carry.get(id);
             let line = self.enterprises.lines.get(&site.firm);
+            if plant.assam_site() && site.peak_capacity > 1
+                && line.is_none_or(|l| l.plant.assam_original()) {
+                return Err(invalid("expanded Margherita still lacks replacement equipment"));
+            }
             let workers = |capacity: i64| line.map_or_else(|| capacity * plant.workers_per_batch,
                 |l| l.staff_ceiling(capacity));
             let mut materials: BTreeSet<_> = plant.inputs.keys().collect();

@@ -1,0 +1,29 @@
+{
+  "date": "1900-01-01",
+  "attached_field": {
+      "key": "assam_digboi",
+      "name": "阿萨姆石油公司迪格博伊采油部",
+      "site_name": "Digboi 油井",
+      "polity": "cshapes_gw_750",
+      "district": "modern_admin1_fallback:IND-2477:cshapes_gw_750",
+      "labor_pool": "raj_assam_comparable",
+      "recipe": "oil_well",
+      "daily_capacity": 1,
+      "opening_stock_milli": {},
+      "source": "https://ispe.org.in/wp-content/uploads/2025/05/Vol_3_Issue_2_1991.pdf#page=70"
+    },
+  "sites": [
+    {
+      "key": "assam_margherita",
+      "name": "阿萨姆石油公司马尔盖里塔炼油部",
+      "site_name": "Margherita 炼油厂",
+      "polity": "cshapes_gw_750",
+      "district": "modern_admin1_fallback:IND-2477:cshapes_gw_750",
+      "labor_pool": "raj_assam_comparable",
+      "recipe": "oil_refinery",
+      "daily_capacity": 1,
+      "opening_stock_milli": {},
+      "source": "https://jimclifford.ca/the_economist_1890_1907/a/1899-05-06/p673-thirty-eighth-report.html"
+    }
+  ]
+}

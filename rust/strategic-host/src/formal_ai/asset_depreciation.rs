@@ -14,7 +14,7 @@ use std::{collections::BTreeMap, io};
 // Simulation parameters. A line is one installed batch/day. Service consumes
 // these milli-units per line every 28 days with actual output, regardless of profit.
 const SERVICE_DAYS: i64 = 28;
-pub(super) const UPKEEP: [(&str, i64); 4] = [("coal", 50), ("pig_iron", 10), ("lumber", 20), ("steel", 10)];
+pub(in crate::formal_bootstrap) const UPKEEP: [(&str, i64); 4] = [("coal", 50), ("pig_iron", 10), ("lumber", 20), ("steel", 10)];
 const FULL_BP: i64 = 10_000;
 const MAX_LOSS_BP: i64 = 4_500;
 const OVERDUE_WEAR_BP: i64 = 25;
@@ -201,8 +201,68 @@ impl InitialWorld {
         let full_lines=split[1]/per;
         *steel=(*steel).min(available-full_lines*per);
         if full_lines<lines {
+            if self.economic_opening.industry_upkeep() {
+                self.macro_economy.mark_upkeep_split(firm,lines,grants[1]);
+            } else {
+                self.macro_economy.request_upkeep(center,vec![("steel",(lines*per-(available-can_buy.min(*steel))).max(0))]);
+            }
             grants[1]=maintenance_bill(&self.macro_economy,center,full_lines);
-            self.macro_economy.request_upkeep(center,vec![("steel",(lines*per-(available-can_buy.min(*steel))).max(0))]);
+        }
+    }
+
+    fn upkeep_center<'a>(&'a self, plant: &IndustrialPlant) -> Option<&'a str> {
+        let domestic = &self.macro_economy.markets().get(&plant.polity)?.id;
+        Some(self.administrative_market_book.as_ref()?.plant_market(plant, domestic).unwrap_or(domestic))
+    }
+
+    pub(in crate::formal_bootstrap) fn validate_upkeep_sessions(&self) -> io::Result<()> {
+        let day = self.clock.current_day();
+        let mut seen = std::collections::BTreeSet::new();
+        for (center, node) in &self.macro_economy.local {
+            let Some(row) = node.upkeep.as_deref() else { continue };
+            if !self.economic_opening.industry_upkeep() || !row.valid(day, UPKEEP, |firm, org, owner, account, lines| {
+                let Some(plant) = self.funded_site_base(firm) else { return false };
+                let original = plant.organization();
+                let site = self.private_credit().sites.get(&original);
+                let transfer = self.private_credit().cases.get(&original);
+                let valid_operator = if original == org {
+                    !transfer.is_some_and(|case| case.acquirer.is_some() && case.resolved_day.is_some_and(|d| d < day))
+                } else {
+                    transfer.is_some_and(|case| case.acquirer.as_deref() == Some(org)
+                        && case.resolved_day.is_some_and(|d| d < day))
+                };
+                valid_operator && seen.insert(firm.to_owned())
+                    && self.upkeep_center(plant) == Some(center.as_str())
+                    && lines <= site.map_or(plant.daily_capacity, |s| s.peak_capacity)
+                    && self.enterprises.industry_wear.get(firm).is_some_and(|w| w.overdue_lines >= lines)
+                    && self.organization(org).is_some_and(|o| o.firm.as_deref() == Some(owner)
+                        && o.account.as_deref() == Some(account))
+                    && self.ledger.default_account(owner).is_some_and(|b| b.account_id == account)
+            }) {
+                return Err(invalid("invalid funded overhaul session"));
+            }
+        }
+        Ok(())
+    }
+
+    pub(in crate::formal_bootstrap) fn offer_upkeep_work(&mut self, day: i64,
+        inbound: &BTreeMap<(String, String), f64>) {
+        // Check the last site's wallet before the new grants replace it.
+        let book = &self.org_registry.allocation;
+        let requests: Vec<_> = self.macro_economy.local.iter().filter_map(|(center, node)| {
+            let row = node.upkeep.as_deref()?;
+            let lines = row.eligible_lines(day, &self.ledger, |firm, org, owner, _, lines| {
+                let Some(plant) = self.funded_site_base(firm) else { return false };
+                self.upkeep_center(plant) == Some(center.as_str())
+                    && self.maintenance_principal(plant).is_some_and(|(operator, payer)| operator == org && payer == owner)
+                    && !book.stopped(org, "upkeep")
+                    && self.enterprises.industry_wear.get(firm).is_some_and(|w|
+                        w.outstanding(book.target(org, "upkeep")) >= lines)
+            });
+            Some((center.clone(), lines))
+        }).collect();
+        for (center, lines) in requests {
+            self.macro_economy.offer_upkeep_work(&center, lines, UPKEEP, inbound);
         }
     }
 
@@ -321,16 +381,23 @@ impl InitialWorld {
             let due = wear.outstanding(book.target(org,"upkeep")).min(installed);
             let lines=grants.get(firm).map_or(due,|&grant|
                 affordable_repairs(&self.macro_economy,&center,due,grant));
-            let paid = purchase_upkeep(
+            let minute = boundary.snapshot().total_minutes;
+            let session = self.economic_opening.industry_upkeep()
+                .then(|| (org, grants.get(firm).copied().unwrap_or(MAX_AMOUNT)));
+            let paid = checkout_upkeep(
                 &mut self.ledger,
                 &mut self.macro_economy,
                 plant,
                 &payer,
                 &center,
                 lines,
-                boundary.snapshot().total_minutes,
+                minute, session,
             )?;
             let done = if paid { lines } else { 0 };
+            if session.is_some() && lines == 0 {
+                self.macro_economy.record_upkeep_cart(&self.ledger, minute, &center,
+                    org, &payer, firm, 0, 0, 0, 0);
+            }
             wear.finish_day(ran,done);
             if due>0 {
                 let receipt=receipts.entry(org.to_owned()).or_default();
@@ -365,7 +432,13 @@ fn maintenance_bill(market:&MacroEconomy,center:&str,lines:i64) -> i64 {
     expected
 }
 
-fn purchase_upkeep(
+#[cfg(test)]
+fn purchase_upkeep(ledger: &mut Ledger, market: &mut MacroEconomy, plant: &IndustrialPlant,
+    payer: &str, center: &str, lines: i64, minute: i64) -> io::Result<bool> {
+    checkout_upkeep(ledger, market, plant, payer, center, lines, minute, None)
+}
+
+fn checkout_upkeep(
     ledger: &mut Ledger,
     market: &mut MacroEconomy,
     plant: &IndustrialPlant,
@@ -373,6 +446,7 @@ fn purchase_upkeep(
     center: &str,
     lines: i64,
     minute: i64,
+    session: Option<(&str, i64)>,
 ) -> io::Result<bool> {
     let Some(balance) = ledger.default_account(payer) else { return Ok(false) };
     let Some(node) = market.local.get(center) else { return Ok(false) };
@@ -401,7 +475,12 @@ fn purchase_upkeep(
         if short > 0 { missing.push((good, short)); }
     }
     if !missing.is_empty() {
-        market.request_upkeep(center, missing);
+        if let Some((org, grant)) = session {
+            market.record_upkeep_cart(ledger, minute, center, org, payer, &plant.firm(),
+                lines, grant.min(budget), 0, 0);
+        } else {
+            market.request_upkeep(center, missing);
+        }
         return Ok(false);
     }
     let mut lots = Vec::with_capacity(UPKEEP.len());
@@ -434,6 +513,7 @@ fn purchase_upkeep(
         .collect();
     ledger.with_market_seller(&domestic.id,
         |l| l.factory_payment(&plant.firm(), &prefix, &legs, minute))?;
+    let spent = lots.iter().map(|row| row.3).sum::<i64>();
     for (id, good, milli, _) in lots {
         market.credit_purchase(&plant.polity, center, good, milli, |amount| {
             if !ledger.has_payment(&id, &from, &to, amount, "goods", good) {
@@ -441,6 +521,10 @@ fn purchase_upkeep(
             }
             Ok(())
         })?;
+    }
+    if let Some((org, _)) = session {
+        market.record_upkeep_cart(ledger, minute, center, org, payer, &plant.firm(),
+            0, 0, lines, spent);
     }
     Ok(true)
 }

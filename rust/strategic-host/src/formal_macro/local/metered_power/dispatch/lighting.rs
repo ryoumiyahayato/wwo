@@ -14,8 +14,14 @@ pub(in super::super) fn home_limit(day: i64, lighting: bool) -> u64 {
     if lighting { Evening::closing(day).map_or(0, Evening::home_limit) } else { u64::MAX }
 }
 
-pub(in super::super) fn shift_peak(day: i64, homes: u64, avenue: bool, lighting: bool) -> Option<u64> {
+pub(in super::super) fn shift_peak(day: i64, homes: u64, avenue: bool, lighting: bool, square: bool) -> Option<u64> {
     if homes == 0 { return None; }
+    if square {
+        if !lighting { return None; }
+        let domestic = Evening::closing(day)?.peak_w(homes, false)?;
+        let (public, peak) = crate::formal_macro::paris_lighting::batignolles::public_load(day, domestic, avenue, true)?;
+        return (homes + public <= MAX_KWH && peak <= NAMEPLATE_W).then_some(peak);
+    }
     if lighting {
         Evening::closing(day)?.peak_w(homes, avenue)
     } else {

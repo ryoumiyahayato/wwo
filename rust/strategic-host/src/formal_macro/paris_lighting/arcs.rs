@@ -92,6 +92,10 @@ pub(crate) fn evening_window(day: i64, shift_hours: i64) -> bool {
 /// invoice must stay separate even when the same shift supplies both.
 #[derive(Clone, Serialize)]
 pub struct ArcService {
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub(crate) joint: bool,
+    #[serde(skip)]
+    pub(crate) square: bool,
     pub day: i64,
     #[serde(skip)]
     pub(crate) owner: String,
@@ -117,12 +121,17 @@ impl ArcService {
     pub(crate) fn authorized(day: i64, owner: &str, ceiling: i64, maintenance_centimes: i64) -> Self {
         Self {
             day, owner: owner.into(), ceiling_centimes: ceiling, status: "authorized", maintenance_centimes,
+            square: false,
+            joint: false,
             retail_ceiling_centimes: 0, quoted_centimes: 0, paid_centimes: 0, delivered_kwh: 0, lamps: 0,
             minutes: 0, arc_kwh: 0, regulator_kwh: 0, held: 0, closed: false,
         }
     }
 
-    fn id(&self) -> String { format!("avenue-clichy:power:{}", self.day) }
+    fn id(&self) -> String {
+        if self.square { super::carbon::square::key(super::carbon::Job::Light, self.day) }
+        else { format!("avenue-clichy:power:{}", self.day) }
+    }
     fn payer(&self) -> String { format!("account:treasury:{}", self.owner) }
 
     /// Called on a fresh copy for each pass. Even when unused output covers
@@ -197,15 +206,50 @@ impl ArcService {
         };
         ledger.with_market_seller(market, |l| l.batch_payment(&id, &[payment, maintenance], minute,
             &BTreeMap::from([(id.as_str(), self.held)])))?;
+        self.record_delivery();
+        Ok(self.paid_centimes)
+    }
+
+    fn record_delivery(&mut self) {
         self.paid_centimes = self.quoted_centimes;
         self.held = 0;
         self.status = "delivered";
         self.closed = true;
-        self.lamps = LAMPS;
-        self.minutes = MINUTES;
+        self.lamps = if self.square { super::batignolles::LAMPS } else { LAMPS };
+        self.minutes = if self.square { super::batignolles::MINUTES } else { MINUTES };
         self.delivered_kwh = KWH;
-        self.arc_kwh = ARC_KWH;
-        self.regulator_kwh = KWH - ARC_KWH;
-        Ok(self.paid_centimes)
+        self.arc_kwh = if self.square { super::batignolles::ARC_KWH } else { ARC_KWH };
+        self.regulator_kwh = if self.square { super::batignolles::REGULATOR_KWH } else { KWH - ARC_KWH };
+    }
+
+    pub(crate) fn deliver_joint(&mut self, square: &mut Self, ledger: &mut Ledger,
+        market: &str, minute: i64) -> io::Result<()> {
+        if !self.joint || !square.joint || self.square || !square.square
+            || self.owner != square.owner || self.day != square.day || self.day * 1440 != minute
+            || [&*self, &*square].iter().any(|s| s.held <= 0 ||
+                s.held != s.quoted_centimes + s.maintenance_centimes || s.closed) {
+            return Err(io::Error::other("invalid paired Clichy reservation"));
+        }
+        let worker = ledger.opening_class_account(super::CENTER, 0)?;
+        let payer = self.payer();
+        let seller = Ledger::market_account_id(market);
+        let a = self.id();
+        let b = square.id();
+        let ids = [format!("{a}:pay"), format!("{a}:delivery"), format!("{b}:pay"), format!("{b}:delivery")];
+        let legs = [
+            PaymentLeg { id: &ids[0], from: &payer, to: &worker, amount: self.maintenance_centimes,
+                kind: "wage", reference: super::CENTER },
+            PaymentLeg { id: &ids[1], from: &payer, to: &seller, amount: self.quoted_centimes,
+                kind: "goods", reference: "electricity_service" },
+            PaymentLeg { id: &ids[2], from: &payer, to: &worker, amount: square.maintenance_centimes,
+                kind: "wage", reference: super::CENTER },
+            PaymentLeg { id: &ids[3], from: &payer, to: &seller, amount: square.quoted_centimes,
+                kind: "goods", reference: "electricity_service" },
+        ];
+        let releases = BTreeMap::from([(a.as_str(), self.held), (b.as_str(), square.held)]);
+        ledger.with_market_seller(market, |l| l.batch_payment(&a, &legs, minute, &releases))?;
+        self.record_delivery();
+        square.record_delivery();
+        Ok(())
     }
 }

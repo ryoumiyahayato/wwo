@@ -33,7 +33,7 @@ impl InitialWorld {
         } else {
             node.avenue_carbons = Some(Box::new(CarbonBook {
                 owner: owner.into(), opened: day, appropriation: grant, revoked: false,
-                lot: vec![], prior: vec![],
+                lot: vec![], prior: vec![], square: None,
             }));
         }
         grant
@@ -44,6 +44,26 @@ impl InitialWorld {
     pub(in crate::formal_bootstrap) fn avenue_job(&mut self, day: i64,
         local: &mut BTreeMap<String,LocalInputs>, labor: &mut BTreeMap<String,(i64,i64,i64)>)
         -> io::Result<()> {
+        self.clichy_job(day, local, labor, false)?;
+        if self.economic_opening.industry_batignolles() {
+            self.clichy_job(day, local, labor, true)?;
+            // A definite carbon job for one destination may have spent
+            // part of the other one's earlier provisional ceiling.
+            let cash = self.macro_economy.local.get(lamps::CENTER)
+                .and_then(|n| n.avenue_carbons.as_deref())
+                .map_or(0, |b| self.discretionary_cash(&b.owner).min(b.available(day)));
+            if let Some(c) = self.macro_economy.local.get_mut(lamps::CENTER)
+                .and_then(|n| n.power.as_mut()).and_then(|p| p.circuits.as_mut()) {
+                for order in c.avenue.iter_mut().chain(&mut c.square) {
+                    order.ceiling_centimes = order.ceiling_centimes.min(cash);
+                }
+            }
+        }
+        Ok(())
+    }
+
+    fn clichy_job(&mut self, day: i64, local: &mut BTreeMap<String,LocalInputs>,
+        labor: &mut BTreeMap<String,(i64,i64,i64)>, square: bool) -> io::Result<()> {
         let Some(node) = self.macro_economy.local.get(lamps::CENTER) else { return Ok(()) };
         let Some(book) = node.avenue_carbons.as_ref() else { return Ok(()) };
         let owner = book.owner.clone();
@@ -53,10 +73,16 @@ impl InitialWorld {
                 .avenue_carbons.as_mut().unwrap().revoked = true;
             return Ok(());
         }
-        let Some(job) = book.next(day) else { return Ok(()) };
+        let next = if square {
+            if book.square.is_none() && book.lot.len() < 4 { return Ok(()); }
+            book.square.as_deref().map_or_else(||
+                lamps::carbon::square::SquareLots::default().next(book, day), |s| s.next(book, day))
+        } else { book.next(day) };
+        let Some(job) = next else { return Ok(()) };
         let Some(line) = self.enterprises.lines.get(STATION).filter(|l| l.plant.clichy_meter()
             && l.state.operating_id().is_some() && l.state.retrofit().is_none()
             && !self.enterprises.stopped.contains(STATION)) else { return Ok(()) };
+        if square && !self.macro_economy.clichy_dispatch(&line.plant, lamps::CENTER) { return Ok(()); }
         let Some((operator, payer_firm)) = self.industrial_shift_principal(&line.plant)
             else { return Ok(()) };
         if self.credit_center(&line.plant).ok().as_deref() != Some(lamps::CENTER)
@@ -88,7 +114,10 @@ impl InitialWorld {
             let Some(circuits) = self.macro_economy.local.get_mut(lamps::CENTER)
                 .and_then(|n| n.power.as_mut()).filter(|p| p.day == day && !p.released)
                 .and_then(|p| p.circuits.as_mut()) else { return Ok(()) };
-            circuits.avenue = Some(Box::new(ArcService::authorized(day, &owner, ceiling, wage.paid_centimes)));
+            let mut service = ArcService::authorized(day, &owner, ceiling, wage.paid_centimes);
+            service.square = square;
+            if square { circuits.square = Some(Box::new(service)); }
+            else { circuits.avenue = Some(Box::new(service)); }
         } else {
             let unit = node.unit.clone();
             let market = self.macro_economy.markets()[&unit].id.clone();
@@ -107,7 +136,7 @@ impl InitialWorld {
             let amount = goods.iter().copied().fold(0_i64, i64::saturating_add);
             if amount > ceiling - wage.paid_centimes || node.receipts_due > MAX_AMOUNT - amount
                 || self.ledger.room_for_receipt(&seller).unwrap_or(MAX_AMOUNT) < amount { return Ok(()); }
-            let key = job.key(day);
+            let key = if square { lamps::carbon::square::key(job, day) } else { job.key(day) };
             let wage_id = format!("{key}:pay");
             let ids: Vec<_> = lots.iter().map(|(g,_)| format!("{key}:{g}")).collect();
             let ledger = &mut self.ledger;
@@ -120,8 +149,10 @@ impl InitialWorld {
                 }
                 ledger.with_market_seller(&market, |l| l.batch_payment(&key, &legs, minute, &BTreeMap::new()))
             })?;
-            self.macro_economy.local.get_mut(lamps::CENTER).unwrap().avenue_carbons.as_mut().unwrap()
-                .post(Posting { day, job, wage: wage.paid_centimes, goods, power: 0 });
+            let book = self.macro_economy.local.get_mut(lamps::CENTER).unwrap().avenue_carbons.as_mut().unwrap();
+            let row = Posting { day, job, wage: wage.paid_centimes, goods, power: 0 };
+            if square { book.square.get_or_insert_with(Default::default).post(row); }
+            else { book.post(row); }
         }
         *hours -= work;
         input.hours -= work;

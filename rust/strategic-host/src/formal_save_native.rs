@@ -843,6 +843,9 @@ impl WorldBootstrap {
         world.validate_kits()?;
         world.restore_finance_mode(saved.finance, compact_diplomacy)?;
         world.validate_rubber_inquiries()?;
+        if world.economic_opening.industry_assam() && !world.assam_markets_bound() {
+            return Err(invalid("invalid Assam warehouse binding"));
+        }
         // The reservation union is checked below, after migrating legacy funds
         // and validating current-vs-original passenger/contract counts.
         world.validate_career_visits()?;
@@ -853,6 +856,7 @@ impl WorldBootstrap {
         let factory_sites = world.factory_roster().into_iter()
             .map(|(firm, operator, owner)| (firm, (operator, owner))).collect();
         world.ledger.validate_factory_sites(world.clock.current_day(), &factory_sites)?;
+        world.validate_upkeep_sessions()?;
         world.validate_machine_orders()?;
         world.restore_personal_pledges()?;
         world.restore_district_policy()?;

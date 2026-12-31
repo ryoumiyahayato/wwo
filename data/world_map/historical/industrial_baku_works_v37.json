@@ -1,0 +1,24 @@
+{
+  "date": "1900-01-01",
+  "calibration": "The 1913 directory, no. 1428, dates the Baku works to 1891. The 1912 directory, group VIII, p. 202, places engineer Karl Eisenschmidt on Fourth Factory Street in Black Town and lists drilling equipment, machine parts and castings. A later account dates the works based on his repair shops to 1892. One hundredth of a catalogue batch per day models a small machine shop. The later workforce, engine and annual value do not establish 1900 capacity. Sales require actual buyers.",
+  "references": [
+    "https://www.ourbaku.com/index.php/Бакинские_Фабрично-заводские_предприятия._1909",
+    "https://www.ourbaku.com/index.php/Фабрики_и_заводы_Баку_и_Бакинской_губернии._1910",
+    "https://ourbaku.com/index.php/Фабрики_и_заводы_всей_России._1913",
+    "https://oxu.az/ru/obshestvo/zavod-proizvodivshiy-oruzhie-dlya-fronta-vo-vremya-vtoroy-mirovoy-voyny-fotoreportazh"
+  ],
+  "sites": [
+    {
+      "key": "baku_eisenschmidt",
+      "name": "卡尔·艾森施密特机械厂",
+      "site_name": "巴库黑城第四工厂街机件工场",
+      "polity": "russian_empire",
+      "district": "modern_admin1_fallback:AZE-1689:russian_empire",
+      "labor_pool": "administrative_region:ristat_province_67",
+      "recipe": "machine_works",
+      "daily_capacity": 1,
+      "opening_stock_milli": {},
+      "source": "https://istmat.org/files/uploads/26498/fabriki_i_zovodi_1912_8.pdf#page=6"
+    }
+  ]
+}

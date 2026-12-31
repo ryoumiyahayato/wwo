@@ -364,7 +364,8 @@ impl InitialWorld {
         let plant = self.credit_plant(&org)?.clone();
         let (operator,_,_)=self.industrial_principal(&plant)
             .ok_or_else(||invalid("investment has no current operating authority"))?;
-        if expansion && !self.can_expand_industrial_line(&plant) {
+        if expansion && (self.enterprises.lines.get(&plant.firm()).is_some_and(|l| l.plant.assam_original())
+            || !self.can_expand_industrial_line(&plant)) {
             return Err(invalid("经营企业未获当前工艺的扩建授权"));
         }
         // The operator commits its staff to a new project. The physical

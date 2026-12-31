@@ -3,6 +3,7 @@
 use crate::calendar::{date_at_day, year_start_day};
 
 pub(crate) mod arcs;
+pub(crate) mod batignolles;
 pub(crate) mod carbon;
 
 pub(crate) const CENTER: &str = "market:center:place:paris";

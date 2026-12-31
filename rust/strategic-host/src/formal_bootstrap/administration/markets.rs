@@ -16,6 +16,7 @@ use super::super::bulk_trade::TradePolicy;
 mod alignment;
 mod rangoon;
 mod langkat;
+mod assam;
 pub(super) const BRANDAN_HUB: &str = langkat::PLACE;
 pub(super) use rangoon::stock_market as burma_stock_market;
 
@@ -142,6 +143,10 @@ impl MarketLayout {
 }
 
 pub(super) fn market_coordinates(world: &InitialWorld, place: &str) -> Option<[f64; 2]> {
+    if world.economic_opening.industry_assam() && place == assam::PLACE {
+        // geonames:1263532 locates the town only, not its historic population.
+        return Some([95.66796, 27.28482]);
+    }
     if world.economic_opening.industry_works() && place == langkat::PLACE {
         return Some([98.2782, 4.0238]);
     }
@@ -544,6 +549,9 @@ impl MarketBook {
     pub(in crate::formal_bootstrap) fn plant_market(
         &self, plant: &crate::formal_enterprise::IndustrialPlant, domestic: &str,
     ) -> Option<&str> {
+        if plant.assam_site() {
+            return self.nodes.get(assam::CENTER).filter(|n| n.unit == plant.polity).map(|_| assam::CENTER);
+        }
         if plant.langkat_site() {
             return self.nodes.get(langkat::CENTER).filter(|n| n.unit == plant.polity).map(|_| langkat::CENTER);
         }
@@ -570,6 +578,12 @@ impl MarketBook {
         if plant.registered_key() == "hartmann_chemnitz" {
             return (plant.chemnitz_site() && self.nodes.get(CHEMNITZ_MARKET).is_some_and(|n| n.unit == plant.polity))
                 .then_some(CHEMNITZ_MARKET);
+        }
+        if plant.registered_key() == "baku_eisenschmidt" {
+            return (self.baku_rail && plant.eisenschmidt_site()
+                && self.nodes.get(BAKU_MARKET).is_some_and(|n| n.unit == plant.polity))
+                .then(|| self.pool_markets.get(BAKU_POOL)).flatten()
+                .map(String::as_str).filter(|&market| market == BAKU_MARKET);
         }
         if self.baku_rail && plant.registered_key() == "branobel" {
             return (plant.polity == "russian_empire" && plant.recipe == "oil_refinery"
@@ -602,6 +616,10 @@ impl MarketBook {
     }
 
     pub(super) fn open(world: &InitialWorld) -> Self {
+        Self::open_with_assam(world, world.economic_opening.industry_assam())
+    }
+
+    fn open_with_assam(world: &InitialWorld, transfer: bool) -> Self {
         let opening = &world.administrative_opening;
         let economy = world.macro_economy.markets();
         let network = world.transport.network();
@@ -857,6 +875,12 @@ impl MarketBook {
             let _ = langkat::bind(world, installed, &mut nodes, &pool_markets, &mut pool_shares,
                 &mut census_districts, &mut district_shares, &mut resource_centers, &mut districts);
         }
+        if transfer {
+            let _ = assam::bind(world, &mut nodes, &pool_markets, &mut pool_shares,
+                &mut census_districts, &mut district_shares, &mut resource_centers, &mut districts);
+        } else if world.economic_opening.industry_assam() {
+            nodes.insert(assam::CENTER.into(), Node::new("cshapes_gw_750"));
+        }
         if installed || world.economic_opening.rangoon_opening() {
             district_slots.clear();
             for (&id, center) in &resource_centers {
@@ -903,6 +927,7 @@ impl MarketBook {
             let node=nodes.get_mut(&center).expect("district resource market");
             let mut catchment:crate::formal_macro::resources::Catchment=resources.into();
             catchment.named_oil_only = (world.economic_opening.industry_works() && center == langkat::CENTER)
+                || world.economic_opening.industry_assam() && center == assam::CENTER
                 || world.economic_opening.rangoon_opening()
                 && center.strip_prefix("market:center:").is_some_and(|place|
                     rangoon::stock_market(&node.unit, place) == Some(center.as_str()));

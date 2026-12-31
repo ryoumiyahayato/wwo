@@ -331,6 +331,9 @@ impl InitialWorld {
             self.macro_economy.offer_machine_work(bids, &inbound.all);
             self.macro_economy.offer_paper_work(self.clock.current_day(),paper,&inbound.all);
         }
+        if self.economic_opening.industry_upkeep() {
+            self.offer_upkeep_work(boundary.current_day(), &inbound.as_ref().expect("industrial inbound").all);
+        }
         // Before V10 the first shift used only opening production authority.
         let measure_works = self.economic_opening.industry_works();
         let mut ordinary_works = BTreeMap::<String, i64>::new();
@@ -398,6 +401,8 @@ impl InitialWorld {
             .collect();
         let mut labor = avenue_roster.clone().unwrap_or_else(|| self.shift_labor(boundary));
         let mut langkat = self.langkat_crew_limits(boundary);
+        let mut assam = self.assam_crew_limits(boundary);
+        let mut digboi = None;
         let mut certified:BTreeMap<_,_>=labor.keys().filter_map(|pool| {
             let workers=self.population.school_qualifications(pool)[0];
             (workers>0).then(||(pool.clone(),workers.saturating_sub(self.migration_reserved_at(pool)) as i64))
@@ -412,7 +417,8 @@ impl InitialWorld {
             if !labor.contains_key(&plant.labor_pool) { labor.insert(plant.labor_pool.clone(), (0, 0, 0)); }
             if let (Some(absence),Some(pool)) = (self.enterprises.insurance.sites.get(&plant.firm())
                 .filter(|s|s.day + 1 == day), labor.get_mut(&plant.labor_pool)) {
-                if plant.langkat_site() {
+                if plant.langkat_site() || plant.assam_site() {
+                    let langkat = if plant.assam_site() { &mut assam } else { &mut langkat };
                     let adults = absence.absent_next.min(langkat[0]);
                     let unknown = (absence.absent_next - adults).min(langkat[1]);
                     langkat[0] -= adults;
@@ -567,7 +573,8 @@ impl InitialWorld {
             let act = government.and_then(|g| self.enterprises.insurance.acts.get(g))
                 .map(|r| r.act).unwrap_or_default();
             // An age-undocumented crew entry cannot serve as proof of adulthood.
-            let local_crew = plant.langkat_site();
+            let local_crew = plant.langkat_site() || plant.assam_site();
+            let langkat = if plant.assam_site() { &mut assam } else { &mut langkat };
             let available_adults = if local_crew { (*adults).min(langkat[0]) } else { *adults };
             let flexible = if local_crew { 0 } else { *recruitable };
             let documented = if act.certified_adults_only { 0 }
@@ -621,6 +628,15 @@ impl InitialWorld {
             }.min(hours_limit);
             let private = !public.contains(&plant.account()) && !self.finance.auctions.state_owned(&firm);
             let base_bp = crisis.wage_bp(plant.district_id);
+            if !measuring && plant.assam_site() && self.economic_opening.industry_assam()
+                && center == crate::formal_macro::assam::CENTER && !stopped && private
+                && !crisis.strikes(plant.district_id) && capacity > 0 && mandate.is_none()
+                && operating_firm == firm && operator == plant.organization()
+                && !self.enterprises.stopped.contains(&firm)
+                && self.finance.auctions.last_sale(&firm).is_none()
+                && self.ledger.default_account(&firm).is_some_and(|a| a.account_id == plant.account()) {
+                digboi = Some((plant.clone(), act, base_bp));
+            }
             let cash = self.ledger.default_account(operating_firm)
                 .filter(|b| b.account_id == plant.account()).map_or(0, |b| b.available);
             let offer = if private && delegated && !stopped && resource.is_none() {
@@ -1000,6 +1016,22 @@ impl InitialWorld {
                 let loads = work.as_ref().map_or_else(Vec::new, |r| self.basf_coal_receipts(&plant, &center, r));
                 self.macro_economy.settle_basf_lighting(&mut self.ledger, minute, &plant, &center,
                     batches, watches, wage_bp, work.as_ref(), &loads, authorized, available, adults)?;
+            }
+            if let Some((plant, act, bp)) = digboi {
+                let center = crate::formal_macro::assam::CENTER;
+                let due = inbound.as_ref().unwrap().all.get(&(center.into(), "crude_petroleum".into()))
+                    .copied().unwrap_or_default();
+                let posts = self.macro_economy.settle_assam_well(&mut self.ledger, minute, &plant,
+                    local.get_mut(center).unwrap(), hours.get_mut(center).unwrap(),
+                    labor.get_mut(&plant.labor_pool).unwrap(), assam, act.watches(8),
+                    act.certified_adults_only, bp, due)?;
+                if posts > 0 && !self.org_registry.allocation.stopped(&plant.organization(), "consumables") {
+                    if let Some(item) = service.iter_mut().find(|item| item.2 == plant.firm()) {
+                        item.3 += posts;
+                    } else {
+                        service.push((center.into(), plant.firm(), plant.firm(), posts, plant.organization()));
+                    }
+                }
             }
         }
         crate::formal_bootstrap::step::mark("industrial_shifts");

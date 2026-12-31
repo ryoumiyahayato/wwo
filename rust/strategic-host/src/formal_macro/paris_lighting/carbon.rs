@@ -3,6 +3,7 @@
 //! secondary output, no simultaneous second kiln job, no fungible balance.
 use crate::formal_ledger::{Ledger, MAX_AMOUNT, Retention};
 use serde::{Deserialize, Serialize};
+pub(crate) mod square;
 
 pub(crate) const PARIS: u16 = 297; // arrondissement 751
 pub(crate) const NANTERRE: u16 = 298; // Saint-Denis (752), Puteaux canton
@@ -72,6 +73,8 @@ impl Posting {
 #[derive(Clone, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct CarbonBook {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) square: Option<Box<square::SquareLots>>,
     pub owner: String,
     pub opened: i64,
     pub appropriation: i64,
@@ -89,6 +92,7 @@ impl CarbonBook {
             self.appropriation = grant;
             self.revoked = false;
             self.prior.clear();
+            if let Some(square) = &mut self.square { square.prior.clear(); }
         }
     }
 
@@ -96,6 +100,7 @@ impl CarbonBook {
         if !(0..TERM).contains(&day.saturating_sub(self.opened)) { return 0; }
         self.prior.iter().chain(&self.lot).filter(|p| p.day >= self.opened)
             .fold(self.appropriation, |n, p| n.saturating_sub(p.cost()))
+            .saturating_sub(self.square.as_ref().map_or(0, |s| s.spent_since(self.opened)))
     }
 
     pub(crate) fn spent(&self) -> bool { self.lot.len() >= 4 + SERVICES }
@@ -108,6 +113,8 @@ impl CarbonBook {
     pub(crate) fn next(&self, day: i64) -> Option<Job> {
         if self.revoked || self.available(day) <= 0 || self.lot.last().is_some_and(|p| day <= p.day) { return None; }
         match self.lot.len() {
+            n if !(4..4 + SERVICES).contains(&n)
+                && self.square.as_ref().is_some_and(|s| s.blocks_avenue(day)) => None,
             0 => Some(Job::Mix),
             1 => Some(Job::Fire),
             2 => (day - self.lot[1].day >= 2).then_some(Job::Refire), // cooling
@@ -125,6 +132,7 @@ impl CarbonBook {
     }
 
     pub(crate) fn retain(&self, live: &mut Retention) {
+        if let Some(square) = self.square.as_ref() { square.retain(live); }
         for p in self.prior.iter().chain(&self.lot) {
             live.ids.insert(format!("{}:pay", p.job.key(p.day)));
         }
@@ -134,6 +142,9 @@ impl CarbonBook {
     // delivery must not restore unused rods or reset this term's allowance.
     // Older spent lots cease to be live when the next grant is authorized.
     pub(crate) fn attached(ledger: &Ledger, book: Option<&Self>) -> bool {
+        if !square::SquareLots::attached(ledger, book, book.and_then(|b| b.square.as_deref())) {
+            return false;
+        }
         let owner = format!("cohort:producers:{}:0", super::CENTER);
         ledger.personal_receipts(&owner).filter(|r| r.incoming && r.id.ends_with(":pay")
             && (r.id.starts_with("nanterre:carbon:") || r.id.starts_with("avenue-clichy:power:")))
@@ -153,7 +164,8 @@ impl CarbonBook {
             || self.prior.last().is_some_and(|p| self.lot.first().is_none_or(|r| r.day <= p.day))
             || self.available(self.opened) < 0 || self.lot.len() > 4 + SERVICES
             || ledger.default_account(&self.owner).is_none_or(|a| a.account_id != payer) { return false; }
-        if self.lot.is_empty() { return self.prior.is_empty(); }
+        if self.square.as_ref().is_some_and(|s| !s.valid(self, ledger, market, day)) { return false; }
+        if self.lot.is_empty() { return self.prior.is_empty() && self.square.is_none(); }
         let Ok(worker) = ledger.opening_class_account(super::CENTER, 0) else { return false };
         let seller = Ledger::market_account_id(market);
         let mut last_day = 0;

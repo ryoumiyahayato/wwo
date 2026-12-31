@@ -21,6 +21,14 @@ impl InitialWorld {
             let market = self.macro_economy.markets().get("country_fra")
                 .ok_or_else(|| invalid("missing Paris carbon market"))?;
             let day = self.macro_economy.last_settlement_hour() / 24;
+            if let Some(square) = &book.square {
+                if !self.economic_opening.industry_batignolles()
+                    || square.lot.last().is_some_and(|p| p.day == day
+                        && p.job == crate::formal_macro::paris_lighting::carbon::Job::Light)
+                        && !local[CENTER].has_clichy_shift() {
+                    return Err(invalid("unmatched Batignolles carbon lot"));
+                }
+            }
             if !self.civic_payer(owner) || !book.valid(&self.ledger, &market.id, day) {
                 return Err(invalid("invalid Avenue de Clichy lot or payment"));
             }
@@ -86,6 +94,48 @@ impl InitialWorld {
                 _ => (),
             }
         }
+        if self.economic_opening.industry_batignolles() {
+            self.append_square_history(owner, text);
+        }
+    }
+
+    fn append_square_history(&self, owner: &str, text: &mut String) {
+        use crate::formal_macro::paris_lighting::{batignolles, carbon::Job};
+        let Some(node) = self.macro_economy.local.get(CENTER) else { return };
+        let Some(city) = node.avenue_carbons.as_deref().filter(|b| b.owner == owner) else { return };
+        text.push_str("。巴蒂尼奥勒广场与大街共用上述额度。10 盏弧灯，模型按 5 对接线，22–24 时须全程入夜");
+        let Some(square) = city.square.as_deref() else {
+            text.push_str("。广场尚未领料");
+            return;
+        };
+        let Some(first) = square.lot.first() else { return };
+        let works = square.lot.iter().take(4);
+        let materials: i64 = works.clone().flat_map(|p| &p.goods).copied().sum();
+        let wages: i64 = works.clone().map(|p| p.wage).sum();
+        let hours: u32 = works.map(|p| p.job.hours()).sum();
+        let stage = match square.lot.len() {
+            1 => "压棒", 2 => "初焙", 3 => "复焙", _ => "交货",
+        };
+        text.push_str(&format!("。{} 起定址制棒，已完成{stage}。材料实付 {materials} 生丁，制运 {hours} 工时实付 {wages} 生丁",
+            meeting_date(first.day)));
+        let Some(carry) = square.lot.get(3) else { return };
+        let uses = square.lot.len() - 4;
+        text.push_str(&format!("。{} 到货 24 对，轮换点灯 {uses} 次", meeting_date(carry.day)));
+        if let Some(pairs) = batignolles::remaining_pairs(uses) {
+            let mut counts = BTreeMap::new();
+            for lengths in pairs { *counts.entry(lengths).or_insert(0_u32) += 1; }
+            for ([positive, negative], count) in counts {
+                text.push_str(&format!("，{count} 对正负棒估余 {:.1}/{:.1} 毫米",
+                    positive as f64 / 60., negative as f64 / 60.));
+            }
+            text.push_str("，含夹持端");
+        }
+        if let Some(p) = square.lot.last().filter(|p| p.job == Job::Light) {
+            text.push_str(&format!("。最近点灯 {}，交付 11 千瓦时，灯弧 9、调节损耗 2。电费 {} 生丁，维护 3 工时实付 {} 生丁",
+                meeting_date(p.day), p.power, p.wage));
+            if p.day == self.clock.current_day() { return; }
+        }
+        text.push_str("。本日广场未结电费");
     }
 
     pub(in crate::formal_bootstrap::allocation) fn revoke_avenue_grant(&mut self, owner: &str) {

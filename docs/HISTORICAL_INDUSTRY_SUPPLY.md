@@ -595,3 +595,13 @@ V21 首日清国汇总产出 398.139 吨，含上海 6.441 吨。荷印汇总 51
 
 - [1900 年《巴黎指南》印 102 页](https://brittlebooks.library.illinois.edu/brittlebooks_open/books2009-05/hach0001parhac/hach0001parhacv01900i00001/hach0001parhacv01900i00001.pdf#page=112)的公寓照明样本在 23 时或以前熄灯。只把原已接住宅的用电申请作为该样本，未按指南中的年照明时数生成订单。
 - [时窗](../rust/strategic-host/src/formal_macro/local/metered_power/dispatch/lighting.rs)取日结前一晚，16 时与当地暮光结束两者取晚，23 时停。按 80 千瓦和可照分钟限制可签电量，峰值向上取整至瓦。大街 23 时 10 分后另算峰值，两路仍共用一班、一个发电上限。V28–V31 保留原来整班住宅均载和叠峰口径。
+
+### V31 续查和 V33–V37 工业候选
+
+- 复用 V31 同档巴库报价。87 个来源的首个阻断点中，48 个装煤不足，37 个没有接仓，2 个无路。亚丁涉及喀布尔、加德满都、贝拿勒斯、德里、卡拉奇、拉合尔及阿富汗、尼泊尔两处汇总仓。八次末档各试询 0.001 组，亚丁各需 91 千克煤。八次互为备选，不能相加当成实单。排除运路障碍仍只有 0.716 组可售。
+- V33 按[1896 年厂志](https://infodon.org.ua/uzovka/1014)登记尤佐夫卡 11 座酸性平炉。高炉矿石约三分之一本地、三分之二克里沃罗格。[酸性炉料要求](https://en.wikisource.org/wiki/The_New_International_Encyclop%C3%A6dia/Iron_and_Steel%2C_Metallurgy_of)涉及磷硫含量。厂页分别列上班实产和收到的市场库存公报。缺批次和检验记录，平炉未装料。原高炉照常使用自身条件。
+- V34 [1899 年招股书](https://jimclifford.ca/the_economist_1890_1907/a/1899-05-06/p673-thirty-eighth-report.html)列出迪格博伊井场和马尔格里塔炼厂、抽油设备、蒸馏器及罐车。两处同属阿萨姆石油公司，共用一个账户、信用和工池。[旧厂与运油方式](https://ispe.org.in/wp-content/uploads/2025/05/Vol_3_Issue_2_1991.pdf#page=70)属本期，[1901 年新厂](https://iocl.com/Contents/Prestige_Publications/IOCL_Milestone_Coffee_Table_Book_2022.pdf#page=100)未倒填。按[1901 年迪布鲁格尔分区人口](https://www.burmalibrary.org/sites/burmalibrary.org/files/obl/docs21/Imperial_Gazetteer_of_India-Vol.16-1908-ia-tu.pdf#page=128)取阿萨姆原人口池的 286,572 / 5,758,975，按实际拆分量转公仓、各阶层现金及家存。先按原仓估上季收成，保留未交货物产地。新增分仓不带基础仓容。
+- 原井取目录三分之一班，228 岗，实采 6,666 千克须付工资、核销 4429 矿簿并占井仓。旧厂取半班，450 岗，原油 5 吨、煤 250 千克。Warden 的 45% 未指明分母。模型暂按体积和煤油 0.80、[后期资料的原油 0.92 千克每升](https://documents1.worldbank.org/curated/en/440241468260108528/pdf/multi-page.pdf#page=83)折为 1,956 千克煤油。余量未售。[铁路年报附 35 第 338 页](https://dspace.gipe.ac.in/xmlui/bitstream/handle/10973/17803/GIPE-015952-3.pdf?isAllowed=y&sequence=3#page=338)第 14 栏 D.S. 年末货运车 899 辆，第 52 行未单列油罐车。V34 只留票据接口，未接入实际运单，井仓不计为厂内到货。
+- V35 合并未付的成套检修意向，每线煤 50、生铁 10、木料 20、钢 10 千克。先查经营权、厂账和常修冲突，合单后一次扣减已有货架和在途。次班重核经费，未完成整单不得消耗四项材料。
+- V36 [Maréchal 第 377 页](https://www.e-rara.ch/download/pdf/22131152.pdf#page=17)载巴黎市付费，由克利希供巴蒂尼奥勒公园 10 盏 10 安弧灯。[第 370–373 页](https://www.e-rara.ch/download/pdf/22131152.pdf#page=8)为接线参照。模型按 5 串 110 伏、22 至 24 时全暗才申请，5.5 千瓦，共 11 千瓦时，弧光 9、调节电阻 2。每批 24 对碳棒，每夜轮用 10 对，最多 12 夜。与大道共市库、原拨款、制棒工场和电厂。单据定址，住宅优先，联合报价未足额供电则撤销联单。
+- V37 [1913 年名录 1428 号](https://ourbaku.com/index.php/Фабрики_и_заводы_всей_России._1913)载艾森施密特厂起于 1891 年，[另一资料](https://kaspiy.az/index.php/zabroshennyj-gigant-industrii)记为 1892 年。[1912 年名录印 202 页](https://istmat.org/files/uploads/26498/fabriki_i_zovodi_1912_8.pdf#page=6)载巴库黑城厂址、钻机及机件。只设旧机一线，按目录百分之一批估算。13 岗，钢 30、铜 3、煤 5、橡胶 1 千克，产出上限 0.010 标准组。开仓无货。后出工人数与马力未回填。

@@ -15,6 +15,8 @@ use std::{collections::BTreeMap, io};
 mod salin;
 mod rangoon;
 mod langkat;
+mod assam;
+mod eisenschmidt;
 
 #[derive(Deserialize)]
 struct SiteRecord {
@@ -84,6 +86,10 @@ impl Line {
             return Err(invalid("PM belongs to another site or recipe"));
         }
         let mut plant = base.with_method(method);
+        if base.assam_site() && method.id == "oil_refinery"
+            && !state.contracts().any(|job| job.remaining_days == 0) {
+            plant.apply_assam_still()?;
+        }
         plant.branobel_original = base.branobel_original && method.id == "oil_refinery"
             && !state.contracts().any(|job| job.remaining_days == 0);
         if plant.branobel_original { plant.original_still_outputs(); }
@@ -215,7 +221,8 @@ impl IndustrialPlant {
     pub(crate) fn batch_scale(&self) -> u32 {
         // Historical overlays use hundredth batches. The site record caps the
         // count per shift. Actual output still requires funded inputs and labor.
-        if self.historical_staff_site() || self.kharkov_site() || self.rangoon_site() || self.langkat_site() { 1 }
+        if self.historical_staff_site() || self.kharkov_site() || self.rangoon_site() || self.langkat_site()
+            || self.assam_site() { 1 }
         else if self.is_historical_operation_only() { 100 }
         else if self.source.contains("1/100 catalogue batch") { 100 } else { 1 }
     }
@@ -567,6 +574,8 @@ impl EnterpriseOpening {
         chemnitz: bool,
         rangoon: bool,
         langkat: bool,
+        assam: bool,
+        baku_works: bool,
         valid_pool: impl Fn(&str, &str) -> bool,
     ) -> io::Result<()> {
         #[derive(Deserialize)]
@@ -686,6 +695,19 @@ impl EnterpriseOpening {
             }
             opening.sites.extend(sample.sites);
         }
+        if assam {
+            if !langkat { return Err(invalid("inconsistent Assam opening")); }
+            opening.sites.push(assam::opening_site()?);
+        }
+        if baku_works {
+            let sample: Opening = serde_json::from_slice(include_bytes!(
+                "../../../../data/world_map/historical/industrial_baku_works_v37.json"
+            ))?;
+            if !assam || sample.date != START_DATE || !eisenschmidt::valid_records(&sample.sites) {
+                return Err(invalid("invalid Baku machine works opening"));
+            }
+            opening.sites.extend(sample.sites);
+        }
         for row in opening.sites {
             let district_id = *districts
                 .get(&row.district)
@@ -754,6 +776,9 @@ impl EnterpriseOpening {
             if plant.key == "hartmann_chemnitz" && (!chemnitz || !plant.chemnitz_site()) {
                 return Err(invalid("unexpected Chemnitz plant or workforce"));
             }
+            if plant.key == eisenschmidt::KEY && (!baku_works || !plant.eisenschmidt_site()) {
+                return Err(invalid("unexpected Baku machine works or workforce"));
+            }
             if plant.key == "kharkov_locomotive" && (!railway_works || !plant.kharkov_site()) {
                 return Err(invalid("invalid Kharkov opening roster"));
             }
@@ -768,6 +793,13 @@ impl EnterpriseOpening {
             }
             if matches!(plant.key.as_str(), langkat::FIELD | langkat::REFINERY) && (!langkat || !plant.langkat_site()) {
                 return Err(invalid("unexpected Langkat oil district or workforce"));
+            }
+            if plant.key == assam::FIELD || plant.key == assam::REFINERY && (!assam || !plant.assam_site()) {
+                return Err(invalid("unexpected Assam Oil firm or site"));
+            }
+            if plant.assam_site() {
+                plant.apply_assam_still()?;
+                let _ = assam::original_field()?;
             }
             if plant.historical_staff_site() {
                 plant = plant.with_method(crate::tech_pm::catalog().method(plant.opening_method_id())?);

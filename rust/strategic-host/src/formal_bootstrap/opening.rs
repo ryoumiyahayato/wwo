@@ -133,6 +133,26 @@ impl WorldBootstrap {
         Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryClichyLighting1900V32)
     }
 
+    pub fn load_joint_industry_v33_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
+        Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryYuzovkaHearth1900V33)
+    }
+
+    pub fn load_joint_industry_v34_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
+        Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryAssam1900V34)
+    }
+
+    pub fn load_joint_industry_v35_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
+        Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryUpkeep1900V35)
+    }
+
+    pub fn load_joint_industry_v36_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
+        Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryBatignolles1900V36)
+    }
+
+    pub fn load_joint_industry_v37_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
+        Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryBakuWorks1900V37)
+    }
+
     pub fn load_joint_industry_v22_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
         Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryClichyArcs1900V22)
     }
@@ -227,11 +247,13 @@ impl WorldBootstrap {
         markets.industry_supply = industrial_revision.industry_supply();
         markets.industry_service = industrial_revision.industry_service();
         markets.industry_susu = industrial_revision.industry_susu();
+        markets.industry_assam = industrial_revision.industry_assam();
         markets.industry_indies_lighting = industrial_revision.industry_indies_lighting();
         markets.industry_raj_lighting = industrial_revision.industry_raj_lighting();
         markets.industry_registered_stills = industrial_revision.industry_registered_stills();
         markets.industry_clichy_dispatch = industrial_revision.industry_clichy_dispatch();
         markets.industry_clichy_lighting = industrial_revision.industry_clichy_lighting();
+        markets.industry_batignolles = industrial_revision.industry_batignolles();
         // Load one catalog for the selected alternate plus the unchanged legacy
         // anchor, not an extra full catalog in every ordinary single-player world.
         let markets = if equipment_opening { markets.with_registered_equipment_only() } else { markets };
@@ -345,7 +367,8 @@ impl WorldBootstrap {
         world.district_census.retain(|id, _| !ambiguous.contains(id));
         enterprise_opening.load_industry(&districts, &administrative_opening, &markets, paris_clichy_opening, nobel, salin, industrial_revision.donbas_opening(),
             industrial_revision.railway_works_opening(), industrial_revision.chemnitz_opening(),
-            industrial_revision.rangoon_opening(), industrial_revision.industry_works(), |polity, pool| {
+            industrial_revision.rangoon_opening(), industrial_revision.industry_works(),
+            industrial_revision.industry_assam(), industrial_revision.industry_baku_works(), |polity, pool| {
             world.polities.contains_key(polity) && (pool == polity || historical_population.partition_identities()
                 .any(|(id, parent, _)| id == pool && parent == polity))
         })?;
@@ -837,9 +860,18 @@ impl WorldBootstrap {
             parcel_revision: super::next_parcel_revision(),
         };
         world.refresh_transport_technology();
+        if world.economic_opening.industry_assam() {
+            world.prepare_assam_opening();
+        }
         world.refresh_administrative_markets();
         world.validate_baku_binding()?;
         self.open_market_industry(&mut world, saved_ledger)?;
+        if world.economic_opening.industry_assam() && saved_ledger.is_some() {
+            // Recover the identical subscription roster before using the
+            // final catchments. The saved shelves and wallets arrive later.
+            world.administrative_market_book = None;
+            world.refresh_administrative_markets();
+        }
         // Market subscriptions replace the directory. Seed governance from
         // the same set of firms used by the ledger and the AI calendar.
         world.seed_opening_org_registry()?;
@@ -858,12 +890,28 @@ impl WorldBootstrap {
                 subscriptions.entry(center.to_owned()).or_default().extend(plant.inputs.keys().cloned());
             }
             world.macro_economy.open_workshop_stocks(&local, &subscriptions);
+            let balances = if world.economic_opening.industry_assam() {
+                let mut cash = local.iter().map(|(center, inputs)| {
+                    Ok((center.clone(), world.macro_economy.local[center].opening_cash(inputs)?))
+                }).collect::<io::Result<BTreeMap<_,_>>>()?;
+                let committed = world.opening_material_claims()?;
+                world.macro_economy.open_assam_parent_harvest(&local, &committed);
+                world.split_assam_opening(&mut cash)?;
+                Some(cash)
+            } else { None };
             world.refresh_administrative_markets();
             for (center, inputs) in local {
                 let market = world.macro_economy.local.get_mut(&center)
                     .ok_or_else(|| invalid("missing opening household market"))?;
-                market.open_household_cash(&mut world.ledger, &center, &inputs)?;
+                if let Some(cash) = &balances {
+                    market.post_opening_cash(&mut world.ledger, &center, cash[&center])?;
+                } else {
+                    market.open_household_cash(&mut world.ledger, &center, &inputs)?;
+                }
             }
+        }
+        if world.economic_opening.industry_assam() && !world.assam_markets_bound() {
+            return Err(invalid("missing Assam Oil catchment"));
         }
         if saved_ledger.is_none() {
             // Prologue choices are dynamic. Compare them to the same neutral
@@ -987,6 +1035,15 @@ impl InitialWorld {
         let plant = self.enterprise_opening.industry.get("firm:branobel").ok_or_else(fail)?;
         let place = "place:baku";
         let center = "market:center:place:baku";
+        if self.economic_opening.industry_baku_works() {
+            let works = self.enterprise_opening.industry.get("firm:baku_eisenschmidt")
+                .ok_or_else(|| invalid("missing Eisenschmidt works"))?;
+            if !works.eisenschmidt_site() || works.district_id != plant.district_id
+                || works.labor_pool != plant.labor_pool || self.credit_center(works)? != center
+                || works.account() == plant.account() || works.organization() == plant.organization() {
+                return Err(invalid("invalid Baku machine works district, warehouse or proprietor"));
+            }
+        }
         if self.market_layout != MarketLayout::Wave1 || plant.firm() != "firm:branobel"
             || self.market_unit_for_population(&plant.labor_pool) != Some("russian_empire")
             || self.credit_center(plant)? != center
@@ -999,9 +1056,7 @@ impl InitialWorld {
         Ok(())
     }
 
-    fn settle_opening_carry_and_capital(&mut self) -> io::Result<()> {
-        let managed = self.population.named_counts().clone();
-        let mut inputs = self.opening_economic_inputs(&managed);
+    fn opening_material_claims(&self) -> io::Result<BTreeMap<String, BTreeMap<String, f64>>> {
         let mut committed = BTreeMap::<String, BTreeMap<String, f64>>::new();
         let markets = self.administrative_market_book.as_ref().ok_or_else(|| invalid("missing harvest market book"))?;
         for (plant, _) in self.industrial_plants() {
@@ -1012,6 +1067,13 @@ impl InitialWorld {
                 *stock.entry(good.clone()).or_default() += milli as f64 / 1000.;
             }
         }
+        Ok(committed)
+    }
+
+    fn settle_opening_carry_and_capital(&mut self) -> io::Result<()> {
+        let managed = self.population.named_counts().clone();
+        let mut inputs = self.opening_economic_inputs(&managed);
+        let committed = self.opening_material_claims()?;
         self.macro_economy.open_previous_harvest(&inputs, &committed);
         self.allocate_opening_levies()?;
         let book = self.administrative_market_book.as_ref().ok_or_else(|| invalid("missing opening market book"))?;

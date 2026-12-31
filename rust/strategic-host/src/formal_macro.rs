@@ -23,6 +23,7 @@ mod service;
 pub use service::{RepairBuyer, RepairPurchase};
 pub(crate) mod civic_upkeep;
 pub(crate) mod susu;
+pub(crate) mod assam;
 pub(crate) mod susu_inquiry;
 pub(crate) mod paris_lighting;
 pub use paris_lighting::ParisLightingService;
@@ -231,11 +232,13 @@ pub(crate) struct MarketInputs {
     pub(crate) industry_supply: bool,
     pub(crate) industry_service: bool,
     pub(crate) industry_susu: bool,
+    pub(crate) industry_assam: bool,
     pub(crate) industry_indies_lighting: bool,
     pub(crate) industry_raj_lighting: bool,
     pub(crate) industry_registered_stills: bool,
     pub(crate) industry_clichy_dispatch: bool,
     pub(crate) industry_clichy_lighting: bool,
+    pub(crate) industry_batignolles: bool,
     // Inventory estimates describe the opening state, not current permission
     // to operate an anonymous industrial line. Populated only for the
     // explicitly selected equipment restriction; no per-world/save state.
@@ -2089,7 +2092,8 @@ impl MacroEconomy {
 
     /// The aggregate fallback buys for two settlements out of its own warehouse.
     /// Count only orders backed by wallets once the first clearing is available.
-    pub(crate) fn aggregate_shortages(&self, receiver: &str, inbound: &BTreeMap<(String, String), f64>, machines: f64, paper: f64)
+    pub(crate) fn aggregate_shortages(&self, receiver: &str, inbound: &BTreeMap<(String, String), f64>, machines: f64, paper: f64,
+        upkeep: Option<&BTreeMap<String, f64>>)
         -> Vec<(String, f64, FreightMass)>
     {
         let market = &self.markets[receiver].id;
@@ -2104,7 +2108,8 @@ impl MacroEconomy {
             } else {
                 (node.funded_daily_orders(id), node.funded_household_orders(id)[1])
             };
-            let assets = if id == "machinery" { machines } else if id == "paper" { paper } else { 0. };
+            let assets = if id == "machinery" { machines } else if id == "paper" { paper }
+                else { upkeep.and_then(|m| m.get(id)).copied().unwrap_or_default() };
             let target = pending + (SPOT_DAYS * (daily - node.public_flows(id).1).max(0.) + assets - stock.inventory).max(0.);
             if target <= QUANTITY_EPSILON { return None; }
             let due = inbound.get(&(market.clone(), id.clone())).copied().unwrap_or_default();
@@ -2655,11 +2660,13 @@ impl MarketInputs {
             industry_supply: false,
             industry_service: false,
             industry_susu: false,
+            industry_assam: false,
             industry_indies_lighting: false,
             industry_raj_lighting: false,
             industry_registered_stills: false,
             industry_clichy_dispatch: false,
             industry_clichy_lighting: false,
+            industry_batignolles: false,
             opening_stock_processes: None, heating, milling_grains: goods.milling_grains })
     }
 }

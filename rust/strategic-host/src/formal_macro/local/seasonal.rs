@@ -94,6 +94,34 @@ pub(crate) struct PublicRationSupply {
 }
 
 impl LocalMarket {
+    pub(crate) fn split_assam_reserves(&mut self, parent: &mut Self, share: f64, classes: [(u64,u64);5]) {
+        let split = |from: &mut f64, to: &mut f64, ratio: f64| {
+            let amount = ((*from * ratio * 1000.).floor() / 1000.).min(*from);
+            *from -= amount;
+            *to += amount;
+        };
+        for (id, stock) in &mut parent.seasonal.pantry {
+            let target = self.seasonal.pantry.entry(id.clone()).or_default();
+            for ((from,to), (moved,total)) in stock.iter_mut().zip(target).zip(classes) {
+                split(from, to, moved as f64 / total as f64);
+            }
+        }
+        for (id, grain) in &mut parent.seasonal.granary {
+            let before = *grain;
+            split(grain, self.seasonal.granary.entry(id.clone()).or_default(), share);
+            let moved = before - *grain;
+            if moved > 0. {
+                *parent.relief_food.get_mut(id).unwrap() -= moved;
+                *self.relief_food.entry(id.clone()).or_default() += moved;
+            }
+        }
+        for (id, (window, daily)) in &mut parent.seasonal.windows {
+            let amount = *daily * share;
+            *daily -= amount;
+            self.seasonal.windows.entry(id.clone()).or_insert((*window,0.)).1 += amount;
+        }
+    }
+
     // Each of the last n observations contributes at most 1/30 of a
     // missing day. Discount the largest possible pre-window residue.
     pub(crate) fn public_shortfall_days(&self, n:i64) -> i64 {
@@ -252,6 +280,17 @@ impl MacroEconomy {
     /// generic opening estimate. Existing saleable grain is a first claim.
     pub(crate) fn open_previous_harvest(&mut self, populations: &BTreeMap<String, LocalInputs>,
         committed: &BTreeMap<String, BTreeMap<String, f64>>) {
+        self.open_harvest_region(populations, committed, false);
+    }
+
+    pub(crate) fn open_assam_parent_harvest(&mut self, populations: &BTreeMap<String, LocalInputs>,
+        committed: &BTreeMap<String, BTreeMap<String, f64>>) {
+        self.open_harvest_region(populations, committed, true);
+    }
+
+    fn open_harvest_region(&mut self, populations: &BTreeMap<String, LocalInputs>,
+        committed: &BTreeMap<String, BTreeMap<String, f64>>, old_raj: bool) {
+        let mut digboi = Vec::new();
         let cereals = ["wheat", "rye", "rice", "maize"];
         let cash_crops = ["pulses", "oilseeds", "tobacco", "raw_cotton", "jute", "potatoes", "sugar"];
         let specification = |id: &str| {
@@ -272,6 +311,7 @@ impl MacroEconomy {
             (sugar, mill.hours / mill.outputs[0].1 + fuel_per_unit * pit_hours)
         } else { specification(id) });
         for (center, node) in &mut self.local {
+            if (self.inputs.industry_assam && node.unit == "cshapes_gw_750") != old_raj { continue; }
             let pop = &populations[center];
             if pop.people <= 0. { continue; }
             let mut needs: Vec<_> = self.inputs.commodities.iter().map(|g|
@@ -327,7 +367,11 @@ impl MacroEconomy {
                 if gross_surplus <= existing[n] { continue; }
                 let fraction = (gross_surplus - existing[n]) / gross_surplus;
                 for (district, qty) in available {
-                    node.short_legs.open_producer_stock(district, id, qty * fraction);
+                    if old_raj && district.index() == 4429 {
+                        digboi.push((district, id, qty * fraction));
+                    } else {
+                        node.short_legs.open_producer_stock(district, id, qty * fraction);
+                    }
                 }
             }
             for ((id, (idx, _)), (gross, age_sum)) in cereals.into_iter().zip(specs).zip(crop) {
@@ -363,6 +407,10 @@ impl MacroEconomy {
                 *shelf = total - node.seasonal.private(id) - public;
                 node.seasonal.windows.insert(id.into(), (window, daily));
             }
+        }
+        for (district, id, qty) in digboi {
+            self.local.get_mut(crate::formal_macro::assam::CENTER).unwrap()
+                .short_legs.open_producer_stock(district, id, qty);
         }
         // Aggregate rows index goods on sale only. Household and civic property
         // is already independently counted in the physical inventory ledger.

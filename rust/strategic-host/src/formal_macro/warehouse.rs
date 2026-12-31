@@ -158,6 +158,7 @@ fn occupancy(node: &LocalMarket, catalog: &MarketInputs, store: &Warehouse) -> f
         .map(|g| {
             let id = &g.commodity_id;
             let units = node.bulk_inventory(id) + node.seasonal.private(id) + node.relief_food.get(id).copied().unwrap_or(0.)
+                + node.assam.as_ref().map_or(0., |book| book.stock(id))
                 + node.susu.as_ref().map_or(0., |port| port.stock(id));
             FreightMass(g.unit_mass_kg).tonnes(units)
         })
@@ -174,6 +175,11 @@ impl MacroEconomy {
     pub fn occupied_slots(&self, center: &str) -> Option<f64> {
         let node = self.local.get(center)?;
         Some(occupancy(node, &self.inputs, node.warehouse.as_ref()?))
+    }
+
+    pub(super) fn free_indoor_tonnes(&self, center: &str) -> Option<f64> {
+        let store = self.warehouse(center)?;
+        Some(((store.capacity_slots - self.occupied_slots(center)?) / store.slots_per_tonne).max(0.))
     }
 
     pub(super) fn settle_warehouses(&mut self, minute: i64, ledger: &mut Ledger) -> io::Result<()> {
@@ -243,6 +249,14 @@ impl MacroEconomy {
                 let total = market.commodities.get_mut(good).unwrap();
                 total.inventory = (total.inventory - shelf_loss).max(0.);
                 let mut lost = shelf_loss;
+                if let Some(book) = node.assam.as_mut().filter(|_| good == "crude_petroleum") {
+                    #[cfg(test)]
+                    let before = book.stock(good);
+                    let loss = book.storage_loss(rate);
+                    #[cfg(test)]
+                    l1_split_ledger::mutation(Some(id), good, l1_split_ledger::Kind::Loss, loss, before);
+                    lost += loss;
+                }
                 if let Some(lot) = node.shanghai_oil.as_mut().filter(|_| good == "kerosene") {
                     #[cfg(test)]
                     let before = lot.kg() / 1000.;

@@ -103,8 +103,8 @@ impl MacroEconomy {
         if !self.inputs.metered_power || !plant.clichy_meter() { return None; }
         let power = self.local.get(center)?.power.as_ref().filter(|p| !p.released)?;
         let contract = power.circuits.as_ref()?.contract.as_ref()?;
-        let municipal = self.avenue_terms(plant, center).map_or(0, |_| super::super::paris_lighting::arcs::KWH);
-        Some((contract.units() + municipal, contract.wholesale_centimes_per_mwh))
+        let units = self.avenue_terms(plant, center).map_or_else(|| contract.units(), |orders| orders.total());
+        Some((units, contract.wholesale_centimes_per_mwh))
     }
 
     pub(crate) fn release_metered_power(&mut self, ledger: &mut Ledger) -> io::Result<()> {
@@ -112,6 +112,7 @@ impl MacroEconomy {
             for (center, node) in &mut self.local {
                 if let Some(circuits) = node.power.as_mut().and_then(|p| p.circuits.as_mut()) {
                     if let Some(service) = &mut circuits.avenue { service.release(ledger)?; }
+                    if let Some(service) = &mut circuits.square { service.release(ledger)?; }
                     if let Some(line) = &mut circuits.contract { line.release(ledger, center)?; }
                 }
             }
@@ -232,17 +233,43 @@ impl MacroEconomy {
             }
         }
         let mut avenue = meter.circuits.as_ref().and_then(|c| c.avenue.clone());
-        if let Some(service) = &mut avenue {
+        let mut square = meter.circuits.as_ref().and_then(|c| c.square.clone());
+        let paired = self.inputs.industry_batignolles;
+        let market = &self.markets[&node.unit].id;
+        let mut room = if paired {
+            let limit = avenue.iter().chain(&square).map(|s| s.ceiling_centimes).min().unwrap_or(0);
+            node.avenue_carbons.as_deref().and_then(|city|
+                crate::formal_macro::paris_lighting::carbon::square::PublicRoom::open(
+                    city, ledger, market, meter.day, limit, MAX_AMOUNT - node.receipts_due))
+        } else { None };
+        let mut earlier = 0;
+        for service in avenue.iter_mut().chain(&mut square) {
+            service.joint = false;
             // Preserve the uncapped funded amount for the unsigned balance.
             // Only the part physically serviceable tonight can be contracted.
             let eligible = demand::allocate_stock(home_limit, best.affordable_kwh);
             let homes = eligible.iter().sum::<u64>();
-            if direct && (lighting && service.day != meter.day
-                || dispatch::lighting::shift_peak(service.day, homes, true, lighting).is_none()) {
+            if paired && room.is_none() {
+                service.status = "insufficient_funds";
+            } else if service.square && (!paired || !lighting)
+                || direct && (lighting && service.day != meter.day
+                || dispatch::lighting::shift_peak(service.day, homes, earlier > 0 || !service.square,
+                    lighting, service.square).is_none()) {
                 service.status = "outside_direct_shift";
             } else {
-                best.add_avenue(service, eligible, ledger, &self.markets[&node.unit].id, capacity, lot, material,
-                    |n| pay.total(n), spot_cost, MAX_AMOUNT - node.receipts_due, commit);
+                best.add_avenue(service, eligible, ledger, market, capacity, lot, material,
+                    |n| pay.total(n), &spot_cost, MAX_AMOUNT - node.receipts_due, commit, earlier, room);
+                if matches!(service.status, "quoted" | "accepted") {
+                    earlier = service.quoted_centimes;
+                    room = room.and_then(|r| r.after(earlier, service.maintenance_centimes));
+                }
+            }
+        }
+        if paired && lighting && earlier == 0 {
+            if let (Some(a), Some(b), Some(free)) = (avenue.as_deref_mut(), square.as_deref_mut(), room) {
+                let eligible = demand::allocate_stock(home_limit, best.affordable_kwh);
+                best.joint_tail(a, b, eligible, ledger, market, capacity, lot, material,
+                    |n| pay.total(n), &spot_cost, free, commit);
             }
         }
         let circuits = self.local.get_mut(center).unwrap().power.as_mut().unwrap().circuits.as_mut()
@@ -255,6 +282,7 @@ impl MacroEconomy {
         circuits.residential_budget_centimes_by_class = budget.limits;
         circuits.contract = Some(Box::new(best));
         circuits.avenue = avenue;
+        circuits.square = square;
         if commit {
             let line = circuits.contract.as_mut().unwrap();
             if let Err(error) = line.reserve(ledger, center) {
@@ -264,6 +292,7 @@ impl MacroEconomy {
                 return Err(error);
             }
             if let Some(service) = &mut circuits.avenue { service.reserve(ledger)?; }
+            if let Some(service) = &mut circuits.square { service.reserve(ledger)?; }
         }
         Ok(())
     }

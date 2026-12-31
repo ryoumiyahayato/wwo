@@ -295,6 +295,8 @@ pub struct PowerCircuits {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) avenue: Option<Box<super::paris_lighting::arcs::ArcService>>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) square: Option<Box<super::paris_lighting::arcs::ArcService>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub basf_lighting: Option<Box<works_lighting::WorksLighting>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub feeders: Option<Box<super::industrial_feeders::FeederReadings>>,
@@ -360,6 +362,8 @@ pub(crate) struct LocalMarket {
     pub(crate) shanghai_oil: Option<Box<shanghai_oil::ShanghaiOil>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) susu: Option<Box<susu::Susu>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) assam: Option<Box<super::assam::FieldBook>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) avenue_carbons: Option<Box<super::paris_lighting::carbon::CarbonBook>>,
     #[serde(default)]
@@ -436,6 +440,8 @@ pub(crate) struct LocalMarket {
     // Destination side of accepted paper export bids, before any dispatch.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub paper_forwarded: Option<(i64,f64)>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) upkeep: Option<Box<super::service::upkeep::UpkeepSession>>,
     // The net collection request is one shift, never a recurring daily sale.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) rubber_collection_bid: Option<(i64, f64)>,
@@ -766,6 +772,10 @@ impl LocalMarket {
     }
 
     pub(crate) fn open_household_cash(&mut self, ledger: &mut Ledger, center: &str, pop: &LocalInputs) -> io::Result<()> {
+        self.post_opening_cash(ledger, center, self.opening_cash(pop)?)
+    }
+
+    pub(crate) fn opening_cash(&self, pop: &LocalInputs) -> io::Result<[i64; 5]> {
         use crate::formal_household::demand::{tier, Tier};
         // Scenario assumption in ClassAccount order. Give unidentified households
         // the same one-week buffer as manual workers. Round once per endowment.
@@ -782,6 +792,10 @@ impl LocalMarket {
             }
             cash[c] = amount as i64;
         }
+        Ok(cash)
+    }
+
+    pub(crate) fn post_opening_cash(&mut self, ledger: &mut Ledger, center: &str, cash: [i64;5]) -> io::Result<()> {
         ledger.open_household_accounts(center, cash)?;
         // Mirror posted balances for reports and migration, with no accrued income.
         self.class_accounts = Some(cash.map(|amount| ClassAccount {
@@ -1286,7 +1300,14 @@ impl MacroEconomy {
                     power: None, last_clichy: None, lighting_oil: None, refinery_output: None, farm: Default::default(), staffed_jobs: None, disappointment: 0.,
                     short_legs:Default::default(), named_origin_milli:Default::default(), off_market_output:Default::default(), meal_bids:Vec::new(),
                     paid_workshop_hours: 0., plant_hours: 0.,
-                    warehouse: Some(warehouse::Warehouse::open(n, self.inputs.countries[unit].industry)),
+                    warehouse: Some({
+                        let mut store = warehouse::Warehouse::open(n, self.inputs.countries[unit].industry);
+                        if self.inputs.industry_assam && id == super::assam::CENTER {
+                            // Reassign only the population-linked share of the existing depot.
+                            store.capacity_slots -= warehouse::Warehouse::open(0, self.inputs.countries[unit].industry).capacity_slots;
+                        }
+                        store
+                    }),
                     internal_use: BTreeMap::new(),
                     private_exports: BTreeMap::new(),
                     cargo_losses: BTreeMap::new(),
@@ -1296,12 +1317,14 @@ impl MacroEconomy {
                     relief_food: BTreeMap::new(), public_meals: None,
                     seasonal: Default::default(), opening_float_share: None, shanghai_oil: None,
                     susu: (self.inputs.industry_service && id == susu::CENTER).then(Box::default),
+                    assam: (self.inputs.industry_assam && id == super::assam::CENTER).then(Box::default),
                     avenue_carbons: None,
                     unit: unit.into(),
                     goods,
                     input_orders: BTreeMap::new(),
                     export_bids: BTreeMap::new(), net_restock: Default::default(), workshop_runs: None,
                     paper_forwarded: None,
+                    upkeep: None,
                     rubber_collection_bid: None,
                     paid_orders: BTreeMap::new(),
                     funded_household: BTreeMap::new(), class_checkout: None,
@@ -1461,6 +1484,7 @@ impl MacroEconomy {
     // Price and restore passes have no ResourceDay. Only the registered
     // oil opening has a well warehouse, and the address set is immutable.
     pub(super) fn named_oil_center(&self, center: &str) -> bool {
+        if self.inputs.industry_assam && center == super::assam::CENTER { return true; }
         const FIELD: &str = "market:center:hub:cshapes_gw_750:yenangyaung";
         if center == "market:center:hub:cshapes_gw_850:pangkalan_brandan" {
             return self.local.contains_key(center);
@@ -1484,6 +1508,12 @@ impl MacroEconomy {
         let mut stocks = BTreeMap::<(&str, &str), f64>::new();
         let mut factory_workers=BTreeSet::new();
         for (id, node) in &mut local {
+            if node.assam.is_some() != (self.inputs.industry_assam && id == super::assam::CENTER)
+                || node.assam.as_ref().is_some_and(|book| node.unit != "cshapes_gw_750"
+                    || !book.valid(minute, ledger, self.minerals.get(4429, "crude_petroleum")
+                        .map_or(0, |deposit| deposit.extracted_milli()))) {
+                return Err(invalid("invalid Digboi oil custody"));
+            }
             // V17 registers an empty terminal only. A route and real freight
             // contracts must exist before a later opening can move inventory.
             if node.susu.is_some() != (self.inputs.industry_service && id == susu::CENTER)
@@ -1495,7 +1525,7 @@ impl MacroEconomy {
             if node.has_clichy_shift() && (!self.inputs.industry_clichy_dispatch || !metered
                 || node.unit != "country_fra" || self.markets.get(&node.unit).is_none_or(|market|
                     !node.valid_clichy_shift(self.last_settlement_hour() / 24, ledger, &market.id,
-                        self.inputs.industry_clichy_lighting))) {
+                        self.inputs.industry_clichy_lighting, self.inputs.industry_batignolles))) {
                 return Err(invalid("invalid Clichy shift receipt"));
             }
             if node.clichy_meter_prepayment.is_some() != metered
@@ -2583,8 +2613,7 @@ impl LocalMarket {
             power.discarded_industrial_mwh = row.inventory;
             let station = power.generation_milli_mwh.get("firm:paris_clichy_1890")
                 .copied().unwrap_or_default();
-            let municipal = power.circuits.as_ref().and_then(|c| c.avenue.as_ref())
-                .map_or(0, |a| a.delivered_kwh as i64);
+            let municipal = power.circuits.as_ref().map_or(0, |c| c.municipal_kwh());
             let residential = station - municipal;
             if let Some(circuits) = &mut power.circuits {
                 circuits.residential_supply_milli_mwh = residential;
@@ -2717,7 +2746,7 @@ impl LocalMarket {
             if feeder {
                 let generated = self.power.as_ref().and_then(|p| p.circuits.as_ref())
                     .map_or(0., |c| (c.residential_supply_milli_mwh
-                        + c.avenue.as_ref().map_or(0, |a| a.delivered_kwh as i64)) as f64 / 1000.);
+                        + c.municipal_kwh()) as f64 / 1000.);
                 quote.produced = (quote.produced - generated).max(0.);
                 quote.inventory = 0.;
             }
@@ -3931,8 +3960,9 @@ mod migration_cash_tests {
             relief_food: BTreeMap::new(), public_meals: None,
             seasonal: Default::default(), opening_float_share: None, shanghai_oil: None,
             susu: None,
+            assam: None,
             avenue_carbons: None,
-            unit: "fixture".into(), goods: BTreeMap::new(), input_orders: BTreeMap::new(), export_bids: BTreeMap::new(), net_restock: Default::default(), workshop_runs: None, paper_forwarded:None, rubber_collection_bid:None, paid_orders: BTreeMap::new(),
+            unit: "fixture".into(), goods: BTreeMap::new(), input_orders: BTreeMap::new(), export_bids: BTreeMap::new(), net_restock: Default::default(), workshop_runs: None, paper_forwarded:None, upkeep: None, rubber_collection_bid:None, paid_orders: BTreeMap::new(),
             funded_household: BTreeMap::new(), class_checkout: None, household_remainders: BTreeMap::new(),
             clichy_meter_prepayment: None,
             material_turnover: BTreeMap::new(), workshop_hourly_wages: BTreeMap::new(),

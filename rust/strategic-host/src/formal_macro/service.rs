@@ -2,6 +2,7 @@
 //! No stock means no sale. Only a still-funded, physically missing repair
 //! input may reach the next production/transport book as a request.
 use super::*;
+pub(super) mod upkeep;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum RepairBuyer {
@@ -25,6 +26,7 @@ pub struct RepairPurchase {
 }
 
 pub(super) struct RepairDay {
+    upkeep: upkeep::Carts,
     day: i64,
     by_market: BTreeMap<String, Vec<RepairPurchase>>,
     settled: bool,
@@ -41,7 +43,8 @@ pub(super) struct ServiceRequest {
 impl MacroEconomy {
     pub(crate) fn begin_repairs(&mut self, day: i64) {
         if self.repairs.as_ref().is_none_or(|r| r.day != day) {
-            self.repairs = Some(RepairDay { day, by_market: BTreeMap::new(), settled: false });
+            self.repairs = Some(RepairDay { day, by_market: BTreeMap::new(), settled: false,
+                upkeep: Default::default() });
         }
     }
 
