@@ -22,12 +22,19 @@ pub(super) struct Reading {
     room:bool,
     #[serde(default,skip_serializing_if="Option::is_none")]
     teaching:Option<i64>,
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    report:Option<Report>,
 }
+
+#[derive(Serialize,Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Report { disputed:bool }
 
 impl Reading {
     fn order(&self)->String {
         let mut order=format!("reading_{}_{}_{}_{}_{}_{}_{}_{}",self.publication,self.minute,self.offset,
             self.copies,self.readers,self.price,u8::from(self.cheap),u8::from(self.room));
+        if let Some(report)=&self.report {order.push_str(if report.disputed {"_r1"} else {"_r0"});}
         if let Some(n)=self.teaching { order.push_str(&format!("_class_{n}")); }
         order
     }
@@ -65,6 +72,53 @@ impl InitialWorld {
         self.ledger.has_purchase(&p.editor,&reference) && !self.ledger.disputed(&receipt)
             && self.ledger.payment(&receipt).is_some_and(|v|v.minute==minute
                 && p.issues.iter().any(|i|i.minute==minute && i.paper_milli>0 && i.paid==v.amount && v.amount>0))
+    }
+
+    // A shared fund proves chronology, not which member paid for a
+    // particular sheet. No subscriber gets access to the underlying entries.
+    fn reporting_subject(&self,p:&Publication,minute:i64)->Option<bool> {
+        use crate::formal_bootstrap::market_party::OrgId;
+        let owner=&p.organization;
+        let day=minute/MINUTES_PER_DAY;
+        if p.closed || self.current_place(&p.editor)!=Some(p.place.as_str())
+            || !self.organization_operating(owner) || self.civic_legality(owner)!=Some(CivicLegality::Legal)
+            || self.organization(owner)?.place!=p.place || !self.printed_public_issue(p,minute)
+            || !self.character.system.can_read(&p.editor,self.character.system.language(&p.editor)?)
+        {return None;}
+        match self.effective_organization_role(owner,&p.editor)? {
+            OrganizationRole::Coordinator if self.require_coordinator(owner,&p.editor).is_ok()=>(),
+            OrganizationRole::Member if self.technology_known_by(owner,"member_audits",day-1)=>(),
+            _=>return None,
+        }
+        let id=OrgId::new(owner).ok()?;
+        let earliest=minute.saturating_sub(crate::formal_bootstrap::ai::REVIEW_DAYS*MINUTES_PER_DAY);
+        let mut paper=None;
+        let mut fees=Vec::new();
+        for r in self.ledger.org_fund_receipts(&id) {
+            if r.minute<earliest || r.minute>minute || r.amount<=0 {continue;}
+            if r.incoming && r.kind=="service_fee" && (r.id.starts_with("member-dues:") && r.reference==owner
+                || r.reference.strip_prefix("organization_dues:")==Some(owner.as_str())) {
+                fees.push((r.minute,self.ledger.disputed(r.id)));
+            }
+            if !r.incoming && r.kind=="purchase" && !self.ledger.disputed(r.id) {
+                let Some((order,_))=r.reference.strip_prefix("organization_goods:").and_then(|s|s.split_once(':')) else{continue};
+                if ["office","activity"].into_iter().any(|key|
+                    self.printed_invoice(owner,key,order).is_some_and(|(m,k)|m==r.minute && k==r.id)) {
+                    paper=Some(paper.unwrap_or(0_i64).max(r.minute));
+                }
+            }
+        }
+        let at=paper?;
+        fees.into_iter().filter(|(minute,_)|*minute<=at).map(|(_,disputed)|disputed).max()
+    }
+
+    pub(in crate::formal_bootstrap) fn reporting_opportunity(&self,owner:&str,unresolved:bool)->bool {
+        let now=self.clock.snapshot().total_minutes;
+        if !self.technology_known_by(owner,"cheap_press",now/MINUTES_PER_DAY) {return false;}
+        self.character_actions.publications.values().filter(|p|p.organization==owner && !p.closed && !p.underground)
+            .any(|p|p.issues.last().is_some_and(|i|i.minute<=now && now-i.minute<ISSUE_INTERVAL
+                && (!unresolved || self.technology_known_by(owner,"investigative_reporting",i.minute/MINUTES_PER_DAY-1))
+                && self.reporting_subject(p,i.minute).is_some_and(|disputed|!unresolved || disputed)))
     }
 
     fn local_readers(&self,buyer:&str,p:&Publication)->i64 {
@@ -115,6 +169,9 @@ impl InitialWorld {
         let Some((run,price))=edition(issue,cheap) else {return};
         let Some(article)=self.research_foundation().society.topics.get(topic(p.ideology)) else {return};
         if i64::from(article.reference_year)>crate::calendar::date_at_day(day).0 {return;}
+        let report=if self.technology_known_by(&p.organization,"investigative_reporting",day-1) {
+            self.reporting_subject(printed,now)
+        } else {None};
         let mut sold=0;
         let buyers=self.reading_budgets().filter(|(id,_)| *id!=p.organization
             && self.organization(id).is_some_and(|o|o.place==p.place && o.kind.accepts_members()))
@@ -138,7 +195,7 @@ impl InitialWorld {
             let seats=if room {2} else {1};
             let copies=((members+seats-1)/seats).min(run-sold).min(cap/price);
             let reading=Reading {publication:p.action_id,minute:now,offset:sold,copies,
-                readers:members.min(copies*seats),price,cheap,room,
+                readers:members.min(copies*seats),price,cheap,room,report:report.map(|disputed|Report{disputed}),
                 teaching:Some(self.teaching_copies(&owner,copies)).filter(|&n|n>0)};
             let order=reading.order();
             let receipt=format!("organization_fund:{order}");
@@ -202,6 +259,15 @@ impl InitialWorld {
         if i64::from(article.reference_year)<=year {
             rows.push(format!("公刊议题 · {} · {}",article.name,article.limit));
         }
+        if let Some(report)=&r.report {
+            let subject=if report.disputed {"会费与印纸支出核对，付印时有待核会费"} else {"会费和会务印纸支出核对"};
+            rows.push(format!("本期调查 · {subject}"));
+            if let Some(work)=archive.practices.get("reportage").filter(|work|
+                i64::from(work.reference_year)<=year && work.related_practices.is_empty()
+                    && work.related_research.iter().all(|k|self.held_before_retirement(&p.organization,k,r.minute/MINUTES_PER_DAY-1))) {
+                rows.push(format!("本地讨论材料 · {} · {subject}",work.name));
+            }
+        }
         let practice=if self.labor_union(id).is_some() && r.room {"workers_choirs"}
             else if r.cheap {"literary_modernism"} else {"realism"};
         if let Some(row)=archive.practices.get(practice).filter(|row| i64::from(row.reference_year)<=year
@@ -229,6 +295,7 @@ impl InitialWorld {
                 || self.organization(id).is_some_and(|o|o.place!=p.place)
                 || self.organization(&p.organization).is_some_and(|o|o.place!=p.place)
                 || r.offset<0 || r.copies<=0 || r.copies>run || r.offset>run-r.copies
+                || r.report.is_some() && !self.held_before_retirement(&p.organization,"investigative_reporting",day-1)
                 || r.teaching.is_some_and(|n|n<=0 || n>r.copies)
                 || r.readers<r.copies || r.readers>r.copies*(if r.room {2} else {1})
                 || r.price!=price || r.cheap!=self.held_before_retirement(&p.organization,"cheap_press",day-1)

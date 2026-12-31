@@ -294,6 +294,11 @@ impl InitialWorld {
             && self.civic_legality(raw) != Some(super::super::organization_registration::CivicLegality::Underground) {
             if let Some(draft) = schedule(slot, Measure::Disclosure(100)) { return Some(draft); }
         }
+        if matches!(row.kind(),Kind::Party|Kind::Guild) && row.charter().openness.get()<100
+            && self.reporting_opportunity(raw,true) {
+            let next=(row.charter().openness.get()/25+1)*25;
+            if let Some(draft)=schedule(slot,Measure::Disclosure(next)) {return Some(draft);}
+        }
         if pressure >= 65 && row.kind() == Kind::Enterprise && !self.public_proprietor(row)
             && row.charter().distribution == Distribution::Dividends {
             if let Some(draft) = schedule(slot, Measure::Distribution(Distribution::ProfitSharing)) {

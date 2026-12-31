@@ -3,7 +3,7 @@
 use super::InitialWorld;
 use crate::formal_population::skill_pipeline::TERM;
 
-enum Requirement { Primary, Apprenticeship, Members, Press, Library, Prices, Housing, Evening, Adult }
+enum Requirement { Primary, Apprenticeship, Members, Press, Reporting, Library, Prices, Housing, Evening, Adult }
 
 pub(super) struct Trial {
     use_case: Requirement,
@@ -39,6 +39,9 @@ pub(super) const TRIALS: &[Trial] = &[
     // two such local cycles for circulation and return, without free stock.
     Trial { use_case: Requirement::Press, id: "cheap_press", direction: "press",
         days: 4 * 7, basis: "四期周刊定价试办" },
+    // A full subscription review followed by a four-issue follow-up cycle.
+    Trial { use_case: Requirement::Reporting, id: "investigative_reporting", direction: "press",
+        days: 2 * crate::formal_bootstrap::ai::REVIEW_DAYS as u16, basis: "会费四周核对和四期周刊跟进" },
     Trial { use_case: Requirement::Library, id: "public_libraries", direction: "cultural_policy",
         days: 8 * 7, basis: "两个四周借阅轮次" },
 ];
@@ -51,6 +54,7 @@ impl InitialWorld {
         let day = self.clock.current_day();
         let apprentice = practical && self.technology_known_by(owner, "public_primary_schools", day);
         let authorized=self.autonomous_civic_research_funds(owner).is_some();
+        let reporting=authorized && self.reporting_opportunity(owner,false);
         let funded_members = authorized && self.audit_research_site(owner);
         let [press, library] = self.reading_research_sites(owner);
         let [evening, adult] = self.evening_research_sites(owner);
@@ -61,6 +65,7 @@ impl InitialWorld {
                 Requirement::Apprenticeship => apprentice,
                 Requirement::Members => funded_members,
                 Requirement::Press => authorized && press,
+                Requirement::Reporting => reporting,
                 Requirement::Library => authorized && library,
                 Requirement::Evening => authorized && evening,
                 Requirement::Adult => authorized && adult,
