@@ -375,7 +375,8 @@ impl InitialWorld {
         if matches!(row.kind(),Kind::Party|Kind::Guild) && !self.player_directs(raw) {
             if let Some(draft)=self.relief_agenda(id).and_then(|m|schedule(lead,m)){return Some(draft);}
             if let Some(draft)=self.arbitration_agenda(id).and_then(|m|schedule(lead,m)){return Some(draft);}
-            if let Some(draft)=self.wage_agenda(id).and_then(|m|schedule(lead,m)){return Some(draft);}
+            if let Some(draft)=self.sector_agenda(id).and_then(|m|schedule(lead,m)){return Some(draft);}
+            if let Some(draft)=self.wage_agenda(id).filter(|_|!self.awaiting_sector_invite(id)).and_then(|m|schedule(lead,m)){return Some(draft);}
             if let Some(draft)=self.conference_start(id).and_then(|m|schedule(lead,m)) {return Some(draft);}
         }
         if let Some(draft)=self.discussion_draft(row) {return Some(draft);}
@@ -391,6 +392,7 @@ impl InitialWorld {
             .filter(|(_, body)| !body.participation.is_empty() || body.motions.iter().any(|m| !m.stage.finished()))
             .map(|(id, _)| id.clone()).collect();
         for id in &active { self.process_chamber(id, day)?; }
+        self.hear_sector_invitations();
         for id in active {
             if let Some(n)=self.organization_motions(&id).iter().find(|m|m.stage==Stage::Executing
                 && m.signature.is_some() && matches!(m.measure,Measure::Conference(_))).map(|m|m.number) {

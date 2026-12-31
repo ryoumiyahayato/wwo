@@ -38,7 +38,7 @@ impl InitialWorld {
             if market.factory_operator(&b.site,worked)!=Some(b.operator.as_str()){continue;}
             let pay=market.factory_worker_pay(p,&b.site,worked)?;
             if pay.ordinary_paid>=pay.ordinary_due || i64::from(pay.hours)!=b.hours{continue;}
-            let ceiling=if let Some(shop)=&b.shop{
+            let ceiling=if let Some(s)=&b.sector{if !s.work_matches(self,b){continue;}s.floor}else if let Some(shop)=&b.shop{
                 if !shop.applies(self,p){continue;}
                 shop.floor(b.hours)?
             }else{self.worker_daily_basket(c)?};
