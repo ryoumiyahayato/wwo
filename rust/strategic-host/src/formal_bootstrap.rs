@@ -342,10 +342,15 @@ pub(crate) enum EconomicOpening {
     #[default]
     Legacy,
     BatchX,
+    // Different neutral opening: non-storable services start without stock.
+    LocalServiceStockV2,
 }
 
 impl EconomicOpening {
     pub(crate) fn is_legacy(&self) -> bool { *self == Self::Legacy }
+    pub(crate) fn excludes_service_stock(self) -> bool {
+        matches!(self, Self::LocalServiceStockV2)
+    }
 }
 
 pub struct WorldBootstrap {

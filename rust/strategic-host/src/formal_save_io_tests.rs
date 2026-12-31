@@ -54,6 +54,31 @@ fn read_bytes(bytes: &[u8], limits: NativeLimits) -> io::Result<Value> {
 }
 
 #[test]
+fn r6_service_opening_versions_keep_native_delta_stock() -> io::Result<()> {
+    use crate::formal_bootstrap::MarketLayout;
+    use crate::military_grid::GridTopology;
+    let bootstrap = WorldBootstrap::load()?;
+    // Explicit old anchor, not a new world with the tag merely removed.
+    for revision in [EconomicOpening::BatchX, EconomicOpening::LocalServiceStockV2] {
+        let world = bootstrap.native_opening_for_slot_with_topology("country_fra", None, None, false,
+            MarketLayout::Wave1, revision, GridTopology::EdgeV2)?;
+        let quantity = world.macro_economy().markets()["country_fra"].commodities["freight_service"].inventory;
+        if revision == EconomicOpening::BatchX { assert!(quantity > 0.); } else { assert_eq!(quantity, 0.); }
+        let reconstructed = bootstrap.native_opening_for_slot_with_topology("country_fra", None, None, false,
+            MarketLayout::Wave1, revision, GridTopology::EdgeV2)?;
+        assert!(world.native_opening == reconstructed.native_opening, "neutral opening is not deterministic");
+    }
+    let world = bootstrap.create("country_fra")?;
+    assert_eq!(world.macro_economy().markets()["country_fra"].commodities["freight_service"].inventory, 0.);
+    let slot = TestSlot::new();
+    write_native_slot(&slot.0, &world)?;
+    let resumed = read_native_slot(&slot.0, &bootstrap)?;
+    assert_eq!(resumed.macro_economy().markets()["country_fra"].commodities["freight_service"].inventory, 0.);
+    assert_eq!(resumed.snapshot(), world.snapshot());
+    Ok(())
+}
+
+#[test]
 fn mineral_lifecycle_native_day_45_replays_to_day_90() -> io::Result<()> {
     use crate::formal_clock::MINUTES_PER_DAY;
     let bootstrap = WorldBootstrap::load()?;
