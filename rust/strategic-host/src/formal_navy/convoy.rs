@@ -19,6 +19,8 @@ pub(super) struct Mission {
     assembling:bool,
     #[serde(default,skip_serializing_if="Option::is_none")]
     last_search:Option<i64>,
+    #[serde(default)]
+    follow:bool,
 }
 
 struct Sortie {
@@ -28,6 +30,53 @@ struct Sortie {
 }
 
 impl InitialWorld {
+    // Open-water positions interpolate on the unit sphere (no longitude
+    // discontinuity at the date line). Both vessel types share the same
+    // one-day port approach, even on services shorter than two days.
+    pub(super) fn merchant_zone(&self,ticket:u64,edge:&str,at:i64)->Option<&'static str>{
+        let (start,end,_)=self.transport.convoy_leg(ticket,edge)?;
+        if at<start || at>=end {return None;}
+        let (from,to)=self.transport.merchant_endpoints(ticket,edge)?;
+        let net=self.transport.network();
+        let c=catalogue().ok()?;
+        let point=|node:&str| {
+            let route=c.routes.get(edge)?;
+            [&route.from_port_id,&route.to_port_id].into_iter().filter_map(|port|c.ports.get(port))
+                .find(|p|p.transport_node_id==node).and_then(|p|p.lon_lat).or_else(||net.node_coordinates(node))
+        };
+        let a=at-start;
+        let b=end-at;
+        if a.min(b)<=DAY {return self.nearest_sea_zone(edge,point(if a<=b{from}else{to})?);}
+        let xyz=|[lon,lat]:[f64;2]|{
+            let (s,c)=lat.to_radians().sin_cos();
+            let (y,x)=lon.to_radians().sin_cos();
+            [x*c,y*c,s]
+        };
+        let u=xyz(point(from)?);
+        let v=xyz(point(to)?);
+        let angle=(u[0]*v[0]+u[1]*v[1]+u[2]*v[2]).clamp(-1.,1.).acos();
+        if angle<1e-8 {return self.nearest_sea_zone(edge,point(from)?);}
+        let step=angle/(end-start) as f64;
+        let [x,y,z]=[0usize,1,2].map(|i|u[i]*(b as f64*step).sin()+v[i]*(a as f64*step).sin());
+        self.nearest_sea_zone(edge,[y.atan2(x).to_degrees(),z.atan2(x.hypot(y)).to_degrees()])
+    }
+
+    pub(super) fn follow_convoys(&mut self) {
+        let now=self.transport.migration_clock();
+        let changes:Vec<_>=self.navy.convoys.iter().filter_map(|(id,m)|{
+            let f=&self.navy.fleets[id];
+            if !m.follow || m.assembling || now<m.rendezvous || f.voyage.is_some() || f.effective_power()==0
+                || !matches!(&f.station,NavalStation::Sea{route_id,zone} if route_id==&m.edge && zone==&m.zone)
+            {return None;}
+            let z=self.merchant_zone(m.ticket,&m.edge,now)?;
+            (z!=m.zone).then(||(id.clone(),z))
+        }).collect();
+        for (id,z) in changes {
+            self.navy.convoys.get_mut(&id).unwrap().zone=z.into();
+            if let NavalStation::Sea{zone,..}=&mut self.navy.fleets.get_mut(&id).unwrap().station {*zone=z.into();}
+        }
+    }
+
     fn live_merchant(&self,m:&Mission)->bool {
         self.transport.convoy_leg(m.ticket,&m.edge)==Some((m.starts,m.ends,m.slots))
     }
@@ -54,8 +103,8 @@ impl InitialWorld {
         let ordered=self.clock.snapshot().total_minutes;
         for r in c.routes.values().filter(|r|r.from_port_id==*port || r.to_port_id==*port) {
             if !self.naval_segment_open(owner,&r.id) {continue;}
-            let Some(zone)=r.sea_zones.iter().find(|z|self.naval_zone_open(z)) else {continue};
-            let station=NavalStation::Sea{route_id:r.id.clone(),zone:zone.clone()};
+            let Some(origin)=self.coastal_zone(port,&r.id) else {continue};
+            let station=NavalStation::Sea{route_id:r.id.clone(),zone:origin.into()};
             let mut sail=None;
             for leg in self.transport.reserved_legs(&r.id).filter(|l|l.moving) {
                 let ticket=leg.id;
@@ -75,9 +124,12 @@ impl InitialWorld {
                 let days=(ends-ordered).div_euclid(DAY)+2;
                 let Some(coal)=(days as u64).checked_mul(f.daily_coal_milli()).and_then(|n|n.checked_add(*return_coal)) else {continue};
                 if !automatic && f.fuel_milli<coal {continue;}
-                choices.push(Sortie{voyage:voyage.clone(),coal,mission:Mission{
-                    ticket,edge:r.id.clone(),zone:zone.clone(),starts,ends,slots,ordered,rendezvous,
-                    opponent:opponent.into(),automatic,assembling:true,last_search:None}});
+                let Some(zone)=self.merchant_zone(ticket,&r.id,rendezvous) else {continue};
+                let mut voyage=voyage.clone();
+                voyage.destination=NavalStation::Sea{route_id:r.id.clone(),zone:zone.into()};
+                choices.push(Sortie{voyage,coal,mission:Mission{
+                    ticket,edge:r.id.clone(),zone:zone.into(),starts,ends,slots,ordered,rendezvous,
+                    opponent:opponent.into(),automatic,assembling:true,last_search:None,follow:true}});
             }
         }
         choices.sort_by_key(|s|(std::cmp::Reverse(s.mission.slots),s.mission.ticket));

@@ -659,6 +659,7 @@ impl InitialWorld {
         }
         self.retire_convoys();
         self.dispatch_assembled_convoys(day);
+        self.follow_convoys();
         self.review_ai_naval_returns(day)?;
         // Simultaneous damage from snapshots avoids fleet-ID initiative advantages.
         let mut damage = BTreeMap::<String, u16>::new();

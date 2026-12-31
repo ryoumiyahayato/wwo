@@ -299,16 +299,24 @@ impl Operations {
 
     // At most a day's passage from the endpoint, in the actual direction
     // of this sailing. A submarine never blocks other slots on the route.
-    pub(crate) fn coastal_contact(&self,id:u64,edge:&str,node:&str)->bool {
+    pub(crate) fn coastal_contact_at(&self,id:u64,edge:&str,node:&str,at:i64)->bool {
         let Some((start,end,_))=self.convoy_leg(id,edge) else {return false};
         let r=&self.state.reservations[&id];
         let leg=&r.plan.route.legs[r.leg];
-        start<self.now && leg.mode==TransportMode::Shipping &&
-            (leg.from==node && self.now-start<=MINUTES_PER_DAY || leg.to==node && end-self.now<=MINUTES_PER_DAY)
+        start<at && at<end && leg.mode==TransportMode::Shipping &&
+            (leg.from==node && at-start<=MINUTES_PER_DAY && at-start<=end-at
+                || leg.to==node && end-at<=MINUTES_PER_DAY && end-at<at-start)
+    }
+
+    pub(crate) fn merchant_endpoints(&self,id:u64,edge:&str)->Option<(&str,&str)> {
+        self.convoy_leg(id,edge)?;
+        let r=&self.state.reservations[&id];
+        let leg=&r.plan.route.legs[r.leg];
+        Some((&leg.from,&leg.to))
     }
 
     pub(crate) fn intercept_coastal_merchant(&mut self,id:u64,edge:&str,node:&str)->bool {
-        if !self.coastal_contact(id,edge,node) {return false;}
+        if !self.coastal_contact_at(id,edge,node,self.now) {return false;}
         let r=self.state.reservations.get_mut(&id).unwrap();
         if self.now.checked_add(self.now-r.plan.windows[r.leg].starts).is_none(){return false;}
         if let Some(event)=r.next_event(){self.events.remove(&(event,id));}

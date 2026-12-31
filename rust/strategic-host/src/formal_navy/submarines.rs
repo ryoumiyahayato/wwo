@@ -196,11 +196,33 @@ impl InitialWorld {
         Ok(())
     }
 
-    fn coastal_zone(&self,port:&str,edge:&str)->Option<&'static str> {
-        let r=catalogue().ok()?.routes.get(edge)?;
-        let z=if r.from_port_id==port {r.sea_zones.first()?} else if r.to_port_id==port {r.sea_zones.last()?}
-            else {return None};
-        self.naval_zone_open(z).then_some(z)
+    pub(super) fn coastal_zone(&self,port:&str,edge:&str)->Option<&'static str> {
+        let c=catalogue().ok()?;
+        let r=c.routes.get(edge)?;
+        if r.from_port_id!=port && r.to_port_id!=port {return None;}
+        let p=c.ports.get(port)?;
+        let point=p.lon_lat.or_else(||self.transport.network().node_coordinates(&p.transport_node_id))?;
+        self.nearest_sea_zone(edge,point)
+    }
+
+    pub(super) fn nearest_sea_zone(&self,edge:&str,point:[f64;2])->Option<&'static str>{
+        let c=catalogue().ok()?;
+        c.routes.get(edge)?.sea_zones.iter().filter(|z|self.naval_zone_open(z)).filter_map(|z|{
+            let km=crate::transport::map_data::distance_km(point,c.zones.get(z)?.lon_lat);
+            Some((km,z.as_str()))
+        }).min_by(|(a,_),(b,_)|a.total_cmp(b)).map(|(_,z)|z)
+    }
+
+    fn recorded_zone(&self,port:&str,p:&Patrol)->bool {
+        let Some(r)=catalogue().ok().and_then(|c|c.routes.get(&p.edge)) else{return false};
+        let old=if r.from_port_id==port {r.sea_zones.first()} else if r.to_port_id==port {r.sea_zones.last()} else{return false};
+        self.naval_zone_open(&p.zone) && (old==Some(&p.zone) || self.coastal_zone(port,&p.edge)==Some(p.zone.as_str()))
+    }
+
+    pub(super) fn hostile_sailing(&self,owner:&str,id:u64)->bool {
+        let Some(plan)=self.transport.plan(id) else{return false};
+        self.administrative_opening.station_district(self.transport.network(),plan.naval_origin())
+            .and_then(|d|self.jurisdiction_controller(d)).is_some_and(|enemy|self.naval_war(owner,enemy))
     }
 
     fn coastal_orders(&self,key:&str,auto:bool)->Vec<(String,String)> {
@@ -216,7 +238,9 @@ impl InitialWorld {
             let z=self.coastal_zone(port,edge)?;
             let state=self.transport.network().availability(edge)?;
             (state.open && state.capacity_units>0 && self.naval_segment_open(owner,edge)
-                && (!auto || self.transport.reserved_legs(edge).any(|r|r.moving && self.transport.convoy_leg(r.id,edge).is_some())))
+                && (!auto || self.transport.reserved_legs(edge).any(|r|r.moving
+                    && self.transport.coastal_contact_at(r.id,edge,&c.ports[port].transport_node_id,
+                        (self.clock.current_day()+1)*DAY) && self.hostile_sailing(owner,r.id))))
                 .then(||(edge.clone(),z.into()))
         }).collect()
     }
@@ -269,20 +293,17 @@ impl InitialWorld {
             && (!p.automatic || !self.license_research_stopped(owner));
         let target=if authorized && elapsed==1 && b.fuel>=2*BURN {
             self.transport.reserved_legs(&edge).filter(|l|l.moving).find_map(|l|{
-                if !self.transport.coastal_contact(l.id,&edge,&node){return None;}
-                let origin=self.transport.plan(l.id)?.naval_origin();
-                let district=self.administrative_opening.station_district(self.transport.network(),origin)?;
-                let enemy=self.jurisdiction_controller(district)?;
-                self.naval_war(owner,enemy).then_some(l.id)
+                (self.transport.coastal_contact_at(l.id,&edge,&node,self.transport.migration_clock())
+                    && self.hostile_sailing(owner,l.id)).then_some(l.id)
             })
         }else{None};
-        let search=target.map(|ticket|(ticket,owner.to_owned(),p.zone.clone()));
+        let search=target.and_then(|ticket|Some((ticket,owner.to_owned(),self.coastal_zone(port,&edge)?)));
         let b=self.navy.submarines.get_mut(key).unwrap();
         b.fuel-=BURN;
         b.readiness=b.readiness.saturating_sub(1000);
         b.patrol.as_mut().unwrap().returning=true;
         if let Some((ticket,attacker,zone))=search {
-            if self.screen_submarine(&attacker,ticket,&edge,&zone,day) {return Ok(());}
+            if self.screen_submarine(&attacker,ticket,&edge,zone,day) {return Ok(());}
             if self.transport.intercept_coastal_merchant(ticket,&edge,&node) {
                 self.navy.submarines.get_mut(key).unwrap().last_interception=Some((day,ticket));
                 self.retire_convoys();
@@ -352,7 +373,7 @@ impl InitialWorld {
                 || b.patrol.as_ref().is_some_and(|p|p.departed<o.completes_day || p.departed>day
                     || p.returning && (p.departed>=day || b.fuel<BURN || b.readiness<4000)
                     || !p.returning && (p.departed!=day || b.fuel<3*BURN || b.readiness<5000)
-                    || self.coastal_zone(&o.port_id,&p.edge)!=Some(p.zone.as_str()))
+                    || !self.recorded_zone(&o.port_id,p))
             {return Err(invalid("潜艇订单、补油凭证、战备或巡逻记录无效"));}
         }
         Ok(())
