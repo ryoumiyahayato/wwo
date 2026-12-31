@@ -9,7 +9,7 @@ impl InitialWorld {
         let ordinary = row.charter().power;
         let basis = match measure {
             Measure::Allocate(change) if change.item()=="research_dues" => Power::Members,
-            Measure::Secrecy(_) | Measure::StrikeAid{..} | Measure::Bargain(_) | Measure::Conference(_) | Measure::Recall{..} | Measure::Mandate{..} | Measure::PeacePetition{..} | Measure::Programme(_) | Measure::Position(..) | Measure::OpenFund | Measure::Subscriptions(_) => Power::Members,
+            Measure::HomeAct{..} | Measure::LocalWorks{..} | Measure::Secrecy(_) | Measure::StrikeAid{..} | Measure::Bargain(_) | Measure::Conference(_) | Measure::Recall{..} | Measure::Mandate{..} | Measure::PeacePetition{..} | Measure::Programme(_) | Measure::Position(..) | Measure::OpenFund | Measure::Subscriptions(_) => Power::Members,
             Measure::Invest { .. } => Power::Members,
             Measure::Issue { .. } => Power::Capital,
             Measure::Levy { .. } => if self.elected_revenue(id) == Some(true) { Power::Members } else { Power::Command },
@@ -91,6 +91,7 @@ impl InitialWorld {
             Measure::StrikeAid{agent,limit} => self.check_aid(id,agent,*limit),
             Measure::Bargain(b) => self.check_wage_offer(id,b),
             Measure::Conference(c) => self.check_conference(id,c),
+            Measure::HomeAct{..} | Measure::LocalWorks{..} => self.check_home_decision(id,measure),
             Measure::Secrecy(_) => self.secret_rule_change(id).filter(|m|m==measure)
                 .map(|_|()).ok_or_else(||invalid("须有会员选举权、在任代表、可提名人选及可变更的投票规则")),
             Measure::Recall{..} => self.check_recall(id,measure),
@@ -162,7 +163,7 @@ impl InitialWorld {
             Measure::Invest { .. } | Measure::Issue { .. } => return Err(invalid("须核对认购与增发两项决定")),
             Measure::Subscriptions(bp) => self.adopt_subscription_rule(id, *bp),
             Measure::Levy { axis, before, after } => self.enact_rate(raw, *axis, *before, *after)?,
-            Measure::Secrecy(_) => (), // The completed resolution is the rule.
+            Measure::HomeAct{..} | Measure::Secrecy(_) => (), // The completed resolution is the rule.
             Measure::Recall{..} => self.recall_delegate(id,measure)?,
             Measure::PeacePetition{government,opponent,..} =>
                 self.report_peace_petition(raw,government,opponent),
@@ -217,7 +218,7 @@ impl InitialWorld {
         match measure {
             // A superior's power over statutes cannot pledge the savings
             // of the affiliate's resident membership.
-            Measure::Subscriptions(_) | Measure::Secrecy(_) => false,
+            Measure::Subscriptions(_) | Measure::HomeAct{..} | Measure::Secrecy(_) => false,
             Measure::Levy { .. } => direct && self.elected_revenue(id) == Some(false)
                 && self.government_signatory(id.as_str(), &self.player) && self.check_business(id, measure).is_ok(),
             article if article.protected() => parent && row.can_direct(SuperiorRight::Charter)
@@ -272,6 +273,7 @@ impl InitialWorld {
         choices.extend(self.mandate_agenda(id));
         choices.extend(self.recall_agenda(id));
         choices.extend(self.secret_rule_change(id));
+        choices.extend(self.home_agenda(row));
         choices.extend(self.relief_agenda(id));
         choices.extend(self.works_agenda(id));
         choices.extend(self.arbitration_agenda(id));

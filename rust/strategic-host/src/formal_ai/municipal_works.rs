@@ -115,6 +115,44 @@ impl InitialWorld {
 }
 
 impl InitialWorld {
+    // One block is the minimum indivisible first stage. The meeting cannot reserve
+    // the quotation, labour or budget share. All three are checked again on site.
+    pub(in crate::formal_bootstrap) fn municipal_options(&self,owner:&str,only:Option<AdminId>)->Vec<(AdminId,u8)>{
+        if self.org_registry.allocation.stopped(owner,"services") || self.allocation_room(owner)==0
+            || self.ledger.default_account(owner).is_none_or(|a|a.account_id!=format!("account:treasury:{owner}") || a.available<=0){
+            return vec![];
+        }
+        let Some(book)=self.administrative_market_book() else{return vec![]};
+        let cap=self.public_works_limits(owner)[1];
+        if cap<=0{return vec![];}
+        let mut choices=Vec::new();
+        for area in self.ai_calendar.jurisdictions.values(){
+            for &d in &area.districts {
+                if only.is_some_and(|one|one!=d) || self.fiscal_district_owner(d)!=Some(owner){continue;}
+                let Some((center,_))=book.districts.get(&d) else{continue};
+                let Some(node)=self.macro_economy.local.get(center) else{continue};
+                let Some(&urban)=book.nodes.get(center).filter(|n|n.unit==node.unit)
+                    .and_then(|n|n.population.district_urban_residents.get(&d)).filter(|&&u|u>=500) else{continue};
+                let Some(rate)=node.paid_sector_work(self.clock.snapshot().total_minutes).into_iter()
+                    .filter_map(|(r,_)|r).max().filter(|&v|v>0) else{continue};
+                let w=node.town_works.get(&d);
+                if w.is_some_and(|t|t.stage.iter().enumerate().any(|(i,&s)|s>0 && s<TownWorks::STAGES[i])){continue;}
+                for i in 0..4 {
+                    if w.is_some_and(|t|t.stage[i]>0) || i==0 && usable_rain(d)==0.{continue;}
+                    let bill=if i==3 && node.goods.get("electricity_service").is_some_and(|g|g.produced>0.){
+                        [1400,400,320,500,420]
+                    }else{BUILD[i]};
+                    let Some(pay)=rate.checked_mul(i64::from(BUILD_HOURS[i])) else{continue};
+                    if MATERIAL.into_iter().zip(bill).try_fold(pay,|sum,(good,q)|sum.checked_add(
+                        self.macro_economy.construction_input_quote(&node.unit,center,good,q).ok().filter(|&v|v>0)?))
+                        .is_some_and(|total|total<=cap){choices.push((std::cmp::Reverse(urban),d,i as u8));}
+                }
+            }
+        }
+        choices.sort_unstable();
+        choices.into_iter().take(12).map(|(_,d,i)|(d,i)).collect()
+    }
+
     /// Supply, not a claim of individual water consumption or passenger ticket sales.
     pub fn district_municipal_services(&self, district: AdminId) -> Option<[u64; 4]> {
         let (center, _) = self.administrative_market_book()?.districts.get(&district)?;
@@ -206,6 +244,9 @@ impl InitialWorld {
         // starving the last utility when a place can afford only one tranche at a time.
         let phase = (d.index() + (day / REVIEW_DAYS) as usize) % 4;
         let before = works.stage;
+        let local_order=self.local_construction_order(owner,d,day).filter(|&(_,i)|
+            before[i]==0 && before.iter().enumerate().all(|(k,&s)|s==0 || s==TownWorks::STAGES[k])
+            && !(crowded && before.iter().all(|&s|s==0) && i!=1));
         let local_grid = node.goods.get("electricity_service").is_some_and(|g| g.produced > 0.);
         let rain=usable_rain(d);
         let quotas=if before.iter().enumerate().filter(|&(i,&s)|s==TownWorks::STAGES[i]).count()>=2
@@ -217,6 +258,7 @@ impl InitialWorld {
             // An unfunded tram bid falls through to the other works.
             let start=if operating {phase}
                 else if crowded && before.iter().all(|&s|s==0) {1}
+                else if let Some((_,i))=local_order {i}
                 else if commute && works.deliveries(day).iter().zip(before.iter())
                     .all(|(&n,&stage)|stage==0 || n>0) {2}
                 else {phase};
@@ -290,7 +332,9 @@ impl InitialWorld {
             works.last_review=Some(day);
             let market = self.macro_economy.local.get_mut(center).unwrap();
             market.register_town_service(day,works.deliveries(day));
+            let started=local_order.filter(|&(_,i)|works.stage[i]>0);
             market.town_works.insert(d,works);
+            if let Some((n,_))=started {self.record_local_start(owner,n)?;}
         }
         Ok(budget-remaining)
     }

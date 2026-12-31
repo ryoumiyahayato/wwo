@@ -76,6 +76,7 @@ impl InitialWorld {
     pub(in crate::formal_bootstrap) fn delegation_adoption(&self,owner:&str,out:&mut crate::formal_bootstrap::tech::Adoption<'_>) {
 
         let Ok(id)=OrgId::new(owner) else {return};
+        self.home_adoption(&id,out);
         self.secret_adoption(&id,out);
         self.relief_adoption(&id,out);
         self.wage_adoption(&id,out);

@@ -24,6 +24,7 @@ mod conference;
 pub use conference::Conference;
 mod recall;
 mod secrecy;
+mod home_rule;
 mod mandates;
 pub use mandates::Brief;
 mod negotiation;
@@ -132,6 +133,8 @@ pub enum Measure {
     PeacePetition { government:String, opponent:String, declaration:String, declared:i64 },
     Position(PolicyAxis, u16),
     Levy { axis: Levy, before: u16, after: u16 },
+    HomeAct{child:String,link:u64},
+    LocalWorks{district:crate::administrative::AdminId,service:u8,act:u64},
     Secrecy(bool),
     Disclosure(u8),
     Franchise(Power),
@@ -148,7 +151,7 @@ pub enum Measure {
 enum Subject<'a> {
     Fund, Subscriptions, StrikeAid, Bargain, Conference, Recall(usize), Mandate(usize), PeacePetition, Programme, Position(PolicyAxis), Levy(Levy),
     Investment(&'a str), NewCapital,
-    Secrecy, Disclosure, Franchise, Succession, Distribution, Office, Affiliation(&'a str),
+    HomeAct(&'a str), LocalWorks, Secrecy, Disclosure, Franchise, Succession, Distribution, Office, Affiliation(&'a str),
     Priority(&'a str), Share(&'a str), Target(&'a str), Project(&'a str), Revocation(u64),
 }
 
@@ -177,6 +180,8 @@ impl Measure {
             Self::PeacePetition{..} => Subject::PeacePetition,
             Self::Position(axis, _) => Subject::Position(*axis),
             Self::Levy { axis, .. } => Subject::Levy(*axis),
+            Self::HomeAct{child,..}=>Subject::HomeAct(child),
+            Self::LocalWorks{..}=>Subject::LocalWorks,
             Self::Secrecy(_) => Subject::Secrecy,
             Self::Disclosure(_) => Subject::Disclosure,
             Self::Franchise(_) => Subject::Franchise,
@@ -197,7 +202,7 @@ impl Measure {
     }
 
     fn protected(&self) -> bool {
-        matches!(self, Self::Secrecy(_) | Self::Disclosure(_) | Self::Franchise(_) | Self::Succession(_)
+        matches!(self, Self::HomeAct{..} | Self::Secrecy(_) | Self::Disclosure(_) | Self::Franchise(_) | Self::Succession(_)
             | Self::Distribution(_) | Self::Subscriptions(_) | Self::Allocate(AllocationChange::Share(..)))
     }
 

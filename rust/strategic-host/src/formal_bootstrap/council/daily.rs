@@ -147,6 +147,7 @@ impl InitialWorld {
         if !self.same_mandate(id, m) {
             return self.close_motion(id, n, Stage::Failed, "原隶属关系已变更，决定不得用于后续关系");
         }
+        if matches!(m.measure,Measure::LocalWorks{..}) {return self.await_local_works(id,n,day);}
         if matches!(m.measure,Measure::StrikeAid{..}) {return self.follow_aid(id,n,day);}
         if matches!(m.measure,Measure::Bargain(_)) {return self.follow_bargain(id,n,day);}
         if matches!(m.measure,Measure::Conference(_)) {return self.follow_conference(id,n,day);}
@@ -243,7 +244,7 @@ impl InitialWorld {
             if let Some(m)=secrecy::rule(motions,day){rules.insert(m.number);}
             motions.retain(|m| {
                 let authority = m.stage == Stage::Completed &&
-                    (m.seal.is_some_and(|s|live.contains(&s.target))
+                    (matches!(m.measure,Measure::HomeAct{..}) || m.seal.is_some_and(|s|live.contains(&s.target))
                     || matches!(m.measure, Measure::Subscriptions(_)) && m.closed == receipt
                     || matches!(m.measure, Measure::Allocate(AllocationChange::KitExecution { .. })));
                 if remove > 0 && m.stage.finished() && !rules.contains(&m.number) && !authority && !referenced.contains(&m.number) {
@@ -318,6 +319,11 @@ impl InitialWorld {
                 .is_some_and(|c| c.initial_members_estimate > 0 && c.legality ==
                     super::super::organization_registration::CivicLegality::Legal)) {
             if let Some(draft) = schedule(lead, Measure::OpenFund) { return Some(draft); }
+        }
+        if !self.player_directs(raw) && (row.kind()==Kind::Department || row.kind().is_government()) {
+            for m in self.home_agenda(row){
+                if let Some(draft)=schedule(lead,m){return Some(draft);}
+            }
         }
         if self.needs_subscription_rule(row) {
             if let Some(draft) = schedule(lead, Measure::Subscriptions(50)) { return Some(draft); }
@@ -484,7 +490,7 @@ impl InitialWorld {
                     || m.stage.open() && (m.decide <= today || m.tally != Tally::default())
                     || m.tally.checked_total().is_none()
                     || !self.valid_mandate_record(id,m,seats)
-                    || !self.valid_recall(id,m,seats) || !self.valid_secrecy(id,chamber,m)
+                    || !self.valid_home_record(id,m) || !self.valid_recall(id,m,seats) || !self.valid_secrecy(id,chamber,m)
                     || !self.valid_aid(id,m)
                     || !self.valid_wage_terms(id,m)
                     || !self.valid_conference(id,m,today)
