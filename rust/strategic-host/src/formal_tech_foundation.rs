@@ -148,7 +148,8 @@ impl Foundation {
                 return Err(invalid("unpriced or unreachable social trial"));
             }
             rows.insert(id.into(), Technology {
-                name: candidate.name.clone(), category: super::Category::AgriculturePopulation,
+                name: candidate.name.clone(), category: if id=="trade_protection" {super::Category::Industry}
+                    else {super::Category::AgriculturePopulation},
                 available_from: candidate.available_from, research_days: trial.days,
                 prerequisites: candidate.prerequisites.clone(), modifiers: BTreeMap::new(),
                 history: format!("{}{}", candidate.effect_note, candidate.adoption_note),

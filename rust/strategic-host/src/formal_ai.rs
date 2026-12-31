@@ -52,6 +52,8 @@ mod civic_upkeep;
 mod agriculture;
 #[path = "formal_ai/government.rs"]
 mod government;
+#[path = "formal_ai/trade_protection.rs"]
+mod trade_protection;
 pub(super) use government::RationSources;
 #[path = "formal_ai/enterprise_lifecycle.rs"]
 pub(crate) mod enterprise_lifecycle;
@@ -243,6 +245,7 @@ impl InitialWorld {
         if batch.taxes.iter().any(|unit| !calendar.jurisdictions[unit].districts.is_empty()) {
             self.refresh_administrative_markets();
         }
+        let petitions=self.tariff_requests(&batch.taxes);
         let mut reviewed = BTreeSet::new();
         for unit in &batch.taxes {
             let area = &calendar.jurisdictions[unit];
@@ -265,7 +268,7 @@ impl InitialWorld {
                         self.directed_store_budget(owner)
                     } else {
                         policy_reviews.push((owner,districts));
-                        self.review_government_budget(owner,area,districts)?
+                        self.review_government_budget(owner,area,districts,petitions.get(owner).copied().unwrap_or(0))?
                     };
                     stores.insert(owner.clone(),(districts,authorized));
                 }

@@ -183,11 +183,11 @@ impl InitialWorld {
 
     #[cfg(test)]
     pub(super) fn review_government(&mut self, owner: &str, area: &Assessment, districts: &[AdminId]) -> io::Result<()> {
-        let budget=self.review_government_budget(owner,area,districts)?;
+        let budget=self.review_government_budget(owner,area,districts,0)?;
         self.procure_government_stores_with_shifts(owner,&area.unit,districts,budget,vec![])
     }
 
-    pub(super) fn review_government_budget(&mut self, owner: &str, area: &Assessment, districts: &[AdminId]) -> io::Result<i64> {
+    pub(super) fn review_government_budget(&mut self, owner: &str, area: &Assessment, districts: &[AdminId], petition:i8) -> io::Result<i64> {
         let day = self.clock.current_day();
         let now = self.clock.snapshot().total_minutes;
         let market = &self.macro_economy.markets()[&area.unit];
@@ -277,6 +277,15 @@ impl InitialWorld {
         } else {
             500
         };
+        // Move only the proposed import target, by one existing review step.
+        // Direct orders, emergency exemptions and senior needs prevail.
+        let import=if war || strain || consumer_stress || strategic>=0.25 || cash<=0
+            || self.crisis_import_holiday(owner) || self.player_directs(owner) {import}
+            else {match petition {
+                1=>import.saturating_add(100).min(10_000),
+                -1=>import.saturating_sub(100).max(100),
+                _=>import,
+            }};
         fn step(rate: u16, target: u16, limit: u16) -> u16 {
             if rate < target {
                 rate.saturating_add(limit).min(target)

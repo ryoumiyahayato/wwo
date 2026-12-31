@@ -240,6 +240,8 @@ pub struct MacroEconomy {
     trade_positions: BTreeMap<u64, u64>,
     shipment_view: std::sync::OnceLock<Vec<Shipment>>,
     last_arrivals: Vec<Shipment>,
+    // Derived positions only. Each review rechecks payment, time and control.
+    customs_index: std::sync::OnceLock<BTreeMap<String,Vec<usize>>>,
     // Already delivered. Kept for recourse only, never included in imports.
     settled_cargo: Vec<Shipment>,
     last_settlement_hour: i64,
@@ -500,7 +502,7 @@ impl MacroEconomy {
             });
         }
         Self { minerals: crate::mineral_lifecycle::opening().clone(),
-            trade_sequence: 0, inputs, markets, shipments: BTreeMap::new(), trade_positions: BTreeMap::new(), shipment_view: Default::default(), last_arrivals: Vec::new(), settled_cargo: Vec::new(), last_settlement_hour: 0, next_shipment: 1, stock_revision: 0, local: BTreeMap::new(), producer_receipts: BTreeMap::new(), industrial_orders:BTreeMap::new(),industrial_bids:BTreeMap::new(), reorders:BTreeMap::new(), service_requests:BTreeMap::new(), industrial_payroll:BTreeMap::new(), industrial_hours: BTreeMap::new(), industrial_output_milli: BTreeMap::new() }
+            trade_sequence: 0, inputs, markets, shipments: BTreeMap::new(), trade_positions: BTreeMap::new(), shipment_view: Default::default(), customs_index: Default::default(), last_arrivals: Vec::new(), settled_cargo: Vec::new(), last_settlement_hour: 0, next_shipment: 1, stock_revision: 0, local: BTreeMap::new(), producer_receipts: BTreeMap::new(), industrial_orders:BTreeMap::new(),industrial_bids:BTreeMap::new(), reorders:BTreeMap::new(), service_requests:BTreeMap::new(), industrial_payroll:BTreeMap::new(), industrial_hours: BTreeMap::new(), industrial_output_milli: BTreeMap::new() }
     }
 
     // Only existing domestic specie can fund the currency counter.
@@ -879,6 +881,25 @@ impl MacroEconomy {
         })
     }
 
+    pub(crate) fn local_customs_arrivals(&self,center:&str)->impl Iterator<Item=&Shipment> {
+        let index=self.customs_index.get_or_init(||{
+            let mut m=BTreeMap::<String,Vec<usize>>::new();
+            for (i,r) in self.last_arrivals.iter().chain(&self.settled_cargo).enumerate() {
+                let Some(c)=&r.carriage else {continue};
+                if r.origin==r.destination || c.held || c.returning || c.import_duties.as_ref().is_none_or(Vec::is_empty)
+                    || !matches!(c.settlement,SettlementMode::OpenMarket|SettlementMode::InternalReference(_))
+                    || r.value_centimes<=0 || r.received_units()<=0. {continue;}
+                let Some(to)=c.stock_markets.as_ref().map(|pair|pair[1].clone())
+                    .or_else(||c.centers.as_ref().map(|pair|format!("market:center:{}",pair[1]))) else {continue};
+                if to==self.receiving_market(r) {m.entry(to).or_default().push(i);}
+            }
+            m
+        });
+        index.get(center).into_iter().flatten().map(|&i|{
+            if i<self.last_arrivals.len() {&self.last_arrivals[i]} else {&self.settled_cargo[i-self.last_arrivals.len()]}
+        })
+    }
+
     pub fn last_arrivals(&self) -> &[Shipment] {
         &self.last_arrivals
     }
@@ -904,6 +925,7 @@ impl MacroEconomy {
                 return Err(invalid("invalid completed macro shipment"));
             }
         }
+        self.customs_index.take();
         self.last_arrivals = arrivals;
         self.settled_cargo = settled;
         Ok(())
@@ -1235,6 +1257,7 @@ impl MacroEconomy {
             for row in node.goods.values_mut() { row.imports = 0.; }
         }
         let minute = clock.snapshot().total_minutes;
+        self.customs_index.take();
         self.last_arrivals.retain(|row| {
             if row.arrival_hour > hour - HOURS_PER_DAY { return true; }
             self.settled_cargo.push(row.clone());
@@ -1520,6 +1543,7 @@ impl MacroEconomy {
         } else {
             self.receive_stock(&key, &shipment.commodity, &shipment.destination, net);
         }
+        self.customs_index.take();
         self.last_arrivals.push(shipment);
         self.stock_revision += 1;
     }

@@ -867,6 +867,9 @@ impl InitialWorld {
                                 .is_none_or(|fund| fund.account_id != r.payer))
                     } else if foundation::CARRIAGE_TRIALS.iter().any(|&(k,_)|k==id.as_str()) {
                         self.organization(owner).is_none_or(|o|!o.is_merchant())
+                    } else if id=="trade_protection" {
+                        self.organization(owner).and_then(|o|o.firm.as_deref())
+                            .and_then(|firm|self.funded_site_base(firm)).is_none_or(|p|p.organization()!=*owner)
                     } else if social::trial(id) {
                         self.political_organization(owner).is_none() &&
                             self.organization(owner).is_none_or(|o| o.firm.is_none() || o.account.is_none())

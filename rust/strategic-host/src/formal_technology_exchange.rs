@@ -175,6 +175,21 @@ impl InitialWorld {
                 && u32::try_from(d).is_ok_and(|n|shift_present(&self.ledger,p,n,&key))
         })
     }
+    // Budget review runs after production but before the technology close.
+    // Use the current shift and payroll directly; no player visibility filter.
+    pub(in crate::formal_bootstrap) fn paid_commercial_shift(&self,p:&IndustrialPlant)->bool {
+        let day=self.clock.current_day();
+        let firm=p.firm();
+        let Some(line)=self.enterprises.lines.get(&firm) else {return false};
+        let Some(m)=line.plant.method.as_deref() else {return false};
+        let Some(&batches)=self.enterprises.industry_daily_batches.get(&firm) else {return false};
+        let wage=format!("private-wage:{}:{}",p.site(),day*MINUTES_PER_DAY);
+        day>0 && batches>0 && line.state.operating_id()==Some(m.id.as_str())
+            && m.crew().checked_mul(batches).is_some_and(|n|n>0 && self.enterprises.industry_staffed_positions.get(&firm)==Some(&n))
+            && self.industrial_shift_principal(p).is_some_and(|(owner,payer)|owner==p.organization() && payer==firm)
+            && !self.ledger.disputed(&wage) && u32::try_from(day).is_ok_and(|d|shift_present(&self.ledger,p,d,&wage))
+    }
+
     pub(in crate::formal_bootstrap) fn last_production_close(&self, owner: &str)
         -> Option<(u32, i64)> {
         let day = self.technology_v2.last_closed_day?;
