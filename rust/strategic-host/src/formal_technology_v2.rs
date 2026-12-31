@@ -483,9 +483,10 @@ impl InitialWorld {
         let day = u32::try_from(boundary.current_day()).map_err(core_error)?;
         let minute = boundary.snapshot().total_minutes;
         let catalog = catalogs()?;
-        self.verify_exchange_shifts(day);
-        self.review_delivered_licenses(minute)?;
-        contacts.employees(self, minute);
+        let introductions=contacts.employees(self,minute);
+        self.verify_exchange_shifts(day,&introductions);
+        self.review_delivered_licenses(minute,introductions)?;
+
         contacts.named_materials(self,minute);
         contacts.close_spot(self,minute);
         contacts.commissioning(self,minute);

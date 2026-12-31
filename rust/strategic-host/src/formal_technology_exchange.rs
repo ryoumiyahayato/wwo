@@ -420,17 +420,23 @@ impl InitialWorld {
 
     // A grant signed at the close can only shorten the next three shifts.
     // Process today's acceptance first, even if delivery preceded payroll.
-    pub(super) fn review_delivered_licenses(&mut self,minute:i64)->io::Result<()> {
+    pub(super) fn review_delivered_licenses(&mut self,minute:i64,
+        mut introductions:std::collections::BTreeSet<(String,String)>)->io::Result<()> {
         if self.technology_v2.license_offers.is_empty() {return Ok(());}
-        let rows=self.technology_v2.workshops.iter().filter_map(|(org,w)| {
+        introductions.extend(self.technology_v2.workshops.iter().filter_map(|(org,w)| {
             let seal=w.delivered.as_ref()?;
             (seal.arrived==minute && w.license.is_none() && w.shift_seals.is_empty()
                 && self.technology_v2.license_offers.contains(&seal.seller)
                 && self.research_progress(org).is_some_and(|p|p.technology==w.trade.tech())
                 && self.valid_delivered_sample(seal,w.trade))
-                .then(||(org.clone(),seal.seller.clone(),w.trade))
-        }).collect::<Vec<_>>();
-        for (org,seller,t) in rows {
+                .then(||(org.clone(),seal.seller.clone()))
+        }));
+        for (org,seller) in introductions {
+            let Some(t)=self.operating_workshop(&org).and_then(Trade::line) else {continue};
+            // A worker introduces the firms; only the existing signed
+            // research reservation authorizes an autonomous purchase.
+            if !self.technology_v2.license_offers.contains(&seller)
+                || self.paid_workshop_priority(&org,t.tech(),None).is_none() {continue;}
             let fee=i64::from(self.technologies()[t.tech()].research_days);
             if self.patent_request(&org).is_some() {continue;}
             self.settle_workshop_license(&seller,&org,t,fee,minute)?;
@@ -519,7 +525,7 @@ impl InitialWorld {
         let firm=p.firm();
         ahead<cap && queue.iter().position(|r|r.1==firm).is_some_and(|index|index as u64>=cap)
     }
-    pub(super) fn verify_exchange_shifts(&mut self,day:u32){
+    pub(super) fn verify_exchange_shifts(&mut self,day:u32,introductions:&std::collections::BTreeSet<(String,String)>){
         // A world-close retry must not allocate a used mentor to a different
         // firm. Old saves have only the parent close watermark.
         if self.technology_v2.last_closed_day.is_some_and(|d| d >= day)
@@ -528,7 +534,16 @@ impl InitialWorld {
         // disjoint cohorts. Keep one shared usage count for each labor pool.
         let mut mentors=BTreeMap::<String,(u64,u64)>::new();
         let ids=countries(&self.sources).map(|(i,s)|(s.to_owned(),i)).collect::<BTreeMap<_,_>>();
-        for (_,firm,t,receipt) in self.workshop_queue(day,None) {
+        let mut queue=self.workshop_queue(day,None);
+        if !introductions.is_empty() {
+            let receiving=introductions.iter().filter_map(|(org,_)|
+                self.organization(org)?.firm.as_deref()).collect::<std::collections::BTreeSet<_>>();
+            // Only spontaneous shifts compete for a comparison slot.
+            // Signed reservations keep the whole head of the queue in order.
+            let unpaid=queue.partition_point(|r|r.0!=i64::MAX);
+            queue[unpaid..].sort_by_key(|r|!receiving.contains(r.1.as_str()));
+        }
+        for (_,firm,t,receipt) in queue {
             let p=&self.enterprises.lines[&firm].plant;
             let org=p.organization();
             let (school,used)=mentors.entry(p.labor_pool.clone())

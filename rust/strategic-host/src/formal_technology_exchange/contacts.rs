@@ -26,6 +26,19 @@ fn paid_method(w: &InitialWorld, who: &str, b: &FactoryBooking, cutoff: i64) -> 
     line.method_on(b.end / MINUTES_PER_DAY)
 }
 
+// A workshop comparison needs a fully paid, identified worker at
+// both ends. No inferences from a public market or a job application.
+fn settled_introduction(w:&InitialWorld,who:&str,b:&FactoryBooking,cutoff:i64)->bool {
+    let Some(pay)=b.center.as_ref().and_then(|c|w.macro_economy.local.get(c))
+        .and_then(|m|m.factory_worker_pay(who,&b.site,b.end)) else {return false};
+    let Some(line)=w.organization(&b.operator).and_then(|o|o.firm.as_deref())
+        .and_then(|firm|w.enterprises.lines.get(firm)) else {return false};
+    let wage=format!("private-wage:{}:{}",b.site,b.end);
+    !pay.fractional && pay.ordinary_paid==pay.ordinary_due && pay.private_paid>0
+        && pay.last_paid_minute.is_some_and(|m|m>=b.end && m<=cutoff)
+        && !w.ledger.disputed(&wage) && u32::try_from(b.end/MINUTES_PER_DAY)
+            .is_ok_and(|d|super::exchange::shift_present(&w.ledger,&line.plant,d,&wage))
+}
 fn operating_shift<'a>(w:&'a InitialWorld,party:&crate::formal_bootstrap::market_party::MarketFirm,
                        unit:&str,center:&str,minute:i64)->Option<&'a ProductionMethod> {
     let line=w.enterprises.lines.get(&party.firm)?;
@@ -162,13 +175,21 @@ impl Contacts {
         }
     }
 
-    pub(super) fn employees(&mut self, w: &InitialWorld, minute: i64) {
+    pub(super) fn employees(&mut self, w: &InitialWorld, minute: i64)->BTreeSet<(String,String)> {
+        let mut introductions=BTreeSet::new();
         for (who, current) in &w.work.factory_staff {
             if current.end != minute || w.population.unit_for_person(who).is_none() { continue; }
             let Some(history) = w.work.factory_history.get(who) else { continue };
             for old in history.iter().rev().filter(|b| transfer(b, current)) {
                 let Some(source) = paid_method(w, who, old, current.start) else { continue };
                 let Some(local) = paid_method(w, who, current, minute) else { break };
+                if source.recipe==local.recipe && matches!(source.recipe.as_str(),"machine_works"|"railway_works")
+                    // A paid local comparison needs no public patent offer.
+                    && w.technology_known_by(&old.operator,if source.recipe=="machine_works" {"machine_tools"}
+                        else {"steam_railway"},old.end/MINUTES_PER_DAY-1)
+                    && settled_introduction(w,who,old,current.start) && settled_introduction(w,who,current,minute) {
+                    introductions.insert((current.operator.clone(),old.operator.clone()));
+                }
                 if source.recipe!=local.recipe {
                     for good in source.outputs_milli.keys() {
                         self.compare_operation(&current.operator,source,local,good,
@@ -179,6 +200,7 @@ impl Contacts {
                     w.technology_known_by(&old.operator, id, old.end / MINUTES_PER_DAY - 1));
             }
         }
+        introductions
     }
 }
 
