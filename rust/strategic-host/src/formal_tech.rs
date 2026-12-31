@@ -379,6 +379,7 @@ impl InitialWorld {
         if self.rail_muster_site(owner) {offer("railway_mobilization",Some(Category::Military),true);}
         if self.motor_study_site(owner) {offer("motor_supply",Some(Category::Military),true);}
         if self.tow_study_site(owner) {offer("motorized_artillery",Some(Category::Military),true);}
+        if self.engineer_study_site(owner) {offer("mechanized_engineers",Some(Category::Military),true);}
         for root in self.field_research_subjects(owner) {offer(root,Some(Category::AgriculturePopulation),true);}
         for root in self.social_research_subjects(owner) {offer(root,None,true);}
         routes
@@ -502,6 +503,7 @@ impl InitialWorld {
             && !self.motor_study_site(owner) {return false;}
         if id=="motor_supply" && !self.motor_study_site(owner) {return false;}
         if id=="motorized_artillery" && !self.tow_study_site(owner) {return false;}
+        if id=="mechanized_engineers" && !self.engineer_study_site(owner) {return false;}
         if id=="regional_variety_trials" && !self.received_seed_pair(owner,day) {return false;}
         self.technologies().get(id).is_some_and(|row|i64::from(row.available_from)<=year
             && self.technology.catalog.unlocked_on(owner,state,id).is_none()

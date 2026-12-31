@@ -25,6 +25,7 @@ impl Towing {
     pub(super) fn empty(&self)->bool {self.signed.is_empty() && self.trips.is_empty() && self.closed.is_empty()}
     pub(super) fn ordered(&self,slot:&str)->bool {self.signed.contains_key(slot)}
     pub(super) fn busy(&self,slot:&str)->bool {self.drivers.contains_key(slot)}
+    pub(super) fn ran(&self,slot:&str,day:i64)->bool {self.trips.contains_key(&format!("tow:{slot}:{day}"))}
     pub(super) fn clear(&mut self) {self.drivers.clear();}
     pub(super) fn receipts(&self)->impl Iterator<Item=String>+'_ {self.trips.keys().cloned()}
 }
@@ -50,7 +51,7 @@ impl InitialWorld {
         Some(&self.armies.motors.fleet.get(&t.slot)?.purchase.load)
     }
 
-    fn tow_path(&self,owner:&str,mut from:[f64;2],to:[f64;2])->Option<i64> {
+    pub(super) fn tow_path(&self,owner:&str,mut from:[f64;2],to:[f64;2])->Option<i64> {
         let distance=ground_distance_metres(from,to).ceil() as i64;
         if distance>56_250 {return None;}
         for _ in 0..12 {
@@ -122,20 +123,22 @@ impl InitialWorld {
     }
 
     fn tow_gain(a:&StrategicArmy,base:u64,sets:u64)->u64 {
-        let mut formation=a.formation_modifiers();
-        let terrain=crate::land_battle::FormationTerrain::Open;
-        let old=formation.mobility_bp(terrain);
-        let share=(u128::from(sets)*10_000/u128::from(a.strength.max(1))) as u64;
-        formation.artillery=formation.artillery.saturating_sub(share);
-        let delta=formation.mobility_bp(terrain).saturating_sub(old);
-        (base*delta/10_000).min(MARCH_LEG_METRES)
+        let formation=a.formation_modifiers();
+        if formation.rail || a.strength==0 {return 0;}
+        // Keep fractions through the 30% artillery drag and readiness
+        // calculation. Only the final metre count is rounded down.
+        let gain=u128::from(base)*3*u128::from(sets)*u128::from(formation.mobility_readiness)
+            /(10*10_000*u128::from(a.strength));
+        let drag=base*(formation.artillery*3/10)/10_000;
+        (gain as u64).min(drag).min(MARCH_LEG_METRES)
     }
 
     fn tow_quote(&self,slot:&str,id:&str,day:i64)->Option<Ticket> {
         let book=&self.armies.motors;
         let v=book.fleet.get(slot)?;
         let l=&v.purchase.load;
-        if book.held.contains_key(slot) || book.duty.contains_key(slot)
+        if book.held.contains_key(slot) || book.duty.contains_key(slot) || book.engineers.busy(slot,day)
+            || book.engineers.ordered(slot)
             || v.latest.as_ref().unwrap_or(&v.purchase).day>=u32::try_from(day).ok()?
             || !self.tow_eligible(l,id,day) {return None;}
         let a=&self.armies.units[id];

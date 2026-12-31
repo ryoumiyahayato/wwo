@@ -14,12 +14,16 @@ const SUPPLY:&str="motor_supply";
 const TRUCK:&str="motor_trucks";
 #[path="motor/tow.rs"]
 mod tow;
+#[path="motor/engineers.rs"]
+mod engineers;
 
 #[derive(Default,Serialize,Deserialize)]
 #[serde(default,deny_unknown_fields)]
 pub(super) struct Book {
     #[serde(default,skip_serializing_if="tow::Towing::empty")]
     towing:tow::Towing,
+    #[serde(default,skip_serializing_if="engineers::Corps::empty")]
+    engineers:engineers::Corps,
     offers:BTreeMap<String,Run>,
     signed:BTreeMap<String,Permit>,
     held:BTreeMap<String,Run>,
@@ -31,7 +35,8 @@ pub(super) struct Book {
 
 impl Book {
     pub(super) fn empty(&self)->bool {
-        self.offers.is_empty() && self.signed.is_empty() && self.held.is_empty() && self.fleet.is_empty() && self.towing.empty()
+        self.offers.is_empty() && self.signed.is_empty() && self.held.is_empty() && self.fleet.is_empty()
+            && self.towing.empty() && self.engineers.empty()
     }
 }
 
@@ -225,7 +230,8 @@ impl InitialWorld {
         let book=&self.armies.motors;
         let key=book.slot(owner,station);
         if book.duty.values().any(|r|r.load.owner==*owner && r.load.station==station)
-            || book.held.contains_key(&key) || book.towing.busy(&key) {return None;}
+            || book.held.contains_key(&key) || book.towing.busy(&key)
+            || book.engineers.busy(&key,i64::from(day)) {return None;}
         let fleet=book.fleet.get(&key);
         if fleet.is_some_and(|v|v.purchase.load.center!=center || v.purchase.load.station!=station)
             || fleet.is_none() && !makers.contains_key(center) {return None;}
@@ -472,6 +478,7 @@ impl InitialWorld {
             .chain(b.fleet.values().flat_map(Vehicle::trips))
             .flat_map(|r|std::iter::once(r.batch()).chain(r.build.as_ref().map(|b|b.receipt.clone())))
             .chain(b.towing.receipts())
+            .chain(b.engineers.receipts())
     }
 
     pub(in crate::formal_bootstrap) fn motor_shifts(&self)->io::Result<BTreeSet<(Option<&str>,u32)>> {
@@ -520,6 +527,7 @@ impl InitialWorld {
 
     pub(super) fn validate_motors(&self)->io::Result<()> {
         self.validate_tows()?;
+        self.validate_motor_engineers()?;
         let b=&self.armies.motors;
         let fits=|o:&str,r:&Run|{
             o==b.slot(&r.load.owner,&r.load.station) && match b.fleet.get(o) {
@@ -571,6 +579,7 @@ impl InitialWorld {
         let mut rows=Vec::new();
         if !self.player_directs(owner) {return rows;}
         rows.extend(self.tow_choices(owner));
+        rows.extend(self.engineer_choices(owner));
         let book=&self.armies.motors;
         let describe=|r:&Run| {
             let l=&r.load;
@@ -596,6 +605,7 @@ impl InitialWorld {
         for r in book.offers.values().filter(|r|self.motor_party(r,owner)) {
             let l=&r.load;
             if book.permit(owner,&l.station).is_some() || book.towing.ordered(&book.slot(&l.owner,&l.station))
+                || book.engineers.ordered(&book.slot(&l.owner,&l.station))
                 || !self.technology_known_by(&l.owner,SUPPLY,today)
                 || l.owner==owner && !self.public_works_authorized(owner,Some(&self.player))
                 || self.motor_stock(l).is_none_or(|n|n<l.milli) || self.motor_need(&l.army,&l.good)<l.milli {continue;}
@@ -616,6 +626,9 @@ impl InitialWorld {
         if key.starts_with("motor:tow:") || key.starts_with("motor:tow-cancel:") {
             return self.sign_tow(owner,key);
         }
+        if key.starts_with("motor:engineers:") || key.starts_with("motor:engineer-cancel:") {
+            return self.sign_engineer(owner,key);
+        }
         let book=&mut self.armies.motors;
         if key.starts_with("motor:cancel:") {
             book.signed.retain(|k,s|format!("motor:cancel:{}:{}",s.day,k)!=key);
@@ -629,6 +642,7 @@ impl InitialWorld {
 
     pub(in crate::formal_bootstrap) fn motor_adoption(&self,owner:&str,out:&mut crate::formal_bootstrap::tech::Adoption<'_>) {
         self.tow_adoption(owner,out);
+        self.engineer_adoption(owner,out);
         if !out.has(TRUCK) && !out.has(SUPPLY) {return;}
         let book=&self.armies.motors;
         for (key,s) in &book.signed {

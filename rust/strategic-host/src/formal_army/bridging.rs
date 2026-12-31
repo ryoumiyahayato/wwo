@@ -39,12 +39,41 @@ pub(super) struct Crossing {
 }
 
 impl InitialWorld {
+    fn prepared_bridge(&self,id:&str,e:&Detail)->bool {
+        let shifts=e.close.saturating_sub(e.started);
+        shifts>=SHIFTS || shifts==SHIFTS-1 &&
+            self.survey_completed(&e.owner,&e.from,id,&e.segment,e.close)
+    }
+
+    pub(in crate::formal_bootstrap::army) fn live_motor_survey(&self,id:&str,edge:&str,day:i64)->bool {
+        self.armies.troop_transits.values().any(|t|t.bridge.as_ref()
+            .is_some_and(|c|c.engineer==id && c.segment==edge && c.work.close==day))
+    }
+
+    pub(in crate::formal_bootstrap::army) fn engineer_shift(&self,id:&str,day:i64)->Option<(&str,bool)> {
+        let a=self.armies.units.get(id)?;
+        let e=a.condition.engineers.as_ref()?;
+        if e.close!=day-1 || self.engineer_site(id,a)?!=e.from {return None;}
+        if e.close-e.started>=2 {return Some((&e.segment,false));}
+        if e.close-e.started!=1 {return None;}
+        self.armies.units.iter().any(|(target,b)|{
+            if id==target || b.government!=e.owner || b.destination.is_some() ||
+                self.transport.network().routing_node(&b.recruiting_place)!=Some(e.from.as_str())
+                || self.paid_replacement_need(target).is_none_or(|n|n<u64::from(CREW))
+                || self.armies.troop_transits.values().any(|t|t.army==*target) {return false;}
+            let Some(d)=self.deployed_district(b) else {return false};
+            let Some(to)=self.reinforcement_station(&e.owner,d,b.point) else {return false};
+            self.reinforcement_authorized(&e.owner,b,d)
+                && self.transport.military_bridge(&e.from,to,CREW)==Some(e.segment.as_str())
+        }).then_some((&e.segment,true))
+    }
+
     pub(in crate::formal_bootstrap) fn bridge_receipts(&self)->impl Iterator<Item=String>+'_ {
         self.armies.troop_transits.iter().filter(|(_,t)|t.bridge.is_some()).flat_map(|(&id,_)|
             KIT.map(|g|format!("bridge-party:{id}:{g}")))
     }
 
-    fn engineer_site(&self,id:&str,a:&StrategicArmy)->Option<&str> {
+    pub(in crate::formal_bootstrap::army) fn engineer_site(&self,id:&str,a:&StrategicArmy)->Option<&str> {
         let day=self.clock.current_day();
         if a.condition.arrears_centimes!=0 || !a.condition.payroll_posting_day().is_some_and(|d|(day-1..=day).contains(&d))
             || a.condition.organization_bp<7500 || !self.field_trial_site(id,a).0
@@ -74,7 +103,7 @@ impl InitialWorld {
                 let d=self.deployed_district(b)?;
                 if !self.reinforcement_authorized(owner,b,d){return None;}
                 self.transport.military_bridge(from,self.reinforcement_station(owner,d,b.point)?,CREW)
-            })?;
+            }).or_else(||self.motor_road_site(owner,from))?;
             if self.armies.units.iter().any(|(other,b)|other!=id && b.condition.engineers.as_ref()
                 .is_some_and(|e|e.owner==owner && e.segment==segment && e.close>=day-1)) {return None;}
             let started=a.condition.engineers.as_ref().filter(|e|e.owner==owner && e.point==a.point
@@ -126,7 +155,7 @@ impl InitialWorld {
         let Some((engineer,work))=self.armies.units.iter().find_map(|(other,a)|{
             let e=a.condition.engineers.as_ref()?;
             (other!=id && a.government==owner && e.owner==owner && e.segment==edge && e.from==from
-                && e.point==a.point && e.close-e.started>=SHIFTS && (day-1..=day).contains(&e.close)
+                && e.point==a.point && self.prepared_bridge(other,e) && (day-1..=day).contains(&e.close)
                 && self.engineer_site(other,a)==Some(from)).then(||(other.clone(),e.clone()))
         }) else {return Ok(None)};
         let Some((center,_))=self.administrative_market_book().and_then(|b|b.districts.get(&district)) else {return Ok(None)};
@@ -204,7 +233,7 @@ impl InitialWorld {
             && c.work.owner==row.owner && c.work.from==row.from && c.work.segment==c.segment
             && c.work.infantry>=u64::from(CREW)
             && self.place_coordinates(&row.from)==Some(c.work.point)
-            && c.work.started>=0 && c.work.close.saturating_sub(c.work.started)>=SHIFTS
+            && c.work.started>=0 && self.prepared_bridge(&c.engineer,&c.work)
             && (minute/MINUTES_PER_DAY-1..=minute/MINUTES_PER_DAY).contains(&c.work.close)
             && self.technology_known_by(&row.owner,"bridging_engineers",c.work.started)
             && !self.armies.troop_transits.iter().any(|(&k,t)|k!=booking && t.bridge.as_ref().is_some_and(|b|b.engineer==c.engineer))
