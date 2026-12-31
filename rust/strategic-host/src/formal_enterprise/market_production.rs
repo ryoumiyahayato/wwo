@@ -649,7 +649,7 @@ impl MacroEconomy {
         whole as i64 + i64::from(net - whole * lot >= (lot * 0.025).max(1.))
     }
 
-    fn joint_position(&self, center: &str, good: &str) -> (f64, f64) {
+    pub(crate) fn joint_position(&self, center: &str, good: &str) -> (f64, f64) {
         let node = &self.local[center];
         let (paid, open) = self.commissioned_orders(center, good);
         let days = self.target_stock_days(good).unwrap_or_default().max(1.);

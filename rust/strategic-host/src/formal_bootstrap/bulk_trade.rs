@@ -354,6 +354,26 @@ impl InitialWorld {
         let mut assigned = BTreeSet::new();
         let mut offered_stock = BTreeMap::<usize, f64>::new();
         let v3 = self.economic_opening.joint_industry_rules();
+        // Quotes preceded physical dispatch. Refresh joint-output headroom
+        // from the remaining stock, after expiry of the previous inquiries.
+        let mut refineries = BTreeMap::<String, Vec<(i64, f64, f64)>>::new();
+        if self.economic_opening.donbas_rail() && bids.iter().any(|b| b.good.as_str() == "kerosene") {
+            if let Some(book) = self.administrative_market_book() {
+                let crisis = self.dynamic_crises.industry_effects(day + 1);
+                for (plant, _) in self.industrial_plants().filter(|(p, _)| p.recipe == "oil_refinery") {
+                    let (Some(&oil), Some(&chemicals)) = (
+                        plant.outputs.get("kerosene"), plant.outputs.get("industrial_chemicals"),
+                    ) else { continue };
+                    let batches = self.restock_batches(plant, &crisis);
+                    if batches <= 0 || oil <= 0 || chemicals <= 0 { continue; }
+                    let domestic = &self.macro_economy.markets()[&plant.polity].id;
+                    let center = book.plant_market(plant, domestic).unwrap_or(domestic);
+                    refineries.entry(center.to_owned()).or_default().push((
+                        batches, oil as f64 / 1000., chemicals as f64 / 1000.,
+                    ));
+                }
+            }
+        }
         let mut commissioned_meals = BTreeMap::<String, f64>::new();
         for bid in bids {
             let machinery = bid.good.as_str() == "machinery";
@@ -416,7 +436,24 @@ impl InitialWorld {
                 if bid.good.as_str() != "kerosene" || !self.economic_opening.donbas_rail() {
                     gross = gross.min(bid.route_units);
                 }
-                if let Some(limit) = bid.shift_supply {
+                if let Some(mut limit) = bid.shift_supply {
+                    if bid.good.as_str() == "kerosene" {
+                        let origin = &bid.origin.pool.stock;
+                        if let Some(lines) = refineries.get(origin) {
+                            // A new oil inquiry can absorb lamp oil, never its
+                            // co-product. Share the same chemical shelf across
+                            // lines. Recheck any chemical bids already placed.
+                            let (mut held, target) = self.macro_economy.joint_position(origin, "industrial_chemicals");
+                            let mut oil = 0.;
+                            for &(capacity, product, co_product) in lines {
+                                let ceiling = (2. * target).max(co_product);
+                                let batches = ((ceiling - held).max(0.) / co_product).floor().min(capacity as f64);
+                                held += batches * co_product;
+                                oil += batches * product;
+                            }
+                            limit = limit.min(oil);
+                        }
+                    }
                     // Previous accepted buyers share this same installed output.
                     let placed = seller.export_bids.get(bid.good.as_str()).copied().unwrap_or_default();
                     gross = gross.min(spare + (limit - placed).max(0.));
