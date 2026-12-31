@@ -29,7 +29,7 @@ impl InitialWorld {
         let sonar=out.has("active_sonar");
         let coastal=out.has("coastal_submarines");
         let ocean=out.has("ocean_submarines");
-        if !(dd || escort || sonar || coastal || ocean) {return;}
+        if !(dd || escort || sonar || coastal || ocean || out.has("ocean_cruisers")) {return;}
         let Ok(c)=catalogue() else {return};
         for (key,o) in &self.navy.shipyards {
             if self.navy.fleets.get(&o.fleet).is_none_or(|f|f.government!=owner) {continue;}
@@ -37,6 +37,9 @@ impl InitialWorld {
             let (id,service,other)=if let Some(d)=self.navy.destroyers.get(key) {
                 if !(dd || escort || sonar) {continue;}
                 ("destroyers",&d.service,"coal")
+            } else if let Some(c)=self.navy.cruisers.get(key) {
+                if !(escort || out.has("ocean_cruisers")) {continue;}
+                ("ocean_cruisers",&c.service,"coal")
             } else if let Some(b)=self.navy.submarines.get(key) {
                 let subject=if b.ocean {"ocean_submarines"} else {"coastal_submarines"};
                 if !out.has(subject) {continue;}
@@ -55,8 +58,8 @@ impl InitialWorld {
                 if let Some(d)=service.delivered {out.installed(id,d,&port.name,"船坞已交舰");}
                 if let Some(d)=service.sailed {out.used(id,d,&port.name,1,"艘出航");}
             }
-            if id!="destroyers" {continue;}
-            let vessel=format!("fleet:destroyer:{key}");
+            if !matches!(id,"destroyers"|"ocean_cruisers") {continue;}
+            let vessel=if id=="destroyers" {format!("fleet:destroyer:{key}")} else {format!("fleet:ocean-cruiser:{key}")};
             if escort {
                 if let Some(m)=self.navy.convoys.get(&vessel) {
                     if service.escort.as_ref().is_none_or(|(_,t,_)|*t!=m.ticket) {
@@ -67,7 +70,7 @@ impl InitialWorld {
                     out.used("convoy_escort",*d,format!("{} · 商票{t}",port.name),1,"次在站护航");
                 }
             }
-            if sonar {self.sonar_adoption(owner,&vessel,out);}
+            if sonar && id=="destroyers" {self.sonar_adoption(owner,&vessel,out);}
         }
     }
 }

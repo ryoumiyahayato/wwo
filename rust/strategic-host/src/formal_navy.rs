@@ -169,6 +169,8 @@ pub(super) struct NavyBook {
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     destroyers: BTreeMap<String, destroyers::Commission>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    cruisers:BTreeMap<String,destroyers::Commission>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     convoys: BTreeMap<String, convoy::Mission>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     submarines: BTreeMap<String, submarines::Boat>,

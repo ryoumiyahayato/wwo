@@ -91,6 +91,9 @@ impl InitialWorld {
             if let Some(d)=id.strip_prefix("fleet:destroyer:").and_then(|k|self.navy.destroyers.get_mut(k)) {
                 d.service.escort=Some((now/DAY,m.ticket,m.edge.clone()));
             }
+            if let Some(c)=id.strip_prefix("fleet:ocean-cruiser:").and_then(|k|self.navy.cruisers.get_mut(k)) {
+                c.service.escort=Some((now/DAY,m.ticket,m.edge.clone()));
+            }
         }
     }
 
@@ -110,7 +113,7 @@ impl InitialWorld {
         let owner=&f.government;
         let Some(opponent)=self.declared_opponent(owner) else {return choices};
         let NavalStation::Port(port)=&f.station else {return choices};
-        if !self.commissioned_destroyer(id) || self.navy.convoys.contains_key(id)
+        if !self.surface_escort(id) || self.navy.convoys.contains_key(id)
             || f.voyage.is_some() || f.repairing || f.embarked_army.is_some() || f.blockade_target.is_some()
             || f.integrity_bp<3500 || f.readiness_bp<2000 || !self.naval_harbour_access(owner,port)
             || !self.public_works_authorized(owner,(!automatic).then_some(self.player.as_str()))
@@ -119,6 +122,7 @@ impl InitialWorld {
         let Ok(c)=catalogue() else {return choices};
         let ordered=self.clock.snapshot().total_minutes;
         for r in c.routes.values().filter(|r|r.from_port_id==*port || r.to_port_id==*port) {
+            if self.commissioned_cruiser(id) && !self.cruiser_lane(&r.id) {continue;}
             if !self.passage_open(owner,&r.id) {continue;}
             let Some(origin)=self.coastal_zone(port,&r.id) else {continue};
             let station=NavalStation::Sea{route_id:r.id.clone(),zone:origin.into()};
@@ -133,6 +137,8 @@ impl InitialWorld {
                 let Some((voyage,return_coal))=sail.get_or_insert_with(|| {
                     let v=self.fleet_voyage(id,station.clone()).ok()?;
                     let back=self.fleet_voyage_from(id,&station,NavalStation::Port(port.clone())).ok()?;
+                    if self.commissioned_cruiser(id) && v.route_ids.iter().chain(&back.route_ids)
+                        .any(|e|!self.passage_open(owner,e)) {return None;}
                     if v.route_ids.iter().chain(&back.route_ids).any(|edge|!c.routes.contains_key(edge)){return None;}
                     Some((v,Self::voyage_coal(f,&back).ok()?))
                 }).as_ref() else {break};
@@ -140,6 +146,7 @@ impl InitialWorld {
                 if rendezvous>=ends {continue;}
                 let days=(ends-ordered).div_euclid(DAY)+2;
                 let Some(coal)=(days as u64).checked_mul(f.daily_coal_milli()).and_then(|n|n.checked_add(*return_coal)) else {continue};
+                if self.commissioned_cruiser(id) && coal>60*f.daily_coal_milli() {continue;}
                 if !automatic && f.fuel_milli<coal {continue;}
                 let Some(zone)=self.merchant_zone(ticket,&r.id,rendezvous) else {continue};
                 let mut voyage=voyage.clone();
@@ -193,7 +200,7 @@ impl InitialWorld {
     pub(super) fn review_convoys(&mut self,ids:&[String])->io::Result<()> {
         let c=catalogue()?;
         for id in ids {
-            if !self.commissioned_destroyer(id) {continue;}
+            if !self.surface_escort(id) {continue;}
             let f=&self.navy.fleets[id];
             let NavalStation::Port(port)=&f.station else {continue};
             let owner=f.government.clone();
@@ -284,7 +291,8 @@ impl InitialWorld {
         for (id,m) in &self.navy.convoys {
             let f=self.navy.fleets.get(id).ok_or_else(||invalid("缺失护航舰"))?;
             let sea=NavalStation::Sea{route_id:m.edge.clone(),zone:m.zone.clone()};
-            if !self.commissioned_destroyer(id) || !tickets.insert(m.ticket)
+            if !self.surface_escort(id) || !tickets.insert(m.ticket)
+                || self.commissioned_cruiser(id) && !self.cruiser_lane(&m.edge)
                 || m.ticket==0 || m.slots==0 || u64::from(m.slots)>f.ships.tonnage()
                 || !(0..=now).contains(&m.ordered) || m.starts<0 || m.starts>m.ordered
                 || m.rendezvous/DAY<m.ordered/DAY+2 || m.rendezvous%DAY!=0 || m.rendezvous>=m.ends

@@ -105,7 +105,7 @@ impl InitialWorld {
         // The first and last four hours have a visual picket. With seasonal
         // restrictions or physical losses the sound channel is unreliable.
         self.mark_escort_search(&id,day);
-        self.log_submarine_contact(&id,ticket,edge);
+        if self.commissioned_destroyer(&id) {self.log_submarine_contact(&id,ticket,edge);}
         if (now-start).min(end-now)<=240 {return true;}
         let net=self.transport.network();
         if !net.availability(edge).zip(net.segment(edge)).is_some_and(|(s,e)|

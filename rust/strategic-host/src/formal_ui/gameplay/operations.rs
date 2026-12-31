@@ -116,6 +116,7 @@ enum Request {
     Army(army::Action),
     Blockade(String, Option<String>), Patrol(String, String, String), ReturnFleet(String),
     Destroyer(String,i64), BunkerDestroyer(String),
+    Cruiser(String,i64),
     Convoy(String,u64,String),
     Submarine(String,i64), BunkerOil(String,i64), CoastalPatrol(String,String),
     Sonar(String,i64),
@@ -317,6 +318,7 @@ fn execute(request: Request, w: &mut InitialWorld) -> io::Result<String> {
         Request::Patrol(id, route, zone) => { w.deploy_player_naval_fleet(&id, &route, &zone)?; Ok("舰队已接到出航命令".into()) }
         Request::ReturnFleet(id) => { w.return_player_naval_fleet(&id)?; Ok("舰队已接到返港命令".into()) }
         Request::Destroyer(id,price) => {w.order_player_destroyer(&id,price)?; Ok("船坞已收款，驱逐舰开工".into())}
+        Request::Cruiser(id,price) => {w.order_player_cruiser(&id,price)?; Ok("船坞已收款，远洋巡洋舰开工".into())}
         Request::BunkerDestroyer(id) => {w.bunker_player_destroyer(&id)?; Ok("已购买并装载舰用煤".into())}
         Request::Submarine(id,price) => {w.order_player_submarine(&id,price)?; Ok("船坞已收款，近海潜艇开工".into())}
         Request::Sonar(id,price) => {w.fit_player_sonar(&id,price)?; Ok("主动声呐已装舰，待驻港试机".into())}

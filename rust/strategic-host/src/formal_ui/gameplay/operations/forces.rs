@@ -98,6 +98,18 @@ fn navy(list: &mut List, state: &State, w: &InitialWorld, en: bool) {
         NavalStation::Sea { zone, .. } => format!("巡弋 {}", sea_name(w, zone)),
     });
     let ships=&fleet.ships;
+    if w.commissioned_cruiser(id) {
+        list.text(if en {"Ocean cruiser · 4,000 t"} else {"远洋巡洋舰 · 4000 吨"});
+        list.note(if en {"At 75% readiness and 50% integrity on ocean lanes, the first lookout per sortie burns 1 t of spare coal to evade 1/8 of incoming damage. A return reserve is required."}
+            else {"远洋航段战备达75%、完好度达50%且留足返航煤时，每次出航首次有效侦察耗煤1吨，减免本次来袭损伤的八分之一。"});
+        if let Some((day,zone,enemy,avoided))=w.cruiser_contact(id) {
+            list.note(if en {format!("Day {day} · {zone} · {enemy} · avoided {avoided} bp of damage")}
+                else {format!("第{day}日 · {zone} · 接敌 {enemy} · 避免损伤{avoided}基点")});
+        }
+        if let Some(ticket)=w.convoy_ticket(id) {
+            list.text(if en {format!("Escorting booking {ticket}")}else{format!("护航中 · 订舱号 {ticket}")});
+        }
+    }
     if w.commissioned_destroyer(id) {
         list.text(if en {"Destroyer · 500 t"} else {"驱逐舰 · 500 吨"});
         if let Some((tested,contact))=w.sonar_report(id) {
@@ -178,6 +190,12 @@ fn navy(list: &mut List, state: &State, w: &InitialWorld, en: bool) {
         }
         list.tabs(choices);
         if matches!(fleet.station, NavalStation::Port(_)) {
+            if let Ok(price)=w.player_cruiser_price(id) {
+                offer(list,state,if en {format!("Order ocean cruiser · {price} centimes")}else{format!("订造远洋巡洋舰 · {price} 分")},
+                    if en {"180 days · 2,800 t steel, 800 t coal and 40 machinery sets. Bunker and train after delivery. Convoy duty requires escort doctrine."}
+                    else {"工期180日。钢2800吨、煤800吨、机械40组。交付后另行补煤训练。集结护航另需掌握商船护航。"},
+                    Request::Cruiser(id.into(),price),true);
+            }
             if let Ok(price)=w.player_destroyer_price(id) {
                 offer(list,state,if en {format!("Order destroyer · {price} centimes")}else{format!("订造驱逐舰 · {price} 分")},
                     if en {"60 days · 350 t steel, 100 t coal and 5 machinery sets. Bunker and train after delivery."}
@@ -202,7 +220,7 @@ fn navy(list: &mut List, state: &State, w: &InitialWorld, en: bool) {
                     else {"铜 500 千克，机械 1 组。驻港试机耗一日煤。航道未减容时，护航主动搜索另耗四分之一日煤。"},
                     Request::Sonar(id.into(),price),true);
             }
-            if w.commissioned_destroyer(id) && fleet.fuel_milli<60*fleet.daily_coal_milli() {
+            if (w.commissioned_destroyer(id) || w.commissioned_cruiser(id)) && fleet.fuel_milli<60*fleet.daily_coal_milli() {
                 offer(list,state,if en {"Bunker for 60 days"} else {"补足 60 日用煤"},
                     if en {"Buy local coal with treasury cash. Harbour drills burn one day's supply daily."}
                     else {"按本港现价由国库购买。驻港训练每日消耗一日用煤。"},Request::BunkerDestroyer(id.into()),true);
