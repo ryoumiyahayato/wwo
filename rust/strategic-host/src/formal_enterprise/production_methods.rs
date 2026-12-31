@@ -2668,6 +2668,8 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
             EconomicOpening::ParisClichyEquipmentNobelSalinBaku1900V5, "V5"),
         Ok("v6") => (WorldBootstrap::load_joint_industry_v6_candidate(&data, &water)?,
             EconomicOpening::JointIndustryDonbas1900V6, "V6"),
+        Ok("v14") => (WorldBootstrap::load_joint_industry_v14_candidate(&data, &water)?,
+            EconomicOpening::JointIndustrySupply1900V14, "V14"),
         Ok("v13") => (WorldBootstrap::load_joint_industry_v13_candidate(&data, &water)?,
             EconomicOpening::JointIndustryFeeders1900V13, "V13"),
         Ok("v12") => (WorldBootstrap::load_joint_industry_v12_candidate(&data, &water)?,
@@ -2682,7 +2684,7 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
             EconomicOpening::JointIndustryRailwayWorks1900V8, "V8"),
         Ok("v7") => (WorldBootstrap::load_joint_industry_v7_candidate(&data, &water)?,
             EconomicOpening::JointIndustryBlackSea1900V7, "V7"),
-        _ => return Err(invalid("expected WWO_B3_INDUSTRY_VERSION=v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12 or v13")),
+        _ => return Err(invalid("expected WWO_B3_INDUSTRY_VERSION=v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13 or v14")),
     };
     let isolated = std::env::var_os("WWO_ISOLATED_LOCAL_ROOT").filter(|root| !root.is_empty());
     let resume = std::env::var_os("WWO_B3_SUPPLY_RESUME");
@@ -2861,6 +2863,9 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
                 let Some(oil) = w.local_lighting_oil_settlement(id) else { continue };
                 if id == "market:center:place:shanghai" {
                     eprintln!("B3 D{day} market={id} lighting_oil={}", serde_json::to_string(&oil)?);
+                    if let Some(stock) = node.shanghai_oil.as_deref() {
+                        eprintln!("B3 D{day} market={id} warehouse_kg_us_batum_langkat={}", serde_json::to_string(stock)?);
+                    }
                 }
                 markets += 1;
                 qing.day = oil.day;
@@ -2921,6 +2926,14 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
                         if revision.baku_rail() {
                             let rubber = "natural_rubber";
                             let node = &economy.local[&market];
+                            if let Some(inputs) = economy.input_inquiries.get(&market) {
+                                for (good, inquiry) in inputs {
+                                    if !inquiry.buyers.contains_key(firm) { continue; }
+                                    eprintln!("B3 D{day} market={market} input={good} origins=count/shelf_t/tradable_t/largest_site/largest_t {:?} retry_cash={} route={} not_full={} minimum_t_landed_centimes={:?} market_dispatched_t={}",
+                                        inquiry.supply.get(), inquiry.cash_checked, inquiry.route_checked,
+                                        inquiry.departures, inquiry.minimum, inquiry.dispatched);
+                                }
+                            }
                             let mut booked = 0.;
                             let mut moving = 0.;
                             let mut held = 0.;

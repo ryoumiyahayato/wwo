@@ -222,6 +222,7 @@ pub(crate) struct MarketInputs {
     pub(crate) separate_power_circuits: bool,
     pub(crate) metered_power: bool,
     pub(crate) industrial_feeders: bool,
+    pub(crate) industry_supply: bool,
     // Inventory estimates describe the opening state, not current permission
     // to operate an anonymous industrial line. Populated only for the
     // explicitly selected equipment restriction; no per-world/save state.
@@ -262,6 +263,8 @@ pub struct MacroEconomy {
     industrial_output_milli: BTreeMap<String, BTreeMap<String, i64>>,
     industrial_orders: BTreeMap<String, BTreeMap<String, MaterialOrder>>,
     industrial_bids: BTreeMap<String, BTreeMap<String, Vec<IndustrialBid>>>,
+    // One boundary only. A pooled market booking confers no title on a mill.
+    pub(crate) input_inquiries: BTreeMap<String, BTreeMap<String, InputInquiry>>,
     // Same-boundary quote ceilings only. The original cash is never moved
     // until the carrier and stock are committed, and never via a voucher.
     reorders: BTreeMap<String, crate::formal_ledger::producer_clearing::Reorder>,
@@ -275,15 +278,45 @@ pub struct MacroEconomy {
 struct IndustrialBid {
     units_per_day: f64,
     landed_limit: f64,
-    rubber: Option<RubberCover>,
+    cover: Option<InputCover>,
+}
+
+#[derive(Default, Debug)]
+pub(crate) struct InputInquiry {
+    pub buyers: BTreeMap<String, String>,
+    pub supply: std::sync::OnceLock<InputSupply>,
+    pub cash_checked: usize,
+    pub route_checked: usize,
+    pub departures: usize,
+    pub minimum: Option<(f64, i64)>,
+    pub dispatched: f64,
+}
+
+#[derive(Default, Debug)]
+pub(crate) struct InputSupply {
+    // Quoted physical shelves, saleable after protection, largest saleable origin.
+    pub origins: BTreeMap<String, (usize, f64, f64, String, f64)>,
+    pub inbound: f64,
+    pub routes: usize,
+    pub floor: Option<u64>,
+    pub retries: usize,
 }
 
 // One shift's indication. No reservation, receivable or future cash flow.
-struct RubberCover {
+struct InputCover {
     account: String,
     firm: String,
     days: f64,
     cash: i64,
+    prior: i64,
+    fallback: bool,
+}
+
+#[derive(Default)]
+pub(crate) struct IndustrialCurve {
+    pub regular: Vec<(f64, f64)>,
+    // Weekly shortage, maximum quantity, delivered price. Physical stock only.
+    pub fallback: Vec<(f64, f64, f64)>,
 }
 
 /// A current offer for one physical stock center. The host supplies its posted
@@ -521,6 +554,7 @@ impl MacroEconomy {
             });
         }
         Self { minerals: crate::mineral_lifecycle::opening().clone(),
+            input_inquiries: BTreeMap::new(),
             trade_sequence: 0, inputs, markets, shipments: BTreeMap::new(), trade_positions: BTreeMap::new(), shipment_view: Default::default(), last_arrivals: Vec::new(), settled_cargo: Vec::new(), last_settlement_hour: 0, next_shipment: 1, stock_revision: 0, local: BTreeMap::new(), producer_receipts: BTreeMap::new(), industrial_orders:BTreeMap::new(),industrial_bids:BTreeMap::new(), reorders:BTreeMap::new(), service_requests:BTreeMap::new(), repairs:None, industrial_payroll:BTreeMap::new(), industrial_hours: BTreeMap::new(), industrial_output_milli: BTreeMap::new() }
     }
 
@@ -762,31 +796,43 @@ impl MacroEconomy {
     /// Descending delivered-price ceilings; each volume is cumulative, not a
     /// second independent order. All tranches share one auction destination.
     pub(crate) fn industrial_freight_curve(&self, center: &str, good: &str,
-        minimum: f64, days: f64, shelf: f64, need: f64, ledger: &Ledger) -> Vec<(f64, f64)> {
+        minimum: f64, days: f64, shelf: f64, need: f64, ledger: &Ledger) -> IndustrialCurve {
+        let mut curve = IndustrialCurve::default();
         let Some(bids) = self.industrial_bids.get(center).and_then(|m| m.get(good)) else {
-            return Vec::new();
+            return curve;
         };
         let mut tiers: Vec<_> = bids.iter().filter(|b| b.landed_limit >= minimum).collect();
         tiers.sort_by(|a,b| b.landed_limit.total_cmp(&a.landed_limit));
-        let mut curve = Vec::new();
         let mut volume = 0.;
         let mut extra = 0.;
+        let (mut eligible, mut extension) = (0., 0.);
         for (i,b) in tiers.iter().enumerate() {
             volume += b.units_per_day * days;
-            if let Some(cover) = &b.rubber {
+            if let Some(cover) = &b.cover {
                 // Recheck after payroll, maintenance and any earlier commitments.
                 // The daily rate already nets the factory's prepaid materials.
-                let cash = cover.cash.min(ledger.operating_cash(&cover.account, &cover.firm));
+                let cash = cover.cash.min(ledger.operating_cash(&cover.account, &cover.firm))
+                    .saturating_sub(cover.prior).max(0);
                 let affordable = (cash as f64 * 1000. / b.landed_limit).floor() / 1000.;
-                extra += (b.units_per_day * (cover.days - days).max(0.)).min(affordable);
+                let increment = (b.units_per_day * (cover.days - days).max(0.)).min(affordable);
+                if good == "natural_rubber" { extra += increment; }
+                if cover.fallback && increment >= 0.001 {
+                    eligible += b.units_per_day * days;
+                    extension += increment;
+                }
             }
             if tiers.get(i+1).is_some_and(|next| next.landed_limit == b.landed_limit) { continue; }
             let quantity = (volume - shelf).min(need);
-            if quantity >= 0.001 { curve.push((quantity, b.landed_limit)); }
+            if quantity >= 0.001 { curve.regular.push((quantity, b.landed_limit)); }
             if quantity >= need { break; }
             // Keep the original weekly tier executable if a larger lot fails.
             let extended = (volume + extra - shelf).min(need);
-            if extended > quantity && extended >= 0.001 { curve.push((extended, b.landed_limit)); }
+            if extended > quantity && extended >= 0.001 { curve.regular.push((extended, b.landed_limit)); }
+            let weekly = eligible - shelf;
+            let maximum = (weekly + extension).min(need);
+            if weekly > 0. && maximum > quantity && maximum >= 0.001 {
+                curve.fallback.push((weekly, maximum, b.landed_limit));
+            }
         }
         curve
     }
@@ -797,7 +843,8 @@ impl MacroEconomy {
     pub(crate) fn surplus_input_ask(&self, center: &str, good: &str, posted: f64, surplus: f64) -> f64 {
         let node = &self.local[center];
         let stock = node.goods[good];
-        if surplus < 1. || stock.inventory < 1. { return posted; }
+        let physical = stock.inventory + node.opening_oil_tonnes(good);
+        if surplus < 1. || physical < 1. { return posted; }
         let recipes = crate::formal_population::workforce::production_recipes();
         let mut costs = recipes.iter().filter_map(|recipe| {
             let [out] = recipe.outputs.as_slice() else { return None };
@@ -816,7 +863,7 @@ impl MacroEconomy {
         // A mixed output or an ambiguous recipe has no unique replacement cost.
         if costs.next().is_some() || inputs >= posted { return posted; }
         let floor = (inputs + 0.72 * (posted - inputs)).max(stock.landed_unit_cost.unwrap_or_default());
-        let share = (surplus / stock.inventory).min(1.);
+        let share = (surplus / physical).min(1.);
         (posted - (posted - floor).max(0.) * share).max(1.)
     }
 
@@ -1255,6 +1302,7 @@ impl MacroEconomy {
         // Close yesterday's stock before deliveries at the midnight boundary.
         self.settle_warehouses(clock.snapshot().total_minutes, ledger)?;
         self.industrial_bids.clear();
+        self.input_inquiries.clear();
         self.reorders.clear();
         self.service_requests.clear();
         self.repairs = None;
@@ -1451,8 +1499,10 @@ impl MacroEconomy {
         let source = stock_markets.as_ref().map_or(&self.markets[origin].id, |ids| &ids[0]).clone();
         let destination = stock_markets.as_ref().map_or(&self.markets[receiver].id, |ids| &ids[1]).clone();
         let slots = self.freight_mass(commodity)?.slots(units)?;
+        let bulk = matches!(&settlement, SettlementMode::OpenMarket) && stock_markets.is_some();
         if slots != plan.load_units() || source == destination
-            || !self.local.get(&source).is_some_and(|s| s.unit == origin && s.goods.get(commodity).is_some_and(|g| g.inventory >= units))
+            || !self.local.get(&source).is_some_and(|s| s.unit == origin && s.goods.get(commodity).is_some_and(|g|
+                g.inventory >= units || (bulk && s.bulk_inventory(commodity) >= units)))
             || !self.local.get(&destination).is_some_and(|s| s.unit == receiver && s.goods.contains_key(commodity)) {
             return Err(invalid("invalid freight load, stock or destination"));
         }
@@ -1503,16 +1553,22 @@ impl MacroEconomy {
         if !shipment.settlement().public() {
             *node.private_exports.entry(shipment.commodity.clone()).or_default() += units;
         }
+        // The warehouse is distinct from shelf stock claimed by private owners.
+        let issued = if shipment.commodity == "kerosene" && matches!(shipment.settlement(), SettlementMode::OpenMarket)
+            && shipment.carriage.as_ref().is_some_and(|c| c.stock_markets.is_some()) {
+            node.shanghai_oil.as_mut().map_or(0., |lot| lot.dispatch(units))
+        } else { 0. };
         let stock = node.goods.get_mut(&shipment.commodity).unwrap();
         #[cfg(test)]
         soak::stock_transfer(&shipment.commodity, -units);
         #[cfg(test)]
         l1_split_ledger::mutation(Some(source), &shipment.commodity, l1_split_ledger::Kind::Dispatch,
-            units, stock.inventory);
-        stock.inventory -= units;
+            units, stock.inventory + issued);
+        let shelf = units - issued;
+        stock.inventory = (stock.inventory - shelf).max(0.);
         stock.exports += units;
         let good = self.markets.get_mut(&shipment.origin).unwrap().commodities.get_mut(&shipment.commodity).unwrap();
-        good.inventory = (good.inventory - units).max(0.);
+        good.inventory = (good.inventory - shelf).max(0.);
         good.exports += units;
         #[cfg(test)]
         {
@@ -2509,6 +2565,7 @@ impl MarketInputs {
         Ok(Self { countries, commodities: goods.commodities, routes, indexes, processes,
             registered_equipment_only: false, separate_power_circuits: false, metered_power: false,
             industrial_feeders: false,
+            industry_supply: false,
             opening_stock_processes: None, heating, milling_grains: goods.milling_grains })
     }
 }

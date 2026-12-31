@@ -28,6 +28,17 @@ pub(crate) struct DailyBuyer {
 }
 
 impl DailyBuyer {
+    // Read-only ceiling before competing restart requests are apportioned.
+    // This buyer has not received a shipment in the ordinary auction.
+    pub(crate) fn restart_limits(&self, opening: &OpeningRoom, domestic: bool,
+        cash: i64, reorder: i64, import: i64, capital: f64) -> (i64, i64, f64) {
+        let (common, foreign) = opening.0.get(&self.unit).copied().unwrap_or_default();
+        let (local, receiving) = opening.1.get(&self.center).copied().unwrap_or_default();
+        let fees = cash.min(self.room.ordinary + common) + reorder.min(self.room.reorder + local);
+        let separate = if domestic { MAX_AMOUNT } else { import.min(self.room.import + foreign) };
+        (fees, separate, capital.min((self.capital + receiving) as f64))
+    }
+
     pub(crate) fn request(day: i64, unit: &str, center: &str, good: &str) -> Self {
         Self { day, unit: unit.into(), center: center.into(), good: good.into(),
             foreign: false, left: 0, capital: 0, room: Room::default() }
@@ -96,6 +107,8 @@ impl DailyBuyer {
     }
 }
 
+type OpeningRoom = (BTreeMap<String, (i64, i64)>, BTreeMap<String, (i64, i64)>);
+
 // The same integer largest-remainder splitter as weekly operations, with a
 // daily stable tie rotation. Procurement keys are canonical center/product
 // index pairs, not candidate order or a count of competing suppliers.
@@ -139,6 +152,52 @@ fn allocate(day: i64, requests: &mut BTreeMap<usize, DailyBuyer>,
 }
 
 impl MacroEconomy {
+    // One real minimum invoice per target. Retain its first voucher, adding
+    // only the uncovered principal/charges from still unassigned opening room.
+    // Debit each allocation before the next source, including the coal round.
+    pub(crate) fn approve_restarts(day: i64, buyers: &mut [Option<DailyBuyer>],
+        quotes: &BTreeMap<usize, (i64, i64, bool)>, opening: &mut OpeningRoom) {
+        for (&target, &(_, bill, _)) in quotes {
+            let buyer = buyers[target].as_mut().unwrap();
+            buyer.left = buyer.left.max(bill);
+        }
+        for source in 0..4 {
+            let mut asks = BTreeMap::<String, BTreeMap<String, i64>>::new();
+            for (&target, &(value, bill, foreign)) in quotes {
+                let buyer = buyers[target].as_ref().unwrap();
+                let imported = if foreign { value.min(buyer.room.import) } else { 0 };
+                let gap = (bill - buyer.room.ordinary - buyer.room.reorder - imported).max(0);
+                let (key, amount) = match source {
+                    0 => (&buyer.center, value - buyer.capital),
+                    1 => (&buyer.unit, gap),
+                    2 => (&buyer.center, gap),
+                    _ if foreign => (&buyer.unit, gap.min(value - imported)),
+                    _ => continue,
+                };
+                if amount > 0 { asks.entry(key.clone()).or_default().insert(target.to_string(), amount); }
+            }
+            for (key, needs) in asks {
+                let pool = match source {
+                    0 => &mut opening.1.get_mut(&key).unwrap().1,
+                    1 => &mut opening.0.get_mut(&key).unwrap().0,
+                    2 => &mut opening.1.get_mut(&key).unwrap().0,
+                    _ => &mut opening.0.get_mut(&key).unwrap().1,
+                };
+                if *pool <= 0 { continue; }
+                for (id, amount) in split_budget(*pool, &needs, day) {
+                    let buyer = buyers[id.parse::<usize>().unwrap()].as_mut().unwrap();
+                    *pool -= amount;
+                    match source {
+                        0 => buyer.capital += amount,
+                        1 => buyer.room.ordinary += amount,
+                        2 => buyer.room.reorder += amount,
+                        _ => buyer.room.import += amount,
+                    }
+                }
+            }
+        }
+    }
+
     // Freeze only unassigned opening room. Unspent vouchers stay with their
     // original buyers. Today's sales cannot enlarge either limit.
     pub(crate) fn unassigned_coal_room(&self, ledger: &Ledger, grants: &BTreeMap<usize, DailyBuyer>)

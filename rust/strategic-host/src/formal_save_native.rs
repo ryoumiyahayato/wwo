@@ -410,6 +410,9 @@ impl WorldBootstrap {
         if base.as_ref().is_some_and(|(_, expected, _)| *expected != topology) {
             return Err(invalid("military grid topology differs from the native opening"));
         }
+        if economic_opening.industry_supply() && saved.local_markets.is_none() {
+            return Err(invalid("missing industrial supply markets"));
+        }
         // Reconstruct firms and their subscription centers with the saved layout.
         // restore_local still validates the complete key set, units and stocks.
         let layout = MarketLayout::from_centers(|id| saved.local_markets.as_ref().is_some_and(|m| m.contains_key(id)));
@@ -802,6 +805,25 @@ impl WorldBootstrap {
             return Err(invalid("trade catalogue order differs from the opening"));
         }
         if let Some(local) = saved.local_markets {
+            // The neutral opening was priced before the first sale. Never
+            // recreate this lot from an arrived shipment or a depleted shelf.
+            const SHANGHAI: &str = "market:center:place:shanghai";
+            let expected = world.native_opening.get("local_markets")
+                .and_then(|m| m.get(SHANGHAI)).and_then(|row| row.get("shanghai_oil"));
+            let actual = local.get(SHANGHAI).and_then(|n| n.shanghai_oil.as_deref());
+            if local.iter().any(|(id, node)| node.shanghai_oil.is_some() &&
+                (id != SHANGHAI || !world.economic_opening.industry_supply() ||
+                    node.unit != "qing_empire" || !node.goods.contains_key("kerosene")))
+                || match (expected, actual) {
+                    (None, None) => false,
+                    (Some(base), Some(lot)) => !base.get("opening_kg")
+                        .and_then(|a| serde_json::from_value::<[f64; 3]>(a.clone()).ok())
+                        .is_some_and(|opening| lot.valid(opening)),
+                    _ => true,
+                }
+            {
+                return Err(invalid("invalid Shanghai public kerosene lots"));
+            }
             // Lamp oil has no private opening endowment. It can first appear
             // after a paid V10 Qing checkout. Grain retains its own rules.
             if local.values().any(|node| node.seasonal.pantry.contains_key("kerosene")

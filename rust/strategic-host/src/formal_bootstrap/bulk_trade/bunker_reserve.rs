@@ -19,7 +19,7 @@ struct Sailing {
 
 #[derive(Default)]
 pub(super) struct Reserve {
-    room: (Room, Room),
+    pub(super) room: (Room, Room),
     failed: Vec<usize>,
     carrier: i64,
     loading: BTreeMap<String, f64>,
@@ -100,7 +100,7 @@ impl Reserve {
             let source = &world.macro_economy.local[&o.origin.pool.stock];
             let capital = world.macro_economy.local[&d.stock].producer_cash.floor();
             let budget = world.macro_economy.trade_budget(&d.unit, &world.ledger);
-            let Some(limit) = o.limit(world, source.goods[o.good.as_str()].inventory,
+            let Some(limit) = o.limit(world, source.bulk_inventory(&o.good),
                 capital, amount, budget, buyer) else { continue };
             let Some(path) = world.transport.station_route(o.origin.station, o.destination.station, o.modes, 1) else { continue };
             if !path.route.legs.iter().any(|leg| leg.mode == TransportMode::Shipping) { continue; }

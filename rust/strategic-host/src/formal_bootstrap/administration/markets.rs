@@ -1241,7 +1241,7 @@ impl MarketBook {
                 + settled.paid_order_rate(good.id), row.produced)
         } else { settled.public_flows(good.id) };
         let (price, unmet) = if economy.last_settlement_hour() == 0 {
-            good.price(demand, production, stock)
+            good.price(demand, production, settled.bulk_inventory(good.id))
         } else { (row.price_centimes, row.unmet) };
         let minute = world.clock().snapshot().total_minutes;
         Some(DistrictMarketQuote {

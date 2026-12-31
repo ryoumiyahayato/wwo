@@ -57,7 +57,7 @@ impl MacroEconomy {
                 } else {
                     if g.target_stock_days <= 0. { continue; }
                     let desired = offers.bought[i] as f64 / 1000.;
-                    let on_shelf = node.goods[id].inventory;
+                    let on_shelf = node.bulk_inventory(id);
                     let uncovered = (desired * g.target_stock_days.max(1.) - on_shelf).clamp(0., desired);
                     let already_ordered = node.funded_daily_orders(id)
                         + node.paid_orders.get(id).map_or(0., |o| o[0])

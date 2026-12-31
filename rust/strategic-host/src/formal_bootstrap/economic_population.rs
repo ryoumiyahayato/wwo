@@ -273,7 +273,7 @@ impl InitialWorld {
                     residents_in_basket: input.people,
                     base_tonnes: input.basket.get("kerosene").copied().unwrap_or_default(),
                     household_oil: self.economic_opening.donbas_rail().then(Default::default),
-                    pre_shift_stock_tonnes: stock.inventory,
+                    pre_shift_stock_tonnes: node.bulk_inventory("kerosene"),
                     arrivals_through_boundary_tonnes: stock.imports,
                     ..Default::default()
                 }));
@@ -305,7 +305,7 @@ impl InitialWorld {
         let stock = &node.goods["kerosene"];
         oil.observed_minute = self.clock.snapshot().total_minutes;
         oil.dispatches_after_checkout_tonnes = stock.exports;
-        oil.observed_stock_tonnes = stock.inventory;
+        oil.observed_stock_tonnes = node.bulk_inventory("kerosene");
         if let Some(households) = &mut oil.household_oil {
             households.observed_tonnes = node.seasonal.pantry.get("kerosene").copied().unwrap_or_default();
         }

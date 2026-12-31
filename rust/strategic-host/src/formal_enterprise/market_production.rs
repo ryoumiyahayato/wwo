@@ -444,7 +444,7 @@ impl MacroEconomy {
                         + node.workshop_exports(id);
                     let committed = self.industrial_output_milli.get(center).and_then(|rows| rows.get(id))
                         .copied().unwrap_or_default() as f64 / 1000.;
-                    (demand - committed - node.goods[id].inventory).max(0.) / product.units
+                    (demand - committed - node.bulk_inventory(id)).max(0.) / product.units
                 };
                 let needed = recipe.outputs.iter().map(supported).fold(0., f64::max);
                 if needed <= 0. { continue; }
@@ -467,7 +467,7 @@ impl MacroEconomy {
                     let good = &input.commodity_id;
                     if quantity <= 0. || bids.contains_key(good) { continue; }
                     let limit = node.goods[good].input_price() + allowance / input.units;
-                    bids.insert(good.clone(), vec![IndustrialBid { units_per_day: quantity, landed_limit: limit, rubber: None }]);
+                    bids.insert(good.clone(), vec![IndustrialBid { units_per_day: quantity, landed_limit: limit, cover: None }]);
                     cash -= quantity * limit;
                 }
             }
@@ -560,7 +560,7 @@ impl MacroEconomy {
 
     pub(crate) fn domestic_supply_shortfall(&self, center: &str, good: &str) -> f64 {
         let node = &self.local[center];
-        (node.funded_daily_orders(good) - node.goods[good].inventory - self.committed_output(center, good)).max(0.)
+        (node.funded_daily_orders(good) - node.bulk_inventory(good) - self.committed_output(center, good)).max(0.)
     }
 
     pub(crate) fn commissioning_shortfall(&self, center: &str, good: &str) -> f64 {
@@ -568,7 +568,7 @@ impl MacroEconomy {
         // Services expire at clearing. Physical stock and today's undelivered
         // production are disjoint until the local settlement adds the latter.
         let shelf = if self.target_stock_days(good) == Some(0.) { 0. }
-            else { self.local[center].goods[good].inventory.max(0.) };
+            else { self.local[center].bulk_inventory(good).max(0.) };
         // Industrial inputs and equipment are bought in lots. Reserve up to six
         // more days of local consumption. Count exports only once. Refill
         // at most one day's sales plus the uncovered open book per shift.
@@ -664,7 +664,7 @@ impl MacroEconomy {
         let node = &self.local[center];
         let (paid, open) = self.commissioned_orders(center, good);
         let days = self.target_stock_days(good).unwrap_or_default().max(1.);
-        let stock = node.goods[good].inventory;
+        let stock = node.bulk_inventory(good);
         let committed = self.committed_output(center, good);
         if node.net_restock.contains(good) {
             // A net inquiry is a single lot, not a recurring daily order.
@@ -1042,6 +1042,23 @@ impl MacroEconomy {
             (funded * qty) as f64 * horizon(id, extend) > market_stock_milli(id) as f64
         };
         let scarce = plant.inputs.iter().filter(|(id, qty)| needs_import(id, **qty, false)).count();
+        let fallback = self.inputs.industry_supply && spare > 0 && !shared
+            && plant.recipe == "machine_works" && plant.method.as_ref().is_some_and(|m| m.id == plant.opening_method_id());
+        let ceiling = |id: &str, qty: i64| {
+            let split = scarce + usize::from(!needs_import(id, qty, false));
+            stock(id).input_price() + 500. * replacement_margin.max(0.) / (split as f64 * qty as f64)
+        };
+        // Preserve the established rubber inquiry first. The second input may
+        // use only the remainder, including when live operating cash falls.
+        let rubber_first = if fallback {
+            plant.inputs.get("natural_rubber").map_or(0, |&qty| {
+                let id = "natural_rubber";
+                if !needs_import(id, qty, true) { return 0; }
+                let days = horizon(id, true);
+                let daily = ((funded * qty) as f64 - plant.remaining_material_milli(id) as f64 / days).max(0.) / 1000.;
+                (daily * (days - horizon(id, false)) * ceiling(id, qty)).ceil() as i64
+            })
+        } else { 0 };
         let orders = self.industrial_orders.entry(center.into()).or_default();
         for (good, per_batch) in &plant.inputs {
             let reserve = plant.remaining_material_milli(good);
@@ -1057,6 +1074,12 @@ impl MacroEconomy {
                 0.
             };
             if order > 0. {
+                if self.inputs.industry_supply && rubber_cover && operating
+                    && matches!(good.as_str(), "steel" | "natural_rubber")
+                    && plant.method.as_ref().is_some_and(|m| m.id == plant.opening_method_id()) {
+                    self.input_inquiries.entry(center.to_owned()).or_default().entry(good.clone())
+                        .or_default().buyers.insert(plant.firm(), account.clone());
+                }
                 let book = orders.entry(good.clone()).or_default();
                 book.ordered += order;
                 if operating && reserve < funded.saturating_mul(*per_batch)
@@ -1069,16 +1092,17 @@ impl MacroEconomy {
                 // Reserve half the prospective margin for the factory. The other
                 // half may cover freight and duties even above the local quote.
                 let weekly = needs_import(good, *per_batch, false);
-                let split = if weekly { scarce } else { scarce + 1 };
-                let landed_limit = stock(good).input_price() + 500. * replacement_margin.max(0.)
-                    / (split as f64 * *per_batch as f64);
-                let cover = horizon(good, true);
-                let rubber = (cover > horizon(good, false) && landed_limit > 0.
-                    && spare as f64 >= (landed_limit / 1000.).ceil())
-                    .then(|| super::RubberCover { account: account.clone(), firm: plant.firm(), days: cover, cash: spare });
-                if weekly || rubber.is_some() {
+                let landed_limit = ceiling(good, *per_batch);
+                let steel = fallback && good == "steel";
+                let prior = if steel { rubber_first } else { 0 };
+                let days = if steel { days } else { horizon(good, true) };
+                let cover = (days > horizon(good, false) && landed_limit > 0.
+                    && spare.saturating_sub(prior) as f64 >= (landed_limit / 1000.).ceil())
+                    .then(|| super::InputCover { account: account.clone(), firm: plant.firm(), days, cash: spare,
+                        prior, fallback: fallback && weekly });
+                if weekly || cover.is_some() {
                     self.industrial_bids.entry(center.to_owned()).or_default().entry(good.clone())
-                        .or_default().push(IndustrialBid { units_per_day: order, landed_limit, rubber });
+                        .or_default().push(IndustrialBid { units_per_day: order, landed_limit, cover });
                 }
             }
             batches = batches.min(reserve.saturating_add(market_milli) / per_batch);
@@ -1406,7 +1430,7 @@ mod tests {
                 let open = pending + (requested - taken).max(0.) + node.export_bids.get(good).copied().unwrap_or_default();
                 let committed = self.industrial_output_milli.get(&q.center).and_then(|rows| rows.get(good))
                     .copied().unwrap_or_default() as f64 / 1000.;
-                let shelf = if self.target_stock_days(good) == Some(0.) { 0. } else { node.goods[good].inventory.max(0.) };
+                let shelf = if self.target_stock_days(good) == Some(0.) { 0. } else { node.bulk_inventory(good).max(0.) };
                 let horizon = if industrial_buffer(good) { 7. } else { 1. };
                 let exports = node.goods[good].exports;
                 let net = ((paid - exports) * horizon + exports + open - shelf).min(paid + open)

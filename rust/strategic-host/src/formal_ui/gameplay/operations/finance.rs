@@ -153,6 +153,12 @@ pub(super) fn factory_statement(w: &InitialWorld, firm: &str, op: &str) -> io::R
         format!("本班新增应收 {} · 前欠余额 {}", money.amount(row.current_due), money.amount(row.prior_due)),
         "仅列本经营方的生产收付。已抵扣的料费和工资不重复列支。".into(),
     ];
+    for (good, (needed, reserve, local, dispatched, status)) in row.input_gaps {
+        let name = w.macro_economy().commodity_info(&good).map_or("物料", |g| g.0);
+        let gap = (needed - reserve - local).max(0);
+        lines.push(format!("{name} · 开班需 {needed} 千克 · 厂存 {reserve} · 货架 {local} · 缺 {gap}"));
+        lines.push(format!("本地市场本日订运 {dispatched:.3} 千克 · {status}"));
+    }
     if !row.counter_orders.is_empty() {
         lines.push("本地市场设备订单出库 · 混仓收款，不能归到单厂".into());
         for (good, (qty, value)) in row.counter_orders {
@@ -184,14 +190,22 @@ fn append_meter_statement(w: &InitialWorld, firm: &str, lines: &mut Vec<String>)
     lines.push(format!("居民用电分表 · 已签 {signed} 千瓦时 · 有款未签 {} 千瓦时 · 已签未交 {} 千瓦时",
         r.unsigned_kwh, r.undelivered_kwh));
     lines.push("以下单位为生丁。居民电费已计入市场收款，厂方实收见生产账。".into());
-    lines.push(format!("居民实付 {} · 计量原值 {:.3} · 取整差 {:.3}",
+    lines.push(format!("居民实付 {} · 计量原值 {:.3} · 实付减原值 {:+.9}",
         r.retail_paid_centimes, r.retail_exact_centimes, r.rounding_centimes));
     lines.push(format!("配电分成 {:.3} · 生产者账户分成 {:.3}",
         r.distributor_centimes, r.producer_pool_centimes));
     let advance = circuits.generator_dispatch.get(firm).map_or(0, |d| d.advanced_payroll_centimes);
     lines.push(format!("工资总额 {:.3} · 其中厂方垫付 {advance}", r.gross_wage_centimes));
     lines.push("市场按该厂归属支付的工资可含前欠。具名工人所得已计入实付。".into());
+    if r.prepayment.is_some() {
+        lines.push("住宅分表预付只抵本厂同层下次电费，单列于收入和信用之外。".into());
+    }
     for (i, class) in ["体力劳动者", "小农", "受薪者", "业主", "未分类"].iter().enumerate() {
+        if let Some(p) = &r.prepayment {
+            let cents = |ticks: u32| f64::from(ticks) / 1_000_000_000.;
+            lines.push(format!("{class} · 电费预付期初 {:.9} · 抵用 {:.9} · 新进位 {:.9} · 期末 {:.9}",
+                cents(p.opening_ticks[i]), cents(p.applied_ticks[i]), cents(p.added_ticks[i]), cents(p.closing_ticks[i])));
+        }
         lines.push(format!("{class} · 工资净应计 {:.3} · 市场实付 {} · 其中具名 {}",
             r.net_wage_claim_centimes[i], r.factory_wage_paid_centimes[i], r.named_wage_paid_centimes[i]));
         lines.push(format!("未付整分 {} · 期初零头 {:.3} · 混合结清 {:.3} · 期末零头 {:.3}",

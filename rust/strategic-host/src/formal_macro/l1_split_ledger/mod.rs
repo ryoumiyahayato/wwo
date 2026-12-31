@@ -202,7 +202,7 @@ fn balances(economy: &MacroEconomy) -> Balances {
             .map(move |(good, row)| ((market.clone(), good.clone()),
                 {
                     let [a,b,c,d,e] = node.seasonal.pantry.get(good).copied().unwrap_or_default();
-                    [row.inventory, node.relief_food.get(good).copied().unwrap_or(0.),a,b,c,d,e]
+                    [row.inventory + node.opening_oil_tonnes(good), node.relief_food.get(good).copied().unwrap_or(0.),a,b,c,d,e]
                 }))
     }).collect()
 }

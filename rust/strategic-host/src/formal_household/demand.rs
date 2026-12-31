@@ -103,6 +103,32 @@ pub(crate) fn allocate_stock(stock: u64, requested: [u64; 5]) -> [u64; 5] {
     for &(_, c) in remainders.iter().take(leftover as usize) { allocated[c] += 1; }
     allocated
 }
+pub(crate) const METER_TICKS_PER_CENTIME: u32 = 1000 * crate::formal_macro::PRICE_SCALE as u32;
+
+/// Non-transferable fractions on a single residential meter per class.
+/// The same meter survives a change of operator at the concession.
+#[derive(Clone, Copy, Default, Serialize)]
+pub struct MeterPrepayment {
+    pub opening_ticks: [u32; 5],
+    pub applied_ticks: [u32; 5],
+    pub added_ticks: [u32; 5],
+    pub closing_ticks: [u32; 5],
+}
+
+impl MeterPrepayment {
+    fn charge(&mut self, c: usize, delivered: u64, price: u64) -> u64 {
+        let scale = u128::from(METER_TICKS_PER_CENTIME);
+        let value = u128::from(delivered) * u128::from(price);
+        let applied = value.min(u128::from(self.opening_ticks[c]));
+        let due = value - applied;
+        self.applied_ticks[c] = applied as u32;
+        self.added_ticks[c] = ((scale - due % scale) % scale) as u32;
+        self.closing_ticks[c] = self.opening_ticks[c] - self.applied_ticks[c] + self.added_ticks[c];
+        // The full signed quantity was funded at this price before offsets.
+        due.div_ceil(scale).min(u128::from(u64::MAX)) as u64
+    }
+}
+
 /// Connected homes are sampled in the same proportions as the five classes.
 /// This ceiling is part of each existing discretionary purse, never extra cash.
 #[derive(Default)]
@@ -115,6 +141,8 @@ pub(crate) struct ServiceBudget {
     pub pending: [u64; 5],
     /// Already reserved in the ledger, excluded from Account.cash.
     pub signed: Option<[u64; 5]>,
+    pub prepayment: Option<MeterPrepayment>,
+    pub billed: [u64; 5],
 }
 
 impl ServiceBudget {
@@ -169,7 +197,11 @@ pub(crate) fn settle_with_retail(goods: &[Good], stock: &mut [u64], accounts: &m
         let subscribed = line.signed.unwrap();
         let delivered = allocate_stock(stock[i], subscribed);
         for c in 0..5 {
-            let bill = precise_expense(delivered[c], goods[i].price);
+            let bill = match &mut line.prepayment {
+                Some(balance) => balance.charge(c, delivered[c], goods[i].price),
+                None => precise_expense(delivered[c], goods[i].price),
+            };
+            line.billed[c] = bill;
             accounts[c].spending += bill;
             stock[i] -= delivered[c];
             line.pending[c] = subscribed[c] - delivered[c];

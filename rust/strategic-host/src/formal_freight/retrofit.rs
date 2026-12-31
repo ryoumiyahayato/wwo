@@ -26,6 +26,8 @@ pub struct FactoryStatement {
     pub materials: i64,
     pub wages: i64,
     pub counter_orders: BTreeMap<String, (i128, i128)>,
+    // Steel and rubber use kg. Market dispatches are shared warehouse cargo.
+    pub input_gaps: BTreeMap<String, (i64, i64, i64, f64, &'static str)>,
 }
 
 pub struct KitPayment<'a> {
@@ -591,6 +593,29 @@ impl InitialWorld {
         let center = self.credit_center(plant).unwrap_or_else(|_| market.clone());
         let seller = Ledger::market_account_id(market);
         let mut row = FactoryStatement { minute, ..Default::default() };
+        if let Some(assessment) = self.stopped_plant_attributions().get(firm)
+            .filter(|stop| stop.day == self.clock.current_day())
+            .and_then(|stop| stop.assessment.as_ref()).filter(|a| a.center == center) {
+            for missing in &assessment.missing_materials {
+                let Some(review) = self.macro_economy.input_inquiries.get(&center)
+                    .and_then(|goods| goods.get(&missing.good))
+                    .filter(|r| r.buyers.get(firm) == Some(&account)) else { continue };
+                let status = match review.supply.get() {
+                    _ if review.dispatched > 0. => "市场已订运，货权归市场",
+                    None => "本次未进入现货补料撮合",
+                    Some(s) if s.origins.is_empty() => "外站未报足最小现货批量",
+                    Some(s) if s.routes == 0 => "未取得可用运价",
+                    Some(s) if s.retries == 0 => "未取得符合周缺口与运价条件的补料候选",
+                    _ if review.cash_checked == 0 => "余款、接货额度或余货不足",
+                    _ if review.route_checked == 0 => "未取得可装运路线",
+                    _ if review.departures == 0 => "当日班期无可用舱位",
+                    _ if review.minimum.is_none() => "运费、税费与资金限制下未取得有利报价",
+                    _ => "有利报价未在最终分摊与复核后成交",
+                };
+                row.input_gaps.insert(missing.good.clone(), (missing.required_milli, missing.reserve_milli,
+                    missing.local_milli, review.dispatched * 1000., status));
+            }
+        }
         // Enrollment may have occurred after close. Both invoice forms are
         // keyed by the same site and must point to the actual present payee.
         let cash = |id: &str| self.ledger.posted_amount(id, &seller, &account, "goods", &site)

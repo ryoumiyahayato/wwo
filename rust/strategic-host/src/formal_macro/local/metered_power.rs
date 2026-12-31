@@ -9,6 +9,8 @@ pub(super) const SITE: &str = "site:paris_clichy_1890";
 
 #[derive(Clone, Default, Serialize)]
 pub struct MeterReceipt {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub prepayment: Option<demand::MeterPrepayment>,
     pub unsigned_kwh: u64,
     pub undelivered_kwh: u64,
     pub retail_paid_centimes: u64,
@@ -235,6 +237,9 @@ impl LocalMarket {
             status: "not_dispatched", ..Default::default()
         }));
         line.receipt = Some(Box::new(MeterReceipt {
+            prepayment: self.clichy_meter_prepayment.map(|opening_ticks| demand::MeterPrepayment {
+                opening_ticks, closing_ticks: opening_ticks, ..Default::default()
+            }),
             opening_fraction_centimes: self.background_wages.factory_fraction(SITE),
             ..Default::default()
         }));
@@ -246,6 +251,10 @@ impl LocalMarket {
         let Some(line) = circuits.contract.as_mut() else { return };
         let signed = line.units();
         let Some(receipt) = line.receipt.as_mut() else { return };
+        // Only a posted basket can replace the saved meter balance.
+        if let Some(balance) = receipt.prepayment {
+            self.clichy_meter_prepayment = Some(balance.closing_ticks);
+        }
         receipt.unsigned_kwh = line.affordable_kwh.iter().sum::<u64>().saturating_sub(signed);
         receipt.undelivered_kwh = signed.saturating_sub(power.purchased_milli_mwh);
         receipt.retail_paid_centimes = power.paid_centimes_by_class.iter().sum();
