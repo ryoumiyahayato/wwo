@@ -13,14 +13,23 @@ pub struct Bargain {
     site:String,
     agent:String,
     officer:String,
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    scope:Option<Trade>,
     hours:i64,
     limit:i64,
     seats:usize,
 }
 
+#[derive(Clone,Debug,Eq,PartialEq,Serialize,Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Trade {
+    charter:crate::org_core::Charter,
+    occupation:String,
+}
+
 impl Bargain {
     pub(super) fn label(&self)->String {
-        format!("{} · 普工新班限 {} 小时 · 最多 {} 人 · 每人补足生活差额上限 {} 分",self.site,self.hours,self.seats,self.limit)
+        format!("{} · {} 新班限 {} 小时 · 最多 {} 人 · 每人补足生活差额上限 {} 分",self.site,match self.scope.as_ref().map(|s|s.occupation.as_str()){Some("farmer")=>"农工",Some(_)=>"普工",None=>"原班"},self.hours,self.seats,self.limit)
     }
     fn total(&self)->Option<i64>{self.limit.checked_mul(i64::try_from(self.seats).ok()?)}
 }
@@ -47,25 +56,43 @@ impl InitialWorld {
         Some(agent)
     }
 
+    // Named factory workers replace ordinary posts only. A mixed shift has
+    // no individual occupation marker, so do not assign one by assumption.
+    fn shift_occupation(&self,who:&str)->Option<String>{
+        let b=self.work.factory_staff.get(who)?;
+        let firm=self.organization(&b.operator)?.firm.as_ref()?;
+        let line=self.enterprises.lines.get(firm)?;
+        if line.plant.site()!=b.site{return None;}
+        let method=line.method_on(b.end/MINUTES_PER_DAY)?;
+        let mut jobs=method.labor.iter().filter(|j|j.workers>0 && j.skill_id.is_none()
+            && matches!(j.occupation_id.as_str(),"farmer"|"laborer"));
+        let job=&jobs.next()?.occupation_id;
+        jobs.all(|j|&j.occupation_id==job).then(||job.clone())
+    }
+
     fn wage_group(&self,id:&OrgId,b:&Bargain)->BTreeMap<String,i64>{
-        self.organization_members(id.as_str()).into_iter().filter_map(|m|{
-            if m.person==b.agent || m.person==b.officer {return None;}
-            let (site,op,_,hours,wage,cost)=self.paid_factory_terms(m.person)?;
+        self.work.factory_staff.keys().map(String::as_str).filter(|p|self.organization_has_member(id.as_str(),p)).filter_map(|person|{
+            if person==b.agent || person==b.officer || b.scope.as_ref().is_some_and(|s|self.shift_occupation(person).as_deref()!=Some(s.occupation.as_str())) {return None;}
+            let (site,op,_,hours,wage,cost)=self.paid_factory_terms(person)?;
             (site==b.site && op==b.operator && hours==b.hours && cost>wage)
-                .then(||(m.person.to_owned(),cost-wage))
+                .then(||(person.to_owned(),cost-wage))
         }).collect()
     }
 
     fn wage_proposal(&self,id:&OrgId)->Option<Bargain>{
         let agent=self.bargaining_agent(id)?;
-        self.organization_members(id.as_str()).into_iter().find_map(|m|{
-            let (site,operator,_,hours,wage,cost)=self.paid_factory_terms(m.person)?;
-            if wage>=cost || agent==m.person {return None;}
+        self.work.factory_staff.keys().map(String::as_str).filter(|p|self.organization_has_member(id.as_str(),p)).find_map(|person|{
+            let (site,operator,_,hours,wage,cost)=self.paid_factory_terms(person)?;
+            if wage>=cost || agent==person {return None;}
             let key=OrgId::new(&operator).ok()?;
             let officer=self.org_registry.office_person(&key)
                 .or_else(||self.organization(&operator)?.principal()).unwrap_or(&operator).to_owned();
-            if officer==agent || officer==m.person {return None;}
-            let mut b=Bargain{operator,site,agent:agent.into(),officer,hours,limit:0,seats:0};
+            if officer==agent || officer==person {return None;}
+            let row=self.meeting_body(&key).ok()?;
+            let charter=row.charter();
+            let occupation=self.shift_occupation(person)?;
+            if row.status()!=Status::Active{return None;}
+            let mut b=Bargain{operator,site,agent:agent.into(),officer,scope:Some(Trade{charter,occupation}),hours,limit:0,seats:0};
             let group=self.wage_group(id,&b);
             b.seats=group.len(); if b.seats>512{return None;}
             b.limit=(*group.values().max()?).min(self.workshop_license_budget(&b.operator)?/b.seats as i64);
@@ -86,7 +113,9 @@ impl InitialWorld {
         let key=OrgId::new(&b.operator)?;
         let officer=self.org_registry.office_person(&key)
             .or_else(||self.organization(&b.operator)?.principal()).unwrap_or(&b.operator);
-        if !self.technology_known_by(id.as_str(),TOPIC,self.clock.current_day())
+        let row=self.meeting_body(&key)?;
+        if row.status()!=Status::Active || b.scope.as_ref().is_some_and(|s|row.charter()!=s.charter) || !self.enterprise_consent(&b.operator,officer)
+            || !self.technology_known_by(id.as_str(),TOPIC,self.clock.current_day())
             || self.bargaining_agent(id)!=Some(b.agent.as_str()) || officer!=b.officer || officer==b.agent
             || b.limit<=0 || b.seats==0 || b.seats>512 || self.wage_group(id,b).len()!=b.seats
             || b.total().is_none_or(|sum|self.workshop_license_budget(&b.operator).is_none_or(|free|free<sum)){
@@ -109,7 +138,21 @@ impl InitialWorld {
             || book.offers.values().any(|o|o.funded.as_ref().is_some_and(|(_,_,people)|!people.is_disjoint(&group)))
             {return Err(invalid("工人已有补薪合同或原授权已结束"));}
         let account=self.organization(&b.operator).and_then(|r|r.account.clone()).ok_or_else(||invalid("无雇主账户"))?;
+        // Earlier proposals did not contain a trade. Keep the authorized
+        // amount and lock its actual workforce only on first countersignature.
+        let scope=if b.scope.is_none(){
+            let occupation=group.first().and_then(|p|self.shift_occupation(p)).ok_or_else(||invalid("缺实际工种"))?;
+            if group.iter().any(|p|self.shift_occupation(p).as_deref()!=Some(occupation.as_str())){
+                return Err(invalid("工种不一，须分案议薪"));
+            }
+            Some(Trade{occupation,charter:self.meeting_body(&OrgId::new(&b.operator)?)?.charter()})
+        }else{None};
         self.ledger.reserve(&hold(n),&account,b.total().unwrap())?;
+        if let Some(scope)=scope {
+            if let Measure::Bargain(terms)=&mut self.chamber_mut(id).motions.iter_mut().find(|m|m.number==n).unwrap().measure{
+                terms.scope=Some(scope);
+            }
+        }
         self.org_registry.councils.offers.get_mut(&n).unwrap().funded=Some((now,account,group));
         self.chamber_mut(id).motions.iter_mut().find(|m|m.number==n).unwrap().note=
             "双方已签。先保留已排班，次日起三日内首个合格新班按实补差，余款解冻。".into();
@@ -198,13 +241,16 @@ impl InitialWorld {
             let Some((at,account,people))=&o.funded else{continue};
             let id=o.union.clone();
             let Measure::Bargain(b)=&self.motion(&id,n)?.measure else{return Err(invalid("缺原授权"));};
-            if now<=*at+MINUTES_PER_DAY || now>*at+4*MINUTES_PER_DAY
+            if self.clock.current_day()>=self.motion(&id,n)?.deadline || now<=*at+MINUTES_PER_DAY || now>*at+4*MINUTES_PER_DAY
                 || self.organization(&b.operator).and_then(|r|r.account.as_deref())!=Some(account.as_str()){continue;}
             let batch=payroll(n);
             let rows:Vec<_>=self.wage_group(&id,b).into_iter().filter_map(|(who,gap)|{
                 let watch=self.work.factory_staff.get(&who)?;
                 if !people.contains(&who) || watch.end!=now || watch.start<(*at/MINUTES_PER_DAY+1)*MINUTES_PER_DAY{return None;}
-                Some((format!("{batch}:{who}"),self.ledger.default_account(&who)?.account_id.to_owned(),gap.min(b.limit)))
+                let wallet=self.ledger.default_account(&who)?;
+                let amount=gap.min(b.limit);
+                if wallet.cash>crate::formal_ledger::MAX_AMOUNT-amount{return None;}
+                Some((format!("{batch}:{who}"),wallet.account_id.to_owned(),amount))
             }).collect();
             if rows.is_empty(){continue;}
             let legs:Vec<_>=rows.iter().map(|(key,to,amount)|PaymentLeg{id:key,from:account,to,amount:*amount,
@@ -239,7 +285,7 @@ impl InitialWorld {
     pub(super) fn valid_wage_terms(&self,id:&OrgId,m:&Motion)->bool{
         let Measure::Bargain(b)=&m.measure else{return true};
         m.basis==Power::Members && b.agent.starts_with("person:") && b.agent!=b.officer
-            && !b.site.is_empty() && OrgId::new(&b.operator).is_ok() && id.as_str()!=b.operator
+            && b.scope.as_ref().is_none_or(|s|matches!(s.occupation.as_str(),"farmer"|"laborer")) && !b.site.is_empty() && OrgId::new(&b.operator).is_ok() && id.as_str()!=b.operator
             && (1..=24).contains(&b.hours) && (1..=512).contains(&b.seats) && b.limit>0 && b.total().is_some()
             && self.held_before_retirement(id.as_str(),TOPIC,m.opened)
             && (!(m.stage.binding() || m.stage==Stage::Completed) || m.tally.carried(false))
