@@ -275,6 +275,10 @@ impl NetworkGeometry {
                 endpoint(&sea.destination_port, &sea.destination_entity_id)?,
             )?;
         }
+        if let Some(edge) = network.segment(super::susu::SEA) {
+            result.insert(network, &edge.id, TransportMode::Shipping, result.stations[&edge.from],
+                super::susu::VIA.to_vec(), result.stations[&edge.to])?;
+        }
         if !shipping.routes.is_empty()
             || !rows.rail_via.is_empty()
             || !rows.river_via.is_empty()

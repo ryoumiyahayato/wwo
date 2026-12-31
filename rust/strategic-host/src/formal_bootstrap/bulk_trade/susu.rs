@@ -1,0 +1,244 @@
+//! Re-quote a single charter on the same daily voucher as other suppliers.
+//! A probe can request bunker stock, never move goods or reserve a berth.
+use super::*;
+use crate::{
+    formal_bootstrap::freight::pooled_quay_open,
+    formal_ledger::{Ledger,TRANSPORT_ACCOUNT},
+    formal_macro::{LocalInputs,MacroEconomy,susu::{CENTER,SHORE,SG,SG_CENTER,Haul,PipeOrder,SHIFT_KG}},
+};
+
+pub(super) struct Inquiry {
+    offer:Offer,
+    route:Arc<BulkRoute>,
+    cart:Option<Haul>,
+    fuel:bool,
+    covered:f64,
+}
+
+impl Inquiry {
+    pub(super) fn request(&self,day:i64,buyers:&mut BTreeMap<usize,DailyBuyer>) {
+        let o=&self.offer;
+        let d=&o.destination.pool;
+        buyers.entry(o.target).or_insert_with(||DailyBuyer::request(day,&d.unit,&d.stock,&o.good))
+            .consider((o.need.min(o.supply)*o.bid).ceil() as i64,true);
+    }
+    fn preview(&self,w:&InitialWorld,probe:bool)->io::Result<Option<Lot>> {
+        let mut grants=BTreeMap::new();
+        let day=w.clock.current_day();
+        self.request(day,&mut grants);
+        w.macro_economy.approve_buyers(day,&mut grants,&w.ledger);
+        self.price(w,&grants[&self.offer.target],self.offer.need,self.offer.supply,probe)
+    }
+    fn price(&self,w:&InitialWorld,buyer:&DailyBuyer,need:f64,supply:f64,probe:bool)->io::Result<Option<Lot>> {
+        let o=&self.offer;
+        let d=&o.destination.pool;
+        let capital=w.macro_economy.local[&d.stock].producer_cash.floor();
+        let cash=w.macro_economy.trade_budget(&d.unit,&w.ledger);
+        let Some(mut limit)=o.limit(w,supply,capital,need,cash,buyer) else {return Ok(None)};
+        let now=w.clock.snapshot().total_minutes;
+        let window=DeliveryWindow {cutoff:w.spot_cutoff(),ordinary:need};
+        // Re-price smaller whole slots when a full parcel would spend the
+        // money needed for its own coal or the cart's committed wages.
+        loop {
+            let Some(lot)=o.price_path(w,&limit,&self.route,&mut false,window,now,probe)? else {return Ok(None)};
+            let Some((port,call))=lot.plan.bunker_stops().next() else {return Ok(None)};
+            if call.center!=o.origin.pool.stock || !pooled_quay_open(&w.transport,&w.administrative_opening,
+                &w.administrative_state,port,call) {return Ok(None);}
+            let (committed,room)=w.susu_fuel_room(&call.center);
+            let fuel=call.kg as f64/1000.;
+            let fee=self.cart.map_or(0,|c|c.fee(lot.units));
+            let landed=lot.landed.saturating_add(fee);
+            let ready=if call.center==CENTER {
+                probe || w.macro_economy.local[CENTER].susu.as_ref().unwrap().bunker()>=committed+fuel
+            } else { supply>=lot.units+fuel };
+            if ready && call.estimate<=room && landed-lot.value.min(limit.separate)<=limit.budget
+                && lot.value.saturating_add(fee) as f64<=limit.capital
+                && (landed as f64)<o.bid*lot.units*saleable_at(w,&o.origin.pool.stock,&o.good,&lot.plan,now) {
+                return Ok(Some(lot));
+            }
+            let slots=lot.plan.load_units();
+            if slots<=1 {return Ok(None);}
+            let next=limit.mass.units_fitting(slots-1);
+            if next>=limit.amount {return Ok(None);}
+            limit.amount=next;
+        }
+    }
+}
+
+impl InitialWorld {
+    fn susu_fuel_room(&self,center:&str)->(f64,i64) {
+        let mut room=self.ledger.registered_account_owner(TRANSPORT_ACCOUNT)
+            .and_then(|owner|self.ledger.default_account(owner))
+            .filter(|a|a.account_id==TRANSPORT_ACCOUNT).map_or(0,|a|a.available);
+        let mut kg=0i64;
+        for (ticket,plan,_) in self.transport.active_bunker_tickets() {
+            for (_,_,call,_,boarded) in self.transport.booked_bunker_calls(ticket) {
+                if boarded {continue;}
+                if plan.pooled_steam() {room=room.saturating_sub(call.estimate);}
+                if call.center==center && call.good=="coal" {kg=kg.saturating_add(call.kg);}
+            }
+        }
+        (kg as f64/1000.,room.max(0))
+    }
+
+    fn susu_spare(&self,key:&str,good:&str)->f64 {
+        let node=&self.macro_economy.local[key];
+        let (orders,produced)=node.public_flows(good);
+        let daily=orders.max(node.funded_daily_orders(good));
+        let days=self.macro_economy.target_stock_days(good).unwrap_or(SPOT_DAYS);
+        let keep=available_reserve(good,daily,produced,days).max(node.reserve_shelf(good)).max(SPOT_DAYS*daily);
+        let committed=if good=="coal" {self.susu_fuel_room(key).0} else {0.};
+        (node.goods[good].inventory-keep-committed).max(0.)
+    }
+
+    fn susu_inquiry(&self,good:&str,need:f64,bid:f64,supply:f64,covered:f64,cart:Option<Haul>)->Option<Inquiry> {
+        let oil=good=="kerosene";
+        let (from,to,a,b)=if oil {(SHORE,SG,CENTER,SG_CENTER)} else {(SG,SHORE,SG_CENTER,CENTER)};
+        let (mass,_,liquidity)=self.macro_economy.freight_terms(good)?;
+        let need=need.min(liquidity);
+        if need<0.001 || supply<0.001 {return None;}
+        let ask=self.macro_economy.local.get(a)?.goods[good].unit_price()+if oil {2.} else {0.};
+        if bid<=ask || ask<=0. {return None;}
+        let route=self.transport.susu_route(from,to,good)?;
+        let indices=self.stock_indices();
+        let endpoint=|key:&str,place:&str| {
+            let unit=&self.macro_economy.local.get(key)?.unit;
+            Some(Arc::new(Endpoint {budget_index:indices[key], station:self.transport.freight_station(place)?,
+                pool:BackgroundPool {stock:key.into(),unit:unit.clone()}, place:place.into(),
+                customs:self.customs_endpoint(unit,place)}))
+        };
+        let origin=endpoint(a,from)?;
+        let destination=endpoint(b,to)?;
+        let policy=self.trade_policy();
+        let modes=policy.modes_for_good(&origin.pool.unit,&destination.pool.unit,
+            Some(&[from.into(),to.into()]),good)?;
+        if route.route.legs.iter().any(|l|!modes.contains(l.mode)) {return None;}
+        let treaty_duties=policy.treaty_duty_schedule(&origin.customs,&destination.customs,false,Some(good)).map(Arc::new);
+        let duty_bp=if treaty_duties.is_some(){None}else{destination.customs.uniform_rate(&origin.customs,false)};
+        let offset=self.macro_economy.commodity_index(good)?*indices.len();
+        let offer=Offer {baseline:need,fallback:None,shift_supply:None,meal_ticks:None,
+            source:offset+indices[a],target:offset+indices[b],pair:0,aggregate:false,
+            origin,destination,good:Arc::new(good.into()),mass,modes,ask,bid,margin:bid-ask,supply,need,
+            duty_bp,treaty_duties,fare_floor:route.route.cost_units,minutes:0,route_units:mass.units_fitting(route.ceiling)};
+        Some(Inquiry {offer,route,cart,fuel:!oil && cart.is_none(),covered})
+    }
+
+    fn susu_oil(&self,book:&InboundBook,pump:bool)->Option<Inquiry> {
+        let seller=self.macro_economy.local.get(CENTER)?;
+        let buyer=self.macro_economy.local.get(SG_CENTER)?;
+        let port=seller.susu.as_ref()?;
+        let good="kerosene";
+        let daily=buyer.funded_daily_orders(good);
+        let covered=book.all.get(&(SG_CENTER.into(),good.into())).copied().unwrap_or_default();
+        let need=SPOT_DAYS*daily-buyer.bulk_inventory(good)-covered;
+        let spare=self.susu_spare(CENTER,good);
+        let available=port.stock(good)+if pump && port.pending()==0. {spare.min(SHIFT_KG as f64/1000.)} else {0.};
+        if spare==0. && seller.goods[good].inventory<SPOT_DAYS*seller.funded_daily_orders(good) {return None;}
+        self.susu_inquiry(good,need,buyer.goods[good].unit_price(),available,covered,None)
+    }
+
+    pub(in crate::formal_bootstrap) fn settle_susu_shift(&mut self,minute:i64,input:&mut LocalInputs)->io::Result<()> {
+        let mut order=None;
+        if self.macro_economy.local.get(CENTER).and_then(|n|n.susu.as_ref())
+            .is_some_and(|p|p.pending()==0. && p.bunker()>0.) && self.susu_spare(CENTER,"kerosene")>=0.001 {
+            if let Some(o)=self.susu_oil(&self.inbound_book(),true) {
+                if let Some(lot)=o.preview(self,false)? {
+                    let qty=(lot.units-self.macro_economy.local[CENTER].susu.as_ref().unwrap().stock("kerosene")).max(0.);
+                    let hourly_milli=self.macro_economy.pm_wages(CENTER,"oil_refinery",10_000)("laborer",None).unwrap_or(0);
+                    order=Some(PipeOrder {target_tonnes:lot.units,free_shelf_tonnes:self.susu_spare(CENTER,"kerosene"),
+                        shift_kg:SHIFT_KG,hourly_milli,free_centimes:self.macro_economy.trade_budget(&o.offer.origin.pool.unit,&self.ledger),
+                        margin_centimes:(qty*2.).ceil() as i64});
+                }
+            }
+        }
+        self.macro_economy.susu_shift(minute,input,&mut self.ledger,order)
+    }
+
+    pub(super) fn susu_offers(&self,book:&InboundBook)->io::Result<Vec<Inquiry>> {
+        let mut rows=Vec::new();
+        let (Some(node),Some(_))=(self.macro_economy.local.get(CENTER),self.macro_economy.local.get(SG_CENTER))
+            else {return Ok(rows)};
+        let Some(port)=node.susu.as_ref() else {return Ok(rows)};
+        let mut coal=self.susu_fuel_room(CENTER).0-port.bunker();
+        if let Some(o)=self.susu_oil(book,true) {
+            if let Some(lot)=o.preview(self,true)? {
+                if let Some((_,call))=lot.plan.bunker_stops().next() {coal+=call.kg as f64/1000.;}
+            }
+        }
+        if let Some(o)=self.susu_oil(book,false) {
+            if o.preview(self,false)?.is_some() {rows.push(o);}
+        }
+        let spare=self.susu_spare(SG_CENTER,"coal");
+        if spare<0.001 {return Ok(rows);}
+        let covered=book.all.get(&(CENTER.into(),"coal".into())).copied().unwrap_or_default();
+        if !port.furnace_pending() {
+            let shelf=node.goods["coal"].inventory+covered;
+            let days=self.macro_economy.target_stock_days("coal").unwrap_or(SPOT_DAYS).min(7.);
+            let curve=self.macro_economy.industrial_freight_curve(CENTER,"coal",0.,days,shelf,spare,&self.ledger);
+            let rate=self.macro_economy.pm_wages(CENTER,"oil_refinery",10_000)("laborer",None).unwrap_or(0);
+            if !curve.regular.is_empty() {
+                if let Some(cart)=Haul::survey(&self.administrative_opening,rate) {
+                    for (need,bid) in curve.regular {
+                        if let Some(o)=self.susu_inquiry("coal",need,bid,spare,covered,Some(cart)) {
+                            if o.preview(self,false)?.is_some() {rows.push(o);return Ok(rows);}
+                        }
+                    }
+                }
+            }
+        }
+        for row in self.macro_economy.shipment_rows().filter(|r|r.commodity=="coal"
+            && r.carriage.as_ref().and_then(|c|c.centers.as_ref()).is_some_and(|p|p[1]==SHORE)
+            && !port.furnace_ticket(&r.id)) {coal-=row.received_units();}
+        if let Some(o)=self.susu_inquiry("coal",coal,node.goods["coal"].unit_price(),spare,0.,None) {
+            if o.preview(self,false)?.is_some() {rows.push(o);}
+        }
+        Ok(rows)
+    }
+
+    pub(super) fn susu_dispatch(&mut self,entry:Inquiry,book:&mut InboundBook,
+        buyers:&mut [Option<DailyBuyer>])->io::Result<()> {
+        let o=&entry.offer;
+        let Some(buyer)=buyers[o.target].as_mut() else {return Ok(())};
+        let key=(o.destination.pool.stock.clone(),o.good.as_ref().clone());
+        let covered=book.all.get(&key).copied().unwrap_or_default();
+        let need=if entry.fuel {o.need} else {o.need-(covered-entry.covered).max(0.)};
+        if need<0.001 {return Ok(());}
+        let supply=if o.good.as_str()=="coal" {self.susu_spare(SG_CENTER,"coal")} else {
+            let Some(fresh)=self.susu_oil(book,false) else {return Ok(())};
+            fresh.offer.supply
+        };
+        let Some(lot)=entry.price(self,buyer,need,supply.min(o.supply),false)? else {return Ok(())};
+        let Lot {units,value,landed,plan}=lot;
+        let duties=o.assess_duties(value);
+        let premium=crate::formal_macro::marine_premium(self.transport.marine_cover_bp(plan.route()),value);
+        if Ledger::import_quote_total(&duties)?!=landed-value-plan.fare_centimes()-premium {
+            return Err(crate::formal_save::invalid("Susu customs terms changed"));
+        }
+        let now=self.clock.snapshot().total_minutes;
+        let expected=units*saleable_at(self,&o.origin.pool.stock,&o.good,&plan,now);
+        let near=plan.arrival_minute()<=self.spot_cutoff();
+        let cargo=Cargo {origin:&o.origin.pool.unit,receiver:&o.destination.pool.unit,commodity:&o.good,units,
+            centers:Some([o.origin.place.clone(),o.destination.place.clone()]),
+            stock_markets:Some([o.origin.pool.stock.clone(),o.destination.pool.stock.clone()])};
+        let ledger=self.finance.trade_ledger(&mut self.ledger)?;
+        let fee=entry.cart.map_or(0,|c|c.fee(units));
+        if fee>0 {
+            if !buyer.cover_susu_cart(fee) {return Ok(());}
+            match self.macro_economy.reserve_cart(ledger,fee) {
+                Err(e) if e.kind()==io::ErrorKind::WouldBlock=>return Ok(()),
+                result=>result?,
+            }
+        }
+        if let Err(e)=self.macro_economy.dispatch_order(cargo,plan,SettlementMode::OpenMarket,value,
+            &mut self.transport,ledger,now,Some(duties),Some(buyer)) {
+            if fee>0 {MacroEconomy::undo_cart(ledger,fee)?;}
+            return Err(e);
+        }
+        if let Some(cart)=entry.cart {self.macro_economy.commit_cart(cart,units);}
+        if !entry.fuel {
+            if near && entry.cart.is_none() {*book.soon.entry(key.clone()).or_default()+=expected;}
+            *book.all.entry(key).or_default()+=expected;
+        }
+        Ok(())
+    }
+}

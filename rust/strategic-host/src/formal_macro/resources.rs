@@ -373,6 +373,16 @@ impl Catchment {
     pub fn produces(&self, good: usize) -> bool {
         self.by_resource.contains_key(&ResourceKey::Commodity(good))
     }
+
+    // Rubber has a steady daily limit. Restoration can check the physical
+    // ceiling without reconstructing yesterday's workforce or cash.
+    pub(crate) fn connected_rubber_limit(&self, good: usize, mature: impl Fn(AdminId) -> u64) -> f64 {
+        let Some(legs) = &self.collection else { return 0. };
+        self.districts.iter().filter(|site| legs.contains_key(&site.id)).map(|site| {
+            let wild = site.limits.iter().find(|(i, _)| *i == good).map_or(0., |(_, q)| q.base);
+            wild + mature(site.id) as f64 / 1000.
+        }).sum()
+    }
 }
 
 impl From<Vec<Arc<DistrictSlots>>> for Catchment {
@@ -814,6 +824,30 @@ impl ResourceDay {
 
     pub fn capacity(&self, good: usize, hours_per_unit: f64, district: Option<AdminId>) -> f64 {
         self.shift_capacity(good, hours_per_unit, district, false)
+    }
+
+    // Use the same district order and shared hours as extract_for. An
+    // unreachable first draw cannot be replaced by a different forest.
+    pub(super) fn rubber_collection(&self, good: usize, rate: f64, mut room: f64) -> (f64, i64, i64) {
+        let key = ResourceKey::Commodity(good);
+        let mut shared = self.unlocated_hours;
+        let mut total = 0.;
+        let mut delay = 0;
+        let mut fee = 0;
+        for &(i, limit) in self.slots.by_resource.get(&key).into_iter().flatten() {
+            let hours = self.district_hours[i].unwrap_or(shared);
+            let units = self.remaining_limit(i, key, limit).min(hours / rate).min(room);
+            if units <= 0. { continue; }
+            let id = self.slots.districts[i].id;
+            let Some(leg) = self.collection_leg(id, "natural_rubber") else { break };
+            delay = delay.max(leg.days());
+            fee += (units * leg.fee_per_tonne()).ceil() as i64;
+            if self.district_hours[i].is_none() { shared = (shared - units * rate).max(0.); }
+            total += units;
+            room -= units;
+            if room <= 0. { break; }
+        }
+        (total, delay, fee)
     }
 
     pub(crate) fn shift_capacity(&self, good: usize, hours_per_unit: f64, district: Option<AdminId>, pumped: bool) -> f64 {

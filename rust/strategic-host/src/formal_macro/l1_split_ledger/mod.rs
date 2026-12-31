@@ -203,7 +203,7 @@ fn balances(economy: &MacroEconomy) -> Balances {
                 {
                     let [a,b,c,d,e] = node.seasonal.pantry.get(good).copied().unwrap_or_default();
                     let terminal = node.susu.as_ref().map_or(0., |port| port.stock(good)
-                        + if good == "kerosene" { port.pending() } else { 0. });
+                        + if good == "kerosene" { port.pending() } else if good == "coal" { port.moving() } else { 0. });
                     [row.inventory + node.opening_oil_tonnes(good) + terminal, node.relief_food.get(good).copied().unwrap_or(0.),a,b,c,d,e]
                 }))
     }).collect()

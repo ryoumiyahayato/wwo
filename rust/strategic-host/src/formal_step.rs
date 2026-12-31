@@ -457,7 +457,7 @@ impl InitialWorld {
                 let mut daily_measure = day_measurement::start_extra();
                 phase!("advance_navy_day", self.advance_navy_day())?;
                 mark("navy");
-                let inbound = phase!("settle_market_orders", self.settle_market_orders())?;
+                let inbound = phase!("settle_market_orders", self.settle_market_orders(&inputs))?;
                 mark("place_restock_bids");
                 checkpoint()?;
                 phase!("settle_arbitrage_with", self.settle_arbitrage_with(inbound))?;
@@ -763,6 +763,11 @@ impl InitialWorld {
         phase!("prepare_mineral_shifts", self.prepare_mineral_shifts(boundary.current_day(), &mut local))?;
         phase!("settle_corridor_works", self.settle_corridor_works(boundary.current_day(), minute, &mut local))?;
         phase!("collect_short_legs", self.settle_dock_workers(minute, &mut local, &mut character))?;
+        if self.economic_opening.industry_susu() {
+            if let Some(input)=local.get_mut(crate::formal_macro::susu::CENTER) {
+                self.settle_susu_shift(minute,input)?;
+            }
+        }
         mark("local_economic_inputs");
         self.observe_replacement_costs();
         mark("observe_replacement_costs");

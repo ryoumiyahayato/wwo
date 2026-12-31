@@ -5,9 +5,29 @@ use crate::administrative::AdminId;
 use serde::{Deserialize, Serialize};
 use std::io;
 use std::collections::BTreeMap;
+mod cart;
+pub(crate) use cart::Haul;
+use cart::Road;
+pub(super) fn uses_quay(plan: &super::Plan) -> bool {
+    plan.naval_origin() == SHORE || plan.route().legs.iter().any(|l|
+        l.from == SHORE || l.to == SHORE || l.segment_id == crate::transport::SUSU_SEA)
+}
 
 pub(crate) const CENTER: &str = "market:center:hub:cshapes_gw_850:pangkalan_brandan";
 pub(crate) const SHORE: &str = "hub:cshapes_gw_850:pangkalan_susu";
+// Modern port reference, not an inferred 1900 jetty. Cogoport /pangkalan-susu.
+pub(crate) const POINT: [f64; 2] = [98.2, 4.116666666666666];
+pub(crate) const SG: &str = "hub:cshapes_gw_827:singapore_city";
+pub(crate) const SG_CENTER: &str = "market:center:hub:cshapes_gw_827:singapore_city";
+pub(crate) const SHIFT_KG: u64 = 5_200; // Brandan's registered single refinery batch.
+pub(super) fn dedicated(centers: Option<&[String; 2]>) -> bool {
+    centers.is_some_and(|p| p.iter().any(|s| s == SHORE))
+}
+pub(super) fn endpoints(good: &str, centers: Option<&[String; 2]>, stores: Option<&[String; 2]>) -> bool {
+    let (Some(p), Some(s)) = (centers, stores) else { return false };
+    let i = match good { "kerosene" => 0, "coal" => 1, _ => return false };
+    p[i] == SHORE && s[i] == CENTER && p[1-i] == SG && s[1-i] == SG_CENTER
+}
 const HANDLING_HOURS: f64 = 0.25;
 const HOLD: &str = "susu_pipe:earned_and_pending";
 // One gram at 0.25 hours/tonne, times milli-centimes per hour.
@@ -51,7 +71,14 @@ pub(crate) struct Susu {
     coal: f64,
     landed_coal: f64,
     burned: f64,
+    #[serde(default,skip_serializing_if="is_zero")]
+    bunker_cost:f64,
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    road: Option<Road>,
+    #[serde(default,skip_serializing_if="is_zero")]
+    to_mill: f64,
 }
+fn is_zero(x: &f64) -> bool { *x == 0. }
 
 // A current, funded Singapore bid after route, customs, fuel and margin checks.
 // All limits are for this single quotation, never sums over competing routes.
@@ -80,6 +107,25 @@ fn handle(input: &mut LocalInputs, dock: &mut f64, tonnes: f64) {
 }
 
 impl Susu {
+    pub(super) fn issue(&mut self, qty: f64) -> f64 {
+        self.oil -= qty;
+        self.exported += qty;
+        qty
+    }
+
+    pub(super) fn land(&mut self, good: &str, qty: f64, id: &str) {
+        if good == "kerosene" {
+            self.returned += qty;
+            self.oil += qty;
+        } else {
+            self.landed_coal += qty;
+            if let Some(r) = self.road.as_mut().filter(|r| r.id == id) {
+                r.landed = qty;
+            } else {
+                self.coal += qty;
+            }
+        }
+    }
     fn held(&self) -> i64 { self.paid_centimes - self.wages_centimes - self.carrier_centimes }
 
     // Price both ends before admitting the lot. A low tariff cannot reduce
@@ -113,10 +159,11 @@ impl Susu {
 
     pub(crate) fn pending(&self) -> f64 { self.pipe.as_ref().map_or(0., |p| p.left) }
     pub(crate) fn stock(&self, good: &str) -> f64 {
-        match good { "kerosene" => self.oil, "coal" => self.coal, _ => 0. }
+        match good { "kerosene" => self.oil, "coal" => self.coal + self.queued(), _ => 0. }
     }
 
     pub(super) fn retain(&self, cutoff: i64, live: &mut crate::formal_ledger::Retention) {
+        if let Some(r)=&self.road {live.ids.insert(format!("goods:{}",r.id));}
         if let Some(p) = self.pipe.as_ref().filter(|p| p.minute < cutoff) {
             live.ids.insert(receipt(p.minute));
         }
@@ -142,7 +189,10 @@ impl Susu {
             && self.returned <= self.exported
             && close(self.pumped_kg as f64 / 1000., self.unloaded + self.pipe_loss + self.pending())
             && close(self.unloaded + self.returned, self.oil + self.exported + self.tank_loss)
-            && close(self.landed_coal, self.coal + self.burned)
+            && self.to_mill >= 0. && self.to_mill.is_finite()
+            && self.bunker_cost>=0. && self.bunker_cost.is_finite()
+            && close(self.landed_coal, self.coal + self.burned + self.to_mill + self.on_road())
+            && self.valid_road(now, market, ledger)
             && self.pipe.as_ref().is_none_or(|p| {
                 let id = receipt(p.minute);
                 self.last_load == Some(p.minute) && (1..=shift_kg).contains(&p.kg)
@@ -245,5 +295,43 @@ impl Susu {
             lost += spoiled;
         }
         lost
+    }
+}
+
+impl super::MacroEconomy {
+    pub(super) fn susu_quote(&self, kg: i64) -> io::Result<i64> {
+        let node = &self.local[CENTER];
+        let mut stock = node.goods["coal"];
+        let port=node.susu.as_ref().unwrap();
+        stock.inventory = port.coal;
+        if kg <= 0 || kg as f64 / 1000. > stock.inventory {
+            return Err(io::Error::new(io::ErrorKind::WouldBlock, "Susu bunker empty"));
+        }
+        let cost = stock.quote(kg)?.max((port.bunker_cost*(kg as f64/1000.)/port.coal).ceil() as i64);
+        if !(1..=super::MAX_AMOUNT - node.receipts_due).contains(&cost) {
+            return Err(invalid("Susu bunker payment out of range"));
+        }
+        Ok(cost)
+    }
+
+    pub(crate) fn buy_susu_bunker(&mut self, kg: i64, pay: impl FnOnce(&[i64]) -> io::Result<()>) -> io::Result<()> {
+        let cost = self.susu_quote(kg)?;
+        pay(&[cost])?;
+        let node = self.local.get_mut(CENTER).unwrap();
+        let port = node.susu.as_mut().unwrap();
+        let qty = kg as f64 / 1000.;
+        #[cfg(test)]
+        super::l1_split_ledger::mutation(Some(CENTER),"coal",super::l1_split_ledger::Kind::SpotOut,qty,port.coal);
+        port.bunker_cost *= (port.coal-qty)/port.coal;
+        port.coal -= qty;
+        port.burned += qty;
+        let ticks = node.goods["coal"].ask_ticks();
+        node.history.fill(&mut self.trade_sequence, self.inputs.indexes["coal"],
+            ticks as f64 / super::PRICE_SCALE as f64, qty);
+        #[cfg(test)]
+        super::soak::spot("coal", qty, ticks, cost);
+        Self::update_producer_receipts(&mut self.producer_receipts, node, cost);
+        self.stock_revision += 1;
+        Ok(())
     }
 }

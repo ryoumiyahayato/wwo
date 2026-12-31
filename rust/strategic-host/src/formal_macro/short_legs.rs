@@ -27,8 +27,8 @@ impl Leg {
             +0.25*(moisture-0.5).clamp(0.,1.))}
     }
     fn cart_hours(self)->f64 { 0.25+self.effort_km/3. }
-    fn fee_per_tonne(self)->f64 { 2.+self.effort_km*0.12 }
-    fn days(self)->i64 { (self.effort_km/24.).ceil().max(1.) as i64 }
+    pub(super) fn fee_per_tonne(self)->f64 { 2.+self.effort_km*0.12 }
+    pub(super) fn days(self)->i64 { (self.effort_km/24.).ceil().max(1.) as i64 }
 }
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -143,6 +143,8 @@ impl Manifest {
 #[derive(Clone,Debug,Default,Deserialize,Serialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Book {
+    #[serde(skip)]
+    pub(super) remaining_dock: f64,
     last_day: Option<i64>,
     // Capacity for an unloading shift, observed before dock/crew hours are spent.
     #[serde(default)]
@@ -268,6 +270,12 @@ impl Book {
         self.origin.values().filter_map(|m|m.get(good)).map(|s|s.units).sum::<f64>()
             +self.arrivals.values().filter_map(|m|m.get(good)).sum::<f64>()
     }
+
+    #[cfg(test)]
+    pub(crate) fn rubber_lots(&self) -> (f64, f64) {
+        (self.origin.values().filter_map(|m| m.get("natural_rubber")).map(|s| s.units).sum(),
+            self.arrivals.values().filter_map(|m| m.get("natural_rubber")).sum())
+    }
     // One depot shift shares the same dock-hours for both new loads and unloads.
     // Each origin draws its drivers from the actual district or its shared uncensused pool.
     #[cfg(test)]
@@ -370,6 +378,7 @@ impl Book {
             }
         }
         if self.manifest.as_ref().is_some_and(|m|m.bills.is_empty()) {self.manifest=None;}
+        self.remaining_dock=dock;
         self.paid_centimes=self.paid_centimes.checked_add(fee).ok_or_else(||invalid("short haul fee overflow"))?;
         Ok((fee,received,worked))
     }

@@ -77,6 +77,10 @@ impl WorldBootstrap {
         Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryService1900V17)
     }
 
+    pub fn load_joint_industry_v18_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
+        Self::load_industrial_revision(data, water, EconomicOpening::JointIndustrySusu1900V18)
+    }
+
     pub fn load_joint_industry_v16_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
         Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryLighting1900V16)
     }
@@ -166,6 +170,7 @@ impl WorldBootstrap {
         markets.industrial_feeders = industrial_revision.industrial_feeders();
         markets.industry_supply = industrial_revision.industry_supply();
         markets.industry_service = industrial_revision.industry_service();
+        markets.industry_susu = industrial_revision.industry_susu();
         // Load one catalog for the selected alternate plus the unchanged legacy
         // anchor, not an extra full catalog in every ordinary single-player world.
         let markets = if equipment_opening { markets.with_registered_equipment_only() } else { markets };
@@ -181,6 +186,7 @@ impl WorldBootstrap {
             black_sea: industrial_revision.black_sea_opening(),
             donbas_rail: industrial_revision.donbas_rail(),
             rangoon: industrial_revision.rangoon_opening(),
+            susu: industrial_revision.industry_susu(),
             polities, places: Arc::clone(&map.places), routes: Arc::clone(&map.routes),
             place_population_units, polity_population_bindings: polity_units,
             population_name_aliases, district_census: BTreeMap::new(),

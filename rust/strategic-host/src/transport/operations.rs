@@ -4,6 +4,7 @@ use crate::formal_bootstrap::WorldSources;
 use crate::formal_clock::MINUTES_PER_DAY;
 mod fleet;
 mod canal;
+mod susu;
 #[cfg(test)]
 mod waterway_tests;
 use serde::{Deserialize, Serialize};
@@ -884,6 +885,7 @@ impl Operations {
         for (&id, reservation) in &operations.state.reservations {
             if reservation.traffic.visible() { operations.visible.insert(id); }
             operations.validate_plan_profiles(&reservation.plan, true, None)?;
+            operations.validate_susu(&reservation.plan, reservation.traffic)?;
             let count = reservation.plan.windows.len();
             let interception_valid = if let Some(intercepted) = reservation.intercepted_at {
                 reservation.plan.windows.get(reservation.leg).is_some_and(|w|
@@ -1025,6 +1027,7 @@ impl Operations {
     }
 
     fn expandable(edge: &super::TransportSegment) -> bool {
+        if super::historical::susu::restricted(&edge.id) { return false; }
         matches!(edge.mode, TransportMode::Rail | TransportMode::PortTransfer | TransportMode::InlandWaterway)
     }
 
@@ -1169,6 +1172,9 @@ impl Operations {
     /// Retain the original contracting origin through neutral transshipment ports.
     pub(crate) fn quote_held_trade(&mut self, reservation:u64, from:&str, to:&str, modes:ModeSet, load:u32, departure:i64)->io::Result<Plan> {
         let previous=self.plan(reservation).ok_or_else(||invalid("missing held cargo"))?;
+        if previous.route.legs.iter().any(|leg| super::historical::susu::restricted(&leg.segment_id)) {
+            return self.susu_held(reservation, from, to, modes, load, departure);
+        }
         let origin=previous.naval_origin().to_owned();
         self.quote_service_from_origin(from, to, &origin, modes, load, departure, Traffic::Trade)
     }
@@ -1430,6 +1436,7 @@ impl Operations {
 
     fn direct_route(&self, segment_id: &str, from: &str, to: &str) -> io::Result<Route> {
         let segment = self.network.segment(segment_id).ok_or_else(|| invalid("线路不存在。"))?;
+        if super::historical::susu::restricted(&segment.id) { return Err(invalid("苏苏港仅承运专线货票。")); }
         let profile = segment.profile;
         let route = Route {
             from: from.into(), to: to.into(),
@@ -1642,6 +1649,7 @@ impl Operations {
 
     fn prepare(&mut self, plan: Plan, traffic: Traffic) -> io::Result<PendingBooking<'_>> {
         self.validate_plan(&plan)?;
+        self.validate_susu(&plan, traffic)?;
         if plan.merchant_cover() && traffic != Traffic::PlayerFreight {
             return Err(invalid("海运保单与托运种类不符。"));
         }
@@ -2425,6 +2433,10 @@ impl Operations {
         if segment.from != from && !(segment.bidirectional && segment.to == from) { return None; }
         let access = self.network.availability(&segment.id)?;
         let mut limits = self.directional_limits(&segment.id, from, segment.profile.capacity_units);
+        if super::historical::susu::restricted(&segment.id) {
+            limits.seat_limit = 0;
+            limits.service_limit = limits.cargo_limit;
+        }
         limits.line_limit = if access.open { access.capacity_units } else { 0 };
         let loads = self.aboard[self.network.segment_ids[&segment.id]];
         let direction = 2 * usize::from(segment.from != from);

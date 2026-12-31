@@ -503,15 +503,18 @@ impl InitialWorld {
             let escorted = live && self.navy.fleets.values().any(|e| e.ships.escorts > 0
                 && e.effective_power() > 0 && self.naval_friend(target, &e.government)
                 && matches!(&e.station, NavalStation::Sea {zone:z,..} if z == zone));
-            for r in c.routes.values().filter(|r| r.sea_zones.contains(zone)) {
+            let susu = (zone == "malacca" && self.economic_opening.industry_susu())
+                .then_some(crate::transport::SUSU_SEA);
+            for route in c.routes.values().filter(|r| r.sea_zones.contains(zone))
+                .map(|r| r.id.as_str()).chain(susu) {
                 if live {
                     let table = if escorted { &mut protected } else { &mut exposure };
-                    table.entry(target.clone()).or_default().insert(r.id.clone());
+                    table.entry(target.clone()).or_default().insert(route.to_owned());
                 }
                 restrictions
                     .entry(target.clone())
                     .or_default()
-                    .insert(r.id.clone());
+                    .insert(route.to_owned());
             }
         }
         // Both Black Sea services use the same Constantinople approach.

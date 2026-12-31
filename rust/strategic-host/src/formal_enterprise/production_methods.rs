@@ -2690,6 +2690,8 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
             EconomicOpening::ParisClichyEquipmentNobelSalinBaku1900V5, "V5"),
         Ok("v6") => (WorldBootstrap::load_joint_industry_v6_candidate(&data, &water)?,
             EconomicOpening::JointIndustryDonbas1900V6, "V6"),
+        Ok("v18") => (WorldBootstrap::load_joint_industry_v18_candidate(&data, &water)?,
+            EconomicOpening::JointIndustrySusu1900V18, "V18"),
         Ok("v17") => (WorldBootstrap::load_joint_industry_v17_candidate(&data, &water)?,
             EconomicOpening::JointIndustryService1900V17, "V17"),
         Ok("v16") => (WorldBootstrap::load_joint_industry_v16_candidate(&data, &water)?,
@@ -2712,7 +2714,7 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
             EconomicOpening::JointIndustryRailwayWorks1900V8, "V8"),
         Ok("v7") => (WorldBootstrap::load_joint_industry_v7_candidate(&data, &water)?,
             EconomicOpening::JointIndustryBlackSea1900V7, "V7"),
-        _ => return Err(invalid("expected WWO_B3_INDUSTRY_VERSION=v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16 or v17")),
+        _ => return Err(invalid("expected WWO_B3_INDUSTRY_VERSION=v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17 or v18")),
     };
     let isolated = std::env::var_os("WWO_ISOLATED_LOCAL_ROOT").filter(|root| !root.is_empty());
     let resume = std::env::var_os("WWO_B3_SUPPLY_RESUME");
@@ -2843,6 +2845,16 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
             let mut retained = 0.;
             let mut shelf = 0.;
             for (source, node) in &economy.local {
+                if revision.industry_susu() {
+                    let rubber = node.goods["natural_rubber"];
+                    let (waiting, transit) = node.short_legs.rubber_lots();
+                    let request = node.export_bids.get("natural_rubber").copied().unwrap_or_default();
+                    let extra = node.rubber_collection_bid.map_or(0., |(_, q)| q);
+                    if rubber.produced > 0. || waiting > 0. || transit > 0. || request > 0. || extra > 0. {
+                        eprintln!("B3 D{day} market={source} natural_rubber_t harvested={} waiting={waiting} cart_in_transit_or_unloading={transit} shelf={} export_inquiry={request} collection_inquiry={extra}",
+                            rubber.produced, rubber.inventory);
+                    }
+                }
                 let Some(g) = node.goods.get(GOOD) else { continue };
                 shelf += g.inventory;
                 if source == &center { continue; }

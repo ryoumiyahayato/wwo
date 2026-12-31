@@ -100,7 +100,7 @@ impl MacroEconomy {
             }
         }
         self.unload_hold(key,row);
-        self.receive_stock(key, &row.commodity, unit, net);
+        self.land_cargo(key, row, unit, net);
     }
 
     pub(super) fn retain_relief(&mut self, position: u64, ledger: &mut Ledger, now: i64) -> io::Result<()> {
@@ -238,6 +238,14 @@ impl MacroEconomy {
             return Ok(true);
         };
         let mut key = format!("market:center:{station}");
+        if row.carriage.as_ref().is_some_and(|c| susu::dedicated(c.centers.as_ref())) {
+            key = match station {
+                susu::SHORE | "water:cshapes_gw_850:pangkalan_susu" => susu::CENTER,
+                susu::SG | "water:cshapes_gw_827:singapore_city" => susu::SG_CENTER,
+                _ => return Ok(false),
+            }.into();
+            if self.local.get(&key).is_none_or(|m| m.unit != unit) {return Ok(false);}
+        }
         if !self.local.get(&key).is_some_and(|m| m.unit == unit) {
             key = self.markets[unit].id.clone();
         }

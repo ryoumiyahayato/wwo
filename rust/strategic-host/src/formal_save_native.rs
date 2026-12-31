@@ -834,10 +834,12 @@ impl WorldBootstrap {
                 return Err(invalid("household lamp oil outside the eligible checkout"));
             }
             world.macro_economy.restore_local(local, catalog_migration, &world.ledger, minute)?;
+            world.macro_economy.validate_susu_road_ticket(&world.ledger)?;
             world.refresh_administrative_markets();
         }
         world.validate_kits()?;
         world.restore_finance_mode(saved.finance, compact_diplomacy)?;
+        world.validate_rubber_inquiries()?;
         // The reservation union is checked below, after migrating legacy funds
         // and validating current-vs-original passenger/contract counts.
         world.validate_career_visits()?;
@@ -888,7 +890,9 @@ impl WorldBootstrap {
                     for ((id,place),unit) in ids.iter().zip(places).zip([&row.origin,&row.destination]) {
                         let node = world.macro_economy.local.get(id).ok_or_else(|| invalid("unknown stock endpoint"))?;
                         let station = id.strip_prefix("market:center:").or_else(|| world.transport.network().area_node(unit));
-                        if &node.unit != unit || station != Some(place) { return Err(invalid("incorrect stock endpoint")); }
+                        let quay = world.economic_opening.industry_susu() && id == crate::formal_macro::susu::CENTER
+                            && place == crate::formal_macro::susu::SHORE;
+                        if &node.unit != unit || (!quay && station != Some(place)) { return Err(invalid("incorrect stock endpoint")); }
                     }
                 }
             }

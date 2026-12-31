@@ -227,6 +227,7 @@ pub(crate) struct MarketInputs {
     pub(crate) industrial_feeders: bool,
     pub(crate) industry_supply: bool,
     pub(crate) industry_service: bool,
+    pub(crate) industry_susu: bool,
     // Inventory estimates describe the opening state, not current permission
     // to operate an anonymous industrial line. Populated only for the
     // explicitly selected equipment restriction; no per-world/save state.
@@ -1392,6 +1393,10 @@ impl MacroEconomy {
         -> Option<(&'a str, String)> {
         let network = transport.network();
         let (unit, market) = self.markets.get_key_value(network.unit_at(shore)?)?;
+        if shore == susu::SHORE {
+            return (self.inputs.industry_susu && self.local.get(susu::CENTER)
+                .is_some_and(|n| &n.unit == unit && n.susu.is_some())).then(|| (unit.as_str(), susu::CENTER.into()));
+        }
         let center = format!("market:center:{shore}");
         if self.local.get(&center).is_some_and(|m| &m.unit == unit) { return Some((unit, center)); }
         // The national warehouse is physically at its established capital.
@@ -1416,7 +1421,8 @@ impl MacroEconomy {
         -> io::Result<crate::transport::operations::BunkerCall> {
         let (unit, center) = self.pooled_bunker_market(transport, shore)
             .ok_or_else(|| invalid(format!("装料码头 {shore} 没有相连的本地燃料货架。")))?;
-        let estimate = self.construction_input_quote(unit, &center, "coal", kg)?;
+        let estimate = if shore == susu::SHORE { self.susu_quote(kg)? }
+            else { self.construction_input_quote(unit, &center, "coal", kg)? };
         Ok(crate::transport::operations::BunkerCall { unit: unit.to_owned(),
             center, good: "coal".into(), kg, estimate })
     }
@@ -1514,9 +1520,17 @@ impl MacroEconomy {
         let destination = stock_markets.as_ref().map_or(&self.markets[receiver].id, |ids| &ids[1]).clone();
         let slots = self.freight_mass(commodity)?.slots(units)?;
         let bulk = matches!(&settlement, SettlementMode::OpenMarket) && stock_markets.is_some();
+        let dedicated = susu::dedicated(centers.as_ref());
+        if dedicated != susu::uses_quay(&plan) { return Err(invalid("Susu route and stock ticket disagree")); }
+        if dedicated && !(self.inputs.industry_susu && bulk && plan.pooled_steam()
+            && import_duties.is_some() && susu::endpoints(commodity, centers.as_ref(), stock_markets.as_ref())
+            && centers.as_ref().is_some_and(|p| plan.route().from == p[0] && plan.route().to == p[1])) {
+            return Err(invalid("invalid Susu invoice or endpoint"));
+        }
         if slots != plan.load_units() || source == destination
             || !self.local.get(&source).is_some_and(|s| s.unit == origin && s.goods.get(commodity).is_some_and(|g|
-                g.inventory >= units || (bulk && s.bulk_inventory(commodity) >= units)))
+                if dedicated && source == susu::CENTER { s.susu.as_ref().is_some_and(|p| p.stock(commodity) >= units) }
+                else { g.inventory >= units || (bulk && s.bulk_inventory(commodity) >= units) }))
             || !self.local.get(&destination).is_some_and(|s| s.unit == receiver && s.goods.contains_key(commodity)) {
             return Err(invalid("invalid freight load, stock or destination"));
         }
@@ -1570,7 +1584,9 @@ impl MacroEconomy {
         // The warehouse is distinct from shelf stock claimed by private owners.
         let issued = if shipment.commodity == "kerosene" && matches!(shipment.settlement(), SettlementMode::OpenMarket)
             && shipment.carriage.as_ref().is_some_and(|c| c.stock_markets.is_some()) {
-            node.shanghai_oil.as_mut().map_or(0., |lot| lot.dispatch(units))
+            if shipment.carriage.as_ref().is_some_and(|c| susu::dedicated(c.centers.as_ref())) {
+                node.susu.as_mut().unwrap().issue(units)
+            } else { node.shanghai_oil.as_mut().map_or(0., |lot| lot.dispatch(units)) }
         } else { 0. };
         let stock = node.goods.get_mut(&shipment.commodity).unwrap();
         #[cfg(test)]
@@ -1621,10 +1637,25 @@ impl MacroEconomy {
                 *self.local.get_mut(&key).unwrap().relief_food.entry(shipment.commodity.clone()).or_default() += net;
             }
         } else {
-            self.receive_stock(&key, &shipment.commodity, &shipment.destination, net);
+            self.land_cargo(&key, &shipment, &shipment.destination, net);
         }
         self.last_arrivals.push(shipment);
         self.stock_revision += 1;
+    }
+
+    fn land_cargo(&mut self, key: &str, row: &Shipment, destination: &str, units: f64) {
+        if key == susu::CENTER && row.carriage.as_ref().is_some_and(|c| susu::dedicated(c.centers.as_ref())) {
+            let node = self.local.get_mut(key).unwrap();
+            let port = node.susu.as_mut().unwrap();
+            #[cfg(test)]
+            soak::stock_transfer(&row.commodity, units);
+            #[cfg(test)]
+            l1_split_ledger::mutation(Some(key), &row.commodity, l1_split_ledger::Kind::Arrival,
+                units, port.stock(&row.commodity));
+            port.land(&row.commodity, units, &row.id);
+            node.goods.get_mut(&row.commodity).unwrap().imports += units;
+            self.markets.get_mut(destination).unwrap().commodities.get_mut(&row.commodity).unwrap().imports += units;
+        } else { self.receive_stock(key, &row.commodity, destination, units); }
     }
 
     fn receive_stock(&mut self, key: &str, commodity: &str, destination: &str, units: f64) {
@@ -1740,9 +1771,13 @@ impl MacroEconomy {
         }
         if !open.is_empty() { return Err(invalid("orphan macro customs reserve")); }
         self.check_relief_tickets(ledger)?;
+        self.validate_susu_road_ticket(ledger)?;
         for shipment in self.shipments.values().chain(&self.last_arrivals).chain(&self.settled_cargo) {
             let Some(c) = &shipment.carriage else { continue };
             if !shipment.check_payments(c, ledger, &self.markets[&shipment.origin].id, &self.markets[&shipment.destination].id)
+                || susu::dedicated(c.centers.as_ref()) && !(self.inputs.industry_susu
+                    && matches!(c.settlement, SettlementMode::OpenMarket)
+                    && susu::endpoints(&shipment.commodity, c.centers.as_ref(), c.stock_markets.as_ref()))
                 || !c.settlement.public() && (c.centers.is_none() || c.stock_markets.is_none() || c.mass_slots.is_none())
                 || c.centers.as_ref().is_some_and(|[from, to]| from == to
                     || transport.freight_unit(from) != Some(&shipment.origin)
@@ -1755,6 +1790,11 @@ impl MacroEconomy {
         for shipment in self.shipments.values() {
             let Some(c) = &shipment.carriage else { continue };
             let plan = transport.plan(c.reservation).ok_or_else(|| invalid("macro freight reservation missing"))?;
+            let via = susu::dedicated(c.centers.as_ref());
+            if !via && susu::uses_quay(plan)
+                || via && c.centers.as_ref().is_none_or(|p| plan.naval_origin() != p[0]) {
+                return Err(invalid("Susu booking differs from original bill"));
+            }
             let buyer = c.settlement.payer(&self.markets[&shipment.destination].id);
             self.validate_pooled_bunkers(ledger, transport, c.reservation)?;
             let refund = transport.unused_fare(c.reservation).unwrap_or(0);
@@ -1832,6 +1872,7 @@ impl MacroEconomy {
                     }
                     c.cancel_duty_hold(&row.id, destination, ledger)?;
                     transport.apply_merchant_casualty(edge, slots);
+                    self.cancel_susu_cart(&row, ledger)?;
                     self.write_off(&row, 0, true);
                     #[cfg(test)]
                     Self::observe_relief_exit(&row, "marine", 0.);
@@ -1854,6 +1895,7 @@ impl MacroEconomy {
                 }
                 let row = row.clone();
                 self.return_goods(&row, ledger, now)?;
+                self.cancel_susu_cart(&row, ledger)?;
                 self.close_detention(position, transport);
                 continue;
             }
@@ -1926,7 +1968,10 @@ impl MacroEconomy {
             let market = &self.markets[&row.destination];
             let receipts_due = Self::producer_receipts_due(&self.producer_receipts, &row.destination);
             let mut quote = |target: &str, returning: bool| {
-                let modes = if returning { policy.modes_for_good(&from, target, None, &row.commodity) }
+                let modes = if returning && susu::dedicated(c.centers.as_ref()) {
+                    let [a,b] = c.centers.as_ref()?;
+                    policy.modes_for_good(&row.destination,&row.origin,Some(&[b.clone(),a.clone()]),&row.commodity)
+                } else if returning { policy.modes_for_good(&from, target, None, &row.commodity) }
                     else { policy.modes_for_good(&row.origin, &row.destination, c.centers.as_ref(), &row.commodity) }?;
                 let modes = if !c.refrigerated_hold && c.settlement.insured() && fresh_terms(&row.commodity).is_some() {
                     modes.intersection(FRESH_MODES)
@@ -2009,6 +2054,7 @@ impl MacroEconomy {
             } else if !self.salvage_goods(&row, &station, transport, ledger, now)? {
                 continue;
             }
+            self.cancel_susu_cart(&row, ledger)?;
             self.close_detention(position, transport);
         }
         Ok(())
@@ -2581,6 +2627,7 @@ impl MarketInputs {
             industrial_feeders: false,
             industry_supply: false,
             industry_service: false,
+            industry_susu: false,
             opening_stock_processes: None, heating, milling_grains: goods.milling_grains })
     }
 }

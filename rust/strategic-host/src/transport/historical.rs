@@ -5,6 +5,7 @@ mod baku;
 mod black_sea;
 mod donbas;
 mod rangoon;
+pub(super) mod susu;
 
 pub(crate) const BLACK_SEA: &str = "sea:ge_batumi__tr_istanbul";
 pub(super) const BATUM_PORT: &str = "water:russian_empire:batumi";
@@ -783,6 +784,7 @@ pub(super) fn load(
     // Attach after domestic feeders and census routing. No new area shortcuts.
     if sources.baku_rail { b.baku_rail(sources.donbas_rail)?; }
     if sources.donbas_rail { b.donbas_rail()?; }
+    if sources.susu { b.susu()?; }
     // Existing plans retain their identifiers and booked capacity. New routes
     // use only the current access legs and cannot bypass a named railway.
     for (segment, origin) in retired {
@@ -797,7 +799,10 @@ pub(super) fn load(
         .collect();
     let mut network = TransportNetwork::new(nodes, b.segments, cache_limit).map_err(invalid)?;
     for arcs in &mut network.outgoing {
-        arcs.retain(|arc| !b.catalogue.retired_access.contains(&network.segments[arc.segment].id));
+        arcs.retain(|arc| {
+            let id = &network.segments[arc.segment].id;
+            !b.catalogue.retired_access.contains(id) && !(sources.susu && susu::restricted(id))
+        });
     }
     for (unit, id) in &b.catalogue.areas {
         for alias in [unit.clone(), format!("market:legacy_aggregate:{unit}")] {

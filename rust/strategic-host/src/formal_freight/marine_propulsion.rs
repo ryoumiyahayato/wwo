@@ -257,7 +257,7 @@ impl InitialWorld {
             let seller = Ledger::market_account_id(&market);
             let reference = format!("marine_bunker_call:{ticket}:{index}");
             let mut paid = None;
-            economy.purchase_construction_inputs(&call.unit,&call.center,&[(&call.good,call.kg)], |costs| {
+            let pay = |costs: &[i64]| {
                 if costs[0] <= 0 || costs[0] > cap || ledger.payment(&reference).is_some() {
                     return Err(invalid("装船燃料超出实付运费或已有装料凭证。"));
                 }
@@ -265,7 +265,14 @@ impl InitialWorld {
                     costs[0], at, "goods", &call.good))?;
                 paid = Some(costs[0]);
                 Ok(())
-            }).ok()?;
+            };
+            if plan.pooled_steam() && transport.bunker_shore(&plan.route().legs[index].from)
+                == Some(crate::formal_macro::susu::SHORE) {
+                if call.center != crate::formal_macro::susu::CENTER || call.good != "coal" {return None;}
+                economy.buy_susu_bunker(call.kg, pay).ok()?;
+            } else {
+                economy.purchase_construction_inputs(&call.unit,&call.center,&[(&call.good,call.kg)],pay).ok()?;
+            }
             paid
         });
     }

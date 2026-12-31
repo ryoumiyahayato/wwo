@@ -28,6 +28,15 @@ pub(crate) struct DailyBuyer {
 }
 
 impl DailyBuyer {
+    // A single last offer against this voucher. Cartage needs ordinary
+    // cash, never import specie or projected retail receipts.
+    pub(crate) fn cover_susu_cart(&mut self, fee:i64)->bool {
+        if fee<=0 || fee>=self.left || fee>=self.capital || fee>self.room.ordinary {return false;}
+        self.room.ordinary-=fee;
+        self.left-=fee;
+        self.capital-=fee;
+        true
+    }
     // Read-only ceiling before competing restart requests are apportioned.
     // This buyer has not received a shipment in the ordinary auction.
     pub(crate) fn restart_limits(&self, opening: &OpeningRoom, domestic: bool,

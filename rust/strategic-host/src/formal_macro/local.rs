@@ -427,6 +427,9 @@ pub(crate) struct LocalMarket {
     // Destination side of accepted paper export bids, before any dispatch.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub paper_forwarded: Option<(i64,f64)>,
+    // The net collection request is one shift, never a recurring daily sale.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) rubber_collection_bid: Option<(i64, f64)>,
     /// Actual non-household spot sales outside the market's daily settlement.
     /// The two values are unobserved volume and its trailing daily rate.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -1093,6 +1096,32 @@ pub(super) fn processes(
 }
 
 impl MacroEconomy {
+    // Only a real machine-works extension with money left after the shift.
+    // Do not pool unrelated factories' prices, volumes or cash positions.
+    pub(crate) fn rubber_buyer(&self, center: &str, price: f64, incoming: f64, ledger: &Ledger)
+        -> Option<(&str, f64)> {
+        let bids = self.industrial_bids.get(center)?.get("natural_rubber")?;
+        let shelf = self.local[center].bulk_inventory("natural_rubber");
+        bids.iter().filter_map(|bid| {
+            let c = bid.cover.as_ref()?;
+            if !c.fallback || bid.landed_limit != price
+                || bid.units_per_day * c.days.min(7.) <= shelf + incoming { return None; }
+            let cash = c.cash.min(ledger.operating_cash(&c.account, &c.firm)).saturating_sub(c.prior);
+            let volume = (bid.units_per_day * c.days - shelf).min(cash as f64 / price);
+            (volume >= 0.001).then_some((c.account.as_str(), volume))
+        }).max_by(|a,b| a.1.total_cmp(&b.1))
+    }
+
+    pub(crate) fn rubber_shift(&self, center: &str, input: &LocalInputs, room: f64)
+        -> (f64, i64, i64) {
+        let seller = &self.local[center];
+        let i = self.inputs.indexes["natural_rubber"];
+        let rate = WORKSHOPS.iter().find(|w| w.0 == "natural_rubber").unwrap().3
+            / self.inputs.countries[&seller.unit].production_factor(&self.inputs.commodities[i]);
+        let dock = seller.warehouse.as_ref().map_or(0., |w| w.transfer_tonnes());
+        input.resources.rubber_collection(i, rate, room.min(input.hours / rate).min(dock))
+    }
+
     /// Called once per market after the last household/relief delivery and
     /// before distributing its rates across census pools. Do not add wallet
     /// or pantry totals to row.consumed: they are already in that receipt.
@@ -1256,6 +1285,7 @@ impl MacroEconomy {
                     input_orders: BTreeMap::new(),
                     export_bids: BTreeMap::new(), net_restock: Default::default(), workshop_runs: None,
                     paper_forwarded: None,
+                    rubber_collection_bid: None,
                     paid_orders: BTreeMap::new(),
                     funded_household: BTreeMap::new(), class_checkout: None,
                     household_remainders: BTreeMap::new(),
@@ -1441,7 +1471,7 @@ impl MacroEconomy {
             // contracts must exist before a later opening can move inventory.
             if node.susu.is_some() != (self.inputs.industry_service && id == susu::CENTER)
                 || node.susu.as_ref().is_some_and(|port| node.unit != "cshapes_gw_850"
-                    || !port.valid(false, minute, 0, &self.markets["cshapes_gw_850"].id, ledger)) {
+                    || !port.valid(self.inputs.industry_susu, minute, susu::SHIFT_KG, &self.markets["cshapes_gw_850"].id, ledger)) {
                 return Err(invalid("invalid Pangkalan Susu stock or pipe receipt"));
             }
             let metered = self.inputs.industry_supply && id == "market:center:place:paris";
@@ -1535,6 +1565,10 @@ impl MacroEconomy {
                     .any(|(good, q)| !node.goods.contains_key(good) || !q.is_finite() || *q < 0.)
                 || node.paper_forwarded.is_some_and(|(day,q)|day!=self.last_settlement_hour()/24
                     || !node.goods.contains_key("paper") || !q.is_finite() || q<=0.)
+                || node.rubber_collection_bid.is_some_and(|(day, q)| !self.inputs.industry_susu
+                    || day <= 0 || day != self.last_settlement_hour()/24 || !q.is_finite() || q < 0.001
+                    || !node.goods.contains_key("natural_rubber") || node.export_bids.contains_key("natural_rubber")
+                    || q > self.center_terms("natural_rubber").map_or(0., |terms| terms.2))
                 || node.paid_orders.iter().chain(&node.funded_household).chain(&node.internal_use).any(|(good, q)| {
                     !node.goods.contains_key(good) || q.iter().any(|n| !n.is_finite() || *n < 0.)
                 })
@@ -2426,6 +2460,10 @@ impl LocalMarket {
             other_sales[i] = (other_sales[i] - units).max(0.);
         }
         let equipment = material_orders.get("machinery").map_or(0., |q| q.pending_assets);
+        if self.rubber_collection_bid.is_some_and(|(day, _)|
+            work_minute.map(|m| m / MINUTES_PER_DAY) != day.checked_add(1)) {
+            self.rubber_collection_bid = None;
+        }
         let (smallholder_wages, mut input_orders, mut inputs_used, material_gap, lots) =
             self.produce(catalog, &processes, pop, rows, &orders, plant_hours, plant_wages, &mut rations, equipment);
         #[cfg(test)]
@@ -2870,6 +2908,9 @@ impl LocalMarket {
         // recipe, but they already count towards its stock replenishment goal.
         let pending = self.short_legs.pending_replenishment(catalog, &pop.resources);
         let mut resources = pop.resources.clone();
+        // Consume once. Existing household, workshop and independent
+        // district plans go through their original buffer calculation.
+        let collection = self.rubber_collection_bid.take().map_or(0., |(_, units)| units);
         let mut plans = vec![(0., 0.); processes.len()];
         let mut material_gap = vec![None::<f64>; goods.len()];
         let mut labor = 0.;
@@ -3000,6 +3041,10 @@ impl LocalMarket {
                         - self.opening_oil_tonnes(id) - inbound).max(0.) / qty
                 }).fold(0., f64::max);
                 batches = batches.min(remaining.max(machines));
+            }
+            if catalog.industry_susu && collection > 0. && margin > 0.
+                && process.inputs.is_empty() && g.commodity_id == "natural_rubber" {
+                batches += collection / process.outputs[0].1;
             }
             if process.recipe == Some(SUGAR_REFINERY) {
                 batches = batches.min(resources.sugar_crop_capacity(
@@ -3841,7 +3886,7 @@ mod migration_cash_tests {
             relief_food: BTreeMap::new(), public_meals: None,
             seasonal: Default::default(), opening_float_share: None, shanghai_oil: None,
             susu: None,
-            unit: "fixture".into(), goods: BTreeMap::new(), input_orders: BTreeMap::new(), export_bids: BTreeMap::new(), net_restock: Default::default(), workshop_runs: None, paper_forwarded:None, paid_orders: BTreeMap::new(),
+            unit: "fixture".into(), goods: BTreeMap::new(), input_orders: BTreeMap::new(), export_bids: BTreeMap::new(), net_restock: Default::default(), workshop_runs: None, paper_forwarded:None, rubber_collection_bid:None, paid_orders: BTreeMap::new(),
             funded_household: BTreeMap::new(), class_checkout: None, household_remainders: BTreeMap::new(),
             clichy_meter_prepayment: None,
             material_turnover: BTreeMap::new(), workshop_hourly_wages: BTreeMap::new(),
