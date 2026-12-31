@@ -55,7 +55,10 @@ impl InitialWorld {
             let batch = method.batch(base.batch_scale());
             let units = i64::from(batch.outputs_milli.get("electricity_service").copied().unwrap_or(0));
             if units <= 0 || batches <= 0 { return false; }
-            let Some(sum) = batches.checked_mul(units).and_then(|q| registered.checked_add(q)) else { return false };
+            let recorded = (self.economic_opening.industry_clichy_dispatch() && firm == "firm:paris_clichy_1890")
+                .then(|| self.macro_economy.local.get(center)?.clichy_generation(prior, batches)).flatten();
+            let Some(sum) = recorded.or_else(|| batches.checked_mul(units))
+                .and_then(|q| registered.checked_add(q)) else { return false };
             registered = sum;
             other |= firm != "firm:paris_clichy_1890";
         }

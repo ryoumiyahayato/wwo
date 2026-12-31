@@ -350,6 +350,8 @@ pub struct LocalPowerSettlement {
 pub(crate) struct LocalMarket {
     #[serde(skip)]
     pub(crate) power: Option<Box<LocalPowerSettlement>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    last_clichy: Option<Box<metered_power::ShiftMeter>>,
     #[serde(skip)]
     pub(crate) lighting_oil: Option<Box<LightingOilSettlement>>,
     #[serde(skip)]
@@ -1279,7 +1281,7 @@ impl MacroEconomy {
             self.local.insert(
                 id.into(),
                 LocalMarket {
-                    power: None, lighting_oil: None, refinery_output: None, farm: Default::default(), staffed_jobs: None, disappointment: 0.,
+                    power: None, last_clichy: None, lighting_oil: None, refinery_output: None, farm: Default::default(), staffed_jobs: None, disappointment: 0.,
                     short_legs:Default::default(), named_origin_milli:Default::default(), off_market_output:Default::default(), meal_bids:Vec::new(),
                     paid_workshop_hours: 0., plant_hours: 0.,
                     warehouse: Some(warehouse::Warehouse::open(n, self.inputs.countries[unit].industry)),
@@ -1488,6 +1490,10 @@ impl MacroEconomy {
                 return Err(invalid("invalid Pangkalan Susu stock or pipe receipt"));
             }
             let metered = self.inputs.industry_supply && id == "market:center:place:paris";
+            if node.has_clichy_shift() && (!self.inputs.industry_clichy_dispatch || !metered
+                || !node.valid_clichy_shift(self.last_settlement_hour() / 24)) {
+                return Err(invalid("invalid Clichy shift receipt"));
+            }
             if node.clichy_meter_prepayment.is_some() != metered
                 || node.clichy_meter_prepayment.is_some_and(|amounts| amounts.into_iter()
                     .any(|n| n >= crate::formal_household::demand::METER_TICKS_PER_CENTIME
@@ -1943,6 +1949,9 @@ impl MacroEconomy {
                 node.finish_basf_wages(*minute);
                 if let Some(before) = before_retail {
                     node.finish_meter_receipt(*minute, before);
+                }
+                if catalog.industry_clichy_dispatch && id == "market:center:place:paris" {
+                    node.close_clichy_shift()?;
                 }
                 for a in node.class_accounts.as_mut().unwrap().iter_mut().take(4) {
                     a.living.surplus = a.living.surplus.saturating_add(a.income as i64 - a.spending as i64);
@@ -3904,7 +3913,7 @@ mod migration_cash_tests {
 
     fn household_fixture() -> (LocalMarket, Commodity) {
         let market = LocalMarket {
-            power: None, lighting_oil: None, refinery_output: None, farm: Default::default(), staffed_jobs: None, disappointment: 0.,
+            power: None, last_clichy: None, lighting_oil: None, refinery_output: None, farm: Default::default(), staffed_jobs: None, disappointment: 0.,
             short_legs:Default::default(), named_origin_milli:Default::default(), off_market_output:Default::default(), meal_bids:Vec::new(),
                     paid_workshop_hours: 0., plant_hours: 0.,
             warehouse: None,

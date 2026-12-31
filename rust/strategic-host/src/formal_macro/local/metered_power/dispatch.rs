@@ -1,0 +1,157 @@
+//! The closed direct-current shift is a receipt, never an entitlement.
+use super::*;
+use crate::formal_macro::paris_lighting::{arcs::{evening_window, KWH}, carbon::Job};
+
+const FIRM: &str = "firm:paris_clichy_1890";
+const HOURS: u64 = 8;
+const LOT: u64 = 60;
+const MAX_KWH: u64 = 600;
+const ARC_W: u64 = KWH * 60_000 / 50;
+
+// One paid 16:00–24:00 watch. Model a uniform domestic load. The final
+// 50 minutes are inside the preceding evening, never tomorrow's battery.
+pub(super) fn fits(day: i64, homes: u64, avenue: bool) -> bool {
+    homes > 0 && homes <= MAX_KWH
+        && (!avenue || evening_window(day, HOURS as i64) && homes + KWH <= MAX_KWH
+            && homes * 1000 / HOURS + ARC_W <= 80_000)
+}
+
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ShiftMeter {
+    day: i64,
+    lots: i64,
+    generated_kwh: u64,
+    home_sent_kwh: u64,
+    signed_kwh: [u64; 5],
+    purchased_kwh: [u64; 5],
+    retail_ticks_per_mwh: u64,
+    opening_ticks: [u32; 5],
+    retail_paid_centimes: [u64; 5],
+    avenue_kwh: u64,
+    avenue_paid_centimes: i64,
+    maintenance_centimes: i64,
+    wholesale_invoice_centimes: i64,
+    peak_w: u64,
+    // The catalogue has no measured line loss. The accounted output
+    // covers the two feeders only. Unknown losses are not battery losses.
+    wire_loss_wh: Option<u64>,
+}
+
+impl LocalMarket {
+    pub(crate) fn clichy_notes(&self, day: i64) -> Vec<String> {
+        let Some(r) = self.last_clichy.as_deref().filter(|r| r.day == day) else { return Vec::new() };
+        let bought = r.purchased_kwh.iter().sum::<u64>();
+        let paid = r.retail_paid_centimes.iter().sum::<u64>();
+        let mut notes = vec![
+            format!("第 {day} 日 · 16–24 时 · 9 岗 72 工时 · 煤 {} 千克", r.lots * 50),
+            format!("直送发电 {} 千瓦时 · 模型峰值 {:.3} 千瓦 · 线损未知", r.generated_kwh, r.peak_w as f64 / 1000.),
+            format!("住宅送出 {} 千瓦时 · 实购 {bought} 千瓦时 · 实付 {paid} 生丁", r.home_sent_kwh),
+            format!("电厂批发票 {} 生丁 · 含市政电费，收现见生产账", r.wholesale_invoice_centimes),
+        ];
+        if r.avenue_kwh > 0 {
+            notes.push(format!("街灯 50 分钟 · 灯弧 9 度 · 调节损耗 2 度 · 电费 {} 生丁 · 维护 {} 生丁",
+                r.avenue_paid_centimes, r.maintenance_centimes));
+        }
+        notes
+    }
+
+    pub(crate) fn clichy_generation(&self, day: i64, lots: i64) -> Option<i64> {
+        let r = self.last_clichy.as_deref()?;
+        (r.day == day && r.lots == lots).then_some(r.generated_kwh as i64)
+    }
+
+    pub(crate) fn has_clichy_shift(&self) -> bool { self.last_clichy.is_some() }
+
+    pub(crate) fn valid_clichy_shift(&self, day: i64, ledger: &Ledger, market: &str) -> bool {
+        let Some(r) = self.last_clichy.as_deref() else { return false };
+        if r.day != day || day <= 0 || !(1..=10).contains(&r.lots)
+            || r.wire_loss_wh.is_some() || r.generated_kwh > MAX_KWH
+            || r.generated_kwh.div_ceil(LOT) != r.lots as u64
+            || r.signed_kwh.iter().any(|&q| q > MAX_KWH)
+            || !(1..=i32::MAX as u64 * PRICE_SCALE as u64).contains(&r.retail_ticks_per_mwh)
+            || !matches!(r.avenue_kwh, 0 | KWH)
+            || !fits(day, r.home_sent_kwh, r.avenue_kwh > 0)
+            || r.generated_kwh != r.home_sent_kwh + r.avenue_kwh
+            || r.peak_w != r.home_sent_kwh * 1000 / HOURS + r.avenue_kwh * 60_000 / 50 {
+            return false;
+        }
+        let signed = r.signed_kwh.iter().sum::<u64>();
+        if signed > MAX_KWH || r.home_sent_kwh != signed.min(r.lots as u64 * LOT)
+            || r.avenue_kwh > 0 && signed != r.home_sent_kwh { return false; }
+        if r.purchased_kwh != demand::allocate_stock(r.home_sent_kwh, r.signed_kwh) { return false; }
+        let Some(balance) = self.clichy_meter_prepayment else { return false };
+        let Some(classes) = self.class_checkout.as_ref().and_then(|c| c.get(POWER)) else { return false };
+        let scale = u128::from(demand::METER_TICKS_PER_CENTIME);
+        for i in 0..5 {
+            let q = r.purchased_kwh[i];
+            if r.retail_paid_centimes[i] > 0 {
+                let center = crate::formal_macro::paris_lighting::CENTER;
+                let minute = day * 1440;
+                let id = format!("household-retail:{center}:{minute}:{i}");
+                let Ok(account) = ledger.opening_class_account(center, i) else { return false };
+                let seller = Ledger::market_account_id(market);
+                // The basket is the actual single debit. The electric share
+                // must fit it, never post a second household transaction.
+                if ledger.payment_minute(&id) != Some(minute)
+                    || ledger.posted_amount(&id, &account, &seller, "purchase", center)
+                        .is_none_or(|paid| paid < 0 || (paid as u64) < r.retail_paid_centimes[i]) {
+                    return false;
+                }
+            }
+            if q > r.signed_kwh[i] || (classes.amounts[i][1] * 1000. - q as f64).abs() > 1e-6
+                || u128::from(r.opening_ticks[i]) >= scale
+                || u128::from(r.opening_ticks[i]) + u128::from(r.retail_paid_centimes[i]) * scale
+                    != u128::from(q) * u128::from(r.retail_ticks_per_mwh) + u128::from(balance[i]) {
+                return false;
+            }
+        }
+        let payment = self.avenue_carbons.as_deref().and_then(|book|
+            book.lot.iter().chain(&book.prior).find(|p| p.day == day && p.job == Job::Light));
+        if let Some(p) = payment {
+            if r.avenue_kwh != KWH || r.avenue_paid_centimes != p.power || r.maintenance_centimes != p.wage
+                || p.power <= 0 || p.power as u64 > demand::precise_expense(KWH, r.retail_ticks_per_mwh) {
+                return false;
+            }
+        } else if r.avenue_kwh != 0 || r.avenue_paid_centimes != 0 || r.maintenance_centimes != 0 {
+            return false;
+        }
+        let rate = r.retail_ticks_per_mwh as f64 / PRICE_SCALE as f64 * (1. - RETAIL_COMMISSION);
+        // Mirror the original invoice's order of operations at half-centime ties.
+        let delivered_lots = if r.avenue_kwh == 0 {
+            (signed as f64 / 1000. * 1000. / LOT as f64).min(r.lots as f64)
+        } else { r.home_sent_kwh as f64 / LOT as f64 };
+        let domestic = rate * LOT as f64 / 1000. * delivered_lots;
+        r.wholesale_invoice_centimes == (domestic + r.avenue_paid_centimes as f64).round() as i64
+            && self.goods.get(POWER).is_some_and(|row| row.produced * 1000. + 1e-6 >= r.generated_kwh as f64)
+    }
+
+    pub(crate) fn close_clichy_shift(&mut self) -> io::Result<()> {
+        self.last_clichy = None;
+        let Some(power) = self.power.as_mut() else { return Ok(()) };
+        let Some(circuits) = power.circuits.as_mut() else { return Ok(()) };
+        let Some(line) = circuits.contract.as_mut() else { return Ok(()) };
+        let Some(lots) = line.direct_batches else { return Ok(()) };
+        let receipt = line.receipt.as_mut().ok_or_else(|| invalid("missing Clichy meter receipt"))?;
+        let opening_ticks = receipt.prepayment.ok_or_else(|| invalid("missing Clichy balance"))?.opening_ticks;
+        let station = circuits.generator_dispatch.get(FIRM).ok_or_else(|| invalid("missing Clichy invoice"))?;
+        let generated = power.generation_milli_mwh.get(FIRM).copied()
+            .filter(|q| (1..=600).contains(q)).ok_or_else(|| invalid("invalid Clichy generation"))? as u64;
+        let avenue = circuits.avenue.as_ref().filter(|a| a.delivered_kwh > 0);
+        let avenue_kwh = avenue.map_or(0, |a| a.delivered_kwh);
+        let home = generated.checked_sub(avenue_kwh).ok_or_else(|| invalid("Clichy feeder overdraw"))?;
+        let reading = Box::new(ShiftMeter {
+            day: power.day, lots, generated_kwh: generated, home_sent_kwh: home,
+            signed_kwh: line.signed_kwh, purchased_kwh: circuits.residential_purchase_milli_mwh_by_class,
+            retail_ticks_per_mwh: line.retail_ticks_per_mwh, opening_ticks,
+            retail_paid_centimes: power.paid_centimes_by_class, avenue_kwh,
+            avenue_paid_centimes: avenue.map_or(0, |a| a.paid_centimes),
+            maintenance_centimes: avenue.map_or(0, |a| a.maintenance_centimes),
+            wholesale_invoice_centimes: station.wholesale_invoice_centimes,
+            peak_w: home * 1000 / HOURS + avenue_kwh * 60_000 / 50, wire_loss_wh: None,
+        });
+        receipt.dispatch = Some(reading.clone());
+        self.last_clichy = Some(reading);
+        Ok(())
+    }
+}

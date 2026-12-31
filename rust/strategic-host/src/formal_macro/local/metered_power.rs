@@ -4,12 +4,16 @@ use super::*;
 use crate::formal_enterprise::IndustrialPlant;
 use crate::formal_household::demand::{self, Account, Good, ServiceBudget, Tier};
 mod avenue;
+mod dispatch;
+pub(crate) use dispatch::ShiftMeter;
 
 const POWER: &str = "electricity_service";
 pub(super) const SITE: &str = "site:paris_clichy_1890";
 
 #[derive(Clone, Default, Serialize)]
 pub struct MeterReceipt {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub dispatch: Option<Box<ShiftMeter>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub prepayment: Option<demand::MeterPrepayment>,
     pub unsigned_kwh: u64,
@@ -54,6 +58,8 @@ pub struct MeterContract {
     pub(super) carry: Option<[u32; 5]>,
     #[serde(skip)]
     pub(super) minute: i64,
+    #[serde(skip)]
+    pub(crate) direct_batches: Option<i64>,
 }
 
 impl MeterContract {
@@ -85,6 +91,14 @@ impl MeterContract {
 }
 
 impl MacroEconomy {
+    pub(crate) fn clichy_dispatch(&self, plant: &IndustrialPlant, center: &str) -> bool {
+        self.inputs.industry_clichy_dispatch && plant.shared_crew()
+            && center == crate::formal_macro::paris_lighting::CENTER
+            && (1..=10).contains(&plant.daily_capacity) && plant.outputs.get(POWER) == Some(&60)
+            && plant.inputs.get("coal") == Some(&50)
+            && plant.workers_per_batch == 9 && plant.shift_hours() == 8
+    }
+
     pub(crate) fn metered_contract(&self, plant: &IndustrialPlant, center: &str) -> Option<(u64, f64)> {
         if !self.inputs.metered_power || !plant.clichy_meter() { return None; }
         let power = self.local.get(center)?.power.as_ref().filter(|p| !p.released)?;
@@ -162,7 +176,9 @@ impl MacroEconomy {
         let capacity = capacity.min(on_shelf.max(1));
         let mut best = MeterContract {
             minute, status: "no_profitable_bid", commission_rate: RETAIL_COMMISSION,
-            quote_source: "local_replacement_shift_pay_and_retail_commission",
+            quote_source: if self.clichy_dispatch(plant, center) {
+                "clichy_direct_coal_shift_pay_and_retail_commission"
+            } else { "local_replacement_shift_pay_and_retail_commission" },
             ..Default::default()
         };
         // The lowest possible tick bounds demand. Search whole kWh, including
@@ -210,8 +226,14 @@ impl MacroEconomy {
         }
         let mut avenue = meter.circuits.as_ref().and_then(|c| c.avenue.clone());
         if let Some(service) = &mut avenue {
-            best.add_avenue(service, ledger, &self.markets[&node.unit].id, capacity, lot, material,
-                |n| pay.total(n), spot_cost, MAX_AMOUNT - node.receipts_due, commit);
+            let direct = self.clichy_dispatch(plant, center);
+            let homes = best.affordable_kwh.iter().sum::<u64>();
+            if direct && !dispatch::fits(service.day, homes, true) {
+                service.status = "outside_direct_shift";
+            } else {
+                best.add_avenue(service, ledger, &self.markets[&node.unit].id, capacity, lot, material,
+                    |n| pay.total(n), spot_cost, MAX_AMOUNT - node.receipts_due, commit);
+            }
         }
         let circuits = self.local.get_mut(center).unwrap().power.as_mut().unwrap().circuits.as_mut()
             .ok_or_else(|| invalid("missing concession circuits"))?;

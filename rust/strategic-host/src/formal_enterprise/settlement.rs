@@ -835,6 +835,15 @@ impl InitialWorld {
                 self.enterprises.stopped.remove(&firm);
             }
             let worked_posts = plant.assigned_posts(completed, crew);
+            if completed > 0 && mandate.is_none() && self.macro_economy.clichy_dispatch(plant, &center) {
+                let line = self.macro_economy.local.get_mut(&center)
+                    .and_then(|node| node.power.as_mut()).and_then(|p| p.circuits.as_mut())
+                    .and_then(|c| c.contract.as_mut())
+                    .ok_or_else(|| crate::formal_save::invalid("missing Clichy dispatch contract"))?;
+                if worked_posts != 9 || completed > line.batches || line.direct_batches.replace(completed).is_some() {
+                    return Err(crate::formal_save::invalid("invalid Clichy shift allocation"));
+                }
+            }
             let prepaid_used = if completed > 0 {
                 let mut empty = BTreeMap::new();
                 let stock = if original.initial_materials().is_empty() { &mut empty } else {

@@ -78,6 +78,9 @@ fn enterprises(list: &mut List, state: &State, w: &InitialWorld, en: bool) {
         }
     }
     if may_view { list.text(format!("日产能 {capacity} 批 · 累计完成 {batches} 批")); }
+    if may_view {
+        for note in w.player_original_shift_notes(&plant.firm()) { list.note(note); }
+    }
     for shift in w.production_shift_sections(&plant.firm()).into_iter().flatten() {
         let jobs = shift.jobs().map(|(job, count)| {
             let name = match (job.occupation_id.as_str(), job.skill_id.as_deref()) {
@@ -180,7 +183,8 @@ pub(super) fn factory_statement(w: &InitialWorld, firm: &str, op: &str) -> io::R
 fn append_meter_statement(w: &InitialWorld, firm: &str, lines: &mut Vec<String>) {
     let Some(circuits) = w.local_power_settlement("market:center:place:paris")
         .and_then(|power| power.circuits.as_deref()) else {
-        lines.push("本次没有分表记录。读档后须待下一次日结。".into());
+        lines.extend(w.player_original_shift_notes(firm));
+        lines.push("逐层工资与分表明细须待下一次日结。".into());
         return;
     };
     let Some(contract) = &circuits.contract else {

@@ -194,11 +194,83 @@ impl InitialWorld {
             let batches = self.enterprises.industry_daily_batches.get(CLICHY).copied().unwrap_or_default();
             let per_batch = self.enterprises.lines.get(CLICHY)
                 .and_then(|line| line.plant.outputs.get("electricity_service")).copied().unwrap_or_default();
-            batches.saturating_mul(per_batch)
+            node.clichy_generation(self.macro_economy.last_settlement_hour() / 24, batches)
+                .unwrap_or_else(|| batches.saturating_mul(per_batch))
         };
         let produced = (row.produced * 1000.).round() as i64;
         (produced.saturating_sub(residential).max(0) as u64)
             .max((row.inventory * 1000.).floor() as u64)
+    }
+
+    pub(crate) fn validate_clichy_dispatch(&self) -> io::Result<()> {
+        if !self.economic_opening.industry_clichy_dispatch() { return Ok(()); }
+        const FIRM: &str = "firm:paris_clichy_1890";
+        let day = self.macro_economy.last_settlement_hour() / 24;
+        let node = self.macro_economy.local.get("market:center:place:paris")
+            .ok_or_else(|| invalid("missing Clichy catchment"))?;
+        let lots = self.enterprises.industry_daily_batches.get(FIRM).copied().unwrap_or(0);
+        let original = self.enterprises.lines.get(FIRM).filter(|line|
+            line.plant.clichy_meter() && line.method_on(day).is_some_and(|m| m.id == "thermal_power")
+            && !line.state.contracts().any(|job| job.started_minute / MINUTES_PER_DAY < day));
+        if node.has_clichy_shift() {
+            let line = original.ok_or_else(|| invalid("Clichy reading on another machine"))?;
+            if node.clichy_generation(day, lots).is_none()
+                || self.enterprises.industry_staffed_positions.get(FIRM) != Some(&9) {
+                return Err(invalid("Clichy dispatch differs from the actual shift"));
+            }
+            let org = line.plant.organization();
+            if self.private_credit().sites.get(&org).is_some_and(|s| day > s.enrolled_day)
+                && !self.private_credit().production.iter().any(|r| r.day == day && r.organization == org
+                    && r.batches == lots && r.workers == 9 && !r.prepaid_used.contains_key("cement")) {
+                return Err(invalid("Clichy dispatch differs from financed production"));
+            }
+        } else if lots > 0 && original.is_some_and(|l| self.private_credit().sites.get(&l.plant.organization())
+            .is_none_or(|s| s.peak_capacity <= 10)) {
+            return Err(invalid("missing original Clichy shift reading"));
+        }
+        Ok(())
+    }
+
+    pub fn player_original_shift_notes(&self, firm: &str) -> Vec<String> {
+        let day = self.clock.current_day();
+        if day < 1 || self.macro_economy.last_settlement_hour() != day * 24
+            || !matches!(firm, "firm:paris_clichy_1890" | "firm:branobel")
+            || self.player_factory_operator(firm).is_none()
+            || self.player_production_method(firm).is_none()
+            || !self.enterprises.industry_daily_batches.contains_key(firm) {
+            return Vec::new();
+        }
+        if firm == "firm:paris_clichy_1890" {
+            return self.macro_economy.local.get("market:center:place:paris")
+                .map_or_else(Vec::new, |node| node.clichy_notes(day));
+        }
+        if !self.economic_opening.industry_branobel()
+            || self.enterprises.lines.get(firm).is_none_or(|line| !line.plant.branobel_original) {
+            return Vec::new();
+        }
+        let mut notes = Vec::new();
+        let rail = self.transport.baku_supply().0.filter(|lot| lot.day == day);
+        let issued = rail.map_or(0, |lot| lot.issues.values().map(|r| r.kg).sum::<i64>());
+        if let Some(b) = self.enterprises.branobel_batch {
+            notes.push(format!("原机首批 · 原油 {} 千克 · 产煤油 {} 千克 · 工业化学品 0 千克",
+                b.crude_kg, b.kerosene_kg));
+            notes.push(format!("未分配 · 汽油 {} 千克 · 柴油馏分 {} 千克 · 润滑油 {} 千克 · 未明差额 {} 千克",
+                b.gasoline_unallocated_kg, b.solar_oil_unallocated_kg, b.lubricants_unallocated_kg, b.unexplained_kg));
+            notes.push(format!("残油 {} 千克 · 留炉 {} 千克 · 扣除铁路领用后未分配 {} 千克，未入货架",
+                b.residual_unallocated_kg + b.retained_kg, b.retained_kg, b.residual_unallocated_kg - issued));
+        } else {
+            notes.push("原机首批未保留分项实产与留炉明细。".into());
+        }
+        if let Some(lot) = rail {
+            let paid = lot.issues.values().map(|r| r.paid).sum::<i64>();
+            notes.push(format!("铁路已领用并消耗 {issued} 千克 · 实付 {paid} 生丁"));
+            if lot.withdrawn {
+                notes.push("该批铁路供油已撤销，不能再购买。".into());
+            } else if let Some(left) = lot.remaining() {
+                notes.push(format!("未分配残油中，当日限铁路另购 {left} 千克。"));
+            }
+        }
+        notes
     }
 
     pub fn player_production_method(&self, firm: &str) -> Option<&FacilityPmState> {
@@ -1003,7 +1075,9 @@ impl InitialWorld {
             .wage_bp(plant.district_id);
         let wages = self.macro_economy.pm_wages(&center, &plant.recipe, wage_bp);
         trace.phase(|s| &mut s.options_time);
-        trace.count(|s| s.evaluated += 1);
+        // A residual visit re-prices a site counted on the first pass.
+        // eligibility_exits subtracts unique evaluated sites from reviewed sites.
+        if !residual { trace.count(|s| s.evaluated += 1); }
         let options = catalog().site_options(&plant.recipe, lines as u32, scale);
         let terms = LocalTerms {
             unit_centimes: &|id| node.goods.get(id).map(|g| g.price_centimes),
@@ -1040,7 +1114,7 @@ impl InitialWorld {
             }
             return Ok(());
         }
-        trace.count(|s| s.recommended += 1);
+        if !residual { trace.count(|s| s.recommended += 1); }
         let Some(mut order) = pending.filter(|_| continuation.is_none()) else {
             let active = options.method(line.state.current_id())?;
             let competitors = plant
@@ -2843,6 +2917,8 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
             EconomicOpening::JointIndustryRegisteredStills1900V26, "V26"),
         Ok("v27") => (WorldBootstrap::load_joint_industry_v27_candidate(&data, &water)?,
             EconomicOpening::JointIndustryRetrofitQueue1900V27, "V27"),
+        Ok("v28") => (WorldBootstrap::load_joint_industry_v28_candidate(&data, &water)?,
+            EconomicOpening::JointIndustryClichyDispatch1900V28, "V28"),
         Ok("v25") => (WorldBootstrap::load_joint_industry_v25_candidate(&data, &water)?,
             EconomicOpening::JointIndustryBakuRailFuel1900V25, "V25"),
         Ok("v24") => (WorldBootstrap::load_joint_industry_v24_candidate(&data, &water)?,

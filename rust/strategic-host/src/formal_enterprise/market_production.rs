@@ -234,6 +234,13 @@ impl MacroEconomy {
     /// replacement margin or freight. The plant and its prepaid lots stay intact.
     pub(crate) fn shift_recipe(&self, plant: &IndustrialPlant, center: &str,
         resources: Option<&super::resources::ResourceDay>) -> Option<IndustrialPlant> {
+        if self.clichy_dispatch(plant, center) {
+            // The catalogue rounds a fraction of a construction input to a
+            // whole kg per lot. River-water treatment did not consume cement.
+            let mut line = plant.clone();
+            line.inputs.remove("cement");
+            return Some(line);
+        }
         if let (Some(resources), Some((id, units))) = (resources, plant.resource_lot()) {
             let idx = *self.inputs.indexes.get(id)?;
             let rates = resources.named_lift_cost(plant.district_id, idx, units);
@@ -823,6 +830,7 @@ impl MacroEconomy {
             self.power_sale_batches(plant, center)
         } else { f64::INFINITY };
         let contract = self.metered_contract(plant, center);
+        let limited_dispatch = self.clichy_dispatch(plant, center) && mandate.is_none();
         let avenue = if metered && mandate.is_none() && commission.is_some() {
             self.avenue_terms(plant, center)
         } else { None };
@@ -1389,7 +1397,15 @@ impl MacroEconomy {
             .entry(center.to_owned())
             .or_default();
         for (good, per_batch) in &plant.outputs {
-            let quantity = plant.output_lots(good, *per_batch).total(batches);
+            let mut quantity = plant.output_lots(good, *per_batch).total(batches);
+            if limited_dispatch && good == "electricity_service" {
+                // A booked lot limits output. An unfilled tail is neither
+                // generated nor carried over to another bus or another day.
+                let capacity = quantity.max(0) as u64;
+                let (signed, _) = contract.unwrap_or_default();
+                let home = avenue.map_or(signed, |(home, _)| home);
+                quantity = (if capacity >= signed { signed } else { capacity.min(home) }) as i64;
+            }
             if quantity == 0 { continue; }
             #[cfg(test)]
             if crate::formal_macro::l1_split_ledger::recording() {
