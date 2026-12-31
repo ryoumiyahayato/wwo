@@ -216,6 +216,7 @@ impl InitialWorld {
             && matches!(r.phase(), ConstructionPhase::Building | ConstructionPhase::Suspended)).count();
         n += usize::from(self.research_progress(id).is_some());
         n += self.active_carrier_works(id).count();
+        if row.kind().is_government() {n+=self.open_road_count(id);}
         if row.kind().is_government() || row.kind() == Kind::MilitaryUnit {
             n += self.active_policing(id).count();
         }

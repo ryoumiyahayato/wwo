@@ -195,6 +195,8 @@ pub(super) struct Finance {
     imperial_closes: BTreeMap<String, BTreeMap<String, ImperialClose>>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     works: BTreeMap<String, corridor_works::CorridorWork>,
+    #[serde(default,skip_serializing_if="corridor_works::roads::Book::empty")]
+    roads:corridor_works::roads::Book,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     displaced_works: Vec<corridor_works::DisplacedWork>,
     #[serde(default, skip_serializing_if = "super::minerals::development::Development::is_empty")]
@@ -285,6 +287,7 @@ impl Default for Finance {
             weekly_shortages: None,
             imperial_closes: BTreeMap::new(),
             works: BTreeMap::new(),
+            roads:Default::default(),
             displaced_works: Vec::new(),
             resource_works: Default::default(),
             customs_pledges: BTreeMap::new(),
@@ -1038,6 +1041,7 @@ impl InitialWorld {
         self.restore_domestic_tax(&mut book)?;
         self.validate_factory_insurance()?;
         self.validate_corridor_works(&book)?;
+        self.validate_roads(&book.roads)?;
         self.validate_resource_development(&book.resource_works)?;
         self.restore_government_stores(&mut book)?;
         if book.weekly_shortages.as_ref().is_some_and(|review| !review.valid(self)) {
@@ -1214,6 +1218,7 @@ impl InitialWorld {
         self.validate_customs_pledges(&book)?;
         book.peace_terms = Some(peace);
         self.finance = book;
+        self.validate_road_studies()?;
         self.close_legacy_displaced_works()?;
         self.restore_clearing_index()?;
         self.restore_banknotes()?;

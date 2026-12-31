@@ -65,6 +65,9 @@ impl Display<'_> {
             list.note(say("暂无政区记录", "No district record"));
             return;
         };
+        if world.resource_player_district()==Some(id){
+            for line in world.road_site_report(id){list.note(line);}
+        }
         let gov = state.controlling_government_org_id.as_deref();
         list.entries.push(stat(
             say("实控政府", "Government in control"),

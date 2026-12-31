@@ -10,6 +10,8 @@ use std::{collections::{BTreeMap, BTreeSet}, io};
 
 #[path = "rail_recovery.rs"]
 mod rail_recovery;
+#[path = "roads.rs"]
+pub(super) mod roads;
 #[path = "rail_loads.rs"]
 pub(in crate::formal_bootstrap) mod rail_loads;
 #[path = "rail_concessions.rs"]
@@ -44,6 +46,7 @@ impl super::Finance {
     }
 
     pub(super) fn retain_corridor_receipts(&self, ledger: &Ledger, live: &mut crate::formal_ledger::Retention) {
+        self.roads.retain(live);
         for work in self.works.values().chain(self.displaced_works.iter().map(|r| &r.work)) {
             live.ids.insert(format!("corridor-materials:{}", work.serial));
             live.ids.extend(ledger.corridor_shift_ids(work.serial).map(str::to_owned));
@@ -399,7 +402,8 @@ impl InitialWorld {
                 work.arrears=days-paid_days;
             }
         }
-        self.settle_rail_loads(day,minute,local)
+        self.settle_rail_loads(day,minute,local)?;
+        self.settle_roads(day,minute,local)
     }
 
     pub(in crate::formal_bootstrap) fn settle_pledged_carrier_fare(&mut self,reservation:u64)->io::Result<()>{

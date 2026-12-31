@@ -5,6 +5,7 @@ use crate::formal_clock::MINUTES_PER_DAY;
 mod fleet;
 mod canal;
 mod heavy;
+mod roads;
 mod meeting;
 pub(crate) use meeting::Meeting;
 #[cfg(test)]
@@ -305,6 +306,8 @@ impl MigrationRailBook {
 
 #[derive(Serialize, Deserialize)]
 struct Reservation {
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    road_booked:Option<i64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     journey: Option<MigrationJourney>,
     // Sparse, original-leg host/investor actuals; zero-valued atomic batches
@@ -399,6 +402,8 @@ impl Reservation {
 
 #[derive(Serialize, Deserialize)]
 pub struct OperationsState {
+    #[serde(default,skip_serializing_if="Vec::is_empty")]
+    roads:Vec<roads::Road>,
     // A stamped slot may not silently lose individual migration manifests.
     #[serde(default)]
     migration_journey_version: u8,
@@ -436,7 +441,7 @@ pub struct OperationsState {
 
 impl Default for OperationsState {
     fn default() -> Self {
-        Self { migration_journey_version:2, migration_audit_from:1, migration_legacy_paid:BTreeSet::new(), regauged:Default::default(),canal_passages:Default::default(), rail_out_of_service: BTreeMap::new(), fleet: Default::default(), next_id: 1, closed: BTreeSet::new(), restrictions: BTreeMap::new(), installed_capacity: BTreeMap::new(), installed_berths: BTreeMap::new(), reservations: BTreeMap::new() }
+        Self { roads:Vec::new(), migration_journey_version:2, migration_audit_from:1, migration_legacy_paid:BTreeSet::new(), regauged:Default::default(),canal_passages:Default::default(), rail_out_of_service: BTreeMap::new(), fleet: Default::default(), next_id: 1, closed: BTreeSet::new(), restrictions: BTreeMap::new(), installed_capacity: BTreeMap::new(), installed_berths: BTreeMap::new(), reservations: BTreeMap::new() }
     }
 }
 
@@ -770,6 +775,9 @@ impl Operations {
     pub(crate) fn restore_with_freight_technology(sources: &WorldSources, now: i64, state: OperationsState, freight_technology: Vec<u64>) -> io::Result<Self> {
         if !state.canal_passages.iter().enumerate().all(|(i,p)|p.valid(i,now)){return Err(invalid("运河日通行簿无效。"));}
         let mut network = map_data::load_world_network(sources, 64)?;
+        // Existing market catchments cannot switch depots on a reload.
+        let freight_catchments = Self::freight_catchments(sources, &network);
+        roads::restore(&mut network,&state,now)?;
         for (id, history) in &state.installed_capacity {
             let edge = network.segment(id).ok_or_else(|| invalid("存档扩建线路不存在。"))?;
             if !Self::expandable(edge) || history.len() < 2 || history[0] != edge.profile.capacity_units
@@ -793,7 +801,6 @@ impl Operations {
         for (from, arcs) in network.outgoing.iter().enumerate() {
             for arc in arcs { incoming[arc.to].push((from, arc.segment)); }
         }
-        let freight_catchments = Self::freight_catchments(sources, &network);
         let steam = SteamFreightTable::load()?;
         let (berth_edges, mut berth_pools) = steam.bind_berths(&network,&state.installed_capacity)?;
         for (edge, &extra) in &state.installed_berths {
@@ -891,6 +898,7 @@ impl Operations {
         for (&id, reservation) in &operations.state.reservations {
             if reservation.traffic.visible() { operations.visible.insert(id); }
             operations.validate_plan_profiles(&reservation.plan, true, None)?;
+            if !operations.valid_road_booking(id,reservation) {return Err(invalid("公路原票与订票日、验收次序或里程不符"));}
             if !reservation.plan.heavy.is_empty() && reservation.traffic!=Traffic::Trade {
                 return Err(invalid("重载矿车必须持有货运预约。"));
             }
@@ -1048,6 +1056,7 @@ impl Operations {
         self.invalidate_freight_access();
     }
     fn accepts_installed_profile(&self, edge: &super::TransportSegment, leg: &RouteLeg) -> bool {
+        if self.old_road_profile(leg) {return true;}
         leg.prototype_only == edge.prototype_only
             && (edge.profile.travel_minutes==leg.profile.travel_minutes || self.state.regauged.get(&edge.id)==Some(&leg.profile.travel_minutes))
             && super::SegmentProfile { capacity_units: leg.profile.capacity_units, travel_minutes:leg.profile.travel_minutes,..edge.profile } == leg.profile
@@ -1778,7 +1787,8 @@ impl Operations {
         if traffic.visible() { self.visible.insert(id); }
         let journey = (traffic == Traffic::Migration).then_some(MigrationJourney { anchor:id, legacy:false, paid:true,
             first:if status.aboard() { FirstBoard::At(self.now) } else { FirstBoard::Awaiting } });
-        let reservation = Reservation { migration_rail_book:journey.map(|_|MigrationRailBook::default()), migration_instant_hold:None, journey, plan, freight: !traffic.seats(), traffic, leg: 0, status, stop_at_next: false,
+        let road_booked=plan.route.legs.iter().any(|leg|leg.segment_id.starts_with("paid-road:")).then_some(self.now);
+        let reservation = Reservation { road_booked, migration_rail_book:journey.map(|_|MigrationRailBook::default()), migration_instant_hold:None, journey, plan, freight: !traffic.seats(), traffic, leg: 0, status, stop_at_next: false,
             intercepted_at: None, merchant_casualty: false, booked_legacy_bp, public_bunker_paid: None, public_fare_earned: false };
         if reservation.freight {
             self.freight_booking_revision = self.freight_booking_revision.wrapping_add(1);
@@ -2183,6 +2193,7 @@ impl Operations {
 
     fn advance_access(&mut self, at: i64) {
         let day = at / MINUTES_PER_DAY;
+        if day!=self.now/MINUTES_PER_DAY {self.road_month(day);}
         if day != self.now / MINUTES_PER_DAY && self.network.update_waterways(day) {
             self.invalidate_freight_access();
         }
@@ -2983,7 +2994,7 @@ mod tests {
             let plan = Plan { heavy:BTreeMap::new(),freight_gates:false, route: Arc::new(route), naval_origin: None, steam_vessel: None, liner_fuel_fare: None, bunker_calls: BTreeMap::new(), pooled_steam: false, tier_berths: false, insured_merchant: false, load, departure,
                 windows: vec![Window { starts: departure, ends: departure + i64::from(profile.travel_minutes) }],
                 congestion_tariff: true, service_limits: true };
-            state.reservations.insert(state.next_id, Reservation { migration_rail_book:(traffic==Traffic::Migration).then(MigrationRailBook::default), migration_instant_hold:None, journey: (traffic == Traffic::Migration).then_some(
+            state.reservations.insert(state.next_id, Reservation { road_booked:None, migration_rail_book:(traffic==Traffic::Migration).then(MigrationRailBook::default), migration_instant_hold:None, journey: (traffic == Traffic::Migration).then_some(
                 MigrationJourney { anchor:state.next_id,legacy:false,paid:true,first:if departure == 0 { FirstBoard::At(0) } else { FirstBoard::Awaiting } }), plan, freight: !traffic.seats(), traffic, leg: 0,
                 status: if departure == 0 { Status::Moving } else { Status::Scheduled }, stop_at_next: false, intercepted_at: None, merchant_casualty: false,
                 booked_legacy_bp: BTreeMap::new(), public_bunker_paid: None, public_fare_earned: false });

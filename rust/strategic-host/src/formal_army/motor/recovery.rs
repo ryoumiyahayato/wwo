@@ -136,7 +136,7 @@ impl InitialWorld {
                 let end=if e.from==l.station {&e.to} else {&e.from};
                 let d=self.administrative_opening.station_district(net,end)?;
                 let p=self.place_coordinates(end)?;
-                let road=ground_distance_metres(yard,p).ceil() as i64;
+                let road=self.transport.road_metres(&e.id)?;
                 if self.supply_controller(d)!=Some(l.owner.as_str()) || self.administration().get(d)?.contested
                     || self.validate_concession_entry(&l.owner,p).is_err() || !(1..=56_250).contains(&road)
                     || !net.availability(&e.id)?.open {return None;}
@@ -293,14 +293,13 @@ impl InitialWorld {
         let (_,lost,point,total)=self.wreck_at(&l.owner,&l.center,Some(t.serial))?;
         let b=&self.armies.motors;
         let v=b.fleet.get(&t.slot)?;
-        let from=self.place_coordinates(&l.station)?;
         let to=self.place_coordinates(&t.pickup)?;
         let e=self.transport.network().segment(&t.edge)?;
         if t.day<lost || t.day<=i64::from(v.purchase.day) || t.day>self.clock.current_day()+1
             || t.total().is_none() || t.approach>5000 || !e.bidirectional || e.mode!=TransportMode::Road
             || !(e.from==t.pickup && e.to==l.station || e.to==t.pickup && e.from==l.station)
             || !self.technology_known_by(&l.owner,TECH,t.day-1)
-            || ground_distance_metres(from,to).ceil() as i64!=t.road
+            || self.transport.road_metres(&t.edge)?!=t.road
             || ground_distance_metres(to,point).ceil() as i64!=t.approach
             || b.towing.ran(&t.slot,t.day) || b.engineers.busy(&t.slot,t.day)
             || v.trips().any(|r|i64::from(r.day)==t.day) {return None;}
@@ -318,6 +317,9 @@ impl InitialWorld {
         for (&id,r) in &book.runs {
             let t=&r.trip;
             let total=self.valid_recovery_trip(t).ok_or_else(bad)?;
+            let leg=self.transport.road_shift_minutes(&t.edge,r.back,t.day).ok_or_else(bad)?;
+            let duration=if r.out.is_some(){2*leg+120+(2*t.approach+249)/250}else{leg};
+            if (duration+59)/60!=t.hours {return Err(bad());}
             let l=self.recovery_load(&t.slot).unwrap();
             let previous=last.insert(&t.slot,r);
             let held=previous.filter(|x|x.state==Arrival::Held);

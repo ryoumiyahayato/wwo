@@ -75,6 +75,7 @@ enum Directive {
     Grid(String),
     Refine(String),
     Track(String),
+    Road(String),
     Weld(String),
     Freeze(String),
     Through(String),
@@ -180,6 +181,7 @@ impl ResearchOrder {
             Directive::Grid(_)=>"电网委托已更新。建线须复核两端工厂、区间和实付工料。",
             Directive::Refine(_)=>"催化炼油单已更新。到班复核工料、油罐和购油需求。",
             Directive::Track(_)=>"铁路改造令已更新。施工前复核工料、权限和预算。",
+            Directive::Road(_)=>"道路工令已更新。逐班复核全程路权、工料和预算，验收后才通车或提级。",
             Directive::Weld(key) if key.starts_with("lift:")=>"船段运单已签。运输舰队保留至指定船坞卸货，合拢须另签工令。",
             Directive::Weld(_)=>"船段工令已更新。逐班复核工料、技工资格和军费上限。",
             Directive::Freeze(_)=>"速冻单已更新。复核肉厂实班、家庭缺口、冷库和运力后发运。",
@@ -399,7 +401,9 @@ impl InitialWorld {
         } else {Vec::new()};
         let tracks=if authorized && category==Category::Transport {
             self.rail_choices(owner).into_iter().map(|(key,label)|
-                (label,(!key.is_empty()).then(||quote(Directive::Track(key),0)))).collect()
+                (label,(!key.is_empty()).then(||quote(Directive::Track(key),0))))
+                .chain(self.road_choices(owner).into_iter().map(|(key,label)|
+                    (label,(!key.is_empty()).then(||quote(Directive::Road(key),0))))).collect()
         } else {Vec::new()};
         let freezing=if authorized && category==Category::Industry {
             self.freezing_choices(owner).into_iter().map(|(key,label)|
@@ -586,6 +590,7 @@ impl InitialWorld {
             Directive::Grid(key)=>self.sign_grid(&order.owner,key),
             Directive::Refine(key)=>self.sign_refining(&order.owner,key),
             Directive::Track(key)=>self.sign_track(&order.owner,key),
+            Directive::Road(key)=>self.sign_road(&order.owner,key),
             Directive::Weld(key)=>self.sign_welding(&order.owner,key),
             Directive::Freeze(key)=>self.sign_freezing(&order.owner,key),
             Directive::Through(key)=>self.sign_intermodal(&order.owner,key),

@@ -3,7 +3,7 @@
 use super::InitialWorld;
 use crate::formal_population::skill_pipeline::TERM;
 
-enum Requirement { Settlement, Appeals, Accounts, Arts, HomeRule, Institute, Planning, Protection, Primary, Apprenticeship, Prices, Housing, Civic(MemberUse) }
+enum Requirement { Roads, Settlement, Appeals, Accounts, Arts, HomeRule, Institute, Planning, Protection, Primary, Apprenticeship, Prices, Housing, Civic(MemberUse) }
 #[derive(Clone,Copy)]
 enum MemberUse { Pension, Income, Injury, Sector, Secret, Relief, Enforcement, Arbitration, Works, Bargaining, Federation, Branch, Recall, Delegation, Poll, Members, Press, Postal, Daily, Agency, Reporting, Library, Exchange, Evening, Adult }
 
@@ -18,6 +18,8 @@ pub(super) struct Trial {
 // Simulation cycles follow the actual three-term literacy curriculum and
 // twelve-term trade certificate. A completed study confers neither credential.
 pub(super) const TRIALS: &[Trial] = &[
+    Trial { use_case:Requirement::Roads,id:"public_works_planning",direction:"public_administration",
+        days:2*crate::formal_bootstrap::ai::REVIEW_DAYS as u16,basis:"两轮四周预算评审，核对同地救济、可用工班和道路工资" },
     Trial { use_case:Requirement::Settlement,id:"balance_of_payments_coordination",direction:"economic_thought",
         days:4*crate::formal_bootstrap::ai::REVIEW_DAYS as u16,basis:"沿用国民收入核算四轮评审，按四周短券核对两国签署、实付与偿付条件" },
     Trial { use_case:Requirement::Accounts,id:"national_income_accounting",direction:"population_statistics",
@@ -153,6 +155,7 @@ impl InitialWorld {
         let apprentice = practical && self.technology_known_by(owner, "public_primary_schools", day);
         let members=self.autonomous_civic_research_funds(owner).map(|_|self.member_research_uses(owner)).unwrap_or_default();
         let institute=self.institute_site(owner);
+        let roads=self.road_planning_site(owner);
         let planning=self.planning_research_site(owner);
         let arts=self.arts_study_site(owner);
         let home=self.local_government_site(owner);
@@ -163,6 +166,7 @@ impl InitialWorld {
         TRIALS.iter().filter_map(move |trial| {
             let eligible = match trial.use_case {
                 Requirement::Institute => institute,
+                Requirement::Roads=>roads,
                 Requirement::Planning => planning,
                 Requirement::Accounts=>accounts,
                 Requirement::Arts=>arts,

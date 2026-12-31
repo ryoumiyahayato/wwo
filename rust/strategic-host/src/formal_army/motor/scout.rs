@@ -133,7 +133,6 @@ impl InitialWorld {
         let from=self.scout_station(o)?;
         let at=day*MINUTES_PER_DAY;
         let node=self.macro_economy.local.get(&o.center)?;
-        let start=self.place_coordinates(from)?;
         let rate=node.paid_sector_work(at)[1].0?;
         let net=self.transport.network();
         net.segments().filter(|e|e.mode==TransportMode::Road && !e.prototype_only && e.bidirectional
@@ -144,7 +143,7 @@ impl InitialWorld {
                 let d=self.administrative_opening.station_district(net,to)?;
                 if self.supply_controller(d)!=Some(o.owner.as_str()) || self.validate_concession_entry(&o.owner,end).is_err()
                     || !net.availability(&e.id)?.open {return None;}
-                let metres=ground_distance_metres(start,end).ceil() as i64;
+                let metres=self.transport.road_metres(&e.id)?;
                 if !(1..=52_500).contains(&metres) {return None;}
                 let mut task=Patrol{slot:o.slot(),day,station:from.into(),edge:e.id.clone(),to:to.clone(),metres,
                     rate,oil:0,outbound:0,inbound:0,held:held.map(|r|r.back)};
@@ -303,7 +302,7 @@ impl InitialWorld {
         if t.day<=i64::from(o.day) || t.day>self.clock.current_day()+1 || t.total().is_none()
             || self.scout_station(o)?!=t.station || e.mode!=TransportMode::Road || !e.bidirectional
             || !((e.from==t.station && e.to==t.to)||(e.to==t.station && e.from==t.to))
-            || ground_distance_metres(self.place_coordinates(&t.station)?,self.place_coordinates(&t.to)?).ceil() as i64!=t.metres
+            || self.transport.road_metres(&t.edge)?!=t.metres
             {return None;}
         Some(o)
     }
@@ -318,6 +317,9 @@ impl InitialWorld {
         for r in desk.history.iter().chain(desk.latest.values()) {
             let t=&r.task;
             let o=self.valid_patrol(t).ok_or_else(bad)?;
+            let leg=self.transport.road_shift_minutes(&t.edge,r.back,t.day).ok_or_else(bad)?;
+            let duration=if r.out.is_some(){2*leg+60}else{leg};
+            if duration>480 || r.returned.is_some_and(|at|at<t.day*MINUTES_PER_DAY+duration) {return Err(bad());}
             let minute=t.day*MINUTES_PER_DAY;
             let node=self.macro_economy.local.get(&o.center).ok_or_else(bad)?;
             let seller=Ledger::market_account_id(&self.macro_economy.markets()[&node.unit].id);
@@ -333,7 +335,7 @@ impl InitialWorld {
                 || r.held!=self.ledger.has_payment(&r.refund(),TRANSPORT_ACCOUNT,&payer,t.inbound,"transport_refund",&format!("transport:{}",r.back))
                 || r.returned.is_some_and(|at|r.held || at<minute || at>self.clock.snapshot().total_minutes)
                 || r.observed.as_ref().is_some_and(|s|r.out.is_none() || s.enemy.is_empty() || s.owner==o.owner
-                    || s.minute<minute+(t.metres+249)/250 || s.minute>=minute+480 || s.minute>self.clock.snapshot().total_minutes
+                    || s.minute<minute+leg || s.minute>=minute+leg+60 || s.minute>self.clock.snapshot().total_minutes
                     || r.held || r.returned.is_some_and(|at|at<=s.minute || at/MINUTES_PER_DAY!=t.day)
                     || s.point.iter().any(|x|!x.is_finite())
                     || self.place_coordinates(&t.to).is_none_or(|p|ground_distance_metres(p,s.point)>2000.))

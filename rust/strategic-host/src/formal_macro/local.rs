@@ -299,6 +299,10 @@ pub(crate) struct LocalMarket {
     pub class_accounts: Option<[ClassAccount; 5]>,
     pub residents_served: f64,
     pub worked_hours: f64,
+    // Whole shifts left after the settled local payroll, capped at one
+    // road crew. A missing observation provides no next-day preference.
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    pub(crate) unplaced_shift: Option<(i64,u8)>,
     pub income: f64,
     pub sales: f64,
     pub nutrition: f64,
@@ -941,7 +945,7 @@ impl MacroEconomy {
                     class_accounts: None,
                     residents_served: n as f64,
                     income: 0.,
-                    worked_hours: 0.,
+                    worked_hours: 0., unplaced_shift: None,
                     sales: 0.,
                     nutrition: 1.,
                     satisfaction: 1.,
@@ -1093,6 +1097,9 @@ impl MacroEconomy {
             node.background_wages.restore(ledger, id, minute)?;
             node.background_wages.index_workers(&mut factory_workers)?;
             let as_of = minute / MINUTES_PER_DAY;
+            if node.unplaced_shift.is_some_and(|(d,h)|d<0 || d>as_of || h==0 || h>64 || h%8!=0){
+                return Err(invalid("invalid local residual work hours"));
+            }
             for (district, field) in &node.farm_fields {
                 if !crate::administrative::registered_district_ids()?.contains(district) || !field.valid(as_of) {
                     return Err(invalid("invalid agricultural improvement"));
@@ -1501,6 +1508,12 @@ impl MacroEconomy {
 
                 }
                 node.close_retail_income(ledger, id, &market.id, *minute)?;
+                // Same balance as regional mobility. classes is a resident
+                // share, not a headcount. Limit the comparison to class 0.
+                let left=population.hours-node.worked_hours;
+                let shifts=(left*population.classes[0].clamp(0.,1.)/8.).floor().min(8.);
+                node.unplaced_shift=(left.is_finite() && population.classes[0].is_finite() && shifts>=1.)
+                    .then_some((*minute/MINUTES_PER_DAY,8*shifts.max(0.) as u8));
                 for a in node.class_accounts.as_mut().unwrap().iter_mut().take(4) {
                     a.living.surplus = a.living.surplus.saturating_add(a.income as i64 - a.spending as i64);
                 }
@@ -3158,7 +3171,7 @@ mod migration_cash_tests {
             material_turnover: BTreeMap::new(), workshop_hourly_wages: BTreeMap::new(),
             background_wages: Default::default(), background_shifts: Default::default(),
             producer_cash: 0., receipts_due: 0, factory_payables: Default::default(), household_cash: 100., class_accounts: None,
-            residents_served: 1., worked_hours: 0., income: 0., sales: 0., nutrition: 1., satisfaction: 1.,
+            residents_served: 1., worked_hours: 0., unplaced_shift: None, income: 0., sales: 0., nutrition: 1., satisfaction: 1.,
             fertility_conditions: Some([1.; 2]),
             core_meal_coverage: None,
             famine_deaths: 0, demographic_remainders: BTreeMap::new(),

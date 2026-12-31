@@ -438,6 +438,40 @@ impl AdministrativeOpening {
         self.geography.as_ref()?.at(point).filter(|id| self.market_regions.contains_key(id))
     }
 
+    // Supercover of an engineering alignment on the existing administrative
+    // grid. Include both sides of a boundary and all cells touching a corner.
+    pub(crate) fn districts_on_alignment(&self,points:&[[f64;2]])->Option<BTreeSet<AdminId>> {
+        let g=self.geography.as_ref()?;
+        let scale=if g.refined {4.} else {1.};
+        let [w,s,e,n]=g.bounds;
+        let step=[(e-w)/(g.size[0] as f64*scale),(n-s)/(g.size[1] as f64*scale)];
+        let grid=|p:[f64;2]|[(p[0]-w)/step[0],(n-p[1])/step[1]];
+        let mut result=BTreeSet::new();
+        for pair in points.windows(2) {
+            if (pair[0][0]-pair[1][0]).abs()>180. {return None;}
+            let a=grid(pair[0]);
+            let b=grid(pair[1]);
+            let mut cuts=vec![0.,1.];
+            for k in 0..2 {
+                if a[k]==b[k] {continue;}
+                for line in a[k].min(b[k]).ceil() as i32..=a[k].max(b[k]).floor() as i32 {
+                    cuts.push((f64::from(line)-a[k])/(b[k]-a[k]));
+                }
+            }
+            cuts.sort_by(f64::total_cmp);
+            for t in cuts.iter().copied().chain(cuts.windows(2).map(|v|(v[0]+v[1])*0.5)) {
+                let x=a[0]+(b[0]-a[0])*t;
+                let y=a[1]+(b[1]-a[1])*t;
+                for i in (x-1e-9).floor() as i32..=(x+1e-9).floor() as i32 {
+                    for j in (y-1e-9).floor() as i32..=(y+1e-9).floor() as i32 {
+                        result.insert(self.district_at([w+(f64::from(i)+0.5)*step[0],n-(f64::from(j)+0.5)*step[1]])?);
+                    }
+                }
+            }
+        }
+        (!result.is_empty()).then_some(result)
+    }
+
     pub(crate) fn district_for_place(&self, place: &str, point: Option<[f64; 2]>) -> Option<AdminId> {
         self.places.get(place).copied().or_else(|| self.district_at(point?))
     }

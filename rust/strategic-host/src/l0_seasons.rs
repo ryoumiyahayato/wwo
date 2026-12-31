@@ -71,6 +71,21 @@ fn season(month: u32) -> Season {
 // Missing/weak observations do not qualify for this additional shock.
 fn depends_on_monsoon([lon, lat]: [f64; 2], autumn: bool) -> bool {
     if lat.abs() > 35.0 || (lat >= 0.) != autumn { return false; }
+    let [moisture, _, real, imag] = climate_cell([lon, lat]);
+    // Project onto the July/August rainy season (January/February south).
+    // A near-uniform rainfall year, arid site, or winter-wet coast is excluded.
+    let phase = (2 * i32::from(real) - 255) * 97 + (2 * i32::from(imag) - 255) * 26;
+    moisture >= 85 && (if autumn { -phase } else { phase }) >= 255 * 30
+}
+
+pub(crate) fn wet_road_month(point:[f64;2],day:i64)->bool {
+    let [moisture,_,real,imag]=climate_cell(point);
+    let angle=f64::from(date_at_day(day).1-1)*std::f64::consts::TAU/12.;
+    let rain=(2.*f64::from(real)-255.)*angle.cos()+(2.*f64::from(imag)-255.)*angle.sin();
+    moisture>=85 && rain>=255.*0.30
+}
+
+fn climate_cell([lon,lat]:[f64;2])->[u8;4] {
     static NORMALS: std::sync::LazyLock<Vec<u8>> = std::sync::LazyLock::new(|| {
         let data = zstd::stream::decode_all(&include_bytes!(
             "../../../data/resource-geography/cru-cl-2.rgba.zst"
@@ -81,11 +96,7 @@ fn depends_on_monsoon([lon, lat]: [f64; 2], autumn: bool) -> bool {
     let x = (((lon + 180.) * 2.).floor() as i32).rem_euclid(720) as usize;
     let y = (((90. - lat) * 2.).floor() as i32).clamp(0, 359) as usize;
     let i = 4 * (y * 720 + x);
-    let [moisture, _, real, imag] = [NORMALS[i], NORMALS[i+1], NORMALS[i+2], NORMALS[i+3]];
-    // Project onto the July/August rainy season (January/February south).
-    // A near-uniform rainfall year, arid site, or winter-wet coast is excluded.
-    let phase = (2 * i32::from(real) - 255) * 97 + (2 * i32::from(imag) - 255) * 26;
-    moisture >= 85 && (if autumn { -phase } else { phase }) >= 255 * 30
+    [NORMALS[i], NORMALS[i+1], NORMALS[i+2], NORMALS[i+3]]
 }
 
 // Each five-degree cell and harvest has its own PCG32 sequence. No mutable

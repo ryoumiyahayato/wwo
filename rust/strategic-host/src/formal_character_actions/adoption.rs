@@ -6,6 +6,7 @@ use crate::formal_bootstrap::tech::Adoption;
 
 impl InitialWorld {
     pub(in crate::formal_bootstrap) fn civic_adoption(&self,owner:&str,out:&mut Adoption<'_>) {
+        self.road_planning_adoption(owner,out);
         self.income_report(owner,out);
         self.settlement_adoption(owner,out);
         self.arts_adoption(owner,out);

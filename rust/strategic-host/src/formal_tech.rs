@@ -388,6 +388,9 @@ impl InitialWorld {
         if self.section_site(owner) {offer("sectional_shipbuilding",Some(Category::Industry),true);}
         if self.arsenal_parts_site(owner) {offer("interchangeable_parts_standards",Some(Category::Industry),true);}
         if self.rail_study_site(owner) {offer("heavy_haul_rail",Some(Category::Transport),true);}
+        for id in ["interregional_highways","paved_trunk_roads"] {
+            if self.road_study_site(owner,id,self.clock.current_day()) {offer(id,Some(Category::Transport),true);}
+        }
         if self.control_site(owner) {offer("centralized_traffic_control",Some(Category::Transport),true);}
         if self.chassis_study_site(owner) {offer("tracked_chassis",Some(Category::Military),true);}
         if self.army_plate_site(owner) {offer("continuous_rolling",Some(Category::Military),true);}
@@ -544,6 +547,7 @@ impl InitialWorld {
     }
     fn can_study(&self,owner:&str,state:&OwnerResearch,id:&str,day:i64,year:i64)->bool {
         if state.shop_waiting_for(id) {return false;}
+        if id=="paved_trunk_roads" && !self.road_study_site(owner,id,day) {return false;}
         if id=="heavy_haul_rail" && (!self.rail_study_site(owner) || !self.rail_record(owner,day)) {return false;}
         if id=="centralized_traffic_control" && (!self.control_site(owner) || !self.control_record(owner,day)) {return false;}
         if id=="intermodal_bills" && (!self.intermodal_site(owner) || !self.intermodal_record(owner,day)) {return false;}
@@ -982,6 +986,18 @@ impl InitialWorld {
                 i64::from(row.research_days),"research",id)
     }
 
+    // The civil works ledger is restored after the research book.
+    pub(in crate::formal_bootstrap) fn validate_road_studies(&self)->io::Result<()> {
+        for (owner,state) in &self.technology.research {
+            if let Some(r)=state.appropriations.get("paved_trunk_roads") {
+                if self.ledger.payment_minute(&r.payment).is_none_or(|minute|!self.paving_record(owner,minute/MINUTES_PER_DAY)) {
+                    return Err(invalid("铺装研究缺付款日前本国干线衔接验收"));
+                }
+            }
+        }
+        Ok(())
+    }
+
     // The naval order book is restored after the research book.
     pub(in crate::formal_bootstrap) fn validate_welding_studies(&self)->io::Result<()> {
         for (owner,state) in &self.technology.research {
@@ -1053,6 +1069,8 @@ impl InitialWorld {
                                 o.kind!=crate::formal_bootstrap::organization_registration::OrganizationKind::LaborUnion)
                             || state.appropriations.get(id).is_none_or(|r| self.organization_fund(owner)
                                 .is_none_or(|fund| fund.account_id != r.payer))
+                    } else if id=="paved_trunk_roads" {
+                        self.political_organization(owner).is_none() || !state.appropriations.contains_key(id)
                     } else if id=="centralized_traffic_control" {
                         self.political_organization(owner).is_none() || state.appropriations.get(id)
                             .and_then(|r|self.ledger.payment_minute(&r.payment))
