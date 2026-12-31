@@ -9,7 +9,7 @@ impl InitialWorld {
         let ordinary = row.charter().power;
         let basis = match measure {
             Measure::Allocate(change) if change.item()=="research_dues" => Power::Members,
-            Measure::HomeAct{..} | Measure::LocalWorks{..} | Measure::Secrecy(_) | Measure::LayoffAid{..} | Measure::Pension{..} | Measure::InjuryAid{..} | Measure::StrikeAid{..} | Measure::Bargain(_) | Measure::Conference(_) | Measure::Recall{..} | Measure::Mandate{..} | Measure::PeacePetition{..} | Measure::HomePetition{..} | Measure::Programme(_) | Measure::Position(..) | Measure::OpenFund | Measure::Subscriptions(_) => Power::Members,
+            Measure::HomeAct{..} | Measure::LocalWorks{..} | Measure::Secrecy(_) | Measure::LayoffAid{..} | Measure::PooledAid{..} | Measure::Pension{..} | Measure::InjuryAid{..} | Measure::StrikeAid{..} | Measure::Bargain(_) | Measure::Conference(_) | Measure::Recall{..} | Measure::Mandate{..} | Measure::PeacePetition{..} | Measure::HomePetition{..} | Measure::Programme(_) | Measure::Position(..) | Measure::OpenFund | Measure::Subscriptions(_) => Power::Members,
             Measure::Invest { .. } => Power::Members,
             Measure::Issue { .. } => Power::Capital,
             Measure::Levy { .. } => if self.elected_revenue(id) == Some(true) { Power::Members } else { Power::Command },
@@ -88,6 +88,7 @@ impl InitialWorld {
         let row = self.meeting_body(id)?;
         let raw = id.as_str();
         match measure {
+            Measure::PooledAid{..} => self.pool_agenda(id).filter(|a|a==measure).map(|_|()).ok_or_else(||invalid("原保额、异业实薪或自愿担保额度已改变")),
             Measure::LayoffAid{limit} => self.check_income_aid(id,*limit),
             Measure::Pension{limit} => self.check_pension(id,*limit),
             Measure::InjuryAid{limit} => self.check_injury_aid(id,*limit),
@@ -285,6 +286,7 @@ impl InitialWorld {
         choices.extend(self.secret_rule_change(id));
         choices.extend(self.home_agenda(row));
         choices.extend(self.home_petition(id));
+        choices.extend(self.pool_agenda(id));
         choices.extend(self.income_agenda(id));
         choices.extend(self.pension_agenda(id));
         choices.extend(self.injury_agenda(id));

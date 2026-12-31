@@ -1,6 +1,9 @@
 // A three-day claim follows the same named employment term as factory_roll_close.
 // The chapter never bills the failed employer and does not discharge wage debt.
 use super::*;
+mod pool;
+use pool::{Guarantee,POOL,security,extra};
+pub use pool::PoolQuote;
 use crate::formal_clock::MINUTES_PER_DAY;
 use crate::formal_bootstrap::finance::private_credit::EnterpriseStatus;
 use crate::formal_ledger::{PaymentLeg,MAX_AMOUNT};
@@ -17,14 +20,23 @@ fn purpose(site:&str,lost:i64)->String{format!("layoff:{site}:{lost}")}
 pub(super) struct Income {
     pub(super) person:String, site:String, operator:String, enrolled:i64, original_end:i64,
     wage:i64, amount:i64,
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    pool:Option<Guarantee>,
     // Terminal paid watch and court filing date, written only by the removal.
     lost:Option<(i64,i64)>, payments:BTreeMap<i64,i64>,
 }
 
 impl Income{
-    fn remaining(&self)->i64{self.amount-self.payments.values().sum::<i64>()}
-    pub(super) fn retain(&self,n:u64,live:&mut crate::formal_ledger::Retention){
+    fn remaining(&self)->i64{self.base_left()+self.pledged()}
+    pub(super) fn retain(&self,w:&InitialWorld,n:u64,live:&mut crate::formal_ledger::Retention){
         live.ids.extend(self.payments.keys().map(|&day|receipt(n,day)));
+        if let Some(p)=&self.pool {
+            for (person,site,end) in [(&self.person,&self.site,self.original_end),(&p.donor,&p.site,p.end)]{
+                if let Some(wallet)=w.ledger.default_account(person){
+                    live.ids.insert(pool::wage_ticket(site,end,wallet.account_id));
+                }
+            }
+        }
     }
 }
 
@@ -80,7 +92,7 @@ impl InitialWorld {
         if self.income_application(id).as_ref()!=Some(q){return Err(invalid("原厂资格、实薪或会费发生变化"));}
         let from=self.organization_fund(id.as_str()).ok_or_else(||invalid("缺工会账户"))?.account_id.to_owned();
         let cover=Income{person:self.player.clone(),site:q.1.clone(),operator:q.2.clone(),enrolled:self.clock.snapshot().total_minutes,
-            original_end:q.3,wage:q.4,amount:q.5,lost:None,payments:BTreeMap::new()};
+            original_end:q.3,wage:q.4,amount:q.5,pool:None,lost:None,payments:BTreeMap::new()};
         self.ledger.reserve(&hold(q.0),&from,q.5)?;
         let m=self.chamber_mut(id).motions.iter_mut().find(|m|m.number==q.0).unwrap();
         m.income=Some(cover);
@@ -121,8 +133,10 @@ impl InitialWorld {
 
 impl InitialWorld {
     pub(super) fn release_income(&mut self,id:&OrgId,n:u64)->io::Result<()>{
-        if let Some(left)=self.motion(id,n)?.income.as_ref().map(Income::remaining).filter(|&v|v>0){
-            self.ledger.release(&hold(n),left)?;
+        if let Some(c)=self.motion(id,n)?.income.as_ref(){
+            let (left,pledged)=(c.base_left(),c.pledged());
+            if left>0 {self.ledger.release(&hold(n),left)?;}
+            if pledged>0 {self.ledger.release(&security(n),pledged)?;}
         }
         Ok(())
     }
@@ -175,9 +189,22 @@ impl InitialWorld {
                 let ticket=leg(who,day);
                 let reason=purpose(&c.site,lost);
                 let key=hold(n);
-                let debit=PaymentLeg{id:&ticket,from:&account,to:&to,amount,kind:"crisis_relief",reference:&reason};
-                self.ledger.batch_payment(&receipt(n,day),&[debit],self.clock.snapshot().total_minutes,
-                    &BTreeMap::from([(key.as_str(),amount)]))?;
+                let base=amount.min(c.base_left());
+                let mut legs=Vec::new();
+                let mut release=BTreeMap::new();
+                if base>0 {
+                    legs.push(PaymentLeg{id:&ticket,from:&account,to:&to,amount:base,kind:"crisis_relief",reference:&reason});
+                    release.insert(key.as_str(),base);
+                }
+                let (supplement,pledge)=(extra(n,day),security(n));
+                let donor;
+                if base<amount {
+                    let p=c.pool.as_ref().ok_or_else(||invalid("缺保证人"))?;
+                    donor=self.ledger.default_account(&p.donor).ok_or_else(||invalid("缺保证金账户"))?.account_id.to_owned();
+                    legs.push(PaymentLeg{id:&supplement,from:&donor,to:&to,amount:amount-base,kind:"crisis_relief",reference:&reason});
+                    release.insert(pledge.as_str(),amount-base);
+                }
+                self.ledger.batch_payment(&receipt(n,day),&legs,self.clock.snapshot().total_minutes,&release)?;
                 let m=self.chamber_mut(id).motions.iter_mut().find(|m|m.number==n).unwrap();
                 let policy=m.income.as_mut().unwrap();
                 policy.payments.insert(day,amount);
@@ -186,7 +213,7 @@ impl InitialWorld {
         }
         let policy=self.motion(id,n)?.income.as_ref().unwrap();
         if day>=lost+DAYS || policy.remaining()==0{
-            let paid=policy.amount-policy.remaining();
+            let paid=policy.payments.values().sum::<i64>();
             let stage=if paid>0{Stage::Completed}else{Stage::Revoked};
             self.close_motion(id,n,stage,&format!("本次失业保障结束，实付 {paid} 分。余额解冻，续办须另议"))?;
         }
@@ -194,7 +221,12 @@ impl InitialWorld {
     }
 
     pub(super) fn valid_income(&self,id:&OrgId,m:&Motion)->bool{
-        let Measure::LayoffAid{limit}=m.measure else{return m.income.is_none()};
+        let limit=match m.measure{
+            Measure::LayoffAid{limit}=>limit,
+            Measure::PooledAid{limit,extra} if (1..=MAX_AMOUNT).contains(&extra)
+                && self.held_before_retirement(id.as_str(),POOL,m.opened)=>limit,
+            _=>return m.income.is_none() && !matches!(m.measure,Measure::PooledAid{..}),
+        };
         if m.basis!=Power::Members || !(1..=MAX_AMOUNT).contains(&limit)
             || !self.held_before_retirement(id.as_str(),TOPIC,m.opened)
             || (m.stage.binding() || m.stage==Stage::Completed) && !m.tally.carried(false){return false;}
@@ -203,17 +235,18 @@ impl InitialWorld {
         let Some(wallet)=self.ledger.default_account(&c.person) else{return false};
         let Some(plant)=self.finance.private_credit.sites.get(&c.operator) else{return false};
         let signed=c.enrolled/MINUTES_PER_DAY;
-        if !c.person.starts_with("person:") || c.site!=plant.site || !m.tally.carried(false)
+        if c.enrolled<0 || !c.person.starts_with("person:") || c.site!=plant.site || !m.tally.carried(false)
             || !(m.stage==Stage::Executing || m.stage.finished() && m.stage!=Stage::Rejected)
             || signed<m.implementation_day() || signed+DAYS+1>=m.deadline || c.enrolled>self.clock.snapshot().total_minutes
             || c.original_end<0 || c.original_end%MINUTES_PER_DAY!=0 || c.original_end>c.enrolled
             || c.enrolled-c.original_end>=DAYS*MINUTES_PER_DAY || m.closed.is_some_and(|d|d<signed)
             || !(1..=limit).contains(&c.amount) || !(1..=MAX_AMOUNT).contains(&c.wage)
             || c.amount>c.wage*DAYS || c.payments.len()>DAYS as usize
-            || c.payments.values().any(|&v|!(1..=c.wage).contains(&v)) || c.remaining()<0
+            || c.payments.values().any(|&v|!(1..=c.wage).contains(&v)) || !self.valid_guarantee(id,m,c)
+            || c.pool.is_none() && c.called()!=0
             || m.stage==Stage::Completed && c.payments.is_empty(){return false;}
-        let held=if m.stage==Stage::Executing{c.remaining()}else{0};
-        if m.stage==Stage::Executing && (held==0 || self.clock.current_day()>=m.deadline)
+        let held=if m.stage==Stage::Executing{c.base_left()}else{0};
+        if m.stage==Stage::Executing && (c.remaining()==0 && c.pool.as_ref().is_none_or(|p|p.released.is_none()) || self.clock.current_day()>=m.deadline)
             || !self.ledger.corridor_payroll_reserved(&hold(m.number),fund.account_id,held){return false;}
         let Some((end,lost))=c.lost else{return c.payments.is_empty()};
         if lost<=signed || lost>m.closed.unwrap_or(self.clock.current_day()) || lost+DAYS>=m.deadline
@@ -225,21 +258,26 @@ impl InitialWorld {
         if (lost+1..=lost+DAYS).any(|day|
             self.ledger.has_payment_batch(&receipt(m.number,day))!=c.payments.contains_key(&day)){return false;}
         c.payments.iter().all(|(&day,&amount)|{
-            let ticket=leg(&c.person,day);
             day>lost && day<=lost+DAYS && day<=m.closed.unwrap_or(self.clock.current_day())
                 && self.ledger.has_payment_batch(&receipt(m.number,day))
-                && self.ledger.payment_minute(&ticket)==day.checked_mul(MINUTES_PER_DAY)
-                && self.ledger.has_payment(&ticket,fund.account_id,wallet.account_id,amount,"crisis_relief",&purpose(&c.site,lost))
+                && self.verify_income_day(m,c,day,lost,amount,fund.account_id,wallet.account_id)
         })
     }
 
     pub(super) fn income_adoption(&self,id:&OrgId,out:&mut crate::formal_bootstrap::tech::Adoption<'_>){
-        if !out.has(TOPIC){return;}
+        if !out.has(TOPIC) && !out.has(POOL){return;}
         for m in self.organization_motions(id){
             let Some(c)=&m.income else{continue};
             let site=format!("失业保障决议 #{}",m.number);
+            if let Some(p)=&c.pool {
+                if let Some((&day,_))=c.payments.last_key_value().filter(|_|c.called()>0){
+                    out.used(POOL,day,site.clone(),c.called(),"分异业实付");
+                }else if m.stage==Stage::Executing && p.released.is_none(){
+                    out.signed(POOL,c.enrolled/MINUTES_PER_DAY,site.clone(),format!("异业冻结 {} 分，旧保单另付",p.cap));
+                }
+            }
             if let Some((&day,_))=c.payments.last_key_value(){
-                out.used(TOPIC,day,format!("{site} · 原保额 {} 分",c.amount),c.amount-c.remaining(),"分累计失业补助");
+                out.used(TOPIC,day,format!("{site} · 原保额 {} 分",c.amount),c.amount-c.base_left(),"分累计工会补助");
             }else if m.stage==Stage::Executing{
                 out.signed(TOPIC,c.enrolled/MINUTES_PER_DAY,site,format!("在保一席，冻结 {} 分",c.amount));
             }

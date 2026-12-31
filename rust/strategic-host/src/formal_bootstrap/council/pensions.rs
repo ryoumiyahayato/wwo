@@ -73,7 +73,9 @@ impl InitialWorld{
             Source::Job{job:job.id.clone(),day}
         }else{
             let (site,operator,end,_,_,_)=self.paid_factory_terms(who)?;
-            let payer=self.ledger.default_account(&operator)?.account_id.to_owned();
+            let plant=self.organization(&operator)?;
+            let payer=self.ledger.default_account(plant.firm.as_deref()?)?.account_id.to_owned();
+            if plant.account.as_deref()!=Some(payer.as_str()){return None;}
             Source::Factory{site,end,payer}
         };
         let mut s=Saving{person:who.to_owned(),union:id.clone(),source,signed:now,share:0,withdrawn:None,released:None};
@@ -200,10 +202,23 @@ impl InitialWorld{
         let status=if self.org_registry.councils.pension_pauses.contains(&self.player){"暂停签缴"}else{"逐期自愿"};
         Some(format!("本人补充养老 · {status} · 待领 {due} 期 {balance} 分 · 已解冻 {paid} 分（含退出）"))
     }
+    pub(super) fn funded_pension(&self,id:&OrgId,before:i64)->Option<u64>{
+        self.org_registry.councils.savings.iter().find_map(|(&n,s)|(s.union==*id && s.signed<=before
+            && s.withdrawn.is_none_or(|t|t>before) && s.released.is_none_or(|t|t>before)
+            && !self.ledger.disputed(&receipt(n))).then_some(n))
+    }
+
+    pub(super) fn paired_pension(&self,id:&OrgId,n:u64,minute:i64)->bool{
+        self.org_registry.councils.savings.get(&n).is_some_and(|s|s.union==*id && s.signed<=minute
+            && s.withdrawn.is_none_or(|t|t>=minute) && s.released.is_none_or(|t|t>=minute))
+    }
+
     pub(in crate::formal_bootstrap) fn estate_savings(&self,person:&str)->i64{
-        self.org_registry.councils.savings.values().filter(|s|s.person==person).map(Saving::balance).sum()
+        self.org_registry.councils.savings.values().filter(|s|s.person==person).map(Saving::balance).sum::<i64>()
+            + self.estate_guarantees(person)
     }
     pub(in crate::formal_bootstrap) fn release_estate_savings(&mut self,person:&str,minute:i64)->io::Result<()>{
+        self.release_estate_guarantees(person,minute)?;
         for (&n,s) in &mut self.org_registry.councils.savings{
             if s.person==person && s.released.is_none(){
                 self.ledger.release(&hold(n),s.balance())?;

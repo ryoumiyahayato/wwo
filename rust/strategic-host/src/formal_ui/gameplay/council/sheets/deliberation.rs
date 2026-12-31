@@ -419,6 +419,11 @@ impl Sheet {
                 self.text(label);
                 self.note("稿纸付款后不退。今晚须本会已掌握文化交流，并有能读原作的导师、学员和额外一小时，方能加练。");
             }
+            Decision::PoolCover(q) => {
+                if w.pooled_application(id).as_ref()!=Some(q){self.note("条款已变化。");return;}
+                self.text(q.label());
+                self.note("本人在岗参保，原厂破产解约后三日按口粮缺口、实薪补差。工会原额用尽才动用异业工人保证金。旧债、养老和原保单不转移。未用余额解冻。");
+            }
             Decision::IncomeCover(q) => {
                 if w.income_application(id).as_ref()!=Some(q){self.note("本厂在册、工资或会费发生变化。");return;}
                 self.text(format!("决议 #{} · 厂址 {} · 雇主 {} · 班薪 {} 分 · 预留 {} 分",q.0,q.1,q.2,q.4,q.5));

@@ -289,6 +289,7 @@ impl InitialWorld {
                 self.holding_party(subscriber), self.organization_currency(id.as_str()).ledger_amount(i128::from(*units))),
             Measure::Subscriptions(0) => "暂停从居民会员收取会费".into(),
             Measure::Subscriptions(bp) => format!("四周会费上限调整为会员结余的 {}.{:02}%", bp / 100, bp % 100),
+            Measure::PooledAid{limit,extra} => format!("综合保障一席 · 原厂在岗参保，破产解约后三日补口粮。先用会费至 {limit} 分，异业工人自愿冻结至 {extra} 分，仅补剩余缺口。旧债、养老与原保单不转移，未用余额退回"),
             Measure::LayoffAid{limit} => format!("失业保障一席 · 预留上限 {limit} 分 · 在岗参保，原厂破产解约后三日逐日补口粮差额"),
             Measure::Pension{limit} => format!("补充养老一席 · 个人实薪 1%（最低一分）· 会费等额配补上限 {limit} 分 · 每期亲签"),
             Measure::InjuryAid{limit} => format!("工伤互助一席 · 每次上限 {limit} 分 · 本人报班前签保，限本地原岗一次实伤，未用解冻"),

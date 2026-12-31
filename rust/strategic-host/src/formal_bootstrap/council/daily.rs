@@ -150,7 +150,7 @@ impl InitialWorld {
             return self.close_motion(id, n, Stage::Failed, "原隶属关系已变更，决定不得用于后续关系");
         }
         if matches!(m.measure,Measure::LocalWorks{..}) {return self.await_local_works(id,n,day);}
-        if matches!(m.measure,Measure::LayoffAid{..}) {return self.follow_income(id,n,day);}
+        if matches!(m.measure,Measure::LayoffAid{..}|Measure::PooledAid{..}) {return self.follow_income(id,n,day);}
         if matches!(m.measure,Measure::Pension{..}) {return self.follow_pension(id,n,day);}
         if matches!(m.measure,Measure::InjuryAid{..}) {return self.follow_injury(id,n,day);}
         if matches!(m.measure,Measure::StrikeAid{..}) {return self.follow_aid(id,n,day);}
@@ -380,6 +380,7 @@ impl InitialWorld {
             }
         }
         if matches!(row.kind(),Kind::Party|Kind::Guild) && !self.player_directs(raw) {
+            if let Some(draft)=self.pool_agenda(id).and_then(|m|schedule(lead,m)){return Some(draft);}
             if let Some(draft)=self.income_agenda(id).and_then(|m|schedule(lead,m)){return Some(draft);}
             if let Some(draft)=self.pension_agenda(id).and_then(|m|schedule(lead,m)){return Some(draft);}
             if let Some(draft)=self.injury_agenda(id).and_then(|m|schedule(lead,m)){return Some(draft);}
@@ -498,7 +499,7 @@ impl InitialWorld {
         let today = self.clock.current_day();
         let book = &self.org_registry.councils;
         let bad = || invalid("组织议案、任期或执行记录不一致");
-        if !self.valid_savings() || !self.valid_bargains() || book.day.is_none_or(|d| d < 0 || d > today) { return Err(bad()); }
+        if !self.valid_guarantees() || !self.valid_savings() || !self.valid_bargains() || book.day.is_none_or(|d| d < 0 || d > today) { return Err(bad()); }
         let mut earnings_cover = BTreeSet::new();
         let mut insured = BTreeSet::new();
         let mut unique = BTreeSet::new();

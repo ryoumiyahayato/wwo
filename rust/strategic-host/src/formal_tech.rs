@@ -1072,7 +1072,7 @@ impl InitialWorld {
                         self.political_organization(owner).is_none()
                     } else if social::member_trial(id) {
                         !historical && self.organization(owner).is_none_or(|o| !o.kind.accepts_members()
-                            || matches!(id.as_str(),"workers_evening_schools"|"adult_literacy") &&
+                            || matches!(id.as_str(),"workers_evening_schools"|"adult_literacy"|"integrated_social_insurance") &&
                                 o.kind!=crate::formal_bootstrap::organization_registration::OrganizationKind::LaborUnion)
                             || state.appropriations.get(id).is_none_or(|r| self.organization_fund(owner)
                                 .is_none_or(|fund| fund.account_id != r.payer))

@@ -33,6 +33,13 @@ impl InitialWorld {
         prior.then_some(s)
     }
 
+    // A cross-industry guarantee is separate from pension savings. Require
+    // the same two settled watches, cash reserve and voluntary one-percent cap.
+    pub(in crate::formal_bootstrap::council) fn guarantee_cap(&self,id:&OrgId,who:&str)->Option<i64>{
+        let s=self.volunteer_share(id,who)?;
+        matches!(s.source,Source::Factory{..}).then_some(s.share)
+    }
+
     pub(super) fn pension_candidate(&self,id:&OrgId,limit:i64,allow_manual:bool)->Option<Saving>{
         self.bargaining_agent(id)?;
         let roll=&self.civic_chapter(id.as_str())?.members;

@@ -784,6 +784,11 @@ impl Ledger {
         self.commit_batch(&hold, legs, minute, &BTreeMap::from([(hold.as_str(), face)]))
     }
 
+    pub(crate) fn worker_guarantees(&self)->impl Iterator<Item=&str>{
+        self.regional.iter().flat_map(|r|r.reservations.keys())
+            .filter(|k|k.starts_with("worker-guarantee:")).map(String::as_str)
+    }
+
     pub(crate) fn pension_hold_keys(&self)->impl Iterator<Item=&str>{
         self.regional.iter().flat_map(|r|r.reservations.keys())
             .filter(|k|k.starts_with("pension-saving:")).map(String::as_str)

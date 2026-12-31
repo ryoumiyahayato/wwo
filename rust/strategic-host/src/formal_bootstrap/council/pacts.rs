@@ -101,7 +101,7 @@ impl InitialWorld {
         self.retain_savings(live);
         for body in self.org_registry.councils.sessions.values() {
             for m in &body.motions {
-                if let Some(c)=&m.income{c.retain(m.number,live);}
+                if let Some(c)=&m.income{c.retain(self,m.number,live);}
                 if let (Some(c),Some(day),Stage::Completed)=(&m.cover,m.closed,m.stage){
                     live.ids.insert(injury::receipt(m.number));
                     live.references.insert(c.work_claim(day));

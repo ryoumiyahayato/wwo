@@ -7,7 +7,7 @@ use std::{cell::{Cell, RefCell}, io};
 use wwo_map_lab::{
     formal_bootstrap::{
         allocation::{AllocationChange, Priority, Satisfaction},
-        council::{meeting_date as date, Ballot, Directory, Levy, Measure, Negotiation, PolicyAxis, Request, Stage},
+        council::{meeting_date as date, PoolQuote, Ballot, Directory, Levy, Measure, Negotiation, PolicyAxis, Request, Stage},
         market_party::OrgId,
         organization_registration::{AssociationApplication, AssociationForm},
         regime::ConstitutionCommand, InitialWorld,
@@ -71,6 +71,7 @@ enum Decision {
     Issue(Measure),
     Sponsor(usize, Measure),
     GuestAuthor(String),
+    PoolCover(PoolQuote),
     IncomeCover((u64,String,String,i64,i64,i64,i64)),
     Pension(u64,u8,String),
     InjuryCover((u64,String,String,i64,i64)),
@@ -514,6 +515,10 @@ fn commit(w: &mut InitialWorld, id: &OrgId, decision: Decision) -> io::Result<(T
         Decision::GuestAuthor(key) => {
             w.sign_guest_author(id.as_str(),&key)?;
             (Tab::Motions,"本人已付稿纸款，本小时撰写。译页仅限本日晚课。".into())
+        }
+        Decision::PoolCover(q) => {
+            w.take_pooled_cover(id,&q)?;
+            (Tab::Motions,"异业保证和工会准备金分别冻结，尚未给付。".into())
         }
         Decision::IncomeCover(q) => {
             w.take_income_cover(id,&q)?;

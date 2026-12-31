@@ -21,6 +21,7 @@ mod strike_aid;
 mod injury;
 mod pensions;
 mod income;
+pub use income::PoolQuote;
 mod bargain;
 pub use bargain::Bargain;
 mod conference;
@@ -153,6 +154,7 @@ pub enum Measure {
     Revoke(u64),
     FillDesignation { nominee: Principal, vacancy_day: i64 },
     HomePetition{child:String,parent:String,link:u64,publisher:String,tickets:[String;2]},
+    PooledAid{limit:i64,extra:i64},
 }
 
 #[derive(Debug, Eq, PartialEq)]
@@ -180,7 +182,7 @@ impl Measure {
             Self::Issue { .. } => Subject::NewCapital,
             Self::Subscriptions(_) => Subject::Subscriptions,
             Self::Programme(_) => Subject::Programme,
-            Self::LayoffAid{..} => Subject::LayoffAid,
+            Self::LayoffAid{..} | Self::PooledAid{..} => Subject::LayoffAid,
             Self::Pension{..} => Subject::Pension,
             Self::InjuryAid{..} => Subject::InjuryAid,
             Self::StrikeAid{..} => Subject::StrikeAid,
