@@ -92,6 +92,8 @@ pub(super) struct HostTechnology {
     pub(super) plate_returns:BTreeMap<String,Vec<(u32,String)>>,
     #[serde(default,skip_serializing_if="BTreeMap::is_empty")]
     pub(super) yard_trials:BTreeMap<String,BTreeMap<String,Vec<(u32,usize,usize)>>>,
+    #[serde(default,skip_serializing_if="BTreeMap::is_empty")]
+    pub(super) road_samples:BTreeMap<String,BTreeMap<String,Vec<(u32,String,bool)>>>,
     #[serde(default,skip_serializing_if="super::ai::asset_depreciation::sampling::Book::empty")]
     pub(super) spares:super::ai::asset_depreciation::sampling::Book,
     #[serde(default,skip_serializing_if="super::ai::industrial_grid::Grid::empty")]
@@ -172,6 +174,7 @@ impl HostTechnology {
             rail:Default::default(),
             plate_returns:Default::default(),
             yard_trials:Default::default(),
+            road_samples:Default::default(),
             spares: Default::default(),
             grid: Default::default(),
             furnace_remainder_kg: BTreeMap::new(), legacy_pm_cutoff:None,legacy_paid_pm:BTreeMap::new() })
@@ -326,6 +329,7 @@ impl InitialWorld {
             || self.motor_mastered(org,tech,day)
             || self.plate_mastered(org,tech,day)
             || self.yard_mastered(org,tech,day)
+            || self.road_mastered(org,tech,day)
             || self.lorry_mastered(org,tech,day)
             || self.refinery_mastered(org,tech,day)
             || self.technology_v2.sea_trials.mastered(org,tech,day)

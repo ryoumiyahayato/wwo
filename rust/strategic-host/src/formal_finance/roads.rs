@@ -12,6 +12,8 @@ mod checkout;
 mod maintenance;
 #[path="roads/bridges.rs"]
 mod bridges;
+#[path="roads/learning.rs"]
+mod learning;
 #[path="roads/orders.rs"]
 mod orders;
 use sites::Site;

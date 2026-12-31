@@ -160,6 +160,7 @@ impl InitialWorld {
                 input.hours-=8.;
                 self.transport.repair_surface(&edge);
                 self.finance.roads.maintenance.receipts.entry(edge.clone()).or_default().push(q);
+                if let Some(key)=edge.strip_prefix("paid-road:") {self.observe_road(&gov,key,day,true);}
                 active.insert(gov);
                 changed=true;
                 break;
@@ -168,6 +169,20 @@ impl InitialWorld {
         self.finance.roads.maintenance.signed.retain(|_,p|p.issued>=day);
         if changed {self.refresh_administrative_markets();}
         Ok(())
+    }
+}
+
+impl Maintenance {
+    pub(super) fn observed_at(&self,gov:&str,key:&str,grade:u8,day:i64,live:Option<&Ledger>)->Option<usize> {
+        let edge=format!("paid-road:{key}");
+        let rows=self.receipts.get(&edge)?;
+        let r=&rows[rows.binary_search_by_key(&day,|v|v.day).ok()?];
+        if r.owner!=gov || r.grade!=grade {return None;}
+        if let Some(l)=live {
+            let id=bill(&edge,day);
+            if l.disputed(&id) || GOODS.into_iter().chain(["wage"]).any(|g|l.disputed(&format!("{id}:{g}"))) {return None;}
+        }
+        Some(r.at)
     }
 }
 

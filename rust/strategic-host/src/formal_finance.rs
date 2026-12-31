@@ -1218,6 +1218,7 @@ impl InitialWorld {
         self.validate_customs_pledges(&book)?;
         book.peace_terms = Some(peace);
         self.finance = book;
+        self.validate_road_learning()?;
         self.validate_road_studies()?;
         self.close_legacy_displaced_works()?;
         self.restore_clearing_index()?;

@@ -96,6 +96,7 @@ impl InitialWorld {
         let paid=rows.last_mut().unwrap();
         paid.hours+=q.shift.hours;
         paid.shifts.push(q.shift);
+        let owner=paid.owner.clone();
         if final_shift {
             if let Some(limit)=bridge {
                 self.transport.open_bridge_road(source,&site.ends[0],&site.ends[1],site.metres,paid.grade,&receipt(source,paid.grade),day,
@@ -106,6 +107,7 @@ impl InitialWorld {
             self.finance.roads.orders.remove(source);
             self.refresh_administrative_markets();
         }
+        self.observe_road(&owner,source,day,false);
         Ok(())
     }
 }
