@@ -535,6 +535,9 @@ impl Display<'_> {
                 list.note("挂牌后可按此价签发许可。撤牌不影响已付许可。");
                 orders.push(offer);
             }
+            if record.factory_teaching {
+                list.note("自主研究空闲时，缺持证技工的厂可每四周用经营结余资助本厂一个实习班。暂停后不再新订，已付班次照常。");
+            }
             if let Some(toggle) = record.autonomy {
                 let label = if record.paused { "恢复自主研究" } else { "暂停自主研究" };
                 list.button(label.to_owned(), Control::Research(orders.len()));

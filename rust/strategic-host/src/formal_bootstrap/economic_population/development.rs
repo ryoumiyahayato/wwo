@@ -138,9 +138,22 @@ impl InitialWorld {
 
     fn close_school_pool(&mut self, pool: &str, day: i64, practice: &Practice) {
         if !self.population.instruction_busy(pool) { return; }
+        // A temporary interruption cannot borrow a different employer's
+        // placements. A permanently closed site releases its students back
+        // to the original local school, with no research credit for anyone.
+        if self.population.assigned_training_site(pool).is_some_and(|site|
+            self.population.school_booking(pool).is_some_and(|(owner,_)|self.training_site_gone(owner,site))) {
+            self.population.release_training_site(pool);
+        }
         let teachers = self.school_instructors_at(pool);
         let placements = self.population.school_practice_sponsor(pool, day)
-            .map_or([0; 3], |sponsor| practice.at(pool, sponsor));
+            .map_or([0; 3], |sponsor| {
+                if let Some(site)=self.population.assigned_training_site(pool) {
+                    return self.paid_training_posts(sponsor,pool,site,day)
+                        .map_or([0;3],|([pairs,_],_)|[pairs,0,0]);
+                }
+                practice.at(pool,sponsor)
+            });
         let (primary, vocational) = self.population.school_booking(pool)
             .map_or((false, false), |(owner, booked)| self.school_methods(owner, booked));
         if let Some(course)=self.population.settle_school_instruction(pool, day, teachers, placements, primary, vocational) {
@@ -178,6 +191,11 @@ impl InitialWorld {
     }
 
     fn buy_school_term(&mut self,center:&str,owner:&str,payer:&str,budget:i64,public:bool)->io::Result<i64> {
+        self.buy_located_term(center,owner,payer,budget,public,None)
+    }
+
+    fn buy_located_term(&mut self,center:&str,owner:&str,payer:&str,budget:i64,public:bool,
+        factory:Option<enterprise_school::FactoryClass>)->io::Result<i64> {
         let day=self.clock.current_day();
         let minute=self.clock.snapshot().total_minutes;
         let Some(book)=&self.administrative_market_book else {return Ok(0)};
@@ -194,15 +212,22 @@ impl InitialWorld {
         let Some(catchment)=book.nodes.get(center) else {return Ok(0)};
         if self.ledger.opening_class_account(center,2).is_err() {return Ok(0)}
         let mut hours=(catchment.population.annual_civilian_labor_hours as f64/365.-node.worked_hours).max(0.) as u64;
-        let pools:Vec<_>=book.pool_markets.iter().filter(|(p,c)|c.as_str()==center && book.portions(p,c,1).len()==1).map(|(p,_)|p.clone()).collect();
-        // The civic review runs before population development, but after
-        // today's shifts. Settle the paid teachers and the very same shift
-        // evidence before offering the next term. The day watermark fences
-        // the later population pass from awarding these lessons twice.
-        let practice = self.school_practice(day);
-        for pool in &pools { self.close_school_pool(pool, day, &practice); }
-        hours = hours.saturating_sub(pools.iter().map(|p| self.population.school_teaching_hours(p))
-            .fold(0_u64, u64::saturating_add));
+        let (pools,practice)=if let Some(class)=&factory {
+            // This pool was idle when the works applied. Do not close or
+            // renew another sponsor's classes to make space for this one.
+            hours=hours.saturating_sub(class.reserved);
+            let mut local=Practice::default();
+            local.industry.insert(class.pool.clone(),class.available);
+            (vec![class.pool.clone()],local)
+        } else {
+            let pools:Vec<_>=book.pool_markets.iter().filter(|(p,c)|c.as_str()==center && book.portions(p,c,1).len()==1)
+                .map(|(p,_)|p.clone()).collect();
+            let practice=self.school_practice(day);
+            for pool in &pools {self.close_school_pool(pool,day,&practice);}
+            hours=hours.saturating_sub(pools.iter().map(|p| self.population.school_teaching_hours(p))
+                .fold(0_u64,u64::saturating_add));
+            (pools,practice)
+        };
         let wallets=self.ledger.household_wallets(center,minute)?;
         let mut salary_room=(MAX_AMOUNT-wallets[2].cash).min(MAX_AMOUNT-class_income).max(0);
         for pool in pools {
@@ -219,7 +244,7 @@ impl InitialWorld {
             let officers=candidates.saturating_sub(trade).min(clerks);
             let demand=learning.saturating_add(trade).saturating_add(engineering).saturating_add(officers);
             let cap = self.school_instructors_at(&pool).min(hours / LESSON_HOURS_PER_DAY)
-                .min(demand.div_ceil(24)).min(1_000_000)
+                .min(demand.div_ceil(24)).min(if factory.is_some() {1} else {1_000_000})
                 .min((remaining/teach_pay) as u64).min((salary_room/teach_pay) as u64);
             // One teacher, at most 24 seats, 2 kg paper and 28 kg fuel per four-week term.
             let quotes=|count:u64|->Option<(i64,i64)>{
@@ -239,6 +264,7 @@ impl InitialWorld {
             let returning = if primary { self.population.school_continuing(&pool) } else { 0 };
             let (vocational, space) = allocate_seats(seats, learning, returning,
                 [trade, engineering, officers], apprenticeship);
+            if factory.is_some() && vocational[0]==0 {continue;}
             let salary=total-stock;
             let lots=[("paper",lo as i64*2),("coal",lo as i64*28)];
             let ledger=&mut self.ledger;
@@ -247,7 +273,8 @@ impl InitialWorld {
             })?;
             self.macro_economy.local.get_mut(center).unwrap().post_public_instruction(salary)?;
             let mut term=SchoolTerm::booked(vocational,lo);
-            term.invoice=Some(SchoolInvoice{payer:payer.into(),center:center.into(),minute});
+            term.invoice=Some(SchoolInvoice{payer:payer.into(),center:center.into(),minute,
+                reassigned:false,factory:factory.as_ref().map(|c|c.site.clone())});
             self.population.enroll_instruction(&pool,Course{government:owner.into(),graduates:seats-space,
                 due:day+TERM,paid_centimes:total,term:Some(term)});
             remaining-=total;salary_room-=salary;hours-=lo * LESSON_HOURS_PER_DAY;
@@ -437,3 +464,6 @@ fn tech_school_paid_terms_and_sponsor_research() -> io::Result<()> {
     assert_eq!(w.population.school_qualifications(&pool), [0; 3]);
     Ok(())
 }
+
+#[path="enterprise_school.rs"]
+mod enterprise_school;

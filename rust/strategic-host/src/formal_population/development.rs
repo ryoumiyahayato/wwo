@@ -49,15 +49,25 @@ struct Attendance {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct SchoolInvoice {
+    #[serde(default, skip_serializing_if="Option::is_none")]
+    pub(crate) factory:Option<String>,
+    #[serde(default)]
+    pub(crate) reassigned:bool,
     pub(crate) payer:String,
     pub(crate) center:String,
     pub(crate) minute:i64,
 }
 
 impl Course {
+    fn valid_site(&self,t:&SchoolTerm)->bool {
+        t.invoice.as_ref().and_then(|i|i.factory.as_ref()).is_none_or(|site|
+            t.instructors==1 && t.vocational[1..]==[0,0] && site.starts_with("site:")
+                && site.strip_prefix("site:")==self.government.strip_prefix("organization:"))
+    }
+
     pub(crate) fn completed_instruction(&self,day:i64)->Option<[bool;2]> {
         let t=self.term.as_ref()?;
-        if self.due<TERM || self.due>day || !t.valid(self.graduates,self.due-TERM,day)
+        if t.invoice.as_ref().is_some_and(|i|i.reassigned) || !self.valid_site(t) || self.due<TERM || self.due>day || !t.valid(self.graduates,self.due-TERM,day)
             || t.attendance.last_day!=Some(day) || t.attendance.awarded!=[true;4]
             || t.theory_room()!=0 || t.attendance.theory_hours==0 {return None;}
         Some([self.graduates>t.vocational.iter().sum::<u64>(),
@@ -138,7 +148,7 @@ impl Development {
                     return false;
                 }
                 match &c.term {
-                    Some(term) => c.due >= TERM && c.due <= day.saturating_add(TERM)
+                    Some(term) => c.valid_site(term) && c.due >= TERM && c.due <= day.saturating_add(TERM)
                         && term.valid(c.graduates, c.due - TERM, day),
                     None => (day..=day.saturating_add(COURSE_DAYS)).contains(&c.due),
                 }
@@ -179,6 +189,18 @@ impl Population {
         self.history.development.get(pool).and_then(|r| r.school.as_ref()).map_or(0, |s| s.continuing())
     }
 
+    pub(crate) fn assigned_training_site(&self,pool:&str)->Option<&str> {
+        let term=self.history.development.get(pool)?.course.as_ref()?.term.as_ref()?;
+        term.invoice.as_ref().filter(|i|!i.reassigned)?.factory.as_deref()
+    }
+
+    pub(crate) fn release_training_site(&mut self,pool:&str) {
+        if let Some(i)=self.history.development.get_mut(pool).and_then(|r|r.course.as_mut())
+            .and_then(|c|c.term.as_mut()).and_then(|t|t.invoice.as_mut()).filter(|i|i.factory.is_some()) {
+            i.reassigned=true;
+        }
+    }
+
     pub(crate) fn school_booking(&self, pool: &str) -> Option<(&str, i64)> {
         let c = self.history.development.get(pool)?.course.as_ref()?;
         c.term.as_ref()?;
@@ -210,7 +232,9 @@ impl Population {
         let (closed_day, closed) = &self.history.closed_schools;
         by_sponsor.get(owner).into_iter().flatten().filter_map(move |pool| {
             let c = self.history.development.get(pool)?.course.as_ref()?;
-            let a = &c.term.as_ref()?.attendance;
+            let term=c.term.as_ref()?;
+            if term.invoice.as_ref().is_some_and(|i|i.reassigned) {return None;}
+            let a = &term.attendance;
             (c.government == owner && c.paid_centimes > 0 && a.theory_hours > 0
                 && day > c.due - TERM && day <= c.due
                 && a.last_day.is_some_and(|last| last > c.due - TERM && last <= day))
@@ -416,7 +440,7 @@ impl Population {
         let completed=if finished {
             // Renewal can precede the sponsor’s research decision this day.
             // Do not use the new booking as proof of an attended lesson.
-            if course.paid_centimes > 0 && term.attendance.theory_hours > 0 {
+            if course.paid_centimes > 0 && term.attendance.theory_hours > 0 && !term.invoice.as_ref().is_some_and(|i|i.reassigned) {
                 let (closed_day, closed) = &mut self.history.closed_schools;
                 if *closed_day != day { *closed_day = day; closed.clear(); }
                 closed.entry(course.government.clone()).or_default().push((

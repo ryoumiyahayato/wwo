@@ -12,6 +12,7 @@ pub struct OrganizationTechnology<'a> {
     pub order: Option<ResearchOrder>,
     pub autonomy: Option<ResearchOrder>,
     pub paused: bool,
+    pub factory_teaching: bool,
     pub named: BTreeMap<&'a str, ResearchOrder>,
     pub after: Option<ResearchOrder>,
     pub pause_after: bool,
@@ -248,6 +249,8 @@ impl InitialWorld {
             known,
             active,
             methods,
+            factory_teaching: self.organization(owner).and_then(|o|o.firm.as_deref())
+                .is_some_and(|f|self.enterprises.lines.contains_key(f)),
             observations, order, autonomy, paused, named, after, pause_after, workshop, patent,
         })
     }

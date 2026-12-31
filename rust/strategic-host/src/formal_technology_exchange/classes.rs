@@ -67,6 +67,7 @@ impl InitialWorld {
         if i.minute<0 || booked+TERM!=c.due || t.instructors==0 || t.instructors>1_000_000
             || c.graduates==0 {return None;}
         let owner=&c.government;
+        if i.reassigned && !i.factory.as_deref().is_some_and(|site|self.training_site_gone(owner,site)) {return None;}
         if let Some(g)=self.political_organization(owner) {
             if g.founded_minute>i.minute || i.payer!=format!("account:treasury:{owner}") {return None;}
         } else {

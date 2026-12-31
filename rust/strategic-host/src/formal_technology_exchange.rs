@@ -195,7 +195,10 @@ impl InitialWorld {
     // Budget review runs after production but before the technology close.
     // Use the current shift and payroll directly; no player visibility filter.
     pub(in crate::formal_bootstrap) fn paid_commercial_shift(&self,p:&IndustrialPlant)->bool {
-        let day=self.clock.current_day();
+        self.paid_commercial_shift_on(p,self.clock.current_day())
+    }
+
+    pub(in crate::formal_bootstrap) fn paid_commercial_shift_on(&self,p:&IndustrialPlant,day:i64)->bool {
         let firm=p.firm();
         let wage=format!("private-wage:{}:{}",p.site(),day*MINUTES_PER_DAY);
         day>0 && self.staffed_technology_shift(&firm).is_some()

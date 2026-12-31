@@ -123,6 +123,7 @@ impl InitialWorld {
         let arrears=self.wages.unpaid_by_account().into_iter().map(|(id,v)|(id.to_owned(),v)).collect();
         let busy=self.private_credit().unavailable_industrial_operators(day);
         let crisis=self.dynamic_crises.industry_effects(day);
+        let mut schools=BTreeMap::new();
         for id in due {
             if !self.vacant_unpaused_research(&id) {continue;}
             let firm=self.organization(&id).is_some_and(|o|o.kind==OrganizationKind::Enterprise);
@@ -132,6 +133,12 @@ impl InitialWorld {
             if let Some(subject)=self.choose_funded_research(&id,cap,&crisis)
                 .filter(|_|self.research_slot_available(&id,false)) {
                 self.start_research(&id,&subject)?;
+            } else if firm && self.research_slot_available(&id,false)
+                && self.finance.private_credit.active_operator(&id)==Some(id.as_str())
+                && !self.technology_known_by(&id,"vocational_education",day) {
+                // Lower priority than every affordable study. The same surplus
+                // and signature are still live. No research subsidy is issued.
+                self.offer_local_apprenticeship(&id,cap,&mut schools)?;
             }
         }
         Ok(())
