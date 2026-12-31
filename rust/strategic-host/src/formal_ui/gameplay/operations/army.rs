@@ -3,7 +3,7 @@
 use super::*;
 use wwo_map_lab::{
     formal_bootstrap::army::{
-        ArmyBargain, ArmyMandate, ArmyPosture, ArmySupply, StrategicArmy, SupplyPriority,
+        ArmyBargain, ArmyComposition, ArmyMandate, ArmyPosture, ArmySupply, StrategicArmy, SupplyPriority,
     },
     formal_negotiation::{BreachLeverage, Decision, NegotiationVerdict},
     formal_service::{DutyCondition, ServiceTarget},
@@ -32,6 +32,7 @@ enum Order {
     Showdown(usize),
     Posture(ArmyPosture),
     Priority(SupplyPriority),
+    Formation(ArmyComposition,bool),
     March(MilitaryCell),
     Demobilize,
     ReplacementQuote,
@@ -130,6 +131,11 @@ impl Action {
                 directive.priority = priority;
                 w.issue_player_directive(id, directive)?;
                 "补给优先度已更新".into()
+            }
+            Order::Formation(c,cancel) => {
+                if !government_command(w,id){return Err(io::Error::other("军团指挥权已变化"));}
+                w.order_player_formation(id,c,cancel)?;
+                if cancel {"已撤回编制令".into()} else {"编制令已下达，次日补给前复核".into()}
             }
             Order::March(destination) => {
                 w.march_player_army(id, destination)?;
@@ -341,6 +347,20 @@ fn command(list: &mut List, state: &State, w: &InitialWorld, id: &str) {
         }
     }
     if government_command(w,id) {
+        let roster=|c:ArmyComposition|format!("步兵 {} · 骑兵 {} · 炮兵 {} · 装甲兵 {}",c.infantry,c.cavalry,c.artillery,c.armor);
+        list.heading("兵种编制");
+        list.text(roster(w.armies()[id].effective_composition()));
+        if let Some(target)=w.pending_formation(id) {
+            offer(list,state,format!("撤回次日改编 · {}",roster(target)),"",request(Order::Formation(target,true)),false);
+        } else {
+            for target in w.player_formations(id) {
+                let steel=u128::from(target.artillery)*30+u128::from(target.armor)*200;
+                let machinery=u128::from(target.artillery)*2+u128::from(target.armor)*10;
+                offer(list,state,format!("改编 · {}",roster(target)),
+                    format!("次日复核兵员和指挥权。改编撤销原阵地和工兵分队，重核弹药和维修。编制需钢 {steel} 千克、机械 {machinery} 毫组。缺额按原军需预算和配给补购，未到货仍缺装。"),
+                    request(Order::Formation(target,false)),true);
+            }
+        }
         if let Some(n)=w.player_replacement_need(id) {
             offer(list,state,format!("查询跨区增援费用 · 缺额 {n} 人"),"",request(Order::ReplacementQuote),false);
         }

@@ -35,6 +35,8 @@ mod player_service;
 pub use player_service::{ArmyDirective, ArmyPosture, SupplyPriority, ArmyBargain, ArmyMandate, Desertion};
 #[path = "formal_army/composition.rs"]
 mod composition;
+#[path = "formal_army/formation_orders.rs"]
+mod formation_orders;
 #[path = "formal_army/arms_trade.rs"]
 mod arms_trade;
 #[path = "formal_army/ordnance.rs"]
@@ -127,6 +129,8 @@ pub(super) struct Contact {
 #[derive(Default, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct ArmyBook {
+    #[serde(default,skip_serializing_if="BTreeMap::is_empty")]
+    formations:BTreeMap<String,formation_orders::Order>,
     #[serde(default,skip_serializing_if="motor::Book::empty")]
     motors:motor::Book,
     pub(super) units: BTreeMap<String, StrategicArmy>,
@@ -881,6 +885,7 @@ impl InitialWorld {
 
     pub(super) fn advance_army_day(&mut self) -> io::Result<()> {
         if self.armies.units.is_empty() {
+            self.armies.formations.clear();
             self.release_motor_duties();
             self.finish_tow_day();
             self.settle_occupation_duties()?;
@@ -898,6 +903,7 @@ impl InitialWorld {
             .filter(|owner| self.declared_opponent(owner).is_some()).map(str::to_owned).collect();
         let ids: Vec<_> = self.armies.units.keys().cloned().collect();
         for duty in self.service.duties.values_mut() { duty.settle(self.clock.current_day()); }
+        self.settle_formations(&sites);
         let mut groups = BTreeMap::<_,Vec<String>>::new();
         for id in &ids {
             let army = &self.armies.units[id];
@@ -1233,6 +1239,7 @@ impl InitialWorld {
     }
 
     pub(super) fn validate_armies(&self) -> io::Result<()> {
+        self.validate_formations()?;
         self.validate_motors()?;
         self.validate_arms_contracts()?;
         self.validate_war_state()?;
