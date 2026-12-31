@@ -4,8 +4,22 @@
 use super::*;
 
 pub(super) const SHIFT: &[(&str,i64)] = &[("kerosene",34), ("machinery",10)];
+// Model one tonne of dryer throughput, with a coal-fired drive and heat.
+pub(super) const DRYER: &[(&str,i64)] = &[("coal",12), ("machinery",4)];
 
 impl InitialWorld {
+    pub(super) fn wet_harvest(&self, d:AdminId, day:i64) -> bool {
+        self.district_crop_day(d,day-1).is_some_and(|c|
+            c.phase == CropPhase::Harvest && c.output_bp > 0 && c.shock == Shock::Flood)
+    }
+
+    pub(super) fn grain_drying_site(&self, center:&str, d:AdminId, crop:u8, day:i64) -> bool {
+        let Some(node) = self.macro_economy.local.get(center) else {return false};
+        self.wet_harvest(d,day) && node.seasonal.drying_needed(d,CEREALS[usize::from(crop)])
+            && DRYER.iter().all(|&(g,q)| self.macro_economy.construction_input_quote(&node.unit,center,g,q)
+                .is_ok_and(|cost|cost > 0))
+    }
+
     pub(super) fn combine_terrain(&self, d:AdminId, crop:u8) -> bool {
         let Some(slot) = self.district_resources.districts.get(&d) else {return false};
         let Some(good) = CEREALS.get(usize::from(crop)).and_then(|id| self.macro_economy.commodity_index(id))

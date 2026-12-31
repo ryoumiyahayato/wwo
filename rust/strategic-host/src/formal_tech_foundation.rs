@@ -84,7 +84,8 @@ pub(super) const SERVICE_TRIALS: [(&str, &str); 17] = [
 
 // Field rotations use the existing plot cycle, channels the irrigation
 // works cycle, and nutrient comparisons the replicated field trial cycle.
-pub(super) const FIELD_TRIALS: [(&str, &str); 4] = [
+pub(super) const FIELD_TRIALS: [(&str, &str); 5] = [
+    ("mechanical_grain_drying", "grain_grading"),
     ("combine_harvesters", "farm_tractors"),
     ("crop_rotation", "field_trials"),
     ("irrigation_drainage", "qanat_irrigation"),
@@ -115,7 +116,11 @@ impl Foundation {
             let basis = rows.get(analogue).ok_or_else(|| invalid("missing trial duration basis"))?;
             if self.research.directions[&candidate.direction].domain != domain
                 || category == super::Category::AgriculturePopulation && candidate.direction !=
-                    (if id == "combine_harvesters" { "agricultural_machinery" } else { "agronomy" })
+                    (match id {
+                        "combine_harvesters" => "agricultural_machinery",
+                        "mechanical_grain_drying" => "food_processing",
+                        _ => "agronomy",
+                    })
                 || category == super::Category::Transport && candidate.direction != (if id=="submarine_cable_network" {"telecommunications"} else {"refrigeration"})
                 || basis.category != category || !self.research.existing.contains_key(analogue)
                 || !candidate.prerequisites.iter().all(|p| rows.contains_key(p))

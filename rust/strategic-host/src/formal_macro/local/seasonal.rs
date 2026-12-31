@@ -1,6 +1,17 @@
 //! Grain set aside still belongs to its owner. Targets never materialize stock.
 use super::*;
 use crate::l0_seasons::reserve::{cereal, Horizon};
+use crate::administrative::AdminId;
+
+// A designation inside the farm pantry. These tonnes are already included
+// in household holdings and cannot appear in saleable supply a second time.
+#[derive(Clone, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct DryLot {
+    day: i64,
+    grain: String,
+    tonnes: f64,
+}
 
 // The named basket is in whole kilograms. A fractional share advances
 // the next draw, but is never spendable and never creates a physical lot.
@@ -149,6 +160,8 @@ impl LocalMarket {
 #[derive(Clone, Default, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct ReserveBook {
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    dried: BTreeMap<AdminId,DryLot>,
     pub(super) windows: BTreeMap<String, (Horizon, f64)>,
     pub(crate) pantry: BTreeMap<String, [f64; 5]>,
     /// Subset of this shift's output never offered for sale; already inside pantry.
@@ -166,8 +179,54 @@ pub(super) fn grain_days(g: &str, horizon: Horizon) -> f64 {
 }
 
 impl ReserveBook {
+    pub(crate) fn drying_needed(&self, d:AdminId, g:&str) -> bool {
+        !self.dried.contains_key(&d) && self.retained.get(g).is_some_and(|&q| q > 0.)
+    }
+
+    pub(crate) fn validate_drying(&self, fields:&BTreeMap<AdminId,crate::formal_macro::ag_modernization::Field>,
+        day:i64) -> bool {
+        let grains = crate::formal_macro::ag_modernization::CEREALS;
+        self.dried.iter().all(|(d,lot)| lot.day > 0 && lot.day <= day && day-lot.day < 112
+            && lot.tonnes > 0. && lot.tonnes <= 0.98 && fields.get(d).is_some_and(|field|
+                field.projects.drying == lot.day && grains[usize::from(field.crop)] == lot.grain))
+            && grains.iter().all(|&g| self.dried.values().filter(|lot| lot.grain == g)
+                .map(|lot|lot.tonnes).sum::<f64>() <= self.holding(g,SMALLHOLDER) + QUANTITY_EPSILON)
+    }
+
+    pub(super) fn dry_retained(&mut self, g:&str, d:AdminId, day:i64, wet:f64) {
+        if wet <= 0. {return;}
+        let Some(held) = self.pantry.get_mut(g).map(|a|&mut a[SMALLHOLDER]) else {return};
+        let lot = self.dried.entry(d).or_insert_with(|| DryLot {day,grain:g.into(),tonnes:0.});
+        if lot.day != day || lot.grain != g {return;}
+        // Simulation assumptions: remove 2% water, up to one gross tonne
+        // per shift including the retry. Keep the gross lot off the shelf.
+        let treated = wet.min(*held).min((1. - lot.tonnes / 0.98).max(0.));
+        let water = treated * 0.02;
+        #[cfg(test)]
+        split::mutation(None,g,Kind::Loss,water,*held);
+        *held -= water;
+        lot.tonnes = (lot.tonnes + treated - water).min(0.98);
+    }
+
+    pub(crate) fn pantry_loss(&mut self, g:&str, day:i64, rate:f64) -> Option<(usize,f64)> {
+        if self.dried.is_empty() { return None; }
+        // Half the ordinary spoilage for 112 days. A dry lot remains exposed
+        // to warehouse conditions. Release the designation after the last day.
+        let mut spared = 0.;
+        self.dried.retain(|_,lot| {
+            if lot.grain != g {return true;}
+            if day > lot.day && day-lot.day <= 112 {
+                let loss = lot.tonnes * rate / 2.;
+                lot.tonnes -= loss;
+                spared += loss;
+            }
+            day-lot.day < 112
+        });
+        Some((SMALLHOLDER,spared))
+    }
+
     pub(super) fn is_empty(&self) -> bool {
-        self.windows.is_empty() && self.retained.is_empty() && self.pantry.is_empty() && self.granary.is_empty()
+        self.dried.is_empty() && self.windows.is_empty() && self.retained.is_empty() && self.pantry.is_empty() && self.granary.is_empty()
     }
     pub(super) fn valid(&self, relief: &BTreeMap<String,f64>) -> bool {
         let valid = |x: f64| x.is_finite() && (0. ..=MAX_AMOUNT as f64 / 1000.).contains(&x);
@@ -189,6 +248,13 @@ impl ReserveBook {
             (demand - shelf.min(cash / price.max(1.))).max(0.)
         } else { demand };
         let meal = remaining.min(shortage);
+        if c == SMALLHOLDER && meal > 0. && !self.dried.is_empty() {
+            let fraction = ((*remaining - meal) / *remaining).clamp(0.,1.);
+            self.dried.retain(|_,lot| {
+                if lot.grain == g {lot.tonnes *= fraction;}
+                lot.tonnes > 0.
+            });
+        }
         #[cfg(test)]
         split::mutation(None,g,Kind::Household,meal,*remaining);
         *remaining -= meal;

@@ -2625,7 +2625,6 @@ impl LocalMarket {
                     { output.min(rations.needs[i]) } else { 0. };
                     let saleable = if process.inputs.is_empty()
                         && goods[i].category == "agricultural_food" && staple(&goods[i].commodity_id) {
-                        resources.record_field_harvest(i, output, &mut self.farm_fields);
                         let remaining = rations.harvest(i, output);
                         let id = goods[i].commodity_id.as_str();
                         let farmer_meal = rations.eaten[i] + rations.needs[i];
@@ -2634,8 +2633,12 @@ impl LocalMarket {
                         // pantry. Keep today's other meals and contracted lots on sale.
                         let leave = (domestic - farmer_meal).max(0.)
                             + self.export_bids.get(id).copied().unwrap_or_default();
-                        remaining - self.seasonal.keep_harvest(id,remaining,rows[i].inventory,
-                            leave,pop.classes[SMALLHOLDER],farmer_meal)
+                        let kept = self.seasonal.keep_harvest(id,remaining,rows[i].inventory,
+                            leave,pop.classes[SMALLHOLDER],farmer_meal);
+                        let reserves = &mut self.seasonal;
+                        resources.record_field_harvest(i,output,kept,&mut self.farm_fields,
+                            |d,day,wet| reserves.dry_retained(id,d,day,wet));
+                        remaining - kept
                     } else { output };
                     #[cfg(test)]
                     if split::recording() && output > 0. {

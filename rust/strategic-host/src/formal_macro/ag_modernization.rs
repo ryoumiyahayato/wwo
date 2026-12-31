@@ -80,6 +80,7 @@ impl Field {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub(crate) struct FieldProjects {
+    pub drying: i64,
     pub combine: i64,
     pub ditch: i64,
     pub maintained: i64,
@@ -97,8 +98,8 @@ impl FieldProjects {
             && (self.analysis == 0 || self.analysis != self.returned)
     }
 
-    pub(crate) fn bills(self) -> [(&'static str, i64); 6] {
-        [("combine", self.combine), ("ditch", self.ditch), ("clear", self.maintained), ("rest", self.rest),
+    pub(crate) fn bills(self) -> [(&'static str, i64); 7] {
+        [("drying", self.drying), ("combine", self.combine), ("ditch", self.ditch), ("clear", self.maintained), ("rest", self.rest),
             ("return", self.returned), ("analysis", self.analysis)]
     }
 

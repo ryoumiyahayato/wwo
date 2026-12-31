@@ -798,8 +798,9 @@ impl ResourceDay {
     }
 
     // Attribute only the surveyed fraction of this pass's actual grain draw.
-    pub(super) fn record_field_harvest(&self, good: usize, output: f64,
-        fields: &mut BTreeMap<AdminId, super::ag_modernization::Field>) {
+    pub(super) fn record_field_harvest(&self, good: usize, output: f64, kept:f64,
+        fields: &mut BTreeMap<AdminId, super::ag_modernization::Field>,
+        mut dry:impl FnMut(AdminId,i64,f64)) {
         if self.surveyed_share.is_empty() || output <= 0. { return; }
         let total = self.last_draw.iter().map(|(_, q)| q).sum::<f64>();
         if total <= 0. { return; }
@@ -807,6 +808,9 @@ impl ResourceDay {
             if let (Some(&share), Some(field)) = (self.surveyed_share.get(&(d,good)), fields.get_mut(&d)) {
                 let kg = (output * (draw / total) * share * 1000.).floor() as u32;
                 field.harvested_kg = field.harvested_kg.saturating_add(kg);
+                if kept > 0. && field.projects.drying == field.reviewed {
+                    dry(d,field.reviewed,kept * (draw / total) * share);
+                }
             }
         }
     }

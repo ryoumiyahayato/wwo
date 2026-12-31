@@ -47,7 +47,10 @@ impl InitialWorld {
                     && self.combine_site(center,d,f.crop,now+1).is_some() {
                     choices.insert("combine_harvesters");
                 }
-                if choices.len() == 4 { return choices.into_iter().collect(); }
+                if year >= 1935 && self.grain_drying_site(center,d,f.crop,now+1) {
+                    choices.insert("mechanical_grain_drying");
+                }
+                if choices.len() == 5 { return choices.into_iter().collect(); }
             }
         }
         choices.into_iter().collect()
@@ -78,6 +81,9 @@ impl InitialWorld {
     pub(in crate::formal_bootstrap) fn validate_field_projects(&self) -> io::Result<()> {
         self.validate_field_studies()?;
         for (center,node) in &self.macro_economy.local {
+            if !node.seasonal.validate_drying(&node.farm_fields,self.clock.current_day()) {
+                return Err(invalid("unbacked dried grain in farmhouse stores"));
+            }
             for (&d,f) in &node.farm_fields {
                 let p = f.projects;
                 if p == Default::default() { continue; }
@@ -85,9 +91,11 @@ impl InitialWorld {
                 let market = Ledger::market_account_id(&self.macro_economy.markets()[&node.unit].id);
                 for (action,day) in p.bills().into_iter().filter(|&(_,day)| day != 0) {
                     let (topic, goods, valid): (&str, &[&str], bool) = match action {
+                        "drying" => ("mechanical_grain_drying", &["coal","machinery"],
+                            self.wet_harvest(d,day)),
                         "combine" => ("combine_harvesters", &["kerosene","machinery"],
                             self.combine_terrain(d,f.crop) && self.district_crop_day(d,day-1)
-                                .is_some_and(|c| c.phase == CropPhase::Harvest && c.output_bp > 0)),
+                                .is_some_and(|c| c.phase == CropPhase::Harvest && c.output_bp > 0 && c.shock != Shock::Flood)),
                         "ditch" | "clear" => ("irrigation_drainage", &["cement","machinery"], lowland(d)),
                         "rest" => ("crop_rotation", &["machinery"], fertility(d).is_some_and(|n| n < 0.6)
                             && self.harvest_strip(d,day)),
@@ -129,6 +137,19 @@ impl InitialWorld {
         if *room <= 0 { return Ok(false); }
         let payer = format!("account:treasury:{owner}");
         let mut p = field.projects;
+        if phase == CropPhase::Harvest && self.technology_known_by(&owner,"mechanical_grain_drying",day-1)
+            && self.grain_drying_site(center,d,field.crop,day)
+            && input.resources.reserve_window(self.macro_economy.commodity_index(CEREALS[usize::from(field.crop)]).unwrap()).stocking {
+            let cost = self.purchase_field_lot(center,d,minute,day,"drying",&payer,*room,rate,
+                4, machinery::DRYER, input)?;
+            if cost > 0 {
+                *room -= cost;
+                p.drying = day;
+                field.projects = p;
+                field.reviewed = day;
+                self.macro_economy.local.get_mut(center).unwrap().farm_fields.insert(d,*field);
+            }
+        }
         if phase == CropPhase::Harvest && self.technology_known_by(&owner,"combine_harvesters",day-1) {
             if let Some(pool) = self.combine_site(center,d,field.crop,day) {
                 if !input.resources.combine_drivers.contains(&pool) {

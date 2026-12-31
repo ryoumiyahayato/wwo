@@ -250,9 +250,11 @@ impl MacroEconomy {
                     lost += loss;
                 }
                 if let Some(saved) = node.seasonal.granary.get_mut(good) { *saved -= *saved * rate; }
+                let dryer = node.seasonal.pantry_loss(good,minute / MINUTES_PER_DAY,rate);
                 if let Some(pantry) = node.seasonal.pantry.get_mut(good) {
-                    for held in pantry {
-                        let loss = *held * rate;
+                    for (class,held) in pantry.iter_mut().enumerate() {
+                        let saved = dryer.filter(|(c,_)| *c == class).map_or(0.,|(_,q)|q);
+                        let loss = (*held * rate - saved).max(0.);
                         #[cfg(test)]
                         l1_split_ledger::mutation(Some(id),good,l1_split_ledger::Kind::Loss,loss,*held);
                         *held -= loss;
