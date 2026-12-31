@@ -1,0 +1,370 @@
+// A depot releases one real truck to an already ordered column. Quotes cover
+// the approach and empty return. Only a longer, completed march is invoiced.
+use super::*;
+const TOW:&str="motorized_artillery";
+
+#[derive(Default,Serialize,Deserialize)]
+#[serde(default,deny_unknown_fields)]
+pub(super) struct Towing {
+    closed:BTreeMap<String,u32>,
+    signed:BTreeMap<String,Ticket>,
+    trips:BTreeMap<String,Ticket>,
+    #[serde(skip)]
+    drivers:BTreeMap<String,Ticket>,
+}
+
+#[derive(Clone,Serialize,Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Ticket {
+    manual:bool,
+    day:i64,slot:String,id:String,goal:MilitaryCell,from:[f64;2],to:[f64;2],
+    sets:u64,approach:i64,distance:i64,gain:u64,rate:i64,oil:i64,
+}
+
+impl Towing {
+    pub(super) fn empty(&self)->bool {self.signed.is_empty() && self.trips.is_empty() && self.closed.is_empty()}
+    pub(super) fn ordered(&self,slot:&str)->bool {self.signed.contains_key(slot)}
+    pub(super) fn busy(&self,slot:&str)->bool {self.drivers.contains_key(slot)}
+    pub(super) fn clear(&mut self) {self.drivers.clear();}
+    pub(super) fn receipts(&self)->impl Iterator<Item=String>+'_ {self.trips.keys().cloned()}
+}
+
+impl Ticket {
+    fn batch(&self)->String {format!("tow:{}:{}",self.slot,self.day)}
+    fn hours(&self)->i64 {(2*(self.approach+self.distance)+7500+14999)/15000}
+    fn fuel(&self)->i64 {(6*(self.approach+self.distance)+9999)/10000}
+    fn total(&self)->Option<i64> {
+        if !(0..=56_250).contains(&self.approach) || !(1..=56_250-self.approach).contains(&self.distance)
+            || self.rate<=0 || self.oil<=0 || !(1..=MARCH_LEG_METRES).contains(&self.gain)
+            || self.gain>self.distance as u64 || self.sets==0 {return None;}
+        self.rate.checked_mul(self.hours())?.checked_add(self.oil).filter(|n|*n<=MAX_AMOUNT)
+    }
+    fn key(&self)->String {
+        format!("motor:{}:{}:{}:{:?}:{:?}:{:?}:{}:{}:{}:{}:{}:{}",self.batch(),self.manual,self.id,self.goal,self.from,
+            self.to,self.sets,self.approach,self.distance,self.gain,self.rate,self.oil)
+    }
+}
+
+impl InitialWorld {
+    fn towing_site(&self,t:&Ticket)->Option<&Load> {
+        Some(&self.armies.motors.fleet.get(&t.slot)?.purchase.load)
+    }
+
+    fn tow_path(&self,owner:&str,mut from:[f64;2],to:[f64;2])->Option<i64> {
+        let distance=ground_distance_metres(from,to).ceil() as i64;
+        if distance>56_250 {return None;}
+        for _ in 0..12 {
+            let (next,arrived)=march_leg(from,to,MARCH_LEG_METRES as f64);
+            let district=self.administrative_opening.district_at(next)?;
+            let cell=self.world_military_cell_at(next,5)?;
+            if self.supply_controller(district)!=Some(owner)
+                || self.administration().get(district)?.occupation!=crate::administrative::Occupation::Unoccupied
+                || !self.administrative_opening.land_segment(from,next).ok()?
+                || self.armies.units.values().any(|a|a.strength>0 && same_space(cell,a.cell)
+                    && self.at_war(owner,&a.government)) {return None;}
+            self.validate_concession_entry(owner,next).ok()?;
+            if arrived {return Some(distance);}
+            from=next;
+        }
+        None
+    }
+
+    fn tow_limit(&self,fuel:i64)->Option<u64> {
+        // The same physical field sets are counted by equipped_personnel.
+        // Two milli of machinery plus thirty milli of steel per artillery post.
+        let economy=&self.macro_economy;
+        let grams=economy.truck_payload_grams("machinery",2)?+economy.truck_payload_grams("steel",30)?;
+        u64::try_from((2_000_000-fuel*1000)/grams).ok()
+    }
+
+    fn tow_sets(&self,a:&StrategicArmy,fuel:i64)->Option<u64> {
+        let sets=a.equipped_personnel().1.min(self.tow_limit(fuel)?);
+        (sets>0).then_some(sets)
+    }
+
+    pub(in crate::formal_bootstrap) fn tow_study_site(&self,owner:&str)->bool {
+        self.armies.motors.fleet.values().any(|v|{
+            let l=&v.purchase.load;
+            l.owner==owner && self.supply_controller(l.site)==Some(owner)
+                && self.armies.units.iter().any(|(id,a)|a.government==owner && a.equipped_personnel().1>0
+                    && self.home_commands_army(a) && !self.army_unavailable_for_land(id)
+                    && self.place_coordinates(&l.station).is_some_and(|p|self.tow_path(owner,p,a.point).is_some()))
+        })
+    }
+
+    fn tow_eligible(&self,l:&Load,id:&str,day:i64)->bool {
+        let owner=&l.owner;
+        let Some(a)=self.armies.units.get(id) else {return false};
+        a.government==*owner && a.destination.is_some() && self.can_order_army_march(owner,id)
+            && self.technology_known_by(owner,TOW,day-1)
+            && self.technology_known_by(owner,"quick_firing_field_guns",day-1)
+            && self.army_supplied_by_home(a) && self.military_counter_public(a)
+            && !self.armies.pending.contains(&id.to_owned())
+            && !self.org_registry.allocation.stopped(owner,"consumables")
+            && !self.org_registry.allocation.stopped(id,"machinery")
+            && !self.military_pay_overdue(owner) && self.supply_controller(l.site)==Some(owner)
+            && self.public_works_authorized(owner,self.player_directs(owner).then_some(self.player.as_str()))
+            && !a.ordnance.rail_supported && a.condition.organization_bp>=7500 && a.ordnance.maintenance_bp>0
+    }
+
+    fn tow_cost(&self,t:&mut Ticket)->Option<()> {
+        let l=self.towing_site(t)?;
+        let node=self.macro_economy.local.get(&l.center)?;
+        t.oil=self.macro_economy.construction_input_quote(&node.unit,&l.center,"kerosene",t.fuel()).ok()?;
+        let cash=self.ledger.default_account(&l.owner)?;
+        let total=t.total()?;
+        let auto=!self.player_directs(&l.owner);
+        let free=i128::from(self.discretionary_cash(&l.owner))-i128::from(self.wages.unpaid_for(cash.account_id));
+        if total>cash.available || i128::from(total)>free/if auto {10} else {1}
+            || auto && self.fiscal_standing(&l.owner).is_some_and(|s|s.under_pressure)
+            || self.ledger.has_payment_batch(&t.batch()) || self.ledger.retired_order(&t.batch()) {return None;}
+        Some(())
+    }
+
+    fn tow_gain(a:&StrategicArmy,base:u64,sets:u64)->u64 {
+        let mut formation=a.formation_modifiers();
+        let terrain=crate::land_battle::FormationTerrain::Open;
+        let old=formation.mobility_bp(terrain);
+        let share=(u128::from(sets)*10_000/u128::from(a.strength.max(1))) as u64;
+        formation.artillery=formation.artillery.saturating_sub(share);
+        let delta=formation.mobility_bp(terrain).saturating_sub(old);
+        (base*delta/10_000).min(MARCH_LEG_METRES)
+    }
+
+    fn tow_quote(&self,slot:&str,id:&str,day:i64)->Option<Ticket> {
+        let book=&self.armies.motors;
+        let v=book.fleet.get(slot)?;
+        let l=&v.purchase.load;
+        if book.held.contains_key(slot) || book.duty.contains_key(slot)
+            || v.latest.as_ref().unwrap_or(&v.purchase).day>=u32::try_from(day).ok()?
+            || !self.tow_eligible(l,id,day) {return None;}
+        let a=&self.armies.units[id];
+        let approach=self.tow_path(&l.owner,self.place_coordinates(&l.station)?,a.point)?;
+        let goal=a.destination?;
+        let end=self.land_march_point(goal).ok()??;
+        let communications=self.technology_modifier_basis_points(&l.owner,Modifier::MilitaryCommunications).unwrap_or(0);
+        let base=a.condition.clone().march_metres(DAILY_MARCH_METRES,communications);
+        let ordinary=a.ordnance.clone().march_metres(base,a.formation_modifiers()
+            .mobility_bp(crate::land_battle::FormationTerrain::Open));
+        let sets=self.tow_sets(a,34)?;
+        let gain=Self::tow_gain(a,base,sets);
+        let (to,_)=march_leg(a.point,end,(ordinary+gain) as f64);
+        let distance=self.tow_path(&l.owner,a.point,to)?;
+        if distance<=ordinary as i64 || distance+approach>56_250 {return None;}
+        let rate=self.macro_economy.local.get(&l.center)?.paid_sector_work(day*MINUTES_PER_DAY)[1].0?;
+        let mut t=Ticket{manual:self.player_directs(&l.owner),slot:slot.into(),id:id.into(),day,goal,from:a.point,to,sets,approach,
+            distance,gain:gain.min(distance as u64-ordinary),rate,oil:0};
+        self.tow_cost(&mut t)?;
+        Some(t)
+    }
+}
+
+impl InitialWorld {
+    pub(super) fn reserve_tow_drivers(&mut self,day:i64,local:&mut BTreeMap<String,LocalInputs>) {
+        let b=&mut self.armies.motors;
+        let mut latest=BTreeMap::new();
+        for t in b.towing.trips.values() {
+            let last=latest.entry(t.slot.clone()).or_insert(0);
+            *last=(*last).max(t.day);
+        }
+        b.towing.trips.retain(|key,t|{
+            if t.manual || t.day==latest[&t.slot] || !self.ledger.before_window((t.day+1)*MINUTES_PER_DAY-1)
+                || ["driver","oil"].iter().any(|part|self.ledger.disputed(&format!("{key}:{part}"))) {return true;}
+            *b.towing.closed.entry(t.slot.clone()).or_default()+=1;
+            false
+        });
+        b.towing.signed.retain(|_,t|t.day>=day);
+        b.towing.drivers.clear();
+        if b.fleet.is_empty() {return;}
+        let mut units=self.armies.units.iter().filter(|(_,a)|a.destination.is_some() && a.equipped_personnel().1>0)
+            .map(|(id,_)|(std::cmp::Reverse(self.army_directive(id).priority),id.clone())).collect::<Vec<_>>();
+        units.sort();
+        for (_,id) in units {
+            let b=&self.armies.motors;
+            let best=b.fleet.iter().filter_map(|(slot,v)|{
+                let l=&v.purchase.load;
+                if l.owner!=self.armies.units[&id].government || b.towing.busy(slot) {return None;}
+                let t=self.tow_quote(slot,&id,day)?;
+                if self.player_directs(&l.owner) && b.towing.signed.get(slot).is_none_or(|s|s.key()!=t.key()) {return None;}
+                Some(t)
+            }).min_by_key(|t|t.total().unwrap());
+            let Some(t)=best else {continue};
+            let l=self.towing_site(&t).unwrap();
+            if local.get_mut(&l.center).is_some_and(|input|
+                self.macro_economy.reserve_motor_hours(&l.center,day,input,l.site,t.hours())) {
+                self.armies.motors.towing.drivers.insert(t.slot.clone(),t);
+            }
+        }
+        self.armies.motors.towing.signed.retain(|_,t|t.day>day);
+    }
+
+    pub(in crate::formal_bootstrap::army) fn finish_tow_day(&mut self) {
+        self.armies.motors.towing.clear();
+    }
+
+    // Called only when ordinary movement is exhausted. If the unchanged
+    // command can cover an additional clear leg, tow those same field sets
+    // for the measured day's march, then reverse that route to the depot.
+    pub(in crate::formal_bootstrap::army) fn finish_tow(&mut self,id:&str,end:[f64;2],base:u64,
+        sites:&board::Sites)->io::Result<()> {
+        let Some(mut t)=self.armies.motors.towing.drivers.values().find(|t|t.id==id).cloned()
+            else {return Ok(())};
+        let Some(l)=self.towing_site(&t) else {return Ok(())};
+        let owner=l.owner.clone();
+        let center=l.center.clone();
+        let a=&self.armies.units[id];
+        if t.day!=self.clock.current_day() || a.destination!=Some(t.goal) || !self.tow_eligible(l,id,t.day)
+            || self.army_enemy(id).is_some() || self.enemy_objective(sites,a,a.cell,None).is_some()
+            || self.place_coordinates(&l.station).and_then(|p|self.tow_path(&owner,p,t.from))!=Some(t.approach)
+            || self.tow_sets(a,34).is_none_or(|n|n<t.sets) {return Ok(());}
+        let allowed=Self::tow_gain(a,base,t.sets).min(t.gain);
+        if allowed==0 {return Ok(());}
+        let (next,arrived)=march_leg(a.point,end,allowed as f64);
+        let Some(cell)=self.world_military_cell_at(next,t.goal.size_km) else {return Ok(())};
+        let Some(distance)=self.tow_path(&owner,t.from,next) else {return Ok(())};
+        let Some(gain)=self.tow_path(&owner,a.point,next) else {return Ok(())};
+        if distance>t.distance || gain<=0 || self.enemy_objective(sites,a,cell,None).is_some() {return Ok(());}
+        let limit=t.total().unwrap();
+        t.gain=allowed.min(gain as u64);
+        t.distance=distance;
+        t.to=next;
+        if self.tow_cost(&mut t).is_none() || t.total().unwrap()>limit {return Ok(());}
+        let node=&self.macro_economy.local[&center];
+        let unit=node.unit.clone();
+        let market=self.macro_economy.markets()[&unit].id.clone();
+        let market_id=Ledger::market_account_id(&market);
+        let Ok(worker)=self.ledger.opening_class_account(&center,0) else {return Ok(())};
+        let batch=t.batch();
+        let wage=t.rate*t.hours();
+        let oil=format!("{batch}:oil");
+        let driver=format!("{batch}:driver");
+        if self.ledger.payment(&oil).is_some() || self.ledger.payment(&driver).is_some()
+            || node.receipts_due>MAX_AMOUNT-t.oil || self.ledger.room_for_receipt(&market_id).unwrap_or(MAX_AMOUNT)<t.oil
+            || self.ledger.room_for_receipt(&worker).unwrap_or(0)<wage {return Ok(());}
+        if let Err(e)=self.review_budget_bill(&owner,Bill::Army(1)) {
+            if is_veto(&e) {return Ok(());}
+            return Err(e);
+        }
+        let payer=self.ledger.treasury_account(&owner)?;
+        let minute=self.clock.snapshot().total_minutes;
+        let ledger=&mut self.ledger;
+        self.macro_economy.purchase_construction_inputs(&unit,&center,&[("kerosene",t.fuel())],|prices|{
+            if prices!=[t.oil] {return Err(invalid("牵引往返煤油报价已变"));}
+            ledger.with_market_seller(&market,|book|book.batch_payment(&batch,&[
+                PaymentLeg{id:&oil,from:&payer,to:&market_id,amount:t.oil,kind:"goods",reference:"kerosene"},
+                PaymentLeg{id:&driver,from:&payer,to:&worker,amount:wage,kind:"wage",reference:&t.key()},
+            ],minute,&BTreeMap::new()))
+        })?;
+        let a=self.armies.units.get_mut(id).unwrap();
+        a.leave_post();
+        a.point=next;
+        a.cell=cell;
+        if arrived {a.destination=None;}
+        self.armies.motors.towing.drivers.remove(&t.slot);
+        self.armies.motors.towing.trips.insert(batch,t);
+        Ok(())
+    }
+
+    pub(super) fn validate_tows(&self)->io::Result<()> {
+        let b=&self.armies.motors;
+        if b.towing.closed.iter().any(|(slot,&n)|!b.fleet.contains_key(slot) || i64::from(n)>self.clock.current_day()) {
+            return Err(invalid("已结清牵引趟数无效"));
+        }
+        for (paid,orders) in [(false,&b.towing.signed),(true,&b.towing.trips)] {
+            for (key,t) in orders {
+                let Some(l)=self.towing_site(t) else {return Err(invalid("牵引车不存在"))};
+                let v=&b.fleet[&t.slot];
+                if t.total().is_none() || t.id.is_empty() || !strategic(t.goal)
+                    || !t.from.iter().chain(&t.to).all(|x|x.is_finite())
+                    || t.day<=i64::from(v.purchase.day) || t.day>self.clock.current_day()+1
+                    || v.trips().any(|r|i64::from(r.day)==t.day)
+                    || !self.technology_known_by(&l.owner,TOW,t.day-1)
+                    || self.ledger.has_payment_batch(&t.batch())!=paid
+                    || (ground_distance_metres(t.from,t.to)-t.distance as f64).abs()>1.01
+                    || self.place_coordinates(&l.station).is_none_or(|p|ground_distance_metres(p,t.from).ceil() as i64!=t.approach)
+                    || t.sets>self.tow_limit(t.fuel()).unwrap_or(0)
+                    || !paid && (!t.manual || key!=&t.slot || t.day!=self.clock.current_day()+1 || b.held.contains_key(key))
+                    || paid && (*key!=t.batch() || t.day>self.clock.current_day() || !self.tow_paid(t,l))
+                {return Err(invalid("牵引任务与车辆、行程或付款不符"));}
+            }
+        }
+        Ok(())
+    }
+
+    fn tow_paid(&self,t:&Ticket,l:&Load)->bool {
+        let Some(node)=self.macro_economy.local.get(&l.center) else {return false};
+        let Ok(worker)=self.ledger.opening_class_account(&l.center,0) else {return false};
+        let seller=Ledger::market_account_id(&self.macro_economy.markets()[&node.unit].id);
+        let payer=format!("account:treasury:{}",l.owner);
+        let oil=format!("{}:oil",t.batch());
+        let driver=format!("{}:driver",t.batch());
+        self.ledger.has_payment(&oil,&payer,&seller,t.oil,"goods","kerosene")
+            && self.ledger.has_payment(&driver,&payer,&worker,t.hours()*t.rate,"wage",&t.key())
+            && [&oil,&driver].into_iter().all(|k|self.ledger.payment_minute(k).is_some_and(|m|m/MINUTES_PER_DAY==t.day))
+    }
+
+    pub(super) fn tow_choices(&self,owner:&str)->Vec<(String,String)> {
+        let mut out=Vec::new();
+        let book=&self.armies.motors;
+        let day=self.clock.current_day()+1;
+        let detail=|t:&Ticket|format!("{} · {}炮位 · 牵引{}米 · 接车{}米 · 往返煤油{}千克 · 司机{}小时 · 合计{}",
+            t.id,t.sets,t.distance,t.approach,t.fuel(),t.hours(),self.organization_currency(owner).amount(t.total().unwrap()));
+        for (slot,v) in &book.fleet {
+            let l=&v.purchase.load;
+            if l.owner!=owner {continue;}
+            if let Some(n)=book.towing.closed.get(slot) {
+                out.push((String::new(),format!("{} · 已结清归总牵引{}趟",l.station,n)));
+            }
+            for t in book.towing.trips.values().filter(|t|t.slot==*slot) {
+                out.push((String::new(),format!("第{}日 · {} · {} · 增行{}米",t.day,l.station,detail(t),t.gain)));
+            }
+            if let Some(t)=book.towing.signed.get(slot) {
+                out.push((format!("motor:tow-cancel:{}",t.key()),format!("撤回{}牵引单 · {}",l.station,detail(t))));
+                continue;
+            }
+            if book.permit(owner,&l.station).is_some() {continue;}
+            for (id,a) in &self.armies.units {
+                if a.government!=owner || a.destination.is_none() || book.towing.signed.values().any(|t|t.id==*id) {continue;}
+                if let Some(t)=self.tow_quote(slot,id,day) {
+                    out.push((t.key(),format!("{} 次日牵引一次 · {} · 按实程结算，报价封顶",l.station,detail(&t))));
+                }
+            }
+        }
+        out
+    }
+
+    pub(super) fn sign_tow(&mut self,owner:&str,key:&str)->io::Result<()> {
+        if key.starts_with("motor:tow-cancel:") {
+            self.armies.motors.towing.signed.retain(|_,t|format!("motor:tow-cancel:{}",t.key())!=key);
+            return Ok(());
+        }
+        for (slot,v) in &self.armies.motors.fleet {
+            if v.purchase.load.owner!=owner {continue;}
+            for id in self.armies.units.keys() {
+                let Some(t)=self.tow_quote(slot,id,self.clock.current_day()+1) else {continue};
+                if t.key()==key {
+                    self.armies.motors.towing.signed.insert(slot.clone(),t);
+                    return Ok(());
+                }
+            }
+        }
+        Err(invalid("牵引命令已失效"))
+    }
+
+    pub(super) fn tow_adoption(&self,owner:&str,out:&mut crate::formal_bootstrap::tech::Adoption<'_>) {
+        if !out.has(TOW) {return;}
+        let b=&self.armies.motors.towing;
+        for t in b.signed.values() {
+            if let Some(l)=self.towing_site(t).filter(|l|l.owner==owner) {
+                out.signed(TOW,t.day-1,&l.station,"次日牵引单");
+            }
+        }
+        for t in b.trips.values() {
+            if let Some(l)=self.towing_site(t).filter(|l|l.owner==owner) {
+                if self.tow_paid(t,l) && !self.ledger.disputed(&format!("{}:driver",t.batch())) {
+                    out.used(TOW,t.day,&l.station,t.distance,"米牵引");
+                }
+            }
+        }
+    }
+}

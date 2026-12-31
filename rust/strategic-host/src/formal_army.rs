@@ -882,6 +882,7 @@ impl InitialWorld {
     pub(super) fn advance_army_day(&mut self) -> io::Result<()> {
         if self.armies.units.is_empty() {
             self.release_motor_duties();
+            self.finish_tow_day();
             self.settle_occupation_duties()?;
             self.settle_war_exhaustion()?;
             self.settle_battlefield_salvage();
@@ -987,7 +988,11 @@ impl InitialWorld {
                 if arrived { army.destination = None; break; }
                 budget_metres -= allowance;
             }
+            if budget_metres==0 {
+                self.finish_tow(id,end,base_metres,&sites)?;
+            }
         }
+        self.finish_tow_day();
         // Resolve supply against the day's final positions, including queued and fighting armies.
         for id in ids {
             let army = &self.armies.units[&id];
