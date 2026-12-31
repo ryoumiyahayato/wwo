@@ -639,6 +639,130 @@ impl Process {
     }
 }
 
+/// Only this candidate's new opening uses the reduced anonymous-process view.
+/// Old WWOBs hydrate their own complete historical opening catalog, including
+/// its trade and stock anchors. The named plant catalog itself is never edited.
+impl MarketInputs {
+    pub(crate) fn with_registered_equipment_only(mut self) -> Self {
+        // Selecting a restriction for production AFTER opening must not
+        // silently replace the existing stock estimate with a larger seed
+        // minimum. Freeze the same pre-restriction graph for opening stock
+        // estimation, never for an order, shift or real supplier quote.
+        if self.opening_stock_processes.is_none() {
+            self.opening_stock_processes = Some(self.processes.clone());
+        }
+        self.registered_equipment_only = true;
+        // Filter after the full graph is linked: removing an output before then
+        // could synthesize a fallback "primary" source or reject lawful users of
+        // imported machinery. Importing, operating and making it are distinct.
+        self.processes.retain(|p| !p.recipe.is_some_and(registered_equipment_recipe));
+        self
+    }
+
+    fn opening_stock_processes(&self) -> &[Process] {
+        self.opening_stock_processes.as_deref().unwrap_or(&self.processes)
+    }
+
+    pub(super) fn anonymous_quote_permitted(&self, recipe: &str) -> bool {
+        !self.registered_equipment_only || !registered_equipment_recipe(recipe)
+    }
+}
+
+fn registered_equipment_recipe(recipe: &str) -> bool {
+    matches!(recipe, "machine_works" | "railway_works")
+}
+
+#[cfg(test)]
+mod registered_equipment_tests {
+    use super::*;
+
+    #[test]
+    fn equipment_gate_excludes_only_two_anonymous_lines_not_goods_or_users() {
+        let original = MarketInputs::load(BTreeMap::new()).unwrap();
+        let goods = original.indexes.clone();
+        let before: Vec<_> = original.processes.iter().map(|p| p.recipe).collect();
+        for id in ["machine_works", "railway_works"] {
+            assert!(original.anonymous_quote_permitted(id));
+            assert!(before.contains(&Some(id)));
+        }
+        let named: Vec<_> = opening_recipes().iter().map(|r| r.recipe_id.as_str()).collect();
+        let candidate = original.with_registered_equipment_only();
+        let after: Vec<_> = candidate.processes.iter().map(|p| p.recipe).collect();
+        assert_eq!(before.len(), after.len() + 2);
+        assert_eq!(after, before.into_iter().filter(|r| !r.is_some_and(registered_equipment_recipe)).collect::<Vec<_>>());
+        assert_eq!(goods, candidate.indexes);
+        for (id, good) in [("machine_works", "machinery"), ("railway_works", "railway_equipment")] {
+            assert!(named.contains(&id));
+            assert!(!candidate.anonymous_quote_permitted(id));
+            let index = candidate.indexes[good];
+            assert!(!candidate.processes.iter().any(|p| p.outputs.iter().any(|&(j, _)| j == index)));
+            // At least one retained process may still take the real equipment.
+            assert!(candidate.processes.iter().any(|p| p.inputs.iter().any(|&(j, _)| j == index)));
+        }
+        for id in ["oil_refinery", "chemical_works", "blast_furnace", "steelworks", "sawmill", "oil_press"] {
+            assert!(candidate.anonymous_quote_permitted(id));
+            assert!(after.contains(&Some(id)), "unrelated background method {id} was lost");
+        }
+    }
+
+    #[test]
+    fn equipment_gate_preserves_opening_stock_estimate_and_prepaid_subscriptions() {
+        // This is a component opening-estimation fixture, not historical
+        // evidence. The no-reservation node must not acquire the national
+        // generic minimum merely because a workshop line loses permission.
+        const COUNTRY: &str = "german_empire";
+        let mut results = Vec::new();
+        for gate in [false, true] {
+            let country = super::super::CountryInputs {
+                income: 2200, confidence: 10_000, agriculture: 100, industry: 100,
+                minerals: [70; 5],
+            };
+            let catalog = MarketInputs::load(BTreeMap::from([(COUNTRY.to_owned(), country)])).unwrap();
+            let catalog = if gate {
+                // A repeated selection must not overwrite the full historical graph.
+                catalog.with_registered_equipment_only().with_registered_equipment_only()
+            } else { catalog };
+            assert_eq!(gate, !catalog.anonymous_quote_permitted("machine_works"));
+            assert_eq!(gate, !catalog.anonymous_quote_permitted("railway_works"));
+            if gate {
+                assert!(catalog.processes.iter().all(|p| !p.recipe.is_some_and(registered_equipment_recipe)));
+                assert_eq!(catalog.opening_stock_processes().len(), catalog.processes.len() + 2);
+            }
+            let mut economy = MacroEconomy::initialize(std::sync::Arc::new(catalog),
+                &BTreeMap::from([(COUNTRY.to_owned(), 2000)]));
+            economy.open_local([("unsubscribed", COUNTRY, 1000), ("subscribed", COUNTRY, 1000)].into_iter());
+            let goods = ["machinery", "natural_rubber", "railway_equipment"];
+            let seed = goods.map(|g| economy.local["unsubscribed"].goods[g].inventory);
+            assert_eq!(seed, [20.;3]);
+            let pop = LocalInputs {
+                resources: resources::ResourceDay::new(0, &Default::default(), 0, 1., &BTreeMap::new(), |_| true),
+                people: 1000., classes: [1.,0.,0.,0.,0.],
+                reserved_household_cash: [0.;5], hours: 0., basket: BTreeMap::new(),
+                technology: Default::default(),
+            };
+            let local = BTreeMap::from([("unsubscribed".to_owned(), pop.clone()), ("subscribed".to_owned(), pop)]);
+            // This map represents the pre-existing formal subscription protection
+            // accepted by open_workshop_stocks, not a fabricated new purchase.
+            let subscriptions = BTreeMap::from([("subscribed".to_owned(),
+                goods.map(str::to_owned).into_iter().collect::<BTreeSet<_>>())]);
+            economy.open_workshop_stocks(&local, &subscriptions);
+            for (i,g) in goods.into_iter().enumerate() {
+                let a = economy.local["unsubscribed"].goods[g];
+                let b = economy.local["subscribed"].goods[g];
+                assert!(a.inventory.is_finite() && a.inventory > 0. && a.inventory < seed[i], "{g}: {a:?}");
+                assert_eq!(b.inventory, seed[i], "already protected {g} stock was recalibrated");
+                assert_eq!(economy.markets[COUNTRY].commodities[g].inventory, a.inventory + b.inventory);
+                assert_eq!(a.produced + b.produced + a.imports + b.imports, 0.);
+            }
+            // Whole catalogue check: pruning one route does not modify any
+            // historical valuation, including co-products or upstream inputs.
+            results.push(economy.local.iter().map(|(center, node)|
+                (center.clone(), node.goods.clone())).collect::<BTreeMap<_,_>>());
+        }
+        assert_eq!(results[0], results[1]);
+    }
+}
+
 #[cfg(test)]
 impl MarketInputs {
     pub(super) fn direct_primary_posting(&self, index: usize) -> Option<Kind> {
@@ -1000,16 +1124,20 @@ impl MacroEconomy {
         subscriptions: &BTreeMap<String, BTreeSet<String>>) {
         use crate::formal_household::demand::{tier, Tier};
         let catalog = &self.inputs;
+        // This is a historical opening inventory *estimate*. It creates no
+        // production, signed purchase or supplier quote. Keep the same
+        // estimates across future operating-permission changes.
+        let stock_graph = catalog.opening_stock_processes();
         // A missing local outlet means zero demand for a linked input.
         // Preserve the separate endowments of goods outside this chain.
         let mut linked: Vec<_> = catalog.commodities.iter().map(|g|
             tier(&g.commodity_id).is_some() || g.category == "local_service").collect();
-        for process in catalog.processes.iter().rev() {
+        for process in stock_graph.iter().rev() {
             if process.outputs.iter().any(|&(i, _)| linked[i]) {
                 for &(i, _) in &process.inputs { linked[i] = true; }
             }
         }
-        let main_products: BTreeSet<_> = catalog.processes.iter().map(|p| p.outputs[0].0).collect();
+        let main_products: BTreeSet<_> = stock_graph.iter().map(|p| p.outputs[0].0).collect();
         for (center, node) in &mut self.local {
             let pop = &local[center];
             if pop.people == 0. { continue; }
@@ -1029,7 +1157,7 @@ impl MacroEconomy {
             // An opening throughput estimate is not a booked purchase. A joint batch
             // supplies every co-product, so a subsequent supplier covers only the residual.
             let mut supplied = vec![0.; daily.len()];
-            for process in catalog.processes.iter().rev().filter(|p| !p.inputs.is_empty()) {
+            for process in stock_graph.iter().rev().filter(|p| !p.inputs.is_empty()) {
                 let primary = process.outputs[0].0;
                 let batches = process.outputs.iter().filter(|&&(i, _)| i == primary || !main_products.contains(&i))
                     .map(|&(i, q)| (daily[i] - supplied[i]).max(0.) / q).fold(0., f64::max);

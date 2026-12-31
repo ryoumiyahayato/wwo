@@ -44,6 +44,27 @@ impl WorldBootstrap {
 
     /// The live host supplies the same QWG selected for rendering and preflight.
     pub fn load_from_with_water_geometry(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
+        Self::load_industrial_scenario(data, water, false, false)
+    }
+
+    /// Research worktree only: the caller must explicitly select the versioned
+    /// history. New-player defaults and the neutral basis for prior saves stay unchanged.
+    pub fn load_paris_clichy_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
+        Self::load_industrial_scenario(data, water, true, false)
+    }
+
+    /// Disable only anonymous manufacture of machinery/railway equipment. No Clichy plant.
+    pub fn load_registered_equipment_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
+        Self::load_industrial_scenario(data, water, false, true)
+    }
+
+    /// Explicit combined scenario. A-only and the Batch 2 pressure-control B are not dependencies.
+    pub fn load_joint_industry_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
+        Self::load_industrial_scenario(data, water, true, true)
+    }
+
+    fn load_industrial_scenario(data: &std::path::Path, water: &std::path::Path,
+        paris_clichy_opening: bool, equipment_opening: bool) -> io::Result<Self> {
         let population_assets = OpeningAssets::open(data)?;
         let map = data.join("maps").join(REGIONAL_MAP_RELEASE).join("world.json");
         let mut administrative_opening = match AdministrativeOpening::open(&map) {
@@ -66,6 +87,9 @@ impl WorldBootstrap {
         let (polity_units, population_name_aliases) = load_population_bindings(&roster, &populations)?;
         let population_income = countries.iter().map(|(unit, inputs)| (unit.clone(), inputs.income)).collect();
         let markets = MarketInputs::load(countries)?;
+        // Load one catalog for the selected alternate plus the unchanged legacy
+        // anchor, not an extra full catalog in every ordinary single-player world.
+        let markets = if equipment_opening { markets.with_registered_equipment_only() } else { markets };
         let opening_cash = load_opening_cash()?;
         let map = load_map()?;
         let regimental_opening_stations = load_regimental_opening_stations(&map.places, &polities)?;
@@ -169,7 +193,7 @@ impl WorldBootstrap {
             }
         }
         world.district_census.retain(|id, _| !ambiguous.contains(id));
-        enterprise_opening.load_industry(&districts, &administrative_opening, &markets, |polity, pool| {
+        enterprise_opening.load_industry(&districts, &administrative_opening, &markets, paris_clichy_opening, |polity, pool| {
             world.polities.contains_key(polity) && (pool == polity || historical_population.partition_identities()
                 .any(|(id, parent, _)| id == pool && parent == polity))
         })?;
@@ -222,6 +246,8 @@ impl WorldBootstrap {
             .collect();
         let ai_calendar = Arc::new(super::ai::Calendar::open(&organization_directory, &world, &administrative_opening, &enterprise_opening.city_models)?);
         Ok(Self {
+            paris_clichy_opening,
+            equipment_opening,
             district_resources,
             legacy_district_resources,
             ai_calendar,
@@ -431,13 +457,15 @@ impl WorldBootstrap {
         health: Option<wwo_character_core::OpeningHealth>, version: Option<u32>, office: bool,
         saved_ledger: Option<&Ledger>, market_layout: MarketLayout, player_cash_bonus: i64) -> io::Result<InitialWorld> {
         self.opening_with_economic_revision(source_id, place, prologue, health, version, office,
-            saved_ledger, market_layout, player_cash_bonus, EconomicOpening::BatchX, GridTopology::EdgeV2)
+            saved_ledger, market_layout, player_cash_bonus, EconomicOpening::from_industrial_options(
+                self.paris_clichy_opening, self.equipment_opening), GridTopology::EdgeV2)
     }
 
     pub(super) fn markets_for_economic_revision(&self, revision: EconomicOpening) -> &Arc<MarketInputs> {
         match revision {
             EconomicOpening::Legacy => &self.legacy_markets,
-            EconomicOpening::BatchX => &self.markets,
+            EconomicOpening::BatchX | EconomicOpening::ParisClichy1900V1 | EconomicOpening::EquipmentWorks1900V2 | EconomicOpening::ParisClichyEquipment1900V2 => &self.markets,
+            EconomicOpening::EquipmentWorks1900V1 | EconomicOpening::ParisClichyEquipment1900V1 => unreachable!("retired V1 must be rejected before choosing market anchor"),
         }
     }
 
@@ -446,6 +474,12 @@ impl WorldBootstrap {
         health: Option<wwo_character_core::OpeningHealth>, version: Option<u32>, office: bool,
         saved_ledger: Option<&Ledger>, market_layout: MarketLayout, player_cash_bonus: i64,
         economic_opening: EconomicOpening, military_grid_topology: GridTopology) -> io::Result<InitialWorld> {
+        if matches!(economic_opening, EconomicOpening::EquipmentWorks1900V1 | EconomicOpening::ParisClichyEquipment1900V1) {
+            return Err(invalid("retired industrial V1 opening: restore with the preserved V1 candidate, not V2"));
+        }
+        if !economic_opening.matches_industrial_options(self.paris_clichy_opening, self.equipment_opening) {
+            return Err(invalid("historical industry scenario differs from saved economic opening"));
+        }
         let requested = version.unwrap_or(1);
         let sources = if requested == self.historical_population.version() {
             &self.world
@@ -573,7 +607,8 @@ impl WorldBootstrap {
             economic_opening,
             district_resources: Arc::clone(match economic_opening {
                 EconomicOpening::Legacy => &self.legacy_district_resources,
-                EconomicOpening::BatchX => &self.district_resources,
+                EconomicOpening::BatchX | EconomicOpening::ParisClichy1900V1 | EconomicOpening::EquipmentWorks1900V2 | EconomicOpening::ParisClichyEquipment1900V2 => &self.district_resources,
+                EconomicOpening::EquipmentWorks1900V1 | EconomicOpening::ParisClichyEquipment1900V1 => unreachable!("retired V1 must be rejected before choosing resource anchor"),
             }),
             ai_calendar: Arc::clone(&self.ai_calendar),
             technology: super::tech::TechnologySystem::opening(Arc::clone(&self.technology_catalog)),
@@ -708,7 +743,18 @@ impl WorldBootstrap {
         }
         let inputs = world.local_economic_inputs(&BTreeMap::new());
         let book = world.administrative_market_book.as_ref().expect("opening market book");
-        let occupied: BTreeSet<_> = self.enterprise_opening.industry.values().map(|plant| {
+        if self.paris_clichy_opening {
+            let plant = self.enterprise_opening.industry.get("firm:paris_clichy_1890")
+                .ok_or_else(|| invalid("missing Paris electricity site"))?;
+            let national = &world.macro_economy.markets()[&plant.polity].id;
+            if !plant.is_historical_operation_only() ||
+                book.plant_market(plant, national) != Some("market:center:place:paris") {
+                return Err(invalid("Paris electricity site is outside its represented local catchment"));
+            }
+        }
+        // An overlay does not displace previously paid opening subscriptions at its center.
+        let occupied: BTreeSet<_> = self.enterprise_opening.industry.values()
+            .filter(|p| !p.is_historical_operation_only()).map(|plant| {
             let domestic = &world.macro_economy.markets()[&plant.polity].id;
             book.plant_market(plant, domestic).unwrap_or(domestic)
         }).collect();
@@ -897,6 +943,139 @@ impl InitialWorld {
         Ok(true)
     }
 }
+#[test]
+fn batch3_industrial_versions_are_not_interchangeable() {
+    let variants = [(false,false), (true,false), (false,true), (true,true)];
+    for (paris,equipment) in variants {
+        let version = EconomicOpening::from_industrial_options(paris,equipment);
+        let bytes = serde_json::to_vec(&version).unwrap();
+        let same: EconomicOpening = serde_json::from_slice(&bytes).unwrap();
+        for (p,e) in variants { assert_eq!(same.matches_industrial_options(p,e), (p,e)==(paris,equipment)); }
+    }
+    assert!(EconomicOpening::Legacy.matches_industrial_options(false,false));
+    assert!(!EconomicOpening::Legacy.matches_industrial_options(false,true));
+    // Preserve both pre-fix discriminants, but never select their opening
+    // basis via the V2 constructor (including an otherwise matching option).
+    for retired in [EconomicOpening::EquipmentWorks1900V1, EconomicOpening::ParisClichyEquipment1900V1] {
+        let bytes = serde_json::to_vec(&retired).unwrap();
+        let saved: EconomicOpening = serde_json::from_slice(&bytes).unwrap();
+        assert!(saved == retired);
+        for (p,e) in variants { assert!(!saved.matches_industrial_options(p,e)); }
+    }
+    assert!(EconomicOpening::from_industrial_options(false,true) == EconomicOpening::EquipmentWorks1900V2);
+    assert!(EconomicOpening::from_industrial_options(true,true) == EconomicOpening::ParisClichyEquipment1900V2);
+    assert!(EconomicOpening::from_industrial_options(true,false) == EconomicOpening::ParisClichy1900V1);
+}
+
+#[test]
+#[ignore = "requires the regional atlas; full normal/equipment V2 opening-stock and save control"]
+fn batch3_equipment_v2_conserves_normal_opening_stocks() -> io::Result<()> {
+    use std::collections::BTreeMap;
+    let data = crate::formal_population::default_data_directory()?;
+    let water = data.join("worldcrs84quad-15s-v2-hydrology/water-geometry.qwg");
+    let shelves = |w: &InitialWorld| w.macro_economy.local.iter().flat_map(|(id, node)|
+        node.goods.iter().map(move |(good, stock)| ((id.clone(),good.clone()),stock.inventory.to_bits())))
+        .collect::<BTreeMap<_,_>>();
+    let domestic = |w: &InitialWorld| w.macro_economy.markets().iter().flat_map(|(id, m)|
+        m.commodities.iter().map(move |(good, stock)| ((id.clone(),good.clone()),stock.inventory.to_bits())))
+        .collect::<BTreeMap<_,_>>();
+    let prepaid = |w: &InitialWorld| w.industrial_plants().map(|(plant, made)|
+        (plant.site(), (made, plant.inputs.keys().map(|good|
+            (good.clone(), w.enterprises.opening_balance(plant,good))).collect::<BTreeMap<_,_>>())))
+        .collect::<BTreeMap<_,_>>();
+    let totals = |w:&InitialWorld| ["machinery","natural_rubber","railway_equipment"].map(|good|
+        w.macro_economy.markets().values().map(|m| m.commodities[good].inventory).sum::<f64>());
+    // Release each heavy independent opening before constructing the next.
+    let (old_shelves,old_domestic,old_prepaid,old_totals) = {
+        let bootstrap = WorldBootstrap::load_from_with_water_geometry(&data,&water)?;
+        let w = bootstrap.create("country_fra")?;
+        assert!(w.economic_opening == EconomicOpening::BatchX);
+        (shelves(&w),domestic(&w),prepaid(&w),totals(&w))
+    };
+    let revised = WorldBootstrap::load_registered_equipment_candidate(&data,&water)?;
+    let w = revised.create("country_fra")?;
+    assert!(w.economic_opening == EconomicOpening::EquipmentWorks1900V2);
+    let new_totals = totals(&w);
+    eprintln!("B3 V2 original/new stock units (machine, rubber, rail): {old_totals:?} / {new_totals:?}");
+    assert_eq!(old_shelves,shelves(&w),"all physical opening shelves must retain the original estimate");
+    assert_eq!(old_domestic,domestic(&w),"national opening stocks must equal the same physical basis");
+    assert_eq!(old_prepaid,prepaid(&w),"paid plant materials and facility identity cannot be silently reallocated");
+    assert_eq!(w.ledger.cash_difference_centimes(),0);
+    // V1 must fail before hydration of omitted stock fields. A legitimate
+    // V2 save instead hydrates the very same corrected neutral anchor.
+    let snap = w.snapshot();
+    drop(w);
+    assert!(revised.restore_using_opening(serde_json::from_value(snap.clone())?,None,None,
+        EconomicOpening::EquipmentWorks1900V1).is_err());
+    let restored = revised.restore_using_opening(serde_json::from_value(snap)?,None,None,
+        EconomicOpening::EquipmentWorks1900V2)?;
+    assert_eq!(old_shelves,shelves(&restored));
+    assert_eq!(old_domestic,domestic(&restored));
+    assert_eq!(old_prepaid,prepaid(&restored));
+    assert_eq!(restored.ledger.cash_difference_centimes(),0);
+    eprintln!("B3 V2 exact opening and restore: {} local rows, {} national rows, {} paid sites",
+        old_shelves.len(), old_domestic.len(), old_prepaid.len());
+    Ok(())
+}
+
+#[test]
+fn batch3_clichy_nameplate_is_not_inventory() {
+    let sample: serde_json::Value = serde_json::from_slice(include_bytes!(
+        "../../../../data/world_map/historical/industrial_paris_clichy_v1.json"
+    )).unwrap();
+    let site = &sample["sites"][0];
+    let pm = crate::tech_pm::catalog().method("thermal_power").unwrap().batch(100);
+    let lots = site["daily_capacity"].as_u64().unwrap();
+    let delivered_upper = lots * u64::from(pm.outputs_milli["electricity_service"]);
+    assert_eq!(delivered_upper, 600); // milli-MWh, also kWh.
+    assert!(delivered_upper <= 80 * u64::from(pm.hours_per_worker));
+    assert_eq!(u64::from(pm.inputs_milli["coal"]) * lots, 500);
+    assert_eq!(u64::from(pm.inputs_milli["cement"]) * lots, 10);
+    assert_eq!(site["opening_stock_milli"], serde_json::json!({}));
+    assert!(site.get("crew_from_unclassified").is_none());
+}
+
+#[test]
+#[ignore = "requires WWO_DATA_DIR with atlas and water geometry; intended for bounded batch 3"]
+fn batch3_paris_clichy_isolated_installation_and_save() {
+    let data = crate::formal_population::default_data_directory().unwrap();
+    let water = data.join("worldcrs84quad-15s-v2-hydrology").join("water-geometry.qwg");
+    let base = WorldBootstrap::load_from_with_water_geometry(&data, &water).unwrap();
+    let candidate = WorldBootstrap::load_paris_clichy_candidate(&data, &water).unwrap();
+    let normal = base.create("country_fra").unwrap();
+    let sample = candidate.create("country_fra").unwrap();
+    assert!(normal.economic_opening == EconomicOpening::BatchX);
+    assert!(sample.economic_opening == EconomicOpening::ParisClichy1900V1);
+    let sites = |w: &InitialWorld| w.industrial_plants().map(|(p, _)| p.site()).collect::<BTreeSet<_>>();
+    let normal_sites = sites(&normal);
+    let mut added = sites(&sample);
+    assert!(added.remove("site:paris_clichy_1890"));
+    assert_eq!(added, normal_sites, "overlay must not displace paid subscriptions");
+    let (plant, produced) = sample.industrial_plants().find(|(p, _)| p.is_historical_operation_only()).unwrap();
+    let national = &sample.macro_economy.markets()[&plant.polity].id;
+    assert_eq!(sample.administrative_market_book().unwrap().plant_market(plant, national), Some("market:center:place:paris"));
+    assert_eq!(produced, 0);
+    assert!(sample.installed_industrial_operation(&plant.firm(), &plant.site(), "thermal_power"));
+    assert!(!sample.installed_industrial_operation(&plant.firm(), &plant.site(), "thermal_power.turbine"));
+    assert!(!sample.installed_industrial_operation(&plant.firm(), "site:standard_oil_nj", "thermal_power"));
+    assert!(!sample.technology_known_by(&plant.organization(), "electric_generators", 0));
+    for firm in ["standard_oil_nj", "branobel"] {
+        assert!(sample.installed_industrial_operation(&format!("firm:{firm}"), &format!("site:{firm}"), "oil_refinery"));
+        assert!(!sample.installed_industrial_operation(&format!("firm:{firm}"), &format!("site:{firm}"), "oil_refinery.cracking"));
+    }
+    let (cash, authorized) = sample.ledger.cash_conservation();
+    assert_eq!(cash, authorized);
+    let snap = sample.snapshot();
+    assert!(base.restore_using_opening(serde_json::from_value(snap.clone()).unwrap(), None, None,
+        EconomicOpening::ParisClichy1900V1).is_err());
+    assert!(candidate.restore_using_opening(serde_json::from_value(normal.snapshot()).unwrap(), None, None,
+        EconomicOpening::BatchX).is_err());
+    let restored = candidate.restore_using_opening(serde_json::from_value(snap).unwrap(), None, None,
+        EconomicOpening::ParisClichy1900V1).unwrap();
+    assert_eq!(restored.ledger.cash_conservation(), (cash, authorized));
+    assert!(restored.installed_industrial_operation("firm:paris_clichy_1890", "site:paris_clichy_1890", "thermal_power"));
+}
+
 #[test]
 #[ignore = "requires WWO_DATA_DIR with the installed regional atlas and water geometry"]
 fn gui_enter_world_resolves_global_industrial_catchments() {

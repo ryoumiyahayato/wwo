@@ -144,6 +144,12 @@ impl Line {
 }
 
 impl IndustrialPlant {
+    /// A source for a single installed line is not an organization research credential.
+    pub(crate) fn is_historical_operation_only(&self) -> bool {
+        self.key == "paris_clichy_1890" && self.recipe == "thermal_power"
+            && self.polity == "country_fra" && self.district == "administrative_region:france_arrondissement_751"
+    }
+
     pub(crate) fn opening_working_target(&self, economy: &MacroEconomy, center: &str) -> io::Result<i64> {
         // Historical sites can be costed before registration of their live PM line.
         if self.method.is_none() {
@@ -172,7 +178,10 @@ impl IndustrialPlant {
     }
 
     pub(crate) fn batch_scale(&self) -> u32 {
-        if self.source.contains("1/100 catalogue batch") { 100 } else { 1 }
+        // One documented 80 kW unit, modeled for one 8h shift at no more
+        // than its nameplate. This is a ceiling, not output or a demand forecast.
+        if self.is_historical_operation_only() { 100 }
+        else if self.source.contains("1/100 catalogue batch") { 100 } else { 1 }
     }
 
     pub(crate) fn shift_capacity(&self) -> i64 {
@@ -508,6 +517,7 @@ impl EnterpriseOpening {
         districts: &BTreeMap<String, AdminId>,
         map: &AdministrativeOpening,
         markets: &crate::formal_macro::MarketInputs,
+        paris_clichy_opening: bool,
         valid_pool: impl Fn(&str, &str) -> bool,
     ) -> io::Result<()> {
         #[derive(Deserialize)]
@@ -515,11 +525,23 @@ impl EnterpriseOpening {
             date: String,
             sites: Vec<SiteRecord>,
         }
-        let opening: Opening = serde_json::from_slice(include_bytes!(
+        let mut opening: Opening = serde_json::from_slice(include_bytes!(
             "../../../../data/world_map/historical/industrial_enterprises_1900.json"
         ))?;
         if opening.date != START_DATE {
             return Err(invalid("invalid industrial opening date"));
+        }
+        if paris_clichy_opening {
+            let sample: Opening = serde_json::from_slice(include_bytes!(
+                "../../../../data/world_map/historical/industrial_paris_clichy_v1.json"
+            ))?;
+            if sample.date != START_DATE || sample.sites.len() != 1 ||
+                sample.sites[0].key != "paris_clichy_1890" || sample.sites[0].daily_capacity != 10 ||
+                sample.sites[0].recipe != "thermal_power" || !sample.sites[0].opening_stock_milli.is_empty() ||
+                sample.sites[0].crew_from_unclassified != 0 {
+                return Err(invalid("invalid Paris Clichy bounded sample"));
+            }
+            opening.sites.extend(sample.sites);
         }
         for row in opening.sites {
             let district_id = *districts

@@ -1,0 +1,1072 @@
+{
+  "inputs": [
+    {
+      "batches": 1,
+      "center": "market:center:place:newcastle",
+      "direct_milli": 0,
+      "event": "actual_input_withdrawal",
+      "firm": "firm:armstrong_whitworth",
+      "from_local_shelf_milli": 0,
+      "from_prepaid_reserve_milli": 200,
+      "good": "machinery",
+      "minute": 1440,
+      "site": "site:armstrong_whitworth",
+      "source_grid": null,
+      "stamp": "posted after settlement, before matching local stock decrement",
+      "used_milli": 200
+    },
+    {
+      "batches": 1,
+      "center": "market:center:place:philadelphia",
+      "direct_milli": 0,
+      "event": "actual_input_withdrawal",
+      "firm": "firm:baldwin_locomotive",
+      "from_local_shelf_milli": 0,
+      "from_prepaid_reserve_milli": 600,
+      "good": "machinery",
+      "minute": 1440,
+      "site": "site:baldwin_locomotive",
+      "source_grid": null,
+      "stamp": "posted after settlement, before matching local stock decrement",
+      "used_milli": 600
+    },
+    {
+      "batches": 1,
+      "center": "market:center:place:stockholm",
+      "direct_milli": 0,
+      "event": "actual_input_withdrawal",
+      "firm": "firm:bofors",
+      "from_local_shelf_milli": 0,
+      "from_prepaid_reserve_milli": 200,
+      "good": "machinery",
+      "minute": 1440,
+      "site": "site:bofors",
+      "source_grid": null,
+      "stamp": "posted after settlement, before matching local stock decrement",
+      "used_milli": 200
+    },
+    {
+      "batches": 1,
+      "center": "market:center:place:berlin",
+      "direct_milli": 0,
+      "event": "actual_input_withdrawal",
+      "firm": "firm:borsig",
+      "from_local_shelf_milli": 0,
+      "from_prepaid_reserve_milli": 600,
+      "good": "machinery",
+      "minute": 1440,
+      "site": "site:borsig",
+      "source_grid": null,
+      "stamp": "posted after settlement, before matching local stock decrement",
+      "used_milli": 600
+    },
+    {
+      "batches": 1,
+      "center": "market:legacy_aggregate:russian_empire",
+      "direct_milli": 0,
+      "event": "actual_input_withdrawal",
+      "firm": "firm:branobel",
+      "from_local_shelf_milli": 0,
+      "from_prepaid_reserve_milli": 500,
+      "good": "coal",
+      "minute": 1440,
+      "site": "site:branobel",
+      "source_grid": null,
+      "stamp": "posted after settlement, before matching local stock decrement",
+      "used_milli": 500
+    },
+    {
+      "batches": 1,
+      "center": "market:legacy_aggregate:russian_empire",
+      "direct_milli": 0,
+      "event": "actual_input_withdrawal",
+      "firm": "firm:branobel",
+      "from_local_shelf_milli": 0,
+      "from_prepaid_reserve_milli": 10000,
+      "good": "crude_petroleum",
+      "minute": 1440,
+      "site": "site:branobel",
+      "source_grid": null,
+      "stamp": "posted after settlement, before matching local stock decrement",
+      "used_milli": 10000
+    },
+    {
+      "batches": 1,
+      "center": "market:center:place:buenos_aires",
+      "direct_milli": 0,
+      "event": "actual_input_withdrawal",
+      "firm": "firm:buenos_aires_great_southern",
+      "from_local_shelf_milli": 0,
+      "from_prepaid_reserve_milli": 2,
+      "good": "railway_equipment",
+      "minute": 1440,
+      "site": "site:buenos_aires_great_southern",
+      "source_grid": null,
+      "stamp": "posted after settlement, before matching local stock decrement",
+      "used_milli": 2
+    },
+    {
+      "batches": 1,
+      "center": "market:center:place:montreal",
+      "direct_milli": 0,
+      "event": "actual_input_withdrawal",
+      "firm": "firm:canadian_pacific",
+      "from_local_shelf_milli": 0,
+      "from_prepaid_reserve_milli": 2,
+      "good": "railway_equipment",
+      "minute": 1440,
+      "site": "site:canadian_pacific",
+      "source_grid": null,
+      "stamp": "posted after settlement, before matching local stock decrement",
+      "used_milli": 2
+    },
+    {
+      "batches": 1,
+      "center": "market:legacy_aggregate:argentina_1900",
+      "direct_milli": 0,
+      "event": "actual_input_withdrawal",
+      "firm": "firm:central_argentine",
+      "from_local_shelf_milli": 0,
+      "from_prepaid_reserve_milli": 2,
+      "good": "railway_equipment",
+      "minute": 1440,
+      "site": "site:central_argentine",
+      "source_grid": null,
+      "stamp": "posted after settlement, before matching local stock decrement",
+      "used_milli": 2
+    },
+    {
+      "batches": 1,
+      "center": "market:center:place:santiago",
+      "direct_milli": 0,
+      "event": "actual_input_withdrawal",
+      "firm": "firm:chilean_state_railways",
+      "from_local_shelf_milli": 0,
+      "from_prepaid_reserve_milli": 2,
+      "good": "railway_equipment",
+      "minute": 1440,
+      "site": "site:chilean_state_railways",
+      "source_grid": null,
+      "stamp": "posted after settlement, before matching local stock decrement",
+      "used_milli": 2
+    },
+    {
+      "batches": 1,
+      "center": "market:center:place:nanking",
+      "direct_milli": 0,
+      "event": "actual_input_withdrawal",
+      "firm": "firm:china_merchants",
+      "from_local_shelf_milli": 0,
+      "from_prepaid_reserve_milli": 2,
+      "good": "railway_equipment",
+      "minute": 1440,
+      "site": "site:china_merchants",
+      "source_grid": null,
+      "stamp": "posted after settlement, before matching local stock decrement",
+      "used_milli": 2
+    },
+    {
+      "batches": 1,
+      "center": "market:center:place:new_york",
+      "direct_milli": 0,
+      "event": "actual_input_withdrawal",
+      "firm": "firm:colt",
+      "from_local_shelf_milli": 0,
+      "from_prepaid_reserve_milli": 200,
+      "good": "machinery",
+      "minute": 1440,
+      "site": "site:colt",
+      "source_grid": null,
+      "stamp": "posted after settlement, before matching local stock decrement",
+      "used_milli": 200
+    },
+    {
+      "batches": 1,
+      "center": "market:center:place:liverpool",
+      "direct_milli": 0,
+      "event": "actual_input_withdrawal",
+      "firm": "firm:cunard",
+      "from_local_shelf_milli": 0,
+      "from_prepaid_reserve_milli": 2,
+      "good": "railway_equipment",
+      "minute": 1440,
+      "site": "site:cunard",
+      "source_grid": null,
+      "stamp": "posted after settlement, before matching local stock decrement",
+      "used_milli": 2
+    },
+    {
+      "batches": 1,
+      "center": "market:center:place:douai",
+      "direct_milli": 0,
+      "event": "actual_input_withdrawal",
+      "firm": "firm:fives_lille",
+      "from_local_shelf_milli": 0,
+      "from_prepaid_reserve_milli": 600,
+      "good": "machinery",
+      "minute": 1440,
+      "site": "site:fives_lille",
+      "source_grid": null,
+      "stamp": "posted after settlement, before matching local stock decrement",
+      "used_milli": 600
+    },
+    {
+      "batches": 1,
+      "center": "market:center:place:london",
+      "direct_milli": 0,
+      "event": "actual_input_withdrawal",
+      "firm": "firm:great_western_railway",
+      "from_local_shelf_milli": 0,
+      "from_prepaid_reserve_milli": 600,
+      "good": "machinery",
+      "minute": 1440,
+      "site": "site:great_western_railway",
+      "source_grid": null,
+      "stamp": "posted after settlement, before matching local stock decrement",
+      "used_milli": 600
+    },
+    {
+      "batches": 1,
+      "center": "market:center:place:frankfurt",
+      "direct_milli": 0,
+      "event": "actual_input_withdrawal",
+      "firm": "firm:henschel",
+      "from_local_shelf_milli": 0,
+      "from_prepaid_reserve_milli": 600,
+      "good": "machinery",
+      "minute": 1440,
+      "site": "site:henschel",
+      "source_grid": null,
+      "stamp": "posted after settlement, before matching local stock decrement",
+      "used_milli": 600
+    },
+    {
+      "batches": 1,
+      "center": "market:center:place:paris",
+      "direct_milli": 0,
+      "event": "actual_input_withdrawal",
+      "firm": "firm:hotchkiss",
+      "from_local_shelf_milli": 0,
+      "from_prepaid_reserve_milli": 200,
+      "good": "machinery",
+      "minute": 1440,
+      "site": "site:hotchkiss",
+      "source_grid": null,
+      "stamp": "posted after settlement, before matching local stock decrement",
+      "used_milli": 200
+    },
+    {
+      "batches": 1,
+      "center": "market:center:place:nanking",
+      "direct_milli": 0,
+      "event": "actual_input_withdrawal",
+      "firm": "firm:jiangnan_arsenal",
+      "from_local_shelf_milli": 0,
+      "from_prepaid_reserve_milli": 200,
+      "good": "machinery",
+      "minute": 1440,
+      "site": "site:jiangnan_arsenal",
+      "source_grid": null,
+      "stamp": "posted after settlement, before matching local stock decrement",
+      "used_milli": 200
+    },
+    {
+      "batches": 1,
+      "center": "market:legacy_aggregate:german_empire",
+      "direct_milli": 0,
+      "event": "actual_input_withdrawal",
+      "firm": "firm:mauser",
+      "from_local_shelf_milli": 0,
+      "from_prepaid_reserve_milli": 200,
+      "good": "machinery",
+      "minute": 1440,
+      "site": "site:mauser",
+      "source_grid": null,
+      "stamp": "posted after settlement, before matching local stock decrement",
+      "used_milli": 200
+    },
+    {
+      "batches": 1,
+      "center": "market:center:place:manchester",
+      "direct_milli": 0,
+      "event": "actual_input_withdrawal",
+      "firm": "firm:midland_railway",
+      "from_local_shelf_milli": 0,
+      "from_prepaid_reserve_milli": 600,
+      "good": "machinery",
+      "minute": 1440,
+      "site": "site:midland_railway",
+      "source_grid": null,
+      "stamp": "posted after settlement, before matching local stock decrement",
+      "used_milli": 600
+    },
+    {
+      "batches": 1,
+      "center": "market:center:place:tokyo",
+      "direct_milli": 0,
+      "event": "actual_input_withdrawal",
+      "firm": "firm:nippon_yusen",
+      "from_local_shelf_milli": 0,
+      "from_prepaid_reserve_milli": 2,
+      "good": "railway_equipment",
+      "minute": 1440,
+      "site": "site:nippon_yusen",
+      "source_grid": null,
+      "stamp": "posted after settlement, before matching local stock decrement",
+      "used_milli": 2
+    },
+    {
+      "batches": 1,
+      "center": "market:legacy_aggregate:cshapes_gw_920",
+      "direct_milli": 0,
+      "event": "actual_input_withdrawal",
+      "firm": "firm:northern_steamship_nz",
+      "from_local_shelf_milli": 0,
+      "from_prepaid_reserve_milli": 2,
+      "good": "railway_equipment",
+      "minute": 1440,
+      "site": "site:northern_steamship_nz",
+      "source_grid": null,
+      "stamp": "posted after settlement, before matching local stock decrement",
+      "used_milli": 2
+    },
+    {
+      "batches": 1,
+      "center": "market:center:place:london",
+      "direct_milli": 0,
+      "event": "actual_input_withdrawal",
+      "firm": "firm:p_and_o",
+      "from_local_shelf_milli": 0,
+      "from_prepaid_reserve_milli": 2,
+      "good": "railway_equipment",
+      "minute": 1440,
+      "site": "site:p_and_o",
+      "source_grid": null,
+      "stamp": "posted after settlement, before matching local stock decrement",
+      "used_milli": 2
+    },
+    {
+      "batches": 1,
+      "center": "market:center:place:chicago",
+      "direct_milli": 0,
+      "event": "actual_input_withdrawal",
+      "firm": "firm:pullman",
+      "from_local_shelf_milli": 0,
+      "from_prepaid_reserve_milli": 600,
+      "good": "machinery",
+      "minute": 1440,
+      "site": "site:pullman",
+      "source_grid": null,
+      "stamp": "posted after settlement, before matching local stock decrement",
+      "used_milli": 600
+    },
+    {
+      "batches": 1,
+      "center": "market:center:place:new_york",
+      "direct_milli": 0,
+      "event": "actual_input_withdrawal",
+      "firm": "firm:remington_arms",
+      "from_local_shelf_milli": 0,
+      "from_prepaid_reserve_milli": 200,
+      "good": "machinery",
+      "minute": 1440,
+      "site": "site:remington_arms",
+      "source_grid": null,
+      "stamp": "posted after settlement, before matching local stock decrement",
+      "used_milli": 200
+    },
+    {
+      "batches": 1,
+      "center": "market:center:place:cologne",
+      "direct_milli": 0,
+      "event": "actual_input_withdrawal",
+      "firm": "firm:rheinmetall",
+      "from_local_shelf_milli": 0,
+      "from_prepaid_reserve_milli": 200,
+      "good": "machinery",
+      "minute": 1440,
+      "site": "site:rheinmetall",
+      "source_grid": null,
+      "stamp": "posted after settlement, before matching local stock decrement",
+      "used_milli": 200
+    },
+    {
+      "batches": 1,
+      "center": "market:legacy_aggregate:austria_hungary",
+      "direct_milli": 0,
+      "event": "actual_input_withdrawal",
+      "firm": "firm:skoda",
+      "from_local_shelf_milli": 0,
+      "from_prepaid_reserve_milli": 200,
+      "good": "machinery",
+      "minute": 1440,
+      "site": "site:skoda",
+      "source_grid": null,
+      "stamp": "posted after settlement, before matching local stock decrement",
+      "used_milli": 200
+    },
+    {
+      "batches": 2,
+      "center": "market:center:place:new_york",
+      "direct_milli": 0,
+      "event": "actual_input_withdrawal",
+      "firm": "firm:standard_oil_nj",
+      "from_local_shelf_milli": 0,
+      "from_prepaid_reserve_milli": 1000,
+      "good": "coal",
+      "minute": 1440,
+      "site": "site:standard_oil_nj",
+      "source_grid": null,
+      "stamp": "posted after settlement, before matching local stock decrement",
+      "used_milli": 1000
+    },
+    {
+      "batches": 2,
+      "center": "market:center:place:new_york",
+      "direct_milli": 0,
+      "event": "actual_input_withdrawal",
+      "firm": "firm:standard_oil_nj",
+      "from_local_shelf_milli": 0,
+      "from_prepaid_reserve_milli": 20000,
+      "good": "crude_petroleum",
+      "minute": 1440,
+      "site": "site:standard_oil_nj",
+      "source_grid": null,
+      "stamp": "posted after settlement, before matching local stock decrement",
+      "used_milli": 20000
+    },
+    {
+      "batches": 1,
+      "center": "market:center:place:vienna",
+      "direct_milli": 0,
+      "event": "actual_input_withdrawal",
+      "firm": "firm:steyr_arms",
+      "from_local_shelf_milli": 0,
+      "from_prepaid_reserve_milli": 200,
+      "good": "machinery",
+      "minute": 1440,
+      "site": "site:steyr_arms",
+      "source_grid": null,
+      "stamp": "posted after settlement, before matching local stock decrement",
+      "used_milli": 200
+    },
+    {
+      "batches": 1,
+      "center": "market:legacy_aggregate:russian_empire",
+      "direct_milli": 0,
+      "event": "actual_input_withdrawal",
+      "firm": "firm:tula_arms",
+      "from_local_shelf_milli": 0,
+      "from_prepaid_reserve_milli": 200,
+      "good": "machinery",
+      "minute": 1440,
+      "site": "site:tula_arms",
+      "source_grid": null,
+      "stamp": "posted after settlement, before matching local stock decrement",
+      "used_milli": 200
+    },
+    {
+      "batches": 1,
+      "center": "market:legacy_aggregate:cshapes_gw_920",
+      "direct_milli": 0,
+      "event": "actual_input_withdrawal",
+      "firm": "firm:union_steamship_nz",
+      "from_local_shelf_milli": 0,
+      "from_prepaid_reserve_milli": 2,
+      "good": "railway_equipment",
+      "minute": 1440,
+      "site": "site:union_steamship_nz",
+      "source_grid": null,
+      "stamp": "posted after settlement, before matching local stock decrement",
+      "used_milli": 2
+    },
+    {
+      "batches": 1,
+      "center": "market:center:place:new_york",
+      "direct_milli": 0,
+      "event": "actual_input_withdrawal",
+      "firm": "firm:winchester",
+      "from_local_shelf_milli": 0,
+      "from_prepaid_reserve_milli": 200,
+      "good": "machinery",
+      "minute": 1440,
+      "site": "site:winchester",
+      "source_grid": null,
+      "stamp": "posted after settlement, before matching local stock decrement",
+      "used_milli": 200
+    }
+  ],
+  "outputs": [
+    {
+      "batches": 1,
+      "center": "market:legacy_aggregate:russian_empire",
+      "event": "actual_output",
+      "firm": "firm:branobel",
+      "good": "industrial_chemicals",
+      "household_recipient": null,
+      "milli": 500,
+      "minute": 1440,
+      "paid_as_owner_advance": false,
+      "plant_hours": 7200.0,
+      "site": "site:branobel",
+      "street_grid": null
+    },
+    {
+      "batches": 1,
+      "center": "market:legacy_aggregate:russian_empire",
+      "event": "actual_output",
+      "firm": "firm:branobel",
+      "good": "kerosene",
+      "household_recipient": null,
+      "milli": 5200,
+      "minute": 1440,
+      "paid_as_owner_advance": false,
+      "plant_hours": 7200.0,
+      "site": "site:branobel",
+      "street_grid": null
+    },
+    {
+      "batches": 2,
+      "center": "market:center:place:new_york",
+      "event": "actual_output",
+      "firm": "firm:standard_oil_nj",
+      "good": "industrial_chemicals",
+      "household_recipient": null,
+      "milli": 1000,
+      "minute": 1440,
+      "paid_as_owner_advance": false,
+      "plant_hours": 14400.0,
+      "site": "site:standard_oil_nj",
+      "street_grid": null
+    },
+    {
+      "batches": 2,
+      "center": "market:center:place:new_york",
+      "event": "actual_output",
+      "firm": "firm:standard_oil_nj",
+      "good": "kerosene",
+      "household_recipient": null,
+      "milli": 10400,
+      "minute": 1440,
+      "paid_as_owner_advance": false,
+      "plant_hours": 14400.0,
+      "site": "site:standard_oil_nj",
+      "street_grid": null
+    }
+  ],
+  "machinery_input_totals_milli": {
+    "used_milli": 6600,
+    "from_prepaid_reserve_milli": 6600,
+    "direct_milli": 0,
+    "from_local_shelf_milli": 0
+  },
+  "railway_input_totals_milli": {
+    "used_milli": 20,
+    "from_prepaid_reserve_milli": 20,
+    "direct_milli": 0,
+    "from_local_shelf_milli": 0
+  },
+  "registered_refineries": [
+    {
+      "cash": 110518,
+      "center": "market:legacy_aggregate:russian_empire",
+      "daily_batches": 1,
+      "firm": "firm:branobel",
+      "hours_per_shift": 8,
+      "identity": "organization:branobel",
+      "input_bill_milli": {
+        "coal": 500,
+        "crude_petroleum": 10000
+      },
+      "installed": true,
+      "lifetime_batches": 1,
+      "method": "oil_refinery",
+      "operating_principal": [
+        "organization:branobel",
+        "firm:branobel"
+      ],
+      "output_bill_milli": {
+        "industrial_chemicals": 500,
+        "kerosene": 5200
+      },
+      "owns_cracking_knowledge": false,
+      "owns_generator_knowledge": false,
+      "polity": "russian_empire",
+      "recipe": "oil_refinery",
+      "reserve_milli": {
+        "coal": 6500,
+        "crude_petroleum": 130000
+      },
+      "site": "site:branobel",
+      "stop": null,
+      "workers_per_lot": 900
+    },
+    {
+      "cash": 220528,
+      "center": "market:center:place:new_york",
+      "daily_batches": 2,
+      "firm": "firm:standard_oil_nj",
+      "hours_per_shift": 8,
+      "identity": "organization:standard_oil_nj",
+      "input_bill_milli": {
+        "coal": 500,
+        "crude_petroleum": 10000
+      },
+      "installed": true,
+      "lifetime_batches": 2,
+      "method": "oil_refinery",
+      "operating_principal": [
+        "organization:standard_oil_nj",
+        "firm:standard_oil_nj"
+      ],
+      "output_bill_milli": {
+        "industrial_chemicals": 500,
+        "kerosene": 5200
+      },
+      "owns_cracking_knowledge": false,
+      "owns_generator_knowledge": false,
+      "polity": "united_states_1900",
+      "recipe": "oil_refinery",
+      "reserve_milli": {
+        "coal": 13000,
+        "crude_petroleum": 260000
+      },
+      "site": "site:standard_oil_nj",
+      "stop": null,
+      "workers_per_lot": 900
+    }
+  ],
+  "registered_equipment_producers": [
+    {
+      "cash": 813374,
+      "center": "market:center:place:philadelphia",
+      "daily_batches": 1,
+      "firm": "firm:baldwin_locomotive",
+      "hours_per_shift": 8,
+      "identity": "organization:baldwin_locomotive",
+      "input_bill_milli": {
+        "lumber": 2000,
+        "machinery": 600,
+        "steel": 14000
+      },
+      "installed": true,
+      "lifetime_batches": 1,
+      "method": "railway_works",
+      "operating_principal": [
+        "organization:baldwin_locomotive",
+        "firm:baldwin_locomotive"
+      ],
+      "output_bill_milli": {
+        "railway_equipment": 1000
+      },
+      "owns_cracking_knowledge": false,
+      "owns_generator_knowledge": false,
+      "polity": "united_states_1900",
+      "recipe": "railway_works",
+      "reserve_milli": {
+        "lumber": 26000,
+        "machinery": 7800,
+        "steel": 154000
+      },
+      "site": "site:baldwin_locomotive",
+      "stop": null,
+      "workers_per_lot": 1800
+    },
+    {
+      "cash": 813374,
+      "center": "market:center:place:berlin",
+      "daily_batches": 1,
+      "firm": "firm:borsig",
+      "hours_per_shift": 8,
+      "identity": "organization:borsig",
+      "input_bill_milli": {
+        "lumber": 2000,
+        "machinery": 600,
+        "steel": 14000
+      },
+      "installed": true,
+      "lifetime_batches": 1,
+      "method": "railway_works",
+      "operating_principal": [
+        "organization:borsig",
+        "firm:borsig"
+      ],
+      "output_bill_milli": {
+        "railway_equipment": 1000
+      },
+      "owns_cracking_knowledge": false,
+      "owns_generator_knowledge": false,
+      "polity": "german_empire",
+      "recipe": "railway_works",
+      "reserve_milli": {
+        "lumber": 26000,
+        "machinery": 7800,
+        "steel": 154000
+      },
+      "site": "site:borsig",
+      "stop": null,
+      "workers_per_lot": 1800
+    },
+    {
+      "cash": 813374,
+      "center": "market:center:place:douai",
+      "daily_batches": 1,
+      "firm": "firm:fives_lille",
+      "hours_per_shift": 8,
+      "identity": "organization:fives_lille",
+      "input_bill_milli": {
+        "lumber": 2000,
+        "machinery": 600,
+        "steel": 14000
+      },
+      "installed": true,
+      "lifetime_batches": 1,
+      "method": "railway_works",
+      "operating_principal": [
+        "organization:fives_lille",
+        "firm:fives_lille"
+      ],
+      "output_bill_milli": {
+        "railway_equipment": 1000
+      },
+      "owns_cracking_knowledge": false,
+      "owns_generator_knowledge": false,
+      "polity": "country_fra",
+      "recipe": "railway_works",
+      "reserve_milli": {
+        "lumber": 26000,
+        "machinery": 7800,
+        "steel": 154000
+      },
+      "site": "site:fives_lille",
+      "stop": null,
+      "workers_per_lot": 1800
+    },
+    {
+      "cash": 198038,
+      "center": "market:legacy_aggregate:qing_empire",
+      "daily_batches": 1,
+      "firm": "firm:foochoo_arsenal",
+      "hours_per_shift": 8,
+      "identity": "organization:foochoo_arsenal",
+      "input_bill_milli": {
+        "coal": 500,
+        "copper": 300,
+        "natural_rubber": 50,
+        "steel": 3000
+      },
+      "installed": true,
+      "lifetime_batches": 1,
+      "method": "machine_works",
+      "operating_principal": [
+        "organization:foochoo_arsenal",
+        "firm:foochoo_arsenal"
+      ],
+      "output_bill_milli": {
+        "machinery": 1000
+      },
+      "owns_cracking_knowledge": false,
+      "owns_generator_knowledge": false,
+      "polity": "qing_empire",
+      "recipe": "machine_works",
+      "reserve_milli": {
+        "coal": 6500,
+        "copper": 3900,
+        "natural_rubber": 650,
+        "steel": 39000
+      },
+      "site": "site:foochoo_arsenal",
+      "stop": null,
+      "workers_per_lot": 1200
+    },
+    {
+      "cash": 813374,
+      "center": "market:center:place:london",
+      "daily_batches": 1,
+      "firm": "firm:great_western_railway",
+      "hours_per_shift": 8,
+      "identity": "organization:great_western_railway",
+      "input_bill_milli": {
+        "lumber": 2000,
+        "machinery": 600,
+        "steel": 14000
+      },
+      "installed": true,
+      "lifetime_batches": 1,
+      "method": "railway_works",
+      "operating_principal": [
+        "organization:great_western_railway",
+        "firm:great_western_railway"
+      ],
+      "output_bill_milli": {
+        "railway_equipment": 1000
+      },
+      "owns_cracking_knowledge": false,
+      "owns_generator_knowledge": false,
+      "polity": "british_isles_1900",
+      "recipe": "railway_works",
+      "reserve_milli": {
+        "lumber": 26000,
+        "machinery": 7800,
+        "steel": 154000
+      },
+      "site": "site:great_western_railway",
+      "stop": null,
+      "workers_per_lot": 1800
+    },
+    {
+      "cash": 813374,
+      "center": "market:center:place:frankfurt",
+      "daily_batches": 1,
+      "firm": "firm:henschel",
+      "hours_per_shift": 8,
+      "identity": "organization:henschel",
+      "input_bill_milli": {
+        "lumber": 2000,
+        "machinery": 600,
+        "steel": 14000
+      },
+      "installed": true,
+      "lifetime_batches": 1,
+      "method": "railway_works",
+      "operating_principal": [
+        "organization:henschel",
+        "firm:henschel"
+      ],
+      "output_bill_milli": {
+        "railway_equipment": 1000
+      },
+      "owns_cracking_knowledge": false,
+      "owns_generator_knowledge": false,
+      "polity": "german_empire",
+      "recipe": "railway_works",
+      "reserve_milli": {
+        "lumber": 26000,
+        "machinery": 7800,
+        "steel": 154000
+      },
+      "site": "site:henschel",
+      "stop": null,
+      "workers_per_lot": 1800
+    },
+    {
+      "cash": 197798,
+      "center": "market:center:place:tokyo",
+      "daily_batches": 1,
+      "firm": "firm:ishikawajima",
+      "hours_per_shift": 8,
+      "identity": "organization:ishikawajima",
+      "input_bill_milli": {
+        "coal": 500,
+        "copper": 300,
+        "natural_rubber": 50,
+        "steel": 3000
+      },
+      "installed": true,
+      "lifetime_batches": 1,
+      "method": "machine_works",
+      "operating_principal": [
+        "organization:ishikawajima",
+        "firm:ishikawajima"
+      ],
+      "output_bill_milli": {
+        "machinery": 1000
+      },
+      "owns_cracking_knowledge": false,
+      "owns_generator_knowledge": false,
+      "polity": "empire_of_japan",
+      "recipe": "machine_works",
+      "reserve_milli": {
+        "coal": 6500,
+        "copper": 3900,
+        "natural_rubber": 650,
+        "steel": 39000
+      },
+      "site": "site:ishikawajima",
+      "stop": null,
+      "workers_per_lot": 1200
+    },
+    {
+      "cash": 197798,
+      "center": "market:center:place:kobe",
+      "daily_batches": 1,
+      "firm": "firm:kawasaki_dockyard",
+      "hours_per_shift": 8,
+      "identity": "organization:kawasaki_dockyard",
+      "input_bill_milli": {
+        "coal": 500,
+        "copper": 300,
+        "natural_rubber": 50,
+        "steel": 3000
+      },
+      "installed": true,
+      "lifetime_batches": 1,
+      "method": "machine_works",
+      "operating_principal": [
+        "organization:kawasaki_dockyard",
+        "firm:kawasaki_dockyard"
+      ],
+      "output_bill_milli": {
+        "machinery": 1000
+      },
+      "owns_cracking_knowledge": false,
+      "owns_generator_knowledge": false,
+      "polity": "empire_of_japan",
+      "recipe": "machine_works",
+      "reserve_milli": {
+        "coal": 6500,
+        "copper": 3900,
+        "natural_rubber": 650,
+        "steel": 39000
+      },
+      "site": "site:kawasaki_dockyard",
+      "stop": null,
+      "workers_per_lot": 1200
+    },
+    {
+      "cash": 813374,
+      "center": "market:center:place:manchester",
+      "daily_batches": 1,
+      "firm": "firm:midland_railway",
+      "hours_per_shift": 8,
+      "identity": "organization:midland_railway",
+      "input_bill_milli": {
+        "lumber": 2000,
+        "machinery": 600,
+        "steel": 14000
+      },
+      "installed": true,
+      "lifetime_batches": 1,
+      "method": "railway_works",
+      "operating_principal": [
+        "organization:midland_railway",
+        "firm:midland_railway"
+      ],
+      "output_bill_milli": {
+        "railway_equipment": 1000
+      },
+      "owns_cracking_knowledge": false,
+      "owns_generator_knowledge": false,
+      "polity": "british_isles_1900",
+      "recipe": "railway_works",
+      "reserve_milli": {
+        "lumber": 26000,
+        "machinery": 7800,
+        "steel": 154000
+      },
+      "site": "site:midland_railway",
+      "stop": null,
+      "workers_per_lot": 1800
+    },
+    {
+      "cash": 813374,
+      "center": "market:center:place:chicago",
+      "daily_batches": 1,
+      "firm": "firm:pullman",
+      "hours_per_shift": 8,
+      "identity": "organization:pullman",
+      "input_bill_milli": {
+        "lumber": 2000,
+        "machinery": 600,
+        "steel": 14000
+      },
+      "installed": true,
+      "lifetime_batches": 1,
+      "method": "railway_works",
+      "operating_principal": [
+        "organization:pullman",
+        "firm:pullman"
+      ],
+      "output_bill_milli": {
+        "railway_equipment": 1000
+      },
+      "owns_cracking_knowledge": false,
+      "owns_generator_knowledge": false,
+      "polity": "united_states_1900",
+      "recipe": "railway_works",
+      "reserve_milli": {
+        "lumber": 26000,
+        "machinery": 7800,
+        "steel": 154000
+      },
+      "site": "site:pullman",
+      "stop": null,
+      "workers_per_lot": 1800
+    },
+    {
+      "cash": 197078,
+      "center": "market:center:place:berlin",
+      "daily_batches": 1,
+      "firm": "firm:siemens_halske",
+      "hours_per_shift": 8,
+      "identity": "organization:siemens_halske",
+      "input_bill_milli": {
+        "coal": 500,
+        "copper": 300,
+        "natural_rubber": 50,
+        "steel": 3000
+      },
+      "installed": true,
+      "lifetime_batches": 1,
+      "method": "machine_works",
+      "operating_principal": [
+        "organization:siemens_halske",
+        "firm:siemens_halske"
+      ],
+      "output_bill_milli": {
+        "machinery": 1000
+      },
+      "owns_cracking_knowledge": false,
+      "owns_generator_knowledge": true,
+      "polity": "german_empire",
+      "recipe": "machine_works",
+      "reserve_milli": {
+        "coal": 6500,
+        "copper": 3900,
+        "natural_rubber": 650,
+        "steel": 39000
+      },
+      "site": "site:siemens_halske",
+      "stop": null,
+      "workers_per_lot": 1200
+    },
+    {
+      "cash": 197678,
+      "center": "market:center:place:zurich",
+      "daily_batches": 1,
+      "firm": "firm:sulzer",
+      "hours_per_shift": 8,
+      "identity": "organization:sulzer",
+      "input_bill_milli": {
+        "coal": 500,
+        "copper": 300,
+        "natural_rubber": 50,
+        "steel": 3000
+      },
+      "installed": true,
+      "lifetime_batches": 1,
+      "method": "machine_works",
+      "operating_principal": [
+        "organization:sulzer",
+        "firm:sulzer"
+      ],
+      "output_bill_milli": {
+        "machinery": 1000
+      },
+      "owns_cracking_knowledge": false,
+      "owns_generator_knowledge": false,
+      "polity": "swiss_confederation",
+      "recipe": "machine_works",
+      "reserve_milli": {
+        "coal": 6500,
+        "copper": 3900,
+        "natural_rubber": 650,
+        "steel": 39000
+      },
+      "site": "site:sulzer",
+      "stop": null,
+      "workers_per_lot": 1200
+    }
+  ],
+  "equipment_actual_arrivals": []
+}

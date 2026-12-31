@@ -199,6 +199,15 @@ impl InitialWorld {
         })
     }
 
+    /// Evidence of a currently operable installation at this exact site, not a
+    /// general research, construction, manufacture or import credential. Do not
+    /// read this as proof that a shift found inputs, employees, credit or a buyer.
+    pub fn installed_industrial_operation(&self, firm: &str, site: &str, method: &str) -> bool {
+        !self.enterprises.construction.removed(firm) && self.enterprises.lines.get(firm).is_some_and(|line| {
+            line.state.key() == site && line.state.operating_id() == Some(method)
+        })
+    }
+
     /// Latest settled shift by plant firm, including sites excluded before bidding.
     pub fn stopped_plant_attributions(&self) -> &BTreeMap<String, StoppedPlantAttribution> {
         &self.enterprises.industry_daily_stops

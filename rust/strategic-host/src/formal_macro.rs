@@ -215,6 +215,11 @@ pub(crate) struct MarketInputs {
     commodities: Vec<Commodity>,
     routes: Vec<TradeRoute>,
     processes: Vec<local::Process>,
+    registered_equipment_only: bool,
+    // Inventory estimates describe the opening state, not current permission
+    // to operate an anonymous industrial line. Populated only for the
+    // explicitly selected equipment restriction; no per-world/save state.
+    opening_stock_processes: Option<Vec<local::Process>>,
     indexes: BTreeMap<String, usize>,
 }
 
@@ -2474,7 +2479,7 @@ impl MarketInputs {
             }
         }
         Ok(Self { countries, commodities: goods.commodities, routes, indexes, processes,
-            heating, milling_grains: goods.milling_grains })
+            registered_equipment_only: false, opening_stock_processes: None, heating, milling_grains: goods.milling_grains })
     }
 }
 

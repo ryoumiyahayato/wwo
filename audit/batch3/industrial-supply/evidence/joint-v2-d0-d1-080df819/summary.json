@@ -1,0 +1,95 @@
+{
+  "joint_actual_commit": "080df8197b9e306f5050a1f67f57db5f2fb710ec",
+  "independent_code_commit": "2326132313736f8453485412d9a9e375de9cfb22",
+  "scope": "one actual day, pure observer over 3 files, no new baseline simulation; no D2",
+  "raw_sha256": {
+    "joint-d0.json": "e9c829733c2b0cc97e7103deca0b22e781486bdd0398ac4fa114ae47844bbd78",
+    "joint-d1.json": "485f025ce6664229a968f6c321651be620372951aecf6d03073fde96adb5410b",
+    "joint.stderr": "1251d4560a65b27390fa15566de7dda91e27631cacdef4a9fe862e1f54f5a3ab",
+    "joint.resource.txt": "6d7e976ab3b76886f08ab1ae815c390a3a14f14d1caa0ec70a351e4e40ec564b"
+  },
+  "native_checkpoint_sha256": "966330494ca1724cae996062580e31f9eefdf2e940be95633c5b9df28bea62d4",
+  "original_R5_raw_sha256": {
+    "day0.json": "eaf0405e330998084b95fd65db00503135c626a743ab6cecbe79f7cccdddd869",
+    "day1.json": "8eed5518ecc1cb42c74a760ed742cc6aaf1ae5092d6c9789d72b8fe041e6b09e"
+  },
+  "cash_credit_differences_by_day": [
+    {
+      "day": 0,
+      "cash": 0,
+      "credit": 0
+    },
+    {
+      "day": 1,
+      "cash": 0,
+      "credit": 0
+    }
+  ],
+  "registered_sites_by_day": [
+    626,
+    626
+  ],
+  "market_count": 151,
+  "goods_per_market": 67,
+  "equipment": {
+    "0": {
+      "absolute_named_anonymous_difference": 0.0,
+      "machine": {
+        "inventory": 4.675355235665951,
+        "produced": 0.0,
+        "consumed": 0.0,
+        "demanded": 0.0,
+        "unmet": 0.0,
+        "imports": 0.0,
+        "exports": 0.0,
+        "price_median_centimes": 3550
+      },
+      "rail": {
+        "inventory": 7.792258726109918,
+        "produced": 0.0,
+        "consumed": 0.0,
+        "demanded": 0.0,
+        "unmet": 0.0,
+        "imports": 0.0,
+        "exports": 0.0,
+        "price_median_centimes": 14500
+      }
+    },
+    "1": {
+      "absolute_named_anonymous_difference": 0.0,
+      "machine": {
+        "inventory": 4.337015542712558,
+        "produced": 5.0,
+        "consumed": 0.0,
+        "demanded": 0.0,
+        "unmet": 0.0,
+        "imports": 0.0,
+        "exports": 2.336,
+        "price_median_centimes": 3550
+      },
+      "rail": {
+        "inventory": 14.537142315315425,
+        "produced": 7.0,
+        "consumed": 0.0,
+        "demanded": 0.0,
+        "unmet": 0.0,
+        "imports": 0.0,
+        "exports": 0.234,
+        "price_median_centimes": 14500
+      }
+    }
+  },
+  "equipment_actual_arrivals": [],
+  "world_electricity": {
+    "inventory": 0.0,
+    "produced": 0.0,
+    "consumed": 0.0,
+    "demanded": 409.9549999999999,
+    "unmet": 409.9549999999999,
+    "imports": 0.0,
+    "exports": 0.0,
+    "price_median_centimes": 75
+  },
+  "daily_wall_seconds": 38.455723747,
+  "whole_run_wall_seconds": 149.72480138600076
+}

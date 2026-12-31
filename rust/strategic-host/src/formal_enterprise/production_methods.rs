@@ -2206,3 +2206,109 @@ mod tests {
         Ok(())
     }
 }
+
+/// A directed 1913 date control, not a thirteen-year economic simulation. The
+/// old physical plant, input stocks, public local quotes, working money and wage
+/// schedule all come from an actual formal opening. No new goods, money, price or
+/// named worker is assigned. Only the component's date/knowledge are hypothetical.
+#[test]
+#[ignore = "requires WWO_DATA_DIR with the installed regional atlas and water geometry"]
+fn batch3_refinery_existing_inventory_funded_installation() -> io::Result<()> {
+    use crate::formal_bootstrap::WorldBootstrap;
+    use crate::formal_clock::GameClock;
+    let data=crate::formal_population::default_data_directory()?;
+    let water=data.join("worldcrs84quad-15s-v2-hydrology/water-geometry.qwg");
+    let bootstrap=WorldBootstrap::load_from_with_water_geometry(&data,&water)?;
+    let mut world=bootstrap.create("country_fra")?;
+    let key="firm:branobel";
+    let base=world.industrial_plants().find(|(p,_)|p.firm()==key).unwrap().0.clone();
+    let current="oil_refinery";let next="oil_refinery.cracking";
+    let firm=base.firm();let site=base.site();let payer=base.account();
+    let national=world.macro_economy.markets()[&base.polity].id.clone();
+    let center=world.administrative_market_book().unwrap().plant_market(&base,&national).unwrap().to_owned();
+    let contractor=format!("account:market_receipts:{national}");
+    let options=catalog().site_options(current,base.daily_capacity as u32,base.batch_scale());
+    let target=options.method(next)?;
+    let has=|id:&str| target.required_technologies().any(|t|t==id);
+    let mut start=GameClock::default();let opening_clock=start;
+    start.advance_minutes((13*365+3)*MINUTES_PER_DAY)?;
+    assert_eq!(start.current_date().year,1913);
+    let required=target.equipment_milli["machinery"] as i64;
+    let mut state=world.enterprises.lines.remove(key).unwrap().state;
+    assert_eq!(state.operating_id(),Some(current));
+    assert!(!target.unlocked(opening_clock,has));assert!(!target.unlocked(start,|id|id!="refinery_cracking"));
+    let decision={
+        let node=&world.macro_economy.local[&center];
+        let terms=LocalTerms{
+            unit_centimes:&|id|node.goods.get(id).map(|g|g.price_centimes),
+            hourly_wage_milli:&world.macro_economy.pm_wages(&center,current,10_000),
+            available_electricity_milli:0,
+        };
+        options.evaluate(&state,start,has,&terms,365)?
+    };
+    assert_eq!(decision.recommended_id(),next,"unmodified local quotes do not justify this installation");
+    let before=world.ledger.cash_difference_centimes();
+    let company_cash=world.ledger.default_account(&firm).unwrap().available;
+    let shelf=world.macro_economy.local[&center].goods["machinery"].inventory;
+    let price=world.macro_economy.local[&center].goods["machinery"].price_centimes;
+    let acquire=world.macro_economy.retail_quote(&base.polity,&center,"machinery",required,price)?;
+    let paid=acquire.amount_centimes;
+    let now=start.snapshot().total_minutes;
+    let closed=OldMethodClose{site_key:&site,method_id:current,through_minute:now,open_batches:0,
+        reserved_input_milli:0,undelivered_output_milli:0,unpaid_centimes:0};
+    // No physical equipment => both original cash and installation remain intact.
+    let mut missing=0;
+    assert!(state.begin_retrofit(&options,next,&decision,start,has,closed,RetrofitResources{
+        ledger:&mut world.ledger,payer:&payer,contractor:&contractor,free_machinery_milli:&mut missing}).is_err());
+    assert_eq!(world.ledger.default_account(&firm).unwrap().available,company_cash);
+    world.macro_economy.sell_existing_stock(&base.polity,&national,acquire,price,|cost|
+        world.ledger.transfer("b3:brano:machine-purchase",&payer,&contractor,cost,now,"goods",&center))?;
+    assert!((shelf-world.macro_economy.local[&center].goods["machinery"].inventory-required as f64/1000.).abs()<1e-7);
+    let mut delivered=required;
+    assert!(state.begin_retrofit(&options,next,&decision,start,|id|id!="refinery_cracking",closed,RetrofitResources{
+        ledger:&mut world.ledger,payer:&payer,contractor:&contractor,free_machinery_milli:&mut delivered}).is_err());
+    assert_eq!(delivered,required);
+    state.begin_retrofit(&options,next,&decision,start,has,closed,RetrofitResources{
+        ledger:&mut world.ledger,payer:&payer,contractor:&contractor,free_machinery_milli:&mut delivered})?;
+    assert_eq!(delivered,0);assert_eq!(state.operating_id(),None);
+    let installed_cost=i64::from(target.retrofit_centimes);
+    assert_eq!(world.ledger.default_account(&firm).unwrap().available,company_cash-paid-installed_cost);
+    let warm:FacilitySnapshot=serde_json::from_value(serde_json::to_value(&state)?)?;
+    let mut saved=FacilityPmState::restore(&options,warm,&world.ledger,start)?;
+    assert_eq!(saved.operating_id(),None);saved.advance(&options,start,has)?;
+    let mut last=start;last.advance_minutes(i64::from(target.retrofit_days-1)*MINUTES_PER_DAY)?;
+    saved.advance(&options,last,has)?;assert_eq!(saved.operating_id(),None);
+    let mut complete=last;complete.advance_minutes(MINUTES_PER_DAY)?;
+    saved.advance(&options,complete,has)?;assert_eq!(saved.operating_id(),Some(next));
+    let actual_stock=base.inputs.keys().map(|g|(g.clone(),world.enterprises.opening_balance(&base,g))).collect();
+    saved.retain_commissioned_stock(&actual_stock);
+    let plant=Line::project(&base,&saved)?;
+    assert_eq!(plant.inputs["machinery"],12);
+    assert_eq!(plant.outputs["kerosene"],6100);
+    assert_eq!(base.outputs["kerosene"],5200);
+    assert_eq!(world.ledger.cash_difference_centimes(),before);
+    let goods_before=&world.macro_economy.local[&center].goods;
+    let machinery_before=goods_before["machinery"].inventory;
+    let output_before=goods_before["kerosene"].inventory;
+    assert_eq!(world.enterprises.industry_daily_batches.get(key).copied().unwrap_or(0),0);
+    let shift=crate::formal_macro::ShiftCapacity{batches:1,crew:plant.workers_per_batch,labor_batches:1,blocked_by:None};
+    let result=world.macro_economy.process_industrial_materials_with_wages(&plant,&center,shift,10_000,true,
+        None,None,&mut world.ledger,complete.snapshot().total_minutes,None)?;
+    // This direct single-shift control is not evidence of hiring or a world-day
+    // output. Normal demand/cash/stock gates are deliberately not overridden.
+    match result {
+        crate::formal_macro::IndustrialRun::Produced(n)=>{
+            assert_eq!(n,1);
+            assert!((machinery_before-world.macro_economy.local[&center].goods["machinery"].inventory-0.012).abs()<1e-7);
+            eprintln!("B3 directed actual posted shift: kerosene 6100 milli, coproduct 820 milli; machinery draw 12 milli");
+        },
+        crate::formal_macro::IndustrialRun::Stopped(reason,_)=>{
+            assert_eq!(world.macro_economy.local[&center].goods["machinery"].inventory,machinery_before);
+            assert_eq!(world.macro_economy.local[&center].goods["kerosene"].inventory,output_before);
+            eprintln!("B3 directed first advanced shift stopped: {reason:?}");
+        },
+    }
+    assert_eq!(world.ledger.cash_difference_centimes(),before);
+    eprintln!("B3 directed {site}: {required} milli machinery actually purchased for {paid}, installed for {installed_cost}; {} downtime days",target.retrofit_days);
+    Ok(())
+}

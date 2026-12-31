@@ -342,13 +342,35 @@ pub(crate) enum EconomicOpening {
     #[default]
     Legacy,
     BatchX,
+    /// Standalone evidence-bound historical industry scenario; never a default for old slots.
+    ParisClichy1900V1,
+    // Retired experimental anchors kept decodable. V1's filtered operation
+    // graph also changed which opening stocks were recalibrated. Do not hydrate
+    // its omitted values from the V2 neutral opening.
+    EquipmentWorks1900V1,
+    ParisClichyEquipment1900V1,
+    EquipmentWorks1900V2,
+    ParisClichyEquipment1900V2,
 }
 
 impl EconomicOpening {
+    fn from_industrial_options(paris: bool, equipment: bool) -> Self {
+        match (paris, equipment) {
+            (false, false) => Self::BatchX,
+            (true, false) => Self::ParisClichy1900V1,
+            (false, true) => Self::EquipmentWorks1900V2,
+            (true, true) => Self::ParisClichyEquipment1900V2,
+        }
+    }
+    fn matches_industrial_options(self, paris: bool, equipment: bool) -> bool {
+        self == Self::from_industrial_options(paris, equipment) || (self == Self::Legacy && !paris && !equipment)
+    }
     pub(crate) fn is_legacy(&self) -> bool { *self == Self::Legacy }
 }
 
 pub struct WorldBootstrap {
+    paris_clichy_opening: bool,
+    equipment_opening: bool,
     district_resources: Arc<crate::formal_macro::resources::ResourceOpening>,
     legacy_district_resources: Arc<crate::formal_macro::resources::ResourceOpening>,
     ai_calendar: Arc<ai::Calendar>,

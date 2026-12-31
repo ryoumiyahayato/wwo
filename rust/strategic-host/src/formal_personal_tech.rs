@@ -45,6 +45,7 @@ impl InitialWorld {
             }
         }
         for plant in self.enterprise_opening.industry.values() {
+            if plant.is_historical_operation_only() { continue; }
             let Some(trade) = trades.get(plant.recipe.as_str()) else {
                 continue;
             };

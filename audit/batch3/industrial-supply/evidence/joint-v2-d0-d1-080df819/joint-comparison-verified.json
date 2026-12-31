@@ -1,0 +1,1006 @@
+{
+  "observed_days": 1,
+  "mode": "joint",
+  "source_sha256": {
+    "original_R5/day0.json": "eaf0405e330998084b95fd65db00503135c626a743ab6cecbe79f7cccdddd869",
+    "original_R5/day1.json": "8eed5518ecc1cb42c74a760ed742cc6aaf1ae5092d6c9789d72b8fe041e6b09e",
+    "joint_V2/joint-d0.json": "e9c829733c2b0cc97e7103deca0b22e781486bdd0398ac4fa114ae47844bbd78",
+    "joint_V2/joint-d1.json": "485f025ce6664229a968f6c321651be620372951aecf6d03073fde96adb5410b",
+    "original_R5/events.jsonl": "edcb05858f85b7595a97b190e2f9409b9292af508d78bd2602a7d56978c5b1db",
+    "joint_V2/joint.stderr": "1251d4560a65b27390fa15566de7dda91e27631cacdef4a9fe862e1f54f5a3ab"
+  },
+  "baseline_equipment": {
+    "0/machinery": {
+      "produced": 0.0,
+      "registered": 0.0,
+      "other": 0.0,
+      "end_shelf": 4.675355235665951,
+      "market_receipts": 0.0
+    },
+    "0/railway_equipment": {
+      "produced": 0.0,
+      "registered": 0.0,
+      "other": 0.0,
+      "end_shelf": 7.792258726109918,
+      "market_receipts": 0.0
+    },
+    "1/machinery": {
+      "produced": 5.067278952107479,
+      "registered": 5.0,
+      "other": 0.06727895210747903,
+      "end_shelf": 2.2358766460182293,
+      "market_receipts": 0.0
+    },
+    "1/railway_equipment": {
+      "produced": 7.00569641466968,
+      "registered": 7.0,
+      "other": 0.005696414669680294,
+      "end_shelf": 14.546838729985105,
+      "market_receipts": 0.0
+    }
+  },
+  "candidate_equipment": {
+    "0/machinery": {
+      "produced": 0.0,
+      "registered": 0.0,
+      "other": 0.0,
+      "end_shelf": 4.675355235665951,
+      "market_receipts": 0.0
+    },
+    "0/railway_equipment": {
+      "produced": 0.0,
+      "registered": 0.0,
+      "other": 0.0,
+      "end_shelf": 7.792258726109918,
+      "market_receipts": 0.0
+    },
+    "1/machinery": {
+      "produced": 5.0,
+      "registered": 5.0,
+      "other": 0.0,
+      "end_shelf": 4.337015542712558,
+      "market_receipts": 0.0
+    },
+    "1/railway_equipment": {
+      "produced": 7.0,
+      "registered": 7.0,
+      "other": 0.0,
+      "end_shelf": 14.537142315315425,
+      "market_receipts": 0.0
+    }
+  },
+  "checks": [
+    {
+      "check": "baseline/source",
+      "status": "MEASURED",
+      "evidence": "Original R5 full-world snapshots main@1fb9b255; B3-only gates, receipts and replay fields not retroactively supplied"
+    },
+    {
+      "check": "joint/restore_same_aggregate",
+      "status": "UNVERIFIED",
+      "evidence": "No certified restored snapshot at requested final day"
+    },
+    {
+      "check": "joint/opening",
+      "status": "PASS",
+      "evidence": [
+        "paris_clichy_equipment1900_v2",
+        "paris_clichy_equipment1900_v2"
+      ]
+    },
+    {
+      "check": "joint/conservation",
+      "status": "PASS",
+      "evidence": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ]
+    },
+    {
+      "check": "joint/checkpoints",
+      "status": "PASS",
+      "evidence": [
+        0,
+        1
+      ]
+    },
+    {
+      "check": "joint/one_run_per_log",
+      "status": "PASS",
+      "evidence": []
+    },
+    {
+      "check": "joint/d1/machinery/no_other_output",
+      "status": "PASS",
+      "evidence": [
+        5.0,
+        5.0,
+        0.0
+      ]
+    },
+    {
+      "check": "joint/d1/machinery/every_polity_no_other_output",
+      "status": "PASS",
+      "evidence": {}
+    },
+    {
+      "check": "joint/d1/railway_equipment/no_other_output",
+      "status": "PASS",
+      "evidence": [
+        7.0,
+        7.0,
+        0.0
+      ]
+    },
+    {
+      "check": "joint/d1/railway_equipment/every_polity_no_other_output",
+      "status": "PASS",
+      "evidence": {}
+    },
+    {
+      "check": "joint/d1/machinery/arrival_view",
+      "status": "MEASURED",
+      "evidence": {
+        "market_receipts": 0.0,
+        "latest_arrival_view": 0.0,
+        "not_a_production_entry": true
+      }
+    },
+    {
+      "check": "joint/d1/railway_equipment/arrival_view",
+      "status": "MEASURED",
+      "evidence": {
+        "market_receipts": 0.0,
+        "latest_arrival_view": 0.0,
+        "not_a_production_entry": true
+      }
+    },
+    {
+      "check": "joint/actual_equipment_bill/site:armstrong_whitworth/machinery",
+      "status": "PASS",
+      "evidence": {
+        "batches": 1,
+        "center": "market:center:place:newcastle",
+        "direct_milli": 0,
+        "event": "actual_input_withdrawal",
+        "firm": "firm:armstrong_whitworth",
+        "from_local_shelf_milli": 0,
+        "from_prepaid_reserve_milli": 200,
+        "good": "machinery",
+        "minute": 1440,
+        "site": "site:armstrong_whitworth",
+        "source_grid": null,
+        "stamp": "posted after settlement, before matching local stock decrement",
+        "used_milli": 200
+      }
+    },
+    {
+      "check": "joint/actual_equipment_bill/site:baldwin_locomotive/machinery",
+      "status": "PASS",
+      "evidence": {
+        "batches": 1,
+        "center": "market:center:place:philadelphia",
+        "direct_milli": 0,
+        "event": "actual_input_withdrawal",
+        "firm": "firm:baldwin_locomotive",
+        "from_local_shelf_milli": 0,
+        "from_prepaid_reserve_milli": 600,
+        "good": "machinery",
+        "minute": 1440,
+        "site": "site:baldwin_locomotive",
+        "source_grid": null,
+        "stamp": "posted after settlement, before matching local stock decrement",
+        "used_milli": 600
+      }
+    },
+    {
+      "check": "joint/actual_equipment_bill/site:bofors/machinery",
+      "status": "PASS",
+      "evidence": {
+        "batches": 1,
+        "center": "market:center:place:stockholm",
+        "direct_milli": 0,
+        "event": "actual_input_withdrawal",
+        "firm": "firm:bofors",
+        "from_local_shelf_milli": 0,
+        "from_prepaid_reserve_milli": 200,
+        "good": "machinery",
+        "minute": 1440,
+        "site": "site:bofors",
+        "source_grid": null,
+        "stamp": "posted after settlement, before matching local stock decrement",
+        "used_milli": 200
+      }
+    },
+    {
+      "check": "joint/actual_equipment_bill/site:borsig/machinery",
+      "status": "PASS",
+      "evidence": {
+        "batches": 1,
+        "center": "market:center:place:berlin",
+        "direct_milli": 0,
+        "event": "actual_input_withdrawal",
+        "firm": "firm:borsig",
+        "from_local_shelf_milli": 0,
+        "from_prepaid_reserve_milli": 600,
+        "good": "machinery",
+        "minute": 1440,
+        "site": "site:borsig",
+        "source_grid": null,
+        "stamp": "posted after settlement, before matching local stock decrement",
+        "used_milli": 600
+      }
+    },
+    {
+      "check": "joint/actual_equipment_bill/site:buenos_aires_great_southern/railway_equipment",
+      "status": "PASS",
+      "evidence": {
+        "batches": 1,
+        "center": "market:center:place:buenos_aires",
+        "direct_milli": 0,
+        "event": "actual_input_withdrawal",
+        "firm": "firm:buenos_aires_great_southern",
+        "from_local_shelf_milli": 0,
+        "from_prepaid_reserve_milli": 2,
+        "good": "railway_equipment",
+        "minute": 1440,
+        "site": "site:buenos_aires_great_southern",
+        "source_grid": null,
+        "stamp": "posted after settlement, before matching local stock decrement",
+        "used_milli": 2
+      }
+    },
+    {
+      "check": "joint/actual_equipment_bill/site:canadian_pacific/railway_equipment",
+      "status": "PASS",
+      "evidence": {
+        "batches": 1,
+        "center": "market:center:place:montreal",
+        "direct_milli": 0,
+        "event": "actual_input_withdrawal",
+        "firm": "firm:canadian_pacific",
+        "from_local_shelf_milli": 0,
+        "from_prepaid_reserve_milli": 2,
+        "good": "railway_equipment",
+        "minute": 1440,
+        "site": "site:canadian_pacific",
+        "source_grid": null,
+        "stamp": "posted after settlement, before matching local stock decrement",
+        "used_milli": 2
+      }
+    },
+    {
+      "check": "joint/actual_equipment_bill/site:central_argentine/railway_equipment",
+      "status": "PASS",
+      "evidence": {
+        "batches": 1,
+        "center": "market:legacy_aggregate:argentina_1900",
+        "direct_milli": 0,
+        "event": "actual_input_withdrawal",
+        "firm": "firm:central_argentine",
+        "from_local_shelf_milli": 0,
+        "from_prepaid_reserve_milli": 2,
+        "good": "railway_equipment",
+        "minute": 1440,
+        "site": "site:central_argentine",
+        "source_grid": null,
+        "stamp": "posted after settlement, before matching local stock decrement",
+        "used_milli": 2
+      }
+    },
+    {
+      "check": "joint/actual_equipment_bill/site:chilean_state_railways/railway_equipment",
+      "status": "PASS",
+      "evidence": {
+        "batches": 1,
+        "center": "market:center:place:santiago",
+        "direct_milli": 0,
+        "event": "actual_input_withdrawal",
+        "firm": "firm:chilean_state_railways",
+        "from_local_shelf_milli": 0,
+        "from_prepaid_reserve_milli": 2,
+        "good": "railway_equipment",
+        "minute": 1440,
+        "site": "site:chilean_state_railways",
+        "source_grid": null,
+        "stamp": "posted after settlement, before matching local stock decrement",
+        "used_milli": 2
+      }
+    },
+    {
+      "check": "joint/actual_equipment_bill/site:china_merchants/railway_equipment",
+      "status": "PASS",
+      "evidence": {
+        "batches": 1,
+        "center": "market:center:place:nanking",
+        "direct_milli": 0,
+        "event": "actual_input_withdrawal",
+        "firm": "firm:china_merchants",
+        "from_local_shelf_milli": 0,
+        "from_prepaid_reserve_milli": 2,
+        "good": "railway_equipment",
+        "minute": 1440,
+        "site": "site:china_merchants",
+        "source_grid": null,
+        "stamp": "posted after settlement, before matching local stock decrement",
+        "used_milli": 2
+      }
+    },
+    {
+      "check": "joint/actual_equipment_bill/site:colt/machinery",
+      "status": "PASS",
+      "evidence": {
+        "batches": 1,
+        "center": "market:center:place:new_york",
+        "direct_milli": 0,
+        "event": "actual_input_withdrawal",
+        "firm": "firm:colt",
+        "from_local_shelf_milli": 0,
+        "from_prepaid_reserve_milli": 200,
+        "good": "machinery",
+        "minute": 1440,
+        "site": "site:colt",
+        "source_grid": null,
+        "stamp": "posted after settlement, before matching local stock decrement",
+        "used_milli": 200
+      }
+    },
+    {
+      "check": "joint/actual_equipment_bill/site:cunard/railway_equipment",
+      "status": "PASS",
+      "evidence": {
+        "batches": 1,
+        "center": "market:center:place:liverpool",
+        "direct_milli": 0,
+        "event": "actual_input_withdrawal",
+        "firm": "firm:cunard",
+        "from_local_shelf_milli": 0,
+        "from_prepaid_reserve_milli": 2,
+        "good": "railway_equipment",
+        "minute": 1440,
+        "site": "site:cunard",
+        "source_grid": null,
+        "stamp": "posted after settlement, before matching local stock decrement",
+        "used_milli": 2
+      }
+    },
+    {
+      "check": "joint/actual_equipment_bill/site:fives_lille/machinery",
+      "status": "PASS",
+      "evidence": {
+        "batches": 1,
+        "center": "market:center:place:douai",
+        "direct_milli": 0,
+        "event": "actual_input_withdrawal",
+        "firm": "firm:fives_lille",
+        "from_local_shelf_milli": 0,
+        "from_prepaid_reserve_milli": 600,
+        "good": "machinery",
+        "minute": 1440,
+        "site": "site:fives_lille",
+        "source_grid": null,
+        "stamp": "posted after settlement, before matching local stock decrement",
+        "used_milli": 600
+      }
+    },
+    {
+      "check": "joint/actual_equipment_bill/site:great_western_railway/machinery",
+      "status": "PASS",
+      "evidence": {
+        "batches": 1,
+        "center": "market:center:place:london",
+        "direct_milli": 0,
+        "event": "actual_input_withdrawal",
+        "firm": "firm:great_western_railway",
+        "from_local_shelf_milli": 0,
+        "from_prepaid_reserve_milli": 600,
+        "good": "machinery",
+        "minute": 1440,
+        "site": "site:great_western_railway",
+        "source_grid": null,
+        "stamp": "posted after settlement, before matching local stock decrement",
+        "used_milli": 600
+      }
+    },
+    {
+      "check": "joint/actual_equipment_bill/site:henschel/machinery",
+      "status": "PASS",
+      "evidence": {
+        "batches": 1,
+        "center": "market:center:place:frankfurt",
+        "direct_milli": 0,
+        "event": "actual_input_withdrawal",
+        "firm": "firm:henschel",
+        "from_local_shelf_milli": 0,
+        "from_prepaid_reserve_milli": 600,
+        "good": "machinery",
+        "minute": 1440,
+        "site": "site:henschel",
+        "source_grid": null,
+        "stamp": "posted after settlement, before matching local stock decrement",
+        "used_milli": 600
+      }
+    },
+    {
+      "check": "joint/actual_equipment_bill/site:hotchkiss/machinery",
+      "status": "PASS",
+      "evidence": {
+        "batches": 1,
+        "center": "market:center:place:paris",
+        "direct_milli": 0,
+        "event": "actual_input_withdrawal",
+        "firm": "firm:hotchkiss",
+        "from_local_shelf_milli": 0,
+        "from_prepaid_reserve_milli": 200,
+        "good": "machinery",
+        "minute": 1440,
+        "site": "site:hotchkiss",
+        "source_grid": null,
+        "stamp": "posted after settlement, before matching local stock decrement",
+        "used_milli": 200
+      }
+    },
+    {
+      "check": "joint/actual_equipment_bill/site:jiangnan_arsenal/machinery",
+      "status": "PASS",
+      "evidence": {
+        "batches": 1,
+        "center": "market:center:place:nanking",
+        "direct_milli": 0,
+        "event": "actual_input_withdrawal",
+        "firm": "firm:jiangnan_arsenal",
+        "from_local_shelf_milli": 0,
+        "from_prepaid_reserve_milli": 200,
+        "good": "machinery",
+        "minute": 1440,
+        "site": "site:jiangnan_arsenal",
+        "source_grid": null,
+        "stamp": "posted after settlement, before matching local stock decrement",
+        "used_milli": 200
+      }
+    },
+    {
+      "check": "joint/actual_equipment_bill/site:mauser/machinery",
+      "status": "PASS",
+      "evidence": {
+        "batches": 1,
+        "center": "market:legacy_aggregate:german_empire",
+        "direct_milli": 0,
+        "event": "actual_input_withdrawal",
+        "firm": "firm:mauser",
+        "from_local_shelf_milli": 0,
+        "from_prepaid_reserve_milli": 200,
+        "good": "machinery",
+        "minute": 1440,
+        "site": "site:mauser",
+        "source_grid": null,
+        "stamp": "posted after settlement, before matching local stock decrement",
+        "used_milli": 200
+      }
+    },
+    {
+      "check": "joint/actual_equipment_bill/site:midland_railway/machinery",
+      "status": "PASS",
+      "evidence": {
+        "batches": 1,
+        "center": "market:center:place:manchester",
+        "direct_milli": 0,
+        "event": "actual_input_withdrawal",
+        "firm": "firm:midland_railway",
+        "from_local_shelf_milli": 0,
+        "from_prepaid_reserve_milli": 600,
+        "good": "machinery",
+        "minute": 1440,
+        "site": "site:midland_railway",
+        "source_grid": null,
+        "stamp": "posted after settlement, before matching local stock decrement",
+        "used_milli": 600
+      }
+    },
+    {
+      "check": "joint/actual_equipment_bill/site:nippon_yusen/railway_equipment",
+      "status": "PASS",
+      "evidence": {
+        "batches": 1,
+        "center": "market:center:place:tokyo",
+        "direct_milli": 0,
+        "event": "actual_input_withdrawal",
+        "firm": "firm:nippon_yusen",
+        "from_local_shelf_milli": 0,
+        "from_prepaid_reserve_milli": 2,
+        "good": "railway_equipment",
+        "minute": 1440,
+        "site": "site:nippon_yusen",
+        "source_grid": null,
+        "stamp": "posted after settlement, before matching local stock decrement",
+        "used_milli": 2
+      }
+    },
+    {
+      "check": "joint/actual_equipment_bill/site:northern_steamship_nz/railway_equipment",
+      "status": "PASS",
+      "evidence": {
+        "batches": 1,
+        "center": "market:legacy_aggregate:cshapes_gw_920",
+        "direct_milli": 0,
+        "event": "actual_input_withdrawal",
+        "firm": "firm:northern_steamship_nz",
+        "from_local_shelf_milli": 0,
+        "from_prepaid_reserve_milli": 2,
+        "good": "railway_equipment",
+        "minute": 1440,
+        "site": "site:northern_steamship_nz",
+        "source_grid": null,
+        "stamp": "posted after settlement, before matching local stock decrement",
+        "used_milli": 2
+      }
+    },
+    {
+      "check": "joint/actual_equipment_bill/site:p_and_o/railway_equipment",
+      "status": "PASS",
+      "evidence": {
+        "batches": 1,
+        "center": "market:center:place:london",
+        "direct_milli": 0,
+        "event": "actual_input_withdrawal",
+        "firm": "firm:p_and_o",
+        "from_local_shelf_milli": 0,
+        "from_prepaid_reserve_milli": 2,
+        "good": "railway_equipment",
+        "minute": 1440,
+        "site": "site:p_and_o",
+        "source_grid": null,
+        "stamp": "posted after settlement, before matching local stock decrement",
+        "used_milli": 2
+      }
+    },
+    {
+      "check": "joint/actual_equipment_bill/site:pullman/machinery",
+      "status": "PASS",
+      "evidence": {
+        "batches": 1,
+        "center": "market:center:place:chicago",
+        "direct_milli": 0,
+        "event": "actual_input_withdrawal",
+        "firm": "firm:pullman",
+        "from_local_shelf_milli": 0,
+        "from_prepaid_reserve_milli": 600,
+        "good": "machinery",
+        "minute": 1440,
+        "site": "site:pullman",
+        "source_grid": null,
+        "stamp": "posted after settlement, before matching local stock decrement",
+        "used_milli": 600
+      }
+    },
+    {
+      "check": "joint/actual_equipment_bill/site:remington_arms/machinery",
+      "status": "PASS",
+      "evidence": {
+        "batches": 1,
+        "center": "market:center:place:new_york",
+        "direct_milli": 0,
+        "event": "actual_input_withdrawal",
+        "firm": "firm:remington_arms",
+        "from_local_shelf_milli": 0,
+        "from_prepaid_reserve_milli": 200,
+        "good": "machinery",
+        "minute": 1440,
+        "site": "site:remington_arms",
+        "source_grid": null,
+        "stamp": "posted after settlement, before matching local stock decrement",
+        "used_milli": 200
+      }
+    },
+    {
+      "check": "joint/actual_equipment_bill/site:rheinmetall/machinery",
+      "status": "PASS",
+      "evidence": {
+        "batches": 1,
+        "center": "market:center:place:cologne",
+        "direct_milli": 0,
+        "event": "actual_input_withdrawal",
+        "firm": "firm:rheinmetall",
+        "from_local_shelf_milli": 0,
+        "from_prepaid_reserve_milli": 200,
+        "good": "machinery",
+        "minute": 1440,
+        "site": "site:rheinmetall",
+        "source_grid": null,
+        "stamp": "posted after settlement, before matching local stock decrement",
+        "used_milli": 200
+      }
+    },
+    {
+      "check": "joint/actual_equipment_bill/site:skoda/machinery",
+      "status": "PASS",
+      "evidence": {
+        "batches": 1,
+        "center": "market:legacy_aggregate:austria_hungary",
+        "direct_milli": 0,
+        "event": "actual_input_withdrawal",
+        "firm": "firm:skoda",
+        "from_local_shelf_milli": 0,
+        "from_prepaid_reserve_milli": 200,
+        "good": "machinery",
+        "minute": 1440,
+        "site": "site:skoda",
+        "source_grid": null,
+        "stamp": "posted after settlement, before matching local stock decrement",
+        "used_milli": 200
+      }
+    },
+    {
+      "check": "joint/actual_equipment_bill/site:steyr_arms/machinery",
+      "status": "PASS",
+      "evidence": {
+        "batches": 1,
+        "center": "market:center:place:vienna",
+        "direct_milli": 0,
+        "event": "actual_input_withdrawal",
+        "firm": "firm:steyr_arms",
+        "from_local_shelf_milli": 0,
+        "from_prepaid_reserve_milli": 200,
+        "good": "machinery",
+        "minute": 1440,
+        "site": "site:steyr_arms",
+        "source_grid": null,
+        "stamp": "posted after settlement, before matching local stock decrement",
+        "used_milli": 200
+      }
+    },
+    {
+      "check": "joint/actual_equipment_bill/site:tula_arms/machinery",
+      "status": "PASS",
+      "evidence": {
+        "batches": 1,
+        "center": "market:legacy_aggregate:russian_empire",
+        "direct_milli": 0,
+        "event": "actual_input_withdrawal",
+        "firm": "firm:tula_arms",
+        "from_local_shelf_milli": 0,
+        "from_prepaid_reserve_milli": 200,
+        "good": "machinery",
+        "minute": 1440,
+        "site": "site:tula_arms",
+        "source_grid": null,
+        "stamp": "posted after settlement, before matching local stock decrement",
+        "used_milli": 200
+      }
+    },
+    {
+      "check": "joint/actual_equipment_bill/site:union_steamship_nz/railway_equipment",
+      "status": "PASS",
+      "evidence": {
+        "batches": 1,
+        "center": "market:legacy_aggregate:cshapes_gw_920",
+        "direct_milli": 0,
+        "event": "actual_input_withdrawal",
+        "firm": "firm:union_steamship_nz",
+        "from_local_shelf_milli": 0,
+        "from_prepaid_reserve_milli": 2,
+        "good": "railway_equipment",
+        "minute": 1440,
+        "site": "site:union_steamship_nz",
+        "source_grid": null,
+        "stamp": "posted after settlement, before matching local stock decrement",
+        "used_milli": 2
+      }
+    },
+    {
+      "check": "joint/actual_equipment_bill/site:winchester/machinery",
+      "status": "PASS",
+      "evidence": {
+        "batches": 1,
+        "center": "market:center:place:new_york",
+        "direct_milli": 0,
+        "event": "actual_input_withdrawal",
+        "firm": "firm:winchester",
+        "from_local_shelf_milli": 0,
+        "from_prepaid_reserve_milli": 200,
+        "good": "machinery",
+        "minute": 1440,
+        "site": "site:winchester",
+        "source_grid": null,
+        "stamp": "posted after settlement, before matching local stock decrement",
+        "used_milli": 200
+      }
+    },
+    {
+      "check": "joint/machinery/formal_operates",
+      "status": "OBSERVED",
+      "evidence": 5.0
+    },
+    {
+      "check": "joint/railway_equipment/formal_operates",
+      "status": "OBSERVED",
+      "evidence": 7.0
+    },
+    {
+      "check": "joint/machinery/verified_opening_reserve_used",
+      "status": "OBSERVED",
+      "evidence": {
+        "milli": 6600,
+        "shelf_use_milli": 0
+      }
+    },
+    {
+      "check": "joint/railway_equipment/verified_opening_reserve_used",
+      "status": "OBSERVED",
+      "evidence": {
+        "milli": 20,
+        "shelf_use_milli": 0
+      }
+    },
+    {
+      "check": "joint/d0/machinery/opening_estimate_compare",
+      "status": "MEASURED",
+      "evidence": {
+        "baseline": 4.675355235665951,
+        "candidate": 4.675355235665951,
+        "delta": 0.0,
+        "check_subscriptions_independently": true
+      }
+    },
+    {
+      "check": "joint/d0/railway_equipment/opening_estimate_compare",
+      "status": "MEASURED",
+      "evidence": {
+        "baseline": 7.792258726109918,
+        "candidate": 7.792258726109918,
+        "delta": 0.0,
+        "check_subscriptions_independently": true
+      }
+    },
+    {
+      "check": "pair/d0/same_market_coverage",
+      "status": "PASS",
+      "evidence": {
+        "old": 151,
+        "new": 151
+      }
+    },
+    {
+      "check": "pair/d1/same_market_coverage",
+      "status": "PASS",
+      "evidence": {
+        "old": 151,
+        "new": 151
+      }
+    },
+    {
+      "check": "baseline/anonymous_positive_control/machinery",
+      "status": "OBSERVED",
+      "evidence": 0.06727895210747903
+    },
+    {
+      "check": "baseline/anonymous_positive_control/railway_equipment",
+      "status": "OBSERVED",
+      "evidence": 0.005696414669680294
+    },
+    {
+      "check": "joint/per_site_actual_source_flows",
+      "status": "OBSERVED",
+      "evidence": 33
+    },
+    {
+      "check": "joint/d0/research_eligibility_only",
+      "status": "PASS",
+      "evidence": {
+        "eligibility_only_never_an_installation": true,
+        "later_all_knowledge_cracking": true,
+        "later_only_distillation_cracking": false,
+        "now_all_knowledge_base": true,
+        "now_all_knowledge_cracking": false
+      }
+    },
+    {
+      "check": "joint/d0/correct_installed_power",
+      "status": "PASS",
+      "evidence": [
+        "thermal_power"
+      ]
+    },
+    {
+      "check": "joint/d0/no_carried_electric_stock",
+      "status": "PASS",
+      "evidence": 0.0
+    },
+    {
+      "check": "joint/d0/no_1900_cracking",
+      "status": "PASS",
+      "evidence": [
+        [
+          "site:branobel",
+          "oil_refinery",
+          0
+        ],
+        [
+          "site:standard_oil_nj",
+          "oil_refinery",
+          0
+        ]
+      ]
+    },
+    {
+      "check": "joint/d1/research_eligibility_only",
+      "status": "PASS",
+      "evidence": {
+        "eligibility_only_never_an_installation": true,
+        "later_all_knowledge_cracking": true,
+        "later_only_distillation_cracking": false,
+        "now_all_knowledge_base": true,
+        "now_all_knowledge_cracking": false
+      }
+    },
+    {
+      "check": "joint/d1/generation_only_at_registered_generating_centers",
+      "status": "UNVERIFIED",
+      "evidence": "No French center produced; zero everywhere cannot validate network separation"
+    },
+    {
+      "check": "joint/d1/paris_site_physically_drew_electricity",
+      "status": "UNVERIFIED",
+      "evidence": "No observed named industrial withdrawal; household or business delivery cannot be presumed."
+    },
+    {
+      "check": "joint/d1/correct_installed_power",
+      "status": "PASS",
+      "evidence": [
+        "thermal_power"
+      ]
+    },
+    {
+      "check": "joint/d1/no_carried_electric_stock",
+      "status": "PASS",
+      "evidence": 0.0
+    },
+    {
+      "check": "joint/d1/no_1900_cracking",
+      "status": "PASS",
+      "evidence": [
+        [
+          "site:branobel",
+          "oil_refinery",
+          1
+        ],
+        [
+          "site:standard_oil_nj",
+          "oil_refinery",
+          2
+        ]
+      ]
+    },
+    {
+      "check": "joint/d1/site:branobel/coal/debit_sources",
+      "status": "PASS",
+      "evidence": {
+        "batches": 1,
+        "center": "market:legacy_aggregate:russian_empire",
+        "direct_milli": 0,
+        "event": "actual_input_withdrawal",
+        "firm": "firm:branobel",
+        "from_local_shelf_milli": 0,
+        "from_prepaid_reserve_milli": 500,
+        "good": "coal",
+        "minute": 1440,
+        "site": "site:branobel",
+        "source_grid": null,
+        "stamp": "posted after settlement, before matching local stock decrement",
+        "used_milli": 500
+      }
+    },
+    {
+      "check": "joint/d1/site:branobel/crude_petroleum/debit_sources",
+      "status": "PASS",
+      "evidence": {
+        "batches": 1,
+        "center": "market:legacy_aggregate:russian_empire",
+        "direct_milli": 0,
+        "event": "actual_input_withdrawal",
+        "firm": "firm:branobel",
+        "from_local_shelf_milli": 0,
+        "from_prepaid_reserve_milli": 10000,
+        "good": "crude_petroleum",
+        "minute": 1440,
+        "site": "site:branobel",
+        "source_grid": null,
+        "stamp": "posted after settlement, before matching local stock decrement",
+        "used_milli": 10000
+      }
+    },
+    {
+      "check": "joint/d1/site:branobel/bill_matches_physical_posting",
+      "status": "PASS",
+      "evidence": {
+        "inputs": {
+          "coal": 500,
+          "crude_petroleum": 10000
+        },
+        "output": {
+          "industrial_chemicals": 500,
+          "kerosene": 5200
+        },
+        "batches": 1
+      }
+    },
+    {
+      "check": "joint/d1/site:standard_oil_nj/coal/debit_sources",
+      "status": "PASS",
+      "evidence": {
+        "batches": 2,
+        "center": "market:center:place:new_york",
+        "direct_milli": 0,
+        "event": "actual_input_withdrawal",
+        "firm": "firm:standard_oil_nj",
+        "from_local_shelf_milli": 0,
+        "from_prepaid_reserve_milli": 1000,
+        "good": "coal",
+        "minute": 1440,
+        "site": "site:standard_oil_nj",
+        "source_grid": null,
+        "stamp": "posted after settlement, before matching local stock decrement",
+        "used_milli": 1000
+      }
+    },
+    {
+      "check": "joint/d1/site:standard_oil_nj/crude_petroleum/debit_sources",
+      "status": "PASS",
+      "evidence": {
+        "batches": 2,
+        "center": "market:center:place:new_york",
+        "direct_milli": 0,
+        "event": "actual_input_withdrawal",
+        "firm": "firm:standard_oil_nj",
+        "from_local_shelf_milli": 0,
+        "from_prepaid_reserve_milli": 20000,
+        "good": "crude_petroleum",
+        "minute": 1440,
+        "site": "site:standard_oil_nj",
+        "source_grid": null,
+        "stamp": "posted after settlement, before matching local stock decrement",
+        "used_milli": 20000
+      }
+    },
+    {
+      "check": "joint/d1/site:standard_oil_nj/bill_matches_physical_posting",
+      "status": "PASS",
+      "evidence": {
+        "inputs": {
+          "coal": 1000,
+          "crude_petroleum": 20000
+        },
+        "output": {
+          "industrial_chemicals": 1000,
+          "kerosene": 10400
+        },
+        "batches": 2
+      }
+    },
+    {
+      "check": "joint/paris_plant_actually_generated",
+      "status": "UNVERIFIED",
+      "evidence": {
+        "generated_milli_MWh": 0,
+        "reported_local_industrial_draw_milli_MWh": 0
+      }
+    },
+    {
+      "check": "joint/clichy_named_subscriber_or_street_exclusion",
+      "status": "UNVERIFIED",
+      "evidence": "The model exposes a market center, not a feeder/meter receipt. A running generator does not prove any named street was supplied."
+    },
+    {
+      "check": "joint/1913_actual_retrofit_invoice",
+      "status": "UNVERIFIED",
+      "evidence": "Eligibility controls are not a 1913 payment or commissioned retrofit; this observer is limited to the opening."
+    }
+  ],
+  "caution": "UNVERIFIED is not a pass. Imports, inventory, installation, gross output and actual consumption are distinct."
+}
