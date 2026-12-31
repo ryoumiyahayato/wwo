@@ -814,6 +814,7 @@ impl WorldBootstrap {
             world.refresh_administrative_markets();
         }
         world.validate_quay()?;
+        world.validate_intermodal()?;
         world.validate_field_projects()?;
         world.validate_municipal_practice()?;
         world.validate_service_issues()?;

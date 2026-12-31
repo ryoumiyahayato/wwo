@@ -559,6 +559,15 @@ impl Display<'_> {
                     orders.push(order);
                 } else {list.note(&label);}
             }
+            if !record.intermodal.is_empty() {
+                list.note("联运票据 · 现货抵港后铁路中断，海运方和站方均须掌握联运，货主同意才接运。续程上限为原程退款，保质期从原购入日算。");
+            }
+            for (label,action) in record.intermodal {
+                if let Some(order)=action {
+                    list.button(label,Control::Research(orders.len()));
+                    orders.push(order);
+                } else {list.note(&label);}
+            }
             if !record.grid.is_empty() {
                 list.note("区域电网 · 本区留足用量，再送余电。每天最多送6000度，线损为1%加每公里0.1个百分点。区间中断时停送。");
             }

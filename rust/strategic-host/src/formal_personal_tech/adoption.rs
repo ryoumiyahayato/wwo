@@ -69,6 +69,7 @@ impl InitialWorld {
             if out.has("alloy_steel") {self.alloy_adoption(owner,&mut out);}
             self.spare_adoption(owner,&mut out);
             self.grid_adoption(owner,&mut out);
+            self.intermodal_adoption(owner,&mut out);
         }
         self.truck_adoption(owner, &mut out);
         self.naval_adoption(owner, &mut out);

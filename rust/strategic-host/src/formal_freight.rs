@@ -5,6 +5,8 @@ mod trade_arbitrage;
 mod measurement;
 #[path = "formal_freight/quay_cooling.rs"]
 mod quay_cooling;
+#[path = "formal_freight/intermodal.rs"]
+mod intermodal;
 pub(in crate::formal_bootstrap) use measurement::Comparisons;
 #[path = "formal_freight/equipment.rs"]
 mod equipment;
@@ -51,6 +53,8 @@ pub(crate) struct FreightBook {
     lots: BTreeMap<u64, FreightLot>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     quay:BTreeMap<u64,quay_cooling::Booking>,
+    #[serde(default,skip_serializing_if="intermodal::Bills::empty")]
+    bills:intermodal::Bills,
     // These lots transfer depot-owned stock rather than buying market stock.
     // Keep their invoices separate from commercial purchase/sale counts.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -372,6 +376,7 @@ impl InitialWorld {
         let ledger = &self.ledger;
         let pending_ocean_bills = self.pending_ocean_bills();
         let comparison_lots=self.technology_v2.comparisons.pins();
+        let through_lots=self.freight.bills.pins();
         let retired = &mut self.freight.settled;
         self.freight.lots.retain(|id, lot| {
             let mut ids = vec![format!("purchase:{}", lot.purchase_reference()), format!("arbitrage-funding:{id}")];
@@ -402,7 +407,7 @@ impl InitialWorld {
                 let sale = format!("sale:{}", lot.sale_reference(destination, self.transport.network()));
                 ids.push(sale.clone());
                 if !lot.fills().is_empty() { ids.push(format!("arbitrage-funding:freight-lot:{id}:{destination}")); }
-                if !comparison_lots.contains(id) && ledger.payment_minute(&sale).is_some_and(|m| m < now - WINDOW)
+                if !comparison_lots.contains(id) && !through_lots.contains(id) && ledger.payment_minute(&sale).is_some_and(|m| m < now - WINDOW)
                     && !pending_ocean_bills.contains(id)
                     && !ids.iter().any(|id| ledger.disputed(id)) {
                     *retired += 1;
@@ -420,6 +425,7 @@ impl InitialWorld {
         let lots=&self.freight.lots;
         self.armies.retain_farm_sets(|id|lots.contains_key(id));
         self.freight.quay.retain(|id,_|lots.contains_key(id));
+        self.freight.bills.retain(lots);
         for b in self.freight.quay.values() {live.ids.extend(b.receipts());}
         // A retained conversion leg keeps the equipment invoice in the same atomic batch.
         for line in self.enterprises.lines.values() {
@@ -740,6 +746,7 @@ impl InitialWorld {
         };
         self.freight.moving.insert(reservation_id, id);
         self.reserve_quay(id);
+        self.mark_through_cargo(id);
     }
 
     pub(super) fn hold_restricted_freight(&mut self, policy: &TradePolicy) -> io::Result<()> {
@@ -965,9 +972,10 @@ impl InitialWorld {
             lot.freight_centimes -= leg.refund_centimes;
             lot.state = next;
             self.freight.moving.remove(&reservation_id);
-
+            let sale_pending=lot.auto_sale_pending();
+            self.offer_through_cargo(id);
             self.transport.finish(reservation_id);
-            if lot.auto_sale_pending() {
+            if sale_pending {
                 self.freight.awaiting_bid.insert(id);
                 let current = policy.get_or_init(|| self.trade_policy());
                 self.try_arbitrage_sale(id, current)?;

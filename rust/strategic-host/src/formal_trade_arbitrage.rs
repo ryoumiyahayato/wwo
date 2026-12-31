@@ -520,22 +520,25 @@ impl InitialWorld {
                     && lot.dispatches.iter().all(|leg| leg.to == lot.dispatches[0].to)).then_some((id, true));
             }
             let org = self.organization(self.work_opening.organization(lot.owner())?)?;
-            (lot.dispatches.len() == 1 && !self.player_directs(&org.id)
+            ((lot.dispatches.len() == 1 || self.freight.bills.forwarded(id,lot))
+                && (!self.player_directs(&org.id) || self.signed_through_cargo(id))
                 && self.merchant_operator(org).is_some()).then_some((id, false))
         }).collect::<Vec<_>>();
         let mut resumed = false;
         for (id, standing) in stranded {
             self.retire_expired_quayside(id)?;
             if self.freight.lots[&id].quantity_milli == 0 { continue; }
-            if standing && self.resume_standing_cargo(id, policy)? {
+            let continued=if standing {self.resume_standing_cargo(id,policy)?} else {self.resume_through_cargo(id,policy)?};
+            if continued {
                 resumed = true;
                 continue;
             }
             // Local resale uses the real stop, current duties and cash. No
             // second advance, destination voucher or arrival fare supplement.
             let lot = &self.freight.lots[&id];
+            if !standing && self.work_opening.organization(lot.owner()).is_some_and(|o|self.player_directs(o)) {continue;}
             if let Ok((price, amount, quantity)) = self.lot_sale_quote(lot, policy) {
-                if standing && self.market_unit_at(lot.sale_place()?).is_none_or(|unit| self.spot_cash(unit) < amount) {
+                if (standing || self.freight.bills.forwarded(id,lot)) && self.market_unit_at(lot.sale_place()?).is_none_or(|unit| self.spot_cash(unit) < amount) {
                     continue;
                 }
                 self.settle_lot_sale(id, price, amount, quantity, 0)?;

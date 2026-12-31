@@ -105,8 +105,8 @@ pub(super) const FIELD_TRIALS: [(&str, &str); 7] = [
     ("soil_nutrient_analysis", "experimental_plot_statistics"),
 ];
 
-// Simulation durations follow the underlying network (90 days) and refrigerated shipping (145 days).
-pub(super) const CARRIAGE_TRIALS:[(&str,&str);2]=[("submarine_cable_network","civil_telegraph"),("cold_storage_transshipment","refrigerated_shipping")];
+pub(super) const CARRIAGE_TRIALS:[(&str,&str);3]=[("submarine_cable_network","civil_telegraph"),
+    ("cold_storage_transshipment","refrigerated_shipping"),("intermodal_bills","rail_dispatch")];
 
 pub(super) const MILL_TRIALS:[(&str,&str);6]=[("alloy_steel","crystal_analysis"),("motor_trucks","internal_combustion"),
     ("regional_power_grid","ac_distribution"),("interconnected_dispatch","ac_distribution"),
@@ -127,7 +127,7 @@ impl Foundation {
         let field = FIELD_TRIALS.into_iter().map(|(id, basis)|
             (id, basis, Domain::Production, super::Category::AgriculturePopulation));
         let carriage=CARRIAGE_TRIALS.into_iter().map(|(id,basis)|
-            (id,basis,if id=="submarine_cable_network" {Domain::Society} else {Domain::Production},super::Category::Transport));
+            (id,basis,if matches!(id,"submarine_cable_network"|"intermodal_bills") {Domain::Society} else {Domain::Production},super::Category::Transport));
         let mill=MILL_TRIALS.into_iter().map(|(id,basis)|
             (id,basis,Domain::Production,super::Category::Industry));
         // Collect only implemented trials. Archive-only additions cannot
@@ -156,7 +156,8 @@ impl Foundation {
                         "regional_variety_trials" => "crop_breeding",
                         _ => "agronomy",
                     })
-                || category == super::Category::Transport && candidate.direction != (if id=="submarine_cable_network" {"telecommunications"} else {"refrigeration"})
+                || category == super::Category::Transport && candidate.direction != (match id {
+                    "submarine_cable_network"=>"telecommunications","intermodal_bills"=>"transport_management",_=>"refrigeration"})
                 || basis.category != category || !self.research.existing.contains_key(analogue)
                 || !candidate.prerequisites.iter().all(|p| implemented(p))
             {

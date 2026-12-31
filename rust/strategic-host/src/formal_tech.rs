@@ -477,6 +477,9 @@ impl InitialWorld {
         if self.cold_transfer_research_site(owner) {
             for id in self.missing_research(owner,["cold_storage_transshipment"]) {effects.insert(id,1);}
         }
+        if self.intermodal_site(owner) {
+            for id in self.missing_research(owner,["intermodal_bills"]) {effects.insert(id,1);}
+        }
         if let Some((plant, current)) = self.research_line(owner) {
             for method in crate::tech_pm::catalog().methods()
                 .filter(|m| self.research_conversion(plant, current, m))
@@ -517,6 +520,7 @@ impl InitialWorld {
     }
     fn can_study(&self,owner:&str,state:&OwnerResearch,id:&str,day:i64,year:i64)->bool {
         if state.shop_waiting_for(id) {return false;}
+        if id=="intermodal_bills" && (!self.intermodal_site(owner) || !self.intermodal_record(owner,day)) {return false;}
         if id=="alloy_steel" && !self.alloy_study_site(owner) && !self.armory_alloy_site(owner) {return false;}
         if id=="acceptance_sampling" && !self.spare_site(owner) {return false;}
         if id=="interchangeable_parts_standards" && (!self.standard_site(owner) || !self.standard_record(owner,day)) {return false;}
@@ -989,6 +993,9 @@ impl InitialWorld {
                                 o.kind!=crate::formal_bootstrap::organization_registration::OrganizationKind::LaborUnion)
                             || state.appropriations.get(id).is_none_or(|r| self.organization_fund(owner)
                                 .is_none_or(|fund| fund.account_id != r.payer))
+                    } else if id=="intermodal_bills" {
+                        state.appropriations.get(id).and_then(|r|self.ledger.payment_minute(&r.payment))
+                            .is_none_or(|minute|!self.intermodal_record(owner,minute/MINUTES_PER_DAY))
                     } else if foundation::CARRIAGE_TRIALS.iter().any(|&(k,_)|k==id.as_str()) {
                         self.organization(owner).is_none_or(|o|!o.is_merchant())
                     } else if id=="acceptance_sampling" {
