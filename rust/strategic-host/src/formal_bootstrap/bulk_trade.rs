@@ -13,6 +13,7 @@ use std::{borrow::Cow, collections::{BTreeMap, BTreeSet, BinaryHeap}, io, sync::
 
 mod equipment;
 mod bunker_reserve;
+mod raj_oil;
 mod susu;
 mod restart;
 mod restart_rail;
@@ -301,7 +302,7 @@ impl InitialWorld {
         if self.macro_economy.last_settlement_hour() == 0 { return; }
         let goods = self.macro_economy.local.par_iter().flat_map_iter(|(_, node)| {
             node.goods.iter().filter_map(|(id, stock)| {
-                let orders = node.funded_daily_orders(id);
+                let orders = self.raj_lamps(node, id).map_or_else(|| node.funded_daily_orders(id), |oil| oil.purchase(1.));
                 (orders > stock.inventory + node.opening_oil_tonnes(id) && orders > stock.produced).then_some(id.as_str())
             })
         }).collect::<BTreeSet<_>>();
@@ -433,20 +434,25 @@ impl InitialWorld {
             // Only ask for the part of the next lot not already on the shelf.
             let seller = &self.macro_economy.local[&bid.origin.pool.stock];
             let (_, days, _) = self.macro_economy.center_terms(&bid.good).expect("freight bid");
-            let spare = (seller.bulk_inventory(&bid.good) - available_reserve(&bid.good, seller.funded_daily_orders(&bid.good), seller.public_flows(&bid.good).1, days)
+            let produced = seller.public_flows(&bid.good).1;
+            let keep = self.raj_lamps(seller, &bid.good).map_or_else(||
+                available_reserve(&bid.good, seller.funded_daily_orders(&bid.good), produced, days),
+                |oil| oil.reserve(days, produced));
+            let spare = (seller.bulk_inventory(&bid.good) - keep
                 .max(seller.reserve_shelf(&bid.good)).max(inbound.bunkers.target(&bid.origin.pool.stock,&bid.good))).max(0.);
             // The warehouse target can span months. Commission only the
             // uncovered spot window or one shift's net replacement today.
             let buyer = &self.macro_economy.local[&bid.destination.pool.stock];
             // This excludes onward export inquiries and export turnover.
-            let daily = buyer.funded_daily_orders(&bid.good);
+            let lamps = self.raj_lamps(buyer, &bid.good);
+            let daily = lamps.as_ref().map_or_else(|| buyer.funded_daily_orders(&bid.good), |oil| oil.purchase(1.));
             let spare = if industrial {
                 (spare - offered_stock.get(&bid.source).copied().unwrap_or_default()).max(0.)
             } else { spare };
             let stock = &buyer.goods[bid.good.as_str()];
             let near = inbound.soon.get(&key).copied().unwrap_or_default();
             let physical = stock.inventory + buyer.opening_oil_tonnes(&bid.good);
-            let urgent = SPOT_DAYS * daily - physical;
+            let urgent = lamps.as_ref().map_or(SPOT_DAYS * daily, |oil| oil.purchase(SPOT_DAYS)) - physical;
             let mut fuel_window = None;
             let amount = if machinery {
                 // Export bids were cleared above. Only unfilled orders and funded
@@ -665,12 +671,14 @@ impl InitialWorld {
         for (index, offer) in offers.iter().enumerate() {
             inventory[offer.source].get_or_insert_with(||
                 self.macro_economy.local[&offer.origin.pool.stock].bulk_inventory(&offer.good));
-            let (daily, stock) = *targets[offer.target].get_or_insert_with(|| {
+            let (spot_target, stock) = *targets[offer.target].get_or_insert_with(|| {
                 let buyer = &self.macro_economy.local[&offer.destination.pool.stock];
                 let key = (offer.destination.pool.stock.clone(), offer.good.as_ref().clone());
                 incoming[offer.target] = ordered.get(&key).copied().unwrap_or_default();
                 near[offer.target] = soon.get(&key).copied().unwrap_or_default();
-                (buyer.funded_daily_orders(&offer.good), buyer.bulk_inventory(&offer.good))
+                let spot = self.raj_lamps(buyer, &offer.good).map_or_else(
+                    || SPOT_DAYS * buyer.funded_daily_orders(&offer.good), |oil| oil.purchase(SPOT_DAYS));
+                (spot, buyer.bulk_inventory(&offer.good))
             });
             let due = incoming[offer.target];
             // Even a fractional tonne pays for at least one slot. The
@@ -680,7 +688,7 @@ impl InitialWorld {
             let planned_paper = offer.good.as_str()=="paper" && paper.contains_key(&offer.destination.pool.stock);
             let baseline = offer.baseline.min(offer.need);
             let immediate = if !book.quay_coal.is_empty() || offer.fallback.is_some() { 0. }
-                else if offer.aggregate && !planned_paper { baseline } else { (SPOT_DAYS * daily - stock).min(baseline) };
+                else if offer.aggregate && !planned_paper { baseline } else { (spot_target - stock).min(baseline) };
             if !offer.can_cover_fare(offer.supply.min(uncovered(offer.need, immediate, due, timely))) { continue; }
             let net = offer.ask + offer.margin;
             let fast = offer.minutes <= (SPOT_DAYS * MINUTES_PER_DAY as f64) as u64;
@@ -1024,7 +1032,7 @@ impl InitialWorld {
         for (&unit, (origin, station)) in &stations {
             let node = &self.macro_economy.local[&origin.pool.stock];
             for (id, stock) in &node.goods {
-                let mut supply = self.macro_economy.aggregate_surplus(unit, id);
+                let mut supply = self.distribution_surplus(unit, id);
                 if id=="paper" { supply-=book.paper.get(&origin.pool.stock).copied().unwrap_or_default(); }
                 supply = supply.min(stock.inventory - book.bunkers.target(&origin.pool.stock,id));
                 if supply < 0.001 { continue; }
@@ -1054,6 +1062,19 @@ impl InitialWorld {
             }
             let paper=book.paper.get(target).copied().unwrap_or_default();
             let mut shortages = self.macro_economy.aggregate_shortages(unit, inbound, lots, paper);
+            let buyer = &self.macro_economy.local[target];
+            if let Some(oil) = self.raj_lamps(buyer, "kerosene") {
+                let good = "kerosene";
+                shortages.retain(|row| row.0 != good);
+                if let Some((mass, _, liquidity)) = self.macro_economy.freight_terms(good) {
+                    let due = inbound.get(&(target.clone(), good.into())).copied().unwrap_or_default();
+                    let remaining = (oil.purchase(SPOT_DAYS) - buyer.goods[good].inventory).min(liquidity) - due;
+                    if remaining >= 0.001 {
+                        let at = shortages.partition_point(|row| row.1 <= remaining);
+                        shortages.insert(at, (good.into(), remaining, mass));
+                    }
+                }
+            }
             if let Some(fuels) = book.bunkers.0.get(target) {
                 for good in fuels.keys() {
                     if shortages.iter().any(|row| &row.0 == good) { continue; }
@@ -1657,7 +1678,9 @@ fn match_quotes(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
             for (good, q) in quotes {
                 let Some((_, days, liquidity)) = world.macro_economy.center_terms(good) else { continue };
                 let daily = demand(key, good, q.demand_units_per_day);
-                let reserve = if funded_only { available_reserve(good, daily, q.production_units_per_day, days) }
+                let lamps = if funded_only && *good == "kerosene" { world.raj_lamps(&world.macro_economy.local[*key], good) } else { None };
+                let reserve = if let Some(oil) = &lamps { oil.reserve(days, q.production_units_per_day) }
+                    else if funded_only { available_reserve(good, daily, q.production_units_per_day, days) }
                     else { SPOT_DAYS * daily };
                 // Fresh output commissioned at a funded delivered bid must be
                 // saleable even if the general warehouse buffer isn't full.
@@ -1665,7 +1688,7 @@ fn match_quotes(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
                     .copied().unwrap_or_default().min(q.production_units_per_day);
                 let winter = world.macro_economy.local[*key].reserve_shelf(good);
                 let physical = q.allocated_stock_units + world.macro_economy.local[*key].opening_oil_tonnes(good);
-                let supply = (physical - reserve - paper(key,good)).max(commissioned)
+                let supply = (physical - reserve - paper(key,good)).max(if lamps.is_some() { 0. } else { commissioned })
                     .min((physical - winter.max(bunker(key,good))).max(0.))
                     .min(physical).min(liquidity);
                 let potential = bids.is_some() && node.population.annual_civilian_labor_hours > 0
@@ -1761,7 +1784,8 @@ fn match_quotes(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
             // Residents and workshops need an immediate reserve. Only the part not
             // replenished by local production needs imports over the catalogue horizon.
             let spot_days = days.min(SPOT_DAYS);
-            let funded = demand(key, good, q.demand_units_per_day);
+            let lamps = if funded_only && *good == "kerosene" { world.raj_lamps(&world.macro_economy.local[*key], good) } else { None };
+            let funded = lamps.as_ref().map_or_else(|| demand(key, good, q.demand_units_per_day), |oil| oil.purchase(1.));
             // The retail turnover of individual paper invoices supports the
             // weekly window only, not eighty days of recurring factory input.
             let turnover = if *good=="paper" && funded_only {
@@ -1782,7 +1806,8 @@ fn match_quotes(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
             let prior = orders.as_ref().map_or(0, Vec::len);
             let assets = if *good == "machinery" { machines.get(*key).copied().unwrap_or_default() } else { paper(key,good) + supplement };
             let winter = world.macro_economy.local[*key].reserve_bid(good,funded);
-            let target = (spot_days * funded + (days - spot_days) * daily_deficit + assets).max(winter);
+            let target = (lamps.as_ref().map_or(spot_days * funded + (days - spot_days) * daily_deficit,
+                |oil| oil.target(days, q.production_units_per_day)) + assets).max(winter);
             let target = quay_coal.map_or(target, |targets| targets[*key]);
             let physical = q.allocated_stock_units + world.macro_economy.local[*key].opening_oil_tonnes(good);
             let baseline = (target - physical).min(liquidity).max(0.);
@@ -1792,7 +1817,7 @@ fn match_quotes(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
             // All spot, industrial and ordinary lots are bounded by need.
             // A fully covered order cannot buy another milli-unit.
             let (incoming, near) = coverage();
-            let urgent = spot_days * funded - physical;
+            let urgent = lamps.as_ref().map_or(spot_days * funded, |oil| oil.purchase(spot_days)) - physical;
             if uncovered(need, urgent, incoming, near) < 0.001 { continue; }
             let local_price = if quay_coal.is_some() {
                 let shelf = world.macro_economy.local[*key].goods[*good];
@@ -1820,6 +1845,7 @@ fn match_quotes(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
                 // Cutting that horizon also cuts the buyer's pro-rata freight
                 // allowance. Let real surplus compete for the entire deficit.
                 if bulk_feedstock(good) || winter > 0. { need }
+                else if let Some(oil) = &lamps { (oil.purchase(days.min(7.)) - physical).min(need) }
                 else { (funded * days.min(7.) + assets - physical).max(fuel).min(need) }
             } else { 0. };
             let order_good = (want_orders || want_bids).then(|| Arc::new((*good).to_owned()));

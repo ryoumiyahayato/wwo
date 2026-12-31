@@ -2944,6 +2944,8 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
             EconomicOpening::JointIndustryRajLighting1900V29, "V29"),
         Ok("v30") => (WorldBootstrap::load_joint_industry_v30_candidate(&data, &water)?,
             EconomicOpening::JointIndustryMachineTranches1900V30, "V30"),
+        Ok("v31") => (WorldBootstrap::load_joint_industry_v31_candidate(&data, &water)?,
+            EconomicOpening::JointIndustryRajDistribution1900V31, "V31"),
         Ok("v25") => (WorldBootstrap::load_joint_industry_v25_candidate(&data, &water)?,
             EconomicOpening::JointIndustryBakuRailFuel1900V25, "V25"),
         Ok("v24") => (WorldBootstrap::load_joint_industry_v24_candidate(&data, &water)?,
@@ -3232,6 +3234,8 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
                         id == crate::formal_macro::susu::CENTER || Some(id.as_str()) == java
                     } else if raj {
                         matches!(id.as_str(), "market:center:place:rangoon" | "market:center:hub:cshapes_gw_750:yenangyaung")
+                            || revision.industry_raj_distribution()
+                                && matches!(id.as_str(), "market:center:place:kolkata" | "market:center:place:bombay")
                     } else { id == "market:center:place:shanghai" };
                     if indies || raj {
                         let wallets = w.ledger.household_wallets(id, w.clock.snapshot().total_minutes)?;
@@ -3294,9 +3298,12 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
                 }
             }
             let (_, days_cover, _) = economy.center_terms("kerosene").unwrap();
+            if revision.industry_raj_distribution() { w.observe_raj_distribution(day, days_cover); }
             let reserve = |node: &crate::formal_macro::LocalMarket| {
-                available_reserve("kerosene", node.funded_daily_orders("kerosene"),
-                    node.public_flows("kerosene").1, days_cover).max(node.reserve_shelf("kerosene"))
+                let produced = node.public_flows("kerosene").1;
+                w.raj_lamps(node, "kerosene").map_or_else(||
+                    available_reserve("kerosene", node.funded_daily_orders("kerosene"), produced, days_cover),
+                    |oil| oil.reserve(days_cover, produced)).max(node.reserve_shelf("kerosene"))
             };
             let mut centers = 0.;
             let mut aggregates = 0.;
@@ -3304,7 +3311,7 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
                 if id.starts_with("market:center:") {
                     centers += (node.goods["kerosene"].inventory - reserve(node)).max(0.);
                 } else {
-                    aggregates += economy.aggregate_surplus(&node.unit, "kerosene");
+                    aggregates += w.distribution_surplus(&node.unit, "kerosene");
                 }
             }
             eprintln!("B3 D{day} kerosene before_route center_surplus={centers} aggregate_surplus_after_cap={aggregates}");

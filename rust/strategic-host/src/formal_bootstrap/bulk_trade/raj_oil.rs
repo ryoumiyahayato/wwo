@@ -1,0 +1,120 @@
+//! V31. Private lamp oil offsets only the owning wallet's next burns.
+//! The auction still subtracts public shelves and inbound cargo once.
+use super::{InitialWorld, SPOT_DAYS};
+use crate::formal_macro::LocalMarket;
+
+pub(in crate::formal_bootstrap) struct Lamps {
+    classes: [[f64; 2]; 5],
+    held: [f64; 5],
+    pending: f64,
+    other: f64,
+    protected_other: f64,
+}
+
+impl InitialWorld {
+    pub(in crate::formal_bootstrap) fn distribution_surplus(&self, unit: &str, good: &str) -> f64 {
+        let economy = &self.macro_economy;
+        let node = &economy.local[&economy.markets()[unit].id];
+        let Some(oil) = self.raj_lamps(node, good) else { return economy.aggregate_surplus(unit, good); };
+        let Some((_, days, liquidity)) = economy.freight_terms(good) else { return 0. };
+        // Retain the fallback warehouse's ten days of physical demand.
+        let stock = node.goods[good];
+        let keep = (stock.demanded * 10.).max(oil.reserve(days, node.public_flows(good).1));
+        (stock.inventory - keep).min(liquidity - stock.exports).max(0.)
+    }
+
+    pub(in crate::formal_bootstrap) fn raj_lamps(&self, node: &LocalMarket, good: &str) -> Option<Lamps> {
+        if good != "kerosene" || node.unit != "cshapes_gw_750"
+            || !self.economic_opening.industry_raj_distribution() { return None; }
+        // The resident settlement writes these receipts before advancing
+        // last_settlement_hour. Freight clears before the trade tape closes.
+        // At restart the same receipts survive, unlike the live oil meter.
+        let day = self.macro_economy.last_settlement_hour() / 24;
+        if day <= 0 || !(0..=1).contains(&(self.clock.current_day() - day)) { return None; }
+        let classes = node.class_checkout.as_ref()?.get(good)?.amounts;
+        let held = node.seasonal.pantry.get(good).copied().unwrap_or_default();
+        let [sold, pending] = node.funded_household_orders(good);
+        let other = (node.funded_daily_orders(good) - sold - pending).max(0.);
+        let household = classes.iter().map(|q| q[0]).sum::<f64>();
+        let protected_other = (node.public_flows(good).0 - household).max(other);
+        Some(Lamps { classes, held, pending, other, protected_other })
+    }
+}
+
+impl Lamps {
+    fn total(&self, days: f64, protect: bool) -> f64 {
+        // Checkout records [need after vegetable substitution, actual burn].
+        // A funded shortfall is one outstanding lot, never a daily rate.
+        let index = if protect { 0 } else { 1 };
+        let non_household = if protect { self.protected_other } else { self.other };
+        let net = self.classes.iter().zip(self.held).map(|(row, held)|
+            (days * row[index] - held).max(0.)).sum::<f64>();
+        days * non_household + net.max(self.pending)
+    }
+
+    pub(in crate::formal_bootstrap) fn purchase(&self, days: f64) -> f64 {
+        self.total(days, false)
+    }
+
+    // Cover the full spot window. Count replacement output only for the
+    // later days, without applying private stock to a second interval.
+    fn cover(&self, days: f64, produced: f64, protect: bool) -> f64 {
+        let first = SPOT_DAYS.min(days);
+        self.total(first, protect).max(self.total(days, protect) - (days - first) * produced)
+    }
+
+    pub(in crate::formal_bootstrap) fn target(&self, days: f64, produced: f64) -> f64 {
+        self.cover(days, produced, false)
+    }
+
+    pub(in crate::formal_bootstrap) fn reserve(&self, days: f64, produced: f64) -> f64 {
+        self.cover(days.min(7.), produced, true)
+    }
+}
+
+#[cfg(test)]
+impl InitialWorld {
+    pub(in crate::formal_bootstrap) fn observe_raj_distribution(&self, day: i64, days: f64) {
+        use std::collections::BTreeMap;
+        let economy = &self.macro_economy;
+        let good = "kerosene";
+        for id in ["market:center:hub:cshapes_gw_750:yenangyaung", "market:center:place:rangoon",
+            "market:center:place:kolkata", "market:center:place:bombay"] {
+            let Some(node) = economy.local.get(id) else {
+                eprintln!("B3 D{day} market={id} raj_oil=unbound");
+                continue;
+            };
+            if id.ends_with(":yenangyaung") {
+                let (waiting, transit) = node.short_legs.origin_and_transit("crude_petroleum");
+                eprintln!("B3 D{day} market={id} crude_waiting_t={waiting} crude_short_haul_t={transit}");
+            }
+            let Some(oil) = self.raj_lamps(node, good) else { continue };
+            let produced = node.public_flows(good).1;
+            let shelf = node.goods[good].inventory;
+            let keep = oil.reserve(days, produced).max(node.reserve_shelf(good));
+            eprintln!("B3 D{day} market={id} kerosene_t shelf={shelf} spot={} target={} protected={keep} spare={} pending={} producer_cash_centimes={}",
+                oil.purchase(SPOT_DAYS), oil.target(days, produced), (shelf - keep).max(0.), oil.pending, node.producer_cash);
+        }
+        // Stock addresses name the contracted warehouses. A held or returning
+        // load is not a delivery. Only arrived lots contribute net weight.
+        let mut routes = BTreeMap::<_, (usize, f64, f64)>::new();
+        for (s, arrived) in economy.shipment_rows().map(|s| (s, false))
+            .chain(economy.last_arrivals().iter().map(|s| (s, true)))
+            .filter(|(s, _)| s.commodity == good && s.destination == "cshapes_gw_750") {
+            let Some(c) = &s.carriage else { continue };
+            let source = c.stock_markets.as_ref().map(|m| m[0].clone())
+                .or_else(|| c.centers.as_ref().map(|m| format!("market:center:{}", m[0])))
+                .filter(|id| economy.local.get(id).is_some_and(|n| n.unit == s.origin))
+                .unwrap_or_else(|| economy.markets()[&s.origin].id.clone());
+            let target = economy.receiving_market(s);
+            let status = if c.returning { "return" } else if c.held { "held" } else if arrived { "arrived" }
+                else if self.transport.moving(c.reservation) { "moving" } else { "booked" };
+            let scope = if s.origin == s.destination { "domestic" } else { "foreign" };
+            let entry = routes.entry((scope, source, target, status)).or_default();
+            entry.0 += 1;
+            entry.1 += s.units;
+            if arrived && !c.returning && !c.held { entry.2 += s.received_units(); }
+        }
+        eprintln!("B3 D{day} raj_kerosene_inbound_count_gross_t_received_t={routes:?}");
+    }
+}

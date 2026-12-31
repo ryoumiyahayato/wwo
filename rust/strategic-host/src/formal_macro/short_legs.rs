@@ -273,8 +273,13 @@ impl Book {
 
     #[cfg(test)]
     pub(crate) fn rubber_lots(&self) -> (f64, f64) {
-        (self.origin.values().filter_map(|m| m.get("natural_rubber")).map(|s| s.units).sum(),
-            self.arrivals.values().filter_map(|m| m.get("natural_rubber")).sum())
+        self.origin_and_transit("natural_rubber")
+    }
+
+    #[cfg(test)]
+    pub(crate) fn origin_and_transit(&self, good: &str) -> (f64, f64) {
+        (self.origin.values().filter_map(|m| m.get(good)).map(|s| s.units).sum(),
+            self.arrivals.values().filter_map(|m| m.get(good)).sum())
     }
     // One depot shift shares the same dock-hours for both new loads and unloads.
     // Each origin draws its drivers from the actual district or its shared uncensused pool.

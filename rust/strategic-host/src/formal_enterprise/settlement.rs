@@ -734,8 +734,10 @@ impl InitialWorld {
                 let sold = node.funded_household_orders(good)[0]
                     + node.settled_factory_material_milli(good).max(0) as f64 / 1000.;
                 let days = self.macro_economy.target_stock_days(good).unwrap_or_default();
-                let protected = super::bulk_trade::available_reserve(good, node.funded_daily_orders(good),
-                    node.public_flows(good).1, days).max(node.reserve_shelf(good));
+                let produced = node.public_flows(good).1;
+                let protected = self.raj_lamps(node, good).map_or_else(||
+                    super::bulk_trade::available_reserve(good, node.funded_daily_orders(good), produced, days),
+                    |oil| oil.reserve(days, produced)).max(node.reserve_shelf(good));
                 let due = inbound.as_ref().unwrap().all.get(&(center.clone(), good.into()))
                     .copied().unwrap_or_default();
                 sold.min((protected - node.bulk_inventory(good) - due).max(0.))

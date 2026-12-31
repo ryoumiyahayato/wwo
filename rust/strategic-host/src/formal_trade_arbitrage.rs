@@ -934,12 +934,16 @@ impl InitialWorld {
             else { local.funded_daily_orders(good) };
         let on_hand = local.goods[good].inventory;
         let financing = if source == customer.unit { 1. } else { 1. + import_credit_bp as f64 / 10_000. };
-        let target = (days * financing * daily).max(local.reserve_bid(good, daily)) * target_ratio - on_hand;
+        let lamps = self.raj_lamps(local, good);
+        let horizon = lamps.as_ref().map_or(days * financing * daily, |oil| oil.purchase(days * financing));
+        let spot = lamps.as_ref().map_or(crate::formal_macro::SPOT_DAYS * daily,
+            |oil| oil.purchase(crate::formal_macro::SPOT_DAYS));
+        let target = horizon.max(local.reserve_bid(good, daily)) * target_ratio - on_hand;
         let key = (customer.stock.clone(), good.into());
         let (held, timely) = manual.cover(&customer.stock);
         let total = incoming.get(&key).copied().unwrap_or_default() + held;
         let near = soon.get(&key).copied().unwrap_or_default() + timely;
-        (uncovered(target, crate::formal_macro::SPOT_DAYS * daily * target_ratio - on_hand, total, near), target - total)
+        (uncovered(target, spot * target_ratio - on_hand, total, near), target - total)
     }
 
     fn arbitrage_offer_with_room(
@@ -1174,7 +1178,10 @@ impl InitialWorld {
         let settled = self.macro_economy.last_settlement_hour() > 0;
         let daily = if settled { self.macro_economy.local[from_stock].funded_daily_orders(good) }
             else { buy.demand_units_per_day };
-        let (spot, discount_reserve) = merchant_export_reserves(good, settled, daily, buy.production_units_per_day, days);
+        let (spot, discount_reserve) = if let Some(oil) = self.raj_lamps(&self.macro_economy.local[from_stock], good) {
+            (oil.reserve(crate::formal_macro::SPOT_DAYS, buy.production_units_per_day),
+                oil.reserve(days, buy.production_units_per_day))
+        } else { merchant_export_reserves(good, settled, daily, buy.production_units_per_day, days) };
         let stock = self.macro_economy.local[from_stock].goods[good];
         let winter = self.macro_economy.local[from_stock].reserve_shelf(good);
         let mut supply = buy.allocated_stock_units - spot.max(winter);
