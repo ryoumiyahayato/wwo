@@ -157,6 +157,14 @@ impl WorldBootstrap {
         Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryAdenCoal1900V38)
     }
 
+    pub fn load_joint_industry_v53_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
+        Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryNanterre1900V53)
+    }
+
+    pub fn load_joint_industry_v52_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
+        Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryCokeLoad1900V52)
+    }
+
     pub fn load_joint_industry_v51_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
         Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryClichyTail1900V51)
     }

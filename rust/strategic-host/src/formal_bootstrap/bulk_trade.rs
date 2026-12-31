@@ -20,6 +20,7 @@ mod restart;
 mod restart_rail;
 mod steel;
 mod rubber;
+mod coke;
 pub(super) use equipment::EquipmentFreightQuote;
 mod transfer;
 mod relief;
@@ -138,6 +139,7 @@ pub(super) struct InboundBook {
     // One session or edition per buyer. Never included in daily consumption.
     paper: BTreeMap<String,f64>,
     upkeep: BTreeMap<String, BTreeMap<String, f64>>,
+    carbon: crate::formal_macro::paris_lighting::carbon::inquiry::FuelNeed,
     // One outstanding basket per buyer. Never multiply this by stock days.
     meals: BTreeMap<String, Vec<(u64, u64)>>,
     bunkers: BunkerOrders,
@@ -343,6 +345,7 @@ impl InitialWorld {
         let mut center_units = BTreeSet::new();
         let mut ordered = self.inbound_book();
         ordered.upkeep = upkeep;
+        ordered.carbon = self.nanterre_fuel(self.clock.current_day()).unwrap_or_default();
         ordered.bunkers = BunkerOrders::funded(self);
         ordered.paper = self.paper_orders()?;
         ordered.meals = self.unfilled_meal_bids(self.clock.current_day() as u32);
@@ -444,7 +447,8 @@ impl InitialWorld {
             let machinery = bid.good.as_str() == "machinery";
             let industrial = v3 && restock_product(&bid.good);
             let upkeep = inbound.upkeep_lot(&bid.destination.pool.stock, &bid.good);
-            let alternatives = machinery || bid.good.as_str() == "coke" || industrial || upkeep > 0.;
+            let carbon = inbound.carbon.tonnes(&bid.destination.pool.stock, &bid.good);
+            let alternatives = machinery || bid.good.as_str() == "coke" || industrial || upkeep > 0. || carbon > 0.;
             if alternatives && assigned.contains(&bid.target) { continue; }
             let key = (bid.destination.pool.stock.clone(), bid.good.as_ref().clone());
             let incoming = inbound.all.get(&key).copied().unwrap_or_default();
@@ -467,6 +471,9 @@ impl InitialWorld {
             let spare = if industrial {
                 (spare - offered_stock.get(&bid.source).copied().unwrap_or_default()).max(0.)
             } else { spare };
+            // Both the industrial tier and its ordinary fallback draw from
+            // this same source. Only a funded shortfall can request coke.
+            let mut coke_charge = None;
             let stock = &buyer.goods[bid.good.as_str()];
             let near = inbound.soon.get(&key).copied().unwrap_or_default();
             let physical = stock.inventory + buyer.opening_oil_tonnes(&bid.good);
@@ -494,6 +501,11 @@ impl InitialWorld {
                         commissioned_meals.get(&key.0).copied().unwrap_or_default())
                 } else { upkeep };
                 let replenish = restock_limit(daily - buyer.public_flows(&bid.good).1, urgent, near, incoming, session);
+                // A missed Nanterre job is already net of the local shelf.
+                // A prior dispatch covers it, even outside the spot window.
+                let replenish = if carbon > 0. {
+                    replenish.max((urgent + session).max(0.) + carbon - incoming)
+                } else { replenish };
                 let covered = physical + incoming;
                 let fuel = inbound.bunkers.target(&key.0,&bid.good) - covered;
                 let normal = uncovered(bid.baseline.min(bid.need),urgent,incoming,near).min(replenish);
@@ -549,7 +561,14 @@ impl InitialWorld {
                 }
                 // A consolidated load pays for its full rail slots and value.
                 // Only the short portion calls for production.
-                if industrial {
+                if bid.good.as_str() == "coke" && self.economic_opening.industry_coke_load() {
+                    if (daily <= 0. && carbon <= 0.) || gross < 0.001 { continue; }
+                    let used = offered_stock.get(&bid.source).copied().unwrap_or_default();
+                    let Some(charge) = coke::Charge::at_source(self, inbound, &bid, spare, used) else { continue };
+                    let Some(amount) = charge.limit(gross.min(bid.need - incoming)) else { continue };
+                    coke_charge = Some(charge);
+                    amount
+                } else if industrial {
                     if gross - spare < 0.001 { continue; }
                     gross
                 } else { gross - spare }
@@ -618,7 +637,11 @@ impl InitialWorld {
             }
             if lot.plan.arrival_minute() > self.spot_cutoff() && lot.units > bid.need - incoming { continue; }
             if lot.landed as f64 >= bid.bid * lot.units * saleable_at(self,&bid.origin.pool.stock,&bid.good, &lot.plan, next) { continue; }
-            let commission = if industrial {
+            let commission = if let Some(charge) = coke_charge {
+                let Some((stock, fresh)) = charge.split(lot.units) else { continue };
+                *offered_stock.entry(bid.source).or_default() += stock;
+                fresh
+            } else if industrial {
                 if lot.units - spare < 0.001 { continue; }
                 *offered_stock.entry(bid.source).or_default() += spare;
                 lot.units - spare
@@ -1927,7 +1950,14 @@ fn match_quotes(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
                 |oil| oil.target(days, q.production_units_per_day)) + assets).max(winter);
             let target = quay_coal.map_or(target, |targets| targets[*key]);
             let physical = q.allocated_stock_units + world.macro_economy.local[*key].opening_oil_tonnes(good);
-            let baseline = (target - physical).min(liquidity).max(0.);
+            // The kiln request already excludes available stock. Do not
+            // subtract it again or round away one kg against a large shelf.
+            let carbon = if want_orders && want_bids && quay_coal.is_none() {
+                existing_inbound.map_or(0., |book| book.carbon.tonnes(key, good))
+            } else { 0. };
+            let baseline = if carbon > 0. {
+                ((target - physical).max(0.) + carbon).min(liquidity)
+            } else { (target - physical).min(liquidity).max(0.) };
             let raj_storage = world.economic_opening.industry_raj_lamp_budget()
                 && lamps.as_ref().is_some_and(|oil| physical >= oil.reserve(days, q.production_units_per_day))
                 && assets <= 0. && winter <= physical && bunker(key,good) <= physical;

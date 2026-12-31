@@ -2,10 +2,43 @@
 //! blocks, their service dates, or the population attributed to them.
 use super::*;
 use lamps::{arcs::ArcService, carbon::{CarbonBook, Job, Posting, NANTERRE, PARIS}};
+use lamps::carbon::inquiry::{self, FuelNeed, Inquiry};
+use crate::formal_enterprise::IndustrialPlant;
 
 const STATION: &str = "firm:paris_clichy_1890";
 
 impl InitialWorld {
+    fn nanterre_plant(&self, plant: &IndustrialPlant) -> Option<IndustrialPlant> {
+        use crate::formal_bootstrap::finance::private_credit::EnterpriseStatus;
+        let site = self.private_credit().sites.get(&plant.organization());
+        if site.is_some_and(|s| !matches!(s.status, EnterpriseStatus::Operating | EnterpriseStatus::Acquired)) {
+            return None;
+        }
+        Some(plant.shift_stock(self.enterprises.material_stock(STATION), site))
+    }
+
+    // Territorial orders and actual lamp deliveries can intervene between
+    // the missed workshop shift and the merchant's auction.
+    pub(in crate::formal_bootstrap) fn nanterre_fuel(&self, day: i64) -> Option<FuelNeed> {
+        if !self.economic_opening.industry_nanterre() { return None; }
+        let node = self.macro_economy.local.get(lamps::CENTER)?;
+        let ticket = node.power.as_ref().filter(|p| p.day == day)?
+            .circuits.as_ref()?.carbon_inquiry.as_deref()?;
+        let owner = &node.avenue_carbons.as_ref()?.owner;
+        if !self.avenue_authority(owner) { return None; }
+        let line = self.enterprises.lines.get(STATION).filter(|l| l.plant.clichy_meter()
+            && l.state.operating_id().is_some() && l.state.retrofit().is_none()
+            && !self.enterprises.stopped.contains(STATION))?;
+        let (operator, payer) = self.industrial_shift_principal(&line.plant)?;
+        if self.credit_center(&line.plant).ok().as_deref() != Some(lamps::CENTER)
+            || self.player_directs(&operator) && self.enterprises.stopped.contains(&payer)
+            || self.org_registry.allocation.stopped(&operator, "production")
+            || self.supply_mandate(&line.plant, &operator, lamps::CENTER).is_some() { return None; }
+        let market = &self.macro_economy.markets().get(&node.unit)?.id;
+        let plant = self.nanterre_plant(&line.plant)?;
+        ticket.at_close(node, &plant, &self.ledger, market, day, self.discretionary_cash(owner))
+    }
+
     fn avenue_authority(&self, owner: &str) -> bool {
         if !self.economic_opening.industry_clichy_arcs()
             || self.org_registry.allocation.stopped(owner, "services") { return false; }
@@ -82,7 +115,13 @@ impl InitialWorld {
         let Some(line) = self.enterprises.lines.get(STATION).filter(|l| l.plant.clichy_meter()
             && l.state.operating_id().is_some() && l.state.retrofit().is_none()
             && !self.enterprises.stopped.contains(STATION)) else { return Ok(()) };
-        if square && !self.macro_economy.clichy_dispatch(&line.plant, lamps::CENTER) { return Ok(()); }
+        let current;
+        let plant = if self.economic_opening.industry_nanterre() {
+            let Some(stock) = self.nanterre_plant(&line.plant) else { return Ok(()) };
+            current = stock;
+            &current
+        } else { &line.plant };
+        if square && !self.macro_economy.clichy_dispatch(plant, lamps::CENTER) { return Ok(()); }
         let Some((operator, payer_firm)) = self.industrial_shift_principal(&line.plant)
             else { return Ok(()) };
         if self.credit_center(&line.plant).ok().as_deref() != Some(lamps::CENTER)
@@ -103,7 +142,6 @@ impl InitialWorld {
         let Some(hours) = input.resources.district_budget(district) else { return Ok(()) };
         let Some((adults,_,_)) = labor.get_mut(job.pool()) else { return Ok(()) };
         let work = f64::from(job.hours());
-        let plant = &line.plant;
         let posts = plant.assigned_posts(plant.shift_capacity(), plant.workers_per_batch);
         if work > *hours || input.hours < work + (posts * plant.shift_hours()) as f64
             || *adults < job.staff() + if job == Job::Light { posts } else { 0 } { return Ok(()); }
@@ -126,9 +164,23 @@ impl InitialWorld {
             // shift. Reserve the installed line's full potential need here.
             let lots = job.inputs();
             for &(good, qty) in lots {
-                let protected = plant.inputs.get(good).copied().unwrap_or(0) * plant.shift_capacity();
+                let protected = if self.economic_opening.industry_nanterre() {
+                    inquiry::shelf_reserve(plant, good)
+                } else { plant.inputs.get(good).copied().unwrap_or(0) * plant.shift_capacity() };
                 if self.macro_economy.construction_input_quote(&unit, lamps::CENTER, good,
-                    protected + qty).is_err() { return Ok(()); }
+                    protected + qty).is_err() {
+                    if self.economic_opening.industry_nanterre() {
+                        if let Some(ticket) = Inquiry::missed(node, plant, &self.ledger,
+                            &market, day, square, job, wage.paid_centimes, ceiling) {
+                            if let Some(c) = self.macro_economy.local.get_mut(lamps::CENTER)
+                                .and_then(|n| n.power.as_mut()).filter(|p| p.day == day)
+                                .and_then(|p| p.circuits.as_mut()) {
+                                c.carbon_inquiry.get_or_insert_with(|| Box::new(ticket));
+                            }
+                        }
+                    }
+                    return Ok(());
+                }
             }
             let Some(goods) = lots.iter().map(|&(good,qty)| self.macro_economy
                 .construction_input_quote(&unit, lamps::CENTER, good, qty).ok().filter(|&p| p > 0))

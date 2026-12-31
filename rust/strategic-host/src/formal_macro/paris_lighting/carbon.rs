@@ -4,6 +4,7 @@
 use crate::formal_ledger::{Ledger, MAX_AMOUNT, Retention};
 use serde::{Deserialize, Serialize};
 pub(crate) mod square;
+pub(crate) mod inquiry;
 
 pub(crate) const PARIS: u16 = 297; // arrondissement 751
 pub(crate) const NANTERRE: u16 = 298; // Saint-Denis (752), Puteaux canton

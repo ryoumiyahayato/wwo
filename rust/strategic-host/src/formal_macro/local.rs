@@ -294,6 +294,8 @@ pub struct GeneratorMaterial {
 /// of industrial_use_mwh. Household payments remain part of the basket debit.
 #[derive(Clone, Default, Serialize)]
 pub struct PowerCircuits {
+    #[serde(skip)]
+    pub(crate) carbon_inquiry: Option<Box<super::paris_lighting::carbon::inquiry::Inquiry>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) avenue: Option<Box<super::paris_lighting::arcs::ArcService>>,
     #[serde(skip_serializing_if = "Option::is_none")]
