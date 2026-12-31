@@ -190,6 +190,27 @@ impl InitialWorld {
             .ok_or_else(||invalid("潜艇尚未交付"))?;
         Ok((&self.navy.fleets[&o.fleet].government,&o.port_id))
     }
+    pub(in crate::formal_bootstrap) fn ocean_motors(&self)->impl Iterator<Item=&str> {
+        self.navy.submarines.iter().filter(|(_,b)|b.ocean && b.service.sailed.is_some()).map(|(k,_)|k.as_str())
+    }
+    pub(in crate::formal_bootstrap) fn ocean_motor_note(&self,key:&str)->Option<(&str,&str,i64,i64)>{
+        let b=self.navy.submarines.get(key).filter(|b|b.ocean)?;
+        let (gov,port)=self.boat_owner(key).ok()?;
+        Some((gov,port,b.service.delivered?,b.service.sailed?))
+    }
+    pub(in crate::formal_bootstrap) fn ocean_motor_yard(&self,key:&str,docked:bool)
+        ->Option<(String,String,String,String,crate::administrative::AdminId)>{
+        let (gov,port,_,_)=self.ocean_motor_note(key)?;
+        let b=&self.navy.submarines[key];
+        let p=catalogue().ok()?.ports.get(port)?;
+        let d=self.naval_port_district(p)?;
+        if !self.domestic_yard(gov,port) || self.jurisdiction_controller(d)!=Some(gov)
+            || docked && (b.expedition.is_some() || self.yard_occupied(port)
+                || self.navy.shipyards.values().any(|o|o.port_id==port && !o.completed)){return None;}
+        let unit=self.market_unit_at(&p.transport_node_id).unwrap_or(&p.market_unit).to_owned();
+        let center=self.stock_center(&unit,&p.transport_node_id);
+        Some((gov.into(),port.into(),unit,center,d))
+    }
 
     fn oil_offer(&self,key:&str,auto:bool)->io::Result<Offer> {
         let (owner,port)=self.boat_owner(key)?;

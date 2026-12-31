@@ -176,7 +176,7 @@ impl ResearchOrder {
             Directive::Collaborate{..}=>"双方已实付，仅共享本题。按本地教员实到且工厂带薪生产的班日推进。",
             Directive::Arts(_)=>"本周夜校文艺补助已付，下一周按新履约重新核定名额",
             Directive::News(_)=>"已办理本期电稿指令，实际刊发仍须当地付印",
-            Directive::Alloy(_)=>"含铜件授权已更新。仅在实际交割时付款。",
+            Directive::Alloy(_)=>"含铜件授权已更新。船厂件按熔制、分段运输和试装实付，暂停后已订运段照结。"
             Directive::Spares(_)=>"备件委托已更新。封箱、检验各付工时，验收后付实收货款。",
             Directive::Grid(_)=>"电网委托已更新。建线须复核两端工厂、区间和实付工料。",
             Directive::Refine(_)=>"催化炼油单已更新。到班复核工料、油罐和购油需求。",

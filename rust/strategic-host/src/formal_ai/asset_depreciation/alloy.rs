@@ -3,6 +3,8 @@ use std::collections::BTreeSet;
 use crate::formal_bootstrap::technology_v2::tariff_shift_present as shift_present;
 #[path="military_alloy.rs"]
 mod military;
+#[path="alloy/yard.rs"]
+mod yard;
 
 // One simulated 100 kg fitting. Coal, pig iron and lumber are the ordinary
 // non-steel kit. The last two inputs go into this order's melt only.
@@ -39,11 +41,13 @@ pub(in crate::formal_bootstrap) struct Book {
     field:BTreeMap<(String,crate::administrative::AdminId),military::Lot>,
     #[serde(skip_serializing_if="BTreeMap::is_empty")]
     samples:BTreeMap<String,military::Sample>,
+    #[serde(skip_serializing_if="yard::Yard::empty")]
+    yard:yard::Yard,
 }
 
 impl Book {
     pub(in crate::formal_bootstrap) fn empty(&self)->bool {
-        self.signed.is_empty() && self.bids.is_empty() && self.delivered.is_empty() && self.samples.is_empty()
+        self.signed.is_empty() && self.bids.is_empty() && self.delivered.is_empty() && self.samples.is_empty() && self.yard.empty()
     }
 }
 
@@ -148,13 +152,13 @@ impl InitialWorld {
         receipts:&mut BTreeMap<String,(i64,i64)>)->io::Result<()> {
         let now=boundary.current_day();
         self.technology_v2.alloy.signed.retain(|_,s|s.signed+TERM>=now);
-        if jobs.is_empty() {return Ok(());}
+        if jobs.is_empty() && self.technology_v2.alloy.yard.empty() && self.ocean_motors().next().is_none() {return Ok(());}
         let day=u32::try_from(now).map_err(|_|invalid("合金钢交割日期越界"))?;
         // Competing railway and armament shops share one special melt per
         // working mill per day. More impaired lines get first refusal.
         jobs.sort_by(|a,b|b.loss.cmp(&a.loss).then(b.due.cmp(&a.due)).then(a.firm.cmp(&b.firm)));
         let mut used:BTreeSet<_>=self.technology_v2.alloy.delivered.values()
-            .filter(|d|d.day==day).map(|d|d.mill.clone()).collect();
+            .filter(|d|d.day==day).map(|d|d.mill.clone()).chain(self.technology_v2.alloy.yard.reserved(day)).collect();
         let mills:Vec<_>=self.enterprises.industry_daily_batches.keys()
             .filter(|f|self.enterprises.lines.get(*f).is_some_and(|l|l.plant.recipe=="steelworks"))
             .cloned().collect();
@@ -195,7 +199,7 @@ impl InitialWorld {
             r.0=r.0.saturating_add(job.due);
             r.1=r.1.saturating_add(done);
         }
-        Ok(())
+        self.settle_yard_orders(now,local,&mills,&mut used)
     }
 
     pub(in crate::formal_bootstrap) fn alloy_receipts(&self)->impl Iterator<Item=String>+'_ {
@@ -204,6 +208,7 @@ impl InitialWorld {
             .flat_map(|b|[b.output.clone(),b.shift.clone()])
             .chain(book.delivered.values().map(Bid::batch))
             .chain(book.samples.values().flat_map(military::Sample::retained))
+            .chain(book.yard.receipts())
     }
 
     fn valid_alloy_bid(&self,bid:&Bid,paid:bool)->bool {
@@ -241,7 +246,7 @@ impl InitialWorld {
                 || !filled.insert((&bid.mill,bid.day)) || !self.valid_alloy_bid(bid,true)) {
             return Err(invalid("含铜钢件的订厂、检样班或交割凭据不符"));
         }
-        Ok(())
+        self.validate_yard_orders()
     }
 
     pub(in crate::formal_bootstrap) fn alloy_study_site(&self,owner:&str)->bool {
@@ -271,6 +276,7 @@ impl InitialWorld {
     // The player can authorize one purchase up to a stated amount or
     // offer one named shop a 28-day slot. Nothing is debited on signature.
     pub(in crate::formal_bootstrap) fn alloy_adoption(&self,owner:&str,out:&mut crate::formal_bootstrap::tech::Adoption<'_>) {
+        self.fitting_adoption(owner,out);
         let Some(firm)=self.organization(owner).and_then(|o|o.firm.as_deref()) else {return;};
         let Some(mill)=self.funded_site_base(firm).filter(|m|m.organization()==owner && m.recipe=="steelworks") else {return;};
         for bid in self.technology_v2.alloy.delivered.values().filter(|b|b.mill==firm) {
@@ -281,7 +287,7 @@ impl InitialWorld {
     }
 
     pub(in crate::formal_bootstrap) fn alloy_choices(&self,owner:&str)->Vec<(String,String)> {
-        let mut out=Vec::new();
+        let mut out=self.yard_choices(owner);
         let Some(f)=self.organization(owner).and_then(|o|o.firm.as_deref()) else {return out;};
         let Some(p)=self.funded_site_base(f) else {return out;};
         if p.organization()!=owner || !self.player_directs(owner)
@@ -329,6 +335,7 @@ impl InitialWorld {
         if key.is_empty() || !self.alloy_choices(owner).iter().any(|(k,_)|k==key) {
             return Err(invalid("含铜件订单、厂权或可用款已变化"));
         }
+        if let Some(k)=key.strip_prefix("yard:"){return self.sign_yard(owner,k);}
         let f=self.organization(owner).unwrap().firm.clone().unwrap();
         let signed=self.clock.current_day();
         let permits=&mut self.technology_v2.alloy.signed;
