@@ -1491,7 +1491,8 @@ impl MacroEconomy {
             }
             let metered = self.inputs.industry_supply && id == "market:center:place:paris";
             if node.has_clichy_shift() && (!self.inputs.industry_clichy_dispatch || !metered
-                || !node.valid_clichy_shift(self.last_settlement_hour() / 24)) {
+                || node.unit != "country_fra" || self.markets.get(&node.unit).is_none_or(|market|
+                    !node.valid_clichy_shift(self.last_settlement_hour() / 24, ledger, &market.id))) {
                 return Err(invalid("invalid Clichy shift receipt"));
             }
             if node.clichy_meter_prepayment.is_some() != metered
