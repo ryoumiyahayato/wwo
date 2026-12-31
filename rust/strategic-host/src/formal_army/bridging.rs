@@ -39,6 +39,16 @@ pub(super) struct Crossing {
 }
 
 impl InitialWorld {
+    pub(in crate::formal_bootstrap::army) fn trained_bridge_crew(&self,id:&str,day:i64)->Option<(&str,i64)> {
+        let a=self.armies.units.get(id)?;
+        let e=a.condition.engineers.as_ref()?;
+        if e.close!=day-1 || e.close-e.started<2 || e.point!=a.point || e.owner!=a.government {return None;}
+        let leg=self.transport.network().segment(&e.segment)?;
+        let to=if leg.from==e.from {&leg.to} else {&leg.from};
+        (self.transport.military_bridge(&e.from,to,CREW)==Some(e.segment.as_str()))
+            .then_some((&e.segment,e.close-e.started))
+    }
+
     fn prepared_bridge(&self,id:&str,e:&Detail)->bool {
         let shifts=e.close.saturating_sub(e.started);
         shifts>=SHIFTS || shifts==SHIFTS-1 &&

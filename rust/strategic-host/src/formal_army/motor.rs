@@ -16,10 +16,14 @@ const TRUCK:&str="motor_trucks";
 mod tow;
 #[path="motor/engineers.rs"]
 mod engineers;
+#[path="motor/practice.rs"]
+mod practice;
 
 #[derive(Default,Serialize,Deserialize)]
 #[serde(default,deny_unknown_fields)]
 pub(super) struct Book {
+    #[serde(default,skip_serializing_if="practice::Log::empty")]
+    practice:practice::Log,
     #[serde(default,skip_serializing_if="tow::Towing::empty")]
     towing:tow::Towing,
     #[serde(default,skip_serializing_if="engineers::Corps::empty")]
@@ -36,7 +40,7 @@ pub(super) struct Book {
 impl Book {
     pub(super) fn empty(&self)->bool {
         self.offers.is_empty() && self.signed.is_empty() && self.held.is_empty() && self.fleet.is_empty()
-            && self.towing.empty() && self.engineers.empty()
+            && self.towing.empty() && self.engineers.empty() && self.practice.empty()
     }
 }
 
@@ -94,6 +98,8 @@ struct Permit { day:i64, load:Load, maker:Option<String>, limit:i64 }
 #[derive(Clone,Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Run {
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    contact:Option<practice::Contact>,
     // Absent in older contracts. They and all manual orders remain itemized.
     #[serde(default)]
     automatic:bool,
@@ -125,7 +131,8 @@ impl Run {
     fn key(&self)->String {
         let l=&self.load;
         let origin=if self.automatic {"auto:"} else {""};
-        format!("{origin}{}:{}:{}:{}:{}:{}:{}:{}:{}:{}:{}:{}",self.batch(),l.army,l.station,l.center,l.site.index(),
+        let proof=self.contact.as_ref().map_or_else(String::new,|c|format!("{c:?}:"));
+        format!("{proof}{origin}{}:{}:{}:{}:{}:{}:{}:{}:{}:{}:{}:{}",self.batch(),l.army,l.station,l.center,l.site.index(),
             l.national,l.good,l.milli,l.metres,self.maker().unwrap_or(""),self.rate,self.total().unwrap())
     }
 }
@@ -257,7 +264,7 @@ impl InitialWorld {
             });
             Some(options.min_by_key(|(unknown,_)|*unknown)?.1)
         };
-        self.motor_quote(Run{automatic:false,by_station:true,day:day.checked_add(1)?,load,build,rate:0,oil:0})
+        self.motor_quote(Run{contact:None,automatic:false,by_station:true,day:day.checked_add(1)?,load,build,rate:0,oil:0})
     }
 }
 
@@ -341,11 +348,13 @@ impl InitialWorld {
     pub(in crate::formal_bootstrap) fn plan_military_trucks(&mut self,day:u32,
         makers:&BTreeMap<String,Vec<String>>,used:&mut BTreeSet<String>) {
         let b=&mut self.armies.motors;
-        for v in b.fleet.values_mut() {
+        let retained=b.practice.retained();
+        for (slot,v) in &mut b.fleet {
             // A purchase and the last run stay live. Let the existing ledger
             // close older automatic trips only after its settlement window.
             let before=v.past.len();
-            v.past.retain(|r|!r.automatic || !self.ledger.before_window((i64::from(r.day)+1)*MINUTES_PER_DAY-1)
+            v.past.retain(|r|!r.automatic || retained.contains(&(slot.as_str(),r.day))
+                || !self.ledger.before_window((i64::from(r.day)+1)*MINUTES_PER_DAY-1)
                 || ["driver","oil"].iter().any(|part|self.ledger.disputed(&format!("{}:{part}",r.batch()))));
             v.closed+=u32::try_from(before-v.past.len()).unwrap();
         }
@@ -430,6 +439,7 @@ impl InitialWorld {
             || self.clock.current_day()!=i64::from(r.day) {return Ok(0);}
         let Some(mut r)=self.motor_quote(r.clone()).filter(|q|self.motor_ready(q)) else {return Ok(0)};
         r.automatic=!self.player_directs(owner) && self.armies.motors.permit(owner,&r.load.station).is_none();
+        r.contact=self.motor_contact(&r.load);
         let l=&r.load;
         let Some(rows)=self.motor_invoices(&r) else {return Ok(0)};
         let node=&self.macro_economy.local[&l.center];
@@ -462,11 +472,12 @@ impl InitialWorld {
         if let Some(b)=&r.build {
             self.macro_economy.collect_truck_set(&l.center,b.set);
             book.consume_permit(&maker.unwrap(),&l.station);
-            book.fleet.insert(slot,Vehicle{purchase:r,closed:0,past:Vec::new(),latest:None});
+            book.fleet.insert(slot.clone(),Vehicle{purchase:r,closed:0,past:Vec::new(),latest:None});
         } else {
             let v=book.fleet.get_mut(&slot).unwrap();
             if let Some(previous)=v.latest.replace(r) {v.past.push(previous);}
         }
+        self.observe_motor_crew(&slot);
         Ok(n)
     }
 }
@@ -506,7 +517,8 @@ impl InitialWorld {
         let now=self.clock.current_day();
         if day<2 || day>now+1 || r.automatic && !paid || paid && day>now || held && day!=now+1
             || crate::calendar::date_at_day(day-1).0<1911 || r.total().is_none()
-            || !self.motor_valid_load(l) || self.ledger.has_payment_batch(&r.batch())!=paid {return false;}
+            || !self.motor_valid_load(l) || self.ledger.has_payment_batch(&r.batch())!=paid
+            || !paid && r.contact.is_some() || !self.valid_motor_contact(r) {return false;}
         if let Some(b)=&r.build {
             let Some(p)=self.funded_site_base(&b.maker) else {return false};
             if p.recipe!="machine_works" || p.district_id!=l.site || self.macro_economy.local[&l.center].unit!=p.polity
@@ -528,6 +540,7 @@ impl InitialWorld {
     pub(super) fn validate_motors(&self)->io::Result<()> {
         self.validate_tows()?;
         self.validate_motor_engineers()?;
+        self.validate_motor_learning()?;
         let b=&self.armies.motors;
         let fits=|o:&str,r:&Run|{
             o==b.slot(&r.load.owner,&r.load.station) && match b.fleet.get(o) {

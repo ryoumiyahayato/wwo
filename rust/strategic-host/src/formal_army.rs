@@ -925,6 +925,7 @@ impl InitialWorld {
                 continue;
             }
             let goal = army.destination.unwrap();
+            let march_start=army.point;
             let end = match self.land_march_point(goal) {
                 Ok(Some(end)) => end,
                 Ok(None) => {
@@ -991,6 +992,7 @@ impl InitialWorld {
             if budget_metres==0 {
                 self.finish_tow(id,end,base_metres,&sites)?;
             }
+            self.observe_motor_march(id,goal,march_start);
         }
         self.finish_tow_day();
         // Resolve supply against the day's final positions, including queued and fighting armies.
