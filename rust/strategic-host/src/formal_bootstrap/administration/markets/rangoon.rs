@@ -38,10 +38,22 @@ pub(super) fn bind(
     // Insert after atlas alignment so the well landing cannot claim nearby
     // districts. The source-only opening has no atlas to perform this move.
     let domestic = &world.macro_economy.markets()[UNIT].id;
+    let feeders = world.economic_opening.industrial_feeders();
     for (index, center, place) in [(6033, UPSTREAM, FIELD), (6024, DOWNSTREAM, PORT)] {
         let id = AdminId::from_pixel(index).expect("registered Burma district");
         nodes.entry(center.to_owned()).or_insert_with(|| Node::new(UNIT));
         if !world.district_resources.districts.get(&id).is_some_and(|s| s.polity == UNIT) { continue; }
+        if feeders {
+            // Keep the previous market weights. Their workers cannot also
+            // claim hours in the district now assigned to the oil station.
+            fixed.retain(|_, old| *old != id);
+            for markets in district_shares.values_mut() {
+                markets.retain(|_, rows| {
+                    rows.retain(|&(old, _)| old != id);
+                    !rows.is_empty()
+                });
+            }
+        }
         centers.insert(id, center.to_owned());
         if let Some(row) = districts.get_mut(&id) {
             *row = (center.to_owned(), Arc::new(MarketScope {
@@ -53,7 +65,7 @@ pub(super) fn bind(
         }
     }
     let Some(main) = primary.get_mut(POOL) else { return };
-    if world.market_unit_for_population(POOL) != Some(UNIT) || district_shares.contains_key(POOL) { return; }
+    if world.market_unit_for_population(POOL) != Some(UNIT) || !feeders && district_shares.contains_key(POOL) { return; }
     let mut rest = shares.get(POOL).cloned().unwrap_or_else(|| vec![(main.clone(), 1)]);
     // Remove any former fallback allocation to these two addresses before
     // apportioning the remainder. Preserve the other relative weights.
@@ -79,6 +91,15 @@ impl InitialWorld {
         let net = self.transport.network();
         let Some(shore) = net.routing_node(PORT) else { return false };
         let Some(shares) = book.pool_shares.get(POOL) else { return false };
+        if self.economic_opening.industrial_feeders() {
+            let oil = |s: &str| matches!(s, UPSTREAM | DOWNSTREAM);
+            if book.pool_markets.values().any(|center| oil(center))
+                || book.pool_shares.iter().any(|(pool, rows)| pool != POOL && rows.iter().any(|(id, _)| oil(id)))
+                || book.resource_centers.iter().any(|(&id, center)| oil(center)
+                    && district_market(UNIT, id) != Some(center.as_str())) {
+                return false;
+            }
+        }
         [(FIELD, UPSTREAM, "firm:burma_yenangyaung"), (PORT, DOWNSTREAM, "firm:burma_rangoon")]
             .into_iter().all(|(place, center, firm)| {
                 self.transport.freight_unit(place) == Some(UNIT) && self.transport.freight_station(place).is_some()

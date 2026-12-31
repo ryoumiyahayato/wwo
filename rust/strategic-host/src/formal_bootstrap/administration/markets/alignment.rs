@@ -206,6 +206,10 @@ fn sites<'a>(
         // V5 binds a single registered pool. Do not use its new rail stop
         // to redirect adjacent census districts or resource catchments.
         if world.economic_opening.baku_rail() && id == BAKU_MARKET { continue; }
+        // The two Burma oil stations receive only their documented share
+        // after the other British India census pools have been aligned.
+        if world.economic_opening.industrial_feeders()
+            && super::rangoon::stock_market(unit, place).is_some() { continue; }
         let Some(point) = super::market_coordinates(world, place) else {
             continue;
         };
@@ -258,7 +262,7 @@ fn locate(
     });
     let atlas = &world.administrative_opening;
     for &id in ids {
-        if world.economic_opening.rangoon_opening() {
+        if world.economic_opening.rangoon_opening() && !world.economic_opening.industrial_feeders() {
             if let Some(center) = super::rangoon::district_market(unit, id) {
                 centers.insert(id, center.to_owned());
                 continue;

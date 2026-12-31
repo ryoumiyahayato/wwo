@@ -139,6 +139,35 @@ fn allocate(day: i64, requests: &mut BTreeMap<usize, DailyBuyer>,
 }
 
 impl MacroEconomy {
+    // Freeze only unassigned opening room. Unspent vouchers stay with their
+    // original buyers. Today's sales cannot enlarge either limit.
+    pub(crate) fn unassigned_coal_room(&self, ledger: &Ledger, grants: &BTreeMap<usize, DailyBuyer>)
+        -> (BTreeMap<String, (i64, i64)>, BTreeMap<String, (i64, i64)>) {
+        let mut units: BTreeMap<_, _> = self.markets.keys().map(|u| (u.clone(),
+            (self.trade_budget(u, ledger), self.discretionary_import_budget(u)))).collect();
+        let mut stores: BTreeMap<_, _> = self.local.iter().map(|(c, node)| (c.clone(),
+            (self.reorder_cash(c), (node.producer_cash.floor() as i64).clamp(0, MAX_AMOUNT)))).collect();
+        for buyer in grants.values() {
+            if let Some((cash, import)) = units.get_mut(&buyer.unit) {
+                *cash = (*cash - buyer.room.ordinary).max(0);
+                *import = (*import - buyer.room.import).max(0);
+            }
+            if let Some((cash, capital)) = stores.get_mut(&buyer.center) {
+                *cash = (*cash - buyer.room.reorder).max(0);
+                *capital = (*capital - buyer.capital).max(0);
+            }
+        }
+        (units, stores)
+    }
+
+    pub(crate) fn approve_coal_buyers(day: i64, requests: &mut BTreeMap<usize, DailyBuyer>,
+        room: &(BTreeMap<String, (i64, i64)>, BTreeMap<String, (i64, i64)>)) {
+        allocate(day, requests, |unit| {
+            let (cash, import) = room.0.get(unit).copied().unwrap_or_default();
+            (cash, 0, import)
+        }, |center| room.1.get(center).copied().unwrap_or_default());
+    }
+
     pub(crate) fn approve_buyers(&self, day: i64, requests: &mut BTreeMap<usize, DailyBuyer>, ledger: &Ledger) {
         allocate(day, requests, |unit| (self.trade_budget(unit, ledger),
             self.any_staple_budget(unit, ledger), self.discretionary_import_budget(unit)),

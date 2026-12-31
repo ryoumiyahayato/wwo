@@ -1,0 +1,211 @@
+//! A failed sailing can motivate a coal purchase. Its inquiry never enters
+//! the calendar, stores or ledger. Only the separate coal auction can ship.
+use super::*;
+use crate::{
+    formal_bootstrap::freight::pooled_quay_open,
+    formal_ledger::TRANSPORT_ACCOUNT,
+    formal_macro::MacroEconomy,
+    transport::{TransportMode, operations::{BunkerCall, Traffic}},
+};
+
+type Room = BTreeMap<String, (i64, i64)>;
+
+struct Sailing {
+    offer: usize,
+    target: usize,
+    cost: i64,
+    shortage: f64,
+}
+
+#[derive(Default)]
+pub(super) struct Reserve {
+    room: (Room, Room),
+    failed: Vec<usize>,
+    carrier: i64,
+    loading: BTreeMap<String, f64>,
+    alternatives: BTreeMap<String, Vec<Sailing>>,
+    selected: BTreeMap<usize, usize>,
+    supplied: BTreeMap<String, (usize, f64)>,
+    forecast: i64,
+}
+
+fn carrier_cash(world: &InitialWorld) -> i64 {
+    world.ledger.registered_account_owner(TRANSPORT_ACCOUNT)
+        .and_then(|owner| world.ledger.default_account(owner))
+        .filter(|balance| balance.account_id == TRANSPORT_ACCOUNT)
+        .map_or(0, |balance| balance.available)
+}
+
+// Keep the same berth, slot, loaded displacement and timetable checks as
+// settlement. Replace only the missing stock test with the quay's live tariff.
+pub(super) fn probe_sea(world: &InitialWorld, plan: Plan, latest: i64) -> io::Result<Plan> {
+    let blocked = || io::Error::from(io::ErrorKind::WouldBlock);
+    world.transport.price_pooled_steam(plan, Traffic::Trade, latest, |shore, kg| {
+        let (unit, center) = world.macro_economy.pooled_bunker_market(&world.transport, shore)
+            .ok_or_else(blocked)?;
+        let local = &world.macro_economy.local[&center];
+        let stock = local.goods.get("coal").ok_or_else(blocked)?;
+        if !(1..=1_000_000_000).contains(&kg) || stock.price_centimes <= 0 { return Err(blocked()); }
+        let ticks = stock.ask_ticks_at(stock.price_centimes);
+        let cost = crate::formal_household::demand::precise_expense(kg as u64, ticks as u64);
+        if cost == 0 || cost > (MAX_AMOUNT - local.receipts_due).max(0) as u64 { return Err(blocked()); }
+        Ok(BunkerCall { unit: unit.into(), center, good: "coal".into(), kg, estimate: cost as i64 })
+    })
+}
+
+impl Reserve {
+    pub(super) fn freeze(&mut self, world: &InitialWorld, buyers: &BTreeMap<usize, DailyBuyer>) {
+        self.room = world.macro_economy.unassigned_coal_room(&world.ledger, buyers);
+        self.carrier = carrier_cash(world);
+    }
+
+    pub(super) fn approve(&self, day: i64, buyers: &mut BTreeMap<usize, DailyBuyer>) {
+        MacroEconomy::approve_coal_buyers(day, buyers, &self.room);
+    }
+
+    pub(super) fn failed(&mut self, index: usize, offer: &Offer) {
+        if offer.good.as_str() != "coal" && offer.origin.pool.stock != offer.destination.pool.stock {
+            self.failed.push(index);
+        }
+    }
+
+    pub(super) fn collect(&mut self, world: &mut InitialWorld, book: &mut InboundBook,
+        offers: &[Offer], buyers: &[Option<DailyBuyer>], used: &[f64]) -> io::Result<()> {
+        if self.failed.is_empty() || self.carrier <= 0 { return Ok(()); }
+        // New paid voyages and shipments in the ordinary auction take priority.
+        book.bunkers = BunkerOrders::funded(world);
+        self.carrier = self.carrier.min(carrier_cash(world));
+        // The funded book also contains private shipowners. Identify the
+        // actual stops by reference, even for two identical timetables.
+        let public: BTreeSet<_> = world.transport.active_bunker_tickets()
+            .filter(|(_, plan, _)| plan.pooled_steam())
+            .flat_map(|(_, plan, _)| plan.bunker_stops().map(|(_, call)| std::ptr::from_ref(call)))
+            .collect();
+        for (_, call) in world.funded_bunker_calls() {
+            if !public.contains(&std::ptr::from_ref(call)) { continue; }
+            let stock = world.macro_economy.local[&call.center].goods["coal"];
+            let ticks = stock.ask_ticks_at(stock.price_centimes);
+            let payable = crate::formal_household::demand::precise_expense(call.kg as u64, ticks as u64);
+            self.carrier = self.carrier.saturating_sub(payable as i64).max(0);
+        }
+        if self.carrier == 0 { return Ok(()); }
+        let mut seen = BTreeSet::new();
+        for &index in &self.failed {
+            let o = &offers[index];
+            if !seen.insert(index) { continue; }
+            let Some(buyer) = buyers[o.target].as_ref().filter(|b| b.has_room()) else { continue };
+            let d = &o.destination.pool;
+            let incoming = book.all.get(&(d.stock.clone(), o.good.as_ref().clone())).copied().unwrap_or_default();
+            let amount = (o.need - incoming).min(o.supply - used[o.source]);
+            let source = &world.macro_economy.local[&o.origin.pool.stock];
+            let capital = world.macro_economy.local[&d.stock].producer_cash.floor();
+            let budget = world.macro_economy.trade_budget(&d.unit, &world.ledger);
+            let Some(limit) = o.limit(world, source.goods[o.good.as_str()].inventory,
+                capital, amount, budget, buyer) else { continue };
+            let Some(path) = world.transport.station_route(o.origin.station, o.destination.station, o.modes, 1) else { continue };
+            if !path.route.legs.iter().any(|leg| leg.mode == TransportMode::Shipping) { continue; }
+            let window = DeliveryWindow { cutoff: world.spot_cutoff(), ordinary: o.baseline - incoming };
+            let now = world.clock.snapshot().total_minutes;
+            let Some(lot) = o.price_path(world, &limit, &path, &mut false, window, now, true)? else { continue };
+            let mut ports = BTreeMap::<String, (i64, i64)>::new();
+            let mut valid = true;
+            for (port, call) in lot.plan.bunker_stops() {
+                if !pooled_quay_open(&world.transport, &world.administrative_opening,
+                    &world.administrative_state, port, call) { valid = false; break; }
+                let entry = ports.entry(call.center.clone()).or_default();
+                entry.0 += call.kg;
+                entry.1 = entry.1.saturating_add(call.estimate);
+            }
+            if !valid || ports.is_empty() { continue; }
+            let cost = ports.values().fold(0_i64, |total, p| total.saturating_add(p.1));
+            if cost > self.carrier { continue; }
+            let mut needs = Vec::new();
+            for (center, (kg, _)) in ports {
+                let local = &world.macro_economy.local[&center];
+                let stock = local.goods["coal"].inventory;
+                let inbound = book.all.get(&(center.clone(), "coal".into())).copied().unwrap_or_default();
+                let needed = book.bunkers.target(&center, "coal") + kg as f64 / 1000.;
+                if stock + inbound + 1e-9 >= needed { continue; }
+                let (cash, capital) = self.room.1.get(&center).copied().unwrap_or_default();
+                let common = self.room.0.get(&local.unit).map_or(0, |r| r.0);
+                if capital <= 0 || cash.max(common) <= 0 { valid = false; break; }
+                needs.push((center, needed, needed - stock - inbound));
+            }
+            if !valid || needs.is_empty() { continue; }
+            // No hold for an indicative route. Preserve alternate suppliers
+            // until the coal auction actually chooses a payable shipment.
+            for (center, needed, shortage) in needs {
+                let peak = book.quay_coal.entry(center.clone()).or_default();
+                *peak = (*peak).max(needed);
+                self.alternatives.entry(center).or_default().push(Sailing {
+                    offer: index, target: o.target, cost, shortage,
+                });
+            }
+        }
+        Ok(())
+    }
+
+    pub(super) fn offers(&self, world: &mut InitialWorld, book: &InboundBook) -> Vec<Offer> {
+        let mut offers = Vec::new();
+        if let Some(markets) = world.administrative_market_book() {
+            match_quotes(world, markets, &world.trade_policy(), Some(&BTreeSet::from(["coal"])), None,
+                Some(&mut offers), None, None, Some(book));
+        }
+        let mut routes = BunkerRoutes::default();
+        offers.retain(|o| {
+            if o.origin.pool.stock == o.destination.pool.stock
+                || book.quay_coal.contains_key(&o.origin.pool.stock) { return false; }
+            let Some(path) = o.stock_route(world, &mut routes, 1) else { return false };
+            let mut legs = path.route.legs.iter().filter(|leg| leg.mode == TransportMode::Shipping);
+            let Some(leg) = legs.next() else { return false };
+            let at = |port: &str, stock: &str| world.transport.bunker_shore(port)
+                .and_then(|shore| world.macro_economy.pooled_bunker_market(&world.transport, shore))
+                .is_some_and(|(_, center)| center == stock);
+            legs.next().is_none() && at(&leg.from, &o.origin.pool.stock) && at(&leg.to, &o.destination.pool.stock)
+        });
+        offers
+    }
+
+    pub(super) fn allow_coal(&mut self, world: &InitialWorld, offer: &Offer, plan: &Plan,
+        units: f64, paid: &BunkerOrders) -> bool {
+        let mut legs = plan.route().legs.iter().filter(|l| l.mode == TransportMode::Shipping);
+        let Some(leg) = legs.next() else { return false };
+        if legs.next().is_some() || offer.good.as_str() != "coal" { return false; }
+        let Some(shore) = world.transport.bunker_shore(&leg.to) else { return false };
+        let Some((_, destination)) = world.macro_economy.pooled_bunker_market(&world.transport, shore) else { return false };
+        let Some((port, call)) = plan.bunker_stops().next() else { return false };
+        if destination != offer.destination.pool.stock || call.center != offer.origin.pool.stock
+            || call.center == destination || call.estimate > self.carrier || !world.can_supply_bulk_quay(port, call.kg) {
+            return false;
+        }
+        let node = &world.macro_economy.local[&call.center];
+        let loading = self.loading.get(&call.center).copied().unwrap_or_default();
+        let fuel = call.kg as f64 / 1000.;
+        let committed = paid.target(&call.center, "coal") + loading;
+        let daily = node.funded_daily_orders("coal");
+        let (_, produced) = node.public_flows("coal");
+        let domestic = available_reserve("coal", daily, produced, SPOT_DAYS).max(node.reserve_shelf("coal"));
+        if node.goods["coal"].inventory < units + fuel + committed.max(domestic) { return false; }
+        let Some(options) = self.alternatives.get(&destination) else { return false };
+        let left = self.carrier - call.estimate;
+        let previous = self.supplied.get(&destination);
+        let total = units + previous.map_or(0., |p| p.1);
+        // A purchased reserve can support one first sailing at this port.
+        // Its later calls share the same forecast. No payment for that
+        // future trip is posted, nor can another port reuse its allowance.
+        let Some(sailing) = options.iter().find(|s| {
+            if total > s.shortage + 1e-9 || previous.is_some_and(|p| p.0 != s.offer) { return false; }
+            match self.selected.get(&s.target) {
+                Some(&index) => s.offer == index && self.forecast <= left,
+                None => s.cost <= left - self.forecast,
+            }
+        }) else { return false };
+        if self.selected.insert(sailing.target, sailing.offer).is_none() {
+            self.forecast += sailing.cost;
+        }
+        self.supplied.insert(destination, (sailing.offer, total));
+        self.loading.insert(call.center.clone(), loading + fuel);
+        self.carrier -= call.estimate;
+        true
+    }
+}
