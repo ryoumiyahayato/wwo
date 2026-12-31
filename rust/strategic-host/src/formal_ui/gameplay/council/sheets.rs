@@ -142,6 +142,9 @@ impl Sheet {
         self.fact(w.principal_name(id, &Principal::Person(actor.clone())), role);
         for line in w.local_reading_lines(id.as_str()) { self.text(line); }
         if let Some((key,label))=w.guest_author_choice(raw){self.confirm(label,Decision::GuestAuthor(key));}
+        if let Some(q)=w.injury_application(id){
+            self.confirm(format!("本人申请工伤互助 · 预留 {} 分",q.3),Decision::InjuryCover(q));
+        }
         for (n,label) in w.wage_signatures(id){self.confirm(label,Decision::WageTerms(n));}
         for line in w.member_audit_lines(id) { self.text(line); }
         if w.domiciled_elector(id, actor) {

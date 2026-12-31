@@ -35,7 +35,7 @@ impl InitialWorld {
         volunteers
     }
 
-    fn free_subscriptions(&self,id:&OrgId)->Option<(String,i64)>{
+    pub(super) fn free_subscriptions(&self,id:&OrgId)->Option<(String,i64)>{
         let raw=id.as_str();
         let (account,_,net)=self.civic_research_surplus(raw)?;
         let fund=self.organization_fund(raw)?;

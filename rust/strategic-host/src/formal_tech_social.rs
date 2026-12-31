@@ -5,7 +5,7 @@ use crate::formal_population::skill_pipeline::TERM;
 
 enum Requirement { HomeRule, Institute, Planning, Protection, Primary, Apprenticeship, Prices, Housing, Civic(MemberUse) }
 #[derive(Clone,Copy)]
-enum MemberUse { Sector, Secret, Relief, Enforcement, Arbitration, Works, Bargaining, Federation, Branch, Recall, Delegation, Poll, Members, Press, Postal, Daily, Agency, Reporting, Library, Exchange, Evening, Adult }
+enum MemberUse { Injury, Sector, Secret, Relief, Enforcement, Arbitration, Works, Bargaining, Federation, Branch, Recall, Delegation, Poll, Members, Press, Postal, Daily, Agency, Reporting, Library, Exchange, Evening, Adult }
 
 pub(super) struct Trial {
     use_case: Requirement,
@@ -46,6 +46,8 @@ pub(super) const TRIALS: &[Trial] = &[
         days: (12 * TERM) as u16, basis: "技工实习十二学期" },
     Trial { use_case: Requirement::Civic(MemberUse::Delegation), id:"delegate_mandates", direction:"governance",
         days: crate::formal_bootstrap::council::MANDATE_DAYS, basis:"沿用会员决议三十日履约期，核对单项委任与用印" },
+    Trial { use_case:Requirement::Civic(MemberUse::Injury),id:"industrial_injury_aid",direction:"social_security",
+        days:crate::formal_bootstrap::council::MANDATE_DAYS, basis:"按会员决议三十日履约期核对实名投保、工班与会费准备金" },
     Trial { use_case:Requirement::Civic(MemberUse::Sector),id:"sectoral_agreements",direction:"labour_relations",
         days:2*crate::formal_bootstrap::council::MANDATE_DAYS, basis:"两会各用三十日授权期核对同业工资底线与分厂签约" },
     Trial { use_case:Requirement::Civic(MemberUse::Secret),id:"secret_ballots",direction:"elections",
@@ -103,6 +105,7 @@ impl InitialWorld {
         TRIALS.iter().filter_map(|t|{
             let Requirement::Civic(use_case)=t.use_case else {return None};
             let eligible=match use_case {
+                MemberUse::Injury=>self.injury_study_site(owner),
                 MemberUse::Sector=>self.sector_study_site(owner),
                 MemberUse::Secret=>self.secret_ballot_site(owner),
                 MemberUse::Relief=>self.strike_fund_site(owner),

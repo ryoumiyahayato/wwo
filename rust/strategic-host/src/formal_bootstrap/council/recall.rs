@@ -78,6 +78,7 @@ impl InitialWorld {
         let Ok(id)=OrgId::new(owner) else {return};
         self.home_adoption(&id,out);
         self.secret_adoption(&id,out);
+        self.injury_adoption(&id,out);
         self.relief_adoption(&id,out);
         self.wage_adoption(&id,out);
         self.conference_adoption(&id,out);

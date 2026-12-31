@@ -49,6 +49,19 @@ impl InitialWorld {
             || r.charter.daily_capacity==0 || c.members.contains(who)
             || self.current_place(who)!=Some(r.place.as_str()) || !self.civic_signer(who,r)
             || !self.personal_signature_available(who) || self.organization_fund(id)?.reserved!=0 {return None;}
+        if let Some(job)=self.work.contract(&self.work_opening,who){
+            let officer=self.active_coordinator(id)?;
+            let language=self.character.system.language(officer)?;
+            let reader=self.character.system.literacy(who).ok()?;
+            if job.place!=r.place || self.work_opening.manager_job(&job.id).is_some()
+                || self.current_place(officer)!=Some(job.place.as_str())
+                || !reader.can_speak(language) || !reader.can_listen(language)
+                || !self.eligible_for_civil_work(who) || self.work.booking(who).is_some()
+                || self.enterprises.stopped.contains(&job.employer){return None;}
+            let close=(0..7).map(|i|day-i).find(|&d|d>0 &&
+                self.wages.dock_pay(who,&job.id,d).is_some_and(|(_,paid,_)|paid>0))?;
+            return Some((job.employer.clone(),close*crate::formal_clock::MINUTES_PER_DAY,r.charter.entry_fee,day));
+        }
         let (_,employer,end,_,wage,basket)=self.paid_factory_terms(who)?;
         (basket>wage).then_some((employer,end,r.charter.entry_fee,day))
     }
