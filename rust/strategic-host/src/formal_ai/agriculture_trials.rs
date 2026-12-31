@@ -139,7 +139,7 @@ impl InitialWorld {
         let rotate = soil < 0.6 && self.technology_known_by(&owner,"crop_rotation",day-1)
             && phase == CropPhase::Harvest && self.harvest_strip(d, day);
         let returning = rotate && p.returned == 0 && self.next_harvest(d,p.rest,day)
-            && self.ledger.payment_party(&format!("{}:pay", key(d,p.rest,"rest")),true) == Some(owner);
+            && self.ledger.payment_party(&format!("{}:pay", key(d,p.rest,"rest")),true) == Some(owner.as_str());
         if rotate && (p.rest == 0 || day - p.rest > 420 || p.returned > 0 && day - p.returned > 91) {
             // Prepare a cover strip with paid tooling. No seed, fodder or
             // secondary crop is credited to household or market stores.
