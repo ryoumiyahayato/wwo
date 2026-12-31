@@ -2693,7 +2693,32 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
                 let market = w.credit_center(&line.plant)?;
                 let product = match firm {
                     "firm:paris_clichy_1890" => "electricity_service",
-                    "firm:ludvig_nobel" => GOOD,
+                    "firm:ludvig_nobel" => {
+                        if revision.baku_rail() {
+                            let rubber = "natural_rubber";
+                            let node = &economy.local[&market];
+                            let mut booked = 0.;
+                            let mut moving = 0.;
+                            let mut held = 0.;
+                            let mut returning = 0.;
+                            for shipment in economy.shipment_rows().filter(|s|
+                                s.commodity == rubber && economy.receiving_market(s) == market)
+                            {
+                                let Some(c) = &shipment.carriage else { continue };
+                                if c.returning { returning += shipment.units; }
+                                else if c.held { held += shipment.units; }
+                                else if w.transport.moving(c.reservation) { moving += shipment.units; }
+                                else { booked += shipment.units; }
+                            }
+                            let arrived = economy.last_arrivals().iter().filter(|s|
+                                s.commodity == rubber && economy.receiving_market(s) == market
+                                && s.carriage.as_ref().is_some_and(|c| !c.returning))
+                                .map(|s| s.units).sum::<f64>();
+                            eprintln!("B3 D{day} market={market} rubber_tonnes shelf={} funded_daily={} booked_waiting={booked} moving={moving} held={held} returning={returning} arrived={arrived}",
+                                node.goods[rubber].inventory, node.funded_daily_orders(rubber));
+                        }
+                        GOOD
+                    },
                     "firm:salin_solvay" => "industrial_chemicals",
                     _ => "kerosene",
                 };

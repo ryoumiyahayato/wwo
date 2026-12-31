@@ -267,10 +267,18 @@ pub struct MacroEconomy {
     industrial_hours: BTreeMap<String,f64>,
 }
 
-#[derive(Clone, Copy)]
 struct IndustrialBid {
     units_per_day: f64,
     landed_limit: f64,
+    rubber: Option<RubberCover>,
+}
+
+// One shift's indication. No reservation, receivable or future cash flow.
+struct RubberCover {
+    account: String,
+    firm: String,
+    days: f64,
+    cash: i64,
 }
 
 /// A current offer for one physical stock center. The host supplies its posted
@@ -749,7 +757,7 @@ impl MacroEconomy {
     /// Descending delivered-price ceilings; each volume is cumulative, not a
     /// second independent order. All tranches share one auction destination.
     pub(crate) fn industrial_freight_curve(&self, center: &str, good: &str,
-        minimum: f64, days: f64, shelf: f64, need: f64) -> Vec<(f64, f64)> {
+        minimum: f64, days: f64, shelf: f64, need: f64, ledger: &Ledger) -> Vec<(f64, f64)> {
         let Some(bids) = self.industrial_bids.get(center).and_then(|m| m.get(good)) else {
             return Vec::new();
         };
@@ -757,12 +765,23 @@ impl MacroEconomy {
         tiers.sort_by(|a,b| b.landed_limit.total_cmp(&a.landed_limit));
         let mut curve = Vec::new();
         let mut volume = 0.;
+        let mut extra = 0.;
         for (i,b) in tiers.iter().enumerate() {
             volume += b.units_per_day * days;
+            if let Some(cover) = &b.rubber {
+                // Recheck after payroll, maintenance and any earlier commitments.
+                // The daily rate already nets the factory's prepaid materials.
+                let cash = cover.cash.min(ledger.operating_cash(&cover.account, &cover.firm));
+                let affordable = (cash as f64 * 1000. / b.landed_limit).floor() / 1000.;
+                extra += (b.units_per_day * (cover.days - days).max(0.)).min(affordable);
+            }
             if tiers.get(i+1).is_some_and(|next| next.landed_limit == b.landed_limit) { continue; }
             let quantity = (volume - shelf).min(need);
             if quantity >= 0.001 { curve.push((quantity, b.landed_limit)); }
             if quantity >= need { break; }
+            // Keep the original weekly tier executable if a larger lot fails.
+            let extended = (volume + extra - shelf).min(need);
+            if extended > quantity && extended >= 0.001 { curve.push((extended, b.landed_limit)); }
         }
         curve
     }

@@ -1506,7 +1506,7 @@ fn match_quotes(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
             // price above the ordinary quote up to its real operating margin.
             let industrial = if want_orders {
                 world.macro_economy.industrial_freight_curve(key, good, local_price,
-                    days.min(7.), q.allocated_stock_units, baseline)
+                    days.min(7.), q.allocated_stock_units, baseline, &world.ledger)
             } else { Vec::new() };
             // The same weekly wholesale window applies to funded retail and
             // workshop replenishment. Neither can exceed spot without a factory bid.

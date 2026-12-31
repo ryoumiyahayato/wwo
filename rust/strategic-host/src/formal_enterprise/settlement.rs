@@ -622,6 +622,15 @@ impl InitialWorld {
             };
             let funding = if measuring { ShiftFunding::Measure(&mut costs, &mut ready) }
                 else { ShiftFunding::Granted(grants.get(&firm).copied().unwrap_or_default()) };
+            // An independent operator can substantiate a longer rubber inquiry.
+            // Never count the same wallet for an acquired or shared site.
+            let rubber_cover = self.economic_opening.baku_rail() && !measuring && !stopped
+                && plant.recipe == "machine_works" && plant.inputs.contains_key("natural_rubber")
+                && self.enterprises.lines.contains_key(&firm)
+                && operator == plant.organization() && operating_firm == firm.as_str()
+                && self.finance.private_credit.operator_assets.get(&operator)
+                    .is_none_or(|assets| assets.iter().all(|id| id == &operator))
+                && self.ledger.default_account(&firm).is_some_and(|a| a.account_id == plant.account());
             let run = self.macro_economy.process_industrial_shift(
                 plant,
                 &center,
@@ -635,6 +644,7 @@ impl InitialWorld {
                 private.then(|| (invoices.entry(center.clone()).or_default(), base_bp, room.entry(center.clone()).or_default())),
                 funding,
                 roster,
+                rubber_cover,
             )?;
             if measuring {
                 if !costs.is_empty() {
