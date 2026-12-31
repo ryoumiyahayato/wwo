@@ -12,6 +12,65 @@ use crate::{
 };
 
 const PREFIX: &str = "pm-order:";
+
+/// Player view omits foreign inventories, treasury balances and unchosen offers.
+#[derive(Default, serde::Serialize)]
+pub struct RetrofitCashQuote {
+    pub budget_centimes: i64,
+    pub delivered_cost_centimes: Option<i64>,
+    pub arrival_minute: Option<i64>,
+    pub incomplete_good: Option<String>,
+    pub incomplete_good_includes_startup: bool,
+    pub local_machine_offer: bool,
+    pub routed_machine_offer: bool,
+    pub limits: BTreeSet<&'static str>,
+    pub outcome: &'static str,
+}
+
+#[derive(Default, serde::Serialize)]
+pub(in crate::formal_bootstrap) struct KitInquiry {
+    pub quote: RetrofitCashQuote,
+    items: BTreeMap<String, KitItem>,
+}
+
+#[derive(Default, serde::Serialize)]
+struct KitItem {
+    equipment_milli: i64,
+    startup_milli: i64,
+    local_shelf_milli: i64,
+    local_quoted_milli: i64,
+    remote_shelf_milli: i64,
+    remote_held_or_capped_milli: i64,
+    remote_offerable_milli: i64,
+    // Independent route ceilings in the first wave, not a joint booking.
+    remote_first_wave_quoted_milli: i64,
+    matched_milli: i64,
+    limits: BTreeSet<&'static str>,
+}
+
+impl KitItem {
+    fn shortage(&self) -> &'static str {
+        let required = self.equipment_milli + self.startup_milli;
+        if self.remote_shelf_milli + self.local_shelf_milli < required {
+            return if self.startup_milli > 0 { "startup_material_shortfall" } else { "equipment_shelf_shortfall" };
+        }
+        if self.remote_held_or_capped_milli > 0
+            && self.remote_offerable_milli + self.local_shelf_milli < required {
+            return "protected_or_capped";
+        }
+        if self.limits.len() == 1 { return *self.limits.first().unwrap(); }
+        if self.startup_milli > 0 { "startup_material_shortfall" } else { "incomplete_kit" }
+    }
+}
+
+fn incomplete(report: Option<&mut KitInquiry>, reason: &'static str) -> io::Result<Option<Kit>> {
+    if let Some(report) = report { report.quote.outcome = reason; }
+    Ok(None)
+}
+
+fn note_limit(item: &mut Option<&mut KitItem>, limit: &'static str) {
+    if let Some(item) = item.as_deref_mut() { item.limits.insert(limit); }
+}
 pub(in crate::formal_bootstrap) struct Kit {
     cargo: Vec<(FreightLot, Option<Plan>, String)>,
     pub total: i64,
@@ -278,8 +337,16 @@ impl InitialWorld {
                 | EconomicOpening::ParisClichyEquipmentNobel1900V3)
     }
 
+    #[cfg(test)]
     fn local_machine_supply(
         &self, center: &str, polity: &str, qty: i64, limit: i64, pending: i64,
+    ) -> Option<Supply> {
+        self.local_machine_curve(center, polity, qty, limit, pending, &mut None)
+    }
+
+    fn local_machine_curve(
+        &self, center: &str, polity: &str, qty: i64, limit: i64, pending: i64,
+        item: &mut Option<&mut KitItem>,
     ) -> Option<Supply> {
         if !self.local_machine_orders() || !center.starts_with("market:center:") { return None; }
         let node = self.macro_economy.local.get(center).filter(|n| n.unit == polity)?;
@@ -292,8 +359,12 @@ impl InitialWorld {
             floor: (i64::MAX, 1),
         };
         for q in 1..=wave_limit(qty, stock.inventory, 0) {
-            let Ok(value) = quote(q) else { break };
-            if value <= 0 || value > room { break; }
+            let Ok(value) = quote(q) else { note_limit(item, "local_price"); break };
+            if value <= 0 || value > room {
+                note_limit(item, if value <= 0 { "local_price" }
+                    else if room < limit { "seller_receipts" } else { "budget" });
+                break;
+            }
             if i128::from(value) * i128::from(seller.floor.1)
                 < i128::from(seller.floor.0) * i128::from(q)
             {
@@ -321,6 +392,67 @@ impl InitialWorld {
             && lot.arbitrage.is_none() && lot.retail_ticks.is_none() && lot.consignee_army.is_none()
     }
 
+    /// Cash-only inquiry. The transport planner may warm its route cache.
+    /// Nothing is reserved and no credit, payment or stock movement is posted.
+    pub fn player_retrofit_cash_quote(&mut self, firm: &str, target: &str)
+        -> io::Result<Option<RetrofitCashQuote>> {
+        self.ensure_no_incomplete_day()?;
+        let Some(line) = self.enterprises.lines.get(firm) else { return Ok(None) };
+        let Some((operator, _, _)) = self.industrial_principal(&line.plant) else { return Ok(None) };
+        if !self.player_directs(&operator) || !self.player_controls_research(&operator) {
+            return Ok(None);
+        }
+        Ok(self.retrofit_procurement(firm, target)?.map(|report| report.quote))
+    }
+
+    pub(in crate::formal_bootstrap) fn retrofit_procurement(&mut self, firm: &str, target: &str)
+        -> io::Result<Option<KitInquiry>> {
+        let Some(line) = self.enterprises.lines.get(firm) else { return Ok(None) };
+        let plant = &line.plant;
+        let Some((operator, owner, payer)) = self.industrial_principal(plant) else { return Ok(None) };
+        let org = plant.organization();
+        if line.state.operating_id().is_none_or(|active| active == target)
+            || plant.method.is_none() || self.pending_kit(&org).is_some()
+            || self.wages.unpaid_for(&payer) > 0
+            || self.enterprises.stopped.contains(firm)
+            || self.player_directs(&operator) && self.enterprises.stopped.contains(&owner)
+            || self.org_registry.allocation.stopped(&operator, "production")
+            || self.administrative_state.get(plant.district_id).is_some_and(|s| s.contested) {
+            return Ok(None);
+        }
+        let lines = self.private_credit().sites.get(&org).map_or(plant.daily_capacity, |s| s.daily_capacity);
+        if !(1..=1000).contains(&lines) { return Ok(None); }
+        let options = catalog().site_options(&plant.recipe, lines as u32, plant.batch_scale());
+        let Ok(method) = options.method(target) else { return Ok(None) };
+        if method.recipe != plant.recipe || !crate::tech_pm::industrial::site_allows(plant.registered_key(), target)
+            || !method.unlocked(self.clock, |tech| self.site_pm_known_on(&operator, &plant.polity,
+                &plant.recipe, tech, self.clock.current_day())) { return Ok(None); }
+        let Some(account) = self.ledger.default_account(&owner).filter(|a| a.account_id == payer)
+            else { return Ok(None) };
+        let budget = account.available - self.ledger.dividend_guard(&payer, firm) - i64::from(method.retrofit_centimes);
+        let center = self.credit_center(plant).unwrap_or_else(|_| self.macro_economy.markets()[&plant.polity].id.clone());
+        let plant = plant.clone();
+        let mut report = KitInquiry::default();
+        report.quote.budget_centimes = budget;
+        report.quote.outcome = "no_destination_terminal";
+        let kit = self.quote_kit_inner::<false>(&plant, &center, method, lines as u32, &owner,
+            budget, None, &mut [], &mut [], Some(&mut report))?;
+        if let Some(machine) = report.items.get("machinery") {
+            report.quote.local_machine_offer = machine.local_quoted_milli > 0;
+            report.quote.routed_machine_offer = machine.remote_first_wave_quoted_milli > 0;
+        }
+        if let Some(kit) = kit {
+            report.quote.delivered_cost_centimes = Some(kit.total);
+            report.quote.arrival_minute = Some(kit.arrival);
+            report.quote.incomplete_good = None;
+            report.quote.outcome = "quoted";
+        } else if let Some(item) = report.quote.incomplete_good.as_ref().and_then(|id| report.items.get(id)) {
+            report.quote.incomplete_good_includes_startup = item.startup_milli > 0;
+            report.quote.limits.clone_from(&item.limits);
+        }
+        Ok(Some(report))
+    }
+
     pub(in crate::formal_bootstrap) fn quote_kit(
         &mut self,
         plant: &IndustrialPlant,
@@ -330,7 +462,7 @@ impl InitialWorld {
         owner: &str,
         budget: i64,
     ) -> io::Result<Option<Kit>> {
-        self.quote_kit_inner::<false>(plant, center, target, lines, owner, budget, None, &mut [], &mut [])
+        self.quote_kit_inner::<false>(plant, center, target, lines, owner, budget, None, &mut [], &mut [], None)
     }
 
     // Only the ordinary, measured call site uses this entry point. The slices
@@ -339,23 +471,23 @@ impl InitialWorld {
         &mut self, plant: &IndustrialPlant, center: &str, target: &ProductionMethod,
         lines: u32, owner: &str, budget: i64, phases: &mut [Duration; 3], work: &mut [u64; 4],
     ) -> io::Result<Option<Kit>> {
-        self.quote_kit_inner::<true>(plant, center, target, lines, owner, budget, None, phases, work)
+        self.quote_kit_inner::<true>(plant, center, target, lines, owner, budget, None, phases, work, None)
     }
 
     pub(in crate::formal_bootstrap) fn quote_kit_arriving_by(
         &mut self, plant: &IndustrialPlant, center: &str, target: &ProductionMethod,
         lines: u32, owner: &str, budget: i64, deadline: i64,
     ) -> io::Result<Option<Kit>> {
-        self.quote_kit_inner::<false>(plant, center, target, lines, owner, budget, Some(deadline), &mut [], &mut [])
+        self.quote_kit_inner::<false>(plant, center, target, lines, owner, budget, Some(deadline), &mut [], &mut [], None)
     }
 
     fn quote_kit_inner<const OBSERVE: bool>(
         &mut self, plant: &IndustrialPlant, center: &str, target: &ProductionMethod,
         lines: u32, owner: &str, budget: i64, deadline: Option<i64>,
-        phases: &mut [Duration], work: &mut [u64],
+        phases: &mut [Duration], work: &mut [u64], mut report: Option<&mut KitInquiry>,
     ) -> io::Result<Option<Kit>> {
         let Some(to) = terminal(self, center) else {
-            return Ok(None);
+            return incomplete(report, "no_destination_terminal");
         };
         let local_terminal = (self.local_machine_orders() && center.starts_with("market:center:")
             && self.credit_center(plant).is_ok_and(|id| id == center))
@@ -380,9 +512,29 @@ impl InitialWorld {
         // pooled offer uses the unlocated destination instead of the station.
         let mut destinations = [None, None];
         let mut source_tariffs = BTreeMap::new();
-        for (good, mut qty) in bill(plant.method.as_ref().unwrap(), target, works) {
+        let requirements = bill(plant.method.as_ref().unwrap(), target, works);
+        if let Some(r) = report.as_deref_mut() {
+            for (good, &qty) in &requirements {
+                let equipment = target.equipment_milli.get(good).copied().map(i64::from).unwrap_or_default();
+                r.items.insert(good.clone(), KitItem {
+                    equipment_milli: equipment, startup_milli: qty - equipment, ..Default::default()
+                });
+            }
+        }
+        for (good, mut qty) in requirements {
+            let mut item = report.as_deref_mut().map(|r| {
+                r.quote.incomplete_good = Some(good.clone());
+                let row = r.items.get_mut(&good).unwrap();
+                if let Some(stock) = self.macro_economy.local[center].goods.get(&good) {
+                    row.local_shelf_milli = wave_limit(i64::MAX, stock.inventory, 0).max(0);
+                }
+                if good == "machinery" && local_terminal.is_none() {
+                    row.limits.insert("no_located_counter");
+                }
+                row
+            });
             let Some((mass, days, _)) = self.macro_economy.freight_terms(&good) else {
-                return Ok(None);
+                return incomplete(report, "no_freight_terms");
             };
             let mut committed = BTreeMap::<String, i64>::new();
             let mut withdrawn = BTreeMap::<String, i64>::new();
@@ -390,7 +542,7 @@ impl InitialWorld {
             if qty <= 0 { continue; }
             if budget <= kit.total {
                 count_work::<OBSERVE>(work, 0, 1);
-                return Ok(None);
+                return incomplete(report, "budget");
             }
             // This read-only inquiry cannot increase stock or change terminal
             // permissions. Keep market iteration order, including tied offers.
@@ -410,14 +562,23 @@ impl InitialWorld {
                     } else {
                         self.macro_economy.aggregate_surplus(&node.unit, &good)
                     };
+                    if let Some(row) = item.as_deref_mut() {
+                        let shelf = wave_limit(i64::MAX, stock.inventory, 0).max(0);
+                        let offerable = wave_limit(i64::MAX, surplus, 0).max(0);
+                        row.remote_shelf_milli += shelf;
+                        row.remote_offerable_milli += offerable;
+                        row.remote_held_or_capped_milli += (shelf - offerable).max(0);
+                    }
                     if wave_limit(qty, surplus, 0) <= 0 {
                         continue;
                     }
                     let Some(from) = terminal(self, source) else {
+                        note_limit(&mut item, "no_source_terminal");
                         continue;
                     };
                     let Some(modes) = self.equipment_trade_modes(&from,&to,&good,&policy)
                     else {
+                        note_limit(&mut item, "trade_restricted");
                         continue;
                     };
                     sources.push(KitSource {
@@ -429,7 +590,7 @@ impl InitialWorld {
                 count_work::<OBSERVE>(work, 0, 1);
                 let limit = budget - kit.total;
                 if limit <= 0 {
-                    return Ok(None);
+                    return incomplete(report, "budget");
                 }
                 let supplier_phase = QuotePhase::begin::<OBSERVE>(phases, 0);
                 let mut sellers = Vec::new();
@@ -439,7 +600,10 @@ impl InitialWorld {
                     && deadline.is_none_or(|by| now <= by)
                 {
                     let pending = receipts.get(center).copied().unwrap_or(0);
-                    if let Some(local) = self.local_machine_supply(center, &plant.polity, qty, limit, pending) {
+                    if let Some(local) = self.local_machine_curve(center, &plant.polity, qty, limit, pending, &mut item) {
+                        if let Some(row) = item.as_deref_mut() {
+                            row.local_quoted_milli = local.costs.len() as i64 - 1;
+                        }
                         sellers.push(local);
                     }
                 }
@@ -449,9 +613,11 @@ impl InitialWorld {
                     let cap = wave_limit(qty, offer.surplus, committed.get(source).copied().unwrap_or(0));
                     if cap <= 0 { continue; }
                     let Some(mut route) = self.transport.bulk_route(from, &to, modes) else {
+                        note_limit(&mut item, "no_transport_route");
                         continue;
                     };
                     if self.market_unit_at(&route.route.from) != Some(node.unit.as_str()) {
+                        note_limit(&mut item, "source_terminal_mismatch");
                         continue;
                     }
                     let located = source.starts_with("market:center:")
@@ -485,6 +651,7 @@ impl InitialWorld {
                                 let Some(wider) =
                                     self.transport.bulk_route_for_load(from, &to, modes, slots)
                                 else {
+                                    note_limit(&mut item, "no_load_capacity");
                                     break;
                                 };
                                 route = wider;
@@ -501,27 +668,40 @@ impl InitialWorld {
                                     start + MINUTES_PER_DAY - 1
                                 }.min(deadline.unwrap_or(i64::MAX)),
                             ) else {
+                                note_limit(&mut item, "no_transport_slot");
                                 break;
                             };
                             if deadline.is_some_and(|by| plan.arrival_minute() > by) {
+                                note_limit(&mut item, "deadline");
                                 break;
                             }
                             load = slots;
                             last_milli = mass.milli_fitting(load);
                             fare = plan.fare_centimes();
                             if fare <= 0 {
+                                note_limit(&mut item, "no_carrier_fare");
                                 break;
                             }
                             seller.plans.insert(slots, plan);
                         }
+                        let mut invalid_price = false;
                         let Some((value, duty)) = wave_invoice(
                             &mut offer.invoices, &mut invoice_slots, good == "machinery", q, room.min(limit),
-                            || input_quote(q), |value| match *uniform {
+                            || {
+                                let invoice = input_quote(q);
+                                invalid_price = !matches!(&invoice, Ok(v) if *v > 0);
+                                invoice
+                            }, |value| match *uniform {
                                 Some(rate) => CustomsEndpoint::duty(value, rate),
                                 None => dest.duty_from(origin, domestic, value),
                             },
-                        ) else { break; };
+                        ) else {
+                            note_limit(&mut item, if invalid_price { "source_price" }
+                                else if room < limit { "seller_receipts" } else { "budget" });
+                            break;
+                        };
                         let cost = value.saturating_add(fare).saturating_add(duty);
+                        if cost > limit { note_limit(&mut item, "landed_over_budget"); }
                         if i128::from(cost) * i128::from(seller.floor.1)
                             < i128::from(seller.floor.0) * i128::from(q)
                         {
@@ -530,16 +710,21 @@ impl InitialWorld {
                         seller.costs.push(cost);
                     }
                     if seller.costs.len() > 1 {
+                        if let Some(row) = item.as_deref_mut() {
+                            if committed.is_empty() {
+                                row.remote_first_wave_quoted_milli += seller.costs.len() as i64 - 1;
+                            }
+                        }
                         sellers.push(seller);
                     }
                 }
-                let wave = if good == "machinery" {
-                    qty.min(sellers.iter().map(|s| s.costs.len() as i64 - 1).sum())
-                } else {
-                    qty
-                };
+                let capacity = if good == "machinery" || item.is_some() {
+                    sellers.iter().map(|s| s.costs.len() as i64 - 1).sum::<i64>()
+                } else { 0 };
+                let wave = if good == "machinery" { qty.min(capacity) } else { qty };
                 if wave <= 0 {
-                    return Ok(None);
+                    let reason = item.as_deref().map_or("incomplete_kit", KitItem::shortage);
+                    return incomplete(report, reason);
                 }
                 drop(supplier_phase);
                 let parts = {
@@ -551,7 +736,9 @@ impl InitialWorld {
                     }
                 };
                 let Some(parts) = parts else {
-                    return Ok(None);
+                    let reason = if capacity >= wave { "budget" }
+                        else { item.as_deref().map_or("incomplete_kit", KitItem::shortage) };
+                    return incomplete(report, reason);
                 };
                 let _recheck_phase = QuotePhase::begin::<OBSERVE>(phases, 2);
                 qty -= wave;
@@ -566,12 +753,12 @@ impl InitialWorld {
                         > self.macro_economy.markets()[unit].commodities[&good].inventory
                             + crate::formal_macro::QUANTITY_EPSILON
                     {
-                        return Ok(None);
+                        return incomplete(report, "national_stock_limit");
                     }
                     let (price, value) = self.macro_economy.credit_spot_quote(unit, source, &good, qty)?;
                     let (plan, origin, duties, cost) = if source == center {
                         if value != supplier.costs[qty as usize] || value > budget - kit.total {
-                            return Ok(None);
+                            return incomplete(report, if value > budget - kit.total { "budget" } else { "local_price" });
                         }
                         (None, local_terminal.clone().ok_or_else(|| invalid("missing local terminal"))?, Vec::new(), value)
                     } else {
@@ -597,25 +784,25 @@ impl InitialWorld {
                         if let Some(at) = clear {
                             let from = terminal(self, source).unwrap();
                             let Some(modes)=self.equipment_trade_modes(&from,&to,&good,&policy)
-                                else {return Ok(None)};
+                                else {return incomplete(report, "trade_restricted")};
                             let Some(route) = self.transport.bulk_route_for_load(
                                 &from,
                                 &to,
                                 modes,
                                 plan.load_units(),
                             ) else {
-                                return Ok(None);
+                                return incomplete(report, "no_load_capacity");
                             };
                             let Ok(later) =
                                 self.transport
                                     .quote_bulk(&route, plan.load_units(), at, deadline.unwrap_or(i64::MAX))
                             else {
-                                return Ok(None);
+                                return incomplete(report, "no_transport_slot");
                             };
                             plan = later;
                         }
                         if deadline.is_some_and(|by| plan.arrival_minute() > by) {
-                            return Ok(None);
+                            return incomplete(report, "deadline");
                         }
                         let from = terminal(self, source).unwrap();
                         let places = (source.starts_with("market:center:")
@@ -627,7 +814,7 @@ impl InitialWorld {
                         if cost - plan.fare_centimes() + quoted_fare != supplier.costs[qty as usize]
                             || cost > budget - kit.total
                         {
-                            return Ok(None);
+                            return incomplete(report, if cost > budget - kit.total { "budget" } else { "landed_price" });
                         }
                         let duties = dues
                             .into_iter()
@@ -669,6 +856,7 @@ impl InitialWorld {
                             installed_minute: None,
                         }),
                     };
+                    if let Some(row) = item.as_deref_mut() { row.matched_milli += qty; }
                     kit.cargo.push((lot, plan, seller));
                 }
                 start = kit.arrival.max(start + MINUTES_PER_DAY);

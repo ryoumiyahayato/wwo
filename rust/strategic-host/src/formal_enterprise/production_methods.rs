@@ -77,6 +77,7 @@ impl ReviewTrace for ReviewRecording {
 // credit and freight, but never wage claims or the day's crisis decisions.
 #[derive(Default)]
 struct ReviewInputs {
+    paris_industrial_power: Option<u64>,
     unpaid: Option<BTreeMap<String, u64>>,
     crisis: Option<super::dynamic_crises::IndustryEffects>,
     // Negative filter only. A successful purchase must become visible to later
@@ -117,6 +118,30 @@ fn operating_week(
 }
 
 impl InitialWorld {
+    fn retrofit_industrial_power(&self, center: &str, node: &crate::formal_macro::LocalMarket) -> u64 {
+        let Some(row) = node.goods.get("electricity_service") else { return 0 };
+        if self.economic_opening != super::EconomicOpening::ParisClichyEquipmentNobel1900V3
+            || center != "market:center:place:paris" {
+            return (row.produced.max(row.inventory) * 1000.).floor() as u64;
+        }
+        const CLICHY: &str = "firm:paris_clichy_1890";
+        // Last closed generation is in integer milli-MWh. The current live
+        // inventory is already industrial-only and must not be reduced twice.
+        let residential = if let Some(meter) = self.local_power_settlement(center) {
+            meter.generation_milli_mwh.get(CLICHY).copied().unwrap_or_default()
+        } else {
+            // Native saves retain completed batches under the original firm.
+            // A line under conversion has no completed production that shift.
+            let batches = self.enterprises.industry_daily_batches.get(CLICHY).copied().unwrap_or_default();
+            let per_batch = self.enterprises.lines.get(CLICHY)
+                .and_then(|line| line.plant.outputs.get("electricity_service")).copied().unwrap_or_default();
+            batches.saturating_mul(per_batch)
+        };
+        let produced = (row.produced * 1000.).round() as i64;
+        (produced.saturating_sub(residential).max(0) as u64)
+            .max((row.inventory * 1000.).floor() as u64)
+    }
+
     pub fn player_production_method(&self, firm: &str) -> Option<&FacilityPmState> {
         let line = self.enterprises.lines.get(firm)?;
         self.player_controls_research(&line.plant.organization()).then_some(&line.state)
@@ -287,8 +312,14 @@ impl InitialWorld {
     fn settle_production_methods_traced(&mut self, trace: &mut impl ReviewTrace) -> io::Result<()> {
         // Detach the component while receipts and local stocks change. Firm order
         // settles competing claims on the same last machine deterministically.
-        let mut lines = std::mem::take(&mut self.enterprises.lines);
         let mut inputs = ReviewInputs::default();
+        // Keep the saved shift's output coefficient available before detaching lines.
+        const PARIS: &str = "market:center:place:paris";
+        if self.economic_opening == super::EconomicOpening::ParisClichyEquipmentNobel1900V3 {
+            inputs.paris_industrial_power = self.macro_economy.local.get(PARIS)
+                .map(|node| self.retrofit_industrial_power(PARIS, node));
+        }
+        let mut lines = std::mem::take(&mut self.enterprises.lines);
         trace.phase(|s| &mut s.supplier_index_time);
         let mut suppliers = BTreeMap::new();
         for (firm, line) in &lines {
@@ -499,8 +530,7 @@ impl InitialWorld {
         let terms = LocalTerms {
             unit_centimes: &|id| node.goods.get(id).map(|g| g.price_centimes),
             hourly_wage_milli: &wages,
-            available_electricity_milli: node.goods.get("electricity_service")
-                .map_or(0, |r| (r.produced.max(r.inventory) * 1000.).floor() as u64),
+            available_electricity_milli: self.retrofit_industrial_power(&center, node),
         };
         let Ok(decision) = self.conversion_decision(line, org, &options, &terms, known, node, cash, Some(&order.target))
             else { return "待核对现有产线成本与报价".into() };
@@ -683,8 +713,9 @@ impl InitialWorld {
             hourly_wage_milli: &wages,
             // Feasibility of a future retrofit uses metered local generation;
             // production itself still needs current, undrawn same-shift power.
-            available_electricity_milli: node.goods.get("electricity_service")
-                .map_or(0, |r| (r.produced.max(r.inventory) * 1000.).floor() as u64),
+            available_electricity_milli: inputs.paris_industrial_power
+                .filter(|_| center == "market:center:place:paris")
+                .unwrap_or_else(|| self.retrofit_industrial_power(&center, node)),
         };
         let knows: BTreeSet<_> = options
             .methods()
@@ -2637,8 +2668,11 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
         eprintln!("B3 controlled {org} completed={id} cost={cost} balance={}", before - cost);
     }
     assert!(target.unlocked(w.clock, |id| known(&w, id)));
-    let quote = w.quote_kit(&base, &center, target, lines, FIRM, budget(&w))?;
-    eprintln!("B3 controlled cash_quote={:?} budget={}", quote.as_ref().map(|k| k.total), budget(&w));
+    let inquiry = w.retrofit_procurement(FIRM, TARGET)?;
+    eprintln!("B3 controlled cash_quote={} budget={}", match inquiry {
+        Some(report) => serde_json::to_string(&report)?,
+        None => "ineligible_for_new_order".into(),
+    }, budget(&w));
     let review = |w: &mut InitialWorld| -> io::Result<()> {
         let mut suppliers = BTreeMap::new();
         for (id, line) in &w.enterprises.lines {
