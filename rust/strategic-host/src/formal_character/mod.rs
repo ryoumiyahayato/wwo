@@ -147,6 +147,10 @@ impl CharacterOutput {
         person_profile(&self.system, person, social)
     }
 
+    pub(crate) fn age_on(&self,person:&str,day:i64)->Result<u32>{
+        calendar_age_at(&self.system,person,day)
+    }
+
     pub(crate) fn age_years(&self, person: &str) -> Result<u32> {
         calendar_age(&self.system, person)
     }
@@ -533,9 +537,13 @@ fn person_profile(system: &CharacterSystem, person: &str, social: SocialFacts) -
 }
 
 fn calendar_age(system: &CharacterSystem, person: &str) -> Result<u32> {
-    let birth = calendar_date(system.birth_day(person)?);
     let day = system.death(person).map_or(system.day(), |death| death.day);
-    let now = calendar_date(i64::from(day));
+    calendar_age_at(system,person,i64::from(day))
+}
+
+fn calendar_age_at(system:&CharacterSystem,person:&str,day:i64)->Result<u32>{
+    let birth=calendar_date(system.birth_day(person)?);
+    let now=calendar_date(day);
     let before_birthday = (now.1, now.2) < (birth.1, birth.2);
     u32::try_from(now.0 - birth.0 - i64::from(before_birthday))
         .map_err(|_| Error("invalid calendar age".into()))

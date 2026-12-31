@@ -72,6 +72,7 @@ enum Decision {
     Sponsor(usize, Measure),
     GuestAuthor(String),
     IncomeCover((u64,String,String,i64,i64,i64,i64)),
+    Pension(u64,u8,String),
     InjuryCover((u64,String,String,i64,i64)),
     DisclosureAppeal(u64),
     Settlement(u64,u8,String),
@@ -518,6 +519,7 @@ fn commit(w: &mut InitialWorld, id: &OrgId, decision: Decision) -> io::Result<(T
             w.take_income_cover(id,&q)?;
             (Tab::Motions,format!("已在岗投保，工会冻结 {} 分。限原厂破产解约。",q.5))
         }
+        Decision::Pension(n,a,label) => (Tab::Motions,w.sign_pension(id,n,a,&label)?),
         Decision::InjuryCover(q) => {
             w.take_injury_cover(id,&q)?;
             (Tab::Motions,format!("已参保，工会预留 {} 分。限原合同岗位一次工伤。",q.3))

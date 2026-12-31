@@ -151,6 +151,7 @@ impl InitialWorld {
         }
         if matches!(m.measure,Measure::LocalWorks{..}) {return self.await_local_works(id,n,day);}
         if matches!(m.measure,Measure::LayoffAid{..}) {return self.follow_income(id,n,day);}
+        if matches!(m.measure,Measure::Pension{..}) {return self.follow_pension(id,n,day);}
         if matches!(m.measure,Measure::InjuryAid{..}) {return self.follow_injury(id,n,day);}
         if matches!(m.measure,Measure::StrikeAid{..}) {return self.follow_aid(id,n,day);}
         if matches!(m.measure,Measure::Bargain(_)) {return self.follow_bargain(id,n,day);}
@@ -250,7 +251,7 @@ impl InitialWorld {
             if let Some(m)=secrecy::rule(motions,day){rules.insert(m.number);}
             motions.retain(|m| {
                 let authority = m.stage == Stage::Completed &&
-                    (matches!(m.measure,Measure::HomeAct{..}) || m.seal.is_some_and(|s|live.contains(&s.target))
+                    (matches!(m.measure,Measure::HomeAct{..}|Measure::Pension{..}) || m.seal.is_some_and(|s|live.contains(&s.target))
                     || matches!(m.measure, Measure::Subscriptions(_)) && m.closed == receipt
                     || matches!(m.measure, Measure::Allocate(AllocationChange::KitExecution { .. })));
                 if remove > 0 && m.stage.finished() && !rules.contains(&m.number) && !authority && !referenced.contains(&m.number) {
@@ -380,6 +381,7 @@ impl InitialWorld {
         }
         if matches!(row.kind(),Kind::Party|Kind::Guild) && !self.player_directs(raw) {
             if let Some(draft)=self.income_agenda(id).and_then(|m|schedule(lead,m)){return Some(draft);}
+            if let Some(draft)=self.pension_agenda(id).and_then(|m|schedule(lead,m)){return Some(draft);}
             if let Some(draft)=self.injury_agenda(id).and_then(|m|schedule(lead,m)){return Some(draft);}
             if let Some(draft)=self.relief_agenda(id).and_then(|m|schedule(lead,m)){return Some(draft);}
             if let Some(draft)=self.arbitration_agenda(id).and_then(|m|schedule(lead,m)){return Some(draft);}
@@ -395,6 +397,7 @@ impl InitialWorld {
     pub(in crate::formal_bootstrap) fn advance_councils(&mut self) -> io::Result<()> {
         let day = self.clock.current_day();
         if self.org_registry.councils.day.is_some_and(|last| last >= day) { return Ok(()); }
+        self.mature_savings(day)?;
         self.settle_bargains()?;
         let active: Vec<_> = self.org_registry.councils.sessions.iter()
             .filter(|(_, body)| !body.participation.is_empty() || body.motions.iter().any(|m| !m.stage.finished()))
@@ -459,7 +462,7 @@ impl InitialWorld {
         let today = self.clock.current_day();
         let book = &self.org_registry.councils;
         let bad = || invalid("组织议案、任期或执行记录不一致");
-        if !self.valid_bargains() || book.day.is_none_or(|d| d < 0 || d > today) { return Err(bad()); }
+        if !self.valid_savings() || !self.valid_bargains() || book.day.is_none_or(|d| d < 0 || d > today) { return Err(bad()); }
         let mut earnings_cover = BTreeSet::new();
         let mut insured = BTreeSet::new();
         let mut unique = BTreeSet::new();
@@ -505,6 +508,8 @@ impl InitialWorld {
                     || !self.valid_home_record(id,m) || !self.valid_recall(id,m,seats) || !self.valid_secrecy(id,chamber,m)
                     || m.stage.binding() && m.cover.as_ref().is_some_and(|c|!insured.insert(c.person.as_str()))
                     || m.stage.binding() && m.income.as_ref().is_some_and(|c|!earnings_cover.insert(c.person.as_str()))
+                    || matches!(m.measure,Measure::Pension{limit} if limit<=0
+                        || (m.stage==Stage::Completed)!=book.savings.contains_key(&m.number))
                     || !self.valid_income(id,m) || !self.valid_injury(id,m) || !self.valid_aid(id,m)
                     || !self.valid_appeal(id,m) || !self.valid_wage_terms(id,m)
                     || !self.valid_conference(id,m,today)

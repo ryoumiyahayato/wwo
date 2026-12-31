@@ -19,6 +19,7 @@ mod meetings;
 mod peace;
 mod strike_aid;
 mod injury;
+mod pensions;
 mod income;
 mod bargain;
 pub use bargain::Bargain;
@@ -129,6 +130,7 @@ pub enum Measure {
     Issue { subscriber: String, authorization: u64, units: i64 },
     Programme(Ideology),
     LayoffAid{limit:i64},
+    Pension{limit:i64},
     InjuryAid{limit:i64},
     StrikeAid{agent:String,limit:i64},
     Bargain(Bargain),
@@ -154,7 +156,7 @@ pub enum Measure {
 
 #[derive(Debug, Eq, PartialEq)]
 enum Subject<'a> {
-    Fund, Subscriptions, LayoffAid, InjuryAid, StrikeAid, Bargain, Conference, Recall(usize), Mandate(usize), PeacePetition, Programme, Position(PolicyAxis), Levy(Levy),
+    Fund, Subscriptions, LayoffAid, Pension, InjuryAid, StrikeAid, Bargain, Conference, Recall(usize), Mandate(usize), PeacePetition, Programme, Position(PolicyAxis), Levy(Levy),
     Investment(&'a str), NewCapital,
     HomeAct(&'a str), LocalWorks, Secrecy, Disclosure, Franchise, Succession, Distribution, Office, Affiliation(&'a str),
     Priority(&'a str), Share(&'a str), Target(&'a str), Project(&'a str), Revocation(u64),
@@ -178,6 +180,7 @@ impl Measure {
             Self::Subscriptions(_) => Subject::Subscriptions,
             Self::Programme(_) => Subject::Programme,
             Self::LayoffAid{..} => Subject::LayoffAid,
+            Self::Pension{..} => Subject::Pension,
             Self::InjuryAid{..} => Subject::InjuryAid,
             Self::StrikeAid{..} => Subject::StrikeAid,
             Self::Bargain(_) => Subject::Bargain,
@@ -358,6 +361,10 @@ pub(crate) struct CouncilBook {
     totals: CouncilTotals,
     #[serde(default,skip_serializing_if="BTreeMap::is_empty")]
     offers:BTreeMap<u64,bargain::Offer>,
+    #[serde(default,skip_serializing_if="BTreeMap::is_empty")]
+    savings:BTreeMap<u64,pensions::Saving>,
+    #[serde(default,skip_serializing_if="BTreeSet::is_empty")]
+    pension_pauses:BTreeSet<String>,
     sessions: BTreeMap<OrgId, Chamber>,
 }
 

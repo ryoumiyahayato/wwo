@@ -145,6 +145,10 @@ impl Sheet {
         if let Some(q)=w.income_application(id){
             self.confirm(format!("本人申请失业保障 · 预留 {} 分",q.5),Decision::IncomeCover(q));
         }
+        if let Some(line)=w.pension_statement(){self.text(line);}
+        for (n,a,label) in w.pension_choices(id){
+            self.confirm(label.clone(),Decision::Pension(n,a,label));
+        }
         if let Some(q)=w.injury_application(id){
             self.confirm(format!("本人申请工伤互助 · 预留 {} 分",q.3),Decision::InjuryCover(q));
         }

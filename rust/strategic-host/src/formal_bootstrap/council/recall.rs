@@ -80,6 +80,7 @@ impl InitialWorld {
         self.appeals_adoption(&id,out);
         self.secret_adoption(&id,out);
         self.income_adoption(&id,out);
+        self.pension_adoption(&id,out);
         self.injury_adoption(&id,out);
         self.relief_adoption(&id,out);
         self.wage_adoption(&id,out);
