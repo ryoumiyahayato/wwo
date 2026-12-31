@@ -198,6 +198,10 @@ impl InitialWorld {
             let r=receipts.entry(b.organization()).or_default();
             r.0=r.0.saturating_add(job.due);
             r.1=r.1.saturating_add(done);
+            if special==1 {
+                let bid=self.technology_v2.alloy.delivered[&job.firm].clone();
+                self.compare_alloy_repair(&bid);
+            }
         }
         self.settle_yard_orders(now,local,&mills,&mut used)
     }

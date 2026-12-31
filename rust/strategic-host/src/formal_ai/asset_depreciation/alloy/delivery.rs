@@ -154,7 +154,9 @@ impl InitialWorld {
             if let Some(mut l)=self.technology_v2.alloy.yard.lots.get(&key).cloned(){
                 if i64::from(l.melt.day)<day && l.trial.is_none(){
                     self.fitting_move(&mut l,day,local,&mut busy)?;
-                    self.technology_v2.alloy.yard.lots.insert(key,l);
+                    let accepted=l.trial.is_some();
+                    self.technology_v2.alloy.yard.lots.insert(key.clone(),l);
+                    if accepted {self.compare_alloy_trial(&key,day);}
                 }
                 continue;
             }

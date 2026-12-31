@@ -9,6 +9,8 @@ mod delivery;
 mod records;
 #[path="engines.rs"]
 mod engines;
+#[path="experience.rs"]
+mod experience;
 
 #[derive(Default,Serialize,Deserialize)]
 #[serde(default,deny_unknown_fields)]
@@ -20,6 +22,8 @@ pub(super) struct Yard {
     service:BTreeMap<String,Consent>,
     #[serde(skip_serializing_if="BTreeMap::is_empty")]
     gear:BTreeMap<String,Vec<engines::Service>>,
+    #[serde(skip_serializing_if="experience::Experience::empty")]
+    experience:experience::Experience,
 }
 #[derive(Clone,Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -52,7 +56,7 @@ impl Fitting {
             paid=paid.saturating_add(w.total().unwrap_or(MAX_AMOUNT));
         }
         for r in self.runs.iter().filter(|r|r.day>since){
-            paid=paid.saturating_add(r.fare-r.landed.as_ref().map_or(0,|x|x.2));
+            paid=paid.saturating_add(r.fare.saturating_sub(r.landed.as_ref().map_or(0,|x|x.2)));
         }
         paid
     }
@@ -66,7 +70,7 @@ impl Fitting {
 }
 impl Yard {
     pub(super) fn empty(&self)->bool{self.buys.is_empty() && self.sales.is_empty() && self.lots.is_empty()
-        && self.service.is_empty() && self.gear.is_empty()}
+        && self.service.is_empty() && self.gear.is_empty() && self.experience.empty()}
 }
 impl InitialWorld {
     fn fitting_cash(&self,gov:&str)->i64 {

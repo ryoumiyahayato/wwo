@@ -328,6 +328,7 @@ impl InitialWorld {
             || self.technology_v2.drills.mastered(org,tech,day)
             || self.motor_mastered(org,tech,day)
             || self.plate_mastered(org,tech,day)
+            || self.fitting_mastered(org,tech,day)
             || self.yard_mastered(org,tech,day)
             || self.road_mastered(org,tech,day)
             || self.lorry_mastered(org,tech,day)

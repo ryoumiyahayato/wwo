@@ -13,7 +13,7 @@ impl Yard {
                 if r.landed.is_some(){ids.extend([format!("transport:refund:{id}"),format!("alloy-carrier:{id}")]);}
             }
             ids
-        }).chain(self.engine_receipts())
+        }).chain(self.engine_receipts()).chain(self.experience.retained())
     }
     pub(in super::super) fn reserved(&self,day:u32)->impl Iterator<Item=String>+'_{
         self.lots.values().filter(move |l|l.melt.day==day).map(|l|l.melt.mill.clone())
@@ -101,7 +101,7 @@ impl InitialWorld {
                 || self.funded_site_base(m).is_none_or(|f|f.recipe!="steelworks" || f.organization()!=p.owner))
             || y.lots.iter().any(|(k,l)| !filled.insert((&l.melt.mill,l.melt.day))
                 || l.trial.as_ref().is_some_and(|t|!docks.insert((l.port.clone(),t.day))) || !self.valid_yard_fitting(k,l,&mut tickets))
-            || !self.validate_gear(&mut docks){
+            || !self.validate_gear(&mut docks) || !self.validate_fitting_learning(){
             return Err(invalid("船厂专件炉批、实运票、试装班或授权额不符"));
         }
         Ok(())
