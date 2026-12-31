@@ -2612,6 +2612,25 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
                 let transit: f64 = economy.fulfillable_shipments().filter(|s| s.commodity == good).map(|s| s.units).sum();
                 eprintln!("B3 D{day} {good} produced/demand/consumed/unmet/exports/imports={totals:?} outstanding_nonheld={transit}");
             }
+            if let Some(book) = economy.repair_book(day) {
+                let mut repairs = BTreeMap::new();
+                for center in book.keys() {
+                    for row in w.market_repairs(center).into_iter().flatten() {
+                        let buyer = match &row.buyer {
+                            crate::formal_macro::RepairBuyer::Factory(_) => "factory",
+                            crate::formal_macro::RepairBuyer::Line(_) => "line",
+                        };
+                        let sum = repairs.entry((buyer, row.good.as_str())).or_insert([0_i128; 4]);
+                        sum[0] += i128::from(row.delivered_milli > 0);
+                        sum[1] += i128::from(row.delivered_milli);
+                        sum[2] += i128::from(row.paid_centimes);
+                        sum[3] += i128::from(row.unfilled_milli);
+                    }
+                }
+                eprintln!("B3 D{day} repairs all_markets paid_lots/delivered_milli/paid_centimes/unfilled_milli={repairs:?}");
+            } else {
+                eprintln!("B3 D{day} repairs unavailable");
+            }
             let mut qing = crate::formal_macro::LightingOilSettlement::default();
             let mut markets = 0;
             for (id, node) in &economy.local {

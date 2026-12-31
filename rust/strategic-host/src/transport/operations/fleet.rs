@@ -499,8 +499,8 @@ impl Operations {
             if used > 0. && line.retained > 0 && free > 0 && !line.supplier.is_empty() {
                 let reference = format!("line-service:{day}:{id}");
                 let parts = running_parts(edge.mode, used);
-                let cost = economy.service_consumables(ledger, &line.supplier,
-                    PUBLIC_TRANSPORT_SERVICE, line.retained.min(free), &reference, now, &parts)?;
+                let cost = economy.line_consumables(ledger, &line.supplier,
+                    PUBLIC_TRANSPORT_SERVICE, line.retained.min(free), &reference, now, &parts, id)?;
                 line.retained -= cost;
                 free -= cost;
                 repair_requests.push((id.clone(), reference));

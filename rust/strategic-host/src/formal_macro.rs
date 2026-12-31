@@ -16,6 +16,7 @@ mod settlement;
 mod purchase_budget;
 pub(crate) use purchase_budget::DailyBuyer;
 mod service;
+pub use service::{RepairBuyer, RepairPurchase};
 pub(crate) mod civic_upkeep;
 pub(crate) mod housing;
 pub(crate) mod ag_modernization;
@@ -260,6 +261,8 @@ pub struct MacroEconomy {
     // until the carrier and stock are committed, and never via a voucher.
     reorders: BTreeMap<String, crate::formal_ledger::producer_clearing::Reorder>,
     service_requests: BTreeMap<String, service::ServiceRequest>,
+    // Boundary-only operating receipts. Never reconstructed from aggregate spending.
+    repairs: Option<service::RepairDay>,
     industrial_payroll: BTreeMap<String,f64>,
     industrial_hours: BTreeMap<String,f64>,
 }
@@ -505,7 +508,7 @@ impl MacroEconomy {
             });
         }
         Self { minerals: crate::mineral_lifecycle::opening().clone(),
-            trade_sequence: 0, inputs, markets, shipments: BTreeMap::new(), trade_positions: BTreeMap::new(), shipment_view: Default::default(), last_arrivals: Vec::new(), settled_cargo: Vec::new(), last_settlement_hour: 0, next_shipment: 1, stock_revision: 0, local: BTreeMap::new(), producer_receipts: BTreeMap::new(), industrial_orders:BTreeMap::new(),industrial_bids:BTreeMap::new(), reorders:BTreeMap::new(), service_requests:BTreeMap::new(), industrial_payroll:BTreeMap::new(), industrial_hours: BTreeMap::new(), industrial_output_milli: BTreeMap::new() }
+            trade_sequence: 0, inputs, markets, shipments: BTreeMap::new(), trade_positions: BTreeMap::new(), shipment_view: Default::default(), last_arrivals: Vec::new(), settled_cargo: Vec::new(), last_settlement_hour: 0, next_shipment: 1, stock_revision: 0, local: BTreeMap::new(), producer_receipts: BTreeMap::new(), industrial_orders:BTreeMap::new(),industrial_bids:BTreeMap::new(), reorders:BTreeMap::new(), service_requests:BTreeMap::new(), repairs:None, industrial_payroll:BTreeMap::new(), industrial_hours: BTreeMap::new(), industrial_output_milli: BTreeMap::new() }
     }
 
     // Only existing domestic specie can fund the currency counter.
@@ -1230,6 +1233,7 @@ impl MacroEconomy {
         self.industrial_bids.clear();
         self.reorders.clear();
         self.service_requests.clear();
+        self.repairs = None;
         let hour = clock.current_hour();
         for market in self.markets.values_mut() {
             for state in market.commodities.values_mut() {

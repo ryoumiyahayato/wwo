@@ -231,6 +231,25 @@ impl InitialWorld {
         &self.enterprises.industry_daily_stops
     }
 
+    /// Internal market detail for economic reporting. The player-facing
+    /// query below also checks the current operator and the original payer.
+    pub(crate) fn market_repairs(&self, center: &str) -> Option<&[crate::formal_macro::RepairPurchase]> {
+        self.ensure_no_incomplete_day().ok()?;
+        self.macro_economy.local.get(center)?;
+        let book = self.macro_economy.repair_book(self.clock.current_day())?;
+        Some(book.get(center).map(Vec::as_slice).unwrap_or_default())
+    }
+
+    /// None when no live settlement is available or management has no access.
+    pub fn factory_repairs(&self, firm: &str) -> Option<Vec<&crate::formal_macro::RepairPurchase>> {
+        let plant = self.funded_site_base(firm)?;
+        let (operator, payer, _) = self.industrial_principal(plant)?;
+        if !self.player_directs(&operator) { return None; }
+        let rows = self.market_repairs(&self.credit_center(plant).ok()?)?;
+        Some(rows.iter().filter(|row| row.payer == payer && matches!(&row.buyer,
+            crate::formal_macro::RepairBuyer::Factory(site) if site == firm)).collect())
+    }
+
     pub(super) fn factory_roster(&self) -> Vec<(String, String, String)> {
         let mut sites = Vec::new();
         for plant in self.enterprise_opening.industry.values()
@@ -255,6 +274,9 @@ impl InitialWorld {
     ) -> std::io::Result<BTreeMap<String,i64>> {
         self.refresh_named_restock();
         self.open_local_meters(boundary.current_day(), local)?;
+        if !matches!(self.economic_opening, super::EconomicOpening::Legacy | super::EconomicOpening::BatchX) {
+            self.macro_economy.begin_repairs(boundary.current_day());
+        }
         let bids = self.macro_economy.capital_bids(&self.ledger);
         let paper=self.paper_orders()?;
         if !bids.is_empty() || !paper.is_empty() {
