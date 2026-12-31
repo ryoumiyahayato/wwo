@@ -5,7 +5,7 @@ use super::*;
 pub(super) const GUNS:&str="anti_tank_guns";
 
 impl StrategicArmy {
-    fn gun_capacity(&self)->u64 {
+    pub(in crate::formal_bootstrap::army) fn gun_capacity(&self)->u64 {
         let (rifles,guns)=self.issued_personnel();
         let c=self.effective_composition();
         let armed=rifles.saturating_sub(c.cavalry).min(c.infantry)
@@ -32,10 +32,10 @@ impl InitialWorld {
             }))
     }
 
-    fn forward_position(&self,a:&StrategicArmy)->Option<([f64;2],i64)> {
+    fn forward_position(&self,a:&StrategicArmy,rocket:bool)->Option<([f64;2],i64)> {
         let owner=&a.government;
         let threat=self.armies.units.iter().filter(|(id,b)|b.government!=*owner
-            && b.deployed_armor_bp()>0 && self.military_counter_public(b)
+            && (if rocket {b.effective_composition().infantry>0}else{b.deployed_armor_bp()>0}) && self.military_counter_public(b)
             && !self.army_unavailable_for_land(id) && self.at_war(owner,&b.government))
             .map(|(_,b)|(ground_distance_metres(a.point,b.point),b.point))
             .filter(|(d,_)|*d>500. && *d<=DAILY_MARCH_METRES as f64)
@@ -51,6 +51,10 @@ impl InitialWorld {
     }
 
     pub(super) fn gun_quote(&self,slot:&str,l:&Load,id:&str,day:i64)->Option<Ticket> {
+        self.support_quote(slot,l,id,day,false,false).or_else(||self.support_quote(slot,l,id,day,true,false))
+    }
+
+    pub(super) fn support_quote(&self,slot:&str,l:&Load,id:&str,day:i64,rocket:bool,study:bool)->Option<Ticket> {
         let a=self.armies.units.get(id)?;
         let owner=&l.owner;
         let manual=self.player_directs(owner);
@@ -62,7 +66,9 @@ impl InitialWorld {
             || self.army_directive(id).posture!=ArmyPosture::Defend && self.place_coordinates(&a.recruiting_place)!=Some(a.point)
             || self.armies.formations.contains_key(id) || self.political_successor(owner).is_some()
             || self.supply_controller(l.site)!=Some(owner) || self.local_arsenal_district(id).is_none()
-            || !self.technology_known_by(owner,GUNS,day-1)
+            || (!rocket && (a.condition.launcher.is_some() || !self.technology_known_by(owner,GUNS,day-1)))
+            || rocket && (!self.technology_known_by(owner,TOW,day-1)
+                || !study && !self.technology_known_by(owner,ROCKETS,day-1))
             || !self.technology_known_by(owner,"quick_firing_field_guns",day-1)
             || !self.public_works_authorized(owner,manual.then_some(self.player.as_str()))
             || self.org_registry.allocation.stopped(owner,"consumables")
@@ -71,15 +77,21 @@ impl InitialWorld {
             || a.condition.organization_bp<7500 || !a.ordnance.last_day.is_some_and(|d|
                 (day-1..=day).contains(&d) && a.supplied_infantry(d))
             || a.ordnance.field_stores_milli.get("ammunition").copied().unwrap_or(0)<2 {return None;}
-        let sets=a.gun_capacity();
+        let sets=a.gun_capacity().min(if rocket {1}else{2});
         if sets==0 {return None;}
-        let (to,distance)=self.forward_position(a)?;
+        let (mut to,mut distance)=self.forward_position(a,rocket)?;
+        if let Some(key)=&a.condition.launcher {
+            let prior=self.armies.motors.towing.trips.get(key)?;
+            to=prior.to;
+            distance=self.tow_path(owner,a.point,to)?;
+        }
         let approach=self.tow_path(owner,self.place_coordinates(&l.station)?,a.point)?;
         let rate=if let Some(t)=self.armies.motors.towing.drivers.get(slot).filter(|t|t.day==day && t.id==id) {
             t.rate
         } else {self.macro_economy.local.get(&l.center)?.paid_sector_work(day*MINUTES_PER_DAY)[1].0?};
         let mut t=Ticket{manual,day,slot:slot.into(),id:id.into(),goal:a.cell,from:a.point,to,
-            sets,approach,distance,gain:0,rate,oil:0,riders:0,defense:true};
+            sets,approach,distance,gain:0,rate,oil:0,riders:0,defense:true,rockets:None};
+        if rocket {t.rockets=Some(self.kit_quote(&t,l)?);}
         self.tow_cost(&mut t)?;
         Some(t)
     }
@@ -92,12 +104,15 @@ impl InitialWorld {
         for order in orders {
             if order.day!=self.clock.current_day() {continue;}
             let Some(l)=self.towing_site(&order) else {continue};
-            let Some(t)=self.gun_quote(&order.slot,l,&order.id,order.day) else {continue};
+            let Some(t)=self.support_quote(&order.slot,l,&order.id,order.day,order.rockets.is_some(),false) else {continue};
             if self.armies.units[&order.id].ordnance.last_day!=Some(order.day)
                 || t.from!=order.from || t.to!=order.to || t.goal!=order.goal || t.sets!=order.sets
-                || t.manual!=order.manual || t.rate!=order.rate || t.oil>order.oil {continue;}
+                || t.manual!=order.manual || t.rate!=order.rate || t.oil>order.oil
+                || t.rockets.is_some() && t.key()!=order.key() {continue;}
             if !self.pay_tow(&t)? {continue;}
-            self.armies.units.get_mut(&t.id).unwrap().condition.anti_tank=Some((t.day,t.sets));
+            let condition=&mut self.armies.units.get_mut(&t.id).unwrap().condition;
+            if t.rockets.is_some(){condition.launcher=Some(t.batch());}
+            else {condition.anti_tank=Some((t.day,t.sets));}
             self.armies.motors.towing.drivers.remove(&t.slot);
             self.armies.motors.towing.trips.insert(t.batch(),t);
         }
@@ -113,7 +128,7 @@ impl InitialWorld {
                 || self.world_military_cell_at(t.from,t.goal.size_km)!=Some(t.goal) {return false;}
         }
         self.armies.units.iter().all(|(id,a)|a.condition.anti_tank.is_none_or(|(d,n)|d==day
-            && book.trips.values().any(|t|t.defense && t.day==d && t.id==*id && t.sets==n
+            && book.trips.values().any(|t|t.defense && t.rockets.is_none() && t.day==d && t.id==*id && t.sets==n
                 && t.from==a.point && t.goal==a.cell && self.towing_site(t).is_some_and(|l|l.owner==a.government))))
     }
 }

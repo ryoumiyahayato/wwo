@@ -3,6 +3,9 @@
 use super::*;
 #[path="guns.rs"]
 mod guns;
+#[path="rockets.rs"]
+mod rockets;
+use rockets::ROCKETS;
 use guns::GUNS;
 const TOW:&str="motorized_artillery";
 const RIDE:&str="motorized_infantry";
@@ -27,6 +30,8 @@ struct Ticket {
     riders:u64,
     #[serde(default)]
     defense:bool,
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    rockets:Option<rockets::Issue>,
 }
 
 impl Towing {
@@ -40,7 +45,7 @@ impl Towing {
 
 impl Ticket {
     fn batch(&self)->String {format!("tow:{}:{}",self.slot,self.day)}
-    fn subject(&self)->&'static str {if self.defense {GUNS} else if self.riders>0 {RIDE} else {TOW}}
+    fn subject(&self)->&'static str {if self.rockets.is_some() {ROCKETS} else if self.defense {GUNS} else if self.riders>0 {RIDE} else {TOW}}
     // 16 places at 120 kg including kit leave room for all return fuel.
     // All but the last batch require the truck to return empty to pickup.
     fn batches(&self)->i64 {self.riders.div_ceil(16) as i64}
@@ -55,13 +60,15 @@ impl Ticket {
             || self.defense && (!(1..=2).contains(&self.sets) || !(29..=251).contains(&self.distance))
             || self.gain>self.distance as u64 || (self.sets==0)==(self.riders==0)
             || self.riders>1440 || self.hours()>8 {return None;}
-        self.rate.checked_mul(self.hours())?.checked_add(self.oil).filter(|n|*n<=MAX_AMOUNT)
+        let extra=if let Some(r)=&self.rockets {r.extra(self)?}else{0};
+        self.rate.checked_mul(self.hours())?.checked_add(self.oil)?.checked_add(extra).filter(|n|*n<=MAX_AMOUNT)
     }
     fn key(&self)->String {
         let mut key=format!("motor:{}:{}:{}:{:?}:{:?}:{:?}:{}:{}:{}:{}:{}:{}",self.batch(),self.manual,self.id,self.goal,self.from,
             self.to,self.sets,self.approach,self.distance,self.gain,self.rate,self.oil);
         if self.riders>0 {key.push_str(&format!(":riders:{}",self.riders));}
-        if self.defense {key.push_str(":anti-tank");}
+        if let Some(r)=&self.rockets {key.push_str(&r.key());}
+        else if self.defense {key.push_str(":anti-tank");}
         key
     }
 }
@@ -212,7 +219,7 @@ impl InitialWorld {
         if distance<=ordinary as i64 || distance+approach>56_250 {return None;}
         let rate=self.macro_economy.local.get(&l.center)?.paid_sector_work(day*MINUTES_PER_DAY)[1].0?;
         let mut t=Ticket{manual:self.player_directs(&l.owner),slot:slot.into(),id:id.into(),day,goal,from:a.point,to,sets,approach,
-            distance,gain:gain.min(distance as u64-ordinary),rate,oil:0,riders,defense:false};
+            distance,gain:gain.min(distance as u64-ordinary),rate,oil:0,riders,defense:false,rockets:None};
         self.tow_cost(&mut t)?;
         Some(t)
     }
@@ -227,7 +234,7 @@ impl InitialWorld {
             *last=(*last).max(t.day);
         }
         b.towing.trips.retain(|key,t|{
-            if t.manual || t.day==latest[&(t.slot.clone(),t.subject())] || !self.ledger.before_window((t.day+1)*MINUTES_PER_DAY-1)
+            if t.manual || t.rockets.is_some() || t.day==latest[&(t.slot.clone(),t.subject())] || !self.ledger.before_window((t.day+1)*MINUTES_PER_DAY-1)
                 || ["driver","oil"].iter().any(|part|self.ledger.disputed(&format!("{key}:{part}"))) {return true;}
             *b.towing.closed.entry(t.slot.clone()).or_default()+=1;
             false
@@ -250,8 +257,10 @@ impl InitialWorld {
             }).min_by_key(|t|t.total().unwrap());
             let Some(t)=best else {continue};
             let l=self.towing_site(&t).unwrap();
+            let work=t.hours()+t.rockets.as_ref().map_or(0,|r|r.assembly());
             if local.get_mut(&l.center).is_some_and(|input|
-                self.macro_economy.reserve_motor_hours(&l.center,day,input,l.site,t.hours())) {
+                (t.rockets.is_none() || input.people*input.classes[0]>=1.+(work-t.hours()) as f64/8.)
+                && self.macro_economy.reserve_motor_hours(&l.center,day,input,l.site,work)) {
                 self.armies.motors.towing.drivers.insert(t.slot.clone(),t);
             }
         }
@@ -301,6 +310,7 @@ impl InitialWorld {
     }
 
     fn pay_tow(&mut self,t:&Ticket)->io::Result<bool> {
+        if t.rockets.is_some(){return self.pay_rocket(t);}
         let Some(l)=self.towing_site(t) else {return Ok(false)};
         let owner=l.owner.clone();
         let center=l.center.clone();
@@ -357,10 +367,12 @@ impl InitialWorld {
                 {return Err(invalid("牵引任务与车辆、行程或付款不符"));}
             }
         }
+        if !self.valid_launchers(){return Err(invalid("火箭炮发射架、弹批或配送记录不符"));}
         Ok(())
     }
 
     fn tow_paid(&self,t:&Ticket,l:&Load)->bool {
+        if t.rockets.is_some(){return self.rocket_paid(t,l);}
         let Some(node)=self.macro_economy.local.get(&l.center) else {return false};
         let Ok(worker)=self.ledger.opening_class_account(&l.center,0) else {return false};
         let seller=Ledger::market_account_id(&self.macro_economy.markets()[&node.unit].id);
@@ -377,7 +389,11 @@ impl InitialWorld {
         let book=&self.armies.motors;
         let day=self.clock.current_day()+1;
         let detail=|t:&Ticket|{
-            let load=if t.defense {format!("反坦克炮{}组 · {}人 · 前出{}米",t.sets,7*t.sets,t.distance)}
+            let load=if let Some(r)=&t.rockets {
+                let frame=if r.frame.is_some() {"原架补弹，钢50千克"}else{"新架，钢350千克，机械0.02组"};
+                let state=if r.spent.is_some() {"已齐射"}else{"供一次齐射，使用后间隔一整日再补"};
+                format!("火箭炮7人 · {frame} · 弹药折算440千克 · 装配{}工时 · {state}",r.assembly())
+            } else if t.defense {format!("反坦克炮{}组 · {}人 · 前出{}米",t.sets,7*t.sets,t.distance)}
                 else if t.riders>0 {format!("步兵{}人分{}批接力{}米",t.riders,t.batches(),t.gain)}
                 else {format!("{}炮位牵引{}米",t.sets,t.distance)};
             format!("{} · {} · 含接车及空返共{}米 · 煤油{}千克 · 司机{}小时 · 合计{}",
@@ -427,7 +443,7 @@ impl InitialWorld {
     }
 
     pub(super) fn tow_adoption(&self,owner:&str,out:&mut crate::formal_bootstrap::tech::Adoption<'_>) {
-        if !out.has(TOW) && !out.has(RIDE) && !out.has(GUNS) {return;}
+        if !out.has(TOW) && !out.has(RIDE) && !out.has(GUNS) && !out.has(ROCKETS) {return;}
         let b=&self.armies.motors.towing;
         for t in b.signed.values() {
             if let Some(l)=self.towing_site(t).filter(|l|l.owner==owner) {
@@ -438,7 +454,11 @@ impl InitialWorld {
             if let Some(l)=self.towing_site(t).filter(|l|l.owner==owner) {
                 if out.has(t.subject()) && self.tow_paid(t,l)
                     && ["driver","oil"].iter().all(|part|!self.ledger.disputed(&format!("{}:{part}",t.batch()))) {
-                    if t.defense {out.installed(GUNS,t.day,&t.id,format!("牵引部署{}个炮组 · {}人",t.sets,t.sets*7));}
+                    if let Some(r)=&t.rockets {
+                        if r.disputed(self,t) {continue;}
+                        out.installed(ROCKETS,t.day,&t.id,"实到一批专用弹药");
+                        if let Some(d)=r.spent {out.used(ROCKETS,d,&t.id,1,"次齐射");}
+                    }else if t.defense {out.installed(GUNS,t.day,&t.id,format!("牵引部署{}个炮组 · {}人",t.sets,t.sets*7));}
                     else if t.riders>0 {out.used(RIDE,t.day,&l.station,t.gain as i64*t.riders as i64,"人米接力");}
                     else {out.used(TOW,t.day,&l.station,t.distance,"米牵引");}
                 }

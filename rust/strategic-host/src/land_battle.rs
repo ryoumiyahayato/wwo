@@ -70,6 +70,7 @@ pub(crate) enum TankModel {#[default] Early, Light, Infantry}
 // A soldier uses the better cover, never both for the same impact.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) struct FieldDefense {
+    pub rocket:bool,
     pub model:TankModel,
     pub wet_approach:bool,
     pub guns:u64,
@@ -95,7 +96,7 @@ pub(crate) struct FieldDefense {
 }
 
 #[derive(Clone,Copy,Debug,PartialEq,Eq,Deserialize,Serialize)]
-pub(crate) enum BurstRole { Advance, Close, AntiArmor, Launcher, Heavy, Gun, Tank }
+pub(crate) enum BurstRole { Advance, Close, AntiArmor, Launcher, Heavy, Gun, Tank, Rocket }
 
 impl FieldDefense {
     // The designated troops have already left the ordinary rifle and
@@ -118,6 +119,9 @@ impl FieldDefense {
             let rate=7_500u128*u128::from(armored_bp)/(10_000+u128::from(protection));
             (BurstRole::AntiArmor,self.sections[2],rate)
         } else if armored_bp==BASIS_POINTS {return None}
+        else if self.rocket && !moving && remaining>=7 {
+            (BurstRole::Rocket,7,40_000u128)
+        }
         else if self.tanks>0 && remaining>=6 && (if self.model==TankModel::Light {
             matches!(terrain,FormationTerrain::Open) && (moving || !close)
         } else {close && trench}) {
@@ -318,6 +322,7 @@ pub struct LandBattleControls {
 }
 
 pub(crate) enum LandBattleActivity {
+    Rocket(LandTeam),
     LeftPost(LandTeam),
     Burst(LandTeam),
     Tank(LandTeam),
@@ -545,7 +550,8 @@ impl LandBattle {
                     && (shot.burst_role!=Some(BurstRole::Tank) || self.units.iter().any(|u|u.id==shot.source && u.tank))
                     && shot.burst_target.is_none_or(|id|
                         self.units.iter().any(|u|u.id==id && u.team!=shot.team)
-                        && self.units.iter().any(|u|u.id==shot.source && !u.artillery && u.ammo<=AMMO-2))
+                        && self.units.iter().any(|u|u.id==shot.source && !u.artillery
+                            && u.ammo<=AMMO-(if shot.burst_role==Some(BurstRole::Rocket){1}else{2})))
                     && shot.correction.as_ref().is_none_or(|c| {
                         (1..=STEPS_PER_SECOND).contains(&c.ticks) && c.observer != shot.source
                             && self.units.iter().any(|u| u.id == c.observer && u.team == shot.team && !u.artillery)
@@ -616,6 +622,7 @@ impl LandBattle {
                 if modifiers[team.index()].defense.sheltered > 0 || leaving_gun {
                     modifiers[team.index()].defense.sheltered = 0;
                     modifiers[team.index()].defense.guns=0;
+                    modifiers[team.index()].defense.rocket=false;
                     activity(LandBattleActivity::LeftPost(team));
                 }
             }
@@ -628,6 +635,7 @@ impl LandBattle {
                         u.team!=team && u.health>0 && Vec2::from_array(u.position).distance(aim)<=BODY_RADIUS)) {
                         let distance=Vec2::from_array(source.position).distance(Vec2::from_array(target.position));
                         let mut crew=*support;
+                        crew.rocket &= !source.armored && !target.artillery;
                         crew.guns=crew.guns.min(u64::from(source.anti_tank));
                         crew.tanks=crew.tanks.min(u64::from(source.tank));
                         let armor=if !target.artillery && (opponent.armor_target==BASIS_POINTS
@@ -639,14 +647,19 @@ impl LandBattle {
                             let shot=self.projectiles.last_mut().unwrap();
                             shot.burst_target=Some(target.id);
                             shot.burst_role=Some(role);
-                            self.units[index].ammo-=1;
-                            support.rounds-=1;
+                            if role==BurstRole::Rocket {
+                                support.rocket=false;
+                                activity(LandBattleActivity::Rocket(team));
+                            }else{
+                                self.units[index].ammo-=1;
+                                support.rounds-=1;
+                                activity(LandBattleActivity::Burst(team));
+                            }
                             if role==BurstRole::Tank {
                                 support.tanks-=1;
                                 if support.model==TankModel::Infantry {self.units[index].tank_ticks=5*STEPS_PER_SECOND;}
                                 activity(LandBattleActivity::Tank(team));
                             }
-                            activity(LandBattleActivity::Burst(team));
                         }
                     }
                 }
@@ -947,6 +960,7 @@ impl LandBattle {
                             attacker.defense.guns=attacker.defense.guns.min(u64::from(source.anti_tank));
                             // A shell paid for at launch can land after the last fill runs dry.
                             attacker.defense.tanks=u64::from(source.tank && shot.burst_role==Some(BurstRole::Tank));
+                            attacker.defense.rocket=shot.burst_role==Some(BurstRole::Rocket);
                             let armor=if !units[index].artillery && (defender.defense.armor_target==BASIS_POINTS
                                 || units[index].armored && defender.defense.armor_target>0) {
                                 BASIS_POINTS

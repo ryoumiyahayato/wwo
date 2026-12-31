@@ -628,12 +628,14 @@ impl InitialWorld {
         });
         let mut extra_rounds=[0_i64;2];
         let mut sorties=[0_u64;2];
+        let mut rockets=[false;2];
         let mut wrecks=[None;2];
         let mut left_post = [false; 2];
         let controls = state.battle.advance_reporting(1, terrain, controls, modifiers, |activity| {
             let (position, impact, contact) = match activity {
                 LandBattleActivity::Burst(team) => { extra_rounds[team_index(team)]+=1; return; }
                 LandBattleActivity::Tank(team) => { sorties[team_index(team)]+=1; return; }
+                LandBattleActivity::Rocket(team) => { rockets[team_index(team)]=true; return; }
                 LandBattleActivity::TankLost(team,p) => { wrecks[team_index(team)]=Some(region.local_to_lon_lat(p.map(f64::from))); return; }
                 LandBattleActivity::LeftPost(team) => { left_post[team_index(team)] = true; return; }
                 _ if !formal => return,
@@ -680,6 +682,9 @@ impl InitialWorld {
         }
         for team in [LandTeam::Friendly, LandTeam::Opposing] {
             let used=extra_rounds[team_index(team)];
+            if rockets[team_index(team)] {
+                if let Some(id)=self.battle_army_id(team).map(str::to_owned) {self.spend_rocket(&id);}
+            }
             if used>0 || sorties[team_index(team)]>0 {
                 if let Some(id)=self.battle_army_id(team).map(str::to_owned) {
                     let stores=&mut self.armies.units.get_mut(&id).unwrap().ordnance.field_stores_milli;

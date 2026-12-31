@@ -381,6 +381,7 @@ impl InitialWorld {
         if self.tow_study_site(owner) {offer("motorized_artillery",Some(Category::Military),true);}
         if self.ride_study_site(owner) {offer("motorized_infantry",Some(Category::Military),true);}
         if self.gun_study_site(owner) {offer("anti_tank_guns",Some(Category::Military),true);}
+        if self.rocket_study_site(owner) {offer("rocket_artillery",Some(Category::Military),true);}
         if self.armory_alloy_site(owner) {offer("alloy_steel",Some(Category::Military),true);}
         if self.welding_site(owner) {offer("welded_hulls",Some(Category::Industry),true);}
         if self.section_site(owner) {offer("sectional_shipbuilding",Some(Category::Industry),true);}
@@ -568,6 +569,7 @@ impl InitialWorld {
         if id=="motorized_artillery" && !self.tow_study_site(owner) {return false;}
         if id=="motorized_infantry" && !self.ride_study_site(owner) {return false;}
         if id=="anti_tank_guns" && !self.gun_study_site(owner) {return false;}
+        if id=="rocket_artillery" && !self.rocket_study_site(owner) {return false;}
         if id=="mechanized_engineers" && !self.engineer_study_site(owner) {return false;}
         if id=="regional_variety_trials" && !self.received_seed_pair(owner,day) {return false;}
         self.technologies().get(id).is_some_and(|row|i64::from(row.available_from)<=year

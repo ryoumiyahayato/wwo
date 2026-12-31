@@ -8,6 +8,8 @@ const FULL: u16 = 10_000;
 pub struct ArmyCondition {
     #[serde(default,skip_serializing_if="Option::is_none")]
     pub(super) anti_tank:Option<(i64,u64)>,
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    pub(super) launcher:Option<String>,
     pub organization_bp: u16,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(super) post: Option<super::field_defense::Post>,
@@ -48,6 +50,7 @@ impl Default for ArmyCondition {
         Self {
             organization_bp: FULL,
             anti_tank:None,
+            launcher:None,
             post: None,
             engineers: None,
             conscripted: false, last_field_day: None,
@@ -471,6 +474,7 @@ impl InitialWorld {
         for (id,result) in ids.iter().zip(&results) {
             // Tactical rout is not a strategic surrender on an open flank.
             let lost=self.armies.units[*id].strength-result.surviving-result.captured;
+            if result.rocket_spent {self.spend_rocket(id);}
             if lost>0 {self.record_tactical_losses(id,lost,0)?;}
             self.record_tank_use(id,result.tank_sorties);
             if result.tank_lost {self.record_tank_loss(id,self.armies.units[*id].point);}

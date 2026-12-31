@@ -17,6 +17,7 @@ pub(super) struct Post {
 impl StrategicArmy {
     pub(in crate::formal_bootstrap) fn leave_post(&mut self) {
         self.condition.anti_tank=None;
+        self.condition.launcher=None;
         self.condition.post = None;
         self.condition.engineers = None;
     }
@@ -166,7 +167,7 @@ impl InitialWorld {
         // the remaining ordinary roster so no fractional gun survives twice.
         let artillery=a.effective_composition().artillery;
         let ordinary=artillery.saturating_sub(a.ordnance.pattern_issue.sections.reserved() as u64)
-            .saturating_sub(a.deployed_guns());
+            .saturating_sub(a.deployed_guns()+u64::from(a.condition.launcher.is_some()));
         let share=|n:u64|(u128::from(n)*10_000/u128::from(a.strength.max(1))) as u64;
         let detached=share(artillery)-share(ordinary);
         let armor=a.effective_composition().armor;
@@ -184,6 +185,12 @@ impl InitialWorld {
             share(early)+(share(armed)-share(early))*u64::from(a.condition.organization_bp)/10_000
         } else { 0 };
         let mut defense = FieldDefense { armor_target, detached, tank_crew, sheltered, dispersed, ..Default::default() };
+        if a.condition.launcher.is_some() && a.condition.organization_bp>=7500 {
+            defense.rocket=self.launcher_ready(id);
+            defense.strength=a.strength;
+            defense.training=u64::from(a.condition.organization_bp);
+            defense.rounds=a.ordnance.field_stores_milli.get("ammunition").copied().unwrap_or(0);
+        }
         if assigned && armor>=6 {
             defense.tanks=self.tank_sorties(id);
             defense.model=self.tank_model(id);
