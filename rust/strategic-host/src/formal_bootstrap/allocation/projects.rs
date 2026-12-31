@@ -337,6 +337,10 @@ impl InitialWorld {
                 "默认不拨款；须先核定目标。保护冻结款和办公、活动纸张后，以结余的一半乘核准比例为单项上限，不新设账户。",None);
         }
         if self.civic_payer(row) && self.ledger.default_account(id).is_some() {
+            if row.kind().is_government() && self.technology_known_by(id,"public_higher_education",self.clock.current_day()) {
+                add("engineering_class","公费工程扩招一班",
+                    "直管须逐班启动。四周内最多一班，住房、卫生和原学务报价优先。按本地实付师薪、纸煤及工程实习余位开班，工程证须修满二十四学期。停止不撤已付课程。",None);
+            }
             add("housing","住房、卫生与学务","按辖区城乡人口和卫生负荷核定四周限额，学务在限额内按实开班",None);
             add("services","公共服务",&format!("按城镇、铁路、港口与驻军负荷采购{}",self.service_history(id)),None);
         }

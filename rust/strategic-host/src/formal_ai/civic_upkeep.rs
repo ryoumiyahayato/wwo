@@ -169,19 +169,31 @@ impl InitialWorld {
             }
             self.compare_local_prices(&owner,&mut loads);
             let services = self.civic_quote(&anchor, &SERVICE_GOODS, &service);
+            // Housing, health and existing school tenders keep their full
+            // original offer. Only an additional funded section can use the
+            // difference, within the same appropriation and treasury split.
+            let ordinary=housing.offered.min(housing.gap);
+            if self.org_registry.allocation.pending(&owner,"engineering_class"){
+                self.org_registry.allocation.reviewed(&owner,"engineering_class",self.clock.current_day());
+            }
+            let class=self.plan_engineering_class(&owner,&area.unit)
+                .filter(|q|q.cost<=character.instruction_budget(budget)
+                    && ordinary.saturating_add(services.offered).saturating_add(q.cost)<=budget.min(shared));
+            if let Some(q)=&class {housing.add(CivicQuote{gap:q.cost,offered:q.cost});}
             let civic = [housing.claim("housing"), services.claim("services")];
             let grants=if let Some((districts,limit))=stores.remove(&owner) {
                 self.settle_treasury_batch(&owner,Some((&area.unit,districts,limit,limit/4)),shared,budget,&civic,
                     shifts.remove(&owner).unwrap_or_default())?
             } else {
-                let g=book.split(&owner,budget,&civic);
+                let g=self.org_registry.allocation.split(&owner,budget,&civic);
                 [g[0],g[1]]
             };
             let (housing_cap,for_service) = (grants[0],grants[1]);
             let mut free_weight = loads.iter().map(|load| load.3).sum::<u128>();
-            let mut remaining = housing_cap;
+            let mut remaining = housing_cap.min(ordinary);
             let mut paid = [0i64;2];
             let mut paid_centers = Vec::new();
+            let mut instruction_paid = 0i64;
             for (center,demand,health,weight) in loads {
                 let share = (remaining as u128 * weight / free_weight.max(1)) as i64;
                 free_weight -= weight;
@@ -192,6 +204,7 @@ impl InitialWorld {
                     (service, for_service)
                 } else { ([0; 9], 0) };
                 remaining -= instruction;
+                instruction_paid += instruction;
                 paid[0] += instruction;
                 if demand.iter().chain(&service_here).chain(&health).all(|&n| n == 0) { continue; }
                 let [housing_paid, services_paid] = self.macro_economy.settle_civic_health_and_upkeep(
@@ -226,6 +239,11 @@ impl InitialWorld {
                         }
                     }
                 }
+            }
+            if let Some(q)=class {
+                let limit = housing_cap.saturating_sub(ordinary)
+                    .min(character.instruction_budget(budget).saturating_sub(instruction_paid)).max(0);
+                paid[0]+=self.settle_engineering_class(&owner,q,limit)?;
             }
             self.record_civic_receipts(&owner, &civic, paid);
             self.observe_municipal_review(&owner, &area.unit, &paid_centers);

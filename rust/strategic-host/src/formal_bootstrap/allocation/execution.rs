@@ -203,6 +203,10 @@ impl InitialWorld {
             AllocationChange::Target(..)|AllocationChange::Stop(_)|AllocationChange::Resume(_)) {
             return Err(invalid("专项经费须核准明确比例；经费授权本身不是项目"));
         }
+        if project.key=="engineering_class" && !matches!(change,
+            AllocationChange::Start(_)|AllocationChange::Stop(_)|AllocationChange::Resume(_)) {
+            return Err(invalid("公费扩招只受理一班启动及停复令，仍受住房卫生学务总额限制"));
+        }
         if project.key=="research_dues" && matches!(change,AllocationChange::Target(_,Some(_))|AllocationChange::Resume(_))
             && (!self.member_research_eligible(org) || self.proposed_civic_research_cost(org).is_none()
                 || self.civic_research_limit(org,1).is_none()) {
@@ -559,7 +563,9 @@ impl InitialWorld {
                         || book.current(id,key).is_some_and(|r| r.phase.active()
                             && r.remaining.map(i128::from) != Some(rest)) { return Err(bad()); }
                 }
-                let recognized=key=="rations" && self.org_registry.get(&OrgId::new(id)?)?.kind()==Kind::CentralGovernment
+                let recognized=key=="engineering_class" && self.org_registry.get(&OrgId::new(id)?)?.kind().is_government()
+                    && p.share.is_none() && p.priority.is_none() && p.player_target.is_none() && p.charter_target.is_none()
+                    || key=="rations" && self.org_registry.get(&OrgId::new(id)?)?.kind()==Kind::CentralGovernment
                     || matches!(key.as_str(),"paper"|"housing"|"services"|"working_credit"|"investment_credit"
                     |"production"|"consumables"|"upkeep"|"office"|"activity")
                     || key.starts_with("reship:") && p.share.is_none() && p.player_target.is_none() && p.charter_target.is_none()

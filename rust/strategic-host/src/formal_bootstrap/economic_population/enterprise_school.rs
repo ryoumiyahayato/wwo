@@ -17,7 +17,7 @@ impl InitialWorld {
                 s.status==crate::formal_bootstrap::finance::private_credit::EnterpriseStatus::Closed)
     }
 
-    pub(super) fn paid_training_posts(&self,owner:&str,pool:&str,site:&str,day:i64)->Option<([u64;2],u64)> {
+    pub(in crate::formal_bootstrap) fn paid_training_posts(&self,owner:&str,pool:&str,site:&str,day:i64)->Option<([u64;2],u64)> {
         let org=self.organization(owner)?;
         let firm=org.firm.as_deref()?;
         let line=self.enterprises.lines.get(firm)?;

@@ -12,6 +12,7 @@ use crate::{
 #[derive(Default)]
 struct Practice {
     industry: BTreeMap<String, [u64; 2]>,
+    paid_engineering:BTreeMap<String,[u64;2]>,
     garrison: BTreeMap<String, BTreeMap<String, u64>>,
 }
 
@@ -115,6 +116,13 @@ impl InitialWorld {
             let share = practice.industry.entry(plant.labor_pool.clone()).or_default();
             share[0] = share[0].saturating_add(paired);
             share[1] = share[1].saturating_add((engineers as u64).min(paired));
+            if paired>0 && (self.population.engineering_section(&plant.labor_pool)
+                || self.population.supplement_in(&plant.labor_pool))
+                && self.paid_commercial_shift_on(plant,day) {
+                let paid=practice.paid_engineering.entry(plant.labor_pool.clone()).or_default();
+                paid[0]+=paired;
+                paid[1]+=(engineers as u64).min(paired);
+            }
         }
         for (id, army) in self.armies() {
             let Some((center, _)) = book.districts.get(&army.district) else { continue; };
@@ -137,7 +145,7 @@ impl InitialWorld {
     }
 
     fn close_school_pool(&mut self, pool: &str, day: i64, practice: &Practice) {
-        if !self.population.instruction_busy(pool) { return; }
+        if !self.population.instruction_busy(pool) && !self.population.supplement_in(pool) { return; }
         // A temporary interruption cannot borrow a different employer's
         // placements. A permanently closed site releases its students back
         // to the original local school, with no research credit for anyone.
@@ -152,13 +160,17 @@ impl InitialWorld {
                     return self.paid_training_posts(sponsor,pool,site,day)
                         .map_or([0;3],|([pairs,_],_)|[pairs,0,0]);
                 }
+                if self.population.engineering_section(pool) {
+                    let n=practice.paid_engineering.get(pool).map_or(0,|p|p[1]);
+                    return [n,n,0];
+                }
                 practice.at(pool,sponsor)
             });
         let (primary, vocational) = self.population.school_booking(pool)
             .map_or((false, false), |(owner, booked)| self.school_methods(owner, booked));
-        if let Some(course)=self.population.settle_school_instruction(pool, day, teachers, placements, primary, vocational) {
-            self.observe_closed_class(pool,day,course);
-        }
+        let paid=practice.paid_engineering.get(pool).copied().unwrap_or_default();
+        let (normal,extra)=self.population.settle_sections(pool,day,teachers,placements,primary,vocational,paid);
+        for course in normal.into_iter().chain(extra) {self.observe_closed_class(pool,day,course);}
     }
 
 
@@ -302,10 +314,16 @@ impl InitialWorld {
         for (pool, center) in &book.pool_markets {
             let Some(owner) = self.population.school_practice_sponsor(pool, day) else { continue };
             let Some((_, booked)) = self.population.school_booking(pool) else { continue };
-            if !self.school_methods(owner, booked).1 { continue; }
+            if !self.population.engineering_section(pool) && !self.school_methods(owner, booked).1 { continue; }
             let Some(row) = inputs.get_mut(center) else { continue };
             if !row.hours.is_finite() || row.hours < 1.0 { continue; }
             row.hours -= self.population.reserve_school_pairs(pool, day, row.hours.floor() as u64) as f64;
+        }
+        for (pool,center) in &book.pool_markets {
+            if !self.population.supplement_in(pool){continue;}
+            let Some(row)=inputs.get_mut(center) else{continue};
+            let teachers=self.school_instructors_at(pool).saturating_sub(self.population.ordinary_school_load(pool)[0]);
+            row.hours-=self.population.reserve_supplement(pool,day,row.hours.floor() as u64,teachers) as f64;
         }
     }
 
@@ -343,9 +361,9 @@ impl InitialWorld {
             let shortage_bp = ((1. - node.nutrition).clamp(0., 1.) * 10_000.).round() as u16;
             Some((center.as_str(), SocialSignal { staple: grain, shortage_bp, tax_bp, idle_bp }))
         }).collect();
-        let schools: Vec<_> = book.pool_markets.keys().filter(|pool| self.population.instruction_busy(pool))
+        let schools: Vec<_> = book.pool_markets.keys().filter(|pool| self.population.instruction_busy(pool) || self.population.supplement_in(pool))
             .cloned().collect();
-        let practice = if schools.iter().any(|p| self.population.school_practice_sponsor(p, day).is_some()) {
+        let practice = if schools.iter().any(|p| self.population.school_practice_sponsor(p, day).is_some() || self.population.supplement_in(p)) {
             self.school_practice(day)
         } else {
             Practice::default()
@@ -467,3 +485,5 @@ fn tech_school_paid_terms_and_sponsor_research() -> io::Result<()> {
 
 #[path="enterprise_school.rs"]
 mod enterprise_school;
+#[path="higher.rs"]
+mod higher;

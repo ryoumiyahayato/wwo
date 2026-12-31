@@ -139,6 +139,25 @@ impl InitialWorld {
         true
     }
 
+    // The original host supplies evidence of a real training relationship.
+    // Current paid engineering pairs bound places, not the old class size.
+    pub(in crate::formal_bootstrap) fn engineering_partners<'a>(&'a self,gov:&'a str)
+        ->impl Iterator<Item=(&'a str,u64)>+'a {
+        let day=self.clock.current_day();
+        self.technology.research.get(gov).into_iter().flat_map(|s|{
+            // Signing a joint project consumes the proposal, but the original
+            // paid class remains verifiable on the signed agreement.
+            s.affiliated.values().chain(s.appropriations.values()
+                .filter_map(|r|r.joint.as_ref().map(|a|&a.partner)))
+        }).filter_map(move |p|{
+                if day<p.close || day-p.close>12*TERM || !self.partner_present(gov,p,day)
+                    || !self.proven_training(p,true){return None;}
+                let site=p.course.term.as_ref()?.invoice.as_ref()?.factory.as_deref()?;
+                let ([_,n],_)=self.paid_training_posts(&p.course.government,&p.pool,site,day)?;
+                (n>0).then_some((p.pool.as_str(),n))
+            })
+    }
+
     pub(super) fn institute_site(&self,gov:&str)->bool {
         self.clock.current_date().year>=1910 && !self.technology_known_by(gov,INSTITUTE,self.clock.current_day())
             && self.technology.research.get(gov).is_some_and(|s|s.affiliated.values()

@@ -12,11 +12,22 @@ impl InitialWorld {
         self.demand_adoption(owner,out);
         self.arts_adoption(owner,out);
         self.delegation_adoption(owner,out);
-        if out.has("public_primary_schools") || out.has("vocational_education") {
+        if out.has("public_primary_schools") || out.has("vocational_education") || out.has("public_higher_education") {
             for (pool,c) in self.population.invoiced_classes().filter(|(_,c)|c.government==owner) {
                 let Some(t)=&c.term else {continue};
                 let Some(i)=t.invoice.as_ref().filter(|i|!i.reassigned) else {continue};
                 let day=i.minute/MINUTES_PER_DAY;
+                if t.higher {
+                    if day>0 && out.has("public_higher_education") && self.verified_invoice(pool,c,true).is_some() {
+                        let site=self.place_name(&i.center).to_string();
+                        let (hours,practice)=t.adoption_hours();
+                        out.signed("public_higher_education",day,site.clone(),format!("已付一班 {} 分 · 工程 {} 席",c.paid_centimes,c.graduates));
+                        if hours>0 && practice>0 {
+                            out.installed("public_higher_education",day,site,format!("本期授课 {hours} 小时 · 工程实习 {practice} 人时"));
+                        }
+                    }
+                    continue;
+                }
                 if day<=0 || !self.technology_known_by(owner,"public_primary_schools",day-1)
                     || self.verified_invoice(pool,c,true).is_none() {continue;}
                 let local=self.place_name(&i.center);

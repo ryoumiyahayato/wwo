@@ -222,9 +222,15 @@ impl Ledger {
         &mut self, payer: &str, market: &str, center: &str, pool: &str,
         minute: i64, salary: i64, materials: &[i64],
     ) -> io::Result<()> {
+        self.pay_teaching_section(payer,market,center,pool,minute,salary,materials,false)
+    }
+
+    pub(crate) fn pay_teaching_section(&mut self,payer:&str,market:&str,center:&str,pool:&str,
+        minute:i64,salary:i64,materials:&[i64],extra:bool)->io::Result<()> {
         let dest = self.opening_class_account(center, 2)?;
         let seller=Self::market_account_id(market);
-        let batch = format!("school:{payer}:{pool}:{minute}");
+        let prefix=if extra {"engineering-school"} else {"school"};
+        let batch = format!("{prefix}:{payer}:{pool}:{minute}");
         let ids=["pay","paper","coal"].map(|k| format!("{batch}:{k}"));
         let [paper,coal] = materials else {return Err(invalid("school consignment incomplete"));};
         let legs=[

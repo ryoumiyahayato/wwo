@@ -43,6 +43,10 @@ impl InitialWorld {
             return if self.organization_operating(id) && self.fresh_equipment_request(id,key) {Open} else {Absent};
         }
         let compare=|target,stock| if target<=0 {Absent} else if target<=stock {Covered} else {Open};
+        if key=="engineering_class" {
+            return if row.kind().is_government() && self.technology_known_by(id,"public_higher_education",day)
+                && self.higher_education_site(id) {Open} else {Absent};
+        }
         if self.civic_payer(row) {
             if key == "rations" && row.kind() == Kind::CentralGovernment {
                 return if self.ration_demand(id) { Open } else { Absent };

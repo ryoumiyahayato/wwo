@@ -21,7 +21,8 @@ pub(super) struct Classes(BTreeMap<String,BTreeMap<String,Vec<Completion>>>);
 
 fn tickets(pool:&str,c:&Course)->Option<[String;3]> {
     let i=c.term.as_ref()?.invoice.as_ref()?;
-    Some(["pay","paper","coal"].map(|k|format!("school:{}:{pool}:{}:{k}",i.payer,i.minute)))
+    let prefix=if c.term.as_ref()?.supplement {"engineering-school"} else {"school"};
+    Some(["pay","paper","coal"].map(|k|format!("{prefix}:{}:{pool}:{}:{k}",i.payer,i.minute)))
 }
 
 impl Classes {
@@ -67,6 +68,8 @@ impl InitialWorld {
         if i.minute<0 || booked+TERM!=c.due || t.instructors==0 || t.instructors>1_000_000
             || c.graduates==0 {return None;}
         let owner=&c.government;
+        if t.higher && (booked<=0 || self.political_organization(owner).is_none()
+            || !self.held_before_retirement(owner,"public_higher_education",booked-1)){return None;}
         if i.reassigned && !i.factory.as_deref().is_some_and(|site|self.training_site_gone(owner,site)) {return None;}
         if let Some(g)=self.political_organization(owner) {
             if g.founded_minute>i.minute || i.payer!=format!("account:treasury:{owner}") {return None;}
@@ -82,7 +85,8 @@ impl InitialWorld {
         let market=self.ledger.payment_party(&paper,false)?;
         let seller=Ledger::market_account_id(market);
         let teacher=self.ledger.opening_class_account(&i.center,2).ok()?;
-        let batch=format!("school:{}:{pool}:{}",i.payer,i.minute);
+        let prefix=if t.supplement {"engineering-school"} else {"school"};
+        let batch=format!("{prefix}:{}:{pool}:{}",i.payer,i.minute);
         if !self.ledger.has_payment_batch(&batch) {return None;}
         let mut total=0_i64;
         for (j,key) in tickets(pool,c)?.iter().enumerate() {
