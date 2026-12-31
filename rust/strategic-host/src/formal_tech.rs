@@ -318,7 +318,7 @@ impl InitialWorld {
         let empty=OwnerResearch::default();
         let state=self.technology.research.get(owner).unwrap_or(&empty);
         self.missing_research(owner,roots.into_iter().filter_map(|(key,ok)|ok.then_some(key)))
-            .into_iter().filter(|id|self.can_study(owner,state,id,self.clock.current_day(),self.clock.current_date().year))
+            .into_iter().filter(|id|self.can_study(owner,state,id,self.clock.current_day(),self.clock.current_date().year) && !self.defer_automatic_study(owner,id))
             .map(|id|i64::from(self.technologies()[id].research_days)).min()
     }
 

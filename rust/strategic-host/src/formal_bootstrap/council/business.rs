@@ -8,6 +8,7 @@ impl InitialWorld {
         let row = self.meeting_body(id)?;
         let ordinary = row.charter().power;
         let basis = match measure {
+            Measure::Allocate(change) if change.item()=="research_dues" => Power::Members,
             Measure::Programme(_) | Measure::Position(..) | Measure::OpenFund | Measure::Subscriptions(_) => Power::Members,
             Measure::Invest { .. } => Power::Members,
             Measure::Issue { .. } => Power::Capital,
@@ -209,6 +210,7 @@ impl InitialWorld {
             article if article.protected() => parent && row.can_direct(SuperiorRight::Charter)
                 && self.check_business(id, article).is_ok(),
             Measure::Allocate(change) => {
+                if change.item()=="research_dues" && !matches!(change,AllocationChange::Stop(_)) {return false;}
                 // Financial supervision alone is not an operating mandate.
                 if matches!(change, AllocationChange::KitExecution { .. }) { return false; }
                 // Emergency payroll, supply and disclosure have their own

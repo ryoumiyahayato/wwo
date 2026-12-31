@@ -272,6 +272,11 @@ impl InitialWorld {
         (!p.stopped).then_some(p.player_target.or(p.charter_target)?.limit(surplus))
     }
 
+    pub(in crate::formal_bootstrap) fn approved_member_target(&self,id:&str,key:&str)->Option<Satisfaction> {
+        let p=self.org_registry.allocation.policy(id,key)?;
+        (!p.stopped).then_some(p.player_target.or(p.charter_target)?)
+    }
+
     pub(in crate::formal_bootstrap) fn reading_budgets(&self) -> impl Iterator<Item=(&str,Satisfaction)> {
         self.org_registry.allocation.policies.iter().filter_map(|(owner,items)| {
             let p=items.get("reading_budget")?;
@@ -305,6 +310,10 @@ impl InitialWorld {
             }
             add("reading_budget","本地公刊订阅授权",
                 "默认不订。每七日最多购一期，以扣除欠薪、纸张和争议款后结余的一半乘核准比例为限。停止后不再续购。",None);
+            if self.historical_subscription_body(id) {
+                add("research_dues","会员研究筹资",
+                    "默认关闭。须经会员表决并另批研究预算。下期在原会费限额内先补纸款，余额按核准比例最多补足一项研究的经费和保留款。停项后不再筹集。",None);
+            }
             add("civic_research_budget","自有经费研究授权",
                 "默认不拨款；须先核定目标。保护冻结款和办公、活动纸张后，以结余的一半乘核准比例为单项上限，不新设账户。",None);
         }

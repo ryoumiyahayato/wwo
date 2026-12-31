@@ -63,7 +63,7 @@ impl InitialWorld {
     pub(in crate::formal_bootstrap) fn recent_civic_dues(&self, owner:&str)->bool {
         let Ok(id)=OrgId::new(owner) else { return false };
         let day=self.clock.current_day();
-        self.ledger.org_fund_receipts(&id).any(|r| dues(owner,&r) && recent(day,r.minute)
+        self.ledger.org_fund_receipts(&id).any(|r| dues(owner,&r) && (recent(day,r.minute) || r.id.starts_with("member-dues:") && day-r.minute/MINUTES_PER_DAY==REVIEW_DAYS)
             && !self.ledger.disputed(r.id))
     }
 

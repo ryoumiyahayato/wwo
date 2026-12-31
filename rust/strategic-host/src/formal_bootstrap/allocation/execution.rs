@@ -91,7 +91,7 @@ impl InitialWorld {
         };
         if !legal {return;}
         let untouched=|key|self.org_registry.allocation.policy(id,key).is_none();
-        if !["civic_research_budget","reading_budget","evening_classes"].into_iter().any(untouched) {return;}
+        if !["civic_research_budget","reading_budget","evening_classes","research_dues"].into_iter().any(untouched) {return;}
         let Some((_,_,net))=self.civic_research_surplus(id) else {return};
         if !self.recent_civic_dues(id) {return;}
         let mut propose=|key:&str,upper:i64,minimum:i64| {
@@ -100,9 +100,18 @@ impl InitialWorld {
                 items.push(AllocationChange::Target(key.into(),Some(goal)));
             }
         };
-        if untouched("civic_research_budget") {
-            if let Some(cost)=self.proposed_civic_research_cost(id) {propose("civic_research_budget",net,cost);}
+        if let Some(cost)=self.proposed_civic_research_cost(id) {
+            let can_raise=self.member_research_eligible(id);
+            if untouched("civic_research_budget") {
+                if net>=cost {propose("civic_research_budget",net,cost);}
+                else if can_raise {propose("civic_research_budget",cost,cost);}
+            }
+            if untouched("research_dues") && can_raise
+                && self.civic_research_limit(id,net).is_some_and(|limit|limit<cost) {
+                propose("research_dues",cost,cost);
+            }
         }
+        if net<=0 {return;}
         if untouched("reading_budget") {
             if let Some(price)=self.local_reading_quote(id) {propose("reading_budget",net,price);}
         }
@@ -184,9 +193,14 @@ impl InitialWorld {
         if let AllocationChange::Kit(_, hold, revision, automatic) = change {
             return self.check_kit_change(org, change.item(), hold, *revision, *automatic);
         }
-        if matches!(project.key.as_str(),"civic_research_budget"|"reading_budget"|"evening_classes") && !matches!(change,
+        if matches!(project.key.as_str(),"civic_research_budget"|"reading_budget"|"evening_classes"|"research_dues") && !matches!(change,
             AllocationChange::Target(..)|AllocationChange::Stop(_)|AllocationChange::Resume(_)) {
             return Err(invalid("专项经费须核准明确比例；经费授权本身不是项目"));
+        }
+        if project.key=="research_dues" && matches!(change,AllocationChange::Target(_,Some(_))|AllocationChange::Resume(_))
+            && (!self.member_research_eligible(org) || self.proposed_civic_research_cost(org).is_none()
+                || self.civic_research_limit(org,1).is_none()) {
+            return Err(invalid("研究筹资须有在行会费、上期缴印凭据、研究预算和可办课题"));
         }
         if project.key.starts_with("reship:") && matches!(change,AllocationChange::Target(..)|AllocationChange::Share(..)) {
             return Err(invalid("追加运费只能按原货批报价核定，不能拆付"));
@@ -241,6 +255,9 @@ impl InitialWorld {
     }
 
     fn apply_allocation_change(&mut self, org: &str, change: AllocationChange, player: bool) -> io::Result<()> {
+        if player && change.item()=="research_dues" && !matches!(change,AllocationChange::Stop(_)) {
+            return Err(invalid("征用会员会费须经会员表决"));
+        }
         self.check_allocation(org,&change)?;
         if matches!(change, AllocationChange::KitExecution { .. }) {
             if player { return Err(invalid("待件终止与恢复须另案集体表决")); }
@@ -546,14 +563,15 @@ impl InitialWorld {
                 // A dissolved or merged member body is absent from the live
                 // directory. Its genuine retired fund may retain its old vote;
                 // it can never pass the live payout check or impart a mandate.
-                let research_budget=matches!(key.as_str(),"civic_research_budget"|"reading_budget"|"evening_classes")
+                let research_budget=matches!(key.as_str(),"civic_research_budget"|"reading_budget"|"evening_classes"|"research_dues")
                     && (self.organization(id).is_some_and(|o|o.kind.accepts_members())
                         || self.civic_retired(id) && self.organization_fund(id).is_some())
                     && p.priority.is_none() && p.share.is_none() && p.serial==0
                     && p.last.is_none() && p.served_on.is_none() && p.printed.is_none()
                     && p.ration.is_none() && p.ration_wait.is_none() && p.credit_due.is_empty()
                     && p.shift_fraction.is_none();
-                if !(recognized || research_budget) || p.share == Some(0) || !self.valid_ration_receipt(id,key,p)
+                if key=="research_dues" && (p.player_target.is_some() || !self.valid_research_dues_policy(id,p.charter_target))
+                    || !(recognized || research_budget) || p.share == Some(0) || !self.valid_ration_receipt(id,key,p)
                     || p.shift_fraction.is_some_and(|fractions| key != "consumables"
                         || fractions.iter().any(|f| *f >= 100 || *f % 25 != 0))
                     || p.printed.is_some_and(|s| !matches!(key.as_str(),"office"|"activity")

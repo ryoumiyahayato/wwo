@@ -49,7 +49,7 @@ impl InitialWorld {
         let net=surplus_cap(fund.available,self.wages.unpaid_for(fund.account_id),senior);
         let cap = net.saturating_sub(self.disputed_civic_budget(id)).max(0);
         let market=&self.macro_economy.markets().get(&org.unit)?.id;
-        (cap>0).then(||(fund.account_id.to_owned(),market.clone(),cap))
+        Some((fund.account_id.to_owned(),market.clone(),cap))
     }
 
     fn enterprise_research_cap(&self,id:&str, arrears:&BTreeMap<String,u64>,
