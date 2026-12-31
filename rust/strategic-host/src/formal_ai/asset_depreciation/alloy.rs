@@ -1,6 +1,8 @@
 use super::*;
 use std::collections::BTreeSet;
 use crate::formal_bootstrap::technology_v2::tariff_shift_present as shift_present;
+#[path="military_alloy.rs"]
+mod military;
 
 // One simulated 100 kg fitting. Coal, pig iron and lumber are the ordinary
 // non-steel kit. The last two inputs go into this order's melt only.
@@ -33,11 +35,15 @@ pub(in crate::formal_bootstrap) struct Book {
     signed:BTreeMap<String,Permit>,
     bids:BTreeMap<String,Bid>,
     delivered:BTreeMap<String,Bid>,
+    #[serde(skip)]
+    field:BTreeMap<(String,crate::administrative::AdminId),military::Lot>,
+    #[serde(skip_serializing_if="BTreeMap::is_empty")]
+    samples:BTreeMap<String,military::Sample>,
 }
 
 impl Book {
     pub(in crate::formal_bootstrap) fn empty(&self)->bool {
-        self.signed.is_empty() && self.bids.is_empty() && self.delivered.is_empty()
+        self.signed.is_empty() && self.bids.is_empty() && self.delivered.is_empty() && self.samples.is_empty()
     }
 }
 
@@ -197,6 +203,7 @@ impl InitialWorld {
         book.bids.values().chain(book.delivered.values())
             .flat_map(|b|[b.output.clone(),b.shift.clone()])
             .chain(book.delivered.values().map(Bid::batch))
+            .chain(book.samples.values().flat_map(military::Sample::retained))
     }
 
     fn valid_alloy_bid(&self,bid:&Bid,paid:bool)->bool {
@@ -224,7 +231,7 @@ impl InitialWorld {
     pub(in crate::formal_bootstrap) fn validate_alloy_orders(&self)->io::Result<()> {
         let book=&self.technology_v2.alloy;
         let mut filled=BTreeSet::new();
-        if book.signed.iter().any(|(f,s)|{
+        if !self.valid_armory_samples() || book.signed.iter().any(|(f,s)|{
             let Some(p)=self.funded_site_base(f) else {return true};
             let Some(q)=self.funded_site_base(&s.peer) else {return true};
             !(compatible(p,q)||compatible(q,p)) || !(0..=self.clock.current_day()).contains(&s.signed)

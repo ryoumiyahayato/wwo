@@ -318,6 +318,9 @@ impl InitialWorld {
             let day=minute/crate::formal_clock::MINUTES_PER_DAY;
             let field=matches!(kind,Lot::Field) && day>0 && self.technology_known_by(&owner,"heavy_howitzers",day-1);
             let eligible=matches!(kind,Lot::Rifle) && self.section_knowledge(&owner,day).into_iter().any(|v|v);
+            if matches!(kind,Lot::Field) {
+                self.tag_armory_melt(&owner,district,&firm,day,lots.field_sets,q,paid);
+            }
             let store=self.armies.local_arsenals.entry(owner).or_default().entry(district).or_default();
             *store.channel(kind)+=q;
             if field {
@@ -359,6 +362,7 @@ impl InitialWorld {
                 }
             }
         }
+        let mut issued_melts=Vec::new();
         for ((owner,d,good,stock),rows) in bids {
             let grants=self.org_registry.allocation.split_shared(stock,&rows);
             let day=self.clock.current_day();
@@ -382,11 +386,13 @@ impl InitialWorld {
                     Self::designate_sections(a,day,knows,fresh);
                 } else {
                     s.use_field(day,n-issued);
+                    if n>issued {issued_melts.push((owner.clone(),d,id.to_owned(),n-issued));}
                     if heavy {a.assign_heavy(day,n-issued);}
                 }
                 a.ordnance.equipment_bp=a.equipment_coverage();
             }
         }
+        for (owner,d,id,n) in issued_melts {self.draw_armory_melt(&owner,d,&id,n);}
         // Filled rosters may exchange ordinary pattern rifles one-for-one
         // only on an enacted full issue order, after all outstanding gaps.
         // The surrendered rifles stay in the arsenal as ordinary stock.

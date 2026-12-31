@@ -923,6 +923,7 @@ impl InitialWorld {
             }))?;
         }
         self.release_motor_duties();
+        self.close_armory_melts();
         self.deploy_guns()?;
         for id in &ids {
             let army = &self.armies.units[id];
