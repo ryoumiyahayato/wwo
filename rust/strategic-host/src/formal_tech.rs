@@ -735,8 +735,10 @@ impl InitialWorld {
                     let invalid_owner = if foundation::service_trial(id) || matches!(id.as_str(), "cost_of_living_surveys" | "housing_surveys")
                         || foundation::FIELD_TRIALS.iter().any(|&(k, _)| k == id.as_str()) {
                         self.political_organization(owner).is_none()
-                    } else if matches!(id.as_str(),"member_audits"|"cheap_press"|"public_libraries") {
-                        !historical && self.organization(owner).is_none_or(|o| !o.kind.accepts_members())
+                    } else if matches!(id.as_str(),"member_audits"|"cheap_press"|"public_libraries"|"workers_evening_schools"|"adult_literacy") {
+                        !historical && self.organization(owner).is_none_or(|o| !o.kind.accepts_members()
+                            || matches!(id.as_str(),"workers_evening_schools"|"adult_literacy") &&
+                                o.kind!=crate::formal_bootstrap::organization_registration::OrganizationKind::LaborUnion)
                             || state.appropriations.get(id).is_none_or(|r| self.organization_fund(owner)
                                 .is_none_or(|fund| fund.account_id != r.payer))
                     } else if social::trial(id) {

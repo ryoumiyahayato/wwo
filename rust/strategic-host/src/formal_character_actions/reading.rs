@@ -1,6 +1,8 @@
 //! A current weekly issue, never a general licence or a new ideology score.
 //! The publisher's original purchase owns the paper. A separate signed
 //! transfer pays for access to copies from that run only.
+#[path = "evening.rs"]
+mod evening;
 use super::{InitialWorld, Ideology, Publication, PublicationIssue, ISSUE_INTERVAL, MINUTES_PER_DAY};
 use crate::formal_bootstrap::organization_registration::{CivicLegality, FundPayment, OrganizationRole};
 use crate::formal_save::invalid;
@@ -18,12 +20,16 @@ pub(super) struct Reading {
     price:i64,
     cheap:bool,
     room:bool,
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    teaching:Option<i64>,
 }
 
 impl Reading {
     fn order(&self)->String {
-        format!("reading_{}_{}_{}_{}_{}_{}_{}_{}",self.publication,self.minute,self.offset,
-            self.copies,self.readers,self.price,u8::from(self.cheap),u8::from(self.room))
+        let mut order=format!("reading_{}_{}_{}_{}_{}_{}_{}_{}",self.publication,self.minute,self.offset,
+            self.copies,self.readers,self.price,u8::from(self.cheap),u8::from(self.room));
+        if let Some(n)=self.teaching { order.push_str(&format!("_class_{n}")); }
+        order
     }
     fn live(&self,now:i64)->bool { self.minute<=now && now-self.minute<ISSUE_INTERVAL }
 }
@@ -107,7 +113,8 @@ impl InitialWorld {
             let seats=if room {2} else {1};
             let copies=((members+seats-1)/seats).min(run-sold).min(cap/price);
             let reading=Reading {publication:p.action_id,minute:now,offset:sold,copies,
-                readers:members.min(copies*seats),price,cheap,room};
+                readers:members.min(copies*seats),price,cheap,room,
+                teaching:Some(self.teaching_copies(&owner,copies)).filter(|&n|n>0)};
             let order=reading.order();
             let receipt=format!("organization_fund:{order}");
             if self.ledger.payment(&receipt).is_some() || self.ledger.has_payment_batch(&receipt) {continue;}
@@ -120,8 +127,12 @@ impl InitialWorld {
     }
 
     fn current_reading(&self,id:&str)->Option<(&Reading,&Publication)> {
+        self.reading_at(id,self.clock.snapshot().total_minutes)
+    }
+
+    fn reading_at(&self,id:&str,minute:i64)->Option<(&Reading,&Publication)> {
         let r=self.character_actions.readings.get(id)?;
-        if !r.live(self.clock.snapshot().total_minutes) || self.ledger.disputed(&format!("organization_fund:{}",r.order())) {
+        if !r.live(minute) || self.ledger.disputed(&format!("organization_fund:{}",r.order())) {
             return None;
         }
         let p=self.character_actions.publications.get(&r.publication)?;
@@ -155,6 +166,9 @@ impl InitialWorld {
         let mut rows=vec![format!("本期订阅 · {} · {} 份 · 单价 {} · 在地读者 {} 人{}",
             if r.cheap {"廉价版"} else {"普通版"},r.copies,self.organization_currency(id).ledger_amount(r.price.into()),
             r.readers,if r.room {" · 两轮阅览"} else {""})];
+        if let Some(n)=r.teaching {
+            rows.push(format!("夜校教材 · 每晚最多 {} 对师生 · 先读后教",n.min(self.teaching_copies(id,r.copies))));
+        }
         if self.player_current_place()!=Some(p.place.as_str())
             || !self.character.system.language(&p.editor).is_some_and(|l|self.can_read_language(l)) {return rows;}
         let archive=&self.research_foundation().society;
@@ -190,6 +204,7 @@ impl InitialWorld {
                 || self.organization(id).is_some_and(|o|o.place!=p.place)
                 || self.organization(&p.organization).is_some_and(|o|o.place!=p.place)
                 || r.offset<0 || r.copies<=0 || r.copies>run || r.offset>run-r.copies
+                || r.teaching.is_some_and(|n|n<=0 || n>r.copies)
                 || r.readers<r.copies || r.readers>r.copies*(if r.room {2} else {1})
                 || r.price!=price || r.cheap!=self.held_before_retirement(&p.organization,"cheap_press",day-1)
                 || r.room!=self.held_before_retirement(id,"public_libraries",day-1)

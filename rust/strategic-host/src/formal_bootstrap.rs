@@ -963,8 +963,12 @@ impl InitialWorld {
     /// Study language is independent of current proficiency. In particular, an
     /// older valid slot can have a null language while its home has a course.
     pub(crate) fn lesson_language(&self) -> Option<Language> {
-        self.opening_language().or_else(|| {
-            let origin = self.player();
+        self.written_course_language(&self.player)
+    }
+
+    fn written_course_language(&self, person:&str)->Option<Language> {
+        self.character.system.language(person).or_else(|| {
+            let origin = self.person(person)?;
             self.activities.openings.get(&origin.opening_source_id).copied()
                 .or_else(|| self.sources.dated_place_jurisdiction(&origin.place_id)
                     .and_then(|id| self.activities.openings.get(id).copied()))

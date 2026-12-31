@@ -155,7 +155,7 @@ impl InitialWorld {
         if let AllocationChange::Kit(_, hold, revision, automatic) = change {
             return self.check_kit_change(org, change.item(), hold, *revision, *automatic);
         }
-        if matches!(project.key.as_str(),"civic_research_budget"|"reading_budget") && !matches!(change,
+        if matches!(project.key.as_str(),"civic_research_budget"|"reading_budget"|"evening_classes") && !matches!(change,
             AllocationChange::Target(..)|AllocationChange::Stop(_)|AllocationChange::Resume(_)) {
             return Err(invalid("专项经费须核准明确比例；经费授权本身不是项目"));
         }
@@ -517,7 +517,7 @@ impl InitialWorld {
                 // A dissolved or merged member body is absent from the live
                 // directory. Its genuine retired fund may retain its old vote;
                 // it can never pass the live payout check or impart a mandate.
-                let research_budget=matches!(key.as_str(),"civic_research_budget"|"reading_budget")
+                let research_budget=matches!(key.as_str(),"civic_research_budget"|"reading_budget"|"evening_classes")
                     && (self.organization(id).is_some_and(|o|o.kind.accepts_members())
                         || self.civic_retired(id) && self.organization_fund(id).is_some())
                     && p.priority.is_none() && p.share.is_none() && p.serial==0

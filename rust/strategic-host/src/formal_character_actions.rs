@@ -252,6 +252,9 @@ pub(super) struct CharacterActions {
     pub(super) publications: BTreeMap<u64, Publication>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     readings: BTreeMap<String, reading::Reading>,
+    // Fresh closing-day attendance only. Never infer a class from a saved issue.
+    #[serde(skip)]
+    evening_sites: BTreeMap<String, (i64, i64, [bool;2])>,
     pub(super) leaders: BTreeMap<String, CivicLeadership>,
     pub(super) policies: BTreeMap<String, [u16; 5]>,
     pub(super) district_ideology: BTreeMap<AdminId, [u16; 5]>,

@@ -247,6 +247,7 @@ pub(crate) fn restore_native_identities(
 pub(crate) struct DayActivity<'a> {
     pub work: BTreeMap<String, String>,
     pub lesson: Option<(Language, u16, String)>,
+    pub evening_lessons: Vec<(String, String, Language, u16)>,
     pub rest_by_person: BTreeMap<&'a str, u16>,
     pub medical_care_known_zero: bool,
     pub nutrition: Option<u16>,
@@ -468,6 +469,12 @@ fn execute(mut system: CharacterSystem, input: &RuntimeRequest<'_>) -> Result<Ch
                     } else {
                         learning(&mut system, person, "employment", "完成正式工作", 35)?;
                     }
+                }
+                for (tutor, pupil, language, effort) in &activity.evening_lessons {
+                    if tutor==pupil || tutor==input.player || pupil==input.player
+                        || system.death(tutor).is_some() || system.death(pupil).is_some() {continue;}
+                    system.completed_reading_lesson(pupil,*language,*effort,
+                        &format!("evening-school:{}",input.day))?;
                 }
                 if system.death(input.player).is_none() {
                     if let Some((language, effort, source)) = &activity.lesson {

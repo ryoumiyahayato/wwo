@@ -3,7 +3,7 @@
 use super::InitialWorld;
 use crate::formal_population::skill_pipeline::TERM;
 
-enum Requirement { Primary, Apprenticeship, Members, Press, Library, Prices, Housing }
+enum Requirement { Primary, Apprenticeship, Members, Press, Library, Prices, Housing, Evening, Adult }
 
 pub(super) struct Trial {
     use_case: Requirement,
@@ -16,6 +16,12 @@ pub(super) struct Trial {
 // Simulation cycles follow the actual three-term literacy curriculum and
 // twelve-term trade certificate. A completed study confers neither credential.
 pub(super) const TRIALS: &[Trial] = &[
+    // A four-week teaching cycle uses four issues. Adult groups require
+    // a second cycle for supervised practice, as in reading rooms.
+    Trial { use_case: Requirement::Evening, id: "workers_evening_schools", direction: "education",
+        days: 4 * 7, basis: "工会夜校四期教材试教" },
+    Trial { use_case: Requirement::Adult, id: "adult_literacy", direction: "education",
+        days: 8 * 7, basis: "成人识字两轮四期教材练习" },
     // Round the existing census (90) and vital register (85) cycles up to
     // four complete, comparable municipal reviews.
     Trial { use_case: Requirement::Prices, id: "cost_of_living_surveys", direction: "population_statistics",
@@ -46,6 +52,7 @@ impl InitialWorld {
         let apprentice = practical && self.technology_known_by(owner, "public_primary_schools", day);
         let funded_members = self.audit_research_site(owner);
         let [press, library] = self.reading_research_sites(owner);
+        let [evening, adult] = self.evening_research_sites(owner);
         let [prices, housing] = self.survey_research_sites(owner);
         TRIALS.iter().filter_map(move |trial| {
             let eligible = match trial.use_case {
@@ -54,6 +61,8 @@ impl InitialWorld {
                 Requirement::Members => funded_members,
                 Requirement::Press => press,
                 Requirement::Library => library,
+                Requirement::Evening => evening,
+                Requirement::Adult => adult,
                 Requirement::Prices => prices,
                 Requirement::Housing => housing,
             };

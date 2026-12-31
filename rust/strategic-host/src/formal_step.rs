@@ -701,6 +701,7 @@ impl InitialWorld {
         // schedule. Travel and active service have no civilian rest allocation.
         // The current host has no treatment action, so care is known to be zero,
         // rather than missing (which would suppress even food/rest recovery).
+        let evening = self.settle_evening_classes(minute, &work, &action_minutes);
         let rest_by_person = self.identities.keys().map(|person| {
             let rest = if self.population.unit_for_person(person).is_none()
                 || self.service.named_target(person).is_some() || self.current_place(person).is_none()
@@ -715,14 +716,15 @@ impl InitialWorld {
                     self.activities.lesson_hours * super::MINUTES_PER_HOUR
                 } else { 0 };
                 let committed_action = action_minutes.get(person.as_str()).copied().unwrap_or(0);
-                ((MINUTES_PER_DAY - work_minutes - lesson_minutes - committed_action).clamp(0, MINUTES_PER_DAY)
+                let night = evening.occupied.get(person).copied().unwrap_or(0);
+                ((MINUTES_PER_DAY - work_minutes - lesson_minutes - committed_action - night).clamp(0, MINUTES_PER_DAY)
                     * 1000 / MINUTES_PER_DAY) as u16
             };
             (person.as_str(), rest)
         }).collect();
         let player_worked = work.contains_key(&self.player);
         let activity = DayActivity {
-            work, lesson, injury,
+            work, lesson, injury, evening_lessons: evening.lessons,
             nutrition: None,
             nutrition_by_person,
             rest_by_person,
@@ -802,6 +804,7 @@ impl InitialWorld {
         checkpoint()?;
         #[cfg(feature = "baseline-profile")]
         let mut tail_measure = day_measurement::start_extra();
+        self.character_actions.evening_sites = evening.sites;
         self.work.complete();
         self.character = character;
         if booking == Some(PersonalActivity::ReadNotice) && self.player_alive() {

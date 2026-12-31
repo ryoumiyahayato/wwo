@@ -279,6 +279,12 @@ impl InitialWorld {
         })
     }
 
+    pub(in crate::formal_bootstrap) fn teaching_copies(&self,id:&str, copies:i64)->i64 {
+        let Some(p)=self.org_registry.allocation.policy(id,"evening_classes") else {return 0};
+        if p.stopped {return 0;}
+        p.player_target.or(p.charter_target).map_or(0,|t|t.limit(copies))
+    }
+
     pub(super) fn projects(&self, row: &Org) -> Vec<Project> {
         self.project_rows(row, false)
     }
@@ -293,6 +299,10 @@ impl InitialWorld {
         };
         if self.organization(id).is_some_and(|org| org.kind.accepts_members())
             && self.organization_fund(id).is_some() && !self.civic_retired(id) {
+            if self.organization(id).is_some_and(|o|o.kind==super::super::organization_registration::OrganizationKind::LaborUnion) {
+                add("evening_classes","工会夜校教材授权",
+                    "默认不开。按核准比例将下期实付公刊供教员读后授课，每份每晚一对一。降额或停止当期生效，不另付费。",None);
+            }
             add("reading_budget","本地公刊订阅授权",
                 "默认不订。每七日最多购一期，以扣除欠薪、纸张和争议款后结余的一半乘核准比例为限。停止后不再续购。",None);
             add("civic_research_budget","自有经费研究授权",
