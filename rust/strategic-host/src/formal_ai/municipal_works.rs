@@ -20,6 +20,100 @@ const FUEL: [i64; 4] = [280, 220, 2800, 1750];
 const BUILD_HOURS: [u32; 4] = [120, 160, 200, 80];
 const SERVICE_HOURS: [u32; 4] = [165, 110, 450, 95];
 
+fn service_fuel(works:&TownWorks,i:usize)->i64 {
+    if i==3 && works.electric_lamps {2200} else {FUEL[i]}
+}
+
+fn usable_rain(d:AdminId)->f64 {
+    district_natural_traits(d).and_then(|t|t.annual_precipitation_mm)
+        .filter(|x|x.is_finite() && *x>0.).unwrap_or(0.)
+}
+
+impl InitialWorld {
+    // Only competing installations count. A prior unpriced or unsigned legacy
+    // stage remains operable under the old rule, without authorizing a study.
+    fn coal_plan(&self, owner:&str, center:&str, works:&TownWorks, rain:f64, phase:usize,
+        rate:i64, budget:i64, hours:f64, crowded:bool)->Option<[u8;4]> {
+        let mut cap=[0_u8;4];
+        for i in 0..4 {
+            if works.stage[i]!=TownWorks::STAGES[i] || i==0 && rain==0. {continue;}
+            if works.sponsor[i].as_deref()!=Some(owner) || works.construction_paid[i]<=0 {return None;}
+            cap[i]=works.blocks[i];
+        }
+        if cap.iter().filter(|&&n|n>0).count()<2 {return None;}
+        let node=self.macro_economy.local.get(center)?;
+        let quote=|q|self.macro_economy.construction_input_quote(&node.unit,center,"coal",q).ok();
+        let fuel=|i|service_fuel(works,i);
+        let full=(0..4).map(|i|fuel(i)*i64::from(cap[i])).sum::<i64>();
+        let coal=node.goods.get("coal")?;
+        let market=self.macro_economy.markets().get(&node.unit)?;
+        if coal.inventory.min(market.commodities.get("coal")?.inventory)*1000.>=full as f64 {return None;}
+        let worker=self.ledger.opening_class_account(center,0).ok()?;
+        let payroll=self.ledger.room_for_receipt(&worker)?;
+        let sales=(MAX_AMOUNT-node.receipts_due).min(self.ledger.room_for_receipt(
+            &Ledger::market_account_id(&market.id)).unwrap_or(MAX_AMOUNT));
+        let feasible=|counts:[u8;4]|->Option<()> {
+            let (mut cost,mut qty,mut labor)=(0_i64,0_i64,0_i64);
+            for (i,n) in counts.into_iter().enumerate() {
+                if n==0 {continue;}
+                if n>cap[i] {return None;}
+                let need=fuel(i)*i64::from(n);
+                qty+=need;
+                // Separate invoices have separate rounding. The aggregate
+                // quote checks only availability across all reservations.
+                cost=cost.checked_add(quote(need).filter(|&v|v>0)?)?;
+                labor+=i64::from(SERVICE_HOURS[i])*i64::from(n);
+            }
+            let wages=rate.checked_mul(labor)?;
+            ((labor as f64)<=hours && wages>0 && wages<=payroll && cost<=sales
+                && cost.checked_add(wages)?<=budget && quote(qty).is_some()).then_some(())
+        };
+        // At most 11 subsets of two or more services. Use the usual turn
+        // order for ties. A flagged sewer need must retain its first block.
+        let mut plan=None;
+        let mut best=1;
+        for mask in (1_u8..16).rev() {
+            if mask.count_ones()<=best {continue;}
+            let mut counts=[0_u8;4];
+            for k in 0..4 {counts[(phase+k)%4]=(mask>>(3-k))&1;}
+            if crowded && cap[1]>0 && counts[1]==0 {continue;}
+            if feasible(counts).is_some() {plan=Some(counts);best=mask.count_ones();}
+        }
+        let mut result=plan?;
+        for k in 0..4 {
+            let i=(phase+k)%4;
+            if result[i]==0 {continue;}
+            for n in (2..=cap[i]).rev() {
+                let mut candidate=result;
+                candidate[i]=n;
+                if feasible(candidate).is_some() {result=candidate;break;}
+            }
+        }
+        Some(result)
+    }
+
+    pub(in crate::formal_bootstrap) fn planning_research_site(&self,owner:&str)->bool {
+        if self.clock.current_date().year<1918 || self.political_organization(owner).is_none()
+            || self.org_registry.allocation.stopped(owner,"services") {return false;}
+        let Some(book)=self.administrative_market_book() else {return false};
+        let budget=self.public_works_limits(owner)[1];
+        if budget<=0 {return false;}
+        let minute=self.clock.snapshot().total_minutes;
+        self.macro_economy.local.iter().any(|(center,node)|node.town_works.iter().any(|(&d,works)|{
+            if works.sponsor.iter().filter(|s|s.as_deref()==Some(owner)).count()<2
+                || self.fiscal_district_owner(d)!=Some(owner)
+                || self.administration().get(d).is_none_or(|a|a.contested)
+                || book.districts.get(&d).is_none_or(|(c,_)|c!=center)
+                || !book.nodes.get(center).is_some_and(|n|n.unit==node.unit &&
+                    n.population.district_urban_residents.get(&d).is_some_and(|&u|u>=500)) {return false;}
+            let Some(rate)=node.paid_sector_work(minute).into_iter().filter_map(|(r,_)|r).max() else {return false};
+            // Only actual settlement below knows the next district hours
+            // and budget share. The study reserves neither.
+            self.coal_plan(owner,center,works,usable_rain(d),0,rate,budget,f64::INFINITY,false).is_some()
+        }))
+    }
+}
+
 impl InitialWorld {
     /// Supply, not a claim of individual water consumption or passenger ticket sales.
     pub fn district_municipal_services(&self, district: AdminId) -> Option<[u64; 4]> {
@@ -102,8 +196,11 @@ impl InitialWorld {
         let phase = (d.index() + (day / REVIEW_DAYS) as usize) % 4;
         let before = works.stage;
         let local_grid = node.goods.get("electricity_service").is_some_and(|g| g.produced > 0.);
-        let rain = district_natural_traits(d).and_then(|t|t.annual_precipitation_mm)
-            .filter(|x|x.is_finite() && *x>0.).unwrap_or(0.);
+        let rain=usable_rain(d);
+        let quotas=if before.iter().enumerate().filter(|&(i,&s)|s==TownWorks::STAGES[i]).count()>=2
+            && self.technology_known_by(owner,"economic_planning",day-1) {
+            self.coal_plan(owner,center,&works,rain,phase,rate,budget,hours.min(input.hours),crowded)
+        } else {None};
         for operating in [true,false] {
             for k in 0..4 {
                 // Leave maintenance and contracted phases in their original
@@ -117,7 +214,8 @@ impl InitialWorld {
                 if existing>0 && !operating && self.municipal_sponsor(&works,d,i).is_some_and(|s|s!=owner) {
                     continue;
                 }
-                let max_blocks=if existing==0 {urban.div_ceil(500).min(16) as u8} else {existing};
+                let installed=if existing==0 {urban.div_ceil(500).min(16) as u8} else {existing};
+                let max_blocks=if operating {quotas.map_or(installed,|q|q[i])} else {installed};
                 // Running fewer installed blocks is possible; a partly built unit must keep
                 // the original scale and needs its whole next bill of materials.
                 for blocks in (1..=max_blocks).rev() {
@@ -128,7 +226,7 @@ impl InitialWorld {
                     let Some(pay)=rate.checked_mul(i64::from(work)).filter(|&p|p>0 && p<=remaining) else{continue;};
                     let electric_lamps = i == 3 && (works.electric_lamps || existing == 0 && local_grid);
                     let lots: Vec<_> = if operating {
-                        vec![("coal", if electric_lamps { 2200*n } else { FUEL[i]*n })]
+                        vec![("coal", service_fuel(&works,i)*n)]
                     } else if electric_lamps {
                         MATERIAL.into_iter().zip([1400, 400, 320, 500, 420].map(|q|q*n)).collect()
                     }

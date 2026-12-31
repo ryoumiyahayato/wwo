@@ -3,7 +3,7 @@
 use super::InitialWorld;
 use crate::formal_population::skill_pipeline::TERM;
 
-enum Requirement { Protection, Poll, Primary, Apprenticeship, Members, Press, Reporting, Library, Prices, Housing, Evening, Adult }
+enum Requirement { Planning, Protection, Poll, Primary, Apprenticeship, Members, Press, Reporting, Library, Prices, Housing, Evening, Adult }
 
 pub(super) struct Trial {
     use_case: Requirement,
@@ -16,6 +16,8 @@ pub(super) struct Trial {
 // Simulation cycles follow the actual three-term literacy curriculum and
 // twelve-term trade certificate. A completed study confers neither credential.
 pub(super) const TRIALS: &[Trial] = &[
+    Trial { use_case: Requirement::Planning, id:"economic_planning", direction:"economic_thought",
+        days: 4 * crate::formal_bootstrap::ai::REVIEW_DAYS as u16, basis:"人口制表九十日按四周市政燃煤评审期进位" },
     Trial { use_case: Requirement::Protection, id:"trade_protection", direction:"economic_thought",
         days: 2 * crate::formal_bootstrap::ai::REVIEW_DAYS as u16, basis:"两个四周税则评审期核对销路与到岸投入" },
     Trial { use_case: Requirement::Poll, id:"sample_surveys", direction:"population_statistics",
@@ -58,6 +60,7 @@ impl InitialWorld {
         let day = self.clock.current_day();
         let apprentice = practical && self.technology_known_by(owner, "public_primary_schools", day);
         let authorized=self.autonomous_civic_research_funds(owner).is_some();
+        let planning=self.planning_research_site(owner);
         let protection=self.trade_protection_site(owner);
         let poll=authorized && self.chapter_sampling_site(owner);
         let reporting=authorized && self.reporting_opportunity(owner,false);
@@ -67,6 +70,7 @@ impl InitialWorld {
         let [prices, housing] = self.survey_research_sites(owner);
         TRIALS.iter().filter_map(move |trial| {
             let eligible = match trial.use_case {
+                Requirement::Planning => planning,
                 Requirement::Protection => protection,
                 Requirement::Poll => poll,
                 Requirement::Primary => basic,
