@@ -2312,3 +2312,263 @@ fn batch3_refinery_existing_inventory_funded_installation() -> io::Result<()> {
     eprintln!("B3 directed {site}: {required} milli machinery actually purchased for {paid}, installed for {installed_cost}; {} downtime days",target.retrofit_days);
     Ok(())
 }
+
+/// Natural opening days and a subsequent, date-controlled component check.
+/// No intervening years of production or trade are inferred from the latter.
+#[test]
+#[ignore = "requires WWO_DATA_DIR with the installed regional atlas and water geometry"]
+fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
+    use crate::formal_bootstrap::{bulk_trade::{available_reserve, export_reserve}, WorldBootstrap};
+    use crate::formal_save::{read_native_slot, write_native_slot};
+    const FIRM: &str = "firm:branobel";
+    const TARGET: &str = "oil_refinery.cracking";
+    const GOOD: &str = "machinery";
+    let data = crate::formal_population::default_data_directory()?;
+    let water = data.join("worldcrs84quad-15s-v2-hydrology/water-geometry.qwg");
+    let bootstrap = WorldBootstrap::load_joint_industry_candidate(&data, &water)?;
+    let isolated = std::env::var_os("WWO_ISOLATED_LOCAL_ROOT").filter(|root| !root.is_empty());
+    let resume = std::env::var_os("WWO_B3_SUPPLY_RESUME");
+    let mut w = if let Some(path) = &resume {
+        let bad = || invalid("expected an isolated joint V2 supply checkpoint");
+        let root = std::fs::canonicalize(isolated.as_ref().ok_or_else(bad)?)?;
+        let slot = std::fs::canonicalize(path)?;
+        let dir = slot.parent().filter(|d| d.parent() == Some(root.as_path())).ok_or_else(bad)?;
+        let (pid, stamp) = dir.file_name().and_then(|s| s.to_str())
+            .and_then(|s| s.strip_prefix("wwo-b3-joint-"))
+            .and_then(|s| s.split_once('-')).ok_or_else(bad)?;
+        if pid.parse::<u32>().is_err() || stamp.parse::<u128>().is_err() { return Err(bad()); }
+        let day = (1_i64..=7).find(|n| slot.file_name().and_then(|s| s.to_str())
+            == Some(format!("joint-d{n}.wwob").as_str())).ok_or_else(bad)?;
+        let summary = crate::formal_save::native_slot_summary(&slot)?;
+        if summary.opening != "country_fra"
+            || summary.economic_opening != crate::formal_bootstrap::EconomicOpening::ParisClichyEquipment1900V2
+            || summary.clock.total_minutes != day * MINUTES_PER_DAY || summary.clock.subminute_millis != 0 {
+            return Err(bad());
+        }
+        eprintln!("B3 resuming natural D{day} from {}", slot.display());
+        read_native_slot(&slot, &bootstrap)?
+    } else {
+        bootstrap.create("country_fra")?
+    };
+    let base = w.enterprises.lines[FIRM].plant.clone();
+    let org = base.organization();
+    let center = w.credit_center(&base)?;
+    let lines = base.daily_capacity as u32;
+    let options = catalog().site_options(&base.recipe, lines, base.batch_scale());
+    let target = options.method(TARGET)?;
+    let need = i64::from(target.equipment_milli[GOOD]);
+    let fee = i64::from(target.retrofit_centimes);
+    let budget = |w: &InitialWorld| w.ledger.default_account(FIRM).unwrap().available
+        - w.ledger.dividend_guard(&base.account(), FIRM) - fee;
+    let known = |w: &InitialWorld, id: &str| {
+        w.site_pm_known_on(&org, &base.polity, &base.recipe, id, w.clock.current_day())
+    };
+    assert_eq!(need, 5000);
+    assert!(!known(&w, "refinery_cracking"));
+    let days = std::env::var("WWO_B3_SUPPLY_DAYS").ok()
+        .and_then(|s| s.parse::<i64>().ok()).unwrap_or(3).clamp(1, 7);
+    let reconcile = |w: &InitialWorld| -> io::Result<()> {
+        let cash = w.ledger.cash_difference_centimes();
+        let credit = w.market_debug_snapshot(None)?.credit_reconciliation_difference;
+        eprintln!("B3 day={} cash_delta={cash} credit_delta={credit}", w.clock.current_day());
+        assert_eq!((cash, credit), (0, 0));
+        Ok(())
+    };
+    if resume.is_none() {
+        for day in 0..=days {
+            if day > 0 {
+                w.advance_migrated_domains(MINUTES_PER_DAY, &Default::default())?;
+            }
+            assert_eq!(w.clock.current_day(), day);
+            reconcile(&w)?;
+            let kit = w.quote_kit(&base, &center, target, lines, FIRM, budget(&w))?;
+            let economy = &w.macro_economy;
+            let (_, cover, _) = economy.freight_terms(GOOD).unwrap();
+            let mut exportable = 0_i64;
+            let mut retained = 0.;
+            let mut shelf = 0.;
+            for (source, node) in &economy.local {
+                let Some(g) = node.goods.get(GOOD) else { continue };
+                shelf += g.inventory;
+                if source == &center { continue; }
+                let spare = if source.starts_with("market:center:") {
+                    (g.inventory - export_reserve(node.funded_daily_orders(GOOD), g.produced, cover)).max(0.)
+                } else {
+                    economy.aggregate_surplus(&node.unit, GOOD)
+                };
+                retained += g.inventory - spare;
+                exportable += (spare * 1000.).floor() as i64;
+            }
+            eprintln!("B3 D{day} shelf={shelf} local={} retained_or_export_capped={retained} external_milli_before_route={exportable} budget={} quote={:?} delivered_milli={}",
+                economy.local[&center].goods[GOOD].inventory, budget(&w), kit.as_ref().map(|k| k.total),
+                w.delivered_machinery(FIRM));
+            for good in [GOOD, "kerosene", "electricity_service"] {
+                let mut totals = [0.; 6];
+                for m in economy.markets().values() {
+                    let g = &m.commodities[good];
+                    for (v, q) in totals.iter_mut().zip([g.produced, g.demanded, g.consumed, g.unmet, g.exports, g.imports]) {
+                        *v += q;
+                    }
+                }
+                let transit: f64 = economy.fulfillable_shipments().filter(|s| s.commodity == good).map(|s| s.units).sum();
+                eprintln!("B3 D{day} {good} produced/demand/consumed/unmet/exports/imports={totals:?} outstanding_nonheld={transit}");
+            }
+            for (stage, rows) in [("outstanding", economy.shipments()), ("arrived", economy.last_arrivals())] {
+                for shipment in rows.iter().filter(|s| s.commodity == GOOD) {
+                    let goods_paid = w.ledger.payment(&format!("goods:{}", shipment.id)).map(|r| r.amount);
+                    let fare_paid = shipment.carriage.as_ref().and_then(|c|
+                        w.ledger.payment(&format!("carriage:{}", c.reservation)).map(|r| r.amount));
+                    let received = (stage == "arrived").then(|| shipment.received_units());
+                    let custody = shipment.carriage.as_ref().map(|c| (c.held, c.returning));
+                    eprintln!("B3 D{day} {stage} {} {}->{} units={} received={received:?} held/returning={custody:?} goods_receipt={goods_paid:?} fare_receipt={fare_paid:?}",
+                        shipment.id, shipment.origin, shipment.destination, shipment.units);
+                }
+            }
+            let (_, days_cover, _) = economy.center_terms("kerosene").unwrap();
+            let reserve = |node: &crate::formal_macro::LocalMarket| {
+                available_reserve("kerosene", node.funded_daily_orders("kerosene"),
+                    node.public_flows("kerosene").1, days_cover).max(node.reserve_shelf("kerosene"))
+            };
+            let mut centers = 0.;
+            let mut aggregates = 0.;
+            for (id, node) in &economy.local {
+                if id.starts_with("market:center:") {
+                    centers += (node.goods["kerosene"].inventory - reserve(node)).max(0.);
+                } else {
+                    aggregates += economy.aggregate_surplus(&node.unit, "kerosene");
+                }
+            }
+            eprintln!("B3 D{day} kerosene before_route center_surplus={centers} aggregate_surplus_after_cap={aggregates}");
+            for firm in [FIRM, "firm:standard_oil_nj", "firm:paris_clichy_1890"] {
+                let line = &w.enterprises.lines[firm];
+                let market = w.credit_center(&line.plant)?;
+                let row = &economy.local[&market].goods[if firm == "firm:paris_clichy_1890" { "electricity_service" } else { "kerosene" }];
+                if firm != "firm:paris_clichy_1890" {
+                    let node = &economy.local[&market];
+                    let [bought, pending] = node.funded_household_orders("kerosene");
+                    let bids = node.export_bids.get("kerosene").copied().unwrap_or_default();
+                    let batches = economy.commission_batches(&market, "kerosene", line.plant.outputs["kerosene"]);
+                    eprintln!("B3 D{day} firm={firm} kerosene inventory={} funded_daily={} household_bought={bought} household_funded_unmet={pending} export_bids={bids} available_reserve={} commission_batches={batches}",
+                        row.inventory, node.funded_daily_orders("kerosene"), reserve(node));
+                }
+                let balance = w.ledger.default_account(firm).unwrap();
+                let mut paid = BTreeMap::new();
+                for r in w.ledger.account_receipts(&balance).filter(|r| !r.incoming && r.minute > (day - 1) * MINUTES_PER_DAY) {
+                    *paid.entry(r.kind).or_insert(0_i64) += r.amount;
+                }
+                eprintln!("B3 D{day} firm={firm} market={market} method={} batches={} stop={:?} cash={} available={} paid={paid:?} local_product={row:?}",
+                    line.state.current_id(), w.enterprises.industry_daily_batches.get(firm).copied().unwrap_or(0),
+                    w.enterprises.industry_daily_stops.get(firm), balance.cash, balance.available);
+            }
+            assert!(w.pending_kit(&org).is_none());
+            assert_eq!(w.production_method(FIRM).unwrap().operating_id(), Some("oil_refinery"));
+            if kit.is_some() { break; }
+        }
+        let day = w.clock.current_day();
+        let cash = w.ledger.default_account(FIRM).unwrap().available;
+        let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH)
+            .map_err(io::Error::other)?.as_nanos();
+        let root = isolated.as_ref().map(std::path::PathBuf::from).unwrap_or_else(std::env::temp_dir);
+        let directory = root.join(format!("wwo-b3-joint-{}-{stamp}", std::process::id()));
+        std::fs::create_dir(&directory)?;
+        let slot = directory.join(format!("joint-d{day}.wwob"));
+        write_native_slot(&slot, &w)?;
+        drop(w);
+        if isolated.is_some() { eprintln!("B3 joint V2 native slot={}", slot.display()); }
+        let restored = read_native_slot(&slot, &bootstrap);
+        if isolated.is_none() {
+            std::fs::remove_file(&slot)?;
+            std::fs::remove_dir(&directory)?;
+        }
+        w = restored?;
+        assert_eq!(w.clock.current_day(), day);
+        assert_eq!(w.ledger.default_account(FIRM).unwrap().available, cash);
+    } else {
+        reconcile(&w)?;
+    }
+    let day = w.clock.current_day();
+    eprintln!("B3 D{day} joint V2 restored. Beginning controlled research and freight dates.");
+    w.clock.advance_minutes((13 * 365 + 3 - day) * MINUTES_PER_DAY)?;
+    assert_eq!(w.clock.current_date().year, 1913);
+    for id in ["petroleum_distillation", "refinery_cracking"] {
+        if known(&w, id) { continue; }
+        let cost = i64::from(w.technologies()[id].research_days);
+        let before = w.ledger.default_account(FIRM).unwrap().available;
+        w.start_research(&org, id)?;
+        assert_eq!(w.ledger.default_account(FIRM).unwrap().available, before - cost);
+        w.clock.advance_minutes((cost - 1) * MINUTES_PER_DAY)?;
+        w.settle_research_day(w.clock);
+        assert!(!known(&w, id));
+        w.clock.advance_minutes(MINUTES_PER_DAY)?;
+        w.settle_research_day(w.clock);
+        assert!(known(&w, id));
+        eprintln!("B3 controlled {org} completed={id} cost={cost} balance={}", before - cost);
+    }
+    assert!(target.unlocked(w.clock, |id| known(&w, id)));
+    let quote = w.quote_kit(&base, &center, target, lines, FIRM, budget(&w))?;
+    eprintln!("B3 controlled cash_quote={:?} budget={}", quote.as_ref().map(|k| k.total), budget(&w));
+    let review = |w: &mut InitialWorld| -> io::Result<()> {
+        let mut suppliers = BTreeMap::new();
+        for (id, line) in &w.enterprises.lines {
+            if line.state.retrofit().is_some() || w.enterprises.stopped.contains(id)
+                || w.enterprises.construction.removed(id) { continue; }
+            let market = w.credit_center(&line.plant)
+                .unwrap_or_else(|_| w.macro_economy.markets()[&line.plant.polity].id.clone());
+            for good in line.plant.outputs.keys() {
+                suppliers.entry((market.clone(), good.clone())).or_insert_with(BTreeSet::new).insert(id.clone());
+            }
+        }
+        let mut line = w.enterprises.lines.remove(FIRM).unwrap();
+        let result = w.review_method(FIRM, &mut line, &suppliers);
+        w.enterprises.lines.insert(FIRM.into(), line);
+        result
+    };
+    let before = w.ledger.default_account(FIRM).unwrap().available;
+    review(&mut w)?;
+    let Some(order) = w.pending_kit(&org) else {
+        assert_eq!(w.ledger.default_account(FIRM).unwrap().available, before);
+        assert_eq!(w.production_method(FIRM).unwrap().operating_id(), Some("oil_refinery"));
+        eprintln!("B3 controlled no signed purchase, no installation. Cash={before}");
+        return reconcile(&w);
+    };
+    assert_eq!(order.target, TARGET);
+    assert_eq!(order.machinery, need);
+    assert!(!order.ready);
+    assert!(w.ledger.has_payment_batch(&order.key));
+    let invoice = w.retrofit_invoice(&order.key, FIRM, w.clock.current_day()).unwrap();
+    let goods = w.retrofit_machinery_invoice(&order.key, FIRM, w.clock.current_day()).unwrap();
+    assert!(invoice > goods && goods > 0);
+    w.validate_freight()?;
+    w.validate_kits()?;
+    let mut arrival = w.clock.snapshot().total_minutes;
+    for lot in w.allocation_lots().filter(|l| l.owner() == FIRM && l.good == GOOD) {
+        if let crate::formal_bootstrap::freight::FreightState::InTransit { reservation_id, .. } = &lot.state {
+            arrival = arrival.max(w.transport.plan(*reservation_id).unwrap().arrival_minute());
+        }
+        eprintln!("B3 controlled origin={} qty_milli={} purchase={} freight={} state={:?}",
+            lot.origin, lot.quantity_milli, lot.purchase_centimes, lot.freight_centimes, lot.state);
+    }
+    let paid = w.ledger.default_account(FIRM).unwrap().available;
+    eprintln!("B3 controlled invoice={invoice} goods={goods} balance={paid}");
+    let now = w.clock.snapshot().total_minutes;
+    let travel_days = (arrival - now + MINUTES_PER_DAY - 1) / MINUTES_PER_DAY;
+    w.clock.advance_minutes(travel_days.max(1) * MINUTES_PER_DAY)?;
+    w.transport.advance(w.clock.snapshot().total_minutes);
+    w.settle_freight()?;
+    let delivered = w.pending_kit(&org).unwrap();
+    eprintln!("B3 controlled delivered_milli={} ready={}", w.delivered_machinery(FIRM), delivered.ready);
+    review(&mut w)?;
+    if w.production_method(FIRM).unwrap().retrofit().is_none() {
+        eprintln!("B3 controlled pending, no installation");
+        return reconcile(&w);
+    }
+    assert!(delivered.matches_bill(options.method("oil_refinery")?, target));
+    assert_eq!(w.ledger.default_account(FIRM).unwrap().available, paid - fee);
+    assert!(w.pending_kit(&org).is_none());
+    w.validate_kits()?;
+    w.clock.advance_minutes(i64::from(target.retrofit_days) * MINUTES_PER_DAY)?;
+    review(&mut w)?;
+    assert_eq!(w.production_method(FIRM).unwrap().operating_id(), Some(TARGET));
+    eprintln!("B3 controlled installed={TARGET} fee={fee} downtime_days={}", target.retrofit_days);
+    reconcile(&w)
+}
