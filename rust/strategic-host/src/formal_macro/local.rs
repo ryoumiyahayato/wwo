@@ -1970,6 +1970,9 @@ impl MacroEconomy {
                 let day = minute / crate::formal_clock::MINUTES_PER_DAY;
                 for (district, i, quantity) in lots {
                     self.minerals.extract(district.index() as u16, &catalog.commodities[i].commodity_id, day, quantity)?;
+                    if catalog.industry_ore_origin && catalog.commodities[i].commodity_id == "iron_ore" {
+                        node.short_legs.confirm_extraction(district, quantity);
+                    }
                 }
             }
             let mut wholesale = commission + withholding;
@@ -2734,6 +2737,11 @@ impl LocalMarket {
             let eaten=consumed[i]+free_meals[i];
             row.demanded = q;
             row.consumed = eaten;
+            if catalog.industry_ore_origin && g.commodity_id == "iron_ore" {
+                // All local uses retire origin before a later export can
+                // claim it. Direct mine inputs may reduce this lower bound.
+                self.short_legs.ore_draw(inputs_used[i] + eaten + stock_sales[i] as f64 / 1000.);
+            }
             if staple(&g.commodity_id) {
                 let kcal = f64::from(g.unit_mass_kg) * energy(&g.commodity_id);
                 food[0] += eaten * kcal;
@@ -3328,6 +3336,10 @@ impl LocalMarket {
                         for (n,&(id,draw)) in resources.last_draw.iter().enumerate() {
                             let units=if n+1==resources.last_draw.len() {left} else {(saleable*(draw/total)).min(left)};
                             self.short_legs.add(id,&goods[i].commodity_id,units);
+                            if catalog.industry_ore_origin && goods[i].commodity_id == "iron_ore"
+                                && resources.is_mineral(i) {
+                                self.short_legs.record_extraction(id, units.min(draw));
+                            }
                             left-=units;
                         }
                     } else {

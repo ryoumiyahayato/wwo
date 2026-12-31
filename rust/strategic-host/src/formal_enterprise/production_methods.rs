@@ -283,7 +283,18 @@ impl InitialWorld {
                 .filter(|_| day > 0 && self.macro_economy.last_settlement_hour() == day * 24)
                 .and_then(|m| m.outputs_milli.get("pig_iron"))
                 .and_then(|&kg| i64::from(kg).checked_mul(self.enterprises.industry_daily_batches.get(firm).copied().unwrap_or(0)));
-            return crate::formal_enterprise::yuzovka_hearth::notes(output, quote("iron_ore"), quote("pig_iron"));
+            let ore = quote("iron_ore");
+            let mut notes = crate::formal_enterprise::yuzovka_hearth::notes(output, ore, quote("pig_iron"));
+            if self.economic_opening.industry_ore_origin() {
+                if let (Some(center), Some((minute, _))) = (center.as_deref(), ore) {
+                    // A stale bulletin does not confer access to newer cargo.
+                    if minute >= self.macro_economy.last_settlement_hour() * 60 {
+                        let kg = self.macro_economy.kryvyi_receipts(center, minute);
+                        notes.push(format!("第 {minute} 分钟公报时点，近期货票可证克里沃罗格矿到站至少 {kg} 千克。到站量不能证明本厂已收料或磷硫合格。"));
+                    }
+                }
+            }
+            return notes;
         }
         if day < 1 || self.macro_economy.last_settlement_hour() != day * 24
             || !matches!(firm, "firm:paris_clichy_1890" | "firm:branobel")
@@ -303,6 +314,14 @@ impl InitialWorld {
         if self.economic_opening.industry_still_cost() {
             let Some((op, _, account)) = self.industrial_principal(&line.plant) else { return notes };
             if self.ensure_no_incomplete_day().is_err() { return notes; }
+            if let Some(works) = self.enterprise_opening.black_town.as_ref().filter(|_|self.field_owner(&line.plant)) {
+                let center = crate::formal_macro::balakhany::CENTER;
+                let public = self.player_quote_center().filter(|_|self.can_read_polity_record(&line.plant.polity))
+                    .and_then(|observer|self.market_quote_snapshot(&observer,center,"industrial_chemicals"))
+                    .map(|q|(q.observed_minute,q.stock_milli()));
+                notes.extend(works.notes(&self.macro_economy,day,self.ledger.operating_cash(&account,firm),
+                    self.enterprises.black_town_free,public));
+            }
             if let Some(row) = self.enterprises.still_cost.as_ref().filter(|r|
                 r.minute == day * MINUTES_PER_DAY && r.operator == op && r.account == account) {
                 notes.extend(row.notes(day));
@@ -3087,6 +3106,12 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
             EconomicOpening::JointIndustryBakuWorks1900V37, "V37"),
         Ok("v38") => (WorldBootstrap::load_joint_industry_v38_candidate(&data, &water)?,
             EconomicOpening::JointIndustryAdenCoal1900V38, "V38"),
+        Ok("v56") => (WorldBootstrap::load_joint_industry_v56_candidate(&data, &water)?,
+            EconomicOpening::JointIndustrySusuDelivery1900V56, "V56"),
+        Ok("v55") => (WorldBootstrap::load_joint_industry_v55_candidate(&data, &water)?,
+            EconomicOpening::JointIndustryOreOrigin1900V55, "V55"),
+        Ok("v54") => (WorldBootstrap::load_joint_industry_v54_candidate(&data, &water)?,
+            EconomicOpening::JointIndustryBlackTown1900V54, "V54"),
         Ok("v53") => (WorldBootstrap::load_joint_industry_v53_candidate(&data, &water)?,
             EconomicOpening::JointIndustryNanterre1900V53, "V53"),
         Ok("v52") => (WorldBootstrap::load_joint_industry_v52_candidate(&data, &water)?,
@@ -3161,7 +3186,7 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
             EconomicOpening::JointIndustryRailwayWorks1900V8, "V8"),
         Ok("v7") => (WorldBootstrap::load_joint_industry_v7_candidate(&data, &water)?,
             EconomicOpening::JointIndustryBlackSea1900V7, "V7"),
-        _ => return Err(invalid("expected WWO_B3_INDUSTRY_VERSION=v2 through v53")),
+        _ => return Err(invalid("expected WWO_B3_INDUSTRY_VERSION=v2 through v56")),
     };
     let isolated = std::env::var_os("WWO_ISOLATED_LOCAL_ROOT").filter(|root| !root.is_empty());
     let resume = std::env::var_os("WWO_B3_SUPPLY_RESUME");
@@ -3555,7 +3580,14 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
                     },
                     "firm:salin_solvay" => "industrial_chemicals",
                     "firm:burma_yenangyaung" | "firm:langkat_telaga_said" => "crude_petroleum",
-                    "firm:new_russia_yuzovka" => "pig_iron",
+                    "firm:new_russia_yuzovka" => {
+                        if revision.industry_ore_origin() {
+                            let (pit, carts, shelf, moving) = economy.kryvyi_haul();
+                            let received = economy.kryvyi_receipts(&market, w.clock.snapshot().total_minutes);
+                            eprintln!("B3 D{day} ore_735_kg pit={pit} carts={carts} same_day_shelf={shelf} moving={moving} market={market} recent_receipts={received}");
+                        }
+                        "pig_iron"
+                    },
                     "firm:kharkov_locomotive" | "firm:baldwin_locomotive" => "railway_equipment",
                     _ => "kerosene",
                 };

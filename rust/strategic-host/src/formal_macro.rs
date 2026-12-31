@@ -235,6 +235,7 @@ pub(crate) struct MarketInputs {
     pub(crate) industry_service: bool,
     pub(crate) industry_susu: bool,
     pub(crate) industry_rubber_haul: bool,
+    pub(crate) industry_ore_origin: bool,
     pub(crate) industry_aden_coal: bool,
     pub(crate) industry_assam: bool,
     pub(crate) industry_assam_rail: bool,
@@ -539,6 +540,8 @@ pub struct TradeCarriage {
     /// reselling a mixed consignment cannot re-create this fact at its port.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub locally_made_equipment: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    kryvyi: Option<Box<short_legs::OreCart>>,
 }
 
 /// Physical consignment. The timetable and commercial terms are supplied separately.
@@ -1110,6 +1113,7 @@ impl MacroEconomy {
         l1_split_ledger::mutation(Some(&stock_center), &commodity_id, l1_split_ledger::Kind::SpotOut,
             quantity, node.goods[&commodity_id].inventory);
         node.goods.get_mut(&commodity_id).unwrap().inventory -= quantity;
+        if commodity_id == "iron_ore" { node.short_legs.ore_draw(quantity); }
         #[cfg(test)]
         soak::spot(&commodity_id, quantity, ticks, amount_centimes);
         node.record_paid_order(&commodity_id, quantity);
@@ -1598,6 +1602,7 @@ impl MacroEconomy {
             arrival_hour: (arrival + 59) / 60, route_id: carriage_corridor(plan).into(),
             carriage: Some(TradeCarriage {
                 refrigerated_hold:cooled,
+                kryvyi: None,
                 marine_premium_centimes: (premium > 0).then_some(premium),
                 locally_made_equipment: matches!(commodity,"machinery"|"railway_equipment")
                     && self.local[&source].goods[commodity].manufactured_here,
@@ -1609,13 +1614,13 @@ impl MacroEconomy {
         self.settle_dispatch(&shipment, &source, &destination, ledger, now, budget)?;
         let ticket = booking.commit();
         if cooled {self.local.get_mut(&source).unwrap().warehouse.as_mut().unwrap().cold.bunkered=false;}
-        self.release_stock(&source, shipment);
+        self.release_stock(&source, shipment, now);
         transport.burn_baku_lot(ticket, now, self, ledger);
         Ok(())
     }
 
     // All fallible work is complete. A single withdrawal creates a single in-transit lot.
-    fn release_stock(&mut self, source: &str, shipment: Shipment) {
+    fn release_stock(&mut self, source: &str, mut shipment: Shipment, now: i64) {
         let units = shipment.units;
         let node = self.local.get_mut(source).unwrap();
         if !shipment.settlement().public() {
@@ -1629,6 +1634,19 @@ impl MacroEconomy {
             } else { node.shanghai_oil.as_mut().map_or(0., |lot| lot.dispatch(units)) }
         } else { 0. };
         let stock = node.goods.get_mut(&shipment.commodity).unwrap();
+        if shipment.commodity == "iron_ore" && self.inputs.industry_ore_origin {
+            // A restored intraday warehouse never inherits a closing lot.
+            let cart = if now % MINUTES_PER_DAY == 0 {
+                node.short_legs.ore_issue(now / MINUTES_PER_DAY, stock.inventory, units)
+            } else {
+                node.short_legs.ore_draw(units);
+                None
+            };
+            if let Some(c) = shipment.carriage.as_mut().filter(|c|
+                matches!(c.settlement, SettlementMode::OpenMarket) && c.stock_markets.is_some()) {
+                c.kryvyi = cart.map(Box::new);
+            }
+        }
         #[cfg(test)]
         soak::stock_transfer(&shipment.commodity, -units);
         #[cfg(test)]
@@ -2541,6 +2559,7 @@ impl Shipment {
             carriage: lookup(row, "carriage").map(|value| -> io::Result<_> {
                 let fields = map(value)?;
                 Ok(TradeCarriage {
+                    kryvyi: lookup(fields,"kryvyi").map(|v| serde_json::from_value(v.clone())).transpose()?,
                     refrigerated_hold:lookup(fields,"refrigerated_hold").map(|v|v.as_bool().ok_or_else(||invalid("invalid cold carriage"))).transpose()?.unwrap_or(false),
                     settlement: lookup(fields, "settlement").map(|v| serde_json::from_value(v.clone())).transpose()?.unwrap_or_default(),
                     locally_made_equipment: lookup(fields,"locally_made_equipment").map(|v|v.as_bool()
@@ -2588,6 +2607,7 @@ impl Shipment {
             if !c.settlement.public() { carriage.push(("settlement", json!(c.settlement))); }
             if c.refrigerated_hold {carriage.push(("refrigerated_hold",json!(true)));}
             if c.locally_made_equipment {carriage.push(("locally_made_equipment", json!(true)));}
+            if let Some(cart) = &c.kryvyi { carriage.push(("kryvyi", json!(cart))); }
             if let Some(premium) = c.marine_premium_centimes { carriage.push(("marine_premium", typed_int(premium))); }
             if let Some(dues) = &c.import_duties { carriage.push(("import_duties", json!(dues))); }
             if let Some(since) = c.held_since { carriage.push(("held_since", typed_int(since))); }
@@ -2715,6 +2735,7 @@ impl MarketInputs {
             industry_service: false,
             industry_susu: false,
             industry_rubber_haul: false,
+            industry_ore_origin: false,
             industry_aden_coal: false,
             industry_assam: false,
             industry_assam_rail: false,

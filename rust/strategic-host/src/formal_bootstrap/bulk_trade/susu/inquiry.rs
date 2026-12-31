@@ -63,11 +63,13 @@ impl InitialWorld {
         let ask = seller.goods[good].unit_price() + 2.;
         let bid = buyer.goods[good].unit_price();
         let spare = self.susu_spare(CENTER, good);
+        let delivery = self.susu_delivery_terms(inbound, port.pending() == 0. && spare > 0.);
         let stage = |pump: bool| {
             let available = port.stock(good) + if pump && port.pending() == 0. {
                 spare.min(SHIFT_KG as f64 / 1000.)
             } else { 0. };
-            if gap < 0.001 { "covered" }
+            let short = delivery.as_ref().map_or(gap, |d| if pump { d.probe_need_t } else { d.tank_need_t });
+            if short < 0.001 { "covered" }
             else if spare == 0. && seller.goods[good].inventory < SPOT_DAYS * seller.funded_daily_orders(good) { "reserved" }
             else if available < 0.001 { "no_oil" }
             else if bid <= ask || ask <= 0. { "no_spread" }
@@ -82,6 +84,7 @@ impl InitialWorld {
             probe_stage: stage(true), probe: None, offer_stage: stage(false), offer: None,
             dispatched: None, singapore_coal_spare_t: None, requested_bunker_t: None,
             bunker_offer: None, bunker_dispatch: None,
+            delivery,
         })
     }
 

@@ -851,6 +851,9 @@ impl WorldBootstrap {
             }
             world.refresh_administrative_markets();
         }
+        let ore_center = world.administrative_market_book().and_then(|book|
+            book.resource_centers.get(&AdminId::from_pixel(735).unwrap())).map(String::as_str);
+        world.macro_economy.validate_ore_origin(ore_center, &world.ledger)?;
         world.validate_kits()?;
         world.restore_finance_mode(saved.finance, compact_diplomacy)?;
         world.validate_rubber_inquiries()?;

@@ -61,6 +61,8 @@ pub(crate) struct EnterpriseOpening {
     pub(crate) city_models: PathBuf,
     #[serde(skip)]
     pub(crate) industry: BTreeMap<String, IndustrialPlant>,
+    #[serde(skip)]
+    pub(crate) black_town: Option<branobel::works::BlackTown>,
     production_enabled: bool,
     firms: Vec<Firm>,
     retail_sites: Vec<Retail>,
@@ -143,6 +145,9 @@ pub(crate) struct Enterprises {
     pub(crate) branobel_batch: Option<branobel::OriginalBatch>,
     #[serde(skip)]
     pub(crate) still_cost: Option<still_cost::StillCost>,
+    // Closing observation only. Never use this snapshot for recruitment.
+    #[serde(skip)]
+    pub(crate) black_town_free: Option<(i64,i64,i64)>,
     /// Zero-output counterpart of industry_daily_batches, keyed by the original plant firm.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub(crate) industry_daily_stops: BTreeMap<String, crate::formal_macro::StoppedPlantAttribution>,

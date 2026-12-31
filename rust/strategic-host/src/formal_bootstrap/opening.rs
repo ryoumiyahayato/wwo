@@ -157,6 +157,18 @@ impl WorldBootstrap {
         Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryAdenCoal1900V38)
     }
 
+    pub fn load_joint_industry_v55_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
+        Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryOreOrigin1900V55)
+    }
+
+    pub fn load_joint_industry_v56_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
+        Self::load_industrial_revision(data, water, EconomicOpening::JointIndustrySusuDelivery1900V56)
+    }
+
+    pub fn load_joint_industry_v54_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
+        Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryBlackTown1900V54)
+    }
+
     pub fn load_joint_industry_v53_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
         Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryNanterre1900V53)
     }
@@ -312,6 +324,7 @@ impl WorldBootstrap {
         markets.industry_service = industrial_revision.industry_service();
         markets.industry_susu = industrial_revision.industry_susu();
         markets.industry_rubber_haul = industrial_revision.industry_rubber_haul();
+        markets.industry_ore_origin = industrial_revision.industry_ore_origin();
         markets.industry_assam = industrial_revision.industry_assam();
         markets.industry_assam_rail = industrial_revision.industry_assam_rail();
         markets.industry_balakhany = industrial_revision.industry_balakhany();
@@ -446,6 +459,7 @@ impl WorldBootstrap {
                 .any(|(id, parent, _)| id == pool && parent == polity))
         })?;
         if industrial_revision.industry_branobel() { enterprise_opening.bind_branobel()?; }
+        if industrial_revision.industry_black_town() { enterprise_opening.bind_black_town()?; }
         let organization_directory = OrganizationDirectory::load(&world, &map.cities, &populations, &markets, &network, &districts, &administrative_opening, &enterprise_opening)?;
         let technology_catalog = super::tech::TechnologyCatalog::load(&organization_directory)?;
         let mut report = DiagnosticReport::new("world.assembly");

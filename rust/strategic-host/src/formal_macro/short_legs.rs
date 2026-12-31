@@ -4,6 +4,8 @@ use crate::{administrative::AdminId, resource_geography::district_natural_traits
 use crate::formal_clock::MINUTES_PER_DAY;
 use serde::{Deserialize, Serialize};
 use std::{collections::BTreeMap, io};
+mod kryvyi;
+pub(super) use kryvyi::Cart as OreCart;
 
 const UNLOAD_HOURS_PER_TONNE: f64 = 0.25;
 
@@ -153,6 +155,8 @@ pub(crate) struct Book {
     arrivals: BTreeMap<i64,BTreeMap<String,f64>>,
     #[serde(default,skip_serializing_if="Option::is_none")]
     manifest:Option<Box<Manifest>>,
+    #[serde(default,skip_serializing_if="kryvyi::empty")]
+    kryvyi: Option<Box<kryvyi::Origin>>,
     #[serde(default)]
     traced:bool,
     pub(crate) paid_centimes: i64,
@@ -160,6 +164,7 @@ pub(crate) struct Book {
 impl Book {
     pub(super) fn valid_receipts(&self, catalog:&MarketInputs, ledger:&Ledger, market:&str,
         center:&str, now:i64)->bool {
+        if !self.valid_ore(catalog,ledger,market,center,now) { return false; }
         let Some(m)=&self.manifest else {return true};
         let Some(day)=self.last_day else {return false};
         if !self.traced || m.bills.is_empty() || day>now/MINUTES_PER_DAY {return false;}
@@ -252,11 +257,20 @@ impl Book {
             let removed=before-*qty;
             if removed>0. {*lost.entry(g.to_owned()).or_default()+=removed;}
         };
-        for goods in self.origin.values_mut() {for (g,s) in goods {spoil(g,&mut s.units)}}
+        for (&id,goods) in &mut self.origin {for (g,s) in goods {
+            let before = s.units;
+            spoil(g,&mut s.units);
+            if g == "iron_ore" && s.units < before {
+                if let Some(mark) = &mut self.kryvyi { mark.pit_draw(id,s.units,before-s.units); }
+            }
+        }}
         for (&due,goods) in &mut self.arrivals {for (g,q) in goods {
             let before=*q;
             spoil(g,q);
             if *q<before {
+                if g == "iron_ore" {
+                    if let Some(mark) = &mut self.kryvyi { mark.take(due,*q,before-*q,false); }
+                }
                 if let Some(m)=&mut self.manifest {m.take(due,g,*q/before,0.,None);}
             }
         }}
@@ -285,15 +299,18 @@ impl Book {
     #[cfg(test)]
     pub(super) fn step(&mut self,day:i64,dock:f64,cash:i64,input:&mut LocalInputs,catalog:&MarketInputs)
         ->io::Result<(i64,BTreeMap<String,f64>)> {
-        self.step_with_workers(day,dock,cash,input,catalog,None,None).map(|(fee,goods,_)|(fee,goods))
+        self.step_with_workers(day,dock,cash,input,catalog,None,None,None).map(|(fee,goods,_)|(fee,goods))
     }
 
     fn step_with_workers(&mut self,day:i64,mut dock:f64,mut cash:i64,input:&mut LocalInputs,
-        catalog:&MarketInputs, carrier:Option<(i64,&str)>, mut shift:Option<(Shift<'_>,u32,i64)>)
+        catalog:&MarketInputs, carrier:Option<(i64,&str)>, mut shift:Option<(Shift<'_>,u32,i64)>,
+        payment:Option<(i64,&str)>)
         ->io::Result<(i64,BTreeMap<String,f64>,u32)> {
         if self.last_day.is_some_and(|d|d>day) {return Err(invalid("short haul day reversed"))}
         if self.last_day==Some(day) {return Ok((0,BTreeMap::new(),0))}
         self.last_day=Some(day);
+        if let Some(mark) = &mut self.kryvyi { mark.begin(); }
+        let mut ore_load = None;
         self.traced=true;
         let available = input.hours;
         self.unload_tonnes_per_shift = dock.min(available / UNLOAD_HOURS_PER_TONNE).max(0.);
@@ -305,6 +322,9 @@ impl Book {
                 let mass=f64::from(catalog.commodities[catalog.indexes[id]].unit_mass_kg)/1000.;
                 let qty=q.min(dock/mass).min(input.hours/(UNLOAD_HOURS_PER_TONNE*mass));
                 if qty>0. {
+                    if id == "iron_ore" {
+                        if let Some(mark) = &mut self.kryvyi { mark.take(due,*q-qty,qty,true); }
+                    }
                     if let Some(m)=&mut self.manifest {
                         m.take(due,id,(*q-qty) / *q,mass,shift.as_mut().map(|s|&mut s.0));
                     }
@@ -368,6 +388,12 @@ impl Book {
             // without rotation, a replenished first commodity can own every dock shift.
             stock.since=day;
             let due=day+leg.days();
+            if good == "iron_ore" {
+                if let Some(mark) = &mut self.kryvyi {
+                    let kg = mark.pit_draw(origin,stock.units,qty);
+                    if kg > 0 { ore_load = Some((due,kg)); }
+                }
+            }
             if let Some((minute,_))=carrier {
                 self.manifest.get_or_insert_with(Default::default).add(due,&good,minute,qty,charge);
             }
@@ -375,6 +401,10 @@ impl Book {
         }
         self.origin.retain(|_,stock|{stock.retain(|_,s|s.units>0.);!stock.is_empty()});
         let fee=opening-cash;
+        if let (Some(mark), Some((due,kg)), Some((minute,account))) =
+            (&mut self.kryvyi, ore_load, payment) {
+            mark.paid(due,kg,minute,account,fee);
+        }
         if let Some((minute,account))=carrier.filter(|_|fee>0) {
             let m=self.manifest.as_mut().expect("booked cart");
             if m.bills.insert(minute,Bill {account:account.into(),total:fee,closed:0}).is_some() {
@@ -390,7 +420,16 @@ impl Book {
 
 impl MacroEconomy {
     pub(crate) fn retain_cart_receipts(&self, cutoff:i64, live:&mut crate::formal_ledger::Retention) {
+        if self.inputs.industry_ore_origin {
+            for row in self.shipments.values().chain(&self.last_arrivals).chain(&self.settled_cargo) {
+                let Some(c) = &row.carriage else { continue };
+                if let (Some(cart), Some([from,_])) = (&c.kryvyi, &c.stock_markets) {
+                    cart.retain(cutoff, live, from);
+                }
+            }
+        }
         for (center,node) in &self.local {
+            if let Some(mark) = &node.short_legs.kryvyi { mark.retain(cutoff,live,center); }
             if let Some(port) = &node.susu { port.retain(cutoff, live); }
             if let Some(field) = &node.assam { field.retain(cutoff, live); }
             if let Some(pipe) = &node.balakhany { pipe.retain(cutoff, live); }
@@ -508,7 +547,8 @@ impl MacroEconomy {
             let shift=named.get(center).filter(|(account,hours,wage)|named_carrier.is_some()
                 && account==carrier && *hours>0 && *wage>0)
                 .map(|(_,hours,wage)|(Shift::new(ledger,&market.id,center,carrier),*hours,*wage));
-            let (fee,received,worked)=plan.step_with_workers(day,dock,cash,&mut crews,&self.inputs,named_carrier,shift)?;
+            let (fee,received,worked)=plan.step_with_workers(day,dock,cash,&mut crews,&self.inputs,
+                named_carrier,shift,Some((minute,carrier)))?;
             if received.keys().any(|good|!node.goods.contains_key(good)||!market.commodities.contains_key(good)) {
                 return Err(invalid("missing local delivery inventory"));
             }

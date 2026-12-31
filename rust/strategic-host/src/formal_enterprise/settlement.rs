@@ -1178,6 +1178,12 @@ impl InitialWorld {
                     }
                 }
             }
+            if !measuring && self.enterprise_opening.black_town.is_some() {
+                let center = crate::formal_macro::balakhany::CENTER;
+                let pool = crate::formal_enterprise::branobel::works::POOL;
+                self.enterprises.black_town_free = labor.get(pool).zip(hours.get(center))
+                    .map(|(group,available)|(day,group.0.max(0),available.max(0.).floor() as i64));
+            }
         }
         crate::formal_bootstrap::step::mark("industrial_shifts");
         self.macro_economy.settle_producer_payouts(
