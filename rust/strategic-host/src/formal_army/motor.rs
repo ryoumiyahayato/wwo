@@ -252,7 +252,7 @@ impl InitialWorld {
         let book=&self.armies.motors;
         let key=book.slot(owner,station);
         if book.duty.values().any(|r|r.load.owner==*owner && r.load.station==station)
-            || book.held.contains_key(&key) || book.towing.busy(&key)
+            || book.held.contains_key(&key) || book.towing.busy(&key) || book.towing.ordered(&key)
             || book.engineers.busy(&key,i64::from(day)) || book.rescue.occupied(&key,i64::from(day)) {return None;}
         let fleet=book.fleet.get(&key);
         if fleet.is_some_and(|v|v.purchase.load.center!=center || v.purchase.load.station!=station)

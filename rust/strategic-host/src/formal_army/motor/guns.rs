@@ -90,7 +90,7 @@ impl InitialWorld {
             t.rate
         } else {self.macro_economy.local.get(&l.center)?.paid_sector_work(day*MINUTES_PER_DAY)[1].0?};
         let mut t=Ticket{manual,day,slot:slot.into(),id:id.into(),goal:a.cell,from:a.point,to,
-            sets,approach,distance,gain:0,rate,oil:0,riders:0,defense:true,rockets:None};
+            sets,approach,distance,gain:0,rate,oil:0,riders:0,defense:true,rockets:None,relay:None};
         if rocket {t.rockets=Some(self.kit_quote(&t,l)?);}
         self.tow_cost(&mut t)?;
         Some(t)

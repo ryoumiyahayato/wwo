@@ -5,6 +5,9 @@ use super::*;
 mod guns;
 #[path="rockets.rs"]
 mod rockets;
+#[path="fuel.rs"]
+mod fuel;
+use fuel::MOBILE;
 use rockets::ROCKETS;
 use guns::GUNS;
 const TOW:&str="motorized_artillery";
@@ -32,13 +35,16 @@ struct Ticket {
     defense:bool,
     #[serde(default,skip_serializing_if="Option::is_none")]
     rockets:Option<rockets::Issue>,
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    relay:Option<fuel::Relay>,
 }
 
 impl Towing {
     pub(super) fn empty(&self)->bool {self.signed.is_empty() && self.trips.is_empty() && self.closed.is_empty()}
-    pub(super) fn ordered(&self,slot:&str)->bool {self.signed.contains_key(slot)}
-    pub(super) fn busy(&self,slot:&str)->bool {self.drivers.contains_key(slot)}
-    pub(super) fn ran(&self,slot:&str,day:i64)->bool {self.trips.contains_key(&format!("tow:{slot}:{day}"))}
+    pub(super) fn ordered(&self,slot:&str)->bool {self.signed.contains_key(slot) || self.signed.values().any(|t|t.relief(slot))}
+    pub(super) fn busy(&self,slot:&str)->bool {self.drivers.contains_key(slot) || self.drivers.values().any(|t|t.relief(slot))}
+    pub(super) fn ran(&self,slot:&str,day:i64)->bool {self.trips.contains_key(&format!("tow:{slot}:{day}"))
+        || self.trips.values().any(|t|t.day==day && t.relief(slot))}
     pub(super) fn clear(&mut self) {self.drivers.clear();}
     pub(super) fn receipts(&self)->impl Iterator<Item=String>+'_ {self.trips.keys().cloned()}
 }
@@ -52,7 +58,8 @@ impl Ticket {
     fn metres(&self)->i64 {
         2*(self.approach+self.distance+(self.batches()-1).max(0)*self.gain as i64)
     }
-    fn hours(&self)->i64 {(self.metres()+7500+1250*self.batches()+14999)/15000}
+    fn relief(&self,slot:&str)->bool {self.relay.as_ref().is_some_and(|r|r.slot==slot)}
+    fn hours(&self)->i64 {self.relay.as_ref().map_or_else(||(self.metres()+7500+1250*self.batches()+14999)/15000,|r|r.driver(self))}
     fn fuel(&self)->i64 {(3*self.metres()+9999)/10000}
     fn total(&self)->Option<i64> {
         if !(0..=56_250).contains(&self.approach) || !(1..=56_250-self.approach).contains(&self.distance)
@@ -60,7 +67,7 @@ impl Ticket {
             || self.defense && (!(1..=2).contains(&self.sets) || !(29..=251).contains(&self.distance))
             || self.gain>self.distance as u64 || (self.sets==0)==(self.riders==0)
             || self.riders>1440 || self.hours()>8 {return None;}
-        let extra=if let Some(r)=&self.rockets {r.extra(self)?}else{0};
+        let extra=if let Some(r)=&self.relay {r.extra(self)?}else if let Some(r)=&self.rockets {r.extra(self)?}else{0};
         self.rate.checked_mul(self.hours())?.checked_add(self.oil)?.checked_add(extra).filter(|n|*n<=MAX_AMOUNT)
     }
     fn key(&self)->String {
@@ -69,6 +76,7 @@ impl Ticket {
         if self.riders>0 {key.push_str(&format!(":riders:{}",self.riders));}
         if let Some(r)=&self.rockets {key.push_str(&r.key());}
         else if self.defense {key.push_str(":anti-tank");}
+        if let Some(r)=&self.relay {key.push_str(&r.key());}
         key
     }
 }
@@ -156,9 +164,18 @@ impl InitialWorld {
     }
 
     fn tow_cost(&self,t:&mut Ticket)->Option<()> {
+        self.cost_for_shift(t,false)
+    }
+
+    fn cost_for_shift(&self,t:&mut Ticket,study:bool)->Option<()> {
         let l=self.towing_site(t)?;
         let node=self.macro_economy.local.get(&l.center)?;
-        t.oil=self.macro_economy.construction_input_quote(&node.unit,&l.center,"kerosene",t.fuel()).ok()?;
+        if let Ok(price)=self.macro_economy.construction_input_quote(&node.unit,&l.center,"kerosene",t.fuel()) {
+            if t.relay.is_some(){return None;}
+            t.oil=price;
+        }else{
+            self.relay_quote(t,study)?;
+        }
         let cash=self.ledger.default_account(&l.owner)?;
         let total=t.total()?;
         let auto=!self.player_directs(&l.owner);
@@ -181,13 +198,16 @@ impl InitialWorld {
     }
 
     fn tow_quote(&self,slot:&str,id:&str,day:i64)->Option<Ticket> {
+        self.tow_forecast(slot,id,day,false)
+    }
+    fn tow_forecast(&self,slot:&str,id:&str,day:i64,study:bool)->Option<Ticket> {
         let book=&self.armies.motors;
         let v=book.fleet.get(slot)?;
         let l=&v.purchase.load;
         if book.held.contains_key(slot) || book.duty.contains_key(slot) || book.engineers.busy(slot,day)
             || book.engineers.ordered(slot) || book.rescue.occupied(slot,day)
             || v.latest.as_ref().unwrap_or(&v.purchase).day>=u32::try_from(day).ok()?
-            || book.towing.ran(slot,day) {return None;}
+            || book.towing.ran(slot,day) || book.towing.signed.values().any(|s|s.relief(slot)) {return None;}
         let a=&self.armies.units[id];
         if a.destination.is_none() {return self.gun_quote(slot,l,id,day);}
         if !self.tow_eligible(l,id,day) {return None;}
@@ -219,8 +239,8 @@ impl InitialWorld {
         if distance<=ordinary as i64 || distance+approach>56_250 {return None;}
         let rate=self.macro_economy.local.get(&l.center)?.paid_sector_work(day*MINUTES_PER_DAY)[1].0?;
         let mut t=Ticket{manual:self.player_directs(&l.owner),slot:slot.into(),id:id.into(),day,goal,from:a.point,to,sets,approach,
-            distance,gain:gain.min(distance as u64-ordinary),rate,oil:0,riders,defense:false,rockets:None};
-        self.tow_cost(&mut t)?;
+            distance,gain:gain.min(distance as u64-ordinary),rate,oil:0,riders,defense:false,rockets:None,relay:None};
+        self.cost_for_shift(&mut t,study)?;
         Some(t)
     }
 }
@@ -232,9 +252,15 @@ impl InitialWorld {
         for t in b.towing.trips.values() {
             let last=latest.entry((t.slot.clone(),t.subject())).or_insert(0);
             *last=(*last).max(t.day);
+            if t.relay.is_some(){
+                let last=latest.entry((t.slot.clone(),MOBILE)).or_insert(0);
+                *last=(*last).max(t.day);
+            }
         }
         b.towing.trips.retain(|key,t|{
             if t.manual || t.rockets.is_some() || t.day==latest[&(t.slot.clone(),t.subject())] || !self.ledger.before_window((t.day+1)*MINUTES_PER_DAY-1)
+                || t.relay.is_some() && (t.day==latest[&(t.slot.clone(),MOBILE)]
+                    || ["relief","tanker"].iter().any(|part|self.ledger.disputed(&format!("{key}:{part}"))))
                 || ["driver","oil"].iter().any(|part|self.ledger.disputed(&format!("{key}:{part}"))) {return true;}
             *b.towing.closed.entry(t.slot.clone()).or_default()+=1;
             false
@@ -256,6 +282,10 @@ impl InitialWorld {
                 Some(t)
             }).min_by_key(|t|t.total().unwrap());
             let Some(t)=best else {continue};
+            if t.relay.is_some(){
+                if self.reserve_relay(&t,local){self.armies.motors.towing.drivers.insert(t.slot.clone(),t);}
+                continue;
+            }
             let l=self.towing_site(&t).unwrap();
             let work=t.hours()+t.rockets.as_ref().map_or(0,|r|r.assembly());
             if local.get_mut(&l.center).is_some_and(|input|
@@ -294,10 +324,13 @@ impl InitialWorld {
         let Some(gain)=self.tow_path(&owner,a.point,next) else {return Ok(())};
         if distance>t.distance || gain<=0 || self.enemy_objective(sites,a,cell,None).is_some() {return Ok(());}
         let limit=t.total().unwrap();
+        let hours=t.hours();
+        let tanker=t.relay.as_ref().map(|r|r.hours(&t));
         t.gain=allowed.min(gain as u64);
         t.distance=distance;
         t.to=next;
-        if self.tow_cost(&mut t).is_none() || t.total().unwrap()>limit {return Ok(());}
+        if self.tow_cost(&mut t).is_none() || t.total().unwrap()>limit || t.hours()>hours
+            || t.relay.as_ref().map(|r|r.hours(&t))>tanker {return Ok(());}
         if !self.pay_tow(&t)? {return Ok(());}
         let a=self.armies.units.get_mut(id).unwrap();
         a.leave_post();
@@ -310,6 +343,7 @@ impl InitialWorld {
     }
 
     fn pay_tow(&mut self,t:&Ticket)->io::Result<bool> {
+        if t.relay.is_some(){return self.pay_relay(t);}
         if t.rockets.is_some(){return self.pay_rocket(t);}
         let Some(l)=self.towing_site(t) else {return Ok(false)};
         let owner=l.owner.clone();
@@ -368,10 +402,12 @@ impl InitialWorld {
             }
         }
         if !self.valid_launchers(){return Err(invalid("火箭炮发射架、弹批或配送记录不符"));}
+        if !self.valid_relays(){return Err(invalid("返程油站与出车凭证不符"));}
         Ok(())
     }
 
     fn tow_paid(&self,t:&Ticket,l:&Load)->bool {
+        if t.relay.is_some(){return self.relay_paid(t,l);}
         if t.rockets.is_some(){return self.rocket_paid(t,l);}
         let Some(node)=self.macro_economy.local.get(&l.center) else {return false};
         let Ok(worker)=self.ledger.opening_class_account(&l.center,0) else {return false};
@@ -396,8 +432,9 @@ impl InitialWorld {
             } else if t.defense {format!("反坦克炮{}组 · {}人 · 前出{}米",t.sets,7*t.sets,t.distance)}
                 else if t.riders>0 {format!("步兵{}人分{}批接力{}米",t.riders,t.batches(),t.gain)}
                 else {format!("{}炮位牵引{}米",t.sets,t.distance)};
-            format!("{} · {} · 含接车及空返共{}米 · 煤油{}千克 · 司机{}小时 · 合计{}",
-                t.id,load,t.metres(),t.fuel(),t.hours(),self.organization_currency(owner).amount(t.total().unwrap()))
+            let relay=t.relay.as_ref().map_or_else(String::new,|r|format!(" · {}",r.label(t)));
+            format!("{} · {} · 含接车及空返共{}米 · 本站煤油{}千克 · 司机{}小时{relay} · 合计{}",
+                t.id,load,t.metres(),t.fuel()-t.relay.as_ref().map_or(0,|r|r.delivered),t.hours(),self.organization_currency(owner).amount(t.total().unwrap()))
         };
         for (slot,v) in &book.fleet {
             let l=&v.purchase.load;
@@ -443,17 +480,23 @@ impl InitialWorld {
     }
 
     pub(super) fn tow_adoption(&self,owner:&str,out:&mut crate::formal_bootstrap::tech::Adoption<'_>) {
-        if !out.has(TOW) && !out.has(RIDE) && !out.has(GUNS) && !out.has(ROCKETS) {return;}
+        if !out.has(TOW) && !out.has(RIDE) && !out.has(GUNS) && !out.has(ROCKETS) && !out.has(MOBILE) {return;}
         let b=&self.armies.motors.towing;
         for t in b.signed.values() {
             if let Some(l)=self.towing_site(t).filter(|l|l.owner==owner) {
                 if out.has(t.subject()) {out.signed(t.subject(),t.day-1,&l.station,"次日军团派车单");}
+                if out.has(MOBILE) && t.relay.is_some(){out.signed(MOBILE,t.day-1,&l.station,"双站返程送油单");}
             }
         }
         for t in b.trips.values() {
             if let Some(l)=self.towing_site(t).filter(|l|l.owner==owner) {
-                if out.has(t.subject()) && self.tow_paid(t,l)
+                if (out.has(t.subject()) || t.relay.is_some() && out.has(MOBILE)) && self.tow_paid(t,l)
                     && ["driver","oil"].iter().all(|part|!self.ledger.disputed(&format!("{}:{part}",t.batch()))) {
+                    if let Some(r)=&t.relay {
+                        if r.disputed(self,t) {continue;}
+                        if out.has(MOBILE){out.used(MOBILE,t.day,&r.slot,r.delivered,"千克返程煤油");}
+                        if !out.has(t.subject()){continue;}
+                    }
                     if let Some(r)=&t.rockets {
                         if r.disputed(self,t) {continue;}
                         out.installed(ROCKETS,t.day,&t.id,"实到一批专用弹药");

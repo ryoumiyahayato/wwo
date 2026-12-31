@@ -28,8 +28,14 @@ impl Operations {
             return Err(invalid("回收车公路时段无效"));
         }
         // Preflight both disjoint windows before authorizing any debit.
-        if let Some(p)=&out {self.prepare_trade(p.clone())?;}
-        let status=self.prepare_trade(back.clone())?.status;
+        let out=if let Some(p)=out {
+            let PendingBooking{plan,status,..}=self.prepare_trade(p)?;
+            if status!=Status::Moving || plan.windows[0].ends>back.first_departure_minute() {
+                return Err(invalid("回收车去程尚未释放运力"));
+            }
+            Some(plan)
+        }else{None};
+        let PendingBooking{plan:back,status,..}=self.prepare_trade(back)?;
         let ids=(outward.then_some(first),first+u64::from(outward));
         pay(ids.0,ids.1)?;
         if let Some(p)=out {self.insert(p,Traffic::Trade,Status::Moving);}
