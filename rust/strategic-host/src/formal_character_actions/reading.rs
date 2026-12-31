@@ -75,6 +75,31 @@ impl InitialWorld {
                 && self.character.system.can_read(m.person,language)).count() as i64
     }
 
+    // Quote one available copy only. Actual subscriptions wait for a new
+    // print run and repeat all checks at the then-current price.
+    pub(in crate::formal_bootstrap) fn local_reading_quote(&self,id:&str)->Option<i64> {
+        let now=self.clock.snapshot().total_minutes;
+        let place=&self.organization(id)?.place;
+        let actor=self.active_coordinator(id)?;
+        self.character_actions.publications.values().filter_map(|p|{
+            let i=p.issues.last()?;
+            if p.closed || p.underground || p.organization==id || actor==p.editor || &p.place!=place
+                || i.minute>now || now-i.minute>=ISSUE_INTERVAL
+                || self.civic_organization(&p.organization)?.legality!=CivicLegality::Legal
+                || !self.organization_operating(&p.organization) || self.organization_fund(&p.organization).is_none()
+                || &self.organization(&p.organization)?.place!=place
+                || !self.character.system.can_read(&p.editor,self.character.system.language(&p.editor)?)
+                || !self.printed_public_issue(p,i.minute) || self.local_readers(id,p)==0 {return None;}
+            let day=i.minute/MINUTES_PER_DAY;
+            let article=self.research_foundation().society.topics.get(topic(p.ideology))?;
+            if i64::from(article.reference_year)>crate::calendar::date_at_day(day).0 {return None;}
+            let (run,price)=edition(i,self.technology_known_by(&p.organization,"cheap_press",day-1))?;
+            let sold=self.character_actions.readings.values().filter(|r|r.publication==p.action_id
+                && r.minute==i.minute).map(|r|r.offset+r.copies).max().unwrap_or(0);
+            (sold<run).then_some(price)
+        }).min()
+    }
+
     pub(super) fn offer_public_reading(&mut self,p:&Publication,now:i64) {
         self.expire_readings(now);
         if self.civic_organization(&p.organization).is_none_or(|c|c.legality!=CivicLegality::Legal)
@@ -155,7 +180,7 @@ impl InitialWorld {
                 && self.reading_budgets().any(|(id,_)|id==buyer.as_str())
                 && self.local_readers(buyer,p)>0
                 && self.current_place(&p.editor)==Some(p.place.as_str())));
-        if !(library || press) || self.autonomous_civic_research_funds(id).is_none() {return [false;2];}
+
         [press,library]
     }
 

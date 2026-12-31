@@ -83,11 +83,40 @@ impl InitialWorld {
         self.org_registry.allocation.policy(org,item).map(|p|p.serial).filter(|s| *s!=0)
     }
 
+    fn propose_member_targets(&self,id:&str,items:&mut Vec<AllocationChange>) {
+        use super::super::organization_registration::{CivicLegality,unions::UnionPhase};
+        let legal=match self.civic_legality(id) {
+            Some(status)=>status==CivicLegality::Legal,
+            None=>self.labor_union(id).is_some_and(|u|u.phase==UnionPhase::Legal),
+        };
+        if !legal {return;}
+        let untouched=|key|self.org_registry.allocation.policy(id,key).is_none();
+        if !["civic_research_budget","reading_budget","evening_classes"].into_iter().any(untouched) {return;}
+        let Some((_,_,net))=self.civic_research_surplus(id) else {return};
+        if !self.recent_civic_dues(id) {return;}
+        let mut propose=|key:&str,upper:i64,minimum:i64| {
+            if let Some(goal)=[Satisfaction::Low,Satisfaction::Medium,Satisfaction::High,Satisfaction::Full]
+                .into_iter().find(|goal|goal.limit(upper)>=minimum) {
+                items.push(AllocationChange::Target(key.into(),Some(goal)));
+            }
+        };
+        if untouched("civic_research_budget") {
+            if let Some(cost)=self.proposed_civic_research_cost(id) {propose("civic_research_budget",net,cost);}
+        }
+        if untouched("reading_budget") {
+            if let Some(price)=self.local_reading_quote(id) {propose("reading_budget",net,price);}
+        }
+        if untouched("evening_classes") {
+            if let Some(copies)=self.proposed_teaching_copies(id) {propose("evening_classes",copies,1);}
+        }
+    }
+
     pub(in crate::formal_bootstrap) fn allocation_agenda(&self, row:&Org) -> Vec<AllocationChange> {
         let book = &self.org_registry.allocation;
         let org = row.id().as_str();
         let mut items = self.kit_agenda(row);
         items.extend(self.interruption_agenda(row));
+        self.propose_member_targets(org,&mut items);
         let Some(policies) = book.policies.get(org) else { return items };
         if row.kind()==Kind::Enterprise && policies.keys().any(|k|k.starts_with("reship:"))
             && !self.player_directs(org) && self.organization_operating(org) {

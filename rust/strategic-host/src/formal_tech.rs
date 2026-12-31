@@ -306,6 +306,22 @@ impl InitialWorld {
         missing
     }
 
+    // Only an observed local use can sponsor a first appropriation. A
+    // prerequisite can be the first payable step toward that use.
+    pub(super) fn proposed_civic_research_cost(&self,owner:&str)->Option<i64> {
+        if self.autonomous_research_paused(owner) || self.research_progress(owner).is_some()
+            || !self.research_slot_available(owner,false) {return None;}
+        let [press,library]=self.reading_research_sites(owner);
+        let [evening,adult]=self.evening_research_sites(owner);
+        let roots=[("member_audits",self.audit_research_site(owner)),("cheap_press",press),
+            ("public_libraries",library),("workers_evening_schools",evening),("adult_literacy",adult)];
+        let empty=OwnerResearch::default();
+        let state=self.technology.research.get(owner).unwrap_or(&empty);
+        self.missing_research(owner,roots.into_iter().filter_map(|(key,ok)|ok.then_some(key)))
+            .into_iter().filter(|id|self.can_study(owner,state,id,self.clock.current_day(),self.clock.current_date().year))
+            .map(|id|i64::from(self.technologies()[id].research_days)).min()
+    }
+
     /// Rank plant subjects by the fewest missing studies to a usable method.
     /// A shared prerequisite keeps its best route. General uses remain eligible.
     fn research_effects(&self, owner: &str) -> BTreeMap<&str, usize> {

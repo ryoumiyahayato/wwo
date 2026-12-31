@@ -50,7 +50,8 @@ impl InitialWorld {
         let [basic, practical] = self.school_research_conditions(owner);
         let day = self.clock.current_day();
         let apprentice = practical && self.technology_known_by(owner, "public_primary_schools", day);
-        let funded_members = self.audit_research_site(owner);
+        let authorized=self.autonomous_civic_research_funds(owner).is_some();
+        let funded_members = authorized && self.audit_research_site(owner);
         let [press, library] = self.reading_research_sites(owner);
         let [evening, adult] = self.evening_research_sites(owner);
         let [prices, housing] = self.survey_research_sites(owner);
@@ -59,10 +60,10 @@ impl InitialWorld {
                 Requirement::Primary => basic,
                 Requirement::Apprenticeship => apprentice,
                 Requirement::Members => funded_members,
-                Requirement::Press => press,
-                Requirement::Library => library,
-                Requirement::Evening => evening,
-                Requirement::Adult => adult,
+                Requirement::Press => authorized && press,
+                Requirement::Library => authorized && library,
+                Requirement::Evening => authorized && evening,
+                Requirement::Adult => authorized && adult,
                 Requirement::Prices => prices,
                 Requirement::Housing => housing,
             };

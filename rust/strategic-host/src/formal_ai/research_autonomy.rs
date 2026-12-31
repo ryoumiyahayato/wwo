@@ -30,7 +30,15 @@ impl InitialWorld {
     /// collected, relief reservation released or officer invented on this path.
     pub(in crate::formal_bootstrap) fn autonomous_civic_research_funds(&self, id:&str)
         -> Option<(String,String,i64)> {
-        self.civic_research_limit(id,1)?; // an explicitly enacted named purpose
+        self.civic_research_limit(id,1)?;
+        let (account,market,net)=self.civic_research_surplus(id)?;
+        let cap=self.civic_research_limit(id,net)?;
+        (cap>0).then_some((account,market,cap))
+    }
+
+    // A proposal may inspect the residual fund but cannot spend it.
+    pub(in crate::formal_bootstrap) fn civic_research_surplus(&self,id:&str)
+        -> Option<(String,String,i64)> {
         let org=self.organization(id)?;
         if !org.kind.accepts_members() || self.civic_retired(id) || !self.organization_operating(id)
             || self.civic_state(id).is_some_and(|s|s!=CivicState::Active)
@@ -39,8 +47,7 @@ impl InitialWorld {
         let fund=self.organization_fund(id)?;
         let senior=self.civic_research_senior_cost(id,self.clock.current_day())?;
         let net=surplus_cap(fund.available,self.wages.unpaid_for(fund.account_id),senior);
-        let net = net.saturating_sub(self.disputed_civic_budget(id)).max(0);
-        let cap=self.civic_research_limit(id,net)?;
+        let cap = net.saturating_sub(self.disputed_civic_budget(id)).max(0);
         let market=&self.macro_economy.markets().get(&org.unit)?.id;
         (cap>0).then(||(fund.account_id.to_owned(),market.clone(),cap))
     }

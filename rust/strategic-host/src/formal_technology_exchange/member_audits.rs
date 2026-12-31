@@ -55,8 +55,12 @@ fn recent(day:i64, minute:i64) -> bool {
 impl InitialWorld {
     pub(in crate::formal_bootstrap) fn audit_research_site(&self, owner:&str) -> bool {
         if self.organization(owner).is_none_or(|o| !o.kind.accepts_members())
-            || self.autonomous_civic_research_funds(owner).is_none()
+            || !self.recent_civic_dues(owner)
             || !["office","activity"].iter().any(|k| self.paper_issued_total(owner,k)>0) { return false; }
+        true
+    }
+
+    pub(in crate::formal_bootstrap) fn recent_civic_dues(&self, owner:&str)->bool {
         let Ok(id)=OrgId::new(owner) else { return false };
         let day=self.clock.current_day();
         self.ledger.org_fund_receipts(&id).any(|r| dues(owner,&r) && recent(day,r.minute)

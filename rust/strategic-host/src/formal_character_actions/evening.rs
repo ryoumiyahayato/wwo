@@ -19,12 +19,20 @@ pub(in crate::formal_bootstrap) struct Evening {
 impl InitialWorld {
     pub(in crate::formal_bootstrap) fn evening_research_sites(&self,id:&str)->[bool;2] {
         let Some(&(day,issue,sites))=self.character_actions.evening_sites.get(id) else {return [false;2]};
-        if day!=self.clock.current_day() || self.autonomous_civic_research_funds(id).is_none()
+        if day!=self.clock.current_day()
             || !self.reading_budgets().any(|(owner,_)|owner==id)
             || self.current_reading(id).is_none_or(|(r,p)| r.minute!=issue || p.closed
-                || self.teaching_copies(id,r.copies)==0)
+                || r.teaching.is_none() || self.teaching_copies(id,r.copies)==0)
         {return [false;2];}
         sites
+    }
+
+    pub(in crate::formal_bootstrap) fn proposed_teaching_copies(&self,id:&str)->Option<i64> {
+        let &(day,issue,sites)=self.character_actions.evening_sites.get(id)?;
+        let (r,p)=self.current_reading(id)?;
+        (day==self.clock.current_day() && issue==r.minute && !p.closed
+            && sites.into_iter().any(|eligible|eligible)
+            && self.reading_budgets().any(|(owner,_)|owner==id)).then_some(r.copies)
     }
 
     pub(in crate::formal_bootstrap) fn settle_evening_classes(&self,minute:i64,
@@ -34,9 +42,9 @@ impl InitialWorld {
         let start=minute-MINUTES_PER_DAY;
         for id in self.character_actions.readings.keys() {
             let Some((r,p))=self.reading_at(id,minute-1) else {continue};
-            let Some(authorized)=r.teaching else {continue};
+            let authorized=r.teaching.unwrap_or(0);
             let seats=authorized.min(self.teaching_copies(id,r.copies));
-            if seats<=0 || r.minute>minute-2*HOUR || p.closed
+            if r.minute>minute-2*HOUR || p.closed
                 || self.organization(id).is_none_or(|o|o.kind!=OrganizationKind::LaborUnion || o.place!=p.place)
                 || !self.organization_operating(id) || self.labor_union(id).is_some_and(|u|u.dissolved())
                 || !self.reading_budgets().any(|(owner,_)|owner==id)
@@ -80,7 +88,7 @@ impl InitialWorld {
             if teachers.is_empty() || workers.is_empty() && adults.is_empty() {continue;}
             let trained=self.technology_known_by(id,"workers_evening_schools",day-1);
             plan.sites.insert(id.clone(),(day,r.minute,[!workers.is_empty(),trained && !adults.is_empty()]));
-            if !trained {continue;}
+            if !trained || seats==0 {continue;}
             if self.technology_known_by(id,"adult_literacy",day-1) {workers.extend(adults);}
             // One hour at the ordinary lesson rate. No full-session credit
             // for a shorter sitting and no teacher can supervise two pupils.
