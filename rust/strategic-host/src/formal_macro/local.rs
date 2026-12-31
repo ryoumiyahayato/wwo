@@ -187,6 +187,33 @@ pub(crate) struct LocalInputs {
     pub technology: Productivity,
 }
 
+/// Qing household lamp-oil basket, measured in catalogue tonnes. Checkout
+/// quantities are integer thousandths of a tonne (kg). No import allocation.
+#[derive(Clone, Default, Serialize)]
+pub struct LightingOilSettlement {
+    pub day: i64,
+    pub observed_minute: i64,
+    pub residents_in_basket: f64,
+    pub base_tonnes: f64,
+    pub effective_order_kg: u64,
+    pub funded_unfilled_kg: u64,
+    /// Includes spending priorities and integer rounding after checkout.
+    pub unsupported_by_budget_kg: u64,
+    /// Manual, smallholder, salaried, proprietor, unclassified.
+    pub bought_kg_by_class: [u64; 5],
+    pub paid_centimes_by_class: [u64; 5],
+    /// Net cargo receipts already included in the pre-shift stock.
+    pub arrivals_through_boundary_tonnes: f64,
+    pub pre_shift_stock_tonnes: f64,
+    pub produced_tonnes: f64,
+    pub stock_at_checkout_close_tonnes: f64,
+    /// Gross physical withdrawals since checkout, through observed_minute.
+    pub dispatches_after_checkout_tonnes: f64,
+    pub observed_stock_tonnes: f64,
+    #[serde(skip)]
+    pub(crate) settled: bool,
+}
+
 /// Last live V3 checkout only. A native restore has no itemized payment record.
 /// Quantities are MWh except for the explicitly marked milli-MWh readings.
 #[derive(Clone, Default, Serialize)]
@@ -216,6 +243,8 @@ pub struct LocalPowerSettlement {
 pub(crate) struct LocalMarket {
     #[serde(skip)]
     pub(crate) power: Option<Box<LocalPowerSettlement>>,
+    #[serde(skip)]
+    pub(crate) lighting_oil: Option<Box<LightingOilSettlement>>,
     #[serde(default)]
     pub(crate) short_legs:short_legs::Book,
     #[serde(skip)] named_origin_milli:BTreeMap<String,i64>,
@@ -1063,7 +1092,7 @@ impl MacroEconomy {
             self.local.insert(
                 id.into(),
                 LocalMarket {
-                    power: None, farm: Default::default(), staffed_jobs: None, disappointment: 0.,
+                    power: None, lighting_oil: None, farm: Default::default(), staffed_jobs: None, disappointment: 0.,
                     short_legs:Default::default(), named_origin_milli:Default::default(), off_market_output:Default::default(), meal_bids:Vec::new(),
                     paid_workshop_hours: 0., plant_hours: 0.,
                     warehouse: Some(warehouse::Warehouse::open(n, self.inputs.countries[unit].industry)),
@@ -1645,6 +1674,9 @@ impl MacroEconomy {
                 ledger.pay_household_orders(LocalPopulation { center: id }, &market.id, *minute, spent)?;
                 if let Some(power) = &mut node.power {
                     power.settled = power.day == *minute / crate::formal_clock::MINUTES_PER_DAY;
+                }
+                if let Some(oil) = &mut node.lighting_oil {
+                    oil.settled = oil.day == *minute / crate::formal_clock::MINUTES_PER_DAY;
                 }
                 let near = inbound.get(id);
                 let gap = catalog.commodities.iter().zip(&rows).filter(|(g, _)| staple(&g.commodity_id)
@@ -2346,6 +2378,12 @@ impl LocalMarket {
             quote.clear_price_for(g, traded, open_bids, previous[i], gap, coverage, open);
             row.price_centimes = quote.price_centimes;
             row.precise_price = quote.precise_price;
+            if g.commodity_id == "kerosene" {
+                if let Some(oil) = &mut self.lighting_oil {
+                    oil.produced_tonnes = row.produced;
+                    oil.stock_at_checkout_close_tonnes = row.inventory;
+                }
+            }
             // Metered output/consumption and the price survive. Energy does not.
             if g.commodity_id == "electricity_service" {
                 if let Some(power) = &mut self.power {
@@ -3127,6 +3165,19 @@ impl LocalMarket {
             if row.produced > 0. && purchases.by_class[i][SMALLHOLDER] > 0 {
                 soak::smallholder_purchase(id);
             }
+            if id == "kerosene" {
+                if let Some(oil) = &mut self.lighting_oil {
+                    oil.effective_order_kg = purchases.demand[i];
+                    oil.funded_unfilled_kg = purchases.unfilled_funded[i];
+                    oil.unsupported_by_budget_kg = purchases.demand[i] - purchases.bought[i]
+                        - purchases.unfilled_funded[i];
+                    oil.bought_kg_by_class = purchases.by_class[i];
+                    // Components of the combined debit, at the original checkout
+                    // ticks. A partial refill shares the same rounded invoice.
+                    oil.paid_centimes_by_class = purchases.by_class[i]
+                        .map(|q| demand::precise_expense(q, fixed_goods[i].price));
+                }
+            }
             if id == "electricity_service" {
                 if let Some(power) = &mut self.power {
                     power.ordered_milli_mwh = purchases.demand[i];
@@ -3314,7 +3365,7 @@ mod migration_cash_tests {
 
     fn household_fixture() -> (LocalMarket, Commodity) {
         let market = LocalMarket {
-            power: None, farm: Default::default(), staffed_jobs: None, disappointment: 0.,
+            power: None, lighting_oil: None, farm: Default::default(), staffed_jobs: None, disappointment: 0.,
             short_legs:Default::default(), named_origin_milli:Default::default(), off_market_output:Default::default(), meal_bids:Vec::new(),
                     paid_workshop_hours: 0., plant_hours: 0.,
             warehouse: None,

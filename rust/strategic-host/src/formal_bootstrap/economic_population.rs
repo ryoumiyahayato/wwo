@@ -251,7 +251,7 @@ impl InitialWorld {
         } else { 0 }
     }
 
-    pub(super) fn open_power_meters(&mut self, day: i64,
+    pub(super) fn open_local_meters(&mut self, day: i64,
         inputs: &BTreeMap<String, crate::formal_macro::LocalInputs>) -> io::Result<()> {
         if self.economic_opening != super::EconomicOpening::ParisClichyEquipmentNobel1900V3 {
             return Ok(());
@@ -263,6 +263,19 @@ impl InitialWorld {
             let node = self.macro_economy.local.get_mut(id).expect("local power center");
             if node.power.as_ref().is_some_and(|power| power.day == day && power.released) {
                 return Err(io::Error::other("power already released for this settlement day"));
+            }
+            if node.unit == "qing_empire" {
+                // begin_settlement has already posted intraday and boundary
+                // arrivals net of losses. In-transit lots have no stock credit.
+                let stock = &node.goods["kerosene"];
+                node.lighting_oil = Some(Box::new(crate::formal_macro::LightingOilSettlement {
+                    day,
+                    residents_in_basket: input.people,
+                    base_tonnes: input.basket.get("kerosene").copied().unwrap_or_default(),
+                    pre_shift_stock_tonnes: stock.inventory,
+                    arrivals_through_boundary_tonnes: stock.imports,
+                    ..Default::default()
+                }));
             }
             node.power = Some(Box::new(crate::formal_macro::LocalPowerSettlement {
                 day,
@@ -278,6 +291,19 @@ impl InitialWorld {
     /// None before a successful live V3 checkout or after loading a native save.
     pub fn local_power_settlement(&self, center: &str) -> Option<&crate::formal_macro::LocalPowerSettlement> {
         self.macro_economy.local.get(center)?.power.as_deref().filter(|p| p.settled)
+    }
+
+    /// The checkout is fixed at day close. Outgoing shipments are released
+    /// after that checkout and are shown only through the observation minute.
+    pub fn local_lighting_oil_settlement(&self, center: &str) -> Option<crate::formal_macro::LightingOilSettlement> {
+        self.ensure_no_incomplete_day().ok()?;
+        let node = self.macro_economy.local.get(center)?;
+        let mut oil = node.lighting_oil.as_deref().filter(|o| o.settled)?.clone();
+        let stock = &node.goods["kerosene"];
+        oil.observed_minute = self.clock.snapshot().total_minutes;
+        oil.dispatches_after_checkout_tonnes = stock.exports;
+        oil.observed_stock_tonnes = stock.inventory;
+        Some(oil)
     }
 
     pub(super) fn local_economic_inputs(

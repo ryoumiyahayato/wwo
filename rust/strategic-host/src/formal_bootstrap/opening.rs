@@ -563,6 +563,7 @@ impl WorldBootstrap {
         } else {
             Population::initialize(self.populations.clone())
         };
+        population.qing_lighting_basket = economic_opening == EconomicOpening::ParisClichyEquipmentNobel1900V3;
         let mut identities = BTreeMap::new();
         let residents = self.world.people.values().filter(|person| person.id != player);
         for person in residents.chain(std::iter::once(player_origin.as_ref())) {

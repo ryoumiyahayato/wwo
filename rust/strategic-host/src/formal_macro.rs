@@ -32,7 +32,7 @@ mod local;
 mod short_legs;
 mod history;
 pub use history::{MarketScope, TradeBar};
-pub use local::{LocalPowerSettlement, WholesaleReserveAudit};
+pub use local::{LightingOilSettlement, LocalPowerSettlement, WholesaleReserveAudit};
 mod crises;
 pub(crate) mod resources;
 pub(crate) use catalog::CatalogMigration;

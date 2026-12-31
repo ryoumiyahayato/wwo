@@ -88,6 +88,8 @@ pub struct Population {
     pools: BTreeMap<String, u64>,
     global_total: u64,
     opening: Option<Arc<HistoricalOpening>>,
+    // Derived from the selected economic opening, never from a save field.
+    pub(crate) qing_lighting_basket: bool,
     named: BTreeMap<String, String>,
     named_cohorts: BTreeMap<String, CohortId>,
     named_counts: BTreeMap<String, u64>,
@@ -178,6 +180,7 @@ impl Population {
             totals,
             standalone: BTreeMap::new(),
             opening: None,
+            qing_lighting_basket: false,
             named: BTreeMap::new(),
             named_cohorts: BTreeMap::new(),
             named_counts: BTreeMap::new(),
