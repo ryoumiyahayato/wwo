@@ -39,6 +39,8 @@ impl InitialWorld {
         // those historical entitlements; never apply them to a new campaign.
         let mut trades = BTreeMap::<&str, BTreeSet<String>>::new();
         for method in crate::tech_pm::catalog().methods() {
+            // New bills cannot widen an old enterprise's opening knowledge.
+            if method.required_technologies().any(|id| crate::tech_pm::expansion::trial(id).is_some()) { continue; }
             let trade = trades.entry(&method.recipe).or_default();
             let mut pending: Vec<_> = method.required_technologies().map(str::to_owned).collect();
             while let Some(id) = pending.pop() {

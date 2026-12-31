@@ -65,17 +65,32 @@ impl Foundation {
     pub(super) fn activate(&self, rows: &mut BTreeMap<String, Technology>) -> io::Result<()> {
         // Validate all archive edges against the unchanged opening graph first.
         self.validate(rows)?;
-        for (id, analogue) in SERVICE_TRIALS {
-            let candidate = self.research.additions.get(id).ok_or_else(|| invalid("missing service trial"))?;
+        let production = crate::tech_pm::expansion::TRIALS.iter().map(|t|
+            (t.subject, t.analogue, Domain::Production, super::Category::Industry));
+        let service = SERVICE_TRIALS.into_iter().map(|(id, basis)|
+            (id, basis, Domain::Military, super::Category::Military));
+        for (id, analogue, domain, category) in service.chain(production) {
+            let candidate = self.research.additions.get(id).ok_or_else(|| invalid("missing trial"))?;
             let basis = rows.get(analogue).ok_or_else(|| invalid("missing trial duration basis"))?;
-            if self.research.directions[&candidate.direction].domain != Domain::Military
-                || basis.category != super::Category::Military
+            if self.research.directions[&candidate.direction].domain != domain
+                || basis.category != category || !self.research.existing.contains_key(analogue)
                 || !candidate.prerequisites.iter().all(|p| rows.contains_key(p))
             {
-                return Err(invalid("unpriced or unreachable service trial"));
+                return Err(invalid("unpriced or unreachable trial"));
+            }
+            if let Some(t) = crate::tech_pm::expansion::trial(id) {
+                let catalog = crate::tech_pm::catalog();
+                let bill = catalog.method(t.method)?;
+                if t.year != candidate.available_from || t.year != bill.available_from
+                    || bill.recipe != catalog.method(t.base)?.recipe
+                    || !bill.required_technologies().any(|key| key == id)
+                    || bill.required_technologies().any(|key| key != id && !rows.contains_key(key))
+                {
+                    return Err(invalid("production trial does not match its bill"));
+                }
             }
             let row = Technology {
-                name: candidate.name.clone(), category: super::Category::Military,
+                name: candidate.name.clone(), category,
                 available_from: candidate.available_from, research_days: basis.research_days,
                 prerequisites: candidate.prerequisites.clone(), modifiers: BTreeMap::new(),
                 history: format!("{}{}", candidate.effect_note, candidate.adoption_note),

@@ -7,6 +7,7 @@ use std::{
 };
 
 pub mod industrial;
+pub(crate) mod expansion;
 mod economics;
 mod state;
 pub use economics::{DailyAccount, Decision, Estimate, LocalTerms, MarketPrices};
@@ -186,11 +187,13 @@ impl ProductionMethodCatalog {
             field.name_zh = "速射野炮军械订造".into();
             file.methods.push(field);
         }
+        expansion::append(&mut file.methods)?;
         let mut methods = BTreeMap::new();
         let extra = industrial::definitions()?;
         for mut m in file.methods.into_iter().chain(extra.methods.iter().cloned()) {
             if extra.bridges(&m.id) || m.equipment_milli.len() > 1 {
                 for id in &m.requires {
+                    if expansion::trial(id).is_some_and(|t| t.method == m.id) { continue; }
                     crate::tech_v2::catalog_audit::verified_trial_result(id)
                         .map_err(|_| invalid(format!("production method lacks registered technology: {id}")))?;
                 }
@@ -251,6 +254,11 @@ impl ProductionMethodCatalog {
             }
             let mut available_from = 0;
             for key in m.required_technologies() {
+                if let Some(t) = expansion::trial(key) {
+                    if t.method != m.id { return Err(bad()); }
+                    available_from = available_from.max(t.year);
+                    continue;
+                }
                 let tech = tree
                     .technologies
                     .get(key)

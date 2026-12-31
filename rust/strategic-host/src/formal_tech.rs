@@ -691,13 +691,22 @@ impl InitialWorld {
                 || state.legacy_unreceipted.iter().any(|id|state.appropriations.contains_key(id))
                 || state.appropriations.keys().chain(state.legacy_unreceipted.iter()).any(|id|!state.completed.contains_key(id) &&
                 state.active.as_ref().or(state.retired_project.as_ref()).is_none_or(|a|a.technology!=*id)){return Err(invalid("orphan research payment"));}
-            // The two new service trials never existed on the legacy wire.
+            // None of the new projects existed on the legacy wire.
             // Losses or demobilization after acceptance do not invalidate a paid study.
             if state.completed.keys().chain(state.active.iter().chain(&state.retired_project).map(|p| &p.technology))
-                .any(|id| foundation::service_trial(id)
-                    && (self.political_organization(owner).is_none() || !state.appropriations.contains_key(id)))
+                .any(|id| {
+                    let invalid_owner = if foundation::service_trial(id) {
+                        self.political_organization(owner).is_none()
+                    } else if let Some(t) = crate::tech_pm::expansion::trial(id) {
+                        self.organization(owner).and_then(|o| o.firm.as_deref())
+                            .and_then(|firm| self.funded_site_base(firm))
+                            .is_none_or(|p| p.organization() != *owner
+                                || crate::tech_pm::catalog().method(t.method).map_or(true, |m| m.recipe != p.recipe))
+                    } else { return false };
+                    invalid_owner || !state.appropriations.contains_key(id)
+                })
             {
-                return Err(invalid("invalid service trial payer or legacy exemption"));
+                return Err(invalid("invalid trial payer or legacy exemption"));
             }
             let paid=|id:&str,start:i64|match state.appropriations.get(id){
                 Some(r)=>self.verify_appropriation(owner,id,r,start) &&
@@ -764,6 +773,90 @@ mod tests {
     use crate::formal_save::{read_native_slot, write_native_slot};
 
     #[test]
+    fn tech_production_paid_conversion_and_local_materials() -> io::Result<()> {
+        use crate::tech_pm::{catalog, DailyAccount, FacilityPmState, LocalTerms, OldMethodClose, RetrofitResources};
+        use crate::formal_enterprise::{IndustrialPlant, Line};
+        let mut w = WorldBootstrap::load()?.create("german_empire")?;
+        let reference = w.enterprise_opening.industry["firm:fried_krupp"].clone();
+        let center = w.credit_center(&reference)?;
+        let c = catalog();
+        let contractor = "account:trial_builder";
+        w.ledger.open_firm("firm:trial_builder", contractor, 0)?;
+        for (index, t) in crate::tech_pm::expansion::TRIALS.iter().enumerate() {
+            let full = c.method(t.method)?;
+            let base = c.method(t.base)?;
+            assert_eq!(full.outputs_milli, base.outputs_milli);
+            assert!(full.daily_hours() < base.daily_hours());
+            assert_eq!(w.technologies()[t.subject].research_days, w.technologies()[t.analogue].research_days);
+            assert!(!w.autonomous_research_has_effect(&reference.organization(), t.subject));
+            assert!(!full.unlocked(w.clock, |id| id != t.subject));
+            if t.year > 1900 {
+                assert!(!full.unlocked(w.clock, |_| true));
+                w.clock.advance_minutes(10 * 366 * MINUTES_PER_DAY)?;
+            }
+            let base = IndustrialPlant::workshop_plant(9001 + index as u64, "实作车间", &reference.polity,
+                &reference.district, reference.district_id, &reference.labor_pool, &full.recipe)?;
+            let site = base.site();
+            let payer = base.account();
+            w.ledger.open_firm(&base.firm(), &payer, 100_000)?;
+            let options = c.site_options(&base.recipe, 1, base.batch_scale());
+            let bill = options.method(t.method)?;
+            let mut state = FacilityPmState::from_legacy(c, &site, &base.recipe)?;
+            let terms = LocalTerms { unit_centimes: &|_| Some(1000), hourly_wage_milli: &|_,_| Some(1),
+                available_electricity_milli: 1000 };
+            // Isolate the paid PM contract from autonomous market ranking.
+            let cost = bill.equipment_milli.values().map(|&n| i64::from(n)).sum::<i64>();
+            let decision = options.evaluate_supplied(&state, w.clock, |_| true, &terms, 365,
+                |row| (row.id == base.recipe || row.id == t.method).then_some(i128::from(cost) * 1000),
+                |row| Ok(DailyAccount { revenue_milli: if row.id == t.method { 1_000_000 } else { 0 },
+                    ..Default::default() }))?;
+            let close = OldMethodClose { site_key: &site, method_id: &base.recipe,
+                through_minute: w.clock.snapshot().total_minutes, open_batches: 0, reserved_input_milli: 0,
+                undelivered_output_milli: 0, unpaid_centimes: 0 };
+            let mut machines = i64::from(bill.equipment_milli["machinery"]);
+            state.begin_funded(&options, t.method, &decision, w.clock, |_| true, close,
+                RetrofitResources { ledger: &mut w.ledger, payer: &payer, contractor,
+                    free_machinery_milli: &mut machines }, 1, base.batch_scale(), cost)?;
+            assert_eq!(machines, 0);
+            assert_eq!(w.ledger.default_account(&base.firm()).unwrap().cash,
+                100_000 - i64::from(bill.retrofit_centimes) - cost);
+            w.clock.advance_minutes(i64::from(bill.retrofit_days)*MINUTES_PER_DAY - 1)?;
+            state.advance(c, w.clock, |_| true)?;
+            assert!(state.operating_id().is_none());
+            w.clock.advance_minutes(1)?;
+            state.advance(c, w.clock, |_| true)?;
+            assert_eq!(state.operating_id(), Some(t.method));
+            let restored = FacilityPmState::restore(c, serde_json::from_value(serde_json::to_value(&state)?)?, &w.ledger, w.clock)?;
+            let plant = Line::project(&base, &restored)?;
+            let key = if full.recipe == "machine_works" { "electricity_service" } else { "steel" };
+            let good = &bill.primary_output;
+            let minute = w.clock.snapshot().total_minutes;
+            // A funded local bid. Machinery is both a consumable and an output.
+            w.prepay_test_order(&plant.firm(), &center, good, 20_000);
+            w.macro_economy.set_test_local_inventory(&center, good, 0.);
+            for id in plant.inputs.keys() {
+                w.macro_economy.set_test_local_inventory(&center, id, if id == key { 0. } else { 1. });
+            }
+            let node = w.macro_economy.local.get_mut(&center).unwrap();
+            node.goods.get_mut(good).unwrap().set_price(100_000.);
+            node.set_test_factory_order(good, 100.);
+            let output = w.macro_economy.pending_factory_output(&center, good).0;
+            let run = |w: &mut InitialWorld| w.macro_economy.process_industrial_materials(
+                &plant, &center, 0, 1, plant.workers_per_batch, &mut w.ledger, minute);
+            assert_eq!(run(&mut w)?, 0);
+            assert_eq!(w.macro_economy.pending_factory_output(&center, good).0, output);
+            w.macro_economy.set_test_local_inventory(&center, key, 1.);
+            assert_eq!(run(&mut w)?, 1, "{}", t.method);
+            assert_eq!(w.macro_economy.pending_factory_output(&center, good).0 - output, plant.outputs[good]);
+            for (id, qty) in &plant.inputs {
+                let used = 1. - w.macro_economy.local[&center].goods[id].inventory;
+                assert_eq!((used * 1000.).round() as i64, *qty, "{id}");
+            }
+        }
+        Ok(())
+    }
+
+    #[test]
     fn tech_route_conversion_requires_site_date_and_predecessor() -> io::Result<()> {
         let catalog = crate::tech_pm::catalog();
         let ground = catalog.method("machine_works.ground")?;
@@ -792,7 +885,7 @@ mod tests {
         assert_eq!((f.research.existing.len(),f.research.additions.len(),f.society.topics.len(),f.society.practices.len()),(109,191,16,19));
         for id in f.research.additions.keys() {
             assert_eq!(w.technologies().contains_key(id),
-                matches!(id.as_str(), "service_rifles" | "quick_firing_field_guns"), "{id}");
+                matches!(id.as_str(), "service_rifles" | "quick_firing_field_guns" | "individual_electric_drives" | "food_canning"), "{id}");
         }
         assert!(f.society.topics.keys().chain(f.society.practices.keys()).all(|id|!w.technologies().contains_key(id)));
         Ok(())
