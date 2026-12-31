@@ -35,7 +35,7 @@ impl InitialWorld {
                 && self.ledger.has_payment(&fee,payer,TRANSPORT_ACCOUNT,w.fee,"freight",k))
     }
 
-    fn valid_fitting(&self,k:&str,l:&Fitting,tickets:&mut BTreeSet<u64>)->bool{
+    fn valid_yard_fitting(&self,k:&str,l:&Fitting,tickets:&mut BTreeSet<u64>)->bool{
         let b=&l.melt;
         let day=i64::from(b.day);
         let now=self.clock.current_day();
@@ -100,7 +100,7 @@ impl InitialWorld {
             || y.sales.iter().any(|(m,p)|!valid(p) || self.ocean_motor_note(&p.peer).is_none()
                 || self.funded_site_base(m).is_none_or(|f|f.recipe!="steelworks" || f.organization()!=p.owner))
             || y.lots.iter().any(|(k,l)| !filled.insert((&l.melt.mill,l.melt.day))
-                || l.trial.as_ref().is_some_and(|t|!docks.insert((l.port.clone(),t.day))) || !self.valid_fitting(k,l,&mut tickets))
+                || l.trial.as_ref().is_some_and(|t|!docks.insert((l.port.clone(),t.day))) || !self.valid_yard_fitting(k,l,&mut tickets))
             || !self.validate_gear(&mut docks){
             return Err(invalid("船厂专件炉批、实运票、试装班或授权额不符"));
         }

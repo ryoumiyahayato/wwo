@@ -5,7 +5,7 @@ impl InitialWorld {
         let [a,b]=s.ends.each_ref().map(|p|self.transport.network().node_label(p).unwrap_or(p));
         format!("{a}—{b} · {:.2}公里",f64::from(s.metres)/1000.)
     }
-    pub(crate) fn road_site_report(&self,district:AdminId)->Vec<String> {
+    pub fn road_site_report(&self,district:AdminId)->Vec<String> {
         self.finance.roads.contracts.iter().filter_map(|(key,rows)|{
             let site=self.road_sites().get(key)?;
             if !site.crosses.contains(&district) {return None;}

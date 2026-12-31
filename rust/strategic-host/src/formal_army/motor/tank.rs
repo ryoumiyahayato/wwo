@@ -226,7 +226,7 @@ impl InitialWorld {
     }
 
     pub(super) fn validate_tanks(&self)->io::Result<()> {
-        self.validate_lifts()?;
+        self.validate_armoured_carrier_lifts()?;
         let w=&self.armies.motors.chassis;
         let mut assigned=BTreeSet::new();
         let today=self.clock.current_day();

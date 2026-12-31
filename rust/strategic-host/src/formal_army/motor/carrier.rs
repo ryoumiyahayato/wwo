@@ -147,7 +147,7 @@ impl InitialWorld {
         l.aboard().min(a.effective_composition().infantry)
     }
 
-    pub(super) fn validate_lifts(&self)->io::Result<()> {
+    pub(super) fn validate_armoured_carrier_lifts(&self)->io::Result<()> {
         let hulls=&self.armies.motors.chassis.tanks;
         let bad=||invalid("装甲输送车装载、行程、实耗或先行车不符");
         let mut leaders=BTreeSet::new();
