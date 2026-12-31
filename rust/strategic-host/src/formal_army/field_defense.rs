@@ -148,7 +148,13 @@ impl InitialWorld {
         }
         let knows = |key| self.technology_known_by(&a.government, key, day);
         let garrison = self.garrison_site(id, a) && knows("heavy_machine_guns");
-        if !garrison && !knows("mortars") { return defense; }
+        // Live order acceptance, parent command, local link, and trained,
+        // issued infantry were checked above, independently of the patents.
+        defense.spotting = knows("artillery_spotting") && knows("field_telephone")
+            && knows("triangulation_mapping") && knows("quick_firing_field_guns");
+        defense.coordination = defense.spotting && knows("infantry_artillery_coordination")
+            && dispersed > 0;
+        if !garrison && !knows("mortars") && !defense.spotting { return defense; }
         defense.teams = teams;
         defense.strength = a.strength;
         defense.training = u64::from(a.condition.organization_bp);

@@ -77,6 +77,8 @@ pub(crate) struct FieldDefense {
     pub machine_guns: bool,
     pub mortars: bool,
     pub rapid: bool,
+    pub spotting: bool,
+    pub coordination: bool,
 }
 
 impl FieldDefense {
@@ -84,19 +86,29 @@ impl FieldDefense {
     // six rifles and one field issue already included in service firepower.
     // Rates are simulation values per crew member, not extra projectiles.
     pub(crate) fn support_delta(self, remaining: u64, stationary: bool, close: bool,
-        target: FormationTerrain, trench: bool) -> u64 {
+        target: FormationTerrain, trench: bool, observed_bp: u64, assault: bool) -> u64 {
         if !stationary || self.teams == 0 || self.strength == 0 { return 0; }
         let teams = (u128::from(self.teams) * u128::from(remaining) / u128::from(self.strength)) as u64;
         if teams == 0 { return 0; }
         let indirect = self.mortars && close && (trench || !matches!(target, FormationTerrain::Open));
         let gun = self.machine_guns && matches!(target, FormationTerrain::Open);
-        if !indirect && !gun { return 0; }
+        // The field battery competes with direct support for the same issue.
+        // Fading corrections apply only to the marked target. No fresh timing
+        // order can be inferred from an old correction.
+        let corrected = if self.spotting && self.rapid {
+            let timed = self.coordination && assault && observed_bp == BASIS_POINTS;
+            (if timed { 7 * 3_000 } else { 7 * 1_500 }) * u128::from(observed_bp) / 10_000
+        } else { 0 };
+        if !indirect && !gun && corrected == 0 { return 0; }
         let ordinary = 6 * 1_000 + if self.rapid { 2_000 } else { 0 };
         let replacement = if indirect { 7 * 3_500 } else { 7 * 3_000 };
         let linked = if !indirect && self.sheltered > 0 && self.linked.min(teams) >= 2 {
             self.linked.min(teams)
         } else { 0 };
-        let value = u128::from(teams) * (replacement - ordinary) + u128::from(linked) * 7 * 1_000;
+        let local = if indirect || gun {
+            u128::from(teams) * (replacement - ordinary) + u128::from(linked) * 7 * 1_000
+        } else { 0 };
+        let value = local.max(u128::from(teams) * corrected);
         (value * u128::from(self.training) / (u128::from(remaining) * 10_000)) as u64
     }
 
@@ -180,7 +192,18 @@ pub struct LandUnit {
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct Correction {
+    observer: UnitId,
+    target: UnitId,
+    // A dropped observation expires in one simulated second.
+    ticks: u16,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
 pub struct LandProjectile {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    correction: Option<Correction>,
     pub position: [f32; 3],
     pub previous_position: [f32; 3],
     pub team: LandTeam,
@@ -437,6 +460,11 @@ impl LandBattle {
                     && (SHOT_SPEED - 0.1..=SHOT_SPEED + 0.1)
                         .contains(&Vec3::from_array(shot.velocity).length())
                     && (0.0..=SHOT_DURATION).contains(&shot.remaining)
+                    && shot.correction.as_ref().is_none_or(|c| {
+                        (1..=STEPS_PER_SECOND).contains(&c.ticks) && c.observer != shot.source
+                            && self.units.iter().any(|u| u.id == c.observer && u.team == shot.team && !u.artillery)
+                            && self.units.iter().any(|u| u.id == c.target && u.team != shot.team)
+                    })
             })
             && self.outcome.is_none_or(|outcome| {
                 let friendly = self.report(LandTeam::Friendly);
@@ -488,13 +516,26 @@ impl LandBattle {
             let team = self.units[index].team;
             if self.move_unit(index, order, terrain, modifiers[team.index()]) {
                 moved = true;
-                modifiers[team.index()].defense.teams = 0;
+                // Infantry may advance while the supporting battery remains in place.
                 if modifiers[team.index()].defense.sheltered > 0 {
                     modifiers[team.index()].defense.sheltered = 0;
                     activity(LandBattleActivity::LeftPost(team));
                 }
             }
             if self.fire(index, order, terrain) {
+                if modifiers[team.index()].defense.spotting {
+                    if let Some(aim) = order.aim {
+                        let source = &self.units[index];
+                        if let Some(target) = self.units.iter().find(|u| u.team != team && u.health > 0
+                            && Vec2::from_array(u.position).distance(aim) <= BODY_RADIUS) {
+                            if let Some(observer) = self.units.iter().find(|u| forward_view(terrain, source, u, target)) {
+                                self.projectiles.last_mut().unwrap().correction = Some(Correction {
+                                    observer: observer.id, target: target.id, ticks: STEPS_PER_SECOND,
+                                });
+                            }
+                        }
+                    }
+                }
                 activity(LandBattleActivity::Fired(self.units[index].position));
             }
         }
@@ -672,6 +713,7 @@ impl LandBattle {
             source: unit.id,
             velocity: velocity.to_array(),
             remaining: SHOT_DURATION,
+            correction: None,
         });
         true
     }
@@ -681,7 +723,25 @@ impl LandBattle {
         activity: &mut impl FnMut(LandBattleActivity),
     ) {
         let units = &mut self.units;
+        // World strength already includes all earlier ticks. Correct only
+        // for additional casualties inside this simultaneous projectile pass.
+        let mut live = [0_u64; 2];
+        for unit in units.iter().filter(|u| u.health > 0) { live[unit.team.index()] += 1; }
+        let entering = live;
         self.projectiles.retain_mut(|shot| {
+            let shooter = shot.source.0 as usize - 1;
+            if let Some(c) = shot.correction.as_mut() {
+                let observer = &units[c.observer.0 as usize - 1];
+                let target = &units[c.target.0 as usize - 1];
+                if !modifiers[shot.team.index()].defense.spotting || target.health == 0 {
+                    c.ticks = 0;
+                } else if forward_view(terrain, &units[shooter], observer, target) {
+                    c.ticks = STEPS_PER_SECOND;
+                } else {
+                    c.ticks = c.ticks.saturating_sub(1);
+                }
+                if c.ticks == 0 { shot.correction = None; }
+            }
             let from = Vec3::from_array(shot.position);
             let to = from + Vec3::from_array(shot.velocity) * STEP;
             let obstruction = terrain_intersection(terrain, from, to, 2.0).unwrap_or(1.1);
@@ -718,9 +778,19 @@ impl LandBattle {
                     let source = &units[shooter];
                     if attacker.defense.teams > 0 && !source.artillery && source.health > 0 {
                         let d = Vec2::from_array(source.position).distance(Vec2::from_array(units[index].position));
+                        let side = shot.team.index();
+                        let remaining = (u128::from(attacker.defense.strength) * u128::from(live[side]))
+                            .div_ceil(u128::from(entering[side])) as u64;
+                        let observed = shot.correction.as_ref().filter(|c| c.target == units[index].id);
+                        let fresh = observed.map_or(0, |c| u64::from(c.ticks) * BASIS_POINTS / u64::from(STEPS_PER_SECOND));
+                        let assault = observed.is_some_and(|c| {
+                            let u = &units[c.observer.0 as usize - 1];
+                            let to = Vec2::from_array(units[index].position) - Vec2::from_array(u.position);
+                            to.dot(direction(u.heading)) * u.speed > 0.
+                        });
                         attacker.service_firepower += attacker.defense.support_delta(
-                            attacker.defense.strength, source.speed == 0., d <= ENGAGE_DISTANCE / 2.,
-                            formation_terrain(terrain, units[index].position), defender.defense.sheltered > 0);
+                            remaining, source.speed == 0., d <= ENGAGE_DISTANCE / 2.,
+                            formation_terrain(terrain, units[index].position), defender.defense.sheltered > 0, fresh, assault);
                     }
                     let damage = attacker
                         .on_terrain(formation_terrain(terrain, units[shooter].position))
@@ -728,6 +798,7 @@ impl LandBattle {
                     let target = &mut units[index];
                     target.health = target.health.saturating_sub(damage);
                     if target.health == 0 {
+                        live[target.team.index()] -= 1;
                         target.speed = 0.0;
                     }
                     units[shooter].hits += 1;
@@ -796,6 +867,15 @@ fn height(terrain: &BattlefieldTerrain, at: Vec2) -> Option<f32> {
     terrain
         .sample(f64::from(at.x), f64::from(at.y))
         .map(|sample| sample.height_m as f32)
+}
+
+fn forward_view(terrain: &BattlefieldTerrain, source: &LandUnit, observer: &LandUnit, target: &LandUnit) -> bool {
+    if source.id == observer.id || observer.artillery || observer.health == 0 ||
+        observer.team != source.team || target.team == observer.team || target.health == 0 { return false; }
+    let from = Vec2::from_array(observer.position);
+    let to = Vec2::from_array(target.position);
+    from.distance(to) <= ENGAGE_DISTANCE && from.distance_squared(to) < Vec2::from_array(source.position).distance_squared(to)
+        && clear_shot(terrain, from, to)
 }
 
 fn clear_shot(terrain: &BattlefieldTerrain, from: Vec2, to: Vec2) -> bool {
@@ -1000,6 +1080,7 @@ mod tests {
             source,
             velocity: [-SHOT_SPEED, 0., 0.],
             remaining: SHOT_DURATION,
+            correction: None,
         });
         let idle = LandBattleControls { manual: true, ..Default::default() };
         let pulse = LandBattleControls { fire_once: true, ..idle };

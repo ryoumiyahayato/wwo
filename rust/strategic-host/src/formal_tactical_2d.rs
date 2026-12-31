@@ -278,6 +278,9 @@ pub struct TacticalForceState {
     route_index: usize,
     movement_bp: u64,
     marching: bool,
+    // A report belongs to this contact and this target cell only.
+    last_observation: Option<(MilitaryCell, u32)>,
+    arrived: Option<u32>,
     pub surviving: u64,
     pub captured: u64,
     pub morale: u8,
@@ -341,6 +344,7 @@ impl TacticalBattle {
         if side.movement_bp >= BASIS_POINTS {
             side.movement_bp -= BASIS_POINTS;
             side.route_index += 1;
+            if side.route_index + 1 == route.len() { side.arrived = Some(self.turn); }
         }
     }
 
@@ -376,8 +380,14 @@ impl TacticalBattle {
             let stationary = !side.marching;
             let mut support = force.defense;
             if side.route_index > 0 { support.sheltered = 0; }
+            let observed = side.last_observation.filter(|(cell, _)| *cell == self.tile(target).cell)
+                .map_or(0, |(_, turn)| match self.turn.saturating_sub(turn) {
+                    0 => BASIS_POINTS, 1 => BASIS_POINTS / 2, _ => 0,
+                });
+            let assault = side.arrived == self.turn.checked_sub(1) && side.arrived.is_some()
+                && self.tile(i).cell == self.entry.objective && self.tile(i).cell == self.tile(target).cell;
             force.service_firepower + support.support_delta(side.surviving, stationary,
-                self.tile(i).cell == self.tile(target).cell, terrain, defense.sheltered > 0)
+                self.tile(i).cell == self.tile(target).cell, terrain, defense.sheltered > 0, observed, assault)
         } else { 0 };
         let loss = (effect * u128::from(BASIS_POINTS + bonus))
             .div_ceil(16 * 100 * u128::from(BASIS_POINTS).pow(3) * cover);
@@ -431,6 +441,20 @@ impl TacticalBattle {
             _ => false,
         };
         if contact && self.sides.iter().all(|s| s.surviving > 0) {
+            for i in 0..2 {
+                let own = self.tile(i);
+                let target = self.tile(1 - i);
+                let side = &self.sides[i];
+                let force = &self.entry.forces[i];
+                // Only an adjacent open sight line or close contact gives
+                // a fresh fix. A shaken observer can miss one exchange.
+                if force.defense.spotting && side.morale >= 50 && !side.marching
+                    && side.ammunition_milli > 0 && force.supplies_milli.values().all(|&n| n >= i64::from(self.turn))
+                    && (own.cell == target.cell || (matches!(target.terrain(own), FormationTerrain::Open)
+                        && matches!(own.terrain(target), FormationTerrain::Open))) {
+                    self.sides[i].last_observation = Some((target.cell, self.turn));
+                }
+            }
             self.exchange();
         }
         use LandBattleOutcome::*;
@@ -736,6 +760,25 @@ mod tests {
                 assert_eq!(side.surviving + side.killed + side.wounded + side.captured, 1003);
             }
         }
+    }
+
+    #[test]
+    fn tech_service_observations_expire_and_require_a_fresh_assault_order() {
+        let mut b = encounter(1400, 8).start();
+        b.entry.forces[0].defense = crate::land_battle::FieldDefense {
+            strength: 1400, teams: 200, rapid: true, training: BASIS_POINTS,
+            spotting: true, coordination: true, ..Default::default()
+        };
+        b.turn = 3;
+        let plain = b.volley(0);
+        b.sides[0].last_observation = Some((b.entry.objective, 2));
+        let stale = b.volley(0);
+        b.sides[0].last_observation = Some((b.entry.objective, 3));
+        let corrected = b.volley(0);
+        b.sides[0].arrived = Some(2);
+        assert!(plain < stale && stale < corrected && corrected < b.volley(0));
+        b.turn = 5;
+        assert_eq!(b.volley(0), plain);
     }
 
     #[test]

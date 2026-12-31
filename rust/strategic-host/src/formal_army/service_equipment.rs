@@ -45,6 +45,8 @@ impl InitialWorld {
         rifle.then_some("service_rifles").into_iter().chain(field.then_some("quick_firing_field_guns"))
             .chain(works.then_some("field_fortification")).chain(open.then_some(tactics))
             .chain(crews.then_some("heavy_machine_guns")).chain(crews.then_some("mortars"))
+            .chain(crews.then_some("artillery_spotting"))
+            .chain((crews && communications).then_some("infantry_artillery_coordination"))
             .chain(line.then_some(if communications { "positional_defence" } else { "field_telegraph" }))
     }
 
