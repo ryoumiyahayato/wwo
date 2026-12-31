@@ -133,6 +133,17 @@ impl InitialWorld {
 
     pub(in crate::formal_bootstrap) fn prepare_construction_economy(&self, project: &ConstructionStart,
         government: Option<&str>) -> io::Result<ConstructionEconomy> {
+        let economy = self.construction_terms(project, government)?;
+        // The investor commissions the new plant even when a treasury pays.
+        // A former operator cannot sign using its buyer's knowledge or wallet.
+        if !self.can_commission_method(&project.organization, &economy.plant, &economy.plant.recipe) {
+            return Err(invalid("建设企业未获拟建生产工艺授权"));
+        }
+        Ok(economy)
+    }
+
+    fn construction_terms(&self, project: &ConstructionStart,
+        government: Option<&str>) -> io::Result<ConstructionEconomy> {
         let (place, plant) = self.construction_plant(project)?;
         let market = &self.macro_economy.markets()[&plant.polity].id;
         let payer = match government {
@@ -194,7 +205,8 @@ impl InitialWorld {
             let economy = match &self.enterprises.construction.0[&project.id].economy {
                 Some(e) => e.clone(),
                 None => {
-                    let Ok(mut e) = self.prepare_construction_economy(&project, None) else { continue };
+                    // A prior signed contract needs its original terms, not a new application.
+                    let Ok(mut e) = self.construction_terms(&project, None) else { continue };
                     // The original contract predates the hoist option.
                     e.work_method = None;
                     e.building_minutes = build_minutes(project.footprint_m2, None);

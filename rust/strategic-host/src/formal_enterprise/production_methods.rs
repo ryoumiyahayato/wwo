@@ -126,6 +126,37 @@ impl InitialWorld {
         self.enterprises.lines.get(firm).map(|line| &line.state)
     }
 
+    // Only new V3 capital projects require the operating organization's own
+    // dated authority. Running an installed line confers no right to copy it.
+    pub(super) fn can_expand_industrial_line(&self, plant: &crate::formal_enterprise::IndustrialPlant) -> bool {
+        if self.economic_opening != super::EconomicOpening::ParisClichyEquipmentNobel1900V3 {
+            return true;
+        }
+        // Line::register leaves non-PM activities outside this catalogue.
+        if catalog().method(&plant.recipe).is_err() { return true; }
+        let Some(id) = self.production_method(&plant.firm()).and_then(|m| m.operating_id()) else {
+            return false;
+        };
+        let Some((operator, _, _)) = self.industrial_principal(plant) else { return false };
+        self.can_commission_method(&operator, plant, id)
+    }
+
+    pub(super) fn can_commission_method(&self, operator: &str,
+        plant: &crate::formal_enterprise::IndustrialPlant, id: &str,
+    ) -> bool {
+        if self.economic_opening != super::EconomicOpening::ParisClichyEquipmentNobel1900V3 {
+            return true;
+        }
+        let Ok(method) = catalog().method(id) else {
+            return id == plant.recipe && catalog().method(&plant.recipe).is_err();
+        };
+        method.recipe == plant.recipe && self.organization_operating(operator)
+            && self.private_credit().active_operator(operator) == Some(operator)
+            && crate::tech_pm::industrial::site_allows(plant.registered_key(), id)
+            && method.unlocked(self.clock, |tech| self.site_pm_known_on(
+                operator, &plant.polity, &plant.recipe, tech, self.clock.current_day()))
+    }
+
     /// The last settled shift is reproducible from the paid batch count and
     /// installed bill. Never book saleable co-products or spoilage a second time.
     pub fn production_shift(&self, firm: &str) -> Option<crate::tech_pm::ProductionShift<'_>> {

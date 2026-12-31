@@ -234,7 +234,25 @@ impl InitialWorld {
     }
 
     pub fn request_enterprise_loan(&mut self, order: LoanOrder) -> io::Result<()> {
+        self.request_site_loan(order, None)
+    }
+
+    // Automated borrowers can be financing an acquired plant. Its operating
+    // method, not the method at the borrower's original site, is being copied.
+    pub(in crate::formal_bootstrap) fn request_site_loan(
+        &mut self, order: LoanOrder, target: Option<&str>,
+    ) -> io::Result<()> {
         let fresh = !self.finance.private_credit.loans.contains_key(&order.id);
+        if fresh && order.purpose == LoanPurpose::Expansion
+            && self.economic_opening == crate::formal_bootstrap::EconomicOpening::ParisClichyEquipmentNobel1900V3
+        {
+            let site = self.credit_plant(target.unwrap_or(&order.borrower))?;
+            if self.industrial_principal(site).is_none_or(|(operator, _, _)| operator != order.borrower)
+                || !self.can_expand_industrial_line(site)
+            {
+                return Err(invalid("借款企业未获目标生产线的扩建授权"));
+            }
+        }
         if fresh && order.principal > self.bank_approval_room(&order.lender,&order.borrower,order.purpose) {
             return Err(invalid("银行单户授信额度不足或已暂停此类新业务"));
         }
@@ -313,6 +331,7 @@ impl InitialWorld {
         if self.finance.private_credit.investments.contains_key(&id) { return Ok(false); }
         let plant = self.credit_plant(org)?.clone();
         if self.credit_center(&plant)? != destination
+            || !self.can_expand_industrial_line(&plant)
             || !(1..=crate::formal_ledger::MAX_AMOUNT).contains(&amount)
             || self.enterprises.stopped.contains(&plant.firm())
             || self.administration().get(plant.district_id).is_some_and(|row| row.contested)
@@ -345,6 +364,9 @@ impl InitialWorld {
         let plant = self.credit_plant(&org)?.clone();
         let (operator,_,_)=self.industrial_principal(&plant)
             .ok_or_else(||invalid("investment has no current operating authority"))?;
+        if expansion && !self.can_expand_industrial_line(&plant) {
+            return Err(invalid("经营企业未获当前工艺的扩建授权"));
+        }
         // The operator commits its staff to a new project. The physical
         // destination, not other sites it runs, determines duplicate orders.
         if expansion && hold.is_none() && (self.allocation_room(&operator) == 0 || self.has_owned_equipment(&org)

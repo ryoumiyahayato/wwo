@@ -305,6 +305,7 @@ impl InitialWorld {
             .ok_or_else(invalid_invoice)?.to_owned();
         let plant = self.funded_site_base(&firm).ok_or_else(invalid_invoice)?;
         if plant.organization() != organization || self.credit_center(plant)? != quote.destination
+            || !self.can_expand_industrial_line(plant)
             || !self.machine_order_matches(organization,&quote.destination,hold,
                 &format!("machine:ai_{}_{}",organization.trim_start_matches("organization:"),
                     hold.strip_prefix("machine-order:").and_then(|s| s.split('|').next())
