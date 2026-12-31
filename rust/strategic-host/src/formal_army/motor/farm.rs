@@ -77,6 +77,10 @@ impl InitialWorld {
     pub(super) fn installed_farm_set(&self,f:&str)->bool {
         self.armies.motors.farms.iter().any(|(&id,s)|s.maker==f && self.clear_farm_set(id,s))
     }
+
+    pub(super) fn farm_set_record(&self,f:&str,by:i64)->bool {
+        self.armies.motors.farms.iter().any(|(&id,s)|s.maker==f && self.farm_kit_installed(id).is_some_and(|d|d<=by))
+    }
 }
 
 impl ArmyBook {

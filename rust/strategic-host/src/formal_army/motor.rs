@@ -20,10 +20,14 @@ mod engineers;
 mod practice;
 #[path="motor/farm.rs"]
 mod farm;
+#[path="motor/chassis.rs"]
+mod chassis;
 
 #[derive(Default,Serialize,Deserialize)]
 #[serde(default,deny_unknown_fields)]
 pub(super) struct Book {
+    #[serde(skip_serializing_if="chassis::Works::empty")]
+    chassis:chassis::Works,
     #[serde(skip)]
     seals:BTreeMap<String,farm::Seal>,
     #[serde(skip_serializing_if="BTreeMap::is_empty")]
@@ -46,7 +50,7 @@ pub(super) struct Book {
 impl Book {
     pub(super) fn empty(&self)->bool {
         self.offers.is_empty() && self.signed.is_empty() && self.held.is_empty() && self.fleet.is_empty()
-            && self.towing.empty() && self.engineers.empty() && self.practice.empty() && self.farms.is_empty()
+            && self.towing.empty() && self.engineers.empty() && self.practice.empty() && self.farms.is_empty() && self.chassis.empty()
     }
 }
 
@@ -497,11 +501,15 @@ impl InitialWorld {
             .chain(b.towing.receipts())
             .chain(b.engineers.receipts())
             .chain(b.farms.values().map(|s|s.output.clone()))
+            .chain(b.chassis.receipts())
     }
 
     pub(in crate::formal_bootstrap) fn motor_shifts(&self)->io::Result<BTreeSet<(Option<&str>,u32)>> {
         let b=&self.armies.motors;
         let mut used=BTreeSet::new();
+        for k in b.chassis.shifts() {
+            if !used.insert(k) {return Err(invalid("重复底盘生产班"));}
+        }
         for s in b.farms.values() {
             if !used.insert((Some(s.maker.as_str()),s.day)) {return Err(invalid("重复农机生产班"));}
         }
@@ -549,6 +557,7 @@ impl InitialWorld {
 
     pub(super) fn validate_motors(&self)->io::Result<()> {
         self.validate_farm_sets()?;
+        self.validate_chassis()?;
         self.validate_tows()?;
         self.validate_motor_engineers()?;
         self.validate_motor_learning()?;
@@ -604,6 +613,7 @@ impl InitialWorld {
         if !self.player_directs(owner) {return rows;}
         rows.extend(self.tow_choices(owner));
         rows.extend(self.engineer_choices(owner));
+        rows.extend(self.chassis_choices(owner));
         let book=&self.armies.motors;
         let describe=|r:&Run| {
             let l=&r.load;
@@ -647,6 +657,7 @@ impl InitialWorld {
         if key.is_empty() || !self.motor_choices(owner).iter().any(|(k,_)|k==key) {
             return Err(invalid("军车报价或签署权限已变更"));
         }
+        if key.starts_with("motor:chassis:") {return self.sign_chassis(owner,key);}
         if key.starts_with("motor:tow:") || key.starts_with("motor:tow-cancel:") {
             return self.sign_tow(owner,key);
         }
@@ -667,6 +678,7 @@ impl InitialWorld {
     pub(in crate::formal_bootstrap) fn motor_adoption(&self,owner:&str,out:&mut crate::formal_bootstrap::tech::Adoption<'_>) {
         self.tow_adoption(owner,out);
         self.engineer_adoption(owner,out);
+        self.chassis_adoption(owner,out);
         if !out.has(TRUCK) && !out.has(SUPPLY) {return;}
         let book=&self.armies.motors;
         for (key,s) in &book.signed {

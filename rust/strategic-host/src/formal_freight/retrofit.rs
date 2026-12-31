@@ -872,6 +872,10 @@ impl InitialWorld {
         Some(self.funded_site_base(firm)?.organization())
     }
 
+    pub(in crate::formal_bootstrap) fn farm_kit_installed(&self,id:u64)->Option<i64> {
+        Some(self.freight.lots.get(&id)?.equipment.as_ref()?.installed_minute?/MINUTES_PER_DAY)
+    }
+
     pub(in crate::formal_bootstrap) fn farm_kit_source(&self,id:u64,source:&str,day:u32,milli:i64,installed:bool)->bool {
         let Some(lot)=self.freight.lots.get(&id) else {return false};
         let Some(e)=lot.equipment.as_ref() else {return false};

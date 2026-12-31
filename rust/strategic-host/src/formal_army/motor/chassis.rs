@@ -1,0 +1,288 @@
+// A tested running chassis is accepted into the local arsenal. It cannot
+// fight or replace a lorry. The tracks use half a tonne of additional steel
+// and four eight-hour fitting shifts (model quantities).
+use super::*;
+
+const ID:&str="tracked_chassis";
+const HOURS:i64=32;
+const STEEL:i64=500;
+
+#[derive(Default,Serialize,Deserialize)]
+#[serde(default,deny_unknown_fields)]
+pub(super) struct Works {
+    quotes:BTreeMap<String,Order>,
+    permits:BTreeMap<String,Permit>,
+    deliveries:BTreeMap<String,Order>,
+}
+
+#[derive(Serialize,Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Permit {day:i64,limit:i64,maker:String,owner:String,center:String}
+
+#[derive(Serialize,Deserialize,Clone)]
+#[serde(deny_unknown_fields)]
+struct Order {
+    owner:String,maker:String,center:String,army:String,
+    day:u32,output:String,base:i64,steel:i64,rate:i64,
+}
+
+impl Works {
+    pub(super) fn empty(&self)->bool {
+        self.quotes.is_empty() && self.permits.is_empty() && self.deliveries.is_empty()
+    }
+    pub(super) fn receipts(&self)->impl Iterator<Item=String>+'_ {
+        self.quotes.values().chain(self.deliveries.values()).map(|o|o.output.clone())
+            .chain(self.deliveries.values().map(Order::batch))
+    }
+    pub(super) fn shifts(&self)->impl Iterator<Item=(Option<&str>,u32)> {
+        self.deliveries.values().map(|o|(Some(o.maker.as_str()),o.day))
+    }
+}
+
+impl Order {
+    fn slot(&self)->String {depot(&self.owner,&self.center)}
+    fn batch(&self)->String {format!("chassis:{}:{}",self.day,self.slot())}
+    fn key(&self)->String {format!("motor:chassis:{}:{}:{}",self.batch(),self.maker,self.total().unwrap())}
+    fn total(&self)->Option<i64> {
+        if self.base<=0 || self.steel<=0 || self.rate<=0 {return None;}
+        self.base.checked_add(self.steel)?.checked_add(self.rate.checked_mul(HOURS+1)?).filter(|&n|n<=MAX_AMOUNT)
+    }
+    fn invoices(&self,seller:&str,worker:&str,shop:&str)->[(String,String,i64,&'static str,String);4] {
+        let b=self.batch();
+        [(format!("{b}:set"),seller.into(),self.base,"goods","machinery".into()),
+         (format!("{b}:steel"),seller.into(),self.steel,"goods","steel".into()),
+         (format!("{b}:fit"),worker.into(),HOURS*self.rate,"wage",self.center.clone()),
+         (format!("{b}:order"),shop.into(),self.rate,"goods",self.output.clone())]
+    }
+}
+
+impl InitialWorld {
+    fn chassis_unit(&self,id:&str,d:AdminId,owner:&str)->bool {
+        self.armies.units.get(id).is_some_and(|a|a.government==owner && a.strength>0
+            && self.home_commands_army(a) && self.local_arsenal_district(id)==Some(d)
+            && !self.armies.engaged(id) && !self.army_unavailable_for_land(id)
+            && self.army_specialist_limit(id).unwrap_or(0)>0 && !self.military_refuses_orders(id)
+            && !self.org_registry.allocation.stopped(id,"machinery"))
+    }
+
+    fn chassis_live(&self,o:&Order)->bool {
+        let Some(p)=self.funded_site_base(&o.maker) else {return false};
+        self.installed_farm_set(&o.maker) && self.credit_center(p).ok().as_ref()==Some(&o.center)
+            && self.maintenance_principal(p)==Some((p.organization(),o.maker.clone()))
+            && !self.ledger.disputed(&o.output) && !self.org_registry.allocation.stopped(&p.organization(),"production")
+            && self.chassis_unit(&o.army,p.district_id,&o.owner)
+            && !self.org_registry.allocation.stopped(&o.owner,"machinery")
+            && !self.org_registry.allocation.stopped(&o.owner,"steel")
+    }
+
+    fn chassis_party(&self,o:&Order,who:&str)->bool {
+        o.owner==who || self.funded_site_base(&o.maker).is_some_and(|p|p.organization()==who)
+    }
+
+    pub(in crate::formal_bootstrap) fn chassis_study_site(&self,who:&str)->bool {
+        let w=&self.armies.motors.chassis;
+        if self.political_organization(who).is_some() {
+            return w.deliveries.values().any(|o|o.owner==who && self.uncontested_chassis(o)
+                && self.funded_site_base(&o.maker).is_some_and(|p|self.supply_controller(p.district_id)==Some(who)));
+        }
+        w.quotes.values().any(|o|self.chassis_party(o,who) && self.chassis_live(o))
+    }
+
+    fn uncontested_chassis(&self,o:&Order)->bool {
+        !self.ledger.disputed(&o.output) && !self.ledger.disputed(&o.batch())
+            && ["set","steel","fit","order"].iter().all(|s|!self.ledger.disputed(&format!("{}:{s}",o.batch())))
+    }
+
+    pub(in crate::formal_bootstrap) fn chassis_study_record(&self,who:&str,day:i64)->bool {
+        if self.political_organization(who).is_some() {
+            return self.armies.motors.chassis.deliveries.values().any(|o|o.owner==who && i64::from(o.day)<=day);
+        }
+        self.armies.motors.farms.values().any(|s|i64::from(s.day)<day
+            && self.funded_site_base(&s.maker).is_some_and(|p|p.organization()==who))
+    }
+
+    fn chassis_quote(&self,day:u32,center:&str,maker:&str)->Option<Order> {
+        let p=self.enterprises.lines.get(maker).map(|l|&l.plant).or_else(||self.funded_site_base(maker))?;
+        let site=p.district_id;
+        let owner=self.supply_controller(site)?;
+        let node=self.macro_economy.local.get(center)?;
+        let station=center.strip_prefix("market:center:").or_else(||self.transport.network().area_node(&node.unit))?;
+        if self.administrative_opening.station_district(self.transport.network(),station)!=Some(site)
+            || self.armies.motors.chassis.deliveries.contains_key(&depot(owner,center))
+            || p.outputs.get("machinery")?.checked_mul(*self.enterprises.industry_daily_batches.get(maker)?)?<1000
+            || !self.installed_farm_set(maker) {return None;}
+        let output=self.truck_shift(p,day)?;
+        let base=self.macro_economy.truck_set_price(center)?;
+        let steel=self.macro_economy.construction_input_quote(&node.unit,center,"steel",STEEL).ok()?;
+        let rate=node.paid_sector_work(i64::from(day)*MINUTES_PER_DAY)[1].0?;
+        let army=self.armies.units.keys().find(|id|self.chassis_unit(id,site,owner))?;
+        let o=Order{owner:owner.into(),center:center.into(),maker:maker.into(),day,output,base,steel,rate,army:army.clone()};
+        o.total()?;
+        self.chassis_live(&o).then_some(o)
+    }
+
+    fn chassis_permitted(&self,o:&Order,who:&str)->bool {
+        if !self.player_directs(who) {return true;}
+        self.armies.motors.chassis.permits.get(who).is_some_and(|s|
+            s.maker==o.maker && s.center==o.center && s.owner==o.owner
+                && (1..=TERM).contains(&(i64::from(o.day)-s.day)) && s.limit>=o.total().unwrap())
+    }
+
+    fn accept_chassis(&mut self,o:&Order,input:&mut LocalInputs)->io::Result<bool> {
+        let p=self.funded_site_base(&o.maker).unwrap();
+        let who=p.organization();
+        let owner=&o.owner;
+        let manual=self.player_directs(owner);
+        let day=i64::from(o.day);
+        if !self.technology_known_by(&who,ID,day-1)
+            || !self.chassis_permitted(o,owner) || !self.chassis_permitted(o,&who)
+            || !self.public_works_authorized(owner,manual.then_some(self.player.as_str()))
+            || self.military_pay_overdue(owner) || self.org_registry.allocation.stopped(owner,"consumables")
+            || !manual && (self.active_opponent(owner).is_none() || self.fiscal_standing(owner).is_some_and(|s|s.under_pressure))
+            || self.ledger.has_payment_batch(&o.batch()) || self.ledger.retired_order(&o.batch()) {return Ok(false);}
+        let Some(t)=self.ledger.default_account(owner) else {return Ok(false)};
+        let free=i128::from(self.discretionary_cash(owner))-i128::from(self.wages.unpaid_for(t.account_id));
+        let total=o.total().unwrap();
+        let node=&self.macro_economy.local[&o.center];
+        let unit=node.unit.clone();
+        let market=self.macro_economy.markets()[&unit].id.clone();
+        let seller=Ledger::market_account_id(&market);
+        let Ok(worker)=self.ledger.opening_class_account(&o.center,0) else {return Ok(false)};
+        let rows=o.invoices(&seller,&worker,&p.account());
+        let site=p.district_id;
+        if total>t.available || i128::from(total)>free/if manual {1} else {10}
+            || rows.iter().any(|(id,..)|self.ledger.payment(id).is_some() || self.ledger.retired_order(id))
+            || self.ledger.room_for_receipt(&seller).unwrap_or(MAX_AMOUNT)<o.base+o.steel
+            || MAX_AMOUNT-node.receipts_due<o.base+o.steel || self.ledger.room_for_receipt(&worker).unwrap_or(0)<HOURS*o.rate
+            || self.ledger.room_for_receipt(&p.account()).unwrap_or(0)<o.rate || input.people*input.classes[0]<4.
+            || self.macro_economy.spare_hours(&o.center,input.hours)<HOURS as f64
+            || !self.macro_economy.reserve_motor_hours(&o.center,day,input,site,HOURS) {return Ok(false);}
+        if let Err(e)=self.review_budget_bill(owner,Bill::Army(1)) {
+            input.hours+=HOURS as f64;
+            *input.resources.district_budget(site).unwrap()+=HOURS as f64;
+            if is_veto(&e) {return Ok(false);}
+            return Err(e);
+        }
+        let payer=self.ledger.treasury_account(owner)?;
+        let legs=rows.iter().map(|(k,to,n,kind,r)|PaymentLeg{id:k,from:&payer,to,amount:*n,kind,reference:r}).collect::<Vec<_>>();
+        let ledger=&mut self.ledger;
+        self.macro_economy.purchase_construction_inputs(&unit,&o.center,&[("steel",STEEL)],|prices|{
+            if prices!=[o.steel] {return Err(invalid("履带用钢报价已变化"));}
+            ledger.with_market_seller(&market,|l|l.batch_payment(&o.batch(),&legs,day*MINUTES_PER_DAY,&BTreeMap::new()))
+        })?;
+        self.macro_economy.hold_truck_set(&o.center);
+        self.macro_economy.collect_truck_set(&o.center,o.base);
+        let w=&mut self.armies.motors.chassis;
+        w.permits.remove(owner);
+        w.permits.remove(&who);
+        w.quotes.remove(&o.slot());
+        w.deliveries.insert(o.slot(),o.clone());
+        Ok(true)
+    }
+}
+
+impl InitialWorld {
+    pub(in crate::formal_bootstrap) fn finish_chassis(&mut self,day:u32,makers:&BTreeMap<String,Vec<String>>,
+        local:&mut BTreeMap<String,LocalInputs>,used:&mut BTreeSet<String>)->io::Result<()> {
+        let w=&mut self.armies.motors.chassis;
+        w.permits.retain(|_,p|i64::from(day)-p.day<=TERM);
+        w.quotes.retain(|_,q|day.saturating_sub(q.day)<=TERM as u32);
+        if self.armies.motors.farms.is_empty() {return Ok(());}
+        for (center,firms) in makers {
+            let Some(input)=local.get_mut(center) else {continue};
+            let mut options=firms.iter().filter(|f|!used.contains(*f))
+                .filter_map(|f|self.chassis_quote(day,center,f)).collect::<Vec<_>>();
+            options.sort_by_key(|o|{
+                let shop=self.funded_site_base(&o.maker).unwrap().organization();
+                (!self.chassis_permitted(o,&shop) || !self.chassis_permitted(o,&o.owner),
+                    !self.technology_known_by(&shop,ID,i64::from(day)-1))
+            });
+            let Some(o)=options.into_iter().next() else {continue};
+            if self.accept_chassis(&o,input)? {used.insert(o.maker);}
+            else {self.armies.motors.chassis.quotes.insert(o.slot(),o);}
+        }
+        Ok(())
+    }
+
+    pub(super) fn validate_chassis(&self)->io::Result<()> {
+        let book=&self.armies.motors.chassis;
+        let today=self.clock.current_day();
+        for (who,p) in &book.permits {
+            let Some(m)=self.funded_site_base(&p.maker) else {return Err(invalid("底盘承办厂不存在"))};
+            if !(0..=TERM).contains(&(today-p.day)) || !(1..=MAX_AMOUNT).contains(&p.limit)
+                || who!=&p.owner && *who!=m.organization() || m.recipe!="machine_works"
+                || self.political_organization(&p.owner).is_none() || !self.macro_economy.local.contains_key(&p.center)
+                || !self.technology_known_by(&m.organization(),ID,p.day) {return Err(invalid("履带底盘签单无效"));}
+        }
+        for (paid,orders) in [(true,&book.deliveries),(false,&book.quotes)] {
+            for (slot,o) in orders {
+                let day=i64::from(o.day);
+                let Some(p)=self.funded_site_base(&o.maker) else {return Err(invalid("底盘供应厂无效"))};
+                let Some(node)=self.macro_economy.local.get(&o.center) else {return Err(invalid("底盘交割站无效"))};
+                if o.total().is_none() || *slot!=o.slot() || o.army.is_empty() || p.recipe!="machine_works"
+                    || day<=0 || day>today || crate::calendar::date_at_day(day).0<1910
+                    || self.political_organization(&o.owner).is_none() || node.unit!=p.polity
+                    || !shift_present(&self.ledger,p,o.day,&o.output)
+                    || !self.farm_set_record(&o.maker,day-1)
+                    || !paid && (today-day>TERM || book.deliveries.contains_key(slot)) {
+                    return Err(invalid("底盘的农机订单、采购方或装配班无效"));
+                }
+                if !paid {continue;}
+                let seller=Ledger::market_account_id(&self.macro_economy.markets()[&node.unit].id);
+                let worker=self.ledger.opening_class_account(&o.center,0)?;
+                let payer=format!("account:treasury:{}",o.owner);
+                if !self.technology_known_by(&p.organization(),ID,day-1)
+                    || !self.ledger.has_payment_batch(&o.batch())
+                    || o.invoices(&seller,&worker,&p.account()).iter().any(|(k,to,n,kind,r)|
+                        self.ledger.payment_minute(k)!=Some(day*MINUTES_PER_DAY)
+                        || !self.ledger.has_payment(k,&payer,to,*n,kind,r)) {
+                    return Err(invalid("履带底盘付款或资格不符"));
+                }
+            }
+        }
+        Ok(())
+    }
+
+    pub(super) fn chassis_choices(&self,owner:&str)->Vec<(String,String)> {
+        let w=&self.armies.motors.chassis;
+        let mut out=Vec::new();
+        let today=self.clock.current_day();
+        if let Some(p)=w.permits.get(owner) {
+            out.push((format!("motor:chassis:cancel:{}",p.day),format!("撤回履带底盘单 · {} · 限额{} · 至第{}日",
+                p.center,self.organization_currency(owner).amount(p.limit),p.day+TERM)));
+        }
+        for o in w.deliveries.values().filter(|o|self.chassis_party(o,owner)) {
+            out.push((String::new(),format!("第{}日 · {} 交割履带底盘一具 · {} · 尚未装甲",o.day,o.center,o.batch())));
+        }
+        for o in w.quotes.values().filter(|o|self.chassis_party(o,owner) && self.chassis_live(o)) {
+            let p=self.funded_site_base(&o.maker).unwrap();
+            let can_sign=!w.permits.contains_key(owner) && self.technology_known_by(&p.organization(),ID,today)
+                && (owner!=o.owner || self.public_works_authorized(owner,Some(&self.player)));
+            let action=if !can_sign {"询价"} else if owner==o.owner {"订购"} else {"承制"};
+            out.push((if can_sign {o.key()} else {String::new()},format!(
+                "{action}履带底盘一具 · {} → {} · {}驻地 · 机械1组、钢500千克、装配32小时 · 28日总限额{} · 军方实领后可研究整合",
+                p.name,o.owner,o.center,self.organization_currency(owner).amount(o.total().unwrap()))));
+        }
+        out
+    }
+
+    pub(super) fn sign_chassis(&mut self,owner:&str,key:&str)->io::Result<()> {
+        let w=&mut self.armies.motors.chassis;
+        if key.starts_with("motor:chassis:cancel:") {w.permits.remove(owner);return Ok(());}
+        let Some(o)=w.quotes.values().find(|o|o.key()==key) else {return Err(invalid("履带底盘报价已过期"))};
+        w.permits.insert(owner.into(),Permit{day:self.clock.current_day(),limit:o.total().unwrap(),
+            owner:o.owner.clone(),center:o.center.clone(),maker:o.maker.clone()});
+        Ok(())
+    }
+
+    pub(super) fn chassis_adoption(&self,owner:&str,out:&mut crate::formal_bootstrap::tech::Adoption<'_>) {
+        if !out.has(ID) {return;}
+        let w=&self.armies.motors.chassis;
+        if let Some(p)=w.permits.get(owner) {out.signed(ID,p.day,&p.center,"履带底盘限额委托");}
+        for o in w.deliveries.values().filter(|o|self.chassis_party(o,owner)) {
+            if !self.uncontested_chassis(o) {continue;}
+            if o.owner==owner {out.used(ID,i64::from(o.day),&o.center,1,"具实收底盘，未装甲");}
+            else {out.used(ID,i64::from(o.day),&o.center,1,"具已交付履带底盘");}
+        }
+    }
+}
