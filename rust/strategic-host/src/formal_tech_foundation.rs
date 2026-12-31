@@ -84,8 +84,8 @@ pub(super) const FIELD_TRIALS: [(&str, &str); 3] = [
     ("soil_nutrient_analysis", "experimental_plot_statistics"),
 ];
 
-// Use the existing 145-day refrigerated shipping trial as the simulation basis.
-pub(super) const CARRIAGE_TRIALS:[(&str,&str);1]=[("cold_storage_transshipment","refrigerated_shipping")];
+// Simulation durations follow the underlying network (90 days) and refrigerated shipping (145 days).
+pub(super) const CARRIAGE_TRIALS:[(&str,&str);2]=[("submarine_cable_network","civil_telegraph"),("cold_storage_transshipment","refrigerated_shipping")];
 
 pub(super) fn service_trial(id: &str) -> bool {
     SERVICE_TRIALS.iter().any(|&(subject, _)| subject == id)
@@ -102,13 +102,13 @@ impl Foundation {
         let field = FIELD_TRIALS.into_iter().map(|(id, basis)|
             (id, basis, Domain::Production, super::Category::AgriculturePopulation));
         let carriage=CARRIAGE_TRIALS.into_iter().map(|(id,basis)|
-            (id,basis,Domain::Production,super::Category::Transport));
+            (id,basis,if id=="submarine_cable_network" {Domain::Society} else {Domain::Production},super::Category::Transport));
         for (id, analogue, domain, category) in service.chain(production).chain(field).chain(carriage) {
             let candidate = self.research.additions.get(id).ok_or_else(|| invalid("missing trial"))?;
             let basis = rows.get(analogue).ok_or_else(|| invalid("missing trial duration basis"))?;
             if self.research.directions[&candidate.direction].domain != domain
                 || category == super::Category::AgriculturePopulation && candidate.direction != "agronomy"
-                || category == super::Category::Transport && candidate.direction != "refrigeration"
+                || category == super::Category::Transport && candidate.direction != (if id=="submarine_cable_network" {"telecommunications"} else {"refrigeration"})
                 || basis.category != category || !self.research.existing.contains_key(analogue)
                 || !candidate.prerequisites.iter().all(|p| rows.contains_key(p))
             {

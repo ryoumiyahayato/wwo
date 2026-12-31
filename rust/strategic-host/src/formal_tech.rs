@@ -349,6 +349,9 @@ impl InitialWorld {
                 effects.insert(missing, 1);
             }
         }
+        if self.cable_research_site(owner) {
+            for id in self.missing_research(owner,["submarine_cable_network"]) {effects.insert(id,1);}
+        }
         if self.cold_transfer_research_site(owner) {
             for id in self.missing_research(owner,["cold_storage_transshipment"]) {effects.insert(id,1);}
         }

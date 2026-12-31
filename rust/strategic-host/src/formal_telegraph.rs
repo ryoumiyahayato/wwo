@@ -65,6 +65,8 @@ fn legacy_window() -> NewsWindow { NewsWindow::Legacy }
 #[serde(default, deny_unknown_fields)]
 pub struct WorldTelegraph {
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    cable_restored: std::collections::BTreeMap<subsea_cable::CivilCircuit, i64>,
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     cable_outages: std::collections::BTreeMap<subsea_cable::CivilCircuit, subsea_cable::Outage>,
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub(super) press: std::collections::BTreeMap<AdminId, crate::org_core::public_opinion::DistrictPress>,
@@ -181,7 +183,7 @@ impl WorldTelegraph {
         {
             errors.push(error("world_telegraph", "press", "地方报务日期或属地失实"));
         }
-        if self.cable_outages.values().any(|outage| !outage.valid(now)) {
+        if self.cable_restored.values().any(|t| !(0..=now).contains(t)) || self.cable_outages.values().any(|outage| !outage.valid(now)) {
             errors.push(error("world_telegraph", "cable_outages", "电路停报时间无效"));
         }
         let mut last_wire = None;

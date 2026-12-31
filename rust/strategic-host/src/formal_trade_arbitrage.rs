@@ -1494,17 +1494,55 @@ impl InitialWorld {
         Ok(())
     }
 
+    fn cable_lane(&self,s:&SettledTrade)->Option<(String,i64,i64)> {
+        let lot=self.freight.lots.get(&s.lot)?;
+        if lot.arbitrage.as_ref()?.standing_route.is_some() || !self.complete_port_sale(&s.organization,lot) {return None;}
+        let reference=lot.sale_reference(&s.destination,self.transport.network());
+        let paid=self.paid_trade_sample(s.lot,&reference)?;
+        if paid.organization!=s.organization || paid.origin!=s.origin || paid.destination!=s.destination
+            || paid.good!=s.good || paid.day!=s.day || paid.quantity_milli!=s.quantity_milli {return None;}
+        self.port_wire_window(&s.origin,&s.destination)
+    }
+
+    pub(in crate::formal_bootstrap) fn cable_research_site(&self,owner:&str)->bool {
+        self.freight.commercial_samples.iter().any(|s|s.organization==owner && self.cable_lane(s).is_some())
+    }
+
+    fn cable_repeat_signal(&self,s:&SettledTrade)->Option<bool> {
+        let tech="submarine_cable_network";
+        if !self.technology_known_by(&s.organization,tech,self.clock.current_day()) {return None;}
+        let pair=self.port_wire_pair(self.cable_lane(s)?,&s.good)?;
+        let day=pair[0].observed_minute/super::MINUTES_PER_DAY;
+        if day<=s.day || !self.technology_known_by(&s.organization,tech,day-1) {return None;}
+        let lot=self.freight.lots.get(&s.lot)?;
+        let FreightState::Sold {revenue_centimes,net_centimes,..}=&lot.state else {return None};
+        let interest=self.ledger.payment(&format!("ocean-bill:{}:sale:{revenue_centimes}:interest",s.lot))
+            .map_or(0,|p|p.amount);
+        let cost=i128::from(*revenue_centimes)-i128::from(*net_centimes)+i128::from(interest);
+        let viable=pair.map(|q| q.bid_funded && q.demand>0. && q.volume.is_some_and(|v|v>0.)
+            && i128::from(q.unit_centimes)*i128::from(s.quantity_milli)>cost*1000);
+        // Mixed signals leave the ordinary two-sale rule in force.
+        (viable[0]==viable[1]).then_some(viable[0])
+    }
     /// Two independently settled, profitable lots on different days establish
     /// a history, not a forward sale. Re-use the lesser actually delivered size.
     fn review_repeat_trade(&mut self, day: i64, inbound: &mut Option<InboundBook>) {
         let mut first = BTreeMap::new();
         let mut candidates = BTreeMap::new();
+        let mut signals=BTreeMap::new();
+        let mut early=BTreeMap::new();
         self.freight.commercial_samples.retain(|s| day.saturating_sub(s.day) <= 90);
         for s in self.freight.commercial_samples.iter().rev().filter(|s| review_day(&s.organization, day)) {
             let key = (s.organization.clone(), s.destination.clone(), s.good.clone());
             let (when, size) = *first.entry(key.clone()).or_insert((s.day, s.quantity_milli));
+            match *signals.entry(key.clone()).or_insert_with(||self.cable_repeat_signal(s)) {
+                Some(false)=>continue,
+                Some(true) if when==s.day=>{early.entry(key.clone()).or_insert(size);}
+                _=>{}
+            }
             if when != s.day { candidates.entry(key).or_insert(size.min(s.quantity_milli)); }
         }
+        for (key,size) in early { candidates.entry(key).or_insert(size); }
         for ((organization, destination, good), quantity_milli) in candidates {
             if self.freight.standing.values().any(|r| r.request.organization == organization
                 && r.request.destination == destination && r.request.good == good) { continue; }

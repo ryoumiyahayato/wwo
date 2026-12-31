@@ -48,14 +48,14 @@ fn interval(days:u16,slots:u32)->i64 {
 }
 
 impl InitialWorld {
-    fn measured_sale<'a>(&'a self,owner:&str,lot:&'a FreightLot,booking:bool)->Option<Evidence<'a>> {
+    fn settled_comparison<'a>(&'a self,owner:&str,lot:&'a FreightLot,booking:bool)->Option<Evidence<'a>> {
         let FreightState::Sold {destination,revenue_centimes,..}=&lot.state else {return None};
         let [leg]=lot.dispatches.as_slice() else {return None};
         let firm=self.organization(owner)?;
         if !firm.is_merchant() || firm.firm.as_deref()!=Some(lot.owner.as_str())
             || self.work_opening.organization(&lot.owner)!=Some(owner)
             || firm.place!=lot.origin || !firm.goods.contains(&lot.good)
-            || !matches!(lot.good.as_str(),"steel"|"lumber"|"cotton_cloth"|"wool_cloth"|"machinery"|"railway_equipment")
+
             || lot.equipment.is_some() || lot.consignee_army.is_some() || !lot.fills().is_empty()
             || lot.quantity_milli<=0 || leg.lost_milli!=0 || leg.ordinary_marine_loss.is_some()
             || leg.refund_centimes!=0 || leg.landed.as_ref()!=Some(destination) || leg.to!=*destination
@@ -84,6 +84,14 @@ impl InitialWorld {
         Some(Evidence{destination,good:&lot.good,day:sold/MINUTES_PER_DAY,slots})
     }
 
+    fn measured_sale<'a>(&'a self,owner:&str,lot:&'a FreightLot,booking:bool)->Option<Evidence<'a>> {
+        if !matches!(lot.good.as_str(),"steel"|"lumber"|"cotton_cloth"|"wool_cloth"|"machinery"|"railway_equipment") {return None;}
+        self.settled_comparison(owner,lot,booking)
+    }
+
+    pub(super) fn complete_port_sale(&self,owner:&str,lot:&FreightLot)->bool {
+        self.settled_comparison(owner,lot,true).is_some()
+    }
     fn accepts_comparison(&self,owner:&str,e:&Evidence<'_>,prior:Option<&Acceptance>)->bool {
         let row=&self.technologies()[SUBJECT];
         if self.industrial_observations_started(owner,SUBJECT) || e.day<=0 || i64::from(row.available_from)>crate::calendar::date_at_day(e.day-1).0
