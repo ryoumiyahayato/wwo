@@ -3,7 +3,7 @@
 use super::InitialWorld;
 use crate::formal_population::skill_pipeline::TERM;
 
-enum Requirement { Primary, Apprenticeship, Members, Press, Reporting, Library, Prices, Housing, Evening, Adult }
+enum Requirement { Poll, Primary, Apprenticeship, Members, Press, Reporting, Library, Prices, Housing, Evening, Adult }
 
 pub(super) struct Trial {
     use_case: Requirement,
@@ -16,6 +16,8 @@ pub(super) struct Trial {
 // Simulation cycles follow the actual three-term literacy curriculum and
 // twelve-term trade certificate. A completed study confers neither credential.
 pub(super) const TRIALS: &[Trial] = &[
+    Trial { use_case: Requirement::Poll, id:"sample_surveys", direction:"population_statistics",
+        days: 4 * crate::formal_bootstrap::ai::REVIEW_DAYS as u16, basis:"人口制表九十日按四周听证期进位" },
     // A four-week teaching cycle uses four issues. Adult groups require
     // a second cycle for supervised practice, as in reading rooms.
     Trial { use_case: Requirement::Evening, id: "workers_evening_schools", direction: "education",
@@ -54,6 +56,7 @@ impl InitialWorld {
         let day = self.clock.current_day();
         let apprentice = practical && self.technology_known_by(owner, "public_primary_schools", day);
         let authorized=self.autonomous_civic_research_funds(owner).is_some();
+        let poll=authorized && self.chapter_sampling_site(owner);
         let reporting=authorized && self.reporting_opportunity(owner,false);
         let funded_members = authorized && self.audit_research_site(owner);
         let [press, library] = self.reading_research_sites(owner);
@@ -61,6 +64,7 @@ impl InitialWorld {
         let [prices, housing] = self.survey_research_sites(owner);
         TRIALS.iter().filter_map(move |trial| {
             let eligible = match trial.use_case {
+                Requirement::Poll => poll,
                 Requirement::Primary => basic,
                 Requirement::Apprenticeship => apprentice,
                 Requirement::Members => funded_members,

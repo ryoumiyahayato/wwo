@@ -273,6 +273,9 @@ impl Sheet {
                     }
                 }
             }
+            if let Some((axis,note))=w.member_survey_note(id.as_str()) {
+                self.fact(format!("{}会前抽样",PolicyAxis::ALL[axis].label()),note);
+            }
             self.note("本会逐项表决对外主张。税收和公共支出仍按政府法定程序决定。");
         }
         if row.kind().is_government() {

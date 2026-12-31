@@ -305,6 +305,13 @@ impl InitialWorld {
                 return Some(draft);
             }
         }
+        if let Some((_,Measure::Position(axis,new)))=self.chapter_request(row) {
+            if self.survey_warns_position(raw,axis as usize,new) {
+                if let Some((slot,measure))=self.chapter_request_except(row,Some(axis)) {
+                    if let Some(draft)=schedule(slot,measure) {return Some(draft);}
+                }
+            }
+        }
         self.chapter_request(row).and_then(|(slot, measure)| schedule(slot, measure))
             .or_else(|| self.local_platform_request(row).and_then(|(slot, measure)| schedule(slot, measure)))
     }
@@ -321,6 +328,15 @@ impl InitialWorld {
 
         // Stagger ordinary review across the same four-week commercial period.
         // The daily pass only borrows row keys. No person lists are materialized.
+        let polls=self.org_registry.iter().enumerate()
+            .filter(|(i,row)|*i%28==(day-1).rem_euclid(28) as usize
+                && row.status()==Status::Active && self.convened(row) && self.civic_chapter(row.id().as_str()).is_some())
+            .filter_map(|(_,row)|{
+                let (slot,Measure::Position(axis,value))=self.chapter_request(row)? else {return None};
+                self.schedule_initiative(row.id(),slot,Measure::Position(axis,value))?;
+                Some((row.id().as_str().to_owned(),axis as usize,value))
+            }).collect::<Vec<_>>();
+        for (id,axis,value) in polls {self.record_chapter_estimate(&id,axis,value);}
         let proposals = self.org_registry.iter().enumerate()
             .filter(|(i, row)| *i % 28 == (day - 1).rem_euclid(28) as usize
                 && row.status() == Status::Active && self.convened(row))

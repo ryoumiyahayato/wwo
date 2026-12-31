@@ -188,6 +188,16 @@ impl InitialWorld {
         (target,issued,today)
     }
 
+    // The ordinary office roll already allows five grams per member.
+    // Count only posted forms this cycle, never planned or unissued stock.
+    pub(in crate::formal_bootstrap) fn current_office_forms(&self,id:&str)->usize {
+        let book=&self.org_registry.allocation;
+        if book.stopped(id,"office") {return 0;}
+        let slot=i64::from(crate::formal_population::ethos::regional_review_slot(id));
+        let cycle=(self.clock.current_day()-1-slot).div_euclid(REVIEW_DAYS).max(0);
+        book.policy(id,"office").and_then(|p|p.printed).filter(|p|p.cycle==cycle)
+            .map_or(0,|p|(p.issued/500).max(0) as usize)
+    }
     pub(in crate::formal_bootstrap) fn paper_issued_total(&self, id:&str, key:&str) -> i128 {
         self.org_registry.allocation.policy(id,key).and_then(|p|p.printed).map_or(0, |s|s.issued_total)
     }

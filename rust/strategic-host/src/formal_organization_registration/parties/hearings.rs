@@ -149,3 +149,103 @@ impl InitialWorld {
         Ok(())
     }
 }
+
+impl InitialWorld {
+    fn survey_roll(&self,id:&str)->Option<(GovernmentAnchor,BTreeSet<&str>)> {
+        let anchor=self.chapter_registration(id)?.anchor;
+        let gov=self.government_scaffold(anchor)?;
+        self.hearing_delegation(id,&gov.organization)?;
+        if self.current_office_forms(id)<2 || self.last_policy_session(anchor)?.voting==0 {return None;}
+        let mut people=BTreeSet::new();
+        let mut choices=0;
+        for n in self.organization_members.civic_registry.networks.values().filter(|n|n.registration.anchor==anchor) {
+            for c in n.live.values().filter(|c|c.state==CivicState::Active) {
+                choices+=usize::from(!c.members.is_empty());
+                people.extend(c.members.iter().map(String::as_str).filter(|p|self.hearing_resident(p,anchor)));
+            }
+        }
+        (choices>=2 && people.len()>=3).then_some((anchor,people))
+    }
+
+    pub(in crate::formal_bootstrap) fn chapter_sampling_site(&self,id:&str)->bool {
+        self.survey_roll(id).is_some_and(|(anchor,_)|self.hearing_market(anchor).is_some() &&
+            self.civic_chapter(id).zip(self.last_policy_session(anchor)).is_some_and(|(c,r)|
+                c.platform.program.iter().zip(r.policy).any(|(old,new)|old.abs_diff(new)>=500)))
+    }
+
+    fn estimate_position(&self,id:&str,axis:usize,new:u16)->Option<(GovernmentAnchor,ChapterEstimate)> {
+        let day=self.clock.current_day();
+        if !self.technology_known_by(id,"sample_surveys",day-1) || axis>=4 {return None;}
+        let (anchor,people)=self.survey_roll(id)?;
+        let record=self.organization_members.assemblies.get(&anchor)?;
+        if record.estimates.contains_key(id) {return None;}
+        let old=self.civic_chapter(id)?.platform.program[axis];
+        if old.abs_diff(new)!=250 {return None;}
+        let total=people.len();
+        let n=self.current_office_forms(id).min(total.div_ceil(2)).min(32);
+        // One evenly spaced sub-roll per hearing, rotating the start.
+        let offset=((day/PERIOD) as usize)%total;
+        let people=people.into_iter().collect::<Vec<_>>();
+        let sampled=(0..n).map(|i|people[(offset+i*total/n)%total]).collect::<BTreeSet<_>>();
+        let owners=self.organizations().filter_map(|o|{
+            let person=o.principal()?;
+            (sampled.contains(person) && self.registered_site_owner(o,person)).then_some(person)
+        }).collect::<BTreeSet<_>>();
+        let mut counts=BTreeMap::<Class,u64>::new();
+        for person in sampled {
+            let class=if owners.contains(person) {Class::Owner} else if self.work.has_contract(person) {Class::Wage}
+                else {Class::Unclassified};
+            *counts.entry(class).or_default()+=1;
+        }
+        let groups=counts.into_iter().map(|(class,people)|Group{class,people,culture:128,faith:128}).collect();
+        let mut blocs=BTreeMap::new();
+        for net in self.organization_members.civic_registry.networks.values().filter(|n|n.registration.anchor==anchor) {
+            for (key,c) in &net.live {
+                if c.state==CivicState::Active && !c.members.is_empty() {
+                    blocs.insert(key.clone(),Bloc{kind:net.registration.kind,legality:net.registration.legality,
+                        platform:c.platform,mandate:None,action:None});
+                }
+            }
+        }
+        if blocs.len()<2 {return None;}
+        let market=self.hearing_market(anchor)?;
+        let opening=record.report.policy;
+        let landed=u128::from(market.staple_before_duty)*(BP+u128::from(opening[0]));
+        let normal=u128::from(market.normal_landed)*BP;
+        let pressure=(landed.saturating_sub(normal)*BP/normal).min(u128::from(RULES.shock_cap_bp));
+        let mut ballot=Ballot{rules:RULES,opening,market,groups,blocs};
+        let current=*ballot.poll(pressure).ok()?.1.get(id)?;
+        ballot.blocs.get_mut(id)?.platform.program[axis]=new;
+        let proposed=*ballot.poll(pressure).ok()?.1.get(id)?;
+        Some((anchor,ChapterEstimate{day,axis,old,new,total:total as u64,sampled:n as u64,current,proposed}))
+    }
+
+    pub(in crate::formal_bootstrap) fn record_chapter_estimate(&mut self,id:&str,axis:usize,new:u16) {
+        if let Some((anchor,e))=self.estimate_position(id,axis,new) {
+            self.organization_members.assemblies.get_mut(&anchor).unwrap().estimates.insert(id.to_owned(),e);
+        }
+    }
+
+    fn chapter_estimate(&self,id:&str)->Option<&ChapterEstimate> {
+        let anchor=self.chapter_registration(id)?.anchor;
+        let record=self.organization_members.assemblies.get(&anchor)?;
+        let e=record.estimates.get(id)?;
+        (self.clock.current_day()-record.minute/MINUTES_PER_DAY<PERIOD).then_some(e)
+    }
+
+    pub(in crate::formal_bootstrap) fn survey_warns_position(&self,id:&str,axis:usize,new:u16)->bool {
+        self.chapter_estimate(id).is_some_and(|e|e.day==self.clock.current_day() && e.axis==axis
+            && e.new==new && e.proposed<e.current)
+    }
+
+    pub fn member_survey_note(&self,id:&str)->Option<(usize,String)> {
+        if !self.civic_chapter(id)?.members.contains(&self.player) {return None;}
+        let e=self.chapter_estimate(id)?;
+        // Unseen people may all favour or oppose. Largest-remainder rounding
+        // can shift the count by at most one per observed occupation class.
+        let lo=e.proposed.saturating_sub(3);
+        let hi=e.proposed.saturating_add(e.total-e.sampled).saturating_add(3).min(e.total);
+        Some((e.axis,format!("第 {} 日 · 同辖成年签名居民抽取 {}/{} 人 · {}→{} 基点 · 样本模型支持 {}→{} 人 · 新案全册范围 {lo}–{hi} 人（含未抽者和分组取整，非投票）",
+            e.day,e.sampled,e.total,e.old,e.new,e.current,e.proposed)))
+    }
+}
