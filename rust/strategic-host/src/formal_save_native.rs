@@ -556,7 +556,7 @@ impl WorldBootstrap {
             return Err(invalid("invalid personal career snapshot"));
         }
         world.character_engine = saved.character_engine;
-        if world.economic_opening == crate::formal_bootstrap::EconomicOpening::ParisClichyEquipmentNobelSalin1900V4
+        if world.economic_opening.salin_opening()
             && saved.production_methods.is_none() {
             return Err(invalid("missing V4 production methods"));
         }
@@ -659,6 +659,7 @@ impl WorldBootstrap {
         // The saved quantities and employee balances replace the seeds below.
         world.administrative_market_book = None;
         world.refresh_administrative_markets();
+        world.validate_baku_binding()?;
         // Travel must see the validated reservation index. Equipment stock
         // and investment references need the saved books restored below.
         world.restore_freight_routes()?;

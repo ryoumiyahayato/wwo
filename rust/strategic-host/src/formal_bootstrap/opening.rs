@@ -73,6 +73,10 @@ impl WorldBootstrap {
         Self::load_industrial_revision(data, water, EconomicOpening::ParisClichyEquipmentNobelSalin1900V4)
     }
 
+    pub fn load_joint_industry_v5_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
+        Self::load_industrial_revision(data, water, EconomicOpening::ParisClichyEquipmentNobelSalinBaku1900V5)
+    }
+
     fn load_industrial_scenario(data: &std::path::Path, water: &std::path::Path,
         paris: bool, equipment: bool) -> io::Result<Self> {
         Self::load_industrial_revision(data, water, EconomicOpening::from_industrial_options(paris, equipment))
@@ -80,7 +84,7 @@ impl WorldBootstrap {
 
     fn load_industrial_revision(data: &std::path::Path, water: &std::path::Path,
         industrial_revision: EconomicOpening) -> io::Result<Self> {
-        let salin = industrial_revision == EconomicOpening::ParisClichyEquipmentNobelSalin1900V4;
+        let salin = industrial_revision.salin_opening();
         let nobel = industrial_revision.joint_industry_rules();
         let paris_clichy_opening = nobel || matches!(industrial_revision,
             EconomicOpening::ParisClichy1900V1 | EconomicOpening::ParisClichyEquipment1900V2);
@@ -119,6 +123,7 @@ impl WorldBootstrap {
             polity_units.get(source).map(|unit| (id.clone(), unit.clone()))
         }).collect();
         let mut world = WorldSources {
+            baku_rail: industrial_revision.baku_rail(),
             polities, places: Arc::clone(&map.places), routes: Arc::clone(&map.routes),
             place_population_units, polity_population_bindings: polity_units,
             population_name_aliases, district_census: BTreeMap::new(),
@@ -483,7 +488,7 @@ impl WorldBootstrap {
     pub(super) fn markets_for_economic_revision(&self, revision: EconomicOpening) -> &Arc<MarketInputs> {
         match revision {
             EconomicOpening::Legacy => &self.legacy_markets,
-            EconomicOpening::BatchX | EconomicOpening::ParisClichy1900V1 | EconomicOpening::EquipmentWorks1900V2 | EconomicOpening::ParisClichyEquipment1900V2 | EconomicOpening::ParisClichyEquipmentNobel1900V3 | EconomicOpening::ParisClichyEquipmentNobelSalin1900V4 => &self.markets,
+            EconomicOpening::BatchX | EconomicOpening::ParisClichy1900V1 | EconomicOpening::EquipmentWorks1900V2 | EconomicOpening::ParisClichyEquipment1900V2 | EconomicOpening::ParisClichyEquipmentNobel1900V3 | EconomicOpening::ParisClichyEquipmentNobelSalin1900V4 | EconomicOpening::ParisClichyEquipmentNobelSalinBaku1900V5 => &self.markets,
             EconomicOpening::EquipmentWorks1900V1 | EconomicOpening::ParisClichyEquipment1900V1 => unreachable!("retired V1 must be rejected before choosing market anchor"),
         }
     }
@@ -627,7 +632,7 @@ impl WorldBootstrap {
             economic_opening,
             district_resources: Arc::clone(match economic_opening {
                 EconomicOpening::Legacy => &self.legacy_district_resources,
-                EconomicOpening::BatchX | EconomicOpening::ParisClichy1900V1 | EconomicOpening::EquipmentWorks1900V2 | EconomicOpening::ParisClichyEquipment1900V2 | EconomicOpening::ParisClichyEquipmentNobel1900V3 | EconomicOpening::ParisClichyEquipmentNobelSalin1900V4 => &self.district_resources,
+                EconomicOpening::BatchX | EconomicOpening::ParisClichy1900V1 | EconomicOpening::EquipmentWorks1900V2 | EconomicOpening::ParisClichyEquipment1900V2 | EconomicOpening::ParisClichyEquipmentNobel1900V3 | EconomicOpening::ParisClichyEquipmentNobelSalin1900V4 | EconomicOpening::ParisClichyEquipmentNobelSalinBaku1900V5 => &self.district_resources,
                 EconomicOpening::EquipmentWorks1900V1 | EconomicOpening::ParisClichyEquipment1900V1 => unreachable!("retired V1 must be rejected before choosing resource anchor"),
             }),
             ai_calendar: Arc::clone(&self.ai_calendar),
@@ -706,6 +711,7 @@ impl WorldBootstrap {
         };
         world.refresh_transport_technology();
         world.refresh_administrative_markets();
+        world.validate_baku_binding()?;
         self.open_market_industry(&mut world, saved_ledger)?;
         // Market subscriptions replace the directory. Seed governance from
         // the same set of firms used by the ledger and the AI calendar.
@@ -764,7 +770,7 @@ impl WorldBootstrap {
         let inputs = world.local_economic_inputs(&BTreeMap::new());
         let book = world.administrative_market_book.as_ref().expect("opening market book");
         if matches!(self.industrial_revision, EconomicOpening::ParisClichy1900V1
-            | EconomicOpening::ParisClichyEquipment1900V2 | EconomicOpening::ParisClichyEquipmentNobel1900V3 | EconomicOpening::ParisClichyEquipmentNobelSalin1900V4) {
+            | EconomicOpening::ParisClichyEquipment1900V2 | EconomicOpening::ParisClichyEquipmentNobel1900V3 | EconomicOpening::ParisClichyEquipmentNobelSalin1900V4 | EconomicOpening::ParisClichyEquipmentNobelSalinBaku1900V5) {
             let plant = self.enterprise_opening.industry.get("firm:paris_clichy_1890")
                 .ok_or_else(|| invalid("missing Paris electricity site"))?;
             let national = &world.macro_economy.markets()[&plant.polity].id;
@@ -833,6 +839,24 @@ impl WorldBootstrap {
 }
 
 impl InitialWorld {
+    pub(crate) fn validate_baku_binding(&self) -> io::Result<()> {
+        if !self.economic_opening.baku_rail() { return Ok(()); }
+        let fail = || invalid("Branobel requires the Baku workforce, market and freight station");
+        let plant = self.enterprise_opening.industry.get("firm:branobel").ok_or_else(fail)?;
+        let place = "place:baku";
+        let center = "market:center:place:baku";
+        if self.market_layout != MarketLayout::Wave1 || plant.firm() != "firm:branobel"
+            || self.market_unit_for_population(&plant.labor_pool) != Some("russian_empire")
+            || self.credit_center(plant)? != center
+            || self.macro_economy.local.get(center).is_none_or(|m| m.unit != "russian_empire")
+            || self.transport.freight_terminal(place) != Some(place)
+            || self.transport.freight_unit(place) != Some("russian_empire")
+            || self.transport.freight_station(place).is_none()
+            || self.transport.network().node_coordinates(place) != Some([49.89201, 40.37767])
+        { return Err(fail()); }
+        Ok(())
+    }
+
     fn settle_opening_carry_and_capital(&mut self) -> io::Result<()> {
         let managed = self.population.named_counts().clone();
         let inputs = self.local_economic_inputs(&managed);

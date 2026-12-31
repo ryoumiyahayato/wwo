@@ -203,6 +203,9 @@ fn sites<'a>(
         let Some(place) = id.strip_prefix("market:center:") else {
             continue;
         };
+        // V5 binds a single registered pool. Do not use its new rail stop
+        // to redirect adjacent census districts or resource catchments.
+        if world.economic_opening.baku_rail() && id == BAKU_MARKET { continue; }
         let Some(point) = super::market_coordinates(world, place) else {
             continue;
         };

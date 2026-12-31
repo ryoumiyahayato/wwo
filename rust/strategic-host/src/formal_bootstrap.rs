@@ -353,11 +353,20 @@ pub(crate) enum EconomicOpening {
     ParisClichyEquipment1900V2,
     ParisClichyEquipmentNobel1900V3,
     ParisClichyEquipmentNobelSalin1900V4,
+    ParisClichyEquipmentNobelSalinBaku1900V5,
 }
 
 impl EconomicOpening {
     pub(crate) fn joint_industry_rules(self) -> bool {
-        matches!(self, Self::ParisClichyEquipmentNobel1900V3 | Self::ParisClichyEquipmentNobelSalin1900V4)
+        matches!(self, Self::ParisClichyEquipmentNobel1900V3 | Self::ParisClichyEquipmentNobelSalin1900V4 | Self::ParisClichyEquipmentNobelSalinBaku1900V5)
+    }
+
+    pub(crate) fn salin_opening(self) -> bool {
+        matches!(self, Self::ParisClichyEquipmentNobelSalin1900V4 | Self::ParisClichyEquipmentNobelSalinBaku1900V5)
+    }
+
+    pub(crate) fn baku_rail(self) -> bool {
+        self == Self::ParisClichyEquipmentNobelSalinBaku1900V5
     }
 
     fn from_industrial_options(paris: bool, equipment: bool) -> Self {
@@ -406,6 +415,7 @@ pub struct WorldBootstrap {
 
 #[derive(Clone)]
 pub struct WorldSources {
+    pub(crate) baku_rail: bool,
     pub(crate) historical_population: Option<Arc<HistoricalOpening>>,
     polities: BTreeMap<String, Polity>,
     places: Arc<BTreeMap<String, Place>>,

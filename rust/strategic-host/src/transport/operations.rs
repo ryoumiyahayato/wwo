@@ -2213,6 +2213,9 @@ impl Operations {
         let mut cities = BTreeMap::<_, Vec<_>>::new();
         for (i, node) in net.nodes.iter().enumerate() {
             if node.kind != super::NodeKind::City || net.outgoing[i].is_empty() { continue; }
+            if sources.baku_rail && matches!(node.id.as_str(), "place:baku" | "hub:russian_empire:tiflis") {
+                continue; // No inferred access legs for neighboring market addresses.
+            }
             let Some(unit) = net.unit_at(&node.id) else { continue; };
             let Some(point) = net.node_coordinates(&node.id)
                 .or_else(|| sources.places().get(&node.id)?.lon_lat) else { continue; };

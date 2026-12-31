@@ -334,7 +334,7 @@ impl InitialWorld {
         use crate::formal_bootstrap::EconomicOpening;
         matches!(self.economic_opening,
             EconomicOpening::EquipmentWorks1900V2 | EconomicOpening::ParisClichyEquipment1900V2
-                | EconomicOpening::ParisClichyEquipmentNobel1900V3 | EconomicOpening::ParisClichyEquipmentNobelSalin1900V4)
+                | EconomicOpening::ParisClichyEquipmentNobel1900V3 | EconomicOpening::ParisClichyEquipmentNobelSalin1900V4 | EconomicOpening::ParisClichyEquipmentNobelSalinBaku1900V5)
     }
 
     #[cfg(test)]

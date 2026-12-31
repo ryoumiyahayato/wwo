@@ -251,7 +251,7 @@ impl InitialWorld {
             "preserving");
         let before_495 = saved.as_ref().is_some_and(|rows| !self.industrial_plants()
             .any(|(p, _)| added_495(&p.recipe) && rows.contains_key(&p.firm())));
-        let v4 = self.economic_opening == super::EconomicOpening::ParisClichyEquipmentNobelSalin1900V4;
+        let v4 = self.economic_opening.salin_opening();
         let mut lines = BTreeMap::new();
         for plant in self
             .enterprise_opening
@@ -2467,7 +2467,9 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
             EconomicOpening::ParisClichyEquipmentNobel1900V3, "V3"),
         Ok("v4") => (WorldBootstrap::load_joint_industry_v4_candidate(&data, &water)?,
             EconomicOpening::ParisClichyEquipmentNobelSalin1900V4, "V4"),
-        _ => return Err(invalid("expected WWO_B3_INDUSTRY_VERSION=v2, v3 or v4")),
+        Ok("v5") => (WorldBootstrap::load_joint_industry_v5_candidate(&data, &water)?,
+            EconomicOpening::ParisClichyEquipmentNobelSalinBaku1900V5, "V5"),
+        _ => return Err(invalid("expected WWO_B3_INDUSTRY_VERSION=v2, v3, v4 or v5")),
     };
     let isolated = std::env::var_os("WWO_ISOLATED_LOCAL_ROOT").filter(|root| !root.is_empty());
     let resume = std::env::var_os("WWO_B3_SUPPLY_RESUME");
@@ -2498,7 +2500,7 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
     let org = base.organization();
     let center = w.credit_center(&base)?;
     let mut observed = vec![FIRM, "firm:standard_oil_nj", "firm:paris_clichy_1890"];
-    if revision == EconomicOpening::ParisClichyEquipmentNobelSalin1900V4 {
+    if revision.salin_opening() {
         observed.push("firm:salin_solvay");
     }
     if revision.joint_industry_rules() {

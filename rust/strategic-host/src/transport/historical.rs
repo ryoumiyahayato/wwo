@@ -1,6 +1,7 @@
 //! Country statistics describe aggregate access. Named corridors supply rail edges.
 pub mod geometry;
 mod local_stations;
+mod baku;
 
 use super::{
     NodeKind, SegmentProfile, TransportMode, TransportNetwork, TransportNode, TransportSegment,
@@ -764,6 +765,8 @@ pub(super) fn load(
     // Bind census identities to the final physical stops too.
     b.bind_local_stations()?;
     b.bind_population(sources)?;
+    // Attach after domestic feeders and census routing. No new area shortcuts.
+    if sources.baku_rail { b.baku_rail()?; }
     // Existing plans retain their identifiers and booked capacity. New routes
     // use only the current access legs and cannot bypass a named railway.
     for (segment, origin) in retired {

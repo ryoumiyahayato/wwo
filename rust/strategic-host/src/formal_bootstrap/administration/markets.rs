@@ -215,8 +215,12 @@ impl Node {
     }
 }
 
+const BAKU_POOL: &str = "administrative_region:ristat_province_67";
+const BAKU_MARKET: &str = "market:center:place:baku";
+
 #[derive(Clone)]
 pub(in crate::formal_bootstrap) struct MarketBook {
+    baku_rail: bool,
     pub(in crate::formal_bootstrap) districts: BTreeMap<AdminId, (String, Arc<MarketScope>)>,
     pub(in crate::formal_bootstrap) center_districts: BTreeMap<String, Vec<AdminId>>,
     pub(in crate::formal_bootstrap) nodes: BTreeMap<String, Node>,
@@ -384,6 +388,14 @@ impl MarketBook {
     pub(in crate::formal_bootstrap) fn plant_market(
         &self, plant: &crate::formal_enterprise::IndustrialPlant, domestic: &str,
     ) -> Option<&str> {
+        if self.baku_rail && plant.registered_key() == "branobel" {
+            return (plant.polity == "russian_empire" && plant.recipe == "oil_refinery"
+                && plant.district == "modern_admin1_fallback:AZE-1689:russian_empire"
+                && plant.labor_pool == BAKU_POOL && plant.site() == "site:branobel"
+                && self.nodes.get(BAKU_MARKET).is_some_and(|n| n.unit == plant.polity))
+                .then(|| self.pool_markets.get(BAKU_POOL)).flatten()
+                .map(String::as_str).filter(|&market| market == BAKU_MARKET);
+        }
         let same_polity = |id: &&String| self.nodes.get(*id).is_some_and(|node| node.unit == plant.polity);
         let district = self.districts.get(&plant.district_id).map(|(id, _)| id)
             .filter(same_polity).or_else(|| self.resource_centers.get(&plant.district_id).filter(same_polity));
@@ -657,6 +669,19 @@ impl MarketBook {
                 district_slots.entry(center.clone()).or_default().push(Arc::clone(&slots[&id]));
             }
         }
+        // Bind only this existing labor account after atlas alignment. Keep
+        // every census pool, district assignment and resource lot in place.
+        let baku_rail = world.economic_opening.baku_rail();
+        if baku_rail && world.market_unit_for_population(BAKU_POOL) == Some("russian_empire")
+            && nodes.get(BAKU_MARKET).is_some_and(|n| n.unit == "russian_empire")
+            && !district_shares.contains_key(BAKU_POOL)
+        {
+            if let Some(primary) = pool_markets.get_mut(BAKU_POOL) {
+                *primary = BAKU_MARKET.to_owned();
+                pool_shares.remove(BAKU_POOL);
+                settlement_centers.remove(BAKU_POOL);
+            }
+        }
         for (center, resources) in district_slots {
             let node=nodes.get_mut(&center).expect("district resource market");
             let mut catchment:crate::formal_macro::resources::Catchment=resources.into();
@@ -681,6 +706,7 @@ impl MarketBook {
             center_districts.entry(center.clone()).or_default().push(id);
         }
         Self {
+            baku_rail,
             districts,
             center_districts,
             main_centers,
