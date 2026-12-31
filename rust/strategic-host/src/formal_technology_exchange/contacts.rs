@@ -4,7 +4,7 @@ use crate::{formal_work::FactoryBooking, tech_pm::ProductionMethod};
 use std::collections::{BTreeMap, BTreeSet};
 
 #[derive(Default)]
-pub(super) struct Contacts(BTreeMap<String, BTreeSet<&'static str>>);
+pub(super) struct Contacts(BTreeMap<String, BTreeSet<&'static str>>, SpotSamples);
 
 fn transfer(old: &FactoryBooking, current: &FactoryBooking) -> bool {
     old.end > 0 && old.end <= current.start && current.end - old.end < 7 * MINUTES_PER_DAY
@@ -177,6 +177,124 @@ impl Contacts {
     }
 }
 
+
+// An open-market buyer can compare material available at its own counter.
+// Neither warehouse ownership nor the identity of the seller follows the lot.
+#[derive(Default)]
+struct SpotSamples {
+    available:BTreeMap<String,BTreeMap<String,i64>>,
+    opening:BTreeMap<String,SpotOpening>,
+}
+
+struct SpotOpening {
+    center:String,
+    method:String,
+    account:String,
+    retained:BTreeMap<String,i64>,
+}
+
+fn comparison_subject(good:&str)->Option<&'static str> {
+    Some(match good {
+        "steel"|"copper"=>"metric_standards",
+        "pig_iron"=>"foundry_reference_samples",
+        "wheat"=>"grain_grading",
+        "meat"=>"meat_inspection",
+        "crude_petroleum"=>"petroleum_distillation",
+        _=>return None,
+    })
+}
+
+impl Contacts {
+    pub(super) fn open_spot(&mut self,w:&InitialWorld,minute:i64) {
+        use crate::formal_ledger::{Ledger,TRANSPORT_ACCOUNT};
+        let markets=w.macro_economy.markets();
+        let mut units=BTreeSet::new();
+        for shipment in w.macro_economy.last_arrivals() {
+            let Some(c)=&shipment.carriage else {continue};
+            let Some(dues)=&c.import_duties else {continue};
+            if !matches!(c.settlement,crate::formal_macro::SettlementMode::OpenMarket)
+                || c.held || c.returning || c.arrival_minute<=minute-MINUTES_PER_DAY || c.arrival_minute>minute
+                || shipment.origin==shipment.destination || c.fare_centimes<=0 || shipment.value_centimes<=0
+                || comparison_subject(&shipment.commodity).is_none() {continue;}
+            let net=shipment.received_units()*1000.;
+            if !net.is_finite() || net<1. {continue;}
+            let center=w.macro_economy.receiving_market(shipment);
+            let source=c.stock_markets.as_ref().map_or(&markets[&shipment.origin].id,|p|&p[0]);
+            if source==&center || w.macro_economy.local.get(source).is_none_or(|n|n.unit!=shipment.origin)
+                || w.macro_economy.local.get(&center).is_none_or(|n|n.unit!=shipment.destination) {continue;}
+            let payer=Ledger::market_account_id(&markets[&shipment.destination].id);
+            let seller=Ledger::market_account_id(&markets[&shipment.origin].id);
+            let goods=format!("goods:{}",shipment.id);
+            let freight=format!("carriage:{}",c.reservation);
+            let Some(at)=w.ledger.payment_minute(&goods) else {continue};
+            if at<0 || at/60!=shipment.dispatch_hour || at>c.arrival_minute
+                || w.ledger.payment_minute(&freight)!=Some(at)
+                || w.ledger.disputed(&goods) || w.ledger.disputed(&freight)
+                || w.ledger.payment(&format!("held-refund:{}",c.reservation)).is_some()
+                || !w.ledger.has_payment(&goods,&payer,&seller,shipment.value_centimes,"goods",&shipment.id)
+                || !w.ledger.has_payment(&freight,&payer,TRANSPORT_ACCOUNT,c.fare_centimes,"freight",&shipment.id)
+                || w.ledger.held_import_duty(&shipment.id,&payer).ok()!=Some(0)
+                || dues.iter().enumerate().any(|(i,(gov,amount))|{
+                    let id=format!("arrival-duty:{}:{i}",shipment.id);
+                    w.ledger.disputed(&id) || !w.ledger.has_payment(&id,&payer,&format!("account:treasury:{gov}"),
+                        *amount,"import_duty",&shipment.destination)
+                }) {continue;}
+            units.insert(shipment.destination.as_str());
+            let qty=self.1.available.entry(center).or_default().entry(shipment.commodity.clone()).or_default();
+            *qty=qty.saturating_add(net.floor() as i64);
+        }
+        if units.is_empty() {return;}
+        for (firm,line) in &w.enterprises.lines {
+            let p=&line.plant;
+            if !units.contains(p.polity.as_str()) {continue;}
+            let Some(m)=p.method.as_deref() else {continue};
+            let Ok(center)=w.credit_center(p) else {continue};
+            let Some(lots)=self.1.available.get(&center) else {continue};
+            let matching=|g:&str|comparison_subject(g).is_some_and(|id|subjects(m).contains(&id))
+                && p.inputs.get(g).is_some_and(|&q|q>0 && lots.get(g).is_some_and(|&n|n>=q));
+            if !p.inputs.keys().any(|g|matching(g)) {continue;}
+            let stock=p.shift_stock(w.enterprises.material_stock(firm),w.finance.private_credit.sites.get(&p.organization()));
+            let retained=p.inputs.keys().filter(|g|matching(g))
+                .map(|g|(g.clone(),stock.remaining_material_milli(g))).collect();
+            self.1.opening.insert(firm.clone(),SpotOpening{center,method:m.id.clone(),account:stock.account(),retained});
+        }
+    }
+
+    pub(super) fn close_spot(&mut self,w:&InitialWorld,minute:i64) {
+        // A spot invoice is issued only for self-funded runs without direct
+        // deliveries. Compare one batch per works, consuming its local quota.
+        for (firm,start) in std::mem::take(&mut self.1.opening) {
+            let Some(&batches)=w.enterprises.industry_daily_batches.get(&firm) else {continue};
+            let Some(line)=w.enterprises.lines.get(&firm) else {continue};
+            let p=&line.plant;
+            let Some(m)=p.method.as_deref() else {continue};
+            let owner=p.organization();
+            let wage=format!("private-wage:{}:{minute}",p.site());
+            let inputs=format!("factory-spot-inputs:{}:{minute}",p.site());
+            if batches<=0 || m.id!=start.method || line.state.operating_id()!=Some(m.id.as_str())
+                || m.crew().checked_mul(batches)!=w.enterprises.industry_staffed_positions.get(&firm).copied()
+                || w.credit_center(p).ok().as_ref()!=Some(&start.center)
+                || !w.industrial_shift_principal(p).is_some_and(|(o,f)|o==owner && f==firm)
+                || !w.organization_operating(&owner) || w.ledger.disputed(&inputs) || w.ledger.disputed(&wage)
+                || w.ledger.payment_minute(&inputs)!=Some(minute)
+                || !w.ledger.posted_amount(&inputs,&start.account,crate::formal_ledger::SOURCE,"goods",&start.center).is_some_and(|n|n>0)
+                || !super::exchange::shift_present(&w.ledger,p,(minute/MINUTES_PER_DAY) as u32,&wage) {continue;}
+            let Some(lots)=self.1.available.get_mut(&start.center) else {continue};
+            for (good,own) in start.retained {
+                let Some(id)=comparison_subject(&good) else {continue};
+                let Some(&q)=p.inputs.get(&good) else {continue};
+                let Some(left)=lots.get_mut(&good) else {continue};
+                if q<=0 || *left<q || own<0 || q.checked_mul(batches).is_none_or(|n|n-own<q)
+                    || self.0.get(&owner).is_some_and(|t|t.contains(id))
+                    || w.technology_known_by(&owner,id,minute/MINUTES_PER_DAY)
+                    || w.research_committed_from(&owner,id).is_some() {continue;}
+                *left-=q;
+                self.0.entry(owner.clone()).or_default().insert(id);
+                break;
+            }
+        }
+    }
+}
 #[cfg(test)]
 mod tests {
     use super::*;

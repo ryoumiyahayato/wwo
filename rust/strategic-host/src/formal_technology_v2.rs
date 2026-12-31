@@ -360,6 +360,7 @@ impl InitialWorld {
             return Err(invalid("技术日结不可重复。"));
         }
         let mut comparisons = contacts::Contacts::default();
+        comparisons.open_spot(self,minute);
         self.receive_exchange_equipment(boundary, &mut comparisons)?;
         self.settle_exhibitions(boundary, &mut comparisons)?;
         let steam = &catalog.expansions["steam_railway"];
@@ -475,6 +476,7 @@ impl InitialWorld {
         self.review_delivered_licenses(minute)?;
         contacts.employees(self, minute);
         contacts.named_materials(self,minute);
+        contacts.close_spot(self,minute);
         contacts.commissioning(self,minute);
         self.observe_industrial_practice(day, &contacts);
         let mut milestone_facts = self.constitutional_technology_facts(minute);
