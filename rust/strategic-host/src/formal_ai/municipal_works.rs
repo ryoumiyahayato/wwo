@@ -189,6 +189,17 @@ impl InitialWorld {
         let seller = Ledger::market_account_id(&market);
         let Some(hours) = input.resources.district_budget(d) else { return Ok(0); };
         let mut remaining = budget;
+        // The current inspection has already paid repairs and collected rents.
+        // Preserve the previous service window before resetting the counters.
+        let prior=works.deliveries(day-1);
+        let commute=crowded && works.stage[2]==0 && works.blocks[2]==0
+            && prior[0]>0 && prior[1]>0
+            && works.stage.iter().enumerate().all(|(i,&s)|s==0 || s==TownWorks::STAGES[i])
+            && node.housing.as_ref().and_then(|h|h.districts.get(&d)).is_some_and(|h|
+                h.last_review==Some(day) && h.leased>0 && h.price>0 && h.repair_needed()==0
+                    && h.crowded_residents()>0)
+            && self.research_foundation().society.practices.get("community_planning")
+                .is_some_and(|r|i64::from(r.reference_year)<=crate::calendar::date_at_day(day).0);
         works.served=[0;4];
         works.service_day=None;
         // Maintain existing works first. Rotate construction priority to avoid permanently
@@ -202,10 +213,14 @@ impl InitialWorld {
             self.coal_plan(owner,center,&works,rain,phase,rate,budget,hours.min(input.hours),crowded)
         } else {None};
         for operating in [true,false] {
+            // Reorder only new starts, after the ordinary paid service pass.
+            // An unfunded tram bid falls through to the other works.
+            let start=if operating {phase}
+                else if crowded && before.iter().all(|&s|s==0) {1}
+                else if commute && works.deliveries(day).iter().zip(before.iter())
+                    .all(|(&n,&stage)|stage==0 || n>0) {2}
+                else {phase};
             for k in 0..4 {
-                // Leave maintenance and contracted phases in their original
-                // order. Prefer a new sewer only on an uncommitted site.
-                let start = if !operating && crowded && before.iter().all(|&s|s==0) { 1 } else { phase };
                 let i=(start+k)%4;
                 if operating != (before[i] == TownWorks::STAGES[i]) { continue; }
                 if i==0 && rain==0. {continue;}
