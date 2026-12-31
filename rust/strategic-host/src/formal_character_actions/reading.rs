@@ -392,7 +392,9 @@ impl InitialWorld {
         }
         if let Some(&(day,issue,_,counts,_))=self.character_actions.evening_sites.get(id) {
             if day==self.clock.current_day() && issue==r.minute {
-                for ((key,reason),count) in [("new_literature","原刊日常语讲读"),("realism","同一雇主的带薪师生讲述工作经历"),("war_literature","原刊亲历者署名战地回忆讲读")]
+                for ((key,reason),count) in [("new_literature","原刊日常语讲读"),("realism","同一雇主的带薪师生讲述工作经历"),("war_literature","原刊亲历者署名战地回忆讲读"),
+                    ("literary_modernism","异地署名电稿再印，双语教员优先辅导读不通原文的学员"),
+                    ("minority_arts_revival","迁入作者署名新作，本会少数语言在地读者参加讲读，不据此认定族群")]
                     .into_iter().zip(counts) {
                     if count>0 {
                         rows.push(format!("本期夜校备课讨论 · {} · {reason} · {count} 对师生",archive.practices[key].name));

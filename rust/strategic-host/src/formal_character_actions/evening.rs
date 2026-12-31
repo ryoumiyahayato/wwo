@@ -13,7 +13,7 @@ const REST:i64=8*HOUR;
 pub(in crate::formal_bootstrap) struct Evening {
     pub(in crate::formal_bootstrap) occupied:BTreeMap<String,i64>,
     pub(in crate::formal_bootstrap) lessons:Vec<(String,String,Language,u16)>,
-    pub(in crate::formal_bootstrap) sites:BTreeMap<String,(i64,i64,[bool;2],[usize;3],[usize;2])>,
+    pub(in crate::formal_bootstrap) sites:BTreeMap<String,(i64,i64,[bool;2],[usize;5],[usize;2])>,
 }
 
 impl InitialWorld {
@@ -87,7 +87,7 @@ impl InitialWorld {
             }
             if teachers.is_empty() || workers.is_empty() && adults.is_empty() {continue;}
             let trained=self.technology_known_by(id,"workers_evening_schools",day-1);
-            plan.sites.insert(id.clone(),(day,r.minute,[!workers.is_empty(),trained && !adults.is_empty()],[0;3],[0;2]));
+            plan.sites.insert(id.clone(),(day,r.minute,[!workers.is_empty(),trained && !adults.is_empty()],[0;5],[0;2]));
             if !trained || seats==0 {continue;}
             let employee_count=workers.len();
             if self.technology_known_by(id,"adult_literacy",day-1) {workers.extend(adults);}
@@ -95,17 +95,75 @@ impl InitialWorld {
             // A discussion happens inside the preparation hour. Only seated
             // readers actually scheduled to teach may volunteer. The paper,
             // curriculum, copy count and lesson duration remain unchanged.
-            let mut matches=[0_usize;3];
-            if actual>=2 && self.reprinted_source(r).is_none()
+            let mut matches=[0_usize;5];
+            // Only one paid, locally printed issue and one preparation hour.
+            // Written comparison needs no inferred proficiency in speech.
+            let archive=&self.research_foundation().society.practices;
+            let applicable=|key:&str|archive.get(key).is_some_and(|a|
+                i64::from(a.reference_year)<=crate::calendar::date_at_day(r.minute/MINUTES_PER_DAY).0
+                    && a.related_research.is_empty() && a.related_practices.is_empty());
+            let urban=self.population.partition_at(&p.place).is_some_and(|u|self.population.urban_household_pool(u));
+            let public=urban && self.civic_legality(id)==Some(CivicLegality::Legal)
+                && self.civic_legality(&p.organization)==Some(CivicLegality::Legal)
+                && self.organization_operating(&p.organization)
+                && r.tickets().iter().all(|k|!self.ledger.disputed(k));
+            let source=self.reprinted_source(r);
+            if let Some(original)=source.filter(|_|public && actual>0 && applicable("literary_modernism")){
+                let district=self.character_location_at(&p.place).admin_id;
+                let origin=self.character_location_at(&original.place).admin_id;
+                let other=self.character.system.language(&original.editor);
+                if let Some(from)=other.filter(|&l|l!=language && origin.is_some() && district.is_some()
+                    && origin!=district && self.character.system.literacy(&p.editor)
+                        .is_ok_and(|lit|lit.can_read(l) && lit.can_write(language))){
+                    let readers=self.seated_readers(id,r,p).unwrap_or_default();
+                    let translator=|who:&str| readers.contains(&who) && self.character.system.literacy(who)
+                        .is_ok_and(|l|l.can_read(from) && l.can_write(language));
+                    // Only already eligible teachers take the existing paid
+                    // copies. Keep work attendance ahead of nonworker lessons.
+                    teachers.sort_by_key(|t|!translator(t));
+                    for (i,&tutor) in teachers.iter().take(actual).enumerate(){
+                        if !translator(tutor){break;}
+                        let end=if i<employee_count{employee_count}else{workers.len()};
+                        if let Some(j)=(i..end).find(|&j|!self.character.system.can_read(workers[j],from)){
+                            workers[i..=j].rotate_right(1);
+                            matches[3]+=1;
+                        }
+                    }
+                }
+            }
+            if actual>=2 && source.is_none()
                 && self.civic_legality(id)==Some(CivicLegality::Legal)
                 && self.civic_legality(&p.organization)==Some(CivicLegality::Legal)
                 && self.current_place(&p.editor)==Some(p.place.as_str())
                 && self.organization_operating(&p.organization) {
                 let seated=self.seated_readers(id,r,p).unwrap_or_default();
+                // The author's own signed narrative, a registered move and
+                // a local readership are separate facts. Count a minority of
+                // declared languages at this meeting only, never ethnicity.
+                let local_reader=|who:&str| self.person_home(who)==Some(p.place.as_str());
+                let migrant=public && r.memoir.is_some() && applicable("minority_arts_revival")
+                    && self.homes.get(&p.editor)==Some(&p.place)
+                    && self.person(&p.editor).is_some_and(|person|{
+                        let from=self.character_location_at(&person.place_id).admin_id;
+                        let here=self.character_location_at(&p.place).admin_id;
+                        from.is_some() && here.is_some() && from!=here
+                    })
+                    && teachers[..actual].iter().filter(|&&t|local_reader(t) && seated.contains(&t)).count()>=2;
+                let revival=migrant && {
+                    let mut primary=0;
+                    let mut other=0;
+                    for member in self.organization_members(id){
+                        if self.current_place(member.person)!=Some(p.place.as_str()) || !local_reader(member.person){continue;}
+                        if let Some(l)=self.character.system.language(member.person){
+                            if l==language{primary+=1;}else{other+=1;}
+                        }
+                    }
+                    primary>=2 && primary<other
+                };
                 let oral=|person:&str|self.character.system.literacy(person).is_ok_and(|lit|
                     lit.language()==Some(language) && lit.can_speak(language) && lit.can_listen(language));
                 let volunteers=teachers[..actual].iter().copied().filter(|t|
-                    seated.contains(t) && oral(t)).collect::<std::collections::BTreeSet<_>>();
+                    seated.contains(t) && (oral(t) || revival && local_reader(t))).collect::<std::collections::BTreeSet<_>>();
                 if volunteers.len()>=2 {
                     let available=|key:&str|self.research_foundation().society.practices.get(key)
                         .is_some_and(|row|i64::from(row.reference_year)<=crate::calendar::date_at_day(r.minute/MINUTES_PER_DAY).0
@@ -128,6 +186,9 @@ impl InitialWorld {
                         let score=|pupil:&str| {
                             // A signed firsthand account is read aloud. A listener
                             // need not be fluent enough to lead an oral exchange.
+                            if revival && local_reader(tutor) && local_reader(pupil)
+                                && self.character.system.language(pupil)==Some(language){return 5_usize;}
+                            if !oral(tutor){return 0_usize;}
                             if memoir && self.character.system.literacy(pupil).is_ok_and(|l|l.can_listen(language)) {return 3_usize;}
                             if !oral(pupil) {return 0_usize;}
                             if staff.is_some() && staff==employer(pupil) {2}
@@ -136,7 +197,7 @@ impl InitialWorld {
                         let mut best=i;
                         let mut rank=score(workers[i]);
                         for next in i+1..end {
-                            if rank==3 || !memoir && (rank==2 || staff.is_none() && rank==1) {break;}
+                            if rank==5 || !revival && (rank==3 || !memoir && (rank==2 || staff.is_none() && rank==1)) {break;}
                             let n=score(workers[next]);
                             if n>rank {best=next;rank=n;}
                         }
