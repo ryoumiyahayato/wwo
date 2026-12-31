@@ -24,7 +24,7 @@ impl InitialWorld {
         self.armies.arms_contracts.values().filter(|c| c.buyer == owner).count()
     }
     pub(in crate::formal_bootstrap) fn arms_reservation_ids(&self)->impl Iterator<Item=u64>+'_ {
-        self.armies.arms_contracts.keys().copied().chain(self.recovery_ids())
+        self.armies.arms_contracts.keys().copied().chain(self.recovery_ids()).chain(self.scout_ids())
     }
 
     /// Cabinet order; the price ceiling covers goods, carriage and risk carriage together.
@@ -150,6 +150,7 @@ impl InitialWorld {
 
     pub(in crate::formal_bootstrap) fn settle_foreign_arms(&mut self)->io::Result<()> {
         self.settle_recovery()?;
+        self.settle_scouts()?;
         let ready=self.armies.arms_contracts.keys().copied().filter_map(|id|
             self.transport.completed(id).map(|s|(id,s.to_owned(),true)).or_else(||
                 self.transport.held(id).map(|s|(id,s.to_owned(),false)))).collect::<Vec<_>>();

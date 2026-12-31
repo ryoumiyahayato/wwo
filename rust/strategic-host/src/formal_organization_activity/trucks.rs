@@ -292,7 +292,7 @@ impl InitialWorld {
     pub(in crate::formal_bootstrap) fn settle_factory_trucks(&mut self,boundary:GameClock,
         local:&mut BTreeMap<String,LocalInputs>)->io::Result<()> {
         let now=boundary.current_day();
-        if boundary.current_date().year<1910 {return Ok(());}
+        if boundary.current_date().year<1904 {return Ok(());}
         self.learn_from_landings(now);
         let day=now as u32;
         let orders=&mut self.activity.trucks;
@@ -312,8 +312,9 @@ impl InitialWorld {
         }
         let mut used=BTreeSet::new();
         if boundary.current_date().year<1911 {
-            self.finish_chassis(day,&makers,local,&mut used)?;
-            self.seal_farm_sets(day,&makers,&used);
+            if boundary.current_date().year>=1910 {self.finish_chassis(day,&makers,local,&mut used)?;}
+            self.finish_scout_cars(day,&makers,local,&mut used)?;
+            if boundary.current_date().year>=1910 {self.seal_farm_sets(day,&makers,&used);}
             return Ok(());
         }
         for (center,firm) in buyers {
@@ -356,6 +357,7 @@ impl InitialWorld {
         self.plan_military_trucks(day,&makers,&mut used);
         self.settle_spares(now,local,&makers,&mut used)?;
         self.finish_chassis(day,&makers,local,&mut used)?;
+        self.finish_scout_cars(day,&makers,local,&mut used)?;
         self.seal_farm_sets(day,&makers,&used);
         Ok(())
     }
