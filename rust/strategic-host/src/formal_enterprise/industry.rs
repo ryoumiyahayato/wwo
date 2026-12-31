@@ -551,6 +551,7 @@ impl EnterpriseOpening {
         salin: bool,
         donbas: bool,
         railway_works: bool,
+        chemnitz: bool,
         valid_pool: impl Fn(&str, &str) -> bool,
     ) -> io::Result<()> {
         #[derive(Deserialize)]
@@ -641,6 +642,17 @@ impl EnterpriseOpening {
             plant.daily_capacity = limit.daily_capacity;
             opening.sites.extend(sample.sites);
         }
+        if chemnitz {
+            let sample: Opening = serde_json::from_slice(include_bytes!(
+                "../../../../data/world_map/historical/industrial_chemnitz_v9.json"
+            ))?;
+            let [row] = sample.sites.as_slice() else { return Err(invalid("expected one Chemnitz works")); };
+            if !railway_works || sample.date != START_DATE || row.key != "hartmann_chemnitz"
+                || row.daily_capacity != 1 || row.crew_from_unclassified != 0 || !row.opening_stock_milli.is_empty() {
+                return Err(invalid("invalid Chemnitz machine-tool opening"));
+            }
+            opening.sites.extend(sample.sites);
+        }
         for row in opening.sites {
             let district_id = *districts
                 .get(&row.district)
@@ -704,6 +716,9 @@ impl EnterpriseOpening {
             };
             if plant.clichy_original.is_some() && !plant.clichy_meter() {
                 return Err(invalid("invalid Clichy generator location"));
+            }
+            if plant.key == "hartmann_chemnitz" && (!chemnitz || !plant.chemnitz_site()) {
+                return Err(invalid("unexpected Chemnitz plant or workforce"));
             }
             if plant.key == "kharkov_locomotive" && (!railway_works || !plant.kharkov_site()) {
                 return Err(invalid("invalid Kharkov opening roster"));

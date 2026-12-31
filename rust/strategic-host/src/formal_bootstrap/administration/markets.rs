@@ -215,6 +215,49 @@ impl Node {
     }
 }
 
+pub(super) const CHEMNITZ_HUB: &str = "hub:german_empire:chemnitz";
+const CHEMNITZ_MARKET: &str = "market:center:hub:german_empire:chemnitz";
+const SAXONY: &str = "administrative_region:germany_sachsen";
+
+// Before the 1900 annexations, use the city's 1895 share of the same census.
+// The existing Saxon account and the relative weights of other markets stay intact.
+fn chemnitz_shares(world: &InitialWorld, primary: &BTreeMap<String, String>,
+    shares: &BTreeMap<String, Vec<(String, u64)>>) -> Option<Vec<(String, u64)>> {
+    world.population.resident_pool(SAXONY)?;
+    let network = world.transport.network();
+    let rail = network.segment("rail:de:leipzig_chemnitz")?;
+    if world.market_unit_for_population(SAXONY) != Some("german_empire")
+        || world.population.admitted_opening(SAXONY)?.population_value == 0
+        || world.transport.freight_terminal(CHEMNITZ_HUB) != Some(CHEMNITZ_HUB)
+        || world.transport.freight_unit(CHEMNITZ_HUB) != Some("german_empire")
+        || world.transport.freight_station(CHEMNITZ_HUB).is_none()
+        || network.node_coordinates(CHEMNITZ_HUB) != Some([12.91667, 50.83333])
+        || rail.mode != crate::transport::TransportMode::Rail
+        || (rail.from != CHEMNITZ_HUB && rail.to != CHEMNITZ_HUB)
+    { return None; }
+    let mut row = shares.get(SAXONY).cloned().unwrap_or(vec![(primary.get(SAXONY)?.clone(), 1)]);
+    let total = row.iter().try_fold(0u64, |sum, (_, w)| sum.checked_add(*w))?;
+    if total == 0 || row.iter().any(|(id, _)| id == CHEMNITZ_MARKET) { return None; }
+    const CITY: u64 = 161_017;
+    const KINGDOM: u64 = 3_787_688;
+    total.checked_mul(KINGDOM)?;
+    for (_, weight) in &mut row { *weight *= KINGDOM - CITY; }
+    row.insert(0, (CHEMNITZ_MARKET.into(), total * CITY));
+    Some(row)
+}
+
+impl InitialWorld {
+    pub(in crate::formal_bootstrap) fn chemnitz_market_bound(&self) -> bool {
+        let Some(book) = self.administrative_market_book() else { return false };
+        let Some(plant) = self.enterprise_opening.industry.get("firm:hartmann_chemnitz") else { return false };
+        plant.chemnitz_site() && self.credit_center(plant).is_ok_and(|id| id == CHEMNITZ_MARKET)
+            && book.pool_shares.get(SAXONY).and_then(|row| row.first())
+                .is_some_and(|(id, weight)| id == CHEMNITZ_MARKET && *weight > 0)
+            && self.macro_economy.local.get(CHEMNITZ_MARKET).is_some_and(|m| m.unit == "german_empire")
+            && self.stock_center("german_empire", CHEMNITZ_HUB) == CHEMNITZ_MARKET
+    }
+}
+
 pub(super) const BATUM_HUB: &str = "hub:russian_empire:batumi";
 const BATUM_MARKET: &str = "market:center:hub:russian_empire:batumi";
 const KUTAIS: &str = "administrative_region:ristat_province_62";
@@ -431,6 +474,10 @@ impl MarketBook {
     pub(in crate::formal_bootstrap) fn plant_market(
         &self, plant: &crate::formal_enterprise::IndustrialPlant, domestic: &str,
     ) -> Option<&str> {
+        if plant.registered_key() == "hartmann_chemnitz" {
+            return (plant.chemnitz_site() && self.nodes.get(CHEMNITZ_MARKET).is_some_and(|n| n.unit == plant.polity))
+                .then_some(CHEMNITZ_MARKET);
+        }
         if self.baku_rail && plant.registered_key() == "branobel" {
             return (plant.polity == "russian_empire" && plant.recipe == "oil_refinery"
                 && plant.district == "modern_admin1_fallback:AZE-1689:russian_empire"
@@ -729,6 +776,13 @@ impl MarketBook {
             if let Some((pool, row)) = batum_shares(world, &pool_markets, &pool_shares) {
                 nodes.insert(BATUM_MARKET.into(), Node::new("russian_empire"));
                 pool_shares.insert(pool.into(), row);
+            }
+        }
+        if world.economic_opening.chemnitz_opening() && !nodes.contains_key(CHEMNITZ_MARKET)
+            && !district_shares.contains_key(SAXONY) {
+            if let Some(row) = chemnitz_shares(world, &pool_markets, &pool_shares) {
+                nodes.insert(CHEMNITZ_MARKET.into(), Node::new("german_empire"));
+                pool_shares.insert(SAXONY.into(), row);
             }
         }
         for (center, resources) in district_slots {

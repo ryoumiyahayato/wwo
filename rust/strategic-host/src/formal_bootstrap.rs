@@ -357,31 +357,36 @@ pub(crate) enum EconomicOpening {
     JointIndustryDonbas1900V6,
     JointIndustryBlackSea1900V7,
     JointIndustryRailwayWorks1900V8,
+    JointIndustryChemnitz1900V9,
 }
 
 impl EconomicOpening {
     pub(crate) fn joint_industry_rules(self) -> bool {
-        matches!(self, Self::ParisClichyEquipmentNobel1900V3 | Self::ParisClichyEquipmentNobelSalin1900V4 | Self::ParisClichyEquipmentNobelSalinBaku1900V5 | Self::JointIndustryDonbas1900V6 | Self::JointIndustryBlackSea1900V7 | Self::JointIndustryRailwayWorks1900V8)
+        matches!(self, Self::ParisClichyEquipmentNobel1900V3 | Self::ParisClichyEquipmentNobelSalin1900V4 | Self::ParisClichyEquipmentNobelSalinBaku1900V5 | Self::JointIndustryDonbas1900V6 | Self::JointIndustryBlackSea1900V7 | Self::JointIndustryRailwayWorks1900V8 | Self::JointIndustryChemnitz1900V9)
     }
 
     pub(crate) fn salin_opening(self) -> bool {
-        matches!(self, Self::ParisClichyEquipmentNobelSalin1900V4 | Self::ParisClichyEquipmentNobelSalinBaku1900V5 | Self::JointIndustryDonbas1900V6 | Self::JointIndustryBlackSea1900V7 | Self::JointIndustryRailwayWorks1900V8)
+        matches!(self, Self::ParisClichyEquipmentNobelSalin1900V4 | Self::ParisClichyEquipmentNobelSalinBaku1900V5 | Self::JointIndustryDonbas1900V6 | Self::JointIndustryBlackSea1900V7 | Self::JointIndustryRailwayWorks1900V8 | Self::JointIndustryChemnitz1900V9)
     }
 
     pub(crate) fn baku_rail(self) -> bool {
-        matches!(self, Self::ParisClichyEquipmentNobelSalinBaku1900V5 | Self::JointIndustryDonbas1900V6 | Self::JointIndustryBlackSea1900V7 | Self::JointIndustryRailwayWorks1900V8)
+        matches!(self, Self::ParisClichyEquipmentNobelSalinBaku1900V5 | Self::JointIndustryDonbas1900V6 | Self::JointIndustryBlackSea1900V7 | Self::JointIndustryRailwayWorks1900V8 | Self::JointIndustryChemnitz1900V9)
     }
 
     pub(crate) fn donbas_opening(self) -> bool {
-        matches!(self, Self::JointIndustryDonbas1900V6 | Self::JointIndustryBlackSea1900V7 | Self::JointIndustryRailwayWorks1900V8)
+        matches!(self, Self::JointIndustryDonbas1900V6 | Self::JointIndustryBlackSea1900V7 | Self::JointIndustryRailwayWorks1900V8 | Self::JointIndustryChemnitz1900V9)
     }
 
     pub(crate) fn black_sea_opening(self) -> bool {
-        matches!(self, Self::JointIndustryBlackSea1900V7 | Self::JointIndustryRailwayWorks1900V8)
+        matches!(self, Self::JointIndustryBlackSea1900V7 | Self::JointIndustryRailwayWorks1900V8 | Self::JointIndustryChemnitz1900V9)
     }
 
     pub(crate) fn railway_works_opening(self) -> bool {
-        self == Self::JointIndustryRailwayWorks1900V8
+        self == Self::JointIndustryRailwayWorks1900V8 || self.chemnitz_opening()
+    }
+
+    pub(crate) fn chemnitz_opening(self) -> bool {
+        self == Self::JointIndustryChemnitz1900V9
     }
 
     fn from_industrial_options(paris: bool, equipment: bool) -> Self {

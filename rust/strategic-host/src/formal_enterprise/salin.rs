@@ -66,8 +66,15 @@ impl IndustrialPlant {
             && self.labor_pool == "administrative_region:ristat_province_52"
     }
 
+    pub(crate) fn chemnitz_site(&self) -> bool {
+        self.key == "hartmann_chemnitz" && self.recipe == "machine_works"
+            && self.polity == "german_empire" && self.district_id.index() == 2879
+            && self.district == "modern_admin1_fallback:DEU-1601:german_empire"
+            && self.labor_pool == "administrative_region:germany_sachsen"
+    }
+
     pub(crate) fn historical_operator_site(&self) -> bool {
-        self.salin_site() || self.donbas_site() || self.kharkov_site() || self.clichy_meter()
+        self.chemnitz_site() || self.salin_site() || self.donbas_site() || self.kharkov_site() || self.clichy_meter()
     }
 
     pub(crate) fn historical_staff_site(&self) -> bool {
