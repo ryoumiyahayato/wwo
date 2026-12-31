@@ -25,6 +25,8 @@ mod convoy;
 mod submarines;
 #[path = "formal_navy/sonar.rs"]
 mod sonar;
+#[path = "formal_navy/adoption.rs"]
+mod adoption;
 pub use landing::{AmphibiousLanding, LandingStatus, LandingTarget};
 #[cfg(test)]
 #[path = "formal_navy/tests.rs"]

@@ -213,6 +213,7 @@ impl InitialWorld {
         }else{None};
         let b=self.navy.submarines.get_mut(key).unwrap();
         b.fuel-=DAILY;
+        if days==0 {b.service.sailed=Some(day);}
         b.expedition.as_mut().unwrap().days_sailed+=1;
         if done {b.expedition=None;}
         if days+1==out || done {b.readiness=b.readiness.saturating_sub(1000);}

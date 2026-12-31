@@ -623,6 +623,12 @@ impl InitialWorld {
         for id in &ids {
             self.log_naval_departure(id);
             let f = self.navy.fleets.get_mut(id).unwrap();
+            if matches!(f.station,NavalStation::Port(_)) && f.voyage.is_some()
+                && f.fuel_milli>=f.daily_coal_milli() {
+                if let Some(d)=id.strip_prefix("fleet:destroyer:").and_then(|k|self.navy.destroyers.get_mut(k)) {
+                    d.service.sailed=Some(day);
+                }
+            }
             if f.voyage.is_some() || matches!(f.station, NavalStation::Sea { .. }) {
                 f.fuel_milli = f.fuel_milli.saturating_sub(f.daily_coal_milli());
                 if f.fuel_milli == 0 {
@@ -662,6 +668,7 @@ impl InitialWorld {
         self.retire_convoys();
         self.dispatch_assembled_convoys(day);
         self.follow_convoys();
+        self.record_convoy_service();
         for id in &ids {self.log_naval_station(id);}
         self.review_ai_naval_returns(day)?;
         // Simultaneous damage from snapshots avoids fleet-ID initiative advantages.

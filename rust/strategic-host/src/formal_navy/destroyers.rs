@@ -12,6 +12,8 @@ fn hull() -> ShipComposition { ShipComposition { escorts: 1, ..Default::default(
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Commission {
+    #[serde(default)]
+    pub(super) service:adoption::Service,
     minute: i64,
     market: String,
     prices: [i64; 3],
@@ -136,7 +138,7 @@ impl InitialWorld {
         })?;
         self.navy.shipyards.insert(key.clone(),ShipyardOrder{id:key.clone(),fleet:id.into(),port_id:port,
             ships:hull(),completes_day:self.clock.current_day()+BUILD_DAYS,completed:false});
-        self.navy.destroyers.insert(key,Commission{minute,market:q.market,prices:q.prices});
+        self.navy.destroyers.insert(key,Commission{minute,market:q.market,prices:q.prices,service:Default::default()});
         Ok(())
     }
 
@@ -193,6 +195,7 @@ impl InitialWorld {
             station:NavalStation::Port(o.port_id.clone()),ships:hull(),integrity_bp:10000,readiness_bp:0,
             fuel_milli:0,voyage:None,repairing:false,blockade_target:None,embarked_army:None,opening_theater:String::new()});
         self.navy.shipyards.get_mut(key).unwrap().completed=true;
+        self.navy.destroyers.get_mut(key).unwrap().service.delivered=Some(self.clock.current_day());
     }
 
     pub(in crate::formal_bootstrap) fn destroyer_receipts(&self)->impl Iterator<Item=String>+'_ {
@@ -211,6 +214,7 @@ impl InitialWorld {
             let day=c.minute/MINUTES_PER_DAY;
             let delivered=self.navy.fleets.get(&format!("{PREFIX}{key}"));
             if !(0..=self.clock.snapshot().total_minutes).contains(&c.minute)
+                || !c.service.valid(o,self.clock.current_day(),true)
                 || !key.strip_prefix(&format!("dd:{}:",c.minute)).is_some_and(|n|n.parse::<u64>().is_ok_and(|v|v.to_string()==n))
                 || !self.ledger.has_payment_batch(key) || o.ships!=hull()
                 || o.completes_day!=day+BUILD_DAYS || !self.technology_known_by(owner,"destroyers",day)

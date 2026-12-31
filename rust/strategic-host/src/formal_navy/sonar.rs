@@ -16,6 +16,18 @@ pub(super) struct Set {
 }
 
 impl InitialWorld {
+    pub(super) fn sonar_adoption(&self,owner:&str,id:&str,out:&mut crate::formal_bootstrap::tech::Adoption<'_>) {
+        let Some(s)=self.navy.sonar.get(id) else {return};
+        if !self.paid_yard(owner,&s.purchase,&format!("sonar:{id}"),&ARRAY)
+            || ARRAY.iter().any(|(g,_)|self.ledger.disputed(&format!("{}:{g}",s.purchase.batch))) {return;}
+        let Some(port)=catalogue().ok().and_then(|c|c.ports.get(&s.port)) else {return};
+        out.installed("active_sonar",s.purchase.minute/DAY,&port.name,
+            if s.tested.is_some() {"已装舰并试机"} else {"已装舰待试机"});
+        if let Some((day,ticket,_))=&s.contact {
+            out.used("active_sonar",*day,format!("{} · 商票{ticket}",port.name),1,"次声呐接触");
+        }
+    }
+
     pub(super) fn sonar_receipts(&self)->impl Iterator<Item=String>+'_ {
         self.navy.sonar.values().flat_map(|s|ARRAY.map(|(g,_)|format!("{}:{g}",s.purchase.batch)))
     }

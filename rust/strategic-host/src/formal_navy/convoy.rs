@@ -6,13 +6,13 @@ use crate::formal_clock::MINUTES_PER_DAY as DAY;
 #[derive(Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Mission {
-    ticket:u64,
+    pub(super) ticket:u64,
     edge:String,
     zone:String,
     starts:i64,
     ends:i64,
     slots:u32,
-    ordered:i64,
+    pub(super) ordered:i64,
     rendezvous:i64,
     opponent:String,
     automatic:bool,
@@ -75,6 +75,22 @@ impl InitialWorld {
         for (id,z) in changes {
             self.navy.convoys.get_mut(&id).unwrap().zone=z.into();
             if let NavalStation::Sea{zone,..}=&mut self.navy.fleets.get_mut(&id).unwrap().station {*zone=z.into();}
+        }
+    }
+
+    pub(super) fn record_convoy_service(&mut self) {
+        let now=self.transport.migration_clock();
+        for (id,m) in &self.navy.convoys {
+            let f=&self.navy.fleets[id];
+            if m.assembling || now<m.rendezvous || f.effective_power()==0
+                || !self.live_merchant(m) || !self.domestic_merchant(&f.government,m.ticket)
+                || self.merchant_zone(m.ticket,&m.edge,now)!=Some(m.zone.as_str())
+                || !self.passage_open(&f.government,&m.edge)
+                || !matches!(&f.station,NavalStation::Sea{route_id,zone} if route_id==&m.edge && zone==&m.zone)
+            {continue;}
+            if let Some(d)=id.strip_prefix("fleet:destroyer:").and_then(|k|self.navy.destroyers.get_mut(k)) {
+                d.service.escort=Some((now/DAY,m.ticket,m.edge.clone()));
+            }
         }
     }
 

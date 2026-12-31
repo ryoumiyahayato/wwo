@@ -46,9 +46,11 @@ struct Patrol {
 #[derive(Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Boat {
+    #[serde(default)]
+    pub(super) service:adoption::Service,
     build:Purchase,
     #[serde(default)]
-    ocean:bool,
+    pub(super) ocean:bool,
     #[serde(default,skip_serializing_if="Option::is_none")]
     expedition:Option<ocean::Expedition>,
     fill:Option<Purchase>,
@@ -170,7 +172,7 @@ impl InitialWorld {
         let key=build.batch.clone();
         self.navy.shipyards.insert(key.clone(),ShipyardOrder{id:key.clone(),fleet:id.into(),port_id:port,
             ships,completes_day:self.clock.current_day()+days,completed:false});
-        self.navy.submarines.insert(key,Boat{build,ocean,expedition:None,fill:None,fuel:0,loaded:0,readiness:0,patrol:None,last_interception:None});
+        self.navy.submarines.insert(key,Boat{build,ocean,service:Default::default(),expedition:None,fill:None,fuel:0,loaded:0,readiness:0,patrol:None,last_interception:None});
         Ok(())
     }
 
@@ -178,6 +180,7 @@ impl InitialWorld {
         let o=&self.navy.shipyards[key];
         if self.domestic_yard(&self.navy.fleets[&o.fleet].government,&o.port_id){
             self.navy.shipyards.get_mut(key).unwrap().completed=true;
+            self.navy.submarines.get_mut(key).unwrap().service.delivered=Some(self.clock.current_day());
         }
     }
 
@@ -327,6 +330,7 @@ impl InitialWorld {
         if authorized && elapsed==1 {self.log_coastal_search(key,&edge,departure,target);}
         let b=self.navy.submarines.get_mut(key).unwrap();
         b.fuel-=BURN;
+        if authorized && elapsed==1 {b.service.sailed=Some(day);}
         b.readiness=b.readiness.saturating_sub(1000);
         b.patrol.as_mut().unwrap().returning=true;
         if let Some((ticket,attacker,zone))=search {
@@ -398,6 +402,7 @@ impl InitialWorld {
             let start=b.build.minute/DAY;
             let (ships,days,prefix,lots)=if b.ocean{(deep_slip(),2*DAYS,"ocean",&DEEP)}else{(slip(),DAYS,"ss",&HULL)};
             if key!=&b.build.batch || !self.paid_yard(owner,&b.build,prefix,lots)
+                || !b.service.valid(o,day,false) || b.service.sailed.is_some() && b.fill.is_none()
                 || b.ocean && (b.patrol.is_some() || !["ocean_submarines","naval_wireless"].into_iter().all(|t|self.technology_known_by(owner,t,start)))
                 || !self.valid_expedition(o,b)
                 || !["compression_ignition","coastal_submarines"].into_iter().all(|t|self.technology_known_by(owner,t,start))
