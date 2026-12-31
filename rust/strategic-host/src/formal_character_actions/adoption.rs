@@ -35,15 +35,16 @@ impl InitialWorld {
                 }
             }
         }
-        if out.has("public_libraries") || out.has("workers_evening_schools") || out.has("adult_literacy") {
+        if out.has("cultural_exchange") || out.has("public_libraries") || out.has("workers_evening_schools") || out.has("adult_literacy") {
             if let Some((r,p))=self.current_reading(owner) {
                 let day=r.minute/MINUTES_PER_DAY;
                 let local=self.place_name(&p.place);
                 if r.room && out.has("public_libraries") {
                     out.installed("public_libraries",day,local.to_string(),format!("轮阅订购 {} 份 · 分配 {} 席",r.copies,r.readers));
                 }
-                if let Some(&(closed,issue,_,_,counts))=self.character_actions.evening_sites.get(owner) {
+                if let Some(&(closed,issue,_,topics,counts))=self.character_actions.evening_sites.get(owner) {
                     if issue==r.minute && closed==self.clock.current_day() {
+                        if out.has("cultural_exchange") && topics[6]>0{out.used("cultural_exchange",closed,local.to_string(),topics[6] as i64,"对作品交换练习");}
                         for (id,pairs) in ["workers_evening_schools","adult_literacy"].into_iter().zip(counts) {
                             if out.has(id) && pairs>0 {out.used(id,closed,local.to_string(),pairs as i64,"对师生");}
                         }

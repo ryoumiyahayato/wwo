@@ -392,6 +392,7 @@ impl InitialWorld {
         }
         if let Some(&(day,issue,_,counts,_))=self.character_actions.evening_sites.get(id) {
             if day==self.clock.current_day() && issue==r.minute {
+                if counts[6]>0 {rows.push(format!("作品交换 · 异地稿件对照读写 {} 对，每对另用一份实付教材，师生各加一小时",counts[6]));}
                 for ((key,reason),count) in [("new_literature","原刊日常语讲读"),("realism","同一雇主的带薪师生讲述工作经历"),("war_literature","原刊亲历者署名战地回忆讲读"),
                     ("literary_modernism","异地署名电稿再印，双语教员优先辅导读不通原文的学员"),
                     ("minority_arts_revival","迁入作者署名新作，本会少数语言在地读者参加讲读，不据此认定族群")]

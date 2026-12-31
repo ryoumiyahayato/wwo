@@ -5,7 +5,7 @@ use crate::formal_population::skill_pipeline::TERM;
 
 enum Requirement { Institute, Planning, Protection, Primary, Apprenticeship, Prices, Housing, Civic(MemberUse) }
 #[derive(Clone,Copy)]
-enum MemberUse { Relief, Enforcement, Arbitration, Works, Bargaining, Federation, Branch, Recall, Delegation, Poll, Members, Press, Postal, Daily, Agency, Reporting, Library, Evening, Adult }
+enum MemberUse { Relief, Enforcement, Arbitration, Works, Bargaining, Federation, Branch, Recall, Delegation, Poll, Members, Press, Postal, Daily, Agency, Reporting, Library, Exchange, Evening, Adult }
 
 pub(super) struct Trial {
     use_case: Requirement,
@@ -76,6 +76,8 @@ pub(super) const TRIALS: &[Trial] = &[
     // A full subscription review followed by a four-issue follow-up cycle.
     Trial { use_case: Requirement::Civic(MemberUse::Reporting), id: "investigative_reporting", direction: "press",
         days: 2 * crate::formal_bootstrap::ai::REVIEW_DAYS as u16, basis: "会费四周核对和四期周刊跟进" },
+    Trial { use_case: Requirement::Civic(MemberUse::Exchange), id:"cultural_exchange", direction:"cultural_policy",
+        days:4*7, basis:"沿用阅览室四期周刊试办期，核对译读师资、作品和教材份额" },
     Trial { use_case: Requirement::Civic(MemberUse::Library), id: "public_libraries", direction: "cultural_policy",
         days: 8 * 7, basis: "两个四周借阅轮次" },
 ];
@@ -111,6 +113,7 @@ impl InitialWorld {
                 MemberUse::Daily=>press && self.daily_press_site(owner),
                 MemberUse::Agency=>press && self.agency_site(owner),
                 MemberUse::Reporting=>self.reporting_opportunity(owner,false),
+                MemberUse::Exchange=>self.exchange_class_site(owner),
                 MemberUse::Library=>library,
                 MemberUse::Evening=>evening,
                 MemberUse::Adult=>adult,

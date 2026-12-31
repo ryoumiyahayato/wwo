@@ -13,10 +13,16 @@ const REST:i64=8*HOUR;
 pub(in crate::formal_bootstrap) struct Evening {
     pub(in crate::formal_bootstrap) occupied:BTreeMap<String,i64>,
     pub(in crate::formal_bootstrap) lessons:Vec<(String,String,Language,u16)>,
-    pub(in crate::formal_bootstrap) sites:BTreeMap<String,(i64,i64,[bool;2],[usize;5],[usize;2])>,
+    pub(in crate::formal_bootstrap) sites:BTreeMap<String,(i64,i64,[bool;2],[usize;8],[usize;2])>,
 }
 
 impl InitialWorld {
+    pub(in crate::formal_bootstrap) fn exchange_class_site(&self,id:&str)->bool{
+        let Some(&(day,issue,_,counts,_))=self.character_actions.evening_sites.get(id) else{return false};
+        day==self.clock.current_day() && counts[5]>0 && self.evening_research_sites(id).into_iter().any(|v|v)
+            && self.current_reading(id).is_some_and(|(r,_)|r.minute==issue && r.room && self.reprinted_source(r).is_some())
+    }
+
     pub(in crate::formal_bootstrap) fn evening_research_sites(&self,id:&str)->[bool;2] {
         let Some(&(day,issue,sites,_,_))=self.character_actions.evening_sites.get(id) else {return [false;2]};
         if day!=self.clock.current_day()
@@ -50,6 +56,7 @@ impl InitialWorld {
                 || !self.reading_budgets().any(|(owner,_)|owner==id)
             {continue;}
             let Some(language)=self.character.system.language(&p.editor) else {continue};
+            let mut extended=std::collections::BTreeSet::new();
             let mut teachers=Vec::new();
             let mut workers=Vec::new();
             let mut adults=Vec::new();
@@ -81,13 +88,19 @@ impl InitialWorld {
                 if used+work_minutes+occupied+REST>MINUTES_PER_DAY
                     || used>0 && self.character_action_records().any(|a|a.actor==who && a.start_minute<minute
                         && a.completed_minute.unwrap_or(a.end_minute)>cutoff) {continue;}
+                // An extended session starts one hour earlier. Conservatively
+                // exclude any other actions, including personal correspondence.
+                if used==0 && work_minutes+occupied+HOUR+REST<=MINUTES_PER_DAY
+                    && (work_minutes==0 || self.work.contract_booking(who).is_some_and(|s|s+work_minutes<=cutoff-HOUR)){
+                    extended.insert(who);
+                }
                 if tutor {teachers.push(who);}
                 else if work_minutes>0 {workers.push(who);}
                 else {adults.push(who);}
             }
             if teachers.is_empty() || workers.is_empty() && adults.is_empty() {continue;}
             let trained=self.technology_known_by(id,"workers_evening_schools",day-1);
-            plan.sites.insert(id.clone(),(day,r.minute,[!workers.is_empty(),trained && !adults.is_empty()],[0;5],[0;2]));
+            plan.sites.insert(id.clone(),(day,r.minute,[!workers.is_empty(),trained && !adults.is_empty()],[0;8],[0;2]));
             if !trained || seats==0 {continue;}
             let employee_count=workers.len();
             if self.technology_known_by(id,"adult_literacy",day-1) {workers.extend(adults);}
@@ -95,7 +108,8 @@ impl InitialWorld {
             // A discussion happens inside the preparation hour. Only seated
             // readers actually scheduled to teach may volunteer. The paper,
             // curriculum, copy count and lesson duration remain unchanged.
-            let mut matches=[0_usize;5];
+            let mut matches=[0_usize;8];
+            let mut paired=std::collections::BTreeSet::new();
             // Only one paid, locally printed issue and one preparation hour.
             // Written comparison needs no inferred proficiency in speech.
             let archive=&self.research_foundation().society.practices;
@@ -127,6 +141,16 @@ impl InitialWorld {
                         if let Some(j)=(i..end).find(|&j|!self.character.system.can_read(workers[j],from)){
                             workers[i..=j].rotate_right(1);
                             matches[3]+=1;
+                            if r.room && r.minute<=minute-3*HOUR && extended.contains(tutor)
+                                && extended.contains(workers[i]) && actual+matches[5]<seats as usize {
+                                // One extra, already authorized workbook per
+                                // pair. Preserve every ordinary teaching seat.
+                                matches[5]+=1;
+                                if self.technology_known_by(id,"cultural_exchange",day-1){
+                                    paired.insert(i);
+                                    matches[6]+=1;
+                                }
+                            }
                         }
                     }
                 }
@@ -215,10 +239,11 @@ impl InitialWorld {
             // One hour at the ordinary lesson rate. No full-session credit
             // for a shorter sitting and no teacher can supervise two pupils.
             let effort=(i64::from(self.activities.lesson_effort)/self.activities.lesson_hours).max(1) as u16;
-            for (teacher,pupil) in teachers.into_iter().zip(workers).take(seats as usize) {
-                plan.occupied.insert(teacher.into(),2*HOUR);
-                plan.occupied.insert(pupil.into(),HOUR);
-                plan.lessons.push((teacher.into(),pupil.into(),language,effort));
+            for (i,(teacher,pupil)) in teachers.into_iter().zip(workers).take(seats as usize).enumerate() {
+                let extra=i64::from(paired.contains(&i));
+                plan.occupied.insert(teacher.into(),(2+extra)*HOUR);
+                plan.occupied.insert(pupil.into(),(1+extra)*HOUR);
+                plan.lessons.push((teacher.into(),pupil.into(),language,effort.saturating_mul(1+extra as u16)));
             }
         }
         plan
