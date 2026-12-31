@@ -28,6 +28,20 @@ impl StrategicArmy {
         }
     }
 
+    // Simulated mixed crew: six issued infantry and one artillery specialist
+    // with his patterned mechanism and steel. No conversion of armor stores.
+    pub(super) fn support_capacity(&self) -> u64 {
+        let (rifles, guns) = self.equipped_personnel();
+        let roster = self.effective_composition();
+        let armed = rifles.saturating_sub(roster.cavalry).min(roster.infantry);
+        guns.min(armed / 6)
+    }
+
+    pub(super) fn prepared_teams(&self, day: i64) -> u64 {
+        self.condition.post.as_ref().filter(|p| p.matches(self, day)
+            || p.matches(self, day - 1)).map_or(0, |p| p.prepared / 6)
+    }
+
     fn supplied_infantry(&self, day: i64) -> bool {
         let o = &self.ordnance;
         self.strength > 0 && self.effective_composition().infantry > 0
@@ -49,6 +63,10 @@ impl Post {
 }
 
 impl InitialWorld {
+    pub(in crate::formal_bootstrap) fn holds_tactical_objective(&self, a: &StrategicArmy, objective: MilitaryCell) -> bool {
+        self.world_military_cell_at(a.point, 1) == Some(objective)
+    }
+
     fn garrison_site(&self, id: &str, a: &StrategicArmy) -> bool {
         if self.army_unavailable_for_land(id) || a.destination.is_some()
             || !self.home_commands_army(a) || self.military_refuses_orders(id) || self.army_directive(id).posture == ArmyPosture::Guerrilla
@@ -123,6 +141,23 @@ impl InitialWorld {
             && self.technology_known_by(&a.government, "field_telegraph", day) {
             share(self.skirmishers(id, a, day)) * u64::from(a.condition.organization_bp) / 10_000
         } else { 0 };
-        FieldDefense { sheltered, dispersed }
+        let mut defense = FieldDefense { sheltered, dispersed, ..Default::default() };
+        let teams = a.support_capacity();
+        if teams == 0 || a.destination.is_some() || self.skirmishers(id, a, day) < 6 {
+            return defense;
+        }
+        let knows = |key| self.technology_known_by(&a.government, key, day);
+        let garrison = self.garrison_site(id, a) && knows("heavy_machine_guns");
+        if !garrison && !knows("mortars") { return defense; }
+        defense.teams = teams;
+        defense.strength = a.strength;
+        defense.training = u64::from(a.condition.organization_bp);
+        defense.machine_guns = garrison;
+        defense.mortars = knows("mortars");
+        defense.rapid = knows("quick_firing_field_guns");
+        if garrison && sheltered > 0 && knows("positional_defence") && knows("field_telegraph") {
+            defense.linked = teams.min(a.prepared_teams(day));
+        }
+        defense
     }
 }

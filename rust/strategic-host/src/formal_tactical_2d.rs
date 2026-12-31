@@ -229,6 +229,16 @@ impl TacticalEntrySnapshot {
             TacticalForce::from_contact(state, world, LandTeam::Friendly)?,
             TacticalForce::from_contact(state, world, LandTeam::Opposing)?,
         ];
+        let mut routes = approaches(deployment, objective, terrain)?;
+        for (i, force) in forces.iter().enumerate() {
+            // Keep emplaced teams on their actual one-kilometre objective.
+            // An approach from elsewhere still abandons all prepared posts.
+            if force.defense.machine_guns && world.battle_army(TEAMS[i])
+                .is_some_and(|a| world.holds_tactical_objective(a, objective)) {
+                let tile = *routes[i].last().unwrap();
+                routes[i] = vec![tile];
+            }
+        }
         Ok(Self {
             battle_id: state.id,
             at,
@@ -237,7 +247,7 @@ impl TacticalEntrySnapshot {
             objective,
             occupation,
             forces,
-            routes: approaches(deployment, objective, terrain)?,
+            routes,
         })
     }
 
@@ -267,6 +277,7 @@ impl TacticalEntrySnapshot {
 pub struct TacticalForceState {
     route_index: usize,
     movement_bp: u64,
+    marching: bool,
     pub surviving: u64,
     pub captured: u64,
     pub morale: u8,
@@ -320,6 +331,7 @@ impl TacticalBattle {
             side.morale = side.morale.saturating_sub(1);
         }
         let route = &self.entry.routes[i];
+        side.marching = side.route_index + 1 < route.len();
         let Some(next) = route.get(side.route_index + 1) else {
             return;
         };
@@ -352,11 +364,6 @@ impl TacticalBattle {
             * u128::from(force.readiness_bp)
             * u128::from(side.morale);
         // advance() consumes this turn's maintenance issue before the volley.
-        let bonus = if force.supplies_milli.values().all(|&n| n >= i64::from(self.turn)) {
-            force.service_firepower
-        } else { 0 };
-        let loss = (effect * u128::from(BASIS_POINTS + bonus))
-            .div_ceil(16 * 100 * u128::from(BASIS_POINTS).pow(3) * cover);
         let target = 1 - i;
         let mut defense = self.entry.forces[target].defense;
         if self.sides[target].route_index > 0 { defense.sheltered = 0; }
@@ -365,6 +372,15 @@ impl TacticalBattle {
             defense = Default::default();
         }
         let terrain = self.tile(target).terrain(self.tile(i));
+        let bonus = if force.supplies_milli.values().all(|&n| n >= i64::from(self.turn)) {
+            let stationary = !side.marching;
+            let mut support = force.defense;
+            if side.route_index > 0 { support.sheltered = 0; }
+            force.service_firepower + support.support_delta(side.surviving, stationary,
+                self.tile(i).cell == self.tile(target).cell, terrain, defense.sheltered > 0)
+        } else { 0 };
+        let loss = (effect * u128::from(BASIS_POINTS + bonus))
+            .div_ceil(16 * 100 * u128::from(BASIS_POINTS).pow(3) * cover);
         let protection = defense.cover(terrain, force.composition.modifiers(force.rail).artillery);
         // Apply before rounding; a positive volley always consumes its issue.
         let loss = if protection == 0 { loss } else {
@@ -720,6 +736,31 @@ mod tests {
                 assert_eq!(side.surviving + side.killed + side.wounded + side.captured, 1003);
             }
         }
+    }
+
+    #[test]
+    fn tech_service_crews_replace_ordinary_issue_only_in_position() {
+        let mut b = encounter(1_400, 4).start();
+        b.entry.forces[0].composition = ArmyComposition { infantry: 1200, artillery: 200, ..Default::default() };
+        b.entry.forces[0].service_firepower = 1_142;
+        let regular = b.volley(0);
+        b.entry.forces[0].defense = crate::land_battle::FieldDefense {
+            strength: 1400, teams: 200, linked: 200, training: BASIS_POINTS,
+            machine_guns: true, rapid: true, ..Default::default()
+        };
+        let guns = b.volley(0);
+        assert!(guns > regular);
+        b.entry.forces[0].defense.sheltered = BASIS_POINTS;
+        assert!(b.volley(0) > guns);
+        b.sides[0].marching = true;
+        assert_eq!(b.volley(0), regular);
+        b.sides[0].marching = false;
+        b.entry.routes[1][0].ground.building = BuildingState::Damaged;
+        let covered = b.volley(0);
+        b.entry.forces[0].defense.mortars = true;
+        assert!(b.volley(0) > covered);
+        b.sides[0].ammunition_milli = 0;
+        assert_eq!(b.volley(0), 0);
     }
 
     #[test]

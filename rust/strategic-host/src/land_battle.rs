@@ -70,9 +70,36 @@ pub enum FormationTerrain { Open, Rough, Urban }
 pub(crate) struct FieldDefense {
     pub sheltered: u64,
     pub dispersed: u64,
+    pub strength: u64,
+    pub teams: u64,
+    pub linked: u64,
+    pub training: u64,
+    pub machine_guns: bool,
+    pub mortars: bool,
+    pub rapid: bool,
 }
 
 impl FieldDefense {
+    // One volley assigns a team to exactly one job. Replace the ordinary
+    // six rifles and one field issue already included in service firepower.
+    // Rates are simulation values per crew member, not extra projectiles.
+    pub(crate) fn support_delta(self, remaining: u64, stationary: bool, close: bool,
+        target: FormationTerrain, trench: bool) -> u64 {
+        if !stationary || self.teams == 0 || self.strength == 0 { return 0; }
+        let teams = (u128::from(self.teams) * u128::from(remaining) / u128::from(self.strength)) as u64;
+        if teams == 0 { return 0; }
+        let indirect = self.mortars && close && (trench || !matches!(target, FormationTerrain::Open));
+        let gun = self.machine_guns && matches!(target, FormationTerrain::Open);
+        if !indirect && !gun { return 0; }
+        let ordinary = 6 * 1_000 + if self.rapid { 2_000 } else { 0 };
+        let replacement = if indirect { 7 * 3_500 } else { 7 * 3_000 };
+        let linked = if !indirect && self.sheltered > 0 && self.linked.min(teams) >= 2 {
+            self.linked.min(teams)
+        } else { 0 };
+        let value = u128::from(teams) * (replacement - ordinary) + u128::from(linked) * 7 * 1_000;
+        (value * u128::from(self.training) / (u128::from(remaining) * 10_000)) as u64
+    }
+
     fn frontage(self, terrain: FormationTerrain) -> u64 {
         if matches!(terrain, FormationTerrain::Open) { self.dispersed / 2 } else { 0 }
     }
@@ -461,6 +488,7 @@ impl LandBattle {
             let team = self.units[index].team;
             if self.move_unit(index, order, terrain, modifiers[team.index()]) {
                 moved = true;
+                modifiers[team.index()].defense.teams = 0;
                 if modifiers[team.index()].defense.sheltered > 0 {
                     modifiers[team.index()].defense.sheltered = 0;
                     activity(LandBattleActivity::LeftPost(team));
@@ -686,7 +714,15 @@ impl LandBattle {
                             else { modifiers[shot.team.index()].artillery };
                         defender.protection += defender.defense.cover(terrain, concentration);
                     }
-                    let damage = modifiers[shot.team.index()]
+                    let mut attacker = modifiers[shot.team.index()];
+                    let source = &units[shooter];
+                    if attacker.defense.teams > 0 && !source.artillery && source.health > 0 {
+                        let d = Vec2::from_array(source.position).distance(Vec2::from_array(units[index].position));
+                        attacker.service_firepower += attacker.defense.support_delta(
+                            attacker.defense.strength, source.speed == 0., d <= ENGAGE_DISTANCE / 2.,
+                            formation_terrain(terrain, units[index].position), defender.defense.sheltered > 0);
+                    }
+                    let damage = attacker
                         .on_terrain(formation_terrain(terrain, units[shooter].position))
                         .hit_damage(defender, units[shooter].hits);
                     let target = &mut units[index];

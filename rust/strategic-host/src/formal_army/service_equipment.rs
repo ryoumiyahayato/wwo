@@ -24,21 +24,28 @@ impl InitialWorld {
         let mut field = false;
         let mut works = false;
         let mut open = false;
+        let mut crews = false;
+        let mut line = false;
         for (id, unit) in self.armies.units.iter().filter(|(_, a)| a.government == owner) {
             let (r, f) = unit.equipped_personnel();
             rifle |= r > 0;
             field |= f > 0;
-            if !works || !open {
-                let (post, dispersed) = self.field_trial_site(id, unit);
-                works |= post;
-                open |= dispersed;
+            let (post, dispersed) = self.field_trial_site(id, unit);
+            works |= post;
+            open |= dispersed;
+            if dispersed {
+                let teams = unit.support_capacity();
+                crews |= teams > 0;
+                line |= teams >= 2 && unit.prepared_teams(self.clock.current_day()) >= 2;
             }
-            if rifle && field && works && open { break; }
+            if rifle && field && works && open && crews && line { break; }
         }
         let communications = self.technology_known_by(owner, "field_telegraph", self.clock.current_day());
         let tactics = if communications { "open_order_tactics" } else { "field_telegraph" };
         rifle.then_some("service_rifles").into_iter().chain(field.then_some("quick_firing_field_guns"))
             .chain(works.then_some("field_fortification")).chain(open.then_some(tactics))
+            .chain(crews.then_some("heavy_machine_guns")).chain(crews.then_some("mortars"))
+            .chain(line.then_some(if communications { "positional_defence" } else { "field_telegraph" }))
     }
 
     pub(in crate::formal_bootstrap) fn service_firepower_bp(&self, army: &StrategicArmy) -> u64 {
