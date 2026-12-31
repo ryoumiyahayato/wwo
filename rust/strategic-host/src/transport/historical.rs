@@ -6,6 +6,7 @@ mod black_sea;
 mod donbas;
 mod rangoon;
 pub(super) mod susu;
+mod assam;
 
 pub(crate) const BLACK_SEA: &str = "sea:ge_batumi__tr_istanbul";
 pub(super) const BATUM_PORT: &str = "water:russian_empire:batumi";
@@ -785,6 +786,7 @@ pub(super) fn load(
     if sources.baku_rail { b.baku_rail(sources.donbas_rail)?; }
     if sources.donbas_rail { b.donbas_rail()?; }
     if sources.susu { b.susu()?; }
+    if sources.assam_rail { b.assam_rail()?; }
     // Existing plans retain their identifiers and booked capacity. New routes
     // use only the current access legs and cannot bypass a named railway.
     for (segment, origin) in retired {
@@ -802,6 +804,7 @@ pub(super) fn load(
         arcs.retain(|arc| {
             let id = &network.segments[arc.segment].id;
             !b.catalogue.retired_access.contains(id) && !(sources.susu && susu::restricted(id))
+                && id != crate::formal_macro::assam::RAIL
         });
     }
     for (unit, id) in &b.catalogue.areas {

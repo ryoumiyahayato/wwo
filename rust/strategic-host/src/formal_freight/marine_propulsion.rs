@@ -28,7 +28,10 @@ pub(in crate::formal_bootstrap) fn pooled_quay_open(
     let Some(shore) = transport.bunker_shore(port) else { return false };
     let district = |station| opening.station_district(transport.network(), station);
     let quay = district(shore);
-    let store = call.center.strip_prefix("market:center:").and_then(district);
+    // Financing address only. The consignment never leaves Aden for Bombay.
+    let store = if shore == crate::formal_macro::aden::SHORE && call.center == crate::formal_macro::aden::CENTER {
+        quay
+    } else { call.center.strip_prefix("market:center:").and_then(district) };
     if matches!((quay, store), (Some(a), Some(b)) if a != b) { return false; }
     !quay.or(store).and_then(|id| administration.get(id)).is_some_and(|s| s.contested)
 }
@@ -83,7 +86,11 @@ impl InitialWorld {
                 let Some(node) = self.macro_economy.local.get(&call.center) else { break };
                 let Some(stock) = node.goods.get(fuel) else { break };
                 let ticks = stock.ask_ticks_at(stock.price_centimes);
-                let cost = crate::formal_household::demand::precise_expense(call.kg as u64,ticks as u64);
+                let cost = if plan.pooled_steam() && self.transport.bunker_shore(&leg.from)
+                    == Some(crate::formal_macro::aden::SHORE) && call.center == crate::formal_macro::aden::CENTER {
+                    let Ok(cost) = self.macro_economy.aden_rate(call.kg, true) else { break };
+                    cost as u64
+                } else { crate::formal_household::demand::precise_expense(call.kg as u64,ticks as u64) };
                 let cap = if plan.pooled_steam() { call.estimate } else { MAX_AMOUNT };
                 if cost == 0 || cost > cap.min(MAX_AMOUNT - node.receipts_due).max(0) as u64 { break; }
                 calls.push((at,ticket,index,carrier,cost as i64,call));
@@ -272,6 +279,10 @@ impl InitialWorld {
                 == Some(crate::formal_macro::susu::SHORE) {
                 if call.center != crate::formal_macro::susu::CENTER || call.good != "coal" {return None;}
                 economy.buy_susu_bunker(call.kg, pay).ok()?;
+            } else if plan.pooled_steam() && transport.bunker_shore(&plan.route().legs[index].from)
+                == Some(crate::formal_macro::aden::SHORE) && call.center == crate::formal_macro::aden::CENTER {
+                if call.good != "coal" || call.unit != crate::formal_macro::aden::UNIT { return None; }
+                economy.buy_aden_bunker(call.kg, pay).ok()?;
             } else {
                 economy.purchase_construction_inputs(&call.unit,&call.center,&[(&call.good,call.kg)],pay).ok()?;
             }

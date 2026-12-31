@@ -363,6 +363,8 @@ pub(crate) struct LocalMarket {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) susu: Option<Box<susu::Susu>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) aden: Option<Box<aden::Yard>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) assam: Option<Box<super::assam::FieldBook>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) avenue_carbons: Option<Box<super::paris_lighting::carbon::CarbonBook>>,
@@ -1317,6 +1319,7 @@ impl MacroEconomy {
                     relief_food: BTreeMap::new(), public_meals: None,
                     seasonal: Default::default(), opening_float_share: None, shanghai_oil: None,
                     susu: (self.inputs.industry_service && id == susu::CENTER).then(Box::default),
+                    aden: (self.inputs.industry_aden_coal && id == aden::CENTER).then(Box::default),
                     assam: (self.inputs.industry_assam && id == super::assam::CENTER).then(Box::default),
                     avenue_carbons: None,
                     unit: unit.into(),
@@ -1510,9 +1513,13 @@ impl MacroEconomy {
         for (id, node) in &mut local {
             if node.assam.is_some() != (self.inputs.industry_assam && id == super::assam::CENTER)
                 || node.assam.as_ref().is_some_and(|book| node.unit != "cshapes_gw_750"
-                    || !book.valid(minute, ledger, self.minerals.get(4429, "crude_petroleum")
+                    || !book.valid(minute, ledger, self.inputs.industry_assam_rail, self.minerals.get(4429, "crude_petroleum")
                         .map_or(0, |deposit| deposit.extracted_milli()))) {
                 return Err(invalid("invalid Digboi oil custody"));
+            }
+            if node.aden.is_some() != (self.inputs.industry_aden_coal && id == aden::CENTER)
+                || node.aden.as_ref().is_some_and(|yard| node.unit != aden::UNIT || !yard.valid()) {
+                return Err(invalid("invalid Aden coal custody"));
             }
             // V17 registers an empty terminal only. A route and real freight
             // contracts must exist before a later opening can move inventory.
@@ -3960,6 +3967,7 @@ mod migration_cash_tests {
             relief_food: BTreeMap::new(), public_meals: None,
             seasonal: Default::default(), opening_float_share: None, shanghai_oil: None,
             susu: None,
+            aden: None,
             assam: None,
             avenue_carbons: None,
             unit: "fixture".into(), goods: BTreeMap::new(), input_orders: BTreeMap::new(), export_bids: BTreeMap::new(), net_restock: Default::default(), workshop_runs: None, paper_forwarded:None, upkeep: None, rubber_collection_bid:None, paid_orders: BTreeMap::new(),

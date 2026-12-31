@@ -4,6 +4,7 @@ use super::*;
 use std::time::{Duration, Instant};
 use crate::transport::operations::{BulkRoute, BunkerRoutes};
 use crate::formal_bootstrap::bulk_trade::export_reserve;
+use crate::formal_bootstrap::production_methods::retrofit_cooperation::Use as MachineUse;
 use crate::formal_bootstrap::finance::CustomsEndpoint;
 use crate::formal_bootstrap::finance::retrofit_loan::{fund, RetrofitLoan};
 use crate::{
@@ -185,6 +186,8 @@ pub struct RetrofitCashReceipt {
 #[derive(Default, serde::Serialize)]
 pub(in crate::formal_bootstrap) struct KitInquiry {
     #[serde(skip)]
+    preview: Option<i64>,
+    #[serde(skip)]
     brief: bool,
     pub quote: RetrofitCashQuote,
     items: BTreeMap<String, KitItem>,
@@ -347,8 +350,11 @@ struct KitSource<'a> {
 
 // A pre-shift inquiry never returns a bookable Kit. The only prospective
 // quantity is the residual after the last payable wave of real shelf stock.
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 struct MachineInquiry<'a> {
+    joint: Option<&'a BTreeMap<String, i64>>,
+    traffic: MachineUse,
+    preview: Option<i64>,
     shelves: &'a BTreeMap<String, f64>,
     future: Option<(&'a str, i64, i64)>,
     minimum_sale: i64,
@@ -359,6 +365,7 @@ struct MachineInquiry<'a> {
 
 impl MachineInquiry<'_> {
     fn additional(&self, source: &str) -> i64 {
+        if let Some(shares) = self.joint { return shares.get(source).copied().unwrap_or(0); }
         self.future.filter(|&(id, _, _)| id == source).map_or(0, |(_, gap, _)| gap)
     }
 }
@@ -1106,8 +1113,8 @@ impl InitialWorld {
 
         // Keep the original diagnosis unless one complete alternative succeeds.
         // Forecasting never returns a bookable kit, even on success.
-        let mut alternate = report.as_ref().map(|r| KitInquiry { brief: r.brief, ..Default::default() });
-        let mut forecast = inquiry.as_deref().copied();
+        let mut alternate = report.as_ref().map(|r| KitInquiry { brief: r.brief, preview: r.preview, ..Default::default() });
+        let mut forecast = inquiry.as_deref().cloned();
         if let Some(m) = &mut forecast { m.shortfall = None; m.delivered = None; }
         waves.stagger = true;
         let second = self.quote_kit_pass::<OBSERVE>(plant, center, target, lines, owner, budget,
@@ -1134,8 +1141,9 @@ impl InitialWorld {
             .then(|| self.transport.freight_terminal(&to))
             .flatten().filter(|p| self.market_unit_at(p) == Some(plant.polity.as_str()))
             .map(str::to_owned);
-        let now = inquiry.as_ref().and_then(|m| m.future).map_or_else(
-            || self.clock.snapshot().total_minutes, |(_, _, ready)| ready);
+        let now = inquiry.as_ref().and_then(|m| m.future.map(|(_, _, ready)| ready).or(m.preview))
+            .or_else(|| report.as_ref().and_then(|r| r.preview))
+            .unwrap_or_else(|| self.clock.snapshot().total_minutes);
         let works = target.equipment_milli.len() > 1;
         let suffix = if works { "|works" } else { "" };
         let key = format!("{PREFIX}{now}|{}|{}|{lines}{suffix}", plant.firm(), target.id);
@@ -1266,7 +1274,8 @@ impl InitialWorld {
                 {
                     let pending = receipts.get(center).copied().unwrap_or(0);
                     let extra = inquiry.as_ref().map_or(0, |m| m.additional(center));
-                    if let Some(local) = self.local_machine_curve(center, &plant.polity, qty, limit, pending, &mut item, extra) {
+                    let cap = if inquiry.as_ref().is_some_and(|m| m.joint.is_some()) { qty.min(extra) } else { qty };
+                    if let Some(local) = self.local_machine_curve(center, &plant.polity, cap, limit, pending, &mut item, extra) {
                         if let Some(row) = item.as_deref_mut() {
                             row.local_quoted_milli = local.costs.len() as i64 - 1;
                         }
@@ -1443,9 +1452,14 @@ impl InitialWorld {
                     *taken += qty;
                     let future = inquiry.as_ref().and_then(|m| m.future)
                         .filter(|&(id, _, _)| self.macro_economy.local[id].unit == *unit);
-                    let extra = future.map_or(0, |(id, n, _)| {
+                    let joint = inquiry.as_ref().and_then(|m| m.joint);
+                    let extra = if let Some(shares) = joint {
+                        shares.iter().filter(|(id, _)| self.macro_economy.local[*id].unit == *unit)
+                            .map(|(id, &n)| n.min(committed.get(id).copied().unwrap_or_default()))
+                            .sum::<i64>()
+                    } else { future.map_or(0, |(id, n, _)| {
                         n.min(committed.get(id).copied().unwrap_or_default())
-                    });
+                    }) };
                     if *taken as f64 / 1000.
                         > self.macro_economy.markets()[unit].commodities[&good].inventory
                             + extra as f64 / 1000.
@@ -1454,7 +1468,7 @@ impl InitialWorld {
                         note_limit(&mut item, source, "national_stock_limit");
                         return incomplete(report, "national_stock_limit");
                     }
-                    let (price, value) = if future.is_some_and(|(id, _, _)| id == source) {
+                    let (price, value) = if joint.is_some() || future.is_some_and(|(id, _, _)| id == source) {
                         future_machine_price(&self.macro_economy.local[source].goods[&good], qty)?
                     } else {
                         self.macro_economy.credit_spot_quote(unit, source, &good, qty)?
@@ -1591,6 +1605,9 @@ impl InitialWorld {
             }
             // A later timetable may make another origin reachable. Never
             // attribute its shipment to a workshop that the basket did not use.
+            if inquiry.as_ref().and_then(|m| m.joint).is_some_and(|shares| *shares != committed) {
+                return Ok(None);
+            }
             if let Some((producer, minimum)) = inquiry.as_ref().and_then(|m|
                 m.future.map(|(source, gap, _)| (source, gap.max(m.minimum_sale)))) {
                 let sold = committed.get(producer).copied().unwrap_or_default();
@@ -1621,6 +1638,12 @@ impl InitialWorld {
                     <= MAX_AMOUNT - self.macro_economy.local[center].receipts_due
             {
                 m.delivered = Some((total, kit.arrival));
+                if self.economic_opening.industry_machine_cooperation() {
+                    for (lot, plan, _) in &kit.cargo {
+                        let source = &lot.equipment.as_ref().unwrap().source_stock;
+                        m.traffic.record(self, source, lot.purchase_centimes, plan.as_ref());
+                    }
+                }
             }
             return Ok(None);
         }
@@ -1905,8 +1928,9 @@ impl InitialWorld {
 
     pub(in crate::formal_bootstrap) fn machine_shortfall(&mut self, plant: &IndustrialPlant,
         center: &str, target: &ProductionMethod, lines: u32, owner: &str, budget: i64,
-        shelves: &BTreeMap<String, f64>) -> io::Result<Option<i64>> {
-        let mut inquiry = MachineInquiry { shelves, future: None, minimum_sale: 0,
+        shelves: &BTreeMap<String, f64>, preview: Option<i64>) -> io::Result<Option<i64>> {
+        let mut inquiry = MachineInquiry { joint: None, traffic: MachineUse::default(),
+            shelves, preview, future: None, minimum_sale: 0,
             shortfall: None, delivered: None, installation: 0 };
         self.quote_kit_inner::<false>(plant, center, target, lines, owner, budget, None,
             &mut [], &mut [], None, Some(&mut inquiry))?;
@@ -1916,12 +1940,45 @@ impl InitialWorld {
     pub(in crate::formal_bootstrap) fn machine_kit_forecast(&mut self, plant: &IndustrialPlant,
         center: &str, target: &ProductionMethod, lines: u32, owner: &str, budget: i64, installation: i64,
         shelves: &BTreeMap<String, f64>, source: &str, gap: i64, ready: i64, minimum_sale: i64)
-        -> io::Result<Option<(i64, i64)>> {
-        let mut inquiry = MachineInquiry { shelves, future: Some((source, gap, ready)), minimum_sale,
+        -> io::Result<Option<(i64, i64, MachineUse)>> {
+        let mut inquiry = MachineInquiry { joint: None, traffic: MachineUse::default(),
+            shelves, preview: None, future: Some((source, gap, ready)), minimum_sale,
             shortfall: None, delivered: None, installation };
         self.quote_kit_inner::<false>(plant, center, target, lines, owner, budget, None,
             &mut [], &mut [], None, Some(&mut inquiry))?;
-        Ok(inquiry.delivered)
+        Ok(inquiry.delivered.map(|(cost, arrival)| (cost, arrival, inquiry.traffic)))
+    }
+
+    pub(in crate::formal_bootstrap) fn first_machine_candidate(&self, plant: &IndustrialPlant,
+        target: &ProductionMethod, operator: &str, owner: &str, payer: &str) -> bool {
+        let Some(active) = plant.method.as_ref() else { return false };
+        self.original_workshop(plant) && owner == plant.firm() && operator == plant.organization()
+            && payer == plant.account() && !self.has_owned_equipment(operator)
+            && self.can_commission_method(operator, plant, &target.id)
+            && crate::tech_pm::industrial::compatible_predecessor(&active.id, &target.id)
+            && installments::standard(active, target).is_some()
+    }
+
+    pub(in crate::formal_bootstrap) fn machine_joint_forecast(&mut self, plant: &IndustrialPlant,
+        center: &str, method: &ProductionMethod, lines: u32, budget: i64, ready: i64,
+        shares: &BTreeMap<String, i64>) -> io::Result<Option<(i64, i64, MachineUse)>> {
+        let Some(need) = method.equipment_milli.get("machinery") else { return Ok(None) };
+        let mut shelves = BTreeMap::new();
+        let mut quantity = 0i64;
+        for (source, &qty) in shares {
+            if qty <= 0 || !self.macro_economy.local.contains_key(source) { return Ok(None); }
+            quantity = quantity.saturating_add(qty);
+            shelves.insert(source.clone(), 0.);
+        }
+        if quantity == 0 || quantity > i64::from(*need) { return Ok(None); }
+        let mut target = method.clone();
+        target.equipment_milli.insert("machinery".into(), quantity as u32);
+        let mut inquiry = MachineInquiry { joint: Some(shares), traffic: MachineUse::default(),
+            shelves: &shelves, preview: Some(ready), future: None, minimum_sale: 0,
+            shortfall: None, delivered: None, installation: i64::from(method.retrofit_centimes) };
+        self.quote_kit_inner::<false>(plant, center, &target, lines, &plant.firm(), budget, None,
+            &mut [], &mut [], None, Some(&mut inquiry))?;
+        Ok(inquiry.delivered.map(|(cost, arrival)| (cost, arrival, inquiry.traffic)))
     }
 
     // Upper bound before checking any routes. Include even inaccessible offers:

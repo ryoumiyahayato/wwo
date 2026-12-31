@@ -18,6 +18,7 @@ pub(super) fn standard(active: &ProductionMethod, target: &ProductionMethod) -> 
 }
 
 pub(in crate::formal_bootstrap) struct Installments {
+    preview: Option<i64>,
     pub(super) hold: String,
     pub(in crate::formal_bootstrap) paid: i64,
     pub(in crate::formal_bootstrap) cost: i64,
@@ -118,11 +119,23 @@ impl InitialWorld {
 
     pub(in crate::formal_bootstrap) fn staged_balance(&self, plant: &IndustrialPlant,
         target: &ProductionMethod, lines: u32, prior: Option<&Order>) -> Option<Installments> {
+        self.staged_balance_for_shift(plant, target, lines, prior, None)
+    }
+
+    // Preview only a prior paid order. Its receipts, custody, operator and
+    // technology all come from the live clock. The close merely dates the
+    // next possible checkout and the available departure windows.
+    pub(in crate::formal_bootstrap) fn staged_balance_for_shift(&self, plant: &IndustrialPlant,
+        target: &ProductionMethod, lines: u32, prior: Option<&Order>, preview: Option<i64>) -> Option<Installments> {
         let need = standard(plant.method.as_ref()?, target)?;
         if !self.original_workshop(plant) { return None; }
         let (operator, owner, payer) = self.industrial_principal(plant)?;
         let org = plant.organization();
-        let now = self.clock.snapshot().total_minutes;
+        let observed = self.clock.snapshot().total_minutes;
+        let now = preview.unwrap_or(observed);
+        if preview.is_some() && (!self.economic_opening.industry_shift_orders()
+            || now != (self.clock.current_day() + 1) * MINUTES_PER_DAY
+            || self.last_kit_day(prior?)? > self.clock.current_day()) { return None; }
         if operator != org || owner != plant.firm() || payer != plant.account()
             || !crate::tech_pm::industrial::compatible_predecessor(&plant.method.as_ref()?.id, &target.id)
             || !self.can_commission_method(&operator, plant, &target.id)
@@ -132,6 +145,7 @@ impl InitialWorld {
         { return None; }
         let first = format!("{PREFIX}{now}|{owner}|{}|{lines}", target.id);
         let mut state = Installments {
+            preview,
             hold: format!("{first}{SUFFIX}"), paid: 0, cost: 0, arrival: now,
         };
         if self.ledger.has_payment_batch(&first) || self.ledger.has_payment_batch(&state.hold) {
@@ -139,7 +153,7 @@ impl InitialWorld {
         }
         if let Some(order) = prior {
             let (opened, firm, id, count) = parse_key(&order.key)?;
-            if firm != owner || id != target.id || count != lines || opened >= now
+            if firm != owner || id != target.id || count != lines || opened >= now || opened > observed
                 || !order.part_paid(plant.method.as_ref()?, target)
                 || self.org_registry.allocation.kit_terminated(&order.key)
                 || self.org_registry.allocation.kit_stored(&order.key)
@@ -201,7 +215,7 @@ impl InitialWorld {
         let mut quantity = details.as_deref().filter(|_| balance.paid == 0)
             .map_or(left, |info| smaller(info, left));
         while quantity > 0 {
-            let mut report = KitInquiry { brief: details.is_none(), ..Default::default() };
+            let mut report = KitInquiry { brief: details.is_none(), preview: balance.preview, ..Default::default() };
             trial.equipment_milli.insert("machinery".into(), quantity as u32);
             let result = self.quote_kit_inner::<false>(plant, center, &trial, lines, &plant.firm(),
                 budget, None, &mut [], &mut [], Some(&mut report), None)?;

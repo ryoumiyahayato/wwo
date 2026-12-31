@@ -59,6 +59,12 @@ impl SourceLine {
         let economy = &world.macro_economy;
         let reason = match economy.pooled_bunker_market(&world.transport, shore) {
             None => "no_bunker_market",
+            Some((_, center)) if shore == crate::formal_macro::aden::SHORE
+                && center == crate::formal_macro::aden::CENTER => {
+                if economy.aden_rate(kg,true).is_ok() && economy.local[&center].aden.as_ref()
+                    .is_some_and(|yard| yard.stock() < kg as f64 / 1000.) { "coal_shortfall" }
+                else { "no_bunker_quote" }
+            }
             Some((_, center)) if shore != crate::formal_macro::susu::SHORE
                 && (1..=1_000_000_000).contains(&kg)
                 && economy.local.get(&center).and_then(|node| node.goods.get("coal"))

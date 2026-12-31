@@ -13,6 +13,7 @@ use std::{borrow::Cow, collections::{BTreeMap, BTreeSet, BinaryHeap}, io, sync::
 
 mod equipment;
 mod bunker_reserve;
+mod aden;
 mod raj_oil;
 mod susu;
 mod restart;
@@ -148,9 +149,13 @@ struct BunkerOrders(BTreeMap<String,BTreeMap<String,Vec<(i64,f64)>>>);
 impl BunkerOrders {
     fn funded(world: &InitialWorld) -> Self {
         let mut book = Self::default();
+        let aden = aden::calls(world);
         for (at,call) in world.funded_bunker_calls() {
             if world.economic_opening.industry_susu() && call.center==crate::formal_macro::susu::CENTER {continue;}
-            let calls = book.0.entry(call.center.clone()).or_default().entry(call.good.clone()).or_default();
+            let store = if aden.contains(&std::ptr::from_ref(call)) {
+                crate::formal_macro::aden::SHORE.to_owned()
+            } else { call.center.clone() };
+            let calls = book.0.entry(store).or_default().entry(call.good.clone()).or_default();
             let total = calls.last().map_or(0., |p| p.1) + call.kg as f64 / 1000.;
             calls.push((at,total));
         }
@@ -649,6 +654,7 @@ impl InitialWorld {
         let quay = if self.economic_opening.industry_susu() && book.quay_coal.is_empty() {
             self.susu_offers(book)?
         } else { Vec::new() };
+        let aden = self.aden_offers(book);
         let InboundBook { all: ordered, soon, paper, upkeep, bunkers, .. } = book;
         let (stocks, mut pairs) = offers.iter().fold((0, 0), |(stocks, pairs), o|
             (stocks.max(o.source.max(o.target) + 1), pairs.max(o.pair + 1)));
@@ -736,6 +742,7 @@ impl InitialWorld {
         let mut plan = buyers.iter_mut().enumerate()
             .filter_map(|(target, slot)| slot.take().map(|buyer| (target, buyer))).collect::<BTreeMap<_,_>>();
         for entry in &quay {entry.request(day,&mut plan);}
+        for entry in &aden { entry.request(day, &mut plan); }
         let gathering = self.economic_opening.industrial_feeders() && book.quay_coal.is_empty();
         if book.quay_coal.is_empty() {
             self.macro_economy.approve_buyers(day, &mut plan, &self.ledger);
@@ -1006,6 +1013,7 @@ impl InitialWorld {
             phases[3] += start.elapsed();
         }
         for entry in quay {self.susu_dispatch(entry,book,&mut buyers)?;}
+        if !aden.is_empty() { self.aden_dispatch(aden, reserve, &mut buyers)?; }
         if gathering {
             reserve.collect(self, book, &offers, &buyers, &used)?;
         }
@@ -1150,6 +1158,7 @@ impl InitialWorld {
         let mut orders = InboundBook::default();
         for row in self.macro_economy.fulfillable_shipments() {
             if matches!(row.settlement(), SettlementMode::Relief(_)) { continue; }
+            if crate::formal_macro::aden::bound(row) { continue; }
             let eta = row.carriage.as_ref().map_or_else(|| row.arrival_hour.saturating_mul(60), |c| c.arrival_minute);
             let key = (self.macro_economy.receiving_market(row), row.commodity.clone());
             if self.economic_opening.industry_susu() && key.0==crate::formal_macro::susu::CENTER

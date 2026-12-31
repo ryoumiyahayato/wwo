@@ -100,7 +100,13 @@ impl MacroEconomy {
             }
         }
         self.unload_hold(key,row);
-        self.land_cargo(key, row, unit, net);
+        if aden::bound(row) {
+            // A return or distress sale is local to this station, including
+            // when the station happens to be the financing merchant's home.
+            self.receive_stock(key, &row.commodity, unit, net);
+        } else {
+            self.land_cargo(key, row, unit, net);
+        }
     }
 
     pub(super) fn retain_relief(&mut self, position: u64, ledger: &mut Ledger, now: i64) -> io::Result<()> {
@@ -238,6 +244,10 @@ impl MacroEconomy {
             return Ok(true);
         };
         let mut key = format!("market:center:{station}");
+        if aden::bound(row) && remaining > 0. && !self.local.get(&key).is_some_and(|m| m.unit == unit) {
+            // No transfer from a stranded hull to a distant national shelf.
+            return Ok(false);
+        }
         if row.carriage.as_ref().is_some_and(|c| susu::dedicated(c.centers.as_ref())) {
             key = match station {
                 susu::SHORE | "water:cshapes_gw_850:pangkalan_susu" => susu::CENTER,

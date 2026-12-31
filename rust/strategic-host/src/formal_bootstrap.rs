@@ -386,6 +386,10 @@ pub(crate) enum EconomicOpening {
     JointIndustryUpkeep1900V35,
     JointIndustryBatignolles1900V36,
     JointIndustryBakuWorks1900V37,
+    JointIndustryAdenCoal1900V38,
+    JointIndustryShiftOrders1900V39,
+    JointIndustryAssamRail1900V40,
+    JointIndustryMachineCooperation1900V41,
 }
 
 impl EconomicOpening {
@@ -526,7 +530,23 @@ impl EconomicOpening {
     }
 
     pub(crate) fn industry_baku_works(self) -> bool {
-        self == Self::JointIndustryBakuWorks1900V37
+        self == Self::JointIndustryBakuWorks1900V37 || self.industry_aden_coal()
+    }
+
+    pub(crate) fn industry_aden_coal(self) -> bool {
+        self == Self::JointIndustryAdenCoal1900V38 || self.industry_shift_orders()
+    }
+
+    pub(crate) fn industry_shift_orders(self) -> bool {
+        self == Self::JointIndustryShiftOrders1900V39 || self.industry_assam_rail()
+    }
+
+    pub(crate) fn industry_assam_rail(self) -> bool {
+        self == Self::JointIndustryAssamRail1900V40 || self.industry_machine_cooperation()
+    }
+
+    pub(crate) fn industry_machine_cooperation(self) -> bool {
+        self == Self::JointIndustryMachineCooperation1900V41
     }
 
     fn from_industrial_options(paris: bool, equipment: bool) -> Self {
@@ -580,6 +600,7 @@ pub struct WorldSources {
     pub(crate) donbas_rail: bool,
     pub(crate) rangoon: bool,
     pub(crate) susu: bool,
+    pub(crate) assam_rail: bool,
     pub(crate) historical_population: Option<Arc<HistoricalOpening>>,
     polities: BTreeMap<String, Polity>,
     places: Arc<BTreeMap<String, Place>>,

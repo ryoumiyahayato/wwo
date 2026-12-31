@@ -23,6 +23,7 @@ mod service;
 pub use service::{RepairBuyer, RepairPurchase};
 pub(crate) mod civic_upkeep;
 pub(crate) mod susu;
+pub(crate) mod aden;
 pub(crate) mod assam;
 pub(crate) mod susu_inquiry;
 pub(crate) mod paris_lighting;
@@ -232,7 +233,9 @@ pub(crate) struct MarketInputs {
     pub(crate) industry_supply: bool,
     pub(crate) industry_service: bool,
     pub(crate) industry_susu: bool,
+    pub(crate) industry_aden_coal: bool,
     pub(crate) industry_assam: bool,
+    pub(crate) industry_assam_rail: bool,
     pub(crate) industry_indies_lighting: bool,
     pub(crate) industry_raj_lighting: bool,
     pub(crate) industry_registered_stills: bool,
@@ -1409,6 +1412,10 @@ impl MacroEconomy {
         -> Option<(&'a str, String)> {
         let network = transport.network();
         let (unit, market) = self.markets.get_key_value(network.unit_at(shore)?)?;
+        if shore == aden::SHORE && self.inputs.industry_aden_coal {
+            return (unit == aden::UNIT && self.local.get(aden::CENTER)
+                .is_some_and(|m| &m.unit == unit && m.aden.is_some())).then(|| (unit.as_str(), aden::CENTER.into()));
+        }
         if shore == susu::SHORE {
             return (self.inputs.industry_susu && self.local.get(susu::CENTER)
                 .is_some_and(|n| &n.unit == unit && n.susu.is_some())).then(|| (unit.as_str(), susu::CENTER.into()));
@@ -1438,6 +1445,7 @@ impl MacroEconomy {
         let (unit, center) = self.pooled_bunker_market(transport, shore)
             .ok_or_else(|| invalid(format!("装料码头 {shore} 没有相连的本地燃料货架。")))?;
         let estimate = if shore == susu::SHORE { self.susu_quote(kg)? }
+            else if shore == aden::SHORE && self.inputs.industry_aden_coal { self.aden_rate(kg, false)? }
             else { self.construction_input_quote(unit, &center, "coal", kg)? };
         Ok(crate::transport::operations::BunkerCall { unit: unit.to_owned(),
             center, good: "coal".into(), kg, estimate })
@@ -1537,6 +1545,14 @@ impl MacroEconomy {
         let slots = self.freight_mass(commodity)?.slots(units)?;
         let bulk = matches!(&settlement, SettlementMode::OpenMarket) && stock_markets.is_some();
         let dedicated = susu::dedicated(centers.as_ref());
+        if destination == aden::CENTER && centers.as_ref().is_some_and(|p| p[1] == aden::SHORE)
+            && !(self.inputs.industry_aden_coal && bulk && plan.pooled_steam() && import_duties.is_some()
+                && centers.as_ref().is_some_and(|p| aden::endpoints(commodity,origin,receiver,p,stock_markets.as_ref())
+                    && transport.freight_terminal(&p[0]) == Some(plan.route().from.as_str())
+                    && plan.route().to == p[1]
+                    && plan.route().legs.last().is_some_and(|l| transport.bunker_shore(&l.from) == Some(aden::SHORE)))) {
+            return Err(invalid("invalid Aden coal consignment"));
+        }
         if dedicated != susu::uses_quay(&plan) { return Err(invalid("Susu route and stock ticket disagree")); }
         if dedicated && !(self.inputs.industry_susu && bulk && plan.pooled_steam()
             && import_duties.is_some() && susu::endpoints(commodity, centers.as_ref(), stock_markets.as_ref())
@@ -1661,6 +1677,18 @@ impl MacroEconomy {
     }
 
     fn land_cargo(&mut self, key: &str, row: &Shipment, destination: &str, units: f64) {
+        if key == aden::CENTER && aden::bound(row) {
+            let node = self.local.get_mut(key).unwrap();
+            let port = node.aden.as_mut().unwrap();
+            #[cfg(test)]
+            soak::stock_transfer("coal", units);
+            #[cfg(test)]
+            l1_split_ledger::mutation(Some(key), "coal", l1_split_ledger::Kind::Arrival, units, port.stock());
+            port.land(units);
+            node.goods.get_mut("coal").unwrap().imports += units;
+            self.markets.get_mut(destination).unwrap().commodities.get_mut("coal").unwrap().imports += units;
+            return;
+        }
         if key == susu::CENTER && row.carriage.as_ref().is_some_and(|c| susu::dedicated(c.centers.as_ref())) {
             let node = self.local.get_mut(key).unwrap();
             let port = node.susu.as_mut().unwrap();
@@ -1692,6 +1720,7 @@ impl MacroEconomy {
 
     pub(crate) fn reservation_ids(&self) -> impl Iterator<Item = u64> + '_ {
         self.shipments.values().filter_map(|s| s.carriage.as_ref().map(|c| c.reservation))
+            .chain(self.local.get(assam::CENTER).and_then(|n| n.assam.as_ref()?.reservation()))
     }
 
     // Equipment is sourced at an actual freight terminal. Scenario assumption:
@@ -1792,6 +1821,10 @@ impl MacroEconomy {
         for shipment in self.shipments.values().chain(&self.last_arrivals).chain(&self.settled_cargo) {
             let Some(c) = &shipment.carriage else { continue };
             if !shipment.check_payments(c, ledger, &self.markets[&shipment.origin].id, &self.markets[&shipment.destination].id)
+                || aden::bound(shipment) && !(self.inputs.industry_aden_coal
+                    && matches!(c.settlement, SettlementMode::OpenMarket) && c.import_duties.is_some() != c.returning
+                    && c.centers.as_ref().is_some_and(|p| aden::endpoints(&shipment.commodity,
+                        &shipment.origin,&shipment.destination,p,c.stock_markets.as_ref())))
                 || susu::dedicated(c.centers.as_ref()) && !(self.inputs.industry_susu
                     && matches!(c.settlement, SettlementMode::OpenMarket)
                     && susu::endpoints(&shipment.commodity, c.centers.as_ref(), c.stock_markets.as_ref()))
@@ -1808,6 +1841,13 @@ impl MacroEconomy {
             let Some(c) = &shipment.carriage else { continue };
             let plan = transport.plan(c.reservation).ok_or_else(|| invalid("macro freight reservation missing"))?;
             let via = susu::dedicated(c.centers.as_ref());
+            if aden::bound(shipment) && (c.centers.as_ref().is_none_or(|p|
+                    transport.freight_terminal(&p[0]) != Some(plan.naval_origin()))
+                || plan.route().legs.iter().any(|leg| leg.mode == crate::transport::TransportMode::Domestic)
+                || !c.returning && plan.route().legs.last().is_none_or(|leg|
+                    transport.bunker_shore(&leg.from) != Some(aden::SHORE))) {
+                return Err(invalid("Aden coal booking differs from original bill"));
+            }
             if !via && susu::uses_quay(plan)
                 || via && c.centers.as_ref().is_none_or(|p| plan.naval_origin() != p[0]) {
                 return Err(invalid("Susu booking differs from original bill"));
@@ -1916,10 +1956,14 @@ impl MacroEconomy {
                 self.close_detention(position, transport);
                 continue;
             }
+            let prior = aden::prior_freight(ledger, row, &self.markets[&row.destination].id)?;
             transport.finish(c.reservation);
             self.trade_positions.remove(&c.reservation);
             self.shipment_view.take();
             let shipment = self.shipments.remove(&position).unwrap();
+            if prior > 0. && shipment.received_units() > 0. {
+                self.local.get_mut(aden::CENTER).unwrap().aden.as_mut().unwrap().capitalize(prior);
+            }
             self.deliver(shipment);
         }
         transport.clear_trade_event();
@@ -1985,7 +2029,7 @@ impl MacroEconomy {
             let market = &self.markets[&row.destination];
             let receipts_due = Self::producer_receipts_due(&self.producer_receipts, &row.destination);
             let mut quote = |target: &str, returning: bool| {
-                let modes = if returning && susu::dedicated(c.centers.as_ref()) {
+                let modes = if returning && (susu::dedicated(c.centers.as_ref()) || aden::bound(row)) {
                     let [a,b] = c.centers.as_ref()?;
                     policy.modes_for_good(&row.destination,&row.origin,Some(&[b.clone(),a.clone()]),&row.commodity)
                 } else if returning { policy.modes_for_good(&from, target, None, &row.commodity) }
@@ -1993,7 +2037,10 @@ impl MacroEconomy {
                 let modes = if !c.refrigerated_hold && c.settlement.insured() && fresh_terms(&row.commodity).is_some() {
                     modes.intersection(FRESH_MODES)
                 } else { modes };
+                let modes = if aden::bound(row) { modes.without(crate::transport::TransportMode::Domestic) } else { modes };
                 let plan = transport.quote_held_trade(c.reservation, &from, target, modes, slots, now).ok()?;
+                if aden::bound(row) && !returning && plan.route().legs.last()
+                    .is_none_or(|leg| transport.bunker_shore(&leg.from) != Some(aden::SHORE)) { return None; }
                 let plan = self.quote_pooled_sea(transport, plan, Traffic::Trade, i64::MAX).ok()?;
                 if plan.pooled_steam() && matches!(c.settlement, SettlementMode::DirectAllocation) { return None; }
                 if let SettlementMode::Relief(t) = &c.settlement {
@@ -2660,7 +2707,9 @@ impl MarketInputs {
             industry_supply: false,
             industry_service: false,
             industry_susu: false,
+            industry_aden_coal: false,
             industry_assam: false,
+            industry_assam_rail: false,
             industry_indies_lighting: false,
             industry_raj_lighting: false,
             industry_registered_stills: false,

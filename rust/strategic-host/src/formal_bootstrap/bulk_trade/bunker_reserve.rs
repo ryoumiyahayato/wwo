@@ -21,12 +21,13 @@ struct Sailing {
 pub(super) struct Reserve {
     pub(super) room: (Room, Room),
     failed: Vec<usize>,
-    carrier: i64,
+    pub(super) carrier: i64,
+    pub(super) aden_forecast: i64,
     loading: BTreeMap<String, f64>,
     alternatives: BTreeMap<String, Vec<Sailing>>,
     selected: BTreeMap<usize, usize>,
     supplied: BTreeMap<String, (usize, f64)>,
-    forecast: i64,
+    pub(super) forecast: i64,
 }
 
 fn carrier_cash(world: &InitialWorld) -> i64 {
@@ -43,6 +44,10 @@ pub(super) fn probe_sea(world: &InitialWorld, plan: Plan, latest: i64) -> io::Re
     world.transport.price_pooled_steam(plan, Traffic::Trade, latest, |shore, kg| {
         let (unit, center) = world.macro_economy.pooled_bunker_market(&world.transport, shore)
             .ok_or_else(blocked)?;
+        if shore == crate::formal_macro::aden::SHORE && center == crate::formal_macro::aden::CENTER {
+            let estimate = world.macro_economy.aden_rate(kg, true)?;
+            return Ok(BunkerCall { unit: unit.into(), center, good: "coal".into(), kg, estimate });
+        }
         let local = &world.macro_economy.local[&center];
         let stock = local.goods.get("coal").ok_or_else(blocked)?;
         if !(1..=1_000_000_000).contains(&kg) || stock.price_centimes <= 0 { return Err(blocked()); }
@@ -71,7 +76,7 @@ impl Reserve {
 
     pub(super) fn collect(&mut self, world: &mut InitialWorld, book: &mut InboundBook,
         offers: &[Offer], buyers: &[Option<DailyBuyer>], used: &[f64]) -> io::Result<()> {
-        if self.failed.is_empty() || self.carrier <= 0 { return Ok(()); }
+        if self.failed.is_empty() && !world.economic_opening.industry_aden_coal() || self.carrier <= 0 { return Ok(()); }
         // New paid voyages and shipments in the ordinary auction take priority.
         book.bunkers = BunkerOrders::funded(world);
         self.carrier = self.carrier.min(carrier_cash(world));
@@ -81,14 +86,24 @@ impl Reserve {
             .filter(|(_, plan, _)| plan.pooled_steam())
             .flat_map(|(_, plan, _)| plan.bunker_stops().map(|(_, call)| std::ptr::from_ref(call)))
             .collect();
+        let aden_calls = aden::calls(world);
         for (_, call) in world.funded_bunker_calls() {
             if !public.contains(&std::ptr::from_ref(call)) { continue; }
+            if aden_calls.contains(&std::ptr::from_ref(call)) {
+                self.carrier = self.carrier.saturating_sub(call.estimate).max(0);
+                continue;
+            }
             let stock = world.macro_economy.local[&call.center].goods["coal"];
             let ticks = stock.ask_ticks_at(stock.price_centimes);
             let payable = crate::formal_household::demand::precise_expense(call.kg as u64, ticks as u64);
             self.carrier = self.carrier.saturating_sub(payable as i64).max(0);
         }
         if self.carrier == 0 { return Ok(()); }
+        let paid = book.bunkers.target(crate::formal_macro::aden::SHORE, "coal");
+        let covered = aden::covered(world);
+        if paid > covered {
+            book.quay_coal.insert(crate::formal_macro::aden::SHORE.into(), paid);
+        }
         let mut seen = BTreeSet::new();
         for &index in &self.failed {
             let o = &offers[index];
@@ -112,13 +127,31 @@ impl Reserve {
             for (port, call) in lot.plan.bunker_stops() {
                 if !pooled_quay_open(&world.transport, &world.administrative_opening,
                     &world.administrative_state, port, call) { valid = false; break; }
-                let entry = ports.entry(call.center.clone()).or_default();
+                let address = if call.center == crate::formal_macro::aden::CENTER
+                    && world.transport.bunker_shore(port) == Some(crate::formal_macro::aden::SHORE) {
+                    crate::formal_macro::aden::SHORE.into()
+                } else { call.center.clone() };
+                let entry = ports.entry(address).or_default();
                 entry.0 += call.kg;
                 entry.1 = entry.1.saturating_add(call.estimate);
             }
             if !valid || ports.is_empty() { continue; }
             let cost = ports.values().fold(0_i64, |total, p| total.saturating_add(p.1));
             if cost > self.carrier { continue; }
+            if let Some((kg, _)) = ports.remove(crate::formal_macro::aden::SHORE) {
+                let target = paid + kg as f64 / 1000.;
+                if target > covered {
+                    if ports.iter().all(|(id, &(amount, _))| world.macro_economy.local[id].goods["coal"].inventory
+                        >= book.bunkers.target(id,"coal") + amount as f64 / 1000.) {
+                        let peak = book.quay_coal.entry(crate::formal_macro::aden::SHORE.into()).or_default();
+                        if *peak < target {
+                            *peak = target;
+                            self.aden_forecast = cost;
+                        }
+                    }
+                    continue;
+                }
+            }
             let mut needs = Vec::new();
             for (center, (kg, _)) in ports {
                 let local = &world.macro_economy.local[&center];
@@ -159,6 +192,7 @@ impl Reserve {
             let mut legs = path.route.legs.iter().filter(|leg| leg.mode == TransportMode::Shipping);
             let Some(leg) = legs.next() else { return false };
             let at = |port: &str, stock: &str| world.transport.bunker_shore(port)
+                .filter(|&shore| !world.economic_opening.industry_aden_coal() || shore != crate::formal_macro::aden::SHORE)
                 .and_then(|shore| world.macro_economy.pooled_bunker_market(&world.transport, shore))
                 .is_some_and(|(_, center)| center == stock);
             legs.next().is_none() && at(&leg.from, &o.origin.pool.stock) && at(&leg.to, &o.destination.pool.stock)
@@ -174,6 +208,8 @@ impl Reserve {
         let Some(shore) = world.transport.bunker_shore(&leg.to) else { return false };
         let Some((_, destination)) = world.macro_economy.pooled_bunker_market(&world.transport, shore) else { return false };
         let Some((port, call)) = plan.bunker_stops().next() else { return false };
+        if world.economic_opening.industry_aden_coal() && (shore == crate::formal_macro::aden::SHORE
+            || world.transport.bunker_shore(port) == Some(crate::formal_macro::aden::SHORE)) { return false; }
         if destination != offer.destination.pool.stock || call.center != offer.origin.pool.stock
             || call.center == destination || call.estimate > self.carrier || !world.can_supply_bulk_quay(port, call.kg) {
             return false;

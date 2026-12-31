@@ -341,7 +341,7 @@ impl InitialWorld {
             BTreeMap::new()
         } else if self.economic_opening.donbas_rail()
             || self.macro_economy.last_settlement_hour() > 0 {
-            self.machine_interest_milli(None)?
+            self.machine_interest_milli(None, boundary.snapshot().total_minutes)?
         } else { BTreeMap::new() };
         // Use the same ownership boundary as the six cash pools, including
         // government-sponsored sites and the operator after a takeover.
@@ -549,6 +549,16 @@ impl InitialWorld {
             // shift_stock uses the site's account, checked against the
             // current operator's wallet above before any wages or sales.
             let mut line = plant.shift_stock(self.enterprises.material_stock(&firm), credit.as_deref());
+            // Keep private tank receipts outside the opening and credit ledgers.
+            // Both passes see the same supply. Only a completed shift can draw it.
+            let assam_charge = if self.economic_opening.industry_assam_rail() && line.assam_site()
+                && center == crate::formal_macro::assam::CENTER && operator == line.organization()
+                && operating_firm == firm && self.finance.auctions.last_sale(&firm).is_none()
+                && self.ledger.default_account(&firm).is_some_and(|a| a.account_id == line.account())
+                && line.inputs.contains_key("crude_petroleum") {
+                let kg = self.macro_economy.local[&center].assam.as_ref().unwrap().received_stock();
+                line.offer_assam_tank(kg)
+            } else { None };
             // Apply to this shift's working copy only. Tomorrow's capacity,
             // purchases and retrofit decisions retain the installed recipe.
             let charge = still_charges.get(&firm);
@@ -858,6 +868,10 @@ impl InitialWorld {
                 self.enterprises.stopped.remove(&firm);
             }
             let worked_posts = plant.assigned_posts(completed, crew);
+            if let Some((prior,kg)) = assam_charge {
+                let used = (completed * plant.inputs["crude_petroleum"] - prior).clamp(0,kg);
+                self.macro_economy.local.get_mut(&center).unwrap().assam.as_mut().unwrap().charge_still(used);
+            }
             if completed > 0 && mandate.is_none() && self.macro_economy.clichy_dispatch(plant, &center) {
                 let line = self.macro_economy.local.get_mut(&center)
                     .and_then(|node| node.power.as_mut()).and_then(|p| p.circuits.as_mut())
@@ -996,7 +1010,7 @@ impl InitialWorld {
                             accounts.insert(account);
                         }
                     }
-                    machine_interest = self.machine_interest_milli(Some(&measured))?;
+                    machine_interest = self.machine_interest_milli(Some(&measured), minute)?;
                     for bid in &mut bids {
                         let Some(&base) = ordinary_works.get(&bid.firm) else { continue };
                         let target = machine_interest.get(&bid.firm).map_or(0, |&q| {
@@ -1021,7 +1035,10 @@ impl InitialWorld {
                 let center = crate::formal_macro::assam::CENTER;
                 let due = inbound.as_ref().unwrap().all.get(&(center.into(), "crude_petroleum".into()))
                     .copied().unwrap_or_default();
-                let posts = self.macro_economy.settle_assam_well(&mut self.ledger, minute, &plant,
+                let handling = self.macro_economy.assam_working(&mut self.transport, &mut self.ledger, minute, &plant,
+                    local.get_mut(center).unwrap(), hours.get_mut(center).unwrap(),
+                    labor.get_mut(&plant.labor_pool).unwrap(), &mut assam, act.certified_adults_only, bp)?;
+                let posts = handling + self.macro_economy.settle_assam_well(&mut self.ledger, minute, &plant,
                     local.get_mut(center).unwrap(), hours.get_mut(center).unwrap(),
                     labor.get_mut(&plant.labor_pool).unwrap(), assam, act.watches(8),
                     act.certified_adults_only, bp, due)?;

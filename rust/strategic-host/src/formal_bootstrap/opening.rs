@@ -153,6 +153,22 @@ impl WorldBootstrap {
         Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryBakuWorks1900V37)
     }
 
+    pub fn load_joint_industry_v38_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
+        Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryAdenCoal1900V38)
+    }
+
+    pub fn load_joint_industry_v41_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
+        Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryMachineCooperation1900V41)
+    }
+
+    pub fn load_joint_industry_v40_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
+        Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryAssamRail1900V40)
+    }
+
+    pub fn load_joint_industry_v39_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
+        Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryShiftOrders1900V39)
+    }
+
     pub fn load_joint_industry_v22_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
         Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryClichyArcs1900V22)
     }
@@ -248,12 +264,14 @@ impl WorldBootstrap {
         markets.industry_service = industrial_revision.industry_service();
         markets.industry_susu = industrial_revision.industry_susu();
         markets.industry_assam = industrial_revision.industry_assam();
+        markets.industry_assam_rail = industrial_revision.industry_assam_rail();
         markets.industry_indies_lighting = industrial_revision.industry_indies_lighting();
         markets.industry_raj_lighting = industrial_revision.industry_raj_lighting();
         markets.industry_registered_stills = industrial_revision.industry_registered_stills();
         markets.industry_clichy_dispatch = industrial_revision.industry_clichy_dispatch();
         markets.industry_clichy_lighting = industrial_revision.industry_clichy_lighting();
         markets.industry_batignolles = industrial_revision.industry_batignolles();
+        markets.industry_aden_coal = industrial_revision.industry_aden_coal();
         // Load one catalog for the selected alternate plus the unchanged legacy
         // anchor, not an extra full catalog in every ordinary single-player world.
         let markets = if equipment_opening { markets.with_registered_equipment_only() } else { markets };
@@ -270,6 +288,7 @@ impl WorldBootstrap {
             donbas_rail: industrial_revision.donbas_rail(),
             rangoon: industrial_revision.rangoon_opening(),
             susu: industrial_revision.industry_susu(),
+            assam_rail: industrial_revision.industry_assam_rail(),
             polities, places: Arc::clone(&map.places), routes: Arc::clone(&map.routes),
             place_population_units, polity_population_bindings: polity_units,
             population_name_aliases, district_census: BTreeMap::new(),

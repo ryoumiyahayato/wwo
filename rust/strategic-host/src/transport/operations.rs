@@ -887,6 +887,7 @@ impl Operations {
             if reservation.traffic.visible() { operations.visible.insert(id); }
             operations.validate_plan_profiles(&reservation.plan, true, None)?;
             operations.validate_susu(&reservation.plan, reservation.traffic)?;
+            operations.validate_assam(&reservation.plan, reservation.traffic)?;
             let count = reservation.plan.windows.len();
             let interception_valid = if let Some(intercepted) = reservation.intercepted_at {
                 reservation.plan.windows.get(reservation.leg).is_some_and(|w|
@@ -1028,6 +1029,7 @@ impl Operations {
     }
 
     fn expandable(edge: &super::TransportSegment) -> bool {
+        if edge.id == crate::formal_macro::assam::RAIL { return false; }
         if super::historical::susu::restricted(&edge.id) { return false; }
         matches!(edge.mode, TransportMode::Rail | TransportMode::PortTransfer | TransportMode::InlandWaterway)
     }
@@ -1173,6 +1175,9 @@ impl Operations {
     /// Retain the original contracting origin through neutral transshipment ports.
     pub(crate) fn quote_held_trade(&mut self, reservation:u64, from:&str, to:&str, modes:ModeSet, load:u32, departure:i64)->io::Result<Plan> {
         let previous=self.plan(reservation).ok_or_else(||invalid("missing held cargo"))?;
+        if previous.route.legs.iter().any(|leg| leg.segment_id == crate::formal_macro::assam::RAIL) {
+            return Err(invalid("阿萨姆罐车不得改道。"));
+        }
         if previous.route.legs.iter().any(|leg| super::historical::susu::restricted(&leg.segment_id)) {
             return self.susu_held(reservation, from, to, modes, load, departure);
         }
@@ -1437,6 +1442,7 @@ impl Operations {
 
     fn direct_route(&self, segment_id: &str, from: &str, to: &str) -> io::Result<Route> {
         let segment = self.network.segment(segment_id).ok_or_else(|| invalid("线路不存在。"))?;
+        if segment.id == crate::formal_macro::assam::RAIL { return Err(invalid("阿萨姆罐车限井厂专票。")); }
         if super::historical::susu::restricted(&segment.id) { return Err(invalid("苏苏港仅承运专线货票。")); }
         let profile = segment.profile;
         let route = Route {
@@ -1487,6 +1493,37 @@ impl Operations {
             capacity = capacity.min(leg.profile.capacity_units);
         }
         route.capacity_units = Some(capacity);
+    }
+
+    // No public arcs. A loaded or empty movement buys the original line's slots now.
+    pub(crate) fn assam_train(&self, loaded: bool, now: i64) -> Option<Plan> {
+        use crate::formal_macro::assam::{FIELD, STILL, RAIL};
+        let (from,to) = if loaded { (FIELD, STILL) } else { (STILL, FIELD) };
+        let net = &self.network;
+        let line = *net.segment_ids.get(RAIL)?;
+        if now != self.now || net.blocked_for_trip(from,to).contains(RAIL) { return None; }
+        let path = [(net.node_ids[from], line, net.node_ids[to])];
+        // One tank working. Reserve the same 7 t envelope for the empty movement.
+        let mut route = net.describe(&TransportRequest {
+            from:from.into(), to:to.into(), allowed_modes:ModeSet::ALL, capacity_units:7,
+        }, &path);
+        self.nominal_profiles(&mut route);
+        self.schedule_nominal(Arc::new(route),7,now,Traffic::Trade,now,None,None).ok()
+    }
+
+    fn validate_assam(&self, plan: &Plan, traffic: Traffic) -> io::Result<()> {
+        use crate::formal_macro::assam::{FIELD, STILL, RAIL};
+        let route = plan.route();
+        if !route.legs.iter().any(|leg| leg.segment_id == RAIL) { return Ok(()); }
+        if traffic != Traffic::Trade || !plan.freight_gates || !plan.service_limits || !plan.tier_berths
+            || !plan.congestion_tariff || plan.naval_origin.is_some() || route.carrier_account_id.is_some()
+            || plan.load != 7 || plan.fare_centimes() <= 0 || plan.first_departure_minute() != plan.departure
+            || !matches!(route.legs.as_slice(), [leg] if leg.segment_id == RAIL && !leg.prototype_only
+                && leg.mode == TransportMode::Rail
+                && matches!((leg.from.as_str(),leg.to.as_str()),(FIELD,STILL)|(STILL,FIELD))) {
+            return Err(invalid("invalid Digboi tank train"));
+        }
+        Ok(())
     }
 
     // A failed slot search needs no owned copy of the stations and legs.
@@ -1651,6 +1688,7 @@ impl Operations {
     fn prepare(&mut self, plan: Plan, traffic: Traffic) -> io::Result<PendingBooking<'_>> {
         self.validate_plan(&plan)?;
         self.validate_susu(&plan, traffic)?;
+        self.validate_assam(&plan, traffic)?;
         if plan.merchant_cover() && traffic != Traffic::PlayerFreight {
             return Err(invalid("海运保单与托运种类不符。"));
         }

@@ -302,6 +302,16 @@ impl IndustrialPlant {
         }).collect()
     }
 
+    // Called only on the current shift's working copy. Preserve the balance
+    // ahead of the private tank so execution can charge exactly the excess.
+    pub(crate) fn offer_assam_tank(&mut self, kg: i64) -> Option<(i64,i64)> {
+        if kg <= 0 || !self.assam_site() || !self.inputs.contains_key("crude_petroleum") { return None; }
+        let stock = self.opening_stock_milli.entry("crude_petroleum".into()).or_default();
+        let prior = *stock;
+        *stock = prior.checked_add(kg)?;
+        Some((prior,kg))
+    }
+
     pub(crate) fn shift_stock(&self, balances: Option<&BTreeMap<String, i64>>,
         credit: Option<&crate::formal_bootstrap::finance::private_credit::FinancedSite>) -> Self {
         let mut line = self.clone();

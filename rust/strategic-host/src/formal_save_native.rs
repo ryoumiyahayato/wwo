@@ -838,6 +838,7 @@ impl WorldBootstrap {
             }
             world.macro_economy.restore_local(local, catalog_migration, &world.ledger, minute)?;
             world.macro_economy.validate_susu_road_ticket(&world.ledger)?;
+            world.macro_economy.validate_assam_train(&world.transport,&world.ledger,minute)?;
             world.refresh_administrative_markets();
         }
         world.validate_kits()?;
@@ -900,7 +901,9 @@ impl WorldBootstrap {
                         let station = id.strip_prefix("market:center:").or_else(|| world.transport.network().area_node(unit));
                         let quay = world.economic_opening.industry_susu() && id == crate::formal_macro::susu::CENTER
                             && place == crate::formal_macro::susu::SHORE;
-                        if &node.unit != unit || (!quay && station != Some(place)) { return Err(invalid("incorrect stock endpoint")); }
+                        let yard = world.economic_opening.industry_aden_coal() && crate::formal_macro::aden::bound(row)
+                            && place == crate::formal_macro::aden::SHORE && id == crate::formal_macro::aden::CENTER;
+                        if &node.unit != unit || (!quay && !yard && station != Some(place)) { return Err(invalid("incorrect stock endpoint")); }
                     }
                 }
             }

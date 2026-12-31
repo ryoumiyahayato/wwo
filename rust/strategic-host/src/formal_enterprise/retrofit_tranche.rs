@@ -11,8 +11,8 @@ impl InitialWorld {
         if book.chosen.contains_key(payer) || left <= 1 || budget <= 0 || gain <= 0 || daily <= 0 {
             return Ok(());
         }
-        let now = self.clock.snapshot().total_minutes;
-        let Some(ready) = now.checked_add(MINUTES_PER_DAY) else { return Ok(()) };
+        let now = book.close.unwrap_or_else(|| self.clock.snapshot().total_minutes);
+        let Some(ready) = book.close.or_else(|| now.checked_add(MINUTES_PER_DAY)) else { return Ok(()) };
         for (source, seller) in &book.sources {
             if !seller.tranche_ready || seller.operator == operator || seller.firm == owner
                 || seller.free_batches <= 0 || seller.lot <= 0 { continue; }
@@ -41,7 +41,7 @@ impl InitialWorld {
                 tranche.equipment_milli.insert("machinery".into(), quantity as u32);
                 // The full tranche must come from this warehouse. Only the
                 // additional units beyond its existing stock require production.
-                let Some((cost, arrival)) = self.machine_kit_forecast(plant, center, &tranche,
+                let Some((cost, arrival, traffic)) = self.machine_kit_forecast(plant, center, &tranche,
                     lines, owner, budget, installation, &book.shelves, source, amount, ready, quantity)?
                     else { amount /= 2; continue };
                 // The caller already deducted the paid lots from horizon gain.
@@ -49,13 +49,14 @@ impl InitialWorld {
                 // and charge one transit interval for each subsequent shipment.
                 let days = |at: i64| at.saturating_sub(now).max(0)
                     .saturating_add(MINUTES_PER_DAY - 1) / MINUTES_PER_DAY;
-                let step = days(arrival).max(1);
-                let elapsed = days(prior_arrival).max(step.saturating_mul(1 + (left - 1) / quantity));
+                let step = (days(arrival) + i64::from(book.close.is_some())).max(1);
+                let elapsed = (days(prior_arrival) + i64::from(book.close.is_some()))
+                    .max(step.saturating_mul(1 + (left - 1) / quantity));
                 let total = (i128::from(cost) * i128::from(left) + i128::from(quantity - 1)) / i128::from(quantity);
                 let surplus = gain.saturating_sub(total * 1000)
                     .saturating_sub(i128::from(elapsed).saturating_mul(daily));
                 if cost > 0 && cost <= budget && surplus > 0 {
-                    book.chosen.insert(payer.to_owned(), MachineRequest { source: source.clone(), surplus, batches });
+                    book.chosen.insert(payer.to_owned(), MachineRequest { source: source.clone(), surplus, batches, traffic });
                     return Ok(());
                 }
                 break;

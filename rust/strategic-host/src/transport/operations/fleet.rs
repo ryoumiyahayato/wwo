@@ -115,7 +115,9 @@ impl TransportNetwork {
         nominal: u32,
         bonus: u64,
     ) -> ServiceCapacity {
-        let mut limits = ServiceCapacity::with_freight_technology(nominal, bonus);
+        let assam = self.segments[index].id == crate::formal_macro::assam::RAIL;
+        let mut limits = ServiceCapacity::with_freight_technology(nominal, if assam { 0 } else { bonus });
+        if assam { limits.seat_limit = 0; }
         limits.cargo_limit = limits
             .cargo_limit
             .saturating_add_signed(self.freight_slots[index])
@@ -244,6 +246,7 @@ impl Operations {
                 || line.casualty_slots != 0 && edge.mode != TransportMode::Shipping
                 || delta < -i128::from(base / 2)
                 || delta > i128::from(n - base)
+                || id == crate::formal_macro::assam::RAIL && delta > 0
                 || !(0..=MAX_AMOUNT).contains(&line.retained)
                 || line.busy > 7
                 || line.busy_directions.is_some_and(|[a, b]| {
@@ -607,7 +610,8 @@ impl Operations {
                 free -= cost;
                 repair_requests.push((id.clone(), reference));
             }
-            if line.busy < 7 || room == 0 || line.retained == 0 || free == 0 {
+            if (id == crate::formal_macro::assam::RAIL && delta >= 0)
+                || line.busy < 7 || room == 0 || line.retained == 0 || free == 0 {
                 continue;
             }
             let slots = room.min(n.div_ceil(20));

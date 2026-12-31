@@ -26,6 +26,8 @@ mod propensity;
 mod retrofit_queue;
 #[path = "retrofit_tranche.rs"]
 mod retrofit_tranche;
+#[path = "retrofit_cooperation.rs"]
+pub(super) mod retrofit_cooperation;
 use propensity::HORIZON;
 use crate::runtime_perf::ProductionMethodsSummary;
 use std::time::{Duration, Instant};
@@ -101,6 +103,8 @@ struct ReviewInputs {
 // One pre-shift snapshot. None of these proposals is a payment or reservation.
 #[derive(Default)]
 struct MachineInterest {
+    // First possible checkout after this shift. No clock or rights advance.
+    close: Option<i64>,
     shelves: BTreeMap<String, f64>,
     offers: i64,
     protected_local: BTreeMap<String, i64>,
@@ -108,6 +112,7 @@ struct MachineInterest {
     occupied: BTreeSet<String>,
     sources: BTreeMap<String, MachineSource>,
     chosen: BTreeMap<String, MachineRequest>,
+    first: Vec<retrofit_cooperation::First>,
 }
 
 struct MachineSource {
@@ -121,6 +126,7 @@ struct MachineSource {
 }
 
 struct MachineRequest {
+    traffic: retrofit_cooperation::Use,
     source: String,
     surplus: i128,
     batches: i64,
@@ -535,12 +541,18 @@ impl InitialWorld {
         self.method_round(trace, &mut ReviewInputs::default())
     }
 
-    pub(super) fn machine_interest_milli(&mut self, measured: Option<&BTreeMap<String, (i64, bool)>>)
+    pub(super) fn machine_interest_milli(&mut self, measured: Option<&BTreeMap<String, (i64, bool)>>, close: i64)
         -> io::Result<BTreeMap<String, i64>> {
         let mut result = BTreeMap::new();
         if !self.economic_opening.baku_rail() { return Ok(result); }
         let crisis = self.dynamic_crises.industry_effects(self.clock.current_day() + 1);
         let mut book = MachineInterest::default();
+        if self.economic_opening.industry_shift_orders() {
+            if close != (self.clock.current_day() + 1) * MINUTES_PER_DAY {
+                return Err(invalid("machine inquiry outside the closing shift"));
+            }
+            book.close = Some(close);
+        }
         let routed = self.economic_opening.donbas_rail();
         let mut ordinary = BTreeMap::<String, i64>::new();
         let mut restart = BTreeMap::new();
@@ -596,11 +608,14 @@ impl InitialWorld {
         (book.waiting, book.occupied) = self.equipment_owners_waiting();
         let mut inputs = ReviewInputs { interest: Some(book), ..Default::default() };
         self.method_round(&mut (), &mut inputs)?;
-        let book = inputs.interest.unwrap();
+        let mut book = inputs.interest.unwrap();
         for request in book.chosen.values() {
             let seller = &book.sources[&request.source];
             let target = result.entry(seller.firm.clone()).or_insert(0i64);
             *target = (*target).max(seller.scheduled.saturating_add(request.batches.saturating_mul(seller.lot)));
+        }
+        if measured.is_some() && self.economic_opening.industry_machine_cooperation() {
+            self.cooperative_shifts(&mut book, &mut result)?;
         }
         Ok(result)
     }
@@ -1044,13 +1059,15 @@ impl InitialWorld {
             && inputs.queue.as_ref().is_some_and(|q|
                 !q.same_project(firm, pending.as_ref().map(|o| o.key.as_str())))
         { return Ok(()); }
+        let preview = inputs.interest.as_ref().and_then(|book| book.close)
+            .filter(|_| pending.as_ref().is_some_and(|o| o.staged() && !o.ready));
         let continuation = if let Some(order) = pending.as_ref().filter(|o| o.staged() && !o.ready) {
             let options = catalog().site_options(&plant.recipe, order.lines, scale);
             let method = options.method(&order.target)?;
             if (inputs.interest.is_none() && self.player_directs(operator)) || order.lines != lines as u32 {
                 return Ok(());
             }
-            let Some(balance) = self.staged_balance(plant, method, order.lines, Some(order)) else {
+            let Some(balance) = self.staged_balance_for_shift(plant, method, order.lines, Some(order), preview) else {
                 return Ok(());
             };
             Some(balance)
@@ -1070,7 +1087,7 @@ impl InitialWorld {
         if pending
             .as_ref()
             .is_some_and(|o| (!o.ready && continuation.is_none()) || i64::from(o.lines) != lines
-                || self.last_kit_day(o) == Some(clock.current_day())
+                || self.last_kit_day(o) == Some(preview.unwrap_or(now) / MINUTES_PER_DAY)
                 || self.org_registry.allocation.kit_stored(&o.key))
         {
             return Ok(());
@@ -1194,6 +1211,7 @@ impl InitialWorld {
                 // No signed order, loan, return, or installation in this pass.
                 let Some(week) = cushion else { return Ok(()) };
                 let routed = self.economic_opening.donbas_rail();
+                let now = preview.unwrap_or(now);
                 let supply = book.offers.saturating_add(book.protected_local.get(&center).copied().unwrap_or(0));
                 let mut proposals = Vec::new();
                 for estimate in decision.estimates.iter().filter(|e| e.horizon_gain_milli > 0
@@ -1225,7 +1243,7 @@ impl InitialWorld {
                     } else { method };
                     let gap = if routed {
                         let Some(short) = self.machine_shortfall(plant, &center, method, lines as u32,
-                            &owner, budget, &book.shelves)? else { continue };
+                            &owner, budget, &book.shelves, preview)? else { continue };
                         short
                     } else { qty - supply };
                     let tranche_enabled = self.economic_opening.industry_machine_tranches();
@@ -1251,30 +1269,41 @@ impl InitialWorld {
                         let wait_batches = if routed { batches } else { 1 + (qty - 1) / seller.lot };
                         let days = 1 + (wait_batches - 1) / seller.free_batches;
                         if routed && i128::from(days) * daily >= gain { continue; }
-                        let Some(ready) = days.checked_mul(MINUTES_PER_DAY).and_then(|m| now.checked_add(m))
+                        let extra_days = if preview.is_some() { days - 1 } else { days };
+                        let Some(ready) = extra_days.checked_mul(MINUTES_PER_DAY).and_then(|m| now.checked_add(m))
                             else { continue };
                         let forecast = if routed {
                             self.machine_kit_forecast(plant, &center, method, lines as u32, &owner,
                                 budget, construction, &book.shelves, source, gap, ready, gap)?
                         } else {
                             self.machine_interest_cost(plant, &center, source, qty, ready, budget)
+                                .map(|(cost, arrival)| (cost, arrival, Default::default()))
                         };
-                        let Some((cost, arrival)) = forecast else { continue };
+                        let Some((cost, arrival, traffic)) = forecast else { continue };
                         if !routed && source == &center && cost + construction >
                             MAX_AMOUNT - self.macro_economy.local[source].receipts_due { continue; }
                         let arrival = arrival.max(continuation.as_ref().map_or(now, |b| b.arrival));
-                        let elapsed = (arrival - now).saturating_add(MINUTES_PER_DAY - 1) / MINUTES_PER_DAY;
+                        let elapsed = (arrival - now).saturating_add(MINUTES_PER_DAY - 1) / MINUTES_PER_DAY
+                            + i64::from(preview.is_some());
                         let surplus = gain - i128::from(cost) * 1000 - i128::from(elapsed) * daily;
                         if surplus > 0 && book.chosen.get(&payer).is_none_or(|prior|
                             (book.sources[&prior.source].ready, prior.surplus) < (seller.ready, surplus)) {
                             book.chosen.insert(payer.clone(), MachineRequest {
-                                source: source.clone(), surplus, batches: batches.min(seller.free_batches),
+                                source: source.clone(), surplus, batches: batches.min(seller.free_batches), traffic,
                             });
                         }
                     }
                     if let Some(balance) = staged {
                         self.tranche_interest(book, plant, &center, method, lines as u32, &owner,
                             &operator, &payer, qty, gap, budget, construction, gain, daily, balance.arrival)?;
+                    } else if self.economic_opening.industry_machine_cooperation() && continuation.is_none()
+                        && method.id == target && qty > 1 && !book.chosen.contains_key(&payer)
+                        && !self.player_directs(&operator) && self.first_machine_candidate(plant, method, &operator, &owner, &payer)
+                    {
+                        book.first.push(retrofit_cooperation::First {
+                            firm: firm.clone(), payer: payer.clone(), center: center.clone(),
+                            method: method.clone(), lines: lines as u32, budget, gain, daily,
+                        });
                     }
                 }
                 return Ok(());
@@ -2973,6 +3002,14 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
             EconomicOpening::JointIndustryBatignolles1900V36, "V36"),
         Ok("v37") => (WorldBootstrap::load_joint_industry_v37_candidate(&data, &water)?,
             EconomicOpening::JointIndustryBakuWorks1900V37, "V37"),
+        Ok("v38") => (WorldBootstrap::load_joint_industry_v38_candidate(&data, &water)?,
+            EconomicOpening::JointIndustryAdenCoal1900V38, "V38"),
+        Ok("v41") => (WorldBootstrap::load_joint_industry_v41_candidate(&data, &water)?,
+            EconomicOpening::JointIndustryMachineCooperation1900V41, "V41"),
+        Ok("v40") => (WorldBootstrap::load_joint_industry_v40_candidate(&data, &water)?,
+            EconomicOpening::JointIndustryAssamRail1900V40, "V40"),
+        Ok("v39") => (WorldBootstrap::load_joint_industry_v39_candidate(&data, &water)?,
+            EconomicOpening::JointIndustryShiftOrders1900V39, "V39"),
         Ok("v34") => (WorldBootstrap::load_joint_industry_v34_candidate(&data, &water)?,
             EconomicOpening::JointIndustryAssam1900V34, "V34"),
         Ok("v33") => (WorldBootstrap::load_joint_industry_v33_candidate(&data, &water)?,
@@ -3017,7 +3054,7 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
             EconomicOpening::JointIndustryRailwayWorks1900V8, "V8"),
         Ok("v7") => (WorldBootstrap::load_joint_industry_v7_candidate(&data, &water)?,
             EconomicOpening::JointIndustryBlackSea1900V7, "V7"),
-        _ => return Err(invalid("expected WWO_B3_INDUSTRY_VERSION=v2 through v37")),
+        _ => return Err(invalid("expected WWO_B3_INDUSTRY_VERSION=v2 through v41")),
     };
     let isolated = std::env::var_os("WWO_ISOLATED_LOCAL_ROOT").filter(|root| !root.is_empty());
     let resume = std::env::var_os("WWO_B3_SUPPLY_RESUME");
