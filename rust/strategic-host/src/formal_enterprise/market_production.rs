@@ -755,6 +755,16 @@ impl MacroEconomy {
             Some((r, rate(base)?, rate(wage_bp)?))
         });
         let metered = self.metered_output(plant);
+        // The target includes ordinary commissions. A preceding workshop
+        // can cover it between the funding pass and this shift.
+        let machine_batches = if machine_interest_milli > 0 && operating && mandate.is_none() {
+            plant.outputs.get("machinery").filter(|&&lot| lot > 0).map_or(0, |&lot| {
+                let produced = self.industrial_output_milli.get(center)
+                    .and_then(|rows| rows.get("machinery")).copied().unwrap_or_default();
+                let missing = machine_interest_milli.saturating_sub(produced);
+                if missing > 0 { 1 + (missing - 1) / lot } else { 0 }
+            })
+        } else { 0 };
         let commission = ((self.last_settlement_hour > 0 || metered) && self.local.contains_key(center)).then(|| {
             plant.outputs.iter().map(|(good, qty)| {
                 let ordinary = self.plant_commission(plant, center, good, *qty);
@@ -764,15 +774,7 @@ impl MacroEconomy {
                     let left = (oil_refill - self.committed_output(center, good)).max(0.);
                     return ordinary.max(Self::lots_for_shortfall(left, *qty));
                 }
-                if machine_interest_milli <= 0 || good != "machinery" || !operating || mandate.is_some() {
-                    return ordinary;
-                }
-                // This target already includes ordinary commissions. Another
-                // plant may have filled it since the funding pass.
-                let produced = self.industrial_output_milli.get(center)
-                    .and_then(|rows| rows.get(good)).copied().unwrap_or_default();
-                let missing = machine_interest_milli.saturating_sub(produced);
-                if missing > 0 { ordinary.max(1 + (missing - 1) / *qty) } else { ordinary }
+                if good == "machinery" { ordinary.max(machine_batches) } else { ordinary }
             }).max().unwrap_or_default()
         });
         let sale_limit = if metered && mandate.is_none() && commission.is_some() {
@@ -999,8 +1001,11 @@ impl MacroEconomy {
         // A longer inquiry is supported by cash left after this shift, not
         // by repeating today's grant. The wholesale auction still pays for
         // actual cargo under its shared, independently allocated budget.
+        // The opening shift has no previous commission book. Its funded
+        // machine interest may support the longer inquiry without capping
+        // opening output or authorizing an advance against a future sale.
         let spare = if rubber_cover && operating && mandate.is_none() && replacement_margin > 0.
-            && funded > 0 && commission.is_some_and(|n| n >= funded)
+            && funded > 0 && commission.unwrap_or(machine_batches) >= funded
             && grant.is_some_and(|g| g.batches >= funded)
         {
             let (materials, payroll) = outlay(funded);

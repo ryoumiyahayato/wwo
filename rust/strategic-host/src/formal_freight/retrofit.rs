@@ -181,6 +181,32 @@ struct KitSource<'a> {
     invoices: Vec<(i64, i64)>,
 }
 
+// A pre-shift inquiry never returns a bookable Kit. The only prospective
+// quantity is the residual after the last payable wave of real shelf stock.
+struct MachineInquiry<'a> {
+    shelves: &'a BTreeMap<String, f64>,
+    future: Option<(&'a str, i64, i64)>,
+    shortfall: Option<i64>,
+    delivered: Option<(i64, i64)>,
+    installation: i64,
+}
+
+impl MachineInquiry<'_> {
+    fn additional(&self, source: &str) -> i64 {
+        self.future.filter(|&(id, _, _)| id == source).map_or(0, |(_, gap, _)| gap)
+    }
+}
+
+fn future_machine_price(stock: &crate::formal_macro::CommodityState, q: i64) -> io::Result<(i64, i64)> {
+    let ticks = stock.ask_ticks_at(stock.price_centimes);
+    if q <= 0 || ticks <= 0 || stock.price_centimes <= 0 { return Err(invalid("invalid machine ask")); }
+    let scale = crate::formal_macro::PRICE_SCALE;
+    let price = (ticks + scale / 2) / scale;
+    let value = i64::try_from(crate::formal_household::demand::precise_expense(q as u64, ticks as u64))
+        .ok().filter(|v| (1..=MAX_AMOUNT).contains(v)).ok_or_else(|| invalid("machine price overflow"))?;
+    Ok((price, value))
+}
+
 // At most 2 MiB of invoice pairs across all suppliers in one kit quote.
 // Charge capacity, including spare slots, not just the number of entries.
 const KIT_INVOICE_SLOTS: usize = 2 * 1024 * 1024 / std::mem::size_of::<(i64, i64)>();
@@ -371,12 +397,12 @@ impl InitialWorld {
     fn local_machine_supply(
         &self, center: &str, polity: &str, qty: i64, limit: i64, pending: i64,
     ) -> Option<Supply> {
-        self.local_machine_curve(center, polity, qty, limit, pending, &mut None)
+        self.local_machine_curve(center, polity, qty, limit, pending, &mut None, 0)
     }
 
     fn local_machine_curve(
         &self, center: &str, polity: &str, qty: i64, limit: i64, pending: i64,
-        item: &mut Option<&mut KitItem>,
+        item: &mut Option<&mut KitItem>, additional: i64,
     ) -> Option<Supply> {
         if !self.local_machine_orders() || !center.starts_with("market:center:") { return None; }
         let node = self.macro_economy.local.get(center).filter(|n| n.unit == polity)?;
@@ -388,8 +414,10 @@ impl InitialWorld {
             source: center.to_owned(), costs: vec![0], plans: BTreeMap::new(),
             floor: (i64::MAX, 1),
         };
-        for q in 1..=wave_limit(qty, stock.inventory, 0) {
-            let Ok(value) = quote(q) else { note_limit(item, "local_price"); break };
+        let available = wave_limit(qty, stock.inventory, 0).max(0);
+        for q in 1..=qty.min(available.saturating_add(additional)) {
+            let price = if q > available { future_machine_price(stock, q).map(|p| p.1) } else { quote(q) };
+            let Ok(value) = price else { note_limit(item, "local_price"); break };
             if value <= 0 || value > room {
                 note_limit(item, if value <= 0 { "local_price" }
                     else if room < limit { "seller_receipts" } else { "budget" });
@@ -468,7 +496,7 @@ impl InitialWorld {
         report.quote.budget_centimes = budget;
         report.quote.outcome = "no_destination_terminal";
         let kit = self.quote_kit_inner::<false>(&plant, &center, method, lines as u32, &owner,
-            budget, None, &mut [], &mut [], Some(&mut report))?;
+            budget, None, &mut [], &mut [], Some(&mut report), None)?;
         if let Some(machine) = report.items.get("machinery") {
             report.quote.local_machine_offer = machine.local_quoted_milli > 0;
             report.quote.routed_machine_offer = machine.remote_first_wave_quoted_milli > 0;
@@ -494,7 +522,7 @@ impl InitialWorld {
         owner: &str,
         budget: i64,
     ) -> io::Result<Option<Kit>> {
-        self.quote_kit_inner::<false>(plant, center, target, lines, owner, budget, None, &mut [], &mut [], None)
+        self.quote_kit_inner::<false>(plant, center, target, lines, owner, budget, None, &mut [], &mut [], None, None)
     }
 
     // Only the ordinary, measured call site uses this entry point. The slices
@@ -503,20 +531,21 @@ impl InitialWorld {
         &mut self, plant: &IndustrialPlant, center: &str, target: &ProductionMethod,
         lines: u32, owner: &str, budget: i64, phases: &mut [Duration; 3], work: &mut [u64; 4],
     ) -> io::Result<Option<Kit>> {
-        self.quote_kit_inner::<true>(plant, center, target, lines, owner, budget, None, phases, work, None)
+        self.quote_kit_inner::<true>(plant, center, target, lines, owner, budget, None, phases, work, None, None)
     }
 
     pub(in crate::formal_bootstrap) fn quote_kit_arriving_by(
         &mut self, plant: &IndustrialPlant, center: &str, target: &ProductionMethod,
         lines: u32, owner: &str, budget: i64, deadline: i64,
     ) -> io::Result<Option<Kit>> {
-        self.quote_kit_inner::<false>(plant, center, target, lines, owner, budget, Some(deadline), &mut [], &mut [], None)
+        self.quote_kit_inner::<false>(plant, center, target, lines, owner, budget, Some(deadline), &mut [], &mut [], None, None)
     }
 
     fn quote_kit_inner<const OBSERVE: bool>(
         &mut self, plant: &IndustrialPlant, center: &str, target: &ProductionMethod,
         lines: u32, owner: &str, budget: i64, deadline: Option<i64>,
         phases: &mut [Duration], work: &mut [u64], mut report: Option<&mut KitInquiry>,
+        mut inquiry: Option<&mut MachineInquiry<'_>>,
     ) -> io::Result<Option<Kit>> {
         let Some(to) = terminal(self, center) else {
             return incomplete(report, "no_destination_terminal");
@@ -526,7 +555,8 @@ impl InitialWorld {
             .then(|| self.transport.freight_terminal(&to))
             .flatten().filter(|p| self.market_unit_at(p) == Some(plant.polity.as_str()))
             .map(str::to_owned);
-        let now = self.clock.snapshot().total_minutes;
+        let now = inquiry.as_ref().and_then(|m| m.future).map_or_else(
+            || self.clock.snapshot().total_minutes, |(_, _, ready)| ready);
         let works = target.equipment_milli.len() > 1;
         let suffix = if works { "|works" } else { "" };
         let key = format!("{PREFIX}{now}|{}|{}|{lines}{suffix}", plant.firm(), target.id);
@@ -546,6 +576,9 @@ impl InitialWorld {
         let mut destinations = [None, None];
         let mut source_tariffs = BTreeMap::new();
         let requirements = bill(plant.method.as_ref().unwrap(), target, works);
+        if inquiry.is_some() && (requirements.len() != 1 || !requirements.contains_key("machinery")) {
+            return Ok(None);
+        }
         if let Some(r) = report.as_deref_mut() {
             for (good, &qty) in &requirements {
                 let equipment = target.equipment_milli.get(good).copied().map(i64::from).unwrap_or_default();
@@ -582,14 +615,20 @@ impl InitialWorld {
             let mut sources = Vec::new();
             {
                 let _phase = QuotePhase::begin::<OBSERVE>(phases, 0);
-                for (source, node) in &self.macro_economy.local {
+                let shelves = inquiry.as_ref().map(|m| m.shelves);
+                let all = &self.macro_economy.local;
+                let markets = shelves.into_iter().flat_map(|index| index.keys().map(|id| (id, &all[id])))
+                    .chain(shelves.is_none().then_some(all).into_iter().flatten());
+                for (source, node) in markets {
                     if source == center {
                         continue;
                     }
                     let Some(stock) = node.goods.get(&good) else {
                         continue;
                     };
-                    let surplus = if source.starts_with("market:center:") {
+                    let surplus = if let Some(index) = shelves {
+                        index[source]
+                    } else if source.starts_with("market:center:") {
                         stock.inventory
                             - export_reserve(node.funded_daily_orders(&good), stock.produced, days)
                     } else {
@@ -602,7 +641,7 @@ impl InitialWorld {
                         row.remote_offerable_milli += offerable;
                         row.remote_held_or_capped_milli += (shelf - offerable).max(0);
                     }
-                    if wave_limit(qty, surplus, 0) <= 0 {
+                    if wave_limit(qty, surplus, 0) <= 0 && inquiry.as_ref().is_none_or(|m| m.additional(source) == 0) {
                         continue;
                     }
                     let Some(from) = terminal(self, source) else {
@@ -619,6 +658,13 @@ impl InitialWorld {
                     });
                 }
             }
+            if let Some((producer, _, _)) = inquiry.as_ref().and_then(|m| m.future) {
+                if (producer == center && local_terminal.is_none())
+                    || (producer != center && !sources.iter().any(|s| s.market == producer))
+                {
+                    return Ok(None);
+                }
+            }
             while qty > 0 {
                 count_work::<OBSERVE>(work, 0, 1);
                 let limit = budget - kit.total;
@@ -633,7 +679,8 @@ impl InitialWorld {
                     && deadline.is_none_or(|by| now <= by)
                 {
                     let pending = receipts.get(center).copied().unwrap_or(0);
-                    if let Some(local) = self.local_machine_curve(center, &plant.polity, qty, limit, pending, &mut item) {
+                    let extra = inquiry.as_ref().map_or(0, |m| m.additional(center));
+                    if let Some(local) = self.local_machine_curve(center, &plant.polity, qty, limit, pending, &mut item, extra) {
                         if let Some(row) = item.as_deref_mut() {
                             row.local_quoted_milli = local.costs.len() as i64 - 1;
                         }
@@ -643,7 +690,12 @@ impl InitialWorld {
                 for offer in &mut sources {
                     let (source, node) = (offer.market, offer.node);
                     let (from, modes) = (offer.terminal.as_str(), offer.modes);
-                    let cap = wave_limit(qty, offer.surplus, committed.get(source).copied().unwrap_or(0));
+                    let used = committed.get(source).copied().unwrap_or(0);
+                    let extra = inquiry.as_ref().map_or(0, |m| m.additional(source));
+                    let cap = if extra > 0 {
+                        wave_limit(i64::MAX, offer.surplus, 0).max(0).saturating_add(extra)
+                            .saturating_sub(used).min(qty)
+                    } else { wave_limit(qty, offer.surplus, used) };
                     if cap <= 0 { continue; }
                     let Some(mut route) = self.transport.bulk_route(from, &to, modes) else {
                         note_limit(&mut item, "no_transport_route");
@@ -724,7 +776,9 @@ impl InitialWorld {
                         let Some((value, duty)) = wave_invoice(
                             &mut offer.invoices, &mut invoice_slots, good == "machinery", q, room.min(limit),
                             || {
-                                let invoice = input_quote(q);
+                                let invoice = if extra > 0 {
+                                    future_machine_price(offer.stock, q).map(|p| p.1)
+                                } else { input_quote(q) };
                                 invalid_price = !matches!(&invoice, Ok(v) if *v > 0);
                                 invoice
                             }, |value| match *uniform {
@@ -759,6 +813,9 @@ impl InitialWorld {
                 } else { 0 };
                 let wave = if good == "machinery" { qty.min(capacity) } else { qty };
                 if wave <= 0 {
+                    if let Some(m) = inquiry.as_deref_mut() {
+                        m.shortfall = Some(qty);
+                    }
                     let reason = item.as_deref().map_or("incomplete_kit", KitItem::shortage);
                     return incomplete(report, reason);
                 }
@@ -785,13 +842,23 @@ impl InitialWorld {
                     *committed.entry(source.clone()).or_default() += qty;
                     let taken = withdrawn.entry(unit.clone()).or_default();
                     *taken += qty;
+                    let future = inquiry.as_ref().and_then(|m| m.future)
+                        .filter(|&(id, _, _)| self.macro_economy.local[id].unit == *unit);
+                    let extra = future.map_or(0, |(id, n, _)| {
+                        n.min(committed.get(id).copied().unwrap_or_default())
+                    });
                     if *taken as f64 / 1000.
                         > self.macro_economy.markets()[unit].commodities[&good].inventory
+                            + extra as f64 / 1000.
                             + crate::formal_macro::QUANTITY_EPSILON
                     {
                         return incomplete(report, "national_stock_limit");
                     }
-                    let (price, value) = self.macro_economy.credit_spot_quote(unit, source, &good, qty)?;
+                    let (price, value) = if future.is_some_and(|(id, _, _)| id == source) {
+                        future_machine_price(&self.macro_economy.local[source].goods[&good], qty)?
+                    } else {
+                        self.macro_economy.credit_spot_quote(unit, source, &good, qty)?
+                    };
                     let (plan, origin, duties, cost) = if source == center {
                         if value != supplier.costs[qty as usize] || value > budget - kit.total {
                             return incomplete(report, if value > budget - kit.total { "budget" } else { "local_price" });
@@ -863,7 +930,11 @@ impl InitialWorld {
                         }
                         let duties = dues
                             .into_iter()
-                            .map(|(gov, amt)| Ok((self.ledger.treasury_account(&gov)?, amt)))
+                            .map(|(gov, amt)| {
+                                let account = if inquiry.is_some() { format!("account:treasury:{gov}") }
+                                    else { self.ledger.treasury_account(&gov)? };
+                                Ok((account, amt))
+                            })
                             .collect::<io::Result<_>>()?;
                         kit.arrival = kit.arrival.max(plan.arrival_minute());
                         let origin = plan.route().from.clone();
@@ -906,6 +977,38 @@ impl InitialWorld {
                 }
                 start = kit.arrival.max(start + MINUTES_PER_DAY);
             }
+            // A later timetable may make another origin reachable. Never
+            // attribute its shipment to a workshop that the basket did not use.
+            if let Some((producer, gap, _)) = inquiry.as_ref().and_then(|m| m.future) {
+                let sold = committed.get(producer).copied().unwrap_or_default();
+                if sold < gap { return Ok(None); }
+            }
+        }
+        if let Some(m) = inquiry {
+            let mut credits = BTreeMap::<&str, i64>::new();
+            let mut total = kit.total;
+            for (lot, plan, seller) in &kit.cargo {
+                let e = lot.equipment.as_ref().unwrap();
+                *credits.entry(seller).or_default() += lot.purchase_centimes;
+                if let Some(plan) = plan {
+                    *credits.entry(TRANSPORT_ACCOUNT).or_default() += plan.fare_centimes();
+                    if self.macro_economy.local[&e.source_stock].unit != plant.polity {
+                        let rate = self.transport.marine_cover_bp(plan.route());
+                        total = total.saturating_add(crate::formal_macro::marine_premium(rate, lot.purchase_centimes));
+                    }
+                }
+                for (account, duty) in &e.duties {
+                    *credits.entry(account).or_default() += *duty;
+                }
+            }
+            if total <= budget && !self.ledger.has_payment_batch(kit.key())
+                && credits.iter().all(|(a, v)| *v <= self.ledger.room_for_receipt(a).unwrap_or(MAX_AMOUNT))
+                && receipts.get(center).copied().unwrap_or(0) + m.installation
+                    <= MAX_AMOUNT - self.macro_economy.local[center].receipts_due
+            {
+                m.delivered = Some((total, kit.arrival));
+            }
+            return Ok(None);
         }
         Ok(Some(kit))
     }
@@ -1127,6 +1230,67 @@ impl InitialWorld {
             }
         }
         Ok(())
+    }
+
+    // Index once per shift. Retain a negative balance only for a prospective
+    // producer that must rebuild its own market's reserve before exporting.
+    pub(in crate::formal_bootstrap) fn machine_shelves<'a>(&self, sources: impl Iterator<Item = &'a String>)
+        -> BTreeMap<String, f64> {
+        let Some((_, days, liquidity)) = self.macro_economy.freight_terms("machinery")
+            else { return BTreeMap::new() };
+        let producers: BTreeSet<_> = sources.collect();
+        let mut shelves = BTreeMap::new();
+        for (id, node) in &self.macro_economy.local {
+            let Some(stock) = node.goods.get("machinery") else { continue };
+            let daily = node.funded_daily_orders("machinery");
+            let balance = if id.starts_with("market:center:") {
+                stock.inventory - export_reserve(daily, stock.produced, days)
+            } else {
+                // Same reserve and liquidity ceiling as aggregate_surplus,
+                // retaining any deficit for the future-shift estimate.
+                (stock.inventory - (stock.demanded * 10.).max(crate::formal_macro::SPOT_DAYS * daily))
+                    .min(liquidity - stock.exports)
+            };
+            if balance.is_finite() && (wave_limit(i64::MAX, balance, 0) > 0 || producers.contains(id)) {
+                shelves.insert(id.clone(), balance);
+            }
+        }
+        shelves
+    }
+
+    pub(in crate::formal_bootstrap) fn machine_output_needed(&self, shelves: &BTreeMap<String, f64>,
+        center: &str, source: &str, gap: i64) -> Option<i64> {
+        let balance = *shelves.get(source)?;
+        if source == center { return Some(gap); }
+        if !source.starts_with("market:center:") {
+            let (_, _, liquidity) = self.macro_economy.freight_terms("machinery")?;
+            let stock = &self.macro_economy.local[source].goods["machinery"];
+            let available = wave_limit(i64::MAX, balance, 0).max(0);
+            if wave_limit(i64::MAX, liquidity - stock.exports, 0) < available.checked_add(gap)? {
+                return None;
+            }
+        }
+        gap.checked_add((-balance.min(0.) * 1000.).ceil() as i64)
+    }
+
+    pub(in crate::formal_bootstrap) fn machine_shortfall(&mut self, plant: &IndustrialPlant,
+        center: &str, target: &ProductionMethod, lines: u32, owner: &str, budget: i64,
+        shelves: &BTreeMap<String, f64>) -> io::Result<Option<i64>> {
+        let mut inquiry = MachineInquiry { shelves, future: None, shortfall: None, delivered: None, installation: 0 };
+        self.quote_kit_inner::<false>(plant, center, target, lines, owner, budget, None,
+            &mut [], &mut [], None, Some(&mut inquiry))?;
+        Ok(inquiry.shortfall)
+    }
+
+    pub(in crate::formal_bootstrap) fn machine_kit_forecast(&mut self, plant: &IndustrialPlant,
+        center: &str, target: &ProductionMethod, lines: u32, owner: &str, budget: i64, installation: i64,
+        shelves: &BTreeMap<String, f64>, source: &str, gap: i64, ready: i64)
+        -> io::Result<Option<(i64, i64)>> {
+        let mut inquiry = MachineInquiry { shelves, future: Some((source, gap, ready)),
+            shortfall: None, delivered: None, installation };
+        self.quote_kit_inner::<false>(plant, center, target, lines, owner, budget, None,
+            &mut [], &mut [], None, Some(&mut inquiry))?;
+        Ok(inquiry.delivered)
     }
 
     // Upper bound before checking any routes. Include even inaccessible offers:

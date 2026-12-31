@@ -291,7 +291,11 @@ impl InitialWorld {
             self.macro_economy.offer_machine_work(bids, &inbound.all);
             self.macro_economy.offer_paper_work(self.clock.current_day(),paper,&inbound.all);
         }
-        let machine_interest = self.machine_interest_milli()?;
+        // Before V10 the first shift used only opening production authority.
+        let machine_interest = if self.economic_opening.donbas_rail()
+            || self.macro_economy.last_settlement_hour() > 0 {
+            self.machine_interest_milli()?
+        } else { BTreeMap::new() };
         // Use the same ownership boundary as the six cash pools, including
         // government-sponsored sites and the operator after a takeover.
         let public: std::collections::BTreeSet<_> = self.organizations()

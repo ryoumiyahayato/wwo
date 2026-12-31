@@ -96,6 +96,7 @@ struct ReviewInputs {
 // One pre-shift snapshot. None of these proposals is a payment or reservation.
 #[derive(Default)]
 struct MachineInterest {
+    shelves: BTreeMap<String, f64>,
     offers: i64,
     protected_local: BTreeMap<String, i64>,
     waiting: BTreeSet<String>,
@@ -419,6 +420,7 @@ impl InitialWorld {
         if !self.economic_opening.baku_rail() { return Ok(result); }
         let crisis = self.dynamic_crises.industry_effects(self.clock.current_day() + 1);
         let mut book = MachineInterest::default();
+        let routed = self.economic_opening.donbas_rail();
         let mut ordinary = BTreeMap::<String, i64>::new();
         for (firm, line) in &self.enterprises.lines {
             let plant = &line.plant;
@@ -430,8 +432,10 @@ impl InitialWorld {
             let base = self.macro_economy.commission_batches(&center, "machinery", lot);
             let Some((operator, _)) = self.industrial_shift_principal(plant) else { continue };
             if !self.organization_operating(&operator) { continue; }
-            let scheduled = ordinary.entry(center.clone()).or_default();
-            *scheduled = (*scheduled).max(base.min(capacity).saturating_mul(lot));
+            if !routed {
+                let scheduled = ordinary.entry(center.clone()).or_default();
+                *scheduled = (*scheduled).max(base.min(capacity).saturating_mul(lot));
+            }
             if base >= capacity { continue; }
             let source = MachineSource { firm: firm.clone(), operator, lot,
                 free_batches: capacity - base, scheduled: base.saturating_mul(lot) };
@@ -443,11 +447,13 @@ impl InitialWorld {
             }
         }
         if book.sources.is_empty() { return Ok(result); }
-        (book.offers, book.protected_local) = self.machine_offer_bound();
-        // A center's common order book may be visible to more than one line.
-        // Credit its ordinary output once, including centers with no spare shift.
-        for amount in ordinary.into_values() {
-            book.offers = book.offers.saturating_add(amount);
+        if routed {
+            book.shelves = self.machine_shelves(book.sources.keys());
+        } else {
+            (book.offers, book.protected_local) = self.machine_offer_bound();
+            for amount in ordinary.into_values() {
+                book.offers = book.offers.saturating_add(amount);
+            }
         }
         (book.waiting, book.occupied) = self.equipment_owners_waiting();
         let mut inputs = ReviewInputs { interest: Some(book), ..Default::default() };
@@ -955,9 +961,9 @@ impl InitialWorld {
                 node.goods.get(id).map(|row| row.input_price())
             });
             if let Some(book) = &mut inputs.interest {
-                // No signed order, loan, return, or installation is possible in
-                // this branch. Even a competing feasible purchase suppresses it.
+                // No signed order, loan, return, or installation in this pass.
                 let Some(week) = cushion else { return Ok(()) };
+                let routed = self.economic_opening.donbas_rail();
                 let supply = book.offers.saturating_add(book.protected_local.get(&center).copied().unwrap_or(0));
                 let mut proposals = Vec::new();
                 for estimate in decision.estimates.iter().filter(|e| e.horizon_gain_milli > 0
@@ -965,7 +971,8 @@ impl InitialWorld {
                     let method = options.method(estimate.method_id)?;
                     if method.id == active.id { continue; }
                     let qty = i64::from(method.equipment_milli.get("machinery").copied().unwrap_or_default());
-                    if qty <= supply { return Ok(()); }
+                    if !routed && qty <= supply { return Ok(()); }
+                    if qty <= 0 { continue; }
                     if method.equipment_milli.len() != 1 || !method.starting_fuel(active).is_empty()
                         || estimate.daily_gain_milli <= 0 || estimate.daily.margin_milli() <= 0
                         || !method.unlocked(clock, |id| self.site_pm_known_on(&operator,
@@ -973,24 +980,37 @@ impl InitialWorld {
                     let construction = i64::from(method.retrofit_centimes);
                     let budget = cash - week - construction;
                     if budget > 0 {
-                        proposals.push((qty, budget, construction, estimate.horizon_gain_milli, estimate.daily_gain_milli));
+                        proposals.push((method, qty, budget, construction, estimate.horizon_gain_milli, estimate.daily_gain_milli));
                     }
                 }
-                for (qty, budget, construction, gain, daily) in proposals {
+                for (method, qty, budget, construction, gain, daily) in proposals {
+                    let gap = if routed {
+                        let Some(short) = self.machine_shortfall(plant, &center, method, lines as u32,
+                            &owner, budget, &book.shelves)? else { continue };
+                        short
+                    } else { qty - supply };
                     for (source, seller) in &book.sources {
                         if seller.operator == operator || seller.firm == owner { continue; }
-                        let gap = qty - supply;
                         if gap <= 0 { continue; }
-                        let batches = 1 + (gap - 1) / seller.lot;
-                        // Cost and wait cover an entire single-source kit even
-                        // when other shelves reduce the signal for this shift.
-                        let full_batches = 1 + (qty - 1) / seller.lot;
-                        let days = 1 + (full_batches - 1) / seller.free_batches;
+                        let needed = if routed {
+                            let Some(n) = self.machine_output_needed(&book.shelves, &center, source, gap)
+                                else { continue };
+                            n
+                        } else { gap };
+                        let batches = 1 + (needed - 1) / seller.lot;
+                        let wait_batches = if routed { batches } else { 1 + (qty - 1) / seller.lot };
+                        let days = 1 + (wait_batches - 1) / seller.free_batches;
+                        if routed && i128::from(days) * daily >= gain { continue; }
                         let Some(ready) = days.checked_mul(MINUTES_PER_DAY).and_then(|m| now.checked_add(m))
                             else { continue };
-                        let Some((cost, arrival)) = self.machine_interest_cost(plant, &center, source,
-                            qty, ready, budget) else { continue };
-                        if source == &center && cost + construction >
+                        let forecast = if routed {
+                            self.machine_kit_forecast(plant, &center, method, lines as u32, &owner,
+                                budget, construction, &book.shelves, source, gap, ready)?
+                        } else {
+                            self.machine_interest_cost(plant, &center, source, qty, ready, budget)
+                        };
+                        let Some((cost, arrival)) = forecast else { continue };
+                        if !routed && source == &center && cost + construction >
                             MAX_AMOUNT - self.macro_economy.local[source].receipts_due { continue; }
                         let elapsed = (arrival - now).saturating_add(MINUTES_PER_DAY - 1) / MINUTES_PER_DAY;
                         let surplus = gain - i128::from(cost) * 1000 - i128::from(elapsed) * daily;
@@ -2829,6 +2849,7 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
                     qing.bought_kg_by_class[c] += oil.bought_kg_by_class[c];
                     qing.paid_centimes_by_class[c] += oil.paid_centimes_by_class[c];
                 }
+                qing.add_household_oil(&oil);
                 qing.arrivals_through_boundary_tonnes += oil.arrivals_through_boundary_tonnes;
                 qing.pre_shift_stock_tonnes += oil.pre_shift_stock_tonnes;
                 qing.produced_tonnes += oil.produced_tonnes;
