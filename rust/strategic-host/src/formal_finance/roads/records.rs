@@ -37,6 +37,7 @@ impl InitialWorld {
             pair.sort();
             if !pairs.insert(pair) || rows.is_empty() || rows.len()>3 {return Err(bad());}
             let mut prior=0;
+            let mut bound=false;
             for (n,w) in rows.iter().enumerate() {
                 if w.at>=2 || usize::from(w.grade)!=n+1 || w.shifts.is_empty()
                     || self.macro_economy.markets().get(&w.unit).is_none_or(|m|m.id!=w.market)
@@ -56,6 +57,8 @@ impl InitialWorld {
                 let seller=Ledger::market_account_id(&w.market);
                 let mut hours=0;
                 for s in &w.shifts {
+                    if bound && !s.bound {return Err(bad());}
+                    bound=s.bound;
                     if !(1..=now).contains(&s.day) || s.day<=prior || !crew.insert((&w.owner,s.day))
                         || !(1..=1_000_000).contains(&s.rate) || !(8..=64).contains(&s.hours) || s.hours%8!=0
                         || hours+s.hours>full || hours+s.hours==full && s.hours!=8 {return Err(bad());}

@@ -40,7 +40,12 @@ struct Work {
 }
 #[derive(Deserialize,Serialize)]
 #[serde(deny_unknown_fields)]
-struct Shift {day:i64,hours:u32,rate:i64,paid:[i64;3],authorization:Option<(i64,i64)>}
+struct Shift {
+    day:i64,hours:u32,rate:i64,paid:[i64;3],authorization:Option<(i64,i64)>,
+    // Pre-binding saves have the entire invoice as their original batch id.
+    #[serde(default)]
+    bound:bool,
+}
 struct Bid {source:String,work:Work,shift:Shift,total:i64}
 
 fn invoice(source:&str,grade:u8,day:i64)->String {format!("road-shift:{source}:{grade}:{day}")}
@@ -58,6 +63,7 @@ fn quantities(grade:u8,hours:u32,inspection:bool)->[(&'static str,i64);3] {
 }
 impl Work {
     fn batch(&self,source:&str,s:&Shift)->String {
+        if !s.bound {return invoice(source,self.grade,s.day);}
         let permit=s.authorization.map_or_else(||"auto".to_owned(),|(d,n)|format!("{d}:{n}"));
         format!("{}:{}:{}:{}:{}:{}:{}:{}",invoice(source,self.grade,s.day),self.at,self.center,
             self.tie.as_deref().unwrap_or("-"),s.hours,s.rate,permit,self.unit)
@@ -108,17 +114,21 @@ impl InitialWorld {
         let key=&site.source;
         let grade=b.grade(site);
         if !self.road_qualified(gov,grade,day-1) || self.road_owner(site)!=Some(gov)
+            || GOODS.into_iter().any(|g|self.org_registry.allocation.stopped(gov,g)
+                || self.org_registry.allocation.stopped(&format!("paid-road:{key}"),g))
             || grade>1 && !self.road_operating(site) {return None;}
         let last=b.last(key);
         if last.is_none() && b.contracts.keys().any(|k|self.road_sites().get(k)
             .is_some_and(|other|other.ends.iter().all(|p|site.ends.contains(p)))) {return None;}
-        if last.is_some_and(|w|w.shifts.last().is_none_or(|s|s.day>=day) || !w.clean(&self.ledger,key)) {return None;}
+        if last.is_some_and(|w|w.shifts.last().is_none_or(|s|s.day>=day))
+            || b.contracts.get(key).is_some_and(|rows|rows.iter().any(|w|!w.clean(&self.ledger,key))) {return None;}
         let active=last.filter(|w|!w.finished(site));
         if active.is_some_and(|w|w.owner!=gov || w.at!=at) || active.is_none() && self.allocation_room(gov)==0 {return None;}
         let tie=if grade==2 {
             let neighbor=if let Some(w)=active {w.tie.clone()?} else {self.road_neighbor(site,gov,day)?};
             let linked=self.road_sites().get(&neighbor)?;
-            if self.road_owner(linked)!=Some(gov) || !self.road_operating(linked) {return None;}
+            if self.road_owner(linked)!=Some(gov) || !self.road_operating(linked)
+                || b.contracts[&neighbor].iter().any(|w|!w.clean(&self.ledger,&neighbor)) {return None;}
             Some(neighbor)
         } else {None};
         let district=site.districts[at];
@@ -144,7 +154,7 @@ impl InitialWorld {
             let total=paid.into_iter().try_fold(rate*i64::from(hours),i64::checked_add)?;
             if total<=budget.min(MAX_AMOUNT) && paid.iter().all(|&n|n>0) {
                 let work=Work{owner:gov.into(),grade,at,center,unit,market,tie,shifts:Vec::new(),hours:prior};
-                return Some(Bid{source:key.clone(),work,shift:Shift{day,hours,rate,paid,authorization:None},total});
+                return Some(Bid{source:key.clone(),work,shift:Shift{day,hours,rate,paid,authorization:None,bound:true},total});
             }
             hours-=8;
         }

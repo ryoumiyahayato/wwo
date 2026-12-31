@@ -125,7 +125,7 @@ impl InitialWorld {
         let owner=self.fiscal_district_owner(site.districts[0])?;
         site.crosses.iter().all(|&d|self.fiscal_district_owner(d)==Some(owner)
             && self.jurisdiction_controller(d)==Some(owner) && self.administration().get(d).is_some_and(|r|
-                !r.contested && r.occupation!=crate::administrative::Occupation::Occupied))
+                !r.contested && r.occupation==crate::administrative::Occupation::Unoccupied))
             .then_some(owner)
     }
 }

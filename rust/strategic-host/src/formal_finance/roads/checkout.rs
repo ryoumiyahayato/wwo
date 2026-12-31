@@ -11,6 +11,9 @@ impl InitialWorld {
             let Some(gov)=self.road_owner(site) else{continue};
             let direct=self.player_directs(gov);
             let order=self.finance.roads.orders.get(&site.source);
+            // A former signatory's remaining permit cannot be taken over
+            // by another government or by an autonomous cabinet.
+            if order.is_some_and(|o|o.owner!=gov || !direct) {continue;}
             if direct && order.is_none_or(|o|o.owner!=gov || o.issued>=day) {continue;}
             let active=self.finance.roads.last(&site.source).is_some_and(|w|!w.finished(site));
             if !direct && !active && day%28!=0 {continue;}
@@ -21,9 +24,9 @@ impl InitialWorld {
                 let d=site.districts[at];
                 let Some(center)=self.administrative_market_book().and_then(|b|b.districts.get(&d)).map(|v|&v.0) else{continue};
                 let Some(input)=local.get_mut(center) else{continue};
-                if input.classes[0]<=0. || !input.hours.is_finite() {continue;}
+                if !(input.classes[0]*input.people>=1.) || !input.hours.is_finite() {continue;}
                 let Some(hours)=input.resources.district_budget(d).filter(|v|v.is_finite()) else{continue};
-                let free=input.hours.min(*hours).floor() as u32;
+                let free=input.hours.min(*hours).min((input.classes[0]*input.people).floor()*8.).floor() as u32;
                 if free<8 {continue;}
                 let Some(mut q)=self.road_bid(site,gov,at,day,free) else{continue};
                 if direct {
