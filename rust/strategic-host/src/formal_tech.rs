@@ -384,6 +384,7 @@ impl InitialWorld {
         if self.armory_alloy_site(owner) {offer("alloy_steel",Some(Category::Military),true);}
         if self.rail_study_site(owner) {offer("heavy_haul_rail",Some(Category::Transport),true);}
         if self.chassis_study_site(owner) {offer("tracked_chassis",Some(Category::Military),true);}
+        if self.army_plate_site(owner) {offer("continuous_rolling",Some(Category::Military),true);}
         if self.tank_study_site(owner) {offer("early_tanks",Some(Category::Military),true);}
         if self.tank_design_site(owner) {
             for design in ["light_tanks","infantry_tanks"] {offer(design,Some(Category::Military),true);}
@@ -550,6 +551,7 @@ impl InitialWorld {
             && !self.motor_study_site(owner) {return false;}
         if id=="motor_supply" && !self.motor_study_site(owner) {return false;}
         if id=="tracked_chassis" && !self.chassis_study_site(owner) {return false;}
+        if id=="continuous_rolling" && self.political_organization(owner).is_some() && !self.army_plate_site(owner) {return false;}
         if id=="early_tanks" && !self.tank_study_site(owner) {return false;}
         if matches!(id,"light_tanks"|"infantry_tanks") && !self.tank_design_site(owner) {return false;}
         if id=="armoured_recovery" && !self.recovery_study_site(owner) {return false;}
@@ -1062,6 +1064,9 @@ impl InitialWorld {
                     } else if social::trial(id) {
                         self.political_organization(owner).is_none() &&
                             self.organization(owner).is_none_or(|o| o.firm.is_none() || o.account.is_none())
+                    } else if id=="continuous_rolling" && self.political_organization(owner).is_some() {
+                        state.appropriations.get(id).and_then(|r|self.ledger.payment_minute(&r.payment))
+                            .is_none_or(|minute|!self.army_plate_record(owner,minute/MINUTES_PER_DAY))
                     } else if let Some(plant)=self.rolling_study_plant(owner,id) {
                         state.appropriations.get(id).and_then(|r|self.ledger.payment_minute(&r.payment))
                             .is_none_or(|minute|{

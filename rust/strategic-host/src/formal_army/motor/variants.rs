@@ -13,7 +13,7 @@ impl TankModel {
     pub(in crate::formal_bootstrap::army::motor::chassis) fn description(self)->&'static str {
         match self {
             Self::Early=>"壕前突击",
-            Self::Light=>"开阔地侦察追击，反装甲命中易损，未铺面深泥风险按地区湿度估计",
+            Self::Light=>"开阔地侦察追击，反装甲命中易损，未铺面深泥风险按地区水分可用度估计",
             Self::Infantry=>"低速伴随，压制固定阵地时近距掩护步兵",
         }
     }

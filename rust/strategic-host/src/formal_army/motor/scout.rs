@@ -110,14 +110,14 @@ impl InitialWorld {
                     || p.outputs.get("machinery")?.checked_mul(*self.enterprises.industry_daily_batches.get(maker)?)?<1000
                     || !self.technology_known_by(owner,"open_order_tactics",i64::from(day)-1) {return None;}
                 let node=self.macro_economy.local.get(center)?;
-                let mut o=Order{car:true,owner:owner.into(),maker:maker.clone(),center:center.clone(),day,
+                let mut o=Order{car:true,plate:None,owner:owner.into(),maker:maker.clone(),center:center.clone(),day,
                     output:self.truck_shift(p,day)?,army:String::new(),base:self.macro_economy.truck_set_price(center)?,
                     rate:node.paid_sector_work(i64::from(day)*MINUTES_PER_DAY)[1].0?,kit:None,
                     steel:self.macro_economy.construction_input_quote(&node.unit,center,"steel",750).ok()?};
                 o.total()?;
                 for id in self.armies.units.keys() {
                     o.army=id.clone();
-                    if self.chassis_live(&o) {return Some(o);}
+                    if self.chassis_live(&o) {self.specify_plate(&mut o,input.hours);return Some(o);}
                 }
                 None
             });

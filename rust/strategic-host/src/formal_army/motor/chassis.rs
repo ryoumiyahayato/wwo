@@ -7,6 +7,8 @@ mod tank;
 use tank::TankModel;
 #[path="scout.rs"]
 mod scout;
+#[path="plate.rs"]
+mod plate;
 const CAR:&str="armoured_cars";
 
 const ID:&str="tracked_chassis";
@@ -31,6 +33,8 @@ pub(super) struct Works {
 #[serde(deny_unknown_fields)]
 struct Permit {day:i64,limit:i64,maker:String,owner:String,center:String,
     #[serde(default,skip_serializing_if="Option::is_none")]
+    mill:Option<String>,
+    #[serde(default,skip_serializing_if="Option::is_none")]
     scouts:Option<String>,
     #[serde(default,skip_serializing_if="Option::is_none")]
     kit:Option<tank::Target>}
@@ -38,6 +42,8 @@ struct Permit {day:i64,limit:i64,maker:String,owner:String,center:String,
 #[derive(Serialize,Deserialize,Clone)]
 #[serde(deny_unknown_fields)]
 struct Order {
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    plate:Option<plate::Plate>,
     #[serde(default)]
     car:bool,
     owner:String,maker:String,center:String,army:String,
@@ -56,6 +62,7 @@ impl Works {
     }
     pub(super) fn receipts(&self)->impl Iterator<Item=String>+'_ {
         self.quotes.values().chain(self.paid()).map(|o|o.output.clone())
+            .chain(self.quotes.values().chain(self.paid()).filter_map(|o|Some(o.plate.as_ref()?.shift.clone())))
             .chain(self.paid().map(Order::batch))
             .chain(self.patrols.receipts())
     }
@@ -77,13 +84,14 @@ impl Order {
         let kind=if self.car {"scout"} else if self.kit.is_some() {"tank"} else {"chassis"};
         format!("{kind}:{}:{}",self.day,self.slot())
     }
-    fn key(&self)->String {format!("motor:chassis:{}:{}:{}:{}:{}:{}",self.batch(),self.maker,self.army,self.total().unwrap(),self.refinery().unwrap_or(""),self.quote_slot())}
-    fn hours(&self)->i64 {if self.car {48} else {self.kit.as_ref().map_or(HOURS,tank::Kit::hours)}}
+    fn key(&self)->String {format!("motor:chassis:{}:{}:{}:{}:{}:{}:{}",self.batch(),self.maker,self.army,self.total().unwrap(),self.refinery().unwrap_or(""),self.quote_slot(),self.mill().unwrap_or(""))}
+    fn hours(&self)->i64 {(if self.car {48} else {self.kit.as_ref().map_or(HOURS,tank::Kit::hours)})+2*i64::from(self.plate.is_some())}
     fn steel_kg(&self)->i64 {if self.car {750} else {self.kit.as_ref().map_or(STEEL,tank::Kit::steel)}}
     fn total(&self)->Option<i64> {
         if self.base<=0 || self.steel<=0 || self.rate<=0 {return None;}
         let oil=self.kit.as_ref().map_or(Some(0),|k|(k.oil>0).then_some(k.oil))?;
-        self.base.checked_add(self.steel)?.checked_add(oil)?.checked_add(self.rate.checked_mul(self.hours()+1)?).filter(|&n|n<=MAX_AMOUNT)
+        let plate=self.plate.as_ref().map_or(Some(0),|p|(p.price>0).then_some(p.price))?;
+        self.base.checked_add(self.steel)?.checked_add(plate)?.checked_add(oil)?.checked_add(self.rate.checked_mul(self.hours()+1)?).filter(|&n|n<=MAX_AMOUNT)
     }
     fn invoices(&self,seller:&str,worker:&str,shop:&str)->Vec<(String,String,i64,&'static str,String)> {
         let b=self.batch();
@@ -91,6 +99,7 @@ impl Order {
          (format!("{b}:steel"),seller.into(),self.steel,"goods","steel".into()),
          (format!("{b}:fit"),worker.into(),self.hours()*self.rate,"wage",self.center.clone()),
          (format!("{b}:order"),shop.into(),self.rate,"goods",self.output.clone())];
+        if let Some(p)=&self.plate {rows.push((format!("{b}:plate"),seller.into(),p.price,"goods",p.reference(self)));}
         if let Some(k)=&self.kit {
             rows.push((format!("{b}:oil"),self.refinery().unwrap_or(seller).into(),k.oil,"goods",
                 k.reference.as_ref().unwrap_or(&k.target.fuel).clone()));
@@ -155,6 +164,7 @@ impl InitialWorld {
 
     fn chassis_party(&self,o:&Order,who:&str)->bool {
         o.owner==who || self.funded_site_base(&o.maker).is_some_and(|p|p.organization()==who)
+            || o.mill().and_then(|f|self.funded_site_base(f)).is_some_and(|p|p.organization()==who)
     }
 
     pub(in crate::formal_bootstrap) fn chassis_study_site(&self,who:&str)->bool {
@@ -163,11 +173,12 @@ impl InitialWorld {
             return w.deliveries.values().any(|o|o.owner==who && self.uncontested_chassis(o)
                 && self.funded_site_base(&o.maker).is_some_and(|p|self.supply_controller(p.district_id)==Some(who)));
         }
-        w.quotes.values().any(|o|self.chassis_party(o,who) && self.chassis_live(o))
+        w.quotes.values().any(|o|!o.car && self.funded_site_base(&o.maker).is_some_and(|p|p.organization()==who) && self.chassis_live(o))
     }
 
     fn uncontested_chassis(&self,o:&Order)->bool {
         !self.ledger.disputed(&o.output) && !self.ledger.disputed(&o.batch())
+            && o.plate.as_ref().is_none_or(|p|!self.ledger.disputed(&p.shift) && !self.ledger.disputed(&format!("{}:plate",o.batch())))
             && ["set","steel","fit","order"].iter().all(|s|!self.ledger.disputed(&format!("{}:{s}",o.batch())))
     }
 
@@ -198,7 +209,7 @@ impl InitialWorld {
         } else {(self.armies.units.keys().find(|id|self.chassis_unit(id,site,owner))?.clone(),None)};
         let steel=self.macro_economy.construction_input_quote(&node.unit,center,"steel",kit.as_ref().map_or(STEEL,tank::Kit::steel)).ok()?;
         let rate=node.paid_sector_work(i64::from(day)*MINUTES_PER_DAY)[1].0?;
-        let o=Order{owner:owner.into(),center:center.into(),maker:maker.into(),day,output,base,steel,rate,army,kit,car:false};
+        let o=Order{owner:owner.into(),center:center.into(),maker:maker.into(),day,output,base,steel,rate,army,kit,car:false,plate:None};
         o.total()?;
         self.chassis_live(&o).then_some(o)
     }
@@ -206,6 +217,7 @@ impl InitialWorld {
     fn chassis_permitted(&self,o:&Order,who:&str)->bool {
         self.armies.motors.chassis.permits.get(who).map_or(!self.player_directs(who),|s|
             s.maker==o.maker && s.center==o.center && s.owner==o.owner
+                && s.mill.as_deref()==o.mill()
                 && s.scouts.as_ref()==o.car.then_some(&o.army)
                 && s.kit.as_ref()==o.kit.as_ref().map(|k|&k.target)
                 && (1..=TERM).contains(&(i64::from(o.day)-s.day)) && s.limit>=o.total().unwrap())
@@ -219,6 +231,7 @@ impl InitialWorld {
         let day=i64::from(o.day);
         if !(if o.car {self.technology_known_by(owner,CAR,day-1)} else {self.technology_known_by(&who,ID,day-1)})
             || !self.chassis_permitted(o,owner) || !self.chassis_permitted(o,&who)
+            || !self.plate_permitted(o,input.hours)
             || !self.public_works_authorized(owner,manual.then_some(self.player.as_str()))
             || self.military_pay_overdue(owner) || self.org_registry.allocation.stopped(owner,"consumables")
             || !manual && (self.active_opponent(owner).is_none() || self.fiscal_standing(owner).is_some_and(|s|s.under_pressure)
@@ -234,13 +247,13 @@ impl InitialWorld {
         let Ok(worker)=self.ledger.opening_class_account(&o.center,0) else {return Ok(false)};
         let rows=o.invoices(&seller,&worker,&p.account());
         let hours=o.hours();
-        let mut inputs=vec![("steel",o.steel_kg())];
+        let mut inputs=vec![("steel",o.shelf())];
         let mut costs=vec![o.steel];
         if let Some(k)=o.kit.as_ref().filter(|k|k.target.refinery.is_none()) {
             inputs.push((k.target.fuel.as_str(),k.target.model.fill()));
             costs.push(k.oil);
         }
-        let goods=o.base+costs.iter().sum::<i64>();
+        let goods=o.base+costs.iter().sum::<i64>()+o.plate.as_ref().map_or(0,|p|p.price);
         let site=p.district_id;
         if total>t.available || i128::from(total)>free/if manual {1} else {10}
             || rows.iter().any(|(id,..)|self.ledger.payment(id).is_some() || self.ledger.retired_order(id))
@@ -267,7 +280,10 @@ impl InitialWorld {
         }
         self.macro_economy.hold_truck_set(&o.center);
         self.macro_economy.collect_truck_set(&o.center,o.base);
+        if let Some(plate)=&o.plate {self.macro_economy.take_mill_steel(&o.center,o.steel_kg()-o.shelf(),plate.price);}
+        let mill=o.mill().and_then(|key|self.funded_site_base(key)).map(|p|p.organization());
         let w=&mut self.armies.motors.chassis;
+        if let Some(org)=mill {w.permits.remove(&org);}
         w.permits.remove(owner);
         w.permits.remove(&who);
         w.quotes.retain(|_,q|q.center!=o.center || q.owner!=o.owner || q.car!=o.car);
@@ -291,6 +307,7 @@ impl InitialWorld {
                 .flat_map(|f|[TankModel::Early,TankModel::Light,TankModel::Infantry].into_iter().map(move |m|(f,m)))
                 .flat_map(|(f,m)|[self.chassis_quote(day,center,f,false,m),self.chassis_quote(day,center,f,true,m)])
                 .flatten().collect::<Vec<_>>();
+            for o in &mut options {self.specify_plate(o,input.hours);}
             options.sort_by_key(|o|{
                 let shop=self.funded_site_base(&o.maker).unwrap().organization();
                 (!self.chassis_permitted(o,&shop) || !self.chassis_permitted(o,&o.owner),
@@ -314,7 +331,9 @@ impl InitialWorld {
         for (who,p) in &book.permits {
             let Some(m)=self.funded_site_base(&p.maker) else {return Err(invalid("底盘承办厂不存在"))};
             if !(0..=TERM).contains(&(today-p.day)) || !(1..=MAX_AMOUNT).contains(&p.limit)
-                || who!=&p.owner && *who!=m.organization() || m.recipe!="machine_works"
+                || who!=&p.owner && *who!=m.organization() && !p.mill.as_deref().and_then(|f|self.funded_site_base(f)).is_some_and(|x|x.organization()==*who)
+                || p.mill.as_deref().is_some_and(|f|self.funded_site_base(f).is_none_or(|x|x.recipe!="steelworks" || x.district_id!=m.district_id))
+                || m.recipe!="machine_works"
                 || self.political_organization(&p.owner).is_none() || !self.macro_economy.local.contains_key(&p.center)
                 || !(if p.scouts.is_some() {p.kit.is_none() && self.technology_known_by(&p.owner,CAR,p.day)}
                      else {self.technology_known_by(&m.organization(),ID,p.day)}) {return Err(invalid("装甲车辆签单无效"));}
@@ -326,11 +345,13 @@ impl InitialWorld {
             || book.quotes.iter().any(|(slot,o)|*slot!=o.quote_slot() || o.kit.is_none() && book.deliveries.contains_key(slot)) {
             return Err(invalid("履带订单交割站不符"));
         }
+        let mut plates=BTreeSet::new();
         for (paid,o) in book.paid().map(|o|(true,o)).chain(book.quotes.values().map(|o|(false,o))) {
                 let day=i64::from(o.day);
                 let Some(p)=self.funded_site_base(&o.maker) else {return Err(invalid("底盘供应厂无效"))};
                 let Some(node)=self.macro_economy.local.get(&o.center) else {return Err(invalid("底盘交割站无效"))};
                 if o.total().is_none() || o.army.is_empty() || p.recipe!="machine_works"
+                    || !self.valid_plate(o) || paid && o.plate.is_some() && !plates.insert((&o.center,o.day))
                     || day<=0 || day>today || crate::calendar::date_at_day(day).0<(if o.car {1904}else{1910})
                     || self.political_organization(&o.owner).is_none() || node.unit!=p.polity
                     || !shift_present(&self.ledger,p,o.day,&o.output)
@@ -370,10 +391,11 @@ impl InitialWorld {
             let p=self.funded_site_base(&o.maker).unwrap();
             let can_sign=!w.permits.contains_key(owner) && (if o.car {self.technology_known_by(&o.owner,CAR,today)}else{self.technology_known_by(&p.organization(),ID,today)})
                 && (owner!=o.owner || self.public_works_authorized(owner,Some(&self.player)));
-            let action=if !can_sign {"询价"} else if owner==o.owner {"订购"} else {"承制"};
+            let mut action=(if !can_sign {"询价"} else if owner==o.owner {"订购"} else if owner==p.organization() {"承制"} else {"供板"}).to_owned();
+            if let Some(mill)=o.mill() {action.push_str(&format!("（含{mill}直供轧板50千克、提货验收2工时）"));}
             if o.car {
-                out.push((if can_sign {o.key()}else{String::new()},format!("{action}装甲汽车 · {} → {} · {} · 机械1组、钢750千克、48工时 · 28日限额{} · 邻站公路侦察另付煤油、三人班和往返票",
-                    p.name,o.army,o.center,self.organization_currency(owner).amount(o.total().unwrap()))));
+                out.push((if can_sign {o.key()}else{String::new()},format!("{action}装甲汽车 · {} → {} · {} · 机械1组、钢750千克、{}工时 · 28日限额{} · 邻站公路侦察另付煤油、三人班和往返票",
+                    p.name,o.army,o.center,o.hours(),self.organization_currency(owner).amount(o.total().unwrap()))));
                 continue;
             }
             if let Some(k)=&o.kit {
@@ -384,8 +406,8 @@ impl InitialWorld {
                 continue;
             }
             out.push((if can_sign {o.key()} else {String::new()},format!(
-                "{action}履带底盘一具 · {} → {} · {}驻地 · 机械1组、钢500千克、装配32小时 · 28日总限额{} · 军方实领后可研究整合",
-                p.name,o.owner,o.center,self.organization_currency(owner).amount(o.total().unwrap()))));
+                "{action}履带底盘一具 · {} → {} · {}驻地 · 机械1组、钢500千克、{}工时 · 28日总限额{} · 军方实领后可研究整合",
+                p.name,o.owner,o.center,o.hours(),self.organization_currency(owner).amount(o.total().unwrap()))));
         }
         out.extend(self.scout_choices(owner));
         out
@@ -398,6 +420,7 @@ impl InitialWorld {
         let Some(o)=w.quotes.values().find(|o|o.key()==key) else {return Err(invalid("履带底盘报价已过期"))};
         w.permits.insert(owner.into(),Permit{day:self.clock.current_day(),limit:o.total().unwrap(),
             scouts:o.car.then(||o.army.clone()),
+            mill:o.mill().map(str::to_owned),
             owner:o.owner.clone(),center:o.center.clone(),maker:o.maker.clone(),kit:o.kit.as_ref().map(|k|k.target.clone())});
         Ok(())
     }
@@ -405,13 +428,15 @@ impl InitialWorld {
     pub(super) fn chassis_adoption(&self,owner:&str,out:&mut crate::formal_bootstrap::tech::Adoption<'_>) {
         self.tank_adoption(owner,out);
         self.scout_adoption(owner,out);
+        self.plate_adoption(owner,out);
         if !out.has(ID) {return;}
         let w=&self.armies.motors.chassis;
-        if let Some(p)=w.permits.get(owner).filter(|p|p.kit.is_none() && p.scouts.is_none()) {out.signed(ID,p.day,&p.center,"履带底盘限额委托");}
+        if let Some(p)=w.permits.get(owner).filter(|p|p.kit.is_none() && p.scouts.is_none()
+            && (p.owner==owner || self.funded_site_base(&p.maker).is_some_and(|m|m.organization()==owner))) {out.signed(ID,p.day,&p.center,"履带底盘限额委托");}
         for o in w.deliveries.values().filter(|o|self.chassis_party(o,owner)) {
             if !self.uncontested_chassis(o) {continue;}
             if o.owner==owner {out.used(ID,i64::from(o.day),&o.center,1,"具实收底盘");}
-            else {out.used(ID,i64::from(o.day),&o.center,1,"具已交付履带底盘");}
+            else if self.funded_site_base(&o.maker).is_some_and(|m|m.organization()==owner) {out.used(ID,i64::from(o.day),&o.center,1,"具已交付履带底盘");}
         }
     }
 }

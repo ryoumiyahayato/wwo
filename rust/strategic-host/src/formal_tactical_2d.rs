@@ -473,7 +473,7 @@ impl TacticalBattle {
             }
             if losses[i] > 0 {
                 let vehicle=self.entry.forces[i].defense;
-                if vehicle.model==TankModel::Light && vehicle.tanks>0 && side.tank_sorties>0
+                if vehicle.model==TankModel::Light && vehicle.tanks>0 && side.tank_sorties>0 && !side.tank_lost
                     && matches!(burst[1-i],Some(BurstRole::Gun|BurstRole::Launcher|BurstRole::AntiArmor)) {
                     side.tank_lost=true;
                 }
