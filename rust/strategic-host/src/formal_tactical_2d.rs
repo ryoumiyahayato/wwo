@@ -275,6 +275,7 @@ impl TacticalEntrySnapshot {
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct TacticalForceState {
+    relief_committed:bool,
     route_index: usize,
     movement_bp: u64,
     marching: bool,
@@ -370,6 +371,17 @@ impl TacticalBattle {
             enemy.armor_target,protection).map_or(0,|(_,power)|power)
     }
 
+    // The reserve stays on the casualty roll and consumes maintenance.
+    // It cannot fire from the rear, march into battle or detach a second time.
+    fn uncommitted(&self,i:usize)->u64 {
+        let side=&self.sides[i];
+        let force=&self.entry.forces[i];
+        if side.relief_committed || force.defense.reserve==0 || force.cut_off
+            || side.route_index!=0 || side.marching || self.tile(i).cell!=self.entry.objective
+            || force.volleys<2 || side.ammunition_milli<=0
+            || force.supplies_milli.values().any(|&n|n<i64::from(self.turn)) {return 0;}
+        force.defense.reserve.min(side.surviving)
+    }
     fn volley(&self, i: usize) -> u64 {
         let side = &self.sides[i];
         let force = &self.entry.forces[i];
@@ -383,7 +395,7 @@ impl TacticalBattle {
         let terrain = self.tile(i).terrain(self.tile(1 - i));
         let power = force.composition.modifiers(force.rail).firepower_bp(terrain);
         let cover = cover_divisor(self.tile(1 - i).ground);
-        let effect = u128::from(side.surviving)
+        let effect = u128::from(side.surviving-self.uncommitted(i))
             * u128::from(power)
             * u128::from(force.readiness_bp)
             * u128::from(side.morale);
@@ -423,6 +435,7 @@ impl TacticalBattle {
     fn exchange(&mut self) {
         let rounds=[0,1].map(|i|1+i64::from(self.burst(i)>0));
         let losses = [self.volley(1), self.volley(0)];
+        let held=[self.uncommitted(0),self.uncommitted(1)];
         for i in 0..2 {
             let side = &mut self.sides[i];
             if losses[1 - i] > 0 {
@@ -432,6 +445,19 @@ impl TacticalBattle {
                 let shock = 5 + (100 * u128::from(losses[i]) / u128::from(side.surviving)) as u8;
                 side.morale = side.morale.saturating_sub(shock);
                 side.surviving -= losses[i];
+                let force=&self.entry.forces[i];
+                if held[i]>0 && side.surviving>0 && side.ammunition_milli>0
+                    && force.ammunition_milli-side.ammunition_milli<i64::from(force.volleys)
+                    && (force.strength-side.surviving>=held[i] || side.morale==0) {
+                    // At one lost echelon or a broken front, combine only
+                    // surviving ranks. The rear brings its entry morale once.
+                    // Rear ranks share casualties in proportion to deployment.
+                    let fresh=(u128::from(held[i])*u128::from(side.surviving)/u128::from(force.strength.max(1))) as u64;
+                    let morale=u128::from(side.surviving-fresh)*u128::from(side.morale)
+                        +u128::from(fresh)*u128::from(force.morale);
+                    side.morale=(morale/u128::from(side.surviving)) as u8;
+                    side.relief_committed=true;
+                }
             }
         }
         for i in 0..2 {

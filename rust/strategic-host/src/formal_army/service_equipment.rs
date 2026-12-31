@@ -37,6 +37,7 @@ impl InitialWorld {
         let mut sections = false;
         let mut crews = false;
         let mut line = false;
+        let mut depth=false;
         for (id, unit) in self.armies.units.iter().filter(|(_, a)| a.government == owner) {
             let (r, f) = unit.equipped_personnel();
             rifle |= r > 0;
@@ -49,9 +50,10 @@ impl InitialWorld {
                     && unit.ordnance.field_stores_milli.get("ammunition").is_some_and(|&n| n>=2);
                 let teams = unit.support_capacity();
                 crews |= teams > 0;
+                depth |= unit.depth_reserve(self.clock.current_day())>0;
                 line |= teams >= 2 && unit.prepared_teams(self.clock.current_day()) >= 2;
             }
-            if rifle && field && works && open && crews && line && sections { break; }
+            if rifle && field && works && open && crews && line && depth && sections { break; }
         }
         let communications = self.technology_known_by(owner, "field_telegraph", self.clock.current_day());
         let tactics = if communications { "open_order_tactics" } else { "field_telegraph" };
@@ -61,6 +63,7 @@ impl InitialWorld {
             .chain(crews.then_some("heavy_machine_guns")).chain(crews.then_some("mortars"))
             .chain(crews.then_some("artillery_spotting"))
             .chain((crews && communications).then_some("infantry_artillery_coordination"))
+            .chain((depth && communications).then_some("defence_in_depth"))
             .chain(line.then_some(if communications { "positional_defence" } else { "field_telegraph" }))
     }
 

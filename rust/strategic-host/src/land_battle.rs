@@ -68,6 +68,7 @@ pub enum FormationTerrain { Open, Rough, Urban }
 // A soldier uses the better cover, never both for the same impact.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) struct FieldDefense {
+    pub reserve:u64,
     pub sheltered: u64,
     pub dispersed: u64,
     pub strength: u64,
@@ -670,6 +671,17 @@ impl LandBattle {
             return order;
         }
 
+        // Keep the rearmost flank marker of a complete five-slot formation
+        // out of the opening volleys. It is still a live, hittable unit.
+        // A lost or exhausted forward marker releases this element. Orders
+        // and manual fire override the hold, without restoring spent shots.
+        if modifiers.defense.reserve>0 && modifiers.defense.sheltered>0 && ordered.is_none()
+            && index%VEHICLES_PER_FORMATION==VEHICLES_PER_FORMATION-1
+            && !unit.artillery && unit.ammo==AMMO && unit.speed==0.
+            && self.units[index+1-VEHICLES_PER_FORMATION..index].iter().all(|front|
+                front.health>0 && front.ammo>0 && front.speed==0.) {
+            return UnitOrder::default();
+        }
         let target = self
             .units
             .iter()

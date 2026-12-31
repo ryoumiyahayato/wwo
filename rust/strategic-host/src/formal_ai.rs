@@ -582,7 +582,9 @@ impl InitialWorld {
                 MilitaryCell::at_with_topology(point, 1, self.military_grid_topology())
                     .is_some_and(|cell| cell == objective || neighbors.iter().flatten().any(|&next| next == cell))
             });
-        let defend = threatened && other.operational > 0 && !self.player_directs_land_team(defending_team);
+        let holding_depth=self.battle_army_id(defending_team).zip(self.battle_army(defending_team))
+            .is_some_and(|(id,a)|self.holds_tactical_objective(a,objective) && self.field_defense(id,a).reserve>0);
+        let defend = threatened && other.operational > 0 && !holding_depth && !self.player_directs_land_team(defending_team);
         let Some(at) = state.region.local_at(objective.center_lon_lat()) else { return };
         let battle = self.land_battle_mut().expect("live formal engagement");
         if advance {

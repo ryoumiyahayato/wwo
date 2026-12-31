@@ -53,6 +53,19 @@ impl StrategicArmy {
             || p.matches(self, day - 1)).map_or(0, |p| p.prepared / 6)
     }
 
+    // One rear element per five deployed markers. Do not reuse specialists,
+    // cavalry rifles or the six infantry assigned to each support team.
+    pub(super) fn depth_reserve(&self,day:i64)->u64 {
+        let c=self.effective_composition();
+        let armed=self.equipped_personnel().0.saturating_sub(c.cavalry).min(c.infantry);
+        let crews=self.support_capacity().saturating_mul(6);
+        let prepared=self.prepared_teams(day).saturating_mul(6);
+        let available=armed.min(prepared).saturating_sub(crews);
+        let reserve=self.strength.div_ceil(5);
+        if reserve<6 || available<reserve || crews<12
+            || self.ordnance.field_stores_milli.get("ammunition").copied().unwrap_or(0)<2 {return 0;}
+        reserve
+    }
     fn supplied_infantry(&self, day: i64) -> bool {
         let o = &self.ordnance;
         self.strength > 0 && self.effective_composition().infantry > 0
@@ -184,6 +197,9 @@ impl InitialWorld {
         defense.rapid = knows("quick_firing_field_guns");
         if garrison && sheltered > 0 && knows("positional_defence") && knows("field_telegraph") {
             defense.linked = teams.min(a.prepared_teams(day));
+            if defense.linked>=2 && knows("defence_in_depth") {
+                defense.reserve=a.depth_reserve(day);
+            }
         }
         defense
     }
