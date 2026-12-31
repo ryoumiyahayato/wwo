@@ -344,12 +344,17 @@ pub(crate) enum EconomicOpening {
     BatchX,
     // Different neutral opening: non-storable services start without stock.
     LocalServiceStockV2,
+    // Fresh opening demand is based only on eligible anonymous processes.
+    IndustrialAdmissionV3,
 }
 
 impl EconomicOpening {
     pub(crate) fn is_legacy(&self) -> bool { *self == Self::Legacy }
     pub(crate) fn excludes_service_stock(self) -> bool {
-        matches!(self, Self::LocalServiceStockV2)
+        matches!(self, Self::LocalServiceStockV2 | Self::IndustrialAdmissionV3)
+    }
+    pub(crate) fn gates_opening_workshops(self) -> bool {
+        matches!(self, Self::IndustrialAdmissionV3)
     }
 }
 

@@ -251,7 +251,7 @@ impl MacroEconomy {
     /// purchase. The reconstructed 1899 stock replaces (never adds to) the
     /// generic opening estimate. Existing saleable grain is a first claim.
     pub(crate) fn open_previous_harvest(&mut self, populations: &BTreeMap<String, LocalInputs>,
-        committed: &BTreeMap<String, BTreeMap<String, f64>>) {
+        committed: &BTreeMap<String, BTreeMap<String, f64>>, gated: bool) {
         let cereals = ["wheat", "rye", "rice", "maize"];
         let cash_crops = ["pulses", "oilseeds", "tobacco", "raw_cotton", "jute", "potatoes", "sugar"];
         let specification = |id: &str| {
@@ -278,7 +278,7 @@ impl MacroEconomy {
                 pop.basket.get(g.commodity_id.as_str()).copied().unwrap_or(0.)).collect();
             // Bread and flour remain mill orders, not edible raw household
             // grain. Make their physical input available on the market shelf.
-            for process in self.inputs.processes.iter().rev() {
+            for process in self.inputs.processes.iter().rev().filter(|p| !gated || p.anonymous_allowed()) {
                 let (out, units) = process.outputs[0];
                 let batches = needs[out] / units;
                 for &(i, q) in &process.inputs { needs[i] += batches * q; }

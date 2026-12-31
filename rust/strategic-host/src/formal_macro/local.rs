@@ -614,6 +614,14 @@ pub(super) const SUGAR_CROP_TONNES: f64 = 10.;
 const SUGAR_COAL_TONNES: f64 = 0.5;
 const SUGAR_BATCH_HOURS: f64 = 160.;
 
+// A registered installation runs through process_industrial_shift instead.
+// The fact that a polity knows a method, or a registered plant is nearby,
+// never commissions another anonymous line. The four audited recipes use
+// dedicated industrial equipment, not a generic household workshop.
+pub(super) fn anonymous_workshop_recipe(id: &str) -> bool {
+    !matches!(id, "oil_refinery" | "chemical_works" | "blast_furnace" | "steelworks")
+}
+
 #[derive(Clone)]
 pub(super) struct Process {
     recipe: Option<&'static str>,
@@ -623,6 +631,10 @@ pub(super) struct Process {
 }
 
 impl Process {
+    fn anonymous_allowed(&self) -> bool {
+        self.recipe.is_none_or(anonymous_workshop_recipe)
+    }
+
     // Dairy and slaughter draw on the same daily pasture and district labor.
     // One herd lot supports either the catalogue milk yield or the meat line.
     fn resource(&self, catalog: &MarketInputs) -> (usize, f64) {
@@ -997,19 +1009,23 @@ impl MacroEconomy {
     /// checkout. A generic minimum per polity has no consistent physical
     /// meaning for tonnes, hundreds of items and millions of items.
     pub(crate) fn open_workshop_stocks(&mut self, local: &BTreeMap<String, LocalInputs>,
-        subscriptions: &BTreeMap<String, BTreeSet<String>>) {
+        subscriptions: &BTreeMap<String, BTreeSet<String>>, gated: bool) {
         use crate::formal_household::demand::{tier, Tier};
         let catalog = &self.inputs;
+        // Reconstruct old neutral WWOB anchors exactly. For a new world,
+        // estimate workshop input stock only from admissible background work.
+        let processes: Vec<_> = catalog.processes.iter()
+            .filter(|p| !gated || p.anonymous_allowed()).collect();
         // A missing local outlet means zero demand for a linked input.
         // Preserve the separate endowments of goods outside this chain.
         let mut linked: Vec<_> = catalog.commodities.iter().map(|g|
             tier(&g.commodity_id).is_some() || g.category == "local_service").collect();
-        for process in catalog.processes.iter().rev() {
+        for process in processes.iter().rev() {
             if process.outputs.iter().any(|&(i, _)| linked[i]) {
                 for &(i, _) in &process.inputs { linked[i] = true; }
             }
         }
-        let main_products: BTreeSet<_> = catalog.processes.iter().map(|p| p.outputs[0].0).collect();
+        let main_products: BTreeSet<_> = processes.iter().map(|p| p.outputs[0].0).collect();
         for (center, node) in &mut self.local {
             let pop = &local[center];
             if pop.people == 0. { continue; }
@@ -1029,7 +1045,7 @@ impl MacroEconomy {
             // An opening throughput estimate is not a booked purchase. A joint batch
             // supplies every co-product, so a subsequent supplier covers only the residual.
             let mut supplied = vec![0.; daily.len()];
-            for process in catalog.processes.iter().rev().filter(|p| !p.inputs.is_empty()) {
+            for process in processes.iter().rev().filter(|p| !p.inputs.is_empty()) {
                 let primary = process.outputs[0].0;
                 let batches = process.outputs.iter().filter(|&&(i, _)| i == primary || !main_products.contains(&i))
                     .map(|&(i, q)| (daily[i] - supplied[i]).max(0.) / q).fold(0., f64::max);
@@ -1860,7 +1876,11 @@ impl LocalMarket {
                 held.push((i, units));
             }
         }
-        let mut processes = catalog.processes.clone();
+        // Every day's planning and execution use the same gate, including
+        // continuations of legacy saves. Keep the complete catalogue for
+        // historical accounting validation and formal installed recipes.
+        let mut processes: Vec<_> = catalog.processes.iter()
+            .filter(|p| p.anonymous_allowed()).cloned().collect();
         // Bulk cement stays local; it does not need export sacks.
         for process in processes.iter_mut().filter(|p| p.recipe == Some("cement_works")) {
             process.inputs.retain(|&(j, _)| goods[j].commodity_id != "jute");
@@ -3651,6 +3671,92 @@ impl MacroEconomy {
             totals.refresh_fulfillment();
         }
         Ok(bill)
+    }
+}
+
+#[cfg(test)]
+mod r6_admission_tests {
+    use super::*;
+
+    #[test]
+    fn r6_four_dedicated_recipes_cannot_run_anonymously() {
+        let unit = "german_empire";
+        let population = BTreeMap::from([(unit.to_owned(), 1_000_000)]);
+        let catalog = Arc::new(MarketInputs::load(BTreeMap::from([(unit.to_owned(), CountryInputs {
+            income: 2200, confidence: 10_000, agriculture: 100, industry: 100, minerals: [70; 5],
+        })])).unwrap());
+        let mut economy = MacroEconomy::initialize(catalog.clone(), &population);
+        economy.open_local([("town", unit, 1_000_000)].into_iter());
+        let mut node = economy.local.remove("town").unwrap();
+        let blocked = ["oil_refinery", "chemical_works", "blast_furnace", "steelworks"];
+        for id in blocked {
+            assert!(catalog.processes.iter().any(|p| p.recipe == Some(id)));
+            assert!(!anonymous_workshop_recipe(id));
+            assert!(crate::formal_population::workforce::opening_recipe(id).is_some());
+        }
+        for id in ["sawmill", "oil_press", "bakery", "coal_mine"] {
+            assert!(anonymous_workshop_recipe(id));
+        }
+        // Deterministic highly profitable request and physical stock for the
+        // four lines, rather than relying on a coincidental shortage.
+        for good in ["crude_petroleum", "coal", "sulfur", "nitrates", "phosphate_guano",
+            "iron_ore", "coke", "limestone", "flour"] {
+            node.goods.get_mut(good).unwrap().inventory = 100.;
+            node.goods.get_mut(good).unwrap().set_price(10.);
+        }
+        let outputs = ["kerosene", "industrial_chemicals", "pig_iron", "steel"];
+        for good in outputs {
+            let row = node.goods.get_mut(good).unwrap();
+            row.inventory = 0.;
+            row.set_price(1000.);
+            node.export_bids.insert(good.into(), 20.);
+        }
+        node.goods.get_mut("bread").unwrap().inventory = 0.;
+        node.goods.get_mut("bread").unwrap().set_price(1000.);
+        let pop = LocalInputs {
+            resources: resources::ResourceDay::new(0, &Default::default(), 1_000_000, 1., &BTreeMap::new(), |_| true),
+            people: 1_000_000., classes: [1., 0., 0., 0., 0.], reserved_household_cash: [0.; 5],
+            hours: 1_000_000., basket: BTreeMap::from([("bread", 10.)]),
+            technology: Productivity::default(),
+        };
+        let mut rows: Vec<_> = catalog.commodities.iter().map(|g| node.goods[&g.commodity_id]).collect();
+        node.settle(&catalog, &mut Vec::new(), &pop, &mut rows, &BTreeMap::new(),
+            0., 0., BTreeMap::new(), 0., None).unwrap();
+        for good in outputs { assert_eq!(rows[catalog.indexes[good]].produced, 0., "{good}"); }
+        assert_eq!(rows[catalog.indexes["crude_petroleum"]].inventory, 100.);
+        assert!(!node.input_orders.contains_key("crude_petroleum"));
+        // A real ordinary workshop still produces. No blanket industrial
+        // shutdown, no prohibition on consuming a tradable oil or steel stock.
+        assert!(rows[catalog.indexes["bread"]].produced > 0.);
+    }
+
+    #[test]
+    fn r6_opening_does_not_plan_a_missing_oil_refinery() {
+        use crate::formal_bootstrap::EconomicOpening;
+        let unit = "german_empire";
+        let population = BTreeMap::from([(unit.to_owned(), 1_000_000)]);
+        let catalog = Arc::new(MarketInputs::load(BTreeMap::from([(unit.to_owned(), CountryInputs {
+            income: 2200, confidence: 10_000, agriculture: 100, industry: 100, minerals: [70; 5],
+        })])).unwrap());
+        let mut economy = MacroEconomy::initialize_for_opening(catalog.clone(), &population, EconomicOpening::IndustrialAdmissionV3);
+        economy.open_local([("town", unit, 1_000_000)].into_iter());
+        let pop = LocalInputs {
+            resources: resources::ResourceDay::new(0, &Default::default(), 0, 1., &BTreeMap::new(), |_| true),
+            people: 1_000_000., classes: [1., 0., 0., 0., 0.], reserved_household_cash: [0.; 5],
+            hours: 0., basket: BTreeMap::from([("kerosene", 100.)]),
+            technology: Productivity::default(),
+        };
+        let before = economy.local["town"].goods["crude_petroleum"].inventory;
+        let mut old = MacroEconomy::initialize_for_opening(catalog, &population, EconomicOpening::LocalServiceStockV2);
+        old.open_local([("town", unit, 1_000_000)].into_iter());
+        let local = BTreeMap::from([("town".to_owned(), pop)]);
+        old.open_workshop_stocks(&local, &BTreeMap::new(), false);
+        assert!(old.local["town"].goods["crude_petroleum"].inventory > before);
+        economy.open_workshop_stocks(&local, &BTreeMap::new(), true);
+        assert_eq!(economy.local["town"].goods["crude_petroleum"].inventory, before);
+        assert!(economy.local["town"].goods["kerosene"].inventory > 0.);
+        assert_eq!(economy.markets[unit].commodities["kerosene"].inventory,
+            economy.local["town"].goods["kerosene"].inventory);
     }
 }
 

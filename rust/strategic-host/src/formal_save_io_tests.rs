@@ -59,7 +59,7 @@ fn r6_service_opening_versions_keep_native_delta_stock() -> io::Result<()> {
     use crate::military_grid::GridTopology;
     let bootstrap = WorldBootstrap::load()?;
     // Explicit old anchor, not a new world with the tag merely removed.
-    for revision in [EconomicOpening::BatchX, EconomicOpening::LocalServiceStockV2] {
+    for revision in [EconomicOpening::BatchX, EconomicOpening::LocalServiceStockV2, EconomicOpening::IndustrialAdmissionV3] {
         let world = bootstrap.native_opening_for_slot_with_topology("country_fra", None, None, false,
             MarketLayout::Wave1, revision, GridTopology::EdgeV2)?;
         let quantity = world.macro_economy().markets()["country_fra"].commodities["freight_service"].inventory;

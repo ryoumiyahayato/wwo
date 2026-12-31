@@ -431,13 +431,13 @@ impl WorldBootstrap {
         health: Option<wwo_character_core::OpeningHealth>, version: Option<u32>, office: bool,
         saved_ledger: Option<&Ledger>, market_layout: MarketLayout, player_cash_bonus: i64) -> io::Result<InitialWorld> {
         self.opening_with_economic_revision(source_id, place, prologue, health, version, office,
-            saved_ledger, market_layout, player_cash_bonus, EconomicOpening::LocalServiceStockV2, GridTopology::EdgeV2)
+            saved_ledger, market_layout, player_cash_bonus, EconomicOpening::IndustrialAdmissionV3, GridTopology::EdgeV2)
     }
 
     pub(super) fn markets_for_economic_revision(&self, revision: EconomicOpening) -> &Arc<MarketInputs> {
         match revision {
             EconomicOpening::Legacy => &self.legacy_markets,
-            EconomicOpening::BatchX | EconomicOpening::LocalServiceStockV2 => &self.markets,
+            EconomicOpening::BatchX | EconomicOpening::LocalServiceStockV2 | EconomicOpening::IndustrialAdmissionV3 => &self.markets,
         }
     }
 
@@ -574,7 +574,7 @@ impl WorldBootstrap {
             economic_opening,
             district_resources: Arc::clone(match economic_opening {
                 EconomicOpening::Legacy => &self.legacy_district_resources,
-                EconomicOpening::BatchX | EconomicOpening::LocalServiceStockV2 => &self.district_resources,
+                EconomicOpening::BatchX | EconomicOpening::LocalServiceStockV2 | EconomicOpening::IndustrialAdmissionV3 => &self.district_resources,
             }),
             ai_calendar: Arc::clone(&self.ai_calendar),
             technology: super::tech::TechnologySystem::opening(Arc::clone(&self.technology_catalog)),
@@ -670,7 +670,7 @@ impl WorldBootstrap {
                 let center = book.plant_market(plant, domestic).unwrap_or(domestic);
                 subscriptions.entry(center.to_owned()).or_default().extend(plant.inputs.keys().cloned());
             }
-            world.macro_economy.open_workshop_stocks(&local, &subscriptions);
+            world.macro_economy.open_workshop_stocks(&local, &subscriptions, economic_opening.gates_opening_workshops());
             world.refresh_administrative_markets();
             for (center, inputs) in local {
                 let market = world.macro_economy.local.get_mut(&center)
@@ -780,7 +780,7 @@ impl InitialWorld {
                 *stock.entry(good.clone()).or_default() += milli as f64 / 1000.;
             }
         }
-        self.macro_economy.open_previous_harvest(&inputs, &committed);
+        self.macro_economy.open_previous_harvest(&inputs, &committed, self.economic_opening.gates_opening_workshops());
         self.allocate_opening_levies()?;
         let book = self.administrative_market_book.as_ref().ok_or_else(|| invalid("missing opening market book"))?;
         let public: BTreeSet<_> = self.organizations()

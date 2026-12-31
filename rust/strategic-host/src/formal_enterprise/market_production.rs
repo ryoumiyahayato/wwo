@@ -424,7 +424,8 @@ impl MacroEconomy {
                 let taken = node.material_turnover.get(id).copied().unwrap_or_default();
                 (requested - taken).max(0.)
             };
-            for recipe in opening_recipes().iter().filter(|r| !r.inputs.is_empty()) {
+            for recipe in opening_recipes().iter()
+                .filter(|r| !r.inputs.is_empty() && super::local::anonymous_workshop_recipe(&r.recipe_id)) {
                 if cash <= 0. { break; }
                 // A joint process can replenish any deficient product.
                 // Count receipts only for the part of each output already
