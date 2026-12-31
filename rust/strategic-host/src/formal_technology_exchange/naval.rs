@@ -4,7 +4,7 @@ use super::*;
 use crate::{formal_bootstrap::navy::{catalogue,NavalStation},formal_ledger::Ledger};
 
 const COUNT:usize=5;
-const TOPICS:[&str;5]=["active_sonar","convoy_escort","coastal_submarines","destroyers","ocean_submarines"];
+const TOPICS:[&str;6]=["active_sonar","convoy_escort","ocean_cruisers","coastal_submarines","destroyers","ocean_submarines"];
 
 #[derive(Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -13,6 +13,39 @@ struct Watch {
     edge:String,
     ticket:Option<u64>,
     day:i64,
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    offshore:Option<Passage>,
+}
+
+// Merchant reservations expire. Keep the two ticket terminals, the civil
+// authority observed then and the actual window, independent of later borders.
+#[derive(Serialize,Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Passage {
+    ticket:u64, origin:String, destination:String, district:crate::administrative::AdminId,
+    controller:String, start:i64, at:i64, end:i64,
+}
+impl Passage {
+    fn observe(w:&InitialWorld,owner:&str,ticket:u64,edge:&str)->Option<Self> {
+        let p=w.transport.plan(ticket)?;
+        let origin=p.naval_origin();
+        let destination=p.route().to.as_str();
+        let district=[origin,destination].into_iter().filter_map(|n|
+            w.administrative_opening.station_district(w.transport.network(),n))
+            .find(|&d|w.jurisdiction_controller(d)==Some(owner))?;
+        let (start,end,_)=w.transport.convoy_leg(ticket,edge)?;
+        Some(Self{ticket,origin:origin.into(),destination:destination.into(),district,
+            controller:w.jurisdiction_controller(district)?.into(),start,end,at:w.transport.migration_clock()})
+    }
+    fn valid(&self,w:&InitialWorld,owner:&str,watch:&Watch)->bool {
+        watch.ticket==Some(self.ticket) && self.controller==owner && self.start>=0 && self.start<self.at
+            && self.at<self.end && self.at-self.start>MINUTES_PER_DAY && self.end-self.at>MINUTES_PER_DAY
+            && self.at/MINUTES_PER_DAY==watch.day && self.at<=w.transport.migration_clock()
+            && [&self.origin,&self.destination].into_iter().any(|n|
+                w.administrative_opening.station_district(w.transport.network(),n)==Some(self.district))
+            && w.transport.plan(self.ticket).is_none_or(|p|
+                p.naval_origin()==self.origin && p.route().to==self.destination)
+    }
 }
 
 #[derive(Serialize,Deserialize)]
@@ -64,10 +97,13 @@ impl Sortie {
         let Some(r)=catalogue().ok().and_then(|c|c.routes.get(&watch.edge)) else{return false};
         if r.sea_zones.is_empty() || watch.day<=dep || watch.day>w.clock.current_day()
             || watch.ticket==Some(0) || self.returned.is_some_and(|d|d<=watch.day || d>w.clock.current_day())
-            || !TOPICS.contains(&watch.subject.as_str())
+            || !TOPICS.contains(&watch.subject.as_str()) || (watch.subject=="ocean_cruisers")!=watch.offshore.is_some()
             || !w.service_observation_allowed(&self.owner,&watch.subject,watch.day)
         {return false;}
         match watch.subject.as_str() {
+            "ocean_cruisers"=>!self.oil && watch.ticket.is_some() && w.cruiser_lane(&watch.edge)
+                && watch.offshore.as_ref().is_some_and(|p|p.valid(w,&self.owner,watch))
+                && (w.naval_fleets()[&self.vessel].ships.cruisers>0 || w.commissioned_destroyer(&self.vessel)),
             "ocean_submarines"=>self.oil && watch.ticket.is_some() && w.naval_shipyard_orders().get(&self.vessel)
                 .is_some_and(|o|o.port_id==r.from_port_id || o.port_id==r.to_port_id),
             "active_sonar"|"convoy_escort"=>!self.oil && watch.ticket.is_some() && w.commissioned_destroyer(&self.vessel)
@@ -144,7 +180,12 @@ impl InitialWorld {
             || !self.service_observation_allowed(owner,topic,day) || self.technology_known_by(owner,topic,day)
             || self.ledger.disputed(&s.receipt()) || s.watch.as_ref().is_some_and(|w|
                 TOPICS.iter().position(|&t|t==w.subject)<=TOPICS.iter().position(|&t|t==topic)) {return;}
-        self.technology_v2.sea_trials.current.get_mut(id).unwrap().watch=Some(Watch{subject:topic.into(),edge:edge.into(),ticket,day});
+        let offshore=if topic=="ocean_cruisers" {
+            let Some(p)=ticket.and_then(|t|Passage::observe(self,owner,t,edge)) else{return};
+            if p.at/MINUTES_PER_DAY!=day {return;}
+            Some(p)
+        }else{None};
+        self.technology_v2.sea_trials.current.get_mut(id).unwrap().watch=Some(Watch{subject:topic.into(),edge:edge.into(),ticket,day,offshore});
     }
 
     pub(in crate::formal_bootstrap) fn log_coastal_search(&mut self,key:&str,edge:&str,dep:i64,ticket:Option<u64>){
@@ -168,15 +209,23 @@ impl InitialWorld {
         let at=self.transport.migration_clock();
         let Some(home)=catalogue().ok().and_then(|c|c.ports.get(&f.home_port_id)) else{return};
         let mut domestic=None;
+        let mut offshore=None;
+        let cruiser_trial=(f.ships.cruisers>0 || self.commissioned_destroyer(id)) && self.cruiser_lane(&edge);
         let mut coastal=None;
         for leg in self.transport.reserved_legs(&edge).filter(|l|l.moving){
             if self.merchant_zone(leg.id,&edge,at)!=Some(zone.as_str()) {continue;}
             if self.hostile_sailing(owner,leg.id){
                 if self.transport.coastal_contact_at(leg.id,&edge,&home.transport_node_id,at){coastal=Some(leg.id);}
-            }else if self.domestic_merchant(owner,leg.id){domestic=Some(leg.id);}
+            }else if self.domestic_merchant(owner,leg.id){
+                domestic=Some(leg.id);
+                // Same sea zone and more than a day's steaming from either terminus.
+                if cruiser_trial && self.transport.convoy_leg(leg.id,&edge).is_some_and(|(start,end,_)|
+                    at-start>MINUTES_PER_DAY && end-at>MINUTES_PER_DAY) {offshore=Some(leg.id);}
+            }
         }
         let escort=f.ships.escorts>0;
         if domestic.is_some() && self.commissioned_destroyer(id){self.note_naval_watch(id,"convoy_escort",&edge,domestic);}
+        if offshore.is_some(){self.note_naval_watch(id,"ocean_cruisers",&edge,offshore);}
         if coastal.is_some(){self.note_naval_watch(id,"coastal_submarines",&edge,coastal);}
         if escort {self.note_naval_watch(id,"destroyers",&edge,None);}
     }

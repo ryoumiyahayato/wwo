@@ -47,7 +47,7 @@ impl InitialWorld {
         Some((c.day,&c.zone,&c.enemy,c.avoided))
     }
 
-    pub(in crate::formal_bootstrap::navy) fn cruiser_lane(&self,edge:&str)->bool {
+    pub(in crate::formal_bootstrap) fn cruiser_lane(&self,edge:&str)->bool {
         self.transport.network().segment(edge).is_some_and(|e|!e.prototype_only
             && e.mode==crate::transport::TransportMode::Shipping && i64::from(e.profile.travel_minutes)>2*MINUTES_PER_DAY)
     }
@@ -77,7 +77,7 @@ impl InitialWorld {
             let f=&self.navy.fleets[id];
             let NavalStation::Port(port)=&f.station else {continue};
             let owner=f.government.clone();
-            if self.player_directs(&owner) || self.license_research_stopped(&owner)
+            if self.player_directs(&owner)
                 || !self.technology_known_by(&owner,CA.subject,day) || !self.public_works_authorized(&owner,None)
                 || self.fiscal_standing(&owner).is_some_and(|s|s.under_pressure)
                 || f.voyage.is_some() || f.repairing || self.navy.convoys.contains_key(id) {continue;}
@@ -89,7 +89,8 @@ impl InitialWorld {
                 }
                 continue;
             }
-            if day.rem_euclid(7)!=3 || seen.contains(&owner) || self.declared_opponent(&owner).is_none()
+            if day.rem_euclid(7)!=3 || seen.contains(&owner) || self.license_research_stopped(&owner)
+                || self.declared_opponent(&owner).is_none()
                 || self.navy.cruisers.keys().any(|k|self.navy.shipyards[k].port_id==*port
                     && self.navy.fleets[&self.navy.shipyards[k].fleet].government==owner)
                 || !self.cruiser_demand(&owner,Some(port)) {continue;}
