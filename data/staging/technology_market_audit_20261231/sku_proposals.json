@@ -1,0 +1,142 @@
+{
+ "status": "independent_data_design_only_not_loaded",
+ "rules": {
+  "no_new_formal_goods": true,
+  "no_historical_year_change": true,
+  "no_automatic_stock_creation": true,
+  "source_and_use_distinct": true,
+  "no_blanket_import_ban": true,
+  "existing_stock": "preserve quantity, quality unknown unless documented; never assign specialized grade on load",
+  "proposal_order": [
+   "audit-only use metadata",
+   "explicit input capability/grade requirements with verified provenance and grade-preserving transport",
+   "separate SKU only where substitution is physically/economically invalid and historical trade mappings verified"
+  ],
+  "accounting": "same conserved unit mass and monetary value; subtype partitions parent stock, never creates duplicate total; preserve reserved/available/in-transit conservation; pricing must reflect actual offers and cannot be forcibly normalized"
+ },
+ "proposals": {
+  "CHEM-01": {
+   "goods": [
+    "industrial_chemicals"
+   ],
+   "evidence": [
+    "8 PM producers and 10 PM input paths",
+    "Haber and Solvay both output 4000 milli generic",
+    "phosphate acidulation 5060 milli; basic oil distillation 500 milli byproduct",
+    "tractor consumes 550 generic milli",
+    "R1 actual Berlin arrivals Leipzig40 and Prague4.076, both ordinary SKU; Lever Brothers 500 milli and Saint-Gobain 300 milli real withdrawals without source attribution"
+   ],
+   "candidate_use_tags": [
+    "general_process_chemical",
+    "fertilizer_eligible",
+    "alkali_eligible",
+    "unclassified"
+   ],
+   "boundary": "tags are tentative capabilities, not assertions that the named producers currently certify chemical grades; don't auto-map Solvay/Haber/refinery outputs to definitive future grade using recipe name alone",
+   "regression": "traditional soap/glass/paper and actual imports continue; specialized agricultural process only rejects a lot where the documented use requirement truly excludes it; compare funded identical plants differing solely in delivered lot provenance; unknown provenance explicit"
+  },
+  "MACH-01": {
+   "goods": [
+    "machinery",
+    "railway_equipment"
+   ],
+   "evidence": [
+    "machinery equipment material in 88/88 PM",
+    "assembly and conventional workshops all output 1000 milli of same SKU",
+    "line installation already checks site, paid retrofit and delivered equipment; do not infer suitability from commodity id alone"
+   ],
+   "candidate_use_tags": [
+    "ordinary_machine_parts",
+    "qualified_installation_kit",
+    "transport_equipment",
+    "unclassified"
+   ],
+   "boundary": "candidate capability of verified kit, not infer every generic machine is finished industrial equipment; retain generic machinery feedstock for old traditional operation",
+   "regression": "ordinary materials may maintain legacy line, explicit qualified equipment receipt required for new installation when documented; partial freight/returns/save must not duplicate kit"
+  },
+  "MIL-01": {
+   "goods": [
+    "small_arms",
+    "ammunition",
+    "machinery"
+   ],
+   "evidence": [
+    "R1 static formal_army/rearm.rs:169–208 requires designated game order, authorized producer and actual output; existing stocks and market machinery do not automatically qualify"
+   ],
+   "candidate_use_tags": [
+    "ordinary_stock",
+    "authorized_game_contract_lot",
+    "unclassified"
+   ],
+   "boundary": "preserve existing abstract game procurement and receipt classifications; do not replace with technical detail or infer qualification from a generic stock balance",
+   "regression": "generic machinery arrival alone must not credit game contract; preserve legitimate existing stock and receipts",
+   "related_pm_ids": [
+    "arms_factory.field_sets"
+   ],
+   "contract_receipt_boundary": "ordinary SKU warehouse entry is distinct from eligible completed designated order and actual issue; preserve abstract game receipt separately"
+  },
+  "CHEM-02": {
+   "goods": [
+    "kerosene"
+   ],
+   "evidence": [
+    "base distillation 5200 milli vs future cracking 6100 milli; actual 1900 distillation"
+   ],
+   "candidate_use_tags": [],
+   "boundary": "retain same commodity unless end-use evidence requires difference; no automatic date gate on kerosene"
+  },
+  "POWER-01": {
+   "goods": [
+    "electricity_service"
+   ],
+   "evidence": [
+    "R1 no installed thermal_power in 625 roster and no observed domestic electricity in two days"
+   ],
+   "candidate_use_tags": [],
+   "boundary": "audit real service production/access; no inference of actual supply from research or price"
+  },
+  "COLD-01": {
+   "goods": [
+    "milk"
+   ],
+   "evidence": [
+    "ordinary milk and 1922 chilled dairy share SKU"
+   ],
+   "candidate_use_tags": [
+    "unclassified"
+   ],
+   "boundary": "prefer measured loss/quality benefit after real cold-chain adoption, not new milk SKU or ban"
+  },
+  "AGRI-01": {
+   "goods": [
+    "wheat",
+    "maize"
+   ],
+   "evidence": [
+    "traditional and later improved methods share commodity"
+   ],
+   "candidate_use_tags": [],
+   "boundary": "audit actual method adoption and effect; retain traditional grain"
+  },
+  "METAL-01": {
+   "goods": [
+    "steel"
+   ],
+   "evidence": [
+    "different metallurgy methods share generic SKU"
+   ],
+   "candidate_use_tags": [
+    "unclassified"
+   ],
+   "boundary": "potential quality/use classes only after verified incompatible uses; no blanket prohibition on traditional steel"
+  }
+ },
+ "system_impact": {
+  "market": "quote compatible lots; preserve existing generic market and settlement, no artificial price or demand; record accepted/declined match reason",
+  "inventory": "parent total equals sum of classified and explicitly unclassified child balances; retain old stock as unknown, do not infer grade",
+  "transport": "carry tag/lot plus quantity and provenance across splitting, consolidation, transfer, unloading, reservation and refunds; merge only compatible grades; preserve freight and tariff accounting",
+  "production": "input requirement based on actual documented use; real receipt and withdrawal; retrofit equipment separate from consumables; no extra research effect from mere goods",
+  "save": "versioned optional metadata with deterministic old-data unknown status; maintain genuine old receipts; reject double-count, dangling lot, negative balance and mismatched reservations; no retroactive fabricated grades",
+  "rollout": "instrument first, prove real incompatible substitution, explicit design approval for grade/SKU additions, migrate with conservation checks, then independent regression"
+ }
+}

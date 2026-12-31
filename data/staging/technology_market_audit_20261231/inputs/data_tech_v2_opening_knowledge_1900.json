@@ -1,0 +1,2574 @@
+{
+  "version": 1,
+  "as_of": "1900-01-01",
+  "profiles": [
+    "dependent_local_node",
+    "frontier_industry",
+    "local_traditions",
+    "localized_modernization",
+    "regional_nodes",
+    "secondary_industry",
+    "specialized_industry"
+  ],
+  "polities": [
+    {
+      "polity_id": "argentina_1900",
+      "profile": "regional_nodes",
+      "holders": [
+        {
+          "organization_id": "organization:buenos_aires_great_southern",
+          "holdings": [
+            {
+              "technology_id": "steam_railway",
+              "kind": "knowledge",
+              "basis": "registered_enterprise",
+              "operating_unit": "buenos_aires_great_southern"
+            }
+          ]
+        },
+        {
+          "organization_id": "organization:central_argentine",
+          "holdings": [
+            {
+              "technology_id": "steam_railway",
+              "kind": "knowledge",
+              "basis": "registered_enterprise",
+              "operating_unit": "central_argentine"
+            }
+          ]
+        },
+        {
+          "organization_id": "organization:gov_argentina_1900",
+          "holdings": [
+            {
+              "technology_id": "railway_post",
+              "kind": "knowledge",
+              "basis": "opening_profile",
+              "operating_unit": "active_rail_post_service"
+            },
+            {
+              "technology_id": "tax_assessment",
+              "kind": "knowledge",
+              "basis": "opening_profile",
+              "operating_unit": "treasury_tax_office"
+            },
+            {
+              "technology_id": "vital_registers",
+              "kind": "knowledge",
+              "basis": "opening_profile",
+              "operating_unit": "active_civil_registry"
+            }
+          ]
+        }
+      ],
+      "unassigned": []
+    },
+    {
+      "polity_id": "austria_hungary",
+      "profile": "secondary_industry",
+      "holders": [
+        {
+          "organization_id": "organization:gov_austria_hungary",
+          "holdings": [
+            {
+              "technology_id": "budget_audit",
+              "kind": "knowledge",
+              "basis": "opening_profile",
+              "operating_unit": "treasury_budget_office"
+            },
+            {
+              "technology_id": "cadastral_survey",
+              "kind": "knowledge",
+              "basis": "opening_profile",
+              "operating_unit": "active_land_registry"
+            },
+            {
+              "technology_id": "census_tabulation",
+              "kind": "knowledge",
+              "basis": "opening_profile",
+              "operating_unit": "census_office"
+            },
+            {
+              "technology_id": "railway_post",
+              "kind": "knowledge",
+              "basis": "opening_profile",
+              "operating_unit": "active_rail_post_service"
+            },
+            {
+              "technology_id": "tax_assessment",
+              "kind": "knowledge",
+              "basis": "opening_profile",
+              "operating_unit": "treasury_tax_office"
+            },
+            {
+              "technology_id": "vital_registers",
+              "kind": "knowledge",
+              "basis": "opening_profile",
+              "operating_unit": "active_civil_registry"
+            }
+          ]
+        },
+        {
+          "organization_id": "organization:skoda",
+          "holdings": [
+            {
+              "technology_id": "machine_tools",
+              "kind": "knowledge",
+              "basis": "registered_enterprise",
+              "operating_unit": "skoda"
+            }
+          ]
+        },
+        {
+          "organization_id": "organization:steyr_arms",
+          "holdings": [
+            {
+              "technology_id": "machine_tools",
+              "kind": "knowledge",
+              "basis": "registered_enterprise",
+              "operating_unit": "steyr_arms"
+            }
+          ]
+        }
+      ],
+      "unassigned": []
+    },
+    {
+      "polity_id": "bolivia_1900",
+      "profile": "local_traditions",
+      "holders": [
+        {
+          "organization_id": "organization:gov_bolivia_1900",
+          "holdings": [
+            {
+              "technology_id": "tax_assessment",
+              "kind": "knowledge",
+              "basis": "opening_profile",
+              "operating_unit": "treasury_tax_office"
+            }
+          ]
+        }
+      ],
+      "unassigned": []
+    },
+    {
+      "polity_id": "brazil_1900",
+      "profile": "regional_nodes",
+      "holders": [
+        {
+          "organization_id": "organization:gov_brazil_1900",
+          "holdings": [
+            {
+              "technology_id": "railway_post",
+              "kind": "knowledge",
+              "basis": "opening_profile",
+              "operating_unit": "active_rail_post_service"
+            },
+            {
+              "technology_id": "tax_assessment",
+              "kind": "knowledge",
+              "basis": "opening_profile",
+              "operating_unit": "treasury_tax_office"
+            },
+            {
+              "technology_id": "vital_registers",
+              "kind": "knowledge",
+              "basis": "opening_profile",
+              "operating_unit": "active_civil_registry"
+            }
+          ]
+        }
+      ],
+      "unassigned": []
+    },
+    {
+      "polity_id": "british_isles_1900",
+      "profile": "frontier_industry",
+      "holders": [
+        {
+          "organization_id": "organization:gov_british_isles_1900",
+          "holdings": [
+            {
+              "technology_id": "budget_audit",
+              "kind": "knowledge",
+              "basis": "opening_profile",
+              "operating_unit": "treasury_budget_office"
+            },
+            {
+              "technology_id": "cadastral_survey",
+              "kind": "knowledge",
+              "basis": "opening_profile",
+              "operating_unit": "active_land_registry"
+            },
+            {
+              "technology_id": "railway_post",
+              "kind": "knowledge",
+              "basis": "opening_profile",
+              "operating_unit": "active_rail_post_service"
+            },
+            {
+              "technology_id": "tax_assessment",
+              "kind": "knowledge",
+              "basis": "opening_profile",
+              "operating_unit": "treasury_tax_office"
+            },
+            {
+              "technology_id": "vital_registers",
+              "kind": "knowledge",
+              "basis": "opening_profile",
+              "operating_unit": "active_civil_registry"
+            }
+          ]
+        },
+        {
+          "organization_id": "organization:great_western_railway",
+          "holdings": [
+            {
+              "technology_id": "rail_block_signalling",
+              "kind": "paper",
+              "basis": "dated_local",
+              "paper_id": "blueprint:opening:gwr_block_1895",
+              "proof_id": "great_western_railway:rail_block_signalling:paper"
+            },
+            {
+              "technology_id": "steam_railway",
+              "kind": "knowledge",
+              "basis": "registered_enterprise",
+              "operating_unit": "great_western_railway"
+            }
+          ]
+        },
+        {
+          "organization_id": "organization:midland_railway",
+          "holdings": [
+            {
+              "technology_id": "steam_railway",
+              "kind": "knowledge",
+              "basis": "registered_enterprise",
+              "operating_unit": "midland_railway"
+            }
+          ]
+        }
+      ],
+      "unassigned": []
+    },
+    {
+      "polity_id": "chile_1900",
+      "profile": "regional_nodes",
+      "holders": [
+        {
+          "organization_id": "organization:chilean_state_railways",
+          "holdings": [
+            {
+              "technology_id": "steam_railway",
+              "kind": "knowledge",
+              "basis": "registered_enterprise",
+              "operating_unit": "chilean_state_railways"
+            }
+          ]
+        },
+        {
+          "organization_id": "organization:gov_chile_1900",
+          "holdings": [
+            {
+              "technology_id": "railway_post",
+              "kind": "knowledge",
+              "basis": "opening_profile",
+              "operating_unit": "active_rail_post_service"
+            },
+            {
+              "technology_id": "tax_assessment",
+              "kind": "knowledge",
+              "basis": "opening_profile",
+              "operating_unit": "treasury_tax_office"
+            }
+          ]
+        }
+      ],
+      "unassigned": []
+    },
+    {
+      "polity_id": "colony_of_newfoundland",
+      "profile": "dependent_local_node",
+      "holders": [
+        {
+          "organization_id": "organization:gov_colony_of_newfoundland",
+          "holdings": [
+            {
+              "technology_id": "civil_telegraph",
+              "kind": "knowledge",
+              "basis": "dated_local",
+              "proof_id": "gov_colony_of_newfoundland:civil_telegraph:knowledge",
+              "operating_unit": "newfoundland_telegraph_department"
+            }
+          ]
+        }
+      ],
+      "unassigned": []
+    },
+    {
+      "polity_id": "congo_free_state",
+      "profile": "local_traditions",
+      "holders": [
+        {
+          "organization_id": "organization:congo_railway_company",
+          "holdings": [
+            {
+              "technology_id": "steam_railway",
+              "kind": "knowledge",
+              "basis": "registered_enterprise",
+              "operating_unit": "congo_railway_company"
+            }
+          ]
+        },
+        {
+          "organization_id": "organization:gov_congo_free_state",
+          "holdings": []
+        }
+      ],
+      "unassigned": []
+    },
+    {
+      "polity_id": "costa_rica_1900",
+      "profile": "local_traditions",
+      "holders": [
+        {
+          "organization_id": "organization:gov_costa_rica_1900",
+          "holdings": [
+            {
+              "technology_id": "tax_assessment",
+              "kind": "knowledge",
+              "basis": "opening_profile",
+              "operating_unit": "treasury_tax_office"
+            }
+          ]
+        }
+      ],
+      "unassigned": []
+    },
+    {
+      "polity_id": "country_fra",
+      "profile": "frontier_industry",
+      "holders": [
+        {
+          "organization_id": "organization:fives_lille",
+          "holdings": [
+            {
+              "technology_id": "machine_tools",
+              "kind": "knowledge",
+              "basis": "registered_enterprise",
+              "operating_unit": "fives_lille"
+            }
+          ]
+        },
+        {
+          "organization_id": "organization:gov_country_fra",
+          "holdings": [
+            {
+              "technology_id": "budget_audit",
+              "kind": "knowledge",
+              "basis": "opening_profile",
+              "operating_unit": "treasury_budget_office"
+            },
+            {
+              "technology_id": "cadastral_survey",
+              "kind": "knowledge",
+              "basis": "opening_profile",
+              "operating_unit": "active_land_registry"
+            },
+            {
+              "technology_id": "railway_post",
+              "kind": "knowledge",
+              "basis": "opening_profile",
+              "operating_unit": "active_rail_post_service"
+            },
+            {
+              "technology_id": "tax_assessment",
+              "kind": "knowledge",
+              "basis": "opening_profile",
+              "operating_unit": "treasury_tax_office"
+            },
+            {
+              "technology_id": "vital_registers",
+              "kind": "knowledge",
+              "basis": "opening_profile",
+              "operating_unit": "active_civil_registry"
+            }
+          ]
+        },
+        {
+          "organization_id": "organization:schneider_cie",
+          "holdings": [
+            {
+              "technology_id": "machine_tools",
+              "kind": "knowledge",
+              "basis": "registered_enterprise",
+              "operating_unit": "schneider_cie"
+            }
+          ]
+        }
+      ],
+      "unassigned": []
+    },
+    {
+      "polity_id": "cshapes_gw_561",
+      "profile": "dependent_local_node",
+      "holders": [
+        {
+          "organization_id": "organization:gov_cshapes_gw_561",
+          "holdings": [
+            {
+              "technology_id": "steam_railway",
+              "kind": "knowledge",
+              "basis": "dated_local",
+              "proof_id": "gov_cshapes_gw_561:steam_railway:knowledge",
+              "operating_unit": "cape_government_railways"
+            }
+          ]
+        }
+      ],
+      "unassigned": []
+    },
+    {
+      "polity_id": "cshapes_gw_562",
+      "profile": "dependent_local_node",
+      "holders": [
+        {
+          "organization_id": "organization:gov_cshapes_gw_562",
+          "holdings": [
+            {
+              "technology_id": "steam_railway",
+              "kind": "knowledge",
+              "basis": "dated_local",
+              "proof_id": "gov_cshapes_gw_562:steam_railway:knowledge",
+              "operating_unit": "natal_government_railways"
+            }
+          ]
+        }
+      ],
+      "unassigned": []
+    },
+    {
+      "polity_id": "cshapes_gw_615",
+      "profile": "dependent_local_node",
+      "holders": [
+        {
+          "organization_id": "organization:gov_cshapes_gw_615",
+          "holdings": [
+            {
+              "technology_id": "vital_registers",
+              "kind": "knowledge",
+              "basis": "dated_local",
+              "proof_id": "gov_cshapes_gw_615:vital_registers:knowledge",
+              "operating_unit": "municipal_registry"
+            }
+          ]
+        }
+      ],
+      "unassigned": []
+    },
+    {
+      "polity_id": "cshapes_gw_750",
+      "profile": "dependent_local_node",
+      "holders": [
+        {
+          "organization_id": "organization:gov_cshapes_gw_750",
+          "holdings": [
+            {
+              "technology_id": "triangulation_mapping",
+              "kind": "knowledge",
+              "basis": "dated_local",
+              "proof_id": "gov_cshapes_gw_750:triangulation_mapping:knowledge",
+              "operating_unit": "great_trigonometrical_survey"
+            },
+            {
+              "technology_id": "triangulation_mapping",
+              "kind": "paper",
+              "basis": "dated_local",
+              "paper_id": "blueprint:opening:india_gts_volume_viii",
+              "proof_id": "gov_cshapes_gw_750:triangulation_mapping:paper"
+            }
+          ]
+        }
+      ],
+      "unassigned": []
+    },
+    {
+      "polity_id": "cshapes_gw_780",
+      "profile": "dependent_local_node",
+      "holders": [
+        {
+          "organization_id": "organization:gov_cshapes_gw_780",
+          "holdings": [
+            {
+              "technology_id": "steam_railway",
+              "kind": "knowledge",
+              "basis": "dated_local",
+              "proof_id": "gov_cshapes_gw_780:steam_railway:knowledge",
+              "operating_unit": "ceylon_government_railway"
+            }
+          ]
+        }
+      ],
+      "unassigned": []
+    },
+    {
+      "polity_id": "cshapes_gw_815",
+      "profile": "dependent_local_node",
+      "holders": [
+        {
+          "organization_id": "organization:gov_cshapes_gw_815",
+          "holdings": [
+            {
+              "technology_id": "civil_telegraph",
+              "kind": "knowledge",
+              "basis": "dated_local",
+              "proof_id": "gov_cshapes_gw_815:civil_telegraph:knowledge",
+              "operating_unit": "saigon_telegraph_office"
+            }
+          ]
+        }
+      ],
+      "unassigned": [
+        {
+          "technology_id": "steam_railway"
+        }
+      ]
+    },
+    {
+      "polity_id": "cshapes_gw_821",
+      "profile": "dependent_local_node",
+      "holders": [
+        {
+          "organization_id": "organization:gov_cshapes_gw_821",
+          "holdings": [
+            {
+              "technology_id": "steam_railway",
+              "kind": "knowledge",
+              "basis": "dated_local",
+              "proof_id": "gov_cshapes_gw_821:steam_railway:knowledge",
+              "operating_unit": "perak_government_lines"
+            }
+          ]
+        }
+      ],
+      "unassigned": []
+    },
+    {
+      "polity_id": "cshapes_gw_827",
+      "profile": "dependent_local_node",
+      "holders": [
+        {
+          "organization_id": "organization:gov_cshapes_gw_827",
+          "holdings": [
+            {
+              "technology_id": "coastal_lights",
+              "kind": "knowledge",
+              "basis": "dated_local",
+              "proof_id": "gov_cshapes_gw_827:coastal_lights:knowledge",
+              "operating_unit": "horsburgh_lighthouse"
+            }
+          ]
+        }
+      ],
+      "unassigned": []
+    },
+    {
+      "polity_id": "cshapes_gw_840",
+      "profile": "dependent_local_node",
+      "holders": [
+        {
+          "organization_id": "organization:gov_cshapes_gw_840",
+          "holdings": [
+            {
+              "technology_id": "coastal_lights",
+              "kind": "knowledge",
+              "basis": "dated_local",
+              "proof_id": "gov_cshapes_gw_840:coastal_lights:knowledge",
+              "operating_unit": "burgos_lighthouse"
+            }
+          ]
+        }
+      ],
+      "unassigned": []
+    },
+    {
+      "polity_id": "cshapes_gw_850",
+      "profile": "dependent_local_node",
+      "holders": [
+        {
+          "organization_id": "organization:gov_cshapes_gw_850",
+          "holdings": [
+            {
+              "technology_id": "triangulation_mapping",
+              "kind": "knowledge",
+              "basis": "dated_local",
+              "proof_id": "gov_cshapes_gw_850:triangulation_mapping:knowledge",
+              "operating_unit": "batavia_topographic_office"
+            }
+          ]
+        }
+      ],
+      "unassigned": []
+    },
+    {
+      "polity_id": "cshapes_gw_901",
+      "profile": "dependent_local_node",
+      "holders": [
+        {
+          "organization_id": "organization:gov_cshapes_gw_901",
+          "holdings": [
+            {
+              "technology_id": "steam_railway",
+              "kind": "knowledge",
+              "basis": "dated_local",
+              "proof_id": "gov_cshapes_gw_901:steam_railway:knowledge",
+              "operating_unit": "new_south_wales_railways"
+            }
+          ]
+        }
+      ],
+      "unassigned": []
+    },
+    {
+      "polity_id": "cshapes_gw_902",
+      "profile": "dependent_local_node",
+      "holders": [
+        {
+          "organization_id": "organization:gov_cshapes_gw_902",
+          "holdings": [
+            {
+              "technology_id": "steam_railway",
+              "kind": "knowledge",
+              "basis": "dated_local",
+              "proof_id": "gov_cshapes_gw_902:steam_railway:knowledge",
+              "operating_unit": "geraldton_northampton_railway"
+            }
+          ]
+        }
+      ],
+      "unassigned": []
+    },
+    {
+      "polity_id": "cshapes_gw_903",
+      "profile": "dependent_local_node",
+      "holders": [
+        {
+          "organization_id": "organization:gov_cshapes_gw_903",
+          "holdings": [
+            {
+              "technology_id": "civil_telegraph",
+              "kind": "knowledge",
+              "basis": "dated_local",
+              "proof_id": "gov_cshapes_gw_903:civil_telegraph:knowledge",
+              "operating_unit": "south_australian_overland_telegraph"
+            }
+          ]
+        }
+      ],
+      "unassigned": []
+    },
+    {
+      "polity_id": "cshapes_gw_904",
+      "profile": "dependent_local_node",
+      "holders": [
+        {
+          "organization_id": "organization:gov_cshapes_gw_904",
+          "holdings": [
+            {
+              "technology_id": "steam_railway",
+              "kind": "knowledge",
+              "basis": "dated_local",
+              "proof_id": "gov_cshapes_gw_904:steam_railway:knowledge",
+              "operating_unit": "victorian_railways"
+            }
+          ]
+        }
+      ],
+      "unassigned": []
+    },
+    {
+      "polity_id": "cshapes_gw_905",
+      "profile": "dependent_local_node",
+      "holders": [
+        {
+          "organization_id": "organization:gov_cshapes_gw_905",
+          "holdings": [
+            {
+              "technology_id": "steam_railway",
+              "kind": "knowledge",
+              "basis": "dated_local",
+              "proof_id": "gov_cshapes_gw_905:steam_railway:knowledge",
+              "operating_unit": "ipswich_railway_node"
+            }
+          ]
+        }
+      ],
+      "unassigned": []
+    },
+    {
+      "polity_id": "cshapes_gw_906",
+      "profile": "dependent_local_node",
+      "holders": [
+        {
+          "organization_id": "organization:gov_cshapes_gw_906",
+          "holdings": [
+            {
+              "technology_id": "steam_railway",
+              "kind": "knowledge",
+              "basis": "dated_local",
+              "proof_id": "gov_cshapes_gw_906:steam_railway:knowledge",
+              "operating_unit": "tasmanian_government_railways"
+            }
+          ]
+        }
+      ],
+      "unassigned": []
+    },
+    {
+      "polity_id": "cshapes_gw_920",
+      "profile": "dependent_local_node",
+      "holders": [
+        {
+          "organization_id": "organization:gov_cshapes_gw_920",
+          "holdings": [
+            {
+              "technology_id": "coastal_lights",
+              "kind": "knowledge",
+              "basis": "dated_local",
+              "proof_id": "gov_cshapes_gw_920:coastal_lights:knowledge",
+              "operating_unit": "marine_department_lighthouse_service"
+            }
+          ]
+        }
+      ],
+      "unassigned": []
+    },
+    {
+      "polity_id": "dominican_republic_1900",
+      "profile": "local_traditions",
+      "holders": [
+        {
+          "organization_id": "organization:gov_dominican_republic_1900",
+          "holdings": [
+            {
+              "technology_id": "civil_telegraph",
+              "kind": "knowledge",
+              "basis": "opening_profile",
+              "operating_unit": "local_telegraph_office"
+            }
+          ]
+        }
+      ],
+      "unassigned": []
+    },
+    {
+      "polity_id": "dominion_of_canada",
+      "profile": "dependent_local_node",
+      "holders": [
+        {
+          "organization_id": "organization:canadian_pacific",
+          "holdings": [
+            {
+              "technology_id": "steam_railway",
+              "kind": "knowledge",
+              "basis": "dated_local",
+              "proof_id": "canadian_pacific:steam_railway:knowledge",
+              "operating_unit": "montreal_railway_station"
+            }
+          ]
+        },
+        {
+          "organization_id": "organization:gov_dominion_of_canada",
+          "holdings": [
+            {
+              "technology_id": "field_trials",
+              "kind": "knowledge",
+              "basis": "dated_local",
+              "proof_id": "gov_dominion_of_canada:field_trials:knowledge",
+              "operating_unit": "ottawa_central_experimental_farm"
+            }
+          ]
+        }
+      ],
+      "unassigned": []
+    },
+    {
+      "polity_id": "ecuador_1900",
+      "profile": "local_traditions",
+      "holders": [
+        {
+          "organization_id": "organization:gov_ecuador_1900",
+          "holdings": [
+            {
+              "technology_id": "tax_assessment",
+              "kind": "knowledge",
+              "basis": "opening_profile",
+              "operating_unit": "treasury_tax_office"
+            }
+          ]
+        }
+      ],
+      "unassigned": []
+    },
+    {
+      "polity_id": "el_salvador_1900",
+      "profile": "local_traditions",
+      "holders": [
+        {
+          "organization_id": "organization:gov_el_salvador_1900",
+          "holdings": [
+            {
+              "technology_id": "tax_assessment",
+              "kind": "knowledge",
+              "basis": "opening_profile",
+              "operating_unit": "treasury_tax_office"
+            }
+          ]
+        }
+      ],
+      "unassigned": []
+    },
+    {
+      "polity_id": "emirate_of_afghanistan",
+      "profile": "local_traditions",
+      "holders": [
+        {
+          "organization_id": "organization:gov_emirate_of_afghanistan",
+          "holdings": [
+            {
+              "technology_id": "machine_tools",
+              "kind": "knowledge",
+              "basis": "opening_profile",
+              "operating_unit": "kabul_court_workshop"
+            }
+          ]
+        }
+      ],
+      "unassigned": []
+    },
+    {
+      "polity_id": "empire_of_japan",
+      "profile": "secondary_industry",
+      "holders": [
+        {
+          "organization_id": "organization:gov_empire_of_japan",
+          "holdings": [
+            {
+              "technology_id": "budget_audit",
+              "kind": "knowledge",
+              "basis": "opening_profile",
+              "operating_unit": "treasury_budget_office"
+            },
+            {
+              "technology_id": "cadastral_survey",
+              "kind": "knowledge",
+              "basis": "opening_profile",
+              "operating_unit": "active_land_registry"
+            },
+            {
+              "technology_id": "field_trials",
+              "kind": "knowledge",
+              "basis": "dated_local",
+              "proof_id": "gov_empire_of_japan:field_trials:knowledge",
+              "operating_unit": "national_agricultural_experiment_station"
+            },
+            {
+              "technology_id": "railway_post",
+              "kind": "knowledge",
+              "basis": "opening_profile",
+              "operating_unit": "active_rail_post_service"
+            },
+            {
+              "technology_id": "tax_assessment",
+              "kind": "knowledge",
+              "basis": "opening_profile",
+              "operating_unit": "treasury_tax_office"
+            },
+            {
+              "technology_id": "vital_registers",
+              "kind": "knowledge",
+              "basis": "opening_profile",
+              "operating_unit": "active_civil_registry"
+            }
+          ]
+        },
+        {
+          "organization_id": "organization:ishikawajima",
+          "holdings": [
+            {
+              "technology_id": "machine_tools",
+              "kind": "knowledge",
+              "basis": "registered_enterprise",
+              "operating_unit": "ishikawajima"
+            }
+          ]
+        },
+        {
+          "organization_id": "organization:kawasaki_dockyard",
+          "holdings": [
+            {
+              "technology_id": "machine_tools",
+              "kind": "knowledge",
+              "basis": "registered_enterprise",
+              "operating_unit": "kawasaki_dockyard"
+            }
+          ]
+        }
+      ],
+      "unassigned": []
+    },
+    {
+      "polity_id": "ethiopian_empire",
+      "profile": "local_traditions",
+      "holders": [
+        {
+          "organization_id": "organization:gov_ethiopian_empire",
+          "holdings": [
+            {
+              "technology_id": "field_hospital",
+              "kind": "knowledge",
+              "basis": "dated_local",
+              "proof_id": "gov_ethiopian_empire:field_hospital:knowledge",
+              "operating_unit": "red_cross_local_medical_mission"
+            }
+          ]
+        }
+      ],
+      "unassigned": []
+    },
+    {
+      "polity_id": "german_empire",
+      "profile": "frontier_industry",
+      "holders": [
+        {
+          "organization_id": "organization:basf",
+          "holdings": [
+            {
+              "technology_id": "chemical_processing",
+              "kind": "knowledge",
+              "basis": "dated_local",
+              "proof_id": "basf:chemical_processing:knowledge",
+              "operating_unit": "ludwigshafen_chemical_works"
+            }
+          ]
+        },
+        {
+          "organization_id": "organization:fried_krupp",
+          "holdings": [
+            {
+              "technology_id": "machine_tools",
+              "kind": "knowledge",
+              "basis": "registered_enterprise",
+              "operating_unit": "fried_krupp"
+            }
+          ]
+        },
+        {
+          "organization_id": "organization:gov_german_empire",
+          "holdings": [
+            {
+              "technology_id": "budget_audit",
+              "kind": "knowledge",
+              "basis": "opening_profile",
+              "operating_unit": "treasury_budget_office"
+            },
+            {
+              "technology_id": "cadastral_survey",
+              "kind": "knowledge",
+              "basis": "opening_profile",
+              "operating_unit": "active_land_registry"
+            },
+            {
+              "technology_id": "railway_post",
+              "kind": "knowledge",
+              "basis": "opening_profile",
+              "operating_unit": "active_rail_post_service"
+            },
+            {
+              "technology_id": "tax_assessment",
+              "kind": "knowledge",
+              "basis": "opening_profile",
+              "operating_unit": "treasury_tax_office"
+            },
+            {
+              "technology_id": "vital_registers",
+              "kind": "knowledge",
+              "basis": "opening_profile",
+              "operating_unit": "active_civil_registry"
+            }
+          ]
+        },
+        {
+          "organization_id": "organization:siemens_halske",
+          "holdings": [
+            {
+              "technology_id": "electric_generators",
+              "kind": "knowledge",
+              "basis": "dated_local",
+              "proof_id": "siemens_halske:electric_generators:knowledge",
+              "operating_unit": "siemens_halske_generator_works"
+            }
+          ]
+        }
+      ],
+      "unassigned": []
+    },
+    {
+      "polity_id": "grand_duchy_of_luxembourg",
+      "profile": "specialized_industry",
+      "holders": [
+        {
+          "organization_id": "organization:gov_grand_duchy_of_luxembourg",
+          "holdings": [
+            {
+              "technology_id": "budget_audit",
+              "kind": "knowledge",
+              "basis": "opening_profile",
+              "operating_unit": "treasury_budget_office"
+            },
+            {
+              "technology_id": "cadastral_survey",
+              "kind": "knowledge",
+              "basis": "opening_profile",
+              "operating_unit": "active_land_registry"
+            },
+            {
+              "technology_id": "railway_post",
+              "kind": "knowledge",
+              "basis": "opening_profile",
+              "operating_unit": "active_rail_post_service"
+            },
+            {
+              "technology_id": "tax_assessment",
+              "kind": "knowledge",
+              "basis": "opening_profile",
+              "operating_unit": "treasury_tax_office"
+            },
+            {
+              "technology_id": "vital_registers",
+              "kind": "knowledge",
+              "basis": "opening_profile",
+              "operating_unit": "active_civil_registry"
+            }
+          ]
+        }
+      ],
+      "unassigned": []
+    },
+    {
+      "polity_id": "guatemala_1900",
+      "profile": "local_traditions",
+      "holders": [
+        {
+          "organization_id": "organization:gov_guatemala_1900",
+          "holdings": [
+            {
+              "technology_id": "tax_assessment",
+              "kind": "knowledge",
+              "basis": "opening_profile",
+              "operating_unit": "treasury_tax_office"
+            }
+          ]
+        }
+      ],
+      "unassigned": []
+    },
+    {
+      "polity_id": "haiti_1900",
+      "profile": "local_traditions",
+      "holders": [
+        {
+          "organization_id": "organization:gov_haiti_1900",
+          "holdings": [
+            {
+              "technology_id": "coastal_lights",
+              "kind": "knowledge",
+              "basis": "opening_profile",
+              "operating_unit": "port_lights_service"
+            }
+          ]
+        }
+      ],
+      "unassigned": []
+    },
+    {
+      "polity_id": "honduras_1900",
+      "profile": "local_traditions",
+      "holders": [
+        {
+          "organization_id": "organization:gov_honduras_1900",
+          "holdings": [
+            {
+              "technology_id": "civil_telegraph",
+              "kind": "knowledge",
+              "basis": "opening_profile",
+              "operating_unit": "local_telegraph_office"
+            }
+          ]
+        }
+      ],
+      "unassigned": []
+    },
+    {
+      "polity_id": "khedivate_of_egypt",
+      "profile": "dependent_local_node",
+      "holders": [
+        {
+          "organization_id": "organization:egyptian_state_railways",
+          "holdings": [
+            {
+              "technology_id": "steam_railway",
+              "kind": "knowledge",
+              "basis": "dated_local",
+              "proof_id": "egyptian_state_railways:steam_railway:knowledge",
+              "operating_unit": "cairo_railway_station"
+            }
+          ]
+        }
+      ],
+      "unassigned": []
+    },
+    {
+      "polity_id": "kingdom_of_belgium",
+      "profile": "frontier_industry",
+      "holders": [
+        {
+          "organization_id": "organization:gov_kingdom_of_belgium",
+          "holdings": [
+            {
+              "technology_id": "budget_audit",
+              "kind": "knowledge",
+              "basis": "opening_profile",
+              "operating_unit": "treasury_budget_office"
+            },
+            {
+              "technology_id": "cadastral_survey",
+              "kind": "knowledge",
+              "basis": "opening_profile",
+              "operating_unit": "active_land_registry"
+            },
+            {
+              "technology_id": "field_trials",
+              "kind": "knowledge",
+              "basis": "dated_local",
+              "proof_id": "gov_kingdom_of_belgium:field_trials:knowledge",
+              "operating_unit": "gembloux_experiment_station"
+            },
+            {
+              "technology_id": "railway_post",
+              "kind": "knowledge",
+              "basis": "opening_profile",
+              "operating_unit": "active_rail_post_service"
+            },
+            {
+              "technology_id": "steam_railway",
+              "kind": "knowledge",
+              "basis": "dated_local",
+              "proof_id": "gov_kingdom_of_belgium:steam_railway:knowledge",
+              "operating_unit": "brussels_mechelen_railway"
+            },
+            {
+              "technology_id": "tax_assessment",
+              "kind": "knowledge",
+              "basis": "opening_profile",
+              "operating_unit": "treasury_tax_office"
+            },
+            {
+              "technology_id": "vital_registers",
+              "kind": "knowledge",
+              "basis": "opening_profile",
+              "operating_unit": "active_civil_registry"
+            }
+          ]
+        }
+      ],
+      "unassigned": []
+    },
+    {
+      "polity_id": "kingdom_of_bhutan",
+      "profile": "local_traditions",
+      "holders": [
+        {
+          "organization_id": "organization:gov_kingdom_of_bhutan",
+          "holdings": []
+        }
+      ],
+      "unassigned": []
+    },
+    {
+      "polity_id": "kingdom_of_denmark",
+      "profile": "specialized_industry",
+      "holders": [
+        {
+          "organization_id": "organization:gov_kingdom_of_denmark",
+          "holdings": [
+            {
+              "technology_id": "budget_audit",
+              "kind": "knowledge",
+              "basis": "opening_profile",
+              "operating_unit": "treasury_budget_office"
+            },
+            {
+              "technology_id": "cadastral_survey",
+              "kind": "knowledge",
+              "basis": "opening_profile",
+              "operating_unit": "active_land_registry"
+            },
+            {
+              "technology_id": "railway_post",
+              "kind": "knowledge",
+              "basis": "opening_profile",
+              "operating_unit": "active_rail_post_service"
+            },
+            {
+              "technology_id": "tax_assessment",
+              "kind": "knowledge",
+              "basis": "opening_profile",
+              "operating_unit": "treasury_tax_office"
+            },
+            {
+              "technology_id": "vital_registers",
+              "kind": "knowledge",
+              "basis": "opening_profile",
+              "operating_unit": "active_civil_registry"
+            }
+          ]
+        }
+      ],
+      "unassigned": []
+    },
+    {
+      "polity_id": "kingdom_of_greece",
+      "profile": "regional_nodes",
+      "holders": [
+        {
+          "organization_id": "organization:gov_kingdom_of_greece",
+          "holdings": [
+            {
+              "technology_id": "budget_audit",
+              "kind": "knowledge",
+              "basis": "opening_profile",
+              "operating_unit": "treasury_budget_office"
+            },
+            {
+              "technology_id": "railway_post",
+              "kind": "knowledge",
+              "basis": "opening_profile",
+              "operating_unit": "active_rail_post_service"
+            },
+            {
+              "technology_id": "tax_assessment",
+              "kind": "knowledge",
+              "basis": "opening_profile",
+              "operating_unit": "treasury_tax_office"
+            }
+          ]
+        }
+      ],
+      "unassigned": []
+    },
+    {
+      "polity_id": "kingdom_of_italy",
+      "profile": "secondary_industry",
+      "holders": [
+        {
+          "organization_id": "organization:civic_it_ansaldo",
+          "holdings": [
+            {
+              "technology_id": "machine_tools",
+              "kind": "knowledge",
+              "basis": "dated_local",
+              "proof_id": "civic_it_ansaldo:machine_tools:knowledge",
+              "operating_unit": "sampierdarena_machine_works"
+            }
+          ]
+        },
+        {
+          "organization_id": "organization:gov_kingdom_of_italy",
+          "holdings": [
+            {
+              "technology_id": "budget_audit",
+              "kind": "knowledge",
+              "basis": "opening_profile",
+              "operating_unit": "treasury_budget_office"
+            },
+            {
+              "technology_id": "cadastral_survey",
+              "kind": "knowledge",
+              "basis": "opening_profile",
+              "operating_unit": "active_land_registry"
+            },
+            {
+              "technology_id": "railway_post",
+              "kind": "knowledge",
+              "basis": "opening_profile",
+              "operating_unit": "active_rail_post_service"
+            },
+            {
+              "technology_id": "tax_assessment",
+              "kind": "knowledge",
+              "basis": "opening_profile",
+              "operating_unit": "treasury_tax_office"
+            },
+            {
+              "technology_id": "vital_registers",
+              "kind": "knowledge",
+              "basis": "opening_profile",
+              "operating_unit": "active_civil_registry"
+            }
+          ]
+        }
+      ],
+      "unassigned": []
+    },
+    {
+      "polity_id": "kingdom_of_nepal",
+      "profile": "local_traditions",
+      "holders": [
+        {
+          "organization_id": "organization:gov_kingdom_of_nepal",
+          "holdings": []
+        }
+      ],
+      "unassigned": [],
+      "site_services": [
+        {
+          "site_id": "bir_hospital",
+          "locality_id": "kathmandu",
+          "service": "fixed_hospital_care"
+        }
+      ]
+    },
+    {
+      "polity_id": "kingdom_of_netherlands",
+      "profile": "specialized_industry",
+      "holders": [
+        {
+          "organization_id": "organization:gov_kingdom_of_netherlands",
+          "holdings": [
+            {
+              "technology_id": "budget_audit",
+              "kind": "knowledge",
+              "basis": "opening_profile",
+              "operating_unit": "treasury_budget_office"
+            },
+            {
+              "technology_id": "cadastral_survey",
+              "kind": "knowledge",
+              "basis": "opening_profile",
+              "operating_unit": "active_land_registry"
+            },
+            {
+              "technology_id": "railway_post",
+              "kind": "knowledge",
+              "basis": "opening_profile",
+              "operating_unit": "active_rail_post_service"
+            },
+            {
+              "technology_id": "tax_assessment",
+              "kind": "knowledge",
+              "basis": "opening_profile",
+              "operating_unit": "treasury_tax_office"
+            },
+            {
+              "technology_id": "vital_registers",
+              "kind": "knowledge",
+              "basis": "opening_profile",
+              "operating_unit": "active_civil_registry"
+            }
+          ]
+        }
+      ],
+      "unassigned": []
+    },
+    {
+      "polity_id": "kingdom_of_portugal",
+      "profile": "regional_nodes",
+      "holders": [
+        {
+          "organization_id": "organization:gov_kingdom_of_portugal",
+          "holdings": [
+            {
+              "technology_id": "budget_audit",
+              "kind": "knowledge",
+              "basis": "opening_profile",
+              "operating_unit": "treasury_budget_office"
+            },
+            {
+              "technology_id": "railway_post",
+              "kind": "knowledge",
+              "basis": "opening_profile",
+              "operating_unit": "active_rail_post_service"
+            },
+            {
+              "technology_id": "tax_assessment",
+              "kind": "knowledge",
+              "basis": "opening_profile",
+              "operating_unit": "treasury_tax_office"
+            },
+            {
+              "technology_id": "vital_registers",
+              "kind": "knowledge",
+              "basis": "opening_profile",
+              "operating_unit": "active_civil_registry"
+            }
+          ]
+        }
+      ],
+      "unassigned": []
+    },
+    {
+      "polity_id": "kingdom_of_romania",
+      "profile": "regional_nodes",
+      "holders": [
+        {
+          "organization_id": "organization:gov_kingdom_of_romania",
+          "holdings": [
+            {
+              "technology_id": "cadastral_survey",
+              "kind": "knowledge",
+              "basis": "opening_profile",
+              "operating_unit": "active_land_registry"
+            },
+            {
+              "technology_id": "tax_assessment",
+              "kind": "knowledge",
+              "basis": "opening_profile",
+              "operating_unit": "treasury_tax_office"
+            }
+          ]
+        }
+      ],
+      "unassigned": []
+    },
+    {
+      "polity_id": "kingdom_of_serbia",
+      "profile": "local_traditions",
+      "holders": [
+        {
+          "organization_id": "organization:gov_kingdom_of_serbia",
+          "holdings": [
+            {
+              "technology_id": "tax_assessment",
+              "kind": "knowledge",
+              "basis": "opening_profile",
+              "operating_unit": "treasury_tax_office"
+            }
+          ]
+        }
+      ],
+      "unassigned": []
+    },
+    {
+      "polity_id": "kingdom_of_siam",
+      "profile": "regional_nodes",
+      "holders": [
+        {
+          "organization_id": "organization:gov_kingdom_of_siam",
+          "holdings": [
+            {
+              "technology_id": "railway_post",
+              "kind": "knowledge",
+              "basis": "opening_profile",
+              "operating_unit": "active_rail_post_service"
+            },
+            {
+              "technology_id": "tax_assessment",
+              "kind": "knowledge",
+              "basis": "opening_profile",
+              "operating_unit": "treasury_tax_office"
+            }
+          ]
+        }
+      ],
+      "unassigned": []
+    },
+    {
+      "polity_id": "kingdom_of_spain",
+      "profile": "regional_nodes",
+      "holders": [
+        {
+          "organization_id": "organization:gov_kingdom_of_spain",
+          "holdings": [
+            {
+              "technology_id": "budget_audit",
+              "kind": "knowledge",
+              "basis": "opening_profile",
+              "operating_unit": "treasury_budget_office"
+            },
+            {
+              "technology_id": "cadastral_survey",
+              "kind": "knowledge",
+              "basis": "opening_profile",
+              "operating_unit": "active_land_registry"
+            },
+            {
+              "technology_id": "railway_post",
+              "kind": "knowledge",
+              "basis": "opening_profile",
+              "operating_unit": "active_rail_post_service"
+            },
+            {
+              "technology_id": "tax_assessment",
+              "kind": "knowledge",
+              "basis": "opening_profile",
+              "operating_unit": "treasury_tax_office"
+            }
+          ]
+        }
+      ],
+      "unassigned": []
+    },
+    {
+      "polity_id": "korean_empire",
+      "profile": "local_traditions",
+      "holders": [
+        {
+          "organization_id": "organization:gov_korean_empire",
+          "holdings": [
+            {
+              "technology_id": "civil_telegraph",
+              "kind": "knowledge",
+              "basis": "opening_profile",
+              "operating_unit": "local_telegraph_office"
+            }
+          ]
+        }
+      ],
+      "unassigned": []
+    },
+    {
+      "polity_id": "mexican_republic",
+      "profile": "regional_nodes",
+      "holders": [
+        {
+          "organization_id": "organization:gov_mexican_republic",
+          "holdings": [
+            {
+              "technology_id": "railway_post",
+              "kind": "knowledge",
+              "basis": "opening_profile",
+              "operating_unit": "active_rail_post_service"
+            },
+            {
+              "technology_id": "tax_assessment",
+              "kind": "knowledge",
+              "basis": "opening_profile",
+              "operating_unit": "treasury_tax_office"
+            }
+          ]
+        }
+      ],
+      "unassigned": []
+    },
+    {
+      "polity_id": "moroccan_sultanate",
+      "profile": "local_traditions",
+      "holders": [
+        {
+          "organization_id": "organization:gov_moroccan_sultanate",
+          "holdings": [
+            {
+              "technology_id": "qanat_irrigation",
+              "kind": "knowledge",
+              "basis": "dated_local",
+              "proof_id": "gov_moroccan_sultanate:qanat_irrigation:knowledge",
+              "operating_unit": "agdal_royal_orchard"
+            }
+          ]
+        }
+      ],
+      "unassigned": [
+        {
+          "technology_id": "coastal_lights"
+        }
+      ]
+    },
+    {
+      "polity_id": "nicaragua_1900",
+      "profile": "local_traditions",
+      "holders": [
+        {
+          "organization_id": "organization:gov_nicaragua_1900",
+          "holdings": [
+            {
+              "technology_id": "tax_assessment",
+              "kind": "knowledge",
+              "basis": "opening_profile",
+              "operating_unit": "treasury_tax_office"
+            }
+          ]
+        }
+      ],
+      "unassigned": []
+    },
+    {
+      "polity_id": "ottoman_empire",
+      "profile": "regional_nodes",
+      "holders": [
+        {
+          "organization_id": "organization:gov_ottoman_empire",
+          "holdings": [
+            {
+              "technology_id": "budget_audit",
+              "kind": "knowledge",
+              "basis": "opening_profile",
+              "operating_unit": "treasury_budget_office"
+            },
+            {
+              "technology_id": "railway_post",
+              "kind": "knowledge",
+              "basis": "opening_profile",
+              "operating_unit": "active_rail_post_service"
+            },
+            {
+              "technology_id": "tax_assessment",
+              "kind": "knowledge",
+              "basis": "opening_profile",
+              "operating_unit": "treasury_tax_office"
+            }
+          ]
+        }
+      ],
+      "unassigned": []
+    },
+    {
+      "polity_id": "paraguay_1900",
+      "profile": "local_traditions",
+      "holders": [
+        {
+          "organization_id": "organization:gov_paraguay_1900",
+          "holdings": [
+            {
+              "technology_id": "tax_assessment",
+              "kind": "knowledge",
+              "basis": "opening_profile",
+              "operating_unit": "treasury_tax_office"
+            }
+          ]
+        }
+      ],
+      "unassigned": []
+    },
+    {
+      "polity_id": "persia_qajar",
+      "profile": "local_traditions",
+      "holders": [
+        {
+          "organization_id": "organization:gov_persia_qajar",
+          "holdings": [
+            {
+              "technology_id": "civil_telegraph",
+              "kind": "knowledge",
+              "basis": "opening_profile",
+              "operating_unit": "local_telegraph_office"
+            }
+          ]
+        }
+      ],
+      "unassigned": [
+        {
+          "technology_id": "qanat_irrigation"
+        }
+      ]
+    },
+    {
+      "polity_id": "peru_1900",
+      "profile": "local_traditions",
+      "holders": [
+        {
+          "organization_id": "organization:gov_peru_1900",
+          "holdings": [
+            {
+              "technology_id": "tax_assessment",
+              "kind": "knowledge",
+              "basis": "opening_profile",
+              "operating_unit": "treasury_tax_office"
+            }
+          ]
+        },
+        {
+          "organization_id": "organization:peruvian_corporation",
+          "holdings": [
+            {
+              "technology_id": "steam_railway",
+              "kind": "knowledge",
+              "basis": "registered_enterprise",
+              "operating_unit": "peruvian_corporation"
+            }
+          ]
+        }
+      ],
+      "unassigned": []
+    },
+    {
+      "polity_id": "principality_of_bulgaria",
+      "profile": "local_traditions",
+      "holders": [
+        {
+          "organization_id": "organization:gov_principality_of_bulgaria",
+          "holdings": [
+            {
+              "technology_id": "tax_assessment",
+              "kind": "knowledge",
+              "basis": "opening_profile",
+              "operating_unit": "treasury_tax_office"
+            }
+          ]
+        }
+      ],
+      "unassigned": []
+    },
+    {
+      "polity_id": "principality_of_montenegro",
+      "profile": "local_traditions",
+      "holders": [
+        {
+          "organization_id": "organization:gov_principality_of_montenegro",
+          "holdings": [
+            {
+              "technology_id": "field_telegraph",
+              "kind": "knowledge",
+              "basis": "opening_profile",
+              "operating_unit": "local_signals_office"
+            }
+          ]
+        }
+      ],
+      "unassigned": []
+    },
+    {
+      "polity_id": "qing_empire",
+      "profile": "localized_modernization",
+      "holders": [
+        {
+          "organization_id": "organization:foochoo_arsenal",
+          "holdings": [
+            {
+              "technology_id": "machine_tools",
+              "kind": "knowledge",
+              "basis": "dated_local",
+              "proof_id": "foochoo_arsenal:machine_tools:knowledge",
+              "operating_unit": "mawei_machine_shop"
+            }
+          ]
+        },
+        {
+          "organization_id": "organization:gov_qing_empire",
+          "holdings": []
+        },
+        {
+          "organization_id": "organization:hanyang_iron_works",
+          "holdings": [
+            {
+              "technology_id": "ironworks",
+              "kind": "knowledge",
+              "basis": "dated_local",
+              "proof_id": "hanyang_iron_works:ironworks:knowledge",
+              "operating_unit": "hanyang_ironworks"
+            }
+          ]
+        },
+        {
+          "organization_id": "organization:jiangnan_arsenal",
+          "holdings": [
+            {
+              "technology_id": "machine_tools",
+              "kind": "knowledge",
+              "basis": "dated_local",
+              "proof_id": "jiangnan_arsenal:machine_tools:knowledge",
+              "operating_unit": "jiangnan_machine_shop"
+            }
+          ]
+        }
+      ],
+      "unassigned": []
+    },
+    {
+      "polity_id": "republic_of_colombia_1900",
+      "profile": "local_traditions",
+      "holders": [
+        {
+          "organization_id": "organization:gov_republic_of_colombia_1900",
+          "holdings": [
+            {
+              "technology_id": "tax_assessment",
+              "kind": "knowledge",
+              "basis": "opening_profile",
+              "operating_unit": "treasury_tax_office"
+            }
+          ]
+        }
+      ],
+      "unassigned": []
+    },
+    {
+      "polity_id": "republic_of_liberia",
+      "profile": "local_traditions",
+      "holders": [
+        {
+          "organization_id": "organization:gov_republic_of_liberia",
+          "holdings": [
+            {
+              "technology_id": "coastal_lights",
+              "kind": "knowledge",
+              "basis": "dated_local",
+              "proof_id": "gov_republic_of_liberia:coastal_lights:knowledge",
+              "operating_unit": "monrovia_lighthouse"
+            }
+          ]
+        }
+      ],
+      "unassigned": []
+    },
+    {
+      "polity_id": "russian_empire",
+      "profile": "secondary_industry",
+      "holders": [
+        {
+          "organization_id": "organization:branobel",
+          "holdings": [
+            {
+              "technology_id": "petroleum_distillation",
+              "kind": "knowledge",
+              "basis": "registered_enterprise",
+              "operating_unit": "branobel"
+            }
+          ]
+        },
+        {
+          "organization_id": "organization:gov_russian_empire",
+          "holdings": [
+            {
+              "technology_id": "census_tabulation",
+              "kind": "knowledge",
+              "basis": "opening_profile",
+              "operating_unit": "census_office"
+            },
+            {
+              "technology_id": "railway_post",
+              "kind": "knowledge",
+              "basis": "opening_profile",
+              "operating_unit": "active_rail_post_service"
+            },
+            {
+              "technology_id": "tax_assessment",
+              "kind": "knowledge",
+              "basis": "opening_profile",
+              "operating_unit": "treasury_tax_office"
+            },
+            {
+              "technology_id": "vital_registers",
+              "kind": "knowledge",
+              "basis": "opening_profile",
+              "operating_unit": "active_civil_registry"
+            }
+          ]
+        },
+        {
+          "organization_id": "organization:putilov",
+          "holdings": [
+            {
+              "technology_id": "machine_tools",
+              "kind": "knowledge",
+              "basis": "registered_enterprise",
+              "operating_unit": "putilov"
+            }
+          ]
+        }
+      ],
+      "unassigned": []
+    },
+    {
+      "polity_id": "sultanate_of_muscat_oman",
+      "profile": "local_traditions",
+      "holders": [
+        {
+          "organization_id": "organization:gov_sultanate_of_muscat_oman",
+          "holdings": []
+        }
+      ],
+      "unassigned": [
+        {
+          "technology_id": "qanat_irrigation"
+        }
+      ]
+    },
+    {
+      "polity_id": "sultanate_of_zanzibar",
+      "profile": "local_traditions",
+      "holders": [
+        {
+          "organization_id": "organization:gov_sultanate_of_zanzibar",
+          "holdings": [
+            {
+              "technology_id": "coastal_lights",
+              "kind": "knowledge",
+              "basis": "dated_local",
+              "proof_id": "gov_sultanate_of_zanzibar:coastal_lights:knowledge",
+              "operating_unit": "ras_nungwe_light_station"
+            }
+          ]
+        }
+      ],
+      "unassigned": []
+    },
+    {
+      "polity_id": "sweden_norway_union",
+      "profile": "specialized_industry",
+      "holders": [
+        {
+          "organization_id": "organization:bofors",
+          "holdings": [
+            {
+              "technology_id": "machine_tools",
+              "kind": "knowledge",
+              "basis": "registered_enterprise",
+              "operating_unit": "bofors"
+            }
+          ]
+        },
+        {
+          "organization_id": "organization:gov_sweden_norway_union",
+          "holdings": [
+            {
+              "technology_id": "budget_audit",
+              "kind": "knowledge",
+              "basis": "opening_profile",
+              "operating_unit": "treasury_budget_office"
+            },
+            {
+              "technology_id": "cadastral_survey",
+              "kind": "knowledge",
+              "basis": "opening_profile",
+              "operating_unit": "active_land_registry"
+            },
+            {
+              "technology_id": "census_tabulation",
+              "kind": "knowledge",
+              "basis": "opening_profile",
+              "operating_unit": "census_office"
+            },
+            {
+              "technology_id": "railway_post",
+              "kind": "knowledge",
+              "basis": "opening_profile",
+              "operating_unit": "active_rail_post_service"
+            },
+            {
+              "technology_id": "tax_assessment",
+              "kind": "knowledge",
+              "basis": "opening_profile",
+              "operating_unit": "treasury_tax_office"
+            },
+            {
+              "technology_id": "vital_registers",
+              "kind": "knowledge",
+              "basis": "opening_profile",
+              "operating_unit": "active_civil_registry"
+            }
+          ]
+        }
+      ],
+      "unassigned": []
+    },
+    {
+      "polity_id": "swiss_confederation",
+      "profile": "frontier_industry",
+      "holders": [
+        {
+          "organization_id": "organization:gov_swiss_confederation",
+          "holdings": [
+            {
+              "technology_id": "budget_audit",
+              "kind": "knowledge",
+              "basis": "opening_profile",
+              "operating_unit": "treasury_budget_office"
+            },
+            {
+              "technology_id": "cadastral_survey",
+              "kind": "knowledge",
+              "basis": "opening_profile",
+              "operating_unit": "active_land_registry"
+            },
+            {
+              "technology_id": "railway_post",
+              "kind": "knowledge",
+              "basis": "opening_profile",
+              "operating_unit": "active_rail_post_service"
+            },
+            {
+              "technology_id": "seed_testing",
+              "kind": "knowledge",
+              "basis": "dated_local",
+              "proof_id": "gov_swiss_confederation:seed_testing:knowledge",
+              "operating_unit": "zurich_seed_testing_station"
+            },
+            {
+              "technology_id": "tax_assessment",
+              "kind": "knowledge",
+              "basis": "opening_profile",
+              "operating_unit": "treasury_tax_office"
+            },
+            {
+              "technology_id": "vital_registers",
+              "kind": "knowledge",
+              "basis": "opening_profile",
+              "operating_unit": "active_civil_registry"
+            }
+          ]
+        },
+        {
+          "organization_id": "organization:sulzer",
+          "holdings": [
+            {
+              "technology_id": "machine_tools",
+              "kind": "knowledge",
+              "basis": "dated_local",
+              "proof_id": "sulzer:machine_tools:knowledge",
+              "operating_unit": "winterthur_machine_works"
+            }
+          ]
+        }
+      ],
+      "unassigned": []
+    },
+    {
+      "polity_id": "taiwan_under_japan",
+      "profile": "dependent_local_node",
+      "holders": [
+        {
+          "organization_id": "organization:gov_taiwan_under_japan",
+          "holdings": [
+            {
+              "technology_id": "steam_railway",
+              "kind": "knowledge",
+              "basis": "dated_local",
+              "proof_id": "gov_taiwan_under_japan:steam_railway:knowledge",
+              "operating_unit": "keelung_hsinchu_railway"
+            }
+          ]
+        }
+      ],
+      "unassigned": []
+    },
+    {
+      "polity_id": "united_states_1900",
+      "profile": "frontier_industry",
+      "holders": [
+        {
+          "organization_id": "organization:baldwin_locomotive",
+          "holdings": [
+            {
+              "technology_id": "machine_tools",
+              "kind": "knowledge",
+              "basis": "registered_enterprise",
+              "operating_unit": "baldwin_locomotive"
+            }
+          ]
+        },
+        {
+          "organization_id": "organization:bethlehem_steel",
+          "holdings": [
+            {
+              "technology_id": "machine_tools",
+              "kind": "knowledge",
+              "basis": "registered_enterprise",
+              "operating_unit": "bethlehem_steel"
+            }
+          ]
+        },
+        {
+          "organization_id": "organization:carnegie_steel",
+          "holdings": [
+            {
+              "technology_id": "machine_tools",
+              "kind": "knowledge",
+              "basis": "registered_enterprise",
+              "operating_unit": "carnegie_steel"
+            }
+          ]
+        },
+        {
+          "organization_id": "organization:gov_united_states_1900",
+          "holdings": [
+            {
+              "technology_id": "budget_audit",
+              "kind": "knowledge",
+              "basis": "opening_profile",
+              "operating_unit": "treasury_budget_office"
+            },
+            {
+              "technology_id": "census_tabulation",
+              "kind": "knowledge",
+              "basis": "dated_local",
+              "proof_id": "gov_united_states_1900:census_tabulation:knowledge",
+              "operating_unit": "census_office"
+            },
+            {
+              "technology_id": "crop_reporting",
+              "kind": "knowledge",
+              "basis": "dated_local",
+              "proof_id": "gov_united_states_1900:crop_reporting:knowledge",
+              "operating_unit": "agriculture_statistics_office"
+            },
+            {
+              "technology_id": "railway_post",
+              "kind": "knowledge",
+              "basis": "opening_profile",
+              "operating_unit": "active_rail_post_service"
+            },
+            {
+              "technology_id": "railway_post",
+              "kind": "paper",
+              "basis": "dated_local",
+              "paper_id": "blueprint:opening:us_railmail_instructions",
+              "proof_id": "gov_united_states_1900:railway_post:paper"
+            },
+            {
+              "technology_id": "seed_testing",
+              "kind": "knowledge",
+              "basis": "dated_local",
+              "proof_id": "gov_united_states_1900:seed_testing:knowledge",
+              "operating_unit": "washington_seed_laboratory"
+            },
+            {
+              "technology_id": "soil_survey",
+              "kind": "knowledge",
+              "basis": "dated_local",
+              "proof_id": "gov_united_states_1900:soil_survey:knowledge",
+              "operating_unit": "participating_soil_survey_office"
+            },
+            {
+              "technology_id": "tax_assessment",
+              "kind": "knowledge",
+              "basis": "opening_profile",
+              "operating_unit": "treasury_tax_office"
+            },
+            {
+              "technology_id": "vital_registers",
+              "kind": "knowledge",
+              "basis": "opening_profile",
+              "operating_unit": "active_civil_registry"
+            }
+          ]
+        },
+        {
+          "organization_id": "organization:standard_oil_nj",
+          "holdings": [
+            {
+              "technology_id": "petroleum_distillation",
+              "kind": "knowledge",
+              "basis": "registered_enterprise",
+              "operating_unit": "standard_oil_nj"
+            }
+          ]
+        }
+      ],
+      "unassigned": []
+    },
+    {
+      "polity_id": "uruguay_1900",
+      "profile": "regional_nodes",
+      "holders": [
+        {
+          "organization_id": "organization:gov_uruguay_1900",
+          "holdings": [
+            {
+              "technology_id": "railway_post",
+              "kind": "knowledge",
+              "basis": "opening_profile",
+              "operating_unit": "active_rail_post_service"
+            },
+            {
+              "technology_id": "tax_assessment",
+              "kind": "knowledge",
+              "basis": "opening_profile",
+              "operating_unit": "treasury_tax_office"
+            },
+            {
+              "technology_id": "vital_registers",
+              "kind": "knowledge",
+              "basis": "opening_profile",
+              "operating_unit": "active_civil_registry"
+            }
+          ]
+        }
+      ],
+      "unassigned": []
+    },
+    {
+      "polity_id": "venezuela_1900",
+      "profile": "local_traditions",
+      "holders": [
+        {
+          "organization_id": "organization:gov_venezuela_1900",
+          "holdings": [
+            {
+              "technology_id": "tax_assessment",
+              "kind": "knowledge",
+              "basis": "opening_profile",
+              "operating_unit": "treasury_tax_office"
+            }
+          ]
+        }
+      ],
+      "unassigned": []
+    }
+  ],
+  "dated_evidence": [
+    {
+      "proof_id": "basf:chemical_processing:knowledge",
+      "polity_id": "german_empire",
+      "organization_id": "organization:basf",
+      "technology_id": "chemical_processing",
+      "kind": "knowledge",
+      "attested_by_year": 1865
+    },
+    {
+      "proof_id": "canadian_pacific:steam_railway:knowledge",
+      "polity_id": "dominion_of_canada",
+      "organization_id": "organization:canadian_pacific",
+      "technology_id": "steam_railway",
+      "kind": "knowledge",
+      "attested_by_year": 1885
+    },
+    {
+      "proof_id": "civic_it_ansaldo:machine_tools:knowledge",
+      "polity_id": "kingdom_of_italy",
+      "organization_id": "organization:civic_it_ansaldo",
+      "technology_id": "machine_tools",
+      "kind": "knowledge",
+      "attested_by_year": 1856
+    },
+    {
+      "proof_id": "egyptian_state_railways:steam_railway:knowledge",
+      "polity_id": "khedivate_of_egypt",
+      "organization_id": "organization:egyptian_state_railways",
+      "technology_id": "steam_railway",
+      "kind": "knowledge",
+      "attested_by_year": 1856
+    },
+    {
+      "proof_id": "foochoo_arsenal:machine_tools:knowledge",
+      "polity_id": "qing_empire",
+      "organization_id": "organization:foochoo_arsenal",
+      "technology_id": "machine_tools",
+      "kind": "knowledge",
+      "attested_by_year": 1874
+    },
+    {
+      "proof_id": "gov_colony_of_newfoundland:civil_telegraph:knowledge",
+      "polity_id": "colony_of_newfoundland",
+      "organization_id": "organization:gov_colony_of_newfoundland",
+      "technology_id": "civil_telegraph",
+      "kind": "knowledge",
+      "attested_by_year": 1893
+    },
+    {
+      "proof_id": "gov_cshapes_gw_561:steam_railway:knowledge",
+      "polity_id": "cshapes_gw_561",
+      "organization_id": "organization:gov_cshapes_gw_561",
+      "technology_id": "steam_railway",
+      "kind": "knowledge",
+      "attested_by_year": 1873
+    },
+    {
+      "proof_id": "gov_cshapes_gw_562:steam_railway:knowledge",
+      "polity_id": "cshapes_gw_562",
+      "organization_id": "organization:gov_cshapes_gw_562",
+      "technology_id": "steam_railway",
+      "kind": "knowledge",
+      "attested_by_year": 1880
+    },
+    {
+      "proof_id": "gov_cshapes_gw_615:vital_registers:knowledge",
+      "polity_id": "cshapes_gw_615",
+      "organization_id": "organization:gov_cshapes_gw_615",
+      "technology_id": "vital_registers",
+      "kind": "knowledge",
+      "attested_by_year": 1899
+    },
+    {
+      "proof_id": "gov_cshapes_gw_750:triangulation_mapping:knowledge",
+      "polity_id": "cshapes_gw_750",
+      "organization_id": "organization:gov_cshapes_gw_750",
+      "technology_id": "triangulation_mapping",
+      "kind": "knowledge",
+      "attested_by_year": 1878
+    },
+    {
+      "proof_id": "gov_cshapes_gw_750:triangulation_mapping:paper",
+      "polity_id": "cshapes_gw_750",
+      "organization_id": "organization:gov_cshapes_gw_750",
+      "technology_id": "triangulation_mapping",
+      "kind": "paper",
+      "attested_by_year": 1878
+    },
+    {
+      "proof_id": "gov_cshapes_gw_780:steam_railway:knowledge",
+      "polity_id": "cshapes_gw_780",
+      "organization_id": "organization:gov_cshapes_gw_780",
+      "technology_id": "steam_railway",
+      "kind": "knowledge",
+      "attested_by_year": 1864
+    },
+    {
+      "proof_id": "gov_cshapes_gw_815:civil_telegraph:knowledge",
+      "polity_id": "cshapes_gw_815",
+      "organization_id": "organization:gov_cshapes_gw_815",
+      "technology_id": "civil_telegraph",
+      "kind": "knowledge",
+      "attested_by_year": 1891
+    },
+    {
+      "proof_id": "gov_cshapes_gw_821:steam_railway:knowledge",
+      "polity_id": "cshapes_gw_821",
+      "organization_id": "organization:gov_cshapes_gw_821",
+      "technology_id": "steam_railway",
+      "kind": "knowledge",
+      "attested_by_year": 1885
+    },
+    {
+      "proof_id": "gov_cshapes_gw_827:coastal_lights:knowledge",
+      "polity_id": "cshapes_gw_827",
+      "organization_id": "organization:gov_cshapes_gw_827",
+      "technology_id": "coastal_lights",
+      "kind": "knowledge",
+      "attested_by_year": 1851
+    },
+    {
+      "proof_id": "gov_cshapes_gw_840:coastal_lights:knowledge",
+      "polity_id": "cshapes_gw_840",
+      "organization_id": "organization:gov_cshapes_gw_840",
+      "technology_id": "coastal_lights",
+      "kind": "knowledge",
+      "attested_by_year": 1892
+    },
+    {
+      "proof_id": "gov_cshapes_gw_850:triangulation_mapping:knowledge",
+      "polity_id": "cshapes_gw_850",
+      "organization_id": "organization:gov_cshapes_gw_850",
+      "technology_id": "triangulation_mapping",
+      "kind": "knowledge",
+      "attested_by_year": 1899
+    },
+    {
+      "proof_id": "gov_cshapes_gw_901:steam_railway:knowledge",
+      "polity_id": "cshapes_gw_901",
+      "organization_id": "organization:gov_cshapes_gw_901",
+      "technology_id": "steam_railway",
+      "kind": "knowledge",
+      "attested_by_year": 1855
+    },
+    {
+      "proof_id": "gov_cshapes_gw_902:steam_railway:knowledge",
+      "polity_id": "cshapes_gw_902",
+      "organization_id": "organization:gov_cshapes_gw_902",
+      "technology_id": "steam_railway",
+      "kind": "knowledge",
+      "attested_by_year": 1879
+    },
+    {
+      "proof_id": "gov_cshapes_gw_903:civil_telegraph:knowledge",
+      "polity_id": "cshapes_gw_903",
+      "organization_id": "organization:gov_cshapes_gw_903",
+      "technology_id": "civil_telegraph",
+      "kind": "knowledge",
+      "attested_by_year": 1872
+    },
+    {
+      "proof_id": "gov_cshapes_gw_904:steam_railway:knowledge",
+      "polity_id": "cshapes_gw_904",
+      "organization_id": "organization:gov_cshapes_gw_904",
+      "technology_id": "steam_railway",
+      "kind": "knowledge",
+      "attested_by_year": 1883
+    },
+    {
+      "proof_id": "gov_cshapes_gw_905:steam_railway:knowledge",
+      "polity_id": "cshapes_gw_905",
+      "organization_id": "organization:gov_cshapes_gw_905",
+      "technology_id": "steam_railway",
+      "kind": "knowledge",
+      "attested_by_year": 1865
+    },
+    {
+      "proof_id": "gov_cshapes_gw_906:steam_railway:knowledge",
+      "polity_id": "cshapes_gw_906",
+      "organization_id": "organization:gov_cshapes_gw_906",
+      "technology_id": "steam_railway",
+      "kind": "knowledge",
+      "attested_by_year": 1885
+    },
+    {
+      "proof_id": "gov_cshapes_gw_920:coastal_lights:knowledge",
+      "polity_id": "cshapes_gw_920",
+      "organization_id": "organization:gov_cshapes_gw_920",
+      "technology_id": "coastal_lights",
+      "kind": "knowledge",
+      "attested_by_year": 1898
+    },
+    {
+      "proof_id": "gov_dominion_of_canada:field_trials:knowledge",
+      "polity_id": "dominion_of_canada",
+      "organization_id": "organization:gov_dominion_of_canada",
+      "technology_id": "field_trials",
+      "kind": "knowledge",
+      "attested_by_year": 1886
+    },
+    {
+      "proof_id": "gov_empire_of_japan:field_trials:knowledge",
+      "polity_id": "empire_of_japan",
+      "organization_id": "organization:gov_empire_of_japan",
+      "technology_id": "field_trials",
+      "kind": "knowledge",
+      "attested_by_year": 1893
+    },
+    {
+      "proof_id": "gov_ethiopian_empire:field_hospital:knowledge",
+      "polity_id": "ethiopian_empire",
+      "organization_id": "organization:gov_ethiopian_empire",
+      "technology_id": "field_hospital",
+      "kind": "knowledge",
+      "attested_by_year": 1896
+    },
+    {
+      "proof_id": "gov_kingdom_of_belgium:field_trials:knowledge",
+      "polity_id": "kingdom_of_belgium",
+      "organization_id": "organization:gov_kingdom_of_belgium",
+      "technology_id": "field_trials",
+      "kind": "knowledge",
+      "attested_by_year": 1872
+    },
+    {
+      "proof_id": "gov_kingdom_of_belgium:steam_railway:knowledge",
+      "polity_id": "kingdom_of_belgium",
+      "organization_id": "organization:gov_kingdom_of_belgium",
+      "technology_id": "steam_railway",
+      "kind": "knowledge",
+      "attested_by_year": 1835
+    },
+    {
+      "proof_id": "gov_moroccan_sultanate:qanat_irrigation:knowledge",
+      "polity_id": "moroccan_sultanate",
+      "organization_id": "organization:gov_moroccan_sultanate",
+      "technology_id": "qanat_irrigation",
+      "kind": "knowledge",
+      "attested_by_year": 1899
+    },
+    {
+      "proof_id": "gov_republic_of_liberia:coastal_lights:knowledge",
+      "polity_id": "republic_of_liberia",
+      "organization_id": "organization:gov_republic_of_liberia",
+      "technology_id": "coastal_lights",
+      "kind": "knowledge",
+      "attested_by_year": 1891
+    },
+    {
+      "proof_id": "gov_sultanate_of_zanzibar:coastal_lights:knowledge",
+      "polity_id": "sultanate_of_zanzibar",
+      "organization_id": "organization:gov_sultanate_of_zanzibar",
+      "technology_id": "coastal_lights",
+      "kind": "knowledge",
+      "attested_by_year": 1883
+    },
+    {
+      "proof_id": "gov_swiss_confederation:seed_testing:knowledge",
+      "polity_id": "swiss_confederation",
+      "organization_id": "organization:gov_swiss_confederation",
+      "technology_id": "seed_testing",
+      "kind": "knowledge",
+      "attested_by_year": 1878
+    },
+    {
+      "proof_id": "gov_taiwan_under_japan:steam_railway:knowledge",
+      "polity_id": "taiwan_under_japan",
+      "organization_id": "organization:gov_taiwan_under_japan",
+      "technology_id": "steam_railway",
+      "kind": "knowledge",
+      "attested_by_year": 1896
+    },
+    {
+      "proof_id": "gov_united_states_1900:census_tabulation:knowledge",
+      "polity_id": "united_states_1900",
+      "organization_id": "organization:gov_united_states_1900",
+      "technology_id": "census_tabulation",
+      "kind": "knowledge",
+      "attested_by_year": 1890
+    },
+    {
+      "proof_id": "gov_united_states_1900:crop_reporting:knowledge",
+      "polity_id": "united_states_1900",
+      "organization_id": "organization:gov_united_states_1900",
+      "technology_id": "crop_reporting",
+      "kind": "knowledge",
+      "attested_by_year": 1863
+    },
+    {
+      "proof_id": "gov_united_states_1900:railway_post:paper",
+      "polity_id": "united_states_1900",
+      "organization_id": "organization:gov_united_states_1900",
+      "technology_id": "railway_post",
+      "kind": "paper",
+      "attested_by_year": 1896
+    },
+    {
+      "proof_id": "gov_united_states_1900:seed_testing:knowledge",
+      "polity_id": "united_states_1900",
+      "organization_id": "organization:gov_united_states_1900",
+      "technology_id": "seed_testing",
+      "kind": "knowledge",
+      "attested_by_year": 1895
+    },
+    {
+      "proof_id": "gov_united_states_1900:soil_survey:knowledge",
+      "polity_id": "united_states_1900",
+      "organization_id": "organization:gov_united_states_1900",
+      "technology_id": "soil_survey",
+      "kind": "knowledge",
+      "attested_by_year": 1899
+    },
+    {
+      "proof_id": "great_western_railway:rail_block_signalling:paper",
+      "polity_id": "british_isles_1900",
+      "organization_id": "organization:great_western_railway",
+      "technology_id": "rail_block_signalling",
+      "kind": "paper",
+      "attested_by_year": 1895
+    },
+    {
+      "proof_id": "hanyang_iron_works:ironworks:knowledge",
+      "polity_id": "qing_empire",
+      "organization_id": "organization:hanyang_iron_works",
+      "technology_id": "ironworks",
+      "kind": "knowledge",
+      "attested_by_year": 1894
+    },
+    {
+      "proof_id": "jiangnan_arsenal:machine_tools:knowledge",
+      "polity_id": "qing_empire",
+      "organization_id": "organization:jiangnan_arsenal",
+      "technology_id": "machine_tools",
+      "kind": "knowledge",
+      "attested_by_year": 1867
+    },
+    {
+      "proof_id": "siemens_halske:electric_generators:knowledge",
+      "polity_id": "german_empire",
+      "organization_id": "organization:siemens_halske",
+      "technology_id": "electric_generators",
+      "kind": "knowledge",
+      "attested_by_year": 1866
+    },
+    {
+      "proof_id": "sulzer:machine_tools:knowledge",
+      "polity_id": "swiss_confederation",
+      "organization_id": "organization:sulzer",
+      "technology_id": "machine_tools",
+      "kind": "knowledge",
+      "attested_by_year": 1899
+    }
+  ]
+}

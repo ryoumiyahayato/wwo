@@ -1,0 +1,332 @@
+{
+  "schema_version": 1,
+  "topics": {
+    "liberalism": {
+      "name": "自由主义",
+      "group": "政治思潮",
+      "reference_year": 1900,
+      "related_research": [],
+      "related_practices": [],
+      "example": "当报纸被查禁时，报社、律师团体和部分工会可共同主张出版自由。",
+      "limit": "支持言论自由的业主仍可能反对缩短工时。"
+    },
+    "conservatism": {
+      "name": "保守主义",
+      "group": "政治思潮",
+      "reference_year": 1900,
+      "related_research": [],
+      "related_practices": [],
+      "example": "面对快速改制，地方名流或宗教社团可要求保留原有资格、渐进改革。",
+      "limit": "提供互助或维持秩序也可能争取到工人支持。"
+    },
+    "socialism": {
+      "name": "社会主义",
+      "group": "政治思潮",
+      "reference_year": 1900,
+      "related_research": [],
+      "related_practices": [],
+      "example": "工会可在生活费上涨时提议合办消费合作社。分会可通过会刊了解做法。",
+      "limit": "表决、出资和开店各有条件。周围居民能因降价受益，是否入社或认同主张另算。"
+    },
+    "nationalism": {
+      "name": "民族主义",
+      "group": "政治思潮",
+      "reference_year": 1900,
+      "related_research": [],
+      "related_practices": [],
+      "example": "语言教育、征兵负担或政治地位引发争议，当地社团可能主张自治或国家整合。",
+      "limit": "不同地区对同一主张可能作出相反回应。"
+    },
+    "militarism": {
+      "name": "军国主义",
+      "group": "政治思潮",
+      "reference_year": 1900,
+      "related_research": [],
+      "related_practices": [],
+      "example": "动员危机中，部分团体会要求军费优先或扩大军方发言权。",
+      "limit": "长期伤亡、生活涨价和挤占民用开支可转化为反对。"
+    },
+    "anarchism": {
+      "name": "无政府主义",
+      "group": "政治思潮",
+      "reference_year": 1900,
+      "related_research": [],
+      "related_practices": [],
+      "example": "当集中权力和地方自治冲突时，团体可主张自愿联合与可撤回委托。",
+      "limit": "是否采纳由组织自行争论，不能直接解除既有隶属。"
+    },
+    "fascism": {
+      "name": "法西斯主义",
+      "group": "政治思潮",
+      "reference_year": 1919,
+      "related_research": [],
+      "related_practices": [],
+      "example": "战后复员、经济危机与议会失信可能引发排外动员和领袖政治诉求。",
+      "limit": "压制异议会损害参与、激发抵抗，社会危机不会必然导向同一结局。"
+    },
+    "human_rights": {
+      "name": "人权思想",
+      "group": "政治思潮",
+      "reference_year": 1948,
+      "related_research": [],
+      "related_practices": [],
+      "example": "经历战争和流离失所后，社团可要求把平等保护、结社自由写入规则。",
+      "limit": "宣言、国内立法和实际救济分别判断。"
+    },
+    "social_democracy": {
+      "name": "社会民主主义",
+      "group": "社会运动",
+      "reference_year": 1900,
+      "related_research": [],
+      "related_practices": [],
+      "example": "工会与议会派可选择用选举和协约争取工时及保险改革。",
+      "limit": "妥协无果时，支持者可能转投直接行动路线。"
+    },
+    "syndicalism": {
+      "name": "工团主义",
+      "group": "社会运动",
+      "reference_year": 1900,
+      "related_research": [],
+      "related_practices": [],
+      "example": "有行业联系的会员可主张以行业联合和集体停工争取工人自治。",
+      "limit": "基金不足或行业意见不一会削弱行动能力。"
+    },
+    "womens_suffrage": {
+      "name": "妇女参政",
+      "group": "社会运动",
+      "reference_year": 1900,
+      "related_research": [],
+      "related_practices": [],
+      "example": "妇女团体可从入会、教育和就业争议提出表决权及代表资格改革。",
+      "limit": "工会内部资格与国家选举资格须分别决定。"
+    },
+    "pacifism": {
+      "name": "和平主义",
+      "group": "社会运动",
+      "reference_year": 1900,
+      "related_research": [],
+      "related_practices": [],
+      "example": "征兵或伤亡引起争议时，社团可通过集会与请愿反对继续战争。",
+      "limit": "面临直接入侵时，同一群体也可能支持防卫。"
+    },
+    "anti_colonialism": {
+      "name": "反殖民运动",
+      "group": "社会运动",
+      "reference_year": 1900,
+      "related_research": [],
+      "related_practices": [],
+      "example": "不平等代表权、征用和地方文化压制可促成请愿、自治联盟或独立诉求。",
+      "limit": "让步、分裂与强制措施都会改变后续参与，不能到年份自动独立。"
+    },
+    "workers_self_management": {
+      "name": "工人自治",
+      "group": "社会运动",
+      "reference_year": 1917,
+      "related_research": [],
+      "related_practices": [],
+      "example": "企业停工或决策失信时，工人委员会可提出由劳动者参与管理的章程。",
+      "limit": "工人掌握部分管理权仍需处理欠款、原料和订单。"
+    },
+    "anti_fascist_coalitions": {
+      "name": "反法西斯联合",
+      "group": "社会运动",
+      "reference_year": 1934,
+      "related_research": [],
+      "related_practices": [],
+      "example": "原本相互竞争的党派可围绕反对取缔、保护结社组成有限联盟。",
+      "limit": "共同威胁减弱后，旧有分歧可能使联盟解散。"
+    },
+    "self_determination": {
+      "name": "民族自决",
+      "group": "社会运动",
+      "reference_year": 1945,
+      "related_research": [],
+      "related_practices": [],
+      "example": "殖民地团体可将地方代表权问题带入战后的国际协商。",
+      "limit": "代表性、外部承认和实际治理权分别处理。"
+    }
+  },
+  "practices": {
+    "realism": {
+      "name": "现实主义",
+      "group": "文学",
+      "reference_year": 1900,
+      "related_research": [],
+      "related_practices": [],
+      "example": "文学社和报纸可连载工厂、乡村或城市家庭的故事。",
+      "limit": "共鸣取决于读者经验，作品不直接改变工资。"
+    },
+    "literary_modernism": {
+      "name": "现代主义文学",
+      "group": "文学",
+      "reference_year": 1900,
+      "related_research": [],
+      "related_practices": [],
+      "example": "城市小刊可组织新文体和跨语种翻译，形成争议与读者圈。",
+      "limit": "小众影响可以很深，不能按全国人口直接折算。"
+    },
+    "new_literature": {
+      "name": "新文学运动",
+      "group": "文学",
+      "reference_year": 1910,
+      "related_research": [],
+      "related_practices": [],
+      "example": "作家、教师和出版团体可讨论用日常语言取代精英书面语。",
+      "limit": "须在当地语言环境下成立，改变教材也要教育机构同意。"
+    },
+    "war_literature": {
+      "name": "战争文学",
+      "group": "文学",
+      "reference_year": 1918,
+      "related_research": [],
+      "related_practices": [],
+      "example": "复员军人的团体记忆可经期刊、诗歌和回忆录进入公共讨论。",
+      "limit": "同一段战争经验可能引向悼念、反战或英雄叙事。"
+    },
+    "minority_arts_revival": {
+      "name": "少数族群文艺复兴",
+      "group": "文学",
+      "reference_year": 1920,
+      "related_research": [],
+      "related_practices": [],
+      "example": "迁入城市的群体可通过出版社、剧社和音乐场所建立自己的读者与观众。",
+      "limit": "有本地创作者和场所才形成活动，不按国别强制触发。"
+    },
+    "reportage": {
+      "name": "报告文学",
+      "group": "文学",
+      "reference_year": 1930,
+      "related_research": [
+        "investigative_reporting"
+      ],
+      "related_practices": [],
+      "example": "工厂或灾区调查可经书刊形成长期关注和募捐议题。",
+      "limit": "报道抵达并经团体采纳后才可能形成行动。"
+    },
+    "folk_music_collection": {
+      "name": "民间音乐采集",
+      "group": "音乐",
+      "reference_year": 1900,
+      "related_research": [],
+      "related_practices": [],
+      "example": "地方社团可记录方言歌曲和地方表演，保留异地迁移后的文化联系。",
+      "limit": "以真实地方社群为基础，不赋予全国同一文化。"
+    },
+    "workers_choirs": {
+      "name": "工人合唱团",
+      "group": "音乐",
+      "reference_year": 1900,
+      "related_research": [],
+      "related_practices": [],
+      "example": "工会可在夜校或会馆组织演出，发展跨工种联系。",
+      "limit": "排练、场地和出勤消耗时间与会费。"
+    },
+    "jazz": {
+      "name": "爵士乐",
+      "group": "音乐",
+      "reference_year": 1917,
+      "related_research": [],
+      "related_practices": [],
+      "example": "城市乐队和舞厅可以形成跨地区演出市场。",
+      "limit": "传播受迁移、巡演和排斥性准入规则影响。"
+    },
+    "record_publishing": {
+      "name": "唱片发行",
+      "group": "音乐",
+      "reference_year": 1926,
+      "related_research": [
+        "electrical_recording"
+      ],
+      "related_practices": [],
+      "example": "唱片公司能向异地出售录音，艺人团体可争取分成。",
+      "limit": "按实际售出和播放计算观众，不假定购入即认可。"
+    },
+    "broadcast_music": {
+      "name": "广播音乐",
+      "group": "音乐",
+      "reference_year": 1935,
+      "related_research": [
+        "radio_broadcasting"
+      ],
+      "related_practices": [],
+      "example": "电台能在地方节目和异地热门作品之间分配时段。",
+      "limit": "留给一类节目的时间会挤占另一类。"
+    },
+    "long_play_records": {
+      "name": "长时唱片",
+      "group": "音乐",
+      "reference_year": 1948,
+      "related_research": [],
+      "related_practices": [
+        "record_publishing"
+      ],
+      "example": "长篇演出可面向家庭和社团发行完整录音。",
+      "limit": "须有适配设备，收藏和公共播放分别记账。"
+    },
+    "public_art_museums": {
+      "name": "公共美术馆",
+      "group": "美术建筑",
+      "reference_year": 1900,
+      "related_research": [],
+      "related_practices": [],
+      "example": "市政或民间团体可资助收藏、举办展览，争论谁有资格参展。",
+      "limit": "实际开馆和参观产生影响，预算与教育项目竞争。"
+    },
+    "cubism": {
+      "name": "立体主义",
+      "group": "美术建筑",
+      "reference_year": 1907,
+      "related_research": [],
+      "related_practices": [],
+      "example": "艺术团体尝试新的视觉表达，可在展览中冲击传统评审。",
+      "limit": "需要展览、评论或教学传播，并存流派不互相淘汰。"
+    },
+    "poster_design": {
+      "name": "海报设计",
+      "group": "美术建筑",
+      "reference_year": 1910,
+      "related_research": [],
+      "related_practices": [],
+      "example": "工会、厂商和政党可为同一公共空间争取宣传位置。",
+      "limit": "需要印刷和张贴渠道，受识字与图像理解影响。"
+    },
+    "modern_design_education": {
+      "name": "现代设计教育",
+      "group": "美术建筑",
+      "reference_year": 1919,
+      "related_research": [],
+      "related_practices": [],
+      "example": "艺术学校能与工厂合作设计家具、标识与住宅构件。",
+      "limit": "需要签订设计委托，样稿不自动降低所有工厂成本。"
+    },
+    "surrealism": {
+      "name": "超现实主义",
+      "group": "美术建筑",
+      "reference_year": 1924,
+      "related_research": [],
+      "related_practices": [],
+      "example": "文学、绘画和电影团体可共同发起展览，吸引同好并挑战审查。",
+      "limit": "采用自愿传播，保守观众也能形成抵制。"
+    },
+    "public_murals": {
+      "name": "公共壁画",
+      "group": "美术建筑",
+      "reference_year": 1930,
+      "related_research": [],
+      "related_practices": [],
+      "example": "城市可以委托表现地方历史与劳动生活的公共作品。",
+      "limit": "委托方、居民和艺术团体可能争议表现内容。"
+    },
+    "community_planning": {
+      "name": "社区规划",
+      "group": "美术建筑",
+      "reference_year": 1946,
+      "related_research": [
+        "housing_surveys"
+      ],
+      "related_practices": [],
+      "example": "战后住宅建设可在快速安置、通勤、公共空间之间取舍。",
+      "limit": "议案通过后仍需选址和项目资金。"
+    }
+  }
+}
