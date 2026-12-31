@@ -84,6 +84,8 @@ pub(super) struct HostTechnology {
     pub(super) alloy:super::ai::asset_depreciation::alloy::Book,
     #[serde(default,skip_serializing_if="super::ai::asset_depreciation::sampling::Book::empty")]
     pub(super) spares:super::ai::asset_depreciation::sampling::Book,
+    #[serde(default,skip_serializing_if="super::ai::industrial_grid::Grid::empty")]
+    pub(super) grid:super::ai::industrial_grid::Grid,
     #[serde(default,skip_serializing_if="super::ai::Tariffs::empty")]
     pub(super) tariffs:super::ai::Tariffs,
     #[serde(default, skip_serializing_if = "service::Drills::empty")]
@@ -156,6 +158,7 @@ impl HostTechnology {
             varieties: Default::default(),
             alloy: Default::default(),
             spares: Default::default(),
+            grid: Default::default(),
             furnace_remainder_kg: BTreeMap::new(), legacy_pm_cutoff:None,legacy_paid_pm:BTreeMap::new() })
     }
 

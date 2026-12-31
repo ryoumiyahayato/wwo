@@ -559,6 +559,15 @@ impl Display<'_> {
                     orders.push(order);
                 } else {list.note(&label);}
             }
+            if !record.grid.is_empty() {
+                list.note("区域电网 · 本区留足用量，再送余电。每天最多送6000度，线损为1%加每公里0.1个百分点。区间中断时停送。");
+            }
+            for (label,action) in record.grid {
+                if let Some(order)=action {
+                    list.button(label,Control::Research(orders.len()));
+                    orders.push(order);
+                } else {list.note(&label);}
+            }
             if !record.spares.is_empty() {
                 list.note("同区机械备件 · 每箱20件起容许短1件，未满20件须足数。每箱封装1工时，检量2工时。抽验省去中间两箱，短交只按实收付货款。");
             }

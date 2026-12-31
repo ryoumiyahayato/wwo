@@ -29,6 +29,7 @@ pub struct OrganizationTechnology<'a> {
     pub news:Vec<(String,Option<ResearchOrder>)>,
     pub alloy:Vec<(String,Option<ResearchOrder>)>,
     pub spares:Vec<(String,Option<ResearchOrder>)>,
+    pub grid:Vec<(String,Option<ResearchOrder>)>,
     pub trucks:Vec<(String,Option<ResearchOrder>)>,
     pub workshop_wait:Option<String>,
     pub drawings:Vec<DrawingOffer<'a>>,
@@ -65,6 +66,7 @@ struct Attempt {
 enum Directive {
     Alloy(String),
     Spares(String),
+    Grid(String),
     Truck(String),
     News(String),
     Propose(institutes::Proposal,bool),
@@ -162,6 +164,7 @@ impl ResearchOrder {
             Directive::News(_)=>"已办理本期电稿指令，实际刊发仍须当地付印",
             Directive::Alloy(_)=>"含铜件授权已更新。仅在实际交割时付款。",
             Directive::Spares(_)=>"备件委托已更新。封箱、检验各付工时，验收后付实收货款。",
+            Directive::Grid(_)=>"电网委托已更新。建线须复核两端工厂、区间和实付工料。",
             Directive::Truck(_)=>"已更新派车指令。实际装车时才支付车款、往返煤油和司机工资。",
             Directive::Drawings{..}=>"已签署许可购买指令。查本厂待办或许可班次确认成交。",
             Directive::RecallDrawings{..}=>"已撤回许可购买指令，未扣款",
@@ -361,6 +364,10 @@ impl InitialWorld {
             self.spare_choices(owner).into_iter().map(|(key,label)|
                 (label,(!key.is_empty()).then(||quote(Directive::Spares(key),0)))).collect()
         } else {Vec::new()};
+        let grid=if authorized && category==Category::Industry {
+            self.grid_choices(owner).into_iter().map(|(key,label)|
+                (label,(!key.is_empty()).then(||quote(Directive::Grid(key),0)))).collect()
+        } else {Vec::new()};
         let news=if authorized && tree["news_agencies"].category==category {
             self.news_choices(owner).into_iter().map(|(key,label)|{
                 (label,(!key.is_empty()).then(||quote(Directive::News(key),0)))
@@ -432,7 +439,7 @@ impl InitialWorld {
             methods,
             factory_teaching: self.organization(owner).and_then(|o|o.firm.as_deref())
                 .is_some_and(|f|self.enterprises.lines.contains_key(f)),
-            observations, partnerships,proposal_note,partner,news,alloy,spares,trucks, order, autonomy, paused, named, after, pause_after, workshop,
+            observations, partnerships,proposal_note,partner,news,alloy,spares,grid,trucks, order, autonomy, paused, named, after, pause_after, workshop,
             live_listing:patent.is_some() && self.live_patent_listing(owner),
             automatic_listing:self.automatic_patent(owner),drawings,pending_license,licensed_shifts,patent,
         })
@@ -508,6 +515,7 @@ impl InitialWorld {
             Directive::News(key)=>self.sign_news_choice(&order.owner,key),
             Directive::Alloy(key)=>self.sign_alloy_choice(&order.owner,key),
             Directive::Spares(key)=>self.sign_spares(&order.owner,key),
+            Directive::Grid(key)=>self.sign_grid(&order.owner,key),
             Directive::Truck(key) if key.starts_with("motor:")=>self.sign_motor_choice(&order.owner,key),
             Directive::Truck(key)=>self.sign_truck_choice(&order.owner,key),
             Directive::RecallDrawings{seller,minute}=>{

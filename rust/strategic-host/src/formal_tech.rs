@@ -452,6 +452,9 @@ impl InitialWorld {
         if self.standard_site(owner) {
             for id in self.missing_research(owner,["interchangeable_parts_standards"]) {effects.insert(id,1);}
         }
+        if self.grid_study_site(owner) {
+            for id in self.missing_research(owner,["regional_power_grid"]) {effects.insert(id,1);}
+        }
         if self.truck_study_site(owner) || self.motor_supplier_site(owner) {
             for id in self.missing_research(owner,["motor_trucks"]) {effects.insert(id,1);}
         }
@@ -504,6 +507,7 @@ impl InitialWorld {
         if id=="alloy_steel" && !self.alloy_study_site(owner) {return false;}
         if id=="acceptance_sampling" && !self.spare_site(owner) {return false;}
         if id=="interchangeable_parts_standards" && (!self.standard_site(owner) || !self.standard_record(owner,day)) {return false;}
+        if id=="regional_power_grid" && !self.grid_study_site(owner) {return false;}
         if id=="motor_trucks" && !self.truck_study_site(owner) && !self.motor_supplier_site(owner)
             && !self.motor_study_site(owner) {return false;}
         if id=="motor_supply" && !self.motor_study_site(owner) {return false;}
@@ -888,6 +892,7 @@ impl InitialWorld {
             .chain(self.alloy_receipts())
             .chain(self.truck_receipts())
             .chain(self.spare_receipts())
+            .chain(self.grid_receipts())
             .chain(self.motor_receipts())
             .chain(self.retained_rolling_wages())
     }
@@ -973,6 +978,9 @@ impl InitialWorld {
                     } else if id=="interchangeable_parts_standards" {
                         state.appropriations.get(id).and_then(|r|self.ledger.payment_minute(&r.payment))
                             .is_none_or(|minute|!self.standard_record(owner,minute/MINUTES_PER_DAY))
+                    } else if id=="regional_power_grid" {
+                        state.appropriations.get(id).and_then(|r|self.ledger.payment_minute(&r.payment))
+                            .is_none_or(|minute|!self.grid_record(owner,minute/MINUTES_PER_DAY))
                     } else if id=="motor_trucks" {
                         self.political_organization(owner).is_none() && self.organization(owner).and_then(|o|o.firm.as_deref())
                             .and_then(|f|self.funded_site_base(f))

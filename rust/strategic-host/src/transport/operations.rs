@@ -1124,6 +1124,15 @@ impl Operations {
             })
     }
 
+    pub(crate) fn direct_grid_edges<'a>(&'a self,station:&str)->impl Iterator<Item=(&'a str,&'a str)>+'a {
+        self.network.node_ids.get(station).into_iter().flat_map(|&i|&self.network.outgoing[i])
+            .filter_map(|arc|{
+                let edge=&self.network.segments[arc.segment];
+                (edge.mode==TransportMode::Rail && !edge.prototype_only)
+                    .then_some((edge.id.as_str(),self.network.nodes[arc.to].id.as_str()))
+            })
+    }
+
     // A civilian timetable can be studied only on connected operating lines.
     // A research query neither books a seat nor inspects future calendars.
     pub(crate) fn rail_passenger_link(&self,from:&str,to:&str)->bool {

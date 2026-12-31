@@ -46,6 +46,8 @@ impl InitialWorld {
 mod industry;
 #[path = "formal_ai/asset_depreciation.rs"]
 pub(crate) mod asset_depreciation;
+#[path = "formal_ai/industrial_grid.rs"]
+pub(crate) mod industrial_grid;
 #[path = "formal_ai/civic_upkeep.rs"]
 mod civic_upkeep;
 #[path = "formal_ai/agriculture.rs"]

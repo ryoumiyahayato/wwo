@@ -278,6 +278,7 @@ impl InitialWorld {
         let minute = boundary.snapshot().total_minutes;
         let mut candidates = self.industrial_candidates(minute);
         let mut receipts = Vec::<crate::formal_enterprise::IndustryReceipt>::new();
+        let mut grid=self.grid_schedule(day);
         for measuring in [true, false] {
         let mut hours: BTreeMap<_, _> = local
             .iter()
@@ -561,6 +562,8 @@ impl InitialWorld {
             };
             let funding = if measuring { ShiftFunding::Measure(&mut costs, &mut ready) }
                 else { ShiftFunding::Granted(grants.get(&firm).copied().unwrap_or_default()) };
+            let link=if measuring || stopped && !trial || operating_firm!=firm {None}
+                else {grid.reserve(&mut self.macro_economy,&center,plant,shift.batches)};
             let run = self.macro_economy.process_industrial_shift(
                 plant,
                 &center,
@@ -574,9 +577,16 @@ impl InitialWorld {
                 private.then(|| (invoices.entry(center.clone()).or_default(), base_bp, room.entry(center.clone()).or_default())),
                 funding,
                 roster,
-            )?;
+            );
+            if !measuring {
+                let batches=if let Ok(IndustrialRun::Produced(n))=&run {*n} else {0};
+                let pending=invoices.get(&center).and_then(|v|v.last()).map(|i|i.reference.as_str());
+                grid.finish(&mut self.macro_economy,&self.ledger,day,&center,plant,batches,link,pending);
+            }
+            let run=run?;
             if measuring {
                 if !costs.is_empty() {
+                    grid.protect(&center,plant,costs.len());
                     bids.push(ShiftBid { firm, market: plant.polity.clone(), center,
                         recipe: plant.recipe.clone(), costs, ready, clearing: private });
                 }
@@ -700,6 +710,7 @@ impl InitialWorld {
         self.macro_economy.settle_producer_payouts(
             &mut self.ledger, boundary.snapshot().total_minutes, invoices, local,
         )?;
+        self.settle_grid(day,grid,local)?;
         for (org,(capacity,completed)) in shift_receipts {
             self.org_registry.allocation.observe(&org,"production",day,capacity,completed,"批");
         }
