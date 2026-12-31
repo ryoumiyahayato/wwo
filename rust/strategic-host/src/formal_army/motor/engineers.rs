@@ -1,4 +1,4 @@
-// Road crews serve only registered bridge damage. Surveying the near bank
+// Road crews serve registered damage and actual surface wear. Surveying the near bank
 // never opens the link and cannot replace either drill shift or the kit.
 use super::*;
 use crate::transport::TransportMode;
@@ -24,6 +24,8 @@ impl Corps {
 struct Job {
     slot:String,crew:String,edge:String,day:i64,survey:bool,manual:bool,
     metres:i64,rate:i64,oil:i64,steel:i64,lumber:i64,
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    surface:Option<([i64;3],[i64;3])>,
 }
 
 impl Job {
@@ -34,28 +36,39 @@ impl Job {
     fn total(&self)->Option<i64> {
         if !(1..=56_250).contains(&self.metres) || self.rate<=0 || self.oil<=0
             || self.survey && (self.steel!=0 || self.lumber!=0)
-            || !self.survey && (self.steel<=0 || self.lumber<=0) {return None;}
-        self.rate.checked_mul(self.work())?.checked_add(self.oil)?.checked_add(self.steel)?
-            .checked_add(self.lumber).filter(|n|*n<=MAX_AMOUNT)
+            || self.edge.starts_with("paid-road:")!=self.surface.is_some()
+            || self.surface.is_some_and(|(q,p)|self.survey || self.steel!=0 || self.lumber!=0
+                || q.into_iter().chain(p).any(|n|n<=0))
+            || self.surface.is_none() && !self.survey && (self.steel<=0 || self.lumber<=0) {return None;}
+        self.goods().into_iter().try_fold(self.rate.checked_mul(self.work())?,|n,(_,_,p)|n.checked_add(p))
+            .filter(|n|*n<=MAX_AMOUNT)
     }
     fn key(&self)->String {
-        format!("motor:{}:{}:{}:{}:{}:{}:{}:{}:{}:{}",self.id(),self.crew,self.edge,self.survey,self.manual,
-            self.metres,self.rate,self.oil,self.steel,self.lumber)
+        let mut key=format!("motor:{}:{}:{}:{}:{}:{}:{}:{}:{}:{}",self.id(),self.crew,self.edge,self.survey,self.manual,
+            self.metres,self.rate,self.oil,self.steel,self.lumber);
+        if let Some(s)=self.surface{key.push_str(&format!(":{s:?}"));}
+        key
     }
     fn goods(&self)->Vec<(&'static str,i64,i64)> {
         let mut rows=vec![("kerosene",self.fuel(),self.oil)];
-        if !self.survey {rows.extend([("steel",500,self.steel),("lumber",650,self.lumber)]);}
+        if let Some((q,p))=self.surface {
+            rows.extend([("lumber",q[0],p[0]),("machinery",q[1],p[1]),("cement",q[2],p[2])]);
+        }else if !self.survey {rows.extend([("steel",500,self.steel),("lumber",650,self.lumber)]);}
         rows
     }
 }
 
 impl InitialWorld {
+    pub(in crate::formal_bootstrap) fn engineer_surface_repairs(&self,edge:&str)->usize {
+        self.armies.motors.engineers.runs.values().filter(|j|!j.survey && j.edge==edge).count()
+    }
     pub(in crate::formal_bootstrap::army) fn motor_road_site(&self,owner:&str,station:&str)->Option<&str> {
         let b=&self.armies.motors;
         if !b.fleet.contains_key(&b.slot(owner,station)) {return None;}
         self.transport.outstanding_land_repairs().keys().find_map(|edge|{
             let e=self.transport.network().segment(edge)?;
-            (e.mode==TransportMode::Road && !e.prototype_only && (e.from==station || e.to==station))
+            (e.mode==TransportMode::Road && !e.prototype_only && (e.from==station || e.to==station)
+                && (!edge.starts_with("paid-road:") || self.road_crew_authorized(edge,owner)))
                 .then_some(e.id.as_str())
         })
     }
@@ -92,6 +105,7 @@ impl InitialWorld {
         let a=self.armies.units.get(id)?;
         let owner=&a.government;
         let (edge,survey)=self.engineer_shift(id,day)?;
+        if edge.starts_with("paid-road:") && (survey || !self.road_crew_authorized(edge,owner)) {return None;}
         let station=self.engineer_site(id,a)?;
         let b=&self.armies.motors;
         let slot=b.slot(owner,station);
@@ -117,10 +131,16 @@ impl InitialWorld {
         let metres=self.tow_path(owner,p,q)?;
         let node=self.macro_economy.local.get(&l.center)?;
         let rate=node.paid_sector_work(day*MINUTES_PER_DAY)[1].0?;
-        let mut j=Job{day,slot,crew:id.into(),edge:edge.into(),survey,metres,rate,manual,oil:0,steel:0,lumber:0};
+        let mut j=Job{day,slot,crew:id.into(),edge:edge.into(),survey,metres,rate,manual,oil:0,steel:0,lumber:0,surface:None};
         let cost=|g,n|self.macro_economy.construction_input_quote(&node.unit,&l.center,g,n).ok();
         j.oil=cost("kerosene",j.fuel())?;
-        if !survey {j.steel=cost("steel",500)?;j.lumber=cost("lumber",650)?;}
+        if edge.starts_with("paid-road:") {
+            let (_,kit)=self.road_shift_materials(edge,day-1)?;
+            let [wood,tools,cement]=kit.map(|(g,n)|cost(g,n));
+            let mass=kit.into_iter().try_fold(j.fuel()*1000,|m,(g,n)|m.checked_add(self.macro_economy.truck_payload_grams(g,n)?))?;
+            if mass>2_000_000 {return None;}
+            j.surface=Some((kit.map(|x|x.1),[wood?,tools?,cement?]));
+        }else if !survey {j.steel=cost("steel",500)?;j.lumber=cost("lumber",650)?;}
         let total=j.total()?;
         let t=self.ledger.default_account(owner)?;
         let free=i128::from(self.discretionary_cash(owner))-i128::from(self.wages.unpaid_for(t.account_id));
@@ -149,8 +169,8 @@ impl InitialWorld {
             let market=self.macro_economy.markets()[&unit].id.clone();
             let seller=Ledger::market_account_id(&market);
             let Ok(worker)=self.ledger.opening_class_account(&center,0) else {continue};
-            let goods=j.oil+j.steel+j.lumber;
             let wage=j.rate*j.work();
+            let goods=j.total().unwrap()-wage;
             let Some(input)=local.get_mut(&center) else {continue};
             if (input.classes[0]*input.people).floor()<if j.survey {1.} else {2.}
                 || self.ledger.room_for_receipt(&worker).unwrap_or(0)<wage
@@ -198,7 +218,7 @@ impl InitialWorld {
         for (k,j) in &self.armies.motors.engineers.runs {
             let last=latest.entry(j.slot.clone()).or_insert(0);
             *last=(*last).max(j.day);
-            if j.manual || j.survey && self.live_motor_survey(&j.crew,&j.edge,j.day)
+            if j.manual || j.edge.starts_with("paid-road:") || j.survey && self.live_motor_survey(&j.crew,&j.edge,j.day)
                 || !self.ledger.before_window((j.day+1)*MINUTES_PER_DAY-1)
                 || ["wage","steel","lumber","kerosene"].iter().any(|p|self.ledger.disputed(&format!("{k}:{p}"))) {
                 keep.insert(k.clone());
@@ -250,6 +270,8 @@ impl InitialWorld {
                 let v=&b.fleet[&j.slot];
                 let Some((p,q))=self.approach(&l.station,&j.edge) else {return Err(invalid("工兵车辆区段无效"))};
                 if j.total().is_none() || j.crew.is_empty() || j.day<=i64::from(v.purchase.day) || j.day>day+1
+                    || j.surface.is_some_and(|(q,_)|self.road_shift_materials(&j.edge,j.day-1)
+                        .is_none_or(|(_,kit)|kit.map(|x|x.1)!=q))
                     || self.transport.network().segment(&j.edge).is_none_or(|e|e.prototype_only
                         || e.mode!=TransportMode::Road && (!j.survey || e.mode!=TransportMode::Rail))
                     || j.metres!=ground_distance_metres(p,q).ceil() as i64
@@ -269,7 +291,9 @@ impl InitialWorld {
         let mut out=Vec::new();
         let corps=&self.armies.motors.engineers;
         let describe=|j:&Job|format!("{} · {} · {} · 单程{}米 · 煤油{}千克 · 司机{}小时 · 合计{}",
-            j.crew,j.edge,if j.survey {"临时桥接近段勘测"} else {"抢修道路1位 · 钢500千克 · 木材650千克 · 技工8小时"},
+            j.crew,j.edge,if let Some(([wood,tools,cement],_))=j.surface {
+                format!("抢修路面1位 · 木{wood}千克、机械{tools}千分组、水泥{cement}千克 · 技工8小时")
+            } else if j.survey {"临时桥接近段勘测".into()} else {"抢修道路1位 · 钢500千克 · 木材650千克 · 技工8小时".into()},
             j.metres,j.fuel(),j.hours(),self.organization_currency(owner).amount(j.total().unwrap()));
         for j in corps.orders.values().filter(|j|self.job_site(j).is_some_and(|l|l.owner==owner)) {
             out.push((format!("motor:engineer-cancel:{}",j.key()),format!("撤回工兵车单 · {}",describe(j))));

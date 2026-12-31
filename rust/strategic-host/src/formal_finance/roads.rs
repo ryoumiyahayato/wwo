@@ -8,6 +8,8 @@ mod sites;
 mod records;
 #[path="roads/checkout.rs"]
 mod checkout;
+#[path="roads/maintenance.rs"]
+mod maintenance;
 #[path="roads/orders.rs"]
 mod orders;
 use sites::Site;
@@ -20,10 +22,12 @@ const LABEL:[&str;3]=["土路","跨区干线衔接","干线铺装"];
 #[derive(Default,Deserialize,Serialize)]
 #[serde(default,deny_unknown_fields)]
 pub(in crate::formal_bootstrap::finance) struct Book {
+    #[serde(default,skip_serializing_if="maintenance::Maintenance::empty")]
+    maintenance:maintenance::Maintenance,
     contracts:BTreeMap<String,Vec<Work>>,
     orders:BTreeMap<String,Order>,
     #[serde(skip)]
-    sites:std::sync::OnceLock<BTreeMap<String,Site>>,
+    sites:std::sync::OnceLock<sites::Survey>,
 }
 #[derive(Clone,Deserialize,Serialize)]
 #[serde(deny_unknown_fields)]
@@ -53,19 +57,25 @@ fn quantities(grade:u8,hours:u32,inspection:bool)->[(&'static str,i64);3] {
     std::array::from_fn(|i|(GOODS[i],kg[i]*i64::from(hours/8)))
 }
 impl Work {
+    fn batch(&self,source:&str,s:&Shift)->String {
+        let permit=s.authorization.map_or_else(||"auto".to_owned(),|(d,n)|format!("{d}:{n}"));
+        format!("{}:{}:{}:{}:{}:{}:{}:{}",invoice(source,self.grade,s.day),self.at,self.center,
+            self.tie.as_deref().unwrap_or("-"),s.hours,s.rate,permit,self.unit)
+    }
     fn finished(&self,site:&Site)->bool {self.hours==required(site,self.grade)}
     fn clean(&self,l:&Ledger,source:&str)->bool {
         self.shifts.iter().all(|s|{
             let id=invoice(source,self.grade,s.day);
-            !l.disputed(&id) && GOODS.into_iter().chain(["wage"]).all(|k|!l.disputed(&format!("{id}:{k}")))
+            !l.disputed(&self.batch(source,s)) && GOODS.into_iter().chain(["wage"]).all(|k|!l.disputed(&format!("{id}:{k}")))
         })
     }
 }
 impl Book {
-    pub(in crate::formal_bootstrap::finance) fn empty(&self)->bool {self.contracts.is_empty() && self.orders.is_empty()}
+    pub(in crate::formal_bootstrap::finance) fn empty(&self)->bool {self.contracts.is_empty() && self.orders.is_empty() && self.maintenance.empty()}
     pub(super) fn retain(&self,live:&mut crate::formal_ledger::Retention) {
+        self.maintenance.retain(live);
         for (edge,rows) in &self.contracts {
-            for w in rows {live.ids.extend(w.shifts.iter().map(|s|invoice(edge,w.grade,s.day)));}
+            for w in rows {live.ids.extend(w.shifts.iter().map(|s|w.batch(edge,s)));}
         }
     }
     fn last(&self,key:&str)->Option<&Work> {self.contracts.get(key)?.last()}

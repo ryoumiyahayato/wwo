@@ -40,6 +40,7 @@ impl InitialWorld {
             if self.road_owner(&site)!=Some(&q.work.owner) {continue;}
             self.pay_road_shift(&site,q,minute,local)?;
         }
+        self.settle_road_maintenance(day,minute,local)?;
         Ok(())
     }
     fn pay_road_shift(&mut self,site:&Site,q:Bid,minute:i64,local:&mut BTreeMap<String,LocalInputs>)->io::Result<()> {
@@ -54,7 +55,8 @@ impl InitialWorld {
         let time=f64::from(q.shift.hours);
         if input.hours<time || *budget<time || day*DAY!=minute {return Ok(());}
         let id=invoice(source,w.grade,day);
-        if self.ledger.has_payment_batch(&id) || self.ledger.retired_order(&id) {return Ok(());}
+        let batch=w.batch(source,&q.shift);
+        if self.ledger.has_payment_batch(&batch) || self.ledger.retired_order(&batch) {return Ok(());}
         let wage=q.shift.rate*i64::from(q.shift.hours);
         let goods=q.total-wage;
         let payer=self.ledger.treasury_account(&w.owner)?;
@@ -73,7 +75,7 @@ impl InitialWorld {
             for ((g,key),&amount) in GOODS.into_iter().zip(&ids).zip(prices) {
                 legs.push(PaymentLeg{id:key,from:&payer,to:&seller,amount,kind:"goods",reference:g});
             }
-            ledger.with_market_seller(&w.market,|l|l.batch_payment(&id,&legs,minute,&BTreeMap::new()))
+            ledger.with_market_seller(&w.market,|l|l.batch_payment(&batch,&legs,minute,&BTreeMap::new()))
         })?;
         input.hours-=time;
         *budget-=time;

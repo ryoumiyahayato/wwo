@@ -18,6 +18,8 @@ impl InitialWorld {
     pub(in crate::formal_bootstrap) fn road_choices(&self,gov:&str)->Vec<(String,String)> {
         let mut rows=Vec::new();
         if !self.player_directs(gov) {return rows;}
+        if let Some(issue)=self.road_source_issue() {rows.push((String::new(),issue.into()));}
+        else if self.road_sites().is_empty() {rows.push((String::new(),"没有全程陆路可接入正式站点".into()));}
         let b=&self.finance.roads;
         let now=self.clock.current_day();
         for (key,o) in &b.orders {
@@ -55,6 +57,9 @@ impl InitialWorld {
                 }
             }
         }
+        for (key,label) in self.road_maintenance_choices(gov) {
+            rows.push((if key.is_empty(){key}else{format!("care:{key}")},label));
+        }
         if !rows.is_empty() {
             rows.insert(0,(String::new(),"公路工程 · 模拟时速及双向共享载位依次为土路8公里／16、干线12公里／24、铺装15公里／32。按当地降水估计湿月，未铺装降至6、9公里。载位不代表桥梁吨位，本单不含桥。".into()));
         }
@@ -62,6 +67,7 @@ impl InitialWorld {
     }
     pub(in crate::formal_bootstrap) fn sign_road(&mut self,owner:&str,key:&str)->io::Result<()> {
         if key.is_empty() || !self.road_choices(owner).iter().any(|(k,_)|k==key) {return Err(invalid("道路工令已变"));}
+        if let Some(k)=key.strip_prefix("care:") {return self.order_road_maintenance(owner,k);}
         if let Some(s)=key.strip_prefix("stop:") {self.finance.roads.orders.remove(s);return Ok(());}
         let mut p=key.splitn(4,':');
         let limit=p.next().unwrap().parse().unwrap();

@@ -35,6 +35,9 @@ impl InitialWorld {
         let mut changed = false;
         let mut rates = BTreeMap::new();
         for (edge_id, missing) in self.transport.outstanding_land_repairs() {
+            // Accepted roads have their own full-alignment authority and
+            // maintenance approval. Never debit a single endpoint here.
+            if edge_id.starts_with("paid-road:"){continue;}
             let id = format!("rail-repair:{day}:{edge_id}");
             if self.ledger.has_payment_batch(&id) { continue; }
             let edge = self.transport.network().segment(&edge_id).expect("known damaged section");

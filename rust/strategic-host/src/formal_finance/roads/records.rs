@@ -15,6 +15,9 @@ impl InitialWorld {
     pub(in crate::formal_bootstrap::finance) fn validate_roads(&self,b:&Book)->io::Result<()> {
         let bad=||invalid("道路工料、班次、路权或验收与运行网不符");
         let now=self.clock.current_day();
+        if !b.empty() && self.road_sites().is_empty() {
+            return Err(invalid(self.road_source_issue().unwrap_or("工程档案缺匹配的正式陆路")));
+        }
         let mut live=BTreeMap::new();
         for (key,from,to,m,g,r,d) in self.transport.paid_roads() {
             if live.insert((key,g),(from,to,m,r,d)).is_some() {return Err(bad());}
@@ -62,7 +65,7 @@ impl InitialWorld {
                         || cap<total || cap>MAX_AMOUNT || !self.road_qualified(&w.owner,w.grade,at)) {return Err(bad());}
                     let id=invoice(key,w.grade,s.day);
                     let pay=format!("{id}:wage");
-                    if !self.ledger.has_payment_batch(&id) || self.ledger.payment_minute(&pay)!=Some(s.day*DAY)
+                    if !self.ledger.has_payment_batch(&w.batch(key,s)) || self.ledger.payment_minute(&pay)!=Some(s.day*DAY)
                         || !self.ledger.has_payment(&pay,&payer,&worker,wage,"wage",key)
                         || GOODS.into_iter().zip(s.paid).any(|(g,amount)|{
                             let p=format!("{id}:{g}");
@@ -80,6 +83,7 @@ impl InitialWorld {
             }
         }
         if !live.is_empty() {return Err(bad());}
+        self.validate_road_maintenance(b)?;
         Ok(())
     }
 }

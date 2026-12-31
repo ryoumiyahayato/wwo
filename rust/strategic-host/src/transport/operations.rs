@@ -6,6 +6,7 @@ mod fleet;
 mod canal;
 mod heavy;
 mod roads;
+mod wear;
 mod meeting;
 pub(crate) use meeting::Meeting;
 #[cfg(test)]
@@ -402,6 +403,8 @@ impl Reservation {
 
 #[derive(Serialize, Deserialize)]
 pub struct OperationsState {
+    #[serde(default,skip_serializing_if="BTreeMap::is_empty")]
+    wear:BTreeMap<String,wear::Wear>,
     #[serde(default,skip_serializing_if="Vec::is_empty")]
     roads:Vec<roads::Road>,
     // A stamped slot may not silently lose individual migration manifests.
@@ -441,7 +444,7 @@ pub struct OperationsState {
 
 impl Default for OperationsState {
     fn default() -> Self {
-        Self { roads:Vec::new(), migration_journey_version:2, migration_audit_from:1, migration_legacy_paid:BTreeSet::new(), regauged:Default::default(),canal_passages:Default::default(), rail_out_of_service: BTreeMap::new(), fleet: Default::default(), next_id: 1, closed: BTreeSet::new(), restrictions: BTreeMap::new(), installed_capacity: BTreeMap::new(), installed_berths: BTreeMap::new(), reservations: BTreeMap::new() }
+        Self { wear:BTreeMap::new(), roads:Vec::new(), migration_journey_version:2, migration_audit_from:1, migration_legacy_paid:BTreeSet::new(), regauged:Default::default(),canal_passages:Default::default(), rail_out_of_service: BTreeMap::new(), fleet: Default::default(), next_id: 1, closed: BTreeSet::new(), restrictions: BTreeMap::new(), installed_capacity: BTreeMap::new(), installed_berths: BTreeMap::new(), reservations: BTreeMap::new() }
     }
 }
 
@@ -846,6 +849,7 @@ impl Operations {
             let effective = Self::rail_overlay(base, edge.profile.capacity_units, missing);
             operations.network.apply_availability(id, effective).map_err(io::Error::other)?;
         }
+        operations.restore_wear()?;
         operations.network.update_waterways(now / MINUTES_PER_DAY);
         let legacy_journeys = match operations.state.migration_journey_version {
             0 => true, 1 | 2 => false, _ => return Err(invalid("未知旅客发车记录版本。")),
@@ -2033,6 +2037,9 @@ impl Operations {
     /// too. Other administrative/seasonal closures never authorize repairs.
     pub(crate) fn outstanding_land_repairs(&self) -> BTreeMap<String, u32> {
         let mut queue = self.state.rail_out_of_service.clone();
+        for (id,_,_) in self.road_work().filter(|(id,..)|self.road_work_open(id)) {
+            queue.insert(id.into(),self.worn_slots(id));
+        }
         for (id, restriction) in &self.state.restrictions {
             if restriction.cause != Some(super::InterruptionCause::BrokenBridge) { continue; }
             let Some(edge) = self.network.segment(id) else { continue };
@@ -2047,6 +2054,10 @@ impl Operations {
     }
 
     pub(crate) fn complete_land_repair(&mut self, segment: &str, restored: u32) {
+        if self.road_work_open(segment) && restored==1 {
+            self.repair_surface(segment);
+            return;
+        }
         if let Some(old) = self.state.rail_out_of_service.get(segment).copied() {
             self.set_rail_out_of_service(segment, old.saturating_sub(restored));
         }
@@ -2094,7 +2105,7 @@ impl Operations {
         if access.capacity_units > installed || (access.open && access.capacity_units == installed && access.cause.is_some()) {
             return Err(invalid("运输线路限制不符合已安装容量。"));
         }
-        let missing = self.state.rail_out_of_service.get(segment).copied().unwrap_or(0);
+        let missing = self.state.rail_out_of_service.get(segment).copied().unwrap_or_else(||self.worn_slots(segment));
         self.network.apply_availability(segment, Self::rail_overlay(access, installed, missing)).map_err(io::Error::other)?;
         self.invalidate_freight_access();
         let segment = self.network.segment(segment).expect("known segment").id.as_str();
@@ -2223,6 +2234,9 @@ impl Operations {
                 } else if r.status == Status::Moving {
                     if r.freight { self.freight_movement_revision = self.freight_movement_revision.wrapping_add(1); }
                     self.state.fleet.completed_leg(&r.plan, r.leg, r.freight);
+                    let done=&r.plan.route.legs[r.leg];
+                    let wear=(r.freight && done.segment_id.starts_with("paid-road:"))
+                        .then(||(done.segment_id.clone(),r.plan.load));
                     r.leg += 1;
                     // Hold at the safe terminal as soon as the next sea leg is
                     // blocked, including a future sailing. Restoring the same
@@ -2251,6 +2265,7 @@ impl Operations {
                         let route = Arc::clone(&r.plan.route);
                         self.release_edge(&route.legs[index].segment_id, id, index);
                     }
+                    if let Some((edge,n))=wear {self.road_load(&edge,n,at/MINUTES_PER_DAY);}
                 }
                 let r = &self.state.reservations[&id];
                 if let Some(event) = r.next_event() {
@@ -2537,6 +2552,11 @@ impl Operations {
                 capacity.line_limit = self.state.restrictions.get(&segment.id)
                     .map_or(line, |recorded| line.min(recorded.capacity_units));
             }
+        }
+        if self.worn_slots(&segment.id)>0 {
+            let cap=self.state.restrictions.get(&segment.id).map_or(segment.profile.capacity_units,
+                |a|if a.open {a.capacity_units}else{0});
+            capacity.line_limit=if self.state.closed.contains(&segment.id) {0}else{cap};
         }
         // Existing moving legs keep their contracted arrival. An unstarted
         // pre-season booking must still have a navigable passage.

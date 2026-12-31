@@ -429,6 +429,10 @@ impl AdministrativeOpening {
         self.water_source.as_deref()
     }
 
+    pub(crate) fn has_road_geography(&self)->bool {
+        self.water.is_some() && self.geography.is_some()
+    }
+
     pub(crate) fn land_segment(&self, start: [f64; 2], end: [f64; 2]) -> io::Result<bool> {
         self.water.as_ref().ok_or_else(|| io::Error::new(io::ErrorKind::NotFound,
             "land march requires the formal QWG water geometry"))?.land_segment(start, end)

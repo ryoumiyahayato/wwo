@@ -68,8 +68,13 @@ pub(super) struct Site {
     pub(super) source:String,pub(super) ends:[String;2],pub(super) districts:[AdminId;2],
     pub(super) metres:u32,pub(super) crosses:BTreeSet<AdminId>,
 }
+#[derive(Default)]
+pub(super) struct Survey {
+    sites:BTreeMap<String,Site>,
+    issue:Option<String>,
+}
 impl InitialWorld {
-    fn survey_road(&self,source:&str,a:&Alignment)->Option<Site> {
+    fn survey_road(&self,source:&str,a:&Alignment,issue:&mut Option<String>)->Option<Site> {
         let net=self.transport.network();
         let opening=&self.administrative_opening;
         let mut points=a.points.clone();
@@ -84,20 +89,38 @@ impl InitialWorld {
             else {points.extend([*registered,real]);}
         }
         points.dedup();
-        if points.windows(2).any(|w|opening.land_segment(w[0],w[1]).ok()!=Some(true)) {return None;}
+        for w in points.windows(2) {
+            match opening.land_segment(w[0],w[1]) {
+                Ok(true)=>{},
+                Ok(false)=>return None,
+                Err(e)=>{issue.get_or_insert_with(||format!("道路水文资料读取失败 · {source} · {e}"));return None;}
+            }
+        }
         let districts=[opening.station_district(net,&ends[0])?,opening.station_district(net,&ends[1])?];
         let mut crosses=opening.districts_on_alignment(&points)?;
         crosses.extend(districts);
         let metres=(km*1000.).ceil() as u32;
         (1..=1_000_000).contains(&metres).then(||Site{source:source.into(),ends,districts,crosses,metres})
     }
-    pub(super) fn road_sites(&self)->&BTreeMap<String,Site> {
+    fn road_survey(&self)->&Survey {
         static RAW:std::sync::OnceLock<io::Result<BTreeMap<String,Alignment>>>=std::sync::OnceLock::new();
         self.finance.roads.sites.get_or_init(||{
-            RAW.get_or_init(read).as_ref().ok().into_iter().flatten()
-                .filter_map(|(key,a)|Some((key.clone(),self.survey_road(key,a)?))).collect()
+            let mut out=Survey::default();
+            if !self.administrative_opening.has_road_geography() {
+                out.issue=Some("道路勘测缺行政栅格或正式水域资料".into());
+            } else {
+                match RAW.get_or_init(read) {
+                    Err(e)=>out.issue=Some(format!("廊道或桥位资料读取失败 · {e}")),
+                    Ok(raw)=>for (key,a) in raw {
+                        if let Some(site)=self.survey_road(key,a,&mut out.issue) {out.sites.insert(key.clone(),site);}
+                    },
+                }
+            }
+            out
         })
     }
+    pub(super) fn road_sites(&self)->&BTreeMap<String,Site> {&self.road_survey().sites}
+    pub(super) fn road_source_issue(&self)->Option<&str> {self.road_survey().issue.as_deref()}
     pub(super) fn road_owner<'a>(&'a self,site:&Site)->Option<&'a str> {
         let owner=self.fiscal_district_owner(site.districts[0])?;
         site.crosses.iter().all(|&d|self.fiscal_district_owner(d)==Some(owner)

@@ -82,7 +82,9 @@ impl Operations {
             let i=self.network.segment_ids[&road.id()];
             self.network.availability[i]=*access;
         }
+        let id=road.id();
         self.state.roads.push(road);
+        if self.worn_slots(&id)>0 {self.sync_wear(&id);}
         self.road_changed();
         Ok(())
     }
