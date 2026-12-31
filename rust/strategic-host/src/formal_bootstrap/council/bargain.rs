@@ -46,7 +46,7 @@ fn hold(n:u64)->String{format!("union-shift:{n}")}
 pub(super) fn payroll(n:u64)->String{format!("union-wage:{n}")}
 
 impl InitialWorld {
-    fn bargaining_agent(&self,id:&OrgId)->Option<&str>{
+    pub(super) fn bargaining_agent(&self,id:&OrgId)->Option<&str>{
         let raw=id.as_str();
         if self.organization(raw)?.kind!=OrganizationKind::LaborUnion
             || self.civic_legality(raw)==Some(CivicLegality::Underground)

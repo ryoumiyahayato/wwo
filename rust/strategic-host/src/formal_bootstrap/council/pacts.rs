@@ -100,6 +100,7 @@ impl InitialWorld {
     pub(in crate::formal_bootstrap) fn retain_council_agreements(&self, live: &mut Retention) {
         for body in self.org_registry.councils.sessions.values() {
             for m in &body.motions {
+                if matches!(m.measure,Measure::StrikeAid{..}) && m.stage==Stage::Completed {live.ids.insert(strike_aid::receipt(m.number));}
                 if matches!(m.measure,Measure::Bargain(_)) && m.stage==Stage::Completed {live.ids.insert(bargain::payroll(m.number));}
                 if let Measure::Conference(c)=&m.measure {
                     if let Some(tickets)=&c.tickets {live.ids.extend(tickets.iter().cloned());}

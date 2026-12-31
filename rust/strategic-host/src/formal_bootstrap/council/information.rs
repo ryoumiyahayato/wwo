@@ -289,6 +289,7 @@ impl InitialWorld {
                 self.holding_party(subscriber), self.organization_currency(id.as_str()).ledger_amount(i128::from(*units))),
             Measure::Subscriptions(0) => "暂停从居民会员收取会费".into(),
             Measure::Subscriptions(bp) => format!("四周会费上限调整为会员结余的 {}.{:02}%", bp / 100, bp % 100),
+            Measure::StrikeAid{limit,..} => format!("授权一次停工救济 · 上限 {limit} 分 · 仅用近七日未支用个人会费，逐人限实际损失与口粮缺口"),
             Measure::Bargain(b) => format!("授权工会代表向 {} 谈判 · {}",b.operator,b.label()),
             Measure::Conference(c) => format!("授权{}与{}联席 · 上限{} · 双方另案追认",
                 self.principal_name(id,&Principal::Person(c.agent.clone())),self.organization_display_name(&c.partner,false),

@@ -17,6 +17,7 @@ mod franchise;
 mod business;
 mod meetings;
 mod peace;
+mod strike_aid;
 mod bargain;
 pub use bargain::Bargain;
 mod conference;
@@ -122,6 +123,7 @@ pub enum Measure {
     Invest { issuer: String, units: i64 },
     Issue { subscriber: String, authorization: u64, units: i64 },
     Programme(Ideology),
+    StrikeAid{agent:String,limit:i64},
     Bargain(Bargain),
     Conference(Conference),
     Recall {person:String,slot:usize,until:i64,receipt:u64},
@@ -142,7 +144,7 @@ pub enum Measure {
 
 #[derive(Debug, Eq, PartialEq)]
 enum Subject<'a> {
-    Fund, Subscriptions, Bargain, Conference, Recall(usize), Mandate(usize), PeacePetition, Programme, Position(PolicyAxis), Levy(Levy),
+    Fund, Subscriptions, StrikeAid, Bargain, Conference, Recall(usize), Mandate(usize), PeacePetition, Programme, Position(PolicyAxis), Levy(Levy),
     Investment(&'a str), NewCapital,
     Disclosure, Franchise, Succession, Distribution, Office, Affiliation(&'a str),
     Priority(&'a str), Share(&'a str), Target(&'a str), Project(&'a str), Revocation(u64),
@@ -165,6 +167,7 @@ impl Measure {
             Self::Issue { .. } => Subject::NewCapital,
             Self::Subscriptions(_) => Subject::Subscriptions,
             Self::Programme(_) => Subject::Programme,
+            Self::StrikeAid{..} => Subject::StrikeAid,
             Self::Bargain(_) => Subject::Bargain,
             Self::Conference(_) => Subject::Conference,
             Self::Recall{slot,..} => Subject::Recall(*slot),

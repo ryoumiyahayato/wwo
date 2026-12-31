@@ -9,7 +9,7 @@ impl InitialWorld {
         let ordinary = row.charter().power;
         let basis = match measure {
             Measure::Allocate(change) if change.item()=="research_dues" => Power::Members,
-            Measure::Bargain(_) | Measure::Conference(_) | Measure::Recall{..} | Measure::Mandate{..} | Measure::PeacePetition{..} | Measure::Programme(_) | Measure::Position(..) | Measure::OpenFund | Measure::Subscriptions(_) => Power::Members,
+            Measure::StrikeAid{..} | Measure::Bargain(_) | Measure::Conference(_) | Measure::Recall{..} | Measure::Mandate{..} | Measure::PeacePetition{..} | Measure::Programme(_) | Measure::Position(..) | Measure::OpenFund | Measure::Subscriptions(_) => Power::Members,
             Measure::Invest { .. } => Power::Members,
             Measure::Issue { .. } => Power::Capital,
             Measure::Levy { .. } => if self.elected_revenue(id) == Some(true) { Power::Members } else { Power::Command },
@@ -88,6 +88,7 @@ impl InitialWorld {
         let row = self.meeting_body(id)?;
         let raw = id.as_str();
         match measure {
+            Measure::StrikeAid{agent,limit} => self.check_aid(id,agent,*limit),
             Measure::Bargain(b) => self.check_wage_offer(id,b),
             Measure::Conference(c) => self.check_conference(id,c),
             Measure::Recall{..} => self.check_recall(id,measure),
@@ -267,6 +268,7 @@ impl InitialWorld {
         choices.extend(self.investment_choices(row, false));
         choices.extend(self.mandate_agenda(id));
         choices.extend(self.recall_agenda(id));
+        choices.extend(self.relief_agenda(id));
         choices.extend(self.wage_agenda(id));
         choices.extend(self.conference_agenda(id));
         if row.kind().is_government() { choices.extend(self.levy_agenda(id)); }

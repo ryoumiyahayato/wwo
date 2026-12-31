@@ -147,6 +147,7 @@ impl InitialWorld {
         if !self.same_mandate(id, m) {
             return self.close_motion(id, n, Stage::Failed, "原隶属关系已变更，决定不得用于后续关系");
         }
+        if matches!(m.measure,Measure::StrikeAid{..}) {return self.follow_aid(id,n,day);}
         if matches!(m.measure,Measure::Bargain(_)) {return self.follow_bargain(id,n,day);}
         if matches!(m.measure,Measure::Conference(_)) {return self.follow_conference(id,n,day);}
         if matches!(m.measure,Measure::Mandate{..}) {return self.maintain_mandate(id,n,day);}
@@ -359,6 +360,7 @@ impl InitialWorld {
             }
         }
         if matches!(row.kind(),Kind::Party|Kind::Guild) && !self.player_directs(raw) {
+            if let Some(draft)=self.relief_agenda(id).and_then(|m|schedule(lead,m)){return Some(draft);}
             if let Some(draft)=self.wage_agenda(id).and_then(|m|schedule(lead,m)){return Some(draft);}
             if let Some(draft)=self.conference_start(id).and_then(|m|schedule(lead,m)) {return Some(draft);}
         }
@@ -475,6 +477,7 @@ impl InitialWorld {
                     || m.tally.checked_total().is_none()
                     || !self.valid_mandate_record(id,m,seats)
                     || !self.valid_recall(id,m,seats)
+                    || !self.valid_aid(id,m)
                     || !self.valid_wage_terms(id,m)
                     || !self.valid_conference(id,m,today)
                     || m.faction_votes.iter().enumerate().any(|(slot, vote)| vote.is_some()

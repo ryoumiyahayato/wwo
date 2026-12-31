@@ -259,7 +259,7 @@ fn intrigue(list: &mut List, state: &State, map: &World, w: &InitialWorld) {
         if let Some(incumbent) = w.administration().get(district).and_then(|r| r.controlling_government_org_id.as_ref()) {
             let id = format!("player_strike_{}_{}", w.clock().snapshot().total_minutes, w.regime_challenges().count());
             let order = PoliticalChallenge { id, kind: ChallengeKind::Strike, leader: actor(w).into(), incumbent: incumbent.clone(), regions: [district].into(), rival: None };
-            offer(list, state, format!("串联罢工 · {}", district_name(map, district)), "须为当地有劳动合同且未排班的工人。仅登记本人倡议；其他人物的支持不会自动产生。", Request::Challenge(order), true);
+            offer(list, state, format!("串联罢工 · {}", district_name(map, district)), "须为当地有劳动合同且未排班的工人。本人发起。同行同会的非玩家雇员可按自身欠薪拒工条件响应，其他会员仍须亲自支持。", Request::Challenge(order), true);
         }
     } else { list.disabled("串联罢工", "人物须先到达有登记政府的政区"); }
     for challenge in w.regime_challenges().filter(|r| r.order.kind == ChallengeKind::Strike
