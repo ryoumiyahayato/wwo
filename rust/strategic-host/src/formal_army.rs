@@ -45,6 +45,8 @@ mod supply_batch;
 mod rearm;
 #[path = "formal_army/service_equipment.rs"]
 mod service_equipment;
+#[path = "formal_army/sections.rs"]
+mod sections;
 #[path = "formal_army/field_defense.rs"]
 mod field_defense;
 pub(super) use rearm::{ArsenalOffer, ShiftOffers};
@@ -280,6 +282,7 @@ impl InitialWorld {
         }
         let sites = self.army_sites()?;
         army.leave_post();
+        army.ordnance.pattern_issue.sections=Default::default();
         army.government = government.into();
         army.supply = if sites.army_supplied_excluding(self, &army, Some(id)) { ArmySupply::Connected } else { ArmySupply::CutOff };
         Ok(army)
@@ -1265,7 +1268,7 @@ impl InitialWorld {
                 || id.len() > 128
                 || a.morale > 100
                 || !a.condition.valid()
-                || !self.valid_field_post(id, a)
+                || !self.valid_field_post(id, a) || !self.valid_sections(a)
                 || a.composition.is_some_and(|c| c.total() != Some(a.strength) || c.armor > 0 && !self.armor_available(&a.government))
                 || !a.ordnance.valid(self.clock.current_day())
                 || a.ordnance.rations.as_ref().is_some_and(|r| !r.valid(self, id, &a.ordnance))

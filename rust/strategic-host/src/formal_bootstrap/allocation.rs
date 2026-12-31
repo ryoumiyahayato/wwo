@@ -229,6 +229,11 @@ impl AllocationBook {
         self.policies.entry(org.into()).or_default().entry(item.into()).or_default()
     }
 
+    pub(in crate::formal_bootstrap) fn signed_rearmament(&self,army:&str)->bool {
+        self.policy(army,"small_arms").is_some_and(|p| !p.stopped
+            && p.player_target.or(p.charter_target)==Some(Satisfaction::Full))
+    }
+
     pub(in crate::formal_bootstrap) fn target(&self, org: &str, item: &str) -> Satisfaction {
         self.policy(org, item).and_then(|p| p.player_target.or(p.charter_target)).unwrap_or_default()
     }

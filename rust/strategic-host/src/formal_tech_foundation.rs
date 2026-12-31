@@ -52,11 +52,14 @@ pub(super) fn foundation() -> io::Result<&'static Foundation> {
 // Durations are simulation assumptions, not claims about historical trials:
 // uniform personal equipment uses the steel helmet cycle, gun crew trials
 // use the survey and ranging cycle of the existing military mapping project.
-pub(super) const SERVICE_TRIALS: [(&str, &str); 9] = [
+pub(super) const SERVICE_TRIALS: [(&str, &str); 11] = [
     // Simulation duration: surveying and siting use the mapping cycle.
     // Dispersed infantry command uses the field telephone drill cycle.
     ("field_fortification", "triangulation_mapping"),
     ("service_rifles", "steel_helmet"),
+    // Use the same personal equipment trial cycle as service rifles.
+    ("light_machine_guns", "steel_helmet"),
+    ("submachine_guns", "steel_helmet"),
     ("open_order_tactics", "field_telephone"),
     ("quick_firing_field_guns", "triangulation_mapping"),
     // Crew-served pieces need a ranging cycle. Linking prepared positions

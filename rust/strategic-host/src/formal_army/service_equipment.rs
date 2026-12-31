@@ -10,7 +10,7 @@ impl StrategicArmy {
         if self.strength == 0 || stores.pattern_issue.empty() { return (0, 0); }
         let carried = |good: &str| stores.equipment_milli.get(good).copied().unwrap_or(0).max(0);
         let c = self.effective_composition();
-        let rifles = stores.pattern_issue.rifles.min(carried("small_arms")).max(0) as u64;
+        let rifles = stores.pattern_issue.rifles.saturating_sub(stores.pattern_issue.sections.total()).min(carried("small_arms")).max(0) as u64;
         let guns = stores.pattern_issue.field_sets.min(carried("machinery")).max(0) / 2;
         (rifles.min(c.infantry.saturating_add(c.cavalry)),
             (guns.min(carried("steel") / 30) as u64).min(c.artillery))
@@ -24,6 +24,7 @@ impl InitialWorld {
         let mut field = false;
         let mut works = false;
         let mut open = false;
+        let mut sections = false;
         let mut crews = false;
         let mut line = false;
         for (id, unit) in self.armies.units.iter().filter(|(_, a)| a.government == owner) {
@@ -34,15 +35,18 @@ impl InitialWorld {
             works |= post;
             open |= dispersed;
             if dispersed {
+                sections |= unit.effective_composition().infantry>=8 && r>=8
+                    && unit.ordnance.field_stores_milli.get("ammunition").is_some_and(|&n| n>=2);
                 let teams = unit.support_capacity();
                 crews |= teams > 0;
                 line |= teams >= 2 && unit.prepared_teams(self.clock.current_day()) >= 2;
             }
-            if rifle && field && works && open && crews && line { break; }
+            if rifle && field && works && open && crews && line && sections { break; }
         }
         let communications = self.technology_known_by(owner, "field_telegraph", self.clock.current_day());
         let tactics = if communications { "open_order_tactics" } else { "field_telegraph" };
         rifle.then_some("service_rifles").into_iter().chain(field.then_some("quick_firing_field_guns"))
+            .chain(super::sections::SPECIAL.into_iter().filter(move |_|sections))
             .chain(works.then_some("field_fortification")).chain(open.then_some(tactics))
             .chain(crews.then_some("heavy_machine_guns")).chain(crews.then_some("mortars"))
             .chain(crews.then_some("artillery_spotting"))

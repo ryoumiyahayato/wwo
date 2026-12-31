@@ -142,6 +142,14 @@ impl InitialWorld {
             share(self.skirmishers(id, a, day)) * u64::from(a.condition.organization_bp) / 10_000
         } else { 0 };
         let mut defense = FieldDefense { sheltered, dispersed, ..Default::default() };
+        let sections=a.section_strength();
+        if sections.iter().any(|&n|n>0) && !self.military_refuses_orders(id)
+            && a.condition.organization_bp>=7_500 {
+            defense.sections=sections;
+            defense.strength=a.strength;
+            defense.training=u64::from(a.condition.organization_bp);
+            defense.rounds=a.ordnance.field_stores_milli.get("ammunition").copied().unwrap_or(0);
+        }
         let teams = a.support_capacity();
         if teams == 0 || a.destination.is_some() || self.skirmishers(id, a, day) < 6 {
             return defense;

@@ -71,6 +71,8 @@ pub(crate) struct FieldDefense {
     pub sheltered: u64,
     pub dispersed: u64,
     pub strength: u64,
+    pub sections:[u64;2],
+    pub rounds:i64,
     pub teams: u64,
     pub linked: u64,
     pub training: u64,
@@ -82,6 +84,20 @@ pub(crate) struct FieldDefense {
 }
 
 impl FieldDefense {
+    // The designated troops have already left the ordinary rifle and
+    // heavy-crew counts. Additional ammunition buys one role per burst.
+    pub(crate) fn burst(self, remaining:u64, moving:bool, close:bool,
+        terrain:FormationTerrain)->u64 {
+        if self.strength==0 || remaining==0 {return 0;}
+        let (n,rate)=if close && matches!(terrain,FormationTerrain::Urban) && self.sections[1]>0 {
+            (self.sections[1],5_000u128)
+        } else if moving && (close || matches!(terrain,FormationTerrain::Open)) {
+            (self.sections[0],3_500u128)
+        } else {return 0};
+        let crew=u128::from(n)*u128::from(remaining)/u128::from(self.strength);
+        (crew*rate*u128::from(self.training)/(u128::from(remaining)*10_000)) as u64
+    }
+
     // One volley assigns a team to exactly one job. Replace the ordinary
     // six rifles and one field issue already included in service firepower.
     // Rates are simulation values per crew member, not extra projectiles.
@@ -204,6 +220,8 @@ struct Correction {
 pub struct LandProjectile {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     correction: Option<Correction>,
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    burst_target: Option<UnitId>,
     pub position: [f32; 3],
     pub previous_position: [f32; 3],
     pub team: LandTeam,
@@ -248,6 +266,7 @@ pub struct LandBattleControls {
 
 pub(crate) enum LandBattleActivity {
     LeftPost(LandTeam),
+    Burst(LandTeam),
     Fired([f32; 2]),
     Impact([f32; 2], bool),
 }
@@ -460,6 +479,9 @@ impl LandBattle {
                     && (SHOT_SPEED - 0.1..=SHOT_SPEED + 0.1)
                         .contains(&Vec3::from_array(shot.velocity).length())
                     && (0.0..=SHOT_DURATION).contains(&shot.remaining)
+                    && shot.burst_target.is_none_or(|id|
+                        self.units.iter().any(|u|u.id==id && u.team!=shot.team)
+                        && self.units.iter().any(|u|u.id==shot.source && !u.artillery && u.ammo<=AMMO-2))
                     && shot.correction.as_ref().is_none_or(|c| {
                         (1..=STEPS_PER_SECOND).contains(&c.ticks) && c.observer != shot.source
                             && self.units.iter().any(|u| u.id == c.observer && u.team == shot.team && !u.artillery)
@@ -523,6 +545,21 @@ impl LandBattle {
                 }
             }
             if self.fire(index, order, terrain) {
+                let support=&mut modifiers[team.index()].defense;
+                let source=&self.units[index];
+                if support.rounds>=2 && source.ammo>0 && !source.artillery {
+                    if let Some(target)=order.aim.and_then(|aim|self.units.iter().find(|u|
+                        u.team!=team && u.health>0 && Vec2::from_array(u.position).distance(aim)<=BODY_RADIUS)) {
+                        let distance=Vec2::from_array(source.position).distance(Vec2::from_array(target.position));
+                        if distance<=ENGAGE_DISTANCE && support.burst(support.strength,source.speed>0.,
+                            distance<=ENGAGE_DISTANCE/2.,formation_terrain(terrain,target.position))>0 {
+                            self.projectiles.last_mut().unwrap().burst_target=Some(target.id);
+                            self.units[index].ammo-=1;
+                            support.rounds-=1;
+                            activity(LandBattleActivity::Burst(team));
+                        }
+                    }
+                }
                 if modifiers[team.index()].defense.spotting {
                     if let Some(aim) = order.aim {
                         let source = &self.units[index];
@@ -714,6 +751,7 @@ impl LandBattle {
             velocity: velocity.to_array(),
             remaining: SHOT_DURATION,
             correction: None,
+            burst_target: None,
         });
         true
     }
@@ -776,11 +814,16 @@ impl LandBattle {
                     }
                     let mut attacker = modifiers[shot.team.index()];
                     let source = &units[shooter];
-                    if attacker.defense.teams > 0 && !source.artillery && source.health > 0 {
+                    if (attacker.defense.teams > 0 || shot.burst_target.is_some() && attacker.defense.strength>0)
+                        && !source.artillery && source.health > 0 {
                         let d = Vec2::from_array(source.position).distance(Vec2::from_array(units[index].position));
                         let side = shot.team.index();
                         let remaining = (u128::from(attacker.defense.strength) * u128::from(live[side]))
                             .div_ceil(u128::from(entering[side])) as u64;
+                        if shot.burst_target==Some(units[index].id) && d<=ENGAGE_DISTANCE {
+                            attacker.service_firepower+=attacker.defense.burst(remaining,source.speed>0.,
+                                d<=ENGAGE_DISTANCE/2.,formation_terrain(terrain,units[index].position));
+                        }
                         let observed = shot.correction.as_ref().filter(|c| c.target == units[index].id);
                         let fresh = observed.map_or(0, |c| u64::from(c.ticks) * BASIS_POINTS / u64::from(STEPS_PER_SECOND));
                         let assault = observed.is_some_and(|c| {
@@ -1081,6 +1124,7 @@ mod tests {
             velocity: [-SHOT_SPEED, 0., 0.],
             remaining: SHOT_DURATION,
             correction: None,
+            burst_target: None,
         });
         let idle = LandBattleControls { manual: true, ..Default::default() };
         let pulse = LandBattleControls { fire_once: true, ..idle };

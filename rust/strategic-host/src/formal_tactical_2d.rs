@@ -278,6 +278,7 @@ pub struct TacticalForceState {
     route_index: usize,
     movement_bp: u64,
     marching: bool,
+    moved: bool,
     // A report belongs to this contact and this target cell only.
     last_observation: Option<(MilitaryCell, u32)>,
     arrived: Option<u32>,
@@ -334,6 +335,7 @@ impl TacticalBattle {
             side.morale = side.morale.saturating_sub(1);
         }
         let route = &self.entry.routes[i];
+        side.moved=false;
         side.marching = side.route_index + 1 < route.len();
         let Some(next) = route.get(side.route_index + 1) else {
             return;
@@ -343,6 +345,7 @@ impl TacticalBattle {
         side.movement_bp += if short { mobility / 2 } else { mobility };
         if side.movement_bp >= BASIS_POINTS {
             side.movement_bp -= BASIS_POINTS;
+            side.moved=true;
             side.route_index += 1;
             if side.route_index + 1 == route.len() { side.arrived = Some(self.turn); }
         }
@@ -350,6 +353,16 @@ impl TacticalBattle {
 
     // Abstract game balance. Both sides commit from the same pre-loss state.
     // Each volley requires one remaining roster action AND one field issue unit.
+    fn burst(&self,i:usize)->u64 {
+        let side=&self.sides[i];
+        let force=&self.entry.forces[i];
+        if side.ammunition_milli<2 || force.cut_off
+            || force.ammunition_milli-side.ammunition_milli+2>i64::from(force.volleys)
+            || force.supplies_milli.values().any(|&n|n<i64::from(self.turn)) {return 0;}
+        let (own,target)=(self.tile(i),self.tile(1-i));
+        force.defense.burst(side.surviving,side.moved,own.cell==target.cell,target.terrain(own))
+    }
+
     fn volley(&self, i: usize) -> u64 {
         let side = &self.sides[i];
         let force = &self.entry.forces[i];
@@ -386,7 +399,7 @@ impl TacticalBattle {
                 });
             let assault = side.arrived == self.turn.checked_sub(1) && side.arrived.is_some()
                 && self.tile(i).cell == self.entry.objective && self.tile(i).cell == self.tile(target).cell;
-            force.service_firepower + support.support_delta(side.surviving, stationary,
+            force.service_firepower + self.burst(i) + support.support_delta(side.surviving, stationary,
                 self.tile(i).cell == self.tile(target).cell, terrain, defense.sheltered > 0, observed, assault)
         } else { 0 };
         let loss = (effect * u128::from(BASIS_POINTS + bonus))
@@ -401,11 +414,12 @@ impl TacticalBattle {
     }
 
     fn exchange(&mut self) {
+        let rounds=[0,1].map(|i|1+i64::from(self.burst(i)>0));
         let losses = [self.volley(1), self.volley(0)];
         for i in 0..2 {
             let side = &mut self.sides[i];
             if losses[1 - i] > 0 {
-                side.ammunition_milli -= 1;
+                side.ammunition_milli -= rounds[i];
             }
             if losses[i] > 0 {
                 let shock = 5 + (100 * u128::from(losses[i]) / u128::from(side.surviving)) as u8;
@@ -779,6 +793,22 @@ mod tests {
         assert!(plain < stale && stale < corrected && corrected < b.volley(0));
         b.turn = 5;
         assert_eq!(b.volley(0), plain);
+    }
+
+    #[test]
+    fn tech_service_moving_sections_pay_for_bursts() {
+        let mut b=encounter(1_600,4).start();
+        b.entry.forces[0].defense=crate::land_battle::FieldDefense {
+            strength:1_600,sections:[200,0],training:BASIS_POINTS,..Default::default()
+        };
+        let regular=b.volley(0);
+        b.entry.forces[0].volleys=4;
+        b.sides[0].moved=true;
+        assert!(b.volley(0)>regular);
+        b.exchange();
+        assert_eq!(b.sides[0].ammunition_milli,2);
+        b.sides[0].ammunition_milli=1;
+        assert_eq!(b.burst(0),0);
     }
 
     #[test]

@@ -626,9 +626,11 @@ impl InitialWorld {
             };
             Some((key, e.admin_id))
         });
+        let mut extra_rounds=[0_i64;2];
         let mut left_post = [false; 2];
         let controls = state.battle.advance_reporting(1, terrain, controls, modifiers, |activity| {
             let (position, impact, contact) = match activity {
+                LandBattleActivity::Burst(team) => { extra_rounds[team_index(team)]+=1; return; }
                 LandBattleActivity::LeftPost(team) => { left_post[team_index(team)] = true; return; }
                 _ if !formal => return,
                 LandBattleActivity::Fired(position) => (position, false, false),
@@ -673,6 +675,13 @@ impl InitialWorld {
             }
         }
         for team in [LandTeam::Friendly, LandTeam::Opposing] {
+            let used=extra_rounds[team_index(team)];
+            if used>0 {
+                if let Some(id)=self.battle_army_id(team).map(str::to_owned) {
+                    let stores=&mut self.armies.units.get_mut(&id).unwrap().ordnance.field_stores_milli;
+                    if let Some(rounds)=stores.get_mut("ammunition") { *rounds-=used; }
+                }
+            }
             if left_post[team_index(team)] {
                 if let Some(id) = self.battle_army_id(team).map(str::to_owned) {
                     self.armies.units.get_mut(&id).unwrap().leave_post();
