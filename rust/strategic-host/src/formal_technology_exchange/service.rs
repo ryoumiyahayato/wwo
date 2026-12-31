@@ -3,7 +3,7 @@
 use super::*;
 use crate::formal_ledger::Ledger;
 
-const TOPICS:[&str;3]=["service_rifles","quick_firing_field_guns","open_order_tactics"];
+const TOPICS:[&str;5]=["service_rifles","quick_firing_field_guns","open_order_tactics","tracked_chassis","early_tanks"];
 // Discovery plus four separated acceptances span at least the paid study.
 const COUNT:usize=5;
 
@@ -17,19 +17,30 @@ struct Issue {
     day:i64,
     personnel:u64,
     training:u16,
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    chassis:Option<u32>,
 }
 
 impl Issue {
     fn ticket(&self)->String {format!("ordnance:{}:{}:{}:ammunition",self.army,self.day,self.center)}
+    fn tickets(&self)->impl Iterator<Item=String>+'_ {
+        std::iter::once(self.ticket()).chain(self.chassis.map(|_|format!("ordnance:{}:{}:{}:steel",self.army,self.day,self.center)))
+    }
+
+    fn clear(&self,w:&InitialWorld,owner:&str)->bool {
+        self.tickets().all(|k|!w.ledger.disputed(&k)) && self.chassis.is_none_or(|n|
+            w.chassis_at_drill(owner,&self.center,self.district,self.day,true)==Some(n))
+    }
 
     fn paid(&self,w:&InitialWorld,owner:&str)->bool {
         let Some(market)=w.macro_economy.markets().get(&self.unit) else{return false};
-        let key=self.ticket();
         self.army.strip_prefix("army:").is_some_and(crate::formal_bootstrap::local_id)
             && w.administration().get(self.district).is_some() && w.macro_economy.local.contains_key(&self.center)
-            && w.ledger.payment_minute(&key)==Some(self.day*MINUTES_PER_DAY)
+            && self.chassis.is_none_or(|n|w.macro_economy.local[&self.center].unit==self.unit
+                && w.chassis_at_drill(owner,&self.center,self.district,self.day,false)==Some(n))
+            && self.tickets().all(|key|w.ledger.payment_minute(&key)==Some(self.day*MINUTES_PER_DAY)
             && w.ledger.posted_amount(&key,&format!("account:treasury:{owner}"),
-                &Ledger::market_account_id(&market.id),"purchase",&self.army).is_some_and(|n|n>0)
+                &Ledger::market_account_id(&market.id),"purchase",&self.army).is_some_and(|n|n>0))
     }
 
     fn interval(&self,days:u16)->i64 {
@@ -55,7 +66,7 @@ impl Drills {
     }
 
     pub(super) fn receipts(&self)->impl Iterator<Item=String>+'_ {
-        self.0.values().flat_map(|r|r.values().flatten().map(Issue::ticket))
+        self.0.values().flat_map(|r|r.values().flatten().flat_map(Issue::tickets))
     }
 }
 
@@ -63,7 +74,7 @@ impl InitialWorld {
     pub(super) fn pending_service_acceptance(&self,owner:&str,id:&str,day:i64)->bool {
         self.technology_v2.drills.0.get(owner).and_then(|r|r.get(id)).is_some_and(|v|
             v.len()+1==COUNT && (0..=crate::formal_bootstrap::ai::REVIEW_DAYS).contains(&(day-v[COUNT-2].day))
-                && v.iter().all(|e|!self.ledger.disputed(&e.ticket())))
+                && v.iter().all(|e|e.clear(self,owner)))
     }
 
     pub(in crate::formal_bootstrap) fn service_observation_allowed(&self,owner:&str,id:&str,day:i64)->bool {
@@ -84,17 +95,21 @@ impl InitialWorld {
             || rows.is_some_and(|r|r.values().any(|v|v.last().is_some_and(|e|e.day>=day))) {return;}
         let Some(observers)=self.service_observers(army) else{return};
         let Some(district)=self.deployed_district(a) else{return};
-        for (id,personnel) in TOPICS.into_iter().zip(observers) {
-            if personnel==0 || self.research_committed_from(owner,id).is_some()
+        for (i,id) in TOPICS.into_iter().enumerate() {
+            if observers.get(i)==Some(&0) || self.research_committed_from(owner,id).is_some()
                 || !self.service_observation_allowed(owner,id,day) || self.technology_known_by(owner,id,day) {continue;}
             if let Some(v)=rows.and_then(|r|r.get(id)) {
                 if v.len()>=COUNT || v.last().is_some_and(|e|day-e.day<e.interval(self.technologies()[id].research_days))
-                    || v.iter().any(|e|self.ledger.disputed(&e.ticket())) {continue;}
+                    || v.iter().any(|e|!e.clear(self,owner)) {continue;}
             }
             for (unit,center,_) in sources {
+                let (chassis,personnel)=if let Some(&n)=observers.get(i) {(None,n)} else {
+                    let Some((serial,n))=self.chassis_drill_crew(army,center,district,id=="early_tanks") else {continue};
+                    (Some(serial),n)
+                };
                 let issue=Issue{army:army.into(),district,unit:unit.clone(),center:center.clone(),day,
-                    training:a.condition.organization_bp,personnel};
-                if !issue.paid(self,owner) || self.ledger.disputed(&issue.ticket()) {continue;}
+                    training:a.condition.organization_bp,personnel,chassis};
+                if !issue.paid(self,owner) || !issue.clear(self,owner) {continue;}
                 self.technology_v2.drills.0.entry(owner.into()).or_default().entry(id.into()).or_default().push(issue);
                 return;
             }
@@ -115,7 +130,9 @@ impl InitialWorld {
                     if e.day<=0 || e.day>self.clock.current_day() || !days.insert(e.day)
                         || paid.is_some_and(|d|d<e.day) || !self.service_observation_allowed(owner,id,e.day)
                         || !e.paid(self,owner) || e.personnel==0 || e.training>10_000
-                        || e.training<(if id=="open_order_tactics" {7500} else {5000})
+                        || e.chassis.is_some()!=matches!(id.as_str(),"tracked_chassis"|"early_tanks")
+                        || id=="early_tanks" && e.personnel!=6
+                        || e.training<(if id=="open_order_tactics" || id=="early_tanks" {7500} else {5000})
                         || i>0 && e.day-v[i-1].day<v[i-1].interval(self.technologies()[id].research_days)
                     {return Err(bad());}
                 }

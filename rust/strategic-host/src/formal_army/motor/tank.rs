@@ -74,7 +74,7 @@ impl InitialWorld {
         Some((job,loss.day,loss.point,kg))
     }
 
-    fn tank_crew(&self,id:&str,owner:&str)->bool {
+    pub(super) fn tank_crew(&self,id:&str,owner:&str)->bool {
         let Some(a)=self.armies.units.get(id) else {return false};
         let roster=a.effective_composition();
         a.government==owner && self.home_commands_army(a) && !self.military_refuses_orders(id)

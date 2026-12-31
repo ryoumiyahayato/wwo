@@ -82,6 +82,39 @@ impl Order {
 }
 
 impl InitialWorld {
+    // The purchased chassis remains available for inspection until integration.
+    // Later redeployment, loss or a dispute cannot invalidate past attendance.
+    pub(in crate::formal_bootstrap) fn chassis_at_drill(&self,owner:&str,center:&str,d:AdminId,day:i64,
+        uncontested:bool)->Option<u32> {
+        let w=&self.armies.motors.chassis;
+        let key=depot(owner,center);
+        let o=w.deliveries.get(&key)?;
+        if o.owner!=owner || o.center!=center || i64::from(o.day)>=day
+            || self.funded_site_base(&o.maker)?.district_id!=d
+            || w.tanks.get(&key).and_then(|v|v.jobs.first()).is_some_and(|j|i64::from(j.day)<day)
+            || uncontested && !self.uncontested_chassis(o) {return None;}
+        Some(o.day)
+    }
+
+    pub(in crate::formal_bootstrap) fn chassis_drill_crew(&self,id:&str,center:&str,d:AdminId,tank:bool)->Option<(u32,u64)> {
+        let a=self.armies.units.get(id)?;
+        let owner=&a.government;
+        let serial=self.chassis_at_drill(owner,center,d,self.clock.current_day(),true)?;
+        let node=self.macro_economy.local.get(center)?;
+        let station=center.strip_prefix("market:center:").or_else(||self.transport.network().area_node(&node.unit))?;
+        let issued=&a.ordnance;
+        let steel=issued.last_bought_milli.get("steel").copied()?;
+        // Only observe the normal maintenance shift. No credit for a durable
+        // equipment purchase, allocated stock alone or a remote rail delivery.
+        if !self.chassis_unit(id,d,owner) || self.controlled_logistics_station(owner,d,a.point)!=Some(station)
+            || steel<=0 || issued.field_stores_milli.get("steel").copied()?.saturating_sub(
+                issued.last_allocated_milli.get("steel").copied().unwrap_or(0))<steel {return None;}
+        let crew=if self.tank_crew(id,owner) {6} else if tank {return None} else {
+            a.equipped_personnel().1.min(self.army_specialist_limit(id)?)
+        };
+        (crew>0).then_some((serial,crew))
+    }
+
     fn chassis_unit(&self,id:&str,d:AdminId,owner:&str)->bool {
         self.armies.units.get(id).is_some_and(|a|a.government==owner && a.strength>0
             && self.home_commands_army(a) && self.local_arsenal_district(id)==Some(d)
