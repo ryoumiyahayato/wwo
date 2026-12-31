@@ -214,6 +214,7 @@ impl InitialWorld {
         if self.work.industrial.contains_key(&self.player) || !self.factory_employee(operator, &self.player) {
             return Err(invalid("须先撤回或完成班次，且仍在职"));
         }
+        self.withdraw_factory_cover(operator)?;
         self.work.factory_staff.remove(&self.player);
         self.release_ended_work_mandates(&self.player.clone());
         Ok(())
@@ -311,7 +312,9 @@ impl InitialWorld {
         let expired: Vec<_> = self.work.factory_staff.iter()
             .filter(|(who,b)| !self.factory_employee(&b.operator, who)).map(|(who,_)| who.clone()).collect();
         for who in expired {
-            self.work.factory_staff.remove(&who);
+            if let Some(post)=self.work.factory_staff.remove(&who){
+                if minute<post.end.saturating_add(TERM){self.record_factory_layoff(&who,&post,minute);}
+            }
             self.release_ended_work_mandates(&who);
         }
         let economy = &self.macro_economy;

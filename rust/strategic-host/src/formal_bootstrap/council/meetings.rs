@@ -14,7 +14,7 @@ impl InitialWorld {
             return Err(invalid("撤销案表决时原决定已过执行期限"));
         }
         if decide <= prior.implementation_day() || prior.project.is_some()
-            || matches!(prior.measure, Measure::LocalWorks{..} | Measure::InjuryAid{..} | Measure::StrikeAid{..} | Measure::Bargain(_) | Measure::Conference(_) | Measure::Mandate{..} | Measure::Allocate(AllocationChange::Start(_))
+            || matches!(prior.measure, Measure::LocalWorks{..} | Measure::LayoffAid{..} | Measure::InjuryAid{..} | Measure::StrikeAid{..} | Measure::Bargain(_) | Measure::Conference(_) | Measure::Mandate{..} | Measure::Allocate(AllocationChange::Start(_))
                 | Measure::Invest { .. } | Measure::Issue { .. }) {
             return Ok(());
         }
@@ -96,7 +96,7 @@ impl InitialWorld {
         self.chamber_mut(id).motions.push(Motion {
             number, sponsor: slot, measure, basis, secret, opened: day, decide, affiliation_revision,
             deadline: decide + COMMISSION_DAYS, stage: Stage::Draft, closed: None,
-            tally: Tally::default(), faction_votes: [None; 4], stances: Vec::new(), project: None, seal:None, cover:None, signature:None, departed:false,
+            tally: Tally::default(), faction_votes: [None; 4], stances: Vec::new(), project: None, seal:None, cover:None, income:None, signature:None, departed:false,
             note: "派系起草中，允许其他派系提交替案".into(),
         });
         number
@@ -317,7 +317,7 @@ impl InitialWorld {
             Measure::Issue { units, .. } => if debt { 35 } else if self.original_par(row.id().as_str())
                 .is_some_and(|n| u128::from(n) >= (*units as u128) * 10) { 23 } else { -9 },
             Measure::Subscriptions(bp) => self.subscription_preference(row, *bp, grassroots),
-            Measure::InjuryAid{..} | Measure::StrikeAid{..} => if debt {-30} else if grassroots || unhappy {29} else {6},
+            Measure::LayoffAid{..} | Measure::InjuryAid{..} | Measure::StrikeAid{..} => if debt {-30} else if grassroots || unhappy {29} else {6},
             Measure::Bargain(_) => if grassroots || unhappy {32} else {12},
             Measure::Conference(c) => self.issue_preference(row,principal,&c.terms.text()) / 2,
             Measure::HomeAct{..}=>if grassroots {32} else {13},

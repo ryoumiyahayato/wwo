@@ -71,6 +71,7 @@ enum Decision {
     Issue(Measure),
     Sponsor(usize, Measure),
     GuestAuthor(String),
+    IncomeCover((u64,String,String,i64,i64,i64,i64)),
     InjuryCover((u64,String,String,i64,i64)),
     WageTerms(u64),
     Conference(u64),
@@ -510,6 +511,10 @@ fn commit(w: &mut InitialWorld, id: &OrgId, decision: Decision) -> io::Result<(T
         Decision::GuestAuthor(key) => {
             w.sign_guest_author(id.as_str(),&key)?;
             (Tab::Motions,"本人已付稿纸款，本小时撰写。译页仅限本日晚课。".into())
+        }
+        Decision::IncomeCover(q) => {
+            w.take_income_cover(id,&q)?;
+            (Tab::Motions,format!("已在岗投保，工会冻结 {} 分。限原厂破产解约。",q.5))
         }
         Decision::InjuryCover(q) => {
             w.take_injury_cover(id,&q)?;

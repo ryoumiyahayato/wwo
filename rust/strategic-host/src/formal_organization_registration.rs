@@ -512,7 +512,7 @@ impl InitialWorld {
         self.official_ration_quote(person, target)
     }
 
-    fn official_ration_quote(&self, person: &str, target: i64) -> Option<i64> {
+    pub(super) fn official_ration_quote(&self, person: &str, target: i64) -> Option<i64> {
         if target <= 0 { return None; }
         if person != self.player {
             if let Some(offer) = self.local_bread_offer_for(person, target) {

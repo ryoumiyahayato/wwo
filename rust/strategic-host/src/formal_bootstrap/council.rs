@@ -19,6 +19,7 @@ mod meetings;
 mod peace;
 mod strike_aid;
 mod injury;
+mod income;
 mod bargain;
 pub use bargain::Bargain;
 mod conference;
@@ -126,6 +127,7 @@ pub enum Measure {
     Invest { issuer: String, units: i64 },
     Issue { subscriber: String, authorization: u64, units: i64 },
     Programme(Ideology),
+    LayoffAid{limit:i64},
     InjuryAid{limit:i64},
     StrikeAid{agent:String,limit:i64},
     Bargain(Bargain),
@@ -151,7 +153,7 @@ pub enum Measure {
 
 #[derive(Debug, Eq, PartialEq)]
 enum Subject<'a> {
-    Fund, Subscriptions, InjuryAid, StrikeAid, Bargain, Conference, Recall(usize), Mandate(usize), PeacePetition, Programme, Position(PolicyAxis), Levy(Levy),
+    Fund, Subscriptions, LayoffAid, InjuryAid, StrikeAid, Bargain, Conference, Recall(usize), Mandate(usize), PeacePetition, Programme, Position(PolicyAxis), Levy(Levy),
     Investment(&'a str), NewCapital,
     HomeAct(&'a str), LocalWorks, Secrecy, Disclosure, Franchise, Succession, Distribution, Office, Affiliation(&'a str),
     Priority(&'a str), Share(&'a str), Target(&'a str), Project(&'a str), Revocation(u64),
@@ -174,6 +176,7 @@ impl Measure {
             Self::Issue { .. } => Subject::NewCapital,
             Self::Subscriptions(_) => Subject::Subscriptions,
             Self::Programme(_) => Subject::Programme,
+            Self::LayoffAid{..} => Subject::LayoffAid,
             Self::InjuryAid{..} => Subject::InjuryAid,
             Self::StrikeAid{..} => Subject::StrikeAid,
             Self::Bargain(_) => Subject::Bargain,
@@ -267,6 +270,8 @@ pub struct Motion {
     seal:Option<mandates::Seal>,
     #[serde(default,skip_serializing_if="Option::is_none")]
     cover:Option<injury::Cover>,
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    income:Option<income::Income>,
     #[serde(default,skip_serializing_if="Option::is_none")]
     signature:Option<conference::Signature>,
     #[serde(default,skip_serializing_if="std::ops::Not::not")]

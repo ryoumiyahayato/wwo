@@ -100,6 +100,7 @@ impl InitialWorld {
     pub(in crate::formal_bootstrap) fn retain_council_agreements(&self, live: &mut Retention) {
         for body in self.org_registry.councils.sessions.values() {
             for m in &body.motions {
+                if let Some(c)=&m.income{c.retain(m.number,live);}
                 if let (Some(c),Some(day),Stage::Completed)=(&m.cover,m.closed,m.stage){
                     live.ids.insert(injury::receipt(m.number));
                     live.references.insert(c.work_claim(day));
