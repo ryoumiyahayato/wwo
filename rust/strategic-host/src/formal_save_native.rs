@@ -899,6 +899,7 @@ impl WorldBootstrap {
         world.validate_affiliations()?;
         world.validate_offices()?;
         world.validate_allocations()?;
+        world.validate_civic_practice()?;
         world.validate_councils()?;
         world.refresh_organization_contacts();
         // Check the same independent cash/credit reconciliation used by the

@@ -402,6 +402,9 @@ impl InitialWorld {
         let items = [("office",OrganizationGoodsUse::Office),("activity",OrganizationGoodsUse::Activity)];
         let mut offers = Vec::new();
         for (key,usage) in items {
+            // Only discretionary new handouts are deferred. Issued stock and reservations stay intact.
+            if key == "activity" && self.technology_known_by(id, "member_audits", day)
+                && self.disputed_civic_budget(id) > 0 { continue; }
             let (target,issued,settled)=self.association_paper_need(id,key,day);
             let gap = (target-issued).max(0);
             if gap == 0 || settled || self.org_registry.allocation.stopped(id,key) { continue; }

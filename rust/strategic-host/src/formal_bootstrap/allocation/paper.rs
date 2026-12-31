@@ -188,6 +188,10 @@ impl InitialWorld {
         (target,issued,today)
     }
 
+    pub(in crate::formal_bootstrap) fn paper_issued_total(&self, id:&str, key:&str) -> i128 {
+        self.org_registry.allocation.policy(id,key).and_then(|p|p.printed).map_or(0, |s|s.issued_total)
+    }
+
     pub(super) fn post_printed_issues(&mut self,id:&str,day:i64) {
         for key in ["office","activity"] {
             self.post_printed_issue(id, key, day);
@@ -196,10 +200,14 @@ impl InitialWorld {
 
     pub(in crate::formal_bootstrap) fn post_printed_issue(&mut self,id:&str,key:&str,day:i64) {
         if self.org_registry.allocation.stopped(id,key) {return;}
+        let previous = self.paper_issued_total(id,key);
         let (state,_,_,_)=self.paper_plan(id,key,day);
         let book=&mut self.org_registry.allocation;
         if state.ordered>0 || state.ready>0 || state.carry>0 || book.policy(id,key).is_some() {
             book.entry(id,key).printed=Some(state);
+            if state.issued_total > previous {
+                self.observe_civic_issue(id, key, day, state.issued_total);
+            }
         }
     }
 }

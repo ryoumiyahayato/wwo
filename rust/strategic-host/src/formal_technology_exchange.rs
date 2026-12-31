@@ -111,7 +111,7 @@ impl InitialWorld {
     pub(in crate::formal_bootstrap) fn local_study_evidence(&self, owner: &str) -> Vec<(&str, usize, u32)> {
         let book = &self.technology_v2;
         let Some(day) = book.last_closed_day else { return Vec::new() };
-        let Some(plant) = self.operating_workshop(owner) else { return Vec::new() };
+        let Some(plant) = self.operating_workshop(owner) else { return book.records.observations(owner) };
         let workshop = book.workshops.get(owner).map(|w| (w.trade.tech(), w.shift_seals.as_slice()));
         book.practice.observations(owner).chain(workshop).filter_map(|(subject, samples)| {
             let mut count = 0;
@@ -228,6 +228,7 @@ impl InitialWorld {
         self.technology_v2.workshops.iter().filter(|(_,w)|w.license.is_some())
             .map(|(id,w)|format!("patent:{}:{id}:grant",w.trade.tech())).chain(self.exhibition_receipts()).chain(self.retained_research_payments())
             .chain(self.technology_v2.practice.receipts())
+            .chain(self.technology_v2.records.receipts())
             .chain(self.technology_v2.workshops.values().flat_map(|w|w.shift_seals.iter().map(|s|s.receipt.clone())
                 .chain(w.delivered.iter().flat_map(|d|[d.goods.clone(),d.carriage.clone()]))))
     }

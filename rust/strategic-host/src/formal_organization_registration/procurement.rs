@@ -317,6 +317,19 @@ impl InitialWorld {
         })
     }
 
+    // Native restore has already checked the original ticket or its settled amount.
+    pub(in crate::formal_bootstrap) fn printed_invoice(&self, owner: &str, key: &str, order: &str)
+        -> Option<(i64, String)> {
+        let r = self.organization_members.procurements.get(order)?;
+        let usage = match key {
+            "office" => OrganizationGoodsUse::Office,
+            "activity" => OrganizationGoodsUse::Activity,
+            _ => return None,
+        };
+        (r.printed && r.usage == usage && r.quote.organization.as_str() == owner && r.quote.commodity == "paper"
+            && r.quote.amount_centimes > 0).then(|| (r.minute, format!("purchase:{}", r.payment_reference(order))))
+    }
+
     pub(in crate::formal_bootstrap) fn preprinted_issues(&self)
         ->impl Iterator<Item=(&str,&'static str,i64)>+'_ {
         self.organization_members.procurements.values().filter(|r|r.printed).map(|r|

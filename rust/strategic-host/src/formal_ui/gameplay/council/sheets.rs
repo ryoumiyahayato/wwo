@@ -140,6 +140,7 @@ impl Sheet {
         let role = w.council_role(id);
         self.section("本人身份");
         self.fact(w.principal_name(id, &Principal::Person(actor.clone())), role);
+        for line in w.member_audit_lines(id) { self.text(line); }
         if w.domiciled_elector(id, actor) {
             self.note("按成年居民的登记住所确认选民身份。可支持派系，取得代表席后可由派系提名参选。迁出辖区后失去本地资格。");
         }

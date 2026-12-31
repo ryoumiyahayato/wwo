@@ -3,7 +3,7 @@
 use super::InitialWorld;
 use crate::formal_population::skill_pipeline::TERM;
 
-enum Requirement { Primary, Apprenticeship }
+enum Requirement { Primary, Apprenticeship, Members }
 
 pub(super) struct Trial {
     use_case: Requirement,
@@ -20,6 +20,9 @@ pub(super) const TRIALS: &[Trial] = &[
         days: (3 * TERM) as u16, basis: "初等教学三学期" },
     Trial { use_case: Requirement::Apprenticeship, id: "vocational_education", direction: "education",
         days: (12 * TERM) as u16, basis: "技工实习十二学期" },
+    // Round the 130-day budget audit up to whole four-week issue cycles.
+    Trial { use_case: Requirement::Members, id: "member_audits", direction: "governance",
+        days: 5 * crate::formal_bootstrap::ai::REVIEW_DAYS as u16, basis: "预算审计一百三十日按四周会务期进位" },
 ];
 
 pub(super) fn trial(id: &str) -> bool { TRIALS.iter().any(|t| t.id == id) }
@@ -29,10 +32,12 @@ impl InitialWorld {
         let [basic, practical] = self.school_research_conditions(owner);
         let day = self.clock.current_day();
         let apprentice = practical && self.technology_known_by(owner, "public_primary_schools", day);
+        let funded_members = self.audit_research_site(owner);
         TRIALS.iter().filter_map(move |trial| {
             let eligible = match trial.use_case {
                 Requirement::Primary => basic,
                 Requirement::Apprenticeship => apprentice,
+                Requirement::Members => funded_members,
             };
             eligible.then_some(trial.id)
         })

@@ -39,6 +39,7 @@ impl InitialWorld {
         let fund=self.organization_fund(id)?;
         let senior=self.civic_research_senior_cost(id,self.clock.current_day())?;
         let net=surplus_cap(fund.available,self.wages.unpaid_for(fund.account_id),senior);
+        let net = net.saturating_sub(self.disputed_civic_budget(id)).max(0);
         let cap=self.civic_research_limit(id,net)?;
         let market=&self.macro_economy.markets().get(&org.unit)?.id;
         (cap>0).then(||(fund.account_id.to_owned(),market.clone(),cap))

@@ -555,7 +555,10 @@ impl Display<'_> {
                 let label = if record.known.iter().any(|(held, _)| *held == id) {
                     "掌握凭据"
                 } else if count == 1 { "已发现" } else { "学习中" };
-                list.text(format!("{label} · {name} · 本厂验收 {count} 班 · 最近第 {last} 日"));
+                let proof = if matches!(id, "professional_civil_service" | "budget_audit") {
+                    format!("会务核账 {count} 期")
+                } else { format!("本厂验收 {count} 班") };
+                list.text(format!("{label} · {name} · {proof} · 最近第 {last} 日"));
             }
             if record.known.is_empty() && record.methods.is_empty() {
                 list.note("本领域暂无已掌握的科技或工艺。");

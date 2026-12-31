@@ -317,7 +317,9 @@ impl InitialWorld {
         // A paid local classroom competes ahead of generic subjects.
         // Government crisis priorities and explicit orders remain external.
         for id in self.social_research_subjects(owner) {
-            effects.insert(id, 1);
+            for missing in self.missing_research(owner, [id]) {
+                effects.insert(missing, 1);
+            }
         }
         if let Some((plant, current)) = self.research_line(owner) {
             for method in crate::tech_pm::catalog().methods()
@@ -336,6 +338,11 @@ impl InitialWorld {
 
     pub(super) fn autonomous_research_has_effect(&self, owner:&str, tech:&str)->bool {
         self.research_effects(owner).contains_key(tech)
+    }
+
+    pub(super) fn retained_prerequisites(&self, owner:&str, row:&Technology, day:i64)->bool {
+        let empty=OwnerResearch::default();
+        self.owner_prerequisites(owner,self.technology.research.get(owner).unwrap_or(&empty),row,day)
     }
 
     fn owner_prerequisites(&self, owner:&str, state:&OwnerResearch, row:&Technology, day:i64)->bool {
@@ -707,6 +714,10 @@ impl InitialWorld {
                 .any(|id| {
                     let invalid_owner = if foundation::service_trial(id) {
                         self.political_organization(owner).is_none()
+                    } else if id == "member_audits" {
+                        !historical && self.organization(owner).is_none_or(|o| !o.kind.accepts_members())
+                            || state.appropriations.get(id).is_none_or(|r| self.organization_fund(owner)
+                                .is_none_or(|fund| fund.account_id != r.payer))
                     } else if social::trial(id) {
                         self.political_organization(owner).is_none() &&
                             self.organization(owner).is_none_or(|o| o.firm.is_none() || o.account.is_none())
@@ -896,9 +907,23 @@ mod tests {
         let w=boot.create("german_empire")?;
         let f=w.research_foundation();
         assert_eq!((f.research.existing.len(),f.research.additions.len(),f.society.topics.len(),f.society.practices.len()),(109,191,16,19));
+        let mut priced = BTreeSet::new();
+        let service = foundation::SERVICE_TRIALS.into_iter().map(|(id, basis)| (id, w.technologies()[basis].research_days));
+        let production = crate::tech_pm::expansion::TRIALS.iter().map(|t| (t.subject, w.technologies()[t.analogue].research_days));
+        let society = social::TRIALS.iter().map(|t| (t.id, t.days));
+        for (id, days) in service.chain(production).chain(society) {
+            assert!(priced.insert(id), "duplicate trial {id}");
+            let candidate = &f.research.additions[id];
+            let row = &w.technologies()[id];
+            assert!(days > 0 && days == row.research_days);
+            assert_eq!(row.available_from, candidate.available_from);
+            assert_eq!(row.prerequisites, candidate.prerequisites);
+            assert!(row.prerequisites.iter().all(|p| w.technologies()[p].available_from <= row.available_from));
+        }
+        assert_eq!(w.technologies().len(), 109 + priced.len());
+        assert!(f.research.existing.keys().all(|id| w.technologies().contains_key(id)));
         for id in f.research.additions.keys() {
-            assert_eq!(w.technologies().contains_key(id),
-                matches!(id.as_str(), "service_rifles" | "quick_firing_field_guns" | "field_fortification" | "open_order_tactics" | "individual_electric_drives" | "food_canning" | "public_primary_schools" | "vocational_education"), "{id}");
+            assert_eq!(w.technologies().contains_key(id), priced.contains(id.as_str()), "{id}");
         }
         assert!(f.society.topics.keys().chain(f.society.practices.keys()).all(|id|!w.technologies().contains_key(id)));
         Ok(())
