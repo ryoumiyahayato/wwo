@@ -816,6 +816,7 @@ impl WorldBootstrap {
         world.validate_quay()?;
         world.validate_field_projects()?;
         world.validate_municipal_practice()?;
+        world.validate_class_studies()?;
         world.validate_service_issues()?;
         world.validate_kits()?;
         world.restore_finance_mode(saved.finance, compact_diplomacy)?;

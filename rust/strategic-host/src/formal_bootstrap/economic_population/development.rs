@@ -4,7 +4,7 @@ use crate::{
     formal_clock::MINUTES_PER_DAY,
     formal_ledger::MAX_AMOUNT,
     formal_macro::LocalInputs,
-    formal_population::{development::{Course, SchoolTerm, SocialSignal}, skill_pipeline::{LESSON_HOURS_PER_DAY, TERM}},
+    formal_population::{development::{Course, SchoolTerm, SchoolInvoice, SocialSignal}, skill_pipeline::{LESSON_HOURS_PER_DAY, TERM}},
 };
 
 /// Verified placements in a specific residence pool. Engineering is a
@@ -143,7 +143,9 @@ impl InitialWorld {
             .map_or([0; 3], |sponsor| practice.at(pool, sponsor));
         let (primary, vocational) = self.population.school_booking(pool)
             .map_or((false, false), |(owner, booked)| self.school_methods(owner, booked));
-        self.population.settle_school_instruction(pool, day, teachers, placements, primary, vocational);
+        if let Some(course)=self.population.settle_school_instruction(pool, day, teachers, placements, primary, vocational) {
+            self.observe_closed_class(pool,day,course);
+        }
     }
 
 
@@ -244,8 +246,10 @@ impl InitialWorld {
                 ledger.pay_school_invoice(payer,&market,center,&pool,minute,salary,prices)
             })?;
             self.macro_economy.local.get_mut(center).unwrap().post_public_instruction(salary)?;
+            let mut term=SchoolTerm::booked(vocational,lo);
+            term.invoice=Some(SchoolInvoice{payer:payer.into(),center:center.into(),minute});
             self.population.enroll_instruction(&pool,Course{government:owner.into(),graduates:seats-space,
-                due:day+TERM,paid_centimes:total,term:Some(SchoolTerm::booked(vocational, lo))});
+                due:day+TERM,paid_centimes:total,term:Some(term)});
             remaining-=total;salary_room-=salary;hours-=lo * LESSON_HOURS_PER_DAY;
             if remaining<teach_pay {break;}
         }
