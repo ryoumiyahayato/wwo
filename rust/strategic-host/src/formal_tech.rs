@@ -381,6 +381,7 @@ impl InitialWorld {
         if self.tow_study_site(owner) {offer("motorized_artillery",Some(Category::Military),true);}
         if self.ride_study_site(owner) {offer("motorized_infantry",Some(Category::Military),true);}
         if self.gun_study_site(owner) {offer("anti_tank_guns",Some(Category::Military),true);}
+        if self.armory_alloy_site(owner) {offer("alloy_steel",Some(Category::Military),true);}
         if self.engineer_study_site(owner) {offer("mechanized_engineers",Some(Category::Military),true);}
         for root in self.field_research_subjects(owner) {offer(root,Some(Category::AgriculturePopulation),true);}
         for root in self.social_research_subjects(owner) {offer(root,None,true);}
@@ -456,6 +457,9 @@ impl InitialWorld {
         if self.grid_study_site(owner) {
             for id in self.missing_research(owner,["regional_power_grid"]) {effects.insert(id,1);}
         }
+        if self.dispatch_study(owner) {
+            for id in self.missing_research(owner,["interconnected_dispatch"]) {effects.insert(id,1);}
+        }
         if self.truck_study_site(owner) || self.motor_supplier_site(owner) {
             for id in self.missing_research(owner,["motor_trucks"]) {effects.insert(id,1);}
         }
@@ -505,10 +509,11 @@ impl InitialWorld {
     }
     fn can_study(&self,owner:&str,state:&OwnerResearch,id:&str,day:i64,year:i64)->bool {
         if state.shop_waiting_for(id) {return false;}
-        if id=="alloy_steel" && !self.alloy_study_site(owner) {return false;}
+        if id=="alloy_steel" && !self.alloy_study_site(owner) && !self.armory_alloy_site(owner) {return false;}
         if id=="acceptance_sampling" && !self.spare_site(owner) {return false;}
         if id=="interchangeable_parts_standards" && (!self.standard_site(owner) || !self.standard_record(owner,day)) {return false;}
-        if id=="regional_power_grid" && !self.grid_study_site(owner) {return false;}
+        if id=="regional_power_grid" && (!self.grid_study_site(owner) || !self.grid_record(owner,day)) {return false;}
+        if id=="interconnected_dispatch" && (!self.dispatch_study(owner) || !self.dispatch_record(owner,day)) {return false;}
         if id=="motor_trucks" && !self.truck_study_site(owner) && !self.motor_supplier_site(owner)
             && !self.motor_study_site(owner) {return false;}
         if id=="motor_supply" && !self.motor_study_site(owner) {return false;}
@@ -983,13 +988,17 @@ impl InitialWorld {
                     } else if id=="regional_power_grid" {
                         state.appropriations.get(id).and_then(|r|self.ledger.payment_minute(&r.payment))
                             .is_none_or(|minute|!self.grid_record(owner,minute/MINUTES_PER_DAY))
+                    } else if id=="interconnected_dispatch" {
+                        state.appropriations.get(id).and_then(|r|self.ledger.payment_minute(&r.payment))
+                            .is_none_or(|minute|!self.dispatch_record(owner,minute/MINUTES_PER_DAY))
                     } else if id=="motor_trucks" {
                         self.political_organization(owner).is_none() && self.organization(owner).and_then(|o|o.firm.as_deref())
                             .and_then(|f|self.funded_site_base(f))
                             .is_none_or(|p|p.organization()!=*owner || p.recipe!="machine_works")
                     } else if id=="alloy_steel" {
                         state.appropriations.get(id).and_then(|r|self.ledger.payment_minute(&r.payment))
-                            .is_none_or(|minute|!self.alloy_study_record(owner,minute/MINUTES_PER_DAY))
+                            .is_none_or(|minute|!self.alloy_study_record(owner,minute/MINUTES_PER_DAY)
+                                && !self.armory_alloy_record(owner,minute/MINUTES_PER_DAY))
                     } else if id=="trade_protection" {
                         self.organization(owner).and_then(|o|o.firm.as_deref())
                             .and_then(|firm|self.funded_site_base(firm)).is_none_or(|p|p.organization()!=*owner)

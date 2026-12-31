@@ -107,8 +107,8 @@ pub(super) const FIELD_TRIALS: [(&str, &str); 7] = [
 // Simulation durations follow the underlying network (90 days) and refrigerated shipping (145 days).
 pub(super) const CARRIAGE_TRIALS:[(&str,&str);2]=[("submarine_cable_network","civil_telegraph"),("cold_storage_transshipment","refrigerated_shipping")];
 
-pub(super) const MILL_TRIALS:[(&str,&str);5]=[("alloy_steel","crystal_analysis"),("motor_trucks","internal_combustion"),
-    ("regional_power_grid","ac_distribution"),
+pub(super) const MILL_TRIALS:[(&str,&str);6]=[("alloy_steel","crystal_analysis"),("motor_trucks","internal_combustion"),
+    ("regional_power_grid","ac_distribution"),("interconnected_dispatch","ac_distribution"),
     ("acceptance_sampling","statistical_process_control"),("interchangeable_parts_standards","statistical_process_control")];
 
 pub(super) fn service_trial(id: &str) -> bool {
@@ -146,7 +146,7 @@ impl Foundation {
             if self.research.directions[&candidate.direction].domain != domain
                 || id=="alloy_steel" && candidate.direction!="metallurgy"
                 || id=="motor_trucks" && candidate.direction!="combustion_engines"
-                || id=="regional_power_grid" && candidate.direction!="power_engineering"
+                || matches!(id,"regional_power_grid"|"interconnected_dispatch") && candidate.direction!="power_engineering"
                 || matches!(id,"acceptance_sampling"|"interchangeable_parts_standards") && candidate.direction!="quality_control"
                 || category == super::Category::AgriculturePopulation && candidate.direction !=
                     (match id {

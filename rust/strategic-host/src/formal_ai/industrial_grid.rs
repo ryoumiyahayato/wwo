@@ -10,6 +10,8 @@ use crate::{
     transport::map_data::distance_km,
 };
 use serde::{Deserialize,Serialize};
+#[path="industrial_grid/dispatch.rs"]
+mod dispatch;
 
 const TOPIC:&str="regional_power_grid";
 const KWH:&str="electricity_service";
@@ -38,7 +40,7 @@ impl Survey {
 #[serde(deny_unknown_fields)]
 struct Contract {day:i64,edge:String,customer:String,limit:i64}
 
-#[derive(Deserialize,Serialize)]
+#[derive(Clone,Deserialize,Serialize)]
 #[serde(deny_unknown_fields)]
 struct Reading {
     day:i64,firm:String,kwh:i64,sent:i64,generator:String,shift:String,
@@ -48,6 +50,8 @@ struct Reading {
 #[serde(deny_unknown_fields)]
 struct Line {
     site:Survey, day:i64, costs:[i64;3], rate:i64, paused:bool, last:Option<Reading>,
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    dispatch:Option<dispatch::Dispatch>,
 }
 
 impl Line {
@@ -174,6 +178,7 @@ impl InitialWorld {
 #[derive(Default)]
 pub(in crate::formal_bootstrap) struct Schedule {
     lines:BTreeMap<String,Survey>,
+    quotas:BTreeMap<String,dispatch::Quota>,
     protected:BTreeMap<String,i64>,
     generation:BTreeMap<String,(i64,String)>,
     flows:Vec<(String,String,i64,i64,String)>,
@@ -191,16 +196,16 @@ impl Schedule {
         }
     }
 
-    pub(in crate::formal_bootstrap) fn reserve(&self,economy:&mut MacroEconomy,center:&str,
+    pub(in crate::formal_bootstrap) fn reserve(&mut self,economy:&mut MacroEconomy,center:&str,
         p:&IndustrialPlant,batches:i64)->Option<Reservation> {
         if batches<=0 {return None;}
         let s=self.lines.get(center)?;
         let rate=*p.inputs.get(KWH)?;
-        if rate<=0 || p.firm()!=s.customer {return None;}
+        if rate<=0 {return None;}
         let (made,_)=self.generation.get(&s.utility)?;
         let free=economy.public_kwh(&s.source).min(*made).saturating_sub(self.protected[&s.source]);
         let prior=economy.bus_kwh(center);
-        let offered=(rate.saturating_mul(batches)-prior).min(s.net(free.clamp(0,LIMIT)));
+        let offered=self.quotas.get_mut(&s.utility)?.offer(s,&p.firm(),free,prior,rate,batches);
         if offered<=0 || offered+prior<rate {return None;}
         economy.bridge_kwh(&s.source,center,offered,0);
         Some(Reservation{site:s.clone(),prior,offered,rate})
@@ -215,6 +220,7 @@ impl Schedule {
             if net>0 {
                 let (available,output)=self.generation.get_mut(&r.site.utility).unwrap();
                 *available-=sent;
+                self.quotas.get_mut(&r.site.utility).unwrap().commit(&p.firm(),net,sent);
                 self.flows.push((r.site.utility,p.firm(),net,sent,output.clone()));
             }
         }
@@ -244,23 +250,31 @@ impl InitialWorld {
                 && self.funded_site_base(&s.customer).is_some_and(|p|
                     self.maintenance_principal(p)==Some((p.organization(),s.customer.clone()))) {
                 schedule.lines.insert(s.sink.clone(),s.clone());
+                let load=self.priority_load(l,day).unwrap_or_default();
+                schedule.quotas.insert(s.utility.clone(),dispatch::Quota::for_load(load));
                 schedule.protected.insert(s.source.clone(),0);
             }
         }
         schedule
     }
 
-    pub(in crate::formal_bootstrap) fn settle_grid(&mut self,day:i64,schedule:Schedule,
+    pub(in crate::formal_bootstrap) fn settle_grid(&mut self,day:i64,mut schedule:Schedule,
         local:&mut BTreeMap<String,LocalInputs>)->io::Result<()> {
         if crate::calendar::date_at_day(day-1).0<1910 {return Ok(());}
-        for (utility,firm,kwh,sent,generator) in schedule.flows {
+        for (utility,firm,kwh,sent,generator) in std::mem::take(&mut schedule.flows) {
             if self.utility(&utility).is_none_or(|p|!shift_present(&self.ledger,p,day as u32,&generator)) {
                 return Err(invalid("联络线发电班次未结款"));
             }
             let Some(shift)=self.funded_site_base(&firm).and_then(|p|paid(&self.ledger,p,day)) else {continue};
-            let l=self.technology_v2.grid.lines.get_mut(&utility).unwrap();
-            l.last=Some(Reading{day,firm,kwh,sent,generator,shift});
+            let reading=Reading{day,firm,kwh,sent,generator,shift};
+            if self.technology_v2.grid.lines[&utility].site.customer==reading.firm {
+                self.technology_v2.grid.lines.get_mut(&utility).unwrap().last=Some(reading);
+            } else {
+                self.priority_delivery(&utility,reading,schedule.quotas[&utility].denied());
+            }
         }
+        self.record_conflicts(day,&schedule);
+        self.setup_desks(day,local)?;
         let book=&mut self.technology_v2.grid;
         book.signed.retain(|_,c|day-c.day<=TERM);
         book.offers.retain(|_,s|day-s.day<=TERM);
@@ -295,7 +309,7 @@ impl InitialWorld {
         for ((g,n),price) in s.lots().into_iter().zip(&mut costs) {
             *price=market.construction_input_quote(&p.polity,&s.source,g,n).ok()?;
         }
-        let l=Line{site:s.clone(),day,costs,rate,paused:false,last:None};
+        let l=Line{site:s.clone(),day,costs,rate,paused:false,last:None,dispatch:None};
         let total=l.cost()?;
         let pay=s.hours()*rate;
         let seller=Ledger::market_account_id(&market.markets()[&p.polity].id);
@@ -363,6 +377,7 @@ impl InitialWorld {
                 rows.push((String::new(),format!("第{}日 · 送出{}度 · 实用{}度 · 线损{}度",r.day,r.sent,r.kwh,r.sent-r.kwh)));
             }
             rows.push((format!("pause:{}:{}",l.day,l.paused),if l.paused {"恢复送电"} else {"暂停送电"}.into()));
+            self.desk_choices(l,owner,&mut rows);
         } else if let Some(c)=book.signed.get(f) {
             rows.push((format!("cancel:{}",c.day),format!("撤回联络线建设 · 上限{} · 第{}日到期",money.amount(c.limit),c.day+TERM)));
         } else if let Some(s)=book.offers.get(f) {
@@ -389,7 +404,10 @@ impl InitialWorld {
         let f=self.organization(owner).unwrap().firm.clone().unwrap();
         let day=self.clock.current_day();
         let b=&mut self.technology_v2.grid;
-        if key.starts_with("pause:") {
+        if key.starts_with("desk") {
+            return b.lines.get_mut(&f).and_then(|l|l.dispatch.as_mut())
+                .ok_or_else(||invalid("调度席无受电厂"))?.sign(key,day);
+        } else if key.starts_with("pause:") {
             let l=b.lines.get_mut(&f).unwrap();
             l.paused=!l.paused;
         } else if key.starts_with("cancel:") {b.signed.remove(&f);}
@@ -407,6 +425,7 @@ impl InitialWorld {
         if let Some(l)=self.technology_v2.grid.lines.get(f) {
             let Some(q)=self.funded_site_base(&l.site.customer) else {return};
             out.installed(TOPIC,l.day,&q.name,format!("联络线{}公里",l.site.km));
+            self.desk_adoption(l,out);
             if let Some(r)=&l.last {out.used(TOPIC,r.day,&q.name,r.kwh,"度");}
         } else if let Some(c)=self.technology_v2.grid.signed.get(f) {
             if let Some(q)=self.funded_site_base(&c.customer) {out.signed(TOPIC,c.day,&q.name,"待核工料与供需");}
@@ -420,6 +439,7 @@ impl InitialWorld {
             let mut ids=vec![l.site.output.clone(),format!("{key}:wire")];
             ids.extend(l.site.lots().map(|(g,_)|format!("{key}:{g}")));
             if let Some(r)=&l.last {ids.extend([r.generator.clone(),r.shift.clone()]);}
+            if let Some(d)=&l.dispatch {ids.extend(d.receipts(&l.site.utility));}
             ids
         }))
     }
@@ -456,6 +476,7 @@ impl InitialWorld {
                 || b.first.get(f).is_none_or(|a|a.day>s.day)
                 || !connected.insert(&s.source) || !connected.insert(&s.sink) {return Err(invalid("联络线重复或无勘测"));}
             let p=self.utility(f).unwrap();
+            if !self.valid_dispatch(l,now) {return Err(invalid("调度席用工、连续班或限电记录不符"));}
             let worker=self.ledger.opening_class_account(&s.source,0)?;
             let market=Ledger::market_account_id(&self.macro_economy.markets()[&p.polity].id);
             if !self.technology_known_by(&p.organization(),TOPIC,l.day-1) || !self.ledger.has_payment_batch(&l.key())
