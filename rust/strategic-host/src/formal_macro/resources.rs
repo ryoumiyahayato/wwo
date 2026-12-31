@@ -636,6 +636,11 @@ impl ResourceDay {
         self.slots.collection.as_ref()?.get(&id).copied()
     }
     pub(super) fn collection_leg(&self, id: AdminId, good: &str) -> Option<super::short_legs::Leg> {
+        // Telaga Said to Brandan. No public routing edge. The dedicated
+        // crude line pays terminal handling and takes at least one day.
+        if self.langkat_pipe(id, good) {
+            return Some(super::short_legs::Leg { effort_km: 0. });
+        }
         // V12's well landing is at the calibrated field, 153 km north of
         // the district centroid. Keep loading, unloading, cost and transit.
         if id.index() == 6033 && good == "crude_petroleum" && self.named_oil_only() && self.short_legs_active()
@@ -644,6 +649,10 @@ impl ResourceDay {
             return Some(super::short_legs::Leg::from_site(id, well, well));
         }
         self.short_leg(id)
+    }
+    pub(super) fn langkat_pipe(&self, id: AdminId, good: &str) -> bool {
+        id.index() == 4381 && good == "crude_petroleum" && self.named_oil_only()
+            && self.short_legs_active() && self.slots.districts.len() == 1 && self.slots.districts[0].id == id
     }
     pub(super) fn short_leg_station(&self)->Option<&str>{self.slots.short_leg_station()}
     /// Paid mature stands increase only the daily physical ceiling on suitable

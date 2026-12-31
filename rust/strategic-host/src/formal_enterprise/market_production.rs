@@ -33,7 +33,7 @@ pub(crate) struct ShiftBid {
 // true tie. Local clearing cash is never transferred across catchments.
 pub(crate) fn allocate_shift_funding(
     bids: Vec<ShiftBid>, mut markets: BTreeMap<String, i64>, mut till: BTreeMap<String, i64>,
-    feeders: &mut FeederPlan,
+    feeders: &mut FeederPlan, ordinary_works: &BTreeMap<String, i64>,
 ) -> BTreeMap<String, ShiftGrant> {
     let mut grouped = BTreeMap::<String, Vec<ShiftBid>>::new();
     for bid in bids {
@@ -43,6 +43,12 @@ pub(crate) fn allocate_shift_funding(
     for (market, bids) in grouped {
         let mut batches_by_recipe = BTreeMap::<&str, i64>::new();
         let budget = markets.entry(market).or_default();
+        // Exhaust the original competition, including conditional restarts,
+        // before extending a grant. A plant's first ordinary lot cannot
+        // carry its extra machinery lots ahead of another ordinary bid.
+        let mut extension = false;
+        let has_extension = !ordinary_works.is_empty() && bids.iter().any(|bid|
+            ordinary_works.get(&bid.firm).is_some_and(|&n| bid.costs.len() as i64 > n));
         loop {
             let feasible = |bid: &ShiftBid| -> Option<(ShiftGrant, ShiftGrant)> {
                 let old = grants.get(&bid.firm).copied().unwrap_or_default();
@@ -50,6 +56,9 @@ pub(crate) fn allocate_shift_funding(
                 // the first solvent run. Never award a loss-making prefix.
                 let (index, &next) = bid.costs.iter().enumerate().skip(old.batches as usize)
                     .find(|(_, cost)| **cost >= 0)?;
+                if has_extension && extension != ordinary_works.get(&bid.firm).is_some_and(|&n| index as i64 >= n) {
+                    return None;
+                }
                 if !feeders.permits(&bid.firm, index as i64 + 1 - old.batches, &grants) { return None; }
                 let local = till.get(&bid.center).copied().unwrap_or(0);
                 let from_till = bid.clearing && next <= local + if old.market { 0 } else { old.ceiling };
@@ -64,7 +73,11 @@ pub(crate) fn allocate_shift_funding(
                         .cmp(&(!b.ready, batches_by_recipe.get(b.recipe.as_str()).copied().unwrap_or(0), old_b.batches,
                             grant_b.ceiling, b.recipe.as_str(), b.firm.as_str()))
                 });
-            let Some((bid, old, grant)) = next else { break; };
+            let Some((bid, old, grant)) = next else {
+                if extension || !has_extension { break; }
+                extension = true;
+                continue;
+            };
             let local = till.entry(bid.center.clone()).or_default();
             if old.market { *budget += old.ceiling; } else { *local += old.ceiling; }
             if grant.market { *budget -= grant.ceiling; } else { *local -= grant.ceiling; }
@@ -1842,7 +1855,7 @@ mod shift_funding_tests {
                 firm: firm.into(), recipe: recipe.into(), market: "country".into(), center: center.into(), costs, ready, clearing,
             }).collect::<Vec<_>>();
         let run = |bids| allocate_shift_funding(bids, [("country".into(), 13)].into(),
-            [("a".into(), 3)].into(), &mut FeederPlan::default());
+            [("a".into(), 3)].into(), &mut FeederPlan::default(), &BTreeMap::new());
         let grants = run(bids());
         assert_eq!(grants, run(bids().into_iter().rev().collect()));
         assert_eq!((grants["coal_a"].batches, grants["steel"].batches, grants["grain"].batches), (1, 1, 1));

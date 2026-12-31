@@ -108,6 +108,7 @@ struct MachineInterest {
 struct MachineSource {
     firm: String,
     operator: String,
+    ready: bool,
     lot: i64,
     free_batches: i64,
     scheduled: i64,
@@ -312,6 +313,7 @@ impl InitialWorld {
             let salin = plant.salin_site();
             let selected = if plant.chemnitz_site() { self.economic_opening.chemnitz_opening() }
                 else if plant.rangoon_site() { self.economic_opening.rangoon_opening() }
+                else if plant.langkat_site() { self.economic_opening.industry_works() }
                 else if salin { v4 } else if plant.kharkov_site() || plant.clichy_meter() {
                 self.economic_opening.railway_works_opening()
             } else { self.economic_opening.donbas_opening() };
@@ -417,36 +419,52 @@ impl InitialWorld {
         self.method_round(trace, &mut ReviewInputs::default())
     }
 
-    pub(super) fn machine_interest_milli(&mut self) -> io::Result<BTreeMap<String, i64>> {
+    pub(super) fn machine_interest_milli(&mut self, measured: Option<&BTreeMap<String, (i64, bool)>>)
+        -> io::Result<BTreeMap<String, i64>> {
         let mut result = BTreeMap::new();
         if !self.economic_opening.baku_rail() { return Ok(result); }
         let crisis = self.dynamic_crises.industry_effects(self.clock.current_day() + 1);
         let mut book = MachineInterest::default();
         let routed = self.economic_opening.donbas_rail();
         let mut ordinary = BTreeMap::<String, i64>::new();
+        let mut restart = BTreeMap::new();
+        let mut staffed = BTreeSet::new();
         for (firm, line) in &self.enterprises.lines {
             let plant = &line.plant;
             let Some(&lot) = plant.outputs.get("machinery").filter(|&&q| q > 0) else { continue };
-            let capacity = self.machine_shift_batches(plant, &crisis);
+            let mut capacity = self.machine_shift_batches(plant, &crisis);
             if capacity <= 0 { continue; }
             let Ok(center) = self.credit_center(plant) else { continue };
             if !self.macro_economy.local.contains_key(&center) { continue; }
             let base = self.macro_economy.commission_batches(&center, "machinery", lot);
             let Some((operator, _)) = self.industrial_shift_principal(plant) else { continue };
             if !self.organization_operating(&operator) { continue; }
+            let mut ready = true;
+            if let Some(rows) = measured {
+                let Some(&(quoted, on_shelf)) = rows.get(firm) else { continue };
+                capacity = capacity.min(quoted);
+                ready = on_shelf;
+                if ready { staffed.insert(center.clone()); }
+            }
             if !routed {
                 let scheduled = ordinary.entry(center.clone()).or_default();
                 *scheduled = (*scheduled).max(base.min(capacity).saturating_mul(lot));
             }
             if base >= capacity { continue; }
-            let source = MachineSource { firm: firm.clone(), operator, lot,
+            let source = MachineSource { firm: firm.clone(), operator, lot, ready,
                 free_batches: capacity - base, scheduled: base.saturating_mul(lot) };
             // Only one named line per market receives the residual, even when
             // several manufacturers share this shelf and its outstanding book.
-            if book.sources.get(&center).is_none_or(|old|
+            let candidates = if ready { &mut book.sources } else { &mut restart };
+            if candidates.get(&center).is_none_or(|old|
                 old.free_batches.saturating_mul(old.lot) < source.free_batches.saturating_mul(lot)) {
-                book.sources.insert(center, source);
+                candidates.insert(center, source);
             }
+        }
+        // A conditional one-batch materials request may only stand in for
+        // a warehouse with no solvent, stocked workshop this morning.
+        for (center, seller) in restart {
+            if !staffed.contains(&center) { book.sources.insert(center, seller); }
         }
         if book.sources.is_empty() { return Ok(result); }
         if routed {
@@ -1030,7 +1048,8 @@ impl InitialWorld {
                             MAX_AMOUNT - self.macro_economy.local[source].receipts_due { continue; }
                         let elapsed = (arrival - now).saturating_add(MINUTES_PER_DAY - 1) / MINUTES_PER_DAY;
                         let surplus = gain - i128::from(cost) * 1000 - i128::from(elapsed) * daily;
-                        if surplus > 0 && book.chosen.get(&payer).is_none_or(|prior| prior.surplus < surplus) {
+                        if surplus > 0 && book.chosen.get(&payer).is_none_or(|prior|
+                            (book.sources[&prior.source].ready, prior.surplus) < (seller.ready, surplus)) {
                             book.chosen.insert(payer.clone(), MachineRequest {
                                 source: source.clone(), surplus, batches: batches.min(seller.free_batches),
                             });
@@ -2668,6 +2687,8 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
             EconomicOpening::ParisClichyEquipmentNobelSalinBaku1900V5, "V5"),
         Ok("v6") => (WorldBootstrap::load_joint_industry_v6_candidate(&data, &water)?,
             EconomicOpening::JointIndustryDonbas1900V6, "V6"),
+        Ok("v15") => (WorldBootstrap::load_joint_industry_v15_candidate(&data, &water)?,
+            EconomicOpening::JointIndustryWorks1900V15, "V15"),
         Ok("v14") => (WorldBootstrap::load_joint_industry_v14_candidate(&data, &water)?,
             EconomicOpening::JointIndustrySupply1900V14, "V14"),
         Ok("v13") => (WorldBootstrap::load_joint_industry_v13_candidate(&data, &water)?,
@@ -2684,7 +2705,7 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
             EconomicOpening::JointIndustryRailwayWorks1900V8, "V8"),
         Ok("v7") => (WorldBootstrap::load_joint_industry_v7_candidate(&data, &water)?,
             EconomicOpening::JointIndustryBlackSea1900V7, "V7"),
-        _ => return Err(invalid("expected WWO_B3_INDUSTRY_VERSION=v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13 or v14")),
+        _ => return Err(invalid("expected WWO_B3_INDUSTRY_VERSION=v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14 or v15")),
     };
     let isolated = std::env::var_os("WWO_ISOLATED_LOCAL_ROOT").filter(|root| !root.is_empty());
     let resume = std::env::var_os("WWO_B3_SUPPLY_RESUME");
@@ -2715,6 +2736,9 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
     let org = base.organization();
     let center = w.credit_center(&base)?;
     let mut observed = vec![FIRM, "firm:standard_oil_nj", "firm:paris_clichy_1890"];
+    if revision.industry_works() {
+        observed.extend(["firm:langkat_telaga_said", "firm:langkat_brandan", "firm:basf"]);
+    }
     if revision.rangoon_opening() {
         observed.extend(["firm:burma_yenangyaung", "firm:burma_rangoon"]);
     }
@@ -2956,15 +2980,25 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
                         }
                         GOOD
                     },
+                    "firm:basf" => {
+                        let lighting = w.local_power_settlement(&market)
+                            .and_then(|s| s.circuits.as_ref()).and_then(|c| c.basf_lighting.as_deref());
+                        eprintln!("B3 D{day} market={market} basf_lighting={}", serde_json::to_string(&lighting)?);
+                        "industrial_chemicals"
+                    },
                     "firm:salin_solvay" => "industrial_chemicals",
-                    "firm:burma_yenangyaung" => "crude_petroleum",
+                    "firm:burma_yenangyaung" | "firm:langkat_telaga_said" => "crude_petroleum",
                     "firm:new_russia_yuzovka" => "pig_iron",
                     "firm:kharkov_locomotive" | "firm:baldwin_locomotive" => "railway_equipment",
                     _ => "kerosene",
                 };
                 let row = &economy.local[&market].goods[product];
-                if line.plant.rangoon_site() {
+                if line.plant.rangoon_site() || firm == "firm:langkat_telaga_said" {
                     let node = &economy.local[&market];
+                    if line.plant.langkat_site() {
+                        eprintln!("B3 D{day} market={market} crude_off_shelf_tonnes={}",
+                            node.short_legs.off_shelf("crude_petroleum"));
+                    }
                     let residents_in_basket = w.local_power_settlement(&market)
                         .and_then(|s| s.circuits.as_ref()).map(|c| c.basket_people);
                     for good in ["coal", "crude_petroleum", "kerosene"] {

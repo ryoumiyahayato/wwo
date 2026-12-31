@@ -1647,7 +1647,9 @@ fn match_quotes(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
             } else { None };
             let Some(sources) = sellers.get(good) else {
                 if let Some(row) = inquiry {
-                    let _ = row.supply.set(crate::formal_macro::InputSupply::default());
+                    let inbound = existing_inbound.and_then(|rows|
+                        rows.all.get(&((*key).to_owned(), (*good).to_owned()))).copied().unwrap_or_default();
+                    let _ = row.supply.set(crate::formal_macro::InputSupply { inbound, ..Default::default() });
                 }
                 continue;
             };

@@ -335,6 +335,9 @@ impl Book {
             let dock_share = dock / (*peers as f64);
             *peers -= 1;
             let Some(leg)=input.resources.collection_leg(origin, &good) else {continue};
+            // No backlog can send more than the single installed well's
+            // daily batch through the private crude connection.
+            let dock_share = if input.resources.langkat_pipe(origin, &good) { dock_share.min(20.) } else { dock_share };
             let Some(site_hours)=input.resources.district_budget(origin) else {continue};
             let stock=self.origin.get_mut(&origin).unwrap().get_mut(&good).unwrap();
             let mass=f64::from(catalog.commodities[catalog.indexes[&good]].unit_mass_kg)/1000.;

@@ -73,6 +73,10 @@ impl WorldBootstrap {
         Self::load_industrial_revision(data, water, EconomicOpening::ParisClichyEquipmentNobelSalin1900V4)
     }
 
+    pub fn load_joint_industry_v15_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
+        Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryWorks1900V15)
+    }
+
     pub fn load_joint_industry_v14_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
         Self::load_industrial_revision(data, water, EconomicOpening::JointIndustrySupply1900V14)
     }
@@ -265,7 +269,7 @@ impl WorldBootstrap {
         world.district_census.retain(|id, _| !ambiguous.contains(id));
         enterprise_opening.load_industry(&districts, &administrative_opening, &markets, paris_clichy_opening, nobel, salin, industrial_revision.donbas_opening(),
             industrial_revision.railway_works_opening(), industrial_revision.chemnitz_opening(),
-            industrial_revision.rangoon_opening(), |polity, pool| {
+            industrial_revision.rangoon_opening(), industrial_revision.industry_works(), |polity, pool| {
             world.polities.contains_key(polity) && (pool == polity || historical_population.partition_identities()
                 .any(|(id, parent, _)| id == pool && parent == polity))
         })?;
@@ -888,6 +892,9 @@ impl InitialWorld {
     pub(crate) fn validate_baku_binding(&self) -> io::Result<()> {
         if self.economic_opening.donbas_rail() && !self.donbas_markets_bound() {
             return Err(invalid("missing Kharkov or Yuzovka workforce, stock or freight binding"));
+        }
+        if self.economic_opening.industry_works() && !self.langkat_markets_bound() {
+            return Err(invalid("missing Langkat oil markets or transport"));
         }
         if self.economic_opening.rangoon_opening() && !self.rangoon_markets_bound() {
             return Err(invalid("missing Burma oil markets or transport"));

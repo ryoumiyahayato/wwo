@@ -11,6 +11,7 @@ use crate::formal_ledger::producer_clearing::PlantInvoice;
 mod carryover;
 mod opening_orders;
 mod metered_power;
+mod works_lighting;
 const RETAIL_COMMISSION: f64 = 0.02;
 mod living;
 mod farming;
@@ -279,6 +280,8 @@ pub struct GeneratorMaterial {
 #[derive(Clone, Default, Serialize)]
 pub struct PowerCircuits {
     #[serde(skip_serializing_if = "Option::is_none")]
+    pub basf_lighting: Option<Box<works_lighting::WorksLighting>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub feeders: Option<Box<super::industrial_feeders::FeederReadings>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub contract: Option<Box<metered_power::MeterContract>>,
@@ -541,7 +544,21 @@ pub(crate) struct ClassAccount {
 
 impl LocalMarket {
     pub(crate) fn factory_payroll_since(&self, since: i64, starts: &BTreeMap<String,i64>) -> FactoryPayroll {
-        self.background_wages.factory_payroll_since(since, starts)
+        use works_lighting::{SITE, WATCH};
+        // A site-only insurance review includes its own paid work order.
+        // An explicit breakdown keeps the two disjoint rows.
+        let Some(&start) = starts.get(SITE).filter(|_| !starts.contains_key(WATCH)) else {
+            return self.background_wages.factory_payroll_since(since, starts);
+        };
+        let mut included = starts.clone();
+        included.insert(WATCH.into(), start);
+        let mut payroll = self.background_wages.factory_payroll_since(since, &included);
+        if let Some((extra, workers)) = payroll.remove(WATCH) {
+            let (totals, people) = payroll.entry(SITE.into()).or_default();
+            for (total, paid) in totals.iter_mut().zip(extra) { *total += paid; }
+            for (person, paid) in workers { *people.entry(person).or_default() += paid; }
+        }
+        payroll
     }
     pub(crate) fn paid_class_work_since(&self, since: i64) -> [i128; 5] {
         self.background_wages.paid_class_work_since(since)
@@ -593,6 +610,11 @@ impl LocalMarket {
 
     pub(crate) fn paid_industrial_shift(&self, minute: i64, sites: &std::collections::BTreeSet<String>,
         minerals: &std::collections::BTreeSet<String>) -> Option<i64> {
+        if sites.contains(works_lighting::SITE) && !sites.contains(works_lighting::WATCH) {
+            let mut included = sites.clone();
+            included.insert(works_lighting::WATCH.into());
+            return self.background_wages.paid_industrial_shift(minute, &included, minerals);
+        }
         self.background_wages.paid_industrial_shift(minute, sites, minerals)
     }
 
@@ -1364,6 +1386,9 @@ impl MacroEconomy {
     // oil opening has a well warehouse, and the address set is immutable.
     pub(super) fn named_oil_center(&self, center: &str) -> bool {
         const FIELD: &str = "market:center:hub:cshapes_gw_750:yenangyaung";
+        if center == "market:center:hub:cshapes_gw_850:pangkalan_brandan" {
+            return self.local.contains_key(center);
+        }
         matches!(center, FIELD | "market:center:place:rangoon") && self.local.contains_key(FIELD)
     }
 
@@ -1825,6 +1850,7 @@ impl MacroEconomy {
                     .and_then(|c| c.contract.as_ref()).and_then(|line| line.receipt.as_ref())
                     .map(|_| node.background_wages.factory_fraction(metered_power::SITE));
                 node.close_retail_income(ledger, id, &market.id, *minute)?;
+                node.finish_basf_wages(*minute);
                 if let Some(before) = before_retail {
                     node.finish_meter_receipt(*minute, before);
                 }

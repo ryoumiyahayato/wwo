@@ -1,0 +1,29 @@
+{
+  "date": "1900-01-01",
+  "sites": [
+    {
+      "key": "langkat_telaga_said",
+      "name": "皇家荷兰石油公司朗卡特采油部",
+      "site_name": "Telaga Said 油井",
+      "polity": "cshapes_gw_850",
+      "district": "modern_admin1_fallback:IDN-381:cshapes_gw_850",
+      "labor_pool": "cshapes_gw_850",
+      "recipe": "oil_well",
+      "daily_capacity": 1,
+      "opening_stock_milli": {},
+      "source": "https://repository.overheid.nl/frbr/sgd/19011902/0000365001/1/pdf/SGD_19011902_0001232.pdf#page=129"
+    },
+    {
+      "key": "langkat_brandan",
+      "name": "皇家荷兰石油公司布兰丹炼油部",
+      "site_name": "Pangkalan Brandan 炼油厂",
+      "polity": "cshapes_gw_850",
+      "district": "modern_admin1_fallback:IDN-381:cshapes_gw_850",
+      "labor_pool": "cshapes_gw_850",
+      "recipe": "oil_refinery",
+      "daily_capacity": 1,
+      "opening_stock_milli": {},
+      "source": "https://www.atlantis-press.com/article/125983946.pdf#page=6"
+    }
+  ]
+}

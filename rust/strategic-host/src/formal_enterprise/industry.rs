@@ -14,6 +14,7 @@ use std::{collections::BTreeMap, io};
 #[path = "salin.rs"]
 mod salin;
 mod rangoon;
+mod langkat;
 
 #[derive(Deserialize)]
 struct SiteRecord {
@@ -209,7 +210,7 @@ impl IndustrialPlant {
     pub(crate) fn batch_scale(&self) -> u32 {
         // Historical overlays use hundredth batches. The site record caps the
         // count per shift. Actual output still requires funded inputs and labor.
-        if self.historical_staff_site() || self.kharkov_site() || self.rangoon_site() { 1 }
+        if self.historical_staff_site() || self.kharkov_site() || self.rangoon_site() || self.langkat_site() { 1 }
         else if self.is_historical_operation_only() { 100 }
         else if self.source.contains("1/100 catalogue batch") { 100 } else { 1 }
     }
@@ -554,6 +555,7 @@ impl EnterpriseOpening {
         railway_works: bool,
         chemnitz: bool,
         rangoon: bool,
+        langkat: bool,
         valid_pool: impl Fn(&str, &str) -> bool,
     ) -> io::Result<()> {
         #[derive(Deserialize)]
@@ -664,6 +666,15 @@ impl EnterpriseOpening {
             }
             opening.sites.extend(sample.sites);
         }
+        if langkat {
+            let sample: Opening = serde_json::from_slice(include_bytes!(
+                "../../../../data/world_map/historical/industrial_langkat_v15.json"
+            ))?;
+            if !rangoon || sample.date != START_DATE || !langkat::valid_records(&sample.sites) {
+                return Err(invalid("invalid Langkat oil installations"));
+            }
+            opening.sites.extend(sample.sites);
+        }
         for row in opening.sites {
             let district_id = *districts
                 .get(&row.district)
@@ -742,6 +753,9 @@ impl EnterpriseOpening {
             }
             if matches!(plant.key.as_str(), rangoon::FIELD | rangoon::REFINERY) && (!rangoon || !plant.rangoon_site()) {
                 return Err(invalid("unexpected Burma oil district or workforce"));
+            }
+            if matches!(plant.key.as_str(), langkat::FIELD | langkat::REFINERY) && (!langkat || !plant.langkat_site()) {
+                return Err(invalid("unexpected Langkat oil district or workforce"));
             }
             if plant.historical_staff_site() {
                 plant = plant.with_method(crate::tech_pm::catalog().method(plant.opening_method_id())?);

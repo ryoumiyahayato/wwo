@@ -272,6 +272,34 @@ impl InitialWorld {
         sites
     }
 
+    // Investment rows for physical coal are created only after credit_purchase
+    // debits the spot shelf and settles the local seller. A loan alone, a
+    // market arrival or a sibling site's payment supplies no timed delivery.
+    fn basf_coal_receipts(&self, plant: &IndustrialPlant, center: &str,
+        work: &crate::formal_enterprise::IndustryReceipt) -> Vec<(i64, i64)> {
+        let org = plant.organization();
+        let credit = &self.finance.private_credit;
+        let Some(site) = credit.sites.get(&org) else { return Vec::new() };
+        if site.site != "site:basf" || site.firm != "firm:basf" || site.organization != org
+            || site.settlement_account != plant.account()
+            || self.credit_center(plant).ok().as_deref() != Some(center) {
+            return Vec::new();
+        }
+        let seller = format!("account:market_receipts:{}", self.macro_economy.markets()[&plant.polity].id);
+        let mut loads = Vec::new();
+        for order in credit.investments.values().filter(|i| i.organization == org && !i.expansion
+            && i.commodity == "coal" && i.minute >= work.start_minute && i.minute < work.end_minute
+            && i.amount > 0 && i.quantity_milli > 0) {
+            let key = format!("private_credit:investment:{}", order.id);
+            if self.ledger.payment_minute(&key) == Some(order.minute)
+                && self.ledger.has_payment(&key, &site.settlement_account, &seller, order.amount, "goods", &order.id) {
+                loads.push((order.minute, order.quantity_milli));
+            }
+        }
+        loads.sort_unstable();
+        loads
+    }
+
     pub(crate) fn settle_industrial_plants(
         &mut self,
         boundary: GameClock,
@@ -292,9 +320,13 @@ impl InitialWorld {
             self.macro_economy.offer_paper_work(self.clock.current_day(),paper,&inbound.all);
         }
         // Before V10 the first shift used only opening production authority.
-        let machine_interest = if self.economic_opening.donbas_rail()
+        let measure_works = self.economic_opening.industry_works();
+        let mut ordinary_works = BTreeMap::<String, i64>::new();
+        let mut machine_interest = if measure_works {
+            BTreeMap::new()
+        } else if self.economic_opening.donbas_rail()
             || self.macro_economy.last_settlement_hour() > 0 {
-            self.machine_interest_milli()?
+            self.machine_interest_milli(None)?
         } else { BTreeMap::new() };
         // Use the same ownership boundary as the six cash pools, including
         // government-sponsored sites and the operator after a takeover.
@@ -343,11 +375,14 @@ impl InitialWorld {
         let mut candidates = self.industrial_candidates(minute);
         let mut receipts = Vec::<crate::formal_enterprise::IndustryReceipt>::new();
         for measuring in [true, false] {
+        let mut yard = None;
+        let mut quoted_resources = Vec::new();
         let mut hours: BTreeMap<_, _> = local
             .iter()
             .map(|(id, node)| (id.clone(), node.hours))
             .collect();
         let mut labor = self.shift_labor(boundary);
+        let mut langkat = self.langkat_crew_limits(boundary);
         let mut certified:BTreeMap<_,_>=labor.keys().filter_map(|pool| {
             let workers=self.population.school_qualifications(pool)[0];
             (workers>0).then(||(pool.clone(),workers.saturating_sub(self.migration_reserved_at(pool)) as i64))
@@ -362,7 +397,16 @@ impl InitialWorld {
             if !labor.contains_key(&plant.labor_pool) { labor.insert(plant.labor_pool.clone(), (0, 0, 0)); }
             if let (Some(absence),Some(pool)) = (self.enterprises.insurance.sites.get(&plant.firm())
                 .filter(|s|s.day + 1 == day), labor.get_mut(&plant.labor_pool)) {
-                pool.0=pool.0.saturating_sub(absence.absent_next).max(0);
+                if plant.langkat_site() {
+                    let adults = absence.absent_next.min(langkat[0]);
+                    let unknown = (absence.absent_next - adults).min(langkat[1]);
+                    langkat[0] -= adults;
+                    langkat[1] -= unknown;
+                    pool.0 = (pool.0 - adults).max(0);
+                    pool.1 = (pool.1 - unknown).max(0);
+                } else {
+                    pool.0=pool.0.saturating_sub(absence.absent_next).max(0);
+                }
             }
             let firm = plant.firm();
             let recruiting = private_distribution::hiring_bid(previous_stops.get(&firm), day)
@@ -372,7 +416,9 @@ impl InitialWorld {
                     None => !public.contains(&plant.account()),
                     Some(site) => !public.contains(&site.settlement_account),
                 };
-            shifts.push((plant, recruiting));
+            let tail = !measuring && ordinary_works.get(&firm) == Some(&0)
+                && machine_interest.contains_key(&firm);
+            shifts.push((plant, recruiting, tail));
         }
         // A profitable unfilled job bids first next morning. Keep the original
         // ordering on ties and consume the same pool of people and hours.
@@ -381,9 +427,10 @@ impl InitialWorld {
         // In V13 collect conditional industrial bids before quoting their
         // generators. Live dispatch always runs the generators first.
         let quote_loads = measuring && self.economic_opening.industrial_feeders();
-        shifts.sort_by_key(|(p, recruiting)| ((p.recipe != "thermal_power") ^ quote_loads, !*recruiting));
+        shifts.sort_by_key(|(p, recruiting, tail)| (*tail, (p.recipe != "thermal_power") ^ quote_loads, !*recruiting));
         self.enterprises.industry_batches.get_or_insert_with(BTreeMap::new);
-        for (plant, recruiting) in shifts {
+        for (plant, recruiting, _) in shifts {
+            let pool = plant.labor_pool.as_str();
             let firm = plant.firm();
             // Register stopped generators too. Absence and a zero shift are distinct.
             if !measuring && self.economic_opening.joint_industry_rules()
@@ -496,7 +543,11 @@ impl InitialWorld {
             let act = government.and_then(|g| self.enterprises.insurance.acts.get(g))
                 .map(|r| r.act).unwrap_or_default();
             // An age-undocumented crew entry cannot serve as proof of adulthood.
-            let documented = if act.certified_adults_only { 0 } else {
+            let local_crew = plant.langkat_site();
+            let available_adults = if local_crew { (*adults).min(langkat[0]) } else { *adults };
+            let flexible = if local_crew { 0 } else { *recruitable };
+            let documented = if act.certified_adults_only { 0 }
+                else if local_crew { (*unclassified).min(langkat[1]) } else {
                 (*unclassified).min(i64::from(plant.crew_from_unclassified)) };
 
             let inputs = local.get_mut(&center).expect("industrial market");
@@ -533,15 +584,15 @@ impl InitialWorld {
             let watches=act.watches(shift_hours);
             let roster_crew=crew * watches;
             let skilled_slots=skilled_slots * watches;
-            let classified=*adults+documented;
+            let classified=available_adults+documented;
             let regular=if plant.shared_crew() {
-                let crews = ((classified + (*eligible).min(*recruitable)) / roster_crew)
+                let crews = ((classified + (*eligible).min(flexible)) / roster_crew)
                     .min(classified / (roster_crew - skilled_slots).max(1));
                 plant.batches_for_posts(crews * crew, crew)
             } else if mixed {
-                plant.salin_regular_batches(classified, (*eligible).min(*recruitable), watches)
+                plant.salin_regular_batches(classified, (*eligible).min(flexible), watches)
             } else if skilled_slots==0 { classified/roster_crew } else {
-                let offered=(classified+(*eligible).min(*recruitable))/roster_crew;
+                let offered=(classified+(*eligible).min(flexible))/roster_crew;
                 if roster_crew>skilled_slots {offered.min(classified/(roster_crew-skilled_slots))}else{offered}
             }.min(hours_limit);
             let private = !public.contains(&plant.account()) && !self.finance.auctions.state_owned(&firm);
@@ -561,7 +612,7 @@ impl InitialWorld {
             } else { base_bp };
             // The premium competes for the same pool and market hours.
             let labor_batches = if wage_bp > base_bp {
-                plant.batches_for_posts((*adults + documented + *recruitable) / watches, crew).min(hours_limit)
+                plant.batches_for_posts((classified + flexible) / watches, crew).min(hours_limit)
             } else { regular };
             // Review private retained earnings before the scheduling decision.
             // A missed shift is not a cancellation of prior sales. Exclude
@@ -634,6 +685,7 @@ impl InitialWorld {
                     people.retain(|p| p.operator == operator && p.district == plant.district_id
                         && p.end_minute == minute && p.start_minute == minute - hours * 60
                         && self.population.unit_for_person(&p.person) == Some(p.pool.as_str())
+                        && (!local_crew || &p.pool == pool)
                         && self.population.pool_in_scope(&p.pool, pool));
                     // The candidate source is keyed by person, ordered by rank.
                     debug_assert!(people.windows(2).all(|p| p[0].rank <= p[1].rank));
@@ -667,7 +719,7 @@ impl InitialWorld {
                     node.public_flows(good).1, days).max(node.reserve_shelf(good));
                 let due = inbound.as_ref().unwrap().all.get(&(center.clone(), good.into()))
                     .copied().unwrap_or_default();
-                sold.min((protected - node.goods[good].inventory - due).max(0.))
+                sold.min((protected - node.bulk_inventory(good) - due).max(0.))
             } else { 0. };
             #[cfg(test)]
             let quoted_capacity = shift.batches;
@@ -677,6 +729,21 @@ impl InitialWorld {
                 if !stopped || trial { shift.batches } else { 0 }, &mut self.ledger,
                 boundary.snapshot().total_minutes, !measuring)?;
             let mut dispatch = None;
+            let mut target = machine_interest.get(&firm).copied().unwrap_or(0);
+            // Quote the staffed shift once, before choosing a seller. No grant
+            // or material withdrawal follows from this provisional upper bound.
+            if measuring && measure_works && !stopped && mandate.is_none()
+                && plant.recipe == "machine_works" && plant.outputs.len() == 1
+                && self.enterprises.lines.contains_key(&firm) && !plant.is_market_opening()
+            {
+                if let Some(&lot) = plant.outputs.get("machinery").filter(|&&q| q > 0) {
+                    let original = if self.macro_economy.last_settlement_hour() == 0 {
+                        shift.batches
+                    } else { self.macro_economy.plant_commission(plant, &center, "machinery", lot) };
+                    ordinary_works.insert(firm.clone(), original.max(0));
+                    target = shift.batches.saturating_mul(lot);
+                }
+            }
             let run = self.macro_economy.process_industrial_shift(
                 plant,
                 &center,
@@ -691,7 +758,7 @@ impl InitialWorld {
                 funding,
                 roster,
                 rubber_cover,
-                machine_interest.get(&firm).copied().unwrap_or(0),
+                target,
                 oil_refill,
                 &mut dispatch,
             )?;
@@ -710,6 +777,7 @@ impl InitialWorld {
                     }
                 }
                 if !costs.is_empty() {
+                    if measure_works { quoted_resources.push((pool, plant.account())); }
                     bids.push(ShiftBid { firm, market: plant.polity.clone(), center,
                         recipe: plant.recipe.clone(), costs, ready, clearing: private });
                 }
@@ -784,6 +852,12 @@ impl InitialWorld {
                     return Err(crate::formal_save::invalid("工业完班工时与实际轮班不符"));
                 }
                 let named_hours = named.iter().map(|r| r.actual_minutes).sum::<i64>() as f64 / 60.;
+                if self.economic_opening.industry_works() && firm == "firm:basf" && plant.recipe == "chemical_works"
+                    && self.credit_center(plant).ok().as_deref() == Some(center.as_str()) {
+                    // One physical issue per watch, regardless of how many names appear on it.
+                    yard = Some((plant.clone(), center.clone(), completed, watches, wage_bp, named.first().cloned(),
+                        !self.org_registry.allocation.stopped(&operator, "consumables")));
+                }
                 let mut worked = if mixed { (worked_posts * shift_hours) as f64 }
                     else { completed as f64 * nominal_hours };
                 if let Some((good, units)) = primary {
@@ -819,8 +893,12 @@ impl InitialWorld {
                 // Named residents are excluded from both shift_labor and
                 // local_economic_inputs. Charge only the remaining positions.
                 let assigned = worked_posts * watches - named.len() as i64;
-                let classified = assigned.min(*adults);
+                let classified = assigned.min(available_adults);
                 let registered = (assigned - classified).min(documented);
+                if local_crew {
+                    langkat[0] -= classified;
+                    langkat[1] -= registered;
+                }
                 *remaining -= worked - named_hours;
                 *adults -= classified;
                 *unclassified -= registered;
@@ -831,8 +909,54 @@ impl InitialWorld {
             }
         }
             if measuring {
-                grants = allocate_shift_funding(std::mem::take(&mut bids), market_budgets.clone(), room.clone(), &mut feeders);
+                if measure_works {
+                    let mut measured = BTreeMap::new();
+                    // Both passes preserve the recruiting order among factories.
+                    // Generators quote last but run first. Protect later ordinary
+                    // shifts before selecting a mixed workshop for extra batches.
+                    let mut centers = std::collections::BTreeSet::new();
+                    let mut pools = std::collections::BTreeSet::new();
+                    let mut accounts = std::collections::BTreeSet::new();
+                    for (bid, (pool, account)) in bids.iter().zip(quoted_resources).rev() {
+                        if bid.recipe == "thermal_power" { continue; }
+                        let local = if bid.clearing { room.get(&bid.center).copied().unwrap_or(0) } else { 0 };
+                        let cash = local.max(market_budgets.get(&bid.market).copied().unwrap_or(0));
+                        let payable = |&q: &i64| q >= 0 && q <= cash;
+                        let ordinary = ordinary_works.get(&bid.firm).copied();
+                        let base = ordinary.unwrap_or(bid.costs.len() as i64);
+                        let mixed = base > 0 && self.macro_economy.last_settlement_hour() > 0;
+                        if ordinary.is_some() && !(mixed && (centers.contains(bid.center.as_str())
+                            || pools.contains(pool) || accounts.contains(&account))) {
+                            if let Some(i) = bid.costs.iter().rposition(payable) {
+                                measured.insert(bid.firm.clone(), (if bid.ready { i as i64 + 1 } else { 1 }, bid.ready));
+                            }
+                        }
+                        if bid.costs.iter().take(base as usize).any(payable) {
+                            centers.insert(bid.center.as_str());
+                            pools.insert(pool);
+                            accounts.insert(account);
+                        }
+                    }
+                    machine_interest = self.machine_interest_milli(Some(&measured))?;
+                    for bid in &mut bids {
+                        let Some(&base) = ordinary_works.get(&bid.firm) else { continue };
+                        let target = machine_interest.get(&bid.firm).map_or(0, |&q| {
+                            let lot = self.enterprises.lines[&bid.firm].plant.outputs["machinery"];
+                            q / lot
+                        });
+                        bid.costs.truncate(base.max(target) as usize);
+                    }
+                }
+                grants = allocate_shift_funding(std::mem::take(&mut bids), market_budgets.clone(), room.clone(),
+                    &mut feeders, &ordinary_works);
                 feeders.publish(&mut self.macro_economy, &grants);
+            } else if let Some((plant, center, batches, watches, wage_bp, work, authorized)) = yard {
+                // Only labour left after every ordinary plant and its direct suppliers.
+                let available = hours.get_mut(&center).expect("settled BASF market");
+                let adults = &mut labor.get_mut(&plant.labor_pool).expect("settled BASF workforce").0;
+                let loads = work.as_ref().map_or_else(Vec::new, |r| self.basf_coal_receipts(&plant, &center, r));
+                self.macro_economy.settle_basf_lighting(&mut self.ledger, minute, &plant, &center,
+                    batches, watches, wage_bp, work.as_ref(), &loads, authorized, available, adults)?;
             }
         }
         crate::formal_bootstrap::step::mark("industrial_shifts");

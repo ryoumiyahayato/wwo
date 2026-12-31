@@ -135,6 +135,13 @@ fn settlement_weight(id: AdminId, crops: f64, forest: f64, pasture: f64) -> Opti
     Some((100. * base * water * desert * frost * slope * coast).round().max(1.) as u64)
 }
 
+pub(super) fn settlement_share(world: &InitialWorld, unit: &str, id: AdminId) -> Option<(u64,u64)> {
+    let weights = &sources(world.economic_opening).settlement;
+    let total = world.district_resources.districts.iter().filter(|(_, slot)| slot.polity == unit)
+        .filter_map(|(key, _)| weights.get(key)).sum();
+    Some((*weights.get(&id)?, total))
+}
+
 fn district_weights(
     world: &InitialWorld,
     unit: &str,

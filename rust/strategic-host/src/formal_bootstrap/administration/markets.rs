@@ -15,6 +15,8 @@ use super::super::bulk_trade::TradePolicy;
 
 mod alignment;
 mod rangoon;
+mod langkat;
+pub(super) const BRANDAN_HUB: &str = langkat::PLACE;
 pub(super) use rangoon::stock_market as burma_stock_market;
 
 #[derive(serde::Deserialize)]
@@ -140,6 +142,9 @@ impl MarketLayout {
 }
 
 pub(super) fn market_coordinates(world: &InitialWorld, place: &str) -> Option<[f64; 2]> {
+    if world.economic_opening.industry_works() && place == langkat::PLACE {
+        return Some([98.2782, 4.0238]);
+    }
     if matches!(world.market_layout, MarketLayout::Legacy) {
         return world.place_coordinates(place);
     }
@@ -538,6 +543,9 @@ impl MarketBook {
     pub(in crate::formal_bootstrap) fn plant_market(
         &self, plant: &crate::formal_enterprise::IndustrialPlant, domestic: &str,
     ) -> Option<&str> {
+        if plant.langkat_site() {
+            return self.nodes.get(langkat::CENTER).filter(|n| n.unit == plant.polity).map(|_| langkat::CENTER);
+        }
         if plant.rangoon_site() {
             let center = rangoon::district_market(&plant.polity, plant.district_id)?;
             return self.nodes.get(center).filter(|n| n.unit == plant.polity).map(|_| center);
@@ -843,6 +851,11 @@ impl MarketBook {
             rangoon::bind(world, &mut nodes, &mut pool_markets, &mut pool_shares, &mut census_districts,
                 &mut district_shares, &mut resource_centers, &mut districts);
         }
+        if world.economic_opening.industry_works() {
+            // The opening guard rejects an incomplete binding.
+            let _ = langkat::bind(world, installed, &mut nodes, &pool_markets, &mut pool_shares,
+                &mut census_districts, &mut district_shares, &mut resource_centers, &mut districts);
+        }
         if installed || world.economic_opening.rangoon_opening() {
             district_slots.clear();
             for (&id, center) in &resource_centers {
@@ -888,7 +901,8 @@ impl MarketBook {
         for (center, resources) in district_slots {
             let node=nodes.get_mut(&center).expect("district resource market");
             let mut catchment:crate::formal_macro::resources::Catchment=resources.into();
-            catchment.named_oil_only = world.economic_opening.rangoon_opening()
+            catchment.named_oil_only = (world.economic_opening.industry_works() && center == langkat::CENTER)
+                || world.economic_opening.rangoon_opening()
                 && center.strip_prefix("market:center:").is_some_and(|place|
                     rangoon::stock_market(&node.unit, place) == Some(center.as_str()));
             let place=center.strip_prefix("market:center:").or_else(||network.market_capital(&node.unit));
