@@ -33,7 +33,7 @@ impl InitialWorld {
         }
     }
 
-    pub(in crate::formal_bootstrap) fn plan_evening_study(&self,owner:&str,r:&Reading,day:i64,
+    pub(in super::super) fn plan_evening_study(&self,owner:&str,r:&Reading,day:i64,
         tutor:&str,worker:&str,job:&str,trained:bool)->Option<Planned>{
         let subject=if trained {ADULT} else {SCHOOL};
         let prior=self.sales(owner,subject);

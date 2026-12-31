@@ -1,5 +1,6 @@
 //! Supplemental savings stay with the named worker. Each mandate pays one
 //! match. No renewal, interest, or claim on the statutory factory reserve.
+mod volunteers;
 use super::*;
 use crate::formal_clock::MINUTES_PER_DAY as DAY;
 use crate::formal_ledger::Retention;
@@ -34,7 +35,12 @@ impl Saving {
             Source::Job{job,day}=>{
                 if *day<0 || !(0..7).contains(&(self.signed/DAY-*day)){return None;}
                 let (_,paid,left)=w.wages.dock_pay(&self.person,job,*day)?;
-                (paid>0 && left==0).then_some(paid)
+                if paid<=0 || left!=0 || w.work_opening.manager_job(job).is_some(){return None;}
+                let key=self.wage(wallet);
+                let payments=w.ledger.personal_receipts(&self.person)
+                    .filter(|p|p.incoming && p.kind=="wage" && p.reference==key && p.minute<=self.signed)
+                    .try_fold(0i64,|sum,p|sum.checked_add(p.amount))?;
+                (payments==paid).then_some(paid)
             }
             Source::Factory{site,end,payer}=>{
                 let ticket=self.wage(wallet);
@@ -49,15 +55,14 @@ impl Saving {
 impl InitialWorld{
     // Model the same one-percent contribution as factory insurance, with a
     // one-cent minimum. The union, not the employer, matches from free dues.
-    fn pension_quote(&self,id:&OrgId)->Option<Saving>{
-        let who=&self.player;
+    fn pension_quote(&self,id:&OrgId,who:&str)->Option<Saving>{
         let now=self.clock.snapshot().total_minutes;
         let book=&self.org_registry.councils;
         if self.bargaining_agent(id)?==who || !self.organization_has_member(id.as_str(),who)
             || self.current_place(who)!=Some(self.organization(id.as_str())?.place.as_str())
-            || !self.player_alive() || !(18..65).contains(&self.person_age_years(who).ok()?)
-            || self.opening_language().is_none() || book.pension_pauses.contains(who)
-            || book.savings.values().any(|s|s.person==*who && (now-s.signed<28*DAY
+            || !self.pension_worker(id,who) || !(18..65).contains(&self.person_age_years(who).ok()?)
+            || book.pension_pauses.contains(who)
+            || book.savings.values().any(|s|s.person==who && (now-s.signed<28*DAY
                 || s.withdrawn.is_some_and(|t|now-t<28*DAY))){return None;}
         let wallet=self.ledger.default_account(who)?;
         let source=if let Some(job)=self.work.contract(&self.work_opening,who)
@@ -71,19 +76,30 @@ impl InitialWorld{
             let payer=self.ledger.default_account(&operator)?.account_id.to_owned();
             Source::Factory{site,end,payer}
         };
-        let mut s=Saving{person:who.clone(),union:id.clone(),source,signed:now,share:0,withdrawn:None,released:None};
+        let mut s=Saving{person:who.to_owned(),union:id.clone(),source,signed:now,share:0,withdrawn:None,released:None};
         let pay=s.basis(self,wallet.account_id)?;
         s.share=(pay/100).max(1);
-        if wallet.available<s.share || self.free_subscriptions(id)?.1<s.share
+        // The council sits before factory assessment. Keep both employee
+        // percentages available on a fresh factory shift, plus older arrears.
+        let insurance=&self.enterprises.insurance;
+        let pending=if matches!(s.source,Source::Factory{..}) && !insurance.acts.is_empty(){
+            2*((pay+99)/100)
+        }else{0};
+        let protected=insurance.funds.values().flat_map(|rows|rows.values())
+            .filter_map(|row|row.liabilities.get(wallet.account_id))
+            .flat_map(|bill|bill.owed).try_fold(pending,i64::checked_add)?;
+        if pay<=0 || wallet.available.checked_sub(protected)?<s.share || self.free_subscriptions(id)?.1<s.share
+            || self.ledger.room_for_receipt(wallet.account_id)?<s.share
+            || self.organization_fund(id.as_str())?.denomination!=wallet.denomination
             || self.ledger.disputed(&s.wage(wallet.account_id)){return None;}
         Some(s)
     }
     pub(in crate::formal_bootstrap) fn pension_study_site(&self,owner:&str)->bool{
-        OrgId::new(owner).ok().and_then(|id|self.pension_quote(&id)).is_some()
+        OrgId::new(owner).ok().and_then(|id|self.pension_candidate(&id,i64::MAX,true)).is_some()
     }
     pub(super) fn pension_agenda(&self,id:&OrgId)->Option<Measure>{
         if !self.technology_known_by(id.as_str(),TOPIC,self.clock.current_day()){return None;}
-        Some(Measure::Pension{limit:self.pension_quote(id)?.share})
+        Some(Measure::Pension{limit:self.pension_candidate(id,i64::MAX,true)?.share})
     }
     pub(super) fn check_pension(&self,id:&OrgId,limit:i64)->io::Result<()>{
         if !matches!(self.pension_agenda(id),Some(Measure::Pension{limit:max}) if limit>0 && limit<=max){
@@ -96,6 +112,9 @@ impl InitialWorld{
         if day>=m.deadline || !self.same_mandate(id,m){
             return self.close_motion(id,n,Stage::Revoked,"养老授权到期或换届，未扣款");
         }
+        if m.stage==Stage::Executing {
+            return self.honor_pension_application(id,n);
+        }
         if day>=m.implementation_day(){
             let m=self.chamber_mut(id).motions.iter_mut().find(|m|m.number==n).unwrap();
             m.stage=Stage::Executing;
@@ -104,7 +123,7 @@ impl InitialWorld{
         Ok(())
     }
     fn pension_opening(&self,id:&OrgId)->Option<(u64,Saving)>{
-        let s=self.pension_quote(id)?;
+        let s=self.pension_quote(id,&self.player)?;
         let m=self.organization_motions(id).iter().find(|m|m.stage==Stage::Executing
             && matches!(m.measure,Measure::Pension{limit} if s.share<=limit)
             && self.clock.current_day()<m.deadline && self.same_mandate(id,m))?;
@@ -144,7 +163,11 @@ impl InitialWorld{
             return Ok(label.to_owned());
         }
         let (_,s)=self.pension_opening(id).unwrap();
-        let from=self.free_subscriptions(id).unwrap().0;
+        self.post_saving(id,n,s)
+    }
+    fn post_saving(&mut self,id:&OrgId,n:u64,s:Saving)->io::Result<String>{
+        let now=s.signed;
+        let from=self.free_subscriptions(id).ok_or_else(||invalid("本期无闲置会费"))?.0;
         let wallet=self.ledger.default_account(&s.person).unwrap().account_id.to_owned();
         let key=hold(n);
         if !self.ledger.corridor_payroll_reserved(&key,&wallet,0) || self.org_registry.councils.savings.contains_key(&n){
@@ -194,7 +217,7 @@ impl InitialWorld{
         if self.org_registry.councils.savings.is_empty() || crate::calendar::date_at_day(day).2!=1{return Ok(());}
         let mut first=BTreeMap::new();
         for (&n,s) in &self.org_registry.councils.savings{
-            if s.released.is_none() && self.character.system.death(&s.person).is_none()
+            if s.released.is_none() && self.population.death_minute(&s.person).is_none()
                 && self.person_age_years(&s.person)?>=65{
                 let key=(s.signed,n);
                 let current=first.entry(s.person.clone()).or_insert(key);
@@ -233,6 +256,8 @@ impl InitialWorld{
             let Some(fund)=self.organization_fund(s.union.as_str()) else{return false};
             let day=s.signed/DAY;
             if !(0..=now).contains(&s.signed) || s.share<=0
+                || !self.held_before_retirement(s.union.as_str(),TOPIC,day)
+                || self.population.death_minute(&s.person).is_some_and(|t|t<s.signed || s.released.is_none_or(|r|r>t))
                 || !self.character.age_on(&s.person,day).is_ok_and(|a|(18..65).contains(&a))
                 || !s.basis(self,wallet.account_id).is_some_and(|b|b>0 && (b/100).max(1)==s.share)
                 || !dates.insert((s.person.as_str(),s.signed))
@@ -240,13 +265,13 @@ impl InitialWorld{
                 || self.ledger.payment_minute(&receipt(n))!=Some(s.signed)
                 || !self.ledger.corridor_payroll_reserved(&hold(n),wallet.account_id,s.balance())
                 || s.withdrawn.is_some_and(|t|t>s.released.unwrap_or(now) || t<0 || t-s.signed<28*DAY)
-                || !self.organization_motions(&s.union).iter().any(|m|m.number==n && m.stage==Stage::Completed
+                || !self.organization_motions(&s.union).iter().any(|m|m.number==n && m.basis==Power::Members && m.stage==Stage::Completed
                     && m.closed==Some(day) && day>=m.implementation_day() && day<m.deadline
                     && matches!(m.measure,Measure::Pension{limit} if limit>=s.share)){return false;}
             if let Some(t)=s.released{
                 if !(s.signed..=now).contains(&t){return false;}
                 let d=t/DAY;
-                if !self.character.system.death(&s.person).is_some_and(|death|i64::from(death.day)==d){
+                if self.population.death_minute(&s.person)!=Some(t){
                     if crate::calendar::date_at_day(d).2!=1 || !self.character.age_on(&s.person,d).is_ok_and(|a|a>=65)
                         || !paid.insert((s.person.as_str(),d)){return false;}
                 }
