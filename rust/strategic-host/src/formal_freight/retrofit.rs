@@ -84,6 +84,10 @@ pub struct FactoryStatement {
     pub counter_orders: BTreeMap<String, (i128, i128)>,
     // Steel and rubber use kg. Market dispatches are shared warehouse cargo.
     pub input_gaps: BTreeMap<String, (i64, i64, i64, f64, &'static str)>,
+    /// One source at the freight floor: required kg, offerable kg, demand days.
+    pub rubber_bounds: Option<(i64, i64, i64)>,
+    /// Smallest executable warehouse retry before final allocation, kg and centimes.
+    pub rubber_quote: Option<(i64, i64)>,
 }
 
 pub struct KitPayment<'a> {
@@ -347,6 +351,7 @@ struct KitSource<'a> {
 struct MachineInquiry<'a> {
     shelves: &'a BTreeMap<String, f64>,
     future: Option<(&'a str, i64, i64)>,
+    minimum_sale: i64,
     shortfall: Option<i64>,
     delivered: Option<(i64, i64)>,
     installation: i64,
@@ -705,6 +710,13 @@ impl InitialWorld {
                 };
                 row.input_gaps.insert(missing.good.clone(), (missing.required_milli, missing.reserve_milli,
                     missing.local_milli, review.dispatched * 1000., status));
+                if missing.good == "natural_rubber" {
+                    row.rubber_bounds = review.supply.get().and_then(|s| s.rubber.get(firm))
+                        .map(|r| (r.least_milli, r.available_milli, r.days_needed));
+                    if review.buyers.len() == 1 && row.rubber_bounds.is_some() {
+                        row.rubber_quote = review.minimum.map(|(qty, bill)| ((qty * 1000.).round() as i64, bill));
+                    }
+                }
             }
         }
         // Enrollment may have occurred after close. Both invoice forms are
@@ -1579,9 +1591,10 @@ impl InitialWorld {
             }
             // A later timetable may make another origin reachable. Never
             // attribute its shipment to a workshop that the basket did not use.
-            if let Some((producer, gap, _)) = inquiry.as_ref().and_then(|m| m.future) {
+            if let Some((producer, minimum)) = inquiry.as_ref().and_then(|m|
+                m.future.map(|(source, gap, _)| (source, gap.max(m.minimum_sale)))) {
                 let sold = committed.get(producer).copied().unwrap_or_default();
-                if sold < gap { return Ok(None); }
+                if sold < minimum { return Ok(None); }
             }
         }
         if let Some(m) = inquiry {
@@ -1871,6 +1884,10 @@ impl InitialWorld {
         shelves
     }
 
+    pub(in crate::formal_bootstrap) fn machine_shelf_milli(&self, stock: f64) -> i64 {
+        wave_limit(i64::MAX, stock, 0).max(0)
+    }
+
     pub(in crate::formal_bootstrap) fn machine_output_needed(&self, shelves: &BTreeMap<String, f64>,
         center: &str, source: &str, gap: i64) -> Option<i64> {
         let balance = *shelves.get(source)?;
@@ -1889,7 +1906,8 @@ impl InitialWorld {
     pub(in crate::formal_bootstrap) fn machine_shortfall(&mut self, plant: &IndustrialPlant,
         center: &str, target: &ProductionMethod, lines: u32, owner: &str, budget: i64,
         shelves: &BTreeMap<String, f64>) -> io::Result<Option<i64>> {
-        let mut inquiry = MachineInquiry { shelves, future: None, shortfall: None, delivered: None, installation: 0 };
+        let mut inquiry = MachineInquiry { shelves, future: None, minimum_sale: 0,
+            shortfall: None, delivered: None, installation: 0 };
         self.quote_kit_inner::<false>(plant, center, target, lines, owner, budget, None,
             &mut [], &mut [], None, Some(&mut inquiry))?;
         Ok(inquiry.shortfall)
@@ -1897,9 +1915,9 @@ impl InitialWorld {
 
     pub(in crate::formal_bootstrap) fn machine_kit_forecast(&mut self, plant: &IndustrialPlant,
         center: &str, target: &ProductionMethod, lines: u32, owner: &str, budget: i64, installation: i64,
-        shelves: &BTreeMap<String, f64>, source: &str, gap: i64, ready: i64)
+        shelves: &BTreeMap<String, f64>, source: &str, gap: i64, ready: i64, minimum_sale: i64)
         -> io::Result<Option<(i64, i64)>> {
-        let mut inquiry = MachineInquiry { shelves, future: Some((source, gap, ready)),
+        let mut inquiry = MachineInquiry { shelves, future: Some((source, gap, ready)), minimum_sale,
             shortfall: None, delivered: None, installation };
         self.quote_kit_inner::<false>(plant, center, target, lines, owner, budget, None,
             &mut [], &mut [], None, Some(&mut inquiry))?;

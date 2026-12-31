@@ -1828,6 +1828,9 @@ fn match_quotes(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
             let ranked_industry = v3 && want_bids && restock_product(good);
             let rubber = *good == "natural_rubber" && world.economic_opening.industry_susu()
                 && inquiry.is_some() && !curve.fallback.is_empty();
+            let rubber_requests = if rubber {
+                world.macro_economy.rubber_requests(key, physical, incoming, baseline, local_price, &world.ledger)
+            } else { Vec::new() };
             let mut best: Option<(f64, Offer)> = None;
             let mut alternatives = Vec::new();
             let mut replacement = f64::INFINITY;
@@ -1990,6 +1993,14 @@ fn match_quotes(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
                 if let Some(list) = orders.as_mut() {
                     for &(weekly, maximum, bid) in &curve.fallback {
                         let open = maximum - incoming;
+                        if weekly > incoming && supply >= 0.001 && wholesale < bid {
+                            if let Some(seen) = &mut supply_seen {
+                                for request in rubber_requests.iter().filter(|r| r.bid == bid) {
+                                    request.record(&mut seen.rubber, wholesale, rate.fare,
+                                        supply.min(open).min(route_units));
+                                }
+                            }
+                        }
                         if weekly <= incoming || wholesale >= bid
                             || !can_pay_freight(supply.min(open), wholesale, bid, mass, rate.fare, duty_bp) { continue; }
                         let mut retry = offer(wholesale, bid, maximum);

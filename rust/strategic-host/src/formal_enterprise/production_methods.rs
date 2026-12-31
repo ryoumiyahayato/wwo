@@ -24,6 +24,8 @@ mod salin_rights;
 mod propensity;
 #[path = "retrofit_queue.rs"]
 mod retrofit_queue;
+#[path = "retrofit_tranche.rs"]
+mod retrofit_tranche;
 use propensity::HORIZON;
 use crate::runtime_perf::ProductionMethodsSummary;
 use std::time::{Duration, Instant};
@@ -112,6 +114,7 @@ struct MachineSource {
     firm: String,
     operator: String,
     ready: bool,
+    tranche_ready: bool,
     lot: i64,
     free_batches: i64,
     scheduled: i64,
@@ -544,6 +547,8 @@ impl InitialWorld {
             }
             if base >= capacity { continue; }
             let source = MachineSource { firm: firm.clone(), operator, lot, ready,
+                tranche_ready: measured.is_some() && ready && !plant.is_market_opening()
+                    && !plant.registered_key().is_empty() && line.state.current_id() == plant.opening_method_id(),
                 free_batches: capacity - base, scheduled: base.saturating_mul(lot) };
             // Only one named line per market receives the residual, even when
             // several manufacturers share this shelf and its outstanding book.
@@ -1190,6 +1195,7 @@ impl InitialWorld {
                     }
                 }
                 for (method, qty, budget, construction, gain, daily) in proposals {
+                    let original_method = method;
                     let mut remaining;
                     let method = if continuation.is_some() {
                         remaining = method.clone();
@@ -1201,6 +1207,17 @@ impl InitialWorld {
                             &owner, budget, &book.shelves)? else { continue };
                         short
                     } else { qty - supply };
+                    let tranche_enabled = self.economic_opening.industry_machine_tranches();
+                    let staged = continuation.as_ref().filter(|b| tranche_enabled && routed
+                        && b.paid > 0 && gap > 0 && method.id == target);
+                    if let Some(balance) = staged.filter(|_| gap < qty) {
+                        // Give an already profitable cash tranche priority over new work.
+                        let current = self.quote_installment(plant, &center, original_method,
+                            lines as u32, balance, budget, None)?;
+                        if current.as_ref().and_then(|kit| balance.projected_gain(kit, now,
+                            qty + balance.paid, gain + i128::from(balance.cost) * 1000, daily))
+                            .is_some_and(|net| net > 0) { continue; }
+                    }
                     for (source, seller) in &book.sources {
                         if seller.operator == operator || seller.firm == owner { continue; }
                         if gap <= 0 { continue; }
@@ -1217,7 +1234,7 @@ impl InitialWorld {
                             else { continue };
                         let forecast = if routed {
                             self.machine_kit_forecast(plant, &center, method, lines as u32, &owner,
-                                budget, construction, &book.shelves, source, gap, ready)?
+                                budget, construction, &book.shelves, source, gap, ready, gap)?
                         } else {
                             self.machine_interest_cost(plant, &center, source, qty, ready, budget)
                         };
@@ -1233,6 +1250,10 @@ impl InitialWorld {
                                 source: source.clone(), surplus, batches: batches.min(seller.free_batches),
                             });
                         }
+                    }
+                    if let Some(balance) = staged {
+                        self.tranche_interest(book, plant, &center, method, lines as u32, &owner,
+                            &operator, &payer, qty, gap, budget, construction, gain, daily, balance.arrival)?;
                     }
                 }
                 return Ok(());
@@ -2919,6 +2940,10 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
             EconomicOpening::JointIndustryRetrofitQueue1900V27, "V27"),
         Ok("v28") => (WorldBootstrap::load_joint_industry_v28_candidate(&data, &water)?,
             EconomicOpening::JointIndustryClichyDispatch1900V28, "V28"),
+        Ok("v29") => (WorldBootstrap::load_joint_industry_v29_candidate(&data, &water)?,
+            EconomicOpening::JointIndustryRajLighting1900V29, "V29"),
+        Ok("v30") => (WorldBootstrap::load_joint_industry_v30_candidate(&data, &water)?,
+            EconomicOpening::JointIndustryMachineTranches1900V30, "V30"),
         Ok("v25") => (WorldBootstrap::load_joint_industry_v25_candidate(&data, &water)?,
             EconomicOpening::JointIndustryBakuRailFuel1900V25, "V25"),
         Ok("v24") => (WorldBootstrap::load_joint_industry_v24_candidate(&data, &water)?,
@@ -3191,8 +3216,10 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
             } else {
                 eprintln!("B3 D{day} repairs unavailable");
             }
-            for unit in ["qing_empire", "cshapes_gw_850"] {
+            for unit in ["qing_empire", "cshapes_gw_850", "cshapes_gw_750"] {
                 let indies = unit == "cshapes_gw_850";
+                let raj = unit == "cshapes_gw_750";
+                if raj && !revision.industry_raj_lighting() { continue; }
                 if indies && !revision.industry_indies_lighting() { continue; }
                 let java = if indies { w.java_lamp_city() } else { None };
                 if indies && java.is_none() { eprintln!("B3 D{day} java_lamp_city=unavailable"); }
@@ -3203,8 +3230,10 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
                     if node.unit != unit { continue; }
                     let sample = if indies {
                         id == crate::formal_macro::susu::CENTER || Some(id.as_str()) == java
+                    } else if raj {
+                        matches!(id.as_str(), "market:center:place:rangoon" | "market:center:hub:cshapes_gw_750:yenangyaung")
                     } else { id == "market:center:place:shanghai" };
-                    if indies {
+                    if indies || raj {
                         let wallets = w.ledger.household_wallets(id, w.clock.snapshot().total_minutes)?;
                         for (sum, wallet) in available.iter_mut().zip(wallets) { *sum += i128::from(wallet.available); }
                         if sample {
@@ -3240,7 +3269,7 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
                     total.dispatches_after_checkout_tonnes += oil.dispatches_after_checkout_tonnes;
                     total.observed_stock_tonnes += oil.observed_stock_tonnes;
                 }
-                if indies { eprintln!("B3 D{day} {unit} available_centimes={available:?}"); }
+                if indies || raj { eprintln!("B3 D{day} {unit} available_centimes={available:?}"); }
                 if markets > 0 {
                     eprintln!("B3 D{day} {unit} markets={markets} lighting_oil_local_sum_including_internal_trade={}",
                         serde_json::to_string(&total)?);

@@ -166,6 +166,15 @@ pub(super) fn factory_statement(w: &InitialWorld, firm: &str, op: &str) -> io::R
         let gap = (needed - reserve - local).max(0);
         lines.push(format!("{name} · 开班需 {needed} 千克 · 厂存 {reserve} · 货架 {local} · 缺 {gap}"));
         lines.push(format!("本地市场本日订运 {dispatched:.3} 千克 · {status}"));
+        if good == "natural_rubber" {
+            if let Some((least, available, days)) = row.rubber_bounds {
+                lines.push(format!("单仓按起运费估算至少 {least} 千克 · 需 {days} 天用量 · 本票最多可询 {available} 千克"));
+                lines.push("估算未计关税、保险和班期加价。".into());
+            }
+            if let Some((qty, bill)) = row.rubber_quote {
+                lines.push(format!("分摊前市场最小补货报价 {qty} 千克 · 到岸合计 {}", money.amount(bill)));
+            }
+        }
     }
     if !row.counter_orders.is_empty() {
         lines.push("本地市场设备订单出库 · 混仓收款，不能归到单厂".into());

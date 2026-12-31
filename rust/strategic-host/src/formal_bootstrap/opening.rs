@@ -117,6 +117,14 @@ impl WorldBootstrap {
         Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryClichyDispatch1900V28)
     }
 
+    pub fn load_joint_industry_v29_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
+        Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryRajLighting1900V29)
+    }
+
+    pub fn load_joint_industry_v30_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
+        Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryMachineTranches1900V30)
+    }
+
     pub fn load_joint_industry_v22_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
         Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryClichyArcs1900V22)
     }
@@ -212,6 +220,7 @@ impl WorldBootstrap {
         markets.industry_service = industrial_revision.industry_service();
         markets.industry_susu = industrial_revision.industry_susu();
         markets.industry_indies_lighting = industrial_revision.industry_indies_lighting();
+        markets.industry_raj_lighting = industrial_revision.industry_raj_lighting();
         markets.industry_registered_stills = industrial_revision.industry_registered_stills();
         markets.industry_clichy_dispatch = industrial_revision.industry_clichy_dispatch();
         // Load one catalog for the selected alternate plus the unchanged legacy
@@ -1024,6 +1033,7 @@ impl InitialWorld {
         // Reprice only the first retail requisitions, after physical
         // endowments, capital subscriptions and cash have been established.
         self.apply_indies_lighting(&mut inputs);
+        self.apply_raj_lighting(&mut inputs);
         self.macro_economy.open_carried_retail_orders(&inputs, &mut self.ledger, residential_power)?;
         self.refresh_administrative_markets();
         Ok(())

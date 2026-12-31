@@ -222,7 +222,7 @@ pub struct LightingOilSettlement {
     pub(crate) settled: bool,
 }
 
-/// V10 Qing and V21 Indies lamp fuel. Arrays follow the five retail wallets, in tonnes.
+/// V10 Qing, V21 Indies and V29 Raj lamp fuel. Arrays follow the five retail wallets, in tonnes.
 /// Only the pantry quantity survives a save. Purchases are measured in kg.
 #[derive(Clone, Default, Serialize)]
 pub struct HouseholdOil {
@@ -698,10 +698,11 @@ impl LocalMarket {
         self.funded_household.get(good).copied().unwrap_or_default()
     }
 
-    fn kitchen_purchase_milli(&self, id: &str, paid: f64, indies: bool) -> u64 {
+    fn kitchen_purchase_milli(&self, id: &str, paid: f64, indies: bool, raj: bool) -> u64 {
         let sold = (paid * 1000.).round() as u64;
         if id != "vegetable_oil" || !(self.unit == "qing_empire"
-            || indies && self.unit == "cshapes_gw_850") { return sold; }
+            || indies && self.unit == "cshapes_gw_850"
+            || raj && self.unit == "cshapes_gw_750") { return sold; }
         // Only the food receipt can identify a meal after a reload. An
         // attributed checkout with no kitchen line can be a lamp-only sale.
         let Some(receipts) = &self.class_checkout else { return sold; };
@@ -1188,7 +1189,8 @@ impl MacroEconomy {
             let id = &good.commodity_id;
             let [paid, _] = node.funded_household_orders(id);
             // One milli-unit weighs unit_mass_kg grams. Consumed also includes relief.
-            cash.food_grams += node.kitchen_purchase_milli(id, paid, self.inputs.industry_indies_lighting)
+            cash.food_grams += node.kitchen_purchase_milli(id, paid,
+                self.inputs.industry_indies_lighting, self.inputs.industry_raj_lighting)
                 * u64::from(good.unit_mass_kg);
             if good.category != "agricultural_food" || !staple(id) { continue; }
             let row = node.goods.get(id)?;
@@ -2455,7 +2457,8 @@ impl LocalMarket {
                             .is_some_and(|s| s.alternative.is_some()) {
                         // Food is already represented by q. Only realized
                         // non-food turnover is additional replacement work.
-                        let food = self.kitchen_purchase_milli(&good.commodity_id, filled, catalog.industry_indies_lighting);
+                        let food = self.kitchen_purchase_milli(&good.commodity_id, filled,
+                            catalog.industry_indies_lighting, catalog.industry_raj_lighting);
                         q + (filled - food as f64 / 1000.).max(0.)
                     }
                     else if essential(&good.commodity_id) { q }

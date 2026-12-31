@@ -17,6 +17,7 @@ pub(crate) mod cold_chain;
 mod settlement;
 mod purchase_budget;
 pub(crate) mod steel_request;
+mod rubber_request;
 pub(crate) use purchase_budget::DailyBuyer;
 mod service;
 pub use service::{RepairBuyer, RepairPurchase};
@@ -231,6 +232,7 @@ pub(crate) struct MarketInputs {
     pub(crate) industry_service: bool,
     pub(crate) industry_susu: bool,
     pub(crate) industry_indies_lighting: bool,
+    pub(crate) industry_raj_lighting: bool,
     pub(crate) industry_registered_stills: bool,
     pub(crate) industry_clichy_dispatch: bool,
     // Inventory estimates describe the opening state, not current permission
@@ -315,6 +317,7 @@ impl MacroEconomy {
 
 #[derive(Default, Debug)]
 pub(crate) struct InputSupply {
+    pub rubber: BTreeMap<String, rubber_request::RubberBounds>,
     // Quoted physical shelves, saleable after protection, largest saleable origin.
     pub origins: BTreeMap<String, (usize, f64, f64, String, f64)>,
     pub inbound: f64,
@@ -2652,6 +2655,7 @@ impl MarketInputs {
             industry_service: false,
             industry_susu: false,
             industry_indies_lighting: false,
+            industry_raj_lighting: false,
             industry_registered_stills: false,
             industry_clichy_dispatch: false,
             opening_stock_processes: None, heating, milling_grains: goods.milling_grains })

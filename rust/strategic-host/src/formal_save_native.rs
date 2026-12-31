@@ -826,10 +826,11 @@ impl WorldBootstrap {
                 return Err(invalid("invalid Shanghai public kerosene lots"));
             }
             // Lamp oil has no private opening endowment. It can first appear
-            // after a paid Qing or Indies checkout. Grain retains its own rules.
+            // after a paid Qing, Indies or Raj checkout. Grain retains its own rules.
             if local.values().any(|node| node.seasonal.pantry.contains_key("kerosene")
                 && (!(world.economic_opening.donbas_rail() && node.unit == "qing_empire"
-                    || world.economic_opening.industry_indies_lighting() && node.unit == "cshapes_gw_850")
+                    || world.economic_opening.industry_indies_lighting() && node.unit == "cshapes_gw_850"
+                    || world.economic_opening.industry_raj_lighting() && node.unit == "cshapes_gw_750")
                     || world.macro_economy.last_settlement_hour() < 24
                     || !node.goods.contains_key("kerosene") || node.class_checkout.is_none()))
             {

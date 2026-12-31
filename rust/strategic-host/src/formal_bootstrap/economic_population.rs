@@ -3,6 +3,7 @@ mod mobility;
 mod development;
 mod sanitation;
 mod indies_lighting;
+mod raj_lighting;
 use rayon::prelude::*;
 use std::{collections::BTreeMap, io};
 
@@ -271,7 +272,8 @@ impl InitialWorld {
                 node.open_refinery_output(day);
             }
             if node.unit == "qing_empire" || (node.unit == "cshapes_gw_850"
-                && self.economic_opening.industry_indies_lighting()) {
+                && self.economic_opening.industry_indies_lighting())
+                || node.unit == raj_lighting::RAJ && self.economic_opening.industry_raj_lighting() {
                 // begin_settlement has already posted intraday and boundary
                 // arrivals net of losses. In-transit lots have no stock credit.
                 let stock = &node.goods["kerosene"];
