@@ -767,7 +767,7 @@ impl MacroEconomy {
         clearing: Option<(&mut Vec<PlantInvoice>, u16, &mut i64)>,
     ) -> std::io::Result<IndustrialRun> {
         self.process_industrial_shift(plant, center, shift, wage_bp, operating, mandate,
-            suppliers, ledger, minute, clearing, ShiftFunding::Unscheduled, None, false, 0, 0., &mut None)
+            suppliers, ledger, minute, clearing, ShiftFunding::Unscheduled, None, false, 0, 0., &mut None, None)
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -789,6 +789,7 @@ impl MacroEconomy {
         machine_interest_milli: i64,
         oil_refill: f64,
         dispatch: &mut Option<super::local::GeneratorDispatch>,
+        mut still: Option<(&str, &mut Option<crate::formal_enterprise::still_cost::StillCost>)>,
     ) -> std::io::Result<IndustrialRun> {
         let crew = shift.crew;
         let pay = self.shift_pay(plant, center, crew, wage_bp);
@@ -912,6 +913,19 @@ impl MacroEconomy {
             let draw = base_pay + (invoice - purchase - base_pay.round() as i64) as f64;
             (invoice, draw.max(payroll + surplus as f64), surplus)
         };
+        let still_bill = |n: i64, direct| crate::formal_enterprise::still_cost::Bill::at_dispatch(
+            plant, n, crew, |id| stock(id).input_price(),
+            |id| mandate.filter(|m| m.good == id).map_or_else(|| stock(id).unit_price(), |m| m.price),
+            direct, gross_sale(n), materials * n as f64, spot_value(n), pay.total(n), settlement(n).2);
+        if let Some((operator, dst)) = still.as_mut() {
+            **dst = Some(crate::formal_enterprise::still_cost::StillCost {
+                minute, prior_close_hour: self.last_settlement_hour, account: plant.account(), operator: (*operator).to_owned(),
+                method: plant.method.as_ref().map_or_else(|| plant.recipe.clone(), |m| m.id.clone()),
+                original: plant.branobel_original, commission_batches: commission, mandate: mandate.is_some(),
+                quote: still_bill(if shared { priced } else { 1 }, None),
+                executed: None, advanced: false, credit_stock_used: BTreeMap::new(),
+            });
+        }
         let site = plant.site();
         let account = plant.account();
         if metered && self.inputs.separate_power_circuits && !matches!(&funding, ShiftFunding::Measure(..)) {
@@ -1277,6 +1291,10 @@ impl MacroEconomy {
         if !own_funded && has_local && surplus < 0
             && -surplus > mandate.expect("negative settlements require a supply mandate").budget {
             return Ok(stopped(StopReason::SubsidySuspended));
+        }
+        if let Some((_, Some(row))) = still {
+            row.executed = Some(still_bill(batches, Some(&direct)));
+            row.advanced = own_funded;
         }
         let mut named_hours = 0.;
         if let Some((roster, base_rate, current_rate)) = staffing.filter(|_| has_local) {

@@ -2679,6 +2679,7 @@ impl LocalMarket {
             wages,
             proprietor_income,
             checkout,
+            catalog.industry_raj_lamp_budget && self.unit == "cshapes_gw_750",
         )?;
         if let Some(receipt) = &mut self.class_checkout {
             for (id, issued) in public_rations {
@@ -3384,7 +3385,7 @@ impl LocalMarket {
     ) -> io::Result<(Vec<f64>, Vec<f64>, f64)> {
         let old = self.seasonal.clone();
         match self.checkout_with_reserves(goods, rows, needs, smallholder_needs, shares,
-            reserved, wages, proprietor_income, checkout) {
+            reserved, wages, proprietor_income, checkout, false) {
             Ok((demand,eaten,spent,_)) => Ok((demand,eaten,spent)),
             Err(error) => { self.seasonal = old; Err(error) }
         }
@@ -3401,6 +3402,7 @@ impl LocalMarket {
         wages: f64,
         proprietor_income: f64,
         checkout: Option<Checkout<'_>>,
+        defer_lamp_reserve: bool,
     ) -> io::Result<(Vec<f64>, Vec<f64>, f64, Vec<u64>)> {
         let wallets = match &checkout {
             Some(Checkout::Planned { ledger, center, minute, .. }) =>
@@ -3552,8 +3554,16 @@ impl LocalMarket {
                 outstanding_industrial_kg: book.alternative.as_ref()?.outstanding_industrial_kg,
                 ..Default::default()
             };
-            Some(demand::LampBid { kerosene: k, vegetable: v, burn_limit, receipt })
+            // Preview only. The actual wallet quote below advances carry once.
+            // An indivisible kg can outlast today's burn; vegetable oil cannot.
+            let daily_limit = defer_lamp_reserve.then(|| std::array::from_fn(|c| {
+                let mut prior = remainders[k][c];
+                let need = lamp_need(c, class_needs[c][k], fixed_goods[k].tier);
+                carryover::order(&mut prior, (need - book.opening_tonnes[c]).max(0.), demand::BP)
+            }));
+            Some(demand::LampBid { kerosene: k, vegetable: v, burn_limit, receipt, daily_limit })
         });
+        let split_lamp_order = choice.as_ref().is_some_and(|bid| bid.daily_limit.is_some());
         let (mut purchases, basic) = demand::settle_with_lamps(&fixed_goods, &mut stock, &mut fixed_accounts, &retail, day as u64, service.as_mut(), choice.as_mut(),
             |i, c, factor| {
                 if let Some((_, signed)) = contract.filter(|(index, _)| *index == i) {
@@ -3570,7 +3580,12 @@ impl LocalMarket {
                     book.lighting_need_tonnes[c] = need;
                     let held = book.opening_tonnes[c];
                     class_needs[c][i] = (need - held).max(0.);
-                    if held > 0. {
+                    if split_lamp_order {
+                        let net = (base * scale as f64 / demand::BP as f64 - held).max(0.);
+                        let today = net.min(class_needs[c][i]);
+                        let due = carryover::order(&mut remainders[i][c], today, demand::BP);
+                        due.saturating_add(quantize((net - today) * 1000.))
+                    } else if held > 0. {
                         let net = (base * scale as f64 / demand::BP as f64 - held).max(0.);
                         carryover::order(&mut remainders[i][c], net, demand::BP)
                     } else {

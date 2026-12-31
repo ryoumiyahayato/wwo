@@ -5,6 +5,7 @@ use std::{collections::BTreeMap, io, path::PathBuf};
 mod material;
 mod industry;
 pub(crate) mod branobel;
+pub(crate) mod still_cost;
 pub(crate) mod yuzovka_hearth;
 pub(crate) mod baku_rail_fuel;
 mod ventures;
@@ -140,6 +141,8 @@ pub(crate) struct Enterprises {
     pub(crate) still_fuel: BTreeMap<String, StillFuelShift>,
     #[serde(skip)]
     pub(crate) branobel_batch: Option<branobel::OriginalBatch>,
+    #[serde(skip)]
+    pub(crate) still_cost: Option<still_cost::StillCost>,
     /// Zero-output counterpart of industry_daily_batches, keyed by the original plant firm.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub(crate) industry_daily_stops: BTreeMap<String, crate::formal_macro::StoppedPlantAttribution>,

@@ -274,6 +274,13 @@ fn clear_orders(goods: &[Good], stock: &mut [u64], accounts: &mut [Account; 5], 
                 let factor = scale_bp(&parameters().profiles[c], g.tier, initial[c].cash, initial[c].income,
                                       if discretionary { spending_basis[c] } else { basic[c] }, g.price, g.reference_price);
                 orders[i][c] = order(i, c, factor);
+                if let Some(bid) = lamps.as_deref_mut().filter(|bid| bid.kerosene == i && stage == 2) {
+                    if let Some(limit) = bid.daily_limit {
+                        let later = bid.receipt.reserve_requested_kg.get_or_insert([0; 5]);
+                        later[c] = orders[i][c].saturating_sub(limit[c]);
+                        orders[i][c] -= later[c];
+                    }
+                }
                 if !discretionary {
                     basic[c] = basic[c].saturating_add(expense(orders[i][c], g.price));
                 }
@@ -391,6 +398,9 @@ fn clear_orders(goods: &[Good], stock: &mut [u64], accounts: &mut [Account; 5], 
                 result.unfilled_funded[i] = result.unfilled_funded[i].saturating_add(funded);
             }
         }
+    }
+    if let Some(bid) = lamps {
+        bid.restock(stock, accounts, &mut result, cash, discretionary_cash, basic);
     }
     (result, basic)
 }

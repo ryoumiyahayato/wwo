@@ -367,6 +367,7 @@ impl InitialWorld {
         let still_charges = self.still_charges(boundary.current_day());
         self.enterprises.still_fuel.clear();
         self.enterprises.branobel_batch = None;
+        self.enterprises.still_cost = None;
         self.enterprises.industry_daily_batches.clear();
         let previous_stops = std::mem::take(&mut self.enterprises.industry_daily_stops);
         let day = boundary.current_day();
@@ -796,6 +797,8 @@ impl InitialWorld {
                     target = shift.batches.saturating_mul(lot);
                 }
             }
+            let mut still_cost = None;
+            let record_still = !measuring && firm == "firm:branobel" && self.economic_opening.industry_still_cost();
             let run = self.macro_economy.process_industrial_shift(
                 plant,
                 &center,
@@ -813,7 +816,9 @@ impl InitialWorld {
                 target,
                 oil_refill,
                 &mut dispatch,
+                record_still.then_some((operator.as_str(), &mut still_cost)),
             )?;
+            if record_still { self.enterprises.still_cost = still_cost; }
             if let Some(record) = dispatch {
                 if let Some(circuits) = self.macro_economy.local.get_mut(&center)
                     .and_then(|node| node.power.as_mut()).and_then(|meter| meter.circuits.as_mut()) {
@@ -889,6 +894,11 @@ impl InitialWorld {
                 };
                 plant.withdraw_prepaid(completed, stock, credit.as_deref_mut().map(|s| &mut s.prepaid_materials_milli))
             } else { BTreeMap::new() };
+            if record_still {
+                if let Some(row) = self.enterprises.still_cost.as_mut() {
+                    row.credit_stock_used.clone_from(&prepaid_used);
+                }
+            }
             if let Some(state) = credit {
                 state.employed = worked_posts;
                 if completed > 0 { state.staffed_positions = state.employed; }

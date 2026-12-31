@@ -17,6 +17,10 @@ pub(crate) struct LampReceipt {
     pub substituted_kg: [u64; 5],
     pub vegetable_centimes: [u64; 5],
     pub pending_kerosene_kg: [u64; 5],
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reserve_requested_kg: Option<[u64; 5]>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reserve_bought_kg: Option<[u64; 5]>,
 }
 
 fn zero_price(price: &u64) -> bool { *price == 0 }
@@ -32,6 +36,12 @@ impl LampReceipt {
             self.substituted_kg[c] += market.substituted_kg[c];
             self.vegetable_centimes[c] += market.vegetable_centimes[c];
             self.pending_kerosene_kg[c] += market.pending_kerosene_kg[c];
+            if let Some(kg) = market.reserve_requested_kg {
+                self.reserve_requested_kg.get_or_insert([0; 5])[c] += kg[c];
+            }
+            if let Some(kg) = market.reserve_bought_kg {
+                self.reserve_bought_kg.get_or_insert([0; 5])[c] += kg[c];
+            }
         }
     }
 }
@@ -42,10 +52,45 @@ pub(crate) struct LampBid {
     /// Whole kg left to burn today after drawing this class's paid reserve.
     /// Substitution by weight does not imply equal light output.
     pub burn_limit: [u64; 5],
+    pub daily_limit: Option<[u64; 5]>,
     pub receipt: LampReceipt,
 }
 
 impl LampBid {
+    // V42. Only repeat the unfilled part of the original quantity quote.
+    // The pending-order pass has already deducted its bids from both limits.
+    // No deferred failure is an outstanding order or a second invoice.
+    pub(super) fn restock(&mut self, stock: &mut [u64], accounts: &mut [Account; 5],
+        result: &mut Purchases, cash: [u64; 5], discretionary: [u64; 5], basic: [u64; 5]) {
+        let Some(wanted) = self.receipt.reserve_requested_kg else { return };
+        let k = self.kerosene;
+        let p = self.receipt.kerosene_ticks_per_tonne;
+        let bids = std::array::from_fn(|c| {
+            let bought = result.by_class[k][c];
+            if p == 0 || bought + self.receipt.substituted_kg[c] < self.receipt.order_kg[c] { return 0; }
+            let free = cash[c].saturating_sub(basic[c].saturating_mul(super::SAVINGS_DAYS))
+                .min(discretionary[c]).min(accounts[c].cash);
+            if free == 0 { return 0; }
+            let paid = precise_expense(bought, p);
+            let budget = precise_expense(self.receipt.order_kg[c] + wanted[c], p)
+                .saturating_sub(self.receipt.vegetable_centimes[c]).min(paid.saturating_add(free));
+            wanted[c].min(mul_div(budget, 1000 * crate::formal_macro::PRICE_SCALE as u64, p)
+                .saturating_sub(bought))
+        });
+        let lots = allocate_stock(stock[k].saturating_sub(result.unfilled_funded[k]), bids);
+        self.receipt.reserve_bought_kg = Some(lots);
+        for (c, kg) in lots.into_iter().enumerate() {
+            let bought = result.by_class[k][c];
+            let charge = precise_expense(bought + kg, p) - precise_expense(bought, p);
+            accounts[c].cash -= charge;
+            accounts[c].spending += charge;
+            stock[k] -= kg;
+            result.by_class[k][c] += kg;
+            result.bought[k] += kg;
+            result.demand[k] += kg;
+        }
+    }
+
     /// A bid for later delivery starts a fresh bill. Today's dearer
     /// substitute may have used up part of the original lamp allowance.
     pub(super) fn pending(&mut self, c: usize, paid_kg: u64, funded: u64) -> u64 {

@@ -262,18 +262,44 @@ impl InitialWorld {
             || !matches!(firm, "firm:paris_clichy_1890" | "firm:branobel")
             || self.player_factory_operator(firm).is_none()
             || self.player_production_method(firm).is_none()
-            || !self.enterprises.industry_daily_batches.contains_key(firm) {
+            || (!self.enterprises.industry_daily_batches.contains_key(firm)
+                && !(firm == "firm:branobel" && self.economic_opening.industry_still_cost())) {
             return Vec::new();
         }
         if firm == "firm:paris_clichy_1890" {
             return self.macro_economy.local.get("market:center:place:paris")
                 .map_or_else(Vec::new, |node| node.clichy_notes(day, self.economic_opening.industry_clichy_lighting()));
         }
-        if !self.economic_opening.industry_branobel()
-            || self.enterprises.lines.get(firm).is_none_or(|line| !line.plant.branobel_original) {
-            return Vec::new();
-        }
+        let Some(line) = self.enterprises.lines.get(firm) else { return Vec::new() };
+        if !self.economic_opening.industry_branobel() { return Vec::new(); }
         let mut notes = Vec::new();
+        if self.economic_opening.industry_still_cost() {
+            let Some((op, _, account)) = self.industrial_principal(&line.plant) else { return notes };
+            if self.ensure_no_incomplete_day().is_err() { return notes; }
+            if let Some(row) = self.enterprises.still_cost.as_ref().filter(|r|
+                r.minute == day * MINUTES_PER_DAY && r.operator == op && r.account == account) {
+                notes.extend(row.notes(day));
+                if row.executed.is_some() {
+                    if let Ok(statement) = self.player_factory_statement(firm) {
+                        notes.push(format!("本班到账凭据 {} 分 · 新应收余额 {} 分 · 厂方付料 {} 分 · 厂方付薪 {} 分",
+                            statement.current_cash, statement.current_due, statement.materials, statement.wages));
+                    }
+                }
+            } else {
+                notes.push("本班无可核对的清算前分项报价。".into());
+            }
+            if line.plant.branobel_original && line.state.operating_id() == Some("oil_refinery") {
+                let stock = self.branobel_review_stock(line);
+                let coal = stock.inputs.get("coal").copied().unwrap_or_default();
+                let fuel = if coal == 0 { "前班留炉可用，首批不另取煤".to_owned() }
+                    else { format!("每批需煤 {coal} 千克") };
+                notes.push(format!("下班现有厂存 · 原油 {} 千克 · 煤 {} 千克 · {fuel}，长期重置仍按每批 500 千克煤估算",
+                    stock.remaining_material_milli("crude_petroleum"), stock.remaining_material_milli("coal")));
+            }
+        }
+        if !line.plant.branobel_original || !self.enterprises.industry_daily_batches.contains_key(firm) {
+            return notes;
+        }
         let rail = self.transport.baku_supply().0.filter(|lot| lot.day == day);
         let issued = rail.map_or(0, |lot| lot.issues.values().map(|r| r.kg).sum::<i64>());
         if let Some(b) = self.enterprises.branobel_batch {
@@ -3004,6 +3030,10 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
             EconomicOpening::JointIndustryBakuWorks1900V37, "V37"),
         Ok("v38") => (WorldBootstrap::load_joint_industry_v38_candidate(&data, &water)?,
             EconomicOpening::JointIndustryAdenCoal1900V38, "V38"),
+        Ok("v43") => (WorldBootstrap::load_joint_industry_v43_candidate(&data, &water)?,
+            EconomicOpening::JointIndustryStillCost1900V43, "V43"),
+        Ok("v42") => (WorldBootstrap::load_joint_industry_v42_candidate(&data, &water)?,
+            EconomicOpening::JointIndustryRajLampBudget1900V42, "V42"),
         Ok("v41") => (WorldBootstrap::load_joint_industry_v41_candidate(&data, &water)?,
             EconomicOpening::JointIndustryMachineCooperation1900V41, "V41"),
         Ok("v40") => (WorldBootstrap::load_joint_industry_v40_candidate(&data, &water)?,
@@ -3054,7 +3084,7 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
             EconomicOpening::JointIndustryRailwayWorks1900V8, "V8"),
         Ok("v7") => (WorldBootstrap::load_joint_industry_v7_candidate(&data, &water)?,
             EconomicOpening::JointIndustryBlackSea1900V7, "V7"),
-        _ => return Err(invalid("expected WWO_B3_INDUSTRY_VERSION=v2 through v41")),
+        _ => return Err(invalid("expected WWO_B3_INDUSTRY_VERSION=v2 through v43")),
     };
     let isolated = std::env::var_os("WWO_ISOLATED_LOCAL_ROOT").filter(|root| !root.is_empty());
     let resume = std::env::var_os("WWO_B3_SUPPLY_RESUME");
@@ -3139,6 +3169,9 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
         let mut flows = [0_f64; 6];
         if let Some(batch) = w.enterprises.branobel_batch {
             eprintln!("B3 D{day} {stage} firm={FIRM} original_still={}", serde_json::to_string(&batch)?);
+        }
+        if let Some(cost) = &w.enterprises.still_cost {
+            eprintln!("B3 D{day} {stage} firm={FIRM} still_cost={}", serde_json::to_string(cost)?);
         }
         if revision.industry_baku_rail_fuel() {
             let (lot, retained, departures) = w.transport.baku_supply();

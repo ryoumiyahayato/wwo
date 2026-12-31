@@ -674,6 +674,10 @@ impl InitialWorld {
             candidate.spot || oil_trade && offer.good.as_str() == "kerosene"
         };
         let mut used = vec![0.; stocks];
+        // This round only. A prior voyage that actually unloaded may be
+        // forwarded, and a failed or merely advertised sale has no effect.
+        let mut raj_storage_bought = BTreeSet::new();
+        let mut raj_routes = BTreeSet::new();
         let mut incoming = vec![0.; used.len()];
         let mut near = vec![0.; used.len()];
         // Same stock indices as used/incoming. These are snapshots of the live
@@ -894,6 +898,23 @@ impl InitialWorld {
                     (candidate, prepared, false)
                 };
                 let offer = &offers[candidate.index];
+                // Stock indices include the good. Never sell back to the
+                // same counterparty. A third market's funded shortage or
+                // industrial order can draw only the original offer less
+                // prior sales; incoming cargo never augments that offer.
+                let raj_oil = self.economic_opening.industry_raj_lamp_budget()
+                    && offer.good.as_str() == "kerosene"
+                    && (offer.origin.pool.unit == "cshapes_gw_750"
+                        || offer.destination.pool.unit == "cshapes_gw_750");
+                if raj_oil && (raj_routes.contains(&(offer.target, offer.source))
+                    || offer.raj_storage && used[offer.target] > 0.)
+                { continue; }
+                let prepared = if raj_oil && !candidate.spot && raj_storage_bought.contains(&offer.source)
+                    && offer.weekly_limit.is_some_and(|q| q < candidate.need) {
+                    candidate.need = offer.weekly_limit.unwrap();
+                    if candidate.need - incoming[offer.target] < 0.001 { continue; }
+                    BatchQuote::Requote
+                } else { prepared };
                 if offer.fallback.is_some_and(|open| offer.need - incoming[offer.target] < open) { continue; }
                 let path = &mut paths[offer.pair];
                 if path.full && (!compare_routes(&candidate, offer) || path.wider_full) {
@@ -995,6 +1016,8 @@ impl InitialWorld {
                 capital[offer.source % n] = seller.producer_cash.floor();
                 capital[offer.target % n] = self.macro_economy.local[&offer.destination.pool.stock].producer_cash.floor();
                 used[offer.source] += units;
+                if raj_oil { raj_routes.insert((offer.source, offer.target)); }
+                if offer.raj_storage { raj_storage_bought.insert(offer.target); }
                 let expected = units * yield_ratio;
                 if matches!(offer.good.as_str(), "steel" | "natural_rubber") {
                     if let Some(row) = self.macro_economy.input_inquiries.get_mut(&offer.destination.pool.stock)
@@ -1129,6 +1152,7 @@ impl InitialWorld {
                     let duty_bp = if schedule.is_some() { None }
                         else { destination.customs.uniform_rate(&origin.customs, false) };
                     offers.push(Offer {
+                        raj_storage: false, weekly_limit: None,
                         baseline, shift_supply: None, fallback: None, steel_request: None,
                         source: offset + a, target: offset + b, pair: first + b * n + a,
                         aggregate: true, meal_ticks: None, origin: Arc::clone(origin), destination: Arc::clone(destination),
@@ -1322,6 +1346,8 @@ struct Endpoint {
 
 #[cfg_attr(test, derive(Clone))]
 pub(super) struct Offer {
+    raj_storage: bool,
+    weekly_limit: Option<f64>,
     baseline: f64,
     // Opening uncovered amount of a last-resort cash inquiry. Any sale
     // to the same stock account for this good retires all its retries.
@@ -1836,6 +1862,9 @@ fn match_quotes(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
             let target = quay_coal.map_or(target, |targets| targets[*key]);
             let physical = q.allocated_stock_units + world.macro_economy.local[*key].opening_oil_tonnes(good);
             let baseline = (target - physical).min(liquidity).max(0.);
+            let raj_storage = world.economic_opening.industry_raj_lamp_budget()
+                && lamps.as_ref().is_some_and(|oil| physical >= oil.reserve(days, q.production_units_per_day))
+                && assets <= 0. && winter <= physical && bunker(key,good) <= physical;
             let fuel = (bunker(key,good) - physical).min(liquidity);
             let need = baseline.max(fuel);
             if need < 0.001 { continue; }
@@ -1979,6 +2008,7 @@ fn match_quotes(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
                         .uniform_rate(&endpoints[index].customs, domestic))
                 };
                 let offer = |price, bid, quantity| Offer {
+                    raj_storage: false, weekly_limit: None,
                     baseline: baseline.min(quantity), shift_supply: None, fallback: None, steel_request: None,
                     meal_ticks,
                     source: offset + center_indices[index], target: offset + center_indices[target_index], aggregate: false, pair: (2 * target_index + fresh) * centers.len() + index,
@@ -2019,7 +2049,10 @@ fn match_quotes(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
                 if available && viable(wholesale, local_price, restock) && (!ordinary || wholesale < ask) && industrial.last().is_none_or(|&(quantity, _)| quantity < restock)
                     && local_price - wholesale - mass.tonnes(1.) * rate.fare as f64 > 0. {
                     if let Some(list) = orders.as_mut() {
-                        list.push(offer(wholesale, local_price, restock));
+                        let mut order = offer(wholesale, local_price, restock);
+                        order.raj_storage = raj_storage;
+                        if raj_storage { order.weekly_limit = Some(0.); }
+                        list.push(order);
                     }
                 }
                 // A separate non-binding inquiry for an active rubber district.
@@ -2123,7 +2156,12 @@ fn match_quotes(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
                     let price = if is_restock { wholesale } else { ask };
                     if price + mass.tonnes(1.) * rate.fare as f64 >= bid || !viable(price, bid, quantity) { continue; }
                     if let Some(list) = orders.as_mut() {
-                        list.push(offer(price, bid, quantity));
+                        let mut order = offer(price, bid, quantity);
+                        order.raj_storage = raj_storage && !is_restock;
+                        if !is_restock && *good == "kerosene" {
+                            order.weekly_limit = Some(if raj_storage { 0. } else { restock.max(0.) });
+                        }
+                        list.push(order);
                     }
                 }
             }
