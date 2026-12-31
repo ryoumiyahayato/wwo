@@ -144,7 +144,12 @@ impl InitialWorld {
         })
     }
 
+    pub(super) fn tow_assigned_today(&self,id:&str,day:i64)->bool {
+        let b=&self.armies.motors.towing;
+        b.signed.values().chain(b.drivers.values()).chain(b.trips.values()).any(|t|t.id==id && t.day==day)
+    }
     fn tow_eligible(&self,l:&Load,id:&str,day:i64)->bool {
+        if self.medium_assigned_today(id,day){return false;}
         let owner=&l.owner;
         let Some(a)=self.armies.units.get(id) else {return false};
         a.government==*owner && a.destination.is_some() && self.can_order_army_march(owner,id)
@@ -273,6 +278,7 @@ impl InitialWorld {
             .map(|(id,_)|(std::cmp::Reverse(self.army_directive(id).priority),id.clone())).collect::<Vec<_>>();
         units.sort();
         for (_,id) in units {
+            if self.medium_assigned_today(&id,day){continue;}
             let b=&self.armies.motors;
             let best=b.fleet.iter().filter_map(|(slot,v)|{
                 let l=&v.purchase.load;

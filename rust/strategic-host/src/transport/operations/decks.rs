@@ -11,6 +11,10 @@ pub(super) enum Crossing {
 }
 
 impl Plan {
+    pub(crate) fn gross_goods_kg(&self)->Option<u64>{
+        let Crossing::GoodsGrams(g)=self.crossing? else{return None};
+        Some(EMPTY_KG+g.div_ceil(1000))
+    }
     pub(crate) fn with_goods(mut self,grams:u64)->Self {
         if self.route.legs.iter().any(|l|l.mode==TransportMode::Road) {
             self.crossing=Some(Crossing::GoodsGrams(grams));

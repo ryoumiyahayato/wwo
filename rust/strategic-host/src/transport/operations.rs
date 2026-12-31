@@ -2255,7 +2255,7 @@ impl Operations {
                     self.state.fleet.completed_leg(&r.plan, r.leg, r.freight);
                     let done=&r.plan.route.legs[r.leg];
                     let wear=(r.freight && done.segment_id.starts_with("paid-road:"))
-                        .then(||(done.segment_id.clone(),r.plan.load));
+                        .then(||(done.segment_id.clone(),r.plan.load,r.plan.gross_goods_kg()));
                     r.leg += 1;
                     // Hold at the safe terminal as soon as the next sea leg is
                     // blocked, including a future sailing. Restoring the same
@@ -2284,7 +2284,7 @@ impl Operations {
                         let route = Arc::clone(&r.plan.route);
                         self.release_edge(&route.legs[index].segment_id, id, index);
                     }
-                    if let Some((edge,n))=wear {self.road_load(&edge,n,at/MINUTES_PER_DAY);}
+                    if let Some((edge,n,kg))=wear {self.road_load(&edge,n,at/MINUTES_PER_DAY,kg);}
                 }
                 let r = &self.state.reservations[&id];
                 if let Some(event) = r.next_event() {

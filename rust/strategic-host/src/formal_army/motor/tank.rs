@@ -4,6 +4,8 @@ use super::*;
 
 #[path="variants.rs"]
 mod variants;
+#[path="medium.rs"]
+mod medium;
 pub(super) use variants::TankModel;
 const LIMIT:u64=6;
 const SUBJECT:&str="early_tanks";
@@ -13,6 +15,8 @@ const SUBJECT:&str="early_tanks";
 pub(super) struct Target {
     #[serde(default)]
     pub(super) model:TankModel,
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    pub(super) exit:Option<String>,
     #[serde(default)]
     convert:bool,
     pub(super) army:String,
@@ -48,6 +52,8 @@ struct Loss {day:i64,point:[f64;2],unused:u64}
 #[derive(Default,Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Vehicle {
+    #[serde(default,skip_serializing_if="medium::Trials::empty")]
+    trials:medium::Trials,
     #[serde(default,skip_serializing_if="BTreeMap::is_empty")]
     operations:BTreeMap<u32,i64>,
     pub(super) jobs:Vec<Order>,
@@ -129,7 +135,8 @@ impl InitialWorld {
             (Some(supplier),price)
         } else {(None,self.macro_economy.construction_input_quote(&node.unit,&o.center,fuel,model.fill()).ok()?)};
         let reference=if let Some(a)=&refinery {Some(self.petrol_reference(a,model.fill())?)} else {None};
-        Some(Kit{target:Target{army,fuel:fuel.into(),refinery,repair,rebuild,model,convert},oil,reference})
+        let exit=if model==TankModel::Medium {Some(self.medium_order(o,&army,petrol)?)} else {None};
+        Some(Kit{target:Target{army,fuel:fuel.into(),refinery,repair,rebuild,model,convert,exit},oil,reference})
     }
 
     pub(super) fn tank_live(&self,o:&Order)->bool {
@@ -157,6 +164,7 @@ impl InitialWorld {
         let w=&self.armies.motors.chassis;
         let Some((slot,v))=w.tanks.iter().find(|(_,v)|v.crew()==id) else {return 0};
         let Some(base)=w.deliveries.get(slot) else {return 0};
+        if !self.medium_released(v) {return 0;}
         if v.available()==0 || !self.uncontested_chassis(base) || !self.tank_paid(v)
             || !self.tank_crew(id,&base.owner) || !self.armies.units[id].supplied_infantry(self.clock.current_day())
             || !self.technology_known_by(&base.owner,v.model().subject(),self.clock.current_day()) {return 0;}
@@ -188,6 +196,7 @@ impl InitialWorld {
         let mut assigned=BTreeSet::new();
         let today=self.clock.current_day();
         for (slot,v) in &w.tanks {
+            self.validate_medium(v)?;
             if v.losses.values().any(|l|l.unused>LIMIT) {return Err(invalid("坦克战损余油超限"));}
             let used=v.sorties.saturating_add(v.losses.values().map(|l|l.unused).sum::<u64>());
             if v.jobs.is_empty() || !assigned.insert(v.crew()) || used>LIMIT*v.jobs.len() as u64
@@ -224,6 +233,7 @@ impl InitialWorld {
         for o in w.quotes.values().chain(w.paid()) {
             let Some(k)=&o.kit else {continue};
             if !k.target.valid_fuel() || k.target.army!=o.army || k.reference.is_some()!=k.target.refinery.is_some()
+                || !self.valid_exit(&k.target,&o.center) || k.target.model==TankModel::Medium && o.plate.is_none()
                 || w.deliveries.get(&o.slot()).is_none_or(|b|b.maker!=o.maker || b.day>=o.day)
                 || !self.technology_known_by(&o.owner,k.target.model.subject(),i64::from(o.day)-1) {
                 return Err(invalid("坦克整合资格、燃料或厂方不符"));
@@ -232,6 +242,7 @@ impl InitialWorld {
         for p in w.permits.values() {
             if let Some(t)=&p.kit {
                 if t.army.is_empty() || !t.valid_fuel() || !self.technology_known_by(&p.owner,t.model.subject(),p.day)
+                    || !self.valid_exit(t,&p.center) || t.model==TankModel::Medium && p.mill.is_none()
                     || w.deliveries.get(&depot(&p.owner,&p.center)).is_none_or(|o|o.maker!=p.maker || i64::from(o.day)>=p.day) {
                     return Err(invalid("坦克委托与供货厂不符"));
                 }
@@ -242,13 +253,13 @@ impl InitialWorld {
 
     pub(super) fn tank_report(&self,o:&Order)->String {
         let Some(v)=self.armies.motors.chassis.tanks.get(&o.slot()) else {return "尚未装甲".into()};
-        let status=if v.wreck().is_some() {"战损停机，需回收重装"} else if v.available()==0 {"需回厂检修补油"} else if self.tank_sorties(v.crew())>0 {"可突击"} else {"待整备"};
+        let status=if !self.medium_released(v) {"待实车验收或返站"} else if v.wreck().is_some() {"战损停机，需回收重装"} else if v.available()==0 {"需回厂检修补油"} else if self.tank_sorties(v.crew())>0 {"可突击"} else {"待整备"};
         format!("已装{} · {} · {status} · {}余{}千克 · 底盘累计出勤{}次",v.model().label(),v.crew(),
             v.jobs[0].kit.as_ref().unwrap().target.fuel_name(),v.available() as i64*v.model().burn(),v.sorties)
     }
 
     pub(super) fn tank_adoption(&self,owner:&str,out:&mut crate::formal_bootstrap::tech::Adoption<'_>) {
-        if ![SUBJECT,"light_tanks","infantry_tanks"].into_iter().any(|id|out.has(id)) {return;}
+        if ![SUBJECT,"light_tanks","infantry_tanks","medium_tanks"].into_iter().any(|id|out.has(id)) {return;}
         let w=&self.armies.motors.chassis;
         if let Some(p)=w.permits.get(owner).filter(|p|p.kit.is_some()) {
             let id=p.kit.as_ref().unwrap().model.subject();

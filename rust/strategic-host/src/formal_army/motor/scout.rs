@@ -175,7 +175,13 @@ impl InitialWorld {
             && (a.point==end || self.administrative_opening.land_segment(end,a.point).unwrap_or(false))
     }
 
+    pub(super) fn patrol_assigned_today(&self,id:&str,day:i64)->bool {
+        let w=&self.armies.motors.chassis;
+        w.cars.iter().any(|(k,o)|o.army==id && (w.patrols.orders.get(k).is_some_and(|t|t.day==day)
+            || w.patrols.latest.get(k).is_some_and(|r|r.task.day==day)))
+    }
     fn next_scout(&self,o:&Order,day:i64)->Option<(Patrol,Option<Plan>,Plan)> {
+        if self.medium_assigned_today(&o.army,day){return None;}
         let owner=&o.owner;
         let prior=self.armies.motors.chassis.patrols.latest.get(&o.slot());
         let manual=self.player_directs(owner);

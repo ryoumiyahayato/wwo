@@ -139,7 +139,18 @@ impl InitialWorld {
                 if !hours.is_finite() || !input.hours.is_finite() {continue;}
                 let free=input.hours.min(*hours).min((input.classes[0]*input.people).floor()*8.) as u32;
                 let load=permit.map_or_else(||prior.map_or(0,|r|r.load.max(CLASSES[0])),|o|o.load);
-                let Some(mut q)=self.bridge_quote(s,gov,day,at,load,free) else{continue};
+                // Choose the load class once, after surveying. Price all remaining
+                // metres at today's shift quote plus one shift for the proof.
+                let heavy=(!manual && prior.is_some_and(|r|r.load==0 && r.at==at)
+                    && s.ends.iter().any(|p|self.transport.heavy_road_at(p,day) || self.heavy_vehicle_at(gov,p)))
+                    .then(||self.bridge_quote(s,gov,day,at,CLASSES[1],free)).flatten()
+                    .filter(|q|{
+                        let cash=self.discretionary_cash(gov).saturating_sub(i64::try_from(
+                            self.wages.unpaid_for(&format!("account:treasury:{gov}"))).unwrap_or(i64::MAX));
+                        q.length>0 && q.total().and_then(|sum|sum.checked_mul(
+                            i64::from(q.span.div_ceil(1000).div_ceil(q.length))+1)).is_some_and(|cost|cost<=cash)
+                    });
+                let Some(mut q)=heavy.or_else(||self.bridge_quote(s,gov,day,at,load,free)) else{continue};
                 if let Some(p)=permit {
                     if q.total().unwrap()>p.limit {continue;}
                     q.permit=Some((p.issued,p.limit));
