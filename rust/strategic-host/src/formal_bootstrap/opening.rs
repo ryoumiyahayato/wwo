@@ -89,6 +89,10 @@ impl WorldBootstrap {
         Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryInstallments1900V20)
     }
 
+    pub fn load_joint_industry_v21_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
+        Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryIndiesLighting1900V21)
+    }
+
     pub fn load_joint_industry_v16_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
         Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryLighting1900V16)
     }
@@ -179,6 +183,7 @@ impl WorldBootstrap {
         markets.industry_supply = industrial_revision.industry_supply();
         markets.industry_service = industrial_revision.industry_service();
         markets.industry_susu = industrial_revision.industry_susu();
+        markets.industry_indies_lighting = industrial_revision.industry_indies_lighting();
         // Load one catalog for the selected alternate plus the unchanged legacy
         // anchor, not an extra full catalog in every ordinary single-player world.
         let markets = if equipment_opening { markets.with_registered_equipment_only() } else { markets };
@@ -792,10 +797,10 @@ impl WorldBootstrap {
         world.seed_enterprise_technology();
         world.restore_production_methods(None)?;
         if saved_ledger.is_none() {
-            // Use the same anonymous population and regional basket as daily checkout.
+            // Keep the historical opening basket even if retail habits change.
             // Named residents already received their personal endowments above.
             let named = world.population.named_counts().clone();
-            let local = world.local_economic_inputs(&named);
+            let local = world.opening_economic_inputs(&named);
             let book = world.administrative_market_book.as_ref().expect("opening catchments");
             let mut subscriptions = BTreeMap::<String, BTreeSet<String>>::new();
             for (plant, _) in world.industrial_plants().filter(|(plant, _)| plant.is_market_opening()) {
@@ -840,7 +845,7 @@ impl WorldBootstrap {
         if saved.is_some_and(|ledger| !EnterpriseOpening::has_market_subscriptions(ledger)) {
             return Ok(());
         }
-        let inputs = world.local_economic_inputs(&BTreeMap::new());
+        let inputs = world.opening_economic_inputs(&BTreeMap::new());
         let book = world.administrative_market_book.as_ref().expect("opening market book");
         if self.industrial_revision.joint_industry_rules() || matches!(self.industrial_revision,
             EconomicOpening::ParisClichy1900V1 | EconomicOpening::ParisClichyEquipment1900V2) {
@@ -947,7 +952,7 @@ impl InitialWorld {
 
     fn settle_opening_carry_and_capital(&mut self) -> io::Result<()> {
         let managed = self.population.named_counts().clone();
-        let inputs = self.local_economic_inputs(&managed);
+        let mut inputs = self.opening_economic_inputs(&managed);
         let mut committed = BTreeMap::<String, BTreeMap<String, f64>>::new();
         let markets = self.administrative_market_book.as_ref().ok_or_else(|| invalid("missing harvest market book"))?;
         for (plant, _) in self.industrial_plants() {
@@ -985,6 +990,9 @@ impl InitialWorld {
         let residential_power = self.administrative_market_book.as_ref()
             .filter(|_| self.economic_opening.railway_works_opening())
             .map_or(0, |book| self.clichy_connections(book));
+        // Reprice only the first retail requisitions, after physical
+        // endowments, capital subscriptions and cash have been established.
+        self.apply_indies_lighting(&mut inputs);
         self.macro_economy.open_carried_retail_orders(&inputs, &mut self.ledger, residential_power)?;
         self.refresh_administrative_markets();
         Ok(())

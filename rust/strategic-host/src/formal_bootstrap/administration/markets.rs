@@ -178,6 +178,7 @@ pub struct MarketPopulation {
     pub(in crate::formal_bootstrap) district_urban_residents: BTreeMap<AdminId, u64>,
     pub(in crate::formal_bootstrap) classes: [u64; 5],
     pub(in crate::formal_bootstrap) background: u64,
+    pub(in crate::formal_bootstrap) indies_lamp_background: [u64; 2],
     pub annual_civilian_labor_hours: u64,
     pub(in crate::formal_bootstrap) district_hours: BTreeMap<AdminId,u64>,
     pub worked_hours_last_day: f64,
@@ -1134,6 +1135,9 @@ impl MarketBook {
                 let urban = world.population.urban_household_pool(pool);
                 if urban { population.urban_residents += residents; }
                 population.background += background;
+                if world.economic_opening.industry_indies_lighting() {
+                    population.count_indies_lamps(&world.population, pool, background);
+                }
                 population.annual_civilian_labor_hours += hours;
                 if let Some(rows) = district_shares.get(pool).and_then(|markets| markets.get(market.as_str())) {
                     let mut assigned = 0;

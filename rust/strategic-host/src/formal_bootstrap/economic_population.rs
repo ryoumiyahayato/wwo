@@ -2,6 +2,7 @@ use super::{GameClock, InitialWorld};
 mod mobility;
 mod development;
 mod sanitation;
+mod indies_lighting;
 use rayon::prelude::*;
 use std::{collections::BTreeMap, io};
 
@@ -264,7 +265,8 @@ impl InitialWorld {
             if node.power.as_ref().is_some_and(|power| power.day == day && power.released) {
                 return Err(io::Error::other("power already released for this settlement day"));
             }
-            if node.unit == "qing_empire" {
+            if node.unit == "qing_empire" || (node.unit == "cshapes_gw_850"
+                && self.economic_opening.industry_indies_lighting()) {
                 // begin_settlement has already posted intraday and boundary
                 // arrivals net of losses. In-transit lots have no stock credit.
                 let stock = &node.goods["kerosene"];
@@ -317,7 +319,7 @@ impl InitialWorld {
         Some(oil)
     }
 
-    pub(super) fn local_economic_inputs(
+    pub(super) fn opening_economic_inputs(
         &mut self,
         managed: &BTreeMap<String, u64>,
     ) -> BTreeMap<String, crate::formal_macro::LocalInputs> {

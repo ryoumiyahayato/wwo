@@ -81,12 +81,41 @@ impl InitialWorld {
         (kg as f64/1000.,room.max(0))
     }
 
+    // The pump runs before today's checkout. Use the previous closed tape
+    // and the same durable receipts after a reload, never the live meter.
+    fn brandan_lamp_reserve(&self, days: f64) -> Option<f64> {
+        if !self.economic_opening.industry_indies_lighting() { return None; }
+        let node = self.macro_economy.local.get(CENTER)?;
+        let day = self.macro_economy.last_settlement_hour() / 24;
+        if day <= 0 || !(0..=1).contains(&(self.clock.current_day() - day))
+            || node.closed_volumes(day).is_none() { return None; }
+        let good = "kerosene";
+        let classes = &node.class_checkout.as_ref()?.get(good)?.amounts;
+        let held = node.seasonal.pantry.get(good)?;
+        let need = classes.iter().map(|r| r[0]).sum::<f64>();
+        let (orders, produced) = node.public_flows(good);
+        let [paid, pending] = node.funded_household_orders(good);
+        let other = (orders - need).max(node.funded_daily_orders(good) - paid - pending).max(0.);
+        // Paid purchases have already left the shelf. A family's remainder
+        // covers only its own future burns. Pending bids overlap those burns.
+        let cumulative = |horizon: f64| {
+            let net = classes.iter().zip(held).map(|(r, &q)| (horizon * r[0] - q).max(0.)).sum::<f64>();
+            horizon * other + net.max(pending)
+        };
+        let first = cumulative(SPOT_DAYS);
+        let end = days.min(7.).max(SPOT_DAYS);
+        let later = cumulative(end) - first - (end - SPOT_DAYS) * produced;
+        Some(first + later.max(0.))
+    }
+
     fn susu_spare(&self,key:&str,good:&str)->f64 {
         let node=&self.macro_economy.local[key];
         let (orders,produced)=node.public_flows(good);
         let daily=orders.max(node.funded_daily_orders(good));
         let days=self.macro_economy.target_stock_days(good).unwrap_or(SPOT_DAYS);
-        let keep=available_reserve(good,daily,produced,days).max(node.reserve_shelf(good)).max(SPOT_DAYS*daily);
+        let lamps = if key == CENTER && good == "kerosene" { self.brandan_lamp_reserve(days) } else { None };
+        let keep=lamps.unwrap_or_else(|| available_reserve(good,daily,produced,days).max(SPOT_DAYS*daily))
+            .max(node.reserve_shelf(good));
         let committed=if good=="coal" {self.susu_fuel_room(key).0} else {0.};
         (node.goods[good].inventory-keep-committed).max(0.)
     }

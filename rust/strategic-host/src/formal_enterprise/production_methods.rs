@@ -2768,6 +2768,8 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
             EconomicOpening::ParisClichyEquipmentNobelSalinBaku1900V5, "V5"),
         Ok("v6") => (WorldBootstrap::load_joint_industry_v6_candidate(&data, &water)?,
             EconomicOpening::JointIndustryDonbas1900V6, "V6"),
+        Ok("v21") => (WorldBootstrap::load_joint_industry_v21_candidate(&data, &water)?,
+            EconomicOpening::JointIndustryIndiesLighting1900V21, "V21"),
         Ok("v20") => (WorldBootstrap::load_joint_industry_v20_candidate(&data, &water)?,
             EconomicOpening::JointIndustryInstallments1900V20, "V20"),
         Ok("v19") => (WorldBootstrap::load_joint_industry_v19_candidate(&data, &water)?,
@@ -2887,7 +2889,11 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
         }
         for node in w.macro_economy.local.values() {
             if let Some(port) = node.susu.as_deref() {
-                eprintln!("B3 D{day} {stage} susu={}", serde_json::to_string(port)?);
+                if revision.industry_indies_lighting() && port == &Default::default() {
+                    eprintln!("B3 D{day} {stage} susu=idle");
+                } else {
+                    eprintln!("B3 D{day} {stage} susu={}", serde_json::to_string(port)?);
+                }
             }
             let g = &node.goods[GOOD];
             let lost = node.warehouse.as_ref().and_then(|wh| wh.last_day.lost_units.get(GOOD)).copied().unwrap_or(0.);
@@ -2994,42 +3000,69 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
             } else {
                 eprintln!("B3 D{day} repairs unavailable");
             }
-            let mut qing = crate::formal_macro::LightingOilSettlement::default();
-            let mut markets = 0;
-            for (id, node) in &economy.local {
-                if node.unit != "qing_empire" { continue; }
-                let Some(oil) = w.local_lighting_oil_settlement(id) else { continue };
-                if id == "market:center:place:shanghai" {
-                    eprintln!("B3 D{day} market={id} lighting_oil={}", serde_json::to_string(&oil)?);
-                    if let Some(stock) = node.shanghai_oil.as_deref() {
-                        eprintln!("B3 D{day} market={id} warehouse_kg_us_batum_langkat={}", serde_json::to_string(stock)?);
+            for unit in ["qing_empire", "cshapes_gw_850"] {
+                let indies = unit == "cshapes_gw_850";
+                if indies && !revision.industry_indies_lighting() { continue; }
+                let java = if indies { w.java_lamp_city() } else { None };
+                if indies && java.is_none() { eprintln!("B3 D{day} java_lamp_city=unavailable"); }
+                let mut total = crate::formal_macro::LightingOilSettlement::default();
+                let mut markets = 0;
+                let mut available = [0_i128; 5];
+                for (id, node) in &economy.local {
+                    if node.unit != unit { continue; }
+                    let sample = if indies {
+                        id == crate::formal_macro::susu::CENTER || Some(id.as_str()) == java
+                    } else { id == "market:center:place:shanghai" };
+                    if indies {
+                        let wallets = w.ledger.household_wallets(id, w.clock.snapshot().total_minutes)?;
+                        for (sum, wallet) in available.iter_mut().zip(wallets) { *sum += i128::from(wallet.available); }
+                        if sample {
+                            eprintln!("B3 D{day} market={id} available_centimes={:?} kerosene_quote_centimes_t={} vegetable_quote_centimes_t={} shelf_t={}",
+                                wallets.map(|a| a.available), node.goods["kerosene"].unit_price(),
+                                node.goods["vegetable_oil"].unit_price(), node.goods["kerosene"].inventory);
+                        }
                     }
+                    let Some(oil) = w.local_lighting_oil_settlement(id) else { continue };
+                    if sample {
+                        eprintln!("B3 D{day} market={id} lighting_oil={}", serde_json::to_string(&oil)?);
+                        if let Some(stock) = node.shanghai_oil.as_deref() {
+                            eprintln!("B3 D{day} market={id} warehouse_kg_us_batum_langkat={}", serde_json::to_string(stock)?);
+                        }
+                    }
+                    markets += 1;
+                    total.day = oil.day;
+                    total.observed_minute = oil.observed_minute;
+                    total.residents_in_basket += oil.residents_in_basket;
+                    total.base_tonnes += oil.base_tonnes;
+                    total.effective_order_kg += oil.effective_order_kg;
+                    total.funded_unfilled_kg += oil.funded_unfilled_kg;
+                    total.unsupported_by_budget_kg += oil.unsupported_by_budget_kg;
+                    for c in 0..5 {
+                        total.bought_kg_by_class[c] += oil.bought_kg_by_class[c];
+                        total.paid_centimes_by_class[c] += oil.paid_centimes_by_class[c];
+                    }
+                    total.add_household_oil(&oil);
+                    total.arrivals_through_boundary_tonnes += oil.arrivals_through_boundary_tonnes;
+                    total.pre_shift_stock_tonnes += oil.pre_shift_stock_tonnes;
+                    total.produced_tonnes += oil.produced_tonnes;
+                    total.stock_at_checkout_close_tonnes += oil.stock_at_checkout_close_tonnes;
+                    total.dispatches_after_checkout_tonnes += oil.dispatches_after_checkout_tonnes;
+                    total.observed_stock_tonnes += oil.observed_stock_tonnes;
                 }
-                markets += 1;
-                qing.day = oil.day;
-                qing.observed_minute = oil.observed_minute;
-                qing.residents_in_basket += oil.residents_in_basket;
-                qing.base_tonnes += oil.base_tonnes;
-                qing.effective_order_kg += oil.effective_order_kg;
-                qing.funded_unfilled_kg += oil.funded_unfilled_kg;
-                qing.unsupported_by_budget_kg += oil.unsupported_by_budget_kg;
-                for c in 0..5 {
-                    qing.bought_kg_by_class[c] += oil.bought_kg_by_class[c];
-                    qing.paid_centimes_by_class[c] += oil.paid_centimes_by_class[c];
+                if indies { eprintln!("B3 D{day} {unit} available_centimes={available:?}"); }
+                if markets > 0 {
+                    eprintln!("B3 D{day} {unit} markets={markets} lighting_oil_local_sum_including_internal_trade={}",
+                        serde_json::to_string(&total)?);
                 }
-                qing.add_household_oil(&oil);
-                qing.arrivals_through_boundary_tonnes += oil.arrivals_through_boundary_tonnes;
-                qing.pre_shift_stock_tonnes += oil.pre_shift_stock_tonnes;
-                qing.produced_tonnes += oil.produced_tonnes;
-                qing.stock_at_checkout_close_tonnes += oil.stock_at_checkout_close_tonnes;
-                qing.dispatches_after_checkout_tonnes += oil.dispatches_after_checkout_tonnes;
-                qing.observed_stock_tonnes += oil.observed_stock_tonnes;
-            }
-            if markets > 0 {
-                eprintln!("B3 D{day} qing_empire markets={markets} lighting_oil_local_sum_including_internal_trade={}",
-                    serde_json::to_string(&qing)?);
             }
             for (stage, rows) in [("outstanding", economy.shipments()), ("arrived", economy.last_arrivals())] {
+                if revision.industry_indies_lighting() {
+                    for s in rows.iter().filter(|s| s.carriage.as_ref().and_then(|c| c.centers.as_ref())
+                        .is_some_and(|p| p.iter().any(|key| key == crate::formal_macro::susu::SHORE))) {
+                        eprintln!("B3 D{day} {stage} susu_ticket={} good={} units={} value_centimes={} hours={}/{}",
+                            s.id, s.commodity, s.units, s.value_centimes, s.dispatch_hour, s.arrival_hour);
+                    }
+                }
                 for shipment in rows.iter().filter(|s| s.commodity == GOOD) {
                     let goods_paid = w.ledger.payment(&format!("goods:{}", shipment.id)).map(|r| r.amount);
                     let fare_paid = shipment.carriage.as_ref().and_then(|c|
