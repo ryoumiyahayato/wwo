@@ -1,0 +1,417 @@
+diff --git a/rust/strategic-host/src/formal_bootstrap.rs b/rust/strategic-host/src/formal_bootstrap.rs
+--- a/rust/strategic-host/src/formal_bootstrap.rs
++++ b/rust/strategic-host/src/formal_bootstrap.rs
+@@ -341,12 +341,22 @@
+ pub(crate) enum EconomicOpening {
+     #[default]
+     Legacy,
+     BatchX,
++    // Different neutral opening: non-storable services start without stock.
++    LocalServiceStockV2,
++    // Fresh opening demand is based only on eligible anonymous processes.
++    IndustrialAdmissionV3,
+ }
+ 
+ impl EconomicOpening {
+     pub(crate) fn is_legacy(&self) -> bool { *self == Self::Legacy }
++    pub(crate) fn excludes_service_stock(self) -> bool {
++        matches!(self, Self::LocalServiceStockV2 | Self::IndustrialAdmissionV3)
++    }
++    pub(crate) fn gates_opening_workshops(self) -> bool {
++        matches!(self, Self::IndustrialAdmissionV3)
++    }
+ }
+ 
+ pub struct WorldBootstrap {
+     district_resources: Arc<crate::formal_macro::resources::ResourceOpening>,
+diff --git a/rust/strategic-host/src/formal_bootstrap/opening.rs b/rust/strategic-host/src/formal_bootstrap/opening.rs
+--- a/rust/strategic-host/src/formal_bootstrap/opening.rs
++++ b/rust/strategic-host/src/formal_bootstrap/opening.rs
+@@ -430,15 +430,15 @@
+     pub(super) fn opening_with_controller_and_bonus(&self, source_id: &str, place: Option<&str>, prologue: Option<Prologue>,
+         health: Option<wwo_character_core::OpeningHealth>, version: Option<u32>, office: bool,
+         saved_ledger: Option<&Ledger>, market_layout: MarketLayout, player_cash_bonus: i64) -> io::Result<InitialWorld> {
+         self.opening_with_economic_revision(source_id, place, prologue, health, version, office,
+-            saved_ledger, market_layout, player_cash_bonus, EconomicOpening::BatchX, GridTopology::EdgeV2)
++            saved_ledger, market_layout, player_cash_bonus, EconomicOpening::IndustrialAdmissionV3, GridTopology::EdgeV2)
+     }
+ 
+     pub(super) fn markets_for_economic_revision(&self, revision: EconomicOpening) -> &Arc<MarketInputs> {
+         match revision {
+             EconomicOpening::Legacy => &self.legacy_markets,
+-            EconomicOpening::BatchX => &self.markets,
++            EconomicOpening::BatchX | EconomicOpening::LocalServiceStockV2 | EconomicOpening::IndustrialAdmissionV3 => &self.markets,
+         }
+     }
+ 
+     #[allow(clippy::too_many_arguments)]
+@@ -565,16 +565,17 @@
+             self.work.jobs(&player, Some(player_origin.place_id.as_str()), 0).any(|row| row.id == *job)
+         });
+         let fixed_market_supply = version.is_some_and(|version| version >= 5);
+         let market_seed = if fixed_market_supply { &self.market_opening_population } else { population.totals() };
+-        let macro_economy = MacroEconomy::initialize(Arc::clone(self.markets_for_economic_revision(economic_opening)), market_seed);
++        let macro_economy = MacroEconomy::initialize_for_opening(
++            Arc::clone(self.markets_for_economic_revision(economic_opening)), market_seed, economic_opening);
+         let mut world = InitialWorld {
+             market_layout,
+             native_opening: Arc::new(Value::Null),
+             economic_opening,
+             district_resources: Arc::clone(match economic_opening {
+                 EconomicOpening::Legacy => &self.legacy_district_resources,
+-                EconomicOpening::BatchX => &self.district_resources,
++                EconomicOpening::BatchX | EconomicOpening::LocalServiceStockV2 | EconomicOpening::IndustrialAdmissionV3 => &self.district_resources,
+             }),
+             ai_calendar: Arc::clone(&self.ai_calendar),
+             technology: super::tech::TechnologySystem::opening(Arc::clone(&self.technology_catalog)),
+             technology_v2: super::technology_v2::HostTechnology::opening(sources)?,
+@@ -668,9 +669,9 @@
+                 let domestic = &world.macro_economy.markets()[&plant.polity].id;
+                 let center = book.plant_market(plant, domestic).unwrap_or(domestic);
+                 subscriptions.entry(center.to_owned()).or_default().extend(plant.inputs.keys().cloned());
+             }
+-            world.macro_economy.open_workshop_stocks(&local, &subscriptions);
++            world.macro_economy.open_workshop_stocks(&local, &subscriptions, economic_opening.gates_opening_workshops());
+             world.refresh_administrative_markets();
+             for (center, inputs) in local {
+                 let market = world.macro_economy.local.get_mut(&center)
+                     .ok_or_else(|| invalid("missing opening household market"))?;
+@@ -778,9 +779,9 @@
+             for (good, &milli) in plant.initial_materials() {
+                 *stock.entry(good.clone()).or_default() += milli as f64 / 1000.;
+             }
+         }
+-        self.macro_economy.open_previous_harvest(&inputs, &committed);
++        self.macro_economy.open_previous_harvest(&inputs, &committed, self.economic_opening.gates_opening_workshops());
+         self.allocate_opening_levies()?;
+         let book = self.administrative_market_book.as_ref().ok_or_else(|| invalid("missing opening market book"))?;
+         let public: BTreeSet<_> = self.organizations()
+             .filter(|o| o.kind == super::organization_registration::OrganizationKind::Government)
+diff --git a/rust/strategic-host/src/formal_enterprise/market_production.rs b/rust/strategic-host/src/formal_enterprise/market_production.rs
+--- a/rust/strategic-host/src/formal_enterprise/market_production.rs
++++ b/rust/strategic-host/src/formal_enterprise/market_production.rs
+@@ -423,9 +423,10 @@
+                 let requested = node.input_orders.get(id).copied().unwrap_or_default();
+                 let taken = node.material_turnover.get(id).copied().unwrap_or_default();
+                 (requested - taken).max(0.)
+             };
+-            for recipe in opening_recipes().iter().filter(|r| !r.inputs.is_empty()) {
++            for recipe in opening_recipes().iter()
++                .filter(|r| !r.inputs.is_empty() && super::local::anonymous_workshop_recipe(&r.recipe_id)) {
+                 if cash <= 0. { break; }
+                 // A joint process can replenish any deficient product.
+                 // Count receipts only for the part of each output already
+                 // covered by orders, never for an unsold co-product.
+diff --git a/rust/strategic-host/src/formal_macro.rs b/rust/strategic-host/src/formal_macro.rs
+--- a/rust/strategic-host/src/formal_macro.rs
++++ b/rust/strategic-host/src/formal_macro.rs
+@@ -458,17 +458,26 @@
+     pub stock_markets: Option<[String; 2]>,
+ }
+ 
+ impl MacroEconomy {
++    // Keep the original initializer for legacy catalogue migration and
++    // fixtures reconstructing old opening balances. New worlds select their
++    // neutral opening explicitly, so old delta slots cannot silently rebase.
+     pub(crate) fn initialize(inputs: Arc<MarketInputs>, population: &BTreeMap<String, u64>) -> Self {
++        Self::initialize_for_opening(inputs, population, crate::formal_bootstrap::EconomicOpening::BatchX)
++    }
++
++    pub(crate) fn initialize_for_opening(inputs: Arc<MarketInputs>, population: &BTreeMap<String, u64>,
++        revision: crate::formal_bootstrap::EconomicOpening) -> Self {
+         let ceilings = opening_money::metal_ceilings(&inputs, population);
+         let mut markets = BTreeMap::new();
+         for (unit, country) in &inputs.countries {
+             let population = population[unit];
+             let commodities = inputs.commodities.iter().map(|commodity| {
+                 let demand = commodity.daily_demand(population, country.income);
+                 let factor = country.production_factor(commodity);
+-                let inventory = if commodity.commodity_id == "electricity_service" { 0. } else {
++                let inventory = if commodity.commodity_id == "electricity_service"
++                    || revision.excludes_service_stock() && commodity.category == "local_service" { 0. } else {
+                     (demand * (8.0 + 22.0 * factor)).max(factor * 40.0)
+                 };
+                 (commodity.commodity_id.clone(), CommodityState {
+                     inventory, price_centimes: commodity.base_price_centimes, ..Default::default()
+@@ -2543,8 +2552,36 @@
+     use super::*;
+     use crate::formal_bootstrap::WorldBootstrap;
+ 
+     #[test]
++    fn r6_nonstorable_services_start_without_inventory() {
++        use crate::formal_bootstrap::EconomicOpening;
++        let unit = "german_empire";
++        let population = BTreeMap::from([(unit.to_owned(), 1_000_000)]);
++        let inputs = Arc::new(MarketInputs::load(BTreeMap::from([(unit.to_owned(), CountryInputs {
++            income: 2200, confidence: 10_000, agriculture: 100, industry: 100, minerals: [70; 5],
++        })])).unwrap());
++        let old = MacroEconomy::initialize_for_opening(inputs.clone(), &population, EconomicOpening::BatchX);
++        let mut new = MacroEconomy::initialize_for_opening(inputs.clone(), &population, EconomicOpening::LocalServiceStockV2);
++        assert!(old.markets[unit].commodities["freight_service"].inventory > 0.);
++        assert!(!new.purchasable("freight_service"));
++        for g in &inputs.commodities {
++            let id = &g.commodity_id;
++            let actual = new.markets[unit].commodities[id];
++            assert_eq!(actual.produced, 0.);
++            assert_eq!(actual.imports, 0.);
++            let expected = if g.category == "local_service" { 0. } else { old.markets[unit].commodities[id].inventory };
++            assert_eq!(actual.inventory, expected, "{id}");
++        }
++        new.open_local([("a", unit, 350_000), ("b", unit, 650_000)].into_iter());
++        for center in ["a", "b"] {
++            for service in ["freight_service", "electricity_service"] {
++                assert_eq!(new.local[center].goods[service].inventory, 0.);
++            }
++        }
++    }
++
++    #[test]
+     fn p73b_staple_budget_protects_both_sources_and_keeps_seller_cash_separate() {
+         let world = WorldBootstrap::load().unwrap().create("country_fra").unwrap();
+         let unit = world.player_market_unit().unwrap();
+         let mut economy = MacroEconomy::initialize(Arc::clone(&world.macro_economy().inputs), world.population_units());
+diff --git a/rust/strategic-host/src/formal_macro/local.rs b/rust/strategic-host/src/formal_macro/local.rs
+--- a/rust/strategic-host/src/formal_macro/local.rs
++++ b/rust/strategic-host/src/formal_macro/local.rs
+@@ -613,8 +613,16 @@
+ pub(super) const SUGAR_CROP_TONNES: f64 = 10.;
+ const SUGAR_COAL_TONNES: f64 = 0.5;
+ const SUGAR_BATCH_HOURS: f64 = 160.;
+ 
++// A registered installation runs through process_industrial_shift instead.
++// The fact that a polity knows a method, or a registered plant is nearby,
++// never commissions another anonymous line. The four audited recipes use
++// dedicated industrial equipment, not a generic household workshop.
++pub(super) fn anonymous_workshop_recipe(id: &str) -> bool {
++    !matches!(id, "oil_refinery" | "chemical_works" | "blast_furnace" | "steelworks")
++}
++
+ #[derive(Clone)]
+ pub(super) struct Process {
+     recipe: Option<&'static str>,
+     inputs: Vec<(usize, f64)>,
+@@ -622,8 +630,12 @@
+     hours: f64,
+ }
+ 
+ impl Process {
++    fn anonymous_allowed(&self) -> bool {
++        self.recipe.is_none_or(anonymous_workshop_recipe)
++    }
++
+     // Dairy and slaughter draw on the same daily pasture and district labor.
+     // One herd lot supports either the catalogue milk yield or the meat line.
+     fn resource(&self, catalog: &MarketInputs) -> (usize, f64) {
+         if self.recipe == Some("farm_livestock") {
+@@ -996,21 +1008,25 @@
+     /// Size uncommitted opening stocks in catalogue units, once, before
+     /// checkout. A generic minimum per polity has no consistent physical
+     /// meaning for tonnes, hundreds of items and millions of items.
+     pub(crate) fn open_workshop_stocks(&mut self, local: &BTreeMap<String, LocalInputs>,
+-        subscriptions: &BTreeMap<String, BTreeSet<String>>) {
++        subscriptions: &BTreeMap<String, BTreeSet<String>>, gated: bool) {
+         use crate::formal_household::demand::{tier, Tier};
+         let catalog = &self.inputs;
++        // Reconstruct old neutral WWOB anchors exactly. For a new world,
++        // estimate workshop input stock only from admissible background work.
++        let processes: Vec<_> = catalog.processes.iter()
++            .filter(|p| !gated || p.anonymous_allowed()).collect();
+         // A missing local outlet means zero demand for a linked input.
+         // Preserve the separate endowments of goods outside this chain.
+         let mut linked: Vec<_> = catalog.commodities.iter().map(|g|
+             tier(&g.commodity_id).is_some() || g.category == "local_service").collect();
+-        for process in catalog.processes.iter().rev() {
++        for process in processes.iter().rev() {
+             if process.outputs.iter().any(|&(i, _)| linked[i]) {
+                 for &(i, _) in &process.inputs { linked[i] = true; }
+             }
+         }
+-        let main_products: BTreeSet<_> = catalog.processes.iter().map(|p| p.outputs[0].0).collect();
++        let main_products: BTreeSet<_> = processes.iter().map(|p| p.outputs[0].0).collect();
+         for (center, node) in &mut self.local {
+             let pop = &local[center];
+             if pop.people == 0. { continue; }
+             let country = &catalog.countries[&node.unit];
+@@ -1028,9 +1044,9 @@
+             }).collect();
+             // An opening throughput estimate is not a booked purchase. A joint batch
+             // supplies every co-product, so a subsequent supplier covers only the residual.
+             let mut supplied = vec![0.; daily.len()];
+-            for process in catalog.processes.iter().rev().filter(|p| !p.inputs.is_empty()) {
++            for process in processes.iter().rev().filter(|p| !p.inputs.is_empty()) {
+                 let primary = process.outputs[0].0;
+                 let batches = process.outputs.iter().filter(|&&(i, _)| i == primary || !main_products.contains(&i))
+                     .map(|&(i, q)| (daily[i] - supplied[i]).max(0.) / q).fold(0., f64::max);
+                 for &(i, q) in &process.outputs { supplied[i] += batches * q; }
+@@ -1859,9 +1875,13 @@
+                 rows[i].inventory -= units;
+                 held.push((i, units));
+             }
+         }
+-        let mut processes = catalog.processes.clone();
++        // Every day's planning and execution use the same gate, including
++        // continuations of legacy saves. Keep the complete catalogue for
++        // historical accounting validation and formal installed recipes.
++        let mut processes: Vec<_> = catalog.processes.iter()
++            .filter(|p| p.anonymous_allowed()).cloned().collect();
+         // Bulk cement stays local; it does not need export sacks.
+         for process in processes.iter_mut().filter(|p| p.recipe == Some("cement_works")) {
+             process.inputs.retain(|&(j, _)| goods[j].commodity_id != "jute");
+         }
+@@ -3654,8 +3674,94 @@
+     }
+ }
+ 
+ #[cfg(test)]
++mod r6_admission_tests {
++    use super::*;
++
++    #[test]
++    fn r6_four_dedicated_recipes_cannot_run_anonymously() {
++        let unit = "german_empire";
++        let population = BTreeMap::from([(unit.to_owned(), 1_000_000)]);
++        let catalog = Arc::new(MarketInputs::load(BTreeMap::from([(unit.to_owned(), CountryInputs {
++            income: 2200, confidence: 10_000, agriculture: 100, industry: 100, minerals: [70; 5],
++        })])).unwrap());
++        let mut economy = MacroEconomy::initialize(catalog.clone(), &population);
++        economy.open_local([("town", unit, 1_000_000)].into_iter());
++        let mut node = economy.local.remove("town").unwrap();
++        let blocked = ["oil_refinery", "chemical_works", "blast_furnace", "steelworks"];
++        for id in blocked {
++            assert!(catalog.processes.iter().any(|p| p.recipe == Some(id)));
++            assert!(!anonymous_workshop_recipe(id));
++            assert!(crate::formal_population::workforce::opening_recipe(id).is_some());
++        }
++        for id in ["sawmill", "oil_press", "bakery", "coal_mine"] {
++            assert!(anonymous_workshop_recipe(id));
++        }
++        // Deterministic highly profitable request and physical stock for the
++        // four lines, rather than relying on a coincidental shortage.
++        for good in ["crude_petroleum", "coal", "sulfur", "nitrates", "phosphate_guano",
++            "iron_ore", "coke", "limestone", "flour"] {
++            node.goods.get_mut(good).unwrap().inventory = 100.;
++            node.goods.get_mut(good).unwrap().set_price(10.);
++        }
++        let outputs = ["kerosene", "industrial_chemicals", "pig_iron", "steel"];
++        for good in outputs {
++            let row = node.goods.get_mut(good).unwrap();
++            row.inventory = 0.;
++            row.set_price(1000.);
++            node.export_bids.insert(good.into(), 20.);
++        }
++        node.goods.get_mut("bread").unwrap().inventory = 0.;
++        node.goods.get_mut("bread").unwrap().set_price(1000.);
++        let pop = LocalInputs {
++            resources: resources::ResourceDay::new(0, &Default::default(), 1_000_000, 1., &BTreeMap::new(), |_| true),
++            people: 1_000_000., classes: [1., 0., 0., 0., 0.], reserved_household_cash: [0.; 5],
++            hours: 1_000_000., basket: BTreeMap::from([("bread", 10.)]),
++            technology: Productivity::default(),
++        };
++        let mut rows: Vec<_> = catalog.commodities.iter().map(|g| node.goods[&g.commodity_id]).collect();
++        node.settle(&catalog, &mut Vec::new(), &pop, &mut rows, &BTreeMap::new(),
++            0., 0., BTreeMap::new(), 0., None).unwrap();
++        for good in outputs { assert_eq!(rows[catalog.indexes[good]].produced, 0., "{good}"); }
++        assert_eq!(rows[catalog.indexes["crude_petroleum"]].inventory, 100.);
++        assert!(!node.input_orders.contains_key("crude_petroleum"));
++        // A real ordinary workshop still produces. No blanket industrial
++        // shutdown, no prohibition on consuming a tradable oil or steel stock.
++        assert!(rows[catalog.indexes["bread"]].produced > 0.);
++    }
++
++    #[test]
++    fn r6_opening_does_not_plan_a_missing_oil_refinery() {
++        use crate::formal_bootstrap::EconomicOpening;
++        let unit = "german_empire";
++        let population = BTreeMap::from([(unit.to_owned(), 1_000_000)]);
++        let catalog = Arc::new(MarketInputs::load(BTreeMap::from([(unit.to_owned(), CountryInputs {
++            income: 2200, confidence: 10_000, agriculture: 100, industry: 100, minerals: [70; 5],
++        })])).unwrap());
++        let mut economy = MacroEconomy::initialize_for_opening(catalog.clone(), &population, EconomicOpening::IndustrialAdmissionV3);
++        economy.open_local([("town", unit, 1_000_000)].into_iter());
++        let pop = LocalInputs {
++            resources: resources::ResourceDay::new(0, &Default::default(), 0, 1., &BTreeMap::new(), |_| true),
++            people: 1_000_000., classes: [1., 0., 0., 0., 0.], reserved_household_cash: [0.; 5],
++            hours: 0., basket: BTreeMap::from([("kerosene", 100.)]),
++            technology: Productivity::default(),
++        };
++        let before = economy.local["town"].goods["crude_petroleum"].inventory;
++        let mut old = MacroEconomy::initialize_for_opening(catalog, &population, EconomicOpening::LocalServiceStockV2);
++        old.open_local([("town", unit, 1_000_000)].into_iter());
++        let local = BTreeMap::from([("town".to_owned(), pop)]);
++        old.open_workshop_stocks(&local, &BTreeMap::new(), false);
++        assert!(old.local["town"].goods["crude_petroleum"].inventory > before);
++        economy.open_workshop_stocks(&local, &BTreeMap::new(), true);
++        assert_eq!(economy.local["town"].goods["crude_petroleum"].inventory, before);
++        assert!(economy.local["town"].goods["kerosene"].inventory > 0.);
++        assert_eq!(economy.markets[unit].commodities["kerosene"].inventory,
++            economy.local["town"].goods["kerosene"].inventory);
++    }
++}
++
++#[cfg(test)]
+ mod wholesale_reserve_tests {
+     use super::*;
+ 
+     #[test]
+diff --git a/rust/strategic-host/src/formal_macro/local/seasonal.rs b/rust/strategic-host/src/formal_macro/local/seasonal.rs
+--- a/rust/strategic-host/src/formal_macro/local/seasonal.rs
++++ b/rust/strategic-host/src/formal_macro/local/seasonal.rs
+@@ -250,9 +250,9 @@
+     /// A new-world balance sheet, not a January harvest or an unbacked
+     /// purchase. The reconstructed 1899 stock replaces (never adds to) the
+     /// generic opening estimate. Existing saleable grain is a first claim.
+     pub(crate) fn open_previous_harvest(&mut self, populations: &BTreeMap<String, LocalInputs>,
+-        committed: &BTreeMap<String, BTreeMap<String, f64>>) {
++        committed: &BTreeMap<String, BTreeMap<String, f64>>, gated: bool) {
+         let cereals = ["wheat", "rye", "rice", "maize"];
+         let cash_crops = ["pulses", "oilseeds", "tobacco", "raw_cotton", "jute", "potatoes", "sugar"];
+         let specification = |id: &str| {
+             let i = self.inputs.indexes[id];
+@@ -277,9 +277,9 @@
+             let mut needs: Vec<_> = self.inputs.commodities.iter().map(|g|
+                 pop.basket.get(g.commodity_id.as_str()).copied().unwrap_or(0.)).collect();
+             // Bread and flour remain mill orders, not edible raw household
+             // grain. Make their physical input available on the market shelf.
+-            for process in self.inputs.processes.iter().rev() {
++            for process in self.inputs.processes.iter().rev().filter(|p| !gated || p.anonymous_allowed()) {
+                 let (out, units) = process.outputs[0];
+                 let batches = needs[out] / units;
+                 for &(i, q) in &process.inputs { needs[i] += batches * q; }
+             }
+diff --git a/rust/strategic-host/src/formal_save_io_tests.rs b/rust/strategic-host/src/formal_save_io_tests.rs
+--- a/rust/strategic-host/src/formal_save_io_tests.rs
++++ b/rust/strategic-host/src/formal_save_io_tests.rs
+@@ -50,8 +50,33 @@
+     let mut reader = Cursor::new(bytes);
+     let (encoding, summary, header_bytes) = read_native_header(&mut reader)?;
+     summary.validate()?;
+     read_native_body(reader, encoding, header_bytes, limits)
++}
++
++#[test]
++fn r6_service_opening_versions_keep_native_delta_stock() -> io::Result<()> {
++    use crate::formal_bootstrap::MarketLayout;
++    use crate::military_grid::GridTopology;
++    let bootstrap = WorldBootstrap::load()?;
++    // Explicit old anchor, not a new world with the tag merely removed.
++    for revision in [EconomicOpening::BatchX, EconomicOpening::LocalServiceStockV2, EconomicOpening::IndustrialAdmissionV3] {
++        let world = bootstrap.native_opening_for_slot_with_topology("country_fra", None, None, false,
++            MarketLayout::Wave1, revision, GridTopology::EdgeV2)?;
++        let quantity = world.macro_economy().markets()["country_fra"].commodities["freight_service"].inventory;
++        if revision == EconomicOpening::BatchX { assert!(quantity > 0.); } else { assert_eq!(quantity, 0.); }
++        let reconstructed = bootstrap.native_opening_for_slot_with_topology("country_fra", None, None, false,
++            MarketLayout::Wave1, revision, GridTopology::EdgeV2)?;
++        assert!(world.native_opening == reconstructed.native_opening, "neutral opening is not deterministic");
++    }
++    let world = bootstrap.create("country_fra")?;
++    assert_eq!(world.macro_economy().markets()["country_fra"].commodities["freight_service"].inventory, 0.);
++    let slot = TestSlot::new();
++    write_native_slot(&slot.0, &world)?;
++    let resumed = read_native_slot(&slot.0, &bootstrap)?;
++    assert_eq!(resumed.macro_economy().markets()["country_fra"].commodities["freight_service"].inventory, 0.);
++    assert_eq!(resumed.snapshot(), world.snapshot());
++    Ok(())
+ }
+ 
+ #[test]
+ fn mineral_lifecycle_native_day_45_replays_to_day_90() -> io::Result<()> {

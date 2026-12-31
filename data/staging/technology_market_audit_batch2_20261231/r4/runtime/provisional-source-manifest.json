@@ -1,0 +1,19 @@
+{
+  "main": "1fb9b25582e199c4465a72a1f8d14010d72ba38a",
+  "at_checkpoint": "Rust compilation and admin preparation pending, NO new daily run yet",
+  "source_sha256": {
+    "instrument.py": "bc2024e1aa342f1d47acb62bce0edb51a7bcbe95a98a8c64ada9c894f531802e",
+    "env.sh": "54e7e62fb7dad17762f3d919dae4e2dd001032c2ef0b1548fbb9dba3a4cc1105",
+    "r1/observer/append-readonly-method.rs": "b665478d2d56a48afefa68ab5279387595f4b8decc3ef95968597c0ae01a0b40",
+    "r1/observer/Cargo.toml": "a8f6ccd2f507eea470e7561113a029f27a7351b9a01e864f0bdfefdc246caf39",
+    "r1/observer/Cargo.lock": "6a63bd20d333e707ce5a7ffc70ad76c4f5736c397f62ebc4a9046555389c1eea",
+    "r1/observer/build.rs": "a40d6c627328af27b397681355e78948b5c1241ed1c10e65623cec60df69fcf8",
+    "r1/REPRODUCTION.txt": "dcaeb19a196c79b74cf21e8658f47096d0c961912a0b34e3106673c7475c9baa",
+    "r1/input/preparation.json": "aff27bf5d81a8c5e88d62e6c088713e3875fcbf1de78ee5764cdd930ace3ec71",
+    "map.log": "8d709c280f0fb9f842883ad141a227f341633162681f95065d9d7c6a1714d6cd"
+  },
+  "map_sha256": {
+    "cache/data/maps/regional-2026-11-14/world.json": "1a5f5f12ea73a51a666650659da96cbd63a221b096b55a0d53a3158a25f3cf70",
+    "cache/data/worldcrs84quad-15s-v2-hydrology/water-geometry.qwg": "2bb82e3ab68050b59fdde7ba83a36e16997143e50a22c233f055aafdceba18b6"
+  }
+}

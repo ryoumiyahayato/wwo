@@ -1,0 +1,1 @@
+fn main(){std::fs::write(std::path::Path::new(&std::env::var("OUT_DIR").unwrap()).join("wwo-build-id.txt"),"audit@1fb9b255").unwrap();}

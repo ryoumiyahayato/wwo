@@ -1,0 +1,731 @@
+[
+  {
+    "path": "r4/WWO-R4-runtime-independent-signoff.md",
+    "source": "WWO-R4-runtime-independent-signoff.md",
+    "member": "WWO-R4-runtime-independent-signoff.md",
+    "source_sha256": "4a9f5f312b4ade98ff973b6ce3de91c2799052032edd7a34e8c71257cd720375",
+    "sha256": "4a9f5f312b4ade98ff973b6ce3de91c2799052032edd7a34e8c71257cd720375",
+    "bytes": 2394,
+    "original_bytes": 2394
+  },
+  {
+    "path": "r4/checkpoint-day1/checkpoint.json",
+    "source": "WWO-B2-R4-day1.zip",
+    "member": "checkpoint.json",
+    "source_sha256": "fcc05cdd8887e29a15b037a0386d837cc3d29e0d14e0ad3144ccc60e5c6f3a8f",
+    "sha256": "fcc05cdd8887e29a15b037a0386d837cc3d29e0d14e0ad3144ccc60e5c6f3a8f",
+    "bytes": 418,
+    "original_bytes": 418
+  },
+  {
+    "path": "r4/checkpoint-day2/checkpoint.json",
+    "source": "WWO-B2-R4-day2.zip",
+    "member": "checkpoint.json",
+    "source_sha256": "d60f681573104fa7feee5927746961702803d73aac18401037ef0e2ad21cf167",
+    "sha256": "d60f681573104fa7feee5927746961702803d73aac18401037ef0e2ad21cf167",
+    "bytes": 417,
+    "original_bytes": 417
+  },
+  {
+    "path": "r4/independent/recompute.py",
+    "source": "WWO-R4-原始数据独立复算.zip",
+    "member": "recompute.py",
+    "source_sha256": "a68d665e92e678e335c16b30b40bd9ea879b1eb3a4e839e7ab1ad54b24ec83d1",
+    "sha256": "a68d665e92e678e335c16b30b40bd9ea879b1eb3a4e839e7ab1ad54b24ec83d1",
+    "bytes": 4438,
+    "original_bytes": 4438
+  },
+  {
+    "path": "r4/independent/tables/distinct_active_missing_gates.csv",
+    "source": "WWO-R4-原始数据独立复算.zip",
+    "member": "tables/distinct_active_missing_gates.csv",
+    "source_sha256": "0365d45f1a900cf83d82b9b8e50b642ed13db8a8870d7cddc216968a509c3def",
+    "sha256": "0365d45f1a900cf83d82b9b8e50b642ed13db8a8870d7cddc216968a509c3def",
+    "bytes": 25225,
+    "original_bytes": 25225
+  },
+  {
+    "path": "r4/independent/tables/market_good_day.csv.gz",
+    "source": "WWO-R4-原始数据独立复算.zip",
+    "member": "tables/market_good_day.csv",
+    "source_sha256": "a0bd99b4272a9ee314c2fcd62b1be7707a2a6f87a745e02c433712e9475d01b6",
+    "sha256": "a737e7eac584c3bb9a57db002f54b629b1040466786d3a562c05c47b17ce5937",
+    "bytes": 612491,
+    "original_bytes": 2897186
+  },
+  {
+    "path": "r4/independent/tables/nepal.csv",
+    "source": "WWO-R4-原始数据独立复算.zip",
+    "member": "tables/nepal.csv",
+    "source_sha256": "1fa9813cacb97dd9a82afd0a2b63dfaeee99b3c59773728409152e4a2a4d5c20",
+    "sha256": "1fa9813cacb97dd9a82afd0a2b63dfaeee99b3c59773728409152e4a2a4d5c20",
+    "bytes": 19310,
+    "original_bytes": 19310
+  },
+  {
+    "path": "r4/independent/tables/site_prepaid_actual_balances.csv",
+    "source": "WWO-R4-原始数据独立复算.zip",
+    "member": "tables/site_prepaid_actual_balances.csv",
+    "source_sha256": "583e51bff9f1a65792933fb552b31f710bfb41a2e6142986906bf5adb4cd6f60",
+    "sha256": "583e51bff9f1a65792933fb552b31f710bfb41a2e6142986906bf5adb4cd6f60",
+    "bytes": 133758,
+    "original_bytes": 133758
+  },
+  {
+    "path": "r4/independent/tables/source_sha256.json",
+    "source": "WWO-R4-原始数据独立复算.zip",
+    "member": "tables/source_sha256.json",
+    "source_sha256": "cb47f99443f8f60d1ee10bc1cafe591b864d52c0e9bd9f56cf25ae4ebbda1e70",
+    "sha256": "cb47f99443f8f60d1ee10bc1cafe591b864d52c0e9bd9f56cf25ae4ebbda1e70",
+    "bytes": 261,
+    "original_bytes": 261
+  },
+  {
+    "path": "r4/independent/tables/world_good_day.csv",
+    "source": "WWO-R4-原始数据独立复算.zip",
+    "member": "tables/world_good_day.csv",
+    "source_sha256": "c5ce674dd3e4f3b3e8935d06484b76ce3052a6751d3cf1c436cbc7b499c6eac2",
+    "sha256": "c5ce674dd3e4f3b3e8935d06484b76ce3052a6751d3cf1c436cbc7b499c6eac2",
+    "bytes": 15286,
+    "original_bytes": 15286
+  },
+  {
+    "path": "r4/independent/第四轮原始数据复算.md",
+    "source": "WWO-R4-原始数据独立复算.zip",
+    "member": "第四轮原始数据复算.md",
+    "source_sha256": "df0bc0065fc47ba0496a7566a200568d2bd253a49ea55f3614aab92669099901",
+    "sha256": "df0bc0065fc47ba0496a7566a200568d2bd253a49ea55f3614aab92669099901",
+    "bytes": 3760,
+    "original_bytes": 3760
+  },
+  {
+    "path": "r4/runtime/R4-reproduce.txt",
+    "source": "WWO-B2-R4-actual-production.zip",
+    "member": "R4-reproduce.txt",
+    "source_sha256": "195c065892d48d823ab2fe1d792d03e2c3858deeab5b955ea01695387c596844",
+    "sha256": "195c065892d48d823ab2fe1d792d03e2c3858deeab5b955ea01695387c596844",
+    "bytes": 3162,
+    "original_bytes": 3162
+  },
+  {
+    "path": "r4/runtime/R4实产核对.md",
+    "source": "WWO-B2-R4-actual-production.zip",
+    "member": "R4实产核对.md",
+    "source_sha256": "500105a34c136a4fe712fd0f9707d563085398a49b7a19f8d549f9a84f2d663c",
+    "sha256": "500105a34c136a4fe712fd0f9707d563085398a49b7a19f8d549f9a84f2d663c",
+    "bytes": 4244,
+    "original_bytes": 4244
+  },
+  {
+    "path": "r4/runtime/build-final.log",
+    "source": "WWO-B2-R4-actual-production.zip",
+    "member": "build-final.log",
+    "source_sha256": "114c82f7e900e0482018f57275b89035890c110ca1fb0a667b86141e68d451f7",
+    "sha256": "114c82f7e900e0482018f57275b89035890c110ca1fb0a667b86141e68d451f7",
+    "bytes": 498,
+    "original_bytes": 498
+  },
+  {
+    "path": "r4/runtime/evidence/actual_inputs.csv.gz",
+    "source": "WWO-B2-R4-actual-production.zip",
+    "member": "evidence/actual_inputs.csv",
+    "source_sha256": "322a2d97e400e8e8cb77d1edf5e87e4205e246e7ad372fc4f439428854c8d013",
+    "sha256": "ff75283579bc48fdea7fa21e6be985dbe9bddee9b39bbd48e466d70d0b8c0920",
+    "bytes": 234379,
+    "original_bytes": 1449096
+  },
+  {
+    "path": "r4/runtime/evidence/attribution.json",
+    "source": "WWO-B2-R4-actual-production.zip",
+    "member": "evidence/attribution.json",
+    "source_sha256": "10676c93597a79b1702f39a786876afeb717e041f057c2314267a3057b1cba1f",
+    "sha256": "10676c93597a79b1702f39a786876afeb717e041f057c2314267a3057b1cba1f",
+    "bytes": 3613,
+    "original_bytes": 3613
+  },
+  {
+    "path": "r4/runtime/evidence/by_center_recipe_output.csv.gz",
+    "source": "WWO-B2-R4-actual-production.zip",
+    "member": "evidence/by_center_recipe_output.csv",
+    "source_sha256": "a596f9f599ffd69f9875def0bd93071d65ab98a4562f9e01b47ba8b54fa14175",
+    "sha256": "140b969a205fb5e88be829d4e7f1a516b34c78e1f444d22da031a586518d916f",
+    "bytes": 235007,
+    "original_bytes": 1584820
+  },
+  {
+    "path": "r4/runtime/evidence/by_good.csv",
+    "source": "WWO-B2-R4-actual-production.zip",
+    "member": "evidence/by_good.csv",
+    "source_sha256": "74528c64400ff251cadccc5b11f5b8d569fdee0c0ef628ef5685c05011ab720c",
+    "sha256": "74528c64400ff251cadccc5b11f5b8d569fdee0c0ef628ef5685c05011ab720c",
+    "bytes": 8639,
+    "original_bytes": 8639
+  },
+  {
+    "path": "r4/runtime/evidence/by_market_good.csv.gz",
+    "source": "WWO-B2-R4-actual-production.zip",
+    "member": "evidence/by_market_good.csv",
+    "source_sha256": "3dfa06674277422fb399ad7b141eef6c13067485e681e277c168d6d9f913894a",
+    "sha256": "3cae143ff5030f42ef19adaafe8ac9e3a8902204807ec17c88875fcbec35f753",
+    "bytes": 402245,
+    "original_bytes": 1709634
+  },
+  {
+    "path": "r4/runtime/evidence/defined_industrial_totals.csv",
+    "source": "WWO-B2-R4-actual-production.zip",
+    "member": "evidence/defined_industrial_totals.csv",
+    "source_sha256": "01178a103c62d49904d27bfcc4458189f1caa51f57d635a85ba1a3948d4622d9",
+    "sha256": "01178a103c62d49904d27bfcc4458189f1caa51f57d635a85ba1a3948d4622d9",
+    "bytes": 1052,
+    "original_bytes": 1052
+  },
+  {
+    "path": "r4/runtime/evidence/nepal_events.json",
+    "source": "WWO-B2-R4-actual-production.zip",
+    "member": "evidence/nepal_events.json",
+    "source_sha256": "0b75be341563b386ef91057e1ad7ff2c37701824184e7edc9fe6282630aa9e52",
+    "sha256": "0b75be341563b386ef91057e1ad7ff2c37701824184e7edc9fe6282630aa9e52",
+    "bytes": 11606,
+    "original_bytes": 11606
+  },
+  {
+    "path": "r4/runtime/instrument.py",
+    "source": "WWO-B2-R4-actual-production.zip",
+    "member": "instrument.py",
+    "source_sha256": "bc2024e1aa342f1d47acb62bce0edb51a7bcbe95a98a8c64ada9c894f531802e",
+    "sha256": "bc2024e1aa342f1d47acb62bce0edb51a7bcbe95a98a8c64ada9c894f531802e",
+    "bytes": 5659,
+    "original_bytes": 5659
+  },
+  {
+    "path": "r4/runtime/official/inputs/preparation.json",
+    "source": "WWO-B2-R4-actual-production.zip",
+    "member": "official/inputs/preparation.json",
+    "source_sha256": "7c82eaa111234ee12260014c2998d665a1de94b884de7fd1f504be615877e002",
+    "sha256": "7c82eaa111234ee12260014c2998d665a1de94b884de7fd1f504be615877e002",
+    "bytes": 1179,
+    "original_bytes": 1179
+  },
+  {
+    "path": "r4/runtime/pack_results.py",
+    "source": "WWO-B2-R4-actual-production.zip",
+    "member": "pack_results.py",
+    "source_sha256": "0cbf1ab6205c92d7277f4c12d3c4c14a2184a7af1cce91f3233a5d8d0770ad6e",
+    "sha256": "0cbf1ab6205c92d7277f4c12d3c4c14a2184a7af1cce91f3233a5d8d0770ad6e",
+    "bytes": 1392,
+    "original_bytes": 1392
+  },
+  {
+    "path": "r4/runtime/provisional-source-manifest.json",
+    "source": "WWO-B2-R4-actual-production.zip",
+    "member": "provisional-source-manifest.json",
+    "source_sha256": "99eef4cb3bb4a361bb55c2862e25bc0490fbf68e96bc1b7d4a2fb0f3a014e09f",
+    "sha256": "99eef4cb3bb4a361bb55c2862e25bc0490fbf68e96bc1b7d4a2fb0f3a014e09f",
+    "bytes": 1308,
+    "original_bytes": 1308
+  },
+  {
+    "path": "r4/runtime/r1/observer/Cargo.lock",
+    "source": "WWO-B2-R4-actual-production.zip",
+    "member": "r1/observer/Cargo.lock",
+    "source_sha256": "6a63bd20d333e707ce5a7ffc70ad76c4f5736c397f62ebc4a9046555389c1eea",
+    "sha256": "6a63bd20d333e707ce5a7ffc70ad76c4f5736c397f62ebc4a9046555389c1eea",
+    "bytes": 22381,
+    "original_bytes": 22381
+  },
+  {
+    "path": "r4/runtime/r1/observer/Cargo.toml",
+    "source": "WWO-B2-R4-actual-production.zip",
+    "member": "r1/observer/Cargo.toml",
+    "source_sha256": "a8f6ccd2f507eea470e7561113a029f27a7351b9a01e864f0bdfefdc246caf39",
+    "sha256": "a8f6ccd2f507eea470e7561113a029f27a7351b9a01e864f0bdfefdc246caf39",
+    "bytes": 1238,
+    "original_bytes": 1238
+  },
+  {
+    "path": "r4/runtime/r1/observer/append-readonly-method.rs",
+    "source": "WWO-B2-R4-actual-production.zip",
+    "member": "r1/observer/append-readonly-method.rs",
+    "source_sha256": "b665478d2d56a48afefa68ab5279387595f4b8decc3ef95968597c0ae01a0b40",
+    "sha256": "b665478d2d56a48afefa68ab5279387595f4b8decc3ef95968597c0ae01a0b40",
+    "bytes": 2579,
+    "original_bytes": 2579
+  },
+  {
+    "path": "r4/runtime/r1/observer/build.rs",
+    "source": "WWO-B2-R4-actual-production.zip",
+    "member": "r1/observer/build.rs",
+    "source_sha256": "a40d6c627328af27b397681355e78948b5c1241ed1c10e65623cec60df69fcf8",
+    "sha256": "a40d6c627328af27b397681355e78948b5c1241ed1c10e65623cec60df69fcf8",
+    "bytes": 135,
+    "original_bytes": 135
+  },
+  {
+    "path": "r4/runtime/r4-run.log",
+    "source": "WWO-B2-R4-actual-production.zip",
+    "member": "r4-run.log",
+    "source_sha256": "08de83d239d3f63cb2115d52ce395b150f7ed2d6aa3dedb16fc18801770c5abf",
+    "sha256": "08de83d239d3f63cb2115d52ce395b150f7ed2d6aa3dedb16fc18801770c5abf",
+    "bytes": 107,
+    "original_bytes": 107
+  },
+  {
+    "path": "r4/runtime/summarize.py",
+    "source": "WWO-B2-R4-actual-production.zip",
+    "member": "summarize.py",
+    "source_sha256": "a42d605d058cd75cead97d89e89083e3f319337deeb38de823b6a3bf6b0a2c38",
+    "sha256": "a42d605d058cd75cead97d89e89083e3f319337deeb38de823b6a3bf6b0a2c38",
+    "bytes": 3498,
+    "original_bytes": 3498
+  },
+  {
+    "path": "r5/WWO-R5-independent-signoff.md",
+    "source": "WWO-R5-independent-signoff.md",
+    "member": "WWO-R5-independent-signoff.md",
+    "source_sha256": "082041b11b0cad6019786a359cbb4b7b60b0a7b01434a1dbd48342f77748bf27",
+    "sha256": "082041b11b0cad6019786a359cbb4b7b60b0a7b01434a1dbd48342f77748bf27",
+    "bytes": 3513,
+    "original_bytes": 3513
+  },
+  {
+    "path": "r5/WWO-R5-opening-commodity-audit.csv",
+    "source": "WWO-R5-opening-commodity-audit.csv",
+    "member": "WWO-R5-opening-commodity-audit.csv",
+    "source_sha256": "ca007c1d0ba8493951c8fa7461899760fec43d4fa24898c9bf3caa0d2af69d23",
+    "sha256": "ca007c1d0ba8493951c8fa7461899760fec43d4fa24898c9bf3caa0d2af69d23",
+    "bytes": 16893,
+    "original_bytes": 16893
+  },
+  {
+    "path": "r5/WWO-R5-opening-stock-paths-zh.md",
+    "source": "WWO-R5-opening-stock-paths-zh.md",
+    "member": "WWO-R5-opening-stock-paths-zh.md",
+    "source_sha256": "d6e070c43b4c96fb57e037e51993e94fdd03a25fdc0406ba07ab6b2307bbdb72",
+    "sha256": "d6e070c43b4c96fb57e037e51993e94fdd03a25fdc0406ba07ab6b2307bbdb72",
+    "bytes": 13012,
+    "original_bytes": 13012
+  },
+  {
+    "path": "r5/early-stock/r5/catalog.json",
+    "source": "WWO-R5-库存前两日检查点-v3.zip",
+    "member": "r5/catalog.json",
+    "source_sha256": "9e4ad4662dfaecc0e0e21254b13345e65428ca7a965539e0cf4dec885bd4abda",
+    "sha256": "9e4ad4662dfaecc0e0e21254b13345e65428ca7a965539e0cf4dec885bd4abda",
+    "bytes": 27939,
+    "original_bytes": 27939
+  },
+  {
+    "path": "r5/early-stock/r5/seven_day.py",
+    "source": "WWO-R5-库存前两日检查点-v3.zip",
+    "member": "r5/seven_day.py",
+    "source_sha256": "4118606281eaccfee7597d81a6a9174b54420477718d324375b8f39e7d1308b5",
+    "sha256": "4118606281eaccfee7597d81a6a9174b54420477718d324375b8f39e7d1308b5",
+    "bytes": 2205,
+    "original_bytes": 2205
+  },
+  {
+    "path": "r5/early-stock/r5/stock.py",
+    "source": "WWO-R5-库存前两日检查点-v3.zip",
+    "member": "r5/stock.py",
+    "source_sha256": "8e1b76cdf94ba4ae0b694c29cf242bc0b89303c6504af05256981bd60e2fa662",
+    "sha256": "8e1b76cdf94ba4ae0b694c29cf242bc0b89303c6504af05256981bd60e2fa662",
+    "bytes": 3099,
+    "original_bytes": 3099
+  },
+  {
+    "path": "r5/early-stock/r5/tables/market_stock_flows.csv.gz",
+    "source": "WWO-R5-库存前两日检查点-v3.zip",
+    "member": "r5/tables/market_stock_flows.csv",
+    "source_sha256": "9419d61281130a4e74dbcd6c5c9b866879cf45750b252cdd27453beecbce06c1",
+    "sha256": "8b225ea00d214e6b29758bb1590fed1b2be42065b55ce7ddbf0cc50618843554",
+    "bytes": 1372127,
+    "original_bytes": 7870532
+  },
+  {
+    "path": "r5/early-stock/r5/tables/nepal_uk_power.csv",
+    "source": "WWO-R5-库存前两日检查点-v3.zip",
+    "member": "r5/tables/nepal_uk_power.csv",
+    "source_sha256": "259856907c3eb2d4b1cf73085414c2abb622f6e05ad66c884c77900f5bfac868",
+    "sha256": "259856907c3eb2d4b1cf73085414c2abb622f6e05ad66c884c77900f5bfac868",
+    "bytes": 199535,
+    "original_bytes": 199535
+  },
+  {
+    "path": "r5/early-stock/r5/tables/r5-uk-coal-native-closure.csv",
+    "source": "WWO-R5-库存前两日检查点-v3.zip",
+    "member": "r5/tables/r5-uk-coal-native-closure.csv",
+    "source_sha256": "481c788b4d2426454e13b9059988cbea09ce9e249419e90b1656f43de472b102",
+    "sha256": "481c788b4d2426454e13b9059988cbea09ce9e249419e90b1656f43de472b102",
+    "bytes": 543,
+    "original_bytes": 543
+  },
+  {
+    "path": "r5/early-stock/r5/tables/sources.json",
+    "source": "WWO-R5-库存前两日检查点-v3.zip",
+    "member": "r5/tables/sources.json",
+    "source_sha256": "7de1133fd550c631b31c76ca3f54b2f851f0cdda449f906d81047af6be887547",
+    "sha256": "7de1133fd550c631b31c76ca3f54b2f851f0cdda449f906d81047af6be887547",
+    "bytes": 193,
+    "original_bytes": 193
+  },
+  {
+    "path": "r5/early-stock/r5/tables/world_stock_goods.csv",
+    "source": "WWO-R5-库存前两日检查点-v3.zip",
+    "member": "r5/tables/world_stock_goods.csv",
+    "source_sha256": "848289fc2d52f9e92eede9d13c788daadf7e9f3e17fe522c83fd6b7d4da6af17",
+    "sha256": "848289fc2d52f9e92eede9d13c788daadf7e9f3e17fe522c83fd6b7d4da6af17",
+    "bytes": 45011,
+    "original_bytes": 45011
+  },
+  {
+    "path": "r5/early-stock/r5/第五轮库存复算.md",
+    "source": "WWO-R5-库存前两日检查点-v3.zip",
+    "member": "r5/第五轮库存复算.md",
+    "source_sha256": "0214c36423c24129f3f23e11f2266017c03561d70688a5619540c28f920ac618",
+    "sha256": "0214c36423c24129f3f23e11f2266017c03561d70688a5619540c28f920ac618",
+    "bytes": 6991,
+    "original_bytes": 6991
+  },
+  {
+    "path": "r5/independent-seven-day/baseline/stages.py",
+    "source": "WWO-R5-七日独立基线.zip",
+    "member": "baseline/stages.py",
+    "source_sha256": "5097699e0da9b87f3f9c66d1f625fc44b5c52bc92d64c0462d52d006537b4cf1",
+    "sha256": "5097699e0da9b87f3f9c66d1f625fc44b5c52bc92d64c0462d52d006537b4cf1",
+    "bytes": 1254,
+    "original_bytes": 1254
+  },
+  {
+    "path": "r5/independent-seven-day/baseline/table7/focused_markets.csv",
+    "source": "WWO-R5-七日独立基线.zip",
+    "member": "baseline/table7/focused_markets.csv",
+    "source_sha256": "3160ce71cb19e59ee97b2e6477412dad1c8cbfded1f9be43473217a56e02d57d",
+    "sha256": "3160ce71cb19e59ee97b2e6477412dad1c8cbfded1f9be43473217a56e02d57d",
+    "bytes": 205438,
+    "original_bytes": 205438
+  },
+  {
+    "path": "r5/independent-seven-day/baseline/table7/full_market_days.csv.gz",
+    "source": "WWO-R5-七日独立基线.zip",
+    "member": "baseline/table7/full_market_days.csv",
+    "source_sha256": "afeae640fdea0f99398825c3c8287ab9385b21ec3612a9f50790d0232b147413",
+    "sha256": "31097ac897a88b48a2de8f24c1a0a05d75e350f7f9f510a14b5422ee7003df33",
+    "bytes": 2446138,
+    "original_bytes": 8269830
+  },
+  {
+    "path": "r5/independent-seven-day/baseline/table7/hashes.json",
+    "source": "WWO-R5-七日独立基线.zip",
+    "member": "baseline/table7/hashes.json",
+    "source_sha256": "1ce3f2fbfc125498b458ed7e2ad96633896ef216c7c49421c9aa0f9e6f952b65",
+    "sha256": "1ce3f2fbfc125498b458ed7e2ad96633896ef216c7c49421c9aa0f9e6f952b65",
+    "bytes": 666,
+    "original_bytes": 666
+  },
+  {
+    "path": "r5/independent-seven-day/baseline/table7/opening_stage_deltas.csv.gz",
+    "source": "WWO-R5-七日独立基线.zip",
+    "member": "baseline/table7/opening_stage_deltas.csv",
+    "source_sha256": "dc5ea7b86227d4e72ad4a8abf089f01f1c4e2544668860fe6694bd50d6b0af2a",
+    "sha256": "1eae4a81c8d6096f1c03f1837f5cdd5b8073e533d0a4d0e282dec568667eeaa0",
+    "bytes": 327055,
+    "original_bytes": 3695826
+  },
+  {
+    "path": "r5/independent-seven-day/baseline/table7/sites_day.csv.gz",
+    "source": "WWO-R5-七日独立基线.zip",
+    "member": "baseline/table7/sites_day.csv",
+    "source_sha256": "f5f8d30bfd80d132b67ef4650a1e52a17171163c9d5a05cb4a8ee61799576341",
+    "sha256": "3134e2ed11f42822a0870b1315204ba40d11b17ecb0149ab565c8620d29b8b38",
+    "bytes": 80435,
+    "original_bytes": 779096
+  },
+  {
+    "path": "r5/independent-seven-day/baseline/table7/uk_coal_native_closure.csv",
+    "source": "WWO-R5-七日独立基线.zip",
+    "member": "baseline/table7/uk_coal_native_closure.csv",
+    "source_sha256": "870ed52ce7a5bfe6ad36875a8d6fd3c4004014be8df74947f33ec0ee1e70cba0",
+    "sha256": "870ed52ce7a5bfe6ad36875a8d6fd3c4004014be8df74947f33ec0ee1e70cba0",
+    "bytes": 1519,
+    "original_bytes": 1519
+  },
+  {
+    "path": "r5/independent-seven-day/baseline/table7/world_good_days.csv",
+    "source": "WWO-R5-七日独立基线.zip",
+    "member": "baseline/table7/world_good_days.csv",
+    "source_sha256": "1d04cf545261a8e59a91bb960aa7573b276d067a44085ae52f5ac34f5fe4539a",
+    "sha256": "1d04cf545261a8e59a91bb960aa7573b276d067a44085ae52f5ac34f5fe4539a",
+    "bytes": 60091,
+    "original_bytes": 60091
+  },
+  {
+    "path": "r5/independent-seven-day/baseline/第五轮七日独立复核.md",
+    "source": "WWO-R5-七日独立基线.zip",
+    "member": "baseline/第五轮七日独立复核.md",
+    "source_sha256": "7ef6dee7423dd1df3f364109c740a7d349073df1e6086a4b1965821d84ba2ea9",
+    "sha256": "7ef6dee7423dd1df3f364109c740a7d349073df1e6086a4b1965821d84ba2ea9",
+    "bytes": 5790,
+    "original_bytes": 5790
+  },
+  {
+    "path": "r5/opening/instrument5.py",
+    "source": "WWO-B2-R5-opening-full-raw.zip",
+    "member": "instrument5.py",
+    "source_sha256": "fb8028a669aaada5a6a2dcc81fc5ae5346530cea9d8c715fe9abc99b224159a4",
+    "sha256": "fb8028a669aaada5a6a2dcc81fc5ae5346530cea9d8c715fe9abc99b224159a4",
+    "bytes": 3990,
+    "original_bytes": 3990
+  },
+  {
+    "path": "r5/opening/opening-center-stage.csv.gz",
+    "source": "WWO-B2-R5-opening-full-raw.zip",
+    "member": "opening-center-stage.csv",
+    "source_sha256": "8a25c8efbd8f2d961607d15d7a21d912a9ff076390ffcd10dd68d43cb99ca31b",
+    "sha256": "c1732ad8c762f06a8e2c8ce27e981651c08909b9117a40655d69c2a6ebf46900",
+    "bytes": 2533125,
+    "original_bytes": 19074569
+  },
+  {
+    "path": "r5/opening/opening-market-stage.csv.gz",
+    "source": "WWO-B2-R5-opening-full-raw.zip",
+    "member": "opening-market-stage.csv",
+    "source_sha256": "40d28d2f792fd2150c4068985e3545f52156693eb9c2194f389448d8b05297cd",
+    "sha256": "6c1882ea5a0fcf567ab9b7cae6afceadf2ef7c570f9d1007879e65b8b19081af",
+    "bytes": 1226284,
+    "original_bytes": 7532787
+  },
+  {
+    "path": "r5/opening/opening-summary.log",
+    "source": "WWO-B2-R5-opening-full-raw.zip",
+    "member": "opening-summary.log",
+    "source_sha256": "4b84e85fe43af12833f33f2b9c1af565b505a61cafddb6618e573ed26f19baeb",
+    "sha256": "4b84e85fe43af12833f33f2b9c1af565b505a61cafddb6618e573ed26f19baeb",
+    "bytes": 5132,
+    "original_bytes": 5132
+  },
+  {
+    "path": "r5/opening/opening_summary.py",
+    "source": "WWO-B2-R5-opening-full-raw.zip",
+    "member": "opening_summary.py",
+    "source_sha256": "b1b3dc49149979294990baa871d7c833b1484ade95e1ddbf011595be4489830e",
+    "sha256": "b1b3dc49149979294990baa871d7c833b1484ade95e1ddbf011595be4489830e",
+    "bytes": 1444,
+    "original_bytes": 1444
+  },
+  {
+    "path": "r5/opening/r5-opening-build.log",
+    "source": "WWO-B2-R5-opening-full-raw.zip",
+    "member": "r5-opening-build.log",
+    "source_sha256": "86bb3c0ed79ec8a95c614fc1bc53b59ebf98faf6c6c4dde4160452376ea42d54",
+    "sha256": "86bb3c0ed79ec8a95c614fc1bc53b59ebf98faf6c6c4dde4160452376ea42d54",
+    "bytes": 444,
+    "original_bytes": 444
+  },
+  {
+    "path": "r5/opening/r5-opening-run.log",
+    "source": "WWO-B2-R5-opening-full-raw.zip",
+    "member": "r5-opening-run.log",
+    "source_sha256": "e1ab2e0f2e0cd2e59d2d572112757daf74e658e6699e78c3e62ba108cf2371c2",
+    "sha256": "e1ab2e0f2e0cd2e59d2d572112757daf74e658e6699e78c3e62ba108cf2371c2",
+    "bytes": 35,
+    "original_bytes": 35
+  },
+  {
+    "path": "r5/runtime-seven-day/R5七日观察.md",
+    "source": "WWO-B2-R5-seven-day-baseline.zip",
+    "member": "R5七日观察.md",
+    "source_sha256": "f17198797d9e758201a8a90a2fb0d5e75319e20f6e37ec7f460fe220b428ddac",
+    "sha256": "f17198797d9e758201a8a90a2fb0d5e75319e20f6e37ec7f460fe220b428ddac",
+    "bytes": 3776,
+    "original_bytes": 3776
+  },
+  {
+    "path": "r5/runtime-seven-day/R5开局与英国煤.md",
+    "source": "WWO-B2-R5-seven-day-baseline.zip",
+    "member": "R5开局与英国煤.md",
+    "source_sha256": "a717f774a162c1e5b9cbc77d295fc15f969cde80e6c7d9450999c0400dc8bc3e",
+    "sha256": "a717f774a162c1e5b9cbc77d295fc15f969cde80e6c7d9450999c0400dc8bc3e",
+    "bytes": 3842,
+    "original_bytes": 3842
+  },
+  {
+    "path": "r5/runtime-seven-day/evidence-r5/r5-formal-site-days.csv.gz",
+    "source": "WWO-B2-R5-seven-day-baseline.zip",
+    "member": "evidence-r5/r5-formal-site-days.csv",
+    "source_sha256": "dba0844b53c3ed744c4bdf687fd8971e97eaa350c7d4f3d4f1fdccbd740730dd",
+    "sha256": "ac08f6443cbbb91c0857b53430d2676103d197110f49ae1f19a5981586c9575a",
+    "bytes": 53227,
+    "original_bytes": 563779
+  },
+  {
+    "path": "r5/runtime-seven-day/evidence-r5/r5-ledger-posted.csv",
+    "source": "WWO-B2-R5-seven-day-baseline.zip",
+    "member": "evidence-r5/r5-ledger-posted.csv",
+    "source_sha256": "32566c414ad64287616f7e76cf194c20aea7b49381caf18eee4967d15c4321c4",
+    "sha256": "32566c414ad64287616f7e76cf194c20aea7b49381caf18eee4967d15c4321c4",
+    "bytes": 10042,
+    "original_bytes": 10042
+  },
+  {
+    "path": "r5/runtime-seven-day/evidence-r5/r5-market-all.csv.gz",
+    "source": "WWO-B2-R5-seven-day-baseline.zip",
+    "member": "evidence-r5/r5-market-all.csv",
+    "source_sha256": "afeb7458fc5f692fdf2a169b83c6f88fb21b0cac620ab028e1a94b58d490edce",
+    "sha256": "1712f38d5afb19b713695ace01b73e7442f4aa4055d60a605c8a2a3366cfc114",
+    "bytes": 1802488,
+    "original_bytes": 6807480
+  },
+  {
+    "path": "r5/runtime-seven-day/evidence-r5/r5-recorded-staff-delta.csv",
+    "source": "WWO-B2-R5-seven-day-baseline.zip",
+    "member": "evidence-r5/r5-recorded-staff-delta.csv",
+    "source_sha256": "42b6d33cd356c06f433b1cadda1af89a32fb63a90f66f831384f308744682ff7",
+    "sha256": "42b6d33cd356c06f433b1cadda1af89a32fb63a90f66f831384f308744682ff7",
+    "bytes": 232,
+    "original_bytes": 232
+  },
+  {
+    "path": "r5/runtime-seven-day/evidence-r5/r5-shipments-by-flow.csv",
+    "source": "WWO-B2-R5-seven-day-baseline.zip",
+    "member": "evidence-r5/r5-shipments-by-flow.csv",
+    "source_sha256": "c31bc272e6f70d0a2e2a6c1ebbbc8f059cb1fe84fcc93aab3bb4d878698e08af",
+    "sha256": "c31bc272e6f70d0a2e2a6c1ebbbc8f059cb1fe84fcc93aab3bb4d878698e08af",
+    "bytes": 370008,
+    "original_bytes": 370008
+  },
+  {
+    "path": "r5/runtime-seven-day/evidence-r5/r5-uk-coal-by-recipe.csv",
+    "source": "WWO-B2-R5-seven-day-baseline.zip",
+    "member": "evidence-r5/r5-uk-coal-by-recipe.csv",
+    "source_sha256": "3210f1094b286baac0f282c1fe3f1d4c0a4d1c4f37ff0b769f2bf639239b35ef",
+    "sha256": "3210f1094b286baac0f282c1fe3f1d4c0a4d1c4f37ff0b769f2bf639239b35ef",
+    "bytes": 2676,
+    "original_bytes": 2676
+  },
+  {
+    "path": "r5/runtime-seven-day/evidence-r5/r5-work-funds.csv",
+    "source": "WWO-B2-R5-seven-day-baseline.zip",
+    "member": "evidence-r5/r5-work-funds.csv",
+    "source_sha256": "cf65f1728db5e13b3fdf544aefcc75b77613050940da73e34e697560705b76b1",
+    "sha256": "cf65f1728db5e13b3fdf544aefcc75b77613050940da73e34e697560705b76b1",
+    "bytes": 131488,
+    "original_bytes": 131488
+  },
+  {
+    "path": "r5/runtime-seven-day/pack5.py",
+    "source": "WWO-B2-R5-seven-day-baseline.zip",
+    "member": "pack5.py",
+    "source_sha256": "c0fb2802b1598263b2774cf3eefd126c74b00a7b1897aa9d287865607379b266",
+    "sha256": "c0fb2802b1598263b2774cf3eefd126c74b00a7b1897aa9d287865607379b266",
+    "bytes": 1051,
+    "original_bytes": 1051
+  },
+  {
+    "path": "r5/runtime-seven-day/r5-run.log",
+    "source": "WWO-B2-R5-seven-day-baseline.zip",
+    "member": "r5-run.log",
+    "source_sha256": "f6ebe66eaa11cf2b605718b78cb5ac9942b0d4c092f593feb8f506e1a6d28c22",
+    "sha256": "f6ebe66eaa11cf2b605718b78cb5ac9942b0d4c092f593feb8f506e1a6d28c22",
+    "bytes": 220,
+    "original_bytes": 220
+  },
+  {
+    "path": "r5/runtime-seven-day/r5combined/actual_inputs.csv.gz",
+    "source": "WWO-B2-R5-seven-day-baseline.zip",
+    "member": "r5combined/actual_inputs.csv",
+    "source_sha256": "cb0805654223bfcffc1a39752978fe22a724d6ae74001cd6cdb1f4aa38f11bc9",
+    "sha256": "f6a78b6cf5fb5229ffb221a25a08f31a1c01b9b3a6d20194d011c25b91354013",
+    "bytes": 520568,
+    "original_bytes": 3160506
+  },
+  {
+    "path": "r5/runtime-seven-day/r5combined/attribution.json",
+    "source": "WWO-B2-R5-seven-day-baseline.zip",
+    "member": "r5combined/attribution.json",
+    "source_sha256": "fedf067865fd8378ca372016398d5c361989ae6180740221c8138194a86a8ac7",
+    "sha256": "fedf067865fd8378ca372016398d5c361989ae6180740221c8138194a86a8ac7",
+    "bytes": 12278,
+    "original_bytes": 12278
+  },
+  {
+    "path": "r5/runtime-seven-day/r5combined/by_center_recipe_output.csv.gz",
+    "source": "WWO-B2-R5-seven-day-baseline.zip",
+    "member": "r5combined/by_center_recipe_output.csv",
+    "source_sha256": "9cb7435e7ff1de0cd2cde840127cc82b140329c5624e0c952afcb517ce528664",
+    "sha256": "5293d52ee4865208ae82f63a486fd451f367259420227465767f870467c4799e",
+    "bytes": 599769,
+    "original_bytes": 3949112
+  },
+  {
+    "path": "r5/runtime-seven-day/r5combined/by_good.csv",
+    "source": "WWO-B2-R5-seven-day-baseline.zip",
+    "member": "r5combined/by_good.csv",
+    "source_sha256": "d3aa6958aec78af59e7a3e17c1ca5f93e2f3029ba1c657fec47006774d803869",
+    "sha256": "d3aa6958aec78af59e7a3e17c1ca5f93e2f3029ba1c657fec47006774d803869",
+    "bytes": 30118,
+    "original_bytes": 30118
+  },
+  {
+    "path": "r5/runtime-seven-day/r5combined/by_market_good.csv.gz",
+    "source": "WWO-B2-R5-seven-day-baseline.zip",
+    "member": "r5combined/by_market_good.csv",
+    "source_sha256": "21e89db2a8b1c5f863cb5749496d37a68137bab91d9aa03d5a6096b52e501e57",
+    "sha256": "a09e91cc9bbdbb8dcb7eb16bc1beea81dd189522423d415894c5cadc17d09980",
+    "bytes": 1286694,
+    "original_bytes": 5762558
+  },
+  {
+    "path": "r5/runtime-seven-day/r5combined/nepal_events.json",
+    "source": "WWO-B2-R5-seven-day-baseline.zip",
+    "member": "r5combined/nepal_events.json",
+    "source_sha256": "49cf43acfbd03b563a015fbb2cf53e7263aee530dd532f873236ed0526f96c45",
+    "sha256": "49cf43acfbd03b563a015fbb2cf53e7263aee530dd532f873236ed0526f96c45",
+    "bytes": 26091,
+    "original_bytes": 26091
+  },
+  {
+    "path": "r5/runtime-seven-day/r5metrics.py",
+    "source": "WWO-B2-R5-seven-day-baseline.zip",
+    "member": "r5metrics.py",
+    "source_sha256": "84ae77671578b067d862b937af160861a564916f2a14e203d8655fc67e427bf0",
+    "sha256": "84ae77671578b067d862b937af160861a564916f2a14e203d8655fc67e427bf0",
+    "bytes": 5469,
+    "original_bytes": 5469
+  },
+  {
+    "path": "r5/runtime-seven-day/repo/rust/r5binary/Cargo.lock",
+    "source": "WWO-B2-R5-seven-day-baseline.zip",
+    "member": "repo/rust/r5binary/Cargo.lock",
+    "source_sha256": "2d185f8fd4fad9ae52da496a83f2843922821e906e63456b0bc8fcb0dffc68a3",
+    "sha256": "2d185f8fd4fad9ae52da496a83f2843922821e906e63456b0bc8fcb0dffc68a3",
+    "bytes": 2862,
+    "original_bytes": 2862
+  },
+  {
+    "path": "r5/runtime-seven-day/repo/rust/r5binary/Cargo.toml",
+    "source": "WWO-B2-R5-seven-day-baseline.zip",
+    "member": "repo/rust/r5binary/Cargo.toml",
+    "source_sha256": "9347cc6205f9d1ac967b4ed69f92f5aee94e295c28cc9ae8eb45eb3d1a4108c5",
+    "sha256": "9347cc6205f9d1ac967b4ed69f92f5aee94e295c28cc9ae8eb45eb3d1a4108c5",
+    "bytes": 201,
+    "original_bytes": 201
+  },
+  {
+    "path": "r5/runtime-seven-day/repo/rust/r5binary/src/helpers.inc",
+    "source": "WWO-B2-R5-seven-day-baseline.zip",
+    "member": "repo/rust/r5binary/src/helpers.inc",
+    "source_sha256": "4227f561ba0578b9a8845754cff02476c61afee7b1528868c91573a93f01e9c6",
+    "sha256": "4227f561ba0578b9a8845754cff02476c61afee7b1528868c91573a93f01e9c6",
+    "bytes": 1167,
+    "original_bytes": 1167
+  },
+  {
+    "path": "r5/runtime-seven-day/repo/rust/r5binary/src/main.rs",
+    "source": "WWO-B2-R5-seven-day-baseline.zip",
+    "member": "repo/rust/r5binary/src/main.rs",
+    "source_sha256": "6274cc6096901ce0ea3e6fdaf02691bad3ecfdd7933dc5a9e221bfe7da8cdc8c",
+    "sha256": "6274cc6096901ce0ea3e6fdaf02691bad3ecfdd7933dc5a9e221bfe7da8cdc8c",
+    "bytes": 946,
+    "original_bytes": 946
+  }
+]

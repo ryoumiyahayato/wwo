@@ -1,0 +1,38 @@
+[package]
+name = "wwo-map-lab"
+version = "0.1.0"
+edition = "2021"
+
+[features]
+# Opt-in timing for the standalone baseline observer; ordinary play is unchanged.
+baseline-profile = []
+visual-audit = []
+
+[dependencies]
+# Visible territory flags are rasterized directly from the embedded SVG paths.
+resvg = { version = "0.45.1", default-features = false, features = ["text", "system-fonts"] }
+base64 = "0.22"
+bytemuck = { version = "1", features = ["derive"] }
+env_logger = { version = "0.11", default-features = false, optional = true }
+flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
+glam = "0.30"
+gltf = { version = "1.4.1", default-features = false, features = ["names", "utils"] }
+png = "0.17"
+pollster = "0.4"
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["float_roundtrip"] }
+tiny-skia = { version = "=0.11.4", default-features = false, features = ["std"] }
+ttf-parser = "=0.25.1"
+wwo-character-core = { path = "../character-core" }
+wwo-sim = { path = "../../crates/wwo-sim" }
+zstd = { version = "0.13", default-features = false }
+rayon = "1.11"
+
+[lib]
+path="src/lib.rs"
+[[bin]]
+name="r1observer"
+path="observer.rs"
+[profile.dev]
+debug=0
+incremental=false

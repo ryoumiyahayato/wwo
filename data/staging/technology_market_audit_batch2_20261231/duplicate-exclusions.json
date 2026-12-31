@@ -1,0 +1,48 @@
+[
+  {
+    "member": "env.sh",
+    "reason": "cloud-machine-only environment paths; reproduce.txt describes toolchain and target"
+  },
+  {
+    "member": "summarize.py",
+    "source": "WWO-B2-R5-seven-day-baseline.zip",
+    "retained": "r4/runtime/summarize.py",
+    "reason": "byte-identical duplicate"
+  },
+  {
+    "member": "r4-run.log",
+    "source": "WWO-B2-R5-seven-day-baseline.zip",
+    "retained": "r4/runtime/r4-run.log",
+    "reason": "byte-identical duplicate"
+  },
+  {
+    "member": "instrument.py",
+    "source": "WWO-B2-R5-seven-day-baseline.zip",
+    "retained": "r4/runtime/instrument.py",
+    "reason": "byte-identical duplicate"
+  },
+  {
+    "member": "instrument5.py",
+    "source": "WWO-B2-R5-seven-day-baseline.zip",
+    "retained": "r5/opening/instrument5.py",
+    "reason": "byte-identical duplicate"
+  },
+  {
+    "member": "R4-reproduce.txt",
+    "source": "WWO-B2-R5-seven-day-baseline.zip",
+    "retained": "r4/runtime/R4-reproduce.txt",
+    "reason": "byte-identical duplicate"
+  },
+  {
+    "member": "evidence-r5/r5-uk-coal.csv",
+    "source": "WWO-B2-R5-seven-day-baseline.zip",
+    "retained": "r5/independent-seven-day/baseline/table7/uk_coal_native_closure.csv",
+    "reason": "byte-identical duplicate"
+  },
+  {
+    "member": "r5/seven_day.py",
+    "source": "WWO-R5-七日独立基线.zip",
+    "retained": "r5/early-stock/r5/seven_day.py",
+    "reason": "byte-identical duplicate"
+  }
+]

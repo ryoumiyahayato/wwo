@@ -1,0 +1,9 @@
+warning: failed to save last-use data
+This may prevent cargo from accurately tracking what is being used in its global cache. This information is used for automatically removing unused data in the cache.
+
+database or disk is full
+
+Caused by:
+  Error code 13: database or disk is full
+   Compiling wwo-map-lab v0.1.0 (/workspace/library-files/wwo-round4-runtime/repo/rust/r4observer)
+    Finished `dev` profile [unoptimized] target(s) in 7m 09s

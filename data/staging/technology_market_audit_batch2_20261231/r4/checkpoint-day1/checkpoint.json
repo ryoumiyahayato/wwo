@@ -1,0 +1,11 @@
+{
+  "day": 1,
+  "applied_version": "1fb9b25582e199c4465a72a1f8d14010d72ba38a",
+  "sha256": {
+    "day1.json": "8eed5518ecc1cb42c74a760ed742cc6aaf1ae5092d6c9789d72b8fe041e6b09e",
+    "day1.wwob": "dbf1c789ce133ff95010fb4213fa9788b86b823bf6b06c1f9fe08eb60fc4eee7"
+  },
+  "original_r1_sha256": "8eed5518ecc1cb42c74a760ed742cc6aaf1ae5092d6c9789d72b8fe041e6b09e",
+  "snapshot_matches_original_r1": true,
+  "events": 10096
+}
