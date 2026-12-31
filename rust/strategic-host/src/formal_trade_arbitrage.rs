@@ -457,7 +457,7 @@ impl InitialWorld {
             if let Some(unit) = self.market_unit_at(to) {
                 *incoming.entry((self.stock_center(unit, to), lot.good.clone())).or_default() +=
                     (lot.quantity_milli as f64 / 1000.).min(lot.purchase_quantity() as f64 / 1000.
-                        * self.uncooled_named_yield(lot,self.transport.plan(dispatch.reservation_id)
+                        * self.named_cargo_yield(lot,self.transport.plan(dispatch.reservation_id)
                             .map_or(self.clock.snapshot().total_minutes,|p|p.arrival_minute())));
             }
         }
@@ -500,7 +500,7 @@ impl InitialWorld {
         let lot = &self.freight.lots[&id];
         let fare = plan.fare_centimes();
         if fare <= 0 || fare > room || self.ledger.default_account(lot.owner()).is_none_or(|a| a.available < fare)
-            || self.uncooled_named_yield(lot, plan.arrival_minute()) == 0.
+            || self.named_cargo_yield(lot, plan.arrival_minute()) == 0.
             || plan.bunker_stops().any(|(port, call)| !super::marine_propulsion::pooled_quay_open(
                 &self.transport, &self.administrative_opening, &self.administrative_state, port, call))
         { return Ok(false); }

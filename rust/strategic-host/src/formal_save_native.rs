@@ -813,6 +813,7 @@ impl WorldBootstrap {
             world.macro_economy.restore_local(local, catalog_migration, &world.ledger, minute)?;
             world.refresh_administrative_markets();
         }
+        world.validate_quay()?;
         world.validate_field_projects()?;
         world.validate_municipal_practice()?;
         world.validate_kits()?;

@@ -3,6 +3,8 @@
 mod trade_arbitrage;
 #[path = "formal_freight/measurement.rs"]
 mod measurement;
+#[path = "formal_freight/quay_cooling.rs"]
+mod quay_cooling;
 pub(in crate::formal_bootstrap) use measurement::Comparisons;
 #[path = "formal_freight/equipment.rs"]
 mod equipment;
@@ -47,6 +49,8 @@ pub struct FreightSaleQuote {
 #[serde(deny_unknown_fields)]
 pub(crate) struct FreightBook {
     lots: BTreeMap<u64, FreightLot>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    quay:BTreeMap<u64,quay_cooling::Booking>,
     // These lots transfer depot-owned stock rather than buying market stock.
     // Keep their invoices separate from commercial purchase/sale counts.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -411,6 +415,9 @@ impl InitialWorld {
             live.ids.extend(ids);
             true
         });
+        let lots=&self.freight.lots;
+        self.freight.quay.retain(|id,_|lots.contains_key(id));
+        for b in self.freight.quay.values() {live.ids.extend(b.receipts());}
         // A retained conversion leg keeps the equipment invoice in the same atomic batch.
         for line in self.enterprises.lines.values() {
             live.ids.extend(line.state.contracts().map(|job| job.receipt(line.state.key())));
@@ -633,7 +640,7 @@ impl InitialWorld {
         let plan = if fuel.is_none() {
             self.macro_economy.quote_pooled_sea(&self.transport, plan, Traffic::PlayerFreight, i64::MAX)?
         } else { plan };
-        if self.uncooled_named_yield(lot,plan.arrival_minute())==0. {
+        if self.named_cargo_yield(lot,plan.arrival_minute())==0. {
             return Err(invalid("此批鲜货无法在变质前抵达。"));
         }
         if !plan.canal_dues_allowed(&self.ledger,true){return Err(invalid("运河经营方无法收款。"));}
@@ -729,6 +736,7 @@ impl InitialWorld {
             destination: to,
         };
         self.freight.moving.insert(reservation_id, id);
+        self.reserve_quay(id);
     }
 
     pub(super) fn hold_restricted_freight(&mut self, policy: &TradePolicy) -> io::Result<()> {
@@ -753,10 +761,10 @@ impl InitialWorld {
         self.settle_freight()
     }
 
-    fn uncooled_named_yield(&self,lot:&FreightLot,at:i64)->f64 {
+    fn named_cargo_yield(&self,lot:&FreightLot,at:i64)->f64 {
         if crate::formal_macro::cold_chain::limits(&lot.good).is_none(){return 1.}
         let Some(start)=self.ledger.payment_minute(&format!("purchase:{}",lot.purchase_reference())) else{return 0.};
-        crate::formal_macro::fresh_yield(&lot.good,at.saturating_sub(start))
+        crate::formal_macro::cold_chain::retention(&lot.good,at.saturating_sub(start),self.quay_minutes(lot,at))
     }
 
     // A stalled offer can also expire on the quay. Release its unspent bid, never
@@ -764,7 +772,7 @@ impl InitialWorld {
     fn retire_expired_quayside(&mut self,id:u64)->io::Result<()> {
         let Some(lot)=self.freight.lots.get(&id) else{return Ok(())};
         if lot.quantity_milli<=0 || lot.sale_place().is_err() ||
-            self.uncooled_named_yield(lot,self.clock.snapshot().total_minutes)>0. {return Ok(())}
+            self.named_cargo_yield(lot,self.clock.snapshot().total_minutes)>0. {return Ok(())}
         if let Some((hold,bid))=lot.arbitrage_hold(){
             let unit=self.market_unit_at(lot.delivery()?).ok_or_else(||invalid("missing consignment market"))?;
             let account=Ledger::market_account_id(&self.macro_economy.markets()[unit].id);
@@ -839,7 +847,7 @@ impl InitialWorld {
             let now=self.clock.snapshot().total_minutes;
             // The purchase and insurance receipts remain gross. Decay is settled
             // once per landed leg, including time spent waiting for a departure.
-            let retained=self.uncooled_named_yield(lot,now);
+            let retained=self.named_cargo_yield(lot,now);
             let casualty = if refund.is_some() && self.transport.plan(reservation_id).is_some_and(Plan::merchant_cover) {
                 self.transport.merchant_casualty_debit(reservation_id)
             } else {None};
@@ -943,6 +951,7 @@ impl InitialWorld {
             }
             if let Some((edge, slots)) = casualty { self.transport.apply_merchant_casualty(edge,slots); }
             self.cancel_unissued_sea_discount(id);
+            self.settle_quay(id,now);
             let lot = self.freight.lots.get_mut(&id).expect("indexed freight lot");
             let leg = lot.dispatches.last_mut().expect("dispatched freight lot");
             leg.lost_milli=lost;
@@ -953,6 +962,7 @@ impl InitialWorld {
             lot.freight_centimes -= leg.refund_centimes;
             lot.state = next;
             self.freight.moving.remove(&reservation_id);
+
             self.transport.finish(reservation_id);
             if lot.auto_sale_pending() {
                 self.freight.awaiting_bid.insert(id);
@@ -996,7 +1006,7 @@ impl InitialWorld {
 
     fn lot_sale_quote(&self, lot: &FreightLot, policy: &TradePolicy) -> io::Result<(i64, i64, i64)> {
         let destination = lot.sale_place()?;
-        if self.uncooled_named_yield(lot,self.clock.snapshot().total_minutes)==0. {return Err(invalid("此批鲜货已经变质。"));}
+        if self.named_cargo_yield(lot,self.clock.snapshot().total_minutes)==0. {return Err(invalid("此批鲜货已经变质。"));}
         let from = &lot.dispatches.last().expect("delivered freight lot").from;
         // No transport remains after permitted delivery; an embargo still bars
         // sale of the original source's goods even when a previous leg forwarded them.
@@ -1528,6 +1538,7 @@ impl InitialWorld {
             return Err(invalid("账载购销或承运人结算笔数与货批不符。"));
         }
         self.validate_merchant_comparisons()?;
+
         // Old slots did not copy a forwarded lot's purchase origin into Plan.
         // Bind it only after the lot, dispatch chain and payments have validated;
         // reject conflicting explicit origins instead of laundering a saved plan.

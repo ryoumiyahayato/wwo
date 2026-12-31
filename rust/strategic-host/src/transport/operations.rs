@@ -117,6 +117,17 @@ impl Plan {
     pub(crate) fn naval_origin(&self) -> &str { self.naval_origin.as_deref().unwrap_or(&self.route.from) }
     pub fn load_units(&self) -> u32 { self.load }
     pub fn departure_minute(&self) -> i64 { self.departure }
+    // Port transfers and loading stay warm. Only a wait at the first quay counts.
+    pub(crate) fn initial_quay_wait(&self)->Option<(i64,i64)> {
+        use super::TransportMode::{Shipping,PortTransfer};
+        let (ready,index)=match self.route.legs.first()?.mode {
+            Shipping=>(self.departure,0),
+            PortTransfer if self.route.legs.get(1)?.mode==Shipping=>(self.windows.first()?.ends,1),
+            _=>return None,
+        };
+        Some((ready,self.windows.get(index)?.starts))
+    }
+
     pub fn first_departure_minute(&self) -> i64 {
         self.windows.first().map_or(self.departure, |window| window.starts)
     }
@@ -1111,6 +1122,21 @@ impl Operations {
                 let segment = &self.network.segments[arc.segment];
                 (self.network.nodes[arc.to].id.as_str(), segment.mode, self.network.availability(&segment.id).is_some_and(|access| access.open))
             })
+    }
+
+    pub(crate) fn has_local_shipping(&self,place:&str)->bool {
+        use super::TransportMode::{Shipping,PortTransfer};
+        let Some(&i)=self.network.routing_node(place).and_then(|id|self.network.node_ids.get(id)) else{return false};
+        let serves=|index:usize,mode|self.network.outgoing[index].iter().any(|a|{
+            let s=&self.network.segments[a.segment];
+            s.mode==mode && self.service_capacity(&s.id,&self.network.nodes[index].id)
+                .is_some_and(|c|c.admits(1,Traffic::PlayerFreight,true))
+        });
+        serves(i,Shipping) || self.network.outgoing[i].iter().any(|a|{
+            let s=&self.network.segments[a.segment];
+            s.mode==PortTransfer && self.service_capacity(&s.id,&self.network.nodes[i].id)
+                .is_some_and(|c|c.admits(1,Traffic::PlayerFreight,true)) && serves(a.to,Shipping)
+        })
     }
 
     pub(crate) fn has_cargo_service(&self, place: &str) -> bool {

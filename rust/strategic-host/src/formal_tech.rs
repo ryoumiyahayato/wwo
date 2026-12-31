@@ -348,6 +348,9 @@ impl InitialWorld {
                 effects.insert(missing, 1);
             }
         }
+        if self.cold_transfer_research_site(owner) {
+            for id in self.missing_research(owner,["cold_storage_transshipment"]) {effects.insert(id,1);}
+        }
         if let Some((plant, current)) = self.research_line(owner) {
             for method in crate::tech_pm::catalog().methods()
                 .filter(|m| self.research_conversion(plant, current, m))
@@ -769,6 +772,8 @@ impl InitialWorld {
                                 o.kind!=crate::formal_bootstrap::organization_registration::OrganizationKind::LaborUnion)
                             || state.appropriations.get(id).is_none_or(|r| self.organization_fund(owner)
                                 .is_none_or(|fund| fund.account_id != r.payer))
+                    } else if foundation::CARRIAGE_TRIALS.iter().any(|&(k,_)|k==id.as_str()) {
+                        self.organization(owner).is_none_or(|o|!o.is_merchant())
                     } else if social::trial(id) {
                         self.political_organization(owner).is_none() &&
                             self.organization(owner).is_none_or(|o| o.firm.is_none() || o.account.is_none())
@@ -977,7 +982,7 @@ mod tests {
         let f=w.research_foundation();
         assert_eq!((f.research.existing.len(),f.research.additions.len(),f.society.topics.len(),f.society.practices.len()),(109,191,16,19));
         let mut priced = BTreeSet::new();
-        let service = foundation::SERVICE_TRIALS.into_iter().chain(foundation::FIELD_TRIALS).map(|(id, basis)| (id, w.technologies()[basis].research_days));
+        let service = foundation::SERVICE_TRIALS.into_iter().chain(foundation::FIELD_TRIALS).chain(foundation::CARRIAGE_TRIALS).map(|(id, basis)| (id, w.technologies()[basis].research_days));
         let production = crate::tech_pm::expansion::TRIALS.iter().map(|t| (t.subject, w.technologies()[t.analogue].research_days));
         let society = social::TRIALS.iter().map(|t| (t.id, t.days));
         for (id, days) in service.chain(production).chain(society) {
