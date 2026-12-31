@@ -51,12 +51,17 @@ impl InitialWorld {
         let plant=self.enterprise_opening.industry.get(&format!("firm:{key}"))?;
         Some(match plant.recipe.as_str(){
             "machine_works"|"railway_works"|"arms_factory"=>"机械",
-            "steelworks"|"ironworks"=>"冶金",
-            "preserving"|"meat_processing"|"flour_mill"=>"食品",
+            "steelworks"|"blast_furnace"|"copper_smelter"|"ironworks"=>"冶金",
+            "preserving"|"meat_processing"|"flour_mill"|"oil_press"=>"食品",
             "thermal_power"=>"电力",
-            "cotton_mill"=>"纺织",
+            "cotton_mill"|"wool_mill"=>"纺织",
+            "coal_mine"|"iron_mine"|"copper_mine"|"oil_well"=>"采掘",
+            "glassworks"|"cement_works"=>"建材",
+            "timber_camp"|"sawmill"=>"木材",
+            "farm_wheat"|"farm_maize"|"cotton_plantation"|"farm_livestock"=>"农牧",
+            "freight_network"=>"运输",
             "paper_mill"=>"造纸",
-            "chemical_works"|"oil_refinery"=>"化工",
+            "chemical_works"|"oil_refinery"|"coke_works"|"soap_works"=>"化工",
             _=>return None,
         })
     }
