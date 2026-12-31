@@ -309,6 +309,7 @@ impl InitialWorld {
             || self.technology_v2.tariffs.mastered(org,tech,day)
             || self.technology_v2.drills.mastered(org,tech,day)
             || self.motor_mastered(org,tech,day)
+            || self.lorry_mastered(org,tech,day)
             || self.technology_v2.sea_trials.mastered(org,tech,day)
             || self.technology_v2.practice.mastered(org,tech,day) || self.exchange_verified_on(org,tech,day) {return true;}
         let Some(holder)=self.organization(org) else {return false;};

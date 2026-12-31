@@ -122,6 +122,7 @@ impl InitialWorld {
         evidence.extend(self.print_evidence(owner));
         evidence.extend(self.field_study_evidence(owner));
         evidence.extend(self.spare_evidence(owner));
+        evidence.extend(self.lorry_evidence(owner));
         evidence.extend(self.standard_evidence(owner));
         if let Some((n,d))=book.tariffs.observation(owner) {
             evidence.push(("trade_protection",n,d,("本厂完税到货比对","期")));
@@ -158,6 +159,7 @@ impl InitialWorld {
         }
         self.pending_industrial_acceptance(owner,id,day)
             || self.pending_spare_acceptance(owner,id,day)
+            || self.pending_lorry(owner,id,day)
             || self.pending_print_acceptance(owner,id,day)
             || self.pending_class_acceptance(owner,id,day)
             || self.pending_field_acceptance(owner,id,day)

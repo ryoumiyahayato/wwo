@@ -462,6 +462,10 @@ impl InitialWorld {
         }
         if self.truck_study_site(owner) || self.motor_supplier_site(owner) {
             for id in self.missing_research(owner,["motor_trucks"]) {effects.insert(id,1);}
+        } else if self.lorry_in_use(owner) {
+            for id in self.missing_research(owner,["motor_trucks"]) {
+                if id!="motor_trucks" {effects.insert(id,1);}
+            }
         }
         if self.cable_research_site(owner) {
             for id in self.missing_research(owner,["submarine_cable_network"]) {effects.insert(id,1);}

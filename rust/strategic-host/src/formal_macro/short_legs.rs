@@ -7,6 +7,7 @@ use std::{collections::BTreeMap, io};
 
 const UNLOAD_HOURS_PER_TONNE: f64 = 0.25;
 mod trucks;
+mod truck_lots;
 
 #[derive(Clone,Copy)]
 pub(crate) struct Leg { pub effort_km: f64 }
@@ -155,6 +156,8 @@ pub(crate) struct Book {
     unload_tonnes_per_shift: f64,
     origin: BTreeMap<AdminId,BTreeMap<String,Stock>>,
     arrivals: BTreeMap<i64,BTreeMap<String,f64>>,
+    #[serde(default,skip_serializing_if="BTreeMap::is_empty")]
+    truck_lots:BTreeMap<String,truck_lots::Share>,
     #[serde(default,skip_serializing_if="Option::is_none")]
     manifest:Option<Box<Manifest>>,
     #[serde(default)]
@@ -239,7 +242,7 @@ impl Book {
         let ok=|id:&str,q:f64|q.is_finite() && q>0. && catalog.indexes.get(id)
             .is_some_and(|&i|catalog.commodities[i].unit_mass_kg>0);
         let day=self.last_day.unwrap_or(0);
-        day>=0 && self.paid_centimes>=0 && self.unload_tonnes_per_shift.is_finite() && self.unload_tonnes_per_shift>=0.
+        day>=0 && self.valid_truck_lots(day) && self.paid_centimes>=0 && self.unload_tonnes_per_shift.is_finite() && self.unload_tonnes_per_shift>=0.
             && (self.last_day.is_some() || (self.paid_centimes==0 && self.origin.is_empty()&&self.arrivals.is_empty()))
             && self.origin.values().all(|v|!v.is_empty() && v.iter().all(|(g,s)|s.since>=0&&s.since<=day&&ok(g,s.units)))
             && self.arrivals.iter().all(|(due,v)|*due>0&&!v.is_empty()&&v.iter().all(|(g,q)|ok(g,*q)))
@@ -258,6 +261,7 @@ impl Book {
             let before=*q;
             spoil(g,q);
             if *q<before {
+                for mark in self.truck_lots.values_mut() {mark.reduce(due,g,*q/before,false);}
                 if let Some(m)=&mut self.manifest {m.take(due,g,*q/before,0.,None);}
             }
         }}
@@ -296,6 +300,7 @@ impl Book {
                 let mass=f64::from(catalog.commodities[catalog.indexes[id]].unit_mass_kg)/1000.;
                 let qty=q.min(dock/mass).min(input.hours/(UNLOAD_HOURS_PER_TONNE*mass));
                 if qty>0. {
+                    for mark in self.truck_lots.values_mut() {mark.reduce(due,id,(*q-qty)/ *q,true);}
                     if let Some(m)=&mut self.manifest {
                         m.take(due,id,(*q-qty) / *q,mass,shift.as_mut().map(|s|&mut s.0));
                     }

@@ -9,6 +9,8 @@ use crate::{
 
 const TERM:i64=28;
 const SUBJECT:&str="motor_trucks";
+#[path="trucks/learning.rs"]
+mod learning;
 
 #[derive(Clone,Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -47,11 +49,13 @@ pub(super) struct Orders {
     offers:BTreeMap<String,Run>,
     signed:BTreeMap<String,Permit>,
     fleet:BTreeMap<String,Vehicle>,
+    #[serde(default,skip_serializing_if="learning::Lessons::empty")]
+    lessons:learning::Lessons,
 }
 
 impl Orders {
     pub(super) fn empty(&self)->bool {
-        self.offers.is_empty() && self.signed.is_empty() && self.fleet.is_empty() && self.held.is_empty()
+        self.offers.is_empty() && self.signed.is_empty() && self.fleet.is_empty() && self.held.is_empty() && self.lessons.empty()
     }
 }
 
@@ -212,6 +216,7 @@ impl InitialWorld {
         local:&mut BTreeMap<String,LocalInputs>)->io::Result<()> {
         let now=boundary.current_day();
         if boundary.current_date().year<1911 {return Ok(());}
+        self.learn_from_landings(now);
         let day=now as u32;
         let orders=&mut self.activity.trucks;
         orders.offers.retain(|_,r|now-i64::from(r.day)<=TERM);
@@ -273,6 +278,7 @@ impl InitialWorld {
     pub(in crate::formal_bootstrap) fn truck_receipts(&self)->impl Iterator<Item=String>+'_ {
         let book=&self.activity.trucks;
         book.offers.values().chain(book.held.values()).chain(book.fleet.values().flat_map(|v|std::iter::once(&v.purchase).chain(&v.latest)))
+            .chain(book.lessons.tickets())
             .flat_map(|r|[Some(r.buyer_shift.clone()),r.build.as_ref().map(|b|b.receipt.clone()),Some(r.batch())].into_iter().flatten())
     }
 
@@ -303,6 +309,7 @@ impl InitialWorld {
     }
 
     pub(in crate::formal_bootstrap) fn validate_trucks(&self)->io::Result<()> {
+        self.validate_lorry_lessons()?;
         let book=&self.activity.trucks;
         let mut used=self.motor_shifts()?;
         if book.signed.iter().any(|(f,s)|{
@@ -440,6 +447,7 @@ impl InitialWorld {
 
     fn accept_truck(&mut self,run:Run,inputs:&mut LocalInputs)->io::Result<()> {
         self.pay_truck(&run,inputs)?;
+        self.mark_lorry(&run);
         let book=&mut self.activity.trucks;
         book.offers.remove(&run.buyer);
         book.signed.remove(&run.buyer);
