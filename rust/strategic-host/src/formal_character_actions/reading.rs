@@ -1,6 +1,8 @@
 //! A current weekly issue, never a general licence or a new ideology score.
 //! The publisher's original purchase owns the paper. A separate signed
 //! transfer pays for access to copies from that run only.
+#[path="adoption.rs"]
+mod adoption;
 #[path="war_literature.rs"]
 mod memoir;
 use memoir::Memoir;
@@ -361,7 +363,7 @@ impl InitialWorld {
                 rows.push(format!("本地讨论材料 · {} · {subject}",work.name));
             }
         }
-        if let Some(&(day,issue,_,counts))=self.character_actions.evening_sites.get(id) {
+        if let Some(&(day,issue,_,counts,_))=self.character_actions.evening_sites.get(id) {
             if day==self.clock.current_day() && issue==r.minute {
                 for ((key,reason),count) in [("new_literature","原刊日常语讲读"),("realism","同一雇主的带薪师生讲述工作经历"),("war_literature","原刊亲历者署名战地回忆讲读")]
                     .into_iter().zip(counts) {

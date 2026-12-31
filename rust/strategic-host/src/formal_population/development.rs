@@ -76,6 +76,10 @@ impl Course {
 }
 
 impl SchoolTerm {
+    pub(crate) fn adoption_hours(&self)->(u64,u64) {
+        (self.attendance.theory_hours,self.attendance.practical_hours[..2].iter().sum())
+    }
+
     pub(crate) fn booked(vocational: [u64; 3], instructors: u64) -> Self {
         Self { vocational, instructors, attendance: Attendance::default(), invoice:None }
     }

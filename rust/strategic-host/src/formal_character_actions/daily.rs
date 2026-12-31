@@ -270,6 +270,22 @@ impl InitialWorld {
 }
 
 impl InitialWorld {
+    pub(super) fn daily_adoption(&self,owner:&str,out:&mut crate::formal_bootstrap::tech::Adoption<'_>) {
+        let now=self.clock.snapshot().total_minutes;
+        for (&id,d) in &self.character_actions.daily {
+            let Some(p)=self.character_actions.publications.get(&id).filter(|p|p.organization==owner) else {continue};
+            let Some((_,r))=d.sales.last().filter(|(_,r)|r.live(now) && self.printed_public_issue(p,r.minute)
+                && r.tickets().iter().all(|k|!self.ledger.disputed(k))) else {continue};
+            if let Some(a)=d.permit.as_ref().filter(|a|a.issue==r.minute && !p.closed && a.editor==self.player) {
+                out.signed(DAILY,a.signed/MINUTES_PER_DAY,self.place_name(&p.place),"本周非正期日增印授权");
+            }
+            if let Some(v)=d.delivery.iter().rev().find(|v|v.issue==r.minute && v.minute<=now
+                && v.tickets(id).iter().chain(v.subscription.tickets().iter()).all(|k|!self.ledger.disputed(k))) {
+                out.used(DAILY,v.minute/MINUTES_PER_DAY,self.place_name(&p.place),1,"份行情已送达");
+            }
+        }
+    }
+
     pub(super) fn daily_line(&self,id:&str)->Option<String> {
         let (r,p)=self.current_reading(id)?;
         let d=self.character_actions.daily.get(&p.action_id)?.delivery.iter().rev().find(|s|s.buyer==id && s.reader==self.player)?;

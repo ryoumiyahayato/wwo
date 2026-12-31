@@ -138,6 +138,18 @@ impl InitialWorld {
         }
     }
 
+    pub(super) fn letter_adoption(&self,owner:&str,out:&mut crate::formal_bootstrap::tech::Adoption<'_>) {
+        let Some(l)=self.character_actions.letters.get(owner) else {return};
+        if l.tickets(owner).iter().any(|k|self.ledger.disputed(k)) {return;}
+        let site=self.place_name(&l.address);
+        let day=l.signed/MINUTES_PER_DAY;
+        if self.transport.completed(l.booking)==Some(l.address.as_str()) {
+            out.used(POST,day,site,1,"封岗位函签发，已到站");
+        } else if self.transport.held(l.booking).is_none() && self.transport.plan(l.booking).is_some() {
+            out.signed(POST,day,site,"岗位函已签 · 待到站");
+        }
+    }
+
     pub(in crate::formal_bootstrap) fn letter_lines(&self,id:&str)->Vec<String> {
         let Some(l)=self.character_actions.letters.get(id) else {return vec![]};
         let Some(job)=self.work_opening.entry_job(&l.job) else {return vec![]};

@@ -13,12 +13,12 @@ const REST:i64=8*HOUR;
 pub(in crate::formal_bootstrap) struct Evening {
     pub(in crate::formal_bootstrap) occupied:BTreeMap<String,i64>,
     pub(in crate::formal_bootstrap) lessons:Vec<(String,String,Language,u16)>,
-    pub(in crate::formal_bootstrap) sites:BTreeMap<String,(i64,i64,[bool;2],[usize;3])>,
+    pub(in crate::formal_bootstrap) sites:BTreeMap<String,(i64,i64,[bool;2],[usize;3],[usize;2])>,
 }
 
 impl InitialWorld {
     pub(in crate::formal_bootstrap) fn evening_research_sites(&self,id:&str)->[bool;2] {
-        let Some(&(day,issue,sites,_))=self.character_actions.evening_sites.get(id) else {return [false;2]};
+        let Some(&(day,issue,sites,_,_))=self.character_actions.evening_sites.get(id) else {return [false;2]};
         if day!=self.clock.current_day()
             || !self.reading_budgets().any(|(owner,_)|owner==id)
             || self.current_reading(id).is_none_or(|(r,p)| r.minute!=issue || p.closed
@@ -28,7 +28,7 @@ impl InitialWorld {
     }
 
     pub(in crate::formal_bootstrap) fn proposed_teaching_copies(&self,id:&str)->Option<i64> {
-        let &(day,issue,sites,_)=self.character_actions.evening_sites.get(id)?;
+        let &(day,issue,sites,_,_)=self.character_actions.evening_sites.get(id)?;
         let (r,p)=self.current_reading(id)?;
         (day==self.clock.current_day() && issue==r.minute && !p.closed
             && sites.into_iter().any(|eligible|eligible)
@@ -87,7 +87,7 @@ impl InitialWorld {
             }
             if teachers.is_empty() || workers.is_empty() && adults.is_empty() {continue;}
             let trained=self.technology_known_by(id,"workers_evening_schools",day-1);
-            plan.sites.insert(id.clone(),(day,r.minute,[!workers.is_empty(),trained && !adults.is_empty()],[0;3]));
+            plan.sites.insert(id.clone(),(day,r.minute,[!workers.is_empty(),trained && !adults.is_empty()],[0;3],[0;2]));
             if !trained || seats==0 {continue;}
             let employee_count=workers.len();
             if self.technology_known_by(id,"adult_literacy",day-1) {workers.extend(adults);}
@@ -147,7 +147,10 @@ impl InitialWorld {
                     }
                 }
             }
-            if let Some(site)=plan.sites.get_mut(id) {site.3=matches;}
+            if let Some(site)=plan.sites.get_mut(id) {
+                site.3=matches;
+                site.4=[actual.min(employee_count),actual.saturating_sub(employee_count)];
+            }
             // One hour at the ordinary lesson rate. No full-session credit
             // for a shorter sitting and no teacher can supervise two pupils.
             let effort=(i64::from(self.activities.lesson_effort)/self.activities.lesson_hours).max(1) as u16;

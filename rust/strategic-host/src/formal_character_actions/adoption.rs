@@ -1,0 +1,75 @@
+// Only the operating party sees its current mandates and receipts.
+// Never expose subscriber lists, pupils, wages, editorial correspondence
+// or the other party's unpublished orders to a research controller.
+use super::*;
+use crate::formal_bootstrap::tech::Adoption;
+
+impl InitialWorld {
+    pub(in crate::formal_bootstrap) fn civic_adoption(&self,owner:&str,out:&mut Adoption<'_>) {
+        if out.has("public_primary_schools") || out.has("vocational_education") {
+            for (pool,c) in self.population.invoiced_classes().filter(|(_,c)|c.government==owner) {
+                let Some(t)=&c.term else {continue};
+                let Some(i)=t.invoice.as_ref().filter(|i|!i.reassigned) else {continue};
+                let day=i.minute/MINUTES_PER_DAY;
+                if day<=0 || !self.technology_known_by(owner,"public_primary_schools",day-1)
+                    || self.verified_invoice(pool,c,true).is_none() {continue;}
+                let local=self.place_name(&i.center);
+                let (theory,practice)=t.adoption_hours();
+                let basic=c.graduates.saturating_sub(t.vocational.iter().sum::<u64>());
+                if out.has("public_primary_schools") && basic>0 {
+                    if theory==0 {
+                        out.signed("public_primary_schools",day,local.to_string(),format!("初等班已付费 · {basic} 席"));
+                    } else {
+                        out.installed("public_primary_schools",day,local.to_string(),
+                            format!("本期初等班 {basic} 席 · 全班累计授课 {theory} 小时"));
+                    }
+                }
+                if out.has("vocational_education") && t.vocational[0]+t.vocational[1]>0
+                    && self.technology_known_by(owner,"vocational_education",day-1) {
+                    if practice==0 {
+                        out.signed("vocational_education",day,local.to_string(),"已付费 · 等待工业实习");
+                    } else {
+                        out.installed("vocational_education",day,local.to_string(),format!("本期师徒实习累计 {practice} 人时"));
+                    }
+                }
+            }
+        }
+        if out.has("public_libraries") || out.has("workers_evening_schools") || out.has("adult_literacy") {
+            if let Some((r,p))=self.current_reading(owner) {
+                let day=r.minute/MINUTES_PER_DAY;
+                let local=self.place_name(&p.place);
+                if r.room && out.has("public_libraries") {
+                    out.installed("public_libraries",day,local.to_string(),format!("轮阅订购 {} 份 · 分配 {} 席",r.copies,r.readers));
+                }
+                if let Some(&(closed,issue,_,_,counts))=self.character_actions.evening_sites.get(owner) {
+                    if issue==r.minute && closed==self.clock.current_day() {
+                        for (id,pairs) in ["workers_evening_schools","adult_literacy"].into_iter().zip(counts) {
+                            if out.has(id) && pairs>0 {out.used(id,closed,local.to_string(),pairs as i64,"对师生");}
+                        }
+                    }
+                }
+            }
+        }
+        if out.has("cheap_press") || out.has("investigative_reporting") {
+            let mut sales=BTreeMap::new();
+            for (buyer,r) in &self.character_actions.readings {
+                let Some(p)=self.character_actions.publications.get(&r.publication) else {continue};
+                if p.organization!=owner || self.current_reading(buyer).is_none() {continue;}
+                let counts=sales.entry((r.publication,r.minute)).or_insert([0_i64;2]);
+                if r.cheap {counts[0]+=r.copies;}
+                if r.report.is_some() {counts[1]+=r.copies;}
+            }
+            for ((press,issue),counts) in sales {
+                let p=&self.character_actions.publications[&press];
+                for (id,n) in ["cheap_press","investigative_reporting"].into_iter().zip(counts) {
+                    if out.has(id) && n>0 {
+                        out.used(id,issue/MINUTES_PER_DAY,self.place_name(&p.place).to_string(),n,"份本地实售");
+                    }
+                }
+            }
+        }
+        if out.has("daily_newspapers") {self.daily_adoption(owner,out);}
+        if out.has("news_agencies") {self.wire_adoption(owner,out);}
+        if out.has("rural_post") {self.post_adoption(owner,out);}
+    }
+}

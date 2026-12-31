@@ -69,6 +69,7 @@ impl InitialWorld {
         }
         self.truck_adoption(owner, &mut out);
         self.naval_adoption(owner, &mut out);
+        self.civic_adoption(owner, &mut out);
         out.finish()
     }
 

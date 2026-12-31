@@ -196,6 +196,18 @@ impl InitialWorld {
             p.action_id,topic.name,topic.limit)
     }
 
+    pub(super) fn wire_adoption(&self,owner:&str,out:&mut crate::formal_bootstrap::tech::Adoption<'_>) {
+        // The selling desk owns the method. Do not identify buyers or
+        // infer that buying a wire makes the recipient a news agency.
+        for (&to,d) in &self.character_actions.news {
+            for w in &d.orders {
+                let Some(p)=self.character_actions.publications.get(&w.source).filter(|p|p.organization==owner) else {continue};
+                if w.tickets(to).iter().chain(w.original.tickets().iter()).any(|k|self.ledger.disputed(k)) {continue;}
+                out.used("news_agencies",w.sent/MINUTES_PER_DAY,self.place_name(&p.place),1,"份署名电稿已售发");
+            }
+        }
+    }
+
     pub(super) fn wire_byline(&self,p:&Publication,r:&Reading)->String {
         let w=self.character_actions.news[&r.publication].orders.iter()
             .find(|w|w.edition==r.minute && w.source==p.action_id && w.accepted.is_some()).expect("reprinted source");

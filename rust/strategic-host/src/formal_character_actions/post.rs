@@ -143,6 +143,19 @@ impl InitialWorld {
         self.character_actions.post.values().flat_map(Parcel::tickets).chain(self.letter_receipts())
     }
 
+    pub(super) fn post_adoption(&self,owner:&str,out:&mut crate::formal_bootstrap::tech::Adoption<'_>) {
+        self.letter_adoption(owner,out);
+        let Some(a)=self.character_actions.post.get(owner) else {return};
+        if a.tickets().iter().any(|k|self.ledger.disputed(k)) {return;}
+        let day=a.issue/MINUTES_PER_DAY;
+        let site=self.place_name(&a.address);
+        if self.transport.completed(a.booking)==Some(a.address.as_str()) {
+            out.used(POST,day,site,1,"份周刊发运，已到站");
+        } else if self.transport.held(a.booking).is_none() && self.transport.plan(a.booking).is_some() {
+            out.signed(POST,day,site,"周刊已付款 · 在途");
+        }
+    }
+
     pub(super) fn additional_postal_reader(&self,id:&str)->bool {
         if self.received_copy(id).is_none() {return false;}
         let Some((r,p))=self.current_reading(id) else {return true};
