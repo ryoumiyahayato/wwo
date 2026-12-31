@@ -20,6 +20,9 @@ pub(crate) use purchase_budget::DailyBuyer;
 mod service;
 pub use service::{RepairBuyer, RepairPurchase};
 pub(crate) mod civic_upkeep;
+pub(crate) mod susu;
+pub(crate) mod paris_lighting;
+pub use paris_lighting::ParisLightingService;
 pub(crate) mod housing;
 pub(crate) mod ag_modernization;
 pub use civic_upkeep::CivicUpkeep;
@@ -223,6 +226,7 @@ pub(crate) struct MarketInputs {
     pub(crate) metered_power: bool,
     pub(crate) industrial_feeders: bool,
     pub(crate) industry_supply: bool,
+    pub(crate) industry_service: bool,
     // Inventory estimates describe the opening state, not current permission
     // to operate an anonymous industrial line. Populated only for the
     // explicitly selected equipment restriction; no per-world/save state.
@@ -283,6 +287,8 @@ struct IndustrialBid {
 
 #[derive(Default, Debug)]
 pub(crate) struct InputInquiry {
+    #[cfg(test)]
+    pub restart_routes: Vec<String>,
     pub buyers: BTreeMap<String, String>,
     pub supply: std::sync::OnceLock<InputSupply>,
     pub cash_checked: usize,
@@ -290,6 +296,14 @@ pub(crate) struct InputInquiry {
     pub departures: usize,
     pub minimum: Option<(f64, i64)>,
     pub dispatched: f64,
+}
+
+#[cfg(test)]
+impl MacroEconomy {
+    pub(crate) fn machine_input_bids(&self, center: &str, good: &str) -> Vec<(f64, f64)> {
+        self.industrial_bids.get(center).and_then(|m| m.get(good)).into_iter().flatten()
+            .map(|b| (b.units_per_day, b.landed_limit)).collect()
+    }
 }
 
 #[derive(Default, Debug)]
@@ -2566,6 +2580,7 @@ impl MarketInputs {
             registered_equipment_only: false, separate_power_circuits: false, metered_power: false,
             industrial_feeders: false,
             industry_supply: false,
+            industry_service: false,
             opening_stock_processes: None, heating, milling_grains: goods.milling_grains })
     }
 }

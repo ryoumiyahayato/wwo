@@ -157,7 +157,8 @@ fn occupancy(node: &LocalMarket, catalog: &MarketInputs, store: &Warehouse) -> f
         .iter()
         .map(|g| {
             let id = &g.commodity_id;
-            let units = node.bulk_inventory(id) + node.seasonal.private(id) + node.relief_food.get(id).copied().unwrap_or(0.);
+            let units = node.bulk_inventory(id) + node.seasonal.private(id) + node.relief_food.get(id).copied().unwrap_or(0.)
+                + node.susu.as_ref().map_or(0., |port| port.stock(id));
             FreightMass(g.unit_mass_kg).tonnes(units)
         })
         .sum::<f64>()
@@ -246,6 +247,14 @@ impl MacroEconomy {
                     #[cfg(test)]
                     let before = lot.kg() / 1000.;
                     let loss = lot.storage_loss(rate);
+                    #[cfg(test)]
+                    l1_split_ledger::mutation(Some(id), good, l1_split_ledger::Kind::Loss, loss, before);
+                    lost += loss;
+                }
+                if let Some(port) = node.susu.as_mut().filter(|_| good == "kerosene") {
+                    #[cfg(test)]
+                    let before = port.pending() + port.stock(good);
+                    let loss = port.storage_loss(rate);
                     #[cfg(test)]
                     l1_split_ledger::mutation(Some(id), good, l1_split_ledger::Kind::Loss, loss, before);
                     lost += loss;

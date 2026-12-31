@@ -378,6 +378,7 @@ impl Book {
 impl MacroEconomy {
     pub(crate) fn retain_cart_receipts(&self, cutoff:i64, live:&mut crate::formal_ledger::Retention) {
         for (center,node) in &self.local {
+            if let Some(port) = &node.susu { port.retain(cutoff, live); }
             if let Some(m)=&node.short_legs.manifest {
                 live.ids.extend(m.bills.range(..cutoff).map(|(&minute,_)|receipt(minute,center)));
             }

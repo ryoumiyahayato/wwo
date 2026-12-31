@@ -6,15 +6,15 @@ impl InitialWorld {
     // The ordinary auction has closed. Only a still-unfilled account may
     // ask for an increment. Quote against the remaining real timetable
     // before assigning any of the opening cash left over for port coal.
-    pub(super) fn prepare_restarts(&mut self, retries: Vec<Candidate>, offers: &[Offer],
+    pub(super) fn prepare_restarts(&mut self, retries: Vec<Candidate>, offers: &mut [Offer],
         incoming: &[f64], used: &[f64], buyers: &mut [Option<DailyBuyer>],
-        reserve: &mut bunker_reserve::Reserve, paths: &mut [DispatchPath],
-        routes: &mut BunkerRoutes) -> io::Result<Vec<Candidate>> {
+        reserve: &mut bunker_reserve::Reserve, paths: &mut Vec<DispatchPath>,
+        routes: &mut BunkerRoutes, secondary: bool, rail: &mut Vec<Candidate>) -> io::Result<Vec<Candidate>> {
         let day = self.clock.current_day();
         let mut queue = Vec::new();
         let mut quotes = BTreeMap::new();
-        for candidate in retries {
-            let o = &offers[candidate.index];
+        for mut candidate in retries {
+            let o = &mut offers[candidate.index];
             let open = o.need - incoming[o.target];
             if o.fallback != Some(open) { continue; }
             let d = &o.destination.pool;
@@ -34,9 +34,20 @@ impl InitialWorld {
                 .and_then(|rows| rows.get_mut(o.good.as_str())) { row.cash_checked += 1; }
             let limit = LotLimit { mass: o.mass, amount, ask: o.ask, capital, budget, separate, whole_units: false };
             let window = DeliveryWindow { cutoff: self.spot_cutoff(), ordinary: open };
-            let path = &mut paths[o.pair];
-            let quote = o.quote_stock(self, limit, false, path, window, routes)?;
-            if let Some(row) = self.macro_economy.input_inquiries.get_mut(&d.stock)
+            let quote = if secondary {
+                candidate.quote_rail(self, o, paths, limit, window)?
+            } else {
+                o.quote_stock(self, limit, false, &mut paths[o.pair], window, routes)?
+            };
+            if secondary && quote.is_none() { continue; }
+            let path = &paths[o.pair];
+            #[cfg(test)]
+            if !secondary {
+                if let Some(route) = &path.primary {
+                    restart_rail::record(self, o, limit, route, false, path.full, quote.as_ref());
+                }
+            }
+            if let Some(row) = self.macro_economy.input_inquiries.get_mut(&o.destination.pool.stock)
                 .and_then(|rows| rows.get_mut(o.good.as_str())) {
                 row.route_checked += usize::from(path.primary.is_some());
                 row.departures += usize::from(path.primary.is_some() && !path.full);
@@ -48,6 +59,9 @@ impl InitialWorld {
             }
             let Some(lot) = quote else {
                 if path.primary.is_none() && buyer.has_room() { reserve.failed(candidate.index, o); }
+                if !secondary && self.economic_opening.industry_service() && path.primary.is_some() {
+                    rail.push(candidate);
+                }
                 continue;
             };
             let bill = if domestic { lot.landed - lot.value } else { lot.landed };
@@ -57,6 +71,9 @@ impl InitialWorld {
             if (bill, lot.value) < (choice.1, choice.0) { *choice = cost; }
             queue.push(candidate);
         }
+        // Another seller at the original terms has priority. Check the
+        // whole book before considering an alternative for this buyer.
+        rail.retain(|candidate| !quotes.contains_key(&offers[candidate.index].target));
         crate::formal_macro::MacroEconomy::approve_restarts(day, buyers, &quotes, &mut reserve.room);
         Ok(queue)
     }

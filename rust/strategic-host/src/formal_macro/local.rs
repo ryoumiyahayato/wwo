@@ -351,6 +351,8 @@ pub(crate) struct LocalMarket {
     pub(crate) lighting_oil: Option<Box<LightingOilSettlement>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) shanghai_oil: Option<Box<shanghai_oil::ShanghaiOil>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) susu: Option<Box<susu::Susu>>,
     #[serde(default)]
     pub(crate) short_legs:short_legs::Book,
     #[serde(skip)] named_origin_milli:BTreeMap<String,i64>,
@@ -632,6 +634,10 @@ impl LocalMarket {
 
     pub(crate) fn paid_sector_work(&self, minute: i64) -> [(Option<i64>, u64); 2] {
         self.background_wages.paid_sector_work(minute)
+    }
+
+    pub(crate) fn industry_wage_sample(&self, minute: i64) -> (i128, f64) {
+        self.background_wages.sector_sample(minute)[1]
     }
 
     #[cfg(test)]
@@ -1244,6 +1250,7 @@ impl MacroEconomy {
                     history: history::TradeHistory::new(&self.inputs),
                     relief_food: BTreeMap::new(), public_meals: None,
                     seasonal: Default::default(), opening_float_share: None, shanghai_oil: None,
+                    susu: (self.inputs.industry_service && id == susu::CENTER).then(Box::default),
                     unit: unit.into(),
                     goods,
                     input_orders: BTreeMap::new(),
@@ -1430,6 +1437,13 @@ impl MacroEconomy {
         let mut stocks = BTreeMap::<(&str, &str), f64>::new();
         let mut factory_workers=BTreeSet::new();
         for (id, node) in &mut local {
+            // V17 registers an empty terminal only. A route and real freight
+            // contracts must exist before a later opening can move inventory.
+            if node.susu.is_some() != (self.inputs.industry_service && id == susu::CENTER)
+                || node.susu.as_ref().is_some_and(|port| node.unit != "cshapes_gw_850"
+                    || !port.valid(false, minute, 0, &self.markets["cshapes_gw_850"].id, ledger)) {
+                return Err(invalid("invalid Pangkalan Susu stock or pipe receipt"));
+            }
             let metered = self.inputs.industry_supply && id == "market:center:place:paris";
             if node.clichy_meter_prepayment.is_some() != metered
                 || node.clichy_meter_prepayment.is_some_and(|amounts| amounts.into_iter()
@@ -1459,6 +1473,10 @@ impl MacroEconomy {
             }
             let mut restored = None;
             for work in node.town_works.values() {
+                if self.inputs.industry_service && work.served[3] >
+                    u32::from(work.blocks[3]) * super::paris_lighting::LAMPS_PER_BLOCK {
+                    return Err(invalid("municipal lamp service exceeds installed lights"));
+                }
                 if !work.valid(as_of) { return Err(invalid("invalid municipal work")); }
                 if let Some(stamp) = work.service_day.filter(|d| (0..28).contains(&(as_of-d))) {
                     let (day, totals) = restored.get_or_insert((stamp, [0_u64;5]));
@@ -3822,6 +3840,7 @@ mod migration_cash_tests {
             history: history::TradeHistory::default(),
             relief_food: BTreeMap::new(), public_meals: None,
             seasonal: Default::default(), opening_float_share: None, shanghai_oil: None,
+            susu: None,
             unit: "fixture".into(), goods: BTreeMap::new(), input_orders: BTreeMap::new(), export_bids: BTreeMap::new(), net_restock: Default::default(), workshop_runs: None, paper_forwarded:None, paid_orders: BTreeMap::new(),
             funded_household: BTreeMap::new(), class_checkout: None, household_remainders: BTreeMap::new(),
             clichy_meter_prepayment: None,

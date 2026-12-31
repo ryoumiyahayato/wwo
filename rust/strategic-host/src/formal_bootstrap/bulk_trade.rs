@@ -14,6 +14,7 @@ use std::{borrow::Cow, collections::{BTreeMap, BTreeSet, BinaryHeap}, io, sync::
 mod equipment;
 mod bunker_reserve;
 mod restart;
+mod restart_rail;
 pub(super) use equipment::EquipmentFreightQuote;
 mod transfer;
 mod relief;
@@ -676,11 +677,14 @@ impl InitialWorld {
         // Prepare primary quotes against one calendar. Merge repriced candidates
         // back into the live heap before taking the next item in the window.
         let mut phases = [std::time::Duration::ZERO; 4];
-        while queue.peek().is_some() || !retries.is_empty() {
+        let mut rail = Vec::new();
+        while queue.peek().is_some() || !retries.is_empty() || !rail.is_empty() {
             if queue.peek().is_none() {
-                queue.initial = self.prepare_restarts(std::mem::take(&mut retries), &offers,
-                    &incoming, &used, &mut buyers, reserve, &mut paths, &mut routes)?;
-                if queue.initial.is_empty() { break; }
+                let secondary = retries.is_empty();
+                let candidates = if secondary { std::mem::take(&mut rail) } else { std::mem::take(&mut retries) };
+                queue.initial = self.prepare_restarts(candidates, &mut offers,
+                    &incoming, &used, &mut buyers, reserve, &mut paths, &mut routes, secondary, &mut rail)?;
+                if queue.initial.is_empty() { continue; }
                 queue.initial.sort_unstable();
             }
             let start = std::time::Instant::now();

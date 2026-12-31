@@ -178,7 +178,7 @@ impl BackgroundWages {
         sites
     }
 
-    pub(super) fn paid_sector_work(&self, minute: i64) -> [(Option<i64>, u64); 2] {
+    pub(super) fn sector_sample(&self, minute: i64) -> [(i128, f64); 2] {
         let since = minute - 7 * crate::formal_clock::MINUTES_PER_DAY;
         let sector = |kind| match kind {
             WorkKind::Farm => Some(0),
@@ -206,10 +206,14 @@ impl BackgroundWages {
             hours[1]=(hours[1]-worked).max(0.);
             cents[1]-=paid;
         }
-        std::array::from_fn(|i| {
-            let worked = hours[i].ceil() as u64;
-            if worked == 0 || cents[i] <= 0 { return (None, 0); }
-            let rate = (cents[i] / i128::from(worked)).min(i128::from(i64::MAX)) as i64;
+        std::array::from_fn(|i| (cents[i], hours[i]))
+    }
+
+    pub(super) fn paid_sector_work(&self, minute: i64) -> [(Option<i64>, u64); 2] {
+        self.sector_sample(minute).map(|(paid,hours)| {
+            let worked = hours.ceil() as u64;
+            if worked == 0 || paid <= 0 { return (None, 0); }
+            let rate = (paid / i128::from(worked)).min(i128::from(i64::MAX)) as i64;
             ((rate > 0).then_some(rate), worked)
         })
     }

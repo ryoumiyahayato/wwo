@@ -2690,6 +2690,8 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
             EconomicOpening::ParisClichyEquipmentNobelSalinBaku1900V5, "V5"),
         Ok("v6") => (WorldBootstrap::load_joint_industry_v6_candidate(&data, &water)?,
             EconomicOpening::JointIndustryDonbas1900V6, "V6"),
+        Ok("v17") => (WorldBootstrap::load_joint_industry_v17_candidate(&data, &water)?,
+            EconomicOpening::JointIndustryService1900V17, "V17"),
         Ok("v16") => (WorldBootstrap::load_joint_industry_v16_candidate(&data, &water)?,
             EconomicOpening::JointIndustryLighting1900V16, "V16"),
         Ok("v15") => (WorldBootstrap::load_joint_industry_v15_candidate(&data, &water)?,
@@ -2710,7 +2712,7 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
             EconomicOpening::JointIndustryRailwayWorks1900V8, "V8"),
         Ok("v7") => (WorldBootstrap::load_joint_industry_v7_candidate(&data, &water)?,
             EconomicOpening::JointIndustryBlackSea1900V7, "V7"),
-        _ => return Err(invalid("expected WWO_B3_INDUSTRY_VERSION=v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15 or v16")),
+        _ => return Err(invalid("expected WWO_B3_INDUSTRY_VERSION=v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16 or v17")),
     };
     let isolated = std::env::var_os("WWO_ISOLATED_LOCAL_ROOT").filter(|root| !root.is_empty());
     let resume = std::env::var_os("WWO_B3_SUPPLY_RESUME");
@@ -2961,6 +2963,11 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
                                     eprintln!("B3 D{day} market={market} input={good} origins=count/shelf_t/tradable_t/largest_site/largest_t {:?} retry_cash={} route={} not_full={} minimum_t_landed_centimes={:?} market_dispatched_t={}",
                                         inquiry.supply.get(), inquiry.cash_checked, inquiry.route_checked,
                                         inquiry.departures, inquiry.minimum, inquiry.dispatched);
+                                    if revision.industry_service() {
+                                        eprintln!("B3 D{day} market={market} input={good} industrial_bid_t_day_limit={:?} settled_milli={} restart_routes={:?}",
+                                            economy.machine_input_bids(&market, good),
+                                            node.settled_factory_material_milli(good), inquiry.restart_routes);
+                                    }
                                 }
                             }
                             let mut booked = 0.;
