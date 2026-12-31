@@ -1,6 +1,9 @@
 //! A current weekly issue, never a general licence or a new ideology score.
 //! The publisher's original purchase owns the paper. A separate signed
 //! transfer pays for access to copies from that run only.
+#[path="war_literature.rs"]
+mod memoir;
+use memoir::Memoir;
 #[path = "daily.rs"]
 pub(super) mod daily;
 #[path = "post.rs"]
@@ -32,6 +35,8 @@ pub(super) struct Reading {
     teaching:Option<i64>,
     #[serde(default,skip_serializing_if="Option::is_none")]
     report:Option<Report>,
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    memoir:Option<Memoir>,
     // Signed local circulation pool. Legacy transfers have no practice proof.
     #[serde(default,skip_serializing_if="Option::is_none")]
     pool:Option<i64>,
@@ -47,6 +52,7 @@ impl Reading {
             self.copies,self.readers,self.price,u8::from(self.cheap),u8::from(self.room));
         if let Some(report)=&self.report {order.push_str(if report.disputed {"_r1"} else {"_r0"});}
         if let Some(n)=self.teaching { order.push_str(&format!("_class_{n}")); }
+        if let Some(m)=self.memoir {order.push_str(&m.stamp());}
         if let Some(n)=self.pool {order.push_str(&format!("_pool_{n}"));}
         order
     }
@@ -239,6 +245,8 @@ impl InitialWorld {
         let report=if self.technology_known_by(&p.organization,"investigative_reporting",day-1) {
             self.reporting_subject(printed,now)
         } else {None};
+        let memoir=self.pending_memoir(p.action_id,now).filter(|m|
+            self.former_combat_editor(p) && self.memoir_valid(p,*m));
         let mut sold=0;
         let buyers=self.reading_budgets().filter(|(id,_)| *id!=p.organization
             && self.organization(id).is_some_and(|o|o.place==p.place && o.kind.accepts_members()))
@@ -261,7 +269,7 @@ impl InitialWorld {
             // A second reading sitting reuses the same issue in the same place.
             let seats=if room {2} else {1};
             let copies=((members+seats-1)/seats).min(run-sold).min(cap/price);
-            let reading=Reading {publication:p.action_id,minute:now,offset:sold,copies,pool:Some(members),
+            let reading=Reading {memoir,publication:p.action_id,minute:now,offset:sold,copies,pool:Some(members),
                 readers:members.min(copies*seats),price,cheap,room,report:report.map(|disputed|Report{disputed}),
                 teaching:Some(self.teaching_copies(&owner,copies)).filter(|&n|n>0)};
             let order=reading.order();
@@ -330,7 +338,8 @@ impl InitialWorld {
         let archive=&self.research_foundation().society;
         let year=crate::calendar::date_at_day(r.minute/MINUTES_PER_DAY).0;
         if let Some(key)=self.reading_agenda_subject(id) {
-            rows.push(format!("本地读者讨论 · {} · 仅建议议程先后，须经本会审议",archive.topics[key].name));
+            let effect=if key=="pacifism" {"拟请愿反对继续战争，须经会员表决"} else {"仅建议议程先后，须经本会审议"};
+            rows.push(format!("本地读者讨论 · {} · {effect}",archive.topics[key].name));
         }
         let article=&archive.topics[topic(p.ideology)];
         if i64::from(article.reference_year)<=year {
@@ -338,6 +347,10 @@ impl InitialWorld {
         }
         if let Some(source)=self.reprinted_source(r).filter(|_|self.seated_readers(id,r,p).is_some_and(|v|v.iter().any(|who|*who==self.player.as_str()))) {
             rows.push(self.wire_byline(source,r));
+        }
+        if let Some(m)=r.memoir.filter(|_|self.seated_readers(id,r,p).is_some_and(|v|v.contains(&self.player.as_str()))) {
+            let name=self.person_profile(&p.editor).map_or_else(|_|p.editor.clone(),|v|v.name);
+            rows.push(format!("战争文学 · {name} 的战地回忆 · {} · 个人署名",m.voice.title()));
         }
         if let Some(report)=&r.report {
             let subject=if report.disputed {"会费与印纸支出核对，付印时有待核会费"} else {"会费和会务印纸支出核对"};
@@ -350,7 +363,7 @@ impl InitialWorld {
         }
         if let Some(&(day,issue,_,counts))=self.character_actions.evening_sites.get(id) {
             if day==self.clock.current_day() && issue==r.minute {
-                for ((key,reason),count) in [("new_literature","原刊日常语讲读"),("realism","同一雇主的带薪师生讲述工作经历")]
+                for ((key,reason),count) in [("new_literature","原刊日常语讲读"),("realism","同一雇主的带薪师生讲述工作经历"),("war_literature","原刊亲历者署名战地回忆讲读")]
                     .into_iter().zip(counts) {
                     if count>0 {
                         rows.push(format!("本期夜校备课讨论 · {} · {reason} · {count} 对师生",archive.practices[key].name));
@@ -381,6 +394,7 @@ impl InitialWorld {
                 || self.organization(id).is_some_and(|o|o.place!=p.place)
                 || self.organization(&p.organization).is_some_and(|o|o.place!=p.place)
                 || r.offset<0 || r.copies<=0 || r.copies>run || r.offset>run-r.copies
+                || r.memoir.is_some_and(|m|m.edition!=r.minute || !self.memoir_valid(p,m) || self.reprinted_source(r).is_some())
                 || r.report.is_some() && !self.held_before_retirement(&p.organization,"investigative_reporting",day-1)
                 || r.teaching.is_some_and(|n|n<=0 || n>r.copies)
                 || r.readers<r.copies || r.readers>r.copies*(if r.room {2} else {1})

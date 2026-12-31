@@ -302,6 +302,7 @@ impl InitialWorld {
             Measure::Issue { units, .. } => if debt { 35 } else if self.original_par(row.id().as_str())
                 .is_some_and(|n| u128::from(n) >= (*units as u128) * 10) { 23 } else { -9 },
             Measure::Subscriptions(bp) => self.subscription_preference(row, *bp, grassroots),
+            Measure::PeacePetition{..} => self.petition_preference(row.id().as_str(),grassroots),
             Measure::Programme(axis) => self.programme_preference(row.id(), *axis, grassroots),
             Measure::Position(axis, value) => self.position_preference(row.id(), *axis, *value, grassroots),
             Measure::Levy { axis, before, after } => self.levy_preference(row.id(), *axis, *before, *after, grassroots),

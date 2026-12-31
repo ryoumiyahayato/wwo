@@ -123,6 +123,7 @@ impl InitialWorld {
                 "asset_trade",&format!("organization_transfer:{buyer}"))
             || r.cheap!=self.held_before_retirement(&p.organization,PRESS,day-1)
             || r.room!=self.held_before_retirement(buyer,LIBRARY,day-1)
+            || r.memoir.is_some_and(|m|m.edition!=r.minute || !self.memoir_valid(p,m))
             || r.report.is_some() && !self.held_before_retirement(&p.organization,"investigative_reporting",day-1)
         {return None;}
         for id in [buyer,p.organization.as_str()] {

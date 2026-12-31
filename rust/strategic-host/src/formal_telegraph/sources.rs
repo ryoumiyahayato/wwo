@@ -548,6 +548,16 @@ impl InitialWorld {
             else { "新案未行，仍循旧章。" }.to_owned(), minute);
     }
 
+    pub(in crate::formal_bootstrap) fn report_peace_petition(&mut self,raw:&str,government:&str,opponent:&str) {
+        let minute=self.clock.snapshot().total_minutes;
+        self.transmit(Society,Brief,Attribution{
+            source:format!("world_major:petition:{raw}:{minute}"),
+            orgs:vec![raw.to_owned(),government.to_owned()],..Default::default()
+        },format!("{}通过反战请愿",self.org_label(raw)),
+            format!("因本地征兵争议，会员表决请{}停止对{}作战。请愿不构成停战令。",
+                self.org_label(government),self.org_label(opponent)),minute);
+    }
+
     pub(in crate::formal_bootstrap) fn report_charter_reform(&mut self, organization: &str, reference: &str) {
         if self.political_organization(organization).is_none() && self.organization(organization).is_none() {
             return;

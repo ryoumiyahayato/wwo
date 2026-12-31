@@ -9,7 +9,7 @@ impl InitialWorld {
         let ordinary = row.charter().power;
         let basis = match measure {
             Measure::Allocate(change) if change.item()=="research_dues" => Power::Members,
-            Measure::Programme(_) | Measure::Position(..) | Measure::OpenFund | Measure::Subscriptions(_) => Power::Members,
+            Measure::PeacePetition{..} | Measure::Programme(_) | Measure::Position(..) | Measure::OpenFund | Measure::Subscriptions(_) => Power::Members,
             Measure::Invest { .. } => Power::Members,
             Measure::Issue { .. } => Power::Capital,
             Measure::Levy { .. } => if self.elected_revenue(id) == Some(true) { Power::Members } else { Power::Command },
@@ -88,6 +88,8 @@ impl InitialWorld {
         let row = self.meeting_body(id)?;
         let raw = id.as_str();
         match measure {
+            Measure::PeacePetition{..} => self.peace_petition(raw).filter(|m|m==measure)
+                .map(|_|()).ok_or_else(||invalid("本地征兵争议、交战或防卫条件已变化")),
             Measure::Programme(axis) => self.next_programme(id, *axis).map(|_| ()),
             Measure::Position(axis, value) => self.check_position(raw, *axis, *value),
             Measure::Levy { axis, before, after } => self.verify_levy(id, *axis, *before, *after),
@@ -153,6 +155,8 @@ impl InitialWorld {
             Measure::Invest { .. } | Measure::Issue { .. } => return Err(invalid("须核对认购与增发两项决定")),
             Measure::Subscriptions(bp) => self.adopt_subscription_rule(id, *bp),
             Measure::Levy { axis, before, after } => self.enact_rate(raw, *axis, *before, *after)?,
+            Measure::PeacePetition{government,opponent,..} =>
+                self.report_peace_petition(raw,government,opponent),
             Measure::Programme(axis) => self.adopt_programme(id, *axis)?,
             Measure::Position(axis, value) => {
                 self.civic_chapter_mut(raw).ok_or_else(|| invalid("分会登记已结束"))?
@@ -263,6 +267,7 @@ impl InitialWorld {
             }
         }
         if self.civic_organization(id.as_str()).is_some() {
+            choices.extend(self.peace_petition(id.as_str()));
             choices.extend(IDEOLOGIES.map(Measure::Programme));
         }
         if let Some(chapter) = self.civic_chapter(id.as_str()) {

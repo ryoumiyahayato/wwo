@@ -289,6 +289,9 @@ impl InitialWorld {
                 self.holding_party(subscriber), self.organization_currency(id.as_str()).ledger_amount(i128::from(*units))),
             Measure::Subscriptions(0) => "暂停从居民会员收取会费".into(),
             Measure::Subscriptions(bp) => format!("四周会费上限调整为会员结余的 {}.{:02}%", bp / 100, bp % 100),
+            Measure::PeacePetition{government,opponent,..} =>
+                format!("和平主义 · 就征兵争议公开请愿 · 请{}停止对{}作战 · 仅表达意见",
+                    self.org_label(government),self.org_label(opponent)),
             Measure::Programme(axis) => format!("纲领调整  ·  {}增加至多 2.5 个百分点", axis.council_label()),
             Measure::Position(axis, bp) => format!("{}主张调整为 {}.{:02}%", axis.label(), bp / 100, bp % 100),
             Measure::Levy { axis, before, after } => format!("{}  {:.2}% → {:.2}%", axis.label(),

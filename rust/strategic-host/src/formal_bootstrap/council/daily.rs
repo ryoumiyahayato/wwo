@@ -339,6 +339,13 @@ impl InitialWorld {
                 }
             }
         }
+        if matches!(row.kind(),Kind::Party|Kind::Guild) && !self.player_directs(raw)
+            && self.antiwar_reading_circle(raw) && self.petition_preference(raw,true)>0 {
+            if let Some(mut draft)=self.peace_petition(raw).and_then(|m|schedule(1,m)) {
+                draft.discussion=Some("pacifism");
+                return Some(draft);
+            }
+        }
         if let Some(draft)=self.discussion_draft(row) {return Some(draft);}
         self.chapter_request(row).and_then(|(slot, measure)| schedule(slot, measure))
             .or_else(|| self.local_platform_request(row).and_then(|(slot, measure)| schedule(slot, measure)))
@@ -450,6 +457,8 @@ impl InitialWorld {
                     || m.affiliation_revision.is_some() && !matches!(m.measure, Measure::Affiliation { .. })
                     || matches!(&m.measure, Measure::Affiliation { other, .. }
                         if other == id.as_str() || OrgId::new(other).is_err())
+                    || matches!(&m.measure,Measure::PeacePetition{government,opponent,declaration,declared}
+                        if m.basis!=Power::Members || !self.valid_petition_record(government,opponent,declaration,*declared,m.opened))
                     || matches!(m.measure, Measure::Disclosure(n) if n > 100 || n % 25 != 0)
                     || matches!(m.measure, Measure::Position(_, n) if n > 10_000 || m.basis != Power::Members)
                     || matches!(m.measure, Measure::Levy { before, after, .. } if !row.kind().is_government()

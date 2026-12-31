@@ -16,6 +16,7 @@ use std::{collections::{BTreeMap, BTreeSet}, io};
 mod franchise;
 mod business;
 mod meetings;
+mod peace;
 mod negotiation;
 mod daily;
 mod information;
@@ -112,6 +113,7 @@ pub enum Measure {
     Invest { issuer: String, units: i64 },
     Issue { subscriber: String, authorization: u64, units: i64 },
     Programme(Ideology),
+    PeacePetition { government:String, opponent:String, declaration:String, declared:i64 },
     Position(PolicyAxis, u16),
     Levy { axis: Levy, before: u16, after: u16 },
     Disclosure(u8),
@@ -127,7 +129,7 @@ pub enum Measure {
 
 #[derive(Debug, Eq, PartialEq)]
 enum Subject<'a> {
-    Fund, Subscriptions, Programme, Position(PolicyAxis), Levy(Levy),
+    Fund, Subscriptions, PeacePetition, Programme, Position(PolicyAxis), Levy(Levy),
     Investment(&'a str), NewCapital,
     Disclosure, Franchise, Succession, Distribution, Office, Affiliation(&'a str),
     Priority(&'a str), Share(&'a str), Target(&'a str), Project(&'a str), Revocation(u64),
@@ -150,6 +152,7 @@ impl Measure {
             Self::Issue { .. } => Subject::NewCapital,
             Self::Subscriptions(_) => Subject::Subscriptions,
             Self::Programme(_) => Subject::Programme,
+            Self::PeacePetition{..} => Subject::PeacePetition,
             Self::Position(axis, _) => Subject::Position(*axis),
             Self::Levy { axis, .. } => Subject::Levy(*axis),
             Self::Disclosure(_) => Subject::Disclosure,

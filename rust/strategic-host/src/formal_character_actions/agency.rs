@@ -11,6 +11,8 @@ const FEE:i64=100;
 pub(in crate::formal_bootstrap::character_actions) struct Desk {
     advertised:Option<i64>,
     orders:Vec<Wire>,
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    memoir:Option<Memoir>,
 }
 
 #[derive(Clone,Serialize,Deserialize)]
@@ -61,6 +63,10 @@ impl InitialWorld {
             (self.market_unit_at(&p.place)?,self.place_coordinates(&p.place)?))
     }
 
+    pub(super) fn pending_memoir(&self,id:u64,edition:i64)->Option<Memoir> {
+        self.character_actions.news.get(&id)?.memoir.filter(|m|m.edition==edition)
+    }
+
     fn news_quote(&self,p:&Publication,q:&Publication,advertised:bool)->Option<Wire> {
         if p.organization==q.organization || p.editor==q.editor
             || !self.character.system.can_read(&q.editor,self.character.system.language(&p.editor)?) {return None;}
@@ -75,7 +81,7 @@ impl InitialWorld {
             || !self.technology_known_by(&p.organization,"news_agencies",issue/MINUTES_PER_DAY-1)) {return None;}
         self.newspaper_sale(q)?;
         let edition=q.next_issue_minute;
-        if self.character_actions.news.get(&q.action_id).is_some_and(|d|d.orders.iter()
+        if self.pending_memoir(q.action_id,edition).is_some() || self.character_actions.news.get(&q.action_id).is_some_and(|d|d.orders.iter()
             .any(|w|w.edition==edition || w.source==p.action_id && w.issue==issue)) {return None;}
         let arrives=sent.checked_add(self.news_route(p,q)?.0)?;
         if arrives<=sent || arrives>=edition {return None;}
@@ -166,7 +172,8 @@ impl InitialWorld {
         self.character_actions.news.retain(|_,d|{
             if d.advertised.is_some_and(|m|now-m>=ISSUE_INTERVAL) {d.advertised=None;}
             d.orders.retain(|w|now-w.edition<ISSUE_INTERVAL);
-            d.advertised.is_some() || !d.orders.is_empty()
+            if d.memoir.is_some_and(|m|m.edition<now) {d.memoir=None;}
+            d.memoir.is_some() || d.advertised.is_some() || !d.orders.is_empty()
         });
     }
 
@@ -183,7 +190,8 @@ impl InitialWorld {
         let writer=self.person_profile(&p.editor).map_or_else(|_|p.editor.clone(),|v|v.name);
         let topic=&self.research_foundation().society.topics[topic(p.ideology)];
         let report=if w.original.report.is_some() {" · 本期调查会费与印纸支出"} else {""};
-        format!("{} · {} · {} · 第 {} 日原刊 #{} · {} · {}{report}",self.place_name(&p.place),
+        let memoir=w.original.memoir.map_or(String::new(),|m|format!(" · 署名战地回忆 · {}",m.voice.title()));
+        format!("{} · {} · {} · 第 {} 日原刊 #{} · {} · {}{report}{memoir}",self.place_name(&p.place),
             self.organization_display_name(&p.organization,false),writer,minute/MINUTES_PER_DAY,
             p.action_id,topic.name,topic.limit)
     }
@@ -238,6 +246,8 @@ impl InitialWorld {
                     format!("{label} · {} · 不另收费",self.signed_editorial(&self.character_actions.publications[&w.source],w))));
                 continue;
             }
+            rows.extend(self.memoir_choice(q).into_iter().map(|(key,label,_)|(key,label)));
+            if self.pending_memoir(to,q.next_issue_minute).is_some() {continue;}
             for s in self.character_actions.news.keys() {
                 let p=&self.character_actions.publications[s];
                 if let Some(w)=self.news_quote(p,q,true) {
@@ -260,6 +270,12 @@ impl InitialWorld {
         let now=self.clock.snapshot().total_minutes;
         for q in self.character_actions.publications.values().filter(|q|q.organization==owner && q.editor==self.player) {
             let to=q.action_id;
+            if key.starts_with("memoir:") {
+                if let Some((_,_,choice))=self.memoir_choice(q).into_iter().find(|v|v.0==key) {
+                    self.character_actions.news.entry(to).or_default().memoir=choice;
+                    return Ok(());
+                }
+            }
             if let Some(m)=q.issues.last().map(|i|i.minute) {
                 for listed in [true,false] {
                     if key==format!("list:{to}:{m}:{listed}") {
@@ -291,7 +307,9 @@ impl InitialWorld {
         let bad=||invalid("invalid publication wire order");
         for (&to,d) in &self.character_actions.news {
             let q=self.character_actions.publications.get(&to).ok_or_else(bad)?;
-            if q.underground || d.orders.len()>2 || d.advertised.is_some_and(|m|
+            if q.underground || d.memoir.is_some_and(|m|m.signed>now || !self.memoir_valid(q,m)
+                || m.edition>q.next_issue_minute || d.orders.iter().any(|w|w.edition==m.edition))
+                || d.orders.len()>2 || d.advertised.is_some_and(|m|
                 m<0 || m>now || !self.original_issue(to,m) || !self.held_before_retirement(&q.organization,"news_agencies",m/MINUTES_PER_DAY-1)
                 || !q.issues.iter().any(|i|i.minute==m && i.paid>0 && i.paper_milli>0)) {return Err(bad());}
             for (i,w) in d.orders.iter().enumerate() {

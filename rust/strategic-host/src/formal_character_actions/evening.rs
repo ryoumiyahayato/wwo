@@ -13,7 +13,7 @@ const REST:i64=8*HOUR;
 pub(in crate::formal_bootstrap) struct Evening {
     pub(in crate::formal_bootstrap) occupied:BTreeMap<String,i64>,
     pub(in crate::formal_bootstrap) lessons:Vec<(String,String,Language,u16)>,
-    pub(in crate::formal_bootstrap) sites:BTreeMap<String,(i64,i64,[bool;2],[usize;2])>,
+    pub(in crate::formal_bootstrap) sites:BTreeMap<String,(i64,i64,[bool;2],[usize;3])>,
 }
 
 impl InitialWorld {
@@ -87,7 +87,7 @@ impl InitialWorld {
             }
             if teachers.is_empty() || workers.is_empty() && adults.is_empty() {continue;}
             let trained=self.technology_known_by(id,"workers_evening_schools",day-1);
-            plan.sites.insert(id.clone(),(day,r.minute,[!workers.is_empty(),trained && !adults.is_empty()],[0;2]));
+            plan.sites.insert(id.clone(),(day,r.minute,[!workers.is_empty(),trained && !adults.is_empty()],[0;3]));
             if !trained || seats==0 {continue;}
             let employee_count=workers.len();
             if self.technology_known_by(id,"adult_literacy",day-1) {workers.extend(adults);}
@@ -95,7 +95,7 @@ impl InitialWorld {
             // A discussion happens inside the preparation hour. Only seated
             // readers actually scheduled to teach may volunteer. The paper,
             // curriculum, copy count and lesson duration remain unchanged.
-            let mut matches=[0_usize;2];
+            let mut matches=[0_usize;3];
             if actual>=2 && self.reprinted_source(r).is_none()
                 && self.civic_legality(id)==Some(CivicLegality::Legal)
                 && self.civic_legality(&p.organization)==Some(CivicLegality::Legal)
@@ -112,6 +112,7 @@ impl InitialWorld {
                             && row.related_research.is_empty() && row.related_practices.is_empty());
                     let vernacular=available("new_literature") && oral(&p.editor);
                     let workplace=available("realism");
+                    let memoir=r.memoir.is_some() && available("war_literature");
                     let employer=|who:&str| {
                         if !worked.contains_key(who) || !self.employed_reader(who,&p.place,r.minute) {return None;}
                         let job=self.work.contract(&self.work_opening,who)?;
@@ -125,6 +126,9 @@ impl InitialWorld {
                         let end=if i<employee_count {employee_count} else {workers.len()};
                         let staff=if workplace {employer(tutor)} else {None};
                         let score=|pupil:&str| {
+                            // A signed firsthand account is read aloud. A listener
+                            // need not be fluent enough to lead an oral exchange.
+                            if memoir && self.character.system.literacy(pupil).is_ok_and(|l|l.can_listen(language)) {return 3_usize;}
                             if !oral(pupil) {return 0_usize;}
                             if staff.is_some() && staff==employer(pupil) {2}
                             else {usize::from(vernacular)}
@@ -132,7 +136,7 @@ impl InitialWorld {
                         let mut best=i;
                         let mut rank=score(workers[i]);
                         for next in i+1..end {
-                            if rank==2 || (staff.is_none() && rank==1) {break;}
+                            if rank==3 || !memoir && (rank==2 || staff.is_none() && rank==1) {break;}
                             let n=score(workers[next]);
                             if n>rank {best=next;rank=n;}
                         }
