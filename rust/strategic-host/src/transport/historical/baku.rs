@@ -1,4 +1,4 @@
-//! V5 only. The two through services use existing Russian railway slots.
+//! V5 onward. The two through services use existing Russian railway slots.
 //! Intermediate calls identify the route, without separate capacity or access legs.
 use super::*;
 
@@ -24,7 +24,8 @@ struct Edge {
 }
 
 impl Builder {
-    pub(super) fn baku_rail(&mut self) -> io::Result<()> {
+    pub(super) fn baku_rail(&mut self, donbas: bool) -> io::Result<()> {
+        let capacity = if donbas { 74 } else { CAPACITY };
         let fail = || invalid("invalid V5 Russian rail allocation or station binding");
         for (a, b) in OLD {
             let key = format!("rail:ru:{a}_{b}");
@@ -37,11 +38,12 @@ impl Builder {
                 || !((&line.from == from && &line.to == to) || (&line.to == from && &line.from == to))
                 || [from, to].iter().any(|p| self.catalogue.nodes[*p].unit.as_deref() != Some(RU))
             { return Err(fail()); }
-            line.profile.capacity_units = CAPACITY;
+            line.profile.capacity_units = capacity;
             // This opening has no preceding 96-slot contracts or prototype tickets.
             self.catalogue.former_profiles.remove(id);
             self.catalogue.evidence.get_mut(id).ok_or_else(fail)?.source
-                .push_str("; V5 Russian domestic rail: 1344 slots shared across 16 corridors");
+                .push_str(if donbas { "; V10 domestic allocation: 16 × 74 + 2 × 68 + 24 road slots" }
+                    else { "; V5 Russian domestic rail: 1344 slots shared across 16 corridors" });
         }
         let book: Book = serde_json::from_str(crate::transport_v2::RAIL_JSON)?;
         let station = |id: &str| book.nodes.iter().find(|s| s.id == id).ok_or_else(fail);
@@ -76,11 +78,11 @@ impl Builder {
             { return Err(fail()); }
             let calls = path.iter().map(|p| station(p).map(|s| s.name_1900.as_str())).collect::<io::Result<Vec<_>>>()?;
             let mut source = evidence(NetworkLayer::Detailed, format!(
-                "{} ({id}, 1524 mm). https://www.preslib.az/en/historical/page/hgdTjlc https://www.branobelhistory.com/distribution/the-oil-requires-tunnels-to-be-built-through-the-caucasus-mountains/ V5 model: 1.23 × endpoint distance at 31 km/h + 30 min, cost scaled from Samara–Ufa and Chelyabinsk–Kurgan, 1344/16 slots.",
-                calls.join(" – ")), None);
+                "{} ({id}, 1524 mm). https://www.preslib.az/en/historical/page/hgdTjlc https://www.branobelhistory.com/distribution/the-oil-requires-tunnels-to-be-built-through-the-caucasus-mountains/ V5 model: 1.23 × endpoint distance at 31 km/h + 30 min, cost scaled from Samara–Ufa and Chelyabinsk–Kurgan, {} slots.",
+                calls.join(" – "), if donbas { "V10: 74" } else { "1344/16" }), None);
             source.opened_on = Some("1883-12-31".into());
             self.add(id.into(), from, to, TransportMode::Rail, SegmentProfile {
-                travel_minutes: minutes, cost_units: cost, capacity_units: CAPACITY, risk_points: 2,
+                travel_minutes: minutes, cost_units: cost, capacity_units: capacity, risk_points: 2,
             }, source);
         }
         Ok(())

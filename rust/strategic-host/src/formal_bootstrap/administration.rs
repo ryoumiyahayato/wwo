@@ -19,7 +19,8 @@ impl InitialWorld {
         let direct = format!("market:center:{place}");
         if place.starts_with("hub:") && (self.transport.network().market_capital(unit) == Some(place)
             || self.economic_opening.black_sea_opening() && place == markets::BATUM_HUB
-            || self.economic_opening.chemnitz_opening() && place == markets::CHEMNITZ_HUB)
+            || self.economic_opening.chemnitz_opening() && place == markets::CHEMNITZ_HUB
+            || self.economic_opening.donbas_rail() && matches!(place, markets::KHARKOV | markets::YUZOVKA))
             && book.nodes.get(&direct).is_some_and(|n| n.unit == unit) {
             return direct;
         }

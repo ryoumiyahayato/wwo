@@ -2230,7 +2230,9 @@ impl Operations {
         let mut cities = BTreeMap::<_, Vec<_>>::new();
         for (i, node) in net.nodes.iter().enumerate() {
             if node.kind != super::NodeKind::City || net.outgoing[i].is_empty() { continue; }
-            if sources.baku_rail && matches!(node.id.as_str(), "place:baku" | "hub:russian_empire:tiflis") {
+            if sources.baku_rail && matches!(node.id.as_str(), "place:baku" | "hub:russian_empire:tiflis")
+                || sources.donbas_rail && matches!(node.id.as_str(), "hub:russian_empire:kharkov"
+                    | "hub:russian_empire:yuzovo" | "hub:russian_empire:yuzovka") {
                 continue; // No inferred access legs for neighboring market addresses.
             }
             let Some(unit) = net.unit_at(&node.id) else { continue; };

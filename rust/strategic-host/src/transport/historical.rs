@@ -3,6 +3,7 @@ pub mod geometry;
 mod local_stations;
 mod baku;
 mod black_sea;
+mod donbas;
 
 pub(crate) const BLACK_SEA: &str = "sea:ge_batumi__tr_istanbul";
 pub(super) const BATUM_PORT: &str = "water:russian_empire:batumi";
@@ -772,7 +773,8 @@ pub(super) fn load(
     b.bind_local_stations()?;
     b.bind_population(sources)?;
     // Attach after domestic feeders and census routing. No new area shortcuts.
-    if sources.baku_rail { b.baku_rail()?; }
+    if sources.baku_rail { b.baku_rail(sources.donbas_rail)?; }
+    if sources.donbas_rail { b.donbas_rail()?; }
     // Existing plans retain their identifiers and booked capacity. New routes
     // use only the current access legs and cannot bypass a named railway.
     for (segment, origin) in retired {
