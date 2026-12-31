@@ -63,10 +63,10 @@ impl InitialWorld {
     pub(in crate::formal_bootstrap) fn engineer_study_site(&self,owner:&str)->bool {
         let b=&self.armies.motors;
         if b.fleet.is_empty() || !self.technology_known_by(owner,"bridging_engineers",self.clock.current_day()) {return false;}
-        self.armies.units.iter().any(|(id,a)|{
-            if a.government!=owner || a.condition.engineers.is_none() {return false;}
-            self.engineer_site(id,a).is_some_and(|from|b.fleet.contains_key(&b.slot(owner,from)))
-        })
+        let mut missing=None;
+        self.armies.units.iter().any(|(id,a)|a.government==owner && a.condition.engineers.is_some()
+            && self.engineer_quote(id,self.clock.current_day()+1,
+                missing.get_or_insert_with(||self.transport.outstanding_land_repairs())).is_some())
     }
 
     fn job_site(&self,j:&Job)->Option<&Load> {
@@ -84,6 +84,11 @@ impl InitialWorld {
     }
 
     fn engineer_job(&self,id:&str,day:i64,missing:&BTreeMap<String,u32>)->Option<Job> {
+        if !self.technology_known_by(&self.armies.units.get(id)?.government,TECH,day-1) {return None;}
+        self.engineer_quote(id,day,missing)
+    }
+
+    fn engineer_quote(&self,id:&str,day:i64,missing:&BTreeMap<String,u32>)->Option<Job> {
         let a=self.armies.units.get(id)?;
         let owner=&a.government;
         let (edge,survey)=self.engineer_shift(id,day)?;
@@ -95,7 +100,6 @@ impl InitialWorld {
         let manual=self.player_directs(owner);
         if l.owner!=*owner || l.station!=station || self.supply_controller(l.site)!=Some(owner)
             || self.fiscal_district_owner(l.site)!=Some(owner) || self.military_pay_overdue(owner)
-            || !self.technology_known_by(owner,TECH,day-1)
             || !self.public_works_authorized(owner,manual.then_some(self.player.as_str()))
             || self.org_registry.allocation.stopped(owner,"consumables") || self.military_refuses_orders(id)
             || b.held.contains_key(&slot) || b.permit(owner,station).is_some() || b.towing.ordered(&slot)
