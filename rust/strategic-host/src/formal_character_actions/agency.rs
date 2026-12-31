@@ -217,6 +217,7 @@ impl InitialWorld {
     pub(in crate::formal_bootstrap) fn news_choices(&self,owner:&str)->Vec<(String,String)> {
         let now=self.clock.snapshot().total_minutes;
         let mut rows=self.daily_choices(owner);
+        rows.extend(self.letter_choices(owner));
         for q in self.publications().filter(|q|q.organization==owner && q.editor==self.player && self.news_editor(q)) {
             let to=q.action_id;
             let desk=self.character_actions.news.get(&to);
@@ -252,6 +253,7 @@ impl InitialWorld {
     pub(in crate::formal_bootstrap) fn sign_news_choice(&mut self,owner:&str,key:&str)->io::Result<()> {
         self.ensure_no_incomplete_day()?;
         self.check_leisure()?;
+        if key.starts_with("letter:") {return self.sign_letter(owner,key);}
         if key.starts_with("daily") {return self.sign_daily(owner,key);}
         let bad=||invalid("报刊、签署人、时刻或稿费已变化");
         if key.is_empty() || !self.news_choices(owner).iter().any(|(k,_)|k==key) {return Err(bad());}

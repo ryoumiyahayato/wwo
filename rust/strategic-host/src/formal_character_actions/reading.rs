@@ -294,7 +294,7 @@ impl InitialWorld {
     // One participation point per distinct local reader, bounded by the existing
     // seven-point weight of a single administrative technique. No new member.
     pub(in crate::formal_bootstrap) fn reading_participation(&self,id:&str)->i32 {
-        (self.current_reading(id).map_or(0,|(r,_)|r.readers as i32)+i32::from(self.received_copy(id).is_some())).min(7)
+        (self.current_reading(id).map_or(0,|(r,_)|r.readers as i32)+i32::from(self.additional_postal_reader(id))).min(7)
     }
 
     pub(in crate::formal_bootstrap) fn reading_research_sites(&self,id:&str)->[bool;2] {
@@ -316,6 +316,7 @@ impl InitialWorld {
         if !self.player_alive() || !matches!(self.player_organization_role(id),
             Some(OrganizationRole::Member|OrganizationRole::Coordinator)) {return Vec::new();}
         let mut rows=self.postal_lines(id);
+        rows.extend(self.letter_lines(id));
         let Some((r,p))=self.current_reading(id) else {return rows};
         rows.push(format!("本期订阅 · {} · {} 份 · 单价 {} · 在地读者 {} 人{}",
             if r.cheap {"廉价版"} else {"普通版"},r.copies,self.organization_currency(id).ledger_amount(r.price.into()),

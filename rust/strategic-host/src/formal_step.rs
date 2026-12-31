@@ -702,6 +702,7 @@ impl InitialWorld {
         // schedule. Travel and active service have no civilian rest allocation.
         // The current host has no treatment action, so care is known to be zero,
         // rather than missing (which would suppress even food/rest recovery).
+        self.writing_minutes(minute,&mut action_minutes);
         let mut evening = self.settle_evening_classes(minute, &work, &action_minutes);
         self.close_daily_press(minute,&work,&action_minutes,&mut evening.occupied,lesson.is_some());
         let rest_by_person = self.identities.keys().map(|person| {
@@ -876,6 +877,7 @@ impl InitialWorld {
     fn settle_transport_arrivals(&mut self, minute: i64) -> io::Result<()> {
         phase!("settle_passenger", self.settle_passenger())?;
         phase!("settle_named_passengers", self.settle_named_passengers())?;
+        self.deliver_letters(minute);
         mark("passengers");
         phase!("settle_freight", self.settle_freight())?;
         let first_arrival = self.macro_economy.last_arrivals().len();

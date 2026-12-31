@@ -1,6 +1,8 @@
 //! A weekly copy travels as one indivisible freight booking. The booking
 //! survives arrival until expiry; operations releases each travelled leg.
 use super::*;
+#[path="post_letter.rs"]
+pub(in crate::formal_bootstrap) mod letter;
 use crate::formal_ledger::{PaymentLeg,TRANSPORT_ACCOUNT};
 use crate::transport::{operations::{Plan,Traffic},TransportMode};
 use std::collections::BTreeSet;
@@ -128,6 +130,7 @@ impl InitialWorld {
     }
 
     pub(super) fn expire_post(&mut self,now:i64) {
+        self.expire_letters(now);
         let transport=&mut self.transport;
         self.character_actions.post.retain(|_,parcel|{
             if now-parcel.issue<ISSUE_INTERVAL {return true;}
@@ -137,7 +140,14 @@ impl InitialWorld {
     }
 
     pub(super) fn postal_receipts(&self)->impl Iterator<Item=String>+'_ {
-        self.character_actions.post.values().flat_map(Parcel::tickets)
+        self.character_actions.post.values().flat_map(Parcel::tickets).chain(self.letter_receipts())
+    }
+
+    pub(super) fn additional_postal_reader(&self,id:&str)->bool {
+        if self.received_copy(id).is_none() {return false;}
+        let Some((r,p))=self.current_reading(id) else {return true};
+        let who=&self.character_actions.post[id].reader;
+        self.seated_readers(id,r,p).is_some_and(|readers|!readers.contains(&who.as_str()))
     }
 
     pub(super) fn received_copy(&self,id:&str)->Option<&Publication> {
@@ -170,11 +180,12 @@ impl InitialWorld {
 
 impl InitialWorld {
     pub(in crate::formal_bootstrap) fn validate_postal_tickets(&self,ids:&mut BTreeSet<u64>)->bool {
-        self.character_actions.post.values().all(|a|ids.insert(a.booking)
+        self.letter_bookings(ids) && self.character_actions.post.values().all(|a|ids.insert(a.booking)
             && self.transport.traffic(a.booking)==Some(Traffic::PlayerFreight))
     }
 
     pub(super) fn validate_post(&self,batches:&mut BTreeMap<(u64,i64),Vec<(i64,i64)>>)->io::Result<()> {
+        self.validate_letters()?;
         let bad=||invalid("invalid postal dispatch or print allocation");
         let now=self.clock.snapshot().total_minutes;
         for (id,a) in &self.character_actions.post {

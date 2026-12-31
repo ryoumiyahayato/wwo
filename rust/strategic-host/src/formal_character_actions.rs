@@ -258,6 +258,8 @@ pub(super) struct CharacterActions {
     daily: BTreeMap<u64,reading::daily::Daily>,
     #[serde(default,skip_serializing_if="BTreeMap::is_empty")]
     post: BTreeMap<String,reading::post::Parcel>,
+    #[serde(default,skip_serializing_if="BTreeMap::is_empty")]
+    letters: BTreeMap<String,reading::post::letter::Letter>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     print_studies: BTreeMap<String, BTreeMap<String, Vec<reading::practice::Sale>>>,
     // Fresh closing-day attendance only. Never infer a class from a saved issue.
@@ -336,7 +338,7 @@ impl InitialWorld {
     pub fn publications(&self) -> impl Iterator<Item = &Publication> { self.character_actions.publications.values() }
     pub fn character_action(&self, id: u64) -> Option<&CharacterActionRecord> { self.character_actions.records.get(&id) }
     pub(crate) fn character_action_busy(&self, actor: &str) -> bool {
-        self.character_actions.records.values().any(|r| r.actor == actor && r.outcome == ActionOutcome::Pending)
+        self.writing_letter(actor) || self.character_actions.records.values().any(|r| r.actor == actor && r.outcome == ActionOutcome::Pending)
     }
     pub fn civic_leader(&self, organization: &str) -> Option<&str> {
         if self.civic_retired(organization) { return None; }
