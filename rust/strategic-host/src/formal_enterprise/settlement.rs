@@ -527,6 +527,11 @@ impl InitialWorld {
                 && operator == plant.organization();
             let delegated = !player_directs;
             let union_shift = self.union_shift(&operator);
+            let raj_receipt = if refinery && plant.recipe == "oil_refinery"
+                && !plant.is_market_opening() && self.enterprises.lines.contains_key(&firm)
+                && plant.outputs.contains_key("kerosene") {
+                self.raj_lamps(&self.macro_economy.local[&center], "kerosene")
+            } else { None };
             let mut credit = self.finance.private_credit.sites.get_mut(&plant.organization());
             if let Some(state) = credit.as_ref() {
                 if !matches!(state.status, super::finance::private_credit::EnterpriseStatus::Operating
@@ -735,7 +740,7 @@ impl InitialWorld {
                     + node.settled_factory_material_milli(good).max(0) as f64 / 1000.;
                 let days = self.macro_economy.target_stock_days(good).unwrap_or_default();
                 let produced = node.public_flows(good).1;
-                let protected = self.raj_lamps(node, good).map_or_else(||
+                let protected = raj_receipt.map_or_else(||
                     super::bulk_trade::available_reserve(good, node.funded_daily_orders(good), produced, days),
                     |oil| oil.reserve(days, produced)).max(node.reserve_shelf(good));
                 let due = inbound.as_ref().unwrap().all.get(&(center.clone(), good.into()))
