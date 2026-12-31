@@ -11,11 +11,26 @@ pub(super) struct Orders {
     history:BTreeMap<String,Vec<Run>>,
 }
 
-#[derive(Clone,Debug,PartialEq,Serialize,Deserialize)]
+#[derive(Clone,PartialEq,Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Request {
     owner:String, army:String, old:MilitaryCell, enemy:String, target:MilitaryCell,
     station:String, day:i64, wage:i64, signer:Option<String>,
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    center:Option<String>,
+}
+
+// The original receipt is the exact Debug text of the nine fields.
+// Direct station markets retain that wire representation and payee.
+impl std::fmt::Debug for Request {
+    fn fmt(&self,f:&mut std::fmt::Formatter<'_>)->std::fmt::Result {
+        let mut row=f.debug_struct("Request");
+        row.field("owner",&self.owner).field("army",&self.army).field("old",&self.old)
+            .field("enemy",&self.enemy).field("target",&self.target).field("station",&self.station)
+            .field("day",&self.day).field("wage",&self.wage).field("signer",&self.signer);
+        if let Some(c)=&self.center {row.field("center",c);}
+        row.finish()
+    }
 }
 
 #[derive(Serialize,Deserialize)]
@@ -32,7 +47,7 @@ fn minutes(from:[f64;2],to:[f64;2])->i64 {
 impl Request {
     fn key(&self)->String {format!("motor:dispatch:{self:?}")}
     fn receipt(&self)->String {format!("army-runner:{}:{}",self.day,self.owner)}
-    fn center(&self)->String {format!("market:center:{}",self.station)}
+    fn center(&self)->String {self.center.clone().unwrap_or_else(||format!("market:center:{}",self.station))}
     fn start(&self)->i64 {self.day*MINUTES_PER_DAY}
     fn reference(&self)->String {self.key()}
 }
@@ -64,7 +79,7 @@ impl InitialWorld {
         if enemy.strength==0 || !self.at_war(owner,&enemy.government)
             || self.declared_opponent(&enemy.government).is_none()
             || !self.military_counter_public(enemy) || self.army_unavailable_for_land(id)
-            || !self.home_commands_army(enemy) || self.dominion_protector(self.deployed_district(enemy)?)!=Some(owner)
+            || !self.home_commands_army(enemy) || self.relief_authority(self.deployed_district(enemy)?)!=Some(owner)
         {return None;}
         Some(enemy.cell)
     }
@@ -109,14 +124,17 @@ impl InitialWorld {
             && !self.armies.units.iter().any(|(k,b)|b.strength>0 && same_space(q.old,b.cell)
                 && self.military_counter_public(b) && self.at_war(owner,&b.government) && !self.army_unavailable_for_land(k))
             && self.public_works_authorized(owner,q.signer.as_deref())
-            && self.runner_needed(owner,q.target,day) && self.validate_army_march(owner,id,q.target).is_ok()
+            && self.runner_needed(owner,q.target,day) && self.validate_army_march(owner,id,q.old).is_ok()
+            && self.validate_army_march(owner,id,q.target).is_ok()
     }
 
     fn runner_site(&self,q:&Request)->Option<(AdminId,[f64;2])>{
         let d=self.administrative_opening.station_district(self.transport.network(),&q.station)?;
         let p=self.place_coordinates(&q.station)?;
         let owner=q.owner.as_str();
-        (self.supply_controller(d)==Some(owner) && self.fiscal_district_owner(d)==Some(owner)
+        (self.armies.units.get(&q.army)?.district==d && q.center.as_ref().is_none_or(|c|
+            self.market_unit_at(&q.station).is_some_and(|unit|self.stock_center(unit,&q.station)==*c))
+            && self.supply_controller(d)==Some(owner) && self.fiscal_district_owner(d)==Some(owner)
             && !self.administration().get(d)?.contested && self.validate_concession_entry(owner,p).is_ok())
             .then_some((d,p))
     }
@@ -129,11 +147,17 @@ impl InitialWorld {
             for (id,a) in &self.armies.units {
                 if a.government!=owner {continue;}
                 let Some(old)=a.destination else{continue};
-                let Some(node)=self.macro_economy.local.get(&format!("market:center:{}",a.recruiting_place)) else{continue};
+                let direct=format!("market:center:{}",a.recruiting_place);
+                let center=if self.macro_economy.local.contains_key(&direct){direct.clone()} else {
+                    let Some(unit)=self.market_unit_at(&a.recruiting_place) else{continue};
+                    self.stock_center(unit,&a.recruiting_place)
+                };
+                let Some(node)=self.macro_economy.local.get(&center) else{continue};
                 let Some(wage)=node.paid_sector_work(day*MINUTES_PER_DAY)[1].0
                     .and_then(|n|n.checked_mul(8)).filter(|n|(1..=MAX_AMOUNT).contains(n)) else{continue};
                 let q=Request{owner:owner.into(),army:id.clone(),old,enemy:enemy.clone(),target,
-                    station:a.recruiting_place.clone(),day,wage,signer:manual.then(||self.player.clone())};
+                    station:a.recruiting_place.clone(),center:(center!=direct).then_some(center),
+                    day,wage,signer:manual.then(||self.player.clone())};
                 let Some((_,start))=self.runner_site(&q) else{continue};
                 if minutes(start,a.point)>240 || !self.dispatch_permitted(&q,day-1)
                     || self.tow_path(owner,start,a.point).is_none() || self.tow_path(owner,a.point,start).is_none(){continue;}

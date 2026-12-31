@@ -537,6 +537,19 @@ impl InitialWorld {
         Ok(false)
     }
 
+    // A change of military control alone cannot grant the occupier a
+    // defensive mandate. Dependent administrations keep their own terms.
+    pub(super) fn relief_authority(&self,d:AdminId)->Option<&str>{
+        if let Some(owner)=self.dominion_protector(d){return Some(owner);}
+        if self.imperial_district(d).is_some(){return None;}
+        let state=self.administration().get(d)?;
+        let owner=self.government_scaffold_for_polity(state.legal_polity_id.as_deref()?)?.organization.as_str();
+        (self.diplomatic_actor(owner) && self.organization_operating(owner)
+            && self.political_successor(owner).is_none()
+            && state.controlling_government_org_id.as_deref().is_none_or(|other|other==owner || self.at_war(owner,other)))
+            .then_some(owner)
+    }
+
     // Home rule carries no peacetime garrison quota. A public enemy formation
     // actually on the ground can prompt a march, never a survey of hidden
     // orders, a declaration of war or an automatic overseas transfer.
@@ -549,7 +562,7 @@ impl InitialWorld {
                 || self.army_unavailable_for_land(id) || !self.military_counter_public(enemy)
                 || !self.home_commands_army(enemy) { continue; }
             let Some(d) = self.deployed_district(enemy) else { continue };
-            let Some(owner) = self.dominion_protector(d) else { continue };
+            let Some(owner) = self.relief_authority(d) else { continue };
             if self.at_war(owner, &enemy.government) && !self.player_directs(owner) {
                 threats.entry((d, enemy.cell)).or_insert_with(|| (owner.to_owned(), enemy.point));
             }
@@ -583,7 +596,9 @@ impl InitialWorld {
                     }
                     continue;
                 }
-                if self.armies.pending.contains(id) || self.player_commands_army(id) { continue; }
+                if self.armies.pending.contains(id) || self.player_commands_army(id)
+                    || self.armies.directives.contains_key(id) || self.government_cabinet(&owner)
+                        .is_some_and(|g|g.leader.as_ref()==Some(&self.player)) { continue; }
                 available.push((ground_distance_metres(army.point, point) as u64, id.clone()));
             }
             if covered { continue; }
