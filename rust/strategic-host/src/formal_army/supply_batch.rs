@@ -546,6 +546,16 @@ impl InitialWorld {
             if r.delayed>0 {delayed.insert(r.good.clone(),r.delayed);}
             if r.bought>0 {bought.insert(r.good.clone(),r.bought);}
         }
+        // Installed parts cover today's maintenance only. They do not enter
+        // battle stores and cannot fill a durable equipment vacancy.
+        let repaired=if war && a.strength>0 && demand.contains_key("steel") {
+            let daily=self.org_registry.allocation.target(id,"steel").limit(consumables.get("steel").copied().unwrap_or(0));
+            let gap=daily-allocated.get("steel").copied().unwrap_or(0)-bought.get("steel").copied().unwrap_or(0)
+                -delayed.get("steel").copied().unwrap_or(0);
+            let (fitted,cost)=self.install_field_parts(id,&unit.sources,gap)?;
+            spending+=cost;
+            fitted
+        } else {0};
         let army = self.armies.units.get_mut(id).unwrap();
         army.ordnance.rations = rations;
         if army.strength==0 {
@@ -572,7 +582,8 @@ impl InitialWorld {
             if got > 0 && good != "maize" {
                 army.ordnance.field_stores_milli.insert(good.clone(), got);
             }
-            let ratio = (i128::from(got) * 10_000 / i128::from(*n)) as u16;
+            let served=if good=="steel" {got+repaired} else {got};
+            let ratio = (i128::from(served) * 10_000 / i128::from(*n)) as u16;
             if good == "ammunition" { ammo = ratio; } else { maintenance = maintenance.min(ratio); }
         }
         for good in super::ordnance::EQUIPMENT {

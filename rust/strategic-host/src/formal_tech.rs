@@ -448,6 +448,9 @@ impl InitialWorld {
         if self.spare_site(owner) {
             for id in self.missing_research(owner,["acceptance_sampling"]) {effects.insert(id,1);}
         }
+        if self.standard_site(owner) {
+            for id in self.missing_research(owner,["interchangeable_parts_standards"]) {effects.insert(id,1);}
+        }
         if self.truck_study_site(owner) || self.motor_supplier_site(owner) {
             for id in self.missing_research(owner,["motor_trucks"]) {effects.insert(id,1);}
         }
@@ -499,6 +502,7 @@ impl InitialWorld {
         if state.shop_waiting_for(id) {return false;}
         if id=="alloy_steel" && !self.alloy_study_site(owner) {return false;}
         if id=="acceptance_sampling" && !self.spare_site(owner) {return false;}
+        if id=="interchangeable_parts_standards" && (!self.standard_site(owner) || !self.standard_record(owner,day)) {return false;}
         if id=="motor_trucks" && !self.truck_study_site(owner) && !self.motor_supplier_site(owner)
             && !self.motor_study_site(owner) {return false;}
         if id=="motor_supply" && !self.motor_study_site(owner) {return false;}
@@ -964,6 +968,9 @@ impl InitialWorld {
                     } else if id=="acceptance_sampling" {
                         state.appropriations.get(id).and_then(|r|self.ledger.payment_minute(&r.payment))
                             .is_none_or(|minute|!self.spare_record(owner,minute/MINUTES_PER_DAY))
+                    } else if id=="interchangeable_parts_standards" {
+                        state.appropriations.get(id).and_then(|r|self.ledger.payment_minute(&r.payment))
+                            .is_none_or(|minute|!self.standard_record(owner,minute/MINUTES_PER_DAY))
                     } else if id=="motor_trucks" {
                         self.political_organization(owner).is_none() && self.organization(owner).and_then(|o|o.firm.as_deref())
                             .and_then(|f|self.funded_site_base(f))
@@ -1208,7 +1215,9 @@ mod tests {
         let f=w.research_foundation();
         assert_eq!((f.research.existing.len(),f.research.additions.len(),f.society.topics.len(),f.society.practices.len()),(109,191,16,19));
         let mut priced = BTreeSet::new();
-        let service = foundation::SERVICE_TRIALS.into_iter().chain(foundation::FIELD_TRIALS).chain(foundation::CARRIAGE_TRIALS).map(|(id, basis)| (id, w.technologies()[basis].research_days));
+        let service = foundation::SERVICE_TRIALS.into_iter().chain(foundation::FIELD_TRIALS)
+            .chain(foundation::CARRIAGE_TRIALS).chain(foundation::MILL_TRIALS)
+            .map(|(id, basis)| (id, w.technologies()[basis].research_days));
         let production = crate::tech_pm::expansion::TRIALS.iter().map(|t| (t.subject, w.technologies()[t.analogue].research_days));
         let society = social::TRIALS.iter().map(|t| (t.id, t.days));
         for (id, days) in service.chain(production).chain(society) {
