@@ -410,7 +410,12 @@ impl InitialWorld {
                         .map(|cutoff| DeliveryWindow { cutoff, ordinary: normal - spare });
                 }
                 let extra = if fuel_window.is_some_and(|w| w.cutoff > next) { fuel.min(bid.need - incoming) } else { 0. };
-                let mut gross = normal.max(extra).min(bid.route_units);
+                // The cheapest indicative route is not a ceiling on other
+                // routes. Each oil quote below applies its own physical cap.
+                let mut gross = normal.max(extra);
+                if bid.good.as_str() != "kerosene" || !self.economic_opening.donbas_rail() {
+                    gross = gross.min(bid.route_units);
+                }
                 if let Some(limit) = bid.shift_supply {
                     // Previous accepted buyers share this same installed output.
                     let placed = seller.export_bids.get(bid.good.as_str()).copied().unwrap_or_default();
@@ -443,7 +448,28 @@ impl InitialWorld {
             let limit = LotLimit { mass, amount, ask: bid.ask, capital: *cash, budget, separate, whole_units: false };
             let rate = if foreign { self.transport.marine_cover_bp(&path.route) } else { 0 };
             let duties = |value| bid.duties(value).saturating_add(crate::formal_macro::marine_premium(rate,value));
-            let Some(mut lot) = limit.quote_at(self, &path, next, duties)? else { continue };
+            let quoted = if self.economic_opening.donbas_rail() && bid.good.as_str() == "kerosene" {
+                // Quote the next shift against its actual departure day. A
+                // narrow cheap path may not carry even the existing surplus.
+                let window = DeliveryWindow { cutoff: self.spot_cutoff(), ordinary: bid.need - incoming };
+                let primary = bid.quote_path_at(self, &limit, &path, &mut false, window, next)?;
+                let mut best = primary.filter(|lot| lot.units - spare >= 0.001);
+                if mass.tonnes(amount.min(*cash / bid.ask)) > f64::from(path.ceiling) {
+                    if let Some(wide) = bid.stock_route(self, &mut routes, path.ceiling.saturating_add(1)) {
+                        let other = bid.quote_path_at(self, &limit, &wide, &mut false, window, next)?;
+                        if let Some(lot) = other.filter(|lot| lot.units - spare >= 0.001) {
+                            let unit_cost = |q: &Lot| q.landed as f64 / q.units;
+                            if best.as_ref().is_none_or(|old| unit_cost(&lot) < unit_cost(old)) {
+                                best = Some(lot);
+                            }
+                        }
+                    }
+                }
+                best
+            } else {
+                limit.quote_at(self, &path, next, duties)?
+            };
+            let Some(mut lot) = quoted else { continue };
             if let Some(window) = fuel_window.filter(|w| !w.admits(&lot)) {
                 if window.ordinary < 0.001 { continue; }
                 let reduced = LotLimit { amount: window.ordinary, ..limit };
@@ -489,14 +515,29 @@ impl InitialWorld {
         Ok(book.all)
     }
 
-    fn clear_offers(&mut self, offers: Vec<Offer>, book: &mut InboundBook) -> io::Result<()> {
+    fn clear_offers(&mut self, mut offers: Vec<Offer>, book: &mut InboundBook) -> io::Result<()> {
         #[cfg(test)] super::step::settlement_tests::count(2, offers.len());
         let carriers = self.bulk_carriers();
         // A catchment and its fallback station share the same stock and incoming cargo.
         let cutoff = self.spot_cutoff();
         let InboundBook { all: ordered, soon, paper, bunkers, .. } = book;
-        let (stocks, pairs) = offers.iter().fold((0, 0), |(stocks, pairs), o|
+        let (stocks, mut pairs) = offers.iter().fold((0, 0), |(stocks, pairs), o|
             (stocks.max(o.source.max(o.target) + 1), pairs.max(o.pair + 1)));
+        // A closed departure window cannot be reused across different
+        // loading times. Cash, stock and line reservations are still shared.
+        let oil_trade = self.economic_opening.donbas_rail();
+        if oil_trade {
+            let mut oil_paths = BTreeMap::new();
+            for offer in offers.iter_mut().filter(|o| o.good.as_str() == "kerosene") {
+                offer.pair = *oil_paths.entry(offer.pair).or_insert_with(|| {
+                    pairs += 1;
+                    pairs - 1
+                });
+            }
+        }
+        let compare_routes = |candidate: &Candidate, offer: &Offer| {
+            candidate.spot || oil_trade && offer.good.as_str() == "kerosene"
+        };
         let mut used = vec![0.; stocks];
         let mut incoming = vec![0.; used.len()];
         let mut near = vec![0.; used.len()];
@@ -582,7 +623,7 @@ impl InitialWorld {
                 let covered = if candidate.spot { near[offer.target] } else { incoming[offer.target] };
                 let amount = (offer.supply - used[offer.source]).min(candidate.need - covered);
                 let path = &mut paths[offer.pair];
-                if !offer.can_cover_fare(amount) || (path.full && (!candidate.spot || path.wider_full)) {
+                if !offer.can_cover_fare(amount) || (path.full && (!compare_routes(&candidate, offer) || path.wider_full)) {
                     if let Some(s) = &mut summary { s.early_exits += 1; }
                     continue;
                 }
@@ -603,8 +644,8 @@ impl InitialWorld {
                 offer.limit(self, inventory[offer.source].unwrap(), capital[offer.target % n], *amount, *budget, buyers[offer.target].as_ref().expect("queued buyer"))
             }).collect();
             let wide: Vec<_> = batch.par_iter().zip(&limits).with_min_len(32).filter_map(|((candidate, ..), limit)| {
-                if !candidate.spot { return None; }
                 let offer = &offers[candidate.index];
+                if !compare_routes(candidate, offer) { return None; }
                 let path = &paths[offer.pair];
                 if path.wider_full || path.wider.is_some() { return None; }
                 let route = path.primary.as_ref()?;
@@ -632,7 +673,7 @@ impl InitialWorld {
                 let (Some(route), Some(limit)) = (path.primary.as_ref(), limit.as_ref()) else {
                     return BatchQuote::Unavailable;
                 };
-                let compare = candidate.spot &&
+                let compare = compare_routes(candidate, offer) &&
                     limit.mass.tonnes(limit.amount.min(limit.capital / limit.ask)) > f64::from(route.ceiling);
                 if compare && !path.wider_full && path.wider.is_none() { return BatchQuote::Unavailable; }
                 #[cfg(test)] super::step::settlement_tests::worker(2);
@@ -671,7 +712,7 @@ impl InitialWorld {
                 };
                 let offer = &offers[candidate.index];
                 let path = &mut paths[offer.pair];
-                if path.full && (!candidate.spot || path.wider_full) {
+                if path.full && (!compare_routes(&candidate, offer) || path.wider_full) {
                     if let Some(s) = &mut summary { s.early_exits += 1; }
                     continue;
                 }
@@ -706,7 +747,7 @@ impl InitialWorld {
                             s.quote_stock_calls += 1;
                             std::time::Instant::now()
                         });
-                        let result = offer.quote_stock(self, limit, candidate.spot, path, window, &mut routes)?;
+                        let result = offer.quote_stock(self, limit, compare_routes(&candidate, offer), path, window, &mut routes)?;
                         if let (Some(started), Some(s)) = (started, &mut summary) {
                             s.quote_stock_time += started.elapsed();
                         }
@@ -969,13 +1010,19 @@ impl LotLimit {
     }
 
     fn quote_at(&self, world: &InitialWorld, path: &BulkRoute, now: i64, duties: impl Fn(i64) -> i64) -> io::Result<Option<Lot>> {
-        self.quote_departure(world, path, now, duties, &mut false)
+        self.quote_departure(world, path, now, duties, &mut false, false)
     }
 
     fn quote_departure(&self, world: &InitialWorld, path: &BulkRoute, now: i64, duties: impl Fn(i64) -> i64,
-        full: &mut bool) -> io::Result<Option<Lot>> {
-        let latest = now + MINUTES_PER_DAY - 1;
-        let ready = now + world.rail_interchange_wait(&path.route);
+        full: &mut bool, oil_loading: bool) -> io::Result<Option<Lot>> {
+        // A pooled ship must bunker before boarding. A midnight clearing
+        // therefore covers minutes 1..=1440 for a direct timed crossing.
+        // No extra queue allowance for feeder legs or onward transfers.
+        let lead = i64::from(oil_loading && now % MINUTES_PER_DAY == 0
+            && matches!(path.route.legs.as_slice(), [leg] if leg.segment_id == crate::transport::BLACK_SEA
+                && leg.mode == crate::transport::TransportMode::Shipping));
+        let latest = now + lead + MINUTES_PER_DAY - 1;
+        let ready = now + lead + world.rail_interchange_wait(&path.route);
         let base = path.route.cost_units;
         let slots = if base == 0 { path.ceiling } else {
             (self.budget.max(0) as u64 / base).min(u64::from(path.ceiling)) as u32
@@ -1109,15 +1156,20 @@ impl Offer {
 
     fn quote_path(&self, world: &InitialWorld, limit: &LotLimit, route: &BulkRoute, full: &mut bool,
         window: DeliveryWindow) -> io::Result<Option<Lot>> {
+        self.quote_path_at(world, limit, route, full, window, world.clock.snapshot().total_minutes)
+    }
+
+    fn quote_path_at(&self, world: &InitialWorld, limit: &LotLimit, route: &BulkRoute, full: &mut bool,
+        window: DeliveryWindow, now: i64) -> io::Result<Option<Lot>> {
         if *full { return Ok(None); }
         let units = limit.amount.min(limit.capital / limit.ask).min(limit.mass.units_fitting(route.ceiling));
         if !can_pay_freight(units, self.ask, self.bid, self.mass, route.route.cost_units, self.duty_bp) { return Ok(None); }
-        let now = world.clock.snapshot().total_minutes;
+        let oil_loading = self.good.as_str() == "kerosene" && world.economic_opening.donbas_rail();
         let rate = if self.origin.pool.unit != self.destination.pool.unit {
             world.transport.marine_cover_bp(&route.route)
         } else { 0 };
         let duties = |value| self.duties(value).saturating_add(crate::formal_macro::marine_premium(rate, value));
-        let Some(lot) = limit.quote_departure(world, route, now, duties, full)? else { return Ok(None); };
+        let Some(lot) = limit.quote_departure(world, route, now, duties, full, oil_loading)? else { return Ok(None); };
         let accepts = |lot: &Lot| (lot.landed as f64) < self.bid * lot.units * saleable_at(world,&self.origin.pool.stock,&self.good, &lot.plan, now) && window.admits(lot);
         if accepts(&lot) { return Ok(Some(lot)); }
 
@@ -1134,7 +1186,7 @@ impl Offer {
         for (i, &amount) in sizes.iter().enumerate() {
             if amount <= 0. || amount >= lot.units || i > 0 && amount == sizes[i - 1] { continue; }
             let reduced = LotLimit { amount, ..*limit };
-            if let Some(smaller) = reduced.quote_departure(world, route, now, duties, full)?.filter(&accepts) {
+            if let Some(smaller) = reduced.quote_departure(world, route, now, duties, full, oil_loading)?.filter(&accepts) {
                 return Ok(Some(smaller));
             }
         }
