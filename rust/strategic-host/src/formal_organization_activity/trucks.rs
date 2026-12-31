@@ -11,6 +11,8 @@ const TERM:i64=28;
 const SUBJECT:&str="motor_trucks";
 #[path="trucks/learning.rs"]
 mod learning;
+#[path="trucks/refinery.rs"]
+mod refinery;
 
 #[derive(Clone,Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -63,11 +65,14 @@ pub(super) struct Orders {
     fleet:BTreeMap<String,Vehicle>,
     #[serde(default,skip_serializing_if="learning::Lessons::empty")]
     lessons:learning::Lessons,
+    #[serde(default,skip_serializing_if="BTreeMap::is_empty")]
+    refinery:BTreeMap<String,Vec<Run>>,
 }
 
 impl Orders {
     pub(super) fn empty(&self)->bool {
         self.offers.is_empty() && self.signed.is_empty() && self.fleet.is_empty() && self.held.is_empty() && self.lessons.empty()
+            && self.refinery.is_empty()
     }
 }
 
@@ -359,6 +364,7 @@ impl InitialWorld {
         let book=&self.activity.trucks;
         book.offers.values().chain(book.held.values()).chain(book.fleet.values().flat_map(|v|std::iter::once(&v.purchase).chain(&v.latest).chain(&v.conversion)))
             .chain(book.lessons.tickets())
+            .chain(book.refinery.values().flatten())
             .flat_map(|r|[Some(r.buyer_shift.clone()),r.build.as_ref().map(|b|b.receipt.clone()),Some(r.batch())].into_iter().flatten())
     }
 
@@ -400,6 +406,7 @@ impl InitialWorld {
 
     pub(in crate::formal_bootstrap) fn validate_trucks(&self)->io::Result<()> {
         self.validate_lorry_lessons()?;
+        self.validate_refinery_runs()?;
         let book=&self.activity.trucks;
         let mut used=self.motor_shifts()?;
         if book.signed.iter().any(|(f,s)|{
@@ -542,6 +549,7 @@ impl InitialWorld {
     fn accept_truck(&mut self,run:Run,inputs:&mut LocalInputs)->io::Result<()> {
         self.pay_truck(&run,inputs)?;
         self.mark_lorry(&run);
+        let buyer=run.buyer.clone();
         let book=&mut self.activity.trucks;
         book.offers.remove(&run.buyer);
         book.signed.remove(&run.buyer);
@@ -554,6 +562,7 @@ impl InitialWorld {
             if run.adapter()>0 {vehicle.conversion=Some(run.clone());}
             vehicle.latest=Some(run);
         }
+        self.record_refinery_run(&buyer);
         Ok(())
     }
 

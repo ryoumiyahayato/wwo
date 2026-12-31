@@ -456,6 +456,10 @@ impl InitialWorld {
         }
         if self.refining_site(owner) {
             for id in self.missing_research(owner,["catalytic_refining"]) {effects.insert(id,1);}
+        } else if self.refinery_practice(owner) {
+            for id in self.missing_research(owner,["catalytic_refining"]) {
+                if id!="catalytic_refining" {effects.insert(id,1);}
+            }
         }
         if self.chassis_study_site(owner) {
             for id in self.missing_research(owner,["tracked_chassis"]) {effects.insert(id,1);}
