@@ -1,6 +1,8 @@
 //! Four-week rural investment. A funded plot needs a crop site, an agricultural
 //! season, an available crew and a counterparty with stock; orders are not grants.
 use super::*;
+#[path = "agriculture_trials.rs"]
+mod trials;
 use crate::{
     formal_ledger::{Ledger, PaymentLeg, MAX_AMOUNT},
     formal_macro::{ag_modernization::{Field, CEREALS}, LocalInputs},
@@ -96,7 +98,9 @@ impl InitialWorld {
                         break;
                     }
                 }
-                if crop.phase != CropPhase::Dormant && rate>0 && input.classes[1] > 0. {
+                let dressed = before == 3 && self.operate_field_trials(&center,d,day,minute,rate,
+                    hectares,crop.phase,&mut field,input,&mut public_budgets)?;
+                if !dressed && crop.phase != CropPhase::Dormant && rate>0 && input.classes[1] > 0. {
                     if let Ok(payer) = self.ledger.opening_class_account(&center,1) {
                         let balance=self.ledger.opening_cash_available(&payer)?;
                         let protected=input.reserved_household_cash[1].max(0.).ceil() as i64;

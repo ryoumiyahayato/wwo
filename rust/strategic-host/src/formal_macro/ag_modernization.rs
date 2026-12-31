@@ -35,6 +35,8 @@ impl Term {
 #[derive(Clone, Copy, Debug, Default, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub(crate) struct Field {
+    #[serde(skip_serializing_if = "FieldProjects::empty")]
+    pub(crate) projects: FieldProjects,
     pub(crate) crop: u8,
     pub(crate) reviewed: i64,
     pub(crate) stage: u8,
@@ -47,7 +49,60 @@ pub(crate) struct Field {
 impl Field {
     pub(crate) fn valid(self, day: i64) -> bool {
         self.reviewed > 0 && self.reviewed <= day && self.crop < 4 && self.stage <= 3
+            && (self.projects.empty() || self.stage == 3 && !self.private_works && self.projects.valid(self.reviewed))
             && self.stored_m3 <= 2_000 && (self.stage == 3 || self.stored_m3 == 0 && self.water.quantity == 0)
             && self.soil.valid(self.reviewed,112) && self.water.valid(self.reviewed,56)
     }
+}
+
+// One retained invoice date per active operation, on the existing plot.
+// A zero date never authorizes any use, including on older saves.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub(crate) struct FieldProjects {
+    pub ditch: i64,
+    pub maintained: i64,
+    pub rest: i64,
+    pub returned: i64,
+    pub analysis: i64,
+}
+
+impl FieldProjects {
+    fn empty(&self) -> bool { *self == Self::default() }
+    fn valid(self, day: i64) -> bool {
+        self.bills().iter().all(|(_, d)| (0..=day).contains(d))
+            && (self.maintained == 0 || self.ditch > 0 && self.maintained - self.ditch >= 28)
+            && (self.returned == 0 || self.rest > 0 && (112..=420).contains(&(self.returned - self.rest)))
+            && (self.analysis == 0 || self.analysis != self.returned)
+    }
+
+    pub(crate) fn bills(self) -> [(&'static str, i64); 5] {
+        [("ditch", self.ditch), ("clear", self.maintained), ("rest", self.rest),
+            ("return", self.returned), ("analysis", self.analysis)]
+    }
+
+    pub(crate) fn effect(self, day: i64, plot: f64, flood_loss: f64) -> f64 {
+        // Simulation bounds: a maintained ditch saves at most one third of
+        // the measured flood deficit. A cover strip displaces one tenth of
+        // this plot's cereal for exactly one review, never the whole district.
+        let active = |start| start > 0 && (0..28).contains(&(day - start));
+        let drained = if active(self.maintained) { flood_loss / 3. } else { 0. };
+        drained - if active(self.rest) { (plot + drained) / 10. } else { 0. }
+    }
+}
+#[cfg(test)]
+#[test]
+fn tech_field_drainage_and_cover_strip_are_bounded() {
+    let mut p = FieldProjects { ditch: 1, ..Default::default() };
+    assert_eq!(p.effect(29, 30., 12.), 0.);
+    p.maintained = 29;
+    assert_eq!(p.effect(29, 30., 12.), 4.);
+    assert_eq!(p.effect(57, 30., 12.), 0.);
+    p.rest = 57;
+    assert_eq!(p.effect(57, 30., 0.), -3.);
+    p.returned = 85;
+    assert!(!p.valid(85));
+    p.returned = 225;
+    assert!(p.valid(225));
+    assert!(!Field { reviewed: 225, stage: 3, private_works: true, projects: p, ..Default::default() }.valid(225));
 }

@@ -773,8 +773,12 @@ impl ResourceDay {
             // Fertilized grain still fails in proportion to the surviving crop in this field.
             let soil = field.soil.daily(day) / 1000. * (f64::from(crop.yield_bp) / 10_000.).min(1.);
             let water = field.water.daily(day) / 1000.; // one kg of recoverable grain per cubic metre
-            let tonnes = soil + water.min(dry_loss);
-            if tonnes > 0. { self.improved_tonnes.insert((site.id, ResourceKey::Commodity(good)), tonnes); }
+            let plot = limit.base.min(40. / 365.) * self.harvest[i];
+            let flood_loss = if crop.shock == crate::l0_seasons::Shock::Flood {
+                plot * (10_000. / f64::from(crop.yield_bp) - 1.).max(0.)
+            } else { 0. };
+            let tonnes = soil + water.min(dry_loss) + field.projects.effect(day, plot, flood_loss);
+            if tonnes != 0. { self.improved_tonnes.insert((site.id, ResourceKey::Commodity(good)), tonnes); }
         }
     }
 

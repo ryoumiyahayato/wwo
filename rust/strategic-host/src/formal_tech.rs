@@ -313,6 +313,7 @@ impl InitialWorld {
         if self.political_organization(owner).is_some() {
             general.extend(["triangulation_mapping","machine_tools","ac_distribution"]);
             general.extend(self.service_research_subjects(owner));
+            general.extend(self.field_research_subjects(owner));
         }
         let mut effects: BTreeMap<_, _> = self.missing_research(owner, general).into_iter()
             .map(|id| (id, usize::MAX)).collect();
@@ -672,6 +673,7 @@ impl InitialWorld {
     // A cancelled project remains paid but no longer confers an active claim.
     pub(super) fn retained_research_payments(&self)->impl Iterator<Item=String> + '_ {
         self.technology.research.values().flat_map(|s|s.appropriations.values().map(|r|r.payment.clone()))
+            .chain(self.field_project_receipts())
     }
 
     fn verify_appropriation(&self,owner:&str,id:&str,r:&Appropriation,start:i64)->bool {
@@ -720,7 +722,7 @@ impl InitialWorld {
             // Losses or demobilization after acceptance do not invalidate a paid study.
             if state.completed.keys().chain(state.active.iter().chain(&state.retired_project).map(|p| &p.technology))
                 .any(|id| {
-                    let invalid_owner = if foundation::service_trial(id) {
+                    let invalid_owner = if foundation::service_trial(id) || foundation::FIELD_TRIALS.iter().any(|&(k, _)| k == id.as_str()) {
                         self.political_organization(owner).is_none()
                     } else if matches!(id.as_str(),"member_audits"|"cheap_press"|"public_libraries") {
                         !historical && self.organization(owner).is_none_or(|o| !o.kind.accepts_members())
@@ -916,7 +918,7 @@ mod tests {
         let f=w.research_foundation();
         assert_eq!((f.research.existing.len(),f.research.additions.len(),f.society.topics.len(),f.society.practices.len()),(109,191,16,19));
         let mut priced = BTreeSet::new();
-        let service = foundation::SERVICE_TRIALS.into_iter().map(|(id, basis)| (id, w.technologies()[basis].research_days));
+        let service = foundation::SERVICE_TRIALS.into_iter().chain(foundation::FIELD_TRIALS).map(|(id, basis)| (id, w.technologies()[basis].research_days));
         let production = crate::tech_pm::expansion::TRIALS.iter().map(|t| (t.subject, w.technologies()[t.analogue].research_days));
         let society = social::TRIALS.iter().map(|t| (t.id, t.days));
         for (id, days) in service.chain(production).chain(society) {
@@ -1082,7 +1084,12 @@ mod tests {
         let bootstrap = WorldBootstrap::load().unwrap();
         let catalog = &bootstrap.technology_catalog;
         for (id, row) in &catalog.technologies {
-            assert!((1900..=1925).contains(&row.available_from), "{id}");
+            let archive = &foundation::foundation().unwrap().research;
+            if archive.existing.contains_key(id) {
+                assert!((1900..=1925).contains(&row.available_from), "{id}");
+            } else {
+                assert_eq!(row.available_from, archive.additions[id].available_from, "{id}");
+            }
             for prerequisite in &row.prerequisites {
                 assert!(catalog.technologies[prerequisite].available_from <= row.available_from,
                     "dependency released after child: {prerequisite} -> {id}");
@@ -1103,7 +1110,7 @@ mod tests {
                 if eligible.is_empty() { break; }
                 for id in eligible { state.completed.insert(id, 10_000); }
             }
-            assert_eq!(seed.unlocked.len() + state.completed.len(), catalog.technologies.len(),
+            assert_eq!(seed.unlocked.len() + state.completed.len(), catalog.technologies.values().filter(|r| r.available_from <= 1925).count(),
                 "unreachable technology for {owner}");
             assert!(catalog.technologies.keys().any(|id|
                 catalog.eligible(owner, &OwnerResearch::default(), id, 0, 1900)),
