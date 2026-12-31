@@ -381,6 +381,11 @@ fn execute(request: Request, w: &mut InitialWorld) -> io::Result<String> {
         Request::SignKit(quote, operator, _) => {
             let receipt = w.accept_retrofit_cash_quote(&quote)?;
             let amount = w.organization_currency(&operator).amount(receipt.paid_centimes);
+            if let Some(batch) = quote.installment_milli {
+                let left = quote.machinery_milli - quote.previously_paid_milli.unwrap_or_default() - batch;
+                return Ok(format!("本批已购 {:.3} 组，实付 {amount}。本批预计 {} 到货。待购 {:.3} 组，到齐后另核安装。",
+                    batch as f64 / 1000., super::pages::instant(receipt.arrival_minute), left as f64 / 1000.));
+            }
             Ok(format!("已签购 {} 批，实付 {amount}。预计 {} 到齐，请查设备进度。",
                 receipt.lots.len(), super::pages::instant(receipt.arrival_minute)))
         }

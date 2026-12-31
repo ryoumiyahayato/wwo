@@ -13,6 +13,9 @@ use crate::{
 };
 
 const PREFIX: &str = "pm-order:";
+#[path = "retrofit/installments.rs"]
+mod installments;
+use installments::{batch_key, SUFFIX};
 
 // Only the original dispatch belongs to the purchase batch. Rerouting
 // payments and refunds have their own receipts, even after a takeover.
@@ -20,7 +23,7 @@ const PREFIX: &str = "pm-order:";
 struct KitInvoice {
     payer: String,
     started: Option<i64>,
-    receipts: BTreeSet<String>,
+    receipts: BTreeMap<i64, BTreeSet<String>>,
 }
 
 impl KitInvoice {
@@ -37,26 +40,31 @@ impl KitInvoice {
         }
         let unit = &world.macro_economy.local.get(&e.source_stock).ok_or_else(bad)?.unit;
         let seller = Ledger::market_account_id(&world.macro_economy.markets().get(unit).ok_or_else(bad)?.id);
+        let minute = world.lot_signing_minute(lot).ok_or_else(bad)?;
+        let receipts = self.receipts.entry(minute).or_default();
         if owner != lot.owner || self.payer != account || self.started != e.installed_minute
-            || !self.receipts.insert(purchase.clone())
+            || !receipts.insert(purchase.clone())
             || !world.ledger.has_payment(&purchase, account, &seller, lot.purchase_centimes, "purchase", &reference)
         { return Err(bad()); }
         world.kit_invoice_at(lot, account, &reference, plant)?;
         if let Some(first) = lot.dispatches.first() {
             first.posted_fare(&world.ledger, account)?;
             let ticket = first.reservation_id;
-            if !self.receipts.insert(format!("transport:fare:{ticket}")) { return Err(bad()); }
+            if !receipts.insert(format!("transport:fare:{ticket}")) { return Err(bad()); }
             for i in 0..e.duties.len() {
-                if !self.receipts.insert(format!("equipment-duty:{ticket}:{i}")) { return Err(bad()); }
+                if !receipts.insert(format!("equipment-duty:{ticket}:{i}")) { return Err(bad()); }
             }
         }
         Ok(())
     }
 
     fn matches(&self, ledger: &Ledger, hold: &str) -> bool {
-        ledger.payment_batch_ids(hold).is_some_and(|ids| !self.receipts.is_empty()
-            && ids.len() == self.receipts.len()
-            && ids.iter().all(|id| id.as_str().is_some_and(|id| self.receipts.contains(id))))
+        let Some((first, ..)) = parse_key(hold) else { return false };
+        self.receipts.contains_key(&first) && self.receipts.iter().all(|(&minute, receipts)| {
+            ledger.payment_batch_ids(&batch_key(hold, minute)).is_some_and(|ids|
+                ids.len() == receipts.len()
+                    && ids.iter().all(|id| id.as_str().is_some_and(|id| receipts.contains(id))))
+        })
     }
 }
 
@@ -77,6 +85,7 @@ pub struct FactoryStatement {
 }
 
 pub struct KitPayment<'a> {
+    pub staged_required_milli: Option<i64>,
     pub lot: &'a FreightLot,
     pub order: &'a str,
     pub minute: i64,
@@ -106,6 +115,10 @@ pub struct RetrofitCashQuote {
     pub installation_centimes: i64,
     pub downtime_days: u16,
     pub machinery_milli: i64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub installment_milli: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub previously_paid_milli: Option<i64>,
     /// (industrial supply confirmed at this site, full daily requirement).
     pub power_kwh: Option<(u64, u64)>,
     pub goods_centimes: i64,
@@ -143,7 +156,8 @@ struct CashTerms {
 
 impl RetrofitCashQuote {
     pub fn can_sign(&self) -> bool {
-        self.acceptance.is_some() && self.signing_block.is_none() && self.outcome == "quoted"
+        self.acceptance.is_some() && self.signing_block.is_none()
+            && matches!(self.outcome, "quoted" | "installment_quoted")
     }
 }
 
@@ -203,6 +217,7 @@ fn note_limit(item: &mut Option<&mut KitItem>, limit: &'static str) {
     if let Some(item) = item.as_deref_mut() { item.limits.insert(limit); }
 }
 pub(in crate::formal_bootstrap) struct Kit {
+    issued_minute: i64,
     cargo: Vec<(FreightLot, Option<Plan>, String)>,
     pub total: i64,
     pub arrival: i64,
@@ -698,7 +713,7 @@ impl InitialWorld {
             if self.ledger.payment_minute(&id) != Some(minute) { continue; }
             let payer = self.ledger.default_account(&lot.owner).ok_or_else(|| invalid("设备付款账户缺失。"))?;
             if !self.ledger.has_payment(&id, payer.account_id, &seller, lot.purchase_centimes, "purchase", &reference)
-                || !self.ledger.has_payment_batch(&e.hold) { return Err(invalid("设备出库凭证不符。")); }
+                || !self.ledger.has_payment_batch(&batch_key(&e.hold, minute)) { return Err(invalid("设备出库凭证不符。")); }
             let order = row.counter_orders.entry(lot.good.clone()).or_default();
             order.0 += i128::from(lot.purchase_quantity());
             order.1 += i128::from(lot.purchase_centimes);
@@ -783,7 +798,12 @@ impl InitialWorld {
                 }
                 Some((at, *paid))
             } else { None };
-            rows.push(KitPayment { lot, order: &e.hold, minute, target, installed,
+            let staged_required_milli = if e.hold.ends_with(SUFFIX) {
+                let options = catalog().site_options(&plant.recipe, lines, plant.batch_scale());
+                Some(i64::from(options.method(target)?.equipment_milli["machinery"]))
+            } else { None };
+            let minute = if staged_required_milli.is_some() { self.lot_signing_minute(lot).ok_or_else(bad)? } else { minute };
+            rows.push(KitPayment { lot, order: &e.hold, minute, target, installed, staged_required_milli,
                 remaining_days, completed_minute, latest_shift,
                 duty: e.duties.iter().map(|(_, n)| i128::from(*n)).sum(), legs });
         }
@@ -825,11 +845,11 @@ impl InitialWorld {
         } else if self.equipment_buyer(&org, &owner) != Some(operator.as_str())
             || !crate::tech_pm::industrial::compatible_predecessor(&current, target) {
             Some("现经营权或原工艺不符")
-        } else if self.has_owned_equipment(&org) || self.ledger.machine_holds().any(|(_, a, _)| a == payer)
-            || self.ledger.has_payment_batch(kit.key())
+        } else if (self.has_owned_equipment(&org) && !kit.staged()) || self.ledger.machine_holds().any(|(_, a, _)| a == payer)
+            || self.ledger.has_payment_batch(&kit.purchase_batch(self.clock.snapshot().total_minutes))
             || kit.key().strip_suffix("|works").is_some_and(|old| self.ledger.has_payment_batch(old)) {
             Some("已有待结设备、扩产留款或重复订单")
-        } else if room == 0 {
+        } else if room == 0 && !quote.previously_paid_milli.is_some_and(|q| q > 0) {
             Some("没有空余执行名额")
         } else if self.union_shift(&operator).is_some_and(|s| s.striking > 0) {
             Some("经营方仍在罢工")
@@ -884,8 +904,9 @@ impl InitialWorld {
                 self.ledger.treasury_account(government)?;
             }
         }
+        let batch = kit.purchase_batch(self.clock.snapshot().total_minutes);
         self.checkout_kit(kit, &fresh.acceptance.unwrap().payer, None)?;
-        if !self.ledger.has_payment_batch(&receipt.order) {
+        if !self.ledger.has_payment_batch(&batch) {
             return Err(invalid("货源、准入或运输席位复核失败，未签购，请重新询价"));
         }
         Ok(receipt)
@@ -906,8 +927,9 @@ impl InitialWorld {
         if self.retrofit_operator_required(plant, self.private_credit(), &org)
             && self.verified_retrofit_operator(plant, self.private_credit(), None)
             .as_deref() != Some(operator.as_str()) { return Ok(None); }
+        let prior = self.pending_kit(&org);
         if line.state.operating_id().is_none_or(|active| active == target)
-            || plant.method.is_none() || self.pending_kit(&org).is_some()
+            || plant.method.is_none() || prior.as_ref().is_some_and(|o| !o.staged() || o.target != target)
             || self.wages.unpaid_for(&payer) > 0
             || self.enterprises.stopped.contains(firm)
             || self.player_directs(&operator) && self.enterprises.stopped.contains(&owner)
@@ -941,8 +963,31 @@ impl InitialWorld {
             });
         }
         report.quote.outcome = "no_destination_terminal";
-        let kit = self.quote_kit_inner::<false>(&plant, &center, method, lines as u32, &owner,
-            budget, None, &mut [], &mut [], Some(&mut report), None)?;
+        let mut kit = if prior.is_none() {
+            self.quote_kit_inner::<false>(&plant, &center, method, lines as u32, &owner,
+                budget, None, &mut [], &mut [], Some(&mut report), None)?
+        } else { None };
+        if kit.is_none() && self.economic_opening.industry_installments() {
+            if let Some(balance) = self.staged_balance(&plant, method, lines as u32, prior.as_ref()) {
+                let active = options.method(&plant.method.as_ref().unwrap().id)?;
+                if let Some(week) = self.installment_week(&plant, &center, active) {
+                    let room = budget.saturating_sub(week);
+                    if prior.is_some() {
+                        report.quote.outcome = "incomplete_kit";
+                        report.quote.previously_paid_milli = Some(balance.paid);
+                        report.quote.budget_centimes = room;
+                        report.quote.incomplete_good = Some("machinery".into());
+                    }
+                    kit = self.quote_installment(&plant, &center, method, lines as u32, &balance, room,
+                        prior.is_none().then_some(&report))?;
+                    if let Some(batch) = &kit {
+                        report.quote.budget_centimes = room;
+                        report.quote.installment_milli = Some(batch.quantity());
+                        report.quote.previously_paid_milli = Some(balance.paid);
+                    }
+                } else if prior.is_some() { return Ok(None); }
+            } else if prior.is_some() { return Ok(None); }
+        }
         if let Some(machine) = report.items.get("machinery") {
             report.quote.local_machine_offer = machine.local_quoted_milli > 0;
             report.quote.routed_machine_offer = machine.remote_first_wave_quoted_milli > 0;
@@ -956,7 +1001,7 @@ impl InitialWorld {
             report.quote.delivered_cost_centimes = Some(kit.total);
             report.quote.arrival_minute = Some(kit.arrival);
             report.quote.incomplete_good = None;
-            report.quote.outcome = "quoted";
+            report.quote.outcome = if kit.staged() { "installment_quoted" } else { "quoted" };
         } else if let Some(item) = report.quote.incomplete_good.as_ref().and_then(|id| report.items.get(id)) {
             report.quote.incomplete_good_includes_startup = item.startup_milli > 0;
             report.quote.limits.clone_from(&item.limits);
@@ -1040,6 +1085,7 @@ impl InitialWorld {
         let policy = self.trade_policy();
         let mut bunker_routes = BunkerRoutes::default();
         let mut kit = Kit {
+            issued_minute: now,
             cargo: Vec::new(),
             total: 0,
             arrival: now,
@@ -1527,7 +1573,11 @@ impl InitialWorld {
         {
             return Err(invalid("改装厂运营方、货主与付款账户不符"));
         }
-        if self.has_owned_equipment(site) {
+        if kit.staged() {
+            if loan.is_some() || !self.staged_checkout_valid(&kit, payer) {
+                return Err(invalid("分批购置的原合同、付款人或待购数量已变"));
+            }
+        } else if self.has_owned_equipment(site) {
             return Err(invalid("原设备尚在运输、待安装或封存中，不能重复购置"));
         }
         // A payment for the old-format key also owns this order slot.
@@ -1586,7 +1636,7 @@ impl InitialWorld {
             let Some(plan) = plan else {
                 if !e.source_stock.starts_with("market:center:") || !self.local_kit_delivery(lot)
                     || self.transport.freight_terminal(&to) != Some(lot.origin.as_str())
-                    || parse_key(&e.hold).is_none_or(|(minute, ..)| minute != now)
+                    || kit.issued_minute != now
                     || self.macro_economy.credit_spot_quote(&self.macro_economy.local[&e.source_stock].unit,
                         &e.source_stock, &lot.good, lot.quantity_milli).ok()
                         != Some((lot.purchase_unit_price, lot.purchase_centimes))
@@ -1633,6 +1683,14 @@ impl InitialWorld {
             *due += lot.purchase_centimes;
             self.ledger
                 .ensure_market_seller(&self.macro_economy.markets()[unit].id)?;
+        }
+        if kit.staged() {
+            for (lot, _, _) in &kit.cargo {
+                for (account, _) in &lot.equipment.as_ref().unwrap().duties {
+                    let gov = account.strip_prefix("account:treasury:").ok_or_else(|| invalid("关税收款方不符"))?;
+                    self.ledger.treasury_account(gov)?;
+                }
+            }
         }
         let ledger = self.finance.trade_ledger(&mut self.ledger)?;
         let mut booked = Vec::new();
@@ -1683,8 +1741,8 @@ impl InitialWorld {
                 reference,
             })
             .collect::<Vec<_>>();
-        let key = kit.key();
-        let checkout = |l: &mut Ledger| l.batch_payment(key, &legs, now, &BTreeMap::new());
+        let key = kit.purchase_batch(now);
+        let checkout = |l: &mut Ledger| l.batch_payment(&key, &legs, now, &BTreeMap::new());
         let credit = &mut self.finance.private_credit;
         let loans = loan.unwrap_or_default();
         let issues: Vec<_> = loans.iter().map(|l| l.funding(credit, payer)).collect();
@@ -1908,6 +1966,13 @@ impl InitialWorld {
                 order.machinery = *qty;
             }
         }
+        if order.staged() {
+            let (_, firm, ..) = parse_key(&order.key)?;
+            let base = self.enterprise_opening.industry.get(firm)?;
+            let options = catalog().site_options(&base.recipe, lines, base.batch_scale());
+            order.ready &= options.method(&order.target).is_ok_and(|m|
+                m.equipment_milli.get("machinery").is_some_and(|&q| i64::from(q) == order.machinery));
+        }
         Some(order)
     }
 
@@ -1926,7 +1991,7 @@ impl InitialWorld {
         let options = catalog().site_options(&plant.recipe, order.lines, plant.batch_scale());
         let (Ok(active), Ok(target)) = (options.method(line.state.current_id()), options.method(&order.target))
             else { return false };
-        order.complete_manifest(active, target)
+        order.complete_manifest(active, target) || (self.original_workshop(plant) && order.part_paid(active, target))
     }
 
     pub(in crate::formal_bootstrap) fn kit_site(&self, hold: &str) -> Option<String> {
@@ -1981,7 +2046,7 @@ fn parse_key(key: &str) -> Option<(i64, &str, &str, u32)> {
         parts.next()?.parse().ok()?,
     );
     match (parts.next(), parts.next()) {
-        (None, None) | (Some("works"), None) => Some(result),
+        (None, None) | (Some("works" | "staged"), None) => Some(result),
         _ => None,
     }
 }
@@ -2042,11 +2107,13 @@ impl InitialWorld {
         plant: &IndustrialPlant) -> io::Result<i128> {
         let bad = || invalid("invalid retrofit shipment");
         let e = lot.equipment.as_ref().ok_or_else(bad)?;
-        let (minute, firm, _, _) = parse_key(&e.hold).ok_or_else(bad)?;
+        let (_, firm, _, _) = parse_key(&e.hold).ok_or_else(bad)?;
+        let minute = self.lot_signing_minute(lot).ok_or_else(bad)?;
         if firm != plant.firm() || e.organization != plant.organization()
             || lot.arbitrage.is_some()
-            || self.ledger.payment_minute(&format!("purchase:{reference}")) != Some(minute)
-            || !self.ledger.has_payment_batch(&e.hold)
+            || e.hold.ends_with(SUFFIX) && (!self.economic_opening.industry_installments()
+                || lot.owner != firm || lot.good != "machinery" || minute < 0)
+            || !self.ledger.has_payment_batch(&batch_key(&e.hold, minute))
             || e.installed_minute.is_some_and(|m| {
                 m <= minute || !matches!(lot.state, FreightState::Delivered { .. })
             })
@@ -2113,8 +2180,9 @@ impl InitialWorld {
                     "retrofit endpoints differ from the contracting markets",
                 ));
             }
+            let signed = if e.hold.ends_with(SUFFIX) { self.lot_signing_minute(lot).ok_or_else(bad)? } else { 0 };
             if ((lot.good != "machinery" || e.source_stock == e.destination_stock)
-                    && !sources.insert((&e.hold, &lot.good, &e.source_stock)))
+                    && !sources.insert((&e.hold, signed, &lot.good, &e.source_stock)))
                 || lot.quantity_milli <= 0
             {
                 return Err(bad());
@@ -2125,6 +2193,16 @@ impl InitialWorld {
                 .entry(lot.good.clone())
                 .or_default();
             *total = total.checked_add(lot.quantity_milli).ok_or_else(bad)?;
+        }
+        if self.economic_opening.industry_installments() {
+            // Each retained equipment purchase pins its whole payment batch.
+            // Require the reverse link as well, including later cash tranches.
+            let expected: BTreeSet<_> = invoices.iter().filter(|(hold, _)| hold.ends_with(SUFFIX))
+                .flat_map(|(&hold, invoice)| invoice.receipts.keys().map(move |&m| batch_key(hold, m)))
+                .collect();
+            if self.ledger.retrofit_batches().any(|id|
+                (id.ends_with(SUFFIX) || id.contains("|staged|")) && !expected.contains(id))
+            { return Err(invalid("分批购机凭据缺少对应货批")); }
         }
         let mut installed = BTreeSet::new();
         let mut pending = BTreeSet::new();
@@ -2165,8 +2243,23 @@ impl InitialWorld {
                 }
                 previous = line.state.current_id();
             }
+            let active = options.method(previous)?;
+            let method = options.method(target)?;
+            if key.ends_with(SUFFIX) {
+                let need = installments::standard(active, method).ok_or_else(bad)?;
+                let base = self.enterprise_opening.industry.get(firm).ok_or_else(bad)?;
+                let paid = *goods.get("machinery").ok_or_else(bad)?;
+                if !self.original_workshop(base) || invoice.is_none_or(|i| i.payer != base.account())
+                    || goods.len() != 1 || paid > need || minute < 0 || previous == target
+                    || self.private_credit().retrofit_loans().any(|l| l.order() == key.as_str())
+                    || paid == need && invoice.is_none_or(|bill| bill.receipts.len() < 2)
+                    || !crate::tech_pm::industrial::site_allows(base.registered_key(), target)
+                    || !crate::tech_pm::industrial::compatible_predecessor(previous, target)
+                { return Err(bad()); }
+                if start.is_none() && paid < need { continue; }
+            }
             if target == previous
-                || goods != bill(options.method(previous)?, options.method(target)?, key.ends_with("|works"))
+                || goods != bill(active, method, key.ends_with("|works"))
             {
                 return Err(bad());
             }

@@ -157,6 +157,23 @@ fn operating_week_with_staff(
 }
 
 impl InitialWorld {
+    pub(in crate::formal_bootstrap) fn installment_week(&self,
+        plant: &crate::formal_enterprise::IndustrialPlant, center: &str, active: &ProductionMethod,
+    ) -> Option<i64> {
+        let node = self.macro_economy.local.get(center)?;
+        let wage_bp = self.dynamic_crises.industry_effects(self.clock.current_day()).wage_bp(plant.district_id);
+        let wages = self.macro_economy.pm_wages(center, &plant.recipe, wage_bp);
+        let terms = LocalTerms {
+            unit_centimes: &|id| node.goods.get(id).map(|g| g.price_centimes),
+            hourly_wage_milli: &wages,
+            available_electricity_milli: self.macro_economy.industrial_supply_kwh(center, &plant.firm()),
+        };
+        let paid = plant.shift_stock(self.enterprises.material_stock(&plant.firm()),
+            self.private_credit().sites.get(&plant.organization()));
+        operating_week_with_staff(plant.salin_payroll_milli(active, &terms), active, &terms,
+            paid.initial_materials(), |id| node.goods.get(id).map(|row| row.input_price()))
+    }
+
     fn retrofit_industrial_power(&self, center: &str, node: &crate::formal_macro::LocalMarket) -> u64 {
         let Some(row) = node.goods.get("electricity_service") else { return 0 };
         if !self.economic_opening.joint_industry_rules()
@@ -671,6 +688,16 @@ impl InitialWorld {
             return "待扩产设备入账".into();
         }
         let Some(order) = self.pending_kit(org) else { return "待核对改装合同".into() };
+        if order.staged() {
+            let options = catalog().site_options(&plant.recipe, order.lines, plant.batch_scale());
+            if let Ok(target) = options.method(&order.target) {
+                let left = i64::from(target.equipment_milli.get("machinery").copied().unwrap_or(0)) - order.machinery;
+                if left > 0 {
+                    return format!("已付 {:.3} 组，仍须购买 {:.3} 组，未齐不能安装",
+                        order.machinery as f64 / 1000., left as f64 / 1000.);
+                }
+            }
+        }
         if !order.ready { return "待核对整套交付与原付款人经营权".into(); }
         if lines != i64::from(order.lines) {
             return format!("合同覆盖 {} 条产线，现有 {lines} 条，规模不符", order.lines);
@@ -874,27 +901,38 @@ impl InitialWorld {
         }
         let kit_organizations = inputs.kit_organizations
             .get_or_insert_with(|| self.pending_kit_organizations());
-        if let Some(book) = &inputs.interest {
-            if book.occupied.contains(&org) || book.waiting.contains(owner)
-                || self.ledger.machine_holds().any(|(_, account, _)| account == payer)
-                || !self.machine_interest_buyer(&org, owner, operator)
-                || self.union_shift(operator).is_some_and(|s| s.striking > 0)
-                || self.allocation_room(operator) <= inputs.installing.get(operator).copied().unwrap_or(0)
-                || self.industrial_shift_principal(plant).as_ref().is_none_or(|(op, f)| op != operator || f != owner)
-            { return Ok(()); }
-        }
         let pending = if kit_organizations.contains(&org) {
             self.pending_kit(&org)
         } else {
             None
         };
-        if pending.is_none() && self.org_registry.allocation.stopped(operator,"production") {
+        let continuation = if let Some(order) = pending.as_ref().filter(|o| o.staged() && !o.ready) {
+            let options = catalog().site_options(&plant.recipe, order.lines, scale);
+            let method = options.method(&order.target)?;
+            if (inputs.interest.is_none() && self.player_directs(operator)) || order.lines != lines as u32 {
+                return Ok(());
+            }
+            let Some(balance) = self.staged_balance(plant, method, order.lines, Some(order)) else {
+                return Ok(());
+            };
+            Some(balance)
+        } else { None };
+        if let Some(book) = &inputs.interest {
+            if continuation.is_none() && (book.occupied.contains(&org) || book.waiting.contains(owner))
+                || self.ledger.machine_holds().any(|(_, account, _)| account == payer)
+                || !self.machine_interest_buyer(&org, owner, operator)
+                || self.union_shift(operator).is_some_and(|s| s.striking > 0)
+                || continuation.is_none() && self.allocation_room(operator) <= inputs.installing.get(operator).copied().unwrap_or(0)
+                || self.industrial_shift_principal(plant).as_ref().is_none_or(|(op, f)| op != operator || f != owner)
+            { return Ok(()); }
+        }
+        if (pending.is_none() || continuation.is_some()) && self.org_registry.allocation.stopped(operator,"production") {
             return Ok(());
         }
         if pending
             .as_ref()
-            .is_some_and(|o| !o.ready || i64::from(o.lines) != lines
-                || self.kit_purchase_day(&o.key) == Some(clock.current_day())
+            .is_some_and(|o| (!o.ready && continuation.is_none()) || i64::from(o.lines) != lines
+                || self.last_kit_day(o) == Some(clock.current_day())
                 || self.org_registry.allocation.kit_stored(&o.key))
         {
             return Ok(());
@@ -963,7 +1001,7 @@ impl InitialWorld {
             return Ok(());
         }
         trace.count(|s| s.recommended += 1);
-        let Some(mut order) = pending else {
+        let Some(mut order) = pending.filter(|_| continuation.is_none()) else {
             let active = options.method(line.state.current_id())?;
             let competitors = plant
                 .outputs
@@ -1004,7 +1042,8 @@ impl InitialWorld {
                     && (general_motive || energy_savers.contains(e.method_id))) {
                     let method = options.method(estimate.method_id)?;
                     if method.id == active.id { continue; }
-                    let qty = i64::from(method.equipment_milli.get("machinery").copied().unwrap_or_default());
+                    let qty = i64::from(method.equipment_milli.get("machinery").copied().unwrap_or_default())
+                        - continuation.as_ref().map_or(0, |b| b.paid);
                     if !routed && qty <= supply { return Ok(()); }
                     if qty <= 0 { continue; }
                     if method.equipment_milli.len() != 1 || !method.starting_fuel(active).is_empty()
@@ -1014,10 +1053,17 @@ impl InitialWorld {
                     let construction = i64::from(method.retrofit_centimes);
                     let budget = cash - week - construction;
                     if budget > 0 {
-                        proposals.push((method, qty, budget, construction, estimate.horizon_gain_milli, estimate.daily_gain_milli));
+                        let gain = estimate.horizon_gain_milli - i128::from(continuation.as_ref().map_or(0, |b| b.cost)) * 1000;
+                        proposals.push((method, qty, budget, construction, gain, estimate.daily_gain_milli));
                     }
                 }
                 for (method, qty, budget, construction, gain, daily) in proposals {
+                    let mut remaining;
+                    let method = if continuation.is_some() {
+                        remaining = method.clone();
+                        remaining.equipment_milli.insert("machinery".into(), qty as u32);
+                        &remaining
+                    } else { method };
                     let gap = if routed {
                         let Some(short) = self.machine_shortfall(plant, &center, method, lines as u32,
                             &owner, budget, &book.shelves)? else { continue };
@@ -1046,6 +1092,7 @@ impl InitialWorld {
                         let Some((cost, arrival)) = forecast else { continue };
                         if !routed && source == &center && cost + construction >
                             MAX_AMOUNT - self.macro_economy.local[source].receipts_due { continue; }
+                        let arrival = arrival.max(continuation.as_ref().map_or(now, |b| b.arrival));
                         let elapsed = (arrival - now).saturating_add(MINUTES_PER_DAY - 1) / MINUTES_PER_DAY;
                         let surplus = gain - i128::from(cost) * 1000 - i128::from(elapsed) * daily;
                         if surplus > 0 && book.chosen.get(&payer).is_none_or(|prior|
@@ -1062,6 +1109,7 @@ impl InitialWorld {
                 .then(|| self.retrofit_offer(plant))
                 .flatten();
             let mut best = None;
+            let mut staged_candidate = continuation.is_some();
             let mut surplus = 0;
             // Separately close an iteration on every continue. The interval
             // between iterations includes filtering the next candidate.
@@ -1075,7 +1123,7 @@ impl InitialWorld {
             for estimate in decision
                 .estimates
                 .iter()
-                .filter(|e| e.horizon_gain_milli > 0 && (general_motive || energy_savers.contains(e.method_id)))
+                .filter(|e| continuation.is_none() && e.horizon_gain_milli > 0 && (general_motive || energy_savers.contains(e.method_id)))
             {
                 trace.count(|s| s.procurement_candidates += 1);
                 let method = options.method(estimate.method_id)?;
@@ -1134,7 +1182,10 @@ impl InitialWorld {
                     let active_estimate = decision.estimates.iter().any(|e| e.method_id == active.id);
                     eprintln!("P494B candidate day={} firm={firm} target={} active={active_estimate} cushion={cushion:?} own={own} full={full} limit={limit} budget={budget} invoice={invoice:?} quoted={}", clock.current_day(), method.id, quote.is_some());
                 }
-                let Some(mut kit) = quote else { next_candidate!() };
+                let Some(mut kit) = quote else {
+                    staged_candidate |= estimate.method_id == target;
+                    next_candidate!()
+                };
                 // Daily accounts already charge fuel. Replace the first day's local cost with its invoice.
                 let fuel = method
                     .starting_fuel(active)
@@ -1207,21 +1258,48 @@ impl InitialWorld {
                 }
                 trace.phase(|s| &mut s.budget_select_time);
             }
+            if best.is_none() && staged_candidate && self.economic_opening.industry_installments()
+                && !self.player_directs(&operator) && !self.enterprises.stopped.contains(firm)
+                && self.union_shift(&operator).is_none_or(|s| s.striking == 0)
+                && (general_motive || energy_savers.contains(target))
+                && crate::tech_pm::industrial::compatible_predecessor(&active.id, target)
+            {
+                let Some(week) = cushion else { return Ok(()) };
+                let Some(estimate) = decision.estimates.iter().find(|e| e.method_id == target
+                    && e.horizon_gain_milli > 0 && e.daily_gain_milli > 0 && e.daily.margin_milli() > 0)
+                    else { return Ok(()) };
+                let method = options.method(target)?;
+                let budget = cash - week - i64::from(method.retrofit_centimes);
+                if budget <= 0 { return Ok(()); }
+                let Some(balance) = continuation.or_else(|| self.staged_balance(plant, method, lines as u32, None))
+                    else { return Ok(()) };
+                let need = i64::from(method.equipment_milli["machinery"]);
+                let Some(kit) = self.quote_installment(plant, &center, method, lines as u32, &balance, budget, None)?
+                    else { return Ok(()) };
+                if (balance.paid > 0 || kit.quantity() < need)
+                    && balance.projected_gain(&kit, now, need, estimate.horizon_gain_milli, estimate.daily_gain_milli)
+                        .is_some_and(|gain| gain > 0)
+                {
+                    best = Some((kit, None));
+                }
+            }
             if let Some((kit, loan)) = best {
                 // Accepted kits can finish at reduced management capacity.
                 // A reserved expansion is already an equipment investment.
                 if self.ledger.machine_holds().any(|(_,a,_)| a == payer)
-                    || self.has_owned_equipment(&org) || !self.organization_operating(&operator)
-                    || self.allocation_room(&operator) <= inputs.installing.get(&operator).copied().unwrap_or(0) {
+                    || !self.organization_operating(&operator)
+                    || !(kit.staged() && kit_organizations.contains(&org))
+                        && (self.has_owned_equipment(&org)
+                            || self.allocation_room(&operator) <= inputs.installing.get(&operator).copied().unwrap_or(0)) {
                     return Ok(());
                 }
                 trace.end();
                 let mut fresh_key = None;
                 trace.count(|s| {
                     s.checkout_attempts += 1;
-                    let key = kit.key();
-                    if !self.ledger.has_payment_batch(key) {
-                        fresh_key = Some(key.to_owned());
+                    let key = kit.purchase_batch(now);
+                    if !self.ledger.has_payment_batch(&key) {
+                        fresh_key = Some(key);
                     }
                 });
                 trace.phase(|s| &mut s.checkout_time);
@@ -2690,6 +2768,8 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
             EconomicOpening::ParisClichyEquipmentNobelSalinBaku1900V5, "V5"),
         Ok("v6") => (WorldBootstrap::load_joint_industry_v6_candidate(&data, &water)?,
             EconomicOpening::JointIndustryDonbas1900V6, "V6"),
+        Ok("v20") => (WorldBootstrap::load_joint_industry_v20_candidate(&data, &water)?,
+            EconomicOpening::JointIndustryInstallments1900V20, "V20"),
         Ok("v19") => (WorldBootstrap::load_joint_industry_v19_candidate(&data, &water)?,
             EconomicOpening::JointIndustryStillFuel1900V19, "V19"),
         Ok("v18") => (WorldBootstrap::load_joint_industry_v18_candidate(&data, &water)?,
@@ -2716,7 +2796,7 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
             EconomicOpening::JointIndustryRailwayWorks1900V8, "V8"),
         Ok("v7") => (WorldBootstrap::load_joint_industry_v7_candidate(&data, &water)?,
             EconomicOpening::JointIndustryBlackSea1900V7, "V7"),
-        _ => return Err(invalid("expected WWO_B3_INDUSTRY_VERSION=v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18 or v19")),
+        _ => return Err(invalid("expected WWO_B3_INDUSTRY_VERSION=v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16, v17, v18, v19 or v20")),
     };
     let isolated = std::env::var_os("WWO_ISOLATED_LOCAL_ROOT").filter(|root| !root.is_empty());
     let resume = std::env::var_os("WWO_B3_SUPPLY_RESUME");
@@ -3166,7 +3246,9 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
         return reconcile(&w);
     };
     assert_eq!(order.target, TARGET);
-    assert_eq!(order.machinery, need);
+    if order.staged() {
+        assert!(revision.industry_installments() && (1..need).contains(&order.machinery));
+    } else { assert_eq!(order.machinery, need); }
     assert!(w.ledger.has_payment_batch(&order.key));
     let invoice = w.retrofit_invoice(&order.key, FIRM, w.clock.current_day()).unwrap();
     let goods = w.retrofit_machinery_invoice(&order.key, FIRM, w.clock.current_day()).unwrap();
@@ -3199,8 +3281,8 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
             arrival = arrival.max(w.transport.plan(*reservation_id).unwrap().arrival_minute());
         }
     }
-    assert_eq!(order.ready, !waiting);
-    assert_eq!(local_milli + routed_milli, need);
+    assert_eq!(order.ready, !waiting && order.machinery == need);
+    assert_eq!(local_milli + routed_milli, order.machinery);
     assert_eq!(paid_total, invoice);
     if !waiting { assert_eq!(invoice, goods); }
     for (id, qty) in &withdrawn {
@@ -3224,6 +3306,11 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
     eprintln!("B3 controlled delivered_milli={} ready={}", w.delivered_machinery(FIRM), delivered.ready);
     review(&mut w)?;
     if w.production_method(FIRM).unwrap().retrofit().is_none() {
+        if order.staged() {
+            let balance = w.pending_kit(&org).ok_or_else(|| invalid("分批合同丢失"))?;
+            eprintln!("B3 controlled staged paid_milli={} unbought_milli={} ready={}",
+                balance.machinery, need - balance.machinery, balance.ready);
+        }
         eprintln!("B3 controlled pending, no installation");
         return reconcile(&w);
     }

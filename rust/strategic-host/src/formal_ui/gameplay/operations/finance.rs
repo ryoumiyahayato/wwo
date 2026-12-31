@@ -137,7 +137,7 @@ fn show_retrofits(list: &mut List, state: &State, w: &InitialWorld, site: &str, 
     let title = if books { "查设备进度、付款与安装条件" } else { "查设备进度与安装条件" };
     offer(list, state, title, "", Request::KitStatus(firm.into(), site.into()), false);
     if !inquiry || line.retrofit().is_some() { return; }
-    list.note("询价不扣款。每日 00:00 暂停后可询价签购整套设备。技术、年代和场址须先满足条件。");
+    list.note("询价不扣款。每日 00:00 暂停后可确认设备报价。技术、年代和场址须先满足条件。");
     for method in choices {
         offer(list, state, format!("询价 · {}", method.name_zh), "",
             Request::QuoteKit(firm.into(), method.id.clone()), false);
@@ -229,7 +229,18 @@ pub(super) fn kit_payments(w: &InitialWorld, firm: &str, op: &str, lines: &mut V
         let target = wwo_map_lab::tech_pm::catalog().method(first.target)?.name_zh.as_str();
         let total: i128 = order.iter().map(|row| i128::from(row.lot.purchase_centimes)
             + row.duty + i128::from(row.lot.freight_centimes)).sum();
-        lines.push(format!("{} 已签 · {target} · {}", instant(first.minute), org_name(w, op)));
+        if let Some(need) = first.staged_required_milli {
+            let signed: i64 = order.iter().map(|r| r.lot.quantity_milli).sum();
+            let landed: i64 = order.iter().filter(|r| matches!(r.lot.state, FreightState::Delivered { .. }))
+                .map(|r| r.lot.quantity_milli).sum();
+            let start = order.iter().map(|r| r.minute).min().unwrap();
+            lines.push(format!("{} 首签 · {target} · {}", instant(start), org_name(w, op)));
+            lines.push(format!("整套 {:.3} 组 · 已购 {:.3} · 已到 {:.3} · 待购 {:.3}",
+                need as f64 / 1000., signed as f64 / 1000., landed as f64 / 1000., (need - signed) as f64 / 1000.));
+            if signed < need { lines.push("按原工艺重新询价续购。未购部分没有预留，未齐不能安装。".into()); }
+        } else {
+            lines.push(format!("{} 已签 · {target} · {}", instant(first.minute), org_name(w, op)));
+        }
         lines.push(format!("货税及净运费合计 {}", money.ledger_amount(total)));
         if let Some((at, paid)) = first.installed {
             lines.push(format!("{} 开工 · 整单另付安装费 {}", instant(at), money.amount(paid)));
@@ -245,7 +256,12 @@ pub(super) fn kit_payments(w: &InitialWorld, firm: &str, op: &str, lines: &mut V
                 }
             }
         }
+        let mut last = None;
         for row in order {
+            if row.staged_required_milli.is_some() && last != Some(row.minute) {
+                lines.push(format!("{} 本批实付", instant(row.minute)));
+                last = Some(row.minute);
+            }
             let lot = row.lot;
             let good = w.macro_economy().commodity_info(&lot.good).map_or("物料", |g| g.0);
             let status = match &lot.state {
@@ -294,6 +310,14 @@ pub(super) fn show_quote(list: &mut List, w: &InitialWorld,
     list.text(format!("询价时刻 · {}", super::super::pages::instant(minute)));
     list.text(format!("标准机组 {:.3} 组 · 采购预算 {}", quote.machinery_milli as f64 / 1000.,
         money.amount(quote.budget_centimes.max(0))));
+    let staged = quote.installment_milli.is_some();
+    if let Some(prior) = quote.previously_paid_milli {
+        let batch = quote.installment_milli.unwrap_or(0);
+        let left = quote.machinery_milli - prior - batch;
+        list.text(format!("已购 {:.3} 组 · 本次拟购 {:.3} · 成交后待购 {:.3}",
+            prior as f64 / 1000., batch as f64 / 1000., left as f64 / 1000.));
+        list.note("分批付现。采购预算已扣一周周转款。未购部分不留货、不订舱。到齐前不能安装。");
+    }
     list.note(format!("安装费 {} 另付，未冻结。设备到齐后最早在签购次日结算时复核收益和余款。",
         money.amount(quote.installation_centimes)));
     list.note(format!("安装开工后停产 {} 整天。完工后下一班仍需备齐人手和原料。", quote.downtime_days));
@@ -315,17 +339,18 @@ pub(super) fn show_quote(list: &mut List, w: &InitialWorld,
     };
     list.text(format!("货款 {} · 运费 {} · 关税 {}", money.amount(quote.goods_centimes),
         money.amount(quote.fare_centimes), money.amount(quote.duty_centimes)));
-    list.text(format!("整套到厂合计 {}", money.amount(total)));
+    let scope = if staged { "本批" } else { "整套" };
+    list.text(format!("{scope}到厂合计 {}", money.amount(total)));
     if let Some(at) = quote.arrival_minute {
-        list.note(format!("预计到齐 · {}", super::super::pages::instant(at)));
+        list.note(format!("{scope}预计到货 · {}", super::super::pages::instant(at)));
     }
     if let Some(reason) = quote.signing_block {
-        list.disabled("签购整套设备", reason);
+        list.disabled(format!("签购{scope}设备"), reason);
     } else if !quote.can_sign() || minute != w.clock().snapshot().total_minutes {
-        list.disabled("签购整套设备", "报价已失效，请重新询价");
+        list.disabled(format!("签购{scope}设备"), "报价已失效，请重新询价");
     } else {
         list.note("确认后实付企业现金并订舱。货源、价格、班次或经营条件变化须重报。");
-        button(list, format!("确认签购并支付 {}", money.amount(total)), Control::Confirm);
+        button(list, format!("确认签购{scope}并支付 {}", money.amount(total)), Control::Confirm);
     }
 }
 

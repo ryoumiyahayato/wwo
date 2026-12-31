@@ -1057,6 +1057,12 @@ impl Ledger {
         self.regional.as_ref().is_some_and(|regional| regional.payment_batches.contains_key(id))
     }
 
+    pub(crate) fn retrofit_batches(&self) -> impl Iterator<Item = &str> {
+        self.regional.iter().flat_map(|r| r.payment_batches.range("pm-order:".to_owned()..)
+            .take_while(|(id, _)| id.starts_with("pm-order:"))
+            .map(|(id, _)| id.as_str()))
+    }
+
     pub(crate) fn payment_batch_ids(&self, id: &str) -> Option<&[Value]> {
         let batch = self.regional.as_ref()?.payment_batches.get(id)?;
         tagged(lookup(map(batch).ok()?, "transactions")?, "array").ok()
