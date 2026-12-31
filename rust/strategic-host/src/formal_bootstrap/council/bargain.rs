@@ -4,6 +4,8 @@ use super::*;
 use crate::{formal_clock::MINUTES_PER_DAY,formal_ledger::PaymentLeg};
 use crate::formal_bootstrap::organization_registration::{CivicLegality,OrganizationKind};
 
+mod enforcement;
+use enforcement::{Complaint,ENFORCEMENT};
 mod arbitration;
 use arbitration::{ARBITRATION,Mediation};
 mod works;
@@ -53,6 +55,8 @@ pub(super) struct Offer {
     union:OrgId,
     proposed:i64,
     funded:Option<(i64,String,BTreeSet<String>)>,
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    complaint:Option<Complaint>,
 }
 
 fn hold(n:u64)->String{format!("union-shift:{n}")}
@@ -157,7 +161,7 @@ impl InitialWorld {
     }
 
     fn make_wage_offer(&mut self,id:&OrgId,n:u64){
-        self.org_registry.councils.offers.insert(n,Offer{union:id.clone(),proposed:self.clock.snapshot().total_minutes,funded:None});
+        self.org_registry.councils.offers.insert(n,Offer{union:id.clone(),proposed:self.clock.snapshot().total_minutes,funded:None,complaint:None});
         self.chamber_mut(id).motions.iter_mut().find(|m|m.number==n).unwrap().note="工会代表已签，待企业确认预留一班补薪".into();
     }
 
@@ -229,6 +233,9 @@ impl InitialWorld {
     pub fn wage_signatures(&self,id:&OrgId)->Vec<(u64,String)>{
         let mut result:Vec<_>=self.arbitration_inbox(id).into_iter().map(|(_,n,text)|(n,text)).collect();
         let offers=&self.org_registry.councils.offers;
+        for (&n,o) in offers{if o.union==*id && o.funded.is_some(){
+            if let Some(label)=self.complaint_action(id,n,true){result.push((n,label));}
+        }}
         let mut add=|host:&OrgId,m:&Motion,firm:bool|{
             let Measure::Bargain(b)=&m.measure else{return};
             if b.mediation.as_ref().is_some_and(Mediation::pending) || m.stage!=Stage::Executing || self.clock.current_day()>=m.deadline
@@ -247,6 +254,7 @@ impl InitialWorld {
     pub fn sign_wage_terms(&mut self,id:&OrgId,n:u64)->io::Result<()>{
         self.ensure_no_incomplete_day()?;
         if !self.wage_signatures(id).iter().any(|q|q.0==n){return Err(invalid("授权或班款已变化"));}
+        if self.complaint_action(id,n,true).is_some(){return self.file_complaint(id,n,true);}
         if let Some((union,_,_))=self.arbitration_inbox(id).into_iter().find(|(_,key,_)|*key==n){
             return self.sign_arbitration(&union,n,true);
         }
@@ -284,7 +292,7 @@ impl InitialWorld {
             if self.clock.current_day()>=self.motion(&id,n)?.deadline || now<=*at+MINUTES_PER_DAY || now>*at+4*MINUTES_PER_DAY
                 || self.organization(&b.operator).and_then(|r|r.account.as_deref())!=Some(account.as_str()){continue;}
             let batch=payroll(n);
-            let rows:Vec<_>=self.wage_group(&id,b).into_iter().filter_map(|(who,gap)|{
+            let mut rows:Vec<_>=self.wage_group(&id,b).into_iter().filter_map(|(who,gap)|{
                 let watch=self.work.factory_staff.get(&who)?;
                 if !people.contains(&who) || watch.end!=now || watch.start<(*at/MINUTES_PER_DAY+1)*MINUTES_PER_DAY{return None;}
                 let wallet=self.ledger.default_account(&who)?;
@@ -292,7 +300,18 @@ impl InitialWorld {
                 if wallet.cash>crate::formal_ledger::MAX_AMOUNT-amount{return None;}
                 Some((format!("{batch}:{who}"),wallet.account_id.to_owned(),amount))
             }).collect();
-            if rows.is_empty(){continue;}
+            let recovery=rows.is_empty();
+            if recovery{
+                if let Some(claim)=&o.complaint{
+                    rows=claim.recovered(self,o,b,&batch);
+                }
+                if rows.is_empty(){
+                    if self.complaint_action(&id,n,false).is_some(){self.file_complaint(&id,n,false)?;}
+                    continue;
+                }
+                // A distinct first leg is kept with the original payment batch.
+                rows[0].0=format!("{batch}:recovery");
+            }
             let site=b.site.clone();
             let legs:Vec<_>=rows.iter().map(|(key,to,amount)|PaymentLeg{id:key,from:account,to,amount:*amount,
                 kind:"wage",reference:&site}).collect();
@@ -300,7 +319,8 @@ impl InitialWorld {
             let released=BTreeMap::from([(key.as_str(),b.total().unwrap())]);
             self.ledger.batch_payment(&batch,&legs,now,&released)?;
             self.org_registry.councils.offers.remove(&n);
-            self.close_motion(&id,n,Stage::Completed,&format!("新班实领补差 {} 人，共 {} 分，余款已解冻",
+            let source=if recovery{"原班申诉追补"}else{"新班实领补差"};
+            self.close_motion(&id,n,Stage::Completed,&format!("{source} {} 人，共 {} 分，余款已解冻",
                 rows.len(),rows.iter().map(|r|r.2).sum::<i64>()))?;
         }
         Ok(())
@@ -314,7 +334,7 @@ impl InitialWorld {
             let Measure::Bargain(b)=&m.measure else{return false};
             if m.stage!=Stage::Executing || o.proposed/MINUTES_PER_DAY<m.implementation_day()
                 || o.proposed>now || o.proposed/MINUTES_PER_DAY>=m.deadline{return false;}
-            o.funded.as_ref().is_none_or(|(at,account,people)|{
+            o.complaint.as_ref().is_none_or(|c|c.valid(self,o,b,m)) && o.funded.as_ref().is_none_or(|(at,account,people)|{
                 *at>=o.proposed && *at<=now && *at/MINUTES_PER_DAY<m.deadline && people.len()==b.seats
                     && people.iter().all(|p|p.starts_with("person:") && p!=&b.agent && p!=&b.officer && taken.insert(p.clone()))
                     && self.organization(&b.operator).and_then(|r|r.account.as_ref())==Some(account)
@@ -336,9 +356,16 @@ impl InitialWorld {
     }
 
     pub(super) fn wage_adoption(&self,id:&OrgId,out:&mut crate::formal_bootstrap::tech::Adoption<'_>){
-        if !out.has(TOPIC) && !out.has(WORKS) && !out.has(ARBITRATION){return;}
+        if !out.has(TOPIC) && !out.has(WORKS) && !out.has(ARBITRATION) && !out.has(ENFORCEMENT){return;}
         for m in self.organization_motions(id){
             let Measure::Bargain(b)=&m.measure else{continue};
+            if out.has(ENFORCEMENT){
+                if let Some(c)=self.org_registry.councils.offers.get(&m.number).and_then(|o|o.complaint.as_ref()){
+                    out.signed(ENFORCEMENT,c.filed/MINUTES_PER_DAY,b.site.clone(),"已申诉，等普通工资结清");
+                }else if m.stage==Stage::Completed && self.ledger.payment(&format!("{}:recovery",payroll(m.number))).is_some(){
+                    out.used(ENFORCEMENT,m.closed.unwrap_or(m.decide),b.site.clone(),1,"班原款追补");
+                }
+            }
             let topic=if b.shop.is_some(){WORKS}else if b.mediation.is_some(){ARBITRATION}else{TOPIC};
             if !out.has(topic){continue;}
             if m.stage==Stage::Completed && self.ledger.has_payment_batch(&payroll(m.number)){

@@ -15,6 +15,12 @@ impl InitialWorld {
             || market.factory_operator(&b.site,b.end)!=Some(b.operator.as_str())
             || hours==0 || hours*60!=b.end-b.start || wage<=0
             || pay.ordinary_paid!=pay.ordinary_due {return None;}
+        let basket=self.worker_daily_basket(center)?;
+        Some((b.site.clone(),b.operator.clone(),b.end,hours,wage,basket))
+    }
+
+    pub(in crate::formal_bootstrap) fn worker_daily_basket(&self,center:&str)->Option<i64>{
+        let market=self.macro_economy.local.get(center)?;
         let node=self.administrative_market_book()?.nodes.get(center)?;
         if node.unit!=market.unit {return None;}
         // Resident-weighted cost of one day's basic basket at this checkout.
@@ -28,7 +34,7 @@ impl InitialWorld {
         }
         if residents==0 {return None;}
         let basket=i64::try_from(total.div_ceil(residents)).ok()?;
-        Some((b.site.clone(),b.operator.clone(),b.end,hours,wage,basket))
+        Some(basket)
     }
 
     pub fn labor_entry(&self,id:&str)->Option<(String,i64,i64,i64)> {
