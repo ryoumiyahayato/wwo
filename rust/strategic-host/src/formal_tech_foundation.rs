@@ -54,7 +54,6 @@ pub(super) fn foundation() -> io::Result<&'static Foundation> {
 // use the survey and ranging cycle of the existing military mapping project.
 pub(super) const SERVICE_TRIALS: [(&str, &str); 24] = [
     ("motor_supply","ambulance_trains"),
-    ("motorized_artillery","triangulation_mapping"),
     // Simulation duration for sea trials follows the existing ship-to-shore trial.
     ("destroyers", "naval_wireless"),
     ("coastal_submarines", "naval_wireless"),
@@ -75,6 +74,7 @@ pub(super) const SERVICE_TRIALS: [(&str, &str); 24] = [
     ("infantry_anti_tank_weapons", "steel_helmet"),
     ("open_order_tactics", "field_telephone"),
     ("quick_firing_field_guns", "triangulation_mapping"),
+    ("motorized_artillery","triangulation_mapping"),
     // Crew-served pieces need a ranging cycle. Linking prepared positions
     // uses the existing field signalling drill, with no free weapons issued.
     ("heavy_machine_guns", "triangulation_mapping"),
