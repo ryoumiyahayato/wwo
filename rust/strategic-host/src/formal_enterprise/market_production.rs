@@ -1344,11 +1344,23 @@ mod tests {
                     assert_eq!(&row.good, good);
                     assert_eq!((row.required_milli, row.reserve_milli, row.local_milli), (qty * minimum, reserve, local));
                 }
+                if plant.clichy_meter() {
+                    eprintln!("B3 Clichy stopped quote center={} input={good} required_milli={} spot_milli={} local_price={} landed={:?} input_price={}",
+                        q.center, priced * qty, (priced * qty - reserve).max(0), stock.unit_price(),
+                        stock.landed_unit_cost, stock.input_price());
+                }
                 replacement += stock.input_price() * qty as f64 / 1000.;
                 purchase += (priced * qty - reserve).max(0) as f64 / 1000. * stock.input_price();
             }
             assert!(missing.next().is_none());
             sale *= limit.min(priced as f64);
+            if plant.clichy_meter() {
+                let price = mandate.filter(|m| m.good == "electricity_service")
+                    .map_or(node.goods["electricity_service"].unit_price(), |m| m.price);
+                let saleable_kwh = limit.min(priced as f64) * plant.outputs["electricity_service"] as f64;
+                eprintln!("B3 Clichy stopped quote center={} priced_batches={priced} saleable_kwh={saleable_kwh} price_per_mwh={price} revenue={sale} payroll={wage} input_payable={purchase} replacement_total={} rounded_surplus={}",
+                    q.center, replacement * priced as f64, q.rounded_surplus);
+            }
             assert_eq!(q.replacement_margin, sale / priced as f64 - replacement - wage / priced as f64);
             let surplus = sale.round() as i64 - purchase.round() as i64 - wage.round() as i64;
             assert_eq!(q.rounded_surplus, surplus);
