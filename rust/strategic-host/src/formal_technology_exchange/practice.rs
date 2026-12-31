@@ -37,15 +37,62 @@ impl Practice {
 pub(super) fn subjects(method: &ProductionMethod) -> &'static [&'static str] {
     let consumes = |id: &str| method.inputs_milli.get(id).is_some_and(|&n| n > 0);
     let makes = |id: &str| method.outputs_milli.get(id).is_some_and(|&n| n > 0);
+    let draws = |id: &str| method.source_kg.get(id).is_some_and(|&kg| kg > 0);
+    if method.crew() == 0 || method.hours_per_worker == 0 { return &[]; }
     match method.recipe.as_str() {
         "oil_refinery" if consumes("crude_petroleum") && makes("kerosene") && makes("industrial_chemicals") =>
             &["petroleum_distillation", "refinery_cracking", "chemical_processing"],
-        "machine_works" if consumes("steel") && makes("machinery") =>
-            &["metric_standards", "abrasive_wheels", "gauge_blocks"],
+        "machine_works" if consumes("steel") && consumes("copper") && makes("machinery") =>
+            if consumes("electricity_service") {
+                &["metric_standards", "abrasive_wheels", "gauge_blocks", "individual_electric_drives",
+                  "self_aligning_bearings", "moving_assembly"]
+            } else {
+                &["metric_standards", "abrasive_wheels", "gauge_blocks", "self_aligning_bearings"]
+            },
         "steelworks" if consumes("pig_iron") && makes("steel") =>
             &["ironworks", "foundry_reference_samples"],
         "railway_works" if consumes("steel") && makes("railway_equipment") =>
-            &["metric_standards", "machine_tools"],
+            &["machine_tools", "metric_standards", "rail_air_brakes"],
+        // Inspection and tooling at a manufacturer do not qualify a government for weapons trials.
+        "arms_factory" if consumes("steel") && consumes("machinery") && makes("small_arms") =>
+            &["metric_standards", "gauge_blocks", "machine_tools", "abrasive_wheels"],
+        "farm_wheat" if draws("field") && makes("wheat") =>
+            &["field_trials", "seed_testing", "grain_grading", "mechanical_reaping", "early_wheat", "soil_survey"],
+        "farm_maize" if draws("field") && makes("maize") =>
+            &["field_trials", "seed_testing", "mendelian_breeding", "double_cross_maize"],
+        "cotton_plantation" if draws("field") && makes("raw_cotton") =>
+            &["field_trials", "seed_testing", "soil_survey"],
+        "farm_livestock" if draws("pasture") && makes("milk") =>
+            &["butterfat_testing", "milk_hygiene", "cream_separator"],
+        "farm_livestock" if draws("pasture") && consumes("maize") && makes("meat") =>
+            &["meat_inspection"],
+        "preserving" if consumes("meat") && consumes("fish") && consumes("salt") && consumes("coal")
+            && makes("preserved_food") => &["meat_inspection", "food_canning", "chemical_processing"],
+        "meat_processing" if consumes("livestock") && consumes("salt") && makes("meat") =>
+            &["meat_inspection", "metric_standards"],
+        "flour_mill" if consumes("wheat") && makes("flour") => &["grain_grading", "metric_standards"],
+        "thermal_power" if (consumes("coal") || consumes("crude_petroleum")) && makes("electricity_service") =>
+            &["electric_generators", "ac_distribution", "turbine_generation"],
+        "chemical_works" if consumes("phosphate_guano") && consumes("sulfur") && makes("industrial_chemicals") =>
+            &["chemical_processing", "superphosphate", "process_air_control"],
+        "chemical_works" if consumes("coal") && (consumes("salt") || draws("air_water")) && makes("industrial_chemicals") =>
+            &["chemical_processing", "process_air_control"],
+        "paper_mill" if consumes("paper_pulp") && consumes("industrial_chemicals") && makes("paper") =>
+            &["process_air_control", "chemical_processing", "metric_standards"],
+        "cotton_mill" if consumes("raw_cotton") && makes("cotton_cloth") =>
+            &["process_air_control", "metric_standards", "self_aligning_bearings"],
+        "wool_mill" if consumes("wool") && makes("wool_cloth") =>
+            &["self_aligning_bearings", "metric_standards", "process_air_control"],
+        "copper_mine" if draws("deposit") && makes("copper_ore") =>
+            &["froth_flotation", "metric_standards"],
+        "coal_mine" if draws("deposit") && makes("coal") => &["metric_standards", "process_air_control"],
+        "iron_mine" if draws("deposit") && makes("iron_ore") => &["metric_standards", "froth_flotation"],
+        "blast_furnace" if consumes("iron_ore") && consumes("coke") && makes("pig_iron") =>
+            &["ironworks", "foundry_reference_samples", "process_air_control"],
+        "copper_smelter" if consumes("copper_ore") && consumes("coal") && makes("copper") =>
+            &["foundry_reference_samples", "metric_standards"],
+        "cement_works" if consumes("limestone") && consumes("coal") && makes("cement") =>
+            &["electrostatic_collection", "process_air_control"],
         _ => &[],
     }
 }
@@ -166,7 +213,18 @@ mod tests {
         assert!(subjects(&refinery).is_empty());
         assert!(subjects(catalog.method("steelworks")?).contains(&"foundry_reference_samples"));
         assert!(subjects(catalog.method("machine_works")?).contains(&"abrasive_wheels"));
-        assert!(subjects(catalog.method("coal_mine")?).is_empty());
+        let mut mine = catalog.method("coal_mine")?.clone();
+        assert!(subjects(&mine).contains(&"metric_standards"));
+        mine.source_kg.remove("deposit");
+        assert!(subjects(&mine).is_empty());
+        let mut cannery = catalog.method("preserving")?.clone();
+        assert!(subjects(&cannery).contains(&"food_canning"));
+        cannery.outputs_milli.clear();
+        assert!(subjects(&cannery).is_empty());
+        assert!(!subjects(catalog.method("machine_works")?).contains(&"individual_electric_drives"));
+        assert!(!subjects(catalog.method("machine_works")?).contains(&"machine_tools"));
+        assert!(subjects(catalog.method("machine_works.ground")?).contains(&"individual_electric_drives"));
+        assert!(!subjects(catalog.method("arms_factory")?).contains(&"service_rifles"));
 
         // Unit-test the sampling schedule alone. These labels cannot pass
         // native restoration without matching paid shifts.
