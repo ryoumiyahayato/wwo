@@ -849,6 +849,9 @@ impl WorldBootstrap {
 
 impl InitialWorld {
     pub(crate) fn validate_baku_binding(&self) -> io::Result<()> {
+        if self.economic_opening.black_sea_opening() && !self.batum_market_bound() {
+            return Err(invalid("Batum requires the Kutais census share and co-located freight market"));
+        }
         if !self.economic_opening.baku_rail() { return Ok(()); }
         let fail = || invalid("Branobel requires the Baku workforce, market and freight station");
         let plant = self.enterprise_opening.industry.get("firm:branobel").ok_or_else(fail)?;

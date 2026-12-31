@@ -215,6 +215,49 @@ impl Node {
     }
 }
 
+pub(super) const BATUM_HUB: &str = "hub:russian_empire:batumi";
+const BATUM_MARKET: &str = "market:center:hub:russian_empire:batumi";
+const KUTAIS: &str = "administrative_region:ristat_province_62";
+
+// The 1897 city observation is nested in the provincial observation.
+// Keep the census account and all rural catchments, including their relative
+// weights. Only the existing anonymous resident projection can be split.
+fn batum_shares(world: &InitialWorld, primary: &BTreeMap<String, String>,
+    shares: &BTreeMap<String, Vec<(String, u64)>>) -> Option<(&'static str, Vec<(String, u64)>)> {
+    let pool = "ru1897_66";
+    world.population.resident_pool(pool)?;
+    let district = *world.district_resources.by_region.get("administrative_region:ristat_district_570")?;
+    if world.population.resident_pool(KUTAIS).is_some() || world.market_unit_for_population(pool) != Some("russian_empire")
+        || world.population.admitted_opening(pool)?.population_value == 0
+        || district.index() != 933 || world.district_resources.districts.get(&district)?.parent.as_deref() != Some(KUTAIS)
+        || world.transport.freight_terminal(BATUM_HUB) != Some(BATUM_HUB)
+        || world.transport.freight_unit(BATUM_HUB) != Some("russian_empire")
+        || world.transport.freight_station(BATUM_HUB).is_none()
+        || world.transport.network().node_coordinates(BATUM_HUB) != Some([41.6306, 41.64077])
+    { return None; }
+    let mut row = shares.get(pool).cloned().unwrap_or(vec![(primary.get(pool)?.clone(), 1)]);
+    let total = row.iter().try_fold(0u64, |n, (_, w)| n.checked_add(*w))?;
+    if total == 0 || row.iter().any(|(id, _)| id == BATUM_MARKET) { return None; }
+    const CITY: u64 = 28_508;
+    const PROVINCE: u64 = 1_058_241;
+    total.checked_mul(PROVINCE)?;
+    for (_, w) in &mut row { *w *= PROVINCE - CITY; }
+    row.insert(0, (BATUM_MARKET.into(), total * CITY));
+    Some((pool, row))
+}
+
+impl InitialWorld {
+    pub(in crate::formal_bootstrap) fn batum_market_bound(&self) -> bool {
+        let Some(book) = self.administrative_market_book() else { return false };
+        book.pool_shares.get("ru1897_66").and_then(|row| row.first()).is_some_and(|(id, _)| id == BATUM_MARKET)
+            && book.nodes.get(BATUM_MARKET).is_some_and(|m| m.unit == "russian_empire")
+            && self.macro_economy.local.get(BATUM_MARKET).is_some_and(|m| m.unit == "russian_empire")
+            && self.stock_center("russian_empire", BATUM_HUB) == BATUM_MARKET
+            && self.macro_economy.pooled_bunker_market(&self.transport, BATUM_HUB)
+                .is_some_and(|(_, center)| center == BATUM_MARKET)
+    }
+}
+
 const BAKU_POOL: &str = "administrative_region:ristat_province_67";
 const BAKU_MARKET: &str = "market:center:place:baku";
 
@@ -680,6 +723,12 @@ impl MarketBook {
                 *primary = BAKU_MARKET.to_owned();
                 pool_shares.remove(BAKU_POOL);
                 settlement_centers.remove(BAKU_POOL);
+            }
+        }
+        if world.economic_opening.black_sea_opening() && !nodes.contains_key(BATUM_MARKET) {
+            if let Some((pool, row)) = batum_shares(world, &pool_markets, &pool_shares) {
+                nodes.insert(BATUM_MARKET.into(), Node::new("russian_empire"));
+                pool_shares.insert(pool.into(), row);
             }
         }
         for (center, resources) in district_slots {

@@ -330,6 +330,17 @@ fn cheapest_counted<const OBSERVE: bool>(
 }
 
 impl InitialWorld {
+    fn quote_kit_freight(&self, route: &crate::transport::operations::BulkRoute,
+        slots: u32, start: i64, latest: i64) -> io::Result<Plan> {
+        let plan = self.transport.quote_bulk(route, slots, start, latest)?;
+        if self.economic_opening.black_sea_opening()
+            && plan.route().legs.iter().any(|leg| leg.mode == crate::transport::TransportMode::Shipping)
+        {
+            return self.macro_economy.quote_pooled_sea(&self.transport, plan, Traffic::PlayerFreight, latest);
+        }
+        Ok(plan)
+    }
+
     fn local_machine_orders(&self) -> bool {
         use crate::formal_bootstrap::EconomicOpening;
         matches!(self.economic_opening,
@@ -659,7 +670,7 @@ impl InitialWorld {
                                 route = wider;
                             }
                             count_work::<OBSERVE>(work, 2, 1);
-                            let Ok(plan) = self.transport.quote_bulk(
+                            let Ok(plan) = self.quote_kit_freight(
                                 &route,
                                 slots,
                                 start,
@@ -796,8 +807,7 @@ impl InitialWorld {
                                 return incomplete(report, "no_load_capacity");
                             };
                             let Ok(later) =
-                                self.transport
-                                    .quote_bulk(&route, plan.load_units(), at, deadline.unwrap_or(i64::MAX))
+                                self.quote_kit_freight(&route, plan.load_units(), at, deadline.unwrap_or(i64::MAX))
                             else {
                                 return incomplete(report, "no_transport_slot");
                             };
@@ -1150,7 +1160,7 @@ impl InitialWorld {
         let slots = self.macro_economy.freight_terms("machinery")?.0.slots_milli(qty).ok()?;
         let path = self.transport.bulk_route_for_load(&from, &to, modes, slots)?;
         if self.market_unit_at(&path.route.from)? != node.unit { return None; }
-        let plan = self.transport.quote_bulk(&path, slots, ready, i64::MAX).ok()?;
+        let plan = self.quote_kit_freight(&path, slots, ready, i64::MAX).ok()?;
         if plan.fare_centimes() <= 0 { return None; }
         let places = (source.starts_with("market:center:") && center.starts_with("market:center:"))
             .then_some((from.as_str(), to.as_str()));
