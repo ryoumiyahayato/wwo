@@ -768,25 +768,37 @@ impl InitialWorld {
         mark("observe_replacement_costs");
         checkpoint()?;
         self.work.industrial.retain(|who,_| character.work_eligible.contains(who));
-        phase!("settle_factory_shifts", self.settle_factory_shifts(boundary, &mut local))?;
-        let mut player_worked = player_worked;
-        for (person, b) in &self.work.factory_staff {
-            if b.end != minute { continue; }
-            character.completed_factory_work(&self.player, person, &b.site).map_err(io::Error::other)?;
-            player_worked |= person == &self.player;
-        }
-        mark("service_factory_assets");
-        checkpoint()?;
-        let arsenal_offers=self.arsenal_shift_offers();
-        for (center, people) in self.public_meal_requests(day) {
-            if let Some(inputs) = local.get(&center) {
-                self.macro_economy.share_public_meals(&center, day, inputs, people);
+        let retail = (|| -> io::Result<_> {
+            phase!("settle_factory_shifts", self.settle_factory_shifts(boundary, &mut local))?;
+            let mut player_worked = player_worked;
+            for (person, b) in &self.work.factory_staff {
+                if b.end != minute { continue; }
+                character.completed_factory_work(&self.player, person, &b.site).map_err(io::Error::other)?;
+                player_worked |= person == &self.player;
             }
-        }
-        for (center, orders) in self.unfilled_meal_bids(day) {
-            if let Some(node) = self.macro_economy.local.get_mut(&center) { node.meal_bids = orders; }
-        }
-        phase!("finish_resident_settlement", self.macro_economy.finish_resident_settlement(boundary, &local, &mut self.ledger))?;
+            mark("service_factory_assets");
+            checkpoint()?;
+            let arsenal_offers = self.arsenal_shift_offers();
+            for (center, people) in self.public_meal_requests(day) {
+                if let Some(inputs) = local.get(&center) {
+                    self.macro_economy.share_public_meals(&center, day, inputs, people);
+                }
+            }
+            for (center, orders) in self.unfilled_meal_bids(day) {
+                if let Some(node) = self.macro_economy.local.get_mut(&center) { node.meal_bids = orders; }
+            }
+            phase!("finish_resident_settlement", self.macro_economy.finish_resident_settlement(boundary, &local, &mut self.ledger))?;
+            Ok((player_worked, arsenal_offers))
+        })();
+        let (player_worked, arsenal_offers) = match retail {
+            Ok(done) => done,
+            Err(error) => {
+                if let Err(release) = self.macro_economy.release_metered_power(&mut self.ledger) {
+                    return Err(io::Error::new(error.kind(), format!("{error}; meter release failed: {release}")));
+                }
+                return Err(error);
+            }
+        };
         // The market posted retail and input-sale money under the current
         // authority. Scheduled territorial orders below cannot reassign it.
         phase!("accrue_domestic_sales_tax", self.accrue_domestic_sales_tax(minute))?;

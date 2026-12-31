@@ -35,6 +35,9 @@ impl MacroEconomy {
                 demand::ServiceBudget::power(self.inputs.indexes["electricity_service"], homes, pop.people));
             let (offers, _) = demand::settle_precise(&quotes, &mut offer_room, &mut budgets, power.as_mut(), |i, c, factor| {
                 let id = &goods[i].commodity_id;
+                // V11 negotiates on shift, after coal arrivals. Never hold
+                // the old spot offer in the opening basket as well.
+                if self.inputs.metered_power && id == "electricity_service" { return 0; }
                 let need = pop.basket.get(id.as_str()).copied().unwrap_or_default() * pop.classes[c];
                 // Food already owned by the family is not a wholesale order.
                 let need = (need - node.seasonal.holding(id, c)).max(0.);

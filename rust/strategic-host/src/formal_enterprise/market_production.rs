@@ -599,7 +599,9 @@ impl MacroEconomy {
             .copied().unwrap_or_default();
         let (orders, supplied) = if plant.is_some_and(IndustrialPlant::clichy_meter) {
             let [paid, pending] = node.funded_household_orders(good);
-            (paid + pending, residential)
+            let total = plant.and_then(|p| self.metered_contract(p, center))
+                .map_or(paid + pending, |(units, _)| units as f64 / 1000.);
+            (total, residential)
         } else {
             let used = node.material_turnover.get(good).copied().unwrap_or_default();
             let requested = node.input_orders.get(good).copied().unwrap_or_default();
@@ -780,6 +782,7 @@ impl MacroEconomy {
         let sale_limit = if metered && mandate.is_none() && commission.is_some() {
             self.power_sale_batches(plant, center)
         } else { f64::INFINITY };
+        let contract = self.metered_contract(plant, center);
         let Some(market) = self.markets.get_mut(&plant.polity) else {
             return Ok(IndustrialRun::Stopped(StopReason::MissingMarket, None));
         };
@@ -799,7 +802,8 @@ impl MacroEconomy {
         let market_stock_milli = |good: &str| if good == "electricity_service" && local.is_none() { 0 }
             else { (stock(good).inventory.max(0.) * 1000.).floor() as i64 };
         let revenue = plant.outputs.iter().map(|(good, qty)| {
-            let price = mandate.filter(|m| m.good == *good).map_or_else(|| stock(good).unit_price(), |m| m.price);
+            let price = mandate.filter(|m| m.good == *good).map_or_else(||
+                contract.map_or_else(|| stock(good).unit_price(), |(_, price)| price), |m| m.price);
             price * *qty as f64 / 1000.
         }).sum::<f64>();
         let materials = plant.inputs.iter()
@@ -1392,7 +1396,8 @@ mod tests {
                 let full = (milli / qty as f64).floor();
                 let tail = milli - full * qty as f64;
                 orders = orders.max(full as i64 + i64::from(tail >= 1. && tail >= qty as f64 * 0.025));
-                let price = mandate.filter(|m| m.good == *good).map_or(node.goods[good].unit_price(), |m| m.price);
+                let price = mandate.filter(|m| m.good == *good).map_or_else(||
+                    self.metered_contract(plant, &q.center).map_or(node.goods[good].unit_price(), |(_, price)| price), |m| m.price);
                 sale += price * qty as f64 / 1000.;
             }
             if self.inputs.separate_power_circuits && plant.outputs.contains_key("electricity_service") {
@@ -1401,7 +1406,8 @@ mod tests {
                     .map_or(0, |p| p.generation_milli_mwh.iter()
                         .filter(|(firm, _)| (firm.as_str() == "firm:paris_clichy_1890") == plant.clichy_meter())
                         .map(|(_, n)| *n).sum::<i64>());
-                let required = if plant.clichy_meter() { node.funded_household_orders(good).iter().sum::<f64>() }
+                let required = if let Some((units, _)) = self.metered_contract(plant, &q.center) { units as f64 / 1000. }
+                    else if plant.clichy_meter() { node.funded_household_orders(good).iter().sum::<f64>() }
                     else { node.input_orders.get(good).copied().unwrap_or_default()
                         .max(node.material_turnover.get(good).copied().unwrap_or_default()) };
                 orders = Self::lots_for_shortfall((required - generated as f64 / 1000.).max(0.), plant.outputs[good]);
@@ -1444,7 +1450,8 @@ mod tests {
             sale *= limit.min(priced as f64);
             if plant.clichy_meter() {
                 let price = mandate.filter(|m| m.good == "electricity_service")
-                    .map_or(node.goods["electricity_service"].unit_price(), |m| m.price);
+                    .map_or_else(|| self.metered_contract(plant, &q.center)
+                        .map_or(node.goods["electricity_service"].unit_price(), |(_, price)| price), |m| m.price);
                 let saleable_kwh = limit.min(priced as f64) * plant.outputs["electricity_service"] as f64;
                 eprintln!("B3 Clichy stopped quote center={} priced_batches={priced} saleable_kwh={saleable_kwh} price_per_mwh={price} revenue={sale} payroll={wage} input_payable={purchase} replacement_total={} rounded_surplus={}",
                     q.center, replacement * priced as f64, q.rounded_surplus);

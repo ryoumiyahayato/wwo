@@ -113,6 +113,8 @@ pub(crate) struct ServiceBudget {
     pub available: [u64; 5],
     pub limits: [u64; 5],
     pub pending: [u64; 5],
+    /// Already reserved in the ledger, excluded from Account.cash.
+    pub signed: Option<[u64; 5]>,
 }
 
 impl ServiceBudget {
@@ -147,10 +149,36 @@ pub(crate) fn settle_precise(goods: &[Good], stock: &mut [u64], accounts: &mut [
     settle_with_retail(goods, stock, accounts, &[], 0, service, order)
 }
 
+/// Price a candidate against the same ordinary basket without publishing a
+/// purchase, consuming stock, or advancing a household's fractional carry.
+pub(crate) fn preview_service(goods: &[Good], mut accounts: [Account; 5], service: &mut ServiceBudget,
+    order: impl FnMut(usize, usize, u64) -> u64) -> Purchases {
+    let mut room = vec![crate::formal_ledger::MAX_AMOUNT as u64; goods.len()];
+    clear(goods, &mut room, &mut accounts, crate::formal_macro::PRICE_SCALE as u64,
+        &[], 0, Some(service), order).0
+}
+
 pub(crate) fn settle_with_retail(goods: &[Good], stock: &mut [u64], accounts: &mut [Account; 5],
     retail: &[u64], day: u64, service: Option<&mut ServiceBudget>,
     order: impl FnMut(usize, usize, u64) -> u64) -> (Purchases, [u64; 5]) {
-    let (purchases, basic) = clear(goods, stock, accounts, crate::formal_macro::PRICE_SCALE as u64, retail, day, service, order);
+    let mut service = service;
+    let (mut purchases, basic) = clear(goods, stock, accounts, crate::formal_macro::PRICE_SCALE as u64,
+        retail, day, service.as_deref_mut(), order);
+    if let Some(line) = service.filter(|s| s.signed.is_some()) {
+        let i = line.index;
+        let subscribed = line.signed.unwrap();
+        let delivered = allocate_stock(stock[i], subscribed);
+        for c in 0..5 {
+            let bill = precise_expense(delivered[c], goods[i].price);
+            accounts[c].spending += bill;
+            stock[i] -= delivered[c];
+            line.pending[c] = subscribed[c] - delivered[c];
+        }
+        purchases.demand[i] = subscribed.iter().sum();
+        purchases.bought[i] = delivered.iter().sum();
+        purchases.by_class[i] = delivered;
+        purchases.unfilled_funded[i] = line.pending.iter().sum();
+    }
     #[cfg(test)]
     tests::record_paid(goods, &purchases);
     (purchases, basic)
@@ -216,7 +244,7 @@ fn clear(goods: &[Good], stock: &mut [u64], accounts: &mut [Account; 5], scale: 
             if !discretionary { return accounts[c].cash; }
             accounts[c].cash.saturating_sub(next_meal[c]).min(discretionary_cash[c])
         });
-        if let Some(line) = service.as_deref_mut().filter(|_| stage == 2) {
+        if let Some(line) = service.as_deref_mut().filter(|s| stage == 2 && s.signed.is_none()) {
             line.allocate(remaining);
             let i = line.index;
             for (c, q) in offered[i].iter_mut().enumerate() {

@@ -453,7 +453,8 @@ impl InitialWorld {
             // extracting anything, and only a completed batch reopens it.
             let trial = stopped && !player_directs
                 && !crisis.strikes(plant.district_id)
-                && self.industrial_opportunity(plant, &crisis).is_some_and(|s| s.gap > 0.);
+                && (self.economic_opening.metered_power() && plant.clichy_meter()
+                    || self.industrial_opportunity(plant, &crisis).is_some_and(|s| s.gap > 0.));
             let autonomous = review && !player_directs
                 && !self.enterprises.equity.contains_key(&operator)
                 && !self.enterprises.industry_restart_limits.contains_key(&firm)
@@ -666,6 +667,9 @@ impl InitialWorld {
             } else { 0. };
             #[cfg(test)]
             let quoted_capacity = shift.batches;
+            self.macro_economy.prepare_metered_power(plant, &center, inputs, crew, wage_bp,
+                if !stopped || trial { shift.batches } else { 0 }, &mut self.ledger,
+                boundary.snapshot().total_minutes, !measuring)?;
             let mut dispatch = None;
             let run = self.macro_economy.process_industrial_shift(
                 plant,
@@ -692,6 +696,12 @@ impl InitialWorld {
                 }
             }
             if measuring {
+                if self.economic_opening.metered_power() && plant.clichy_meter() {
+                    if let Some(circuits) = self.macro_economy.local.get_mut(&center)
+                        .and_then(|node| node.power.as_mut()).and_then(|meter| meter.circuits.as_mut()) {
+                        circuits.contract = None;
+                    }
+                }
                 if !costs.is_empty() {
                     bids.push(ShiftBid { firm, market: plant.polity.clone(), center,
                         recipe: plant.recipe.clone(), costs, ready, clearing: private });

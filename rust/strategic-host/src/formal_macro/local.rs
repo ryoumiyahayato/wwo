@@ -10,6 +10,8 @@ use crate::formal_ledger::producer_clearing::PlantInvoice;
 
 mod carryover;
 mod opening_orders;
+mod metered_power;
+const RETAIL_COMMISSION: f64 = 0.02;
 mod living;
 mod farming;
 mod seasonal;
@@ -272,6 +274,8 @@ pub struct GeneratorMaterial {
 /// of industrial_use_mwh. Household payments remain part of the basket debit.
 #[derive(Clone, Default, Serialize)]
 pub struct PowerCircuits {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub contract: Option<Box<metered_power::MeterContract>>,
     pub generator_dispatch: BTreeMap<String, GeneratorDispatch>,
     pub industrial_forecast_mwh: f64,
     pub industrial_order_mwh: f64,
@@ -1752,6 +1756,13 @@ impl MacroEconomy {
             }
             let mut wholesale = commission + withholding;
             if let Some((ledger, minute)) = &mut payment {
+                // The parallel checkout priced every other item with the
+                // subscription withheld. Release here, immediately before
+                // the one basket debit. Only delivered units enter spent.
+                if let Some(line) = node.power.as_mut().and_then(|p| p.circuits.as_mut())
+                    .and_then(|c| c.contract.as_mut()) {
+                    line.release(ledger, id)?;
+                }
                 ledger.pay_household_orders(LocalPopulation { center: id }, &market.id, *minute, spent)?;
                 if let Some(power) = &mut node.power {
                     power.settled = power.day == *minute / crate::formal_clock::MINUTES_PER_DAY;
@@ -2362,7 +2373,14 @@ impl LocalMarket {
                 circuits.residential_supply_milli_mwh = residential;
                 circuits.basket_people = pop.people;
                 let [paid, open] = self.funded_household.get("electricity_service").copied().unwrap_or_default();
-                circuits.residential_forecast_milli_mwh = ((paid + open) * 1000.).round() as u64;
+                if catalog.metered_power && power.residential_connection_limit > 0 {
+                    let line = circuits.contract.get_or_insert_with(|| Box::new(metered_power::MeterContract {
+                        status: "not_dispatched", ..Default::default()
+                    }));
+                    circuits.residential_forecast_milli_mwh = line.units();
+                } else {
+                    circuits.residential_forecast_milli_mwh = ((paid + open) * 1000.).round() as u64;
+                }
                 circuits.industrial_forecast_mwh = self.input_orders.get("electricity_service").copied().unwrap_or_default()
                     .max(self.material_turnover.get("electricity_service").copied().unwrap_or_default());
             }
@@ -2381,7 +2399,8 @@ impl LocalMarket {
                 let [paid, pending] = self.funded_household_orders(id);
                 let inputs = self.input_orders.get(id).copied().unwrap_or_default();
                 let used = self.material_turnover.get(id).copied().unwrap_or_default();
-                paid + pending + (inputs - used).max(0.) + self.paid_order_rate(id)
+                let retail = if catalog.metered_power && id == "electricity_service" { 0. } else { paid + pending };
+                retail + (inputs - used).max(0.) + self.paid_order_rate(id)
             })
             .collect();
         // Yesterday's closing receipts fund this checkout. They were already
@@ -2447,7 +2466,10 @@ impl LocalMarket {
             if inputs_used[i] > 0. {
                 self.material_turnover.insert(g.commodity_id.clone(), inputs_used[i]);
             }
-            let [paid, open] = self.funded_household_orders(&g.commodity_id);
+            // Private feeder receipts stay on the concession meter. Neither
+            // those sales nor the isolated generation quote the public bus.
+            let feeder = catalog.metered_power && g.commodity_id == "electricity_service";
+            let [paid, open] = if feeder { [0.; 2] } else { self.funded_household_orders(&g.commodity_id) };
             // Checkout used these exact ticks. clear_price posts tomorrow's quote.
             let sold = paid + stock_sales[i] as f64 / 1000.;
             if sold > 0. { fills.push((i, row.ask_ticks() as f64 / PRICE_SCALE as f64, sold)); }
@@ -2464,6 +2486,12 @@ impl LocalMarket {
             }
             let mut quote = *row;
             quote.produced = self.net_hub_output(&g.commodity_id, row.produced);
+            if feeder {
+                let generated = self.power.as_ref().and_then(|p| p.circuits.as_ref())
+                    .map_or(0., |c| c.residential_supply_milli_mwh as f64 / 1000.);
+                quote.produced = (quote.produced - generated).max(0.);
+                quote.inventory = 0.;
+            }
             let coverage = self.seasonal.windows.get(&g.commodity_id)
                 .map_or(g.target_stock_days, |(h,_)| g.target_stock_days.max(seasonal::grain_days(&g.commodity_id,*h)));
             quote.clear_price_for(g, traded, open_bids, previous[i], gap, coverage, open);
@@ -2501,7 +2529,7 @@ impl LocalMarket {
         self.nutrition += (fulfillment(food) - self.nutrition) / 10.;
         self.satisfaction += (fulfillment(basic) - self.satisfaction) / 10.;
         // The distributor retains its retail commission to finance freight and replenishment.
-        let commission = spending * 0.02;
+        let commission = spending * RETAIL_COMMISSION;
         self.sales = spending - commission;
         let mut reorder = 0;
         if let Some(accounts) = self.class_accounts.as_mut().filter(|a| a[0].unpaid_income.is_some()) {
@@ -3160,7 +3188,7 @@ impl LocalMarket {
         // Keep existing sub-centime / sub-milli residues in their original owner.
         use crate::formal_household::demand::{self, Account, Good, Tier};
         let quantize = |value: f64| value.floor().clamp(0., MAX_AMOUNT as f64) as u64;
-        let fixed_goods: Vec<_> = goods.iter().zip(rows.iter()).map(|(g, r)| Good {
+        let mut fixed_goods: Vec<_> = goods.iter().zip(rows.iter()).map(|(g, r)| Good {
             // A non-storable household utility competes for the ordinary
             // discretionary wallet. Only a listed local need can place an order.
             tier: if g.category == "local_service" { Tier::Ordinary }
@@ -3203,10 +3231,26 @@ impl LocalMarket {
         let mut service = self.power.as_ref().and_then(|power| {
             let circuits = power.circuits.as_ref()?;
             let i = goods.iter().position(|g| g.commodity_id == "electricity_service")?;
-            Some(demand::ServiceBudget::power(i, power.residential_connection_limit, circuits.basket_people))
+            let mut budget = demand::ServiceBudget::power(i, power.residential_connection_limit, circuits.basket_people);
+            if let Some(line) = &circuits.contract {
+                if let Some(carry) = line.carry { remainders[i] = carry; }
+                budget.signed = Some(line.signed_kwh);
+                budget.limits = circuits.residential_budget_centimes_by_class;
+                budget.available = circuits.discretionary_centimes_by_class;
+                if line.retail_ticks_per_mwh > 0 { fixed_goods[i].price = line.retail_ticks_per_mwh; }
+                // The signed amount is already integral kWh. Do not lose
+                // the last kWh to a binary MWh round trip.
+                stock[i] = circuits.residential_supply_milli_mwh.max(0) as u64;
+            }
+            Some(budget)
         });
+        let contract = service.as_ref().and_then(|s| s.signed.map(|signed| (s.index, signed)));
         let (purchases, basic) = demand::settle_with_retail(&fixed_goods, &mut stock, &mut fixed_accounts, &retail, day as u64, service.as_mut(),
             |i, c, factor| {
+                if let Some((_, signed)) = contract.filter(|(index, _)| *index == i) {
+                    class_use[i][c][0] += signed[c] as f64 / 1000.;
+                    return 0;
+                }
                 let tier = fixed_goods[i].tier;
                 let scale = accounts[c].living.scale(tier, factor);
                 let base = class_needs[c][i];
@@ -3347,6 +3391,23 @@ impl LocalMarket {
                         circuits.residential_budget_gap_milli_mwh = purchases.demand[i]
                             - purchases.bought[i] - purchases.unfilled_funded[i];
                         circuits.checkout_centimes_per_mwh = fixed_goods[i].price as f64 / PRICE_SCALE as f64;
+                        if let Some(line) = &mut circuits.contract {
+                            circuits.checkout_centimes_per_mwh = line.retail_ticks_per_mwh as f64 / PRICE_SCALE as f64;
+                            circuits.residential_budget_gap_milli_mwh = (0..5)
+                                .map(|c| line.wanted_kwh[c].saturating_sub(line.affordable_kwh[c])).sum();
+                            if line.units() > 0 {
+                                line.status = if purchases.bought[i] == 0 { "unserved" }
+                                    else if purchases.bought[i] < line.units() { "partially_delivered" }
+                                    else { "delivered" };
+                            }
+                            for c in 0..5 {
+                                let paid = demand::precise_expense(purchases.by_class[i][c], fixed_goods[i].price);
+                                if paid > line.held[c] as u64 {
+                                    return Err(invalid("unbacked residential meter charge"));
+                                }
+                                line.released_centimes[c] = line.reserved_centimes[c] - paid;
+                            }
+                        }
                     }
                     // clear() charges increments of this same rounded invoice.
                     power.paid_centimes_by_class = purchases.by_class[i]

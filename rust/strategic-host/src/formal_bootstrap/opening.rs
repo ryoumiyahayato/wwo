@@ -73,6 +73,10 @@ impl WorldBootstrap {
         Self::load_industrial_revision(data, water, EconomicOpening::ParisClichyEquipmentNobelSalin1900V4)
     }
 
+    pub fn load_joint_industry_v11_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
+        Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryClichyMeter1900V11)
+    }
+
     pub fn load_joint_industry_v10_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
         Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryDonbasRail1900V10)
     }
@@ -134,6 +138,7 @@ impl WorldBootstrap {
         let mut markets = MarketInputs::load(countries)?;
         // Shared by new openings and restores of this same industrial revision.
         markets.separate_power_circuits = industrial_revision.donbas_rail();
+        markets.metered_power = industrial_revision.metered_power();
         // Load one catalog for the selected alternate plus the unchanged legacy
         // anchor, not an extra full catalog in every ordinary single-player world.
         let markets = if equipment_opening { markets.with_registered_equipment_only() } else { markets };
@@ -513,7 +518,7 @@ impl WorldBootstrap {
     pub(super) fn markets_for_economic_revision(&self, revision: EconomicOpening) -> &Arc<MarketInputs> {
         match revision {
             EconomicOpening::Legacy => &self.legacy_markets,
-            EconomicOpening::BatchX | EconomicOpening::ParisClichy1900V1 | EconomicOpening::EquipmentWorks1900V2 | EconomicOpening::ParisClichyEquipment1900V2 | EconomicOpening::ParisClichyEquipmentNobel1900V3 | EconomicOpening::ParisClichyEquipmentNobelSalin1900V4 | EconomicOpening::ParisClichyEquipmentNobelSalinBaku1900V5 | EconomicOpening::JointIndustryDonbas1900V6 | EconomicOpening::JointIndustryBlackSea1900V7 | EconomicOpening::JointIndustryRailwayWorks1900V8 | EconomicOpening::JointIndustryChemnitz1900V9 | EconomicOpening::JointIndustryDonbasRail1900V10 => &self.markets,
+            EconomicOpening::BatchX | EconomicOpening::ParisClichy1900V1 | EconomicOpening::EquipmentWorks1900V2 | EconomicOpening::ParisClichyEquipment1900V2 | EconomicOpening::ParisClichyEquipmentNobel1900V3 | EconomicOpening::ParisClichyEquipmentNobelSalin1900V4 | EconomicOpening::ParisClichyEquipmentNobelSalinBaku1900V5 | EconomicOpening::JointIndustryDonbas1900V6 | EconomicOpening::JointIndustryBlackSea1900V7 | EconomicOpening::JointIndustryRailwayWorks1900V8 | EconomicOpening::JointIndustryChemnitz1900V9 | EconomicOpening::JointIndustryDonbasRail1900V10 | EconomicOpening::JointIndustryClichyMeter1900V11 => &self.markets,
             EconomicOpening::EquipmentWorks1900V1 | EconomicOpening::ParisClichyEquipment1900V1 => unreachable!("retired V1 must be rejected before choosing market anchor"),
         }
     }
@@ -657,7 +662,7 @@ impl WorldBootstrap {
             economic_opening,
             district_resources: Arc::clone(match economic_opening {
                 EconomicOpening::Legacy => &self.legacy_district_resources,
-                EconomicOpening::BatchX | EconomicOpening::ParisClichy1900V1 | EconomicOpening::EquipmentWorks1900V2 | EconomicOpening::ParisClichyEquipment1900V2 | EconomicOpening::ParisClichyEquipmentNobel1900V3 | EconomicOpening::ParisClichyEquipmentNobelSalin1900V4 | EconomicOpening::ParisClichyEquipmentNobelSalinBaku1900V5 | EconomicOpening::JointIndustryDonbas1900V6 | EconomicOpening::JointIndustryBlackSea1900V7 | EconomicOpening::JointIndustryRailwayWorks1900V8 | EconomicOpening::JointIndustryChemnitz1900V9 | EconomicOpening::JointIndustryDonbasRail1900V10 => &self.district_resources,
+                EconomicOpening::BatchX | EconomicOpening::ParisClichy1900V1 | EconomicOpening::EquipmentWorks1900V2 | EconomicOpening::ParisClichyEquipment1900V2 | EconomicOpening::ParisClichyEquipmentNobel1900V3 | EconomicOpening::ParisClichyEquipmentNobelSalin1900V4 | EconomicOpening::ParisClichyEquipmentNobelSalinBaku1900V5 | EconomicOpening::JointIndustryDonbas1900V6 | EconomicOpening::JointIndustryBlackSea1900V7 | EconomicOpening::JointIndustryRailwayWorks1900V8 | EconomicOpening::JointIndustryChemnitz1900V9 | EconomicOpening::JointIndustryDonbasRail1900V10 | EconomicOpening::JointIndustryClichyMeter1900V11 => &self.district_resources,
                 EconomicOpening::EquipmentWorks1900V1 | EconomicOpening::ParisClichyEquipment1900V1 => unreachable!("retired V1 must be rejected before choosing resource anchor"),
             }),
             ai_calendar: Arc::clone(&self.ai_calendar),
@@ -795,7 +800,7 @@ impl WorldBootstrap {
         let inputs = world.local_economic_inputs(&BTreeMap::new());
         let book = world.administrative_market_book.as_ref().expect("opening market book");
         if matches!(self.industrial_revision, EconomicOpening::ParisClichy1900V1
-            | EconomicOpening::ParisClichyEquipment1900V2 | EconomicOpening::ParisClichyEquipmentNobel1900V3 | EconomicOpening::ParisClichyEquipmentNobelSalin1900V4 | EconomicOpening::ParisClichyEquipmentNobelSalinBaku1900V5 | EconomicOpening::JointIndustryDonbas1900V6 | EconomicOpening::JointIndustryBlackSea1900V7 | EconomicOpening::JointIndustryRailwayWorks1900V8 | EconomicOpening::JointIndustryChemnitz1900V9 | EconomicOpening::JointIndustryDonbasRail1900V10) {
+            | EconomicOpening::ParisClichyEquipment1900V2 | EconomicOpening::ParisClichyEquipmentNobel1900V3 | EconomicOpening::ParisClichyEquipmentNobelSalin1900V4 | EconomicOpening::ParisClichyEquipmentNobelSalinBaku1900V5 | EconomicOpening::JointIndustryDonbas1900V6 | EconomicOpening::JointIndustryBlackSea1900V7 | EconomicOpening::JointIndustryRailwayWorks1900V8 | EconomicOpening::JointIndustryChemnitz1900V9 | EconomicOpening::JointIndustryDonbasRail1900V10 | EconomicOpening::JointIndustryClichyMeter1900V11) {
             let plant = self.enterprise_opening.industry.get("firm:paris_clichy_1890")
                 .ok_or_else(|| invalid("missing Paris electricity site"))?;
             let national = &world.macro_economy.markets()[&plant.polity].id;
