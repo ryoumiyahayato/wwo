@@ -1,5 +1,7 @@
 //! One original article per paid issue. A wire license buys no paper, vote
 //! or reach. The recipient still needs its own local issue and subscriptions.
+#[path="bulletin.rs"]
+mod bulletin;
 use super::*;
 use crate::formal_ledger::{Ledger,PaymentLeg};
 
@@ -10,6 +12,8 @@ const FEE:i64=100;
 #[serde(deny_unknown_fields)]
 pub(in crate::formal_bootstrap::character_actions) struct Desk {
     advertised:Option<i64>,
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    mandate:Option<bulletin::Mandate>,
     orders:Vec<Wire>,
     #[serde(default,skip_serializing_if="Option::is_none")]
     memoir:Option<Memoir>,
@@ -21,11 +25,13 @@ struct Wire {
     source:u64, issue:i64, sent:i64, arrives:i64, edition:i64,
     station:String, accepted:Option<i64>,
     subscriber:String, original:Reading,
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    brief:Option<bulletin::Supplement>,
 }
 
 impl Wire {
     fn key(&self,to:u64)->String {
-        format!("news:{to}:{}:{}:{}:{}:{}:{}",self.edition,self.source,self.issue,self.sent,self.arrives,self.original.offset)
+        format!("news:{to}:{}:{}:{}:{}:{}:{}",self.edition,self.source,self.issue,self.sent,self.arrives,self.original.offset)+&self.brief.as_ref().map(|s|s.suffix()).unwrap_or_default()
     }
     fn tickets(&self,to:u64)->[String;2] {
         let key=self.key(to);
@@ -87,7 +93,8 @@ impl InitialWorld {
         if arrives<=sent || arrives>=edition {return None;}
         let station=self.macro_economy.markets().get(self.market_unit_at(&p.place)?)?.id.clone();
         let w=Wire{source:p.action_id,issue,sent,arrives,edition,station,accepted:None,
-            subscriber:subscriber.clone(),original:original.clone()};
+            subscriber:subscriber.clone(),original:original.clone(),
+            brief:if advertised {self.brief_quote(p,q,issue)} else {None}};
         let a=self.ledger.default_account(&q.editor)?;
         let b=self.ledger.default_account(&p.editor)?;
         let c=self.ledger.default_account(&w.station)?;
@@ -117,8 +124,9 @@ impl InitialWorld {
         let writer=account(&p.editor)?;
         let station=account(&w.station)?;
         let [a,b]=w.tickets(to);
+        let reference=w.brief.as_ref().map(|b|b.reference(&p.place));
         self.ledger.batch_payment(&w.key(to),&[
-            PaymentLeg{id:&a,from:&payer,to:&writer,amount:FEE,kind:"service_fee",reference:&p.place},
+            PaymentLeg{id:&a,from:&payer,to:&writer,amount:FEE,kind:"service_fee",reference:reference.as_deref().unwrap_or(&p.place)},
             PaymentLeg{id:&b,from:&payer,to:&station,amount:w.toll(),kind:"service_fee",reference:&p.place}
         ],w.sent,&BTreeMap::new())?;
         let desk=self.character_actions.news.entry(to).or_default();
@@ -130,7 +138,7 @@ impl InitialWorld {
     fn arrived_wire(&self,q:&Publication,w:&Wire)->bool {
         let now=self.clock.snapshot().total_minutes;
         let Some(p)=self.character_actions.publications.get(&w.source) else {return false};
-        w.arrives<=now && now<=w.edition && self.news_editor(q)
+        w.release()<=now && now<=w.edition && self.news_editor(q)
             && self.character.system.language(&p.editor).is_some_and(|l|self.character.system.can_read(&q.editor,l))
             && self.news_route(p,q).is_some_and(|(_,since)|since<=w.sent)
             && self.printed_public_issue(p,w.issue) && !self.ledger.disputed(&w.original.tickets()[0])
@@ -147,16 +155,19 @@ impl InitialWorld {
         if self.original_issue(id,now) && p.editor!=self.player && !self.player_directs(&p.organization)
             && self.civic_leader(&p.organization)==Some(p.editor.as_str()) && !self.license_research_stopped(&p.organization)
             && self.technology_known_by(&p.organization,"news_agencies",now/MINUTES_PER_DAY-1) {
-            self.character_actions.news.entry(id).or_default().advertised=Some(now);
+            let desk=self.character_actions.news.entry(id).or_default();
+            desk.mandate=None;
+            desk.advertised=Some(now);
         }
         if self.character_actions.news.is_empty() {return;}
+        self.offer_from_desk(id);
         let mut orders=Vec::new();
         for q in self.publications().filter(|q|!q.closed && !q.underground && q.editor!=self.player
             && !self.player_directs(&q.organization) && self.civic_leader(&q.organization)==Some(q.editor.as_str())
             && !self.license_research_stopped(&q.organization)) {
             if let Some(w)=self.character_actions.news.keys().filter(|&&s|id==q.action_id || id==s)
                 .filter_map(|s|self.news_quote(&self.character_actions.publications[s],q,true))
-                .filter(|w|w.original.report.is_some() || self.character_actions.publications[&w.source].ideology!=q.ideology)
+                .filter(|w|w.brief.is_some() || w.original.report.is_some() || self.character_actions.publications[&w.source].ideology!=q.ideology)
                 .filter(|w|self.ledger.default_account(&q.editor).is_some_and(|a|a.available/2>=FEE+w.toll()))
                 .min_by_key(|w|(w.arrives,w.source)) {
                 orders.push((q.action_id,w));
@@ -169,8 +180,9 @@ impl InitialWorld {
     }
 
     pub(super) fn expire_wire_news(&mut self,now:i64) {
+        self.end_brief_holds(now);
         self.character_actions.news.retain(|_,d|{
-            if d.advertised.is_some_and(|m|now-m>=ISSUE_INTERVAL) {d.advertised=None;}
+            if d.advertised.is_some_and(|m|now-m>=ISSUE_INTERVAL) {d.advertised=None;d.mandate=None;}
             d.orders.retain(|w|now-w.edition<ISSUE_INTERVAL);
             if d.memoir.is_some_and(|m|m.edition<now) {d.memoir=None;}
             d.memoir.is_some() || d.advertised.is_some() || !d.orders.is_empty()
@@ -193,10 +205,11 @@ impl InitialWorld {
         let memoir=w.original.memoir.map_or(String::new(),|m|format!(" · 署名战地回忆 · {}",m.voice.title()));
         format!("{} · {} · {} · 第 {} 日原刊 #{} · {} · {}{report}{memoir}",self.place_name(&p.place),
             self.organization_display_name(&p.organization,false),writer,minute/MINUTES_PER_DAY,
-            p.action_id,topic.name,topic.limit)
+            p.action_id,topic.name,topic.limit)+&w.brief.as_ref().map(|s|s.credit()).unwrap_or_default()
     }
 
     pub(super) fn wire_adoption(&self,owner:&str,out:&mut crate::formal_bootstrap::tech::Adoption<'_>) {
+        self.brief_adoption(owner,out);
         // The selling desk owns the method. Do not identify buyers or
         // infer that buying a wire makes the recipient a news agency.
         for (&to,d) in &self.character_actions.news {
@@ -239,6 +252,7 @@ impl InitialWorld {
         let mut rows=self.daily_choices(owner);
         rows.extend(self.letter_choices(owner));
         rows.extend(self.branch_choice(owner));
+        rows.extend(self.brief_choices(owner));
         for q in self.publications().filter(|q|q.organization==owner && q.editor==self.player && self.news_editor(q)) {
             let to=q.action_id;
             let desk=self.character_actions.news.get(&to);
@@ -249,10 +263,13 @@ impl InitialWorld {
                     if listed {"撤回"} else {"公开供应"},to,self.organization_currency(owner).amount(FEE))));
             }
             if let Some(w)=desk.and_then(|d|d.orders.iter().find(|w|w.edition==q.next_issue_minute)) {
+                if w.brief.is_some() {
+                    rows.push((String::new(),format!("稿件来自 {}{}",self.character_actions.publications[&w.source].organization,w.brief_receipt(to))));
+                }
                 let label=if w.accepted.is_some() {"撤回下期采用"}
                     else if self.arrived_wire(q,w) {"选入下期"} else {
                         rows.push((String::new(),format!("已付电稿 · 预计第 {} 日 {} 分到达，线路中断可能误期",
-                            w.arrives/MINUTES_PER_DAY,w.arrives%MINUTES_PER_DAY)));
+                            w.release()/MINUTES_PER_DAY,w.release()%MINUTES_PER_DAY)));
                         continue;
                     };
                 rows.push((format!("edit:{}:{}",w.key(to),w.accepted.is_some()),
@@ -264,9 +281,9 @@ impl InitialWorld {
             for s in self.character_actions.news.keys() {
                 let p=&self.character_actions.publications[s];
                 if let Some(w)=self.news_quote(p,q,true) {
-                    rows.push((w.key(to),format!("个人购稿 · {} · {} · 稿酬 {} 电费 {} · {} 分后到，须另选刊发",
+                    rows.push((w.key(to),format!("个人购稿 · {} · {} · 稿酬 {} 电费 {} · {} 分后到，须另选刊发{}",
                         self.place_name(&p.place),self.organization_display_name(&p.organization,false),
-                        self.organization_currency(owner).amount(FEE),self.organization_currency(owner).amount(w.toll()),w.arrives-now)));
+                        self.organization_currency(owner).amount(FEE),self.organization_currency(owner).amount(w.toll()),w.arrives-now,w.brief_terms())));
                 }
             }
         }
@@ -277,6 +294,7 @@ impl InitialWorld {
         self.ensure_no_incomplete_day()?;
         self.check_leisure()?;
         if key.starts_with("branch:") || key.starts_with("letter:") {return self.sign_letter(owner,key);}
+        if key.starts_with("press:") {return self.sign_brief(owner,key);}
         if key.starts_with("daily") {return self.sign_daily(owner,key);}
         let bad=||invalid("报刊、签署人、时刻或稿费已变化");
         if key.is_empty() || !self.news_choices(owner).iter().any(|(k,_)|k==key) {return Err(bad());}
@@ -292,7 +310,9 @@ impl InitialWorld {
             if let Some(m)=q.issues.last().map(|i|i.minute) {
                 for listed in [true,false] {
                     if key==format!("list:{to}:{m}:{listed}") {
-                        self.character_actions.news.entry(to).or_default().advertised=(!listed).then_some(m);
+                        let desk=self.character_actions.news.entry(to).or_default();
+                        desk.mandate=None;
+                        desk.advertised=(!listed).then_some(m);
                         if !listed {self.review_wire_news(to,m);}
                         return Ok(());
                     }
@@ -320,14 +340,14 @@ impl InitialWorld {
         let bad=||invalid("invalid publication wire order");
         for (&to,d) in &self.character_actions.news {
             let q=self.character_actions.publications.get(&to).ok_or_else(bad)?;
-            if q.underground || d.memoir.is_some_and(|m|m.signed>now || !self.memoir_valid(q,m)
+            if q.underground || !self.valid_mandate(d,now) || d.memoir.is_some_and(|m|m.signed>now || !self.memoir_valid(q,m)
                 || m.edition>q.next_issue_minute || d.orders.iter().any(|w|w.edition==m.edition))
                 || d.orders.len()>2 || d.advertised.is_some_and(|m|
                 m<0 || m>now || !self.original_issue(to,m) || !self.held_before_retirement(&q.organization,"news_agencies",m/MINUTES_PER_DAY-1)
                 || !q.issues.iter().any(|i|i.minute==m && i.paid>0 && i.paper_milli>0)) {return Err(bad());}
             for (i,w) in d.orders.iter().enumerate() {
                 let p=self.character_actions.publications.get(&w.source).ok_or_else(bad)?;
-                if p.underground || p.editor==q.editor || p.organization==q.organization || p.place==q.place
+                if !self.valid_wire_brief(w,q,p,now) || p.underground || p.editor==q.editor || p.organization==q.organization || p.place==q.place
                     || w.issue<0 || w.sent<w.issue || w.sent>now || w.sent-w.issue>=ISSUE_INTERVAL
                     || w.arrives<=w.sent || w.arrives>=w.edition || w.edition-w.sent>ISSUE_INTERVAL
                     || w.accepted.is_some_and(|m|m<w.arrives || m>w.edition || m>now)

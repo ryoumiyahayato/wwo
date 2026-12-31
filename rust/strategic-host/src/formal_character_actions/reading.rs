@@ -398,7 +398,9 @@ impl InitialWorld {
     // One participation point per distinct local reader, bounded by the existing
     // seven-point weight of a single administrative technique. No new member.
     pub(in crate::formal_bootstrap) fn reading_participation(&self,id:&str)->i32 {
-        (self.current_reading(id).map_or(0,|(r,_)|r.readers as i32)+i32::from(self.additional_postal_reader(id))).min(7)
+        let (readers,late)=self.current_reading(id).map_or((0,false),|(r,_)|(r.readers as i32,self.late_brief(r)));
+        let local=if late {readers.min(7)/2} else {readers};
+        (local+i32::from(self.additional_postal_reader(id))).min(7)
     }
 
     pub(in crate::formal_bootstrap) fn reading_research_sites(&self,id:&str)->[bool;2] {
@@ -445,6 +447,7 @@ impl InitialWorld {
         }
         if let Some(source)=self.reprinted_source(r).filter(|_|self.seated_readers(id,r,p).is_some_and(|v|v.iter().any(|who|*who==self.player.as_str()))) {
             rows.push(self.wire_byline(source,r));
+            if self.late_brief(r) {rows.push("本期通稿延误，读报参与权重减半，实到人数不变".into());}
         }
         if let Some(m)=r.memoir.filter(|_|self.seated_readers(id,r,p).is_some_and(|v|v.contains(&self.player.as_str()))) {
             let name=self.person_profile(&p.editor).map_or_else(|_|p.editor.clone(),|v|v.name);

@@ -510,6 +510,7 @@ impl InitialWorld {
     }
 
     pub(super) fn deliver_telegraph(&mut self, through: i64) {
+        self.end_brief_holds(through);
         while self.telegraph.wire.front().is_some_and(|item| item.arrives_minute <= through) {
             let mut row = self.telegraph.wire.pop_front().expect("checked wire queue").row;
             // The publication date is the delivery date, not the filing date.

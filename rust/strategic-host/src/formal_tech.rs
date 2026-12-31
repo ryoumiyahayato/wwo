@@ -1090,6 +1090,9 @@ impl InitialWorld {
                     } else if foundation::service_trial(id) || matches!(id.as_str(), "cost_of_living_surveys" | "housing_surveys" | "economic_planning" | "university_research_institutes" | "public_higher_education" | "effective_demand")
                         || foundation::FIELD_TRIALS.iter().any(|&(k, _)| k == id.as_str()) {
                         self.political_organization(owner).is_none()
+                    } else if id=="wartime_press_censorship" || id=="news_agencies" && self.political_organization(owner).is_some() {
+                        self.political_organization(owner).is_none() || state.appropriations.get(id).is_none_or(|r|
+                            self.ledger.registered_account_owner(&r.payer)!=Some(owner.as_str()))
                     } else if social::member_trial(id) {
                         !historical && self.organization(owner).is_none_or(|o| !o.kind.accepts_members()
                             || matches!(id.as_str(),"workers_evening_schools"|"adult_literacy"|"integrated_social_insurance") &&
