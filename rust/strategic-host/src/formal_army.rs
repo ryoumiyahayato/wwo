@@ -923,6 +923,7 @@ impl InitialWorld {
             }))?;
         }
         self.release_motor_duties();
+        self.deploy_guns()?;
         for id in &ids {
             let army = &self.armies.units[id];
             if self.army_unavailable_for_land(id) || army.strength == 0
@@ -1142,6 +1143,8 @@ impl InitialWorld {
             let slots = (u128::from(capacity) * u128::from(members))
                 .div_ceil(u128::from(largest))
                 .min(u128::from(members)) as u8;
+            let armor=force.map_or(0,|army|army.deployed_armor_bp()*u64::from(slots)/10_000);
+            let gun_crews=force.map_or(0,|army|army.deployed_guns()).min(u64::from(slots)-armor);
             for (i, unit) in battle
                 .units
                 .iter_mut()
@@ -1152,6 +1155,8 @@ impl InitialWorld {
                     unit.health = 0;
                 } else {
                     unit.artillery = artillery;
+                    unit.armored=i<armor as usize;
+                    unit.anti_tank=i>=armor as usize && i<(armor+gun_crews) as usize;
                 }
             }
             id.map(|id| ArmySide {

@@ -174,6 +174,14 @@ pub struct TacticalEntrySnapshot {
 pub(in crate::formal_bootstrap) fn field_round(world: &InitialWorld, cell: MilitaryCell, ids: [&str; 2])
     -> io::Result<[TacticalForceState; 2]>
 {
+    let mut forces=[TacticalForce::from_army(world, ids[0], 1)?, TacticalForce::from_army(world, ids[1], 1)?];
+    // Still one turn. Permit a paid second round only for an emplaced
+    // gun responding to an equipped armored share of the opposing force.
+    for i in 0..2 {
+        if forces[i].defense.guns>0 && forces[i].ammunition_milli>=2 && forces[1-i].defense.armor_target>0 {
+            forces[i].volleys=2;
+        }
+    }
     let mut battle = TacticalEntrySnapshot {
         battle_id: 0,
         at: world.clock.snapshot(),
@@ -181,7 +189,7 @@ pub(in crate::formal_bootstrap) fn field_round(world: &InitialWorld, cell: Milit
         grid: if cell.size_km == 5 { GridScale::Grid5x5 } else { GridScale::Grid25x25 },
         objective: cell,
         occupation: None,
-        forces: [TacticalForce::from_army(world, ids[0], 1)?, TacticalForce::from_army(world, ids[1], 1)?],
+        forces,
         routes: std::array::from_fn(|_| vec![Tile { cell, ground: GameParcel::default() }]),
     }.start();
     battle.step_turn();
@@ -238,7 +246,7 @@ impl TacticalEntrySnapshot {
         for (i, force) in forces.iter().enumerate() {
             // Keep emplaced teams on their actual one-kilometre objective.
             // An approach from elsewhere still abandons all prepared posts.
-            if force.defense.machine_guns && world.battle_army(TEAMS[i])
+            if (force.defense.machine_guns || force.defense.guns>0) && world.battle_army(TEAMS[i])
                 .is_some_and(|a| world.holds_tactical_objective(a, objective)) {
                 let tile = *routes[i].last().unwrap();
                 routes[i] = vec![tile];
@@ -373,7 +381,7 @@ impl TacticalBattle {
         let protection=if defender.ammunition_milli>0 && self.entry.forces[1-i].supplies_milli.values()
             .all(|&n|n>=i64::from(self.turn)) {enemy.cover(target.terrain(own),force.ordinary_fire().artillery)} else {0};
         let mut support=force.defense;
-        if side.route_index>0 || side.marching {support.sheltered=0;}
+        if side.route_index>0 || side.marching {support.sheltered=0;support.guns=0;}
         support.burst(side.surviving,side.moved,own.cell==target.cell,target.terrain(own),
             enemy.armor_target,protection,enemy.sheltered>0 && protection>0).map_or(0,|(_,power)|power)
     }

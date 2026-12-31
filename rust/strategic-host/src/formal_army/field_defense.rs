@@ -16,13 +16,14 @@ pub(super) struct Post {
 
 impl StrategicArmy {
     pub(in crate::formal_bootstrap) fn leave_post(&mut self) {
+        self.condition.anti_tank=None;
         self.condition.post = None;
         self.condition.engineers = None;
     }
 
     // Field equipment uses the same milli-units as ordnance demand.
     // Reserve artillery first. An unarmed roster is not an armored target.
-    fn deployed_armor_bp(&self)->u64 {
+    pub(super) fn deployed_armor_bp(&self)->u64 {
         let c=self.effective_composition();
         if self.strength==0 || c.armor==0 {return 0;}
         let stock=|key:&str|self.ordnance.equipment_milli.get(key).copied().unwrap_or(0).max(0) as u64;
@@ -70,7 +71,7 @@ impl StrategicArmy {
             || self.ordnance.field_stores_milli.get("ammunition").copied().unwrap_or(0)<2 {return 0;}
         reserve
     }
-    fn supplied_infantry(&self, day: i64) -> bool {
+    pub(super) fn supplied_infantry(&self, day: i64) -> bool {
         let o = &self.ordnance;
         self.strength > 0 && self.effective_composition().infantry > 0
             && self.supply == ArmySupply::Connected && self.condition.shortage_days == 0
@@ -164,7 +165,8 @@ impl InitialWorld {
         // Retain the full weight for marching. Subtract shares after rounding
         // the remaining ordinary roster so no fractional gun survives twice.
         let artillery=a.effective_composition().artillery;
-        let ordinary=artillery.saturating_sub(a.ordnance.pattern_issue.sections.reserved() as u64);
+        let ordinary=artillery.saturating_sub(a.ordnance.pattern_issue.sections.reserved() as u64)
+            .saturating_sub(a.deployed_guns());
         let share=|n:u64|(u128::from(n)*10_000/u128::from(a.strength.max(1))) as u64;
         let detached=share(artillery)-share(ordinary);
         if !a.supplied_infantry(day) || self.army_unavailable_for_land(id)
@@ -177,6 +179,13 @@ impl InitialWorld {
             share(self.skirmishers(id, a, day)) * u64::from(a.condition.organization_bp) / 10_000
         } else { 0 };
         let mut defense = FieldDefense { armor_target, detached, sheltered, dispersed, ..Default::default() };
+        if a.deployed_guns()>0 && self.garrison_site(id,a) && a.condition.organization_bp>=7500
+            && self.technology_known_by(&a.government,"anti_tank_guns",day) {
+            defense.guns=a.deployed_guns();
+            defense.strength=a.strength;
+            defense.training=u64::from(a.condition.organization_bp);
+            defense.rounds=a.ordnance.field_stores_milli.get("ammunition").copied().unwrap_or(0);
+        }
         let sections=a.section_strength();
         if sections.iter().any(|&n|n>0) && !self.military_refuses_orders(id)
             && a.condition.organization_bp>=7_500 {

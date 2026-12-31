@@ -6,6 +6,8 @@ const FULL: u16 = 10_000;
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct ArmyCondition {
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    pub(super) anti_tank:Option<(i64,u64)>,
     pub organization_bp: u16,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(super) post: Option<super::field_defense::Post>,
@@ -45,6 +47,7 @@ impl Default for ArmyCondition {
     fn default() -> Self {
         Self {
             organization_bp: FULL,
+            anti_tank:None,
             post: None,
             engineers: None,
             conscripted: false, last_field_day: None,

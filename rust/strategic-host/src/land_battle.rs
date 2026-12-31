@@ -68,6 +68,7 @@ pub enum FormationTerrain { Open, Rough, Urban }
 // A soldier uses the better cover, never both for the same impact.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) struct FieldDefense {
+    pub guns:u64,
     pub reserve:u64,
     pub sheltered: u64,
     pub dispersed: u64,
@@ -88,7 +89,7 @@ pub(crate) struct FieldDefense {
 }
 
 #[derive(Clone,Copy,Debug,PartialEq,Eq,Deserialize,Serialize)]
-pub(crate) enum BurstRole { Advance, Close, AntiArmor, Launcher, Heavy }
+pub(crate) enum BurstRole { Advance, Close, AntiArmor, Launcher, Heavy, Gun }
 
 impl FieldDefense {
     // The designated troops have already left the ordinary rifle and
@@ -100,7 +101,10 @@ impl FieldDefense {
         // defensive shot independently; the roster has no model thickness.
         // A covered close assault uses the dedicated issue first. The heavy
         // battery answers a forward call only against prepared infantry.
-        let (role,n,rate)=if close && !moving && armored_bp>0 && self.sections[3]>0
+        let (role,n,rate)=if !moving && armored_bp>0 && self.guns>0 {
+            let rate=70_000u128*u128::from(armored_bp)/(10_000+u128::from(protection));
+            (BurstRole::Gun,self.guns,rate)
+        } else if close && !moving && armored_bp>0 && self.sections[3]>0
             && (self.sheltered>0 || !matches!(terrain,FormationTerrain::Open)) {
             let rate=45_000u128*u128::from(armored_bp)/(10_000+u128::from(protection));
             (BurstRole::Launcher,self.sections[3],rate)
@@ -118,7 +122,7 @@ impl FieldDefense {
         } else {return None};
         let crew=u128::from(n)*u128::from(remaining)/u128::from(self.strength);
         let power=(crew*rate*u128::from(self.training)/(u128::from(remaining)*10_000)) as u64;
-        let power=if matches!(role,BurstRole::AntiArmor|BurstRole::Launcher) {power} else {power*(BASIS_POINTS-armored_bp)/BASIS_POINTS};
+        let power=if matches!(role,BurstRole::AntiArmor|BurstRole::Launcher|BurstRole::Gun) {power} else {power*(BASIS_POINTS-armored_bp)/BASIS_POINTS};
         (power>0).then_some((role,power))
     }
     // One volley assigns a team to exactly one job. Replace the ordinary
@@ -224,6 +228,10 @@ pub struct LandUnit {
     // Unclassified pieces (including older saves) cannot damage city parcels.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub(crate) artillery: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub(crate) armored:bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub(crate) anti_tank:bool,
     pub position: [f32; 2],
     pub heading: f32,
     pub turret_heading: f32,
@@ -348,6 +356,8 @@ impl LandBattle {
                     team,
                     formation: formation as u8,
                     artillery: false,
+                    armored:false,
+                    anti_tank:false,
                     position: position.to_array(),
                     heading,
                     turret_heading: heading,
@@ -486,6 +496,7 @@ impl LandBattle {
                 unit.id == UnitId((index + 1) as u32)
                     && unit.formation as usize == formation
                     && unit.team == formation_team(formation)
+                    && !(unit.artillery && (unit.armored || unit.anti_tank) || unit.armored && unit.anti_tank)
                     && in_region(unit.position)
                     && unit.heading.is_finite()
                     && unit.turret_heading.is_finite()
@@ -568,9 +579,12 @@ impl LandBattle {
             let team = self.units[index].team;
             if self.move_unit(index, order, terrain, modifiers[team.index()]) {
                 moved = true;
+                let leaving_gun=self.units[index].anti_tank && modifiers[team.index()].defense.guns>0;
+                self.units[index].anti_tank=false;
                 // Infantry may advance while the supporting battery remains in place.
-                if modifiers[team.index()].defense.sheltered > 0 {
+                if modifiers[team.index()].defense.sheltered > 0 || leaving_gun {
                     modifiers[team.index()].defense.sheltered = 0;
+                    modifiers[team.index()].defense.guns=0;
                     activity(LandBattleActivity::LeftPost(team));
                 }
             }
@@ -582,10 +596,11 @@ impl LandBattle {
                     if let Some(target)=order.aim.and_then(|aim|self.units.iter().find(|u|
                         u.team!=team && u.health>0 && Vec2::from_array(u.position).distance(aim)<=BODY_RADIUS)) {
                         let distance=Vec2::from_array(source.position).distance(Vec2::from_array(target.position));
-                        // Only a homogeneous, fully equipped enemy roster
-                        // establishes the identity of a specific armored piece.
-                        let armor=if !target.artillery && opponent.armor_target==BASIS_POINTS {BASIS_POINTS} else {0};
-                        if let Some((role,_))=support.burst(support.strength,source.speed>0.,
+                        let mut crew=*support;
+                        crew.guns=crew.guns.min(u64::from(source.anti_tank));
+                        let armor=if !target.artillery && (opponent.armor_target==BASIS_POINTS
+                            || target.armored && opponent.armor_target>0) {BASIS_POINTS} else {0};
+                        if let Some((role,_))=crew.burst(support.strength,source.speed>0.,
                             distance<=ENGAGE_DISTANCE/2.,formation_terrain(terrain,target.position),armor,0,
                             opponent.sheltered>0 && !target.artillery)
                             .filter(|_|distance<=ENGAGE_DISTANCE) {
@@ -698,10 +713,12 @@ impl LandBattle {
                 front.health>0 && front.ammo>0 && front.speed==0.) {
             return UnitOrder::default();
         }
+        let emplaced=unit.anti_tank && modifiers.defense.guns>0 && ordered.is_none();
+        let armor=emplaced && self.units.iter().any(|u|u.team!=unit.team && u.health>0 && u.armored);
         let target = self
             .units
             .iter()
-            .filter(|other| other.team != unit.team && other.health > 0)
+            .filter(|other| other.team != unit.team && other.health > 0 && (!armor || other.armored))
             .map(|other| Vec2::from_array(other.position))
             .min_by(|left, right| {
                 left.distance_squared(position)
@@ -713,7 +730,7 @@ impl LandBattle {
         let range = ENGAGE_DISTANCE * modifiers.observation_factor();
         let visible = position.distance_squared(target) < range * range
             && clear_shot(terrain, position, target);
-        let destination = ordered.or_else(|| (!visible && modifiers.defense.sheltered == 0).then_some(target + offset));
+        let destination = ordered.or_else(|| (!visible && !emplaced && modifiers.defense.sheltered == 0).then_some(target + offset));
         let mut order =
             destination.map_or_else(UnitOrder::default, |point| drive_toward(unit, point));
         order.aim_heading = Some(bearing(target - position));
@@ -871,7 +888,9 @@ impl LandBattle {
                         let remaining = (u128::from(attacker.defense.strength) * u128::from(live[side]))
                             .div_ceil(u128::from(entering[side])) as u64;
                         if shot.burst_target==Some(units[index].id) && d<=ENGAGE_DISTANCE {
-                            let armor=if !units[index].artillery && defender.defense.armor_target==BASIS_POINTS {
+                            attacker.defense.guns=attacker.defense.guns.min(u64::from(source.anti_tank));
+                            let armor=if !units[index].artillery && (defender.defense.armor_target==BASIS_POINTS
+                                || units[index].armored && defender.defense.armor_target>0) {
                                 BASIS_POINTS
                             } else {0};
                             if let Some((role,power))=attacker.defense.burst(remaining,source.speed>0.,

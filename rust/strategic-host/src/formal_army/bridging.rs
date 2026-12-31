@@ -87,7 +87,8 @@ impl InitialWorld {
         let day=self.clock.current_day();
         if a.condition.arrears_centimes!=0 || !a.condition.payroll_posting_day().is_some_and(|d|(day-1..=day).contains(&d))
             || a.condition.organization_bp<7500 || !self.field_trial_site(id,a).0
-            || a.issued_personnel().0.saturating_sub(a.effective_composition().cavalry)<u64::from(CREW)
+            || a.issued_personnel().0.saturating_sub(a.effective_composition().cavalry)
+                .saturating_sub(6*a.deployed_guns())<u64::from(CREW)
             || self.armies.troop_transits.values().any(|t|t.bridge.as_ref().is_some_and(|c|c.engineer==id))
         {return None;}
         let station=self.reinforcement_station(&a.government,self.deployed_district(a)?,a.point)?;
