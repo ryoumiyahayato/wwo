@@ -424,8 +424,8 @@ impl InitialWorld {
     }
 
     pub(super) fn recovery_adoption(&self,owner:&str,out:&mut crate::formal_bootstrap::tech::Adoption<'_>) {
-        if !out.has(TECH) {return;}
         self.flatcar_adoption(owner,out);
+        if !out.has(TECH) {return;}
         for t in self.armies.motors.rescue.orders.values().filter(|t|self.recovery_load(&t.slot).is_some_and(|l|l.owner==owner)) {
             out.signed(TECH,t.day-1,&t.edge,"装甲回收派车单");
         }

@@ -4,6 +4,9 @@
 use super::*;
 use crate::formal_ledger::TRANSPORT_ACCOUNT;
 use crate::transport::{TransportMode,operations::{Plan,Traffic}};
+#[path="rail_armor.rs"]
+mod rail_armor;
+use rail_armor::Mission;
 
 const STOCK:&str="railway_equipment";
 const FIT:i64=32;
@@ -20,6 +23,8 @@ pub(super) struct Rail {
 struct Build {
     slot:String,job:u32,day:u32,maker:String,center:String,shift:String,price:i64,rate:i64,
     target:String,
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    front:Option<String>,
 }
 
 #[derive(Debug,Clone,PartialEq,Eq,Serialize,Deserialize)]
@@ -27,6 +32,8 @@ struct Build {
 struct Dispatch {
     slot:String,job:u32,day:i64,edge:String,from:String,to:String,
     load:u32,tare:u32,rate:i64,freight:i64,
+    #[serde(default)]
+    mission:Mission,
 }
 
 #[derive(Serialize,Deserialize)]
@@ -34,6 +41,7 @@ struct Dispatch {
 struct Run {trip:Dispatch,id:u64,arrival:i64,landed:Option<i64>,unloaded:Option<(i64,i64)>}
 
 impl Build {
+    fn subject(&self)->&'static str {if self.front.is_some(){SUPPLY}else{RESCUE}}
     fn batch(&self)->String {format!("flatcar:{}:{}",self.slot,self.day)}
     fn key(&self)->String {format!("motor:chassis:rail:buy:{self:?}")}
     fn total(&self)->Option<i64> {
@@ -49,7 +57,13 @@ impl Build {
 }
 impl Dispatch {
     fn batch(&self)->String {format!("flatcar-run:{}:{}",self.slot,self.day)}
-    fn key(&self)->String {format!("motor:chassis:rail:move:{self:?}")}
+    fn key(&self)->String {
+        if self.mission.rescue() {
+            // Existing wage receipts retain the original dispatch reference.
+            format!("motor:chassis:rail:move:Dispatch {{ slot: {:?}, job: {}, day: {}, edge: {:?}, from: {:?}, to: {:?}, load: {}, tare: {}, rate: {}, freight: {} }}",
+                self.slot,self.job,self.day,self.edge,self.from,self.to,self.load,self.tare,self.rate,self.freight)
+        }else {format!("motor:chassis:rail:move:{self:?}")}
+    }
     fn hours(&self)->i64 {if self.load==0 {4} else {i64::from(self.load.div_ceil(1000))*2}}
     fn total(&self)->Option<i64> {
         if self.rate<=0 || self.freight<=0 || self.tare==0 {return None;}
@@ -147,7 +161,7 @@ impl InitialWorld {
         let (serial,lost,point,kg)=self.wreck_at(&o.owner,&o.center,None)?;
         let home=o.center.strip_prefix("market:center:")?;
         if lost>=day || self.road_claimed_wreck(&o.owner,home,serial)
-            || v.rail.runs.iter().any(|r|r.trip.job==serial && r.trip.load>0)
+            || v.rail.runs.iter().any(|r|r.trip.job==serial && r.trip.mission.rescue() && r.trip.load>0)
             || ground_distance_metres(self.place_coordinates(home)?,point)<=250. {return None;}
         self.rail_yard(&o.center,&o.owner)?;
         let tare=self.macro_economy.truck_payload_grams(STOCK,1)?;
@@ -165,7 +179,8 @@ impl InitialWorld {
     }
     fn rail_build(&self,v:&Vehicle,day:u32,maker:&str)->Option<Build>{
         let o=v.jobs.last()?;
-        let (target,_)=self.rail_wreck(v,i64::from(day))?;
+        let (target,_,front)=self.rail_demand(v,i64::from(day))?;
+        if front.is_some() && !self.technology_known_by(&o.owner,SUPPLY,i64::from(day)-1){return None;}
         let p=self.funded_site_base(maker)?;
         if p.recipe!="railway_works" || p.outputs.get(STOCK)?.checked_mul(*self.enterprises.industry_daily_batches.get(maker)?)?<1000
             || v.rail.purchase.is_some() {return None;}
@@ -179,8 +194,8 @@ impl InitialWorld {
         }
         let price=self.macro_economy.works_set_price(&center,STOCK)?;
         let rate=self.macro_economy.local.get(&center)?.paid_sector_work(at)[1].0?;
-        let b=Build{slot:o.slot(),job:o.day,day,maker:maker.into(),center,shift,price,rate,target};
-        self.rail_budget(o,b.total()?.checked_add(self.full_recovery_cost(v,&b.center,i64::from(day))?)?).then_some(b)
+        let b=Build{slot:o.slot(),job:o.day,day,maker:maker.into(),center,shift,price,rate,target,front};
+        self.rail_budget(o,b.total()?.checked_add(self.full_rail_cost(v,&b.center,i64::from(day))?)?).then_some(b)
     }
 
     fn buy_flatcar(&mut self,b:&Build,o:&Order,local:&mut BTreeMap<String,LocalInputs>)->io::Result<bool>{
@@ -188,9 +203,9 @@ impl InitialWorld {
         let maker=p.organization();
         let day=i64::from(b.day);
         let r=&self.armies.motors.chassis.tanks[&b.slot].rail;
-        if !self.technology_known_by(&o.owner,RESCUE,day-1) || [&maker,&o.owner].iter().any(|who|
+        if !self.technology_known_by(&o.owner,b.subject(),day-1) || [&maker,&o.owner].iter().any(|who|
             r.signed.get(*who).map_or(self.player_directs(who),|s|s.maker!=b.maker || s.job!=b.job || s.center!=b.center
-                || s.target!=b.target || s.total()<b.total() || !(1..=TERM).contains(&(day-i64::from(s.day))))) {return Ok(false);}
+                || s.target!=b.target || s.front!=b.front || s.total()<b.total() || !(1..=TERM).contains(&(day-i64::from(s.day))))) {return Ok(false);}
         let node=&self.macro_economy.local[&b.center];
         let market=self.macro_economy.markets()[&node.unit].id.clone();
         let seller=Ledger::market_account_id(&market);
@@ -211,14 +226,16 @@ impl InitialWorld {
         for (slot,v) in &mut self.armies.motors.chassis.tanks {
             v.rail.signed.retain(|_,b|i64::from(day)-i64::from(b.day)<=TERM);
             if v.rail.offer.as_ref().is_some_and(|b|i64::from(day)-i64::from(b.day)>TERM){v.rail.offer=None;}
-            if v.rail.purchase.is_none() && v.wreck().is_some(){slots.push(slot.clone());}
+            if v.rail.purchase.is_none() && (v.wreck().is_some() || v.available()>0){slots.push(slot.clone());}
         }
         if slots.is_empty(){return Ok(());}
+        slots.sort_by_key(|s|{let v=&self.armies.motors.chassis.tanks[s];(v.rail.signed.is_empty(),v.wreck().is_none())});
         let mut used=BTreeSet::new();
         let works=self.enterprises.industry_daily_batches.iter().filter(|(id,n)|**n>0
             && self.funded_site_base(id).is_some_and(|p|p.recipe=="railway_works")).map(|(id,_)|id.clone()).collect::<Vec<_>>();
         for slot in slots {
             let v=&self.armies.motors.chassis.tanks[&slot];
+            if self.rail_demand(v,i64::from(day)).is_none(){continue;}
             let Some(b)=works.iter().filter(|id|!used.contains(*id)).filter_map(|id|self.rail_build(v,day,id))
                 .min_by_key(|b|(!v.rail.signed.values().any(|s|s.maker==b.maker),b.center!=b.target,b.total())) else{continue;};
             let o=v.jobs.last().unwrap().clone();
@@ -240,21 +257,27 @@ impl InitialWorld {
         let rate=|c:&str|self.macro_economy.local.get(c)?.paid_sector_work(at)[1].0;
         rate(from)?.checked_add(rate(to)?)?.checked_mul(hours)?.checked_add(p.fare_centimes())
     }
-    fn full_recovery_cost(&self,v:&Vehicle,maker:&str,day:i64)->Option<i64> {
+    fn full_rail_cost(&self,v:&Vehicle,maker:&str,day:i64)->Option<i64> {
         let o=v.jobs.last()?;
-        let (yard,load)=self.rail_wreck(v,day)?;
+        let (yard,load,front)=self.rail_demand(v,day)?;
         self.rail_yard(maker,&o.owner)?;
+        if let Some(end)=front {
+            let out=self.route_cost(&yard,&end,day,load)?;
+            return self.route_cost(maker,&yard,day,0)?.checked_add(out);
+        }
         self.route_cost(maker,&yard,day,0)?.checked_add(self.route_cost(&yard,&o.center,day,load)?)
     }
     pub(in crate::formal_bootstrap::army::motor) fn rail_recovery_study(&self,owner:&str)->bool {
         let day=self.clock.current_day()+1;
         self.armies.motors.chassis.tanks.values().any(|v|{
             let Some(o)=v.jobs.last().filter(|o|o.owner==owner) else{return false;};
-            let Some(b)=v.rail.offer.as_ref() else{return false;};
+            let Some(b)=v.rail.offer.as_ref().or(v.rail.purchase.as_ref()) else{return false;};
+            if v.wreck().is_none(){return false;}
+            if let Some(pos)=v.rail.position(){return self.clear_rail(&v.rail) && self.full_rail_cost(v,pos,day).is_some_and(|n|self.rail_budget(o,n));}
             b.job==o.day && (1..=TERM).contains(&(day-i64::from(b.day))) && !self.ledger.disputed(&b.shift)
                 && self.funded_site_base(&b.maker).is_some_and(|p|self.maintenance_principal(p)==Some((p.organization(),p.firm()))
                     && !self.org_registry.allocation.stopped(&p.organization(),"production"))
-                && self.full_recovery_cost(v,&b.center,day).and_then(|n|n.checked_add(b.total()?)).is_some_and(|n|self.rail_budget(o,n))
+                && b.front.is_none() && self.full_rail_cost(v,&b.center,day).and_then(|n|n.checked_add(b.total()?)).is_some_and(|n|self.rail_budget(o,n))
         })
     }
     fn clear_rail(&self,r:&Rail)->bool{
@@ -266,22 +289,21 @@ impl InitialWorld {
     }
     pub(in crate::formal_bootstrap::army::motor) fn rail_claimed_wreck(&self,owner:&str,center:&str,serial:u32)->bool{
         self.armies.motors.chassis.tanks.get(&depot(owner,center)).is_some_and(|v|{
-            v.rail.signed.get(owner).is_some_and(|b|b.job==serial)
-                || v.rail.order.as_ref().is_some_and(|t|t.job==serial)
-                || v.rail.runs.iter().any(|r|r.trip.job==serial && (r.trip.load>0 || r.unloaded.is_none()))
+            v.rail.signed.get(owner).is_some_and(|b|b.job==serial && b.front.is_none())
+                || v.rail.order.as_ref().is_some_and(|t|t.job==serial && t.mission.rescue())
+                || v.rail.runs.iter().any(|r|r.trip.job==serial && r.trip.mission.rescue() && (r.trip.load>0 || r.unloaded.is_none()))
         })
     }
     pub(super) fn rail_delivered(&self,v:&Vehicle,serial:u32)->bool{
         self.clear_rail(&v.rail) && v.rail.runs.last().is_some_and(|r|r.trip.job==serial
-            && r.trip.load>0 && r.unloaded.is_some_and(|(day,_)|day<self.clock.current_day()))
+            && r.trip.mission.rescue() && r.trip.load>0 && r.unloaded.is_some_and(|(day,_)|day<self.clock.current_day()))
     }
 
     fn rail_job(&self,v:&Vehicle,day:i64)->Option<(Dispatch,Option<Plan>)> {
         let o=v.jobs.last()?;
         let b=v.rail.purchase.as_ref()?;
         let at=day*MINUTES_PER_DAY;
-        if day<=i64::from(b.day) || !self.clear_rail(&v.rail) || !self.tank_paid(v)
-            || !self.technology_known_by(&o.owner,RESCUE,day-1) {return None;}
+        if day<=i64::from(b.day) || !self.clear_rail(&v.rail) || !self.tank_paid(v){return None;}
         let rate=|c:&str|self.macro_economy.local.get(c)?.paid_sector_work(at)[1].0;
         let last=v.rail.runs.last();
         if let Some(r)=last {
@@ -297,6 +319,11 @@ impl InitialWorld {
             }
             if r.unloaded?.0>=day{return None;}
         }
+        if v.wreck().is_none(){
+            if !self.technology_known_by(&o.owner,SUPPLY,day-1){return None;}
+            return self.rail_operation(v,day).map(|(t,p)|(t,Some(p)));
+        }
+        if !self.technology_known_by(&o.owner,RESCUE,day-1){return None;}
         let from=v.rail.position()?;
         let (target,kg)=self.rail_wreck(v,day)?;
         let (to,load)=if from==target {(o.center.clone(),kg)} else {(target,0)};
@@ -304,8 +331,8 @@ impl InitialWorld {
         let tare=self.macro_economy.truck_payload_grams(STOCK,1)? as u32;
         let p=self.rail_link(from,&to,at,tare.checked_add(load)?)?;
         let t=Dispatch{slot:o.slot(),job:o.day,day,edge:p.route().legs[0].segment_id.clone(),from:from.into(),to,
-            load,tare,rate:rate(from)?,freight:p.fare_centimes()};
-        self.rail_budget(o,self.full_recovery_cost(v,from,day)?).then_some((t,Some(p)))
+            load,tare,rate:rate(from)?,freight:p.fare_centimes(),mission:Mission::Recovery};
+        self.rail_budget(o,self.full_rail_cost(v,from,day)?).then_some((t,Some(p)))
     }
 
     pub(super) fn dispatch_flatcars(&mut self,day:i64,minute:i64,local:&mut BTreeMap<String,LocalInputs>)->io::Result<()> {
@@ -371,9 +398,9 @@ impl InitialWorld {
         let Some(o)=v.jobs.last() else{return false;};
         let day=self.clock.current_day();
         b.job==o.day && self.rail_party(b,o,who) && !v.rail.signed.contains_key(who)
-            && !self.ledger.disputed(&b.shift) && self.technology_known_by(&o.owner,RESCUE,day)
-            && self.rail_wreck(v,day+1).is_some_and(|(c,_)|c==b.target)
-            && self.full_recovery_cost(v,&b.center,day+1).and_then(|n|n.checked_add(b.total()?)).is_some_and(|n|self.rail_budget(o,n))
+            && !self.ledger.disputed(&b.shift) && self.technology_known_by(&o.owner,b.subject(),day)
+            && self.rail_demand(v,day+1).is_some_and(|(c,_,front)|c==b.target && front==b.front)
+            && self.full_rail_cost(v,&b.center,day+1).and_then(|n|n.checked_add(b.total()?)).is_some_and(|n|self.rail_budget(o,n))
     }
     pub(in crate::formal_bootstrap::army::motor::chassis) fn flatcar_choices(&self,who:&str)->Vec<(String,String)> {
         let mut rows=Vec::new();
@@ -387,20 +414,21 @@ impl InitialWorld {
             if let Some(b)=r.offer.as_ref().filter(|b|self.rail_party(b,o,who)){
                 let sign=self.rail_can_sign(b,v,who);
                 let action=if !sign {"询价"} else if who==o.owner {"订购"} else {"承制"};
+                let purpose=b.front.as_ref().map_or_else(||"战损回收".to_string(),|f|format!("整车调防至{f}（车留站，部队另行）"));
                 rows.push((if sign {b.key()}else{String::new()},format!(
-                    "{action}回收平车 · {} · {} · 铁路设备1标准车组（18吨）、改装32工时 · 28日限价{} · 空车调至{}、回厂运费及装卸另签",
+                    "{action}{purpose}平车 · {} · {} · 铁路设备1标准车组（18吨）、改装32工时 · 28日限价{} · 空车调至{}、运费及装卸另签",
                     b.maker,b.center,self.organization_currency(&o.owner).amount(b.total().unwrap()),b.target)));
             }
             if o.owner!=who || r.purchase.is_none(){continue;}
             let state=if let Some(run)=r.runs.last(){
-                let s=if run.landed.is_none(){"在途"} else if run.unloaded.is_none() {"待卸"} else if run.trip.load>0 {"损车已交厂"} else {"空车到站"};
+                let s=if run.landed.is_none(){"在途"} else if run.unloaded.is_none() {"待卸"} else if run.trip.mission.intact() {"整车已卸，距站1.5公里内会合"} else if run.trip.load>0 {"损车已交厂"} else {"空车到站"};
                 format!("{s} · {} → {} · #{}",run.trip.from,run.trip.to,run.id)
             }else{format!("{}候车",r.purchase.as_ref().unwrap().center)};
             rows.push((String::new(),format!("{}平车 · {state}",o.army)));
             if let Some(t)=&r.order {
                 rows.push((format!("motor:chassis:rail:cancel:{}",t.key()),format!("撤回第{}日平车单 · {}",t.day,t.edge)));
             } else if let Some((t,_))=self.rail_job(v,today+1){
-                let action=if t.unloading() {"到站卸车"} else if t.load>0 {"整车回厂"} else {"调空车"};
+                let action=if t.unloading() {"到站卸车"} else if matches!(t.mission,Mission::Outward(_)) {"整车调防，部队另行"} else if t.load>0 {"整车回厂"} else {"调空车"};
                 let term=if t.unloading(){String::new()}else{format!(" → {} · {}槽 · 运费{} · 到站卸车另签",t.to,(t.tare+t.load).div_ceil(1000),
                     self.organization_currency(who).amount(t.freight))};
                 rows.push((t.key(),format!("次日{action} · {} · {} · 含平车{}千克{term} · 本端{}工时 · 合计{}",
@@ -469,23 +497,31 @@ impl InitialWorld {
                 self.ledger.payment_minute(id)==Some(minute) && self.ledger.has_payment(id,&payer,to,*n,kind,reference));
         for (b,purchased) in r.offer.iter().chain(r.signed.values()).map(|b|(b,false)).chain(r.purchase.iter().map(|b|(b,true))){
             let o=v.jobs.iter().find(|o|o.day==b.job).ok_or_else(bad)?;
-            let lost=v.losses.get(&b.job).ok_or_else(bad)?;
+            let invalid_target=if let Some(end)=&b.front {
+                let from=o.center.strip_prefix("market:center:").ok_or_else(bad)?;
+                let to=end.strip_prefix("market:center:").ok_or_else(bad)?;
+                b.target!=o.center || b.day<=b.job || self.intact_kg(v,o.day,LIMIT).is_none()
+                    || !self.macro_economy.local.contains_key(end)
+                    || !self.transport.network().segments().any(|e|e.mode==TransportMode::Rail && e.bidirectional && !e.prototype_only
+                        && ((e.from==from && e.to==to)||(e.to==from && e.from==to))
+                        && self.transport.network().evidence(&e.id).is_some_and(|x|x.opened_on.is_some()))
+            }else{v.losses.get(&b.job).is_none_or(|l|i64::from(b.day)<=l.day) || self.valid_wreck_site(o,&b.target).is_none()};
             let p=self.funded_site_base(&b.maker).ok_or_else(bad)?;
             let d=i64::from(b.day);
             let node=self.macro_economy.local.get(&b.center).ok_or_else(bad)?;
-            if d<=lost.day || d>today || !purchased && today-d>TERM || b.slot!=slot || b.total().is_none()
-                || self.valid_wreck_site(o,&b.target).is_none() || p.recipe!="railway_works" || node.unit!=p.polity
+            if invalid_target || d>today || !purchased && today-d>TERM || b.slot!=slot || b.total().is_none()
+                || p.recipe!="railway_works" || node.unit!=p.polity
                 || self.administrative_opening.station_district(self.transport.network(),b.center.strip_prefix("market:center:").ok_or_else(bad)?)!=Some(p.district_id)
                 || !shift_present(&self.ledger,p,b.day,&b.shift) {return Err(bad());}
             if purchased {
                 let seller=Ledger::market_account_id(&self.macro_economy.markets()[&node.unit].id);
                 let workers=self.ledger.opening_class_account(&b.center,0)?;
-                if !self.technology_known_by(&o.owner,RESCUE,d-1)
+                if !self.technology_known_by(&o.owner,b.subject(),d-1)
                     || !paid(&b.batch(),d*MINUTES_PER_DAY,b.bills(seller,workers,p.account())){return Err(bad());}
             }
         }
         if r.signed.iter().any(|(who,b)|!self.rail_party(b,current,who)
-            || who==&current.owner && self.road_claimed_wreck(who,home,b.job)){return Err(bad());}
+            || b.front.is_none() && who==&current.owner && self.road_claimed_wreck(who,home,b.job)){return Err(bad());}
         let Some(b)=&r.purchase else{
             return if r.runs.is_empty() && r.order.is_none(){Ok(())}else{Err(bad())};
         };
@@ -495,19 +531,39 @@ impl InitialWorld {
         let mut day=i64::from(b.day);
         let mut ticket=0;
         let mut returned=BTreeSet::new();
+        let mut away=None;
+        let mut fuel=BTreeMap::new();
         for (idx,run) in r.runs.iter().enumerate(){
             let t=&run.trip;
             let o=v.jobs.iter().find(|o|o.day==t.job).ok_or_else(bad)?;
-            let loss=v.losses.get(&t.job).ok_or_else(bad)?;
-            if t.slot!=slot || t.tare!=tare || t.total().is_none() || t.day<=day || t.day>today || t.day<=loss.day
+            if t.slot!=slot || t.tare!=tare || t.total().is_none() || t.day<=day || t.day>today || t.day<=i64::from(t.job)
                 || run.id<=ticket || &t.from!=position || !self.valid_rail_route(t)
                 || run.unloaded.is_none() && idx+1!=r.runs.len()
                 || v.jobs.iter().any(|j|j.day>o.day && i64::from(j.day)<=t.day) {return Err(bad());}
-            if self.road_claimed_wreck(&o.owner,home,o.day) && (t.load>0 || run.unloaded.is_none()){return Err(bad());}
-            if t.load==0 {
-                if self.valid_wreck_site(o,&t.to).is_none() || returned.contains(&o.day){return Err(bad());}
-            }else if t.to!=o.center || self.valid_wreck_site(o,&t.from)!=Some(t.load)
-                || !returned.insert(o.day) {return Err(bad());}
+            if t.mission.rescue(){
+                if self.road_claimed_wreck(&o.owner,home,o.day) && (t.load>0 || run.unloaded.is_none())
+                    || v.losses.get(&t.job).is_none_or(|l|t.day<=l.day) || !self.technology_known_by(&o.owner,RESCUE,t.day-1){return Err(bad());}
+                if t.load==0 {
+                    if self.valid_wreck_site(o,&t.to).is_none() || returned.contains(&o.day){return Err(bad());}
+                }else if t.to!=o.center || self.valid_wreck_site(o,&t.from)!=Some(t.load)
+                    || !returned.insert(o.day) {return Err(bad());}
+                away=None;
+            }else{
+                if !self.technology_known_by(&o.owner,SUPPLY,t.day-1)
+                    || v.losses.get(&t.job).is_some_and(|l|l.day<t.day) {return Err(bad());}
+                match t.mission {
+                    Mission::Delivery if t.to==o.center && t.load==0=>{},
+                    Mission::Outward(n) | Mission::Return(n)=>{
+                        let outward=matches!(t.mission,Mission::Outward(_));
+                        if self.intact_kg(v,t.job,n)!=Some(t.load) || fuel.insert(t.job,n).is_some_and(|prev|prev<n)
+                            || t.job==current.day && v.available()>n
+                            || outward && (t.from!=o.center || away==Some(t.job) || n==0)
+                            || !outward && (t.to!=o.center || away!=Some(t.job)){return Err(bad());}
+                        away=outward.then_some(t.job);
+                    }
+                    _=>return Err(bad()),
+                }
+            }
             let minute=t.day.checked_mul(MINUTES_PER_DAY).ok_or_else(bad)?;
             let worker=self.ledger.opening_class_account(&t.from,0)?;
             if !paid(&t.batch(),minute,t.bills(worker,run.id)) || run.arrival<=minute {return Err(bad());}
@@ -537,13 +593,17 @@ impl InitialWorld {
         if let Some(t)=&r.order {
             if t.day!=today+1 || t.slot!=slot || t.job!=current.day || t.valid_amount().is_none()
                 || t.tare!=tare || self.ledger.has_payment_batch(&t.batch())
-                || self.road_claimed_wreck(&current.owner,home,t.job) {return Err(bad());}
+                || t.mission.rescue() && self.road_claimed_wreck(&current.owner,home,t.job) {return Err(bad());}
             if t.unloading() {
                 if !r.runs.last().is_some_and(|x|x.landed.is_some() && x.unloaded.is_none() && x.trip.edge==t.edge
-                    && x.trip.to==t.from && x.trip.job==t.job && x.trip.load==t.load){return Err(bad());}
+                    && x.trip.to==t.from && x.trip.job==t.job && x.trip.load==t.load && x.trip.mission==t.mission){return Err(bad());}
             } else if r.position()!=Some(t.from.as_str()) || !self.valid_rail_route(t)
-                || if t.load==0 {self.valid_wreck_site(current,&t.to).is_none()}
-                    else {t.to!=current.center || self.valid_wreck_site(current,&t.from)!=Some(t.load)} {return Err(bad());}
+                || match t.mission {
+                    Mission::Recovery if t.load==0=>self.valid_wreck_site(current,&t.to).is_none(),
+                    Mission::Recovery=>t.to!=current.center || self.valid_wreck_site(current,&t.from)!=Some(t.load),
+                    Mission::Delivery=>t.to!=current.center || t.load!=0,
+                    Mission::Outward(n)|Mission::Return(n)=>self.intact_kg(v,t.job,n)!=Some(t.load),
+                } {return Err(bad());}
         }
         Ok(())
     }
@@ -551,14 +611,19 @@ impl InitialWorld {
 
 impl InitialWorld {
     pub(in crate::formal_bootstrap::army::motor) fn flatcar_adoption(&self,owner:&str,out:&mut crate::formal_bootstrap::tech::Adoption<'_>){
+        if !out.has(RESCUE) && !out.has(SUPPLY){return;}
         for v in self.armies.motors.chassis.tanks.values().filter(|v|v.jobs.last().is_some_and(|o|o.owner==owner)) {
             let r=&v.rail;
-            if let Some(t)=&r.order {out.signed(RESCUE,t.day-1,&t.edge,"铁路回收调运或卸车单");}
+            if let Some(t)=&r.order {
+                let id=if t.mission.rescue(){RESCUE}else{SUPPLY};
+                if out.has(id){out.signed(id,t.day-1,&t.edge,"平车调运或卸车单");}
+            }
             let Some(b)=r.purchase.as_ref().filter(|_|self.clear_rail(r) && self.tank_paid(v)) else{continue};
-            out.installed(RESCUE,i64::from(b.day),&b.center,format!("{}实交回收平车 · {}",b.maker,b.batch()));
+            if out.has(b.subject()){out.installed(b.subject(),i64::from(b.day),&b.center,format!("{}实交平车 · {}",b.maker,b.batch()));}
             for run in &r.runs {
                 if let Some((day,_))=run.unloaded.filter(|_|run.trip.load>0) {
-                    out.used(RESCUE,day,&run.trip.edge,i64::from(run.trip.load),"千克战损整车已卸回厂");
+                    let (id,label)=if run.trip.mission.rescue(){(RESCUE,"千克战损整车已卸回厂")}else{(SUPPLY,"千克装甲整车已卸站")};
+                    if out.has(id){out.used(id,day,&run.trip.edge,i64::from(run.trip.load),label);}
                 }
             }
         }

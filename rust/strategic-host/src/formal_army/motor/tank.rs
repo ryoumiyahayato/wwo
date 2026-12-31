@@ -124,6 +124,7 @@ impl InitialWorld {
             && (model!=TankModel::Carrier || self.carrier_ready(id))
             && (!model.mounted() || !self.tow_assigned_today(id,self.clock.current_day()));
         if let Some(v)=w.tanks.get(&o.slot()) {
+            if v.last.is_some_and(|d|d>=self.clock.current_day()) || v.wreck().is_none() && !self.vehicle_at_rail(v,true){return None;}
             if let Some(loss)=v.wreck() {
                 let node=self.macro_economy.local.get(&o.center)?;
                 let station=o.center.strip_prefix("market:center:").or_else(||self.transport.network().area_node(&node.unit))?;
@@ -188,7 +189,7 @@ impl InitialWorld {
         let w=&self.armies.motors.chassis;
         let Some((slot,v))=w.tanks.iter().find(|(_,v)|v.crew()==id) else {return 0};
         let Some(base)=w.deliveries.get(slot) else {return 0};
-        if !self.medium_released(v) || !self.mount_ready(id,v.model()) {return 0;}
+        if !self.medium_released(v) || !self.vehicle_at_rail(v,false) || !self.mount_ready(id,v.model()) {return 0;}
         if v.available()==0 || !self.uncontested_chassis(base) || !self.tank_paid(v)
             || !self.tank_crew(id,&base.owner) || !self.armies.units[id].supplied_infantry(self.clock.current_day())
             || !self.technology_known_by(&base.owner,v.model().subject(),self.clock.current_day()) {return 0;}
