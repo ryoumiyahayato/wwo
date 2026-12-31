@@ -191,9 +191,9 @@ impl InitialWorld {
             }
             let b=&self.enterprises.lines[&job.firm].plant;
             let lines=job.lines-special;
-            let paid=purchase_upkeep(&mut self.ledger,&mut self.macro_economy,b,&job.firm,
+            let regular=service_with_bearing(&mut self.technology_v2.spares,&mut self.ledger,&mut self.macro_economy,b,&job.firm,
                 &job.center,lines,boundary.snapshot().total_minutes)?;
-            let done=special+if paid {lines} else {0};
+            let done=special+regular;
             let wear=self.enterprises.industry_wear.get_mut(&job.firm).unwrap();
             wear.finish_day(true,done);
             if special==1 && wear.overdue_lines==0 {wear.recover();}

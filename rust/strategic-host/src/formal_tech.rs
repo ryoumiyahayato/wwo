@@ -486,6 +486,11 @@ impl InitialWorld {
         if self.chassis_study_site(owner) {
             for id in self.missing_research(owner,["tracked_chassis"]) {effects.insert(id,1);}
         }
+        if self.grinder_site(owner) {
+            for id in self.missing_research(owner,["precision_grinders"]) {effects.insert(id,1);}
+        } else if self.grinder_customer_order(owner) {
+            for id in self.missing_research(owner,["self_aligning_bearings"]) {effects.insert(id,1);}
+        }
         if self.spare_site(owner) {
             for id in self.missing_research(owner,["acceptance_sampling"]) {effects.insert(id,1);}
         }
@@ -568,6 +573,7 @@ impl InitialWorld {
         if id=="catalytic_refining" && (!self.refining_site(owner) || !self.refining_record(owner,day)) {return false;}
         if id=="quick_freezing" && (!self.freezing_site(owner) || !self.freezing_record(owner,day)) {return false;}
         if id=="acceptance_sampling" && !self.spare_site(owner) {return false;}
+        if id=="precision_grinders" && (!self.grinder_site(owner) || !self.grinder_record(owner,day)) {return false;}
         if id=="interchangeable_parts_standards"
             && !(self.standard_site(owner) && self.standard_record(owner,day)
                 || self.arsenal_parts_site(owner) && self.arsenal_parts_record(owner,day)) {return false;}
@@ -1123,6 +1129,9 @@ impl InitialWorld {
                             .is_none_or(|minute|!self.intermodal_record(owner,minute/MINUTES_PER_DAY))
                     } else if foundation::CARRIAGE_TRIALS.iter().any(|&(k,_)|k==id.as_str()) {
                         self.organization(owner).is_none_or(|o|!o.is_merchant())
+                    } else if id=="precision_grinders" {
+                        state.appropriations.get(id).and_then(|r|self.ledger.payment_minute(&r.payment))
+                            .is_none_or(|minute|!self.grinder_record(owner,minute/MINUTES_PER_DAY))
                     } else if id=="acceptance_sampling" {
                         state.appropriations.get(id).and_then(|r|self.ledger.payment_minute(&r.payment))
                             .is_none_or(|minute|!self.spare_record(owner,minute/MINUTES_PER_DAY))

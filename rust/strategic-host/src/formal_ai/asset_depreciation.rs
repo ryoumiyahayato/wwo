@@ -178,7 +178,14 @@ impl InitialWorld {
         let installed = self.finance.private_credit.sites.get(&plant.organization())
             .map_or(plant.daily_capacity,|s|s.daily_capacity);
         let lines = wear.service_due(installed,self.org_registry.allocation.target(org,"upkeep"));
-        maintenance_bill(&self.macro_economy,center,lines)
+        let credit=self.bearing_allowance(plant,org,center);
+        maintenance_quote(&self.macro_economy,center,lines,credit)
+    }
+
+    fn bearing_allowance(&self,plant:&IndustrialPlant,org:&str,center:&str)->i64{
+        if plant.recipe!="railway_works" || plant.organization()!=org
+            || self.maintenance_principal(plant)!=Some((org.to_owned(),plant.firm())) {return 0;}
+        self.technology_v2.spares.bearing_credit(&self.ledger,&plant.firm(),center,self.clock.current_day()+1)
     }
 
     // The two invoices compete for the same steel shelf as well as cash.
@@ -198,23 +205,25 @@ impl InitialWorld {
         let stock=|g:&str|(node.goods[g].inventory.min(market.commodities[g].inventory)*1000.).floor() as i64;
         let per=UPKEEP.iter().find(|(g,_)|*g=="steel").unwrap().1;
         let available=stock("steel").max(0);
-        if available>=*steel+due*per || available==0 {return;}
+        let credit=self.bearing_allowance(plant,org,center);
+        let need=|n:i64|(n*per-credit).max(0);
+        if available>=*steel+need(due) || available==0 {return;}
         let mut lines=due;
         for (good,n) in UPKEEP {
             if good!="steel" {lines=lines.min(stock(good)/n);}
         }
-        lines=affordable_repairs(&self.macro_economy,center,lines,grants[1]);
+        lines=affordable_repairs(&self.macro_economy,center,lines,grants[1],credit);
         if lines==0 {return;}
         let q=node.goods["steel"];
         let can_buy=super::government::affordable_lot(grants[0],q.ask_ticks_at(q.price_centimes),*steel);
         let split=book.split(org,available,&[
             Claim::new("consumables",*steel).offered(can_buy),
-            Claim::new("upkeep",due*per).offered(lines*per)]);
-        let full_lines=split[1]/per;
-        *steel=(*steel).min(available-full_lines*per);
+            Claim::new("upkeep",need(due)).offered(need(lines))]);
+        let full_lines=((split[1]+credit)/per).min(lines);
+        *steel=(*steel).min(available-need(full_lines));
         if full_lines<lines {
-            grants[1]=maintenance_bill(&self.macro_economy,center,full_lines);
-            self.macro_economy.request_upkeep(center,vec![("steel",(lines*per-(available-can_buy.min(*steel))).max(0))]);
+            grants[1]=maintenance_quote(&self.macro_economy,center,full_lines,credit);
+            self.macro_economy.request_upkeep(center,vec![("steel",(need(lines)-(available-can_buy.min(*steel))).max(0))]);
         }
     }
 
@@ -254,7 +263,7 @@ impl InitialWorld {
                 current+target.limit(wear.overdue_lines-current+installed).min((8-until)*installed)
             } else {current};
             let Ok(center) = self.credit_center(plant) else { continue };
-            costs.insert(firm.clone(), maintenance_bill(&self.macro_economy,&center,lines));
+            costs.insert(firm.clone(), maintenance_quote(&self.macro_economy,&center,lines,self.bearing_allowance(plant,&org,&center)));
         }
         costs
     }
@@ -333,8 +342,11 @@ impl InitialWorld {
             let book = &mut self.org_registry.allocation;
             if book.stopped(org,"upkeep") { wear.finish_day(ran,0); continue; }
             let due = wear.outstanding(book.target(org,"upkeep")).min(installed);
+            let credit=if payer==*firm && org==plant.organization() && plant.recipe=="railway_works" {
+                self.technology_v2.spares.bearing_credit(&self.ledger,firm,&center,boundary.current_day())
+            }else{0};
             let lines=grants.get(firm).map_or(due,|&grant|
-                affordable_repairs(&self.macro_economy,&center,due,grant));
+                affordable_repairs(&self.macro_economy,&center,due,grant,credit));
             if ran && lines>0 && self.enterprises.lines.contains_key(firm)
                 && org==plant.organization() && payer==*firm
                 && matches!(plant.recipe.as_str(),"arms_factory"|"railway_works")
@@ -345,7 +357,8 @@ impl InitialWorld {
                 repairs.push(alloy::Repair{firm:firm.clone(),center,lines,due,loss:wear.loss_bp});
                 continue;
             }
-            let paid = purchase_upkeep(
+            let done = service_with_bearing(
+                &mut self.technology_v2.spares,
                 &mut self.ledger,
                 &mut self.macro_economy,
                 plant,
@@ -354,7 +367,6 @@ impl InitialWorld {
                 lines,
                 boundary.snapshot().total_minutes,
             )?;
-            let done = if paid { lines } else { 0 };
             wear.finish_day(ran,done);
             if due>0 {
                 let receipt=receipts.entry(org.to_owned()).or_default();
@@ -370,27 +382,60 @@ impl InitialWorld {
     }
 }
 
-fn affordable_repairs(market:&MacroEconomy,center:&str,mut lines:i64,grant:i64)->i64 {
+fn affordable_repairs(market:&MacroEconomy,center:&str,mut lines:i64,grant:i64,credit:i64)->i64 {
     let mut low=0;
     while low<lines {
         let mid=low+(lines-low+1)/2;
-        if maintenance_bill(market,center,mid)<=grant {low=mid;} else {lines=mid-1;}
+        if maintenance_quote(market,center,mid,credit)<=grant {low=mid;} else {lines=mid-1;}
     }
     low
 }
 
 fn maintenance_bill(market:&MacroEconomy,center:&str,lines:i64) -> i64 {
+    maintenance_quote(market,center,lines,0)
+}
+
+fn maintenance_quote(market:&MacroEconomy,center:&str,lines:i64,credit:i64) -> i64 {
     let Some(node) = market.local.get(center) else { return 0 };
     let mut expected = 0;
     for (good,per_line) in UPKEEP {
         let cost = crate::formal_household::demand::precise_expense(
-            (lines*per_line) as u64,node.goods[good].ask_ticks_at(node.goods[good].price_centimes) as u64);
+            (lines*per_line-if good=="steel"{credit}else{0}).max(0) as u64,node.goods[good].ask_ticks_at(node.goods[good].price_centimes) as u64);
         expected = (expected + cost.min(MAX_AMOUNT as u64) as i64).min(MAX_AMOUNT);
     }
     expected
 }
 
+fn service_with_bearing(
+    parts:&mut sampling::Book, ledger:&mut Ledger, market:&mut MacroEconomy,
+    plant:&IndustrialPlant, payer:&str, center:&str, lines:i64, minute:i64,
+) -> io::Result<i64> {
+    let day=minute/MINUTES_PER_DAY;
+    if lines>0 && plant.recipe=="railway_works" && payer==plant.firm()
+        && parts.bearing_credit(ledger,payer,center,day)==3{
+        // One bearing per work order. When steel is short, service one
+        // authorized line first; the remainder stays on the overdue book.
+        let steel=market.local[center].goods["steel"].inventory
+            .min(market.markets()[&plant.polity].commodities["steel"].inventory);
+        let n=if steel*1000.<(lines*10-3) as f64 {1}else{lines};
+        if checkout_upkeep(ledger,market,plant,payer,center,n,minute,3)?{
+            let id=format!("upkeep:{payer}:{day}:steel");
+            parts.fit_bearing(payer,day,n,ledger.payment(&id).unwrap().amount);
+            return Ok(n);
+        }
+        return Ok(0);
+    }
+    Ok(if purchase_upkeep(ledger,market,plant,payer,center,lines,minute)?{lines}else{0})
+}
+
 fn purchase_upkeep(
+    ledger:&mut Ledger, market:&mut MacroEconomy, plant:&IndustrialPlant,
+    payer:&str, center:&str, lines:i64, minute:i64,
+) -> io::Result<bool> {
+    checkout_upkeep(ledger,market,plant,payer,center,lines,minute,0)
+}
+
+fn checkout_upkeep(
     ledger: &mut Ledger,
     market: &mut MacroEconomy,
     plant: &IndustrialPlant,
@@ -398,6 +443,7 @@ fn purchase_upkeep(
     center: &str,
     lines: i64,
     minute: i64,
+    fitted_steel:i64,
 ) -> io::Result<bool> {
     let Some(balance) = ledger.default_account(payer) else { return Ok(false) };
     let Some(node) = market.local.get(center) else { return Ok(false) };
@@ -417,7 +463,7 @@ fn purchase_upkeep(
     let mut room = budget as u64;
     let mut missing = Vec::new();
     for (good, per_line) in UPKEEP {
-        let milli = lines * per_line;
+        let milli = lines * per_line - if good=="steel"{fitted_steel}else{0};
         let stock = node.goods[good];
         let cost = crate::formal_household::demand::precise_expense(milli as u64, stock.ask_ticks_at(stock.price_centimes) as u64);
         if cost > room { return Ok(false); }
@@ -431,7 +477,7 @@ fn purchase_upkeep(
     }
     let mut lots = Vec::with_capacity(UPKEEP.len());
     for (good, per_line) in UPKEEP {
-        let milli = lines * per_line;
+        let milli = lines * per_line - if good=="steel"{fitted_steel}else{0};
         let Ok((_, cost)) = market.credit_spot_quote(&plant.polity, center, good, milli) else {
             return Ok(false);
         };

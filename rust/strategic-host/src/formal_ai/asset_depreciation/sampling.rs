@@ -7,6 +7,8 @@ use std::collections::BTreeSet;
 mod standards;
 #[path="sampling/field.rs"]
 mod field;
+#[path="sampling/grinding.rs"]
+mod grinding;
 use standards::STANDARD;
 
 const TOPIC:&str="acceptance_sampling";
@@ -79,6 +81,8 @@ pub(in crate::formal_bootstrap) struct Book {
     observations:BTreeMap<String,Vec<Order>>,
     examples:BTreeMap<String,Order>,
     comparisons:standards::Comparisons,
+    #[serde(skip_serializing_if="grinding::Grinding::empty")]
+    grinding:grinding::Grinding,
     consents:BTreeMap<String,field::Consent>,
     #[serde(default,skip_serializing_if="BTreeMap::is_empty")]
     fittings:BTreeMap<String,Order>,
@@ -90,6 +94,7 @@ impl Book {
     pub(in crate::formal_bootstrap) fn empty(&self)->bool {
         self.signed.is_empty() && self.orders.is_empty() && self.observations.is_empty() && self.examples.is_empty()
             && self.comparisons.empty() && self.consents.is_empty() && self.fittings.is_empty()
+            && self.grinding.empty()
     }
     pub(in crate::formal_bootstrap) fn issue(&mut self,firm:&str,owner:&str,day:i64,parts:&mut i64) {
         if *parts<=0 || firm.strip_prefix("firm:").is_none_or(|name|Some(name)!=owner.strip_prefix("organization:")) {return;}
@@ -107,6 +112,7 @@ impl Book {
     pub(in crate::formal_bootstrap) fn mastered(&self,owner:&str,id:&str,day:i64)->bool {
         id==TOPIC && self.observations.get(owner).is_some_and(|v|v.len()==STUDIES && v[STUDIES-1].closed<=day)
             || id==STANDARD && self.comparisons.mastered(owner,day)
+            || self.grinding.mastered(owner,id,day)
     }
 }
 
@@ -174,6 +180,7 @@ impl InitialWorld {
             }
         }
         self.technology_v2.spares.orders=orders;
+        self.grind_spares(day,local,&mut busy)?;
         *trucks=busy;
         Ok(())
     }
@@ -285,6 +292,7 @@ impl InitialWorld {
     }
 
     fn record_spare_study(&mut self,o:&Order) {
+        self.record_grinding(o);
         let buyer=self.funded_site_base(&o.buyer).unwrap().organization();
         let maker=self.funded_site_base(&o.maker).unwrap().organization();
         self.compare_spares(o,&buyer,&maker);
@@ -326,6 +334,7 @@ impl InitialWorld {
         if self.clock.current_date().year<1929 || !self.player_directs(owner) || p.organization()!=owner {return rows;}
         let book=&self.technology_v2.spares;
         let now=self.clock.current_day();
+        self.grinder_choices(f,now,&mut rows);
         let money=self.organization_currency(owner);
         for o in book.orders.values().filter(|o|o.buyer==f || o.maker==f || o.second.as_deref()==Some(f)) {
             let buyer=o.buyer==f;
@@ -403,6 +412,7 @@ impl InitialWorld {
             return Err(invalid("备件报价或厂权已变化"));
         }
         if key.starts_with("field:") {return self.sign_fitting(owner,key);}
+        if key.starts_with("grind:") {return self.sign_grinder(owner,key);}
         let firm=self.organization(owner).unwrap().firm.clone().unwrap();
         let day=self.clock.current_day();
         let signed=&mut self.technology_v2.spares.signed;
@@ -419,6 +429,7 @@ impl InitialWorld {
     }
 
     pub(in crate::formal_bootstrap) fn spare_adoption(&self,owner:&str,out:&mut crate::formal_bootstrap::tech::Adoption<'_>) {
+        self.grinder_adoption(owner,out);
         let Some(f)=self.organization(owner).and_then(|o|o.firm.as_deref()) else {return};
         if out.has(STANDARD) {
             for o in self.technology_v2.spares.orders.values().filter(|o|o.second.is_some()
@@ -448,7 +459,7 @@ impl InitialWorld {
     pub(in crate::formal_bootstrap) fn spare_receipts(&self)->impl Iterator<Item=String>+'_ {
         let b=&self.technology_v2.spares;
         b.orders.values().chain(b.examples.values()).chain(b.observations.values().flatten())
-            .chain(b.comparisons.orders()).chain(b.fittings.values()).flat_map(|o|{
+            .chain(b.comparisons.orders()).chain(b.fittings.values()).chain(b.grinding.orders()).flat_map(|o|{
             let mut ids=Vec::new();
             for (n,c) in o.cases.iter().enumerate() {
                 ids.extend([o.key_pack(n),c.output.clone(),c.shift.clone()]);
@@ -458,7 +469,7 @@ impl InitialWorld {
             if o.price>0 {ids.push(o.key_sale());}
             ids.extend(o.field_id());
             ids
-        })
+        }).chain(b.grinding.receipts())
     }
 
     pub(in crate::formal_bootstrap) fn validate_spares(&self,trucks:&BTreeSet<(Option<&str>,u32)>)->io::Result<()> {
@@ -476,7 +487,7 @@ impl InitialWorld {
         }
         let mut slots=BTreeMap::new();
         for o in book.orders.values().chain(book.examples.values()).chain(book.observations.values().flatten())
-            .chain(book.comparisons.orders()).chain(book.fittings.values()) {
+            .chain(book.comparisons.orders()).chain(book.fittings.values()).chain(book.grinding.orders()) {
             if !self.valid_spares(o) {return Err(invalid("invalid inspected parts delivery"));}
             for (i,c) in o.cases.iter().enumerate() {
                 if trucks.contains(&(Some(o.mill(i)),c.day as u32))
@@ -504,6 +515,7 @@ impl InitialWorld {
                 prev=o.closed;
             }
         }
+        self.validate_grinding(trucks,&mut slots)?;
         self.validate_arsenal_parts()?;
         self.validate_comparisons()
     }
