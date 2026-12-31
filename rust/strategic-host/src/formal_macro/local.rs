@@ -241,8 +241,8 @@ impl LightingOilSettlement {
     }
 }
 
-/// Wholesale terms at dispatch. The last four entries are actual postings,
-/// not hypothetical receipts from the household checkout.
+/// Wholesale terms at dispatch. Invoices and advances are distinct from
+/// household checkout receipts.
 #[derive(Clone, Default, Serialize)]
 pub struct GeneratorDispatch {
     pub account: String,
@@ -273,11 +273,19 @@ pub struct GeneratorMaterial {
 #[derive(Clone, Default, Serialize)]
 pub struct PowerCircuits {
     pub generator_dispatch: BTreeMap<String, GeneratorDispatch>,
+    pub industrial_forecast_mwh: f64,
     pub industrial_order_mwh: f64,
     pub industrial_unfilled_mwh: f64,
+    pub next_industrial_order_mwh: f64,
     pub factory_use_milli_mwh: BTreeMap<String, i64>,
     pub workshop_use_mwh: f64,
     pub residential_supply_milli_mwh: i64,
+    pub basket_people: f64,
+    pub connected_people: f64,
+    pub residential_forecast_milli_mwh: u64,
+    pub discretionary_centimes_by_class: [u64; 5],
+    pub residential_budget_centimes_by_class: [u64; 5],
+    pub residential_funded_unfilled_milli_mwh_by_class: [u64; 5],
     pub residential_purchase_milli_mwh_by_class: [u64; 5],
     pub residential_budget_gap_milli_mwh: u64,
     pub checkout_centimes_per_mwh: f64,
@@ -792,7 +800,9 @@ impl MarketInputs {
         // Filter after the full graph is linked: removing an output before then
         // could synthesize a fallback "primary" source or reject lawful users of
         // imported machinery. Importing, operating and making it are distinct.
-        self.processes.retain(|p| !p.recipe.is_some_and(registered_equipment_recipe));
+        let separate_power = self.separate_power_circuits;
+        self.processes.retain(|p| !p.recipe.is_some_and(|id|
+            registered_equipment_recipe(id) || separate_power && id == "thermal_power"));
         self
     }
 
@@ -801,7 +811,8 @@ impl MarketInputs {
     }
 
     pub(super) fn anonymous_quote_permitted(&self, recipe: &str) -> bool {
-        !self.registered_equipment_only || !registered_equipment_recipe(recipe)
+        !self.registered_equipment_only || !(registered_equipment_recipe(recipe)
+            || self.separate_power_circuits && recipe == "thermal_power")
     }
 }
 
@@ -2244,7 +2255,8 @@ impl LocalMarket {
                 // Only funded needs enter the wholesale order book.
                 // Unsold local services expire before the next checkout. Schedule
                 // against today's local needs, without posting a sale or a funded bid.
-                let households = if essential(&good.commodity_id) { q }
+                let households = if catalog.separate_power_circuits && good.commodity_id == "electricity_service" { 0. }
+                    else if essential(&good.commodity_id) { q }
                     else if good.category == "local_service" { q.max(filled + pending) }
                     else { filled + pending };
                 households
@@ -2348,6 +2360,11 @@ impl LocalMarket {
                 .copied().unwrap_or_default();
             if let Some(circuits) = &mut power.circuits {
                 circuits.residential_supply_milli_mwh = residential;
+                circuits.basket_people = pop.people;
+                let [paid, open] = self.funded_household.get("electricity_service").copied().unwrap_or_default();
+                circuits.residential_forecast_milli_mwh = ((paid + open) * 1000.).round() as u64;
+                circuits.industrial_forecast_mwh = self.input_orders.get("electricity_service").copied().unwrap_or_default()
+                    .max(self.material_turnover.get("electricity_service").copied().unwrap_or_default());
             }
             row.inventory = residential as f64 / 1000.;
             power.released = true;
@@ -2463,7 +2480,7 @@ impl LocalMarket {
                 if let Some(power) = &mut self.power {
                     power.industrial_use_mwh = inputs_used[i];
                     if let Some(circuits) = &mut power.circuits {
-                        circuits.industrial_order_mwh = input_orders[i];
+                        circuits.industrial_order_mwh = input_orders[i].max(inputs_used[i]);
                         circuits.industrial_unfilled_mwh = (input_orders[i] - inputs_used[i]).max(0.);
                         circuits.workshop_use_mwh = self.internal_use.get(&g.commodity_id)
                             .map_or(0., |amounts| amounts[1]);
@@ -2516,6 +2533,12 @@ impl LocalMarket {
         }
         self.producer_cash += self.sales;
         self.reserve_upstream_orders(catalog, &processes, &material_orders, rows, &pop.resources, (pop.hours - plant_hours).max(0.));
+        if let Some(circuits) = self.power.as_mut().and_then(|p| p.circuits.as_mut()) {
+            // Reservations made after checkout are prospective, not failed
+            // deliveries on the shift that just closed.
+            circuits.next_industrial_order_mwh = self.input_orders.get("electricity_service").copied().unwrap_or_default()
+                .max(self.material_turnover.get("electricity_service").copied().unwrap_or_default());
+        }
         Ok((commission, withholding, reorder, lots))
     }
 
@@ -2528,7 +2551,9 @@ impl LocalMarket {
             let [sold, pending] = self.funded_household_orders(&good.commodity_id);
             // Named plants have their own funded input orders. Do not feed yesterday's
             // aggregate workshop reservations back through the chain.
-            sold + pending + self.paid_order_rate(&good.commodity_id)
+            let household = if catalog.separate_power_circuits && good.commodity_id == "electricity_service" { 0. }
+                else { sold + pending };
+            household + self.paid_order_rate(&good.commodity_id)
                 + named.get(&good.commodity_id).map_or(0., |b| (b.ordered - b.taken).max(0.))
                 + self.workshop_exports(&good.commodity_id)
         }).collect();
@@ -3175,7 +3200,12 @@ impl LocalMarket {
                 }
             }
         }
-        let (purchases, basic) = demand::settle_with_retail(&fixed_goods, &mut stock, &mut fixed_accounts, &retail, day as u64,
+        let mut service = self.power.as_ref().and_then(|power| {
+            let circuits = power.circuits.as_ref()?;
+            let i = goods.iter().position(|g| g.commodity_id == "electricity_service")?;
+            Some(demand::ServiceBudget::power(i, power.residential_connection_limit, circuits.basket_people))
+        });
+        let (purchases, basic) = demand::settle_with_retail(&fixed_goods, &mut stock, &mut fixed_accounts, &retail, day as u64, service.as_mut(),
             |i, c, factor| {
                 let tier = fixed_goods[i].tier;
                 let scale = accounts[c].living.scale(tier, factor);
@@ -3308,6 +3338,12 @@ impl LocalMarket {
                     power.funded_shortfall_milli_mwh = purchases.unfilled_funded[i];
                     if let Some(circuits) = &mut power.circuits {
                         circuits.residential_purchase_milli_mwh_by_class = purchases.by_class[i];
+                        if let Some(service) = &service {
+                            circuits.connected_people = service.connected;
+                            circuits.discretionary_centimes_by_class = service.available;
+                            circuits.residential_budget_centimes_by_class = service.limits;
+                            circuits.residential_funded_unfilled_milli_mwh_by_class = service.pending;
+                        }
                         circuits.residential_budget_gap_milli_mwh = purchases.demand[i]
                             - purchases.bought[i] - purchases.unfilled_funded[i];
                         circuits.checkout_centimes_per_mwh = fixed_goods[i].price as f64 / PRICE_SCALE as f64;

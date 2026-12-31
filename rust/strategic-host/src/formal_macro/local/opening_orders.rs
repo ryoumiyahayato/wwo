@@ -5,7 +5,7 @@ use crate::formal_household::demand::{self, Account, Good, Tier};
 
 impl MacroEconomy {
     pub(crate) fn open_carried_retail_orders(
-        &mut self, people: &BTreeMap<String, LocalInputs>, ledger: &mut Ledger, residential_power: bool,
+        &mut self, people: &BTreeMap<String, LocalInputs>, ledger: &mut Ledger, residential_power: u64,
     ) -> io::Result<()> {
         let goods = &self.inputs.commodities;
         for (center, node) in &mut self.local {
@@ -30,7 +30,10 @@ impl MacroEconomy {
             // to exist beforehand. This scratch limit is quote capacity, not a
             // shelf; nothing here posts purchases or changes physical inventory.
             let mut offer_room = vec![MAX_AMOUNT as u64; goods.len()];
-            let (offers, _) = demand::settle_precise(&quotes, &mut offer_room, &mut budgets, |i, c, factor| {
+            let homes = if center == "market:center:place:paris" { residential_power } else { 0 };
+            let mut power = self.inputs.separate_power_circuits.then(||
+                demand::ServiceBudget::power(self.inputs.indexes["electricity_service"], homes, pop.people));
+            let (offers, _) = demand::settle_precise(&quotes, &mut offer_room, &mut budgets, power.as_mut(), |i, c, factor| {
                 let id = &goods[i].commodity_id;
                 let need = pop.basket.get(id.as_str()).copied().unwrap_or_default() * pop.classes[c];
                 // Food already owned by the family is not a wholesale order.
@@ -43,7 +46,7 @@ impl MacroEconomy {
             for (i, g) in goods.iter().enumerate() {
                 let id = &g.commodity_id;
                 if essential(id) || offers.bought[i] == 0 { continue; }
-                let milli = if residential_power && center == "market:center:place:paris" && id == "electricity_service" {
+                let milli = if homes > 0 && id == "electricity_service" {
                     // Instant residential service has no warehouse. Deduct only
                     // the household order on this circuit, never industrial bids.
                     let [paid, open] = node.funded_household_orders(id);
