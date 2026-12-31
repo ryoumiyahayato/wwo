@@ -93,6 +93,15 @@ impl InitialWorld {
             for (&d,f) in &node.farm_fields {
                 let p = f.projects;
                 if p == Default::default() { continue; }
+                for (at,kg) in [(p.drying,p.dried_kg),(p.combine,p.combined_kg)] {
+                    if kg == 0 {continue;}
+                    let ceiling = self.district_crop_day(d,at-1).and_then(|crop| {
+                        let slot = self.district_resources.districts.get(&d)?;
+                        let good = self.macro_economy.commodity_index(CEREALS[usize::from(f.crop)])?;
+                        Some(slot.surveyed_ceiling_kg(good,crop))
+                    });
+                    if ceiling.is_none_or(|limit|kg>limit) {return Err(invalid("field machine lot exceeds harvest"));}
+                }
                 let worker = self.ledger.opening_class_account(center, 0)?;
                 let market = Ledger::market_account_id(&self.macro_economy.markets()[&node.unit].id);
                 for (action,day) in p.bills().into_iter().filter(|&(_,day)| day != 0) {
@@ -164,6 +173,7 @@ impl InitialWorld {
             if cost > 0 {
                 *room -= cost;
                 p.drying = day;
+                p.dried_kg = 0;
                 field.projects = p;
                 field.reviewed = day;
                 self.macro_economy.local.get_mut(center).unwrap().farm_fields.insert(d,*field);
@@ -178,6 +188,7 @@ impl InitialWorld {
                         *room -= cost;
                         input.resources.combine_drivers.insert(pool);
                         p.combine = day;
+                        p.combined_kg = 0;
                         field.projects = p;
                         field.reviewed = day;
                         self.macro_economy.local.get_mut(center).unwrap().farm_fields.insert(d,*field);

@@ -814,7 +814,7 @@ impl ResourceDay {
     // Attribute only the surveyed fraction of this pass's actual grain draw.
     pub(super) fn record_field_harvest(&self, good: usize, output: f64, kept:f64,
         fields: &mut BTreeMap<AdminId, super::ag_modernization::Field>,
-        mut dry:impl FnMut(AdminId,i64,f64)) {
+        mut dry:impl FnMut(AdminId,i64,f64)->f64) {
         if self.surveyed_share.is_empty() || output <= 0. { return; }
         let total = self.last_draw.iter().map(|(_, q)| q).sum::<f64>();
         if total <= 0. { return; }
@@ -822,8 +822,18 @@ impl ResourceDay {
             if let (Some(&share), Some(field)) = (self.surveyed_share.get(&(d,good)), fields.get_mut(&d)) {
                 let kg = (output * (draw / total) * share * 1000.).floor() as u32;
                 field.harvested_kg = field.harvested_kg.saturating_add(kg);
+                let retained = kept * (draw / total) * share;
+                field.retained_kg = field.retained_kg.saturating_add((retained * 1000.).floor() as u32)
+                    .min(field.harvested_kg);
+                if field.projects.combine == field.reviewed && field.reviewed > 0 {
+                    if let Some(ratio) = self.combine_share.get(&(d, ResourceKey::Commodity(good))) {
+                        let cut = (output * (draw / total) * ratio * 1000.).floor() as u32;
+                        field.projects.combined_kg = field.projects.combined_kg.saturating_add(cut).min(1000);
+                    }
+                }
                 if kept > 0. && field.projects.drying == field.reviewed {
-                    dry(d,field.reviewed,kept * (draw / total) * share);
+                    let dried = (dry(d,field.reviewed,retained) * 1000.).floor() as u32;
+                    field.projects.dried_kg = field.projects.dried_kg.saturating_add(dried).min(1000);
                 }
             }
         }

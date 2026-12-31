@@ -22,7 +22,18 @@ pub(crate) struct FieldOrder {
 pub(crate) struct FieldStudy {
     pub(crate) center: String,
     pub(crate) plot: crate::administrative::AdminId,
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    pub(crate) contact: Option<FieldContact>,
     pub(crate) samples: Vec<FieldSample>,
+}
+
+// A former operator's actual shift on this plot. The wage leg identifies
+// the original public payer even after another shift replaces the live bill.
+#[derive(Clone,Copy,Serialize,Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct FieldContact {
+    pub(crate) day: i64,
+    pub(crate) kg: u32,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -30,6 +41,10 @@ pub(crate) struct FieldStudy {
 pub(crate) struct FieldSample {
     pub(crate) day: i64,
     pub(crate) harvested_kg: u32,
+    #[serde(default)]
+    pub(crate) retained_kg: u32,
+    #[serde(default)]
+    pub(crate) drive: i64,
 }
 
 #[derive(Clone, Copy, Debug, Default, Serialize, Deserialize)]
@@ -66,6 +81,8 @@ pub(crate) struct Field {
     // Transient between preparation and settlement of the same shift.
     #[serde(skip)]
     pub(crate) harvested_kg: u32,
+    #[serde(skip)]
+    pub(crate) retained_kg: u32,
     #[serde(skip_serializing_if = "FieldProjects::empty")]
     pub(crate) projects: FieldProjects,
     pub(crate) crop: u8,
@@ -96,6 +113,8 @@ pub(crate) struct FieldProjects {
     pub tractor_shift: i64,
     pub drying: i64,
     pub combine: i64,
+    pub dried_kg: u32,
+    pub combined_kg: u32,
     pub ditch: i64,
     pub maintained: i64,
     pub rest: i64,
@@ -107,6 +126,8 @@ impl FieldProjects {
     fn empty(&self) -> bool { *self == Self::default() }
     fn valid(self, day: i64) -> bool {
         self.bills().iter().all(|(_, d)| (0..=day).contains(d))
+            && self.dried_kg <= 1000 && (self.dried_kg == 0 || self.drying > 0)
+            && self.combined_kg <= 1000 && (self.combined_kg == 0 || self.combine > 0)
             && (self.tractor == 0 && self.hitch == 0 && self.tractor_shift == 0
                 || self.tractor > 0 && self.ditch > 0 && self.tractor - self.ditch >= 28
                     && self.tractor_shift >= self.tractor && self.tractor_shift <= self.maintained

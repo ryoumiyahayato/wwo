@@ -11,6 +11,8 @@ mod machinery;
 mod tractor;
 #[path = "agriculture_orders.rs"]
 mod orders;
+#[path = "agriculture_learning.rs"]
+mod learning;
 use crate::{
     formal_ledger::{Ledger, PaymentLeg, MAX_AMOUNT},
     formal_macro::{ag_modernization::{Field, CEREALS}, LocalInputs},
@@ -44,6 +46,7 @@ impl InitialWorld {
                 let k = indices.iter().position(|&index| index == good).unwrap();
                 let mut field = prior.unwrap_or(Field {crop:k as u8, ..Default::default()});
                 field.harvested_kg = 0;
+                field.retained_kg = 0;
                 let center = center.clone();
                 let Some(input) = inputs.get_mut(&center) else {continue};
                 let rate = *wages.entry(center.clone()).or_insert_with(||node.paid_sector_work(minute).into_iter()

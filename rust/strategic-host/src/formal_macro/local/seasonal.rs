@@ -179,6 +179,10 @@ pub(super) fn grain_days(g: &str, horizon: Horizon) -> f64 {
 }
 
 impl ReserveBook {
+    pub(crate) fn has_dried_lot(&self,d:AdminId,grain:&str,at:i64) -> bool {
+        self.dried.get(&d).is_some_and(|lot| lot.day == at && lot.grain == grain && lot.tonnes > 0.)
+    }
+
     pub(crate) fn drying_needed(&self, d:AdminId, g:&str) -> bool {
         !self.dried.contains_key(&d) && self.retained.get(g).is_some_and(|&q| q > 0.)
     }
@@ -193,11 +197,11 @@ impl ReserveBook {
                 .map(|lot|lot.tonnes).sum::<f64>() <= self.holding(g,SMALLHOLDER) + QUANTITY_EPSILON)
     }
 
-    pub(super) fn dry_retained(&mut self, g:&str, d:AdminId, day:i64, wet:f64) {
-        if wet <= 0. {return;}
-        let Some(held) = self.pantry.get_mut(g).map(|a|&mut a[SMALLHOLDER]) else {return};
+    pub(super) fn dry_retained(&mut self, g:&str, d:AdminId, day:i64, wet:f64) -> f64 {
+        if wet <= 0. {return 0.;}
+        let Some(held) = self.pantry.get_mut(g).map(|a|&mut a[SMALLHOLDER]).filter(|v| **v > 0.) else {return 0.};
         let lot = self.dried.entry(d).or_insert_with(|| DryLot {day,grain:g.into(),tonnes:0.});
-        if lot.day != day || lot.grain != g {return;}
+        if lot.day != day || lot.grain != g {return 0.;}
         // Simulation assumptions: remove 2% water, up to one gross tonne
         // per shift including the retry. Keep the gross lot off the shelf.
         let treated = wet.min(*held).min((1. - lot.tonnes / 0.98).max(0.));
@@ -206,6 +210,7 @@ impl ReserveBook {
         split::mutation(None,g,Kind::Loss,water,*held);
         *held -= water;
         lot.tonnes = (lot.tonnes + treated - water).min(0.98);
+        treated
     }
 
     pub(crate) fn pantry_loss(&mut self, g:&str, day:i64, rate:f64) -> Option<(usize,f64)> {
