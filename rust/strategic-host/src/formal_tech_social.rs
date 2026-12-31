@@ -5,7 +5,7 @@ use crate::formal_population::skill_pipeline::TERM;
 
 enum Requirement { Institute, Planning, Protection, Primary, Apprenticeship, Prices, Housing, Civic(MemberUse) }
 #[derive(Clone,Copy)]
-enum MemberUse { Relief, Bargaining, Federation, Branch, Recall, Delegation, Poll, Members, Press, Postal, Daily, Agency, Reporting, Library, Evening, Adult }
+enum MemberUse { Relief, Works, Bargaining, Federation, Branch, Recall, Delegation, Poll, Members, Press, Postal, Daily, Agency, Reporting, Library, Evening, Adult }
 
 pub(super) struct Trial {
     use_case: Requirement,
@@ -50,6 +50,8 @@ pub(super) const TRIALS: &[Trial] = &[
         days:2*TERM as u16, basis:"依辖区听证周期，分会发议与全国代表复核各四周" },
     Trial { use_case:Requirement::Civic(MemberUse::Relief), id:"strike_funds", direction:"labour_relations",
         days:TERM as u16, basis:"沿用会费四周结算周期，核对出勤、实收和救济限额" },
+    Trial { use_case:Requirement::Civic(MemberUse::Works), id:"works_councils", direction:"governance",
+        days:crate::formal_bootstrap::council::MANDATE_DAYS, basis:"按会员决议三十日履约期核验车间代表和实名班薪" },
     Trial { use_case:Requirement::Civic(MemberUse::Bargaining), id:"collective_bargaining", direction:"labour_relations",
         days:crate::formal_bootstrap::council::MANDATE_DAYS, basis:"沿用会员决议三十日履约期核对工种、议薪和雇主支付能力" },
     Trial { use_case:Requirement::Civic(MemberUse::Federation), id:"federated_associations", direction:"governance",
@@ -90,6 +92,7 @@ impl InitialWorld {
             let Requirement::Civic(use_case)=t.use_case else {return None};
             let eligible=match use_case {
                 MemberUse::Relief=>self.strike_fund_site(owner),
+                MemberUse::Works=>self.works_site(owner),
                 MemberUse::Bargaining=>self.bargaining_site(owner),
                 MemberUse::Federation=>self.federation_site(owner),
                 MemberUse::Branch=>self.branch_site(owner),

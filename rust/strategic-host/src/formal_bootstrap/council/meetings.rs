@@ -28,6 +28,9 @@ impl InitialWorld {
     pub(super) fn draft_date(&self, id: &OrgId, slot: usize, measure: &Measure) -> io::Result<(i64, Power)> {
         let row = self.meeting_body(id)?;
         if slot >= row.factions().len() { return Err(invalid("无此提案派系")); }
+        if matches!(measure,Measure::Bargain(b) if !self.fresh_wage_draft(id,slot,b)) {
+            return Err(invalid("须由当班代表凭原件提出当前条件"));
+        }
         if matches!(measure,Measure::Conference(c) if !self.conference_contact(id,c)) {
             return Err(invalid("联席所据的本地公刊已失效"));
         }

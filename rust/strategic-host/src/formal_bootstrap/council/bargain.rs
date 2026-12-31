@@ -4,6 +4,9 @@ use super::*;
 use crate::{formal_clock::MINUTES_PER_DAY,formal_ledger::PaymentLeg};
 use crate::formal_bootstrap::organization_registration::{CivicLegality,OrganizationKind};
 
+mod works;
+use works::{ShopFloor,WORKS};
+
 const TOPIC:&str="collective_bargaining";
 
 #[derive(Clone,Debug,Eq,PartialEq,Serialize,Deserialize)]
@@ -15,6 +18,8 @@ pub struct Bargain {
     officer:String,
     #[serde(default,skip_serializing_if="Option::is_none")]
     scope:Option<Trade>,
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    shop:Option<ShopFloor>,
     hours:i64,
     limit:i64,
     seats:usize,
@@ -29,6 +34,7 @@ struct Trade {
 
 impl Bargain {
     pub(super) fn label(&self)->String {
+        if let Some(s)=&self.shop{return format!("{} · {} · 最多 {} 人，每人新班补降薪上限 {} 分",self.site,s.label(self.hours),self.seats,self.limit);}
         format!("{} · {} 新班限 {} 小时 · 最多 {} 人 · 每人补足生活差额上限 {} 分",self.site,match self.scope.as_ref().map(|s|s.occupation.as_str()){Some("farmer")=>"农工",Some(_)=>"普工",None=>"原班"},self.hours,self.seats,self.limit)
     }
     fn total(&self)->Option<i64>{self.limit.checked_mul(i64::try_from(self.seats).ok()?)}
@@ -74,30 +80,43 @@ impl InitialWorld {
         self.work.factory_staff.keys().map(String::as_str).filter(|p|self.organization_has_member(id.as_str(),p)).filter_map(|person|{
             if person==b.agent || person==b.officer || b.scope.as_ref().is_some_and(|s|self.shift_occupation(person).as_deref()!=Some(s.occupation.as_str())) {return None;}
             let (site,op,_,hours,wage,cost)=self.paid_factory_terms(person)?;
+            let cost=if let Some(s)=&b.shop{if !s.applies(self,person){return None;}s.floor(hours)?}else{cost};
             (site==b.site && op==b.operator && hours==b.hours && cost>wage)
                 .then(||(person.to_owned(),cost-wage))
         }).collect()
     }
 
     fn wage_proposal(&self,id:&OrgId)->Option<Bargain>{
+        self.bargaining_agent(id)?;
+        self.work.factory_staff.keys().map(String::as_str)
+            .filter(|p|self.organization_has_member(id.as_str(),p))
+            .find_map(|person|self.employee_bargain(id,person,None))
+    }
+
+    fn employee_bargain(&self,id:&OrgId,person:&str,shop:Option<ShopFloor>)->Option<Bargain>{
         let agent=self.bargaining_agent(id)?;
-        self.work.factory_staff.keys().map(String::as_str).filter(|p|self.organization_has_member(id.as_str(),p)).find_map(|person|{
-            let (site,operator,_,hours,wage,cost)=self.paid_factory_terms(person)?;
-            if wage>=cost || agent==person {return None;}
-            let key=OrgId::new(&operator).ok()?;
-            let officer=self.org_registry.office_person(&key)
-                .or_else(||self.organization(&operator)?.principal()).unwrap_or(&operator).to_owned();
-            if officer==agent || officer==person {return None;}
-            let row=self.meeting_body(&key).ok()?;
-            let charter=row.charter();
-            let occupation=self.shift_occupation(person)?;
-            if row.status()!=Status::Active{return None;}
-            let mut b=Bargain{operator,site,agent:agent.into(),officer,scope:Some(Trade{charter,occupation}),hours,limit:0,seats:0};
-            let group=self.wage_group(id,&b);
-            b.seats=group.len(); if b.seats>512{return None;}
-            b.limit=(*group.values().max()?).min(self.workshop_license_budget(&b.operator)?/b.seats as i64);
-            (b.limit>0).then_some(b)
-        })
+        let (site,operator,_,hours,wage,cost)=self.paid_factory_terms(person)?;
+        let cost=if let Some(s)=&shop{s.floor(hours)?}else{cost};
+        if wage>=cost || agent==person {return None;}
+        let key=OrgId::new(&operator).ok()?;
+        let officer=self.org_registry.office_person(&key)
+            .or_else(||self.organization(&operator)?.principal()).unwrap_or(&operator).to_owned();
+        if officer==agent || officer==person {return None;}
+        let row=self.meeting_body(&key).ok()?;
+        let charter=row.charter();
+        let occupation=self.shift_occupation(person)?;
+        if row.status()!=Status::Active{return None;}
+        let mut b=Bargain{operator,site,agent:agent.into(),officer,scope:Some(Trade{charter,occupation}),shop,hours,limit:0,seats:0};
+        let group=self.wage_group(id,&b);
+        b.seats=group.len(); if b.seats>512{return None;}
+        b.limit=(*group.values().max()?).min(self.workshop_license_budget(&b.operator)?/b.seats as i64);
+        if b.shop.is_some(){b.limit=b.limit.min(cost/hours).min(cost-wage);}
+        (b.limit>0).then_some(b)
+    }
+
+    pub(super) fn fresh_wage_draft(&self,id:&OrgId,slot:usize,b:&Bargain)->bool{
+        b.shop.as_ref().is_none_or(|s|s.has_voice(slot,&self.player)
+            && self.works_agenda(id).as_ref()==Some(&Measure::Bargain(b.clone())))
     }
 
     pub(in crate::formal_bootstrap) fn bargaining_site(&self,owner:&str)->bool{
@@ -114,10 +133,12 @@ impl InitialWorld {
         let officer=self.org_registry.office_person(&key)
             .or_else(||self.organization(&b.operator)?.principal()).unwrap_or(&b.operator);
         let row=self.meeting_body(&key)?;
-        if row.status()!=Status::Active || b.scope.as_ref().is_some_and(|s|row.charter()!=s.charter) || !self.enterprise_consent(&b.operator,officer)
+        let group=self.wage_group(id,b);
+        if b.shop.as_ref().is_some_and(|s|!s.authorized(self,id) || !s.included(&group))
+            || row.status()!=Status::Active || b.scope.as_ref().is_some_and(|s|row.charter()!=s.charter) || !self.enterprise_consent(&b.operator,officer)
             || !self.technology_known_by(id.as_str(),TOPIC,self.clock.current_day())
             || self.bargaining_agent(id)!=Some(b.agent.as_str()) || officer!=b.officer || officer==b.agent
-            || b.limit<=0 || b.seats==0 || b.seats>512 || self.wage_group(id,b).len()!=b.seats
+            || b.limit<=0 || b.seats==0 || b.seats>512 || group.len()!=b.seats
             || b.total().is_none_or(|sum|self.workshop_license_budget(&b.operator).is_none_or(|free|free<sum)){
             return Err(invalid("工种名册、生活缺口、代表或企业周转余款不符"));
         }
@@ -285,7 +306,8 @@ impl InitialWorld {
 
     pub(super) fn valid_wage_terms(&self,id:&OrgId,m:&Motion)->bool{
         let Measure::Bargain(b)=&m.measure else{return true};
-        m.basis==Power::Members && b.agent.starts_with("person:") && b.agent!=b.officer
+        b.shop.as_ref().is_none_or(|s|s.valid(b,m) && self.held_before_retirement(id.as_str(),WORKS,m.opened))
+            && m.basis==Power::Members && b.agent.starts_with("person:") && b.agent!=b.officer
             && b.scope.as_ref().is_none_or(|s|matches!(s.occupation.as_str(),"farmer"|"laborer")) && !b.site.is_empty() && OrgId::new(&b.operator).is_ok() && id.as_str()!=b.operator
             && (1..=24).contains(&b.hours) && (1..=512).contains(&b.seats) && b.limit>0 && b.total().is_some()
             && self.held_before_retirement(id.as_str(),TOPIC,m.opened)
@@ -294,13 +316,15 @@ impl InitialWorld {
     }
 
     pub(super) fn wage_adoption(&self,id:&OrgId,out:&mut crate::formal_bootstrap::tech::Adoption<'_>){
-        if !out.has(TOPIC){return;}
+        if !out.has(TOPIC) && !out.has(WORKS){return;}
         for m in self.organization_motions(id){
             let Measure::Bargain(b)=&m.measure else{continue};
+            let topic=if b.shop.is_some(){WORKS}else{TOPIC};
+            if !out.has(topic){continue;}
             if m.stage==Stage::Completed && self.ledger.has_payment_batch(&payroll(m.number)){
-                out.used(TOPIC,m.closed.unwrap_or(m.decide),b.site.clone(),1,"次新班实付");
+                out.used(topic,m.closed.unwrap_or(m.decide),b.site.clone(),1,"次新班实付");
             }else if let Some(o)=self.org_registry.councils.offers.get(&m.number){
-                out.signed(TOPIC,o.proposed/MINUTES_PER_DAY,b.site.clone(),if o.funded.is_some(){"双方已签，预留班款"}else{"工会已提交"});
+                out.signed(topic,o.proposed/MINUTES_PER_DAY,b.site.clone(),if o.funded.is_some(){"双方已签，预留班款"}else{"工会已提交"});
             }
         }
     }
