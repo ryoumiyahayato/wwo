@@ -60,7 +60,7 @@ impl InitialWorld {
         self.population.invoiced_classes().chain(old).filter_map(|(pool,c)|tickets(pool,c)).flatten()
     }
 
-    fn verified_invoice(&self,pool:&str,c:&Course,live:bool)->Option<String> {
+    pub(in crate::formal_bootstrap) fn verified_invoice(&self,pool:&str,c:&Course,live:bool)->Option<String> {
         let t=c.term.as_ref()?;
         let i=t.invoice.as_ref()?;
         let booked=i.minute/MINUTES_PER_DAY;
@@ -108,6 +108,7 @@ impl InitialWorld {
 
     pub(in crate::formal_bootstrap) fn observe_closed_class(&mut self,pool:&str,day:i64,course:Course) {
         if self.verified_invoice(pool,&course,true).is_none() {return;}
+        self.record_industrial_placement(pool,day,&course);
         let owner=course.government.clone();
         let sample=Completion{pool:pool.into(),day,course};
         for id in SUBJECTS {

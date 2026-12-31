@@ -296,6 +296,7 @@ impl InitialWorld {
                 if self.population.pool_in_scope(pool,scope) { *adults = (*adults - 1).max(0); }
             }
         }
+        self.exclude_research_posts(day,&mut labor);
         crate::formal_bootstrap::step::mark("shift_labor");
         // Reservations remain residents at the origin until arrival. They are
         // absent from its workforce even when another pool supplies market hours.

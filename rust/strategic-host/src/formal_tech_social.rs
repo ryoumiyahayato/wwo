@@ -3,7 +3,7 @@
 use super::InitialWorld;
 use crate::formal_population::skill_pipeline::TERM;
 
-enum Requirement { Planning, Protection, Poll, Primary, Apprenticeship, Members, Press, Agency, Reporting, Library, Prices, Housing, Evening, Adult }
+enum Requirement { Institute, Planning, Protection, Poll, Primary, Apprenticeship, Members, Press, Agency, Reporting, Library, Prices, Housing, Evening, Adult }
 
 pub(super) struct Trial {
     use_case: Requirement,
@@ -16,6 +16,8 @@ pub(super) struct Trial {
 // Simulation cycles follow the actual three-term literacy curriculum and
 // twelve-term trade certificate. A completed study confers neither credential.
 pub(super) const TRIALS: &[Trial] = &[
+    Trial { use_case: Requirement::Institute, id:"university_research_institutes", direction:"education",
+        days: (3 * TERM) as u16, basis:"沿用本地三学期初等教学试办期，核对合作厂班、课时与结算" },
     Trial { use_case: Requirement::Planning, id:"economic_planning", direction:"economic_thought",
         days: 4 * crate::formal_bootstrap::ai::REVIEW_DAYS as u16, basis:"人口制表九十日按四周市政燃煤评审期进位" },
     Trial { use_case: Requirement::Protection, id:"trade_protection", direction:"economic_thought",
@@ -62,6 +64,7 @@ impl InitialWorld {
         let day = self.clock.current_day();
         let apprentice = practical && self.technology_known_by(owner, "public_primary_schools", day);
         let authorized=self.autonomous_civic_research_funds(owner).is_some();
+        let institute=self.institute_site(owner);
         let planning=self.planning_research_site(owner);
         let protection=self.trade_protection_site(owner);
         let poll=authorized && self.chapter_sampling_site(owner);
@@ -73,6 +76,7 @@ impl InitialWorld {
         let [prices, housing] = self.survey_research_sites(owner);
         TRIALS.iter().filter_map(move |trial| {
             let eligible = match trial.use_case {
+                Requirement::Institute => institute,
                 Requirement::Planning => planning,
                 Requirement::Protection => protection,
                 Requirement::Poll => poll,

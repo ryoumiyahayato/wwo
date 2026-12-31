@@ -541,6 +541,13 @@ impl Display<'_> {
                 list.note("撤牌后不再自动挂牌，已付许可继续有效。");
                 orders.push(offer);
             }
+            if !record.partnerships.is_empty() {
+                list.note("双方分摊同一课题，完成后各自掌握本题。取消同时结束双方项目，已付款不退。");
+            }
+            for (label,order) in record.partnerships {
+                list.button(label,Control::Research(orders.len()));
+                orders.push(order);
+            }
             for (label,action) in record.news {
                 if let Some(order)=action {
                     list.button(label,Control::Research(orders.len()));
@@ -593,7 +600,10 @@ impl Display<'_> {
             if let Some((p, tech)) = record.active {
                 let name = names::entity_or("technologies", p.technology, &tech.name, self.skin.english());
                 list.text(format!("在研 · {name}"));
-                if let Some((count,licensed,legacy)) = record.workshop {
+                if let Some(partner)=record.partner {
+                    list.text(format!("共研方 · {partner} · 有效研究班日 {}/{}",p.elapsed_days,p.required_days));
+                    list.note("须有同池可用教员和合作厂带薪生产。双方只共享本题，单方取消同时结束两项且不退款。");
+                } else if let Some((count,licensed,legacy)) = record.workshop {
                     list.text(format!("已用 {} 天 · 计划 {} 天 · 工场验收中",p.elapsed_days,p.required_days));
                     if legacy {
                         list.note("旧项目按原工场验收记录办理。");

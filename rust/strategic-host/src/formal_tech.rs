@@ -10,6 +10,8 @@ pub use personal::{DrawingOffer, MethodStatus, OrganizationTechnology, PatentFar
 mod foundation;
 #[path = "formal_tech_social.rs"]
 mod social;
+#[path = "formal_tech_institutes.rs"]
+mod institutes;
 #[path = "formal_tech_routes.rs"]
 mod routes;
 #[cfg(test)]
@@ -168,10 +170,16 @@ struct Project { technology: String, start_day: i64, #[serde(default)] workshop_
 
 #[derive(Deserialize,Serialize)]
 #[serde(deny_unknown_fields)]
-struct Appropriation { payment:String, payer:String, market:String, start_day:i64 }
+struct Appropriation {
+    payment:String, payer:String, market:String, start_day:i64,
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    joint:Option<institutes::Agreement>,
+}
 #[derive(Default, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct OwnerResearch {
+    #[serde(default,skip_serializing_if="BTreeMap::is_empty")]
+    affiliated:BTreeMap<String,institutes::Placement>,
     /// Opening knowledge belongs to the catalog. Only subsequent unlock dates are saved.
     completed: BTreeMap<String, i64>,
     #[serde(default,skip_serializing_if="BTreeMap::is_empty")]
@@ -204,6 +212,9 @@ pub(super) fn mark_original_research_history(book:&mut ResearchBook) {
 }
 
 pub(super) struct TechnologySystem {
+    // Intraday staffing, reconstructed from the active pair on each shift.
+    research_posts:BTreeMap<String,(i64,String)>,
+    partnerships:BTreeSet<String>,
     catalog: Arc<TechnologyCatalog>,
     pub(super) dated_enterprise_opening: bool,
     pub(super) research: ResearchBook,
@@ -212,7 +223,7 @@ pub(super) struct TechnologySystem {
 impl TechnologySystem {
     pub(super) fn opening(catalog: Arc<TechnologyCatalog>) -> Self {
         let research = catalog.opening.keys().map(|owner| (owner.clone(), OwnerResearch::default())).collect();
-        Self { catalog, research, dated_enterprise_opening:true }
+        Self { catalog, research, dated_enterprise_opening:true, research_posts:BTreeMap::new(),partnerships:BTreeSet::new() }
     }
 }
 
@@ -385,6 +396,16 @@ impl InitialWorld {
             let agenda=opening.and_then(|o|o.agenda.iter().position(|k|k==id)).unwrap_or(usize::MAX);
             Some((other,agenda,distance,row.research_days,id))
         }).min().map(|(_,_,_,_,id)|id.to_owned());
+        // Preserve government crisis and opening priorities. An ordinary
+        // review may take the mutually agreed study before a general item.
+        if crisis.is_none() && !self.player_directs(owner) && state.affiliated.len()>0
+            && selected.as_deref().is_none_or(|id|self.general_research_subjects(owner).contains(&id)
+                && !opening.is_some_and(|o|o.agenda.iter().any(|k|k==id))) {
+            if let Some((firm,id,close))=self.partnership_quotes(owner).into_iter()
+                .find(|(firm,id,_)|!self.player_directs(firm) && (i64::from(self.technologies()[id].research_days)+1)/2<=cap) {
+                return self.sign_partnership(owner,&firm,&id,close,false);
+            }
+        }
         if let Some(id)=selected {self.pay_selected_study(owner,&id,false)?;}
         Ok(())
     }
@@ -580,7 +601,8 @@ impl InitialWorld {
         let project = state.active.as_ref()?;
         Some(ResearchProgress {
             technology: &project.technology, start_day: project.start_day,
-            elapsed_days: (self.clock.current_day() - project.start_day).max(0),
+            elapsed_days: state.joint().map_or_else(||(self.clock.current_day() - project.start_day).max(0),
+                |a|a.days.len() as i64),
             required_days: self.technologies()[&project.technology].research_days,
         })
     }
@@ -633,6 +655,10 @@ impl InitialWorld {
 
     pub(super) fn cancel_research(&mut self, owner: &str) -> io::Result<()> {
         let owner = self.player_research_owner(owner)?.to_owned();
+        if let Some(a)=self.technology.research.get(&owner).and_then(OwnerResearch::joint).cloned() {
+            self.end_partnership(&a,None,Some(&owner));
+            return Ok(());
+        }
         let state=self.technology.research.get_mut(&owner).ok_or_else(||invalid("no active research project"))?;
         let project=state.active.take().ok_or_else(||invalid("no active research project"))?;
         state.appropriations.remove(&project.technology);
@@ -717,7 +743,7 @@ impl InitialWorld {
         if !self.research_slot_available(owner, replace) {
             return Err(invalid("组织执行名额已满，无法启动研究"));
         }
-        if (!replace && (state.active.is_some() || state.autonomous_research_paused)) || !self.can_study(
+        if state.joint().is_some() || (!replace && (state.active.is_some() || state.autonomous_research_paused)) || !self.can_study(
             owner, state, id, self.clock.current_day(), self.clock.current_date().year,
         ) {
             return Err(invalid("research slot occupied or technology unavailable"));
@@ -745,7 +771,7 @@ impl InitialWorld {
             workshop_required: self.open_shop_project(&owner,id) };
         let state=self.technology.research.entry(owner).or_default();
         if let Some(old)=state.active.take(){state.appropriations.remove(&old.technology);state.legacy_unreceipted.remove(&old.technology);}
-        state.appropriations.insert(id.into(),Appropriation{payment,payer:account,market,start_day:project.start_day});
+        state.appropriations.insert(id.into(),Appropriation{payment,payer:account,market,start_day:project.start_day,joint:None});
         state.pause_after_project=false;
         state.active=Some(project);
         Ok(())
@@ -753,12 +779,14 @@ impl InitialWorld {
 
     pub(super) fn settle_research_day(&mut self, boundary: GameClock) {
         let day = boundary.current_day();
+        self.close_partnerships(day);
         let retired: BTreeSet<_> = self.technology.research.keys()
             .filter(|owner| self.political_successor(owner).is_some()).cloned().collect();
         let retired_civic:BTreeSet<_>=self.technology.research.keys()
             .filter(|owner|self.civic_retirement(owner).is_some()).cloned().collect();
         let catalog = &self.technology.catalog;
         for (owner, state) in &mut self.technology.research {
+            if state.joint().is_some() {continue;}
             if retired_civic.contains(owner) {
                 state.pause_after_project=false;
                 if let Some(project)=state.active.take(){state.retired_project=Some(project);}
@@ -806,6 +834,7 @@ impl InitialWorld {
     // A cancelled project remains paid but no longer confers an active claim.
     pub(super) fn retained_research_payments(&self)->impl Iterator<Item=String> + '_ {
         self.technology.research.values().flat_map(|s|s.appropriations.values().map(|r|r.payment.clone()))
+            .chain(self.institute_receipts())
             .chain(self.field_project_receipts())
             .chain(self.retained_rolling_wages())
     }
@@ -821,6 +850,7 @@ impl InitialWorld {
     fn verify_appropriation(&self,owner:&str,id:&str,r:&Appropriation,start:i64)->bool {
         let Some(row)=self.technologies().get(id) else {return false};
         let Some(minute)=self.ledger.payment_minute(&r.payment) else {return false;};
+        if let Some(a)=&r.joint {return self.verify_joint_leg(owner,id,r,start,a);}
         let prefix=format!("research:{owner}:{id}:{minute}:");
         let payer_owner=self.ledger.registered_account_owner(&r.payer);
         minute>=0 && minute<=self.clock.snapshot().total_minutes && r.start_day==start
@@ -835,6 +865,7 @@ impl InitialWorld {
     pub(super) fn restore_research(&mut self, mut saved: ResearchBook) -> io::Result<()> {
         let catalog = &self.technology.catalog;
         let day = self.clock.current_day();
+        self.validate_institutes(&saved)?;
         for (owner, state) in &mut saved {
             let retirement=self.civic_retirement(owner).map(|r|r.day);
             let historical=retirement.is_some();
@@ -865,7 +896,7 @@ impl InitialWorld {
             // Losses or demobilization after acceptance do not invalidate a paid study.
             if state.completed.keys().chain(state.active.iter().chain(&state.retired_project).map(|p| &p.technology))
                 .any(|id| {
-                    let invalid_owner = if foundation::service_trial(id) || matches!(id.as_str(), "cost_of_living_surveys" | "housing_surveys" | "economic_planning")
+                    let invalid_owner = if foundation::service_trial(id) || matches!(id.as_str(), "cost_of_living_surveys" | "housing_surveys" | "economic_planning" | "university_research_institutes")
                         || foundation::FIELD_TRIALS.iter().any(|&(k, _)| k == id.as_str()) {
                         self.political_organization(owner).is_none()
                     } else if matches!(id.as_str(),"sample_surveys"|"member_audits"|"cheap_press"|"news_agencies"|"investigative_reporting"|"public_libraries"|"workers_evening_schools"|"adult_literacy") {
@@ -922,7 +953,7 @@ impl InitialWorld {
                         return Err(invalid("invalid industrial research proof"));
                     }
                     start
-                } else { end - i64::from(row.research_days) };
+                } else if let Some(a)=state.appropriations.get(id).filter(|r|r.joint.is_some()) {a.start_day} else { end - i64::from(row.research_days) };
                 if !paid(id,start){return Err(invalid("invalid completed research payment"));}
                 intervals.push((start, end, row));
             }
@@ -931,7 +962,7 @@ impl InitialWorld {
                 let row = catalog.technologies.get(id).ok_or_else(|| invalid("unknown research project"))?;
                 if project.start_day > next_full_day(self.clock) || retirement.is_some_and(|last|project.start_day>last+1)
                     || project.workshop_required && !self.shop_process_matches(owner,id)
-                    || !project.workshop_required && if let Some(last)=retirement {last.saturating_sub(project.start_day)>i64::from(row.research_days)}
+                    || !project.workshop_required && state.joint().is_none() && if let Some(last)=retirement {last.saturating_sub(project.start_day)>i64::from(row.research_days)}
                         else {day.saturating_sub(project.start_day)>=i64::from(row.research_days)}
                     || catalog.unlocked_on(owner, state, id).is_some() {
                     return Err(invalid("invalid saved research progress"));
@@ -956,6 +987,8 @@ impl InitialWorld {
         }
         // Older slots have no research records. Keep opening knowledge and start
         // subsequent projects on the regular funded review schedule.
+        self.technology.partnerships=saved.iter().filter_map(|(owner,s)|
+            s.joint().filter(|a|a.parties()[0]==owner.as_str()).map(|_|owner.clone())).collect();
         self.technology.research.extend(saved);
         Ok(())
     }

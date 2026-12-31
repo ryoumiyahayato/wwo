@@ -79,7 +79,7 @@ impl InitialWorld {
         eligible
     }
 
-    fn school_instructors_at(&self, pool: &str) -> u64 {
+    pub(in crate::formal_bootstrap) fn school_instructors_at(&self, pool: &str) -> u64 {
         let people = self.population.resident_pool(pool).unwrap_or(0);
         let [_, readers] = self.population.observed_literacy(pool);
         let salaried = self.population.market_classes(pool, people)[2];

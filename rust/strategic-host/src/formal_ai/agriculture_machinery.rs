@@ -52,6 +52,7 @@ impl InitialWorld {
                 || book.portions(pool,market,1).len() != 1 {continue;}
             let [skilled,engineers,_] = self.population.school_qualifications(pool);
             let mut available = skilled.saturating_sub(engineers)
+                .saturating_sub(self.research_post(pool,day))
                 .saturating_sub(self.population.industrial_school_claims(pool,day))
                 .saturating_sub(self.migration_reserved_at(pool));
             if available == 0 {continue;}

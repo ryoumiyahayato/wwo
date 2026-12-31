@@ -763,6 +763,7 @@ impl InitialWorld {
         mark("technology_diffusion");
         let mut local = phase!("local_economic_inputs", self.local_economic_inputs(&managed));
         self.reserve_school_hours(&mut local);
+        self.reserve_research_posts(boundary.current_day(),&mut local);
         phase!("prepare_mineral_shifts", self.prepare_mineral_shifts(boundary.current_day(), &mut local))?;
         phase!("settle_corridor_works", self.settle_corridor_works(boundary.current_day(), minute, &mut local))?;
         phase!("collect_short_legs", self.settle_dock_workers(minute, &mut local, &mut character))?;
