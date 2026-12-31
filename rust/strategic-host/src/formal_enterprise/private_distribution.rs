@@ -38,12 +38,14 @@ pub(super) fn bid(economy: &MacroEconomy, plant: &IndustrialPlant, center: &str,
     let missing = if recruiting { requested } else { requested - labor };
     if missing <= 0 { return base_bp; }
     let bill = economy.shift_pay(plant, center, crew, base_bp);
-    let scale = if bill.shared { requested.min(plant.salin_first_batches()).max(1) } else { 1 };
+    let scale = if plant.branobel_original { requested }
+        else if bill.shared { requested.min(plant.salin_first_batches()).max(1) } else { 1 };
     let wage = bill.total(scale);
     let revenue = plant.outputs.iter().map(|(id, units)|
-        economy.local[center].goods[id].unit_price() * *units as f64 / 1000.).sum::<f64>();
+        economy.local[center].goods[id].unit_price() * plant.output_lots(id, *units).total(if plant.branobel_original { scale } else { 1 }) as f64 / 1000.).sum::<f64>();
     let inputs = input_cost(economy, plant, center);
-    let revenue = revenue * if economy.metered_output(plant) { economy.power_sale_batches(plant, center).min(scale as f64) }
+    let revenue = revenue * if plant.branobel_original { 1. }
+        else if economy.metered_output(plant) { economy.power_sale_batches(plant, center).min(scale as f64) }
         else { scale as f64 };
     let inputs = inputs * scale as f64;
     let offer = wage_offer(base_bp, wage, revenue - inputs - wage, missing, requested);
@@ -53,8 +55,8 @@ pub(super) fn bid(economy: &MacroEconomy, plant: &IndustrialPlant, center: &str,
     // The firm's free Ledger balance must cover the largest promised
     // premium. Even a partial shift must actually pay an extra centime.
     // Production rechecks the buyer's remaining cash and realized surplus.
-    let extra = raised - wage;
-    let premium = if bill.added.is_some() { offered.total(requested) - bill.total(requested) }
+    let extra = if plant.branobel_original { offered.total(1) - bill.total(1) } else { raised - wage };
+    let premium = if bill.added.is_some() || plant.branobel_original { offered.total(requested) - bill.total(requested) }
         else { extra * requested as f64 };
     if premium.ceil() > free_cash as f64
         || (1..=requested).take_while(|&n| extra * (n as f64) < 1.)
@@ -100,7 +102,7 @@ pub(super) fn return_offer(economy: &MacroEconomy, plant: &IndustrialPlant, cent
     let cost = amount(lo as u16).checked_add(input_cost(economy, plant, center).ceil() as i64)?;
     let sold = if economy.metered_output(plant) { economy.power_sale_batches(plant, center).min(1.) } else { 1. };
     let sale = plant.outputs.iter().map(|(id, qty)|
-        economy.local[center].goods[id].unit_price() * *qty as f64 / 1000. * sold).sum::<f64>().round() as i64;
+        economy.local[center].goods[id].unit_price() * plant.output_lots(id, *qty).total(1) as f64 / 1000. * sold).sum::<f64>().round() as i64;
     (cost <= cash && sale > cost && sale <= economy.local[center].producer_cash.floor() as i64)
         .then_some(lo as u16)
 }

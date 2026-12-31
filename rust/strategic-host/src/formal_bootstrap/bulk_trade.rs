@@ -103,6 +103,11 @@ impl InitialWorld {
             if self.named_restock_line(plant).is_none() { continue; }
             let domestic = &self.macro_economy.markets()[&plant.polity].id;
             let center = book.plant_market(plant, domestic).unwrap_or(domestic);
+            if plant.branobel_original && self.private_credit().sites.get(&plant.organization())
+                .is_some_and(|s| s.daily_capacity > 1)
+                && self.macro_economy.local[center].export_bids.contains_key("industrial_chemicals") {
+                active.push((center.to_owned(), "industrial_chemicals".into()));
+            }
             for (good, &qty) in &plant.outputs {
                 if qty > 0 && restock_product(good) && self.macro_economy.local[center].export_bids.contains_key(good) {
                     active.push((center.to_owned(), good.clone()));
@@ -378,6 +383,20 @@ impl InitialWorld {
             if let Some(book) = self.administrative_market_book() {
                 let crisis = self.dynamic_crises.industry_effects(day + 1);
                 for (plant, _) in self.industrial_plants().filter(|(p, _)| p.recipe == "oil_refinery") {
+                    if plant.branobel_original {
+                        let batches = self.restock_batches(plant, &crisis);
+                        if batches < 1 { continue; }
+                        let domestic = &self.macro_economy.markets()[&plant.polity].id;
+                        let center = book.plant_market(plant, domestic).unwrap_or(domestic);
+                        let lines = refineries.entry(center.to_owned()).or_default();
+                        let oil = plant.output_lots("kerosene", plant.outputs["kerosene"]);
+                        lines.push((1, oil.total(1) as f64 / 1000., 0.));
+                        if let Some(method) = plant.method.as_ref().filter(|_| batches > 1) {
+                            lines.push((batches - 1, oil.interval(1, 1) as f64 / 1000.,
+                                f64::from(method.outputs_milli["industrial_chemicals"]) / 1000.));
+                        }
+                        continue;
+                    }
                     let (Some(&oil), Some(&chemicals)) = (
                         plant.outputs.get("kerosene"), plant.outputs.get("industrial_chemicals"),
                     ) else { continue };
@@ -468,6 +487,10 @@ impl InitialWorld {
                             let (mut held, target) = self.macro_economy.joint_position(origin, "industrial_chemicals");
                             let mut oil = 0.;
                             for &(capacity, product, co_product) in lines {
+                                if co_product == 0. {
+                                    oil += capacity as f64 * product;
+                                    continue;
+                                }
                                 let ceiling = (2. * target).max(co_product);
                                 let batches = ((ceiling - held).max(0.) / co_product).floor().min(capacity as f64);
                                 held += batches * co_product;
@@ -1588,10 +1611,18 @@ fn match_quotes(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
                 machine_works.insert(center);
             }
             let batches = crisis.as_ref().map_or(0, |effects| world.restock_batches(plant, effects));
+            if plant.branobel_original && batches > 1 {
+                if let Some(method) = &plant.method {
+                    let good = "industrial_chemicals";
+                    let lots = plant.output_lots(good, i64::from(method.outputs_milli[good]));
+                    *named_outputs.entry((center, good)).or_default() += lots.total(batches) as f64 / 1000.;
+                    potential_outputs.insert((center, good));
+                }
+            }
             for good in plant.outputs.keys() {
                 if batches > 0 && restock_product(good) && plant.outputs[good] > 0 {
                     *named_outputs.entry((center, good.as_str())).or_default() +=
-                        batches as f64 * plant.outputs[good] as f64 / 1000.;
+                        plant.output_lots(good, plant.outputs[good]).total(batches) as f64 / 1000.;
                 }
                 potential_outputs.insert((center, good.as_str()));
             }

@@ -109,7 +109,7 @@ impl InitialWorld {
         let wage_bp = crisis.wage_bp(plant.district_id);
         let pay = self.macro_economy.shift_pay(plant, &center, plant.workers_per_batch, wage_bp);
         let mut value = -pay.first;
-        let batch_wages = -value;
+        let mut batch_wages = -value;
         let room = self.macro_economy.joint_capacity(plant, &center, -value);
         let expanded = plant.shift_capacity() + plant.shifts_per_line();
         let batches = plant.shift_capacity() as f64 * REVIEW_DAYS as f64;
@@ -138,7 +138,7 @@ impl InitialWorld {
             gap = gap.max((missing / orders.max(if circuit.is_some() { 0.001 } else { 1. })).clamp(0., 1.));
             premium = premium.max(row.unit_price() / domestic.get(good)?.unit_price() - 1.);
             glut &= missing <= 0.;
-            let sales = row.unit_price() * *qty as f64 / 1000.;
+            let sales = row.unit_price() * plant.output_lots(good, *qty).total(1) as f64 / 1000.;
             revenue += sales;
             value += sales;
         }
@@ -160,6 +160,18 @@ impl InitialWorld {
             value -= price * *qty as f64 / 1000.;
         }
         let mut expansion_margin = pay.added.map_or(value, |(_, wage)| value + pay.first - wage);
+        if plant.branobel_original {
+            // Value only the additional equipment at catalogue yield. The
+            // existing still cannot earn the added line's chemical sales.
+            let method = plant.method.as_ref()?;
+            let mut added_sales = 0.;
+            for (good, &qty) in &method.outputs_milli {
+                let amount = plant.output_lots(good, i64::from(qty)).interval(plant.shift_capacity(), 1);
+                added_sales += local.goods.get(good)?.unit_price() * amount as f64 / 1000.;
+            }
+            expansion_margin += added_sales - revenue;
+            revenue = added_sales;
+        }
         if let Some((_, missing)) = plant.outputs.get("electricity_service")
             .and_then(|_| self.macro_economy.circuit_orders(Some(plant), &center, "electricity_service")) {
             let available = missing * 1000. / plant.outputs["electricity_service"] as f64;
@@ -170,7 +182,24 @@ impl InitialWorld {
             }
         }
         let mut startup_batches = 1;
-        if pay.shared {
+        if plant.branobel_original && plant.shift_capacity() > 1 {
+            let mut n = ordered_batches.min(plant.shift_capacity()).min(room);
+            for (good, qty) in &plant.inputs {
+                let stock = plant.remaining_material_milli(good) + (local.goods[good].inventory * 1000.).floor() as i64;
+                n = n.min(stock / *qty);
+            }
+            let first = value;
+            let profit = |k: i64| first + (k - 1) as f64 * expansion_margin;
+            let minimum = (1..=n).find(|&k| profit(k) > 0.);
+            can_restart &= minimum.is_some();
+            startup_batches = minimum.unwrap_or(1);
+            value = profit(n.max(1)) / n.max(1) as f64;
+            batch_wages = pay.total(startup_batches);
+            batch_spot_cost = plant.inputs.iter().map(|(good, qty)| {
+                (*qty * startup_batches - plant.remaining_material_milli(good)).max(0) as f64
+                    * self.macro_economy.industrial_input_price(&center, good) / 1000.
+            }).sum();
+        } else if pay.shared {
             let mut n = ordered_batches.min(plant.salin_first_batches());
             for (good, qty) in &plant.inputs {
                 let stock = plant.remaining_material_milli(good) + (local.goods[good].inventory * 1000.).floor() as i64;
@@ -439,9 +468,10 @@ impl InitialWorld {
                 && signal.feasible && signal.expansion_margin > 0. && signal.gap >= 0.25 && !signal.glut
                 && plant.outputs.iter().any(|(good, qty)| {
                     let price = self.macro_economy.local[&signal.center].goods[good].unit_price();
-                    self.macro_economy.plant_shortfall(plant, &signal.center, good) >= *qty as f64 / 1000.
+                    let next = plant.output_lots(good, *qty).interval(plant.shift_capacity(), 1);
+                    self.macro_economy.plant_shortfall(plant, &signal.center, good) >= next as f64 / 1000.
                         && (self.sustained_gap(&signal.center, good) || signal.high_margin
-                            && self.sustained_sales(&signal.center, good, price - signal.expansion_margin * 1000. / *qty as f64))
+                            && self.sustained_sales(&signal.center, good, price - signal.expansion_margin * 1000. / next as f64))
                 });
             // An early cancellation is not an extra policy review or closure.
             if held.is_some_and(|r| busy.contains(&operator) || self.enterprises.stopped.contains(&firm)

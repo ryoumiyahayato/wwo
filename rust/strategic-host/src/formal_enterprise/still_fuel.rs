@@ -16,6 +16,20 @@ pub(super) struct Charge {
 }
 
 impl InitialWorld {
+    // A review may inspect the next authorized charge for physical readiness.
+    // It cannot withdraw it or extrapolate one charge across the PM horizon.
+    pub(in crate::formal_bootstrap) fn branobel_review_stock(&self, line: &crate::formal_enterprise::Line) -> IndustrialPlant {
+        let plant = &line.plant;
+        let firm = plant.firm();
+        let mut stock = plant.shift_stock(self.enterprises.material_stock(&firm),
+            self.private_credit().sites.get(&plant.organization()));
+        let day = self.clock.current_day();
+        if let Some(charge) = self.charges_with_review(day + 1, Some(line)).get(&firm) {
+            charge.apply(&mut stock);
+        }
+        stock
+    }
+
     pub fn still_fuel_applies(&self, firm: &str) -> bool {
         matches!(firm, "firm:branobel" | "firm:langkat_brandan")
             && self.economic_opening.industry_still_fuel()
@@ -29,10 +43,19 @@ impl InitialWorld {
 
     // Called before clearing the previous day's batches, once for both passes.
     pub(super) fn still_charges(&self, day: i64) -> BTreeMap<String,Charge> {
+        self.charges_with_review(day, None)
+    }
+
+    fn charges_with_review(&self, day: i64, review: Option<&crate::formal_enterprise::Line>) -> BTreeMap<String,Charge> {
         if !self.economic_opening.industry_still_fuel() || day < 1 { return BTreeMap::new(); }
         ["firm:branobel","firm:langkat_brandan"].into_iter().filter_map(|firm| {
             let base = self.enterprise_opening.industry.get(firm)?;
-            let line = self.enterprises.lines.get(firm)?;
+            // PM review temporarily owns the line map. Use the same installed
+            // record throughout both review passes without restoring the map.
+            let line = if let Some(line) = review {
+                if line.plant.firm() != firm { return None; }
+                line
+            } else { self.enterprises.lines.get(firm)? };
             let plant = &line.plant;
             let org = base.organization();
             let (operator, payer, account) = self.industrial_principal(base)?;
@@ -46,12 +69,17 @@ impl InitialWorld {
                 || self.finance.auctions.active.contains_key(&org)
                 || self.enterprises.equity.contains_key(&org)
                 || plant.inputs.len() != 2 || plant.inputs.get("crude_petroleum") != Some(&CRUDE)
-                || plant.inputs.get("coal") != Some(&COAL) || plant.outputs.len() != 2
-                || plant.outputs.get("kerosene") != Some(&5200)
-                || plant.outputs.get("industrial_chemicals") != Some(&500) { return None; }
-            // The PM residue also includes fuel mass. Only the crude balance
-            // after ALL saleable outputs bounds a subsequent furnace charge.
-            let limit = CRUDE - plant.outputs.values().sum::<i64>();
+                || plant.inputs.get("coal") != Some(&COAL) { return None; }
+            let limit = if plant.branobel_original {
+                use crate::formal_enterprise::branobel;
+                if firm != "firm:branobel" || plant.outputs.len() != 1
+                    || plant.outputs.get("kerosene") != Some(&branobel::KEROSENE_KG) { return None; }
+                branobel::RESIDUAL_KG
+            } else {
+                if plant.outputs.len() != 2 || plant.outputs.get("kerosene") != Some(&5200)
+                    || plant.outputs.get("industrial_chemicals") != Some(&500) { return None; }
+                CRUDE - plant.outputs.values().sum::<i64>()
+            };
             let previous = day - 1;
             let mut ready = previous > 0 && limit >= CHARGE
                 && self.macro_economy.last_settlement_hour() == previous * 24

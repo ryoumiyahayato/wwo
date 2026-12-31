@@ -42,6 +42,8 @@ pub struct IndustrialPlant {
     #[serde(skip)]
     pub(super) clichy_original: Option<bool>,
     #[serde(skip)]
+    pub(crate) branobel_original: bool,
+    #[serde(skip)]
     pub(super) salin_transfer: Option<(i64, i64)>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(super) settlement_account: Option<String>,
@@ -82,6 +84,9 @@ impl Line {
             return Err(invalid("PM belongs to another site or recipe"));
         }
         let mut plant = base.with_method(method);
+        plant.branobel_original = base.branobel_original && method.id == "oil_refinery"
+            && !state.contracts().any(|job| job.remaining_days == 0);
+        if plant.branobel_original { plant.original_still_outputs(); }
         if base.clichy_meter() {
             plant.clichy_original = Some(method.id == "thermal_power"
                 && !state.contracts().any(|job| job.remaining_days == 0));
@@ -298,6 +303,12 @@ impl IndustrialPlant {
         }
         if let Some(site) = credit {
             line.daily_capacity = site.daily_capacity;
+            if line.branobel_original && line.daily_capacity > 1 {
+                // Added equipment uses the catalogue, including its co-product.
+                if let Some(method) = &line.method {
+                    line.outputs = method.outputs_milli.iter().map(|(k, &q)| (k.clone(), i64::from(q))).collect();
+                }
+            }
             line.set_settlement_account(site.settlement_account.clone());
             for (id, qty) in &site.prepaid_materials_milli {
                 *line.opening_stock_milli.entry(id.clone()).or_default() += qty;
@@ -717,6 +728,7 @@ impl EnterpriseOpening {
             }
             let mut plant = IndustrialPlant {
                 method: None,
+                branobel_original: false,
                 clichy_original: (railway_works && row.key == "paris_clichy_1890").then_some(true),
                 salin_transfer: None,
                 settlement_account: None,

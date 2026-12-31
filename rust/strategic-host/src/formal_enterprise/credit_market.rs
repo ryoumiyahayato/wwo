@@ -21,9 +21,13 @@ impl MacroEconomy {
         let mut revenue = 0.;
         let mut excess_demand = false;
         for (good, qty) in &plant.outputs {
-            revenue += local.goods.get(good)?.unit_price() * *qty as f64 / 1000.;
+            let output = if plant.branobel_original {
+                if shift <= 0 { return None; }
+                plant.output_lots(good, *qty).total(shift) as f64 / shift as f64
+            } else { *qty as f64 };
+            revenue += local.goods.get(good)?.unit_price() * output / 1000.;
             excess_demand |= if self.metered_output(plant) { self.plant_commission(plant, center, good, *qty) > shift }
-                else { self.commissioning_shortfall(center, good) * 1000. >= *qty as f64 };
+                else { self.commissioning_shortfall(center, good) * 1000. >= plant.output_lots(good, *qty).interval(shift, 1) as f64 };
         }
         let mut can_expand = expansion_limit > 0 && shift == plant.shift_capacity() && plant.daily_capacity < 1000
             && excess_demand && !plant.inputs.is_empty();
@@ -40,7 +44,14 @@ impl MacroEconomy {
         } else { cost * shift as f64 };
         let metered = self.inputs.separate_power_circuits && self.metered_output(plant);
         if (pay.shared || metered) && revenue * self.power_sale_batches(plant, center).min(shift as f64) <= daily { return None; }
-        let added_revenue = if metered {
+        let added_revenue = if plant.branobel_original {
+            let mut sale = 0.;
+            for (id, &qty) in &plant.method.as_ref()?.outputs_milli {
+                let units = plant.output_lots(id, i64::from(qty)).interval(shift, 1);
+                sale += local.goods.get(id)?.unit_price() * units as f64 / 1000.;
+            }
+            sale
+        } else if metered {
             revenue * (self.power_sale_batches(plant, center) - shift as f64).clamp(0., 1.)
         } else { revenue };
         let reserve = (daily * REVIEW_DAYS as f64).ceil() as i64;

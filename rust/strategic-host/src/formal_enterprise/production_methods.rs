@@ -584,6 +584,7 @@ impl InitialWorld {
         node: &crate::formal_macro::LocalMarket, cash: i64, paid_target: Option<&str>,
     ) -> io::Result<crate::tech_pm::Decision<'a>> {
         let plant = &line.plant;
+        let original_stock = plant.branobel_original.then(|| self.branobel_review_stock(line));
         let available = |id: &str| {
             node.goods
                 .get(id)
@@ -607,6 +608,11 @@ impl InitialWorld {
                         .inputs_milli
                         .iter()
                         .all(|(id, &qty)| {
+                            if let Some(stock) = &original_stock {
+                                let required = stock.inputs.get(id).copied().unwrap_or(0) as u64;
+                                return available(id).saturating_add(stock.remaining_material_milli(id) as u64)
+                                    >= required * u64::from(m.batches_per_day);
+                            }
                             !matches!(
                                 id.as_str(),
                                 "coal" | "coke" | "kerosene" | "crude_petroleum"
@@ -641,7 +647,12 @@ impl InitialWorld {
                     (per_batch * f64::from(m.batches_per_day)).round() as i128
                 };
                 daily.inputs_milli = value(&m.inputs_milli, true);
-                daily.revenue_milli = value(&m.outputs_milli, false);
+                daily.revenue_milli = if plant.branobel_original && m.id == line.state.current_id() {
+                    m.outputs_milli.iter().map(|(good, &qty)| {
+                        let sold = plant.output_lots(good, i64::from(qty)).total(i64::from(m.batches_per_day));
+                        node.goods[good].unit_price() * sold as f64
+                    }).sum::<f64>().round() as i128
+                } else { value(&m.outputs_milli, false) };
                 Ok(daily)
             },
         )
@@ -1010,8 +1021,26 @@ impl InitialWorld {
                 .map(|firms| firms.len() - usize::from(firms.contains(firm)))
                 .max()
                 .unwrap_or_default();
+            // Compare the same physical day at today's and last week's prices.
+            // This projection never changes a signed equipment or fuel bill.
+            let adjusted = if plant.branobel_original {
+                let mut day = active.clone();
+                let n = i64::from(active.batches_per_day);
+                for (id, qty) in &mut day.outputs_milli {
+                    *qty = u32::try_from(plant.output_lots(id, i64::from(*qty)).total(n))
+                        .map_err(|_| invalid("Black Town output exceeds quote limits"))?;
+                }
+                day.outputs_milli.retain(|_, qty| *qty > 0);
+                for qty in day.inputs_milli.values_mut() {
+                    *qty = qty.checked_mul(u32::from(active.batches_per_day))
+                        .ok_or_else(|| invalid("Black Town inputs exceed quote limits"))?;
+                }
+                day.batches_per_day = 1;
+                Some(day)
+            } else { None };
+            let comparison = adjusted.as_ref().unwrap_or(active);
             let general_motive = decision.estimates.iter().find(|e| e.method_id == active.id)
-                .is_none_or(|old| propensity::motivated(self, &center, active, &old.daily, competitors));
+                .is_none_or(|old| propensity::motivated(self, &center, comparison, &old.daily, competitors));
             // A profitable utility, carrier or mill need not first lose money to
             // replace an expensive prime mover. Compare fuel per unit of the SAME
             // output; changing to a different product cannot masquerade as savings.
@@ -1021,7 +1050,7 @@ impl InitialWorld {
                     (p.is_finite() && p > 0. && p <= MAX_AMOUNT as f64)
                         .then(|| (p * 1000.).ceil() as i128)
                 });
-                options.methods().filter(|m| propensity::energy_saving(active, m, price))
+                options.methods().filter(|m| propensity::energy_saving(comparison, m, price))
                     .map(|m| m.id.as_str()).collect()
             };
             if !general_motive && energy_savers.is_empty() { return Ok(()); }
@@ -2768,6 +2797,8 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
             EconomicOpening::ParisClichyEquipmentNobelSalinBaku1900V5, "V5"),
         Ok("v6") => (WorldBootstrap::load_joint_industry_v6_candidate(&data, &water)?,
             EconomicOpening::JointIndustryDonbas1900V6, "V6"),
+        Ok("v24") => (WorldBootstrap::load_joint_industry_v24_candidate(&data, &water)?,
+            EconomicOpening::JointIndustryBranobel1900V24, "V24"),
         Ok("v23") => (WorldBootstrap::load_joint_industry_v23_candidate(&data, &water)?,
             EconomicOpening::JointIndustrySteel1900V23, "V23"),
         Ok("v22") => (WorldBootstrap::load_joint_industry_v22_candidate(&data, &water)?,
@@ -2881,6 +2912,9 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
         let day = w.clock.current_day();
         let mut rows = BTreeMap::new();
         let mut flows = [0_f64; 6];
+        if let Some(batch) = w.enterprises.branobel_batch {
+            eprintln!("B3 D{day} {stage} firm={FIRM} original_still={}", serde_json::to_string(&batch)?);
+        }
         for firm in [FIRM, "firm:langkat_brandan"] {
             if !w.still_fuel_applies(firm) { continue; }
             if let Some(s) = w.still_fuel_shift(firm) {
@@ -3205,7 +3239,13 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
                     let node = &economy.local[&market];
                     let [bought, pending] = node.funded_household_orders("kerosene");
                     let bids = node.export_bids.get("kerosene").copied().unwrap_or_default();
-                    let batches = economy.commission_batches(&market, "kerosene", line.plant.outputs["kerosene"]);
+                    let batches = economy.plant_commission(&line.plant, &market, "kerosene", line.plant.outputs["kerosene"]);
+                    if line.plant.branobel_original {
+                        if let Some(q) = w.enterprises.industry_daily_stops.get(firm)
+                            .and_then(|s| s.assessment.as_ref()).filter(|q| q.replacement_margin < 0.) {
+                            eprintln!("B3 D{day} firm={firm} replacement_deficit_centimes_per_batch={}", -q.replacement_margin);
+                        }
+                    }
                     eprintln!("B3 D{day} firm={firm} kerosene inventory={} funded_daily={} household_bought={bought} household_funded_unmet={pending} export_bids={bids} available_reserve={} commission_batches={batches}",
                         row.inventory, node.funded_daily_orders("kerosene"), reserve(node));
                 }

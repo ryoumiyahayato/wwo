@@ -95,6 +95,9 @@ impl InitialWorld {
             let gross = line.outputs.iter().map(|(good, qty)| {
                 let price = mandate.as_ref().filter(|m| m.good == *good)
                     .map_or_else(|| market.goods[good].unit_price(), |m| m.price);
+                if line.branobel_original {
+                    return price * line.output_lots(good, *qty).total(signal.startup_batches) as f64 / 1000.;
+                }
                 let sold = if self.macro_economy.metered_output(&line) && mandate.is_none() {
                     self.macro_economy.power_sale_batches(&line, &signal.center).min(signal.startup_batches as f64)
                 } else { signal.startup_batches as f64 };
@@ -360,6 +363,7 @@ impl InitialWorld {
         let crisis = self.dynamic_crises.industry_effects(boundary.current_day());
         let still_charges = self.still_charges(boundary.current_day());
         self.enterprises.still_fuel.clear();
+        self.enterprises.branobel_batch = None;
         self.enterprises.industry_daily_batches.clear();
         let previous_stops = std::mem::take(&mut self.enterprises.industry_daily_stops);
         let day = boundary.current_day();
@@ -812,7 +816,8 @@ impl InitialWorld {
                                 || self.macro_economy.metered_output(plant) && reason == StopReason::NoFundedDemand);
                         }
                         if reason == StopReason::SubsidySuspended { assert!(mandate.is_some()); }
-                        self.macro_economy.assert_stop_quote(plant, wage_bp, base_bp, mandate.as_ref(), quote, quoted_capacity);
+                        self.macro_economy.assert_stop_quote(plant, wage_bp, base_bp, mandate.as_ref(), quote, quoted_capacity,
+                            if !stopped || trial { oil_refill } else { 0. });
                     }
                     self.enterprises.industry_daily_stops.insert(firm.clone(), StoppedPlantAttribution {
                         day, reason, assessment,
@@ -861,6 +866,10 @@ impl InitialWorld {
                 self.enterprises.industry_daily_batches.insert(firm.clone(), completed);
                 if let Some(charge) = charge.filter(|_| completed == 1) {
                     self.enterprises.still_fuel.insert(firm.clone(), charge.receipt(plant));
+                }
+                if plant.branobel_original {
+                    let retained = self.enterprises.still_fuel.get(&firm).map_or(0, |s| s.retained_kg);
+                    self.enterprises.branobel_batch = crate::formal_enterprise::branobel::OriginalBatch::closed(completed, retained);
                 }
                 self.enterprises.industry_staffed_positions.insert(firm.clone(), worked_posts);
                 let named = &receipts[first_receipt..];

@@ -4,6 +4,7 @@ use serde::{Deserialize, Serialize};
 use std::{collections::BTreeMap, io, path::PathBuf};
 mod material;
 mod industry;
+pub(crate) mod branobel;
 mod ventures;
 pub use ventures::{Workshop, EnterpriseEquity};
 pub use industry::IndustrialPlant;
@@ -135,6 +136,8 @@ pub(crate) struct Enterprises {
     pub(crate) industry_daily_batches: BTreeMap<String, i64>,
     #[serde(skip)]
     pub(crate) still_fuel: BTreeMap<String, StillFuelShift>,
+    #[serde(skip)]
+    pub(crate) branobel_batch: Option<branobel::OriginalBatch>,
     /// Zero-output counterpart of industry_daily_batches, keyed by the original plant firm.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub(crate) industry_daily_stops: BTreeMap<String, crate::formal_macro::StoppedPlantAttribution>,
