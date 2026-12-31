@@ -7,7 +7,7 @@ pub struct OrganizationTechnology<'a> {
     pub owner: &'a str,
     pub known: Vec<(&'a str, &'a Technology)>,
     pub active: Option<(ResearchProgress<'a>, &'a Technology)>,
-    pub observations: Vec<(&'a str, &'a Technology, usize, u32)>,
+    pub observations: Vec<(&'a str, &'a Technology, usize, u32, (&'static str, &'static str))>,
     pub methods: Vec<(&'static ProductionMethod, MethodStatus)>,
     pub order: Option<ResearchOrder>,
     pub autonomy: Option<ResearchOrder>,
@@ -178,9 +178,9 @@ impl InitialWorld {
             })
             .map(|(id, row)| (id.as_str(), row))
             .collect();
-        let observations: Vec<_> = self.local_study_evidence(owner).into_iter().filter_map(|(id, count, last)| {
+        let observations: Vec<_> = self.local_study_evidence(owner).into_iter().filter_map(|(id, count, last, source)| {
             let row = tree.get(id)?;
-            (row.category == category).then_some((id, row, count, last))
+            (row.category == category).then_some((id, row, count, last, source))
         }).collect();
         let progress = self.research_progress(owner);
         let current = progress.as_ref().map(|p| p.technology);
@@ -216,14 +216,14 @@ impl InitialWorld {
                 if current.is_none() {
                     order = self.eligible_research(owner)
                         .filter(|(id,t,_)| t.category == category && i64::from(t.research_days) <= cash
-                            && !observations.iter().any(|(seen,_,_,_)| seen == id))
+                            && !observations.iter().any(|(seen,_,_,_,_)| seen == id))
                         .min_by_key(|(id,t,rank)| (*rank,t.research_days,*id))
                         .map(|(id,t,_)| quote(Directive::Assign { id: id.into(), named:false },t.research_days));
                 }
                 if !observations.is_empty() {
                     let effects = self.research_effects(owner);
                     let empty = OwnerResearch::default();
-                    for &(id,t,_,_) in &observations {
+                    for &(id,t,_,_,_) in &observations {
                         if current != Some(id) && i64::from(t.research_days) <= cash && effects.contains_key(id)
                             && self.can_study(owner,state.unwrap_or(&empty),id,self.clock.current_day(),self.clock.current_date().year) {
                             named.insert(id,quote(Directive::Assign { id:id.into(), named:true },t.research_days));
@@ -317,7 +317,7 @@ impl InitialWorld {
             }
             Directive::Cancel if order.previous.is_some() => self.cancel_research(&order.owner),
             Directive::Assign { id, named } => {
-                let seen = self.local_study_evidence(&order.owner).iter().any(|(k,_,_)| *k == id.as_str());
+                let seen = self.local_study_evidence(&order.owner).iter().any(|(k,_,_,_)| *k == id.as_str());
                 if *named != seen || self.technologies().get(id).is_none_or(|t|t.research_days != order.days) {
                     return Err(invalid("研究发现或报价已变更，请刷新"));
                 }

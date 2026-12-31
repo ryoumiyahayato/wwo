@@ -570,16 +570,12 @@ impl Display<'_> {
                 orders.push(order);
             }
             let mut named = record.named;
-            for (id, tech, count, last) in record.observations {
+            for (id, tech, count, last,(source,unit)) in record.observations {
                 let name = names::entity_or("technologies", id, &tech.name, self.skin.english());
                 let label = if record.known.iter().any(|(held, _)| *held == id) {
                     "掌握凭据"
                 } else if count == 1 { "已发现" } else { "学习中" };
-                let proof = if matches!(id, "professional_civil_service" | "budget_audit") {
-                    format!("会务核账 {count} 期")
-                } else if matches!(id, "census_tabulation" | "cost_of_living_surveys" | "housing_surveys") {
-                    format!("市政实付调查 {count} 期")
-                } else { format!("本厂验收 {count} 班") };
+                let proof=format!("{source} {count} {unit}");
                 list.text(format!("{label} · {name} · {proof} · 最近第 {last} 日"));
                 if let Some(order) = named.remove(id) {
                     let action = if order.replacing() {

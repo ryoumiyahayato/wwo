@@ -112,17 +112,16 @@ impl HostTechnology {
 impl InitialWorld {
     // Return only dated local acceptances. The old workshop flags and
     // undelivered orders cannot reveal a subject or add to these counts.
-    pub(in crate::formal_bootstrap) fn local_study_evidence(&self, owner: &str) -> Vec<(&str, usize, u32)> {
-        let book = &self.technology_v2;
-        let Some(day) = book.last_closed_day else { return Vec::new() };
-        let Some(plant) = self.operating_workshop(owner) else { 
-            let mut evidence = book.records.observations(owner);
-            evidence.extend(book.municipal.observations(owner));
-            evidence.extend(book.comparisons.observations(owner));
-            return evidence;
-        };
+    pub(in crate::formal_bootstrap) fn local_study_evidence(&self, owner: &str)
+        -> Vec<(&str, usize, u32, (&'static str,&'static str))> {
+        let book=&self.technology_v2;
+        let mut evidence=Vec::new();
+        evidence.extend(book.records.observations(owner).into_iter().map(|(id,n,d)|(id,n,d,("会务核账","期"))));
+        evidence.extend(book.municipal.observations(owner).into_iter().map(|(id,n,d)|(id,n,d,("市政实付调查","期"))));
+        evidence.extend(book.comparisons.observations(owner).map(|(id,n,d)|(id,n,d,("商号异地交收","批"))));
+        let (Some(day),Some(plant))=(book.last_closed_day,self.operating_workshop(owner)) else{return evidence};
         let workshop = book.workshops.get(owner).map(|w| (w.trade.tech(), w.shift_seals.as_slice()));
-        book.practice.observations(owner).chain(workshop).filter_map(|(subject, samples)| {
+        evidence.extend(book.practice.observations(owner).chain(workshop).filter_map(|(subject, samples)| {
             let mut count = 0;
             let mut last = None;
             for s in samples {
@@ -131,8 +130,9 @@ impl InitialWorld {
                     last = Some(s.day);
                 }
             }
-            Some((subject, count, last?))
-        }).collect()
+            Some((subject,count,last?,("本厂验收","班")))
+        }));
+        evidence
     }
 
     // Called by the staggered spending review only. A workshop contract

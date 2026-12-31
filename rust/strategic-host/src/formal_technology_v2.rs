@@ -188,13 +188,18 @@ impl InitialWorld {
     /// workshop evidence. No new quote, study or construction learns from it.
     pub(super) fn contracted_pm_known_on(&self, plant:&crate::formal_enterprise::IndustrialPlant,
         job:&crate::tech_pm::Retrofit,tech:&str)->bool {
+        self.contracted_pm_known_by(&plant.organization(),plant,job,tech)
+    }
+
+    pub(super) fn contracted_pm_known_by(&self,operator:&str,plant:&crate::formal_enterprise::IndustrialPlant,
+        job:&crate::tech_pm::Retrofit,tech:&str)->bool {
         let day=job.started_minute/MINUTES_PER_DAY;
-        let org=plant.organization();
-        self.technology_known_by(&org,tech,day) ||
+        self.technology_known_by(operator,tech,day) ||
+            plant.organization()==operator &&
             self.technology_v2.legacy_pm_cutoff.is_some_and(|minute|job.started_minute<=minute) &&
             self.technology_v2.legacy_paid_pm.get(&job.receipt(&plant.site())).is_some_and(|v|
                 v.target==job.target_id && v.missing.contains(tech) &&
-                self.technology_v2.workshop_verified(&org,tech,day))
+                self.technology_v2.workshop_verified(operator,tech,day))
     }
 
     /// Call only after restoring all PM states and their original payments.
