@@ -317,6 +317,20 @@ impl Operations {
 
     pub(crate) fn intercept_coastal_merchant(&mut self,id:u64,edge:&str,node:&str)->bool {
         if !self.coastal_contact_at(id,edge,node,self.now) {return false;}
+        self.turn_merchant_back(id)
+    }
+
+    pub(crate) fn ocean_contact_at(&self,id:u64,edge:&str,at:i64)->bool {
+        self.convoy_leg(id,edge).is_some_and(|(a,b,_)|at>a && at<b
+            && (at-a).min(b-at)>MINUTES_PER_DAY && (at-a).abs_diff(b-at)<=MINUTES_PER_DAY as u64)
+    }
+
+    pub(crate) fn intercept_ocean_merchant(&mut self,id:u64,edge:&str)->bool {
+        if !self.ocean_contact_at(id,edge,self.now){return false;}
+        self.turn_merchant_back(id)
+    }
+
+    fn turn_merchant_back(&mut self,id:u64)->bool {
         let r=self.state.reservations.get_mut(&id).unwrap();
         if self.now.checked_add(self.now-r.plan.windows[r.leg].starts).is_none(){return false;}
         if let Some(event)=r.next_event(){self.events.remove(&(event,id));}

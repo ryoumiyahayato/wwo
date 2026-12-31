@@ -119,6 +119,7 @@ enum Request {
     Convoy(String,u64,String),
     Submarine(String,i64), BunkerOil(String,i64), CoastalPatrol(String,String),
     Sonar(String,i64),
+    OceanBoat(String,i64), OceanPatrol(String,String,i64,i64),
     Landing { army: String, fleet: String, origin: String, destination: String },
     Loan(LoanOrder), Invest(String), Acquire(String, String),
     FieldOrder(String,AdminId,u8,i64),
@@ -319,6 +320,8 @@ fn execute(request: Request, w: &mut InitialWorld) -> io::Result<String> {
         Request::BunkerDestroyer(id) => {w.bunker_player_destroyer(&id)?; Ok("已购买并装载舰用煤".into())}
         Request::Submarine(id,price) => {w.order_player_submarine(&id,price)?; Ok("船坞已收款，近海潜艇开工".into())}
         Request::Sonar(id,price) => {w.fit_player_sonar(&id,price)?; Ok("主动声呐已装舰，待驻港试机".into())}
+        Request::OceanBoat(id,price) => {w.order_player_ocean_boat(&id,price)?; Ok("船坞已收款，远洋潜艇开工".into())}
+        Request::OceanPatrol(key,edge,out,total) => {w.order_player_ocean(&key,&edge,out,total)?; Ok("潜艇已出海，按预定航程搜索后返航".into())}
         Request::BunkerOil(key,price) => {w.bunker_player_submarine(&key,price)?; Ok("潜艇油舱已加满".into())}
         Request::CoastalPatrol(key,edge) => {w.order_player_coastal_patrol(&key,&edge)?; Ok("潜艇已出港巡逻".into())}
         Request::Convoy(id,ticket,edge) => {w.order_player_convoy(&id,ticket,&edge)?; Ok(format!("已集结护航，商船订舱号 {ticket}"))}

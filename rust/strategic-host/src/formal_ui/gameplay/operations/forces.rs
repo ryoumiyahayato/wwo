@@ -128,8 +128,15 @@ fn navy(list: &mut List, state: &State, w: &InitialWorld, en: bool) {
     back(list, Control::Tab(Panel::Forces, 1));
     for (key,port,oil,readiness,route,contact) in w.fleet_submarines(id) {
         let home=localized_port(w,&port,en);
-        list.text(if en {format!("Coastal submarine {key} · {home} · {oil} kg oil · {}% ready",readiness/100)}
-            else {format!("近海潜艇 {key} · {home} · 船用油 {oil} 千克 · 战备 {}%",readiness/100)});
+        let ocean=w.ocean_boat(&key);
+        let class=match (ocean,en){(true,true)=>"Ocean submarine",(true,false)=>"远洋潜艇",
+            (false,true)=>"Coastal submarine",(false,false)=>"近海潜艇"};
+        list.text(if en {format!("{class} {key} · {home} · {oil} kg oil · {}% ready",readiness/100)}
+            else {format!("{class} {key} · {home} · 船用油 {oil} 千克 · 战备 {}%",readiness/100)});
+        if let Some((sailed,out,total))=w.ocean_progress(&key){
+            list.note(if en {format!("Days sailed {sailed}/{total} · search after {out} sailing days")}
+                else {format!("已航行 {sailed}/{total} 日 · 第 {out} 个航行日搜索，航道受阻顺延")});
+        }
         if let Some((day,ticket))=contact {
             list.note(if en {format!("Last interception on day {day} · booking {ticket}")}
                 else {format!("上次拦截在第 {day} 日 · 商船订舱号 {ticket}")});
@@ -140,7 +147,9 @@ fn navy(list: &mut List, state: &State, w: &InitialWorld, en: bool) {
         }
         if let Ok(price)=w.player_oil_price(&key) {
             offer(list,state,if en {format!("Fill oil tank · {price} centimes")}else{format!("补满油舱 · {price} 分")},
-                if en {"6 t tank. The game uses crude petroleum for diesel engines. Each drill burns 500 kg."}
+                if ocean && en {"48 t tank. The game uses crude petroleum for diesel engines. Each drill burns 1 t."}
+                else if ocean {"油舱 48 吨。游戏未单列柴油，压燃机使用原油商品。每日训练耗油 1 吨。"}
+                else if en {"6 t tank. The game uses crude petroleum for diesel engines. Each drill burns 500 kg."}
                 else {"油舱 6 吨。游戏未单列柴油，压燃机使用原油商品。每日训练耗油 500 千克。"},
                 Request::BunkerOil(key.clone(),price),true);
         }
@@ -150,6 +159,13 @@ fn navy(list: &mut List, state: &State, w: &InitialWorld, en: bool) {
                 if en {"One search off the home port, then return. Requires 50% readiness and 1,500 kg oil including reserve."}
                 else {"母港附近搜索一次后返航。战备至少五成，含余量需油 1500 千克。"},
                 Request::CoastalPatrol(key.clone(),edge),true);
+        }
+        for (edge,out,total,burn) in w.player_ocean_routes(&key){
+            let line=names::entity("shipping_routes",&edge,en);
+            offer(list,state,if en {format!("Ocean patrol · {line} · {total} days")}else{format!("远洋巡逻 · {line} · 往返 {total} 日")},
+                if en {format!("Search after {out} sailing days. Round trip burns {burn} kg plus 1 t held in reserve. No contact without passing enemy traffic.")}
+                else {format!("航行 {out} 日至搜索点，往返耗油 {burn} 千克，另留 1 吨。没有敌方商船经过就没有战果。")},
+                Request::OceanPatrol(key.clone(),edge,out,total),true);
         }
     }
     if ready {
@@ -173,6 +189,12 @@ fn navy(list: &mut List, state: &State, w: &InitialWorld, en: bool) {
                     if en {"60 days · 350 t steel, 8 machinery sets and 3 t copper. Buy oil for drills after delivery."}
                     else {"工期 60 日。钢 350 吨、机械 8 组、铜 3 吨。交付后另购船用油训练。"},
                     Request::Submarine(id.into(),price),true);
+            }
+            if let Ok(price)=w.player_ocean_price(id){
+                offer(list,state,if en {format!("Order ocean submarine · {price} centimes")}else{format!("订造远洋潜艇 · {price} 分")},
+                    if en {"120 days · 700 t steel, 18 machinery sets and 8 t copper. Radio and larger tanks included. Train to 75% before sailing."}
+                    else {"工期 120 日。钢 700 吨、机械 18 组、铜 8 吨。含无线电和远航油舱。战备达七成五后可出航。"},
+                    Request::OceanBoat(id.into(),price),true);
             }
             if let Ok(price)=w.player_sonar_price(id) {
                 offer(list,state,if en {format!("Fit active sonar · {price} centimes")}else{format!("加装主动声呐 · {price} 分")},

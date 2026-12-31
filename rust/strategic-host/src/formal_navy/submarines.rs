@@ -1,6 +1,9 @@
 //! One contract per boat. The yard reserves the same 500 t slip as a small
 //! escort, but the hull is never added to the sponsor's surface combat power.
 use super::*;
+#[path="ocean.rs"]
+mod ocean;
+use ocean::{DEEP,DEEP_TANK,deep_slip};
 use crate::{formal_clock::MINUTES_PER_DAY as DAY, formal_ledger::{Ledger,PaymentLeg,MAX_AMOUNT},
     org_core::parliament::{Bill,is_veto}};
 
@@ -44,6 +47,10 @@ struct Patrol {
 #[serde(deny_unknown_fields)]
 pub(super) struct Boat {
     build:Purchase,
+    #[serde(default)]
+    ocean:bool,
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    expedition:Option<ocean::Expedition>,
     fill:Option<Purchase>,
     fuel:i64,
     loaded:i64,
@@ -117,39 +124,53 @@ impl InitialWorld {
             .into_iter().chain(b.fill.as_ref().map(|p|format!("{}:{OIL}",p.batch))))
     }
 
-    fn boat_offer(&self,id:&str,auto:bool)->io::Result<Offer> {
+    fn boat_offer(&self,id:&str,auto:bool,ocean:bool)->io::Result<Offer> {
         let f=self.navy.fleets.get(id).ok_or_else(||invalid("无订造舰队"))?;
         let NavalStation::Port(port)=&f.station else{return Err(invalid("须驻港订造"))};
         let day=self.clock.current_day();
         if f.voyage.is_some() || f.embarked_army.is_some() || f.repairing || self.navy.convoys.contains_key(id)
             || !["compression_ignition","coastal_submarines"].into_iter().all(|t|self.technology_known_by(&f.government,t,day))
+            || ocean && !["ocean_submarines","naval_wireless"].into_iter().all(|t|self.technology_known_by(&f.government,t,day))
             || self.navy.shipyards.values().any(|o|o.port_id==*port && !o.completed)
         {return Err(invalid("缺少压燃机、潜艇技术或空闲船坞"));}
-        self.yard_offer(&f.government,port,&HULL,auto)
+        self.yard_offer(&f.government,port,if ocean{&DEEP}else{&HULL},auto)
     }
 
     pub fn player_submarine_price(&self,id:&str)->io::Result<i64>{
         self.player_fleet_owner(id)?;
-        Ok(self.boat_offer(id,false)?.total)
+        Ok(self.boat_offer(id,false,false)?.total)
     }
 
     pub fn order_player_submarine(&mut self,id:&str,price:i64)->io::Result<()>{
         self.player_fleet_owner(id)?;
-        let q=self.boat_offer(id,false)?;
+        let q=self.boat_offer(id,false,false)?;
         if q.total!=price{return Err(invalid("潜艇报价已变"));}
-        self.build_submarine(id,q)
+        self.build_submarine(id,q,false)
     }
 
-    fn build_submarine(&mut self,id:&str,q:Offer)->io::Result<()> {
+    pub fn player_ocean_price(&self,id:&str)->io::Result<i64>{
+        self.player_fleet_owner(id)?;
+        Ok(self.boat_offer(id,false,true)?.total)
+    }
+
+    pub fn order_player_ocean_boat(&mut self,id:&str,price:i64)->io::Result<()>{
+        self.player_fleet_owner(id)?;
+        let q=self.boat_offer(id,false,true)?;
+        if q.total!=price{return Err(invalid("远洋艇报价已变"));}
+        self.build_submarine(id,q,true)
+    }
+
+    fn build_submarine(&mut self,id:&str,q:Offer,ocean:bool)->io::Result<()> {
         let f=&self.navy.fleets[id];
         let NavalStation::Port(port)=f.station.clone() else{return Err(invalid("已离港"))};
         let owner=f.government.clone();
-        self.review_budget_bill(&owner,Bill::Navy(slip().tonnage()))?;
-        let build=self.pay_yard(&owner,"ss",&HULL,q)?;
+        let (ships,days,prefix,lots)=if ocean{(deep_slip(),2*DAYS,"ocean",&DEEP)}else{(slip(),DAYS,"ss",&HULL)};
+        self.review_budget_bill(&owner,Bill::Navy(ships.tonnage()))?;
+        let build=self.pay_yard(&owner,prefix,lots,q)?;
         let key=build.batch.clone();
         self.navy.shipyards.insert(key.clone(),ShipyardOrder{id:key.clone(),fleet:id.into(),port_id:port,
-            ships:slip(),completes_day:self.clock.current_day()+DAYS,completed:false});
-        self.navy.submarines.insert(key,Boat{build,fill:None,fuel:0,loaded:0,readiness:0,patrol:None,last_interception:None});
+            ships,completes_day:self.clock.current_day()+days,completed:false});
+        self.navy.submarines.insert(key,Boat{build,ocean,expedition:None,fill:None,fuel:0,loaded:0,readiness:0,patrol:None,last_interception:None});
         Ok(())
     }
 
@@ -169,8 +190,8 @@ impl InitialWorld {
     fn oil_offer(&self,key:&str,auto:bool)->io::Result<Offer> {
         let (owner,port)=self.boat_owner(key)?;
         let b=&self.navy.submarines[key];
-        if b.patrol.is_some() || b.fuel>=TANK {return Err(invalid("未归港或已满油"));}
-        self.yard_offer(owner,port,&[(OIL,TANK-b.fuel)],auto)
+        if b.patrol.is_some() || b.expedition.is_some() || b.fuel>=b.tank() {return Err(invalid("未归港或已满油"));}
+        self.yard_offer(owner,port,&[(OIL,b.tank()-b.fuel)],auto)
     }
 
     pub fn player_oil_price(&self,key:&str)->io::Result<i64>{
@@ -187,12 +208,12 @@ impl InitialWorld {
 
     fn load_oil(&mut self,key:&str,q:Offer)->io::Result<()>{
         let owner=self.boat_owner(key)?.0.to_owned();
-        let loaded=TANK-self.navy.submarines[key].fuel;
+        let loaded=self.navy.submarines[key].tank()-self.navy.submarines[key].fuel;
         let fill=self.pay_yard(&owner,&format!("bunker:{key}"),&[(OIL,loaded)],q)?;
         let b=self.navy.submarines.get_mut(key).unwrap();
         b.fill=Some(fill);
         b.loaded=loaded;
-        b.fuel=TANK;
+        b.fuel=b.tank();
         Ok(())
     }
 
@@ -228,7 +249,7 @@ impl InitialWorld {
     fn coastal_orders(&self,key:&str,auto:bool)->Vec<(String,String)> {
         let Ok((owner,port))=self.boat_owner(key) else{return vec![]};
         let b=&self.navy.submarines[key];
-        if b.patrol.is_some() || b.fuel<3*BURN || b.readiness<5000 || !self.domestic_yard(owner,port)
+        if b.ocean || b.patrol.is_some() || b.fuel<3*BURN || b.readiness<5000 || !self.domestic_yard(owner,port)
             || self.declared_opponent(owner).is_none()
             || !self.public_works_authorized(owner,(!auto).then_some(self.player.as_str()))
             || auto && (self.player_directs(owner) || self.license_research_stopped(owner))
@@ -236,8 +257,7 @@ impl InitialWorld {
         let Ok(c)=catalogue() else{return vec![]};
         c.routes.keys().filter_map(|edge|{
             let z=self.coastal_zone(port,edge)?;
-            let state=self.transport.network().availability(edge)?;
-            (state.open && state.capacity_units>0 && self.naval_segment_open(owner,edge)
+            (self.passage_open(owner,edge)
                 && (!auto || self.transport.reserved_legs(edge).any(|r|r.moving
                     && self.transport.coastal_contact_at(r.id,edge,&c.ports[port].transport_node_id,
                         (self.clock.current_day()+1)*DAY) && self.hostile_sailing(owner,r.id))))
@@ -263,7 +283,7 @@ impl InitialWorld {
         self.navy.submarines.iter().filter_map(|(key,b)|{
             let o=&self.navy.shipyards[key];
             (o.completed && o.fleet==id).then(||(key.clone(),o.port_id.clone(),b.fuel,b.readiness,
-                b.patrol.as_ref().map(|p|p.edge.clone()),b.last_interception))
+                b.patrol.as_ref().map(|p|p.edge.clone()).or_else(||b.expedition.as_ref().map(|e|e.edge().to_owned())),b.last_interception))
         }).collect()
     }
 
@@ -278,8 +298,7 @@ impl InitialWorld {
         let returning=p.returning;
         let elapsed=day-p.departed;
         if elapsed<=0 {return Ok(());}
-        let access=self.naval_harbour_access(owner,port)
-            && self.transport.network().availability(&edge).is_some_and(|s|s.open && s.capacity_units>0);
+        let access=self.naval_harbour_access(owner,port) && self.passage_open(owner,&edge);
         if returning {
             if access && b.fuel>=BURN {
                 let b=self.navy.submarines.get_mut(key).unwrap();
@@ -315,22 +334,25 @@ impl InitialWorld {
     pub(super) fn advance_submarines(&mut self,day:i64,ids:&[String])->io::Result<()> {
         let keys:Vec<_>=self.navy.submarines.keys().filter(|k|self.navy.shipyards[*k].completed).cloned().collect();
         for key in keys {
+            if self.navy.submarines[&key].expedition.is_some(){self.advance_expedition(&key,day)?;continue;}
             if self.navy.submarines[&key].patrol.is_some(){self.search_coast(&key,day)?;continue;}
             let (owner,port)=self.boat_owner(&key)?;
             if !self.domestic_yard(owner,port){continue;}
             let auto=!self.player_directs(owner) && !self.license_research_stopped(owner)
                 && self.declared_opponent(owner).is_some() && self.naval_demand(owner,port)
                 && !self.fiscal_standing(owner).is_some_and(|s|s.under_pressure);
-            if auto && self.navy.submarines[&key].fuel<3*BURN {
+            let ocean=self.navy.submarines[&key].ocean;
+            if auto && self.navy.submarines[&key].fuel<if ocean{DEEP_TANK}else{3*BURN} {
                 if let Ok(q)=self.oil_offer(&key,true){self.load_oil(&key,q)?;}
             }
+            if auto && ocean && self.send_ocean_boat(&key){continue;}
             if let Some((edge,zone))=auto.then(||self.coastal_orders(&key,true)).into_iter().flatten().next(){
                 self.navy.submarines.get_mut(&key).unwrap().patrol=Some(Patrol{edge,zone,departed:day,automatic:true,returning:false});
                 continue;
             }
             let b=self.navy.submarines.get_mut(&key).unwrap();
-            if b.fuel>=BURN && b.readiness<10000 {
-                b.fuel-=BURN;
+            if b.fuel>=b.daily() && b.readiness<10000 {
+                b.fuel-=b.daily();
                 b.readiness+=250;
             }
         }
@@ -342,13 +364,19 @@ impl InitialWorld {
             let NavalStation::Port(port)=&f.station else {continue};
             if self.player_directs(owner) || reviewed.contains(owner) || self.declared_opponent(owner).is_none()
                 || !self.technology_known_by(owner,"coastal_submarines",day)
-                || self.navy.submarines.keys().any(|k|self.navy.shipyards[k].port_id==*port
-                    && self.navy.fleets[&self.navy.shipyards[k].fleet].government==*owner)
-                || !self.naval_demand(owner,port) || self.yard_offer(owner,port,&[(OIL,TANK)],true).is_err()
+                || !self.naval_demand(owner,port)
             {continue;}
-            let Ok(q)=self.boat_offer(id,true) else {continue};
-            reviewed.insert(owner.clone());
-            if let Err(e)=self.build_submarine(id,q){if !is_veto(&e){return Err(e);}}
+            for ocean in [true,false] {
+                if self.navy.submarines.iter().any(|(k,b)|b.ocean==ocean && self.navy.shipyards[k].port_id==*port
+                    && self.navy.fleets[&self.navy.shipyards[k].fleet].government==*owner) {continue;}
+                let Ok(q)=self.boat_offer(id,true,ocean) else {continue};
+                if ocean && !self.ocean_demand(owner) || self.yard_offer(owner,port,&[(OIL,if ocean{DEEP_TANK}else{TANK})],true).is_err()
+                {continue;}
+                reviewed.insert(owner.clone());
+                let sponsor=id.clone();
+                if let Err(e)=self.build_submarine(&sponsor,q,ocean){if !is_veto(&e){return Err(e);}}
+                break;
+            }
         }
         Ok(())
     }
@@ -359,14 +387,17 @@ impl InitialWorld {
             let o=self.navy.shipyards.get(key).ok_or_else(||invalid("潜艇缺订单"))?;
             let owner=&self.navy.fleets.get(&o.fleet).ok_or_else(||invalid("潜艇缺所属舰队"))?.government;
             let start=b.build.minute/DAY;
-            if key!=&b.build.batch || !self.paid_yard(owner,&b.build,"ss",&HULL)
+            let (ships,days,prefix,lots)=if b.ocean{(deep_slip(),2*DAYS,"ocean",&DEEP)}else{(slip(),DAYS,"ss",&HULL)};
+            if key!=&b.build.batch || !self.paid_yard(owner,&b.build,prefix,lots)
+                || b.ocean && (b.patrol.is_some() || !["ocean_submarines","naval_wireless"].into_iter().all(|t|self.technology_known_by(owner,t,start)))
+                || !self.valid_expedition(o,b)
                 || !["compression_ignition","coastal_submarines"].into_iter().all(|t|self.technology_known_by(owner,t,start))
-                || o.ships!=slip() || o.completes_day!=start+DAYS || o.completed && o.completes_day>day
-                || !(0..=TANK).contains(&b.fuel) || b.fuel%BURN!=0 || b.readiness>10000 || b.readiness%250!=0
+                || o.ships!=ships || o.completes_day!=start+days || o.completed && o.completes_day>day
+                || !(0..=b.tank()).contains(&b.fuel) || b.fuel%b.daily()!=0 || b.readiness>10000 || b.readiness%250!=0
                 || i64::from(b.readiness/250)>(day-o.completes_day).max(0)+1
                 || match &b.fill {
                     None=>b.fuel!=0 || b.loaded!=0 || b.readiness!=0 || b.patrol.is_some() || b.last_interception.is_some(),
-                    Some(p)=>!o.completed || !(BURN..=TANK).contains(&b.loaded) || b.loaded%BURN!=0
+                    Some(p)=>!o.completed || !(b.daily()..=b.tank()).contains(&b.loaded) || b.loaded%b.daily()!=0
                         || p.minute/DAY<o.completes_day || !self.paid_yard(owner,p,&format!("bunker:{key}"),&[(OIL,b.loaded)]),
                 }
                 || b.last_interception.is_some_and(|(d,t)|d<=o.completes_day || d>day || t==0)

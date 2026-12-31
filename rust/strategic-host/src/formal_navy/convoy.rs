@@ -66,6 +66,7 @@ impl InitialWorld {
         let changes:Vec<_>=self.navy.convoys.iter().filter_map(|(id,m)|{
             let f=&self.navy.fleets[id];
             if !m.follow || m.assembling || now<m.rendezvous || f.voyage.is_some() || f.effective_power()==0
+                || !self.passage_open(&f.government,&m.edge)
                 || !matches!(&f.station,NavalStation::Sea{route_id,zone} if route_id==&m.edge && zone==&m.zone)
             {return None;}
             let z=self.merchant_zone(m.ticket,&m.edge,now)?;
@@ -102,7 +103,7 @@ impl InitialWorld {
         let Ok(c)=catalogue() else {return choices};
         let ordered=self.clock.snapshot().total_minutes;
         for r in c.routes.values().filter(|r|r.from_port_id==*port || r.to_port_id==*port) {
-            if !self.naval_segment_open(owner,&r.id) {continue;}
+            if !self.passage_open(owner,&r.id) {continue;}
             let Some(origin)=self.coastal_zone(port,&r.id) else {continue};
             let station=NavalStation::Sea{route_id:r.id.clone(),zone:origin.into()};
             let mut sail=None;
@@ -211,6 +212,7 @@ impl InitialWorld {
             || !self.public_works_authorized(owner,(!m.automatic).then_some(self.player.as_str()))
             || m.automatic && self.license_research_stopped(owner)
             || !self.naval_war(owner,&m.opponent) || !self.naval_segment_open(owner,&m.edge)
+            || m.follow && !self.passage_open(owner,&m.edge)
             || !self.live_merchant(m) || !self.domestic_merchant(owner,m.ticket)
         {return None;}
         let voyage=self.fleet_voyage(id,NavalStation::Sea{route_id:m.edge.clone(),zone:m.zone.clone()}).ok()?;
