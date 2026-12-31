@@ -49,7 +49,7 @@ fn equipment_fare_keeps_voted_deadline_and_repeal_target_after_reload() -> io::R
         number: 12, sponsor: 0, basis: Power::Capital,
         measure: Measure::Allocate(AllocationChange::Start(item.into())),
         opened: 0, decide: 6, deadline: 6 + COMMISSION_DAYS, stage: Stage::Executing, closed: None,
-        project: Some(8), seal:None, cover:None, income:None, signature:None, secret:None, departed:false, affiliation_revision: None, tally: Tally { support: 100, ..Tally::default() },
+        project: Some(8), seal:None, cover:None, income:None, appeal:None, signature:None, secret:None, departed:false, affiliation_revision: None, tally: Tally { support: 100, ..Tally::default() },
         faction_votes: [None; 4], stances: Vec::new(), note: String::new(),
     };
     let mut restored: Vec<Motion> = serde_json::from_str(&serde_json::to_string(&[motion])?)?;
@@ -156,6 +156,8 @@ impl InitialWorld {
         if matches!(m.measure,Measure::Bargain(_)) {return self.follow_bargain(id,n,day);}
         if matches!(m.measure,Measure::Conference(_)) {return self.follow_conference(id,n,day);}
         if matches!(m.measure,Measure::Mandate{..}) {return self.maintain_mandate(id,n,day);}
+        if matches!(m.measure,Measure::Affiliation{action:AffiliationAction::RequireDisclosure,..})
+            && self.appeal_ground(id,m,false).is_some(){return self.resolve_disclosure_appeal(id,n,false);}
         let due = m.implementation_day();
         let deadline = m.deadline;
         let measure = m.measure.clone();
@@ -504,7 +506,7 @@ impl InitialWorld {
                     || m.stage.binding() && m.cover.as_ref().is_some_and(|c|!insured.insert(c.person.as_str()))
                     || m.stage.binding() && m.income.as_ref().is_some_and(|c|!earnings_cover.insert(c.person.as_str()))
                     || !self.valid_income(id,m) || !self.valid_injury(id,m) || !self.valid_aid(id,m)
-                    || !self.valid_wage_terms(id,m)
+                    || !self.valid_appeal(id,m) || !self.valid_wage_terms(id,m)
                     || !self.valid_conference(id,m,today)
                     || m.faction_votes.iter().enumerate().any(|(slot, vote)| vote.is_some()
                         && (slot >= seats || m.stage.open()))

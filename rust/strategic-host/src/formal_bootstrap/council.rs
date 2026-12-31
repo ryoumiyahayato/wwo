@@ -27,6 +27,7 @@ pub use conference::Conference;
 mod recall;
 mod secrecy;
 mod home_rule;
+mod appeals;
 mod mandates;
 pub use mandates::Brief;
 mod negotiation;
@@ -272,6 +273,8 @@ pub struct Motion {
     cover:Option<injury::Cover>,
     #[serde(default,skip_serializing_if="Option::is_none")]
     income:Option<income::Income>,
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    appeal:Option<appeals::Appeal>,
     #[serde(default,skip_serializing_if="Option::is_none")]
     signature:Option<conference::Signature>,
     #[serde(default,skip_serializing_if="std::ops::Not::not")]

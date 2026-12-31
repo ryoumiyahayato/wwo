@@ -96,7 +96,7 @@ impl InitialWorld {
         self.chamber_mut(id).motions.push(Motion {
             number, sponsor: slot, measure, basis, secret, opened: day, decide, affiliation_revision,
             deadline: decide + COMMISSION_DAYS, stage: Stage::Draft, closed: None,
-            tally: Tally::default(), faction_votes: [None; 4], stances: Vec::new(), project: None, seal:None, cover:None, income:None, signature:None, departed:false,
+            tally: Tally::default(), faction_votes: [None; 4], stances: Vec::new(), project: None, seal:None, cover:None, income:None, appeal:None, signature:None, departed:false,
             note: "派系起草中，允许其他派系提交替案".into(),
         });
         number

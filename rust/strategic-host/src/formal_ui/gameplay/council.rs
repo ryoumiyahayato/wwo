@@ -73,6 +73,7 @@ enum Decision {
     GuestAuthor(String),
     IncomeCover((u64,String,String,i64,i64,i64,i64)),
     InjuryCover((u64,String,String,i64,i64)),
+    DisclosureAppeal(u64),
     WageTerms(u64),
     Conference(u64),
     Mandate(u64,Option<(u64,bool)>),
@@ -519,6 +520,10 @@ fn commit(w: &mut InitialWorld, id: &OrgId, decision: Decision) -> io::Result<(T
         Decision::InjuryCover(q) => {
             w.take_injury_cover(id,&q)?;
             (Tab::Motions,format!("已参保，工会预留 {} 分。限原合同岗位一次工伤。",q.3))
+        }
+        Decision::DisclosureAppeal(n) => {
+            w.sign_disclosure_appeal(id,n)?;
+            (Tab::Motions,format!("本人申诉成立，第 {n} 号强制公开案已终止。上级恢复权限后须重新提案。"))
         }
         Decision::WageTerms(n) => {
             w.sign_wage_terms(id,n)?;

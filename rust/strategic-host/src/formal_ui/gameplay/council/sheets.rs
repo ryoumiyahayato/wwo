@@ -148,6 +148,7 @@ impl Sheet {
         if let Some(q)=w.injury_application(id){
             self.confirm(format!("本人申请工伤互助 · 预留 {} 分",q.3),Decision::InjuryCover(q));
         }
+        for (n,label) in w.disclosure_appeals(id){self.confirm(label,Decision::DisclosureAppeal(n));}
         for (n,label) in w.wage_signatures(id){self.confirm(label,Decision::WageTerms(n));}
         for line in w.member_audit_lines(id) { self.text(line); }
         if w.domiciled_elector(id, actor) {

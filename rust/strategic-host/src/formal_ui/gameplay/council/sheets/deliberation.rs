@@ -429,6 +429,11 @@ impl Sheet {
                 self.text(format!("决议 #{} · 雇主 {} · 岗位 {} · 工会预留 {} 分",q.0,q.2,q.1,q.3));
                 self.note(format!("{} 前，限本人签后原岗实际受伤且生还一次。离岗、退会或到期释放未用款。不另收个人款。",date(q.4)));
             }
+            Decision::DisclosureAppeal(n) => {
+                let Some((_,label))=w.disclosure_appeals(id).into_iter().find(|q|q.0==*n) else {self.note("权限或原决定已变化。");return;};
+                self.text(label);
+                self.note("本人签名，仅代表本人。按现行授权即时复核。成立后终止原案，停止每日重试。已落实事项不受影响。");
+            }
             Decision::WageTerms(n) => {
                 let Some((_,label))=w.wage_signatures(id).into_iter().find(|q|q.0==*n) else {self.note("谈判条件已变更。");return;};
                 self.text(label);
