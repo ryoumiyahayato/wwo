@@ -528,6 +528,13 @@ impl Display<'_> {
         }
         for record in records {
             list.heading(w.organization_display_name(record.owner, self.skin.english()));
+            if let Some((listed,offer))=record.patent {
+                let fee=w.organization_currency(record.owner).amount(i64::from(offer.days));
+                let action=if listed {"撤下本厂工艺许可"} else {"挂牌出售本厂工艺许可"};
+                list.button(format!("{action} · 每份 {fee}"),Control::Research(orders.len()));
+                list.note("挂牌后可按此价签发许可。撤牌不影响已付许可。");
+                orders.push(offer);
+            }
             if let Some(toggle) = record.autonomy {
                 let label = if record.paused { "恢复自主研究" } else { "暂停自主研究" };
                 list.button(label.to_owned(), Control::Research(orders.len()));
@@ -560,6 +567,7 @@ impl Display<'_> {
                 }
             }
             if let Some(order) = record.order {
+                if order.shop_reservation(w) {list.note("付费仅优先预约同池技师。无排队时可等自然验收，班数相同。");}
                 let label = if order.days == 0 {
                     "取消研究、放弃进度并暂停自主研究".to_string()
                 } else {
@@ -578,6 +586,7 @@ impl Display<'_> {
                 let proof=format!("{source} {count} {unit}");
                 list.text(format!("{label} · {name} · {proof} · 最近第 {last} 日"));
                 if let Some(order) = named.remove(id) {
+                    if order.shop_reservation(w) {list.note("付费仅优先预约同池技师。无排队时可等自然验收，班数相同。");}
                     let action = if order.replacing() {
                         list.note("改签将放弃当前进度，原款不退，完成后继续自主研究。");
                         "改签"

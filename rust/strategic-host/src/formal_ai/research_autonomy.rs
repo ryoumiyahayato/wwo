@@ -52,6 +52,12 @@ impl InitialWorld {
         Some((fund.account_id.to_owned(),market.clone(),cap))
     }
 
+    pub(in crate::formal_bootstrap) fn workshop_license_budget(&self,id:&str)->Option<i64> {
+        let day=self.clock.current_day();
+        let arrears=self.wages.unpaid_by_account().into_iter().map(|(id,v)|(id.to_owned(),v)).collect();
+        self.enterprise_research_cap(id,&arrears,&self.private_credit().unavailable_industrial_operators(day),
+            &self.dynamic_crises.industry_effects(day))
+    }
     fn enterprise_research_cap(&self,id:&str, arrears:&BTreeMap<String,u64>,
         credit_busy:&BTreeSet<String>,crisis:&crate::formal_bootstrap::dynamic_crises::IndustryEffects)->Option<i64> {
         let org=self.organization(id)?;

@@ -15,6 +15,7 @@ pub struct OrganizationTechnology<'a> {
     pub named: BTreeMap<&'a str, ResearchOrder>,
     pub after: Option<ResearchOrder>,
     pub pause_after: bool,
+    pub patent: Option<(bool,ResearchOrder)>,
     pub workshop: Option<(usize, Option<usize>, bool)>,
 }
 
@@ -36,6 +37,7 @@ struct Attempt {
 
 #[derive(Clone)]
 enum Directive {
+    Patent { tech:String, listed:bool },
     IdleToggle,
     CompletionToggle,
     Cancel,
@@ -55,9 +57,14 @@ pub struct ResearchOrder {
 }
 
 impl ResearchOrder {
+    pub fn shop_reservation(&self,world:&InitialWorld)->bool {
+        matches!(&self.action,Directive::Assign{id,..} if world.shop_process_matches(&self.owner,id))
+    }
     pub fn replacing(&self) -> bool { self.previous.is_some() }
     pub fn confirmation(&self) -> &'static str {
         match &self.action {
+            Directive::Patent{listed:true,..}=>"已撤牌，原有许可继续有效",
+            Directive::Patent{listed:false,..}=>"已挂牌，允许按公示价格签发工艺许可",
             Directive::IdleToggle if self.was_paused => "已恢复自主研究",
             Directive::IdleToggle => "已暂停自主研究",
             Directive::CompletionToggle if self.was_pending => "已撤回完成后暂停指令",
@@ -200,6 +207,10 @@ impl InitialWorld {
             owner: owner.into(), action, previous: previous.clone(), days,
             was_paused: paused, was_pending: pause_after,
         };
+        let patent=if authorized {
+            self.patent_offer(owner).filter(|(tech,_)|tree[*tech].category==category)
+                .map(|(tech,listed)|(listed,quote(Directive::Patent{tech:tech.into(),listed},tree[tech].research_days)))
+        } else {None};
         let autonomy = (authorized && current.is_none()).then(|| quote(Directive::IdleToggle,0));
         let after = (authorized && active.is_some()).then(|| quote(Directive::CompletionToggle,0));
         let workshop = active.as_ref().and_then(|(p,_)| {
@@ -237,7 +248,7 @@ impl InitialWorld {
             known,
             active,
             methods,
-            observations, order, autonomy, paused, named, after, pause_after, workshop,
+            observations, order, autonomy, paused, named, after, pause_after, workshop, patent,
         })
     }
 
@@ -306,6 +317,14 @@ impl InitialWorld {
             if !valid { return Err(invalid("无法核实在研项目凭据")); }
         }
         match &order.action {
+            Directive::Patent{tech,listed}=>{
+                if self.patent_offer(&order.owner)!=Some((tech.as_str(),*listed))
+                    || self.technologies().get(tech).is_none_or(|t|t.research_days!=order.days)
+                    || !self.list_workshop_patent(&order.owner,!*listed)? {
+                    return Err(invalid("挂牌资格或报价已变更，请刷新"));
+                }
+                Ok(())
+            }
             Directive::IdleToggle if order.previous.is_none() => {
                 self.technology.research.entry(order.owner.clone()).or_default()
                     .autonomous_research_paused = !order.was_paused;

@@ -141,17 +141,7 @@ impl InitialWorld {
     pub(in crate::formal_bootstrap) fn defer_automatic_study(&self,owner:&str,id:&str)->bool {
         let day=self.clock.current_day();
         if self.shop_process_matches(owner,id) {
-            let Some(plant)=self.operating_workshop(owner) else {return true};
-            let Some(shop)=self.technology_v2.workshops.get(owner) else {return true};
-            let valid=|s:&ShiftSeal|shift_present(&self.ledger,plant,s.day,&s.receipt)
-                && !self.ledger.disputed(&s.receipt);
-            let Some(last)=shop.shift_seals.iter().rev().find(|s|valid(s)) else {return true};
-            let age=day-i64::from(last.day);
-            let (count,licensed)=shop.acceptances(day,valid);
-            // One remaining mentored shift: allow a week to finish. A
-            // whole review without a mentor is no basis for a new payment.
-            return !(0..=crate::formal_bootstrap::ai::REVIEW_DAYS).contains(&age)
-                || age<=7 && (count==3 || licensed==2);
+            return !self.reservation_advances_workshop(owner);
         }
         self.pending_industrial_acceptance(owner,id,day)
             || self.pending_municipal_acceptance(owner,id,day)
@@ -365,16 +355,29 @@ impl InitialWorld {
             let Some((org,_))=workshop else{continue};
             let w=self.technology_v2.workshops.entry(org.clone()).or_insert_with(||Workshop::new(t));
             w.sample=true;w.delivered=Some(delivery);
-            // An existing private supplier may license a funded buyer's active
-            // adoption project. No treaty, market or government pays its bill.
-            if self.research_progress(org).is_some_and(|p|p.technology==t.tech()) {
-                let fee=i64::from(self.technologies()[t.tech()].research_days);
-                let _paid=self.settle_workshop_license(&exporter.0,org,t,fee,minute)?;
-            }
         }
         Ok(())
     }
 
+    // A grant signed at the close can only shorten the next three shifts.
+    // Process today's acceptance first, even if delivery preceded payroll.
+    pub(super) fn review_delivered_licenses(&mut self,minute:i64)->io::Result<()> {
+        if self.technology_v2.license_offers.is_empty() {return Ok(());}
+        let rows=self.technology_v2.workshops.iter().filter_map(|(org,w)| {
+            let seal=w.delivered.as_ref()?;
+            (seal.arrived==minute && w.license.is_none() && w.shift_seals.is_empty()
+                && self.technology_v2.license_offers.contains(&seal.seller)
+                && self.research_progress(org).is_some_and(|p|p.technology==w.trade.tech())
+                && self.valid_delivered_sample(seal,w.trade))
+                .then(||(org.clone(),seal.seller.clone(),w.trade))
+        }).collect::<Vec<_>>();
+        for (org,seller,t) in rows {
+            let fee=i64::from(self.technologies()[t.tech()].research_days);
+            if self.workshop_license_budget(&org).is_none_or(|cap|cap<fee) {continue;}
+            self.settle_workshop_license(&seller,&org,t,fee,minute)?;
+        }
+        Ok(())
+    }
     fn settle_workshop_license(&mut self,seller:&str,buyer:&str,t:Trade,fee:i64,minute:i64)->io::Result<bool>{
         if !self.technology_v2.license_offers.contains(seller) ||
             self.finance.private_credit.active_operator(buyer)!=Some(buyer) ||
@@ -429,6 +432,62 @@ impl InitialWorld {
     /// Residents and local skill pools are already moved by migration.
     pub(in crate::formal_bootstrap) fn receive_workshop_technicians(&mut self,_from:&str,_to:&str){}
 
+    pub(in crate::formal_bootstrap) fn patent_offer(&self,org:&str)->Option<(&'static str,bool)> {
+        let p=self.operating_workshop(org)?;
+        let t=Trade::line(p)?;
+        let listed=self.technology_v2.license_offers.contains(org);
+        (listed || self.exchange_supplier(org,&p.polity,t,self.clock.current_day())).then_some((t.tech(),listed))
+    }
+
+    fn workshop_capacity(&self,pool:&str,day:u32)->u64 {
+        let school=self.population.industrial_school_claims(pool,i64::from(day));
+        let away=self.migration_reserved_at(pool).saturating_add(school);
+        self.population.school_qualifications(pool)[1].saturating_sub(away)
+    }
+
+    // Both the allocation and the next review use the same closed shift.
+    // Stable sort preserves the original firm order for equal timestamps.
+    fn workshop_queue(&self,day:u32,pool:Option<&str>)->Vec<(i64,String,Trade,String)> {
+        let mut queue=Vec::new();
+        let minute=i64::from(day)*MINUTES_PER_DAY;
+        for (firm,&count) in &self.enterprises.industry_daily_batches {
+            if count<=0 {continue;}
+            let Some(p)=self.enterprises.lines.get(firm).map(|l|&l.plant) else {continue};
+            if pool.is_some_and(|key|key!=p.labor_pool) {continue;}
+            let Some(t)=Trade::line(p) else {continue};
+            if !p.outputs.get(t.good()).is_some_and(|q|*q>0) ||
+                !p.inputs.get("steel").is_some_and(|q|*q>0) || !p.method.as_ref().is_some_and(|m|m.hours_per_worker>0 &&
+                    m.labor.iter().any(|l|l.workers>0 && l.occupation_id=="skilled_worker")) {continue;}
+            let org=p.organization();
+            let Some((operator,payer,account))=self.industrial_principal(p) else {continue};
+            if operator!=org || payer!=*firm || self.wages.unpaid_for(&account)>0
+                || self.enterprises.stopped.contains(firm) || self.org_registry.allocation.stopped(&org,"production")
+                || self.enterprises.industry_staffed_positions.get(firm).copied().unwrap_or(0)<2
+                || self.technology_v2.workshops.get(&org).is_some_and(|w|w.earned_at(i64::from(day)) || w.trade!=t)
+            {continue;}
+            let candidates=[p.production_payment_reference(minute),format!("private-wage:{}:{minute}",p.site())];
+            if candidates.iter().any(|r|self.ledger.disputed(r)) {continue;}
+            let Some(receipt)=candidates.into_iter().find(|r|shift_present(&self.ledger,p,day,r)) else {continue;};
+            // Forward estimates include signed reservations that start next shift.
+            let priority_day=pool.is_none().then_some(day);
+            let signed=self.paid_workshop_priority(&org,t.tech(),priority_day).unwrap_or(i64::MAX);
+            queue.push((signed,firm.clone(),t,receipt));
+        }
+        queue.sort_by_key(|row|row.0);
+        queue
+    }
+
+    fn reservation_advances_workshop(&self,org:&str)->bool {
+        let Some(day)=self.technology_v2.last_workshop_shift_day else {return false};
+        if !(0..=1).contains(&(self.clock.current_day()-i64::from(day))) {return false;}
+        let Some(p)=self.operating_workshop(org) else {return false};
+        let cap=self.workshop_capacity(&p.labor_pool,day);
+        if cap==0 {return false;}
+        let queue=self.workshop_queue(day,Some(&p.labor_pool));
+        let ahead=queue.iter().take_while(|r|r.0!=i64::MAX).count() as u64;
+        let firm=p.firm();
+        ahead<cap && queue.iter().position(|r|r.1==firm).is_some_and(|index|index as u64>=cap)
+    }
     pub(super) fn verify_exchange_shifts(&mut self,day:u32){
         // A world-close retry must not allocate a used mentor to a different
         // firm. Old saves have only the parent close watermark.
@@ -438,30 +497,12 @@ impl InitialWorld {
         // disjoint cohorts. Keep one shared usage count for each labor pool.
         let mut mentors=BTreeMap::<String,(u64,u64)>::new();
         let ids=countries(&self.sources).map(|(i,s)|(s.to_owned(),i)).collect::<BTreeMap<_,_>>();
-        for (firm,&count) in &self.enterprises.industry_daily_batches {
-            if count<=0 {continue;}
-            let Some(p)=self.enterprises.lines.get(firm).map(|l|&l.plant) else {continue};
-            let Some(t)=Trade::line(p) else {continue};
-            if !p.outputs.get(t.good()).is_some_and(|q|*q>0) ||
-                !p.inputs.get("steel").is_some_and(|q|*q>0) || !p.method.as_ref().is_some_and(|m|m.hours_per_worker>0 &&
-                    m.labor.iter().any(|l|l.workers>0 && l.occupation_id=="skilled_worker")) {continue;}
+        for (_,firm,t,receipt) in self.workshop_queue(day,None) {
+            let p=&self.enterprises.lines[&firm].plant;
             let org=p.organization();
-            let existing=self.technology_v2.workshops.get(&org);
-            if existing.is_some_and(|w|w.earned_at(i64::from(day)) || w.trade!=t)
-                || self.enterprises.industry_staffed_positions.get(firm).copied().unwrap_or(0)<2 {
-                continue;
-            }
-            let pool=&p.labor_pool;
-            let (school,used)=mentors.entry(pool.clone()).or_insert_with(|| {
-                let school_claims=self.population.industrial_school_claims(pool,i64::from(day));
-                let away=self.migration_reserved_at(pool).saturating_add(school_claims);
-                (self.population.school_qualifications(pool)[1].saturating_sub(away),0)
-            });
-            // No destination-employer assignment exists for an ordinary migrant.
+            let (school,used)=mentors.entry(p.labor_pool.clone())
+                .or_insert_with(||(self.workshop_capacity(&p.labor_pool,day),0));
             if *used>=*school {continue;}
-            let minute=i64::from(day)*MINUTES_PER_DAY;
-            let candidates=[p.production_payment_reference(minute),format!("private-wage:{}:{minute}",p.site())];
-            let Some(receipt)=candidates.into_iter().find(|r|shift_present(&self.ledger,p,day,r)) else {continue;};
             *used+=1;
             let w=self.technology_v2.workshops.entry(org).or_insert_with(|| {
                 let mut w=Workshop::new(t); w.independent=true; w.school_supervised=true; w

@@ -720,6 +720,14 @@ impl InitialWorld {
             .chain(self.field_project_receipts())
     }
 
+    pub(in crate::formal_bootstrap) fn paid_workshop_priority(&self,owner:&str,id:&str,closing:Option<u32>)->Option<i64> {
+        let state=self.technology.research.get(owner)?;
+        let project=state.active.as_ref()?;
+        if !project.workshop_required || project.technology!=id || closing.is_some_and(|day|project.start_day>=i64::from(day)) {return None;}
+        let r=state.appropriations.get(id)?;
+        if self.ledger.disputed(&r.payment) || !self.verify_appropriation(owner,id,r,project.start_day) {return None;}
+        self.ledger.payment_minute(&r.payment)
+    }
     fn verify_appropriation(&self,owner:&str,id:&str,r:&Appropriation,start:i64)->bool {
         let Some(row)=self.technologies().get(id) else {return false};
         let Some(minute)=self.ledger.payment_minute(&r.payment) else {return false;};

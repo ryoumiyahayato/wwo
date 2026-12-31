@@ -471,6 +471,7 @@ impl InitialWorld {
         let minute = boundary.snapshot().total_minutes;
         let catalog = catalogs()?;
         self.verify_exchange_shifts(day);
+        self.review_delivered_licenses(minute)?;
         contacts.employees(self, minute);
         contacts.named_materials(self,minute);
         contacts.commissioning(self,minute);
