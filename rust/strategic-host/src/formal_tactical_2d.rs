@@ -360,7 +360,14 @@ impl TacticalBattle {
             || force.ammunition_milli-side.ammunition_milli+2>i64::from(force.volleys)
             || force.supplies_milli.values().any(|&n|n<i64::from(self.turn)) {return 0;}
         let (own,target)=(self.tile(i),self.tile(1-i));
-        force.defense.burst(side.surviving,side.moved,own.cell==target.cell,target.terrain(own))
+        let mut enemy=self.entry.forces[1-i].defense;
+        let defender=&self.sides[1-i];
+        if defender.surviving==0 {return 0;}
+        if defender.route_index>0 {enemy.sheltered=0;}
+        let protection=if defender.ammunition_milli>0 && self.entry.forces[1-i].supplies_milli.values()
+            .all(|&n|n>=i64::from(self.turn)) {enemy.cover(target.terrain(own),force.composition.modifiers(force.rail).artillery)} else {0};
+        force.defense.burst(side.surviving,side.moved,own.cell==target.cell,target.terrain(own),
+            enemy.armor_target,protection).map_or(0,|(_,power)|power)
     }
 
     fn volley(&self, i: usize) -> u64 {
@@ -796,10 +803,28 @@ mod tests {
     }
 
     #[test]
+    fn tech_service_defensive_issue_requires_armor() {
+        let mut b=encounter(1_600,4).start();
+        b.entry.forces[0].defense=crate::land_battle::FieldDefense {
+            strength:1_600,sections:[0,0,200],training:BASIS_POINTS,..Default::default()
+        };
+        assert_eq!(b.burst(0),0);
+        b.entry.forces[1].composition=ArmyComposition {armor:1_600,..Default::default()};
+        let baseline=b.volley(0);
+        b.entry.forces[1].defense.armor_target=BASIS_POINTS;
+        assert!(b.volley(0)>baseline);
+        b.sides[0].moved=true;
+        assert_eq!(b.burst(0),0);
+        b.sides[0].moved=false;
+        b.exchange();
+        assert_eq!(b.sides[0].ammunition_milli,2);
+    }
+
+    #[test]
     fn tech_service_moving_sections_pay_for_bursts() {
         let mut b=encounter(1_600,4).start();
         b.entry.forces[0].defense=crate::land_battle::FieldDefense {
-            strength:1_600,sections:[200,0],training:BASIS_POINTS,..Default::default()
+            strength:1_600,sections:[200,0,0],training:BASIS_POINTS,..Default::default()
         };
         let regular=b.volley(0);
         b.entry.forces[0].volleys=4;
