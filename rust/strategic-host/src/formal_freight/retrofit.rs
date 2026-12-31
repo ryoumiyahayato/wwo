@@ -12,6 +12,10 @@ use crate::{
 };
 
 const PREFIX: &str = "pm-order:";
+fn field_machine(hold:&str)->bool {
+    parse_key(hold).is_some_and(|(_,_,target,_)|
+        matches!(target,"farm_wheat.reaper"|"farm_wheat.tractor"|"farm_wheat.precision"|"farm_maize.row_crop"))
+}
 pub(in crate::formal_bootstrap) struct Kit {
     cargo: Vec<(FreightLot, Plan, String)>,
     pub total: i64,
@@ -786,15 +790,13 @@ impl InitialWorld {
         }
         // All withdrawals were checked under this exclusive world borrow.
         for ((lot, _, _), reservation) in kit.cargo.into_iter().zip(booked) {
-            let source = &lot.equipment.as_ref().unwrap().source_stock;
+            let equipment=lot.equipment.as_ref().unwrap();
+            let source=&equipment.source_stock;
             let unit = self.macro_economy.local[source].unit.clone();
-            self.macro_economy.credit_purchase(
-                &unit,
-                source,
-                &lot.good,
-                lot.quantity_milli,
-                |_| Ok(()),
-            )?;
+            self.macro_economy.credit_purchase(&unit,source,&lot.good,lot.quantity_milli,|_|Ok(()))?;
+            if lot.good=="machinery" && field_machine(&equipment.hold) {
+                self.supply_farm_set(source,lot.id,lot.quantity_milli);
+            }
             let id = lot.id;
             self.freight.lots.insert(id, lot);
             self.record_dispatch(id, reservation);
@@ -868,6 +870,22 @@ impl InitialWorld {
     pub(in crate::formal_bootstrap) fn kit_site(&self, hold: &str) -> Option<String> {
         let (_, firm, _, _) = parse_key(hold)?;
         Some(self.funded_site_base(firm)?.organization())
+    }
+
+    pub(in crate::formal_bootstrap) fn farm_kit_source(&self,id:u64,source:&str,day:u32,milli:i64,installed:bool)->bool {
+        let Some(lot)=self.freight.lots.get(&id) else {return false};
+        let Some(e)=lot.equipment.as_ref() else {return false};
+        let bill=format!("purchase:{}",lot.purchase_reference());
+        let now=i64::from(day)*MINUTES_PER_DAY;
+        lot.good=="machinery" && lot.purchase_centimes>0 && lot.purchase_quantity()>=milli
+            && e.source_stock==source && field_machine(&e.hold)
+            && parse_key(&e.hold).is_some_and(|(minute,..)|minute==now)
+            && self.ledger.has_payment_batch(&e.hold) && self.ledger.payment_minute(&bill)==Some(now)
+            && (!installed || e.installed_minute.is_some_and(|m|m>now && m<=self.clock.snapshot().total_minutes)
+                && lot.quantity_milli>=milli && matches!(lot.state,FreightState::Delivered{..})
+                && !self.unpaid_cargo_bill(id) && !self.ledger.disputed(&bill)
+                && !self.ledger.disputed(&e.hold)
+                && lot.dispatches.iter().all(|d|!self.ledger.disputed(&format!("transport:fare:{}",d.reservation_id))))
     }
 
     pub(in crate::formal_bootstrap) fn kit_purchase_day(&self, hold: &str) -> Option<i64> {

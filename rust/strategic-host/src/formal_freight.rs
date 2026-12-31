@@ -418,6 +418,7 @@ impl InitialWorld {
             true
         });
         let lots=&self.freight.lots;
+        self.armies.retain_farm_sets(|id|lots.contains_key(id));
         self.freight.quay.retain(|id,_|lots.contains_key(id));
         for b in self.freight.quay.values() {live.ids.extend(b.receipts());}
         // A retained conversion leg keeps the equipment invoice in the same atomic batch.

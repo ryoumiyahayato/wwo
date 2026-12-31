@@ -831,6 +831,7 @@ impl InitialWorld {
         // shift's inputs, wages, and outputs rather than rewriting them.
         timed_detail!("research_succession.production_methods", {
             phase!("settle_production_methods", self.settle_production_methods())?;
+            self.release_farm_sets();
         });
         timed_detail!("research_succession.character_to_inheritance", {
             phase!("recover_character_exposure", self.recover_character_exposure());

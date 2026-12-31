@@ -18,10 +18,16 @@ mod tow;
 mod engineers;
 #[path="motor/practice.rs"]
 mod practice;
+#[path="motor/farm.rs"]
+mod farm;
 
 #[derive(Default,Serialize,Deserialize)]
 #[serde(default,deny_unknown_fields)]
 pub(super) struct Book {
+    #[serde(skip)]
+    seals:BTreeMap<String,farm::Seal>,
+    #[serde(skip_serializing_if="BTreeMap::is_empty")]
+    farms:BTreeMap<u64,farm::FarmLot>,
     #[serde(default,skip_serializing_if="practice::Log::empty")]
     practice:practice::Log,
     #[serde(default,skip_serializing_if="tow::Towing::empty")]
@@ -40,7 +46,7 @@ pub(super) struct Book {
 impl Book {
     pub(super) fn empty(&self)->bool {
         self.offers.is_empty() && self.signed.is_empty() && self.held.is_empty() && self.fleet.is_empty()
-            && self.towing.empty() && self.engineers.empty() && self.practice.empty()
+            && self.towing.empty() && self.engineers.empty() && self.practice.empty() && self.farms.is_empty()
     }
 }
 
@@ -490,11 +496,15 @@ impl InitialWorld {
             .flat_map(|r|std::iter::once(r.batch()).chain(r.build.as_ref().map(|b|b.receipt.clone())))
             .chain(b.towing.receipts())
             .chain(b.engineers.receipts())
+            .chain(b.farms.values().map(|s|s.output.clone()))
     }
 
     pub(in crate::formal_bootstrap) fn motor_shifts(&self)->io::Result<BTreeSet<(Option<&str>,u32)>> {
         let b=&self.armies.motors;
         let mut used=BTreeSet::new();
+        for s in b.farms.values() {
+            if !used.insert((Some(s.maker.as_str()),s.day)) {return Err(invalid("重复农机生产班"));}
+        }
         for r in b.held.values().chain(b.fleet.values().map(|v|&v.purchase)) {
             if r.build.is_some() && !used.insert((r.maker(),r.day.saturating_sub(1))) {
                 return Err(invalid("军车重复占用生产班次"));
@@ -538,6 +548,7 @@ impl InitialWorld {
     }
 
     pub(super) fn validate_motors(&self)->io::Result<()> {
+        self.validate_farm_sets()?;
         self.validate_tows()?;
         self.validate_motor_engineers()?;
         self.validate_motor_learning()?;

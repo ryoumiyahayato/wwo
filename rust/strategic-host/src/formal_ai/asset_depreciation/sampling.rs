@@ -132,7 +132,7 @@ impl InitialWorld {
     }
 
     pub(in crate::formal_bootstrap) fn settle_spares(&mut self,day:i64,local:&mut BTreeMap<String,LocalInputs>,
-        makers:&BTreeMap<String,Vec<String>>,trucks:&BTreeSet<String>)->io::Result<()> {
+        makers:&BTreeMap<String,Vec<String>>,trucks:&mut BTreeSet<String>)->io::Result<()> {
         let book=&mut self.technology_v2.spares;
         book.signed.retain(|_,s|day-s.day<=TERM);
         book.consents.retain(|_,s|day-s.day<=TERM);
@@ -172,6 +172,7 @@ impl InitialWorld {
             }
         }
         self.technology_v2.spares.orders=orders;
+        *trucks=busy;
         Ok(())
     }
 
