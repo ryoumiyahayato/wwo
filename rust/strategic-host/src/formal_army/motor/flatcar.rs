@@ -80,7 +80,7 @@ impl Rail {
     pub(super) fn empty(&self)->bool {
         self.offer.is_none() && self.purchase.is_none() && self.signed.is_empty() && self.order.is_none() && self.runs.is_empty()
     }
-    fn position(&self)->Option<&str>{
+    pub(super) fn position(&self)->Option<&str>{
         if let Some(r)=self.runs.last(){r.unloaded?;Some(&r.trip.to)}
         else {Some(&self.purchase.as_ref()?.center)}
     }

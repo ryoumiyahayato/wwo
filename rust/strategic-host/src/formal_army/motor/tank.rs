@@ -147,6 +147,11 @@ impl InitialWorld {
     pub(super) fn tank_kit(&self,day:u32,o:&Order,maker:&str,site:AdminId,petrol:bool,model:TankModel)->Option<Kit> {
         if maker!=o.maker || day<=o.day || !self.technology_known_by(&o.owner,model.subject(),i64::from(day)-1) {return None;}
         let army=self.model_candidate(o,site,model)?;
+        if model==TankModel::Heavy {
+            let v=self.armies.motors.chassis.tanks.get(&o.slot())?;
+            if !self.rail_near(v.jobs.last()?,&o.center) || v.rail.position()!=Some(o.center.as_str()){return None;}
+            self.heavy_path(v,i64::from(day))?;
+        }
         let repair=self.armies.motors.chassis.tanks.contains_key(&o.slot());
         let convert=self.armies.motors.chassis.tanks.get(&o.slot()).is_some_and(|v|v.model()!=model);
         let rebuild=self.armies.motors.chassis.tanks.get(&o.slot()).and_then(Vehicle::wreck).is_some();
@@ -279,7 +284,8 @@ impl InitialWorld {
         for o in w.quotes.values().chain(w.paid()) {
             let Some(k)=&o.kit else {continue};
             if !k.target.valid_fuel() || k.target.army!=o.army || k.reference.is_some()!=k.target.refinery.is_some()
-                || !self.valid_exit(&k.target,&o.center) || k.target.model.medium_family() && o.plate.is_none()
+                || !self.valid_exit(&k.target,&o.center) || k.target.model.needs_plate() && o.plate.is_none()
+                || k.target.model==TankModel::Heavy && w.tanks.get(&o.slot()).is_none_or(|v|!self.valid_heavy_job(v,o))
                 || w.deliveries.get(&o.slot()).is_none_or(|b|b.maker!=o.maker || b.day>=o.day)
                 || !self.technology_known_by(&o.owner,k.target.model.subject(),i64::from(o.day)-1) {
                 return Err(invalid("坦克整合资格、燃料或厂方不符"));
@@ -288,7 +294,7 @@ impl InitialWorld {
         for p in w.permits.values() {
             if let Some(t)=&p.kit {
                 if t.army.is_empty() || !t.valid_fuel() || !self.technology_known_by(&p.owner,t.model.subject(),p.day)
-                    || !self.valid_exit(t,&p.center) || t.model.medium_family() && p.mill.is_none()
+                    || !self.valid_exit(t,&p.center) || t.model.needs_plate() && p.mill.is_none()
                     || w.deliveries.get(&depot(&p.owner,&p.center)).is_none_or(|o|o.maker!=p.maker || i64::from(o.day)>=p.day) {
                     return Err(invalid("坦克委托与供货厂不符"));
                 }
@@ -306,7 +312,7 @@ impl InitialWorld {
     }
 
     pub(super) fn tank_adoption(&self,owner:&str,out:&mut crate::formal_bootstrap::tech::Adoption<'_>) {
-        if ![SUBJECT,"light_tanks","infantry_tanks","medium_tanks","tank_destroyers","self_propelled_artillery","armoured_personnel_carriers"].into_iter().any(|id|out.has(id)) {return;}
+        if ![SUBJECT,"light_tanks","infantry_tanks","medium_tanks","tank_destroyers","self_propelled_artillery","armoured_personnel_carriers","heavy_tanks"].into_iter().any(|id|out.has(id)) {return;}
         let w=&self.armies.motors.chassis;
         if let Some(p)=w.permits.get(owner).filter(|p|p.kit.is_some()) {
             let id=p.kit.as_ref().unwrap().model.subject();

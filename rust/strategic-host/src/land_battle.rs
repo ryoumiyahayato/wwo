@@ -63,11 +63,12 @@ impl Default for LandCombatModifiers {
 #[derive(Clone, Copy, Debug)]
 pub enum FormationTerrain { Open, Rough, Urban }
 #[derive(Clone,Copy,Default,Debug,PartialEq,Eq,Serialize,Deserialize)]
-pub(crate) enum TankModel {#[default] Early, Light, Infantry, Medium, Destroyer, Howitzer, Carrier}
+pub(crate) enum TankModel {#[default] Early, Light, Infantry, Medium, Destroyer, Howitzer, Carrier, Heavy}
 
 impl TankModel {
     pub(crate) fn mounted(self)->bool {matches!(self,Self::Destroyer|Self::Howitzer)}
     pub(crate) fn medium_family(self)->bool {self==Self::Medium || self.mounted()}
+    pub(crate) fn needs_plate(self)->bool {self.medium_family() || self==Self::Heavy}
 }
 // Share of the force actually sheltered or trained and issued rifles.
 // Simulation balance: up to 1/4 extra cover for a prepared position;
@@ -123,6 +124,8 @@ impl FieldDefense {
         } else if mounted && self.model==TankModel::Howitzer && armored_bp<BASIS_POINTS
             && (!close || trench) && (!moving || !matches!(terrain,FormationTerrain::Rough)) {
             (BurstRole::Tank,7,if trench {50_000u128}else{30_000u128})
+        } else if self.model==TankModel::Heavy && self.tanks>0 && remaining>=6 && !moving && close && trench && armored_bp<BASIS_POINTS {
+            (BurstRole::Tank,6,75_000u128)
         } else if !moving && armored_bp>0 && self.guns>0 {
             let rate=70_000u128*u128::from(armored_bp)/(10_000+u128::from(protection));
             (BurstRole::Gun,self.guns,rate)
@@ -140,7 +143,7 @@ impl FieldDefense {
         else if self.rocket && !moving && remaining>=7 {
             (BurstRole::Rocket,7,40_000u128)
         }
-        else if self.tanks>0 && !self.model.mounted() && self.model!=TankModel::Carrier && remaining>=6 && (if self.model==TankModel::Light {
+        else if self.tanks>0 && !self.model.mounted() && !matches!(self.model,TankModel::Carrier|TankModel::Heavy) && remaining>=6 && (if self.model==TankModel::Light {
             matches!(terrain,FormationTerrain::Open) && (moving || !close)
         } else {close && trench}) {
             (BurstRole::Tank,6,30_000u128)
@@ -838,6 +841,7 @@ impl LandBattle {
                 if mud {0.5} else {1.35}
             }
             TankModel::Infantry=>0.65,
+            TankModel::Heavy=>0.45,
             TankModel::Medium if unit.tank_ticks>0 && modifiers.defense.medium_road.is_some()
                 && terrain.parcel_at(f64::from(position.x),f64::from(position.y))
                     .is_some_and(|p|p.ground==crate::battlefield_terrain::GameGround::Street)=>1.15,

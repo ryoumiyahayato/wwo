@@ -314,11 +314,11 @@ impl InitialWorld {
         for (center,firms) in makers {
             let Some(input)=local.get_mut(center) else {continue};
             let mut options=firms.iter().filter(|f|!used.contains(*f))
-                .flat_map(|f|[TankModel::Early,TankModel::Light,TankModel::Infantry,TankModel::Medium,TankModel::Destroyer,TankModel::Howitzer,TankModel::Carrier].into_iter().map(move |m|(f,m)))
+                .flat_map(|f|[TankModel::Early,TankModel::Light,TankModel::Infantry,TankModel::Medium,TankModel::Destroyer,TankModel::Howitzer,TankModel::Carrier,TankModel::Heavy].into_iter().map(move |m|(f,m)))
                 .flat_map(|(f,m)|[self.chassis_quote(day,center,f,false,m),self.chassis_quote(day,center,f,true,m)])
                 .flatten().collect::<Vec<_>>();
             for o in &mut options {self.specify_plate(o,input.hours);}
-            options.retain(|o|o.plate.is_some() || o.kit.as_ref().is_none_or(|k|!k.target.model.medium_family()));
+            options.retain(|o|o.plate.is_some() || o.kit.as_ref().is_none_or(|k|!k.target.model.needs_plate()));
             options.sort_by_key(|o|{
                 let shop=self.funded_site_base(&o.maker).unwrap().organization();
                 (!self.chassis_permitted(o,&shop) || !self.chassis_permitted(o,&o.owner),

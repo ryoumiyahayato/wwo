@@ -393,6 +393,7 @@ impl TacticalBattle {
         if support.medium_road.is_some_and(|ends|!ends.contains(&own.cell)) {support.medium_road=None;}
         support.rocket &= !side.rocket_spent && side.route_index==0 && !side.marching;
         support.tanks=support.tanks.saturating_sub(side.tank_sorties);
+        if support.model==TankModel::Heavy && (side.route_index>0 || side.marching){support.tanks=0;}
         if side.tank_lost {support.tanks=0;}
         if side.route_index>0 || side.marching {support.sheltered=0;support.guns=0;}
         support.burst(side.surviving,side.moved,own.cell==target.cell,target.terrain(own),

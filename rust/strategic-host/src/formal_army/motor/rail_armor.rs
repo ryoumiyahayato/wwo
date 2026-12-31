@@ -1,6 +1,8 @@
 // Whole vehicles travel without their crew. Assembly, orders and vehicle
 // position are independent. Only the unit at the actual siding may deploy.
 use super::*;
+#[path="heavy.rs"]
+mod heavy;
 
 #[derive(Debug,Clone,Copy,Default,PartialEq,Eq,Serialize,Deserialize)]
 pub(super) enum Mission {
@@ -32,7 +34,7 @@ impl InitialWorld {
             && self.armies.units.values().any(|a|a.strength>0 && self.military_counter_public(a)
                 && self.at_war(owner,&a.government) && ground_distance_metres(point,a.point)<=50_000.)
     }
-    pub(super) fn rail_near(&self,o:&Order,center:&str)->bool {
+    pub(in crate::formal_bootstrap::army::motor::chassis::tank) fn rail_near(&self,o:&Order,center:&str)->bool {
         let Some(a)=self.armies.units.get(&o.army) else{return false;};
         let Some(p)=center.strip_prefix("market:center:").and_then(|s|self.place_coordinates(s)) else{return false;};
         ground_distance_metres(a.point,p)<=1500. && self.administrative_opening.land_segment(a.point,p).unwrap_or(false)
@@ -70,12 +72,14 @@ impl Vehicle {
     }
     pub(in crate::formal_bootstrap::army::motor::chassis::tank) fn rail_bound(&self)->bool{
         let Some(o)=self.jobs.last() else{return false};
-        self.rail.purchase.as_ref().is_some_and(|b|b.job==o.day && b.front.is_some())
+        self.model()==TankModel::Heavy || self.rail.purchase.as_ref().is_some_and(|b|b.job==o.day && b.front.is_some())
             || self.active_transport().is_some()
     }
 }
 impl InitialWorld {
     pub(in crate::formal_bootstrap::army::motor::chassis::tank) fn vehicle_at_rail(&self,v:&Vehicle,shop:bool)->bool{
+        if shop && (v.rail.order.is_some() || v.rail.runs.last().is_some_and(|r|
+            r.unloaded.is_none_or(|(day,_)|day>=self.clock.current_day()))){return false;}
         if !v.rail_bound(){return true;}
         let Some(o)=v.jobs.last() else{return false;};
         let site=if let Some(run)=v.active_transport() {
@@ -111,12 +115,17 @@ impl InitialWorld {
         self.rail_yard(from,&o.owner)?;
         let kg=self.intact_kg(v,o.day,v.available())?;
         let (to,mission)=if let Some(r)=v.active_transport().filter(|r|r.trip.to!=o.center){
+            let still_needed=self.rail_order_points(o,from)
+                || self.rail_garrison(&o.owner,self.place_coordinates(from.strip_prefix("market:center:")?)?);
             if r.trip.to!=from || !self.player_directs(&o.owner) && v.available()>0
-                && !self.rail_order_points(o,&o.center){return None;}
+                && !self.rail_order_points(o,&o.center)
+                && (still_needed || self.rail_near(o,from)){return None;}
             (o.center.clone(),Mission::Return(v.available()))
         }else{
             if v.available()==0 || !v.rail_bound() && !self.rail_near(o,&o.center){return None;}
             let front=self.rail_front(o,day,kg)?;
+            // A return order retains priority over another garrison's request.
+            if self.rail_order_points(o,&o.center){return None;}
             if from!=o.center {(o.center.clone(),Mission::Delivery)}
             else {(front,Mission::Outward(v.available()))}
         };
