@@ -334,7 +334,7 @@ impl InitialWorld {
         use crate::formal_bootstrap::EconomicOpening;
         matches!(self.economic_opening,
             EconomicOpening::EquipmentWorks1900V2 | EconomicOpening::ParisClichyEquipment1900V2
-                | EconomicOpening::ParisClichyEquipmentNobel1900V3)
+                | EconomicOpening::ParisClichyEquipmentNobel1900V3 | EconomicOpening::ParisClichyEquipmentNobelSalin1900V4)
     }
 
     #[cfg(test)]
@@ -382,7 +382,7 @@ impl InitialWorld {
         // Preserve already signed V2 aggregate receipts. New quotes and checkout
         // require a located center, and V3 never accepts an aggregate handover.
         let located = e.source_stock.starts_with("market:center:");
-        let old_receipt = self.economic_opening != crate::formal_bootstrap::EconomicOpening::ParisClichyEquipmentNobel1900V3
+        let old_receipt = !self.economic_opening.joint_industry_rules()
             && e.source_stock.starts_with("market:legacy_aggregate:");
         self.local_machine_orders() && (located || old_receipt) && e.is_conversion() && lot.good == "machinery"
             && e.source_stock == e.destination_stock && lot.dispatches.is_empty()
@@ -411,6 +411,8 @@ impl InitialWorld {
         let plant = &line.plant;
         let Some((operator, owner, payer)) = self.industrial_principal(plant) else { return Ok(None) };
         let org = plant.organization();
+        if plant.salin_site() && self.salin_retrofit_operator(plant, self.private_credit(), None)
+            .as_deref() != Some(operator.as_str()) { return Ok(None); }
         if line.state.operating_id().is_none_or(|active| active == target)
             || plant.method.is_none() || self.pending_kit(&org).is_some()
             || self.wages.unpaid_for(&payer) > 0
@@ -1329,7 +1331,7 @@ impl InitialWorld {
             }
             let options =
                 catalog().site_options(&line.plant.recipe, lines, line.plant.batch_scale());
-            let mut previous = line.plant.recipe.as_str();
+            let mut previous = line.plant.opening_method_id();
             if let Some(start) = start {
                 let job = line
                     .state

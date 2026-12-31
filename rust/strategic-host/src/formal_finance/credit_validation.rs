@@ -302,7 +302,8 @@ impl InitialWorld {
             let investments: Vec<_> = credit.investments.values().filter(|i| i.organization == *id).collect();
             let prior = credit.site_carry.get(id);
             let line = self.enterprises.lines.get(&site.firm);
-            let workers = line.map_or(plant.workers_per_batch, |l| l.max_staff());
+            let workers = |capacity: i64| line.map_or_else(|| capacity * plant.workers_per_batch,
+                |l| l.staff_ceiling(capacity));
             let mut materials: BTreeSet<_> = plant.inputs.keys().collect();
             if let Some(line) = line {
                 materials.extend(line.installed().flat_map(|m| m.inputs_milli.keys()));
@@ -313,8 +314,8 @@ impl InitialWorld {
                 || !(0..=1_000).contains(&site.daily_capacity) || site.daily_capacity > site.peak_capacity
                 || !(0..=day).contains(&site.enrolled_day) || site.baseline_batches < 0 || site.retained_workers_bp > 10_000
                 || operator.account.as_deref() != Some(site.settlement_account.as_str())
-                || site.employed < 0 || site.employed > site.daily_capacity * workers
-                || site.staffed_positions < 0 || site.staffed_positions > site.peak_capacity * workers
+                || site.employed < 0 || site.employed > workers(site.daily_capacity)
+                || site.staffed_positions < 0 || site.staffed_positions > workers(site.peak_capacity)
                 || site.purchased_materials_milli.keys().chain(site.prepaid_materials_milli.keys()).chain(site.disposed_materials_milli.keys()).any(|g| !materials.contains(g)) {
                 return Err(invalid("invalid financed site identity, assets, operator or workers"));
             }
@@ -359,11 +360,26 @@ impl InitialWorld {
             let method = self.enterprises.lines.get(&site.firm).map(|line|
                 line.method_on(p.day).ok_or_else(|| invalid("production during retrofit"))).transpose()?;
             let shifts = method.map_or(1, |m| i64::from(m.batches_per_day));
-            let crew = method.map_or(plant.workers_per_batch, |m| m.crew());
+            let posts = || match (self.enterprises.lines.get(&site.firm), method) {
+                (Some(line), Some(m)) if plant.salin_site() => {
+                    // A controlled resale resets takeover_peak. The original transfer
+                    // and latest restart are dated, but the intermediate split is lost.
+                    let after_transfer = credit.cases.get(&p.organization).and_then(|c| c.resolved_day)
+                        .is_some_and(|day| p.day > day);
+                    let before_resale = self.auctions().last_sale(&site.firm)
+                        .and_then(|lot| lot.sale.as_ref()).is_some_and(|sale| p.day <= sale.day);
+                    if after_transfer && before_resale {
+                        p.batches * m.crew()
+                    } else {
+                        line.salin_credit_posts(p.day, p.batches, m)
+                    }
+                },
+                _ => p.batches * method.map_or(plant.workers_per_batch, |m| m.crew()),
+            };
             let input = |g: &String| method.map_or_else(|| plant.inputs.get(g).copied(),
                 |m| m.inputs_milli.get(g).copied().map(i64::from));
             if !produced_days.insert((&p.organization, p.day)) || !(site.enrolled_day + 1..=day).contains(&p.day)
-                || !(1..=site.peak_capacity * shifts).contains(&p.batches) || p.workers <= 0 || p.workers > p.batches * crew
+                || !(1..=site.peak_capacity * shifts).contains(&p.batches) || p.workers <= 0 || p.workers > posts()
                 || p.prepaid_used.iter().any(|(g, n)| *n <= 0 || input(g).is_none_or(|q| *n > p.batches * q)) {
                 return Err(invalid("invalid credited production record"));
             }

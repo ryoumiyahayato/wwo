@@ -681,10 +681,11 @@ impl MacroEconomy {
         roster: Option<crate::formal_enterprise::IndustryRoster<'_>>,
     ) -> std::io::Result<IndustrialRun> {
         let crew = shift.crew;
-        let wages = self.industrial_wage_bill(plant, center, crew, wage_bp);
+        let pay = self.shift_pay(plant, center, crew, wage_bp);
+        let wages = pay.first;
         let joint_capacity = self.joint_capacity(plant, center, wages);
         let ordinary = clearing.as_ref().filter(|(_, base, _)| *base < wage_bp)
-            .map_or(wages, |(_, base, _)| self.industrial_wage_bill(plant, center, crew, *base));
+            .map_or(pay, |(_, base, _)| self.shift_pay(plant, center, crew, *base));
         let staffing = roster.and_then(|r| {
             let base = clearing.as_ref().map_or(wage_bp, |(_, bp, _)| (*bp).min(wage_bp));
             let job = plant.method.as_ref()?.labor.iter().find(|j| j.skill_id.is_none()
@@ -732,10 +733,10 @@ impl MacroEconomy {
         }).sum::<f64>();
         let settlement = |batches: i64| {
             let purchase = spot_value(batches).round() as i64;
-            let payroll = wages * batches as f64;
+            let payroll = pay.total(batches);
             let invoice = (revenue * batches as f64).round() as i64;
             let surplus = invoice - purchase - payroll.round() as i64;
-            let base_pay = ordinary * batches as f64;
+            let base_pay = ordinary.total(batches);
             let draw = base_pay + (invoice - purchase - base_pay.round() as i64) as f64;
             (invoice, draw.max(payroll + surplus as f64), surplus)
         };
@@ -756,7 +757,7 @@ impl MacroEconomy {
             && workers_room > 0;
         let outlay = |n:i64| {
             let materials = spot_value(n).ceil() as i64;
-            (materials, (wages*n as f64).round() as i64)
+            (materials, pay.total(n).round() as i64)
         };
         let can_front = |n:i64| {
             if !may_front || n <= 0 { return false; }
@@ -790,7 +791,10 @@ impl MacroEconomy {
         if replacement_margin <= 0. && mandate.is_none() {
             return Ok(stopped(if replacement_margin < 0. { StopReason::NegativeMargin } else { StopReason::ZeroMargin }));
         }
-        let demand = shift.batches.max(0).min(joint_capacity).min(commission.unwrap_or(i64::MAX))
+        // The original section cannot subsidize an unprofitable added batch.
+        let marginal_limit = pay.added.filter(|(_, wage)| mandate.is_none() && revenue - materials <= *wage)
+            .map_or(i64::MAX, |(first, _)| first);
+        let demand = shift.batches.max(0).min(marginal_limit).min(joint_capacity).min(commission.unwrap_or(i64::MAX))
             .min(mandate.map_or(i64::MAX, |m| m.batches));
         if let ShiftFunding::Measure(costs, ready) = funding {
             if operating && local.is_some() && demand > 0 {
@@ -803,7 +807,7 @@ impl MacroEconomy {
                 let maximum = on_shelf.max(1);
                 for n in 1..=maximum {
                     let (gross, draw, profit) = settlement(n);
-                    let premium = (wages * n as f64).round() as i64 - (ordinary * n as f64).round() as i64;
+                    let premium = pay.total(n).round() as i64 - ordinary.total(n).round() as i64;
                     if can_front(n) {
                         // This site's cash is not an offer against the public grant pool.
                         costs.push(0);
@@ -820,7 +824,7 @@ impl MacroEconomy {
             // Check funds for the gross commission before netting the inputs.
             while batches > 0 {
                 let (invoice, cash_draw, profit) = settlement(batches);
-                let premium = (wages * batches as f64).round() as i64 - (ordinary * batches as f64).round() as i64;
+                let premium = (pay.total(batches)).round() as i64 - (ordinary.total(batches)).round() as i64;
                 if can_front(batches) || (profit >= 0 || mandate.is_some()) && available.is_none_or(|cash|
                     (invoice as f64).max(cash_draw) <= cash && profit + premium <= buyer) {
                     break;
@@ -918,7 +922,7 @@ impl MacroEconomy {
             let (input, _) = suppliers.as_ref()?;
             let index = *self.inputs.indexes.get(id)?;
             (batches > 0).then(|| input.resources.mine_hours(plant.district_id, index,
-                batches as f64 * units, (batches * crew * plant.shift_hours()) as f64))
+                batches as f64 * units, (plant.assigned_posts(batches, crew) * plant.shift_hours()) as f64))
         });
         if batches == 0 && funded > 0 && commission.is_some() && rejected.is_none() && plant.resource_lot().is_none() {
             if let (Some((inputs, remaining)), Some(node)) = (suppliers, local) {
@@ -968,13 +972,13 @@ impl MacroEconomy {
         // Split the original net invoice, rounding the two payrolls on the
         // completed lot. The premium is paid by the firm, not by a second
         // withdrawal from the workshop till.
-        let premium = (wages * batches as f64).round() as i64 - (ordinary * batches as f64).round() as i64;
+        let premium = (pay.total(batches)).round() as i64 - (ordinary.total(batches)).round() as i64;
         let surplus = surplus + premium;
         if plant.outputs.keys().any(|id| !market.commodities.contains_key(id)) {
             return Ok(stopped(StopReason::MissingMarket));
         }
         let own_funded = can_front(batches) && direct.is_empty();
-        let plant_hours = mining_hours.unwrap_or((batches * crew * plant.shift_hours()) as f64);
+        let plant_hours = mining_hours.unwrap_or((plant.assigned_posts(batches, crew) * plant.shift_hours()) as f64);
         let has_local = local.is_some();
         let advance = if own_funded {
             let (materials, pay) = outlay(batches);
@@ -989,8 +993,13 @@ impl MacroEconomy {
         }
         let mut named_hours = 0.;
         if let Some((roster, base_rate, current_rate)) = staffing.filter(|_| has_local) {
-            let (capacity,ordinary_hours,weighted_hours) = closing_watch(plant.ordinary_posts(),
-                plant.daily_capacity, crew, batches, plant.shift_hours(), plant_hours, roster.hours);
+            let (capacity,ordinary_hours,weighted_hours) = if plant.salin_expansion().is_some() {
+                let (slots, hours) = plant.salin_watch(batches);
+                (slots, hours, roster.hours as f64)
+            } else {
+                closing_watch(plant.ordinary_posts(), plant.daily_capacity, crew, batches,
+                    plant.shift_hours(), plant_hours, roster.hours)
+            };
             let mut workers = Vec::new();
             for p in roster.candidates.iter().take(capacity) {
                 if p.end_minute != minute || p.start_minute != minute - roster.hours * 60 {
@@ -1006,8 +1015,8 @@ impl MacroEconomy {
             if !workers.is_empty() {
                 let attendance = super::IndustryAttendance {
                     site:site.clone(), operator:roster.candidates[0].operator.clone(), minute,
-                    plant_hours, ordinary_hours, base_weight:ordinary * batches as f64 * 1000.,
-                    current_weight:wages * batches as f64 * 1000., workers,
+                    plant_hours, ordinary_hours, base_weight:ordinary.total(batches) * 1000.,
+                    current_weight:pay.total(batches) * 1000., workers,
                 };
                 roster.receipts.extend(attendance.workers.iter().map(|w| crate::formal_enterprise::IndustryReceipt {
                     person:w.person.clone(), center:center.into(), site:site.clone(),
@@ -1076,7 +1085,7 @@ impl MacroEconomy {
             }
             market.commodities.get_mut(good).unwrap().inventory -= amount;
         }
-        let unpaid_payroll = if own_funded { 0. } else { batches as f64 * ordinary };
+        let unpaid_payroll = if own_funded { 0. } else { ordinary.total(batches) };
         self.record_factory_shift(center, &plant.site(), supplier_work, plant_hours, unpaid_payroll);
         *self
             .industrial_payroll
@@ -1092,7 +1101,7 @@ impl MacroEconomy {
             if crate::formal_macro::l1_split_ledger::recording() {
                 crate::formal_macro::l1_split_ledger::factory_output(center, &plant.firm(), good,
                     (batches * per_batch) as f64 / 1000.,
-                    (batches * crew * plant.shift_hours()) as f64,
+                    (plant.assigned_posts(batches, crew) * plant.shift_hours()) as f64,
                     plant.inputs.iter().map(|(id, q)| (id.clone(), (batches * q) as f64 / 1000.)));
             }
             let quantity=batches*per_batch;

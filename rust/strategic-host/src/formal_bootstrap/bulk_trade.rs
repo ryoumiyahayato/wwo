@@ -61,7 +61,11 @@ impl InitialWorld {
         if let Some(case) = site.filter(|s| s.status == super::finance::private_credit::EnterpriseStatus::Acquired)
             .and_then(|s| self.private_credit().cases.get(&s.organization)) {
             if case.resolved_day.and_then(|d| d.checked_add(1)) == Some(day) {
-                batches = batches.min(case.workers_retained / plant.workers_per_batch.max(1));
+                let crew = plant.workers_per_batch.max(1);
+                let retained = if plant.salin_original_staff() {
+                    plant.shift_stock(None, site).batches_for_posts(case.workers_retained, crew)
+                } else { case.workers_retained / crew };
+                batches = batches.min(retained);
             }
         }
         batches.max(0)
@@ -70,7 +74,7 @@ impl InitialWorld {
     // Export inquiries survive a native save. Reconstruct their treatment
     // from actual installed capacity before the next shift, including reloads.
     pub(super) fn refresh_named_restock(&mut self) {
-        if self.economic_opening != super::EconomicOpening::ParisClichyEquipmentNobel1900V3 { return; }
+        if !self.economic_opening.joint_industry_rules() { return; }
         let Some(book) = self.administrative_market_book() else { return };
         let mut active = Vec::new();
         for (plant, _) in self.industrial_plants() {
@@ -333,7 +337,7 @@ impl InitialWorld {
         // of one destination order, not a new order for each origin.
         let mut assigned = BTreeSet::new();
         let mut offered_stock = BTreeMap::<usize, f64>::new();
-        let v3 = self.economic_opening == super::EconomicOpening::ParisClichyEquipmentNobel1900V3;
+        let v3 = self.economic_opening.joint_industry_rules();
         let mut commissioned_meals = BTreeMap::<String, f64>::new();
         for bid in bids {
             let machinery = bid.good.as_str() == "machinery";
@@ -1282,7 +1286,7 @@ fn match_quotes(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
     // enters an executable freight offer.
     let mut potential_outputs = BTreeSet::new();
     let mut machine_works = BTreeSet::new();
-    let v3 = world.economic_opening == super::EconomicOpening::ParisClichyEquipmentNobel1900V3;
+    let v3 = world.economic_opening.joint_industry_rules();
     let mut named_outputs = BTreeMap::<(&str, &str), f64>::new();
     let mut operating_workshops = BTreeSet::new();
     if bids.is_some() {

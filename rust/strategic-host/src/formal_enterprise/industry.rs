@@ -11,6 +11,9 @@ use crate::{
 use serde::{Deserialize, Serialize};
 use std::{collections::BTreeMap, io};
 
+#[path = "salin.rs"]
+mod salin;
+
 #[derive(Deserialize)]
 struct SiteRecord {
     key: String,
@@ -33,6 +36,9 @@ struct SiteRecord {
 pub struct IndustrialPlant {
     #[serde(skip)]
     pub(crate) method: Option<std::sync::Arc<crate::tech_pm::ProductionMethod>>,
+    // Derived from the transfer record. Never trust a saved staffing projection.
+    #[serde(skip)]
+    pub(super) salin_transfer: Option<(i64, i64)>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(super) settlement_account: Option<String>,
     pub(super) key: String,
@@ -73,7 +79,11 @@ impl Line {
         }
         let mut plant = base.with_method(method);
         // New machinery does not consume warehouse stock.
-        let mut previous = base.recipe.as_str();
+        if base.salin_site() && method.id == salin::METHOD
+            && !state.contracts().any(|job| job.remaining_days == 0) {
+            plant.apply_salin_staff();
+        }
+        let mut previous = base.opening_method_id();
         for job in state.contracts().filter(|job| job.remaining_days == 0) {
             if !crate::tech_pm::industrial::installation_valid(&base.key, &job.target_id) {
                 return Err(invalid("incompatible site machinery"));
@@ -99,7 +109,7 @@ impl Line {
     // authorization used the previous method, the last conversion day is idle.
     fn periods(&self, through: i64) -> impl Iterator<Item=(i64, i64, &'static crate::tech_pm::ProductionMethod)> + '_ {
         let catalog = crate::tech_pm::catalog();
-        let mut method = catalog.method(&self.plant.recipe).unwrap();
+        let mut method = catalog.method(self.plant.opening_method_id()).unwrap();
         let mut start = 0;
         self.state.contracts().map(Some).chain(std::iter::once(None)).map(move |job| {
             let end = job.map_or(through, |j| j.started_minute / crate::formal_clock::MINUTES_PER_DAY);
@@ -146,7 +156,7 @@ impl Line {
 impl IndustrialPlant {
     /// A source for a single installed line is not an organization research credential.
     pub(crate) fn is_historical_operation_only(&self) -> bool {
-        (self.key == "paris_clichy_1890" && self.recipe == "thermal_power"
+        self.salin_site() || (self.key == "paris_clichy_1890" && self.recipe == "thermal_power"
             && self.polity == "country_fra" && self.district == "administrative_region:france_arrondissement_751")
             || (self.key == "ludvig_nobel" && self.recipe == "machine_works"
                 && self.polity == "russian_empire" && self.district == "modern_admin1_fallback:RUS-2337:russian_empire"
@@ -156,8 +166,10 @@ impl IndustrialPlant {
     pub(crate) fn opening_working_target(&self, economy: &MacroEconomy, center: &str) -> io::Result<i64> {
         // Historical sites can be costed before registration of their live PM line.
         if self.method.is_none() {
-            if let Ok(pm) = crate::tech_pm::catalog().method(&self.recipe) {
-                return self.with_method(pm).opening_working_target(economy, center);
+            if let Ok(pm) = crate::tech_pm::catalog().method(self.opening_method_id()) {
+                let mut opening = self.with_method(pm);
+                if self.salin_site() { opening.apply_salin_staff(); }
+                return opening.opening_working_target(economy, center);
             }
         }
         // One month of scheduled shifts and a second delivery horizon for distant inputs.
@@ -183,7 +195,8 @@ impl IndustrialPlant {
     pub(crate) fn batch_scale(&self) -> u32 {
         // Historical overlays use hundredth batches. The site record caps the
         // count per shift. Actual output still requires funded inputs and labor.
-        if self.is_historical_operation_only() { 100 }
+        if self.salin_site() { 1 }
+        else if self.is_historical_operation_only() { 100 }
         else if self.source.contains("1/100 catalogue batch") { 100 } else { 1 }
     }
 
@@ -522,6 +535,7 @@ impl EnterpriseOpening {
         markets: &crate::formal_macro::MarketInputs,
         paris_clichy_opening: bool,
         nobel: bool,
+        salin: bool,
         valid_pool: impl Fn(&str, &str) -> bool,
     ) -> io::Result<()> {
         #[derive(Deserialize)]
@@ -559,6 +573,15 @@ impl EnterpriseOpening {
                 || row.daily_capacity != 1 || row.crew_from_unclassified != 0 || !row.opening_stock_milli.is_empty()
             {
                 return Err(invalid("invalid St Petersburg engineering works"));
+            }
+            opening.sites.extend(sample.sites);
+        }
+        if salin {
+            let sample: Opening = serde_json::from_slice(include_bytes!(
+                "../../../../data/world_map/historical/industrial_salin_solvay_v4.json"
+            ))?;
+            if sample.date != START_DATE || !matches!(sample.sites.as_slice(), [row] if salin::valid_record(row)) {
+                return Err(invalid("invalid Salin opening site"));
             }
             opening.sites.extend(sample.sites);
         }
@@ -602,8 +625,9 @@ impl EnterpriseOpening {
             {
                 return Err(invalid(format!("invalid industrial site {}", row.key)));
             }
-            let plant = IndustrialPlant {
+            let mut plant = IndustrialPlant {
                 method: None,
+                salin_transfer: None,
                 settlement_account: None,
                 key: row.key,
                 name: row.name,
@@ -621,6 +645,14 @@ impl EnterpriseOpening {
                 outputs,
                 opening_stock_milli: row.opening_stock_milli,
             };
+            if plant.key == salin::KEY {
+                if !salin || !plant.salin_site() { return Err(invalid("invalid Salin roster")); }
+                plant = plant.with_method(crate::tech_pm::catalog().method(salin::METHOD)?);
+                plant.apply_salin_staff();
+                if plant.inputs.keys().chain(plant.outputs.keys()).any(|id| !markets.lists_industrial_good(id)) {
+                    return Err(invalid("missing Solvay market good"));
+                }
+            }
             if plant.key == "ludvig_nobel" && (!nobel || !plant.is_historical_operation_only()) {
                 return Err(invalid("Nobel works must retain its installation-only status"));
             }
@@ -705,7 +737,8 @@ impl Enterprises {
                         if !rows.contains_key(firm) {
                             errors.push(enterprise_error(firm, field, "在岗人数缺少对应累计生产记录").with_dependency(firm));
                         }
-                        i128::from(capacity) * i128::from(line.map_or(plant.workers_per_batch, Line::max_staff))
+                        line.map_or_else(|| i128::from(capacity) * i128::from(plant.workers_per_batch),
+                            |l| i128::from(l.staff_ceiling(capacity)))
                     }
                     "industry_restart_limits" => {
                         if self.stopped.contains(firm) {

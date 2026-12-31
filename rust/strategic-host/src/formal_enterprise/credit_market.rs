@@ -16,7 +16,8 @@ impl MacroEconomy {
         wage_bp: u16, cash: i64, expansion_limit: i64, working_limit: i64,
     ) -> Option<(LoanPurpose, String, i64, i64)> {
         let local = self.local.get(center)?;
-        let mut cost = self.industrial_wage_bill(plant, center, plant.workers_per_batch, wage_bp);
+        let pay = self.shift_pay(plant, center, plant.workers_per_batch, wage_bp);
+        let mut cost = pay.first;
         let mut revenue = 0.;
         let mut excess_demand = false;
         for (good, qty) in &plant.outputs {
@@ -32,13 +33,17 @@ impl MacroEconomy {
             can_expand &= stock >= *qty * (shift + plant.shifts_per_line());
         }
         if revenue <= cost { return None; }
-        let reserve = (cost * shift as f64 * REVIEW_DAYS as f64).ceil() as i64;
+        let added_cost = pay.added.map_or(cost, |(_, wage)| cost - pay.first + wage);
+        let daily = if pay.added.is_some() {
+            (cost - pay.first) * shift as f64 + pay.total(shift)
+        } else { cost * shift as f64 };
+        let reserve = (daily * REVIEW_DAYS as f64).ceil() as i64;
         let contribution = (cash - reserve).max(0);
         if can_expand {
             if let Ok((_, price)) = self.credit_spot_quote(&plant.polity, center, "machinery", 1000) {
                 let principal = price - contribution;
                 // The extra batch must cover the first weekly installment with headroom.
-                if (1..=expansion_limit).contains(&principal) && (revenue - cost) * 7. >= principal as f64 * 0.4 {
+                if (1..=expansion_limit).contains(&principal) && (revenue - added_cost) * 7. >= principal as f64 * 0.4 {
                     return Some((LoanPurpose::Expansion, "machinery".into(), 1000, principal));
                 }
             }

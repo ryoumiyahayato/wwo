@@ -556,7 +556,14 @@ impl WorldBootstrap {
             return Err(invalid("invalid personal career snapshot"));
         }
         world.character_engine = saved.character_engine;
+        if world.economic_opening == crate::formal_bootstrap::EconomicOpening::ParisClichyEquipmentNobelSalin1900V4
+            && saved.production_methods.is_none() {
+            return Err(invalid("missing V4 production methods"));
+        }
         world.restore_production_methods(saved.production_methods)?;
+        if let Some(line) = world.enterprises.lines.get_mut("firm:salin_solvay") {
+            line.project_salin_transfer(&saved.finance.private_credit);
+        }
         world.restore_character_enterprises(&saved.finance.private_credit)?;
         world.livelihood = saved.livelihood;
         world.households = saved.households;
@@ -621,7 +628,7 @@ impl WorldBootstrap {
             world.validate_exchange_workshops()?;
         }
         world.restore_research(saved.technology)?;
-        world.validate_method_technology()?;
+        world.validate_method_technology_with_credit(&saved.finance.private_credit)?;
         world.transport = if checkpointed_control {
             // Booked profile, window and paid cargo/ledger checks are independent
             // of which old fight happened to remain in the report window.

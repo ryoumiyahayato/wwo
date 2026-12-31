@@ -842,6 +842,9 @@ impl InitialWorld {
             asset.retained_workers_bp = 6000;
             self.enterprises.stopped.remove(&asset.firm);
             book.owners.insert(asset.firm.clone(), book.sold.len());
+            if let Some(line) = self.enterprises.lines.get_mut(&asset.firm) {
+                line.project_salin_transfer(credit);
+            }
         }
         book.owners.insert(firm, book.sold.len());
         book.sold.push((book.active.remove(org).unwrap(), case));

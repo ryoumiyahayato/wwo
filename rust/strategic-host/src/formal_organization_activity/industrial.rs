@@ -353,7 +353,7 @@ impl InitialWorld {
                 self.work.factory_staff.get(person).is_none_or(|b| b.operator == operator)
                     && self.in_factory_pool(person, p)) { continue; }
             let Some((priority, lots)) = self.industrial_recruitment(p, &operator, day, &crisis) else { continue };
-            let slots = (lots * p.ordinary_posts()) as usize;
+            let slots = self.industrial_recruitment_slots(p, lots);
             let start = end-hours*MINUTES_PER_HOUR;
             if start <= minute || slots == 0 { continue; }
             offers.push((priority, p.site(), p, operator, districts, start, posts.min(slots)));

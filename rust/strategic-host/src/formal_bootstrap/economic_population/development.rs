@@ -49,13 +49,17 @@ impl InitialWorld {
             // The mentor and learner must occupy distinct posts in a
             // completed shift. No forecast batch, idle staffed position or
             // isolated catalogue firm provides a practical seat.
-            let skilled = method.labor.iter().filter(|l| l.occupation_id == "skilled_worker")
-                .map(|l| i64::from(l.workers)).sum::<i64>()
-                .saturating_mul(batches).clamp(0, occupied);
-            let engineers = method.labor.iter()
-                .filter(|l| l.occupation_id == "skilled_worker" && l.skill_id.as_deref() == Some("engineering"))
-                .map(|l| i64::from(l.workers)).sum::<i64>()
-                .saturating_mul(batches).clamp(0, skilled);
+            let extra = plant.salin_added_method();
+            let first = if extra.is_some() { batches.min(plant.salin_batches_on(day)) } else { batches };
+            let posts = |engineering: bool| {
+                let count = |m: &crate::tech_pm::ProductionMethod, n: i64| m.labor.iter()
+                    .filter(|l| l.occupation_id == "skilled_worker"
+                        && (!engineering || l.skill_id.as_deref() == Some("engineering")))
+                    .map(|l| i64::from(l.workers)).sum::<i64>().saturating_mul(n);
+                count(method, first).saturating_add(extra.map_or(0, |m| count(m, batches - first)))
+            };
+            let skilled = posts(false).clamp(0, occupied);
+            let engineers = posts(true).clamp(0, skilled);
             let paired = skilled.min(occupied - skilled) as u64;
             let share = practice.industry.entry(plant.labor_pool.clone()).or_default();
             share[0] = share[0].saturating_add(paired);

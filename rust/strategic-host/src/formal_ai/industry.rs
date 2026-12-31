@@ -8,6 +8,7 @@ pub(in crate::formal_bootstrap) struct Opportunity {
     pub premium: f64,
     pub gap: f64,
     pub margin: f64,
+    pub expansion_margin: f64,
     pub high_margin: bool,
     pub feasible: bool,
     pub can_restart: bool,
@@ -105,12 +106,15 @@ impl InitialWorld {
         let mut revenue = 0.;
         let mut glut = true;
         let wage_bp = crisis.wage_bp(plant.district_id);
-        let mut value = -self.macro_economy.industrial_wage_bill(plant, &center, plant.workers_per_batch, wage_bp);
+        let pay = self.macro_economy.shift_pay(plant, &center, plant.workers_per_batch, wage_bp);
+        let mut value = -pay.first;
         let batch_wages = -value;
         let room = self.macro_economy.joint_capacity(plant, &center, -value);
         let expanded = plant.shift_capacity() + plant.shifts_per_line();
         let batches = plant.shift_capacity() as f64 * REVIEW_DAYS as f64;
-        let mut working_cost = -value * batches;
+        let mut working_cost = if pay.added.is_some() {
+            pay.total(plant.shift_capacity()) * REVIEW_DAYS as f64
+        } else { -value * batches };
         let mut feasible = !self
             .administration()
             .get(plant.district_id)
@@ -150,7 +154,9 @@ impl InitialWorld {
             working_cost += price * (batches * *qty as f64 - prepaid).max(0.) / 1000.;
             value -= price * *qty as f64 / 1000.;
         }
+        let expansion_margin = pay.added.map_or(value, |(_, wage)| value + pay.first - wage);
         Some(Opportunity {
+            expansion_margin,
             center,
             ordered_batches,
             batch_wages,
@@ -160,7 +166,7 @@ impl InitialWorld {
             margin: value,
             // Fast review assumption: keep at least 20% of sales after
             // replacing every input at landed cost and paying the crew.
-            high_margin: value > 0. && value >= revenue * 0.20,
+            high_margin: expansion_margin > 0. && expansion_margin >= revenue * 0.20,
             working_reserve: working_cost.ceil() as i64,
             feasible,
             can_restart,
@@ -393,18 +399,18 @@ impl InitialWorld {
             // A loss or an outstanding debt still vetoes this exception.
             let proven = previous > 0 && result > 0;
             let reinvest = !proven && previous >= 0 && result >= 0
-                && signal.feasible && signal.margin > 0. && signal.gap >= 0.25 && !signal.glut
+                && signal.feasible && signal.expansion_margin > 0. && signal.gap >= 0.25 && !signal.glut
                 && plant.outputs.iter().any(|(good, qty)| {
                     let price = self.macro_economy.local[&signal.center].goods[good].unit_price();
                     self.macro_economy.commissioning_shortfall(&signal.center, good) >= *qty as f64 / 1000.
                         && (self.sustained_gap(&signal.center, good) || signal.high_margin
-                            && self.sustained_sales(&signal.center, good, price - signal.margin * 1000. / *qty as f64))
+                            && self.sustained_sales(&signal.center, good, price - signal.expansion_margin * 1000. / *qty as f64))
                 });
             // An early cancellation is not an extra policy review or closure.
             if held.is_some_and(|r| busy.contains(&operator) || self.enterprises.stopped.contains(&firm)
                 || self.enterprises.industry_restart_limits.contains_key(&firm)
                 || r.center != signal.center || !(proven || reinvest)
-                || signal.margin <= 0. || !signal.feasible || signal.gap <= 0. || signal.glut) {
+                || signal.expansion_margin <= 0. || !signal.feasible || signal.gap <= 0. || signal.glut) {
                 continue;
             }
             if operator == *id && repeated_loss && self.ledger.default_account(&firm).is_some_and(|a| a.cash == 0) {
@@ -414,7 +420,7 @@ impl InitialWorld {
                     continue;
                 }
             }
-            let eligible = (proven || reinvest) && signal.margin > 0.
+            let eligible = (proven || reinvest) && signal.expansion_margin > 0.
                 && !busy.contains(&operator) && !self.enterprises.stopped.contains(&firm)
                 && !self.enterprises.industry_restart_limits.contains_key(&firm);
             let recovery = signal.margin > 0. && signal.gap > 0. && signal.can_restart;
@@ -447,8 +453,8 @@ impl InitialWorld {
             if held.is_none() && self.allocation_room(&operator) == 0 { continue; }
             let Some(balance) = self.ledger.default_account(&payer).filter(|b| b.account_id == account) else { continue };
             let cash = balance.available + held.map_or(0, |r| r.cap);
-            let projected = if reinvest { signal.margin * 0.5 }
-                else { signal.margin.min(result as f64 / REVIEW_DAYS as f64) };
+            let projected = if reinvest { signal.expansion_margin * 0.5 }
+                else { signal.expansion_margin.min(result as f64 / REVIEW_DAYS as f64) };
             // Scenario loan spread over the local discount window.
             let annual_rate_bp = (rates.get(&plant.polity).copied().unwrap_or(500) + 300) as u16;
             let site = self.private_credit().sites.get(id);

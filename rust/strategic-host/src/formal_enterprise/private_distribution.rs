@@ -37,20 +37,24 @@ pub(super) fn bid(economy: &MacroEconomy, plant: &IndustrialPlant, center: &str,
     let requested = orders.min(capacity);
     let missing = if recruiting { requested } else { requested - labor };
     if missing <= 0 { return base_bp; }
-    let wage = economy.industrial_wage_bill(plant, center, crew, base_bp);
+    let bill = economy.shift_pay(plant, center, crew, base_bp);
+    let wage = bill.first;
     let revenue = plant.outputs.iter().map(|(id, units)|
         economy.local[center].goods[id].unit_price() * *units as f64 / 1000.).sum::<f64>();
     let inputs = input_cost(economy, plant, center);
     let offer = wage_offer(base_bp, wage, revenue - inputs - wage, missing, requested);
     if offer == base_bp { return base_bp; }
-    let raised = economy.industrial_wage_bill(plant, center, crew, offer);
+    let offered = economy.shift_pay(plant, center, crew, offer);
+    let raised = offered.first;
     // The firm's free Ledger balance must cover the largest promised
     // premium. Even a partial shift must actually pay an extra centime.
     // Production rechecks the buyer's remaining cash and realized surplus.
     let extra = raised - wage;
-    if (extra * requested as f64).ceil() > free_cash as f64
+    let premium = if bill.added.is_some() { offered.total(requested) - bill.total(requested) }
+        else { extra * requested as f64 };
+    if premium.ceil() > free_cash as f64
         || (1..=requested).take_while(|&n| extra * (n as f64) < 1.)
-            .any(|n| (raised * n as f64).round() <= (wage * n as f64).round())
+            .any(|n| offered.total(n).round() <= bill.total(n).round())
         || revenue.round() > economy.local[center].producer_cash
         || revenue.round() - inputs.round() - raised.round() < 0.
     {
@@ -98,10 +102,13 @@ pub(super) struct Distribution {
 impl Distribution {
     pub(super) fn for_shift(economy: &MacroEconomy, plant: &IndustrialPlant,
         center: &str, crew: i64, wage_bp: u16, batches: i64) -> Self {
-        let cost = economy.industrial_wage_bill(plant, center, crew, wage_bp)
-            + input_cost(economy, plant, center);
+        let pay = economy.shift_pay(plant, center, crew, wage_bp);
+        let materials = input_cost(economy, plant, center);
+        let n = batches.max(1);
+        let cost = if pay.added.is_some() { pay.total(n) + materials * n as f64 }
+            else { (pay.first + materials) * n as f64 };
         let expansion = economy.industrial_input_price(center, "machinery");
-        let reserve = (cost * batches.max(1) as f64 * WEEK as f64 + expansion).ceil() as i64;
+        let reserve = (cost * WEEK as f64 + expansion).ceil() as i64;
         Self { firm: plant.firm(), account: plant.account(), center: center.into(), reserve }
     }
 

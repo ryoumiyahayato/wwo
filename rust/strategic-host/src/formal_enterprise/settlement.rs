@@ -56,6 +56,15 @@ impl InitialWorld {
         let act = state.controlling_government_org_id.as_ref()
             .and_then(|id| self.enterprises.insurance.acts.get(id)).map(|r| r.act).unwrap_or_default();
         let hours = plant.shift_hours() / act.watches(plant.shift_hours());
+        if plant.salin_original_staff() {
+            let funded = self.private_credit().sites.get(&plant.organization());
+            let live = plant.shift_stock(None, funded);
+            let limit = self.enterprises.industry_restart_limits.get(&firm).copied()
+                .unwrap_or(live.shift_capacity()).min(live.shift_capacity());
+            let slots = if live.salin_expansion().is_some() { live.salin_watch(limit).0 }
+                else { (posts * limit.min(live.daily_capacity)) as usize };
+            return (limit > 0 && hours > 0).then_some((hours, slots));
+        }
         let capacity = self.enterprises.industry_restart_limits.get(&firm).copied()
             .unwrap_or(plant.daily_capacity).min(plant.daily_capacity);
         (capacity > 0 && hours > 0).then_some((hours, (posts * capacity) as usize))
@@ -71,7 +80,8 @@ impl InitialWorld {
         let firm = plant.firm();
         let (center, line) = self.industrial_offer_line(plant)?;
         let scheduled = self.org_registry.allocation.target(operator, "production").scheduled(line.shift_capacity(), day);
-        let batches = self.finance.auctions.shift_limit(&firm, day, scheduled).min(line.daily_capacity);
+        let limit = if line.salin_expansion().is_some() { line.shift_capacity() } else { line.daily_capacity };
+        let batches = self.finance.auctions.shift_limit(&firm, day, scheduled).min(limit);
         if batches <= 0 { return None; }
         let recent = self.enterprises.industry_daily_batches.get(&firm).copied().unwrap_or(0);
         let signal = self.assess_industrial_line(&line, center, crisis)?;
@@ -108,6 +118,14 @@ impl InitialWorld {
             else if recent > 0 { Recruitment::RepeatOrder }
             else { Recruitment::NewOrder };
         Some((priority, batches.min(if ready { orders } else { recent })))
+    }
+
+    pub(in crate::formal_bootstrap) fn industrial_recruitment_slots(&self, plant: &IndustrialPlant, lots: i64) -> usize {
+        if plant.salin_original_staff() {
+            let live = plant.shift_stock(None, self.private_credit().sites.get(&plant.organization()));
+            if live.salin_expansion().is_some() { return live.salin_watch(lots).0; }
+        }
+        (lots * plant.ordinary_posts()) as usize
     }
 
     // Build employment supply once per shift. A residence contributes to
@@ -330,7 +348,7 @@ impl InitialWorld {
         for (plant, recruiting) in shifts {
             let firm = plant.firm();
             // Register stopped generators too. Absence and a zero shift are distinct.
-            if !measuring && self.economic_opening == super::EconomicOpening::ParisClichyEquipmentNobel1900V3
+            if !measuring && self.economic_opening.joint_industry_rules()
                 && plant.outputs.contains_key("electricity_service") && !self.enterprises.construction.removed(&firm) {
                 let book = self.administrative_market_book.as_ref().expect("opening market catchments");
                 let domestic = &self.macro_economy.markets()[&plant.polity].id;
@@ -462,9 +480,12 @@ impl InitialWorld {
             let shift_hours = plant.shift_hours();
             // Grade consumes additional hours without changing registered positions.
             let nominal_hours = (shift_hours * crew) as f64;
-            let hours_limit = primary.map_or(*remaining / nominal_hours, |(good, units)| {
+            let mixed = plant.salin_expansion().is_some();
+            let hours_limit = if mixed {
+                plant.batches_for_posts((*remaining / shift_hours as f64).floor().max(0.) as i64, crew)
+            } else { primary.map_or(*remaining / nominal_hours, |(good, units)| {
                 inputs.resources.mine_batches(plant.district_id, good, units, *remaining, nominal_hours)
-            }).floor() as i64;
+            }).floor() as i64 };
             // Graduates can fill a real skilled post without waiting for a wage bid.
             // They still belong to the same catchment and compete for paid hours.
             let eligible = certified.entry(plant.labor_pool.clone()).or_default();
@@ -474,7 +495,9 @@ impl InitialWorld {
             let roster_crew=crew * watches;
             let skilled_slots=skilled_slots * watches;
             let classified=*adults+documented;
-            let regular=if skilled_slots==0 { classified/roster_crew } else {
+            let regular=if mixed {
+                plant.salin_regular_batches(classified, (*eligible).min(*recruitable), watches)
+            } else if skilled_slots==0 { classified/roster_crew } else {
                 let offered=(classified+(*eligible).min(*recruitable))/roster_crew;
                 if roster_crew>skilled_slots {offered.min(classified/(roster_crew-skilled_slots))}else{offered}
             }.min(hours_limit);
@@ -495,7 +518,7 @@ impl InitialWorld {
             } else { base_bp };
             // The premium competes for the same pool and market hours.
             let labor_batches = if wage_bp > base_bp {
-                ((*adults + documented + *recruitable) / roster_crew).min(hours_limit)
+                plant.batches_for_posts((*adults + documented + *recruitable) / watches, crew).min(hours_limit)
             } else { regular };
             // Review private retained earnings before the scheduling decision.
             // A missed shift is not a cancellation of prior sales. Exclude
@@ -530,7 +553,7 @@ impl InitialWorld {
                     // An acquisition happens after the day's production closes.
                     // Use retained workers for its first shift, then allow hiring.
                     if case.resolved_day.and_then(|day| day.checked_add(1)) == Some(boundary.current_day()) {
-                        shift.labor_batches = shift.labor_batches.min(case.workers_retained / crew);
+                        shift.labor_batches = shift.labor_batches.min(plant.batches_for_posts(case.workers_retained, crew));
                         shift.limit(shift.labor_batches, StopReason::InsufficientLabor);
                     }
                 }
@@ -550,7 +573,11 @@ impl InitialWorld {
                 shift.limit(0, StopReason::Strike);
             }
             if let Some(s) = union_shift.filter(|s| s.striking > 0) {
-                shift.limit(s.batch_limit(roster_crew as u64).unwrap_or(0).min(i64::MAX as u64) as i64, StopReason::Strike);
+                let limit = if mixed {
+                    let workers = s.batch_limit(watches as u64).unwrap_or(0).min(i64::MAX as u64) as i64;
+                    plant.batches_for_posts(workers, crew)
+                } else { s.batch_limit(roster_crew as u64).unwrap_or(0).min(i64::MAX as u64) as i64 };
+                shift.limit(limit, StopReason::Strike);
             }
             if stopped { shift.batches = shift.batches.min(1); }
             let mut costs = Vec::new();
@@ -624,6 +651,7 @@ impl InitialWorld {
                 if completed == 0 { continue; }
                 self.enterprises.stopped.remove(&firm);
             }
+            let worked_posts = plant.assigned_posts(completed, crew);
             let prepaid_used = if completed > 0 {
                 let mut empty = BTreeMap::new();
                 let stock = if original.initial_materials().is_empty() { &mut empty } else {
@@ -633,12 +661,12 @@ impl InitialWorld {
                 plant.withdraw_prepaid(completed, stock, credit.as_deref_mut().map(|s| &mut s.prepaid_materials_milli))
             } else { BTreeMap::new() };
             if let Some(state) = credit {
-                state.employed = completed * crew;
+                state.employed = worked_posts;
                 if completed > 0 { state.staffed_positions = state.employed; }
                 if completed > 0 {
                     self.finance.private_credit.production.push(super::finance::private_credit::Production {
                         day: boundary.current_day(), organization: original.organization(), batches: completed,
-                        prepaid_used, workers: completed * crew,
+                        prepaid_used, workers: worked_posts,
                     });
                 }
             }
@@ -653,7 +681,7 @@ impl InitialWorld {
                     }
                 }
                 self.enterprises.industry_daily_batches.insert(firm.clone(), completed);
-                self.enterprises.industry_staffed_positions.insert(firm.clone(), completed * crew);
+                self.enterprises.industry_staffed_positions.insert(firm.clone(), worked_posts);
                 let named = &receipts[first_receipt..];
                 let watch_minutes = (shift_hours / watches) * 60;
                 if named.iter().any(|r| r.end_minute != minute || r.start_minute != minute - watch_minutes
@@ -661,7 +689,8 @@ impl InitialWorld {
                     return Err(crate::formal_save::invalid("工业完班工时与实际轮班不符"));
                 }
                 let named_hours = named.iter().map(|r| r.actual_minutes).sum::<i64>() as f64 / 60.;
-                let mut worked = completed as f64 * nominal_hours;
+                let mut worked = if mixed { (worked_posts * shift_hours) as f64 }
+                    else { completed as f64 * nominal_hours };
                 if let Some((good, units)) = primary {
                     let (taken, cost) = inputs.resources.extract_staffed_shift(
                         good,
@@ -675,7 +704,7 @@ impl InitialWorld {
                         return Err(crate::formal_save::invalid("industrial extraction below committed lot"));
                     }
                 }
-                let assigned = completed * crew;
+                let assigned = worked_posts;
                 // Routine shop supplies are distinct from the major overhaul:
                 // a shift of 40 workers wears 1 kg of steel fittings; 350
                 // worker-shifts wear 3.5 kg (one milli-unit) of machine parts.
@@ -694,7 +723,7 @@ impl InitialWorld {
                 }
                 // Named residents are excluded from both shift_labor and
                 // local_economic_inputs. Charge only the remaining positions.
-                let assigned = completed * roster_crew - named.len() as i64;
+                let assigned = worked_posts * watches - named.len() as i64;
                 let classified = assigned.min(*adults);
                 let registered = (assigned - classified).min(documented);
                 *remaining -= worked - named_hours;

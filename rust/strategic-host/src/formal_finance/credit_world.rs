@@ -244,7 +244,7 @@ impl InitialWorld {
     ) -> io::Result<()> {
         let fresh = !self.finance.private_credit.loans.contains_key(&order.id);
         if fresh && order.purpose == LoanPurpose::Expansion
-            && self.economic_opening == crate::formal_bootstrap::EconomicOpening::ParisClichyEquipmentNobel1900V3
+            && self.economic_opening.joint_industry_rules()
         {
             let site = self.credit_plant(target.unwrap_or(&order.borrower))?;
             if self.industrial_principal(site).is_none_or(|(operator, _, _)| operator != order.borrower)
@@ -540,6 +540,9 @@ impl InitialWorld {
         credit.sites.get_mut(borrower).unwrap().staffed_positions = case.workers_retained;
         self.enterprises.stopped.remove(&plant.firm());
         credit.rebuild_operator_assets();
+        if let Some(line) = self.enterprises.lines.get_mut(&plant.firm()) {
+            line.project_salin_transfer(credit);
+        }
         self.retire_estate_mandate(borrower, day);
         self.publish_liquidity_notices();
         self.report_firm(format!("acquire:{borrower}"), borrower, Some(acquirer), "易主",

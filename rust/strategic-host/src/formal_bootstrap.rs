@@ -352,9 +352,14 @@ pub(crate) enum EconomicOpening {
     EquipmentWorks1900V2,
     ParisClichyEquipment1900V2,
     ParisClichyEquipmentNobel1900V3,
+    ParisClichyEquipmentNobelSalin1900V4,
 }
 
 impl EconomicOpening {
+    pub(crate) fn joint_industry_rules(self) -> bool {
+        matches!(self, Self::ParisClichyEquipmentNobel1900V3 | Self::ParisClichyEquipmentNobelSalin1900V4)
+    }
+
     fn from_industrial_options(paris: bool, equipment: bool) -> Self {
         match (paris, equipment) {
             (false, false) => Self::BatchX,

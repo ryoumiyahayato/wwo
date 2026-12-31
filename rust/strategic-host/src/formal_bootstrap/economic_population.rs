@@ -253,7 +253,7 @@ impl InitialWorld {
 
     pub(super) fn open_local_meters(&mut self, day: i64,
         inputs: &BTreeMap<String, crate::formal_macro::LocalInputs>) -> io::Result<()> {
-        if self.economic_opening != super::EconomicOpening::ParisClichyEquipmentNobel1900V3 {
+        if !self.economic_opening.joint_industry_rules() {
             return Ok(());
         }
         let book = self.administrative_market_book.as_ref().expect("opening market book");

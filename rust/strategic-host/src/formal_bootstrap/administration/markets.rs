@@ -918,7 +918,7 @@ impl MarketBook {
         for (market, population) in populations {
             self.nodes.get_mut(&market).unwrap().population = population;
         }
-        if world.economic_opening == super::super::EconomicOpening::ParisClichyEquipmentNobel1900V3 {
+        if world.economic_opening.joint_industry_rules() {
             let connections = world.clichy_connections(self);
             for (id, node) in &mut self.nodes {
                 let pop = &mut node.population;

@@ -17,6 +17,9 @@ use std::{
     io,
 };
 
+#[path = "salin_rights.rs"]
+mod salin_rights;
+
 #[path = "retrofit_propensity.rs"]
 mod propensity;
 use propensity::HORIZON;
@@ -91,7 +94,14 @@ struct ReviewInputs {
 
 // Supply gates affect the projected margin, not the cost of restarting.
 // Only paid plant stock offsets purchases. Market inventory belongs to sellers.
-fn operating_week(
+#[cfg(test)]
+fn operating_week(method: &ProductionMethod, terms: &LocalTerms<'_>, stock: &BTreeMap<String, i64>,
+    landed: impl Fn(&str) -> Option<f64>) -> Option<i64> {
+    operating_week_with_staff(None, method, terms, stock, landed)
+}
+
+fn operating_week_with_staff(
+    projected_payroll: Option<i128>,
     method: &ProductionMethod,
     terms: &LocalTerms<'_>,
     stock: &BTreeMap<String, i64>,
@@ -105,6 +115,7 @@ fn operating_week(
         payroll += i128::from(rate) * i128::from(post.workers)
             * i128::from(method.hours_per_worker) * batches;
     }
+    if let Some(daily) = projected_payroll { payroll = daily * 7; }
     let mut inputs = 0.;
     for (good, qty) in &method.inputs_milli {
         let paid = stock.get(good).copied().unwrap_or(0).max(0);
@@ -120,7 +131,7 @@ fn operating_week(
 impl InitialWorld {
     fn retrofit_industrial_power(&self, center: &str, node: &crate::formal_macro::LocalMarket) -> u64 {
         let Some(row) = node.goods.get("electricity_service") else { return 0 };
-        if self.economic_opening != super::EconomicOpening::ParisClichyEquipmentNobel1900V3
+        if !self.economic_opening.joint_industry_rules()
             || center != "market:center:place:paris" {
             return (row.produced.max(row.inventory) * 1000.).floor() as u64;
         }
@@ -154,7 +165,7 @@ impl InitialWorld {
     // Only new V3 capital projects require the operating organization's own
     // dated authority. Running an installed line confers no right to copy it.
     pub(super) fn can_expand_industrial_line(&self, plant: &crate::formal_enterprise::IndustrialPlant) -> bool {
-        if self.economic_opening != super::EconomicOpening::ParisClichyEquipmentNobel1900V3 {
+        if !self.economic_opening.joint_industry_rules() {
             return true;
         }
         // Line::register leaves non-PM activities outside this catalogue.
@@ -169,7 +180,7 @@ impl InitialWorld {
     pub(super) fn can_commission_method(&self, operator: &str,
         plant: &crate::formal_enterprise::IndustrialPlant, id: &str,
     ) -> bool {
-        if self.economic_opening != super::EconomicOpening::ParisClichyEquipmentNobel1900V3 {
+        if !self.economic_opening.joint_industry_rules() {
             return true;
         }
         let Ok(method) = catalog().method(id) else {
@@ -188,11 +199,28 @@ impl InitialWorld {
         let line = self.enterprises.lines.get(firm)?;
         if !self.player_controls_research(&line.plant.organization()) { return None; }
         let batches = *self.enterprises.industry_daily_batches.get(firm)?;
+        if line.plant.salin_original_staff() && batches > line.plant.salin_batches_on(self.clock.current_day()) { return None; }
         Some(crate::tech_pm::ProductionShift {
             method: line.plant.method.as_deref()?,
             batches,
             scale: line.plant.batch_scale(),
         })
+    }
+
+    pub fn production_shift_sections(&self, firm: &str) -> Option<Vec<crate::tech_pm::ProductionShift<'_>>> {
+        if let Some(shift) = self.production_shift(firm) { return Some(vec![shift]); }
+        let line = self.enterprises.lines.get(firm)?;
+        if !self.player_controls_research(&line.plant.organization()) || !line.plant.salin_original_staff() {
+            return None;
+        }
+        let method = line.plant.method.as_deref()?;
+        let batches = *self.enterprises.industry_daily_batches.get(firm)?;
+        let first = line.plant.salin_batches_on(self.clock.current_day());
+        Some(vec![
+            crate::tech_pm::ProductionShift { method, batches: first, scale: 1 },
+            crate::tech_pm::ProductionShift { method: catalog().method(&method.id).ok()?,
+                batches: batches - first, scale: 1 },
+        ])
     }
 
     pub(super) fn restore_production_methods(
@@ -223,6 +251,7 @@ impl InitialWorld {
             "preserving");
         let before_495 = saved.as_ref().is_some_and(|rows| !self.industrial_plants()
             .any(|(p, _)| added_495(&p.recipe) && rows.contains_key(&p.firm())));
+        let v4 = self.economic_opening == super::EconomicOpening::ParisClichyEquipmentNobelSalin1900V4;
         let mut lines = BTreeMap::new();
         for plant in self
             .enterprise_opening
@@ -234,15 +263,29 @@ impl InitialWorld {
             if catalog().method(&plant.recipe).is_err() {
                 continue;
             }
-            let Some(rows) = saved.as_mut().filter(|_| !(legacy && added(&plant.recipe) || before_495 && added_495(&plant.recipe))) else {
-                Line::register(&mut lines, plant)?;
+            let salin = plant.salin_site();
+            if salin && (!v4 || !self.enterprise_opening.industry.get(&plant.firm())
+                .is_some_and(|original| std::ptr::eq(plant, original))) {
+                return Err(invalid("Salin method outside the V4 opening roster"));
+            }
+            let Some(rows) = saved.as_mut().filter(|_| v4 || !(legacy && added(&plant.recipe) || before_495 && added_495(&plant.recipe))) else {
+                if salin {
+                    let state = FacilityPmState::salin_opening(catalog())?;
+                    lines.insert(plant.firm(), Line::install(plant, state)?);
+                } else {
+                    Line::register(&mut lines, plant)?;
+                }
                 continue;
             };
             let firm = plant.firm();
             let snapshot = rows
                 .remove(&firm)
                 .ok_or_else(|| invalid("missing production method"))?;
-            let state = FacilityPmState::restore(catalog(), snapshot, &self.ledger, self.clock)?;
+            let state = if salin {
+                FacilityPmState::restore_salin(catalog(), snapshot, &self.ledger, self.clock)?
+            } else {
+                FacilityPmState::restore(catalog(), snapshot, &self.ledger, self.clock)?
+            };
             let seller = Ledger::market_account_id(
                 &self
                     .macro_economy
@@ -273,13 +316,22 @@ impl InitialWorld {
         Ok(())
     }
 
+    #[cfg(test)]
     pub(super) fn validate_method_technology(&self) -> io::Result<()> {
+        self.validate_method_technology_with_credit(self.private_credit())
+    }
+
+    pub(super) fn validate_method_technology_with_credit(&self,
+        credit: &super::finance::private_credit::PrivateCredit) -> io::Result<()> {
         self.validate_construction_method_technology()?;
         for line in self.enterprises.lines.values() {
             for job in line.state.contracts() {
                 let mut start = crate::formal_clock::GameClock::default();
                 start.advance_minutes(job.started_minute)?;
-                let org = line.plant.organization();
+                let org = if line.plant.salin_site() {
+                    self.salin_retrofit_operator(&line.plant, credit, Some(job))
+                        .ok_or_else(|| invalid("missing Salin retrofit operator evidence"))?
+                } else { line.plant.organization() };
                 if !crate::tech_pm::industrial::installation_valid(line.plant.registered_key(), &job.target_id)
                     || !catalog().method(&job.target_id)?.unlocked(start, |id| {
                     self.site_pm_known_on(&org, &line.plant.polity, &line.plant.recipe, id, start.current_day())
@@ -315,7 +367,7 @@ impl InitialWorld {
         let mut inputs = ReviewInputs::default();
         // Keep the saved shift's output coefficient available before detaching lines.
         const PARIS: &str = "market:center:place:paris";
-        if self.economic_opening == super::EconomicOpening::ParisClichyEquipmentNobel1900V3 {
+        if self.economic_opening.joint_industry_rules() {
             inputs.paris_industrial_power = self.macro_economy.local.get(PARIS)
                 .map(|node| self.retrofit_industrial_power(PARIS, node));
         }
@@ -423,6 +475,9 @@ impl InitialWorld {
             },
             |m| {
                 let mut daily = m.daily_account(terms)?;
+                if let Some(payroll) = plant.salin_payroll_milli(m, terms) {
+                    daily.payroll_milli = payroll;
+                }
                 // Use the same landed input prices and fractional output quotes as dispatch.
                 let value = |basket: &BTreeMap<String, u32>, buying: bool| {
                     let per_batch = basket
@@ -511,7 +566,13 @@ impl InitialWorld {
         let (Ok(active), Ok(target)) = (options.method(line.state.current_id()), options.method(&order.target))
             else { return "套件与当前生产线不匹配".into() };
         if !order.matches_bill(active, target) { return "到厂物料与改装清单不符".into(); }
-        let known = |id: &str| self.site_pm_known_on(org, &plant.polity, &plant.recipe, id, self.clock.current_day());
+        let authority = if plant.salin_site() {
+            if self.salin_retrofit_operator(plant, self.private_credit(), None).as_deref() != Some(operator) {
+                return "待确认改装签约日经营权".into();
+            }
+            operator
+        } else { org };
+        let known = |id: &str| self.site_pm_known_on(authority, &plant.polity, &plant.recipe, id, self.clock.current_day());
         if !target.unlocked(self.clock, known) { return "待目标工艺技术与年代条件满足".into(); }
         if !crate::tech_pm::industrial::site_allows(plant.registered_key(), &target.id) {
             return "场址不允许目标工艺".into();
@@ -570,7 +631,15 @@ impl InitialWorld {
         let clock = self.clock;
         let now = clock.snapshot().total_minutes;
         let org = plant.organization();
-        let known = |id: &str| self.site_pm_known_on(&org, &plant.polity, &plant.recipe, id, clock.current_day());
+        let salin_authority = if plant.salin_site() {
+            self.salin_retrofit_operator(plant, self.private_credit(), line.state.retrofit())
+        } else { None };
+        if plant.salin_site() && salin_authority.is_none() {
+            if line.state.retrofit().is_some() { return Err(invalid("unverified Salin retrofit contract")); }
+            return Ok(());
+        }
+        let authority = salin_authority.as_deref().unwrap_or(&org);
+        let known = |id: &str| self.site_pm_known_on(authority, &plant.polity, &plant.recipe, id, clock.current_day());
         if line.state.retrofit().is_some() {
             trace.phase(|s| &mut s.active_retrofit_time);
             trace.count(|s| s.active_retrofits += 1);
@@ -587,6 +656,7 @@ impl InitialWorld {
                 let carry = self.enterprises.material_stock(firm).unwrap_or_else(|| plant.initial_materials());
                 line.state.retain_commissioned_stock(carry);
                 line.plant = Line::project(base, &line.state)?;
+                line.project_salin_transfer(self.private_credit());
                 // For sites yet to produce, the projected bill supplies the first opening balance.
                 if self
                     .enterprises
@@ -768,7 +838,8 @@ impl InitialWorld {
             trace.phase(|s| &mut s.budget_select_time);
             let owner = owner.to_owned();
             let operator = operator.to_owned();
-            let cushion = operating_week(active, &terms, paid_stock.initial_materials(), |id| {
+            let cushion = operating_week_with_staff(plant.salin_payroll_milli(active, &terms),
+                active, &terms, paid_stock.initial_materials(), |id| {
                 node.goods.get(id).map(|row| row.input_price())
             });
             let offer = (owner == firm && payer == plant.account() && cushion.is_some())
@@ -2394,7 +2465,9 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
             EconomicOpening::ParisClichyEquipment1900V2, "V2"),
         Ok("v3") => (WorldBootstrap::load_joint_industry_v3_candidate(&data, &water)?,
             EconomicOpening::ParisClichyEquipmentNobel1900V3, "V3"),
-        _ => return Err(invalid("expected WWO_B3_INDUSTRY_VERSION=v2 or v3")),
+        Ok("v4") => (WorldBootstrap::load_joint_industry_v4_candidate(&data, &water)?,
+            EconomicOpening::ParisClichyEquipmentNobelSalin1900V4, "V4"),
+        _ => return Err(invalid("expected WWO_B3_INDUSTRY_VERSION=v2, v3 or v4")),
     };
     let isolated = std::env::var_os("WWO_ISOLATED_LOCAL_ROOT").filter(|root| !root.is_empty());
     let resume = std::env::var_os("WWO_B3_SUPPLY_RESUME");
@@ -2425,7 +2498,10 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
     let org = base.organization();
     let center = w.credit_center(&base)?;
     let mut observed = vec![FIRM, "firm:standard_oil_nj", "firm:paris_clichy_1890"];
-    if revision == EconomicOpening::ParisClichyEquipmentNobel1900V3 {
+    if revision == EconomicOpening::ParisClichyEquipmentNobelSalin1900V4 {
+        observed.push("firm:salin_solvay");
+    }
+    if revision.joint_industry_rules() {
         let plant = &w.enterprises.lines["firm:ludvig_nobel"].plant;
         let supplier = w.credit_center(plant)?;
         eprintln!("B3 joint {label} Nobel center={supplier} Branobel center={center}");
@@ -2597,6 +2673,7 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
                 let product = match firm {
                     "firm:paris_clichy_1890" => "electricity_service",
                     "firm:ludvig_nobel" => GOOD,
+                    "firm:salin_solvay" => "industrial_chemicals",
                     _ => "kerosene",
                 };
                 let row = &economy.local[&market].goods[product];
@@ -2612,6 +2689,9 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
                     let batches = economy.commission_batches(&market, "kerosene", line.plant.outputs["kerosene"]);
                     eprintln!("B3 D{day} firm={firm} kerosene inventory={} funded_daily={} household_bought={bought} household_funded_unmet={pending} export_bids={bids} available_reserve={} commission_batches={batches}",
                         row.inventory, node.funded_daily_orders("kerosene"), reserve(node));
+                }
+                if line.plant.salin_site() {
+                    eprintln!("B3 D{day} firm={firm} staffed={:?}", w.enterprises.industry_staffed_positions.get(firm));
                 }
                 let balance = w.ledger.default_account(firm).unwrap();
                 let mut paid = BTreeMap::new();

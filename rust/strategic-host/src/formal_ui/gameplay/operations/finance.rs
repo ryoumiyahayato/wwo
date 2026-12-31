@@ -59,8 +59,14 @@ fn enterprises(list: &mut List, state: &State, w: &InitialWorld, en: bool) {
     let may_view = w.player_controls_research(&id);
     if let Some(line) = w.player_production_method(&plant.firm()) {
         let method = wwo_map_lab::tech_pm::catalog().method(line.current_id()).unwrap();
+        let crews = plant.production_crews(capacity);
         capacity *= i64::from(method.batches_per_day);
-        list.text(format!("生产方式 · {} · 每批 {} 人", method.name_zh, plant.workers_per_batch));
+        if crews.len() == 1 {
+            list.text(format!("生产方式 · {} · 每批 {} 人", method.name_zh, plant.workers_per_batch));
+        } else {
+            list.text(format!("生产方式 · {}", method.name_zh));
+            for (count, crew) in crews { list.note(format!("日排班 {count} 批 · 每批 {crew} 人")); }
+        }
         if let Some(job) = line.retrofit() {
             let target = wwo_map_lab::tech_pm::catalog().method(&job.target_id).unwrap();
             list.note(format!("改造为{} · 还需停工 {} 天", target.name_zh, job.remaining_days));
@@ -68,7 +74,7 @@ fn enterprises(list: &mut List, state: &State, w: &InitialWorld, en: bool) {
         }
     }
     if may_view { list.text(format!("日产能 {capacity} 批 · 累计完成 {batches} 批")); }
-    if let Some(shift) = w.production_shift(&plant.firm()) {
+    for shift in w.production_shift_sections(&plant.firm()).into_iter().flatten() {
         let jobs = shift.jobs().map(|(job, count)| {
             let name = match (job.occupation_id.as_str(), job.skill_id.as_deref()) {
                 (_, Some("engineering")) => "工程技能岗",
