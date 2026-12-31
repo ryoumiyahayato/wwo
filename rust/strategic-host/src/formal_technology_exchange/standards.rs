@@ -171,7 +171,7 @@ impl InitialWorld {
             shipment,carriage,fare,payer,workshop:shop.into(),minute});
     }
     pub(super) fn exhibition_receipts(&self)->impl Iterator<Item=String>+'_ {
-        self.technology_v2.standards.pairs.values().filter_map(|p|p.sample.as_ref()).map(|s|format!("carriage:{}",s.carriage))
+        self.technology_v2.standards.pairs.values().filter_map(|p|p.sample.as_ref()).flat_map(|s|[format!("carriage:{}",s.carriage),format!("goods:{}",s.shipment)])
     }
     fn review_technical_protocols(&mut self,id:&str,minute:i64) {
         let p=&self.technology_v2.standards.pairs[id];
@@ -196,7 +196,7 @@ impl InitialWorld {
             if ratified&flag!=0{self.report_technical_exchange(&host,&guest,label,minute);}
         }
     }
-    pub(super) fn settle_exhibitions(&mut self,boundary:GameClock)->io::Result<()>{
+    pub(super) fn settle_exhibitions(&mut self,boundary:GameClock,contacts:&mut super::contacts::Contacts)->io::Result<()>{
         let day=boundary.current_day();let minute=boundary.snapshot().total_minutes;let year=boundary.current_date().year;
         let due:Vec<_>=self.technology_v2.standards.pairs.keys().filter_map(|id|{
             (slot(id)==day.rem_euclid(28)).then(||id.clone())
@@ -224,7 +224,13 @@ impl InitialWorld {
                 PaymentLeg{id:&refs[1],from:&b,to:&s.payer,amount:amounts[1],kind:"service_fee",reference:&s.shipment}],
                 minute,&Default::default())?;
             let p=self.technology_v2.standards.pairs.get_mut(&id).unwrap();p.sample=None;p.held_year=Some(year);
-            if calibrated{self.certify_exhibition_sample(&s.workshop);}
+            if calibrated {
+                self.certify_exhibition_sample(&s.workshop);
+                if s.minute <= minute && amounts.iter().all(|&n| n > 0)
+                    && self.exhibition_parties_match(&s.workshop, &guest, &s.shipment, s.carriage, s.minute) {
+                    contacts.measured(&s.workshop);
+                }
+            }
             self.report_technical_exchange(&host,&guest,"两国工业展品到会",minute);
         }
         Ok(())

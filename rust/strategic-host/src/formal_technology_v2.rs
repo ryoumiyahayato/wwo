@@ -19,6 +19,8 @@ use std::{collections::{BTreeMap, BTreeSet}, io, num::NonZeroU32, sync::OnceLock
 mod exchange;
 #[path = "formal_technology_exchange/practice.rs"]
 mod practice;
+#[path = "formal_technology_exchange/contacts.rs"]
+mod contacts;
 #[path = "formal_technology_exchange/standards.rs"]
 mod standards;
 
@@ -130,7 +132,7 @@ impl HostTechnology {
 }
 
 // Collected from already-paid deliveries; consumed by this same day's close.
-pub(super) struct DailyRailEvidence(BTreeMap<String, Origin>);
+pub(super) struct DailyRailEvidence(BTreeMap<String, Origin>, contacts::Contacts);
 
 impl InitialWorld {
     /// Immutable native v2 history, including actual completed trials and milestones.
@@ -322,8 +324,9 @@ impl InitialWorld {
         if self.technology_v2.last_closed_day.is_some_and(|closed| closed >= day) {
             return Err(invalid("技术日结不可重复。"));
         }
-        self.receive_exchange_equipment(boundary)?;
-        self.settle_exhibitions(boundary)?;
+        let mut comparisons = contacts::Contacts::default();
+        self.receive_exchange_equipment(boundary, &mut comparisons)?;
+        self.settle_exhibitions(boundary, &mut comparisons)?;
         let steam = &catalog.expansions["steam_railway"];
         // A paid rail leg can prove a geographic contact; a timetable or
         // a blueprint alone cannot. Do not treat this as commissioning the
@@ -420,7 +423,7 @@ impl InitialWorld {
             });
         }
         book.state.advance_diffusion(day, &rules, &snapshot, &[]).map_err(core_error)?;
-        Ok(DailyRailEvidence(rail_origins))
+        Ok(DailyRailEvidence(rail_origins, comparisons))
     }
 
     // Close only after production posts actual paid batch counts and while
@@ -428,13 +431,14 @@ impl InitialWorld {
     pub(super) fn close_technology_v2_evidence(
         &mut self,
         boundary: GameClock,
-        DailyRailEvidence(rail_origins): DailyRailEvidence,
+        DailyRailEvidence(rail_origins, mut contacts): DailyRailEvidence,
     ) -> io::Result<()> {
         let day = u32::try_from(boundary.current_day()).map_err(core_error)?;
         let minute = boundary.snapshot().total_minutes;
         let catalog = catalogs()?;
         self.verify_exchange_shifts(day);
-        self.observe_industrial_practice(day);
+        contacts.employees(self, minute);
+        self.observe_industrial_practice(day, &contacts);
         let mut milestone_facts = self.constitutional_technology_facts(minute);
         // The furnace's installed recipe, paid batch counter and issued
         // pig iron attest operational practice. Ordinary ore inventory alone

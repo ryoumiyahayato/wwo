@@ -29,7 +29,7 @@ impl Practice {
 
 // These links describe what the *working* process can teach. The downstream
 // method need not be installed. A parts purchase is never an observation.
-fn subjects(method: &ProductionMethod) -> &'static [&'static str] {
+pub(super) fn subjects(method: &ProductionMethod) -> &'static [&'static str] {
     let consumes = |id: &str| method.inputs_milli.get(id).is_some_and(|&n| n > 0);
     let makes = |id: &str| method.outputs_milli.get(id).is_some_and(|&n| n > 0);
     match method.recipe.as_str() {
@@ -49,12 +49,12 @@ fn spacing(days: u16) -> u32 {
     u32::from(days).div_ceil(OBSERVATIONS as u32 - 1)
 }
 
-fn due(samples: &[ShiftSeal], day: u32, days: u16, staff: i64) -> bool {
+fn due(samples: &[ShiftSeal], day: u32, days: u16, staff: i64, comparison: bool) -> bool {
     if samples.len() >= OBSERVATIONS || staff < 2 { return false; }
     // A small shift needs additional repetition before sampling. The fixed
     // minimum distance is independent of any transient headcount on restore.
     let gap = spacing(days);
-    let extra = if staff < 10 { gap } else if staff < 100 { gap.div_ceil(2) } else { 0 };
+    let extra = if comparison { 0 } else if staff < 10 { gap } else if staff < 100 { gap.div_ceil(2) } else { 0 };
     samples.last().is_none_or(|s| day.saturating_sub(s.day) >= gap + extra)
 }
 
@@ -67,7 +67,7 @@ impl InitialWorld {
             && row.prerequisites.iter().all(|id| self.technology_known_by(owner, id, start)))
     }
 
-    pub(super) fn observe_industrial_practice(&mut self, day: u32) {
+    pub(super) fn observe_industrial_practice(&mut self, day: u32, contacts: &super::contacts::Contacts) {
         if day == 0 || self.technology_v2.last_closed_day.is_some_and(|d| d >= day) { return; }
         let minute = i64::from(day) * MINUTES_PER_DAY;
         for (firm, &batches) in &self.enterprises.industry_daily_batches {
@@ -85,13 +85,13 @@ impl InitialWorld {
             if existing.is_some_and(|rows| rows.values().any(|s| s.last().is_some_and(|v| v.day >= day))) {
                 continue;
             }
-            let Some(&subject) = topics.iter().find(|&&id| {
+            let Some(&subject) = topics.iter().filter(|&&id| {
                 let samples = existing.and_then(|rows| rows.get(id)).map_or(&[][..], Vec::as_slice);
-                due(samples, day, self.technologies()[id].research_days, staff)
+                due(samples, day, self.technologies()[id].research_days, staff, contacts.supports(&owner, id))
                     && !self.technology_known_by(&owner, id, i64::from(day))
                     && self.research_committed_from(&owner, id).is_none()
                     && self.practice_prerequisites(&owner, id, day)
-            }) else { continue };
+            }).min_by_key(|&&id| !contacts.supports(&owner, id)) else { continue };
             if !self.organization_operating(&owner)
                 || !self.industrial_shift_principal(plant).is_some_and(|(operator, payer)|
                     operator == owner && payer == *firm) { continue; }
@@ -168,18 +168,34 @@ mod tests {
         let mut practice = Practice::default();
         let series = practice.0.entry("shop".into()).or_default().entry("topic".into()).or_default();
         for day in [1, 51, 101, 151, 201] {
-            assert!(due(series, day, 200, 100));
+            assert!(due(series, day, 200, 100, false));
             if day > 1 {
-                assert!(!due(series, day - 1, 200, 100));
-                assert!(!due(series, day, 200, 9));
+                assert!(!due(series, day - 1, 200, 100, false));
+                assert!(!due(series, day, 200, 9, false));
             }
             series.push(ShiftSeal { day, receipt: format!("fixture:{day}") });
         }
-        assert!(!due(series, 301, 200, 100));
+        assert!(!due(series, 301, 200, 100, false));
         assert!(!practice.mastered("shop", "topic", 200));
         assert!(practice.mastered("shop", "topic", 201));
         assert!(!practice.mastered("other", "topic", 201));
         Ok(())
+    }
+
+    #[test]
+    fn tech_contact_small_shift_schedule_respects_minimum_duration() {
+        let mut contacts = super::super::contacts::Contacts::default();
+        contacts.measured("host_shop");
+        let supported = |org| contacts.supports(org, "metric_standards");
+        let mut samples = vec![ShiftSeal { day: 1, receipt: "first".into() }];
+        for day in [51, 101, 151, 201] {
+            assert!(!due(&samples, day, 200, 9, supported("other")));
+            assert!(!due(&samples, day - 1, 200, 9, supported("host_shop")));
+            assert!(!due(&samples, day, 200, 1, supported("host_shop")));
+            assert!(due(&samples, day, 200, 9, supported("host_shop")));
+            samples.push(ShiftSeal { day, receipt: format!("shift:{day}") });
+        }
+        assert!(!due(&samples, 251, 200, 9, supported("host_shop")));
     }
 
     #[test]
@@ -191,11 +207,11 @@ mod tests {
         let mut local = w.local_economic_inputs(&BTreeMap::new());
         w.settle_industrial_plants(w.clock, &mut local)?;
         let before = w.ledger.cash_conservation();
-        w.observe_industrial_practice(1);
+        w.observe_industrial_practice(1, &Default::default());
         let samples: Vec<_> = w.technology_v2.practice.receipts().collect();
         assert!(!samples.is_empty(), "at least one paid opening shift should qualify");
         assert!(samples.iter().all(|id| w.workshop_license_receipts().any(|key| key == *id)));
-        w.observe_industrial_practice(1);
+        w.observe_industrial_practice(1, &Default::default());
         assert_eq!(samples, w.technology_v2.practice.receipts().collect::<Vec<_>>());
         assert_eq!(before, w.ledger.cash_conservation());
         w.technology_v2.last_closed_day = Some(1);

@@ -211,7 +211,22 @@ impl InitialWorld {
         map
     }
 
-    pub(super) fn receive_exchange_equipment(&mut self, boundary:GameClock)->io::Result<()> {
+    // Old pending exhibitions may have retained just their freight invoice.
+    // They can still settle, but a new comparison needs both original parties.
+    pub(super) fn exhibition_parties_match(&self, shop: &str, guest: &str,
+        shipment: &str, ticket: u64, arrived: i64) -> bool {
+        let goods = format!("goods:{shipment}");
+        let Some(firm) = self.ledger.payment_party(&goods, false) else { return false };
+        let Some(line) = self.enterprises.lines.get(firm) else { return false };
+        let Some(trade) = Trade::line(&line.plant) else { return false };
+        let seller = line.plant.organization();
+        self.exchange_government(&seller) == Some(guest) && seller != shop
+            && self.valid_delivered_sample(&DeliverySeal {
+                seller, buyer: shop.into(), goods, carriage: format!("carriage:{ticket}"), arrived,
+            }, trade)
+    }
+
+    pub(super) fn receive_exchange_equipment(&mut self, boundary:GameClock, contacts: &mut super::contacts::Contacts)->io::Result<()> {
         let minute=boundary.snapshot().total_minutes;
         // No shipment row, no scan of the enterprise register.
         let mut lots=Vec::new();
@@ -235,7 +250,7 @@ impl InitialWorld {
                 let freight_paid=self.ledger.has_payment(&format!("carriage:{}",c.reservation),&payer,
                     crate::formal_ledger::TRANSPORT_ACCOUNT,c.fare_centimes,"freight",&s.id);
                 if freight_paid {lots.push((t,from,to,s.origin.clone(),s.destination.clone(),contract,
-                    (s.id.clone(),c.reservation,s.dispatch_hour,c.fare_centimes,payer)));}
+                    (s.id.clone(),c.reservation,s.dispatch_hour,c.fare_centimes,payer,c.arrival_minute)));}
             }
         }
         if lots.is_empty(){return Ok(())}
@@ -252,12 +267,16 @@ impl InitialWorld {
                 id==&contract.1 &&
                 self.exchange_government(&exporter.0).zip(self.exchange_government(id)).is_some_and(|(a,b)|a!=b) &&
                 !self.exchange_supplier(id,polity,t,boundary.current_day());
+            let local_buyer=buyers.iter().any(|(id,polity)| *polity==dest && id==&contract.1);
             let mut buyers=buyers.iter().filter(|p|eligible(p));
             let workshop=buyers.clone().find(|(id,_)|self.technology_v2.workshops.get(id).is_none_or(|w|!w.sample));
-            let (id,carriage,hour,fare,payer)=freight;
+            let (id,carriage,hour,fare,payer,arrived)=freight;
             let delivery=DeliverySeal{seller:contract.0.clone(),buyer:contract.1.clone(),goods:format!("goods:{id}"),
                 carriage:format!("carriage:{carriage}"),arrived:minute};
             if !self.valid_delivered_sample(&delivery,t){continue;}
+            if local_buyer && hour >= 0 && hour.saturating_mul(60) <= arrived {
+                contacts.delivered(self, &contract.0, &contract.1, hour);
+            }
             if let Some((shop,_))=workshop.or_else(||buyers.next()) {
                 self.register_delivered_exhibit(&exporter.0,shop,id,carriage,hour,fare,payer,minute);
             }
