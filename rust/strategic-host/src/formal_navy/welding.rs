@@ -7,6 +7,8 @@ use crate::{formal_clock::MINUTES_PER_DAY as DAY,formal_ledger::{Ledger,PaymentL
 const TOPIC:&str="welded_hulls";
 #[path="welding/sections.rs"]
 mod sections;
+#[path="welding/experience.rs"]
+mod experience;
 const GOODS:[&str;3]=["steel","electricity_service","machinery"];
 
 #[derive(Clone,Copy,PartialEq,Eq,Deserialize,Serialize)]
@@ -69,6 +71,7 @@ impl InitialWorld {
         })?;
         *hours-=8.;
         input.hours-=8.;
+        let trial=!self.technology_known_by(owner,TOPIC,day-1);
         let b=&mut self.navy.welding;
         b.busy.insert(q.pool);
         let i=idx.unwrap_or_else(||{b.sections.push(new);b.sections.len()-1});
@@ -77,7 +80,8 @@ impl InitialWorld {
             if r.accepted() {b.permits.remove(port);}
         } else {
             b.sections[i].work.push(item);
-            if b.sections[i].accepted() {b.permits.remove(port);}
+            if b.sections[i].accepted() || trial && q.task==Task::BreakTest {b.permits.remove(port);}
+            self.observe_yard(i,day);
         }
         Ok(())
     }
@@ -93,7 +97,7 @@ impl InitialWorld {
         }
         for f in self.navy.fleets.values() {
             let gov=&f.government;
-            if self.player_directs(gov) || !self.technology_known_by(gov,TOPIC,day-1) {continue;}
+            if self.player_directs(gov) || !self.technology_known_by(gov,TOPIC,day-1) && !self.coupon_due(gov,day) {continue;}
             let NavalStation::Port(port)=&f.station else {continue};
             if !self.commissioned_destroyer(&f.id) && !self.navy.destroyers.keys().any(|k|
                 self.navy.shipyards[k].port_id==*port && self.navy.fleets[&self.navy.shipyards[k].fleet].government==*gov)
@@ -106,9 +110,10 @@ impl InitialWorld {
         for (gov,port) in sites {
             let player=self.player_directs(&gov);
             if !self.public_works_authorized(&gov,player.then_some(self.player.as_str()))
-                || !self.technology_known_by(&gov,TOPIC,day-1)
                 || !player && self.fiscal_standing(&gov).is_some_and(|s|s.under_pressure) {continue;}
             let Some(q)=self.weld_offer(&gov,&port,day,false) else {continue};
+            if !self.yard_work_allowed(&gov,&port,day,&q)
+                || !self.technology_known_by(&gov,TOPIC,day-1) && self.navy.welding.reserved.iter().any(|r|r.0==gov) {continue;}
             if player && self.navy.welding.permits.get(&port).is_none_or(|(o,at,cap)|*o!=gov || *at>=day || *cap<q.total) {continue;}
             let Some(input)=local.get_mut(&q.center) else {continue};
             if input.resources.combine_drivers.contains(&q.pool) || input.hours<8. || !input.hours.is_finite()
@@ -131,6 +136,7 @@ impl InitialWorld {
             *input.resources.district_budget(d).ok_or_else(||invalid("船段工时预留地缺失"))?+=8.;
             input.hours+=8.;
             let Some(q)=self.weld_offer(&gov,&port,day,true) else {continue};
+            if !self.yard_work_allowed(&gov,&port,day,&q) {continue;}
             if q.center!=center || q.pool!=pool || self.player_directs(&gov)
                 && self.navy.welding.permits.get(&port).is_none_or(|(o,at,cap)|*o!=gov || *at>=day || *cap<q.total) {continue;}
             self.pay_weld(&gov,&port,day,q,input)?;
@@ -311,6 +317,7 @@ impl InitialWorld {
     }
     pub(super) fn validate_welding(&self)->io::Result<()> {
         self.validate_welding_studies()?;
+        self.validate_yard_trials()?;
         let b=&self.navy.welding;
         if b.empty() {return Ok(());}
         self.validate_lifts()?;
@@ -318,7 +325,8 @@ impl InitialWorld {
         let now=self.clock.current_day();
         for (port,(gov,day,cap)) in &b.permits {
             if !(1..=MAX_AMOUNT).contains(cap) || !(0..=now).contains(day) || now-*day>28
-                || ports.get(port).is_none_or(|p|!p.dockyard) || !self.technology_known_by(gov,TOPIC,*day)
+                || ports.get(port).is_none_or(|p|!p.dockyard)
+                || !self.technology_known_by(gov,TOPIC,*day) && !self.coupon_eligible(gov,*day+1)
                 || b.open(gov,port).is_some_and(|i|b.sections[i].accepted() && b.joining(gov,port).is_none()) {
                 return Err(invalid("焊接工令、港口或逐班限额不符"));
             }
@@ -351,6 +359,8 @@ impl InitialWorld {
                     || run.last.is_some_and(|prev|prev.day>=day)
                     || n<s.work.len() && (run.last.is_some_and(|prev|prev.task==Task::Inspect) || run.next(day,&item.pool)!=item.task)
                     || !self.technology_known_by(&s.owner,TOPIC,day-1)
+                        && (!matches!(item.task,Task::Practice|Task::BreakTest) || !self.coupon_eligible(&s.owner,day)
+                            || self.research_committed_from(&s.owner,TOPIC).is_some_and(|d|d<day))
                     || !self.technology_known_by(&s.owner,"destroyers",day-1)
                     || !self.ledger.has_payment_batch(&batch) || self.ledger.payment_minute(&pay)!=Some(day*DAY)
                     || !self.ledger.has_payment(&pay,&payer,&worker,item.rate*8,"wage",&item.pool)
@@ -376,7 +386,10 @@ impl InitialWorld {
     pub(in crate::formal_bootstrap) fn welding_choices(&self,gov:&str)->Vec<(String,String)> {
         let mut out=Vec::new();
         let now=self.clock.current_day();
-        if !self.player_directs(gov) || !self.technology_known_by(gov,TOPIC,now) {return out;}
+        if !self.player_directs(gov) {return out;}
+        let trial=!self.technology_known_by(gov,TOPIC,now);
+        let due=trial && self.coupon_due(gov,now+1);
+        if trial && !due && !self.navy.welding.permits.values().any(|r|r.0==gov) {return out;}
         let Ok(c)=catalogue() else {return out};
         self.section_options(gov,&mut out);
         let b=&self.navy.welding;
@@ -404,17 +417,24 @@ impl InitialWorld {
             let Some(q)=self.weld_offer(gov,port,now+1,false) else {
                 out.push((String::new(),format!("{name}暂缺空台、本地合格技工、工价、钢材设备或公用电厂实班")));continue;
             };
-            let Some(cap)=self.weld_ceiling(&q) else {continue};
-            if b.permits.get(port).is_some_and(|v|v.0==gov && v.2>=q.total) {continue;}
+            if trial && (!due || !matches!(q.task,Task::Practice|Task::BreakTest)) {continue;}
+            let Some(cap)=self.weld_ceiling(&q,trial) else {continue};
+            if b.permits.get(port).is_some_and(|v|v.0==gov && v.2>=q.total)
+                && self.yard_work_allowed(gov,port,now+1,&q) {continue;}
+            if trial {
+                out.push((format!("trial:{cap}:{port}"),format!("签{name}单次试样 · 下一班{} · 每班8工时及钢电设备，限{} · 28日内最多试焊与断口考核各一班，失效须重签，不含生产",
+                    q.task.name(),self.organization_currency(gov).amount(cap))));
+                continue;
+            }
             let job=if b.joining(gov,port).is_some() {"双段合拢复验"} else {"驱逐舰焊接段"};
             out.push((format!("{cap}:{port}"),format!("签{name}{job} · 下一班{} · 每班8工时及钢电设备，限{} · 28日内分班考核、施工与验收，断班另付返修，验收后随同港新单领用",
                 q.task.name(),self.organization_currency(gov).amount(cap))));
         }
         out
     }
-    fn weld_ceiling(&self,q:&Offer)->Option<i64> {
+    fn weld_ceiling(&self,q:&Offer,trial:bool)->Option<i64> {
         let mut sum=q.rate*8;
-        for (g,n) in GOODS.into_iter().zip([450,50,3]) {
+        for (g,n) in GOODS.into_iter().zip(if trial {Task::Practice.qty()} else {[450,50,3]}) {
             let price=if g=="electricity_service" {
                 (self.macro_economy.local[&q.center].goods.get(g)?.price_centimes.checked_mul(n)?+999)/1000
             } else {self.macro_economy.construction_input_quote(&q.unit,&q.center,g,n).ok()?};
@@ -425,7 +445,7 @@ impl InitialWorld {
     pub(in crate::formal_bootstrap) fn sign_welding(&mut self,owner:&str,key:&str)->io::Result<()> {
         if key.is_empty() || !self.welding_choices(owner).iter().any(|(k,_)|k==key) {return Err(invalid("船段报价或权限已变"));}
         if key.starts_with("lift:") {return self.order_lift(owner,key);}
-        let (cap,port)=key.split_once(':').unwrap();
+        let (cap,port)=key.strip_prefix("trial:").unwrap_or(key).split_once(':').unwrap();
         if cap=="0" {self.navy.welding.permits.remove(port);}
         else {
             if !self.public_works_authorized(owner,Some(&self.player)) {return Err(invalid("缺少国库和施工权限"));}
