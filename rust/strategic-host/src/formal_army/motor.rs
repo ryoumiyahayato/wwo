@@ -24,10 +24,14 @@ mod farm;
 mod chassis;
 #[path="motor/recovery.rs"]
 mod recovery;
+#[path="motor/orders.rs"]
+mod orders;
 
 #[derive(Default,Serialize,Deserialize)]
 #[serde(default,deny_unknown_fields)]
 pub(super) struct Book {
+    #[serde(skip_serializing_if="orders::Orders::empty")]
+    orders:orders::Orders,
     #[serde(skip_serializing_if="recovery::Rescue::empty")]
     rescue:recovery::Rescue,
     #[serde(skip_serializing_if="chassis::Works::empty")]
@@ -55,7 +59,7 @@ impl Book {
     pub(super) fn empty(&self)->bool {
         self.offers.is_empty() && self.signed.is_empty() && self.held.is_empty() && self.fleet.is_empty()
             && self.towing.empty() && self.engineers.empty() && self.practice.empty() && self.farms.is_empty() && self.chassis.empty()
-            && self.rescue.empty()
+            && self.rescue.empty() && self.orders.empty()
     }
 }
 
@@ -508,6 +512,7 @@ impl InitialWorld {
             .chain(b.farms.values().map(|s|s.output.clone()))
             .chain(b.chassis.receipts())
             .chain(b.rescue.receipts())
+            .chain(b.orders.receipts())
     }
 
     pub(in crate::formal_bootstrap) fn motor_shifts(&self)->io::Result<BTreeSet<(Option<&str>,u32)>> {
@@ -562,6 +567,7 @@ impl InitialWorld {
     }
 
     pub(super) fn validate_motors(&self)->io::Result<()> {
+        self.validate_field_orders()?;
         self.validate_farm_sets()?;
         self.validate_chassis()?;
         self.validate_tows()?;
@@ -622,6 +628,7 @@ impl InitialWorld {
         rows.extend(self.engineer_choices(owner));
         rows.extend(self.chassis_choices(owner));
         rows.extend(self.recovery_choices(owner));
+        rows.extend(self.dispatch_choices(owner));
         let book=&self.armies.motors;
         let describe=|r:&Run| {
             let l=&r.load;
@@ -667,6 +674,7 @@ impl InitialWorld {
             return Err(invalid("军车报价或签署权限已变更"));
         }
         if key.starts_with("motor:chassis:") {return self.sign_chassis(owner,key);}
+        if key.starts_with("motor:dispatch:") {return self.sign_dispatch(owner,key);}
         if key.starts_with("motor:recover:") || key.starts_with("motor:recover-cancel:") {return self.sign_recovery(owner,key);}
         if key.starts_with("motor:tow:") || key.starts_with("motor:tow-cancel:") {
             return self.sign_tow(owner,key);

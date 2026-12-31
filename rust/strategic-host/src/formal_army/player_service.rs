@@ -182,6 +182,7 @@ impl InitialWorld {
             return Err(invalid("commander or unit unavailable"));
         }
         let previous = self.army_directive(id);
+        self.supersede_dispatch(id);
         if order.posture != previous.posture {
             self.armies.units.get_mut(id).unwrap().leave_post();
             if order.posture == ArmyPosture::Guerrilla {
@@ -406,6 +407,7 @@ impl InitialWorld {
         if verdict.decision == crate::formal_negotiation::Decision::Accepted {
             match terms.mandate {
                 ArmyMandate::March(to) => {
+                    self.supersede_dispatch(id);
                     let army = self.armies.units.get_mut(id).unwrap();
                     army.leave_post();
                     army.destination = Some(to)

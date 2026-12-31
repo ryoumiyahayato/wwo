@@ -737,6 +737,7 @@ impl InitialWorld {
         destination: MilitaryCell,
     ) -> io::Result<()> {
         self.validate_army_march(owner, id, destination)?;
+        self.supersede_dispatch(id);
         let army = self.armies.units.get_mut(id).expect("validated military order");
         army.leave_post();
         army.destination = Some(destination);

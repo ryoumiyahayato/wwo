@@ -393,6 +393,7 @@ impl InitialWorld {
                 .chain(self.next_character_action_minute())
                 .chain(self.next_negotiation_minute())
                 .chain(self.next_telegraph_minute())
+                .chain(self.next_runner_minute())
                 .chain(self.next_historical_boundary())
                 .min().map_or(through, |event| event.min(through));
             // Visit every hour in [start, end), including fast-forward and
@@ -445,6 +446,7 @@ impl InitialWorld {
             // Existing orders that take effect at this minute (including
             // treaty restrictions) must be visible to new freight quotes.
             phase!("settle_due_negotiations", self.settle_due_negotiations())?;
+            self.deliver_field_orders(minute);
             mark("settle_due_negotiations");
             if Some(minute) == dock_start { self.run_dock_selection(); }
             #[cfg(feature = "baseline-profile")]
@@ -771,6 +773,7 @@ impl InitialWorld {
         self.reserve_research_posts(boundary.current_day(),&mut local);
         phase!("prepare_mineral_shifts", self.prepare_mineral_shifts(boundary.current_day(), &mut local))?;
         phase!("settle_corridor_works", self.settle_corridor_works(boundary.current_day(), minute, &mut local))?;
+        self.dispatch_field_orders(boundary.current_day(),minute,&mut local)?;
         self.reserve_welding(boundary.current_day(),&mut local)?;
         phase!("dispatch_factory_trucks", self.dispatch_factory_trucks(boundary, &mut local))?;
         phase!("collect_short_legs", self.settle_dock_workers(minute, &mut local, &mut character))?;

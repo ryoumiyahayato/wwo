@@ -531,6 +531,7 @@ impl InitialWorld {
             probe.cell = cell;
             if self.validate_army_march(owner, id, cell).is_err() || !sites.army_supplied(self, &probe) { continue; }
             self.order_army_march(owner, id, cell)?;
+            self.govt_march(id);
             return Ok(true);
         }
         Ok(false)
@@ -591,6 +592,7 @@ impl InitialWorld {
                 // The domain checks land continuity and concession access
                 // before setting a destination. No daily issue is repeated.
                 if self.order_army_march(&owner, &id, target).is_ok() {
+                    self.govt_march(&id);
                     committed.insert(owner);
                     break;
                 }
