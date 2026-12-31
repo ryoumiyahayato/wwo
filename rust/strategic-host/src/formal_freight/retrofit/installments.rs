@@ -173,10 +173,15 @@ impl InitialWorld {
     // separate routes are ceilings only. Requote each smaller basket jointly.
     pub(in crate::formal_bootstrap) fn quote_installment(&mut self, plant: &IndustrialPlant,
         center: &str, target: &ProductionMethod, lines: u32, balance: &Installments,
-        budget: i64, failed: Option<&KitInquiry>) -> io::Result<Option<Kit>> {
+        budget: i64, mut details: Option<&mut KitInquiry>) -> io::Result<Option<Kit>> {
         let Some(need) = plant.method.as_ref().and_then(|a| standard(a, target)) else { return Ok(None) };
         let left = need - balance.paid;
-        if budget <= 0 || left <= 0 { return Ok(None); }
+        if budget <= 0 || left <= 0 {
+            if budget <= 0 && balance.paid > 0 {
+                if let Some(info) = details { info.quote.outcome = "budget"; }
+            }
+            return Ok(None);
+        }
         let mut trial = target.clone();
         let smaller = |info: &KitInquiry, quantity: i64| {
             let Some(row) = info.items.get("machinery") else { return 0 };
@@ -184,12 +189,20 @@ impl InitialWorld {
                 .max(row.matched_milli);
             if limit < quantity { limit } else { quantity / 2 }
         };
-        let mut quantity = failed.map_or(left, |info| smaller(info, left));
+        let mut quantity = details.as_deref().filter(|_| balance.paid == 0)
+            .map_or(left, |info| smaller(info, left));
         while quantity > 0 {
-            let mut report = KitInquiry::default();
+            let mut report = KitInquiry { brief: details.is_none(), ..Default::default() };
             trial.equipment_milli.insert("machinery".into(), quantity as u32);
             let result = self.quote_kit_inner::<false>(plant, center, &trial, lines, &plant.firm(),
                 budget, None, &mut [], &mut [], Some(&mut report), None)?;
+            let next = smaller(&report, quantity);
+            if let Some(info) = details.as_deref_mut() {
+                if balance.paid > 0 && quantity == left && result.is_none() {
+                    info.quote.outcome = report.quote.outcome;
+                }
+                info.merge_sources(report);
+            }
             if let Some(mut kit) = result {
                 if kit.cargo.is_empty() || kit.total > budget { return Ok(None); }
                 let onsite = kit.cargo.iter().filter(|(_, plan, _)| plan.is_none())
@@ -201,7 +214,7 @@ impl InitialWorld {
                 }
                 return Ok(Some(kit));
             }
-            quantity = smaller(&report, quantity);
+            quantity = next;
         }
         Ok(None)
     }

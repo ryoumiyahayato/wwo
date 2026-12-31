@@ -289,9 +289,12 @@ fn kit_limit(reason: &str) -> &'static str {
     match reason {
         "no_destination_terminal" | "no_source_terminal" | "source_terminal_mismatch"
             | "no_located_counter" => "缺有效装卸站或本地柜台",
-        "no_transport_route" | "no_steam_service" => "缺可用运输线路或轮船班次",
+        "no_transport_route" => "未找到可通行线路",
+        "no_steam_service" => "未确认可承运的轮船班次",
         "no_transport_slot" | "no_load_capacity" | "deadline" => "运力或班期不符",
-        "no_bunker_market" | "no_bunker_quote" => "沿途装煤市场或燃煤报价不足",
+        "no_bunker_market" => "装煤港没有接通燃料仓",
+        "no_bunker_quote" => "装煤港未能报出燃料价",
+        "coal_shortfall" => "装煤港现煤不足",
         "equipment_shelf_shortfall" | "national_stock_limit" => "设备库存不足",
         "startup_material_shortfall" => "开工材料不足",
         "protected_or_capped" => "本地留存或交易上限限制供货",
@@ -299,7 +302,8 @@ fn kit_limit(reason: &str) -> &'static str {
         "landed_over_budget" | "budget" => "采购预算不足",
         "seller_receipts" => "卖方收款空间不足",
         "source_price" | "local_price" | "landed_price" | "no_freight_terms" | "no_carrier_fare" => "缺有效货价或运费报价",
-        _ => "整套未配齐",
+        "incomplete_kit" => "整套未配齐",
+        _ => "未确认可成交的报价",
     }
 }
 
@@ -335,12 +339,28 @@ pub(super) fn show_quote(list: &mut List, w: &InitialWorld,
         let limits = quote.limits.iter().map(|s| kit_limit(s)).filter(|s| *s != kit_limit(quote.outcome))
             .collect::<std::collections::BTreeSet<_>>();
         for limit in limits { list.note(limit); }
+        if quote.incomplete_good.as_deref() == Some("machinery") {
+            list.note("各仓分开询价。受阻原因可来自不同货源或批次，未报价的货源和班期未知。");
+        }
         return;
     };
     list.text(format!("货款 {} · 运费 {} · 关税 {}", money.amount(quote.goods_centimes),
         money.amount(quote.fare_centimes), money.amount(quote.duty_centimes)));
     let scope = if staged { "本批" } else { "整套" };
     list.text(format!("{scope}到厂合计 {}", money.amount(total)));
+    if !quote.selected_sources_milli.is_empty() {
+        list.note("本次拟购中已有公开报价的柜台，尚未签购。");
+        for (source, goods) in &quote.selected_sources_milli {
+            let counter = source.strip_prefix("market:center:")
+                .map(|place| w.place_display_name(place, false))
+                .unwrap_or("公开总仓");
+            for (good, &amount) in goods {
+                let (name, _, unit) = w.macro_economy().commodity_info(good)
+                    .unwrap_or(("物料", "", "单位"));
+                list.text(format!("{counter} · {name} {:.3} {unit}", amount as f64 / 1000.));
+            }
+        }
+    }
     if let Some(at) = quote.arrival_minute {
         list.note(format!("{scope}预计到货 · {}", super::super::pages::instant(at)));
     }
