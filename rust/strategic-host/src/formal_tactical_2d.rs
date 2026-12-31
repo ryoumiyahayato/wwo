@@ -469,7 +469,16 @@ impl TacticalBattle {
             (effect * u128::from(BASIS_POINTS + bonus) * u128::from(BASIS_POINTS))
                 .div_ceil(16 * 100 * u128::from(BASIS_POINTS).pow(3) * cover * u128::from(BASIS_POINTS + protection))
         };
-        loss.min(u128::from(self.sides[target].surviving)) as u64
+        let alive=self.sides[target].surviving;
+        let exposed=loss.min(u128::from(alive)) as u64;
+        if self.turn==1 && !self.sides[target].moved && defense.carried>0 && alive>0
+            && !self.burst_order(i).is_some_and(|(role,_)|matches!(role,BurstRole::Gun|BurstRole::Launcher|BurstRole::AntiArmor)
+                || role==BurstRole::Tank && force.defense.model==TankModel::Destroyer) {
+            let aboard=defense.carried.min(alive);
+            let hit=(u128::from(exposed)*u128::from(aboard)/u128::from(alive)) as u64;
+            return exposed.saturating_sub(hit.div_ceil(2)).max(u64::from(exposed>0));
+        }
+        exposed
     }
 
     fn exchange(&mut self) {

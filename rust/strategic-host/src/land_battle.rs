@@ -63,7 +63,7 @@ impl Default for LandCombatModifiers {
 #[derive(Clone, Copy, Debug)]
 pub enum FormationTerrain { Open, Rough, Urban }
 #[derive(Clone,Copy,Default,Debug,PartialEq,Eq,Serialize,Deserialize)]
-pub(crate) enum TankModel {#[default] Early, Light, Infantry, Medium, Destroyer, Howitzer}
+pub(crate) enum TankModel {#[default] Early, Light, Infantry, Medium, Destroyer, Howitzer, Carrier}
 
 impl TankModel {
     pub(crate) fn mounted(self)->bool {matches!(self,Self::Destroyer|Self::Howitzer)}
@@ -82,6 +82,7 @@ pub(crate) struct FieldDefense {
     pub guns:u64,
     pub tanks:u64,
     pub tank_crew:u64,
+    pub carried:u64,
     pub reserve:u64,
     pub sheltered: u64,
     pub dispersed: u64,
@@ -139,7 +140,7 @@ impl FieldDefense {
         else if self.rocket && !moving && remaining>=7 {
             (BurstRole::Rocket,7,40_000u128)
         }
-        else if self.tanks>0 && !self.model.mounted() && remaining>=6 && (if self.model==TankModel::Light {
+        else if self.tanks>0 && !self.model.mounted() && self.model!=TankModel::Carrier && remaining>=6 && (if self.model==TankModel::Light {
             matches!(terrain,FormationTerrain::Open) && (moving || !close)
         } else {close && trench}) {
             (BurstRole::Tank,6,30_000u128)
@@ -921,6 +922,7 @@ impl LandBattle {
         &mut self, terrain: &BattlefieldTerrain, modifiers: [LandCombatModifiers; 2],
         activity: &mut impl FnMut(LandBattleActivity),
     ) {
+        let landing=self.elapsed_steps<=u64::from(20*STEPS_PER_SECOND);
         let units = &mut self.units;
         // World strength already includes all earlier ticks. Correct only
         // for additional casualties inside this simultaneous projectile pass.
@@ -1036,6 +1038,13 @@ impl LandBattle {
                         damage=damage.saturating_add(damage/2);
                     }
                     let target = &mut units[index];
+                    // Only the carrier piece on initial contact can shelter
+                    // its final load. An earlier hit or dismount ends cover.
+                    if landing && target.tank && target.health==HEALTH && target.ammo==AMMO && defender.defense.carried>0
+                        && defender.defense.model==TankModel::Carrier && !hunter {
+                        let crew=defender.defense.carried.min(10);
+                        damage=damage.saturating_sub((u64::from(damage)*crew/(2*(crew+6))) as u8);
+                    }
                     target.health = target.health.saturating_sub(damage);
                     if target.health == 0 {
                         if target.tank {activity(LandBattleActivity::TankLost(target.team,target.position));}

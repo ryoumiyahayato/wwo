@@ -311,7 +311,7 @@ impl InitialWorld {
         for (center,firms) in makers {
             let Some(input)=local.get_mut(center) else {continue};
             let mut options=firms.iter().filter(|f|!used.contains(*f))
-                .flat_map(|f|[TankModel::Early,TankModel::Light,TankModel::Infantry,TankModel::Medium,TankModel::Destroyer,TankModel::Howitzer].into_iter().map(move |m|(f,m)))
+                .flat_map(|f|[TankModel::Early,TankModel::Light,TankModel::Infantry,TankModel::Medium,TankModel::Destroyer,TankModel::Howitzer,TankModel::Carrier].into_iter().map(move |m|(f,m)))
                 .flat_map(|(f,m)|[self.chassis_quote(day,center,f,false,m),self.chassis_quote(day,center,f,true,m)])
                 .flatten().collect::<Vec<_>>();
             for o in &mut options {self.specify_plate(o,input.hours);}

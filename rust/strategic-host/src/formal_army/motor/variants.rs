@@ -6,11 +6,11 @@ pub(in crate::formal_bootstrap::army::motor::chassis) use crate::land_battle::Ta
 impl TankModel {
     pub(in crate::formal_bootstrap::army::motor::chassis) fn subject(self)->&'static str {
         match self {Self::Early=>SUBJECT,Self::Light=>"light_tanks",Self::Infantry=>"infantry_tanks",Self::Medium=>"medium_tanks",
-            Self::Destroyer=>"tank_destroyers",Self::Howitzer=>"self_propelled_artillery"}
+            Self::Destroyer=>"tank_destroyers",Self::Howitzer=>"self_propelled_artillery",Self::Carrier=>"armoured_personnel_carriers"}
     }
     pub(in crate::formal_bootstrap::army::motor::chassis) fn label(self)->&'static str {
         match self {Self::Early=>"早期坦克",Self::Light=>"轻型坦克",Self::Infantry=>"步兵坦克",Self::Medium=>"中型坦克",
-            Self::Destroyer=>"坦克歼击车",Self::Howitzer=>"自行火炮"}
+            Self::Destroyer=>"坦克歼击车",Self::Howitzer=>"自行火炮",Self::Carrier=>"装甲输送车"}
     }
     pub(in crate::formal_bootstrap::army::motor::chassis) fn description(self)->&'static str {
         match self {
@@ -20,10 +20,11 @@ impl TankModel {
             Self::Medium=>"指定出厂路端点1.5公里内机动直射，须整车运力充足且无断桥，离路限壕前突击",
             Self::Destroyer=>"另占实领制式野炮一套和一名炮手，机动拦击装甲，粗糙地形须停车",
             Self::Howitzer=>"另占实领制式野炮一套和一名炮手，伴随装甲压制远处步兵与近距工事",
+            Self::Carrier=>"同令接续先行坦克，10席分批，含空返每满或不足10公里计一次，末批接敌时受护",
         }
     }
     pub(in crate::formal_bootstrap::army::motor::chassis) fn burn(self)->i64 {
-        match self {Self::Early=>20,Self::Light=>15,Self::Infantry=>30,Self::Medium=>35,Self::Destroyer=>32,Self::Howitzer=>38}
+        match self {Self::Early=>20,Self::Light=>15,Self::Infantry=>30,Self::Medium=>35,Self::Destroyer=>32,Self::Howitzer=>38,Self::Carrier=>18}
     }
     pub(in crate::formal_bootstrap::army::motor::chassis) fn fill(self)->i64 {self.burn()*LIMIT as i64}
     pub(super) fn hours(self,service:bool)->i64 {
@@ -34,6 +35,7 @@ impl TankModel {
             (Self::Medium,false)=>160,(Self::Medium,true)=>28,
             (Self::Destroyer,false)=>168,(Self::Destroyer,true)=>32,
             (Self::Howitzer,false)=>184,(Self::Howitzer,true)=>36,
+            (Self::Carrier,false)=>112,(Self::Carrier,true)=>18,
         }
     }
     pub(super) fn steel(self,service:bool)->i64 {
@@ -44,6 +46,7 @@ impl TankModel {
             (Self::Medium,false)=>6000,(Self::Medium,true)=>300,
             (Self::Destroyer,false)=>5250,(Self::Destroyer,true)=>265,
             (Self::Howitzer,false)=>5700,(Self::Howitzer,true)=>285,
+            (Self::Carrier,false)=>1750,(Self::Carrier,true)=>90,
         }
     }
 }
@@ -62,6 +65,7 @@ impl InitialWorld {
         let fortified=self.armies.units.values().any(|a|self.military_counter_public(a) && a.condition.post.is_some() && self.at_war(&o.owner,&a.government)
             && ground_distance_metres(a.point,self.armies.units[&o.army].point)<=50_000.);
         match k.target.model {
+            TankModel::Carrier if self.nearby_lead(&o.army)=>0,
             TankModel::Destroyer if armor=>0,
             TankModel::Howitzer if !armor && fortified=>0,
             _ if k.target.convert=>4,

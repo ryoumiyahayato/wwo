@@ -925,6 +925,7 @@ impl InitialWorld {
         self.release_motor_duties();
         self.close_armory_melts();
         self.deploy_guns()?;
+        let mut vehicle_marches=Vec::new();
         for id in &ids {
             let army = &self.armies.units[id];
             if self.army_unavailable_for_land(id) || army.strength == 0
@@ -1003,7 +1004,14 @@ impl InitialWorld {
                 self.finish_tow(id,end,base_metres,&sites)?;
             }
             self.observe_motor_march(id,goal,march_start);
+            let unit=&self.armies.units[id];
+            if self.assigned_tank(id) && unit.point!=march_start && (unit.point==end
+                || budget_metres==0 && unit.destination==Some(goal)) && self.army_enemy(id).is_none()
+                && self.enemy_objective(&sites,unit,unit.cell,None).is_none() {
+                vehicle_marches.push((id.clone(),goal,march_start));
+            }
         }
+        self.close_lifts(&vehicle_marches,&sites);
         self.finish_tow_day();
         // Resolve supply against the day's final positions, including queued and fighting armies.
         for id in ids {
@@ -1144,7 +1152,9 @@ impl InitialWorld {
             let slots = (u128::from(capacity) * u128::from(members))
                 .div_ceil(u128::from(largest))
                 .min(u128::from(members)) as u8;
-            let tank=slots>0 && !artillery && id.is_some_and(|id|self.tank_sorties(id)>0);
+            let tank=slots>0 && !artillery && id.is_some_and(|id|if self.tank_model(id)==crate::land_battle::TankModel::Carrier {
+                self.carried_now(id)>0
+            } else {self.tank_sorties(id)>0});
             let armor=force.map_or(0,|army|army.deployed_armor_bp()*u64::from(slots)/10_000).max(u64::from(tank));
             let gun_crews=force.map_or(0,|army|army.deployed_guns()).min(u64::from(slots)-armor);
             for (i, unit) in battle
@@ -1223,6 +1233,8 @@ impl InitialWorld {
             return;
         };
         let contact = self.armies.contact.remove(&key).expect("active contact");
+        self.unload_carrier(&contact.attacker.id);
+        if let Some(side)=&contact.defender {self.unload_carrier(&side.id);}
         self.finish_amphibious_battle(&contact.attacker.id, outcome);
         for (side, won) in [
             (

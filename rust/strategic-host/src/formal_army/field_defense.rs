@@ -195,6 +195,10 @@ impl InitialWorld {
         if assigned && armor>=6 {
             defense.tanks=self.tank_sorties(id);
             defense.model=self.tank_model(id);
+            if defense.model==crate::land_battle::TankModel::Carrier {
+                defense.carried=self.carried_now(id);
+                defense.tanks=0;
+            }
             if defense.model==crate::land_battle::TankModel::Medium {
                 defense.medium_road=self.medium_approach(id);
             }

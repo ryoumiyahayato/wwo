@@ -6,6 +6,8 @@ use super::*;
 mod variants;
 #[path="medium.rs"]
 mod medium;
+#[path="carrier.rs"]
+mod carrier;
 pub(super) use variants::TankModel;
 const LIMIT:u64=6;
 const SUBJECT:&str="early_tanks";
@@ -52,6 +54,8 @@ struct Loss {day:i64,point:[f64;2],unused:u64}
 #[derive(Default,Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Vehicle {
+    #[serde(default,skip_serializing_if="Vec::is_empty")]
+    lifts:Vec<carrier::Lift>,
     #[serde(default,skip_serializing_if="medium::Trials::empty")]
     trials:medium::Trials,
     #[serde(default,skip_serializing_if="BTreeMap::is_empty")]
@@ -113,6 +117,7 @@ impl InitialWorld {
         let w=&self.armies.motors.chassis;
         if !self.uncontested_chassis(o) || self.supply_controller(site)!=Some(o.owner.as_str()) {return None;}
         let present=|id:&str|self.chassis_unit(id,site,&o.owner) && self.tank_crew(id,&o.owner) && self.mount_ready(id,model)
+            && (model!=TankModel::Carrier || self.carrier_ready(id))
             && (!model.mounted() || !self.tow_assigned_today(id,self.clock.current_day()));
         if let Some(v)=w.tanks.get(&o.slot()) {
             if let Some(loss)=v.wreck() {
@@ -221,6 +226,7 @@ impl InitialWorld {
     }
 
     pub(super) fn validate_tanks(&self)->io::Result<()> {
+        self.validate_lifts()?;
         let w=&self.armies.motors.chassis;
         let mut assigned=BTreeSet::new();
         let today=self.clock.current_day();
@@ -288,12 +294,13 @@ impl InitialWorld {
     pub(super) fn tank_report(&self,o:&Order)->String {
         let Some(v)=self.armies.motors.chassis.tanks.get(&o.slot()) else {return "尚未装甲".into()};
         let status=if !self.medium_released(v) {"待实车验收或返站"} else if v.wreck().is_some() {"战损停机，需回收重装"} else if v.available()==0 {"需回厂检修补油"} else if self.tank_sorties(v.crew())>0 {"可突击"} else {"待整备"};
-        format!("已装{} · {} · {status} · {}余{}千克 · 底盘累计出勤{}次",v.model().label(),v.crew(),
-            v.jobs[0].kit.as_ref().unwrap().target.fuel_name(),v.available() as i64*v.model().burn(),v.sorties)
+        let status=if v.model()==TankModel::Carrier && status=="可突击" {"可接驳"}else{status};
+        format!("已装{} · {} · {status} · {}余{}千克 · 底盘累计出勤{}次{}",v.model().label(),v.crew(),
+            v.jobs[0].kit.as_ref().unwrap().target.fuel_name(),v.available() as i64*v.model().burn(),v.sorties,v.lift_report())
     }
 
     pub(super) fn tank_adoption(&self,owner:&str,out:&mut crate::formal_bootstrap::tech::Adoption<'_>) {
-        if ![SUBJECT,"light_tanks","infantry_tanks","medium_tanks","tank_destroyers","self_propelled_artillery"].into_iter().any(|id|out.has(id)) {return;}
+        if ![SUBJECT,"light_tanks","infantry_tanks","medium_tanks","tank_destroyers","self_propelled_artillery","armoured_personnel_carriers"].into_iter().any(|id|out.has(id)) {return;}
         let w=&self.armies.motors.chassis;
         if let Some(p)=w.permits.get(owner).filter(|p|p.kit.is_some()) {
             let id=p.kit.as_ref().unwrap().model.subject();
@@ -307,6 +314,7 @@ impl InitialWorld {
                 let id=target.model.subject();
                 if !out.has(id) {continue;}
                 out.installed(id,i64::from(job.day),&job.center,format!("{} · {} · {}",target.task(),v.crew(),job.batch()));
+                if target.model==TankModel::Carrier {v.lift_adoption(job.day,out);continue;}
                 if let Some(&day)=v.operations.get(&job.day) {
                     let left=v.losses.get(&job.day).map_or_else(||if index+1==v.jobs.len(){v.available()}else{0},|l|l.unused);
                     if left<LIMIT {out.used(id,day,v.crew(),(LIMIT-left) as i64,"次当批出勤");}
