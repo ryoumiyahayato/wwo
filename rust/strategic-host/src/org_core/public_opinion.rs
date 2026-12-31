@@ -63,7 +63,7 @@ impl DistrictPress {
                     + customs_delta.signum() * (national - labor) / 24
             }
             Bill::Labor(_) => (labor + reform - conservative) / 16,
-            Bill::Settlement(_) => 0, // no editorial mandate inferred from wartime opinion
+            Bill::Settlement(_) | Bill::Demand(_) => 0, // no editorial mandate inferred from wartime opinion
             Bill::WarDebt(_) => (national - conservative - labor) / 16,
             Bill::Army(_) | Bill::Navy(_) => (national - reform - labor) / 16,
         }

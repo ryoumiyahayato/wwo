@@ -286,6 +286,7 @@ impl InitialWorld {
             for (owner,districts) in policy_reviews {
                 self.review_foreign_arms(owner)?;
                 self.review_autonomous_minerals(owner, districts)?;
+                self.review_demand_order(owner)?;
             }
             for owner in research_reviews {
                 self.review_government_research(owner,unit)?;

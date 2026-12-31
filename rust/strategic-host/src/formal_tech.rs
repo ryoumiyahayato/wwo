@@ -1083,7 +1083,7 @@ impl InitialWorld {
                         id!="tracked_chassis" && self.political_organization(owner).is_none() ||
                         state.appropriations.get(id).and_then(|r|self.ledger.payment_minute(&r.payment))
                             .is_none_or(|minute|!self.chassis_study_record(owner,minute/MINUTES_PER_DAY))
-                    } else if foundation::service_trial(id) || matches!(id.as_str(), "cost_of_living_surveys" | "housing_surveys" | "economic_planning" | "university_research_institutes")
+                    } else if foundation::service_trial(id) || matches!(id.as_str(), "cost_of_living_surveys" | "housing_surveys" | "economic_planning" | "university_research_institutes" | "effective_demand")
                         || foundation::FIELD_TRIALS.iter().any(|&(k, _)| k == id.as_str()) {
                         self.political_organization(owner).is_none()
                     } else if social::member_trial(id) {

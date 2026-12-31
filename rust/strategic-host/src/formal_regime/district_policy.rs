@@ -62,7 +62,7 @@ impl InitialWorld {
         book.close_hires(now,live);
         book.entries.retain(|id, r| {
             let payment = format!("district_policy:{id}");
-            if book.hires.iter().any(|h|h.order==*id) || r.minute >= now - crate::formal_ledger::WINDOW || self.ledger.disputed(&payment)
+            if self.finance.funded_relief(id) || book.hires.iter().any(|h|h.order==*id) || r.minute >= now - crate::formal_ledger::WINDOW || self.ledger.disputed(&payment)
                 || matches!(r.order.action, DistrictAction::PublicOrder { .. })
                     && now / MINUTES_PER_DAY - r.minute / MINUTES_PER_DAY < COOLDOWN_DAYS {
                 live.ids.insert(payment);
@@ -71,6 +71,21 @@ impl InitialWorld {
         });
         book.relief_centers.retain(|key,_|book.entries.contains_key(key));
         book.last_security.retain(|_, (day, _)| now / MINUTES_PER_DAY - *day < COOLDOWN_DAYS);
+    }
+
+    pub(in crate::formal_bootstrap) fn original_relief_center(&self,id:&str)->Option<&str>{
+        self.regime.district_policy.relief_centers.get(id).map(String::as_str)
+    }
+    pub(in crate::formal_bootstrap) fn original_relief_invoice(&self,id:&str)->Option<&DistrictDecision>{
+        self.regime.district_policy.entries.get(id)
+    }
+    pub(in crate::formal_bootstrap) fn current_relief_invoice(&self,owner:&str)->Option<&DistrictDecision>{
+        let prefix=format!("ai_policy_{}_",owner.trim_start_matches("organization:"));
+        let now=self.clock.snapshot().total_minutes;
+        self.regime.district_policy.entries.range(prefix.clone()..).take_while(|(k,_)|k.starts_with(&prefix))
+            .map(|(_,r)|r).find(|r|r.minute==now && r.order.government==owner
+                && matches!(r.order.action,DistrictAction::GrainRelief{..})
+                && r.order.id==format!("{prefix}{}_{}",r.order.district.index(),self.clock.current_day()))
     }
 
     pub fn district_decisions(&self) -> impl Iterator<Item = &DistrictDecision> {

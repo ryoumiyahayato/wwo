@@ -20,6 +20,8 @@ pub mod corridor_works;
 mod sovereign_spread;
 #[path = "formal_finance/settlement_pacts.rs"]
 mod settlement_pacts;
+#[path = "formal_finance/effective_demand.rs"]
+mod effective_demand;
 #[path = "formal_finance/private_credit.rs"]
 pub mod private_credit;
 #[path = "formal_finance/retrofit_loan.rs"]
@@ -98,6 +100,7 @@ pub enum BondPurpose {
     War,
     Construction,
     Settlement,
+    Demand,
 }
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
@@ -207,6 +210,8 @@ pub(super) struct Finance {
     bonds: BTreeMap<String, IssuedBond>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pacts: BTreeMap<u64, settlement_pacts::Pact>,
+    #[serde(default,skip_serializing_if="BTreeMap::is_empty")]
+    demand:BTreeMap<String,effective_demand::Purchase>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     past_defaults: BTreeMap<String, u16>,
     // Legacy only. New saves retain terms and receipts together until closure.
@@ -294,6 +299,7 @@ impl Default for Finance {
             rates: BTreeMap::new(),
             bonds: BTreeMap::new(),
             pacts: BTreeMap::new(),
+            demand:BTreeMap::new(),
             past_defaults: BTreeMap::new(),
             paid_peace: BTreeMap::new(),
             peace_terms: Some(BTreeMap::new()),
@@ -637,6 +643,12 @@ impl Finance {
 
     pub(super) fn close_debts(&mut self, ledger: &Ledger, cutoff: i64, live: &mut crate::formal_ledger::Retention) {
         self.retain_corridor_receipts(ledger, live);
+        // A disputed purchase retains its paired issue and service history.
+        for id in self.demand.keys(){
+            if ledger.disputed(&format!("demand-purchase:{id}")){
+                live.references.insert(format!("bond:{id}"));
+            }
+        }
         for (reference, _, id, _, _, minute, _) in ledger.debt_receipts() {
             if minute >= cutoff || ledger.disputed(id) || live.ids.contains(id) {
                 live.references.insert(reference.to_owned());
@@ -670,6 +682,7 @@ impl Finance {
             false
         });
         self.retain_pacts(cutoff,live);
+        self.retain_demand(live);
     }
 
     pub(super) fn record_funded_peace(&mut self, reference: &str, amount: i64) {
@@ -780,6 +793,9 @@ impl InitialWorld {
     }
 
     pub fn issue_government_bond(&mut self, order: BondOrder) -> io::Result<()> {
+        if order.purpose==BondPurpose::Demand || order.id.starts_with("demand_relief_"){
+            return Err(invalid("追加采购须在预算议决后同时认购并付货款"));
+        }
         if order.purpose==BondPurpose::Settlement || order.id.starts_with("settle_relief_"){
             return Err(invalid("公粮结算短券须经双边签约"));
         }
@@ -932,10 +948,14 @@ impl InitialWorld {
         }
         let mut defaults = Vec::new();
         let mut repaid_banks = BTreeSet::new();
-        for (reference, debt) in &mut self.finance.debts {
-            if !debt.late(day) {
-                continue;
-            }
+        // Keep the original reference order for every senior contract.
+        // An incremental relief note must not take cash from those creditors.
+        let mut due_today=self.finance.debts.iter_mut().filter(|(_,d)|d.late(day)).collect::<Vec<_>>();
+        if !self.finance.demand.is_empty(){
+            due_today.sort_by_key(|(reference,_)|reference.strip_prefix("bond:")
+                .is_some_and(|id|self.finance.demand.contains_key(id)));
+        }
+        for (reference, debt) in due_today {
             let due = debt.due(day);
             let mut pledge = self.finance.customs_pledges.get_mut(&debt.government)
                 .filter(|p|reference.strip_prefix("bond:")==Some(&*p.bond));
@@ -1215,6 +1235,7 @@ impl InitialWorld {
             debt.defaulted |= debt.arrears(self.clock.current_day());
             debt.begin_workout(self.clock.current_day());
         }
+        self.validate_demand(&book)?;
         self.validate_customs_pledges(&book)?;
         book.peace_terms = Some(peace);
         self.finance = book;

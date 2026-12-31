@@ -9,6 +9,7 @@ impl InitialWorld {
         self.road_planning_adoption(owner,out);
         self.income_report(owner,out);
         self.settlement_adoption(owner,out);
+        self.demand_adoption(owner,out);
         self.arts_adoption(owner,out);
         self.delegation_adoption(owner,out);
         if out.has("public_primary_schools") || out.has("vocational_education") {
