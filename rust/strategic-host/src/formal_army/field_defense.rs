@@ -167,7 +167,8 @@ impl InitialWorld {
         // the remaining ordinary roster so no fractional gun survives twice.
         let artillery=a.effective_composition().artillery;
         let ordinary=artillery.saturating_sub(a.ordnance.pattern_issue.sections.reserved() as u64)
-            .saturating_sub(a.deployed_guns()+u64::from(a.condition.launcher.is_some()));
+            .saturating_sub(a.deployed_guns()+u64::from(a.condition.launcher.is_some())
+                +u64::from(a.condition.mounted_job.is_some()));
         let share=|n:u64|(u128::from(n)*10_000/u128::from(a.strength.max(1))) as u64;
         let detached=share(artillery)-share(ordinary);
         let armor=a.effective_composition().armor;

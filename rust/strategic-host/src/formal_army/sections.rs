@@ -101,6 +101,10 @@ impl InitialWorld {
 
 impl StrategicArmy {
     pub(super) fn complete_sets(&self)->u64 {
+        self.issued_field_sets().saturating_sub(u64::from(self.condition.mounted_job.is_some()))
+    }
+
+    pub(super) fn issued_field_sets(&self)->u64 {
         let o=&self.ordnance;
         let stock=|g:&str|o.equipment_milli.get(g).copied().unwrap_or(0).max(0);
         let sets=o.pattern_issue.field_sets.min(stock("machinery")).max(0)/2;

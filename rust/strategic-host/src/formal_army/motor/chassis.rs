@@ -289,7 +289,12 @@ impl InitialWorld {
         w.permits.remove(&who);
         w.quotes.retain(|_,q|q.center!=o.center || q.owner!=o.owner || q.car!=o.car);
         if o.car {w.cars.insert(o.slot(),o.clone());}
-        else if o.kit.is_some() {w.tanks.entry(o.slot()).or_default().jobs.push(o.clone());}
+        else if let Some(k)=&o.kit {
+            // The set remains on the unit's property roll, subject to losses.
+            // A refit to an ordinary tank releases its post and surviving issue.
+            self.armies.units.get_mut(&o.army).unwrap().condition.mounted_job=k.target.model.mounted().then_some(o.day);
+            w.tanks.entry(o.slot()).or_default().jobs.push(o.clone());
+        }
         else {w.deliveries.insert(o.slot(),o.clone());}
         self.accept_mill_plate(o);
         Ok(true)
@@ -306,11 +311,11 @@ impl InitialWorld {
         for (center,firms) in makers {
             let Some(input)=local.get_mut(center) else {continue};
             let mut options=firms.iter().filter(|f|!used.contains(*f))
-                .flat_map(|f|[TankModel::Early,TankModel::Light,TankModel::Infantry,TankModel::Medium].into_iter().map(move |m|(f,m)))
+                .flat_map(|f|[TankModel::Early,TankModel::Light,TankModel::Infantry,TankModel::Medium,TankModel::Destroyer,TankModel::Howitzer].into_iter().map(move |m|(f,m)))
                 .flat_map(|(f,m)|[self.chassis_quote(day,center,f,false,m),self.chassis_quote(day,center,f,true,m)])
                 .flatten().collect::<Vec<_>>();
             for o in &mut options {self.specify_plate(o,input.hours);}
-            options.retain(|o|o.plate.is_some() || o.kit.as_ref().is_none_or(|k|k.target.model!=TankModel::Medium));
+            options.retain(|o|o.plate.is_some() || o.kit.as_ref().is_none_or(|k|!k.target.model.medium_family()));
             options.sort_by_key(|o|{
                 let shop=self.funded_site_base(&o.maker).unwrap().organization();
                 (!self.chassis_permitted(o,&shop) || !self.chassis_permitted(o,&o.owner),

@@ -9,6 +9,8 @@ pub struct ArmyCondition {
     #[serde(default,skip_serializing_if="Option::is_none")]
     pub(super) anti_tank:Option<(i64,u64)>,
     #[serde(default,skip_serializing_if="Option::is_none")]
+    pub(super) mounted_job:Option<u32>,
+    #[serde(default,skip_serializing_if="Option::is_none")]
     pub(super) launcher:Option<String>,
     pub organization_bp: u16,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -50,6 +52,7 @@ impl Default for ArmyCondition {
         Self {
             organization_bp: FULL,
             anti_tank:None,
+            mounted_job:None,
             launcher:None,
             post: None,
             engineers: None,

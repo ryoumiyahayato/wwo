@@ -15,32 +15,32 @@ impl InitialWorld {
         else {None}
     }
 
-    fn medium_exit(&self,center:&str,edge:&str,owner:&str,petrol:bool)->Option<(&str,&str)> {
+    fn medium_exit(&self,center:&str,edge:&str,owner:&str,petrol:bool,model:TankModel)->Option<(&str,&str)> {
         let (from,to)=self.road_end(center,edge)?;
         let net=self.transport.network();
         if self.supply_controller(self.administrative_opening.station_district(net,to)?)!=Some(owner)
             || self.validate_concession_entry(owner,self.place_coordinates(to)?).is_err() {return None;}
         // Two machine sets, running gear, full kit rather than the latest
         // service parts, fuel and six occupied positions at 80 kg each.
-        self.trial_plans(center,edge,petrol,self.transport.migration_clock(),false)?;
+        self.trial_plans(center,edge,petrol,model,self.transport.migration_clock(),false)?;
         Some((from,to))
     }
 
-    pub(super) fn medium_order(&self,o:&Order,army:&str,petrol:bool)->Option<String> {
+    pub(super) fn medium_order(&self,o:&Order,army:&str,petrol:bool,model:TankModel)->Option<String> {
         let a=self.armies.units.get(army)?;
         let d=self.deployed_district(a)?;
         let station=self.controlled_logistics_station(&o.owner,d,a.point)?;
         let signed=self.armies.motors.chassis.permits.get(&o.owner).and_then(|s|s.kit.as_ref()?.exit.as_deref());
         self.transport.network().segments().filter(|e|e.mode==TransportMode::Road
             && (e.from==station || e.to==station) && signed.is_none_or(|id|e.id==id))
-            .find(|e|self.medium_exit(&o.center,&e.id,&o.owner,petrol).is_some_and(|(from,_)|from==station))
+            .find(|e|self.medium_exit(&o.center,&e.id,&o.owner,petrol,model).is_some_and(|(from,_)|from==station))
             .map(|e|e.id.clone())
     }
 
     pub(in crate::formal_bootstrap::army::motor::chassis) fn valid_exit(&self,t:&Target,center:&str)->bool {
         match &t.exit {
-            Some(e)=>t.model==TankModel::Medium && self.road_end(center,e).is_some(),
-            None=>t.model!=TankModel::Medium,
+            Some(e)=>t.model.medium_family() && self.road_end(center,e).is_some(),
+            None=>!t.model.medium_family(),
         }
     }
 
@@ -49,7 +49,7 @@ impl InitialWorld {
         let o=self.armies.motors.chassis.tanks.values().find(|v|v.crew()==army)?.jobs.last()?;
         let a=self.armies.units.get(army)?;
         let k=&o.kit.as_ref()?.target;
-        let (from,to)=self.medium_exit(&o.center,k.exit.as_deref()?,&o.owner,k.refinery.is_some())?;
+        let (from,to)=self.medium_exit(&o.center,k.exit.as_deref()?,&o.owner,k.refinery.is_some(),k.model)?;
         let p=self.place_coordinates(from)?;
         let q=self.place_coordinates(to)?;
         if ground_distance_metres(a.point,p).min(ground_distance_metres(a.point,q))>1500. {return None;}
@@ -108,15 +108,22 @@ impl Vehicle {
 }
 
 impl InitialWorld {
-    pub(in crate::formal_bootstrap) fn medium_study_site(&self,owner:&str)->bool {
+    pub(in crate::formal_bootstrap) fn medium_study_site(&self,owner:&str,subject:&str)->bool {
+        let model=match subject {
+            "medium_tanks"=>TankModel::Medium,
+            "tank_destroyers"=>TankModel::Destroyer,
+            "self_propelled_artillery"=>TankModel::Howitzer,
+            _=>return false,
+        };
         if !self.army_plate_site(owner) {return false;}
         let w=&self.armies.motors.chassis;
         w.deliveries.iter().any(|(slot,o)|{
             if o.owner!=owner || !self.uncontested_chassis(o) {return false;}
             let Some(p)=self.funded_site_base(&o.maker) else{return false};
-            let crew=w.tanks.get(slot).map(|v|v.crew().to_owned()).or_else(||self.tank_candidate(o,p.district_id));
+            let crew=w.tanks.get(slot).map(|v|v.crew().to_owned()).or_else(||self.model_candidate(o,p.district_id,model));
             crew.is_some_and(|id|self.chassis_unit(&id,p.district_id,owner) && self.tank_crew(&id,owner)
-                && self.medium_order(o,&id,w.tanks.get(slot).and_then(|v|v.jobs.last()?.refinery()).is_some()).is_some())
+                && self.mount_ready(&id,model)
+                && self.medium_order(o,&id,w.tanks.get(slot).and_then(|v|v.jobs.last()?.refinery()).is_some(),model).is_some())
         })
     }
     pub(in crate::formal_bootstrap) fn heavy_vehicle_at(&self,gov:&str,station:&str)->bool {
@@ -131,28 +138,28 @@ impl InitialWorld {
                 || self.place_coordinates(station).is_none_or(|p|ground_distance_metres(a.point,p)>1500.) {return false;}
             let Some(kit)=v.jobs.iter().rev().filter_map(|o|o.kit.as_ref()).find(|k|!k.target.service()) else{return false;};
             let Some(set)=self.macro_economy.truck_payload_grams("machinery",1) else{return false;};
-            let gross=2*set+STEEL+kit.steel()+6*80+v.available() as i64*v.model().burn();
+            let gross=2*set+STEEL+kit.steel()+6*80+37*i64::from(v.model().mounted())+v.available() as i64*v.model().burn();
             (10_001..=30_000).contains(&gross)
         })
     }
     // Each gram per milli-set corresponds to one kg per full set.
     // The test rack holds a separate 1.5 kg/km per leg, rounded up.
-    fn trial_weight(&self,edge:&str,petrol:bool)->Option<(u32,u32,i64)> {
+    fn trial_weight(&self,edge:&str,petrol:bool,model:TankModel)->Option<(u32,u32,i64)> {
         let leg=(3*self.transport.road_metres(edge)?+1999)/2000;
-        let kg=self.macro_economy.truck_payload_grams("machinery",1)?*2+STEEL+TankModel::Medium.steel(false)
-            +if petrol {100}else{0}+TankModel::Medium.fill()+6*80;
+        let kg=self.macro_economy.truck_payload_grams("machinery",1)?*2+STEEL+model.steel(false)+37*i64::from(model.mounted())
+            +if petrol {100}else{0}+model.fill()+6*80;
         Some(((kg+leg*2) as u32,(kg+leg) as u32,leg*2))
     }
-    fn trial_plans(&self,center:&str,edge:&str,petrol:bool,minute:i64,held:bool)->Option<(Option<Plan>,Plan)> {
+    fn trial_plans(&self,center:&str,edge:&str,petrol:bool,model:TankModel,minute:i64,held:bool)->Option<(Option<Plan>,Plan)> {
         let (from,to)=self.road_end(center,edge)?;
-        let (a,b,_)=self.trial_weight(edge,petrol)?;
+        let (a,b,_)=self.trial_weight(edge,petrol,model)?;
         let out=if held {None}else{Some(self.transport.recovery_road(edge,from,to,a.div_ceil(1000),minute,a)?)};
         let at=out.as_ref().map_or(minute,|p|p.arrival_minute()+30);
         let back=self.transport.recovery_road(edge,to,from,b.div_ceil(1000),at,b)?;
         (back.arrival_minute()<=minute+480).then_some((out,back))
     }
     pub(super) fn medium_released(&self,v:&Vehicle)->bool {
-        if v.model()!=TankModel::Medium {return true;}
+        if !v.model().medium_family() {return true;}
         v.trials.runs.last().is_some_and(|r|v.jobs.last().is_some_and(|o|o.day==r.test.job)
             && r.returned.is_some_and(|at|at/MINUTES_PER_DAY<self.clock.current_day())
             && v.trials.runs.iter().filter(|x|x.test.job==r.test.job).all(|x|{
@@ -179,7 +186,7 @@ impl InitialWorld {
             || self.supply_controller(d)!=Some(owner)
             || self.supply_controller(self.administrative_opening.station_district(self.transport.network(),to)?)!=Some(owner)
             || self.validate_concession_entry(owner,self.place_coordinates(to)?).is_err()
-            || !held && (!self.tank_crew(v.crew(),owner) || !self.chassis_unit(v.crew(),d,owner)
+            || !held && (!self.tank_crew(v.crew(),owner) || !self.mount_ready(v.crew(),k.model) || !self.chassis_unit(v.crew(),d,owner)
                 || self.controlled_logistics_station(owner,d,self.armies.units[v.crew()].point)!=Some(from))
             || self.military_pay_overdue(owner) || !self.public_works_authorized(owner,manual.then_some(self.player.as_str()))
             || !manual && self.fiscal_standing(owner).is_some_and(|s|s.under_pressure)
@@ -188,13 +195,13 @@ impl InitialWorld {
             || self.tow_assigned_today(v.crew(),day) || self.patrol_assigned_today(v.crew(),day)
             {return None;}
         let minute=day*MINUTES_PER_DAY;
-        let (out,back)=self.trial_plans(&o.center,edge,k.refinery.is_some(),minute,held)?;
+        let (out,back)=self.trial_plans(&o.center,edge,k.refinery.is_some(),k.model,minute,held)?;
         let mut t=Test{slot:o.slot(),day,job:o.day,outward:0,inward:back.fare_centimes(),rate:0,oil:0,supplier:None};
         if let Some(p)=&out {
             let node=self.macro_economy.local.get(&o.center)?;
             t.rate=node.paid_sector_work(minute)[1].0?;
             t.outward=p.fare_centimes();
-            let kg=self.trial_weight(edge,k.refinery.is_some())?.2;
+            let kg=self.trial_weight(edge,k.refinery.is_some(),k.model)?.2;
             if k.refinery.is_some() {
                 let (seller,price)=self.petrol_quote(&o.center,kg)?;
                 t.oil=price;
@@ -209,7 +216,7 @@ impl InitialWorld {
         Some((t,out,back))
     }
     pub(in crate::formal_bootstrap) fn dispatch_medium(&mut self,day:i64,minute:i64,local:&mut BTreeMap<String,LocalInputs>)->io::Result<()> {
-        let slots=self.armies.motors.chassis.tanks.iter().filter(|(_,v)|v.model()==TankModel::Medium)
+        let slots=self.armies.motors.chassis.tanks.iter().filter(|(_,v)|v.model().medium_family())
             .map(|(slot,_)|slot.clone()).collect::<Vec<_>>();
         for slot in slots {
             let v=&self.armies.motors.chassis.tanks[&slot];
@@ -224,7 +231,7 @@ impl InitialWorld {
             let Ok(worker)=self.ledger.opening_class_account(&o.center,0) else{continue};
             let Some(input)=local.get_mut(&o.center) else{continue};
             let hours=if out.is_some(){48}else{0};
-            let kg=self.trial_weight(o.kit.as_ref().unwrap().target.exit.as_deref().unwrap(),t.supplier.is_some()).unwrap().2;
+            let kg=self.trial_weight(o.kit.as_ref().unwrap().target.exit.as_deref().unwrap(),t.supplier.is_some(),v.model()).unwrap().2;
             if self.ledger.room_for_receipt(TRANSPORT_ACCOUNT).unwrap_or(0)<t.inward+t.outward
                 || t.bills(&worker,&seller,out.as_ref().map(|_|0),0).iter().any(|(id,..)|self.ledger.payment(id).is_some() || self.ledger.retired_order(id))
                 || hours>0 && (input.people*input.classes[0]<6. || self.ledger.room_for_receipt(&worker).unwrap_or(0)<hours*t.rate
@@ -243,7 +250,7 @@ impl InitialWorld {
                 let legs=rows.iter().map(|(id,to,n,kind,r)|PaymentLeg{id,from:&payer,to,amount:*n,kind,reference:r}).collect::<Vec<_>>();
                 if a.is_none() || t.supplier.is_some() {return ledger.batch_payment(&t.batch(),&legs,minute,&BTreeMap::new());}
                 economy.purchase_construction_inputs(&unit,&o.center,&[("kerosene",kg)],|prices|{
-                    if prices!=[t.oil] {return Err(invalid("中坦试车煤油报价变化"));}
+                    if prices!=[t.oil] {return Err(invalid("中坦系试车煤油报价变化"));}
                     ledger.with_market_seller(&market,|l|l.batch_payment(&t.batch(),&legs,minute,&BTreeMap::new()))
                 })
             })?;
@@ -294,20 +301,20 @@ impl InitialWorld {
     pub(in crate::formal_bootstrap::army::motor::chassis) fn medium_choices(&self,owner:&str)->Vec<(String,String)> {
         let mut rows=Vec::new();
         for v in self.armies.motors.chassis.tanks.values() {
-            let Some(o)=v.jobs.last().filter(|o|o.owner==owner && v.model()==TankModel::Medium) else{continue;};
+            let Some(o)=v.jobs.last().filter(|o|o.owner==owner && v.model().medium_family()) else{continue;};
             let k=&o.kit.as_ref().unwrap().target;
             let Some(edge)=k.exit.as_deref() else{continue};
             if let Some(r)=v.trials.runs.last().filter(|r|r.test.job==o.day) {
                 let state=if r.held {"返票已退，原班、余油及车辆留置对站"}else if r.moving() {"试车在途"}else{"返站验收，次日可用"};
-                rows.push((String::new(),format!("中坦 · {} · {edge} · {state} · 第{}日返票 #{}",o.army,r.test.day,r.back)));
+                rows.push((String::new(),format!("中坦系 · {} · {edge} · {state} · 第{}日返票 #{}",o.army,r.test.day,r.back)));
             }
             if let Some(t)=&v.trials.order {
-                rows.push((format!("motor:chassis:trial:cancel:{}",t.key()),format!("撤销中坦试车 · 第{}日 · {edge}",t.day)));
+                rows.push((format!("motor:chassis:trial:cancel:{}",t.key()),format!("撤销中坦系试车 · 第{}日 · {edge}",t.day)));
             }else if let Some((t,out,_))=self.trial_quote(v,self.clock.current_day()+1) {
-                let (a,b,kg)=self.trial_weight(edge,k.refinery.is_some()).unwrap();
+                let (a,b,kg)=self.trial_weight(edge,k.refinery.is_some(),k.model).unwrap();
                 let terms=if out.is_some(){format!("往返{a}/{b}千克 · 6人48工时 · {}{kg}千克",k.fuel_name())}
                     else{format!("续返{b}千克 · 沿用原班和返程油")};
-                rows.push((t.key(),format!("次日中坦试车 · {} · {edge} · {terms} · 含运费共{}",o.army,self.organization_currency(owner).amount(t.total().unwrap()))));
+                rows.push((t.key(),format!("次日中坦系试车 · {} · {edge} · {terms} · 含运费共{}",o.army,self.organization_currency(owner).amount(t.total().unwrap()))));
             }
         }
         rows
@@ -332,7 +339,7 @@ impl InitialWorld {
 
 impl InitialWorld {
     pub(super) fn validate_medium(&self,v:&Vehicle)->io::Result<()> {
-        let bad=||invalid("中坦出厂试车、限重、交款或续返记录不符");
+        let bad=||invalid("中坦系出厂试车、限重、交款或续返记录不符");
         let today=self.clock.current_day();
         let mut previous=0;
         let mut completed=BTreeSet::new();
@@ -344,7 +351,7 @@ impl InitialWorld {
             let k=&o.kit.as_ref().ok_or_else(bad)?.target;
             let edge=k.exit.as_deref().ok_or_else(bad)?;
             let (from,to)=self.road_end(&o.center,edge).ok_or_else(bad)?;
-            let (a,b,kg)=self.trial_weight(edge,k.refinery.is_some()).ok_or_else(bad)?;
+            let (a,b,kg)=self.trial_weight(edge,k.refinery.is_some(),k.model).ok_or_else(bad)?;
             let minute=t.day.checked_mul(MINUTES_PER_DAY).ok_or_else(bad)?;
             let leg=self.transport.road_shift_minutes(edge,r.back,t.day).ok_or_else(bad)?;
             let duration=if r.out.is_some(){2*leg+30}else{leg};
@@ -393,13 +400,13 @@ impl InitialWorld {
             }
         }
         for (i,o) in v.jobs.iter().enumerate(){
-            if o.kit.as_ref().is_some_and(|k|k.target.model==TankModel::Medium) && !completed.contains(&o.day)
+            if o.kit.as_ref().is_some_and(|k|k.target.model.medium_family()) && !completed.contains(&o.day)
                 && (i+1!=v.jobs.len() || v.operations.contains_key(&o.day) || v.losses.contains_key(&o.day) || v.available()!=LIMIT)
                 {return Err(bad());}
         }
         if let Some(t)=&v.trials.order {
             let o=v.jobs.last().ok_or_else(bad)?;
-            if v.model()!=TankModel::Medium || t.slot!=o.slot() || t.job!=o.day || completed.contains(&o.day)
+            if !v.model().medium_family() || t.slot!=o.slot() || t.job!=o.day || completed.contains(&o.day)
                 || t.day!=today+1 || t.total().is_none() || (t.outward==0)!=held.is_some(){return Err(bad());}
         }
         Ok(())

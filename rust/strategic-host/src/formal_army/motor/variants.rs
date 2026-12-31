@@ -5,10 +5,12 @@ pub(in crate::formal_bootstrap::army::motor::chassis) use crate::land_battle::Ta
 
 impl TankModel {
     pub(in crate::formal_bootstrap::army::motor::chassis) fn subject(self)->&'static str {
-        match self {Self::Early=>SUBJECT,Self::Light=>"light_tanks",Self::Infantry=>"infantry_tanks",Self::Medium=>"medium_tanks"}
+        match self {Self::Early=>SUBJECT,Self::Light=>"light_tanks",Self::Infantry=>"infantry_tanks",Self::Medium=>"medium_tanks",
+            Self::Destroyer=>"tank_destroyers",Self::Howitzer=>"self_propelled_artillery"}
     }
     pub(in crate::formal_bootstrap::army::motor::chassis) fn label(self)->&'static str {
-        match self {Self::Early=>"早期坦克",Self::Light=>"轻型坦克",Self::Infantry=>"步兵坦克",Self::Medium=>"中型坦克"}
+        match self {Self::Early=>"早期坦克",Self::Light=>"轻型坦克",Self::Infantry=>"步兵坦克",Self::Medium=>"中型坦克",
+            Self::Destroyer=>"坦克歼击车",Self::Howitzer=>"自行火炮"}
     }
     pub(in crate::formal_bootstrap::army::motor::chassis) fn description(self)->&'static str {
         match self {
@@ -16,10 +18,12 @@ impl TankModel {
             Self::Light=>"开阔地侦察追击，反装甲命中易损，未铺面深泥风险按地区水分可用度估计",
             Self::Infantry=>"低速伴随，压制固定阵地时近距掩护步兵",
             Self::Medium=>"指定出厂路端点1.5公里内机动直射，须整车运力充足且无断桥，离路限壕前突击",
+            Self::Destroyer=>"另占实领制式野炮一套和一名炮手，机动拦击装甲，粗糙地形须停车",
+            Self::Howitzer=>"另占实领制式野炮一套和一名炮手，伴随装甲压制远处步兵与近距工事",
         }
     }
     pub(in crate::formal_bootstrap::army::motor::chassis) fn burn(self)->i64 {
-        match self {Self::Early=>20,Self::Light=>15,Self::Infantry=>30,Self::Medium=>35}
+        match self {Self::Early=>20,Self::Light=>15,Self::Infantry=>30,Self::Medium=>35,Self::Destroyer=>32,Self::Howitzer=>38}
     }
     pub(in crate::formal_bootstrap::army::motor::chassis) fn fill(self)->i64 {self.burn()*LIMIT as i64}
     pub(super) fn hours(self,service:bool)->i64 {
@@ -28,6 +32,8 @@ impl TankModel {
             (Self::Light,false)=>88,(Self::Light,true)=>14,
             (Self::Infantry,false)=>144,(Self::Infantry,true)=>24,
             (Self::Medium,false)=>160,(Self::Medium,true)=>28,
+            (Self::Destroyer,false)=>168,(Self::Destroyer,true)=>32,
+            (Self::Howitzer,false)=>184,(Self::Howitzer,true)=>36,
         }
     }
     pub(super) fn steel(self,service:bool)->i64 {
@@ -36,6 +42,8 @@ impl TankModel {
             (Self::Light,false)=>1500,(Self::Light,true)=>75,
             (Self::Infantry,false)=>4500,(Self::Infantry,true)=>225,
             (Self::Medium,false)=>6000,(Self::Medium,true)=>300,
+            (Self::Destroyer,false)=>5250,(Self::Destroyer,true)=>265,
+            (Self::Howitzer,false)=>5700,(Self::Howitzer,true)=>285,
         }
     }
 }
@@ -49,15 +57,20 @@ impl Vehicle {
 impl InitialWorld {
     pub(in crate::formal_bootstrap::army::motor::chassis) fn tank_preference(&self,o:&Order)->u8 {
         let Some(k)=&o.kit else {return 0};
-        if k.target.convert {return 3;}
+        let armor=self.armies.units.values().any(|a|self.military_counter_public(a) && a.deployed_armor_bp()>0
+            && self.at_war(&o.owner,&a.government) && ground_distance_metres(a.point,self.armies.units[&o.army].point)<=50_000.);
         let fortified=self.armies.units.values().any(|a|self.military_counter_public(a) && a.condition.post.is_some() && self.at_war(&o.owner,&a.government)
             && ground_distance_metres(a.point,self.armies.units[&o.army].point)<=50_000.);
         match k.target.model {
-            TankModel::Medium if !fortified=>0,
-            TankModel::Infantry if fortified=>0,
-            TankModel::Light if !fortified=>1,
-            TankModel::Early=>2,
-            _=>3,
+            TankModel::Destroyer if armor=>0,
+            TankModel::Howitzer if !armor && fortified=>0,
+            _ if k.target.convert=>4,
+            TankModel::Destroyer|TankModel::Howitzer=>3,
+            TankModel::Medium if !fortified=>1,
+            TankModel::Infantry if fortified=>1,
+            TankModel::Light if !fortified=>2,
+            TankModel::Early=>3,
+            _=>4,
         }
     }
     pub(in crate::formal_bootstrap::army) fn tank_model(&self,id:&str)->TankModel {

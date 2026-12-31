@@ -63,7 +63,12 @@ impl Default for LandCombatModifiers {
 #[derive(Clone, Copy, Debug)]
 pub enum FormationTerrain { Open, Rough, Urban }
 #[derive(Clone,Copy,Default,Debug,PartialEq,Eq,Serialize,Deserialize)]
-pub(crate) enum TankModel {#[default] Early, Light, Infantry, Medium}
+pub(crate) enum TankModel {#[default] Early, Light, Infantry, Medium, Destroyer, Howitzer}
+
+impl TankModel {
+    pub(crate) fn mounted(self)->bool {matches!(self,Self::Destroyer|Self::Howitzer)}
+    pub(crate) fn medium_family(self)->bool {self==Self::Medium || self.mounted()}
+}
 // Share of the force actually sheltered or trained and issued rifles.
 // Simulation balance: up to 1/4 extra cover for a prepared position;
 // skirmishers gain half a frontage in open ground against concentrated fire.
@@ -109,7 +114,15 @@ impl FieldDefense {
         // defensive shot independently; the roster has no model thickness.
         // A covered close assault uses the dedicated issue first. The heavy
         // battery answers a forward call only against prepared infantry.
-        let (role,n,rate)=if !moving && armored_bp>0 && self.guns>0 {
+        let mounted=self.tanks>0 && self.model.mounted() && remaining>=7;
+        let (role,n,rate)=if mounted && self.model==TankModel::Destroyer && armored_bp>0
+            && !(moving && matches!(terrain,FormationTerrain::Rough)) {
+            let rate=70_000u128*u128::from(armored_bp)/(10_000+u128::from(protection));
+            (BurstRole::Tank,7,rate)
+        } else if mounted && self.model==TankModel::Howitzer && armored_bp<BASIS_POINTS
+            && (!close || trench) && (!moving || !matches!(terrain,FormationTerrain::Rough)) {
+            (BurstRole::Tank,7,if trench {50_000u128}else{30_000u128})
+        } else if !moving && armored_bp>0 && self.guns>0 {
             let rate=70_000u128*u128::from(armored_bp)/(10_000+u128::from(protection));
             (BurstRole::Gun,self.guns,rate)
         } else if close && !moving && armored_bp>0 && self.sections[3]>0
@@ -126,7 +139,7 @@ impl FieldDefense {
         else if self.rocket && !moving && remaining>=7 {
             (BurstRole::Rocket,7,40_000u128)
         }
-        else if self.tanks>0 && remaining>=6 && (if self.model==TankModel::Light {
+        else if self.tanks>0 && !self.model.mounted() && remaining>=6 && (if self.model==TankModel::Light {
             matches!(terrain,FormationTerrain::Open) && (moving || !close)
         } else {close && trench}) {
             (BurstRole::Tank,6,30_000u128)
@@ -142,6 +155,7 @@ impl FieldDefense {
         let crew=u128::from(n)*u128::from(remaining)/u128::from(self.strength);
         let power=(crew*rate*u128::from(self.training)/(u128::from(remaining)*10_000)) as u64;
         let power=if matches!(role,BurstRole::AntiArmor|BurstRole::Launcher|BurstRole::Gun)
+            || role==BurstRole::Tank && self.model==TankModel::Destroyer
             || role==BurstRole::Tank && self.model==TankModel::Medium && self.medium_road.is_some() && moving
             {power} else {power*(BASIS_POINTS-armored_bp)/BASIS_POINTS};
         (power>0).then_some((role,power))
@@ -646,6 +660,7 @@ impl LandBattle {
                         crew.rocket &= !source.armored && !target.artillery;
                         crew.guns=crew.guns.min(u64::from(source.anti_tank));
                         crew.tanks=crew.tanks.min(u64::from(source.tank));
+                        if crew.model==TankModel::Howitzer && target.artillery {crew.tanks=0;}
                         let armor=if !target.artillery && (opponent.armor_target==BASIS_POINTS
                             || target.armored && opponent.armor_target>0) {BASIS_POINTS} else {0};
                         if let Some((role,_))=crew.burst(support.strength,source.speed>0.,
@@ -775,11 +790,16 @@ impl LandBattle {
             return UnitOrder::default();
         }
         let emplaced=unit.anti_tank && modifiers.defense.guns>0 && ordered.is_none();
-        let armor=emplaced && self.units.iter().any(|u|u.team!=unit.team && u.health>0 && u.armored);
+        let mounted=unit.tank && modifiers.defense.tanks>0 && ordered.is_none();
+        let armor=(emplaced || mounted && modifiers.defense.model==TankModel::Destroyer)
+            && self.units.iter().any(|u|u.team!=unit.team && u.health>0 && u.armored);
+        let infantry=mounted && modifiers.defense.model==TankModel::Howitzer
+            && self.units.iter().any(|u|u.team!=unit.team && u.health>0 && !u.armored && !u.artillery);
         let target = self
             .units
             .iter()
-            .filter(|other| other.team != unit.team && other.health > 0 && (!armor || other.armored))
+            .filter(|other| other.team != unit.team && other.health > 0 && (!armor || other.armored)
+                && (!infantry || !other.armored && !other.artillery))
             .map(|other| Vec2::from_array(other.position))
             .min_by(|left, right| {
                 left.distance_squared(position)
@@ -948,7 +968,10 @@ impl LandBattle {
                     let shooter = shot.source.0 as usize - 1;
                     let mut defender = modifiers[units[index].team.index()];
                     let victim=&units[index];
+                    let hunter=shot.burst_role==Some(BurstRole::Tank) && shot.burst_target==Some(victim.id)
+                        && modifiers[shot.team.index()].defense.model==TankModel::Destroyer && victim.armored;
                     if victim.tank && defender.defense.model==TankModel::Medium && defender.defense.medium_road.is_some()
+                        && !hunter
                         && victim.tank_ticks>0 && victim.speed>0. && terrain.parcel_at(f64::from(victim.position[0]),f64::from(victim.position[1]))
                             .is_some_and(|p|p.ground==crate::battlefield_terrain::GameGround::Street)
                         && !matches!(shot.burst_role,Some(BurstRole::Gun|BurstRole::Launcher|BurstRole::AntiArmor)) {
@@ -1009,7 +1032,7 @@ impl LandBattle {
                         .on_terrain(formation_terrain(terrain, units[shooter].position))
                         .hit_damage(defender, units[shooter].hits);
                     if units[index].tank && defender.defense.model==TankModel::Light && shot.burst_target==Some(units[index].id)
-                        && matches!(shot.burst_role,Some(BurstRole::Gun|BurstRole::AntiArmor|BurstRole::Launcher)) {
+                        && (hunter || matches!(shot.burst_role,Some(BurstRole::Gun|BurstRole::AntiArmor|BurstRole::Launcher))) {
                         damage=damage.saturating_add(damage/2);
                     }
                     let target = &mut units[index];

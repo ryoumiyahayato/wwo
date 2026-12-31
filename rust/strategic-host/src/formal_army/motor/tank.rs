@@ -96,9 +96,24 @@ impl InitialWorld {
     }
 
     fn tank_candidate(&self,o:&Order,site:AdminId)->Option<String> {
+        self.model_candidate(o,site,TankModel::Early)
+    }
+
+    fn mount_ready(&self,id:&str,model:TankModel)->bool {
+        if !model.mounted() {return true;}
+        let Some(a)=self.armies.units.get(id) else{return false;};
+        // One field post and an actual pattern set. Already allocated sets
+        // remain with the heavy crews, launchers and deployed batteries.
+        a.issued_field_sets()>a.ordnance.pattern_issue.sections.reserved() as u64
+            +a.deployed_guns()+u64::from(a.condition.launcher.is_some())
+            && !self.org_registry.allocation.stopped(id,"steel")
+    }
+
+    fn model_candidate(&self,o:&Order,site:AdminId,model:TankModel)->Option<String> {
         let w=&self.armies.motors.chassis;
         if !self.uncontested_chassis(o) || self.supply_controller(site)!=Some(o.owner.as_str()) {return None;}
-        let present=|id:&str|self.chassis_unit(id,site,&o.owner) && self.tank_crew(id,&o.owner);
+        let present=|id:&str|self.chassis_unit(id,site,&o.owner) && self.tank_crew(id,&o.owner) && self.mount_ready(id,model)
+            && (!model.mounted() || !self.tow_assigned_today(id,self.clock.current_day()));
         if let Some(v)=w.tanks.get(&o.slot()) {
             if let Some(loss)=v.wreck() {
                 let node=self.macro_economy.local.get(&o.center)?;
@@ -121,7 +136,7 @@ impl InitialWorld {
 
     pub(super) fn tank_kit(&self,day:u32,o:&Order,maker:&str,site:AdminId,petrol:bool,model:TankModel)->Option<Kit> {
         if maker!=o.maker || day<=o.day || !self.technology_known_by(&o.owner,model.subject(),i64::from(day)-1) {return None;}
-        let army=self.tank_candidate(o,site)?;
+        let army=self.model_candidate(o,site,model)?;
         let repair=self.armies.motors.chassis.tanks.contains_key(&o.slot());
         let convert=self.armies.motors.chassis.tanks.get(&o.slot()).is_some_and(|v|v.model()!=model);
         let rebuild=self.armies.motors.chassis.tanks.get(&o.slot()).and_then(Vehicle::wreck).is_some();
@@ -135,7 +150,7 @@ impl InitialWorld {
             (Some(supplier),price)
         } else {(None,self.macro_economy.construction_input_quote(&node.unit,&o.center,fuel,model.fill()).ok()?)};
         let reference=if let Some(a)=&refinery {Some(self.petrol_reference(a,model.fill())?)} else {None};
-        let exit=if model==TankModel::Medium {Some(self.medium_order(o,&army,petrol)?)} else {None};
+        let exit=if model.medium_family() {Some(self.medium_order(o,&army,petrol,model)?)} else {None};
         Some(Kit{target:Target{army,fuel:fuel.into(),refinery,repair,rebuild,model,convert,exit},oil,reference})
     }
 
@@ -144,7 +159,7 @@ impl InitialWorld {
         let w=&self.armies.motors.chassis;
         let Some(base)=w.deliveries.get(&o.slot()) else {return false};
         let Some(p)=self.funded_site_base(&o.maker) else {return false};
-        base.maker==o.maker && self.tank_candidate(base,p.district_id).as_deref()==Some(o.army.as_str())
+        base.maker==o.maker && self.model_candidate(base,p.district_id,k.target.model).as_deref()==Some(o.army.as_str())
             && k.target.refinery.as_ref().is_none_or(|account|self.petrol_quote(&o.center,k.target.model.fill())
                 .is_some_and(|(seller,price)|seller==*account && price==k.oil && self.petrol_reference(account,k.target.model.fill())==k.reference))
             && !self.org_registry.allocation.stopped(&o.owner,&k.target.fuel)
@@ -164,7 +179,7 @@ impl InitialWorld {
         let w=&self.armies.motors.chassis;
         let Some((slot,v))=w.tanks.iter().find(|(_,v)|v.crew()==id) else {return 0};
         let Some(base)=w.deliveries.get(slot) else {return 0};
-        if !self.medium_released(v) {return 0;}
+        if !self.medium_released(v) || !self.mount_ready(id,v.model()) {return 0;}
         if v.available()==0 || !self.uncontested_chassis(base) || !self.tank_paid(v)
             || !self.tank_crew(id,&base.owner) || !self.armies.units[id].supplied_infantry(self.clock.current_day())
             || !self.technology_known_by(&base.owner,v.model().subject(),self.clock.current_day()) {return 0;}
@@ -185,9 +200,23 @@ impl InitialWorld {
 
     pub(in crate::formal_bootstrap) fn record_tank_loss(&mut self,id:&str,point:[f64;2]) {
         let Some(v)=self.armies.motors.chassis.tanks.values_mut().find(|v|v.crew()==id) else {return};
+        if v.wreck().is_some() {return;}
         let unused=v.available();
         if let Some(job)=v.jobs.last() {
             v.losses.entry(job.day).or_insert(Loss{day:self.clock.current_day(),point,unused});
+            if v.model().mounted() {
+                // The wreck retains the hull. Strike the destroyed issue once,
+                // without drawing replacements or recreating personnel here.
+                let unit=self.armies.units.get_mut(id).unwrap();
+                if unit.condition.mounted_job.take().is_some() {
+                    let stores=&mut unit.ordnance;
+                    for (good,amount) in [("machinery",2),("steel",30)] {
+                        if let Some(n)=stores.equipment_milli.get_mut(good) {*n=(*n-amount).max(0);}
+                    }
+                    stores.pattern_issue.field_sets=(stores.pattern_issue.field_sets-2).max(0);
+                    stores.pattern_issue.retain(&stores.equipment_milli);
+                }
+            }
         }
     }
 
@@ -195,6 +224,11 @@ impl InitialWorld {
         let w=&self.armies.motors.chassis;
         let mut assigned=BTreeSet::new();
         let today=self.clock.current_day();
+        for (id,a) in &self.armies.units {
+            let mounted=w.tanks.values().find(|v|v.crew()==id && v.model().mounted() && v.wreck().is_none())
+                .and_then(|v|v.jobs.last()).map(|o|o.day);
+            if a.condition.mounted_job!=mounted {return Err(invalid("车载炮位与整合批次不符"));}
+        }
         for (slot,v) in &w.tanks {
             self.validate_medium(v)?;
             if v.losses.values().any(|l|l.unused>LIMIT) {return Err(invalid("坦克战损余油超限"));}
@@ -233,7 +267,7 @@ impl InitialWorld {
         for o in w.quotes.values().chain(w.paid()) {
             let Some(k)=&o.kit else {continue};
             if !k.target.valid_fuel() || k.target.army!=o.army || k.reference.is_some()!=k.target.refinery.is_some()
-                || !self.valid_exit(&k.target,&o.center) || k.target.model==TankModel::Medium && o.plate.is_none()
+                || !self.valid_exit(&k.target,&o.center) || k.target.model.medium_family() && o.plate.is_none()
                 || w.deliveries.get(&o.slot()).is_none_or(|b|b.maker!=o.maker || b.day>=o.day)
                 || !self.technology_known_by(&o.owner,k.target.model.subject(),i64::from(o.day)-1) {
                 return Err(invalid("坦克整合资格、燃料或厂方不符"));
@@ -242,7 +276,7 @@ impl InitialWorld {
         for p in w.permits.values() {
             if let Some(t)=&p.kit {
                 if t.army.is_empty() || !t.valid_fuel() || !self.technology_known_by(&p.owner,t.model.subject(),p.day)
-                    || !self.valid_exit(t,&p.center) || t.model==TankModel::Medium && p.mill.is_none()
+                    || !self.valid_exit(t,&p.center) || t.model.medium_family() && p.mill.is_none()
                     || w.deliveries.get(&depot(&p.owner,&p.center)).is_none_or(|o|o.maker!=p.maker || i64::from(o.day)>=p.day) {
                     return Err(invalid("坦克委托与供货厂不符"));
                 }
@@ -259,7 +293,7 @@ impl InitialWorld {
     }
 
     pub(super) fn tank_adoption(&self,owner:&str,out:&mut crate::formal_bootstrap::tech::Adoption<'_>) {
-        if ![SUBJECT,"light_tanks","infantry_tanks","medium_tanks"].into_iter().any(|id|out.has(id)) {return;}
+        if ![SUBJECT,"light_tanks","infantry_tanks","medium_tanks","tank_destroyers","self_propelled_artillery"].into_iter().any(|id|out.has(id)) {return;}
         let w=&self.armies.motors.chassis;
         if let Some(p)=w.permits.get(owner).filter(|p|p.kit.is_some()) {
             let id=p.kit.as_ref().unwrap().model.subject();

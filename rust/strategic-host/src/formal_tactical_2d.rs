@@ -180,7 +180,8 @@ pub(in crate::formal_bootstrap) fn field_round(world: &InitialWorld, cell: Milit
     // One turn, with a second issue for an eligible specialist shot.
     for i in 0..2 {
         if forces[i].ammunition_milli>=2 && (forces[i].defense.guns>0 && forces[1-i].defense.armor_target>0
-            || forces[i].defense.tanks>0 && forces[1-i].defense.sheltered>0) {
+            || forces[i].defense.tanks>0 && (forces[1-i].defense.sheltered>0
+                || forces[i].defense.model==TankModel::Destroyer && forces[1-i].defense.armor_target>0)) {
             forces[i].volleys=2;
         }
     }
@@ -454,7 +455,8 @@ impl TacticalBattle {
         if defense.model==TankModel::Medium && self.sides[target].moved
             && defense.medium_road.is_some_and(|ends|ends.contains(&self.tile(target).cell))
             && self.burst_order(target).is_some_and(|(role,_)|role==BurstRole::Tank)
-            && !self.burst_order(i).is_some_and(|(role,_)|matches!(role,BurstRole::Gun|BurstRole::Launcher|BurstRole::AntiArmor)) {
+            && !self.burst_order(i).is_some_and(|(role,_)|matches!(role,BurstRole::Gun|BurstRole::Launcher|BurstRole::AntiArmor)
+                || role==BurstRole::Tank && force.defense.model==TankModel::Destroyer) {
             protection+=2500*6/self.sides[target].surviving.max(6);
         }
         if defense.model==TankModel::Infantry && self.sides[target].moved
@@ -484,8 +486,10 @@ impl TacticalBattle {
             }
             if losses[i] > 0 {
                 let vehicle=self.entry.forces[i].defense;
-                if vehicle.model==TankModel::Light && vehicle.tanks>0 && side.tank_sorties>0 && !side.tank_lost
-                    && matches!(burst[1-i],Some(BurstRole::Gun|BurstRole::Launcher|BurstRole::AntiArmor)) {
+                let hunter=burst[1-i]==Some(BurstRole::Tank) && self.entry.forces[1-i].defense.model==TankModel::Destroyer;
+                if vehicle.tanks>0 && side.tank_sorties>0 && !side.tank_lost
+                    && (hunter && (vehicle.model==TankModel::Light || vehicle.model.mounted() && losses[i]>=7)
+                        || vehicle.model==TankModel::Light && matches!(burst[1-i],Some(BurstRole::Gun|BurstRole::Launcher|BurstRole::AntiArmor))) {
                     side.tank_lost=true;
                 }
                 let shock = 5 + (100 * u128::from(losses[i]) / u128::from(side.surviving)) as u8;
