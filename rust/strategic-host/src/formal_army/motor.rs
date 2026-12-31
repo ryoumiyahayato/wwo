@@ -1,4 +1,4 @@
-// One depot vehicle per treasury. A shift can either supply a civilian order
+// One depot vehicle per treasury and station. A shift can either supply a civilian order
 // or leave one set with the works until the next opening. No payment on hold.
 use super::*;
 use crate::{
@@ -33,7 +33,37 @@ impl Book {
 
 #[derive(Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Vehicle { purchase:Run, latest:Option<Run> }
+struct Vehicle {
+    purchase:Run,
+    #[serde(default,skip_serializing_if="Vec::is_empty")]
+    past:Vec<Run>,
+    latest:Option<Run>,
+}
+
+fn depot(owner:&str,station:&str)->String {format!("depot:{}:{owner}:{station}",owner.len())}
+
+impl Vehicle {
+    fn trips(&self)->impl Iterator<Item=&Run> {
+        std::iter::once(&self.purchase).chain(&self.past).chain(&self.latest)
+    }
+}
+
+impl Book {
+    // A legacy key is valid for the home station of that one vehicle only.
+    fn slot(&self,owner:&str,station:&str)->String {
+        if self.fleet.get(owner).is_some_and(|v|v.purchase.load.station==station)
+            || self.held.get(owner).or_else(||self.offers.get(owner)).is_some_and(|r|r.load.station==station)
+        {owner.to_owned()} else {depot(owner,station)}
+    }
+    fn permit(&self,party:&str,station:&str)->Option<&Permit> {
+        self.signed.get(party).filter(|s|s.load.station==station)
+            .or_else(||self.signed.get(&depot(party,station)))
+    }
+    fn consume_permit(&mut self,party:&str,station:&str) {
+        if self.signed.get(party).is_some_and(|s|s.load.station==station) {self.signed.remove(party);}
+        self.signed.remove(&depot(party,station));
+    }
+}
 
 #[derive(Clone,Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -53,6 +83,8 @@ struct Permit { day:i64, load:Load, maker:Option<String>, limit:i64 }
 #[derive(Clone,Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Run {
+    #[serde(default)]
+    by_station:bool,
     day:u32, load:Load, rate:i64, oil:i64, build:Option<Build>,
 }
 
@@ -72,7 +104,10 @@ impl Run {
         (sum<=MAX_AMOUNT).then_some(sum)
     }
     fn maker(&self)->Option<&str> {self.build.as_ref().map(|b|b.maker.as_str())}
-    fn batch(&self)->String {format!("motor:{}:{}",self.load.owner,self.day)}
+    fn batch(&self)->String {
+        if self.by_station {format!("motor:{}:{}",depot(&self.load.owner,&self.load.station),self.day)}
+        else {format!("motor:{}:{}",self.load.owner,self.day)}
+    }
     fn key(&self)->String {
         let l=&self.load;
         format!("{}:{}:{}:{}:{}:{}:{}:{}:{}:{}:{}:{}",self.batch(),l.army,l.station,l.center,l.site.index(),
@@ -177,7 +212,11 @@ impl InitialWorld {
     fn motor_candidate(&self,id:&str,g:&str,center:&str,station:&str,national:bool,day:u32,
         makers:&BTreeMap<String,Vec<String>>,used:&BTreeSet<String>)->Option<Run> {
         let owner=&self.armies.units[id].government;
-        let fleet=self.armies.motors.fleet.get(owner);
+        let book=&self.armies.motors;
+        let key=book.slot(owner,station);
+        if book.duty.values().any(|r|r.load.owner==*owner && r.load.station==station)
+            || book.held.contains_key(&key) {return None;}
+        let fleet=book.fleet.get(&key);
         if fleet.is_some_and(|v|v.purchase.load.center!=center || v.purchase.load.station!=station)
             || fleet.is_none() && !makers.contains_key(center) {return None;}
         let need=self.motor_need(id,g);
@@ -202,7 +241,7 @@ impl InitialWorld {
             });
             Some(options.min_by_key(|(unknown,_)|*unknown)?.1)
         };
-        self.motor_quote(Run{day:day.checked_add(1)?,load,build,rate:0,oil:0})
+        self.motor_quote(Run{by_station:true,day:day.checked_add(1)?,load,build,rate:0,oil:0})
     }
 }
 
@@ -242,14 +281,14 @@ impl InitialWorld {
     }
 
     pub(in crate::formal_bootstrap) fn motor_study_site(&self,owner:&str)->bool {
-        self.armies.motors.offers.get(owner).is_some_and(|r|self.current_motor_offer(r)
+        self.armies.motors.offers.values().any(|r|r.load.owner==owner && self.current_motor_offer(r)
             && r.maker().and_then(|f|self.funded_site_base(f))
                 .is_some_and(|p|self.technology_known_by(&p.organization(),TRUCK,self.clock.current_day())))
     }
 
     fn motor_consent(&self,party:&str,r:&Run)->bool {
         if !self.player_directs(party) {return true;}
-        self.armies.motors.signed.get(party).is_some_and(|s|s.load==r.load && s.maker.as_deref()==r.maker()
+        self.armies.motors.permit(party,&r.load.station).is_some_and(|s|s.load==r.load && s.maker.as_deref()==r.maker()
             && (1..=TERM).contains(&(i64::from(r.day)-s.day)) && r.total().is_some_and(|n|n<=s.limit))
     }
 
@@ -285,27 +324,34 @@ impl InitialWorld {
         b.offers.retain(|_,r|i64::from(day)+1-i64::from(r.day)<=TERM);
         b.signed.retain(|_,s|i64::from(day)-s.day<=TERM);
         if makers.is_empty() && b.fleet.is_empty() {return;}
-        let mut seen=BTreeSet::new();
-        let mut units=self.armies.units.iter().filter(|(_,a)|a.strength>0 && a.destination.is_none()
+        let mut spending=BTreeMap::<String,i128>::new();
+        let mut units=self.armies.units.iter().filter(|(id,a)|a.strength>0 && a.destination.is_none()
             && a.ordnance.rations.as_ref().is_some_and(|r|!r.linked)
-            && !self.armies.motors.duty.contains_key(&a.government))
+            && !self.armies.motors.duty.values().any(|r|r.load.army.as_str()==id.as_str()))
             .map(|(id,a)|(std::cmp::Reverse(self.army_directive(id).priority),id.clone(),a.government.clone()))
             .collect::<Vec<_>>();
         units.sort();
         for (_,id,owner) in units {
-            if seen.contains(&owner) {continue;}
             let Some(r)=self.motor_proposal(&id,day,makers,used) else {continue};
-            seen.insert(owner.clone());
+            let key=self.armies.motors.slot(&owner,&r.load.station);
             if !self.motor_ready(&r) {
-                self.armies.motors.offers.insert(owner,r);
+                if !self.armies.motors.offers.get(&key).is_some_and(|q|q.day==r.day) {
+                    self.armies.motors.offers.insert(key,r);
+                }
                 continue;
             }
+            let t=self.ledger.default_account(&owner).unwrap();
+            let free=i128::from(self.discretionary_cash(&owner))-i128::from(self.wages.unpaid_for(t.account_id));
+            let reserved=spending.entry(owner.clone()).or_default();
+            let amount=i128::from(r.total().unwrap());
+            if *reserved+amount>free/if self.player_directs(&owner) {1} else {10} {continue;}
+            *reserved+=amount;
             if let Some(m)=r.maker() {
                 used.insert(m.to_owned());
                 self.macro_economy.hold_truck_set(&r.load.center);
             }
-            self.armies.motors.offers.remove(&owner);
-            self.armies.motors.held.insert(owner,r);
+            self.armies.motors.offers.remove(&key);
+            self.armies.motors.held.insert(key,r);
         }
     }
 
@@ -347,7 +393,9 @@ impl InitialWorld {
     }
 
     pub(super) fn dispatch_motor_load(&mut self,owner:&str,id:&str,g:&str,need:i64)->io::Result<i64> {
-        let Some(r)=self.armies.motors.duty.get(owner) else {return Ok(0)};
+        let Some((slot,r))=self.armies.motors.duty.iter().find(|(_,r)|
+            r.load.owner==owner && r.load.army==id && r.load.good==g) else {return Ok(0)};
+        let slot=slot.clone();
         let l=&r.load;
         if id!=l.army || g!=l.good || need<l.milli || self.motor_stock(l).is_none_or(|n|n<l.milli)
             || self.clock.current_day()!=i64::from(r.day) {return Ok(0);}
@@ -379,13 +427,16 @@ impl InitialWorld {
         self.debit_store(owner,id,g,(!l.national).then_some(l.center.as_str()),n,Draw::Supply);
         let maker=r.maker().and_then(|f|self.funded_site_base(f)).map(|p|p.organization());
         let book=&mut self.armies.motors;
-        book.duty.remove(owner);
-        book.signed.remove(owner);
+        book.duty.remove(&slot);
+        book.consume_permit(owner,&l.station);
         if let Some(b)=&r.build {
             self.macro_economy.collect_truck_set(&l.center,b.set);
-            book.signed.remove(&maker.unwrap());
-            book.fleet.insert(owner.into(),Vehicle{purchase:r,latest:None});
-        } else {book.fleet.get_mut(owner).unwrap().latest=Some(r);}
+            book.consume_permit(&maker.unwrap(),&l.station);
+            book.fleet.insert(slot,Vehicle{purchase:r,past:Vec::new(),latest:None});
+        } else {
+            let v=book.fleet.get_mut(&slot).unwrap();
+            if let Some(previous)=v.latest.replace(r) {v.past.push(previous);}
+        }
         Ok(n)
     }
 }
@@ -394,7 +445,7 @@ impl InitialWorld {
     pub(in crate::formal_bootstrap) fn motor_receipts(&self)->impl Iterator<Item=String>+'_ {
         let b=&self.armies.motors;
         b.offers.values().chain(b.held.values()).chain(b.duty.values())
-            .chain(b.fleet.values().flat_map(|v|std::iter::once(&v.purchase).chain(&v.latest)))
+            .chain(b.fleet.values().flat_map(Vehicle::trips))
             .flat_map(|r|std::iter::once(r.batch()).chain(r.build.as_ref().map(|b|b.receipt.clone())))
     }
 
@@ -445,23 +496,41 @@ impl InitialWorld {
     pub(super) fn validate_motors(&self)->io::Result<()> {
         let b=&self.armies.motors;
         let fits=|o:&str,r:&Run|{
-            o==r.load.owner && match b.fleet.get(o) {
+            o==b.slot(&r.load.owner,&r.load.station) && match b.fleet.get(o) {
                 Some(v)=>r.build.is_none() && r.load.center==v.purchase.load.center
                     && r.load.station==v.purchase.load.station && r.day>v.latest.as_ref().unwrap_or(&v.purchase).day,
                 None=>r.build.is_some(),
             }
         };
+        let mut armies=BTreeSet::new();
+        let mut receipts=BTreeSet::new();
+        let mut permits=BTreeSet::new();
         if b.offers.iter().any(|(o,r)|!fits(o,r) || !self.motor_valid_run(r,false,false))
-            || b.held.iter().any(|(o,r)|b.offers.contains_key(o) || !fits(o,r) || !self.motor_valid_run(r,false,true))
-            || b.signed.iter().any(|(party,s)|!self.motor_valid_load(&s.load)
-                || !(1..=MAX_AMOUNT).contains(&s.limit) || !(0..=self.clock.current_day()).contains(&s.day)
-                || party!=&s.load.owner && s.maker.as_deref().and_then(|f|self.funded_site_base(f))
-                    .is_none_or(|p|p.organization()!=*party || p.recipe!="machine_works"))
-            || b.fleet.iter().any(|(o,v)|v.purchase.load.owner!=*o || v.purchase.build.is_none()
-                || !self.motor_valid_run(&v.purchase,true,false) || v.latest.as_ref().is_some_and(|r|
-                    r.load.owner!=*o || r.day<=v.purchase.day || r.build.is_some()
-                    || r.load.center!=v.purchase.load.center || r.load.station!=v.purchase.load.station
-                    || !self.motor_valid_run(r,true,false))) {return Err(invalid("军车任务、班次或付款记录不符"));}
+            || b.held.iter().any(|(o,r)|b.offers.contains_key(o) || !fits(o,r)
+                || !armies.insert(&r.load.army) || !self.motor_valid_run(r,false,true))
+            || b.signed.iter().any(|(key,s)|{
+                let party=if key==&s.load.owner || *key==depot(&s.load.owner,&s.load.station) {s.load.owner.clone()}
+                    else if let Some(p)=s.maker.as_deref().and_then(|f|self.funded_site_base(f)) {
+                        if p.recipe!="machine_works" {return true;}
+                        p.organization()
+                    } else {return true};
+                (*key!=party && *key!=depot(&party,&s.load.station))
+                    || !permits.insert((party,&s.load.station)) || !self.motor_valid_load(&s.load)
+                    || !(1..=MAX_AMOUNT).contains(&s.limit) || !(0..=self.clock.current_day()).contains(&s.day)
+            })
+            || b.fleet.iter().any(|(key,v)|{
+                let l=&v.purchase.load;
+                if *key!=b.slot(&l.owner,&l.station) || v.purchase.build.is_none()
+                    || !v.past.is_empty() && v.latest.is_none() {return true;}
+                let mut last=0;
+                v.trips().any(|r|{
+                    let invalid=r.load.owner!=l.owner || r.load.center!=l.center || r.load.station!=l.station
+                        || r.day<=last || last!=0 && r.build.is_some() || !self.motor_valid_run(r,true,false)
+                        || !receipts.insert(r.batch());
+                    last=r.day;
+                    invalid
+                })
+            }) {return Err(invalid("军车任务、班次或付款记录不符"));}
         Ok(())
     }
 
@@ -478,21 +547,24 @@ impl InitialWorld {
             format!("{} 至 {} · {} {}千分单位 · 单程{}米 · 往返煤油{}千克 · 司机{}小时 · 总额{}",
                 l.station,l.army,l.good,l.milli,l.metres,l.fuel(),l.hours(),self.organization_currency(owner).amount(r.total().unwrap()))
         };
-        if let Some(v)=book.fleet.get(owner) {
-            rows.push((String::new(),format!("兵站军车1辆 · 上次配送 {}",describe(v.latest.as_ref().unwrap_or(&v.purchase)))));
+        for v in book.fleet.values().filter(|v|v.purchase.load.owner==owner) {
+            rows.push((String::new(),format!("{} 军车1辆 · 已配送{}趟",v.purchase.load.station,v.trips().count())));
+            for r in v.trips() {
+                rows.push((String::new(),format!("第{}日 · {} · 票号 {}",r.day,describe(r),r.batch())));
+            }
         }
         for r in book.held.values().filter(|r|self.motor_party(r,owner)) {
             rows.push((String::new(),format!("军车次晨待发 · 未付款 · {}",describe(r))));
         }
-        if let Some(s)=book.signed.get(owner) {
-            rows.push((format!("motor:cancel:{}:{}",s.day,s.load.owner),format!("撤回军车单 · {} 至 {} · 至第{}日",
+        for (key,s) in &book.signed {
+            if key!=owner && *key!=depot(owner,&s.load.station) {continue;}
+            rows.push((format!("motor:cancel:{}:{}",s.day,key),format!("撤回军车单 · {} 至 {} · 至第{}日",
                 s.load.station,s.load.army,s.day+TERM)));
-            return rows;
         }
         let today=self.clock.current_day();
         for r in book.offers.values().filter(|r|self.motor_party(r,owner)) {
             let l=&r.load;
-            if !self.technology_known_by(&l.owner,SUPPLY,today)
+            if book.permit(owner,&l.station).is_some() || !self.technology_known_by(&l.owner,SUPPLY,today)
                 || l.owner==owner && !self.public_works_authorized(owner,Some(&self.player))
                 || self.motor_stock(l).is_none_or(|n|n<l.milli) || self.motor_need(&l.army,&l.good)<l.milli {continue;}
             let action=if let Some(p)=r.maker().and_then(|f|self.funded_site_base(f)) {
@@ -510,9 +582,12 @@ impl InitialWorld {
             return Err(invalid("军车报价或签署权限已变更"));
         }
         let book=&mut self.armies.motors;
-        if key.starts_with("motor:cancel:") {book.signed.remove(owner);return Ok(());}
+        if key.starts_with("motor:cancel:") {
+            book.signed.retain(|k,s|format!("motor:cancel:{}:{}",s.day,k)!=key);
+            return Ok(());
+        }
         let r=book.offers.values().find(|r|r.key()==key).unwrap();
-        book.signed.insert(owner.into(),Permit{day:self.clock.current_day(),load:r.load.clone(),
+        book.signed.insert(depot(owner,&r.load.station),Permit{day:self.clock.current_day(),load:r.load.clone(),
             maker:r.maker().map(str::to_owned),limit:r.total().unwrap()});
         Ok(())
     }
@@ -520,7 +595,8 @@ impl InitialWorld {
     pub(in crate::formal_bootstrap) fn motor_adoption(&self,owner:&str,out:&mut crate::formal_bootstrap::tech::Adoption<'_>) {
         if !out.has(TRUCK) && !out.has(SUPPLY) {return;}
         let book=&self.armies.motors;
-        if let Some(s)=book.signed.get(owner) {
+        for (key,s) in &book.signed {
+            if key!=owner && *key!=depot(owner,&s.load.station) {continue;}
             let tech=if s.load.owner==owner {SUPPLY} else {TRUCK};
             if out.has(tech) {out.signed(tech,s.day,&s.load.station,"限额军车单");}
         }
@@ -533,8 +609,8 @@ impl InitialWorld {
                     if p.load.owner==owner {"兵站接车"} else {"交付军车"});
             }
             if out.has(SUPPLY) && p.load.owner==owner {
-                let r=v.latest.as_ref().unwrap_or(p);
-                if self.motor_valid_run(r,true,false) && !self.ledger.disputed(&format!("{}:driver",r.batch())) {
+                for r in v.trips().filter(|r|self.motor_valid_run(r,true,false)
+                    && !self.ledger.disputed(&format!("{}:driver",r.batch()))) {
                     let mass=self.macro_economy.truck_payload_grams(&r.load.good,r.load.milli).unwrap();
                     out.used(SUPPLY,i64::from(r.day),&r.load.station,mass,"克到队");
                 }
