@@ -63,6 +63,7 @@ impl InitialWorld {
             entries:BTreeMap::new()};
         if self.political_organization(owner).is_some() {
             self.plot_adoption(owner,&mut out);
+            self.army_adoption(owner,&mut out);
         } else if let Some(firm)=self.organization(owner).and_then(|o|o.firm.as_deref()) {
             self.shop_adoption(owner,firm,&mut out);
             if out.has("alloy_steel") {self.alloy_adoption(owner,&mut out);}

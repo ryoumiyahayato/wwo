@@ -49,6 +49,8 @@ mod motor;
 mod rearm;
 #[path = "formal_army/service_equipment.rs"]
 mod service_equipment;
+#[path = "formal_army/adoption.rs"]
+mod adoption;
 #[path = "formal_army/sections.rs"]
 mod sections;
 #[path = "formal_army/field_defense.rs"]
