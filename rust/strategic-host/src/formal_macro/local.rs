@@ -277,6 +277,12 @@ pub(crate) struct LocalMarket {
     pub input_orders: BTreeMap<String, f64>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub export_bids: BTreeMap<String, f64>,
+    // Rebuilt from installed V3 lines and the saved inquiries at shift open.
+    #[serde(skip)]
+    pub(crate) net_restock: std::collections::BTreeSet<String>,
+    // Same-clearing evidence only. A named plant's output is not a workshop run.
+    #[serde(skip)]
+    pub(crate) workshop_runs: Option<std::collections::BTreeSet<(&'static str, usize)>>,
     // Destination side of accepted paper export bids, before any dispatch.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub paper_forwarded: Option<(i64,f64)>,
@@ -536,6 +542,12 @@ impl LocalMarket {
         let available = self.producer_cash / self.goods[good].unit_price();
         self.export_bids.insert(good.into(), quantity.min(available));
     }
+    // An inquiry to a named line must not also start an anonymous workshop.
+    pub(super) fn workshop_exports(&self, good: &str) -> f64 {
+        if self.net_restock.contains(good) { 0. }
+        else { self.export_bids.get(good).copied().unwrap_or_default() }
+    }
+
     pub(crate) fn funded_daily_orders(&self, good: &str) -> f64 {
         let [filled, pending] = self.funded_household_orders(good);
         let planned = self.input_orders.get(good).copied().unwrap_or_default();
@@ -1062,7 +1074,7 @@ impl MacroEconomy {
                     unit: unit.into(),
                     goods,
                     input_orders: BTreeMap::new(),
-                    export_bids: BTreeMap::new(),
+                    export_bids: BTreeMap::new(), net_restock: Default::default(), workshop_runs: None,
                     paper_forwarded: None,
                     paid_orders: BTreeMap::new(),
                     funded_household: BTreeMap::new(), class_checkout: None,
@@ -2131,11 +2143,7 @@ impl LocalMarket {
                     else { filled + pending };
                 households
                     + self.paid_order_rate(&good.commodity_id)
-                    + self
-                        .export_bids
-                        .get(&good.commodity_id)
-                        .copied()
-                        .unwrap_or(0.)
+                    + self.workshop_exports(&good.commodity_id)
                     + material_orders.get(&good.commodity_id).map_or(0., |q| q.ordered)
             })
             .collect();
@@ -2389,7 +2397,7 @@ impl LocalMarket {
             // aggregate workshop reservations back through the chain.
             sold + pending + self.paid_order_rate(&good.commodity_id)
                 + named.get(&good.commodity_id).map_or(0., |b| (b.ordered - b.taken).max(0.))
-                + self.export_bids.get(&good.commodity_id).copied().unwrap_or_default()
+                + self.workshop_exports(&good.commodity_id)
         }).collect();
         let mut supplied = vec![0.; goods.len()];
         let mut reserved = vec![0.; goods.len()];
@@ -2620,7 +2628,7 @@ impl LocalMarket {
                     // a second copy of yesterday's order is not added.
                     let downstream = (requirements[i] - household[i]).max(0.);
                     let demand = requirements[i].min(self.funded_daily_orders(&good.commodity_id)
-                        .max(downstream) + self.export_bids.get(&good.commodity_id).copied().unwrap_or_default());
+                        .max(downstream) + self.workshop_exports(&good.commodity_id));
                     (units, rows[i].unit_price(), rows[i].inventory, good.target_stock_days.max(1.) * demand)
                 }), replacement + payroll));
             }
@@ -2797,7 +2805,7 @@ impl LocalMarket {
                         // Only the unincorporated farm's own surplus goes into its
                         // pantry. Keep today's other meals and contracted lots on sale.
                         let leave = (domestic - farmer_meal).max(0.)
-                            + self.export_bids.get(id).copied().unwrap_or_default();
+                            + self.workshop_exports(id);
                         remaining - self.seasonal.keep_harvest(id,remaining,rows[i].inventory,
                             leave,pop.classes[SMALLHOLDER],farmer_meal)
                     } else { output };
@@ -2811,6 +2819,11 @@ impl LocalMarket {
                             process.recipe.is_none());
                         split::post(None, good, Kind::Household, retained);
                         split::rounding(None, good, output, -retained, 0.);
+                    }
+                    if saleable > 0. && !process.inputs.is_empty() {
+                        if let (Some(runs), Some(recipe)) = (&mut self.workshop_runs, process.recipe) {
+                            runs.insert((recipe, i));
+                        }
                     }
                     if process.inputs.is_empty() && resources.short_legs_active()
                         && goods[i].unit_mass_kg>0 && saleable>0. && !resources.last_draw.is_empty() {
@@ -3298,7 +3311,7 @@ mod migration_cash_tests {
             history: history::TradeHistory::default(),
             relief_food: BTreeMap::new(), public_meals: None,
             seasonal: Default::default(), opening_float_share: None,
-            unit: "fixture".into(), goods: BTreeMap::new(), input_orders: BTreeMap::new(), export_bids: BTreeMap::new(), paper_forwarded:None, paid_orders: BTreeMap::new(),
+            unit: "fixture".into(), goods: BTreeMap::new(), input_orders: BTreeMap::new(), export_bids: BTreeMap::new(), net_restock: Default::default(), workshop_runs: None, paper_forwarded:None, paid_orders: BTreeMap::new(),
             funded_household: BTreeMap::new(), class_checkout: None, household_remainders: BTreeMap::new(),
             material_turnover: BTreeMap::new(), workshop_hourly_wages: BTreeMap::new(),
             background_wages: Default::default(), background_shifts: Default::default(),

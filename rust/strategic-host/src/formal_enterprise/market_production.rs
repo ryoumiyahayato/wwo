@@ -267,11 +267,9 @@ impl MacroEconomy {
             && plant.outputs.iter().any(|(id, q)| self.commission_batches(center, id, *q) > 0) {
             let mut line = plant.clone();
             line.outputs.retain(|id, q| {
-                let (paid, open) = self.commissioned_orders(center, id);
-                let target = (paid + open) * self.target_stock_days(id).unwrap_or_default().max(1.)
-                    + self.paper_session(center,id);
+                let (stock, target) = self.joint_position(center, id);
                 let lot = *q as f64 / 1000.;
-                node.goods[id].inventory + self.committed_output(center, id) + lot <= (2. * target).max(lot)
+                stock + lot <= (2. * target).max(lot)
             });
             if !line.outputs.is_empty() && line.outputs.len() < plant.outputs.len() {
                 changed = Some(line);
@@ -434,7 +432,7 @@ impl MacroEconomy {
                     let id = &product.commodity_id;
                     let [paid, pending] = node.funded_household_orders(id);
                     let demand = open(id) + paid + pending + node.paid_order_rate(id)
-                        + node.export_bids.get(id).copied().unwrap_or_default();
+                        + node.workshop_exports(id);
                     let committed = self.industrial_output_milli.get(center).and_then(|rows| rows.get(id))
                         .copied().unwrap_or_default() as f64 / 1000.;
                     (demand - committed - node.goods[id].inventory).max(0.) / product.units
@@ -573,7 +571,16 @@ impl MacroEconomy {
             .map_or(0., |order| order.pending_assets);
         // Equipment and individual paper orders are one-off lots. They must not enter the
         // seven-day sales multiplier or compete a second time with cargo.
-        (turnover + open + pending - available - self.committed_output(center, good)).max(0.)
+        let node = &self.local[center];
+        let committed = self.committed_output(center, good);
+        if node.net_restock.contains(good) {
+            // The freight clearing already used all unprotected stock once
+            // across buyers. Only domestic replacement still nets the shelf.
+            let export = node.export_bids.get(good).copied().unwrap_or_default();
+            let domestic = (turnover + open - export + pending - available).max(0.);
+            return (domestic + export - committed).max(0.);
+        }
+        (turnover + open + pending - available - committed).max(0.)
     }
 
     pub(crate) fn commission_batches(&self, center: &str, good: &str, lot_milli: i64) -> i64 {
@@ -585,16 +592,29 @@ impl MacroEconomy {
         whole as i64 + i64::from(net - whole * lot >= (lot * 0.025).max(1.))
     }
 
+    fn joint_position(&self, center: &str, good: &str) -> (f64, f64) {
+        let node = &self.local[center];
+        let (paid, open) = self.commissioned_orders(center, good);
+        let days = self.target_stock_days(good).unwrap_or_default().max(1.);
+        let stock = node.goods[good].inventory;
+        let committed = self.committed_output(center, good);
+        if node.net_restock.contains(good) {
+            // A net inquiry is a single lot, not a recurring daily order.
+            // Existing stock cannot cover it again at the joint-output gate.
+            let export = node.export_bids.get(good).copied().unwrap_or_default();
+            let domestic = (paid + open - export).max(0.) * days;
+            return (stock.min(domestic) + committed, domestic + export);
+        }
+        (stock + committed, (paid + open) * days + self.paper_session(center, good))
+    }
+
     pub(crate) fn joint_capacity(&self, plant: &IndustrialPlant, center: &str, wages: f64) -> i64 {
         if plant.outputs.len() < 2 || self.last_settlement_hour == 0 { return i64::MAX; }
         let Some(node) = self.local.get(center) else { return i64::MAX };
         let materials = plant.inputs.iter().map(|(id, q)| node.goods[id].input_price() * *q as f64 / 1000.).sum::<f64>();
         super::local::joint_limit(plant.outputs.iter().map(|(id, q)| {
-            let (paid, open) = self.commissioned_orders(center, id);
-            let stock = node.goods[id];
-            let days = self.inputs.indexes.get(id).map(|&i| self.inputs.commodities[i].target_stock_days);
-            let target = (paid + open) * days.unwrap_or_default().max(1.) + self.paper_session(center,id);
-            (*q as f64 / 1000., stock.unit_price(), stock.inventory + self.committed_output(center, id), target)
+            let (stock, target) = self.joint_position(center, id);
+            (*q as f64 / 1000., node.goods[id].unit_price(), stock, target)
         }), wages + materials).floor() as i64
     }
 
@@ -1175,6 +1195,10 @@ mod tests {
                 let exports = node.goods[good].exports;
                 let net = ((paid - exports) * horizon + exports + open - shelf).min(paid + open)
                     + self.paper_session(&q.center,good);
+                let net = if node.net_restock.contains(good) {
+                    let export = node.export_bids[good];
+                    net.max(export)
+                } else { net };
                 let milli = (net - committed).max(0.) * 1000.;
                 let full = (milli / qty as f64).floor();
                 let tail = milli - full * qty as f64;

@@ -61,7 +61,7 @@ impl AssetWear {
 
     // Whole batches only. Carry fractional downtime so even a single-line
     // workshop loses shifts in proportion to wear without permanently closing.
-    fn shift_limit(&mut self, installed: i64) -> i64 {
+    pub(in crate::formal_bootstrap) fn shift_limit(&mut self, installed: i64) -> i64 {
         let lost = self.lost_batch_remainder + installed * self.loss_bp;
         self.lost_batch_remainder = lost % FULL_BP;
         installed - lost / FULL_BP
