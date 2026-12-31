@@ -485,8 +485,10 @@ impl InitialWorld {
                 // A prior hit in this batch can remove an army's last effective
                 // members while shots are still in flight.
                 for (side, team) in modifiers.iter_mut().zip([LandTeam::Friendly, LandTeam::Opposing]) {
-                    side.readiness = self.battle_army(team).map_or(BASIS_POINTS, |army| army.combat_readiness_bp());
-                    if let Some(army) = self.battle_army(team) {
+                    let unit = self.battle_army(team);
+                    side.readiness = unit.map_or(BASIS_POINTS, |army| army.combat_readiness_bp());
+                    side.service_firepower = unit.map_or(0, |army| self.service_firepower_bp(army));
+                    if let Some(army) = unit {
                         let formation = army.formation_modifiers();
                         side.cavalry = formation.cavalry; side.artillery = formation.artillery;
                         side.armor = formation.armor; side.rail = formation.rail;
@@ -595,6 +597,7 @@ impl InitialWorld {
                 communications: bonus(Modifier::MilitaryCommunications),
                 observation: bonus(Modifier::MilitaryObservation),
                 protection: bonus(Modifier::MilitaryProtection),
+                service_firepower: army.map_or(0, |a| self.service_firepower_bp(a)),
                 ..army.map_or_else(LandCombatModifiers::default, |a| a.formation_modifiers())
             }
         })

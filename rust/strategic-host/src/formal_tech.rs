@@ -57,7 +57,7 @@ pub(super) struct TechnologyCatalog {
 
 impl TechnologyCatalog {
     pub(super) fn load(directory: &OrganizationDirectory) -> io::Result<Self> {
-        let catalog: Self = serde_json::from_slice(include_bytes!(
+        let mut catalog: Self = serde_json::from_slice(include_bytes!(
             "../../../data/world_map/historical/tech_tree_1900.json"
         ))?;
         let rows = &catalog.technologies;
@@ -98,7 +98,7 @@ impl TechnologyCatalog {
                 }
             }
         }
-        foundation::foundation()?.validate(rows)?;
+        foundation::foundation()?.activate(&mut catalog.technologies)?;
         Ok(catalog)
     }
 
@@ -305,6 +305,7 @@ impl InitialWorld {
         }
         if self.political_organization(owner).is_some() {
             general.extend(["triangulation_mapping","machine_tools","ac_distribution"]);
+            general.extend(self.service_research_subjects(owner));
         }
         let mut effects: BTreeMap<_, _> = self.missing_research(owner, general).into_iter()
             .map(|id| (id, usize::MAX)).collect();
@@ -690,6 +691,14 @@ impl InitialWorld {
                 || state.legacy_unreceipted.iter().any(|id|state.appropriations.contains_key(id))
                 || state.appropriations.keys().chain(state.legacy_unreceipted.iter()).any(|id|!state.completed.contains_key(id) &&
                 state.active.as_ref().or(state.retired_project.as_ref()).is_none_or(|a|a.technology!=*id)){return Err(invalid("orphan research payment"));}
+            // The two new service trials never existed on the legacy wire.
+            // Losses or demobilization after acceptance do not invalidate a paid study.
+            if state.completed.keys().chain(state.active.iter().chain(&state.retired_project).map(|p| &p.technology))
+                .any(|id| foundation::service_trial(id)
+                    && (self.political_organization(owner).is_none() || !state.appropriations.contains_key(id)))
+            {
+                return Err(invalid("invalid service trial payer or legacy exemption"));
+            }
             let paid=|id:&str,start:i64|match state.appropriations.get(id){
                 Some(r)=>self.verify_appropriation(owner,id,r,start) &&
                     retirement.is_none_or(|last| self.ledger.payment_minute(&r.payment)
@@ -781,7 +790,10 @@ mod tests {
         let w=boot.create("german_empire")?;
         let f=w.research_foundation();
         assert_eq!((f.research.existing.len(),f.research.additions.len(),f.society.topics.len(),f.society.practices.len()),(109,191,16,19));
-        assert!(f.research.additions.keys().all(|id|!w.technologies().contains_key(id)));
+        for id in f.research.additions.keys() {
+            assert_eq!(w.technologies().contains_key(id),
+                matches!(id.as_str(), "service_rifles" | "quick_firing_field_guns"), "{id}");
+        }
         assert!(f.society.topics.keys().chain(f.society.practices.keys()).all(|id|!w.technologies().contains_key(id)));
         Ok(())
     }

@@ -48,7 +48,44 @@ pub(super) fn foundation() -> io::Result<&'static Foundation> {
         })
     }).as_ref().map_err(invalid)
 }
+// Only implemented subjects with a priced analogue enter the paid catalogue.
+// Durations are simulation assumptions, not claims about historical trials:
+// uniform personal equipment uses the steel helmet cycle, gun crew trials
+// use the survey and ranging cycle of the existing military mapping project.
+const SERVICE_TRIALS: [(&str, &str); 2] = [
+    ("service_rifles", "steel_helmet"),
+    ("quick_firing_field_guns", "triangulation_mapping"),
+];
+
+pub(super) fn service_trial(id: &str) -> bool {
+    SERVICE_TRIALS.iter().any(|&(subject, _)| subject == id)
+}
+
 impl Foundation {
+    pub(super) fn activate(&self, rows: &mut BTreeMap<String, Technology>) -> io::Result<()> {
+        // Validate all archive edges against the unchanged opening graph first.
+        self.validate(rows)?;
+        for (id, analogue) in SERVICE_TRIALS {
+            let candidate = self.research.additions.get(id).ok_or_else(|| invalid("missing service trial"))?;
+            let basis = rows.get(analogue).ok_or_else(|| invalid("missing trial duration basis"))?;
+            if self.research.directions[&candidate.direction].domain != Domain::Military
+                || basis.category != super::Category::Military
+                || !candidate.prerequisites.iter().all(|p| rows.contains_key(p))
+            {
+                return Err(invalid("unpriced or unreachable service trial"));
+            }
+            let row = Technology {
+                name: candidate.name.clone(), category: super::Category::Military,
+                available_from: candidate.available_from, research_days: basis.research_days,
+                prerequisites: candidate.prerequisites.clone(), modifiers: BTreeMap::new(),
+                history: format!("{}{}", candidate.effect_note, candidate.adoption_note),
+                source: format!("data/technology_foundation/research.json#{id} · 模拟工期参照{}", basis.name),
+            };
+            rows.insert(id.into(), row);
+        }
+        Ok(())
+    }
+
     pub(super) fn validate(&self, base:&BTreeMap<String, Technology>) -> io::Result<()> {
         let r=&self.research; let s=&self.society;
         if r.schema_version!=1 || s.schema_version!=1 || r.base_catalog!="data/world_map/historical/tech_tree_1900.json"

@@ -43,6 +43,8 @@ mod ordnance;
 mod supply_batch;
 #[path = "formal_army/rearm.rs"]
 mod rearm;
+#[path = "formal_army/service_equipment.rs"]
+mod service_equipment;
 pub(super) use rearm::{ArsenalOffer, ShiftOffers};
 #[path = "formal_army/rations.rs"]
 mod rations;

@@ -101,6 +101,7 @@ pub struct TacticalForce {
     volleys: u32,
     wound_terms: (u64, u16),
     readiness_bp: u64,
+    service_firepower: u64,
     rail: bool,
     cut_off: bool,
 }
@@ -144,6 +145,7 @@ impl TacticalForce {
             volleys,
             wound_terms: world.battle_wound_terms(id),
             readiness_bp: army.combat_readiness_bp(),
+            service_firepower: world.service_firepower_bp(army),
             rail: army.ordnance.rail_supported,
             cut_off: army.supply == ArmySupply::CutOff,
         })
@@ -347,7 +349,12 @@ impl TacticalBattle {
             * u128::from(power)
             * u128::from(force.readiness_bp)
             * u128::from(side.morale);
-        let loss = effect.div_ceil(16 * 100 * u128::from(BASIS_POINTS).pow(2) * cover);
+        // advance() consumes this turn's maintenance issue before the volley.
+        let bonus = if force.supplies_milli.values().all(|&n| n >= i64::from(self.turn)) {
+            force.service_firepower
+        } else { 0 };
+        let loss = (effect * u128::from(BASIS_POINTS + bonus))
+            .div_ceil(16 * 100 * u128::from(BASIS_POINTS).pow(3) * cover);
         loss.min(u128::from(self.sides[1 - i].surviving)) as u64
     }
 

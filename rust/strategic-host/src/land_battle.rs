@@ -45,6 +45,7 @@ pub(crate) struct LandCombatModifiers {
     pub observation: u64,
     pub protection: u64,
     pub readiness: u64,
+    pub service_firepower: u64,
     pub cavalry: u64,
     pub artillery: u64,
     pub armor: u64,
@@ -54,7 +55,7 @@ pub(crate) struct LandCombatModifiers {
 
 impl Default for LandCombatModifiers {
     fn default() -> Self {
-        Self { communications: 0, observation: 0, protection: 0, readiness: BASIS_POINTS, cavalry: 0, artillery: 0, armor: 0, rail: false, mobility_readiness: BASIS_POINTS }
+        Self { communications: 0, observation: 0, protection: 0, readiness: BASIS_POINTS, service_firepower: 0, cavalry: 0, artillery: 0, armor: 0, rail: false, mobility_readiness: BASIS_POINTS }
     }
 }
 
@@ -98,6 +99,10 @@ impl LandCombatModifiers {
         let numerator = u128::from(HIT_DAMAGE) * (basis + u128::from(self.observation))
             * u128::from(self.readiness) * (basis + u128::from(self.artillery * defender.cavalry / 10_000));
         let denominator = basis * (basis + u128::from(defender.protection + defender.armor / 2)) * basis;
+        // Apply issued equipment only to damage. No change to commands,
+        // reload, range or the cumulative rounding of ordinary hits.
+        let numerator = numerator * (basis + u128::from(self.service_firepower));
+        let denominator = denominator * basis;
         // Spread fractional HP over successive confirmed hits. The shooter's hit
         // count already survives saves, including a save while a shot is in flight.
         let cumulative = |hits| (hits * numerator + denominator / 2) / denominator;
@@ -840,6 +845,20 @@ mod tests {
         battle.fire(0, UnitOrder { fire: true, ..Default::default() }, &terrain);
         assert_eq!(battle.projectiles.len(), 1);
         (battle, terrain)
+    }
+
+    #[test]
+    fn tech_service_issued_share_changes_projectile_damage_only() {
+        let hit = |service_firepower| {
+            let (mut battle, terrain) = battle_with_projectile();
+            battle.units[UNIT_COUNT / 2].position = [0., 8.];
+            let attacker = LandCombatModifiers { service_firepower, ..Default::default() };
+            battle.update_projectiles(&terrain, [attacker, LandCombatModifiers::default()], &mut |_| {});
+            assert_eq!(battle.units[0].hits, 1);
+            HEALTH - battle.units[UNIT_COUNT / 2].health
+        };
+        assert_eq!(hit(0), HIT_DAMAGE);
+        assert!(hit(0) < hit(500) && hit(500) < hit(1_000));
     }
 
     #[test]
