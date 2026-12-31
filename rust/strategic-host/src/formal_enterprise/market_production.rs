@@ -584,7 +584,11 @@ impl MacroEconomy {
     }
 
     pub(crate) fn commission_batches(&self, center: &str, good: &str, lot_milli: i64) -> i64 {
-        let net = self.commissioning_shortfall(center, good) * 1000.;
+        Self::lots_for_shortfall(self.commissioning_shortfall(center, good), lot_milli)
+    }
+
+    fn lots_for_shortfall(shortfall: f64, lot_milli: i64) -> i64 {
+        let net = shortfall * 1000.;
         // Scenario assumption: leave residuals below 2.5% of a lot to fractional
         // workshops. Apply the threshold to the last lot, not just the first.
         let lot = lot_milli as f64;
@@ -661,7 +665,7 @@ impl MacroEconomy {
         clearing: Option<(&mut Vec<PlantInvoice>, u16, &mut i64)>,
     ) -> std::io::Result<IndustrialRun> {
         self.process_industrial_shift(plant, center, shift, wage_bp, operating, mandate,
-            suppliers, ledger, minute, clearing, ShiftFunding::Unscheduled, None, false, 0)
+            suppliers, ledger, minute, clearing, ShiftFunding::Unscheduled, None, false, 0, 0.)
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -681,6 +685,7 @@ impl MacroEconomy {
         roster: Option<crate::formal_enterprise::IndustryRoster<'_>>,
         rubber_cover: bool,
         machine_interest_milli: i64,
+        oil_refill: f64,
     ) -> std::io::Result<IndustrialRun> {
         let crew = shift.crew;
         let pay = self.shift_pay(plant, center, crew, wage_bp);
@@ -698,6 +703,12 @@ impl MacroEconomy {
         let commission = (self.last_settlement_hour > 0 && self.local.contains_key(center)).then(|| {
             plant.outputs.iter().map(|(good, qty)| {
                 let ordinary = self.commission_batches(center, good, *qty);
+                if oil_refill > 0. && good == "kerosene" && operating && mandate.is_none() {
+                    // Ordinary domestic and net export commissions count toward
+                    // the same target. Prior plants' unposted output covers both.
+                    let left = (oil_refill - self.committed_output(center, good)).max(0.);
+                    return ordinary.max(Self::lots_for_shortfall(left, *qty));
+                }
                 if machine_interest_milli <= 0 || good != "machinery" || !operating || mandate.is_some() {
                     return ordinary;
                 }

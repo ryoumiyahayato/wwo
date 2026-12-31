@@ -564,7 +564,6 @@ impl LocalMarket {
             + self.paid_order_rate(good);
         (demand, self.net_hub_output(good, row.produced))
     }
-    #[cfg(test)]
     pub(crate) fn settled_factory_material_milli(&self, good: &str) -> i64 {
         let all = self.material_turnover.get(good).copied().unwrap_or_default();
         let workshop = self.internal_use.get(good).map_or(0., |q| q[1]);

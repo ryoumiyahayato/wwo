@@ -279,8 +279,10 @@ impl InitialWorld {
         }
         let bids = self.macro_economy.capital_bids(&self.ledger);
         let paper=self.paper_orders()?;
+        let refinery = self.economic_opening.black_sea_opening();
+        let inbound = (refinery || !bids.is_empty() || !paper.is_empty()).then(|| self.inbound_book());
         if !bids.is_empty() || !paper.is_empty() {
-            let inbound = self.inbound_book();
+            let inbound = inbound.as_ref().unwrap();
             self.macro_economy.offer_machine_work(bids, &inbound.all);
             self.macro_economy.offer_paper_work(self.clock.current_day(),paper,&inbound.all);
         }
@@ -632,6 +634,23 @@ impl InitialWorld {
                 && self.finance.private_credit.operator_assets.get(&operator)
                     .is_none_or(|assets| assets.iter().all(|id| id == &operator))
                 && self.ledger.default_account(&firm).is_some_and(|a| a.account_id == plant.account());
+            // Morning deliveries are already on the shelf. Count outstanding
+            // bookings once, and only replace verifiable local paid sales.
+            // Spot turnover mixes freight purchases with local use.
+            let oil_refill = if refinery && plant.recipe == "oil_refinery"
+                && !plant.is_market_opening() && self.enterprises.lines.contains_key(&firm)
+                && plant.outputs.contains_key("kerosene") {
+                let good = "kerosene";
+                let node = &self.macro_economy.local[&center];
+                let sold = node.funded_household_orders(good)[0]
+                    + node.settled_factory_material_milli(good).max(0) as f64 / 1000.;
+                let days = self.macro_economy.target_stock_days(good).unwrap_or_default();
+                let protected = super::bulk_trade::available_reserve(good, node.funded_daily_orders(good),
+                    node.public_flows(good).1, days).max(node.reserve_shelf(good));
+                let due = inbound.as_ref().unwrap().all.get(&(center.clone(), good.into()))
+                    .copied().unwrap_or_default();
+                sold.min((protected - node.goods[good].inventory - due).max(0.))
+            } else { 0. };
             let run = self.macro_economy.process_industrial_shift(
                 plant,
                 &center,
@@ -647,6 +666,7 @@ impl InitialWorld {
                 roster,
                 rubber_cover,
                 machine_interest.get(&firm).copied().unwrap_or(0),
+                oil_refill,
             )?;
             if measuring {
                 if !costs.is_empty() {
