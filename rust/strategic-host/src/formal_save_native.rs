@@ -826,6 +826,7 @@ impl WorldBootstrap {
         world.validate_private_credit()?;
         world.validate_class_studies()?;
         world.validate_tariff_studies()?;
+        world.validate_alloy_orders()?;
         if legacy_affiliations { world.retire_legacy_runtime_permits()?; }
         let factory_sites = world.factory_roster().into_iter()
             .map(|(firm, operator, owner)| (firm, (operator, owner))).collect();

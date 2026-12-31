@@ -101,6 +101,8 @@ pub(super) const FIELD_TRIALS: [(&str, &str); 6] = [
 // Simulation durations follow the underlying network (90 days) and refrigerated shipping (145 days).
 pub(super) const CARRIAGE_TRIALS:[(&str,&str);2]=[("submarine_cable_network","civil_telegraph"),("cold_storage_transshipment","refrigerated_shipping")];
 
+const MILL_TRIALS:[(&str,&str);1]=[("alloy_steel","crystal_analysis")];
+
 pub(super) fn service_trial(id: &str) -> bool {
     SERVICE_TRIALS.iter().any(|&(subject, _)| subject == id)
 }
@@ -117,10 +119,13 @@ impl Foundation {
             (id, basis, Domain::Production, super::Category::AgriculturePopulation));
         let carriage=CARRIAGE_TRIALS.into_iter().map(|(id,basis)|
             (id,basis,if id=="submarine_cable_network" {Domain::Society} else {Domain::Production},super::Category::Transport));
-        for (id, analogue, domain, category) in service.chain(production).chain(field).chain(carriage) {
+        let mill=MILL_TRIALS.into_iter().map(|(id,basis)|
+            (id,basis,Domain::Production,super::Category::Industry));
+        for (id, analogue, domain, category) in service.chain(production).chain(field).chain(carriage).chain(mill) {
             let candidate = self.research.additions.get(id).ok_or_else(|| invalid("missing trial"))?;
             let basis = rows.get(analogue).ok_or_else(|| invalid("missing trial duration basis"))?;
             if self.research.directions[&candidate.direction].domain != domain
+                || id=="alloy_steel" && candidate.direction!="metallurgy"
                 || category == super::Category::AgriculturePopulation && candidate.direction !=
                     (match id {
                         "combine_harvesters" | "universal_tractor_hitch" => "agricultural_machinery",

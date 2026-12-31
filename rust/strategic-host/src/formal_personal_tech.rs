@@ -23,6 +23,7 @@ pub struct OrganizationTechnology<'a> {
     pub proposal_note:Option<String>,
     pub partner:Option<String>,
     pub news:Vec<(String,Option<ResearchOrder>)>,
+    pub alloy:Vec<(String,Option<ResearchOrder>)>,
     pub drawings:Vec<DrawingOffer<'a>>,
     pub pending_license:Option<(&'a str,ResearchOrder)>,
     pub licensed_shifts:Option<usize>,
@@ -55,6 +56,7 @@ struct Attempt {
 
 #[derive(Clone)]
 enum Directive {
+    Alloy(String),
     News(String),
     Propose(institutes::Proposal,bool),
     Collaborate{firm:String,subject:String,closed:i64},
@@ -149,6 +151,7 @@ impl ResearchOrder {
             Directive::Propose(_,false)=>"提议已递交，未预扣。仅此届本题在有效期内通过院方评审后分摊付款。",
             Directive::Collaborate{..}=>"双方已实付，仅共享本题。按本地教员实到且工厂带薪生产的班日推进。",
             Directive::News(_)=>"已办理本期电稿指令，实际刊发仍须当地付印",
+            Directive::Alloy(_)=>"含铜件授权已更新。仅在实际交割时付款。",
             Directive::Drawings{..}=>"已签署许可购买指令。查本厂待办或许可班次确认成交。",
             Directive::RecallDrawings{..}=>"已撤回许可购买指令，未扣款",
             Directive::Patent{listed:true,..}=>"已撤牌，原有许可继续有效",
@@ -335,6 +338,10 @@ impl InitialWorld {
                 partnerships.push((label,quote(Directive::Collaborate{firm,subject,closed},row.research_days)));
             }
         }
+        let alloy=if authorized && category==Category::Industry {
+            self.alloy_choices(owner).into_iter().map(|(key,label)|
+                (label,(!key.is_empty()).then(||quote(Directive::Alloy(key),0)))).collect()
+        } else {Vec::new()};
         let news=if authorized && tree["news_agencies"].category==category {
             self.news_choices(owner).into_iter().map(|(key,label)|{
                 (label,(!key.is_empty()).then(||quote(Directive::News(key),0)))
@@ -404,7 +411,7 @@ impl InitialWorld {
             methods,
             factory_teaching: self.organization(owner).and_then(|o|o.firm.as_deref())
                 .is_some_and(|f|self.enterprises.lines.contains_key(f)),
-            observations, partnerships,proposal_note,partner,news, order, autonomy, paused, named, after, pause_after, workshop,
+            observations, partnerships,proposal_note,partner,news,alloy, order, autonomy, paused, named, after, pause_after, workshop,
             live_listing:patent.is_some() && self.live_patent_listing(owner),
             automatic_listing:self.automatic_patent(owner),drawings,pending_license,licensed_shifts,patent,
         })
@@ -478,6 +485,7 @@ impl InitialWorld {
             Directive::Propose(q,withdraw)=>self.submit_proposal(&order.owner,q,*withdraw),
             Directive::Collaborate{firm,subject,closed}=>self.sign_partnership(&order.owner,firm,subject,*closed,true),
             Directive::News(key)=>self.sign_news_choice(&order.owner,key),
+            Directive::Alloy(key)=>self.sign_alloy_choice(&order.owner,key),
             Directive::RecallDrawings{seller,minute}=>{
                 if !self.patent_request(&order.owner).is_some_and(|(s,_,at)|s==seller && at==*minute) {
                     return Err(invalid("许可购买指令已变更或到期"));

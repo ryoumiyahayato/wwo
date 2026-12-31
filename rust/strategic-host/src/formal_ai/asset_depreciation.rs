@@ -11,6 +11,9 @@ use crate::{
 use serde::{Deserialize, Serialize};
 use std::{collections::BTreeMap, io};
 
+#[path="asset_depreciation/alloy.rs"]
+pub(in crate::formal_bootstrap) mod alloy;
+
 // Simulation parameters. A line is one installed batch/day. Service consumes
 // these milli-units per line every 28 days with actual output, regardless of profit.
 const SERVICE_DAYS: i64 = 28;
@@ -153,7 +156,7 @@ impl InitialWorld {
                 limits.remove(&firm);
             }
         }
-        self.service_allocated_assets(boundary,&result?)
+        self.service_allocated_assets(boundary,&result?,local)
     }
 
     pub(in crate::formal_bootstrap) fn due_maintenance_bill(
@@ -249,10 +252,11 @@ impl InitialWorld {
 
     #[cfg(test)]
     fn service_factory_assets(&mut self, boundary: GameClock) -> io::Result<()> {
-        self.service_allocated_assets(boundary,&BTreeMap::new())
+        self.service_allocated_assets(boundary,&BTreeMap::new(),&mut BTreeMap::new())
     }
 
-    fn service_allocated_assets(&mut self, boundary: GameClock, grants:&BTreeMap<String,i64>) -> io::Result<()> {
+    fn service_allocated_assets(&mut self, boundary: GameClock, grants:&BTreeMap<String,i64>,
+        local:&mut BTreeMap<String,LocalInputs>) -> io::Result<()> {
         let assets = &mut self.enterprises.industry_wear;
         for firm in self.enterprises.industry_daily_batches.keys() {
             if let Some(wear) = assets.get_mut(firm) {
@@ -286,6 +290,7 @@ impl InitialWorld {
             }
             service.push(firm.clone());
         }
+        let mut repairs=Vec::new();
         for firm in &service {
             let plant = self
                 .enterprise_opening
@@ -321,6 +326,16 @@ impl InitialWorld {
             let due = wear.outstanding(book.target(org,"upkeep")).min(installed);
             let lines=grants.get(firm).map_or(due,|&grant|
                 affordable_repairs(&self.macro_economy,&center,due,grant));
+            if ran && lines>0 && self.enterprises.lines.contains_key(firm)
+                && org==plant.organization() && payer==*firm
+                && matches!(plant.recipe.as_str(),"arms_factory"|"railway_works")
+                && self.macro_economy.local.get(&center).is_some_and(|n|
+                    n.goods["steel"].inventory.min(self.macro_economy.markets()[&plant.polity]
+                        .commodities["steel"].inventory)*1000.<(10*lines) as f64
+                    || wear.loss_bp>REPAIR_BP && wear.overdue_lines==lines) {
+                repairs.push(alloy::Repair{firm:firm.clone(),center,lines,due,loss:wear.loss_bp});
+                continue;
+            }
             let paid = purchase_upkeep(
                 &mut self.ledger,
                 &mut self.macro_economy,
@@ -338,6 +353,7 @@ impl InitialWorld {
                 receipt.1=receipt.1.saturating_add(done);
             }
         }
+        self.settle_alloy_repairs(boundary,local,repairs,&mut receipts)?;
         for (org,(due,done)) in receipts {
             self.org_registry.allocation.observe(&org,"upkeep",boundary.current_day(),due,done,"条生产线");
         }

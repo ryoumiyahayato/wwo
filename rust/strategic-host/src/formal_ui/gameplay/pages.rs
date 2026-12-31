@@ -549,6 +549,15 @@ impl Display<'_> {
                 list.button(label,Control::Research(orders.len()));
                 orders.push(order);
             }
+            if !record.alloy.is_empty() {
+                list.note("含铜检修件 · 同区同市场的两厂须当日开工，缺钢或积损时方可交割。钢厂另须掌握工艺、检样、实收钢款和余电。");
+            }
+            for (label,action) in record.alloy {
+                if let Some(order)=action {
+                    list.button(label,Control::Research(orders.len()));
+                    orders.push(order);
+                } else {list.note(&label);}
+            }
             for (label,action) in record.news {
                 if let Some(order)=action {
                     list.button(label,Control::Research(orders.len()));
