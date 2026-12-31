@@ -451,6 +451,7 @@ impl InitialWorld {
     fn equipment_progress(&self, org: &str, site: &str) -> String {
         use crate::formal_bootstrap::freight::FreightState;
         let (mut arrived, mut moving, mut stopped, mut awaiting) = (0, 0, 0, 0);
+        let mut at_station = 0;
         let mut policy=None;
         let mut restriction=None;
         let mut missing = None;
@@ -462,6 +463,8 @@ impl InitialWorld {
             }
             match lot.state {
                 FreightState::Delivered { .. } => { arrived += 1; continue; }
+                FreightState::InTransit { reservation_id, .. } if self.economic_opening.industry_shift_fuel()
+                    && self.transport.completed(reservation_id).is_some() => at_station += 1,
                 FreightState::InTransit { .. } => moving += 1,
                 FreightState::Interrupted { .. } => {
                     stopped += 1;
@@ -474,11 +477,12 @@ impl InitialWorld {
             }
             missing.get_or_insert(lot.good.as_str());
         }
-        let total = arrived + moving + stopped + awaiting;
+        let total = arrived + moving + stopped + awaiting + at_station;
         if total == 0 { return "待核对设备货批".into(); }
         let mut status = format!("已购设备到厂 {arrived}/{total} 批");
         if let Some(good) = missing {
             if moving > 0 { status.push_str(&format!("，在途 {moving} 批")); }
+            if at_station > 0 { status.push_str(&format!("，抵站待验 {at_station} 批")); }
             if stopped > 0 { status.push_str(&format!("，中断待续运 {stopped} 批")); }
             if awaiting > 0 { status.push_str(&format!("，待发 {awaiting} 批")); }
             let name = self.macro_economy.commodity_info(good).map_or(commodity(good), |v| v.0);

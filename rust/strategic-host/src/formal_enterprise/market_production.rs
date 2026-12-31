@@ -187,7 +187,7 @@ impl super::MarketInputs {
 
     // Mirror LocalMarket::produce for direct, single-output extraction.
     // Joint products must go through the ordinary clearing of all outputs.
-    fn primary_labor(
+    pub(super) fn primary_labor(
         &self,
         country: &super::CountryInputs,
         id: &str,
@@ -866,8 +866,14 @@ impl MacroEconomy {
                 contract.map_or_else(|| stock(good).unit_price(), |(_, price)| price), |m| m.price);
             price * *qty as f64 / 1000.
         }).sum::<f64>();
+        let replacement_price = |good: &str| {
+            if good == "crude_petroleum" && commission.is_some_and(|n| n > 0) {
+                if let Some(cents) = plant.balakhany_cost { return cents as f64 / 10.; }
+            }
+            stock(good).input_price()
+        };
         let materials = plant.inputs.iter()
-            .map(|(good, qty)| stock(good).input_price() * *qty as f64 / 1000.).sum::<f64>();
+            .map(|(good, qty)| replacement_price(good) * *qty as f64 / 1000.).sum::<f64>();
         let mixed_still = plant.branobel_original && plant.shift_capacity() > 1;
         let shared = (pay.shared || mixed_still) && mandate.is_none();
         let gross_sale = |n: i64| {
@@ -913,8 +919,8 @@ impl MacroEconomy {
             let draw = base_pay + (invoice - purchase - base_pay.round() as i64) as f64;
             (invoice, draw.max(payroll + surplus as f64), surplus)
         };
-        let still_bill = |n: i64, direct| crate::formal_enterprise::still_cost::Bill::at_dispatch(
-            plant, n, crew, |id| stock(id).input_price(),
+        let still_bill = |n: i64, direct: Option<&BTreeMap<String,i64>>| crate::formal_enterprise::still_cost::Bill::at_dispatch(
+            plant, n, crew, replacement_price,
             |id| mandate.filter(|m| m.good == id).map_or_else(|| stock(id).unit_price(), |m| m.price),
             direct, gross_sale(n), materials * n as f64, spot_value(n), pay.total(n), settlement(n).2);
         if let Some((operator, dst)) = still.as_mut() {
@@ -945,6 +951,7 @@ impl MacroEconomy {
                         replacement_centimes_per_unit: row.input_price(),
                         quoted_milli: n * qty,
                         spot_withdrawn_milli: 0,
+                        direct_milli: 0,
                     })
                 }).collect(),
                 ..Default::default()
@@ -1374,7 +1381,9 @@ impl MacroEconomy {
             let reserve = plant.remaining_material_milli(good);
             let withdrawal = (batches * per_batch - reserve).max(0);
             if let Some(record) = dispatch {
-                record.materials.get_mut(good).expect("quoted generator input").spot_withdrawn_milli = withdrawal;
+                let row = record.materials.get_mut(good).expect("quoted generator input");
+                row.spot_withdrawn_milli = withdrawal;
+                row.direct_milli = direct.get(good).copied().unwrap_or_default();
             }
             // Direct lots were consumed at source and never entered the warehouse.
             let delivered = direct.get(good).copied().unwrap_or_default();
@@ -1634,7 +1643,10 @@ mod tests {
                         q.center, priced * qty, (priced * qty - reserve).max(0), stock.unit_price(),
                         stock.landed_unit_cost, stock.input_price());
                 }
-                replacement += stock.input_price() * qty as f64 / 1000.;
+                let unit = if good == "crude_petroleum" && q.commissioned_batches.is_some_and(|n| n > 0) {
+                    plant.balakhany_cost.map_or_else(|| stock.input_price(), |c| c as f64 / 10.)
+                } else { stock.input_price() };
+                replacement += unit * qty as f64 / 1000.;
                 purchase += (priced * qty - reserve).max(0) as f64 / 1000. * stock.input_price();
             }
             assert!(missing.next().is_none());

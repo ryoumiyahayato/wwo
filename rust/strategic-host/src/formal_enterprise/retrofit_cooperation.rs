@@ -23,9 +23,14 @@ impl Use {
     fn inputs(&mut self, world: &InitialWorld, source: &str, seller: &MachineSource, target: i64) {
         let plant = &world.enterprises.lines[&seller.firm].plant;
         let batches = target / seller.lot;
+        // Use the same prepaid lots, auction disposals and site holder as
+        // the two dispatch passes. No purchase or draw occurs here.
+        let paid = world.economic_opening.industry_shift_fuel().then(|| plant.shift_stock(
+            world.enterprises.material_stock(&seller.firm), world.private_credit().sites.get(&plant.organization())));
         for (good, qty) in &plant.inputs {
             if good == "electricity_service" { continue; }
-            let open = world.enterprises.opening_balance(plant, good);
+            let open = paid.as_ref().map_or_else(|| world.enterprises.opening_balance(plant, good),
+                |stock| stock.remaining_material_milli(good));
             let required = qty.saturating_mul(batches).saturating_sub(open);
             if required > 0 { self.materials.insert((source.into(), good.clone()), required); }
         }
@@ -113,12 +118,17 @@ struct Used {
 }
 
 impl Used {
-    fn take(&mut self, world: &InitialWorld, firm: &str) {
-        if let Some(line) = world.enterprises.lines.get(firm) {
-            self.firms.insert(firm.into());
-            self.accounts.insert(line.plant.account());
-            self.pools.insert(line.plant.labor_pool.clone());
-        }
+    fn account(world: &InitialWorld, seller: &MachineSource) -> Option<String> {
+        let plant = &world.enterprises.lines.get(&seller.firm)?.plant;
+        if !world.economic_opening.industry_shift_fuel() { return Some(plant.account()); }
+        let (operator, _, account) = world.industrial_principal(plant)?;
+        (operator == seller.operator).then_some(account)
+    }
+
+    fn take(&mut self, world: &InitialWorld, seller: &MachineSource, account: String) {
+        self.firms.insert(seller.firm.clone());
+        self.accounts.insert(account);
+        self.pools.insert(world.enterprises.lines[&seller.firm].plant.labor_pool.clone());
     }
 
     fn merge(&mut self, traffic: &Use) {
@@ -141,6 +151,25 @@ pub(super) struct First {
 }
 
 impl First {
+    // The counter remainder can be sold only once. Subsequent shifts
+    // can at most repeat their own increment, at a separately rounded rate.
+    fn local_increment(&self, old: i64, old_cost: i64, new: i64,
+        first_cost: i64, repeat_cost: i64) -> bool {
+        let need = i64::from(self.method.equipment_milli["machinery"]);
+        if old <= 0 || new <= 0 || old + new >= need || self.daily <= 0
+            || old_cost <= 0 || first_cost <= 0 || repeat_cost <= 0 { return false; }
+        let projected = |price: i64, amount: i64, quantity: i64|
+            (i128::from(price) * i128::from(amount) + i128::from(quantity - 1)) / i128::from(quantity);
+        // Immediate old-only pickup has no travel or production delay.
+        if self.gain > projected(old_cost, need, old) * 1000
+            + self.daily.saturating_mul(i128::from((need - 1) / old)) { return false; }
+        let tail = need - old - new;
+        let days = 2 + (tail - 1) / new;
+        let full = i128::from(first_cost) + projected(repeat_cost, tail, new);
+        days <= i64::from(HORIZON) && full <= i128::from(self.budget)
+            && self.gain > full * 1000 + self.daily.saturating_mul(i128::from(days))
+    }
+
     fn feasible(&self, quantity: i64, now: i64, cost: i64, arrival: i64) -> bool {
         let need = i64::from(self.method.equipment_milli["machinery"]);
         if cost <= 0 || quantity <= 0 || quantity > need || arrival < now || self.daily <= 0 {
@@ -161,15 +190,18 @@ impl InitialWorld {
     pub(super) fn cooperative_shifts(&mut self, book: &mut MachineInterest,
         result: &mut BTreeMap<String,i64>) -> io::Result<()> {
         let Some(now) = book.close else { return Ok(()) };
-        if book.first.is_empty() || book.sources.len() < 2 || self.macro_economy.last_settlement_hour() == 0 {
+        let individual = self.economic_opening.industry_shift_fuel();
+        if book.first.is_empty() || book.sources.is_empty() || (!individual && book.sources.len() < 2)
+            || self.macro_economy.last_settlement_hour() == 0 {
             return Ok(());
         }
         let mut used = Used::default();
         for (payer, prior) in &book.chosen {
             used.accounts.insert(payer.clone());
-            used.take(self, &book.sources[&prior.source].firm);
-            used.merge(&prior.traffic);
             let seller = &book.sources[&prior.source];
+            let Some(account) = Used::account(self, seller) else { return Ok(()) };
+            used.take(self, seller, account);
+            used.merge(&prior.traffic);
             used.traffic.inputs(self, &prior.source, seller, result[&seller.firm]);
         }
         let mut booked = BTreeMap::<CoalKey,i64>::new();
@@ -189,16 +221,24 @@ impl InitialWorld {
             let plant = self.enterprises.lines[&buyer.firm].plant.clone();
             let need = i64::from(buyer.method.equipment_milli["machinery"]);
             // A usable counter lot or payable route goes to normal checkout.
-            if self.machine_shortfall(&plant, &buyer.center, &buyer.method, buyer.lines,
-                &buyer.firm, buyer.budget, &book.shelves, Some(now))? != Some(need) { continue; }
+            let Some(gap) = self.machine_shortfall(&plant, &buyer.center, &buyer.method, buyer.lines,
+                &buyer.firm, buyer.budget, &book.shelves, Some(now))? else { continue };
+            let old = need - gap;
+            if old != 0 {
+                if !self.economic_opening.industry_local_tranches() || old <= 0
+                    || !book.sources.contains_key(&buyer.center)
+                    || self.macro_economy.local[&buyer.center].goods.get("machinery")
+                        .is_none_or(|s| self.machine_shelf_milli(s.inventory) != old) { continue; }
+            }
             let mut offers = Vec::new();
             let fee = i64::from(buyer.method.retrofit_centimes);
             let mut single = false;
             for (source, seller) in &book.sources {
+                if old > 0 && (source != &buyer.center || seller.scheduled != 0) { continue; }
                 if !seller.tranche_ready || seller.firm == buyer.firm || used.firms.contains(&seller.firm)
                     || used.traffic.sources.contains(source) { continue; }
                 let line = &self.enterprises.lines[&seller.firm].plant;
-                let account = line.account();
+                let Some(account) = Used::account(self, seller) else { continue };
                 let pool = line.labor_pool.clone();
                 if account == buyer.payer || used.accounts.contains(&account) || used.pools.contains(&pool) {
                     continue;
@@ -208,15 +248,40 @@ impl InitialWorld {
                     (-shelf.min(0.) * 1000.).ceil() as i64
                 };
                 let gross = seller.free_batches.saturating_mul(seller.lot);
-                let qty = gross.saturating_sub(reserve).min(need.saturating_sub(seller.scheduled));
+                let qty = gross.saturating_sub(reserve).min(gap.saturating_sub(seller.scheduled));
                 if qty <= 0 || self.machine_output_needed(&book.shelves, &buyer.center, source, qty)
                     .is_none_or(|required| required > gross) { continue; }
                 let shares = BTreeMap::from([(source.clone(), qty)]);
-                let Some((cost, arrival, mut traffic)) = self.machine_joint_forecast(&plant, &buyer.center,
+                let Some((mut cost, arrival, mut traffic)) = self.machine_joint_forecast(&plant, &buyer.center,
                     &buyer.method, buyer.lines, buyer.budget, now, &shares)? else { continue };
-                traffic.inputs(self, source, seller, seller.scheduled + (1 + (qty + reserve - 1) / seller.lot) * seller.lot);
+                if old > 0 {
+                    if qty >= gap || arrival != now { continue; }
+                    let Ok(prior) = self.macro_economy.construction_input_quote(&plant.polity, source,
+                        "machinery", old) else { continue };
+                    let mut trial = buyer.method.clone();
+                    trial.equipment_milli.insert("machinery".into(), (old + qty) as u32);
+                    let Some((combined, at, route)) = self.machine_kit_forecast(&plant, &buyer.center,
+                        &trial, buyer.lines, &buyer.firm, buyer.budget, fee, &BTreeMap::new(),
+                        source, qty, now, old + qty)? else { continue };
+                    if at != now || !buyer.local_increment(old, prior, qty, combined, cost) { continue; }
+                    cost = combined;
+                    traffic = route;
+                }
+                let target = seller.scheduled + (1 + (qty + reserve - 1) / seller.lot) * seller.lot;
+                traffic.inputs(self, source, seller, target);
                 if !traffic.clear(self, &used.traffic, &booked, &buyer.center, fee) { continue; }
-                if buyer.feasible(qty, now, cost, arrival) { single = true; break; }
+                if old > 0 || buyer.feasible(qty, now, cost, arrival) {
+                    // The full-set inquiry already failed. A payable first
+                    // wave justifies only this shift, never the unpaid tail.
+                    if individual {
+                        used.accounts.insert(buyer.payer.clone());
+                        used.merge(&traffic);
+                        used.take(self, seller, account);
+                        result.insert(seller.firm.clone(), target);
+                    }
+                    single = true;
+                    break;
+                }
                 offers.push((source, seller, qty, reserve, account, pool, cost, arrival));
             }
             if single || offers.len() < 2 { continue; }
@@ -230,25 +295,25 @@ impl InitialWorld {
             for (source, seller, qty, reserve, account, pool, _, _) in offers {
                 if quantity >= need || accounts.contains(&account) || pools.contains(&pool) { continue; }
                 let q = qty.min(need - quantity);
-                accounts.insert(account);
+                accounts.insert(account.clone());
                 pools.insert(pool);
                 quantity += q;
                 shares.insert(source.clone(), q);
                 let batches = 1 + (q + reserve - 1) / seller.lot;
-                shifts.push((source, seller, seller.scheduled + batches * seller.lot));
+                shifts.push((source, seller, seller.scheduled + batches * seller.lot, account));
                 if shares.len() < 2 { continue; }
                 let Some((cost, arrival, mut traffic)) = self.machine_joint_forecast(&plant, &buyer.center,
                     &buyer.method, buyer.lines, buyer.budget, now, &shares)? else { continue };
-                for &(id, producer, target) in &shifts {
-                    traffic.inputs(self, id, producer, target);
+                for (id, producer, target, _) in &shifts {
+                    traffic.inputs(self, id, producer, *target);
                 }
                 if !buyer.feasible(quantity, now, cost, arrival)
                     || !traffic.clear(self, &used.traffic, &booked, &buyer.center, fee) { continue; }
                 used.accounts.insert(buyer.payer.clone());
                 used.merge(&traffic);
-                for &(_, producer, target) in &shifts {
-                    used.take(self, &producer.firm);
-                    result.insert(producer.firm.clone(), target);
+                for (_, producer, target, wallet) in &shifts {
+                    used.take(self, producer, wallet.clone());
+                    result.insert(producer.firm.clone(), *target);
                 }
                 break;
             }

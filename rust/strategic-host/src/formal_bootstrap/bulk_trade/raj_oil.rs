@@ -11,7 +11,59 @@ pub(in crate::formal_bootstrap) struct Lamps {
     protected_other: f64,
 }
 
+// A quotation for the next refinery shift, not a household cash hold.
+// The ordinary spot order survives. The extra is at most one day's
+// replacement when the actual ship reaches this same receiving shelf.
+pub(super) struct RefineryCall<'a> {
+    pub(super) lamps: &'a Lamps,
+    pub(super) days: f64,
+    pub(super) produced: f64,
+    pub(super) covered: f64,
+    pub(super) ordinary: f64,
+    pub(super) outstanding: f64,
+}
+
+impl RefineryCall<'_> {
+    pub(super) fn limit(&self, horizon: f64) -> f64 {
+        let end = horizon.min(self.days).max(0.);
+        // Differences of cumulative purchases use each class's private
+        // stock once. An unpaid balance cannot become a recurring burn.
+        let marginal = self.lamps.purchase(end) - self.lamps.purchase((end - 1.).max(0.))
+            - self.produced;
+        let deficit = self.lamps.target(end, self.produced) - self.covered;
+        self.ordinary.max(marginal.min(deficit)).min(self.outstanding).max(0.)
+    }
+
+    pub(super) fn delivered(&self, now: i64, arrival: i64) -> f64 {
+        let elapsed = arrival.saturating_sub(now).max(0);
+        let horizon = elapsed as f64 / super::MINUTES_PER_DAY as f64;
+        if horizon > self.days { return self.ordinary.min(self.outstanding).max(0.); }
+        self.limit(horizon.ceil())
+    }
+}
+
 impl InitialWorld {
+    // Keep the full cargo book for space, title and future commitments.
+    // Only the cap on a short replacement can disregard an unusable lot.
+    pub(in crate::formal_bootstrap) fn raj_outside_cover(&self, unit: &str, good: &str,
+        eta: i64, reservation: Option<u64>) -> bool {
+        if good != "kerosene" || unit != "cshapes_gw_750"
+            || !self.economic_opening.industry_raj_oil_trade() { return false; }
+        let Some((_, days, _)) = self.macro_economy.center_terms(good) else { return false };
+        let now = self.clock.snapshot().total_minutes;
+        let end = now.saturating_add((days * super::MINUTES_PER_DAY as f64) as i64);
+        if let Some(id) = reservation {
+            if self.transport.held(id).is_some() || self.transport.return_arrival_minute(id).is_some() {
+                return true;
+            }
+            let Some(plan) = self.transport.plan(id) else { return true };
+            if plan.arrival_minute() > end || plan.arrival_minute() < now && self.transport.completed(id).is_none() {
+                return true;
+            }
+        }
+        eta > end
+    }
+
     pub(in crate::formal_bootstrap) fn distribution_surplus(&self, unit: &str, good: &str) -> f64 {
         let economy = &self.macro_economy;
         let node = &economy.local[&economy.markets()[unit].id];
@@ -78,6 +130,7 @@ impl InitialWorld {
         use std::collections::BTreeMap;
         let economy = &self.macro_economy;
         let good = "kerosene";
+        let bookings = self.economic_opening.industry_raj_oil_trade().then(|| self.inbound_book());
         for id in ["market:center:hub:cshapes_gw_750:yenangyaung", "market:center:place:rangoon",
             "market:center:place:kolkata", "market:center:place:bombay"] {
             let Some(node) = economy.local.get(id) else {
@@ -94,6 +147,19 @@ impl InitialWorld {
             let keep = oil.reserve(days, produced).max(node.reserve_shelf(good));
             eprintln!("B3 D{day} market={id} kerosene_t shelf={shelf} spot={} target={} protected={keep} spare={} pending={} producer_cash_centimes={}",
                 oil.purchase(SPOT_DAYS), oil.target(days, produced), (shelf - keep).max(0.), oil.pending, node.producer_cash);
+            if let Some(book) = &bookings {
+                let key = (id.to_owned(), good.to_owned());
+                let near = (book.soon.get(&key).copied().unwrap_or_default()
+                    - book.raj_unavailable_soon.get(id).copied().unwrap_or_default()).max(0.);
+                let signed = book.all.get(&key).copied().unwrap_or_default();
+                let due = (signed - book.raj_outside.get(id).copied().unwrap_or_default()).max(0.);
+                let target = oil.target(days, produced);
+                let short = (oil.purchase(SPOT_DAYS) - shelf - near).min(target - shelf - due).max(0.);
+                let long = (target - shelf - signed).max(0.);
+                let bought = node.funded_household_orders(good)[0];
+                eprintln!("B3 D{day} market={id} kerosene_close_t need_burn={:?} bought={bought} pantry={:?} public_output={produced} near={near} due={due} signed={signed} spot_gap={short} horizon_gap={long}",
+                    oil.classes, oil.held);
+            }
         }
         // Stock addresses name the contracted warehouses. A held or returning
         // load is not a delivery. Only arrived lots contribute net weight.

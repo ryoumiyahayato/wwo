@@ -1502,7 +1502,7 @@ impl Operations {
         let net = &self.network;
         let line = *net.segment_ids.get(RAIL)?;
         if now != self.now || net.blocked_for_trip(from,to).contains(RAIL) { return None; }
-        let path = [(net.node_ids[from], line, net.node_ids[to])];
+        let path = vec![(net.node_ids[from], line, net.node_ids[to])];
         // One tank working. Reserve the same 7 t envelope for the empty movement.
         let mut route = net.describe(&TransportRequest {
             from:from.into(), to:to.into(), allowed_modes:ModeSet::ALL, capacity_units:7,

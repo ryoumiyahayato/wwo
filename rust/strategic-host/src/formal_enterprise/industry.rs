@@ -46,6 +46,8 @@ pub struct IndustrialPlant {
     #[serde(skip)]
     pub(crate) branobel_original: bool,
     #[serde(skip)]
+    pub(crate) balakhany_cost: Option<i64>,
+    #[serde(skip)]
     pub(super) salin_transfer: Option<(i64, i64)>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(super) settlement_account: Option<String>,
@@ -306,6 +308,11 @@ impl IndustrialPlant {
     // ahead of the private tank so execution can charge exactly the excess.
     pub(crate) fn offer_assam_tank(&mut self, kg: i64) -> Option<(i64,i64)> {
         if kg <= 0 || !self.assam_site() || !self.inputs.contains_key("crude_petroleum") { return None; }
+        self.offer_private_tank(kg)
+    }
+
+    pub(crate) fn offer_private_tank(&mut self, kg: i64) -> Option<(i64,i64)> {
+        if kg <= 0 || !self.inputs.contains_key("crude_petroleum") { return None; }
         let stock = self.opening_stock_milli.entry("crude_petroleum".into()).or_default();
         let prior = *stock;
         *stock = prior.checked_add(kg)?;
@@ -761,6 +768,7 @@ impl EnterpriseOpening {
             let mut plant = IndustrialPlant {
                 method: None,
                 branobel_original: false,
+                balakhany_cost: None,
                 clichy_original: (railway_works && row.key == "paris_clichy_1890").then_some(true),
                 salin_transfer: None,
                 settlement_account: None,

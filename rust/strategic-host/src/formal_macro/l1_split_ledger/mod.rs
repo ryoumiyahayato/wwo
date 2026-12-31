@@ -205,6 +205,7 @@ fn balances(economy: &MacroEconomy) -> Balances {
                     let terminal = node.susu.as_ref().map_or(0., |port| port.stock(good)
                         + if good == "kerosene" { port.pending() } else if good == "coal" { port.moving() } else { 0. });
                     let field = node.assam.as_ref().map_or(0., |book| book.stock(good));
+                    let field = field + node.balakhany.as_ref().map_or(0., |book| book.stock(good));
                     let terminal = terminal + node.aden.as_ref().filter(|_| good == "coal").map_or(0., |y| y.stock());
                     [row.inventory + node.opening_oil_tonnes(good) + terminal + field, node.relief_food.get(good).copied().unwrap_or(0.),a,b,c,d,e]
                 }))
@@ -212,7 +213,10 @@ fn balances(economy: &MacroEconomy) -> Balances {
 }
 
 pub(super) fn assam_leg(loading: bool, tonnes: f64, before: f64) {
-    let center = super::assam::CENTER;
+    private_oil_leg(super::assam::CENTER,loading,tonnes,before)
+}
+
+pub(super) fn private_oil_leg(center: &str, loading: bool, tonnes: f64, before: f64) {
     let good = "crude_petroleum";
     mutation(Some(center), good, if loading { Kind::Dispatch } else { Kind::Arrival }, tonnes, before);
     ACTIVE.with_borrow_mut(|slot| {
@@ -227,6 +231,11 @@ pub(super) fn assam_leg(loading: bool, tonnes: f64, before: f64) {
 
 fn in_transit(economy: &MacroEconomy) -> BTreeMap<Key, Exact> {
     let mut balances = BTreeMap::<Key, Exact>::new();
+    if let Some(pipe) = economy.local.get(super::balakhany::CENTER).and_then(|n| n.balakhany.as_ref()) {
+        if pipe.moving() > 0. {
+            balances.entry((super::balakhany::CENTER.into(),"crude_petroleum".into())).or_default().add(pipe.moving());
+        }
+    }
     if let Some(book) = economy.local.get(super::assam::CENTER).and_then(|n| n.assam.as_ref()) {
         if book.rolling() > 0. {
             balances.entry((super::assam::CENTER.into(),"crude_petroleum".into())).or_default().add(book.rolling());

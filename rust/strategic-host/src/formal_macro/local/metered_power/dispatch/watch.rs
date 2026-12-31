@@ -1,0 +1,95 @@
+//! The watch is an attribution of the completed shift. Never reconstruct
+//! its coal purchases or payroll from a saved light count or a quotation.
+use super::{lighting::Evening, ShiftMeter, ARC_W, HOURS, LOT};
+use crate::formal_macro::{local::GeneratorDispatch, paris_lighting::batignolles};
+use crate::formal_save::invalid;
+use serde::Serialize;
+use std::io;
+
+#[derive(Clone, Serialize)]
+struct Interval {
+    start: u32,
+    end: u32,
+    home_wh: u64,
+    avenue_wh: u64,
+    square_wh: u64,
+    peak_w: u64,
+}
+
+#[derive(Clone, Serialize)]
+pub(crate) struct Watch {
+    intervals: Vec<Interval>,
+    staffed_hours: u64,
+    generated_wh: u64,
+    coal_prepaid_kg: i64,
+    coal_shelf_kg: i64,
+    coal_direct_kg: i64,
+    coal_replacement_centimes: f64,
+    materials_netted_centimes: i64,
+    materials_advanced_centimes: i64,
+    wages_accrued_centimes: f64,
+    wages_advanced_centimes: i64,
+    home_wholesale_centimes: i64,
+    street_wholesale_centimes: i64,
+    square_wholesale_centimes: i64,
+}
+
+impl Watch {
+    pub(super) fn settle(r: &ShiftMeter, station: &GeneratorDispatch) -> io::Result<Self> {
+        let start = Evening::closing(r.day).ok_or_else(|| invalid("missing Clichy evening"))?.start;
+        let minutes = u64::from(1380_u32.saturating_sub(start));
+        if minutes == 0 || r.home_sent_kwh == 0
+            || r.purchased_kwh.iter().sum::<u64>() != r.home_sent_kwh
+            || r.generated_kwh.div_ceil(LOT) != r.lots as u64 {
+            return Err(invalid("unsettled Clichy residential delivery"));
+        }
+        // Split only at actual changes of load. Floor cumulative Wh at each
+        // boundary so the remainder stays on the original circuit.
+        let mut times = vec![1440 - HOURS as u32 * 60, start, 1380, 1440];
+        if r.square.is_some() { times.push(1320); }
+        if r.avenue_kwh > 0 { times.push(1390); }
+        times.sort_unstable();
+        times.dedup();
+        let home = |at: u32| r.home_sent_kwh * 1000 * u64::from(at.min(1380).saturating_sub(start)) / minutes;
+        let square = |at: u32| if r.square.is_some() {
+            batignolles::POWER_W * u64::from(at.saturating_sub(1320)) / 60
+        } else { 0 };
+        let mut intervals = Vec::new();
+        let mut generated_wh = 0;
+        let mut peak = 0;
+        for pair in times.windows(2) {
+            let (a, b) = (pair[0], pair[1]);
+            let home_wh = home(b) - home(a);
+            let square_wh = square(b) - square(a);
+            let avenue_wh = if a == 1390 { r.avenue_kwh * 1000 } else { 0 };
+            let peak_w = u64::from(a >= start && a < 1380) * (r.home_sent_kwh * 60_000).div_ceil(minutes)
+                + u64::from(square_wh > 0) * batignolles::POWER_W + u64::from(avenue_wh > 0) * ARC_W;
+            peak = peak.max(peak_w);
+            generated_wh += home_wh + square_wh + avenue_wh;
+            intervals.push(Interval { start: a, end: b, home_wh, avenue_wh, square_wh, peak_w });
+        }
+        let coal = station.materials.get("coal").ok_or_else(|| invalid("missing Clichy coal"))?;
+        let charged = r.lots * 50;
+        let municipal = r.square.as_ref().map_or(0, |s| s.paid_centimes);
+        let domestic = station.wholesale_invoice_centimes - r.avenue_paid_centimes - municipal;
+        if generated_wh != r.generated_kwh * 1000 || peak != r.peak_w || domestic < 0
+            || !(0..=charged).contains(&coal.spot_withdrawn_milli)
+            || !(0..=coal.spot_withdrawn_milli).contains(&coal.direct_milli) {
+            return Err(invalid("unbalanced Clichy watch"));
+        }
+        Ok(Self {
+            intervals, staffed_hours: HOURS * 9, generated_wh,
+            coal_prepaid_kg: charged - coal.spot_withdrawn_milli,
+            coal_shelf_kg: coal.spot_withdrawn_milli - coal.direct_milli,
+            coal_direct_kg: coal.direct_milli,
+            coal_replacement_centimes: charged as f64 * coal.replacement_centimes_per_unit / 1000.,
+            materials_netted_centimes: station.netted_material_centimes,
+            materials_advanced_centimes: station.advanced_material_centimes,
+            wages_accrued_centimes: station.actual_payroll_centimes.ok_or_else(|| invalid("missing Clichy payroll"))?,
+            wages_advanced_centimes: station.advanced_payroll_centimes,
+            home_wholesale_centimes: domestic,
+            street_wholesale_centimes: r.avenue_paid_centimes,
+            square_wholesale_centimes: municipal,
+        })
+    }
+}

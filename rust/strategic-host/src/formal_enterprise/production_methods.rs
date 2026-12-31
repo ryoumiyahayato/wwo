@@ -103,6 +103,7 @@ struct ReviewInputs {
 // One pre-shift snapshot. None of these proposals is a payment or reservation.
 #[derive(Default)]
 struct MachineInterest {
+    measured_still: Option<crate::formal_enterprise::IndustrialPlant>,
     // First possible checkout after this shift. No clock or rights advance.
     close: Option<i64>,
     shelves: BTreeMap<String, f64>,
@@ -567,12 +568,13 @@ impl InitialWorld {
         self.method_round(trace, &mut ReviewInputs::default())
     }
 
-    pub(super) fn machine_interest_milli(&mut self, measured: Option<&BTreeMap<String, (i64, bool)>>, close: i64)
+    pub(super) fn machine_interest_milli(&mut self, measured: Option<&BTreeMap<String, (i64, bool)>>, close: i64,
+        measured_still: Option<crate::formal_enterprise::IndustrialPlant>)
         -> io::Result<BTreeMap<String, i64>> {
         let mut result = BTreeMap::new();
         if !self.economic_opening.baku_rail() { return Ok(result); }
         let crisis = self.dynamic_crises.industry_effects(self.clock.current_day() + 1);
-        let mut book = MachineInterest::default();
+        let mut book = MachineInterest { measured_still, ..Default::default() };
         if self.economic_opening.industry_shift_orders() {
             if close != (self.clock.current_day() + 1) * MINUTES_PER_DAY {
                 return Err(invalid("machine inquiry outside the closing shift"));
@@ -742,9 +744,15 @@ impl InitialWorld {
         &self, line: &Line, org: &str, options: &'a crate::tech_pm::ProductionMethodCatalog,
         terms: &LocalTerms<'_>, knows: impl Fn(&str) -> bool,
         node: &crate::formal_macro::LocalMarket, cash: i64, paid_target: Option<&str>,
+        measured_still: Option<&crate::formal_enterprise::IndustrialPlant>,
     ) -> io::Result<crate::tech_pm::Decision<'a>> {
         let plant = &line.plant;
-        let original_stock = plant.branobel_original.then(|| self.branobel_review_stock(line));
+        // Only this shift's material feasibility can use the retained charge.
+        // The daily margin and working-capital reserve still use the installed bill.
+        let measured = measured_still.filter(|s| plant.branobel_original && s.site() == plant.site()
+            && s.firm() == plant.firm() && s.branobel_original);
+        let reviewed = (plant.branobel_original && measured.is_none()).then(|| self.branobel_review_stock(line));
+        let original_stock = measured.or(reviewed.as_ref());
         let available = |id: &str| {
             node.goods
                 .get(id)
@@ -768,7 +776,7 @@ impl InitialWorld {
                         .inputs_milli
                         .iter()
                         .all(|(id, &qty)| {
-                            if let Some(stock) = &original_stock {
+                            if let Some(stock) = original_stock {
                                 let required = stock.inputs.get(id).copied().unwrap_or(0) as u64;
                                 return available(id).saturating_add(stock.remaining_material_milli(id) as u64)
                                     >= required * u64::from(m.batches_per_day);
@@ -922,7 +930,7 @@ impl InitialWorld {
                 self.macro_economy.industrial_supply_kwh(center, &firm)
             } else { self.retrofit_industrial_power(center, node) },
         };
-        let Ok(decision) = self.conversion_decision(line, org, &options, &terms, known, node, cash, Some(&order.target))
+        let Ok(decision) = self.conversion_decision(line, org, &options, &terms, known, node, cash, Some(&order.target), None)
             else { return "待核对现有产线成本与报价".into() };
         if crate::tech_pm::industrial::installed_hull(active).is_some()
             && self.occupied_merchant_hulls(&plant.account()) != 0 {
@@ -1167,7 +1175,8 @@ impl InitialWorld {
             .collect();
         let knows = |id: &str| knows.contains(id);
         let decision = self.conversion_decision(line, &org, &options, &terms, knows, node, cash,
-            pending.as_ref().map(|order| order.target.as_str()))?;
+            pending.as_ref().map(|order| order.target.as_str()),
+            inputs.interest.as_ref().and_then(|book| book.measured_still.as_ref()))?;
         let target = decision.recommended_id();
         if target == line.state.current_id() {
             if let Some(order) = pending.as_ref() {
@@ -1277,11 +1286,9 @@ impl InitialWorld {
                         && b.paid > 0 && gap > 0 && method.id == target);
                     if let Some(balance) = staged.filter(|_| gap < qty) {
                         // Give an already profitable cash tranche priority over new work.
-                        let current = self.quote_installment(plant, &center, original_method,
-                            lines as u32, balance, budget, None)?;
-                        if current.as_ref().and_then(|kit| balance.projected_gain(kit, now,
-                            qty + balance.paid, gain + i128::from(balance.cost) * 1000, daily))
-                            .is_some_and(|net| net > 0) { continue; }
+                        if self.viable_installment(plant, &center, original_method, lines as u32,
+                            balance, budget, now, gain + i128::from(balance.cost) * 1000,
+                            daily, false)?.is_some() { continue; }
                     }
                     for (source, seller) in &book.sources {
                         if seller.operator == operator || seller.firm == owner { continue; }
@@ -1327,7 +1334,7 @@ impl InitialWorld {
                         && !self.player_directs(&operator) && self.first_machine_candidate(plant, method, &operator, &owner, &payer)
                     {
                         book.first.push(retrofit_cooperation::First {
-                            firm: firm.clone(), payer: payer.clone(), center: center.clone(),
+                            firm: firm.to_owned(), payer: payer.clone(), center: center.clone(),
                             method: method.clone(), lines: lines as u32, budget, gain, daily,
                         });
                     }
@@ -1481,6 +1488,14 @@ impl InitialWorld {
                     - i128::from(transit(kit.arrival)) * estimate.daily_gain_milli;
                 let interest: i64 = loan.iter().flatten().map(|l| l.total_due - l.principal).sum();
                 let net = net - i128::from(interest) * 1000;
+                // A whole mixed shipment can fit the purse yet lose its
+                // advantage in transit. Only a counter remainder may then
+                // justify a new cash tranche, after all whole orders.
+                if net <= 0 && estimate.method_id == target && self.economic_opening.industry_local_tranches()
+                    && self.macro_economy.local[&center].goods.get("machinery")
+                        .is_some_and(|s| self.machine_shelf_milli(s.inventory) > 0) {
+                    staged_candidate = true;
+                }
                 if net > surplus {
                     surplus = net;
                     best = Some((kit, loan));
@@ -1511,8 +1526,9 @@ impl InitialWorld {
                         return Ok(());
                     }
                 }
-                let Some(kit) = self.quote_installment_phase(plant, &center, method, lines as u32,
-                    &balance, budget, complete_only, None)? else {
+                let Some(kit) = self.viable_installment(plant, &center, method, lines as u32,
+                    &balance, budget, now, estimate.horizon_gain_milli, estimate.daily_gain_milli,
+                    complete_only)? else {
                     if complete_only {
                         inputs.queue.as_mut().unwrap().defer(firm, target, &payer, balance.paid);
                     }
@@ -3030,6 +3046,16 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
             EconomicOpening::JointIndustryBakuWorks1900V37, "V37"),
         Ok("v38") => (WorldBootstrap::load_joint_industry_v38_candidate(&data, &water)?,
             EconomicOpening::JointIndustryAdenCoal1900V38, "V38"),
+        Ok("v48") => (WorldBootstrap::load_joint_industry_v48_candidate(&data, &water)?,
+            EconomicOpening::JointIndustryLocalTranches1900V48, "V48"),
+        Ok("v47") => (WorldBootstrap::load_joint_industry_v47_candidate(&data, &water)?,
+            EconomicOpening::JointIndustryRajOilTrade1900V47, "V47"),
+        Ok("v46") => (WorldBootstrap::load_joint_industry_v46_candidate(&data, &water)?,
+            EconomicOpening::JointIndustryShiftFuel1900V46, "V46"),
+        Ok("v45") => (WorldBootstrap::load_joint_industry_v45_candidate(&data, &water)?,
+            EconomicOpening::JointIndustryClichySettlement1900V45, "V45"),
+        Ok("v44") => (WorldBootstrap::load_joint_industry_v44_candidate(&data, &water)?,
+            EconomicOpening::JointIndustryBalakhany1900V44, "V44"),
         Ok("v43") => (WorldBootstrap::load_joint_industry_v43_candidate(&data, &water)?,
             EconomicOpening::JointIndustryStillCost1900V43, "V43"),
         Ok("v42") => (WorldBootstrap::load_joint_industry_v42_candidate(&data, &water)?,
@@ -3084,7 +3110,7 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
             EconomicOpening::JointIndustryRailwayWorks1900V8, "V8"),
         Ok("v7") => (WorldBootstrap::load_joint_industry_v7_candidate(&data, &water)?,
             EconomicOpening::JointIndustryBlackSea1900V7, "V7"),
-        _ => return Err(invalid("expected WWO_B3_INDUSTRY_VERSION=v2 through v43")),
+        _ => return Err(invalid("expected WWO_B3_INDUSTRY_VERSION=v2 through v48")),
     };
     let isolated = std::env::var_os("WWO_ISOLATED_LOCAL_ROOT").filter(|root| !root.is_empty());
     let resume = std::env::var_os("WWO_B3_SUPPLY_RESUME");
@@ -3172,6 +3198,10 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
         }
         if let Some(cost) = &w.enterprises.still_cost {
             eprintln!("B3 D{day} {stage} firm={FIRM} still_cost={}", serde_json::to_string(cost)?);
+        }
+        if revision.industry_balakhany() {
+            let pipe = &w.macro_economy.local[crate::formal_macro::balakhany::CENTER].balakhany;
+            eprintln!("B3 D{day} {stage} firm={FIRM} balakhany={}",serde_json::to_string(pipe)?);
         }
         if revision.industry_baku_rail_fuel() {
             let (lot, retained, departures) = w.transport.baku_supply();

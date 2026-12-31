@@ -26,7 +26,7 @@ impl Leg {
         Self {effort_km:km*(1.+slope.max(0.)/12.+0.35*forest.clamp(0.,1.)
             +0.25*(moisture-0.5).clamp(0.,1.))}
     }
-    fn cart_hours(self)->f64 { 0.25+self.effort_km/3. }
+    pub(super) fn cart_hours(self)->f64 { 0.25+self.effort_km/3. }
     pub(super) fn fee_per_tonne(self)->f64 { 2.+self.effort_km*0.12 }
     pub(super) fn days(self)->i64 { (self.effort_km/24.).ceil().max(1.) as i64 }
 }
@@ -265,7 +265,6 @@ impl Book {
         self.arrivals.retain(|_,m|{m.retain(|_,q|*q>0.);!m.is_empty()});
         lost
     }
-    #[cfg(test)]
     pub(crate) fn off_shelf(&self,good:&str)->f64 {
         self.origin.values().filter_map(|m|m.get(good)).map(|s|s.units).sum::<f64>()
             +self.arrivals.values().filter_map(|m|m.get(good)).sum::<f64>()
@@ -394,6 +393,7 @@ impl MacroEconomy {
         for (center,node) in &self.local {
             if let Some(port) = &node.susu { port.retain(cutoff, live); }
             if let Some(field) = &node.assam { field.retain(cutoff, live); }
+            if let Some(pipe) = &node.balakhany { pipe.retain(cutoff, live); }
             if let Some(m)=&node.short_legs.manifest {
                 live.ids.extend(m.bills.range(..cutoff).map(|(&minute,_)|receipt(minute,center)));
             }

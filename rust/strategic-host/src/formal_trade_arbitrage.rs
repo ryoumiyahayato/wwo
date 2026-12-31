@@ -445,7 +445,8 @@ impl InitialWorld {
         Ok(())
     }
 
-    pub(in crate::formal_bootstrap) fn add_arbitrage_inbound(&self, incoming: &mut BTreeMap<(String, String), f64>, cutoff: i64) {
+    pub(in crate::formal_bootstrap) fn add_arbitrage_inbound(&self, incoming: &mut BTreeMap<(String, String), f64>,
+        cutoff: i64, raj_outside: &mut BTreeMap<String, f64>) {
         for &id in self.freight.moving.values().chain(&self.freight.awaiting_bid) {
             let lot = &self.freight.lots[&id];
             if lot.arbitrage.is_none() {
@@ -455,10 +456,18 @@ impl InitialWorld {
             if self.transport.plan(dispatch.reservation_id).is_some_and(|p| p.arrival_minute() > cutoff) { continue; }
             let to = &dispatch.to;
             if let Some(unit) = self.market_unit_at(to) {
-                *incoming.entry((self.stock_center(unit, to), lot.good.clone())).or_default() +=
-                    (lot.quantity_milli as f64 / 1000.).min(lot.purchase_quantity() as f64 / 1000.
-                        * self.uncooled_named_yield(lot,self.transport.plan(dispatch.reservation_id)
-                            .map_or(self.clock.snapshot().total_minutes,|p|p.arrival_minute())));
+                let center = self.stock_center(unit, to);
+                let eta = self.transport.plan(dispatch.reservation_id)
+                    .map_or(self.clock.snapshot().total_minutes, |p| p.arrival_minute());
+                let units = (lot.quantity_milli as f64 / 1000.).min(lot.purchase_quantity() as f64 / 1000.
+                    * self.uncooled_named_yield(lot, eta));
+                // An unsold lot already at the receiving quay has no live
+                // reservation. It still offsets a new purchase at that quay.
+                if lot.good == "kerosene" && !self.freight.awaiting_bid.contains(&id)
+                    && self.raj_outside_cover(unit, &lot.good, eta, Some(dispatch.reservation_id)) {
+                    *raj_outside.entry(center.clone()).or_default() += units;
+                }
+                *incoming.entry((center, lot.good.clone())).or_default() += units;
             }
         }
     }

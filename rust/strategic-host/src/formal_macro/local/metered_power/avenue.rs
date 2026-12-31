@@ -8,6 +8,14 @@ use crate::formal_macro::paris_lighting::{
     CENTER,
 };
 
+pub(super) fn ready(node: &LocalMarket, service: &ArcService, day: i64) -> bool {
+    let Some(book) = node.avenue_carbons.as_deref() else { return false };
+    if service.day != day || service.owner != book.owner || service.closed { return false; }
+    let job = if service.square { book.square.as_ref().and_then(|s| s.next(book, day)) }
+        else { book.next(day) };
+    job == Some(Job::Light)
+}
+
 impl MeterContract {
     #[allow(clippy::too_many_arguments)]
     pub(super) fn joint_tail(&mut self, street: &mut ArcService, square: &mut ArcService,
@@ -117,11 +125,19 @@ impl MacroEconomy {
 
     pub(crate) fn close_avenue(&mut self, ledger: &mut Ledger, minute: i64,
         local: &mut BTreeMap<String, LocalInputs>) -> io::Result<()> {
+        // Freeze the original block boundaries before the first delivery
+        // mutates its ticket. A failed avenue cannot finance the square.
+        let first = if self.inputs.industry_clichy_settlement {
+            self.local.get(CENTER).and_then(|n| n.power.as_ref())
+                .and_then(|p| p.circuits.as_ref()).filter(|c| c.contract.as_ref()
+                    .is_some_and(|line| line.direct_batches.is_some()))
+                .map(|c| u64::from(c.avenue.as_ref().is_some_and(|s| s.status == "accepted")) * KWH)
+        } else { None };
         if self.inputs.industry_batignolles {
             self.close_joint_tail(ledger, minute)?;
         }
-        self.close_public_block(ledger, minute, local, false)?;
-        if self.inputs.industry_batignolles { self.close_public_block(ledger, minute, local, true)?; }
+        self.close_public_block(ledger, minute, local, false, None)?;
+        if self.inputs.industry_batignolles { self.close_public_block(ledger, minute, local, true, first)?; }
         Ok(())
     }
 
@@ -153,11 +169,13 @@ impl MacroEconomy {
     }
 
     fn close_public_block(&mut self, ledger: &mut Ledger, minute: i64,
-        local: &mut BTreeMap<String, LocalInputs>, square: bool) -> io::Result<()> {
+        local: &mut BTreeMap<String, LocalInputs>, square: bool, first: Option<u64>) -> io::Result<()> {
         let Some(node) = self.local.get_mut(CENTER) else { return Ok(()) };
         let Some(power) = node.power.as_mut().filter(|p| !p.released) else { return Ok(()) };
         let Some(circuits) = power.circuits.as_mut() else { return Ok(()) };
-        let prior = if square { circuits.avenue.as_ref().map_or(0, |s| s.delivered_kwh) } else { 0 };
+        let prior = first.unwrap_or_else(|| if square {
+            circuits.avenue.as_ref().map_or(0, |s| s.delivered_kwh)
+        } else { 0 });
         let target = if square { &mut circuits.square } else { &mut circuits.avenue };
         let Some(service) = target.as_mut() else { return Ok(()) };
         if service.closed { return Ok(()); }

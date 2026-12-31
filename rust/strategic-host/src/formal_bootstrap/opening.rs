@@ -157,6 +157,26 @@ impl WorldBootstrap {
         Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryAdenCoal1900V38)
     }
 
+    pub fn load_joint_industry_v48_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
+        Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryLocalTranches1900V48)
+    }
+
+    pub fn load_joint_industry_v47_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
+        Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryRajOilTrade1900V47)
+    }
+
+    pub fn load_joint_industry_v46_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
+        Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryShiftFuel1900V46)
+    }
+
+    pub fn load_joint_industry_v45_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
+        Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryClichySettlement1900V45)
+    }
+
+    pub fn load_joint_industry_v44_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
+        Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryBalakhany1900V44)
+    }
+
     pub fn load_joint_industry_v43_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
         Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryStillCost1900V43)
     }
@@ -273,9 +293,11 @@ impl WorldBootstrap {
         markets.industry_susu = industrial_revision.industry_susu();
         markets.industry_assam = industrial_revision.industry_assam();
         markets.industry_assam_rail = industrial_revision.industry_assam_rail();
+        markets.industry_balakhany = industrial_revision.industry_balakhany();
         markets.industry_indies_lighting = industrial_revision.industry_indies_lighting();
         markets.industry_raj_lighting = industrial_revision.industry_raj_lighting();
         markets.industry_raj_lamp_budget = industrial_revision.industry_raj_lamp_budget();
+        markets.industry_clichy_settlement = industrial_revision.industry_clichy_settlement();
         markets.industry_registered_stills = industrial_revision.industry_registered_stills();
         markets.industry_clichy_dispatch = industrial_revision.industry_clichy_dispatch();
         markets.industry_clichy_lighting = industrial_revision.industry_clichy_lighting();

@@ -25,6 +25,7 @@ pub(crate) mod civic_upkeep;
 pub(crate) mod susu;
 pub(crate) mod aden;
 pub(crate) mod assam;
+pub(crate) mod balakhany;
 pub(crate) mod susu_inquiry;
 pub(crate) mod paris_lighting;
 pub use paris_lighting::ParisLightingService;
@@ -236,9 +237,11 @@ pub(crate) struct MarketInputs {
     pub(crate) industry_aden_coal: bool,
     pub(crate) industry_assam: bool,
     pub(crate) industry_assam_rail: bool,
+    pub(crate) industry_balakhany: bool,
     pub(crate) industry_indies_lighting: bool,
     pub(crate) industry_raj_lighting: bool,
     pub(crate) industry_raj_lamp_budget: bool,
+    pub(crate) industry_clichy_settlement: bool,
     pub(crate) industry_registered_stills: bool,
     pub(crate) industry_clichy_dispatch: bool,
     pub(crate) industry_clichy_lighting: bool,
@@ -2711,9 +2714,11 @@ impl MarketInputs {
             industry_aden_coal: false,
             industry_assam: false,
             industry_assam_rail: false,
+            industry_balakhany: false,
             industry_indies_lighting: false,
             industry_raj_lighting: false,
             industry_raj_lamp_budget: false,
+            industry_clichy_settlement: false,
             industry_registered_stills: false,
             industry_clichy_dispatch: false,
             industry_clichy_lighting: false,

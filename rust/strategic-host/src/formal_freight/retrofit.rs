@@ -108,6 +108,7 @@ pub struct KitPayment<'a> {
 pub struct KitFare<'a> {
     pub ticket: u64,
     pub expected_arrival: Option<i64>,
+    pub awaiting_release: bool,
     pub from: &'a str,
     pub to: &'a str,
     pub landed: Option<&'a str>,
@@ -189,6 +190,8 @@ pub(in crate::formal_bootstrap) struct KitInquiry {
     preview: Option<i64>,
     #[serde(skip)]
     brief: bool,
+    #[serde(skip)]
+    counter_only: bool,
     pub quote: RetrofitCashQuote,
     items: BTreeMap<String, KitItem>,
 }
@@ -826,7 +829,10 @@ impl InitialWorld {
                         self.kit_arrival_plan(lot),
                     _ => None,
                 };
-                legs.push(KitFare { ticket, expected_arrival, from: &d.from, to: &d.to,
+                let awaiting_release = self.economic_opening.industry_shift_fuel()
+                    && matches!(lot.state, FreightState::InTransit { reservation_id, .. } if reservation_id == ticket)
+                    && self.transport.completed(ticket).is_some();
+                legs.push(KitFare { ticket, expected_arrival, awaiting_release, from: &d.from, to: &d.to,
                     landed: d.landed.as_deref(), paid, refunded });
             }
             if net != i128::from(lot.freight_centimes) { return Err(bad()); }
@@ -1113,7 +1119,8 @@ impl InitialWorld {
 
         // Keep the original diagnosis unless one complete alternative succeeds.
         // Forecasting never returns a bookable kit, even on success.
-        let mut alternate = report.as_ref().map(|r| KitInquiry { brief: r.brief, preview: r.preview, ..Default::default() });
+        let mut alternate = report.as_ref().map(|r| KitInquiry { brief: r.brief,
+            counter_only: r.counter_only, preview: r.preview, ..Default::default() });
         let mut forecast = inquiry.as_deref().cloned();
         if let Some(m) = &mut forecast { m.shortfall = None; m.delivered = None; }
         waves.stagger = true;
@@ -1177,6 +1184,7 @@ impl InitialWorld {
                 });
             }
         }
+        let counter_only = report.as_ref().is_some_and(|r| r.counter_only);
         for (good, mut qty) in requirements {
             let mut item = report.as_deref_mut().map(|r| {
                 r.quote.incomplete_good = Some(good.clone());
@@ -1203,7 +1211,7 @@ impl InitialWorld {
             // This read-only inquiry cannot increase stock or change terminal
             // permissions. Keep market iteration order, including tied offers.
             let mut sources = Vec::new();
-            {
+            if !counter_only {
                 let _phase = QuotePhase::begin::<OBSERVE>(phases, 0);
                 let shelves = inquiry.as_ref().map(|m| m.shelves);
                 let all = &self.macro_economy.local;

@@ -839,6 +839,14 @@ impl WorldBootstrap {
             world.macro_economy.restore_local(local, catalog_migration, &world.ledger, minute)?;
             world.macro_economy.validate_susu_road_ticket(&world.ledger)?;
             world.macro_economy.validate_assam_train(&world.transport,&world.ledger,minute)?;
+            if let Some(pipe) = world.macro_economy.local.get(crate::formal_macro::balakhany::CENTER)
+                .and_then(|n| n.balakhany.as_ref()) {
+                let batches = world.enterprises.industry_batches.as_ref().and_then(|m| m.get("firm:branobel"))
+                    .copied().unwrap_or_default();
+                let opening = world.enterprises.material_stock("firm:branobel")
+                    .and_then(|m| m.get("crude_petroleum")).copied().unwrap_or_default();
+                if !pipe.matches_still(batches,opening) { return Err(invalid("unbacked Branobel field issue")); }
+            }
             world.refresh_administrative_markets();
         }
         world.validate_kits()?;

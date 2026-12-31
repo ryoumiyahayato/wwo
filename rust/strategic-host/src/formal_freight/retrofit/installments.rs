@@ -172,7 +172,13 @@ impl InitialWorld {
             match &lot.state {
                 FreightState::Delivered { .. } => {}
                 FreightState::InTransit { reservation_id, .. } => {
-                    state.arrival = state.arrival.max(self.transport.plan(*reservation_id)?.arrival_minute());
+                    // Inspect the live ticket, even in a pre-shift forecast.
+                    // A valid ETA inside the next shift is not overdue. An
+                    // arrived train still waiting for release has no usable ETA.
+                    let arrival = if self.economic_opening.industry_shift_fuel() {
+                        self.kit_arrival_plan(lot)?
+                    } else { self.transport.plan(*reservation_id)?.arrival_minute() };
+                    state.arrival = state.arrival.max(arrival);
                 }
                 _ => return None,
             }
@@ -181,6 +187,46 @@ impl InitialWorld {
             for (_, duty) in &e.duties { state.cost = state.cost.checked_add(*duty)?; }
         }
         (state.paid < need && state.paid == prior.map_or(0, |o| o.machinery)).then_some(state)
+    }
+
+    // A mixed basket may be unaffordable over the project lifetime even
+    // when it fits today's purse. Retry the local counter once, without
+    // reserving the rejected ships or reusing their invoices.
+    pub(in crate::formal_bootstrap) fn viable_installment(&mut self, plant: &IndustrialPlant,
+        center: &str, target: &ProductionMethod, lines: u32, balance: &Installments,
+        budget: i64, now: i64, gain: i128, daily: i128, complete_only: bool)
+        -> io::Result<Option<Kit>> {
+        let Some(need) = plant.method.as_ref().and_then(|a| standard(a, target)) else { return Ok(None) };
+        let profitable = |kit: &Kit| balance.projected_gain(kit, now, need, gain, daily)
+            .is_some_and(|net| net > 0);
+        let first = self.quote_installment_phase(plant, center, target, lines, balance,
+            budget, complete_only, None)?;
+        if first.as_ref().is_some_and(profitable)
+            || (complete_only && !self.economic_opening.industry_local_tranches()) { return Ok(first); }
+        if !self.economic_opening.industry_local_tranches() || complete_only || budget <= 0 {
+            return Ok(None);
+        }
+        let Some(node) = self.macro_economy.local.get(center) else { return Ok(None) };
+        let Some(stock) = node.goods.get("machinery") else { return Ok(None) };
+        let left = need - balance.paid;
+        let q = wave_limit(left, stock.inventory, 0);
+        if q <= 0 || q >= left || first.as_ref().is_some_and(|k|
+            k.quantity() == q && k.cargo.iter().all(|(_, plan, _)| plan.is_none())) {
+            return Ok(None);
+        }
+        let room = MAX_AMOUNT - node.receipts_due - i64::from(target.retrofit_centimes);
+        let mut trial = target.clone();
+        trial.equipment_milli.insert("machinery".into(), q as u32);
+        let mut report = KitInquiry { brief: true, counter_only: true, preview: balance.preview,
+            ..Default::default() };
+        let Some(mut kit) = self.quote_kit_inner::<false>(plant, center, &trial, lines, &plant.firm(),
+            budget.min(room), None, &mut [], &mut [], Some(&mut report), None)? else { return Ok(None) };
+        if kit.quantity() != q || kit.arrival != now || kit.cargo.len() != 1
+            || kit.cargo[0].1.is_some() || !self.local_kit_delivery(&kit.cargo[0].0)
+            || i128::from(kit.total) * i128::from(left) > i128::from(budget) * i128::from(q)
+            || !profitable(&kit) { return Ok(None); }
+        kit.cargo[0].0.equipment.as_mut().unwrap().hold.clone_from(&balance.hold);
+        Ok(Some(kit))
     }
 
     // First try the entire remaining bill. On failure the amounts seen on

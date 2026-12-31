@@ -392,6 +392,11 @@ pub(crate) enum EconomicOpening {
     JointIndustryMachineCooperation1900V41,
     JointIndustryRajLampBudget1900V42,
     JointIndustryStillCost1900V43,
+    JointIndustryBalakhany1900V44,
+    JointIndustryClichySettlement1900V45,
+    JointIndustryShiftFuel1900V46,
+    JointIndustryRajOilTrade1900V47,
+    JointIndustryLocalTranches1900V48,
 }
 
 impl EconomicOpening {
@@ -556,7 +561,27 @@ impl EconomicOpening {
     }
 
     pub(crate) fn industry_still_cost(self) -> bool {
-        self == Self::JointIndustryStillCost1900V43
+        self == Self::JointIndustryStillCost1900V43 || self.industry_balakhany()
+    }
+
+    pub(crate) fn industry_balakhany(self) -> bool {
+        self == Self::JointIndustryBalakhany1900V44 || self.industry_clichy_settlement()
+    }
+
+    pub(crate) fn industry_clichy_settlement(self) -> bool {
+        self == Self::JointIndustryClichySettlement1900V45 || self.industry_shift_fuel()
+    }
+
+    pub(crate) fn industry_shift_fuel(self) -> bool {
+        self == Self::JointIndustryShiftFuel1900V46 || self.industry_raj_oil_trade()
+    }
+
+    pub(crate) fn industry_raj_oil_trade(self) -> bool {
+        self == Self::JointIndustryRajOilTrade1900V47 || self.industry_local_tranches()
+    }
+
+    pub(crate) fn industry_local_tranches(self) -> bool {
+        self == Self::JointIndustryLocalTranches1900V48
     }
 
     fn from_industrial_options(paris: bool, equipment: bool) -> Self {

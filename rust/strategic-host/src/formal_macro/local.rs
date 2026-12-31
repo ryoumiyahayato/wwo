@@ -286,6 +286,8 @@ pub struct GeneratorMaterial {
     pub replacement_centimes_per_unit: f64,
     pub quoted_milli: i64,
     pub spot_withdrawn_milli: i64,
+    #[serde(skip)]
+    pub(crate) direct_milli: i64,
 }
 
 /// Two independent delivery circuits in V10. Factory withdrawals are components
@@ -366,6 +368,8 @@ pub(crate) struct LocalMarket {
     pub(crate) aden: Option<Box<aden::Yard>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) assam: Option<Box<super::assam::FieldBook>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) balakhany: Option<Box<super::balakhany::Pipe>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) avenue_carbons: Option<Box<super::paris_lighting::carbon::CarbonBook>>,
     #[serde(default)]
@@ -1321,6 +1325,7 @@ impl MacroEconomy {
                     susu: (self.inputs.industry_service && id == susu::CENTER).then(Box::default),
                     aden: (self.inputs.industry_aden_coal && id == aden::CENTER).then(Box::default),
                     assam: (self.inputs.industry_assam && id == super::assam::CENTER).then(Box::default),
+                    balakhany: None,
                     avenue_carbons: None,
                     unit: unit.into(),
                     goods,
@@ -1511,6 +1516,11 @@ impl MacroEconomy {
         let mut stocks = BTreeMap::<(&str, &str), f64>::new();
         let mut factory_workers=BTreeSet::new();
         for (id, node) in &mut local {
+            if node.balakhany.as_ref().is_some_and(|book| !self.inputs.industry_balakhany
+                || id != super::balakhany::CENTER || node.unit != "russian_empire"
+                || !book.valid(minute,ledger,self.minerals.get(super::balakhany::FIELD,"crude_petroleum"))) {
+                return Err(invalid("invalid Balakhany pipeline custody"));
+            }
             if node.assam.is_some() != (self.inputs.industry_assam && id == super::assam::CENTER)
                 || node.assam.as_ref().is_some_and(|book| node.unit != "cshapes_gw_750"
                     || !book.valid(minute, ledger, self.inputs.industry_assam_rail, self.minerals.get(4429, "crude_petroleum")
@@ -1992,7 +2002,7 @@ impl MacroEconomy {
                     node.finish_meter_receipt(*minute, before);
                 }
                 if catalog.industry_clichy_dispatch && id == "market:center:place:paris" {
-                    node.close_clichy_shift(catalog.industry_clichy_lighting)?;
+                    node.close_clichy_shift(catalog.industry_clichy_lighting, catalog.industry_clichy_settlement)?;
                 }
                 for a in node.class_accounts.as_mut().unwrap().iter_mut().take(4) {
                     a.living.surplus = a.living.surplus.saturating_add(a.income as i64 - a.spending as i64);
@@ -3984,6 +3994,7 @@ mod migration_cash_tests {
             susu: None,
             aden: None,
             assam: None,
+            balakhany: None,
             avenue_carbons: None,
             unit: "fixture".into(), goods: BTreeMap::new(), input_orders: BTreeMap::new(), export_bids: BTreeMap::new(), net_restock: Default::default(), workshop_runs: None, paper_forwarded:None, upkeep: None, rubber_collection_bid:None, paid_orders: BTreeMap::new(),
             funded_household: BTreeMap::new(), class_checkout: None, household_remainders: BTreeMap::new(),

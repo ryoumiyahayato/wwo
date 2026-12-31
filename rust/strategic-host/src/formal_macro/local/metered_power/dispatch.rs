@@ -1,6 +1,8 @@
 //! The closed direct-current shift is a receipt, never an entitlement.
 use super::*;
 pub(super) mod lighting;
+mod watch;
+pub(crate) use watch::Watch;
 use crate::formal_macro::paris_lighting::{arcs::{evening_window, KWH}, carbon::Job};
 
 const FIRM: &str = "firm:paris_clichy_1890";
@@ -156,7 +158,7 @@ impl LocalMarket {
             && self.goods.get(POWER).is_some_and(|row| row.produced * 1000. + 1e-6 >= r.generated_kwh as f64)
     }
 
-    pub(crate) fn close_clichy_shift(&mut self, lighting: bool) -> io::Result<()> {
+    pub(crate) fn close_clichy_shift(&mut self, lighting: bool, settlement: bool) -> io::Result<()> {
         self.last_clichy = None;
         let Some(power) = self.power.as_mut() else { return Ok(()) };
         let Some(circuits) = power.circuits.as_mut() else { return Ok(()) };
@@ -187,6 +189,9 @@ impl LocalMarket {
             square,
             wire_loss_wh: None,
         });
+        if settlement {
+            receipt.watch = Some(Box::new(Watch::settle(&reading, station)?));
+        }
         receipt.dispatch = Some(reading.clone());
         self.last_clichy = Some(reading);
         Ok(())

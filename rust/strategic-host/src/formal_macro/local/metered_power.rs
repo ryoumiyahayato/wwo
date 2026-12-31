@@ -13,6 +13,8 @@ pub(super) const SITE: &str = "site:paris_clichy_1890";
 #[derive(Clone, Default, Serialize)]
 pub struct MeterReceipt {
     #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) watch: Option<Box<dispatch::Watch>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub dispatch: Option<Box<ShiftMeter>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub prepayment: Option<demand::MeterPrepayment>,
@@ -132,7 +134,11 @@ impl MacroEconomy {
         let wallets = ledger.household_wallets(center, minute)?;
         let accounts = std::array::from_fn(|c| Account {
             cash: wallets[c].available.saturating_sub(pop.reserved_household_cash[c].ceil() as i64).max(0) as u64,
-            income: wallets[c].income.max(0) as u64,
+            // The prior close paid this sum after checkout. The cash above
+            // already contains it; only the income/savings split changes.
+            income: wallets[c].income.saturating_add(if self.inputs.industry_clichy_settlement {
+                classes[c].closing_income.unwrap_or(0)
+            } else { 0 }).max(0) as u64,
             spending: 0,
         });
         let i = self.inputs.indexes[POWER];
@@ -249,7 +255,10 @@ impl MacroEconomy {
             // Only the part physically serviceable tonight can be contracted.
             let eligible = demand::allocate_stock(home_limit, best.affordable_kwh);
             let homes = eligible.iter().sum::<u64>();
-            if paired && room.is_none() {
+            if self.inputs.industry_clichy_settlement && direct
+                && !avenue::ready(node, service, meter.day) {
+                service.status = "missing_lamp_ticket";
+            } else if paired && room.is_none() {
                 service.status = "insufficient_funds";
             } else if service.square && (!paired || !lighting)
                 || direct && (lighting && service.day != meter.day

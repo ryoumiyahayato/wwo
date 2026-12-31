@@ -38,6 +38,8 @@ pub(crate) struct Bill {
 struct Input {
     milli: i64,
     opening_and_credit_milli: i64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    own_receipt_milli: Option<i64>,
     direct_milli: i64,
     unit_centimes: f64,
 }
@@ -60,6 +62,7 @@ impl Bill {
             (id.clone(), Input {
                 milli, unit_centimes: input(id),
                 opening_and_credit_milli: plant.remaining_material_milli(id).min(milli),
+                own_receipt_milli: None,
                 direct_milli: direct.and_then(|m| m.get(id)).copied().unwrap_or_default(),
             })
         }).collect();
@@ -111,14 +114,17 @@ impl StillCost {
                 "crude_petroleum" => ("原油", "吨"), "coal" => ("煤", "吨"),
                 "machinery" => ("机械", "组"), _ => continue,
             };
-            let stock = row.opening_and_credit_milli;
+            let stock = row.opening_and_credit_milli + row.own_receipt_milli.unwrap_or_default();
             let outside = row.milli - stock;
             notes.push(format!("{name} {:.3} {unit} · 厂存 {:.3} · 另购 {:.3} · 班前重置价 {:.3} 分/{unit}",
                 row.milli as f64 / 1000., stock as f64 / 1000., outside as f64 / 1000., row.unit_centimes));
             if self.executed.is_some() {
                 let credit = self.credit_stock_used.get(id).copied().unwrap_or_default();
                 notes.push(format!("{name}厂存中期初料 {:.3}、融资预料 {:.3} · 另购中直送 {:.3} {unit}",
-                    (stock - credit) as f64 / 1000., credit as f64 / 1000., row.direct_milli as f64 / 1000.));
+                    (row.opening_and_credit_milli - credit) as f64 / 1000., credit as f64 / 1000., row.direct_milli as f64 / 1000.));
+                if let Some(kg) = row.own_receipt_milli {
+                    notes.push(format!("本班另领自采到厂原油 {kg} 千克。"));
+                }
             }
         }
         for (id, row) in &b.outputs {
@@ -130,5 +136,15 @@ impl StillCost {
             notes.push(format!("{name} {} 千克 · {basis} {:.3} 分/吨", row.milli, row.unit_centimes));
         }
         notes
+    }
+
+    pub(crate) fn separate_receipts(&mut self, prior: i64, received: i64) {
+        for bill in std::iter::once(&mut self.quote).chain(self.executed.iter_mut()) {
+            if let Some(row) = bill.inputs.get_mut("crude_petroleum") {
+                let own = (row.opening_and_credit_milli - prior).clamp(0, received);
+                row.opening_and_credit_milli -= own;
+                row.own_receipt_milli = Some(own);
+            }
+        }
     }
 }

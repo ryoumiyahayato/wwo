@@ -132,6 +132,9 @@ impl InitialWorld {
 pub(super) struct InboundBook {
     pub all: Inbound,
     pub soon: Inbound,
+    // Subsets of the original book, never extra cargo.
+    raj_outside: BTreeMap<String, f64>,
+    raj_unavailable_soon: BTreeMap<String, f64>,
     // One session or edition per buyer. Never included in daily consumption.
     paper: BTreeMap<String,f64>,
     upkeep: BTreeMap<String, BTreeMap<String, f64>>,
@@ -469,6 +472,7 @@ impl InitialWorld {
             let physical = stock.inventory + buyer.opening_oil_tonnes(&bid.good);
             let urgent = lamps.as_ref().map_or(SPOT_DAYS * daily, |oil| oil.purchase(SPOT_DAYS)) - physical;
             let mut fuel_window = None;
+            let mut refinery_call = None;
             let amount = if machinery {
                 // Export bids were cleared above. Only unfilled orders and funded
                 // equipment holds qualify, never sales history or a stock target.
@@ -493,6 +497,19 @@ impl InitialWorld {
                 let covered = physical + incoming;
                 let fuel = inbound.bunkers.target(&key.0,&bid.good) - covered;
                 let normal = uncovered(bid.baseline.min(bid.need),urgent,incoming,near).min(replenish);
+                // Quote a possible day's replacement first. Each route below
+                // must then qualify on its own timetable, including bunkering.
+                let normal = if let Some(oil) = lamps.as_ref()
+                    .filter(|_| self.economic_opening.industry_raj_oil_trade() && industrial)
+                {
+                    let call = raj_oil::RefineryCall {
+                        lamps: oil, days, produced: buyer.public_flows(&bid.good).1,
+                        covered, ordinary: normal, outstanding: bid.baseline.min(bid.need) - incoming,
+                    };
+                    let ceiling = call.limit(days);
+                    refinery_call = Some(call);
+                    ceiling
+                } else { normal };
                 if fuel > normal {
                     fuel_window = inbound.bunkers.deadline(&key.0,&bid.good,covered)
                         .map(|cutoff| DeliveryWindow { cutoff, ordinary: normal - spare });
@@ -561,11 +578,25 @@ impl InitialWorld {
                 // Quote the next shift against its actual departure day. A
                 // narrow cheap path may not carry even the existing surplus.
                 let window = DeliveryWindow { cutoff: self.spot_cutoff(), ordinary: bid.need - incoming };
-                let primary = bid.quote_path_at(self, &limit, &path, &mut false, window, next)?;
+                let quote_oil = |world: &InitialWorld, path: &BulkRoute| -> io::Result<Option<Lot>> {
+                    let mut sized = limit;
+                    loop {
+                        let Some(lot) = bid.quote_path_at(world, &sized, path, &mut false, window, next)?
+                            else { return Ok(None) };
+                        let Some(call) = &refinery_call else { return Ok(Some(lot)) };
+                        let cap = call.delivered(next - MINUTES_PER_DAY, lot.plan.arrival_minute());
+                        if lot.units <= cap { return Ok(Some(lot)); }
+                        if cap - spare < 0.001 { return Ok(None); }
+                        // A smaller load may make an earlier sailing. Reprice
+                        // all fees and recheck arrival on the smaller booking.
+                        sized.amount = cap;
+                    }
+                };
+                let primary = quote_oil(self, &path)?;
                 let mut best = primary.filter(|lot| lot.units - spare >= 0.001);
                 if mass.tonnes(amount.min(*cash / bid.ask)) > f64::from(path.ceiling) {
                     if let Some(wide) = bid.stock_route(self, &mut routes, path.ceiling.saturating_add(1)) {
-                        let other = bid.quote_path_at(self, &limit, &wide, &mut false, window, next)?;
+                        let other = quote_oil(self, &wide)?;
                         if let Some(lot) = other.filter(|lot| lot.units - spare >= 0.001) {
                             let unit_cost = |q: &Lot| q.landed as f64 / q.units;
                             if best.as_ref().is_none_or(|old| unit_cost(&lot) < unit_cost(old)) {
@@ -695,14 +726,26 @@ impl InitialWorld {
         for (index, offer) in offers.iter().enumerate() {
             inventory[offer.source].get_or_insert_with(||
                 self.macro_economy.local[&offer.origin.pool.stock].bulk_inventory(&offer.good));
-            let (spot_target, stock) = *targets[offer.target].get_or_insert_with(|| {
+            let (spot_target, stock, raj_cap) = *targets[offer.target].get_or_insert_with(|| {
                 let buyer = &self.macro_economy.local[&offer.destination.pool.stock];
                 let key = (offer.destination.pool.stock.clone(), offer.good.as_ref().clone());
                 incoming[offer.target] = ordered.get(&key).copied().unwrap_or_default();
                 near[offer.target] = soon.get(&key).copied().unwrap_or_default();
-                let spot = self.raj_lamps(buyer, &offer.good).map_or_else(
+                let lamps = self.raj_lamps(buyer, &offer.good);
+                let spot = lamps.as_ref().map_or_else(
                     || SPOT_DAYS * buyer.funded_daily_orders(&offer.good), |oil| oil.purchase(SPOT_DAYS));
-                (spot, buyer.bulk_inventory(&offer.good))
+                let stock = buyer.bulk_inventory(&offer.good);
+                let cap = lamps.filter(|_| self.economic_opening.industry_raj_oil_trade()).and_then(|oil| {
+                    let (_, days, _) = self.macro_economy.center_terms(&offer.good)?;
+                    let target = oil.target(days, buyer.public_flows(&offer.good).1);
+                    let outside = book.raj_outside.get(&key.0).copied().unwrap_or_default();
+                    let unavailable = book.raj_unavailable_soon.get(&key.0).copied().unwrap_or_default();
+                    // Only the auction's temporary coverage is reduced. The
+                    // underlying booking still owns its place in both books.
+                    near[offer.target] = (near[offer.target] - unavailable).max(0.);
+                    Some(target - stock + outside)
+                });
+                (spot, stock, cap)
             });
             let due = incoming[offer.target];
             // Even a fractional tonne pays for at least one slot. The
@@ -714,6 +757,7 @@ impl InitialWorld {
             let baseline = offer.baseline.min(offer.need);
             let immediate = if !book.quay_coal.is_empty() || offer.fallback.is_some() { 0. }
                 else if offer.aggregate && !planned_paper { baseline } else { (spot_target - stock).min(baseline) };
+            let immediate = raj_cap.map_or(immediate, |room| immediate.min(room - due + timely).max(0.));
             if !offer.can_cover_fare(offer.supply.min(uncovered(offer.need, immediate, due, timely))) { continue; }
             let net = offer.ask + offer.margin;
             let fast = offer.minutes <= (SPOT_DAYS * MINUTES_PER_DAY as f64) as u64;
@@ -909,6 +953,15 @@ impl InitialWorld {
                 if raj_oil && (raj_routes.contains(&(offer.target, offer.source))
                     || offer.raj_storage && used[offer.target] > 0.)
                 { continue; }
+                if candidate.spot {
+                    if let Some(room) = targets[offer.target].unwrap().2 {
+                        // A distant purchase may have filled part of the
+                        // horizon since the parallel snapshot was taken.
+                        let cap = room - incoming[offer.target] + near[offer.target];
+                        if cap - near[offer.target] < 0.001 { continue; }
+                        candidate.need = candidate.need.min(cap);
+                    }
+                }
                 let prepared = if raj_oil && !candidate.spot && raj_storage_bought.contains(&offer.source)
                     && offer.weekly_limit.is_some_and(|q| q < candidate.need) {
                     candidate.need = offer.weekly_limit.unwrap();
@@ -1029,7 +1082,7 @@ impl InitialWorld {
                 let key = (offer.destination.pool.stock.clone(), offer.good.as_ref().clone());
                 if timely {
                     near[offer.target] += expected;
-                    soon.insert(key.clone(), near[offer.target]);
+                    *soon.entry(key.clone()).or_default() += expected;
                 }
                 ordered.insert(key, incoming[offer.target]);
             }
@@ -1114,7 +1167,8 @@ impl InitialWorld {
                 let good = "kerosene";
                 shortages.retain(|row| row.0 != good);
                 if let Some((mass, _, liquidity)) = self.macro_economy.freight_terms(good) {
-                    let due = inbound.get(&(target.clone(), good.into())).copied().unwrap_or_default();
+                    let due = (inbound.get(&(target.clone(), good.into())).copied().unwrap_or_default()
+                        - book.raj_unavailable_soon.get(target).copied().unwrap_or_default()).max(0.);
                     let remaining = (oil.purchase(SPOT_DAYS) - buyer.goods[good].inventory).min(liquidity) - due;
                     if remaining >= 0.001 {
                         let at = shortages.partition_point(|row| row.1 <= remaining);
@@ -1134,7 +1188,12 @@ impl InitialWorld {
                 let Some(origins) = sellers.get(good.as_str()) else { continue };
                 let shelf = self.macro_economy.local[target].goods[&good];
                 let bid = shelf.unit_price();
-                let baseline = if remaining > 0. { remaining + inbound.get(&(target.clone(), good.clone())).copied().unwrap_or_default() } else { 0. };
+                let baseline = if remaining > 0. {
+                    let unavailable = if good == "kerosene" {
+                        book.raj_unavailable_soon.get(target).copied().unwrap_or_default()
+                    } else { 0. };
+                    remaining + (inbound.get(&(target.clone(), good.clone())).copied().unwrap_or_default() - unavailable).max(0.)
+                } else { 0. };
                 let fuel = book.bunkers.target(target,&good) - shelf.inventory;
                 let need = if fuel > baseline { fuel.min(self.macro_economy.freight_terms(&good).unwrap().2) } else { baseline };
                 if need < 0.001 { continue; }
@@ -1193,6 +1252,10 @@ impl InitialWorld {
                 continue;
             }
             let expected = row.received_units();
+            if self.raj_outside_cover(&row.destination, &row.commodity, eta, row.carriage.as_ref().map(|c| c.reservation)) {
+                *orders.raj_outside.entry(key.0.clone()).or_default() += expected;
+                if eta <= cutoff { *orders.raj_unavailable_soon.entry(key.0.clone()).or_default() += expected; }
+            }
             if eta <= cutoff { *orders.soon.entry(key.clone()).or_default() += expected; }
             *orders.all.entry(key).or_default() += expected;
         }
@@ -1208,8 +1271,8 @@ impl InitialWorld {
                 *orders.all.entry(key.clone()).or_default() += units;
                 *orders.soon.entry(key).or_default() += units;
             });
-        self.add_arbitrage_inbound(&mut orders.all, i64::MAX);
-        self.add_arbitrage_inbound(&mut orders.soon, cutoff);
+        self.add_arbitrage_inbound(&mut orders.all, i64::MAX, &mut orders.raj_outside);
+        self.add_arbitrage_inbound(&mut orders.soon, cutoff, &mut orders.raj_unavailable_soon);
         orders
     }
 }
@@ -1846,7 +1909,10 @@ fn match_quotes(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
             let coverage = || inbound.as_ref().map_or((0., 0.), |rows| {
                 let k = ((*key).to_owned(), (*good).to_owned());
                 let all = rows.all.get(&k).copied().unwrap_or_default();
-                (all, if all == 0. { 0. } else { rows.soon.get(&k).copied().unwrap_or_default() })
+                let unavailable = if lamps.is_some() {
+                    rows.raj_unavailable_soon.get(*key).copied().unwrap_or_default()
+                } else { 0. };
+                (all, if all == 0. { 0. } else { (rows.soon.get(&k).copied().unwrap_or_default() - unavailable).max(0.) })
             });
             let (supplement, meal_ticks) = meals.filter(|_| crate::formal_livelihood::counts_as_food(good))
                 .map_or((0., None), |(wallets, covered)| {
@@ -1921,6 +1987,13 @@ fn match_quotes(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
             #[cfg(test)]
             let mut trace = (only_target.is_some() && want_orders && supplement > 0.)
                 .then_some((0usize, 0usize, 0usize, u64::MAX));
+            #[cfg(test)]
+            let mut oil_ports = (want_orders && want_bids && *good == "kerosene"
+                && world.economic_opening.industry_raj_oil_trade()
+                && matches!(*key, "market:center:place:kolkata" | "market:center:place:bombay")
+                && std::env::var_os("WWO_B3_INDUSTRY_VERSION").is_some())
+                .then(|| BTreeMap::from(["place:rangoon", "place:new_york", "place:baku",
+                    "hub:russian_empire:batumi"].map(|id| (id, ("not_offered", 0., 0., None::<u64>)))));
             for &(index, from, route, ask, wholesale, supply, potential) in sources {
                 if let Some(seen) = supply_seen.as_mut().filter(|_| supply >= 0.001 && from != *to) {
                     let unit = &endpoints[index].pool.unit;
@@ -1949,6 +2022,11 @@ fn match_quotes(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
                         .is_some_and(|q|quote(centers[index].0,good,q.unit_centimes)<local_price))
                 } else { true };
                 let ordinary = indicative && ask < local_price;
+                #[cfg(test)]
+                if let Some(entry) = oil_ports.as_mut().and_then(|ports| ports.get_mut(from)) {
+                    *entry = (if !indicative { "civil_quote" } else if !ordinary { "ask" }
+                        else { "policy_or_route" }, ask, supply, None);
+                }
                 let available = indicative && restock >= 0.001 && supply >= 0.001 && wholesale < local_price;
                 let quote_stock = seek_quote && supply >= 0.001;
                 if from == *to || !ordinary && industrial.is_empty() && curve.fallback.is_empty()
@@ -1997,6 +2075,15 @@ fn match_quotes(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
                     }
                 }
                 let landed = cost(rate.fare);
+                #[cfg(test)]
+                if let Some(entry) = oil_ports.as_mut().and_then(|ports| ports.get_mut(from)) {
+                    if ordinary {
+                        entry.0 = if landed >= local_price { "freight_floor" }
+                            else if supply < 0.001 { "forward_only" }
+                            else { "needs_lot_quote" };
+                        entry.3 = Some(rate.fare);
+                    }
+                }
                 if want_premiums { open_saving = open_saving.max(saving(rate)); }
                 if !pricing && orders.is_none() && bids.is_none() { continue; }
                 let route_units = mass.units_fitting(rate.slots);
@@ -2166,6 +2253,11 @@ fn match_quotes(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
                 }
             }
             if let (Some(row), Some(seen)) = (inquiry, supply_seen) { let _ = row.supply.set(seen); }
+            #[cfg(test)]
+            if let Some(ports) = oil_ports {
+                eprintln!("B3 D{} market={key} kerosene_preauction bid_centimes_t={local_price} stage_ask_spare_t_floor_per_slot={ports:?}",
+                    world.clock.current_day());
+            }
             #[cfg(test)]
             if let Some((stock, routes, affordable, fare)) = trace {
                 println!("after close {good} extra {supplement} total {need} bid {local_price} priced stock/routes/fare screen {stock}/{routes}/{affordable} minimum slot {:?}",
