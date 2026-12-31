@@ -46,7 +46,7 @@ pub struct IndustrialPlant {
     #[serde(skip)]
     pub(crate) branobel_original: bool,
     #[serde(skip)]
-    pub(crate) balakhany_cost: Option<i64>,
+    pub(crate) balakhany_cost: Option<super::branobel::feed::FeedQuote>,
     #[serde(skip)]
     pub(super) salin_transfer: Option<(i64, i64)>,
     #[serde(default, skip_serializing_if = "Option::is_none")]

@@ -543,6 +543,7 @@ impl InitialWorld {
                 && plant.outputs.contains_key("kerosene") {
                 self.raj_lamps(&self.macro_economy.local[&center], "kerosene")
             } else { None };
+            let field_owner = self.field_owner(plant);
             let mut credit = self.finance.private_credit.sites.get_mut(&plant.organization());
             if let Some(state) = credit.as_ref() {
                 if !matches!(state.status, super::finance::private_credit::EnterpriseStatus::Operating
@@ -571,6 +572,7 @@ impl InitialWorld {
             let mut own_charge = None;
             let mut field_shift = None;
             if self.economic_opening.industry_balakhany() && firm == "firm:branobel"
+                && (!self.economic_opening.industry_field_supply() || field_owner)
                 && center == crate::formal_macro::balakhany::CENTER && operator == line.organization()
                 && operating_firm == firm && line.account() == "account:branobel"
                 && self.ledger.default_account(&firm).is_some_and(|a| a.account_id == line.account())
@@ -588,8 +590,11 @@ impl InitialWorld {
                     .and_then(|d| d.controlling_government_org_id.as_deref());
                 let permitted = authority.is_some() && self.administrative_state.get(district)
                     .is_some_and(|d| !d.contested && d.controlling_government_org_id.as_deref() == authority);
-                if permitted && charge.is_some() && line.branobel_original && line.shift_capacity() == 1
-                    && line.inputs.get("crude_petroleum") == Some(&10_000)
+                let revised = self.economic_opening.industry_field_supply();
+                let batch = line.inputs["crude_petroleum"];
+                let eligible = if revised { field_owner }
+                    else { charge.is_some() && line.branobel_original && line.shift_capacity() == 1 && batch == 10_000 };
+                if permitted && eligible
                     && !crisis.strikes(district) && !crisis.strikes(plant.district_id)
                     && mandate.is_none() && (!stopped || trial) && union_shift.is_none_or(|u| u.striking == 0)
                     && self.macro_economy.last_settlement_hour() > 0 {
@@ -602,11 +607,16 @@ impl InitialWorld {
                         let crew = line.workers_per_batch;
                         let left = hours[&center] - (crew * line.shift_hours()) as f64;
                         let spare = labor[&line.labor_pool].0 - crew * act.watches(line.shift_hours());
+                        let net = batch.min(10_000);
                         if let Some(q) = local.get(origin).and_then(|input| self.macro_economy.balakhany_quote(
-                            input, origin != &center, minute, bp, act.watches(8), &self.ledger, opened, left, spare)) {
-                            if (q.cost as f64) < self.macro_economy.local[&center].goods["crude_petroleum"].input_price() * 10. {
-                                line.balakhany_cost = Some(q.cost);
-                                field_shift = Some((origin.clone(),bp,act.watches(8),opened,q.cart_kg));
+                            input, origin != &center, minute, bp, act.watches(8), &self.ledger, opened, left, spare,
+                            net as u64, batch as u64)) {
+                            let public = self.macro_economy.local[&center].goods["crude_petroleum"].input_price();
+                            line.balakhany_cost = crate::formal_enterprise::branobel::feed::FeedQuote::new(
+                                net, q.cost, if revised { q.cart_kg } else { 0 })
+                                .filter(|quote| quote.saving_milli(net,public) > 0.);
+                            if line.balakhany_cost.is_some() {
+                                field_shift = Some((origin.clone(),bp,act.watches(8),opened,q.cart_kg,batch,revised));
                             }
                         }
                     }
@@ -614,7 +624,9 @@ impl InitialWorld {
             }
             // Daily batches have already been cleared. Preserve only the
             // verified single-shift substitute, never tomorrow's residue.
-            if measuring && self.economic_opening.industry_shift_fuel()
+            if measuring && self.economic_opening.industry_field_supply() && firm == "firm:branobel" {
+                measured_still = Some(line.clone());
+            } else if measuring && self.economic_opening.industry_shift_fuel()
                 && firm == "firm:branobel" && line.branobel_original && charge.is_some()
                 && plant.inputs.contains_key("coal") && !line.inputs.contains_key("coal") {
                 measured_still = Some(line.clone());
@@ -1052,18 +1064,25 @@ impl InitialWorld {
                 let recruited=assigned - classified - registered;
                 *recruitable -= recruited;
                 *eligible=eligible.saturating_sub(recruited);
-                if let Some((origin,bp,turns,opened,cart)) = field_shift.filter(|_| completed == 1 && self.enterprises.still_cost.as_ref()
+                if let Some((origin,bp,turns,opened,cart,batch,revised)) = field_shift.filter(|&(_,_,_,_,_,_,v50)| (completed == 1 || v50 && completed > 0) && self.enterprises.still_cost.as_ref()
                     .is_some_and(|r| r.commission_batches.is_some_and(|n| n > 0))) {
-                    let left = (plant.remaining_material_milli("crude_petroleum") - 10_000).max(0);
+                    let left = (plant.remaining_material_milli("crude_petroleum") - batch.saturating_mul(completed)).max(0);
+                    let net = if revised && cart == 0 {
+                        crate::formal_enterprise::branobel::feed::order_kg(batch,left,0,0).unwrap_or(0)
+                    } else { batch.min(10_000) };
                     // Re-read the mineral account after direct purchases.
-                    if let Some(input) = local.get_mut(&origin).filter(|_| cart > 0 || left < 10_000) {
+                    if let Some(input) = local.get_mut(&origin).filter(|_| cart > 0 || left < batch) {
                         let mut empty = 0;
                         let opening = self.enterprises.industry_materials_milli.as_mut()
                             .and_then(|s|s.get_mut(&firm)).and_then(|s|s.get_mut("crude_petroleum")).unwrap_or(&mut empty);
                         let (posts,h) = if let Some(q) = self.macro_economy.balakhany_quote(
-                            input,origin != center,minute,bp,turns,&self.ledger,opened,*remaining,*adults)
-                            .filter(|q| Some(q.cost) == plant.balakhany_cost && q.cart_kg == cart) {
-                            self.macro_economy.work_balakhany(minute,&mut self.ledger,q,input,opening)?
+                            input,origin != center,minute,bp,turns,&self.ledger,opened,*remaining,*adults,
+                            net as u64,batch as u64)
+                            .filter(|q| q.cart_kg == cart && crate::formal_enterprise::branobel::feed::FeedQuote::new(
+                                net, q.cost, if revised { cart } else { 0 }).is_some_and(|quote|
+                                (net < batch.min(10_000) || Some(quote) == plant.balakhany_cost)
+                                && quote.saving_milli(net,self.macro_economy.local[&center].goods["crude_petroleum"].input_price()) > 0.)) {
+                            self.macro_economy.work_balakhany(minute,&mut self.ledger,q,input,opening,None)?
                         } else { (0,0.) };
                         *remaining -= h;
                         *adults -= posts;
@@ -1126,6 +1145,19 @@ impl InitialWorld {
                 let loads = work.as_ref().map_or_else(Vec::new, |r| self.basf_coal_receipts(&plant, &center, r));
                 self.macro_economy.settle_basf_lighting(&mut self.ledger, minute, &plant, &center,
                     batches, watches, wage_bp, work.as_ref(), &loads, authorized, available, adults)?;
+            }
+            if !measuring && self.economic_opening.industry_field_supply() {
+                if let Some((origin, pool, q, signed)) = self.reopening_field_order(boundary,local,&hours,&labor) {
+                    let center = crate::formal_macro::balakhany::CENTER;
+                    let (posts,worked) = self.macro_economy.work_balakhany(minute,&mut self.ledger,
+                        q, local.get_mut(&origin).unwrap(),&mut 0,Some(signed))?;
+                    *hours.get_mut(center).unwrap() -= worked;
+                    labor.get_mut(&pool).unwrap().0 -= posts;
+                    if posts > 0 && !self.org_registry.allocation.stopped("organization:branobel","consumables") {
+                        service.push((center.into(),"firm:branobel".into(),"firm:branobel".into(),
+                            posts,"organization:branobel".into()));
+                    }
+                }
             }
             if let Some((plant, act, bp)) = digboi {
                 let center = crate::formal_macro::assam::CENTER;

@@ -845,7 +845,9 @@ impl WorldBootstrap {
                     .copied().unwrap_or_default();
                 let opening = world.enterprises.material_stock("firm:branobel")
                     .and_then(|m| m.get("crude_petroleum")).copied().unwrap_or_default();
-                if !pipe.matches_still(batches,opening) { return Err(invalid("unbacked Branobel field issue")); }
+                if !pipe.matches_still(batches,opening,world.enterprises.lines.get("firm:branobel")) {
+                    return Err(invalid("unbacked Branobel field issue"));
+                }
             }
             world.refresh_administrative_markets();
         }

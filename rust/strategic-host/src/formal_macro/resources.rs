@@ -4,6 +4,7 @@ use crate::administrative::AdminId;
 use crate::l0_seasons::{crop_day, CropDay};
 use serde::Deserialize;
 use std::{collections::{BTreeMap, BTreeSet}, io, sync::{Arc, OnceLock}};
+mod rubber;
 
 #[derive(Deserialize)]
 struct Opening {
@@ -826,9 +827,9 @@ impl ResourceDay {
         self.shift_capacity(good, hours_per_unit, district, false)
     }
 
-    // Use the same district order and shared hours as extract_for. An
-    // unreachable first draw cannot be replaced by a different forest.
-    pub(super) fn rubber_collection(&self, good: usize, rate: f64, mut room: f64) -> (f64, i64, i64) {
+    // A connected inquiry uses the same filter as its incremental draw.
+    pub(super) fn rubber_collection(&self, good: usize, rate: f64, mut room: f64,
+        connected_only: bool) -> (f64, i64, i64) {
         let key = ResourceKey::Commodity(good);
         let mut shared = self.unlocated_hours;
         let mut total = 0.;
@@ -839,7 +840,10 @@ impl ResourceDay {
             let units = self.remaining_limit(i, key, limit).min(hours / rate).min(room);
             if units <= 0. { continue; }
             let id = self.slots.districts[i].id;
-            let Some(leg) = self.collection_leg(id, "natural_rubber") else { break };
+            let Some(leg) = self.collection_leg(id, "natural_rubber") else {
+                if connected_only { continue; }
+                break;
+            };
             delay = delay.max(leg.days());
             fee += (units * leg.fee_per_tonne()).ceil() as i64;
             if self.district_hours[i].is_none() { shared = (shared - units * rate).max(0.); }
@@ -1015,6 +1019,11 @@ impl ResourceDay {
     }
 
     fn extract_for(&mut self, good: ResourceKey, requested: f64, hours_per_unit: f64, district: Option<AdminId>) -> f64 {
+        self.extract_matching(good, requested, hours_per_unit, |id| district.is_none_or(|wanted| wanted == id))
+    }
+
+    fn extract_matching(&mut self, good: ResourceKey, requested: f64, hours_per_unit: f64,
+        accepts: impl Fn(AdminId) -> bool) -> f64 {
         if !requested.is_finite() || requested <= 0. || !hours_per_unit.is_finite() || hours_per_unit <= 0. {
             return 0.;
         }
@@ -1024,7 +1033,7 @@ impl ResourceDay {
         };
         for &(i, cap) in entries {
             let id = self.slots.districts[i].id;
-            if district.is_some_and(|wanted| wanted != id) {
+            if !accepts(id) {
                 continue;
             }
             let limit = self.remaining_limit(i, good, cap);

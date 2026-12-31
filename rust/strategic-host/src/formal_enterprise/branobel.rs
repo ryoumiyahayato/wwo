@@ -2,6 +2,7 @@
 //! 1879–1904 production over purchased and own feed, not a 1900 still assay.
 //! Counts in tenths of a million poods. Round down each share independently.
 use super::{EnterpriseOpening, IndustrialPlant};
+pub(crate) mod feed;
 use crate::formal_save::invalid;
 
 impl EnterpriseOpening {

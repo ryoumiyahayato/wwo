@@ -1146,6 +1146,13 @@ impl MacroEconomy {
         }).max_by(|a,b| a.1.total_cmp(&b.1))
     }
 
+    pub(crate) fn pending_rubber(&self, center: &str, input: &LocalInputs) -> f64 {
+        let legs = &self.local[center].short_legs;
+        if self.inputs.industry_rubber_haul {
+            legs.pending_replenishment(&self.inputs, &input.resources)[self.inputs.indexes["natural_rubber"]]
+        } else { legs.off_shelf("natural_rubber") }
+    }
+
     pub(crate) fn rubber_shift(&self, center: &str, input: &LocalInputs, room: f64)
         -> (f64, i64, i64) {
         let seller = &self.local[center];
@@ -1153,7 +1160,8 @@ impl MacroEconomy {
         let rate = WORKSHOPS.iter().find(|w| w.0 == "natural_rubber").unwrap().3
             / self.inputs.countries[&seller.unit].production_factor(&self.inputs.commodities[i]);
         let dock = seller.warehouse.as_ref().map_or(0., |w| w.transfer_tonnes());
-        input.resources.rubber_collection(i, rate, room.min(input.hours / rate).min(dock))
+        input.resources.rubber_collection(i, rate, room.min(input.hours / rate).min(dock),
+            self.inputs.industry_rubber_haul)
     }
 
     /// Called once per market after the last household/relief delivery and
@@ -1518,7 +1526,7 @@ impl MacroEconomy {
         for (id, node) in &mut local {
             if node.balakhany.as_ref().is_some_and(|book| !self.inputs.industry_balakhany
                 || id != super::balakhany::CENTER || node.unit != "russian_empire"
-                || !book.valid(minute,ledger,self.minerals.get(super::balakhany::FIELD,"crude_petroleum"))) {
+                || !book.valid(minute,ledger,self.minerals.get(super::balakhany::FIELD,"crude_petroleum"),self.inputs.industry_field_supply)) {
                 return Err(invalid("invalid Balakhany pipeline custody"));
             }
             if node.assam.is_some() != (self.inputs.industry_assam && id == super::assam::CENTER)
@@ -2995,6 +3003,7 @@ impl LocalMarket {
         // Consume once. Existing household, workshop and independent
         // district plans go through their original buffer calculation.
         let collection = self.rubber_collection_bid.take().map_or(0., |(_, units)| units);
+        let mut ordinary_rubber = None;
         let mut plans = vec![(0., 0.); processes.len()];
         let mut material_gap = vec![None::<f64>; goods.len()];
         let mut labor = 0.;
@@ -3128,6 +3137,7 @@ impl LocalMarket {
             }
             if catalog.industry_susu && collection > 0. && margin > 0.
                 && process.inputs.is_empty() && g.commodity_id == "natural_rubber" {
+                if catalog.industry_rubber_haul { ordinary_rubber = Some(batches); }
                 batches += collection / process.outputs[0].1;
             }
             if process.recipe == Some(SUGAR_REFINERY) {
@@ -3246,7 +3256,12 @@ impl LocalMarket {
                         actual = extracted / units;
                         worked = used;
                     } else {
-                        actual = resources.extract(primary, actual * units, rate, None) / units;
+                        let extracted = if let Some(ordinary) = ordinary_rubber
+                            .filter(|_| goods[primary].commodity_id == "natural_rubber") {
+                            resources.extract_rubber_order(primary, actual * units, rate,
+                                (ordinary - *completed).max(0.) * units)
+                        } else { resources.extract(primary, actual * units, rate, None) };
+                        actual = extracted / units;
                         worked = hours * actual / batches;
                     }
                 }

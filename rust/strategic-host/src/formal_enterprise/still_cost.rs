@@ -6,6 +6,8 @@ use std::collections::BTreeMap;
 
 #[derive(Serialize)]
 pub(crate) struct StillCost {
+    #[serde(skip)]
+    pub field_quote: Option<super::branobel::feed::FeedQuote>,
     pub minute: i64,
     pub prior_close_hour: i64,
     pub account: String,

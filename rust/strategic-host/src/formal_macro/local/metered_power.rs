@@ -5,6 +5,7 @@ use crate::formal_enterprise::IndustrialPlant;
 use crate::formal_household::demand::{self, Account, Good, ServiceBudget, Tier};
 mod avenue;
 mod dispatch;
+mod tail;
 pub(crate) use dispatch::ShiftMeter;
 
 const POWER: &str = "electricity_service";
@@ -249,11 +250,19 @@ impl MacroEconomy {
                     city, ledger, market, meter.day, limit, MAX_AMOUNT - node.receipts_due))
         } else { None };
         let mut earlier = 0;
+        let fit = paired && lighting && self.inputs.industry_clichy_tail
+            && (avenue.is_some() || square.is_some());
+        let offered = demand::allocate_stock(home_limit, best.affordable_kwh);
+        let full = if fit { best.protected_homes(offered, lot) } else { Some(offered) };
         for service in avenue.iter_mut().chain(&mut square) {
             service.joint = false;
             // Preserve the uncapped funded amount for the unsigned balance.
             // Only the part physically serviceable tonight can be contracted.
-            let eligible = demand::allocate_stock(home_limit, best.affordable_kwh);
+            let Some(eligible) = full else {
+                service.status = "no_spare_capacity";
+                service.quoted_centimes = 0;
+                continue;
+            };
             let homes = eligible.iter().sum::<u64>();
             if self.inputs.industry_clichy_settlement && direct
                 && !avenue::ready(node, service, meter.day) {
@@ -275,10 +284,14 @@ impl MacroEconomy {
             }
         }
         if paired && lighting && earlier == 0 {
-            if let (Some(a), Some(b), Some(free)) = (avenue.as_deref_mut(), square.as_deref_mut(), room) {
-                let eligible = demand::allocate_stock(home_limit, best.affordable_kwh);
+            if let (Some(a), Some(b), Some(free), Some(eligible)) =
+                (avenue.as_deref_mut(), square.as_deref_mut(), room, full) {
                 best.joint_tail(a, b, eligible, ledger, market, capacity, lot, material,
                     |n| pay.total(n), &spot_cost, free, commit);
+            }
+            if let Some(free) = room.filter(|_| fit) {
+                best.fit_public_tail(node, meter.day, &mut avenue, &mut square, ledger, market,
+                    capacity, lot, material, |n| pay.total(n), &spot_cost, free, commit);
             }
         }
         let circuits = self.local.get_mut(center).unwrap().power.as_mut().unwrap().circuits.as_mut()

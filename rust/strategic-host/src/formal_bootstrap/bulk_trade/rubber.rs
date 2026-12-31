@@ -58,7 +58,7 @@ impl Requests {
             let (_, days, _) = economy.center_terms(GOOD).expect("rubber terms");
             let protected = available_reserve(GOOD, seller.funded_daily_orders(GOOD),
                 seller.public_flows(GOOD).1, days).max(seller.reserve_shelf(GOOD));
-            let held = (seller.bulk_inventory(GOOD) - protected).max(0.) + seller.short_legs.off_shelf(GOOD);
+            let held = (seller.bulk_inventory(GOOD) - protected).max(0.) + economy.pending_rubber(&from.stock, input);
             if open - held < 0.001 { continue; }
 
             // Keep the collecting district's own wage and haulage pools

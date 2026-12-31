@@ -16,6 +16,76 @@ pub(super) struct Charge {
 }
 
 impl InitialWorld {
+    // The last installation day can order one first-batch deficit. Unsold
+    // turnover, a projected margin and a machinery invoice are not lamp orders.
+    pub(super) fn reopening_field_order(&self, boundary:crate::formal_clock::GameClock,
+        local:&BTreeMap<String,crate::formal_macro::LocalInputs>, hours:&BTreeMap<String,f64>,
+        labor:&BTreeMap<String,(i64,i64,i64)>)
+        -> Option<(String,String,crate::formal_macro::balakhany::Working,i64)> {
+        use crate::formal_macro::balakhany::{CENTER,FIELD};
+        use crate::formal_enterprise::branobel::feed::{order_kg,FeedQuote};
+        const OIL:&str = "crude_petroleum";
+        let firm = "firm:branobel";
+        let line = self.enterprises.lines.get(firm)?;
+        let job = line.state.retrofit()?;
+        let p = &line.plant;
+        let org = p.organization();
+        let account = p.account();
+        let minute = boundary.snapshot().total_minutes;
+        let target = crate::tech_pm::catalog().method(&job.target_id).ok()?;
+        let receipt = job.receipt(line.state.key());
+        if job.remaining_days != 1 || job.started_minute <= 0 || !job.payer_is(&account)
+            || minute - job.started_minute != i64::from(target.retrofit_days)*crate::formal_clock::MINUTES_PER_DAY
+            || !self.field_owner(p) || self.enterprises.stopped.contains(firm)
+            || self.org_registry.allocation.stopped(&org,"production")
+            || self.union_shift(&org).is_some_and(|s|s.striking != 0)
+            || self.ledger.payment_minute(&receipt) != Some(job.started_minute)
+            || !self.ledger.has_payment(&receipt,&account,self.ledger.payment_party(&receipt,false)?,
+                i64::from(job.paid_centimes),"capital_equipment",&format!("{}:{}",line.state.current_id(),job.target_id))
+            || !target.unlocked(boundary,|tech|self.site_pm_known_on(&org,&p.polity,&p.recipe,tech,boundary.current_day()))
+            || self.macro_economy.last_settlement_hour() != (boundary.current_day()-1)*24 { return None; }
+        let node = self.macro_economy.local.get(CENTER)?;
+        let pipe = node.balakhany.as_ref()?;
+        let pending = node.funded_household_orders("kerosene")[1] - node.bulk_inventory("kerosene")
+            - self.macro_economy.committed_output(CENTER,"kerosene");
+        if !pending.is_finite() || pending <= 0. || !target.outputs_milli.contains_key("kerosene") { return None; }
+        let stock = p.shift_stock(self.enterprises.material_stock(firm),self.private_credit().sites.get(&org));
+        let batch = i64::from(*target.inputs_milli.get(OIL)?);
+        let net = order_kg(batch,stock.remaining_material_milli(OIL),pipe.received(),pipe.arriving())?;
+        let field = crate::administrative::AdminId::from_pixel(FIELD)?;
+        let base = self.administrative_state.get(p.district_id)?;
+        let authority = base.controlling_government_org_id.as_deref()?;
+        let district = self.administrative_state.get(field)?;
+        let crisis = self.dynamic_crises.industry_effects(boundary.current_day());
+        if base.contested || district.contested || district.controlling_government_org_id.as_deref() != Some(authority)
+            || crisis.strikes(field) || crisis.strikes(p.district_id) { return None; }
+        let origin = self.administrative_market_book.as_ref()?.resource_centers.get(&field)?;
+        let act = self.enterprises.insurance.acts.get(authority).map(|r|r.act).unwrap_or_default();
+        let bp = crisis.wage_bp(field).max(crisis.wage_bp(p.district_id));
+        let q = self.macro_economy.balakhany_quote(local.get(origin)?,origin != CENTER,minute,bp,
+            act.watches(8),&self.ledger,0,*hours.get(CENTER)?,labor.get(&p.labor_pool)?.0,net as u64,batch as u64)?;
+        if q.cart_kg != 0 || FeedQuote::new(net,q.cost,0)?.saving_milli(net,node.goods[OIL].input_price()) <= 0. {
+            return None;
+        }
+        // Preserve the first crew's payroll and all other missing inputs.
+        let pay = self.macro_economy.pm_wages(CENTER,&p.recipe,bp);
+        let mut due = 0.;
+        for job in &target.labor {
+            due += f64::from(job.workers)*f64::from(target.hours_per_worker)
+                *f64::from(pay(&job.occupation_id,job.skill_id.as_deref())?)/1000.;
+        }
+        for (id, &amount) in &target.inputs_milli {
+            let missing = i64::from(amount) - stock.remaining_material_milli(id)
+                - if id == OIL { pipe.received() + net } else { 0 };
+            if missing <= 0 { continue; }
+            let row = node.goods.get(id)?;
+            if row.inventory * 1000. < missing as f64 { return None; }
+            due += row.input_price() * missing as f64 / 1000.;
+        }
+        if self.ledger.operating_cash(&account,firm) - q.cost < due.ceil() as i64 { return None; }
+        Some((origin.clone(),p.labor_pool.clone(),q,job.started_minute))
+    }
+
     fn baku_lot_entitled(&self, day: i64) -> bool {
         day > 0 && self.economic_opening.industry_baku_rail_fuel()
             && self.clock.current_day() == day
@@ -60,6 +130,7 @@ impl InitialWorld {
         let firm = plant.firm();
         let mut stock = plant.shift_stock(self.enterprises.material_stock(&firm),
             self.private_credit().sites.get(&plant.organization()));
+        self.include_field_stock(&mut stock);
         let day = self.clock.current_day();
         if let Some(charge) = self.charges_with_review(day + 1, Some(line)).get(&firm) {
             charge.apply(&mut stock);

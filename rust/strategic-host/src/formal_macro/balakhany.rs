@@ -16,6 +16,8 @@ const FIRE: u64 = 492;
 const START: u64 = FIRE + 1;
 
 pub(crate) struct Working {
+    net: u64,
+    reserve: u64,
     pub(crate) cost: i64,
     posts: i64,
     hours: f64,
@@ -51,11 +53,35 @@ pub(crate) struct Pipe {
     loss_kg: f64,
     fuel_loss_kg: f64,
     consumed_kg: u64,
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    deliveries: Option<Deliveries>,
+}
+
+#[derive(Clone,Debug,Default,Deserialize,Serialize)]
+#[serde(deny_unknown_fields)]
+struct Deliveries {
+    total: u64,
+    last: u64,
+    installation_shifts: u64,
+    last_contract: Option<i64>,
 }
 
 impl Pipe {
-    pub(crate) fn matches_still(&self, batches: i64, opening: i64) -> bool {
-        batches > 0 && self.shifts < batches as u64 && opening >= 0
+    pub(crate) fn matches_still(&self, batches: i64, opening: i64, line:Option<&crate::formal_enterprise::Line>) -> bool {
+        if let Some(d) = self.deliveries.as_ref().filter(|d|d.installation_shifts > 0) {
+            let Some(line) = line else { return false };
+            let mut count = 0;
+            let mut matched = false;
+            for job in line.state.contracts().filter(|j|j.remaining_days == 0 && j.payer_is("account:branobel")) {
+                let Ok(method) = crate::tech_pm::catalog().method(&job.target_id) else { return false };
+                let due = job.started_minute + i64::from(method.retrofit_days)*MINUTES_PER_DAY;
+                if due > self.last_minute || Some(job.started_minute) > d.last_contract { continue; }
+                count += 1;
+                matched |= Some(job.started_minute) == d.last_contract;
+            }
+            if !matched || count < d.installation_shifts { return false; }
+        }
+        batches > 0 && self.shifts.saturating_sub(self.deliveries.as_ref().map_or(0,|d|d.installation_shifts)) < batches as u64 && opening >= 0
             && self.cart_from_opening + opening as u64 <= 140_000
     }
 
@@ -68,8 +94,22 @@ impl Pipe {
         }
     }
 
-    pub(super) fn valid(&self, now: i64, ledger: &Ledger, mine: Option<&crate::mineral_lifecycle::Deposit>) -> bool {
+    pub(super) fn valid(&self, now: i64, ledger: &Ledger, mine: Option<&crate::mineral_lifecycle::Deposit>, revised:bool) -> bool {
         let at = self.last_minute;
+        if revised != self.deliveries.is_some() { return false; }
+        let mut total = self.shifts.saturating_mul(LOT);
+        let mut last = LOT;
+        if let Some(d) = &self.deliveries {
+            if d.total > total || d.total < self.shifts || d.last > LOT || d.last > d.total
+                || (d.last == 0) != (self.shifts == 0)
+                || d.total - d.last > self.shifts.saturating_sub(1).saturating_mul(LOT)
+                || d.total - d.last < self.shifts.saturating_sub(1)
+                || d.installation_shifts > self.shifts
+                || (d.installation_shifts > 0) != d.last_contract.is_some()
+                || d.last_contract.is_some_and(|t| t <= 0 || t >= at) { return false; }
+            total = d.total;
+            last = d.last;
+        }
         let paid = |site: &str, t: i64, cents: i64| {
             let id = format!("private-wage:{site}:{t}");
             t > 0 && t <= now && t % MINUTES_PER_DAY == 0 && cents > 0
@@ -84,13 +124,13 @@ impl Pipe {
                 > u128::from(START) * (self.cart_minute / MINUTES_PER_DAY) as u128
             || self.cart_pending && (self.moving_kg > 0 || self.fuel_kg + self.cart_kg as f64 >= START as f64 + 1.)
             || !mine.is_some_and(|d| source(d) && self.lifted_kg <= d.extracted_milli()
-                && (self.shifts == 0 || d.extraction_at(at / MINUTES_PER_DAY).is_none_or(|kg|kg >= LOT + FIRE)))
+                && (self.shifts == 0 || d.extraction_at(at / MINUTES_PER_DAY).is_none_or(|kg|kg >= last + FIRE)))
             || ![self.tank_kg, self.loss_kg,self.fuel_kg,self.fuel_loss_kg].iter().all(|n| n.is_finite() && *n >= 0.)
             || self.fuel_kg >= START as f64 + 1.
             || (self.tank_kg + self.loss_kg + self.moving_kg as f64 + self.consumed_kg as f64
-                + self.cart_from_tank as f64 - self.shifts as f64 * LOT as f64).abs() > 1e-6
+                + self.cart_from_tank as f64 - total as f64).abs() > 1e-6
             || (self.fuel_kg + self.fuel_loss_kg + if self.cart_pending { self.cart_kg as f64 } else { 0. }
-                + self.shifts as f64 * (LOT + FIRE) as f64 - self.lifted_kg as f64
+                + total as f64 + self.shifts as f64 * FIRE as f64 - self.lifted_kg as f64
                 - self.cart_from_opening as f64 - self.cart_from_tank as f64).abs() > 1e-6 {
             return false;
         }
@@ -100,8 +140,15 @@ impl Pipe {
         }
         at != self.cart_minute && (!self.cart_pending || at < self.cart_minute) && paid(SITE,at,self.last_wage)
             && self.shifts < (at / MINUTES_PER_DAY) as u64
-            && self.wages >= self.last_wage && (self.moving_kg == 0 || self.moving_kg == LOT)
-            && (self.shifts.saturating_mul(LOT+FIRE)..=self.shifts.saturating_mul(LOT+START)).contains(&self.lifted_kg)
+            && self.wages >= self.last_wage && (self.moving_kg == 0 || self.moving_kg == last)
+            && (total.saturating_add(self.shifts.saturating_mul(FIRE))..=total.saturating_add(self.shifts.saturating_mul(START))).contains(&self.lifted_kg)
+    }
+
+    pub(crate) fn arriving(&self) -> i64 { self.moving_kg as i64 }
+    pub(crate) fn last_quote(&self, minute:i64) -> Option<crate::formal_enterprise::branobel::feed::FeedQuote> {
+        let d = self.deliveries.as_ref()?;
+        if self.last_minute != minute || self.cart_pending { return None; }
+        crate::formal_enterprise::branobel::feed::FeedQuote::new(d.last as i64,self.last_wage,0)
     }
 
     pub(super) fn stock(&self, good: &str) -> f64 {
@@ -139,7 +186,8 @@ impl super::MacroEconomy {
     // copy of the same hours in both markets.
     pub(crate) fn balakhany_quote(&self, resource: &super::LocalInputs, other_center: bool,
         minute: i64, bp: u16, watches: i64, ledger: &Ledger, opening: i64,
-        hours: f64, adults: i64) -> Option<Working> {
+        hours: f64, adults: i64, net:u64, reserve:u64) -> Option<Working> {
+        if !(1..=LOT).contains(&net) || reserve == 0 || reserve > u32::MAX as u64 { return None; }
         let node = self.local.get(CENTER)?;
         let pipe = node.balakhany.as_deref();
         if !self.inputs.industry_balakhany || minute <= 0 || minute % MINUTES_PER_DAY != 0
@@ -151,19 +199,25 @@ impl super::MacroEconomy {
         let cart = cart_kg as f64 / 1000.;
         let dock = if node.short_legs.started() { node.short_legs.remaining_dock }
             else { node.warehouse.as_ref()?.transfer_tonnes() };
-        if cart_kg > 0 && (opening < (LOT * 2 + cart_kg) as i64 || dock < cart) { return None; }
+        if cart_kg > 0 && (opening < (reserve * 2 + cart_kg) as i64 || dock < cart) { return None; }
         let field = crate::administrative::AdminId::from_pixel(FIELD)?;
         let (i,rate) = self.inputs.primary_labor(&self.inputs.countries[&node.unit],OIL)?;
         let fuel = held + cart_kg as f64;
-        let gross = LOT + (START as f64 - (fuel - FIRE as f64)).ceil() as u64;
+        let gross = net + (START as f64 - (fuel - FIRE as f64)).ceil() as u64;
         let units = gross as f64 / 1000.;
-        if !(LOT+FIRE..=LOT+START).contains(&gross) || !resource.resources.is_mineral(i)
+        if !(net+FIRE..=net+START).contains(&gross) || !resource.resources.is_mineral(i)
             || resource.resources.named_lift_cost(field,i,units) != [0;2] { return None; }
         let mut draw = resource.resources.clone();
         let before = |r: &super::resources::ResourceDay| r.mine_lots().into_iter()
             .find(|&(id,index,_)| id == field && index == i).map_or(0,|(_,_,kg)|kg);
+        // A dispatched crew occupies the existing field slot for this draw.
+        // Restore the host's exact budget. Only the paying Baku shift loses
+        // hours; its hours never stack with the host's.
+        let posted = self.inputs.industry_field_supply && other_center;
+        let saved = if posted { Some(std::mem::replace(draw.district_budget(field)?, hours)) } else { None };
         let (taken,worked) = draw.extract_staffed_shift(i,units,rate,field,hours,false,
-            if other_center { hours } else { 0. });
+            if other_center && !posted { hours } else { 0. });
+        if let Some(prior) = saved { *draw.district_budget(field)? = prior; }
         if (taken-units).abs() > 1e-9 || before(&draw).checked_sub(before(&resource.resources)) != Some(gross)
             || !worked.is_finite() || worked <= 0. { return None; }
         // Hoist and bailer hands, driver and stoker, plus a separate pump
@@ -183,16 +237,20 @@ impl super::MacroEconomy {
             || ledger.room_for_receipt(&format!("account:cohort:producers:{CENTER}:0")).unwrap_or(0) < cost {
             return None;
         }
-        Some(Working {cost,posts:posts*watches,hours:need,wages,gross,cart_wage,cart_hours,cart_kg,draw})
+        Some(Working {net,reserve,cost,posts:posts*watches,hours:need,wages,gross,cart_wage,cart_hours,cart_kg,draw})
     }
 
     pub(crate) fn work_balakhany(&mut self, minute: i64, ledger: &mut Ledger, q: Working,
-        source: &mut super::LocalInputs, opening: &mut i64) -> std::io::Result<(i64,f64)> {
+        source: &mut super::LocalInputs, opening: &mut i64, contract: Option<i64>) -> std::io::Result<(i64,f64)> {
         let node = self.local.get_mut(CENTER).unwrap();
         let start = q.cart_kg > 0;
         let (site,wages,hours,posts) = if start { (CART,q.cart_wage,q.cart_hours,1) }
             else { (SITE,q.wages,q.hours,q.posts) };
-        if start && *opening + node.balakhany.as_ref().map_or(0,|p|p.received()) < (LOT + q.cart_kg) as i64 {
+        if let Some(t) = contract {
+            if start || t <= 0 || t >= minute || node.balakhany.as_ref().and_then(|p|p.deliveries.as_ref())
+                .is_none_or(|d|d.last_contract.is_some_and(|previous| previous >= t)) { return Ok((0,0.)); }
+        }
+        if start && *opening + node.balakhany.as_ref().map_or(0,|p|p.received()) < (q.reserve + q.cart_kg) as i64 {
             return Ok((0,0.));
         }
         node.fund_owner_wages(ledger,CENTER,minute,"account:branobel",OWNER,site,0,wages)?;
@@ -203,6 +261,7 @@ impl super::MacroEconomy {
             *opening -= initial as i64;
             if node.short_legs.started() { node.short_legs.remaining_dock -= cart; }
             let pipe = node.balakhany.get_or_insert_with(Box::default);
+            if self.inputs.industry_field_supply { pipe.deliveries.get_or_insert_with(Default::default); }
             pipe.cart_minute = minute;
             pipe.cart_pay = wages;
             pipe.cart_pending = true;
@@ -222,16 +281,24 @@ impl super::MacroEconomy {
                 mutation(Some(CENTER),OIL,Kind::Industry,FIRE as f64/1000.,pipe.stock(OIL));
                 let left = pipe.stock(OIL) - FIRE as f64/1000.;
                 mutation(Some(CENTER),OIL,Kind::Primary,q.gross as f64/1000.,left);
-                private_oil_leg(CENTER,true,LOT as f64/1000.,left+q.gross as f64/1000.);
+                private_oil_leg(CENTER,true,q.net as f64/1000.,left+q.gross as f64/1000.);
             }
             pipe.fuel_kg -= FIRE as f64;
-            pipe.fuel_kg += (q.gross - LOT) as f64;
+            pipe.fuel_kg += (q.gross - q.net) as f64;
             pipe.lifted_kg += q.gross;
             pipe.shifts += 1;
             pipe.last_minute = minute;
             pipe.last_wage = wages;
             pipe.wages += wages;
-            pipe.moving_kg = LOT;
+            pipe.moving_kg = q.net;
+            if let Some(d) = &mut pipe.deliveries {
+                d.last = q.net;
+                d.total += q.net;
+                if let Some(t) = contract {
+                    d.installation_shifts += 1;
+                    d.last_contract = Some(t);
+                }
+            }
             source.resources = q.draw;
         }
         *self.industrial_hours.entry(CENTER.into()).or_default() += hours;

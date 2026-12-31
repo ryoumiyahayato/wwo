@@ -575,7 +575,7 @@ impl MacroEconomy {
         self.industrial_orders.get(center).and_then(|rows|rows.get(good)).map_or(0.,|q|q.pending_assets)
     }
 
-    fn committed_output(&self, center: &str, good: &str) -> f64 {
+    pub(crate) fn committed_output(&self, center: &str, good: &str) -> f64 {
         self.industrial_output_milli.get(center).and_then(|goods| goods.get(good))
             .copied().unwrap_or_default() as f64 / 1000.
     }
@@ -718,10 +718,19 @@ impl MacroEconomy {
         if plant.outputs.len() < 2 || self.last_settlement_hour == 0 { return i64::MAX; }
         let Some(node) = self.local.get(center) else { return i64::MAX };
         let materials = plant.inputs.iter().map(|(id, q)| node.goods[id].input_price() * *q as f64 / 1000.).sum::<f64>();
-        super::local::joint_limit(plant.outputs.iter().map(|(id, q)| {
+        let limit = |cost| super::local::joint_limit(plant.outputs.iter().map(|(id, q)| {
             let (stock, target) = self.joint_position(center, id);
             (*q as f64 / 1000., node.goods[id].unit_price(), stock, target)
-        }), wages + materials).floor() as i64
+        }), wages + cost).floor() as i64;
+        let public = limit(materials);
+        if self.inputs.industry_field_supply && public == 0 {
+            if let Some(quote) = plant.balakhany_cost {
+                let kg = plant.inputs["crude_petroleum"];
+                let saving = quote.saving_milli(kg,node.goods["crude_petroleum"].input_price());
+                return limit(materials - saving / 1000.).min(1);
+            }
+        }
+        public
     }
 
     pub(crate) fn industrial_input_price(&self, center: &str, good: &str) -> f64 {
@@ -866,14 +875,18 @@ impl MacroEconomy {
                 contract.map_or_else(|| stock(good).unit_price(), |(_, price)| price), |m| m.price);
             price * *qty as f64 / 1000.
         }).sum::<f64>();
-        let replacement_price = |good: &str| {
+        let replacement_price = |good: &str, n:i64| {
             if good == "crude_petroleum" && commission.is_some_and(|n| n > 0) {
-                if let Some(cents) = plant.balakhany_cost { return cents as f64 / 10.; }
+                if let Some(q) = plant.balakhany_cost {
+                    return q.average_price(plant.inputs[good].saturating_mul(n),stock(good).input_price());
+                }
             }
             stock(good).input_price()
         };
-        let materials = plant.inputs.iter()
-            .map(|(good, qty)| replacement_price(good) * *qty as f64 / 1000.).sum::<f64>();
+        let unit_materials = |n| plant.inputs.iter()
+            .map(|(good, qty)| replacement_price(good,n) * *qty as f64 / 1000.).sum::<f64>();
+        let materials = unit_materials(1);
+        let budget = |n| if n > 1 && plant.balakhany_cost.is_some() { unit_materials(n) } else { materials };
         let mixed_still = plant.branobel_original && plant.shift_capacity() > 1;
         let shared = (pay.shared || mixed_still) && mandate.is_none();
         let gross_sale = |n: i64| {
@@ -891,6 +904,15 @@ impl MacroEconomy {
             } else { revenue * sale_limit.min(n as f64) }
         };
         let mut cap = commission.unwrap_or(i64::MAX);
+        // An unlit field may back only the first working, on already
+        // available material. Keep the next lot and the cart's oil intact.
+        if self.inputs.industry_field_supply && plant.balakhany_cost.is_some_and(|q|q.starting()) {
+            cap = cap.min(1);
+        }
+        if self.inputs.industry_field_supply && plant.balakhany_cost.is_some() && cap > 1 {
+            let public = plant.inputs.iter().map(|(good,qty)|stock(good).input_price() * *qty as f64 / 1000.).sum::<f64>();
+            if gross_sale(2) - gross_sale(1) <= public + pay.total(2) - pay.total(1) { cap = 1; }
+        }
         if cap > 1 && sale_limit < cap as f64
             && gross_sale(cap) - gross_sale(cap - 1) <= materials + pay.total(cap) - pay.total(cap - 1) {
             cap -= 1;
@@ -898,9 +920,9 @@ impl MacroEconomy {
         let priced = shift.batches.min(cap).min(if mixed_still { joint_capacity } else { i64::MAX })
             .min(pay.added.map_or(i64::MAX, |(limit, _)| limit)).max(1);
         let replacement_margin = if shared {
-            gross_sale(priced) / priced as f64 - materials - pay.total(priced) / priced as f64
+            gross_sale(priced) / priced as f64 - budget(priced) - pay.total(priced) / priced as f64
         } else { gross_sale(1) - materials - wages };
-        let viable = |n: i64| !shared || (n > 0 && gross_sale(n) > materials * n as f64 + pay.total(n));
+        let viable = |n: i64| !shared || (n > 0 && gross_sale(n) > budget(n) * n as f64 + pay.total(n));
         let minimum = if shared { (1..=priced).find(|&n| viable(n)).unwrap_or(1) } else { 1 };
         let available = local.map(|node| {
             (node.producer_cash - self.industrial_payroll.get(center).copied().unwrap_or(0.))
@@ -920,11 +942,12 @@ impl MacroEconomy {
             (invoice, draw.max(payroll + surplus as f64), surplus)
         };
         let still_bill = |n: i64, direct: Option<&BTreeMap<String,i64>>| crate::formal_enterprise::still_cost::Bill::at_dispatch(
-            plant, n, crew, replacement_price,
+            plant, n, crew, |good| replacement_price(good,n),
             |id| mandate.filter(|m| m.good == id).map_or_else(|| stock(id).unit_price(), |m| m.price),
-            direct, gross_sale(n), materials * n as f64, spot_value(n), pay.total(n), settlement(n).2);
+            direct, gross_sale(n), budget(n) * n as f64, spot_value(n), pay.total(n), settlement(n).2);
         if let Some((operator, dst)) = still.as_mut() {
             **dst = Some(crate::formal_enterprise::still_cost::StillCost {
+                field_quote: plant.balakhany_cost,
                 minute, prior_close_hour: self.last_settlement_hour, account: plant.account(), operator: (*operator).to_owned(),
                 method: plant.method.as_ref().map_or_else(|| plant.recipe.clone(), |m| m.id.clone()),
                 original: plant.branobel_original, commission_batches: commission, mandate: mandate.is_some(),
@@ -957,8 +980,10 @@ impl MacroEconomy {
                 ..Default::default()
             });
         }
-        let own_cash = ledger.operating_cash(&account, &plant.firm());
-        let workers_room = ledger.room_for_receipt(&format!("account:cohort:producers:{center}:0")).unwrap_or(0);
+        let field_pay = if self.inputs.industry_field_supply { plant.balakhany_cost.map_or(0,|q|q.payroll()) } else { 0 };
+        let own_cash = ledger.operating_cash(&account, &plant.firm()).saturating_sub(field_pay).max(0);
+        let workers_room = ledger.room_for_receipt(&format!("account:cohort:producers:{center}:0"))
+            .unwrap_or(0).saturating_sub(field_pay).max(0);
         let sellers_room = ledger.room_for_receipt(crate::formal_ledger::SOURCE).unwrap_or(0);
         let pending = local.and_then(|node| node.factory_payables.get(&site));
         let outstanding = pending.map_or(0, |bill| bill.remaining);
@@ -1605,7 +1630,11 @@ mod tests {
                 } else if !blocks.joint && spare >= first { blocks.avenue } else { 0 };
                 domestic + invoice as f64
             };
-            let priced = if mixed {
+            let added_loss = self.inputs.industry_field_supply && plant.balakhany_cost.is_some()
+                && plant.outputs.iter().map(|(id, &qty)| node.goods[id].unit_price()
+                    * plant.output_lots(id,qty).interval(1,1) as f64 / 1000.).sum::<f64>() <= unit_cost + wage;
+            let starting = plant.balakhany_cost.is_some_and(|q|q.starting());
+            let priced = if mixed && (starting || added_loss) { 1 } else if mixed {
                 capacity.min(q.commissioned_batches.unwrap_or(i64::MAX))
                     .min(self.joint_capacity(plant, &q.center, wage)).max(1)
             } else if shared && public.is_some() {
@@ -1623,7 +1652,11 @@ mod tests {
                 price * plant.output_lots(id, qty).total(n) as f64 / 1000.
             }).sum::<f64>();
             let minimum = if mixed {
-                (1..=priced).find(|&n| mixed_sale(n) > unit_cost * n as f64 + wage * n as f64).unwrap_or(1)
+                (1..=priced).find(|&n| {
+                    let saving = plant.balakhany_cost.map_or(0.,|q|
+                        q.saving_milli(n * plant.inputs["crude_petroleum"],node.goods["crude_petroleum"].input_price()));
+                    mixed_sale(n) > unit_cost * n as f64 - saving / 1000. + wage * n as f64
+                }).unwrap_or(1)
             } else if shared { (1..=priced).find(|&n| sale_at(n) > unit_cost * n as f64 + wage).unwrap_or(1) } else { 1 };
             let mut missing = q.missing_materials.iter();
             for (good, &qty) in &plant.inputs {
@@ -1644,7 +1677,7 @@ mod tests {
                         stock.landed_unit_cost, stock.input_price());
                 }
                 let unit = if good == "crude_petroleum" && q.commissioned_batches.is_some_and(|n| n > 0) {
-                    plant.balakhany_cost.map_or_else(|| stock.input_price(), |c| c as f64 / 10.)
+                    plant.balakhany_cost.map_or_else(|| stock.input_price(), |c| c.average_price(priced * qty,stock.input_price()))
                 } else { stock.input_price() };
                 replacement += unit * qty as f64 / 1000.;
                 purchase += (priced * qty - reserve).max(0) as f64 / 1000. * stock.input_price();
