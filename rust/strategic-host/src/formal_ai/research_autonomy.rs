@@ -20,10 +20,7 @@ impl InitialWorld {
         if !self.diplomatic_mandate(owner) || !self.vacant_unpaused_research(owner)
             || self.fiscal_standing(owner).is_some_and(|s|s.under_pressure)
             || self.discretionary_cash(owner)<=0 { return Ok(()); }
-        if let Some(id)=self.evaluate_research(owner,unit).filter(|_|self.research_slot_available(owner,false)) {
-            self.start_research(owner,&id)?;
-        }
-        Ok(())
+        self.evaluate_research(owner,unit)
     }
 
     /// Actual fund account and its local payee. No account is created, dues

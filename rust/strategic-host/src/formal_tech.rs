@@ -336,18 +336,66 @@ impl InitialWorld {
         self.ranked_effects(owner,None)
     }
 
-    fn ranked_effects(&self,owner:&str,returns:Option<&BTreeMap<String,i128>>)->BTreeMap<&str,usize> {
+    // Keep the use case on every missing edge. A radio prerequisite for
+    // deployed infantry competes as defence, not as a general transport study.
+    fn government_routes(&self,owner:&str,crisis:Option<Category>)->BTreeMap<&str,(bool,usize)> {
+        let mut routes=BTreeMap::new();
+        let mut offer=|root:&'static str,need:Option<Category>,practical:bool| {
+            let path=self.missing_research(owner,[root]);
+            let rank=(crisis.is_some() && crisis!=need,if practical {path.len()} else {usize::MAX});
+            for id in path {
+                let slot=routes.entry(id).or_insert(rank);
+                *slot=(*slot).min(rank);
+            }
+        };
+        for id in self.general_research_subjects(owner).into_iter()
+            .chain(["triangulation_mapping","machine_tools","ac_distribution"]) {
+            let industrial=self.technologies().get(id).is_some_and(|row|row.category==Category::Industry);
+            offer(id,industrial.then_some(Category::Industry),false);
+        }
+        for root in self.service_research_subjects(owner) {offer(root,Some(Category::Military),true);}
+        if self.rail_muster_site(owner) {offer("railway_mobilization",Some(Category::Military),true);}
+        for root in self.field_research_subjects(owner) {offer(root,Some(Category::AgriculturePopulation),true);}
+        for root in self.social_research_subjects(owner) {offer(root,None,true);}
+        routes
+    }
+
+    // This call owns the entire review. No candidate can be saved or reused
+    // across a mutation. The private payment path still checks live ownership,
+    // slot, prerequisites, appropriations, pause and the available balance.
+    pub(super) fn commission_government_study(&mut self,owner:&str,crisis:Option<Category>,cap:i64)->io::Result<()> {
+        if self.political_organization(owner).is_none() || self.research_owner(owner)!=Some(owner)
+            || !self.research_slot_available(owner,false) || cap<=0 {return Ok(());}
+        let empty=OwnerResearch::default();
+        let state=self.technology.research.get(owner).unwrap_or(&empty);
+        let opening=self.technology.catalog.opening.get(owner);
+        let day=self.clock.current_day();
+        let year=self.clock.current_date().year;
+        let selected=self.government_routes(owner,crisis).into_iter().filter_map(|(id,(other,distance))|{
+            let row=&self.technologies()[id];
+            if i64::from(row.research_days)>cap || !self.can_study(owner,state,id,day,year)
+                || self.defer_automatic_study(owner,id) {return None;}
+            let agenda=opening.and_then(|o|o.agenda.iter().position(|k|k==id)).unwrap_or(usize::MAX);
+            Some((other,agenda,distance,row.research_days,id))
+        }).min().map(|(_,_,_,_,id)|id.to_owned());
+        if let Some(id)=selected {self.pay_selected_study(owner,&id,false)?;}
+        Ok(())
+    }
+
+    fn general_research_subjects(&self,owner:&str)->Vec<&'static str> {
         let mut general = Vec::new();
         if self.organization_operating(owner) {
             general.extend(["railway_post","metric_standards","census_tabulation","vital_registers",
                 "telephone_repeaters","statistical_process_control"]);
         }
+        general
+    }
+
+    fn ranked_effects(&self,owner:&str,returns:Option<&BTreeMap<String,i128>>)->BTreeMap<&str,usize> {
         if self.political_organization(owner).is_some() {
-            general.extend(["triangulation_mapping","machine_tools","ac_distribution"]);
-            general.extend(self.service_research_subjects(owner));
-            if self.rail_muster_site(owner) {general.push("railway_mobilization");}
-            general.extend(self.field_research_subjects(owner));
+            return self.government_routes(owner,None).into_iter().map(|(key,(_,rank))|(key,rank)).collect();
         }
+        let general=self.general_research_subjects(owner);
         let mut effects: BTreeMap<_, _> = self.missing_research(owner, general).into_iter()
             .map(|id| (id, usize::MAX)).collect();
         // A paid local classroom competes ahead of generic subjects.
@@ -647,6 +695,12 @@ impl InitialWorld {
     }
 
     fn assign_research(&mut self, owner: &str, id: &str, replace: bool) -> io::Result<()> {
+        let key=self.research_owner(owner).ok_or_else(||invalid("unknown research owner"))?;
+        if !self.autonomous_research_has_effect(key,id) {return Err(invalid("technology unavailable"));}
+        self.pay_selected_study(owner,id,replace)
+    }
+
+    fn pay_selected_study(&mut self, owner: &str, id: &str, replace: bool) -> io::Result<()> {
         let owner = self.research_owner(owner).ok_or_else(|| invalid("unknown research owner"))?;
         if self.political_successor(owner).is_some() { return Err(invalid("research organization has merged")); }
         let empty = OwnerResearch::default();
@@ -654,7 +708,7 @@ impl InitialWorld {
         if !self.research_slot_available(owner, replace) {
             return Err(invalid("组织执行名额已满，无法启动研究"));
         }
-        if (!replace && (state.active.is_some() || state.autonomous_research_paused)) || !self.autonomous_research_has_effect(owner,id) || !self.can_study(
+        if (!replace && (state.active.is_some() || state.autonomous_research_paused)) || !self.can_study(
             owner, state, id, self.clock.current_day(), self.clock.current_date().year,
         ) {
             return Err(invalid("research slot occupied or technology unavailable"));

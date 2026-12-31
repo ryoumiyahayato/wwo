@@ -355,22 +355,18 @@ impl InitialWorld {
         Ok(())
     }
 
-    fn evaluate_research(&self, owner: &str, unit: &str) -> Option<String> {
+    fn evaluate_research(&mut self, owner: &str, unit: &str) -> io::Result<()> {
         let available = self.discretionary_cash(owner);
         let conflict = self.active_opponent(owner).is_some();
-        let market = &self.macro_economy.markets().get(unit)?.commodities;
+        let Some(area)=self.macro_economy.markets().get(unit) else {return Ok(());};
+        let market=&area.commodities;
         let gap = |goods: &[&str]| goods.iter().filter_map(|g| market.get(*g)).any(|r|
             r.demanded > 0. && (r.unmet > 0.1 * r.demanded || r.inventory < r.demanded && r.produced < 0.75 * r.demanded));
         let target = if conflict { Some(Category::Military) } else if gap(&["wheat","rice","maize"]) {
             Some(Category::AgriculturePopulation)
         } else if gap(&["coal","iron_ore","steel","machinery"]) { Some(Category::Industry) } else { None };
         // Simulation appropriation: one centime per project-day; retain half of the free balance.
-        self.eligible_research(owner)
-            .filter(|(key, t, _)| i64::from(t.research_days) <= available / 2 && !self.defer_automatic_study(owner,key))
-            .min_by_key(|(id, t, priority)| {
-                (target.is_some_and(|c| t.category != c), *priority, t.research_days, *id)
-            })
-            .map(|(id, _, _)| id.to_owned())
+        self.commission_government_study(owner,target,available/2)
     }
 
     fn market_signal(&self, org: &Organization) -> Signal {
