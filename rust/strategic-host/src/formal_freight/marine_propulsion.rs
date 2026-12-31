@@ -238,11 +238,13 @@ impl InitialWorld {
     }
 
     pub(in crate::formal_bootstrap) fn advance_paid_transport(&mut self, minute: i64) {
-        let ledger = &mut self.ledger;
-        let economy = &mut self.macro_economy;
+        self.review_baku_lot();
+        let mut context = (&mut self.ledger, &mut self.macro_economy);
         let opening = &self.administrative_opening;
         let administration = &self.administrative_state;
-        self.transport.advance_with_bunkering(minute, |transport,ticket,index,plan,call,at,traffic| {
+        self.transport.advance_with_bunkering(minute, &mut context, |transport,ticket,index,plan,call,at,traffic,ctx| {
+            let ledger = &mut *ctx.0;
+            let economy = &mut *ctx.1;
             // Only after berth/route checks. The pooled operator can draw only
             // this prepaid leg's fuel allowance; it cannot spend another bill's
             // principal, refund, canal due, or warehouse appropriation.
@@ -274,7 +276,7 @@ impl InitialWorld {
                 economy.purchase_construction_inputs(&call.unit,&call.center,&[(&call.good,call.kg)],pay).ok()?;
             }
             paid
-        });
+        }, |transport, ticket, at, ctx| transport.burn_baku_lot(ticket, at, ctx.1, ctx.0));
     }
 
     /// Only an installed ocean carrier at this actual departure district can

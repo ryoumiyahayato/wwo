@@ -2130,11 +2130,12 @@ impl Operations {
     }
 
     pub fn advance(&mut self, now: i64) {
-        self.advance_with_bunkering(now, |_, _, _, _, _, _, _| None);
+        self.advance_with_bunkering(now, &mut (), |_, _, _, _, _, _, _, _| None, |_, _, _, _| {});
     }
 
-    pub(crate) fn advance_with_bunkering(&mut self, now: i64,
-        mut load_bunker: impl FnMut(&Self, u64, usize, &Plan, &BunkerCall, i64, Traffic) -> Option<i64>) {
+    pub(crate) fn advance_with_bunkering<C>(&mut self, now: i64, context: &mut C,
+        mut load_bunker: impl FnMut(&Self, u64, usize, &Plan, &BunkerCall, i64, Traffic, &mut C) -> Option<i64>,
+        mut train: impl FnMut(&mut Self, u64, i64, &mut C)) {
         while let Some(at) = self.next_event().filter(|&at| at <= now) {
             self.advance_access(at);
             let mut ready = Vec::new();
@@ -2193,7 +2194,7 @@ impl Operations {
                 let paid = self.can_start(id).then(|| {
                     let r = &self.state.reservations[&id];
                     match r.plan.bunker_calls.get(&r.leg) {
-                        Some(call) => load_bunker(self, id, r.leg, &r.plan, call, at, r.traffic),
+                        Some(call) => load_bunker(self, id, r.leg, &r.plan, call, at, r.traffic, context),
                         None => Some(0),
                     }
                 }).flatten();
@@ -2206,6 +2207,10 @@ impl Operations {
                     Self::adjust_aboard(&self.network, &mut self.aboard, r, true);
                     if r.freight { self.freight_movement_revision = self.freight_movement_revision.wrapping_add(1); }
                     self.events.insert((r.next_event().expect("arrival event"), id));
+                    if r.traffic == Traffic::Trade && r.plan.route.legs[r.leg].segment_id
+                        == crate::formal_enterprise::baku_rail_fuel::SEGMENT {
+                        train(self, id, at, context);
+                    }
                 } else {
                     let r = self.state.reservations.get_mut(&id).unwrap();
                     r.status = Status::Held;

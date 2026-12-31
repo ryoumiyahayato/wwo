@@ -524,3 +524,12 @@ V21 次日开姆尼茨、尤佐夫卡与彼得堡机厂的橡胶询盘均为 1 �
 - [原装线](../rust/strategic-host/src/formal_enterprise/branobel.rs)只将煤油挂售。留炉成立时从当班残油扣 335 千克。其余馏分无结算去向时不入市。公司史与 [Lidgett 第 23 页](https://readingroo.ms/5/2/8/2/52825/52825-h/52825-h.htm)均记 1883 年另建硫酸厂供精制，所述硫源不同。原装分馏不再每批产出 500 千克普通化工品。酸厂生产及炼油用酸仍待接通。
 - 扩建购置的设备从第二批起用目录配方。改装完成后按合同工艺记产。原装班沿用 900 岗、每日一批，账面开仓原油 140 吨、煤 7 吨未改。[1882 年行业报道](https://dingler.bbaw.de/articles/ar246150.html)列 12 千米、管径 13 厘米的原油管。原文每日 10 万普特折约 1,638 吨，与同处 16,700 吨冲突。管输量无法确定单釜产能。
 - 按目录价，首班煤油值 984.25 分，原料重置需 1,342.50 分，付工资前仍差 358.25 分。上班已留足炉料时可少买 42.50 分的煤。按实际采购、当地委托价和付薪决定开班，未给副产预支收入。
+
+### V25 巴库至第比利斯公营货车的残油采购
+
+[《工程与矿业杂志》1899 年 8 月 5 日第 160 页](https://upload.wikimedia.org/wikipedia/commons/b/bc/The_Engineering_and_Mining_Journal_1899-08-05-_Vol_68_Iss_6_%28IA_sim_engineering-and-mining-journal_1899-08-05_68_6%29.pdf#page=10)记外高加索铁路机车 1898 年耗残油 870.5 万普特，每普特 9.2 戈比。全路全年用量不分摊给巴库单段。
+
+- [俄国另一条铁路的冬季试车](https://upload.wikimedia.org/wikipedia/commons/d/da/Engineering_chemistry%3B_a_practical_treatise_for_the_use_of_analytical_chemists%2C_engineers%2C_ironmasters%2C_iron_founders%2C_students%2C_and_others%3B_%28IA_cu31924031243904%29.pdf#page=155)为 25 辆、总重 400 吨、194 英里，实耗 7,223 和 9,462 磅。取小值、英制长吨和[巴库至第比利斯 340 英里](https://www.gutenberg.org/files/64843/old/64843-h/64843-h.htm)估计，每吨净货分摊约 14.128 千克。按原票实际出发时净重向下取整，不计车皮与空槽。
+- [1900 年重油记录，第 29 页](https://nezvmuseum.ucoz.ru/_ld/0/15__.-___.pdf#page=29)每 16 千克 16 戈比，[巴库内销装船煤油表 1](https://ru.djvu.online/file/BCtmWvEoK5KXk)每普特 22.6 戈比。按两项比值估卖方要价，买方只肯出等热煤价。目录价下分别约 224.69、126.87 生丁/吨，不能成交。铁路历史采购价与这两项的年份和交货条件不同。
+- [供油批次](../rust/strategic-host/src/formal_enterprise/baku_rail_fuel.rs)仅取原业主原装线已结的一班。扣留炉料后最多 5,629 千克。日切、失去经营资格或换装后，余量不再报价。每票在本段起点实发时领用一次，限本段净运费、线路已赚未用留存和运输账户扣除承诺后的现金。未成交沿用原运输，未补油款或停发整列。
+- 只接有原付款凭证的公营市场货票。实际成交、改签、原档续行与资金差额待集中观察。旧档无该批余料时不按产量补发。

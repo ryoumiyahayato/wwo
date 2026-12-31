@@ -933,6 +933,7 @@ impl WorldBootstrap {
         // Check the same independent cash/credit reconciliation used by the
         // economy monitor, after all saved owners, finance and banks exist.
         if strict_migration { world.check_opening_institution_cash()?; }
+        world.validate_baku_lot()?;
         Ok(world)
     }
 }

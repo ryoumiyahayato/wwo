@@ -1575,9 +1575,10 @@ impl MacroEconomy {
         };
         if !shipment.valid_invoice() { return Err(invalid("invalid dispatch invoice")); }
         self.settle_dispatch(&shipment, &source, &destination, ledger, now, budget)?;
-        booking.commit();
+        let ticket = booking.commit();
         if cooled {self.local.get_mut(&source).unwrap().warehouse.as_mut().unwrap().cold.bunkered=false;}
         self.release_stock(&source, shipment);
+        transport.burn_baku_lot(ticket, now, self, ledger);
         Ok(())
     }
 
@@ -2049,6 +2050,7 @@ impl MacroEconomy {
             c.mass_slots = Some(slots);
             row.route_id = route_id;
             row.arrival_hour = (arrival + 59) / 60;
+            transport.burn_baku_lot(id, now, self, ledger);
         }
         for (position, at_home, station) in expired {
             let row = self.shipments[&position].clone();
@@ -2065,6 +2067,18 @@ impl MacroEconomy {
             self.close_detention(position, transport);
         }
         Ok(())
+    }
+
+    pub(crate) fn baku_train_cargo(&self, ticket: u64, at: i64, ledger: &Ledger) -> Option<(i64, i64)> {
+        let row = self.shipments.get(self.trade_positions.get(&ticket)?)?;
+        let c = row.carriage.as_ref()?;
+        let payer = c.settlement.payer(&self.markets.get(&row.destination)?.id)?;
+        if c.reservation != ticket || c.returning || !ledger.has_payment(&format!("carriage:{ticket}"),
+            &payer, crate::formal_ledger::TRANSPORT_ACCOUNT, c.fare_centimes, "freight", &row.id) { return None; }
+        // A subsequent hold must not invalidate the weight at an earlier
+        // departure. Use the cargo still sound at that minute, not its slots.
+        let grams = row.net_at(at) * f64::from(self.freight_mass(&row.commodity).ok()?.0) * 1000.;
+        (grams.is_finite() && grams > 0.).then_some((grams.floor() as i64, c.fare_centimes))
     }
 
     /// The aggregate fallback buys for two settlements out of its own warehouse.

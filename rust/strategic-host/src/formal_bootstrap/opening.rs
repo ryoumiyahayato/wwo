@@ -101,6 +101,10 @@ impl WorldBootstrap {
         Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryBranobel1900V24)
     }
 
+    pub fn load_joint_industry_v25_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
+        Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryBakuRailFuel1900V25)
+    }
+
     pub fn load_joint_industry_v22_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
         Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryClichyArcs1900V22)
     }

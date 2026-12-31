@@ -5,6 +5,7 @@ use std::{collections::BTreeMap, io, path::PathBuf};
 mod material;
 mod industry;
 pub(crate) mod branobel;
+pub(crate) mod baku_rail_fuel;
 mod ventures;
 pub use ventures::{Workshop, EnterpriseEquity};
 pub use industry::IndustrialPlant;

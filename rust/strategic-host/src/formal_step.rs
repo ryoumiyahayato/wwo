@@ -457,6 +457,7 @@ impl InitialWorld {
                 let mut daily_measure = day_measurement::start_extra();
                 phase!("advance_navy_day", self.advance_navy_day())?;
                 mark("navy");
+                self.review_baku_lot();
                 let inbound = phase!("settle_market_orders", self.settle_market_orders(&inputs))?;
                 mark("place_restock_bids");
                 checkpoint()?;
@@ -505,6 +506,7 @@ impl InitialWorld {
                 phase!("settle_organization_employment", self.settle_organization_employment())?;
                 mark("settle_organization_employment");
                 phase!("settle_factory_insurance", self.settle_factory_insurance())?;
+                self.review_baku_lot();
                 phase!("settle_family_remittances", self.settle_family_remittances())?;
                 phase!("settle_civic_closes", self.settle_civic_closes())?;
                 mark("settle_civic_closes");
@@ -560,6 +562,7 @@ impl InitialWorld {
                 }
                 phase!("file_world_events", self.file_world_event_close(minute));
                 phase!("deliver_telegraph", self.deliver_telegraph(minute));
+                self.review_baku_lot();
                 self.factory_roll_close(minute);
                 if let Some(start) = close {
                     crate::runtime_perf::stage(minute - 15, "settle_day", start.elapsed());
@@ -583,6 +586,7 @@ impl InitialWorld {
                 }
             } else {
                 phase!("deliver_telegraph", self.deliver_telegraph(minute));
+                self.review_baku_lot();
                 self.pending_day_start = None;
                 self.intraday.boundary_target_minute = None;
             }
@@ -854,6 +858,7 @@ impl InitialWorld {
             phase!("expire_diplomacy_day", self.expire_diplomacy_day());
         });
         mark("research_succession");
+        self.publish_baku_lot();
         phase!("settle_transport_arrivals", self.settle_transport_arrivals(minute))?;
         phase!("advance_commute", self.advance_commute(minute));
         #[cfg(feature = "baseline-profile")]

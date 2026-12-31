@@ -16,6 +16,43 @@ pub(super) struct Charge {
 }
 
 impl InitialWorld {
+    fn baku_lot_entitled(&self, day: i64) -> bool {
+        day > 0 && self.economic_opening.industry_baku_rail_fuel()
+            && self.clock.current_day() == day
+            && self.still_charges(day + 1).get("firm:branobel").is_some_and(|c| c.ready)
+    }
+
+    // Before the midnight arrivals depart, the previous lot is already
+    // outside its date. Publish this day's lot only after factory attendance,
+    // retail settlement, the clock and the installed method have all closed.
+    pub(in crate::formal_bootstrap) fn publish_baku_lot(&mut self) {
+        if !self.economic_opening.industry_baku_rail_fuel() { return; }
+        let day = self.clock.current_day();
+        let lot = self.enterprises.still_fuel.get("firm:branobel")
+            .filter(|s| s.day == day && self.baku_lot_entitled(day))
+            .and_then(crate::formal_enterprise::baku_rail_fuel::Lot::close);
+        self.transport.close_baku_lot(lot);
+    }
+
+    // Title can lapse after a sale or refit. Keep paid issues for the
+    // remainder of this day, without making any unused fuel available again.
+    pub(in crate::formal_bootstrap) fn review_baku_lot(&mut self) {
+        if !self.economic_opening.industry_baku_rail_fuel() { return; }
+        let Some(lot) = self.transport.baku_supply().0.filter(|lot| !lot.withdrawn) else { return };
+        if !self.baku_lot_entitled(lot.day) {
+            self.transport.withdraw_baku_lot();
+        }
+    }
+
+    pub(crate) fn validate_baku_lot(&self) -> std::io::Result<()> {
+        let day = self.clock.current_day();
+        let enabled = self.economic_opening.industry_baku_rail_fuel();
+        let entitled = self.baku_lot_entitled(day);
+        self.transport.validate_baku_supply(&self.ledger, &self.macro_economy, enabled, entitled,
+            self.enterprises.industry_daily_batches.get("firm:branobel") == Some(&1),
+            self.clock.snapshot().total_minutes)
+    }
+
     // A review may inspect the next authorized charge for physical readiness.
     // It cannot withdraw it or extrapolate one charge across the PM horizon.
     pub(in crate::formal_bootstrap) fn branobel_review_stock(&self, line: &crate::formal_enterprise::Line) -> IndustrialPlant {

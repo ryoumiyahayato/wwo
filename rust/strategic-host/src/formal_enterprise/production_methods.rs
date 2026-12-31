@@ -2797,6 +2797,8 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
             EconomicOpening::ParisClichyEquipmentNobelSalinBaku1900V5, "V5"),
         Ok("v6") => (WorldBootstrap::load_joint_industry_v6_candidate(&data, &water)?,
             EconomicOpening::JointIndustryDonbas1900V6, "V6"),
+        Ok("v25") => (WorldBootstrap::load_joint_industry_v25_candidate(&data, &water)?,
+            EconomicOpening::JointIndustryBakuRailFuel1900V25, "V25"),
         Ok("v24") => (WorldBootstrap::load_joint_industry_v24_candidate(&data, &water)?,
             EconomicOpening::JointIndustryBranobel1900V24, "V24"),
         Ok("v23") => (WorldBootstrap::load_joint_industry_v23_candidate(&data, &water)?,
@@ -2914,6 +2916,11 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
         let mut flows = [0_f64; 6];
         if let Some(batch) = w.enterprises.branobel_batch {
             eprintln!("B3 D{day} {stage} firm={FIRM} original_still={}", serde_json::to_string(&batch)?);
+        }
+        if revision.industry_baku_rail_fuel() {
+            let (lot, retained, departures) = w.transport.baku_supply();
+            eprintln!("B3 D{day} {stage} firm={FIRM} rail_fuel_kg={:?} retained_centimes={retained} departures={departures:?} lot={}",
+                lot.and_then(|l| l.remaining()), serde_json::to_string(&lot)?);
         }
         for firm in [FIRM, "firm:langkat_brandan"] {
             if !w.still_fuel_applies(firm) { continue; }
