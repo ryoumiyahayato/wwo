@@ -54,6 +54,7 @@ mod agriculture;
 mod government;
 #[path = "formal_ai/trade_protection.rs"]
 mod trade_protection;
+pub(super) use trade_protection::Tariffs;
 pub(super) use government::RationSources;
 #[path = "formal_ai/enterprise_lifecycle.rs"]
 pub(crate) mod enterprise_lifecycle;

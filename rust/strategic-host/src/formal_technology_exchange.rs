@@ -58,7 +58,7 @@ pub(super) struct ShiftSeal {pub(super) day:u32,pub(super) receipt:String}
 #[serde(deny_unknown_fields)]
 struct DeliverySeal { seller:String, buyer:String, goods:String, carriage:String, arrived:i64 }
 
-pub(super) fn shift_present(ledger:&crate::formal_ledger::Ledger,p:&IndustrialPlant,day:u32,receipt:&str)->bool {
+pub(in crate::formal_bootstrap) fn shift_present(ledger:&crate::formal_ledger::Ledger,p:&IndustrialPlant,day:u32,receipt:&str)->bool {
     let minute=i64::from(day)*MINUTES_PER_DAY;
     let site=p.site(); let firm=p.firm();
     let Some(from)=ledger.payment_party(receipt,true).and_then(|o|ledger.default_account(o)).map(|a|a.account_id) else{return false;};
@@ -117,6 +117,9 @@ impl InitialWorld {
         let book=&self.technology_v2;
         let mut evidence=Vec::new();
         evidence.extend(self.print_evidence(owner));
+        if let Some((n,d))=book.tariffs.observation(owner) {
+            evidence.push(("trade_protection",n,d,("本厂完税到货比对","期")));
+        }
         evidence.extend(book.classes.observations(owner).into_iter().map(|(id,n,d)|(id,n,d,("实付校班结课","期"))));
         evidence.extend(book.records.observations(owner).into_iter().map(|(id,n,d)|(id,n,d,("会务核账","期"))));
         evidence.extend(book.municipal.observations(owner).into_iter().map(|(id,n,d)|(id,n,d,("市政实付调查","期"))));
@@ -148,6 +151,7 @@ impl InitialWorld {
         self.pending_industrial_acceptance(owner,id,day)
             || self.pending_print_acceptance(owner,id,day)
             || self.pending_class_acceptance(owner,id,day)
+            || self.technology_v2.tariffs.pending(owner,id,day)
             || self.pending_municipal_acceptance(owner,id,day)
             || self.pending_service_acceptance(owner,id,day)
             || self.pending_civic_acceptance(owner,id,day)
@@ -312,6 +316,7 @@ impl InitialWorld {
             .chain(self.technology_v2.records.receipts())
             .chain(self.print_receipts())
             .chain(self.class_receipts())
+            .chain(self.technology_v2.tariffs.receipts())
             .chain(self.technology_v2.municipal.receipts())
             .chain(self.technology_v2.drills.receipts())
             .chain(self.technology_v2.workshops.values().flat_map(|w|w.shift_seals.iter().map(|s|s.receipt.clone())

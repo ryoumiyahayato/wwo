@@ -127,7 +127,10 @@ impl InitialWorld {
         for id in due {
             if !self.vacant_unpaused_research(&id) {continue;}
             let firm=self.organization(&id).is_some_and(|o|o.kind==OrganizationKind::Enterprise);
-            if firm {self.close_due_apprenticeship(&id,day);}
+            if firm {
+                self.close_due_apprenticeship(&id,day);
+                self.review_tariff_learning(&id,day);
+            }
             let cap=if firm {self.enterprise_research_cap(&id,&arrears,&busy,&crisis)}
                 else {self.autonomous_civic_research_funds(&id).map(|(_,_,n)|n)};
             let Some(cap)=cap else {continue};

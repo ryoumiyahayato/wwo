@@ -816,7 +816,6 @@ impl WorldBootstrap {
         world.validate_quay()?;
         world.validate_field_projects()?;
         world.validate_municipal_practice()?;
-        world.validate_class_studies()?;
         world.validate_service_issues()?;
         world.validate_kits()?;
         world.restore_finance_mode(saved.finance, compact_diplomacy)?;
@@ -825,6 +824,8 @@ impl WorldBootstrap {
         world.validate_career_visits()?;
         world.validate_equipment_books()?;
         world.validate_private_credit()?;
+        world.validate_class_studies()?;
+        world.validate_tariff_studies()?;
         if legacy_affiliations { world.retire_legacy_runtime_permits()?; }
         let factory_sites = world.factory_roster().into_iter()
             .map(|(firm, operator, owner)| (firm, (operator, owner))).collect();

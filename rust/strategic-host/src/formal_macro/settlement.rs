@@ -72,7 +72,7 @@ impl Shipment {
         self.carriage.as_ref().map_or(&SettlementMode::OpenMarket, |c| &c.settlement)
     }
 
-    pub(super) fn valid_invoice(&self) -> bool {
+    pub(crate) fn valid_invoice(&self) -> bool {
         if self.carriage.as_ref().is_some_and(|c|c.refrigerated_hold && (!cold_chain::refrigerated(&self.commodity)
             || !c.mass_slots.is_some_and(|s|(1..=cold_chain::HOLD_TONNES).contains(&s)))) {return false}
         if self.carriage.as_ref().is_some_and(|c|c.locally_made_equipment)
@@ -93,7 +93,7 @@ impl Shipment {
         }
     }
 
-    pub(super) fn check_payments(&self, c: &TradeCarriage, ledger: &Ledger, origin: &str, destination: &str) -> bool {
+    pub(crate) fn check_payments(&self, c: &TradeCarriage, ledger: &Ledger, origin: &str, destination: &str) -> bool {
         let goods = format!("goods:{}", self.id);
         let freight = format!("carriage:{}", c.reservation);
         let Some(payer) = c.settlement.payer(destination) else {
