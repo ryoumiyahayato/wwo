@@ -424,10 +424,32 @@ impl InitialWorld {
                 Some((row.id().as_str().to_owned(),axis as usize,value))
             }).collect::<Vec<_>>();
         for (id,axis,value) in polls {self.record_chapter_estimate(&id,axis,value);}
+        // Index the current paid issues once. The firm sees only a reason to
+        // deliberate. Neither the roster nor the individual wage claim is published.
+        let shops=self.shop_reading_cases();
         let proposals = self.org_registry.iter().enumerate()
             .filter(|(i, row)| *i % 28 == (day - 1).rem_euclid(28) as usize
                 && row.status() == Status::Active && self.convened(row))
-            .filter_map(|(_, row)| Some((row.id().clone(), self.business_need(row)?)))
+            .filter_map(|(_, row)| {
+                let id=row.id();
+                let draft=self.business_need(row).or_else(||{
+                    if shops.is_empty() || row.kind()!=Kind::Enterprise || self.public_proprietor(row)
+                        || row.charter().power==Power::Members || self.player_directs(id.as_str()){return None;}
+                    let groups=shops.get(self.organization(id.as_str())?.firm.as_ref()?)?;
+                    if !groups.iter().any(|workers|workers.iter().all(|who|
+                        self.effective_organization_role(id.as_str(),who)==Some(
+                            super::super::organization_registration::OrganizationRole::Employee)
+                            && self.council_member(id,who))){return None;}
+                    // Ordinary grassroots initiative. No proxy, pledge or change
+                    // in the franchise until the existing amendment passes.
+                    let mut draft=(1..row.factions().len())
+                        .filter(|&slot| !self.represents_faction(id,slot,&self.player))
+                        .find_map(|slot|self.schedule_initiative(id,slot,Measure::Franchise(Power::Members)))?;
+                    draft.discussion=Some("workers_self_management");
+                    Some(draft)
+                })?;
+                Some((id.clone(),draft))
+            })
             .collect::<Vec<_>>();
         for (id, draft) in proposals {
             self.commit_motion(&id, draft.sponsor, draft.measure, draft.date);

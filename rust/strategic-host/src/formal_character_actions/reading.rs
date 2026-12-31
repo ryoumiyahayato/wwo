@@ -177,6 +177,57 @@ impl InitialWorld {
         Some(readers)
     }
 
+    // A discussion can identify a common workplace, never sign for a worker.
+    // Do not combine isolated seats from different clubs or different issues.
+    pub(in crate::formal_bootstrap) fn shop_reading_cases(&self)->BTreeMap<String,Vec<Vec<String>>> {
+        let mut cases=BTreeMap::<String,Vec<Vec<String>>>::new();
+        let year=self.research_foundation().society.topics["workers_self_management"].reference_year;
+        let day=self.clock.current_day();
+        if crate::calendar::date_at_day(day).0<i64::from(year){return cases;}
+        for id in self.character_actions.readings.keys(){
+            let Some((r,p))=self.current_reading(id) else{continue};
+            let issued=r.minute/MINUTES_PER_DAY;
+            if crate::calendar::date_at_day(issued).0<i64::from(year) || p.closed || p.underground
+                || !self.technology_known_by(id,"works_councils",issued-1)
+                || self.reprinted_source(r).map_or(p.ideology,|s|s.ideology)!=Ideology::Socialist
+                || !self.organization(id).is_some_and(|o|o.place==p.place &&
+                    o.kind==crate::formal_bootstrap::organization_registration::OrganizationKind::LaborUnion)
+                || self.civic_legality(id)!=Some(CivicLegality::Legal) || !self.organization_operating(id)
+                || self.civic_legality(&p.organization)!=Some(CivicLegality::Legal)
+                || r.tickets().iter().any(|t|self.ledger.disputed(t))
+                || !self.reading_budgets().any(|(owner,_)|owner==id) {continue;}
+            let Some(seats)=self.seated_readers(id,r,p) else{continue};
+            let mut groups=BTreeMap::<String,(Vec<String>,bool)>::new();
+            for who in seats {
+                if let Some(b)=self.work.factory_staff.get(who).filter(|b|
+                    b.end<=self.clock.snapshot().total_minutes && self.factory_employee(&b.operator,who)) {
+                    let Some(market)=b.center.as_ref().and_then(|k|self.macro_economy.local.get(k)) else{continue};
+                    let Some(pay)=market.factory_worker_pay(who,&b.site,b.end) else{continue};
+                    let Some(firm)=self.organization(&b.operator).and_then(|o|o.firm.as_ref()) else{continue};
+                    if pay.hours==0 || market.factory_operator(&b.site,b.end)!=Some(b.operator.as_str())
+                        || pay.ordinary_due==0 && pay.private_paid==0 {continue;}
+                    let group=groups.entry(firm.clone()).or_default();
+                    group.0.push(who.to_owned());
+                    group.1|=pay.ordinary_paid<pay.ordinary_due;
+                    continue;
+                }
+                let Some(job)=self.work.contract(&self.work_opening,who) else{continue};
+                if job.place!=p.place || self.work_opening.manager_job(&job.id).is_some()
+                    || job.hours<=0 || job.wage_per_hour<=0 {continue;}
+                let late=self.wages.oldest_unpaid_day(who,&job.employer).is_some_and(|d|d<=day);
+                if !late && !(0..7).any(|i|day>=i && self.wages.dock_pay(who,&job.id,day-i)
+                    .is_some_and(|(_,paid,_)|paid>0)){continue;}
+                let group=groups.entry(job.employer.clone()).or_default();
+                group.0.push(who.to_owned());
+                group.1|=late || self.enterprises.stopped.contains(&job.employer);
+            }
+            for (firm,(workers,affected)) in groups{
+                if affected && workers.len()>=2 {cases.entry(firm).or_default().push(workers);}
+            }
+        }
+        cases
+    }
+
     fn employed_reader(&self,person:&str,place:&str,minute:i64)->bool {
         let Some(job)=self.work.contract(&self.work_opening,person) else {return false};
         if job.place!=place || job.id.starts_with("manager:") {return false;}
