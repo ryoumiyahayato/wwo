@@ -99,6 +99,11 @@ impl InitialWorld {
 
     pub(in crate::formal_bootstrap) fn retain_council_agreements(&self, live: &mut Retention) {
         for body in self.org_registry.councils.sessions.values() {
+            for m in &body.motions {
+                if let Measure::Conference(c)=&m.measure {
+                    if let Some(tickets)=&c.tickets {live.ids.extend(tickets.iter().cloned());}
+                }
+            }
             for a in body.agreements.iter().filter(|a| a.dues > 0) { live.ids.insert(a.receipt()); }
         }
     }

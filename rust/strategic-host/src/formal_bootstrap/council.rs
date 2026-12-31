@@ -17,6 +17,8 @@ mod franchise;
 mod business;
 mod meetings;
 mod peace;
+mod conference;
+pub use conference::Conference;
 mod recall;
 mod mandates;
 pub use mandates::Brief;
@@ -118,6 +120,7 @@ pub enum Measure {
     Invest { issuer: String, units: i64 },
     Issue { subscriber: String, authorization: u64, units: i64 },
     Programme(Ideology),
+    Conference(Conference),
     Recall {person:String,slot:usize,until:i64,receipt:u64},
     Mandate {person:String,slot:usize,joined:i64,topic:Brief},
     PeacePetition { government:String, opponent:String, declaration:String, declared:i64 },
@@ -136,7 +139,7 @@ pub enum Measure {
 
 #[derive(Debug, Eq, PartialEq)]
 enum Subject<'a> {
-    Fund, Subscriptions, Recall(usize), Mandate(usize), PeacePetition, Programme, Position(PolicyAxis), Levy(Levy),
+    Fund, Subscriptions, Conference, Recall(usize), Mandate(usize), PeacePetition, Programme, Position(PolicyAxis), Levy(Levy),
     Investment(&'a str), NewCapital,
     Disclosure, Franchise, Succession, Distribution, Office, Affiliation(&'a str),
     Priority(&'a str), Share(&'a str), Target(&'a str), Project(&'a str), Revocation(u64),
@@ -159,6 +162,7 @@ impl Measure {
             Self::Issue { .. } => Subject::NewCapital,
             Self::Subscriptions(_) => Subject::Subscriptions,
             Self::Programme(_) => Subject::Programme,
+            Self::Conference(_) => Subject::Conference,
             Self::Recall{slot,..} => Subject::Recall(*slot),
             Self::Mandate{slot,..} => Subject::Mandate(*slot),
             Self::PeacePetition{..} => Subject::PeacePetition,
@@ -243,6 +247,8 @@ pub struct Motion {
     pub project: Option<u64>,
     #[serde(default,skip_serializing_if="Option::is_none")]
     seal:Option<mandates::Seal>,
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    signature:Option<conference::Signature>,
     #[serde(default,skip_serializing_if="std::ops::Not::not")]
     departed:bool,
     /// A withdrawal or intervention cannot be reused after detaching and

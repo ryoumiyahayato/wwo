@@ -5,7 +5,7 @@ use crate::formal_population::skill_pipeline::TERM;
 
 enum Requirement { Institute, Planning, Protection, Primary, Apprenticeship, Prices, Housing, Civic(MemberUse) }
 #[derive(Clone,Copy)]
-enum MemberUse { Branch, Recall, Delegation, Poll, Members, Press, Postal, Daily, Agency, Reporting, Library, Evening, Adult }
+enum MemberUse { Federation, Branch, Recall, Delegation, Poll, Members, Press, Postal, Daily, Agency, Reporting, Library, Evening, Adult }
 
 pub(super) struct Trial {
     use_case: Requirement,
@@ -48,6 +48,8 @@ pub(super) const TRIALS: &[Trial] = &[
         days:crate::formal_bootstrap::council::RECALL_DAYS, basis:"按两轮会员议程的起草与审议期核对任期、撤换及交接" },
     Trial { use_case:Requirement::Civic(MemberUse::Branch), id:"party_branches", direction:"elections",
         days:2*TERM as u16, basis:"依辖区听证周期，分会发议与全国代表复核各四周" },
+    Trial { use_case:Requirement::Civic(MemberUse::Federation), id:"federated_associations", direction:"governance",
+        days:2*crate::formal_bootstrap::council::MANDATE_DAYS, basis:"两会各用一轮三十日授权期核验联席和追认" },
     // Round the 130-day budget audit up to whole four-week issue cycles.
     Trial { use_case: Requirement::Civic(MemberUse::Members), id: "member_audits", direction: "governance",
         days: 5 * crate::formal_bootstrap::ai::REVIEW_DAYS as u16, basis: "预算审计一百三十日按四周会务期进位" },
@@ -83,6 +85,7 @@ impl InitialWorld {
         TRIALS.iter().filter_map(|t|{
             let Requirement::Civic(use_case)=t.use_case else {return None};
             let eligible=match use_case {
+                MemberUse::Federation=>self.federation_site(owner),
                 MemberUse::Branch=>self.branch_site(owner),
                 MemberUse::Recall=>self.recall_site(owner),
                 MemberUse::Delegation=>self.delegation_site(owner),

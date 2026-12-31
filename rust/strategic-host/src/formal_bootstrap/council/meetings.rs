@@ -14,7 +14,7 @@ impl InitialWorld {
             return Err(invalid("撤销案表决时原决定已过执行期限"));
         }
         if decide <= prior.implementation_day() || prior.project.is_some()
-            || matches!(prior.measure, Measure::Mandate{..} | Measure::Allocate(AllocationChange::Start(_))
+            || matches!(prior.measure, Measure::Conference(_) | Measure::Mandate{..} | Measure::Allocate(AllocationChange::Start(_))
                 | Measure::Invest { .. } | Measure::Issue { .. }) {
             return Ok(());
         }
@@ -28,6 +28,9 @@ impl InitialWorld {
     pub(super) fn draft_date(&self, id: &OrgId, slot: usize, measure: &Measure) -> io::Result<(i64, Power)> {
         let row = self.meeting_body(id)?;
         if slot >= row.factions().len() { return Err(invalid("无此提案派系")); }
+        if matches!(measure,Measure::Conference(c) if !self.conference_contact(id,c)) {
+            return Err(invalid("联席所据的本地公刊已失效"));
+        }
         self.check_local_decision(id, measure)?;
         let basis = self.measure_basis(id, measure)?;
         if self.measure_voters(id, basis, measure).is_empty() { return Err(invalid("当前无此事项的有效权利主体")); }
@@ -89,7 +92,7 @@ impl InitialWorld {
         self.chamber_mut(id).motions.push(Motion {
             number, sponsor: slot, measure, basis, opened: day, decide, affiliation_revision,
             deadline: decide + COMMISSION_DAYS, stage: Stage::Draft, closed: None,
-            tally: Tally::default(), faction_votes: [None; 4], stances: Vec::new(), project: None, seal:None, departed:false,
+            tally: Tally::default(), faction_votes: [None; 4], stances: Vec::new(), project: None, seal:None, signature:None, departed:false,
             note: "派系起草中，允许其他派系提交替案".into(),
         });
         number
@@ -305,6 +308,7 @@ impl InitialWorld {
             Measure::Issue { units, .. } => if debt { 35 } else if self.original_par(row.id().as_str())
                 .is_some_and(|n| u128::from(n) >= (*units as u128) * 10) { 23 } else { -9 },
             Measure::Subscriptions(bp) => self.subscription_preference(row, *bp, grassroots),
+            Measure::Conference(c) => self.issue_preference(row,principal,&c.terms.text()) / 2,
             Measure::Recall{slot,..} => {
                 let pressure=row.factions().get(*slot).map_or(0,|f|f.discontent.get());
                 if pressure>=40 && row.demand(*slot).is_some_and(|d|d.progress.get()>=40) {32}

@@ -182,6 +182,33 @@ impl InitialWorld {
         })
     }
 
+    pub(in crate::formal_bootstrap) fn local_conference_partner(&self,id:&str)->Option<(&str,[String;2])> {
+        let (r,p)=self.current_reading(id)?;
+        if p.closed || p.underground || self.organization(id)?.place!=p.place
+            || self.organization(&p.organization)?.place!=p.place || !self.reading_budgets().any(|(buyer,_)|buyer==id)
+            || self.seated_readers(id,r,p)?.is_empty() {return None;}
+        Some((&p.organization,r.tickets()))
+    }
+
+    pub(in crate::formal_bootstrap) fn conference_receipts(&self,id:&str,publisher:&str,
+        tickets:&[String;2],opened:i64)->bool {
+        let [transfer,paper]=tickets;
+        let Some(suffix)=transfer.strip_prefix("organization_fund:reading_") else {return false};
+        let mut parts=suffix.split('_');
+        let (Some(press),Some(minute))=(parts.next().and_then(|v|v.parse::<u64>().ok()),
+            parts.next().and_then(|v|v.parse::<i64>().ok())) else {return false};
+        let Some(p)=self.character_actions.publications.get(&press) else {return false};
+        let Some(paid)=self.ledger.payment(transfer) else {return false};
+        let Some((from,to))=self.organization_fund(id).zip(self.organization_fund(publisher)) else {return false};
+        p.organization==publisher && !p.underground && minute>=0 && paid.minute==minute && paid.amount>0
+            && (0..=7).contains(&(opened-minute/MINUTES_PER_DAY))
+            && *paper==format!("purchase:character-press:{press}:{minute}")
+            && self.ledger.has_purchase(&p.editor,&format!("character-press:{press}:{minute}"))
+            && self.ledger.payment_minute(paper)==Some(minute)
+            && self.ledger.has_payment(transfer,from.account_id,to.account_id,paid.amount,
+                "asset_trade",&format!("organization_transfer:{id}"))
+    }
+
     pub(in crate::formal_bootstrap) fn reading_circle(&self,id:&str)->Option<(Ideology,&'static str,Option<&'static str>)> {
         let (r,p)=self.current_reading(id)?;
         if p.closed || self.organization(id)?.place!=p.place || !self.organization_operating(id)

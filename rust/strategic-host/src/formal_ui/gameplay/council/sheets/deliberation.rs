@@ -2,6 +2,9 @@ use super::*;
 
 impl Sheet {
     fn execution_note(&mut self, measure: &Measure) {
+        if matches!(measure,Measure::Conference(_)) {
+            self.note("只授权本次议事。两会代表分别签署后，取双方认可的较低公开度上限，按各自章程另案追认。原有权属不变。");
+        }
         if matches!(measure,Measure::Mandate{..}) {
             self.note("须会员决议通过且受托派系投赞成票。表决次日起生效，表决后第30日失效。代提和代议共用一次授权。");
         }
@@ -104,6 +107,10 @@ impl Sheet {
         self.fact("提案派系", format!("{}   ·   按{}权表决", w.faction_name(id,m.sponsor), m.basis.label()));
         self.fact("日程", format!("起草 {}   审议 {}   决定 {}", date(m.opened), date(m.review_day()), date(m.decide)));
         self.note(m.note.clone());
+        if matches!(m.measure,Measure::Conference(_)) && !m.stage.finished() {
+            self.fact("联席授权期限",format!("{} 生效，{} 失效",date(m.implementation_day()),date(m.deadline)));
+            if let Some(label)=w.conference_signature(id,n) {self.confirm(label,Decision::Conference(n));}
+        }
         if matches!(m.measure,Measure::Mandate{..}) && !m.stage.finished() {
             self.fact("单项授权期限",format!("{} 生效，{} 失效",date(m.implementation_day()),date(m.deadline)));
             for (action,label) in w.mandate_actions(id,n) {
@@ -399,6 +406,11 @@ impl Sheet {
             Decision::Issue(m) => {
                 self.fact("行政命令",w.measure_name(id,m));
                 self.note("立即依现任权限办理。已结清的支付和交付予以保留。");
+            }
+            Decision::Conference(n) => {
+                let Some(label)=w.conference_signature(id,*n) else {self.note("代表或授权已变更");return;};
+                self.text(label);
+                self.note("限本次联席。双方均需另案追认，不转移票数、财产或隶属关系。");
             }
             Decision::Mandate(n,action) => {
                 let Some((_,label))=w.mandate_actions(id,*n).into_iter().find(|(a,_)|a==action) else {

@@ -146,6 +146,7 @@ impl InitialWorld {
         if !self.same_mandate(id, m) {
             return self.close_motion(id, n, Stage::Failed, "原隶属关系已变更，决定不得用于后续关系");
         }
+        if matches!(m.measure,Measure::Conference(_)) {return self.follow_conference(id,n,day);}
         if matches!(m.measure,Measure::Mandate{..}) {return self.maintain_mandate(id,n,day);}
         let due = m.implementation_day();
         let deadline = m.deadline;
@@ -355,6 +356,9 @@ impl InitialWorld {
                 return Some(draft);
             }
         }
+        if matches!(row.kind(),Kind::Party|Kind::Guild) && !self.player_directs(raw) {
+            if let Some(draft)=self.conference_start(id).and_then(|m|schedule(lead,m)) {return Some(draft);}
+        }
         if let Some(draft)=self.discussion_draft(row) {return Some(draft);}
         self.chapter_request(row).and_then(|(slot, measure)| schedule(slot, measure))
             .or_else(|| self.local_platform_request(row).and_then(|(slot, measure)| schedule(slot, measure)))
@@ -366,7 +370,13 @@ impl InitialWorld {
         let active: Vec<_> = self.org_registry.councils.sessions.iter()
             .filter(|(_, body)| !body.participation.is_empty() || body.motions.iter().any(|m| !m.stage.finished()))
             .map(|(id, _)| id.clone()).collect();
-        for id in active { self.process_chamber(&id, day)?; }
+        for id in &active { self.process_chamber(id, day)?; }
+        for id in active {
+            if let Some(n)=self.organization_motions(&id).iter().find(|m|m.stage==Stage::Executing
+                && m.signature.is_some() && matches!(m.measure,Measure::Conference(_))).map(|m|m.number) {
+                self.settle_conference(&id,n)?;
+            }
+        }
         self.settle_placements(day)?;
         self.review_chapter_hearings(day)?;
 
@@ -461,6 +471,7 @@ impl InitialWorld {
                     || m.tally.checked_total().is_none()
                     || !self.valid_mandate_record(id,m,seats)
                     || !self.valid_recall(id,m,seats)
+                    || !self.valid_conference(id,m,today)
                     || m.faction_votes.iter().enumerate().any(|(slot, vote)| vote.is_some()
                         && (slot >= seats || m.stage.open()))
                     || !m.stage.open() && m.decide > today
