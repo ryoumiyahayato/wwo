@@ -52,11 +52,15 @@ impl Works {
 
 impl Order {
     fn slot(&self)->String {depot(&self.owner,&self.center)}
+    fn refinery(&self)->Option<&str> {self.kit.as_ref()?.target.refinery.as_deref()}
+    fn quote_slot(&self)->String {
+        if self.refinery().is_some() {format!("petrol:{}",self.slot())} else {self.slot()}
+    }
     fn batch(&self)->String {
         let kind=if self.kit.is_some() {"tank"} else {"chassis"};
         format!("{kind}:{}:{}",self.day,self.slot())
     }
-    fn key(&self)->String {format!("motor:chassis:{}:{}:{}:{}",self.batch(),self.maker,self.army,self.total().unwrap())}
+    fn key(&self)->String {format!("motor:chassis:{}:{}:{}:{}:{}",self.batch(),self.maker,self.army,self.total().unwrap(),self.refinery().unwrap_or(""))}
     fn hours(&self)->i64 {self.kit.as_ref().map_or(HOURS,tank::Kit::hours)}
     fn total(&self)->Option<i64> {
         if self.base<=0 || self.steel<=0 || self.rate<=0 {return None;}
@@ -69,7 +73,10 @@ impl Order {
          (format!("{b}:steel"),seller.into(),self.steel,"goods","steel".into()),
          (format!("{b}:fit"),worker.into(),self.hours()*self.rate,"wage",self.center.clone()),
          (format!("{b}:order"),shop.into(),self.rate,"goods",self.output.clone())];
-        if let Some(k)=&self.kit {rows.push((format!("{b}:oil"),seller.into(),k.oil,"goods",k.target.fuel.clone()));}
+        if let Some(k)=&self.kit {
+            rows.push((format!("{b}:oil"),self.refinery().unwrap_or(seller).into(),k.oil,"goods",
+                k.reference.as_ref().unwrap_or(&k.target.fuel).clone()));
+        }
         rows
     }
 }
@@ -120,10 +127,12 @@ impl InitialWorld {
             && self.funded_site_base(&s.maker).is_some_and(|p|p.organization()==who))
     }
 
-    fn chassis_quote(&self,day:u32,center:&str,maker:&str)->Option<Order> {
+    fn chassis_quote(&self,day:u32,center:&str,maker:&str,petrol:bool)->Option<Order> {
         let p=self.enterprises.lines.get(maker).map(|l|&l.plant).or_else(||self.funded_site_base(maker))?;
         let site=p.district_id;
         let owner=self.supply_controller(site)?;
+        let delivered=self.armies.motors.chassis.deliveries.get(&depot(owner,center));
+        if petrol && delivered.is_none() {return None;}
         let node=self.macro_economy.local.get(center)?;
         let station=center.strip_prefix("market:center:").or_else(||self.transport.network().area_node(&node.unit))?;
         if self.administrative_opening.station_district(self.transport.network(),station)!=Some(site)
@@ -131,9 +140,8 @@ impl InitialWorld {
             || !self.installed_farm_set(maker) {return None;}
         let output=self.truck_shift(p,day)?;
         let base=self.macro_economy.truck_set_price(center)?;
-        let delivered=self.armies.motors.chassis.deliveries.get(&depot(owner,center));
         let (army,kit)=if let Some(chassis)=delivered {
-            let k=self.tank_kit(day,chassis,maker,site)?;
+            let k=self.tank_kit(day,chassis,maker,site,petrol)?;
             (k.target.army.clone(),Some(k))
         } else {(self.armies.units.keys().find(|id|self.chassis_unit(id,site,owner))?.clone(),None)};
         let steel=self.macro_economy.construction_input_quote(&node.unit,center,"steel",kit.as_ref().map_or(STEEL,tank::Kit::steel)).ok()?;
@@ -175,7 +183,7 @@ impl InitialWorld {
         let hours=o.hours();
         let mut inputs=vec![("steel",o.kit.as_ref().map_or(STEEL,tank::Kit::steel))];
         let mut costs=vec![o.steel];
-        if let Some(k)=&o.kit {
+        if let Some(k)=o.kit.as_ref().filter(|k|k.target.refinery.is_none()) {
             inputs.push((k.target.fuel.as_str(),tank::FILL));
             costs.push(k.oil);
         }
@@ -201,12 +209,15 @@ impl InitialWorld {
             if prices!=costs.as_slice() {return Err(invalid("履带用料报价已变化"));}
             ledger.with_market_seller(&market,|l|l.batch_payment(&o.batch(),&legs,day*MINUTES_PER_DAY,&BTreeMap::new()))
         })?;
+        if let Some(account)=o.refinery() {
+            self.collect_petrol(&o.center,tank::FILL,account,&format!("{}:oil",o.batch()));
+        }
         self.macro_economy.hold_truck_set(&o.center);
         self.macro_economy.collect_truck_set(&o.center,o.base);
         let w=&mut self.armies.motors.chassis;
         w.permits.remove(owner);
         w.permits.remove(&who);
-        w.quotes.remove(&o.slot());
+        w.quotes.retain(|_,q|q.center!=o.center || q.owner!=o.owner);
         if o.kit.is_some() {w.tanks.entry(o.slot()).or_default().jobs.push(o.clone());}
         else {w.deliveries.insert(o.slot(),o.clone());}
         Ok(true)
@@ -223,15 +234,21 @@ impl InitialWorld {
         for (center,firms) in makers {
             let Some(input)=local.get_mut(center) else {continue};
             let mut options=firms.iter().filter(|f|!used.contains(*f))
-                .filter_map(|f|self.chassis_quote(day,center,f)).collect::<Vec<_>>();
+                .flat_map(|f|[self.chassis_quote(day,center,f,false),self.chassis_quote(day,center,f,true)])
+                .flatten().collect::<Vec<_>>();
             options.sort_by_key(|o|{
                 let shop=self.funded_site_base(&o.maker).unwrap().organization();
                 (!self.chassis_permitted(o,&shop) || !self.chassis_permitted(o,&o.owner),
-                    !self.technology_known_by(&shop,ID,i64::from(day)-1))
+                    !self.technology_known_by(&shop,ID,i64::from(day)-1),o.total())
             });
-            let Some(o)=options.into_iter().next() else {continue};
-            if self.accept_chassis(&o,input)? {used.insert(o.maker);}
-            else {self.armies.motors.chassis.quotes.insert(o.slot(),o);}
+            let Some(o)=options.first() else {continue};
+            if self.accept_chassis(o,input)? {used.insert(o.maker.clone());}
+            else {
+                let maker=o.maker.clone();
+                for q in options.into_iter().filter(|q|q.maker==maker) {
+                    self.armies.motors.chassis.quotes.insert(q.quote_slot(),q);
+                }
+            }
         }
         Ok(())
     }
@@ -248,7 +265,7 @@ impl InitialWorld {
         }
         self.validate_tanks()?;
         if book.deliveries.iter().any(|(slot,o)|*slot!=o.slot())
-            || book.quotes.iter().any(|(slot,o)|*slot!=o.slot() || o.kit.is_none() && book.deliveries.contains_key(slot)) {
+            || book.quotes.iter().any(|(slot,o)|*slot!=o.quote_slot() || o.kit.is_none() && book.deliveries.contains_key(slot)) {
             return Err(invalid("履带订单交割站不符"));
         }
         for (paid,o) in book.paid().map(|o|(true,o)).chain(book.quotes.values().map(|o|(false,o))) {
@@ -268,6 +285,8 @@ impl InitialWorld {
                 let worker=self.ledger.opening_class_account(&o.center,0)?;
                 let payer=format!("account:treasury:{}",o.owner);
                 if !self.technology_known_by(&p.organization(),ID,day-1)
+                    || o.refinery().is_some_and(|a|o.kit.as_ref().and_then(|k|k.reference.as_deref()).is_none_or(|r|
+                        !self.valid_petrol_delivery(&o.center,tank::FILL,a,&format!("{}:oil",o.batch()),r)))
                     || !self.ledger.has_payment_batch(&o.batch())
                     || o.invoices(&seller,&worker,&p.account()).iter().any(|(k,to,n,kind,r)|
                         self.ledger.payment_minute(k)!=Some(day*MINUTES_PER_DAY)
@@ -296,8 +315,8 @@ impl InitialWorld {
             let action=if !can_sign {"询价"} else if owner==o.owner {"订购"} else {"承制"};
             if let Some(k)=&o.kit {
                 out.push((if can_sign {o.key()} else {String::new()},format!(
-                    "{action}早期坦克{} · {} → {} · {}驻地 · 装甲兵6人 · 机械1组、钢{}千克、煤油{}千克、{}工时 · 28日总限额{} · 每次壕前突击耗油20千克，6次后返厂",
-                    k.target.task(),p.name,o.army,o.center,k.steel(),tank::FILL,o.hours(),self.organization_currency(owner).amount(o.total().unwrap()))));
+                    "{action}早期坦克{} · {} → {} · {}驻地 · 装甲兵6人 · 机械1组、钢{}千克、{}{}千克、{}工时 · 28日总限额{} · 仅用本型燃油，每次壕前突击耗油20千克，6次后返厂",
+                    k.target.task(),p.name,o.army,o.center,k.steel(),k.target.fuel_name(),tank::FILL,o.hours(),self.organization_currency(owner).amount(o.total().unwrap()))));
                 continue;
             }
             out.push((if can_sign {o.key()} else {String::new()},format!(

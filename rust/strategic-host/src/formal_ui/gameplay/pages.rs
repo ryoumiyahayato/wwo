@@ -551,7 +551,8 @@ impl Display<'_> {
             }
             if let Some(note)=record.workshop_wait {list.note(note);}
             if !record.trucks.is_empty() {
-                list.note("厂车与军车 · 每辆耗当班机械1组。限同产地同货物，装载不低于报价量。每班最多2吨，空车回程占用司机和煤油。军车载重含往返燃油。");
+                list.note("卡车每辆耗当班机械1组。货运限同产地同货物，装载不低于报价量，每班最多2吨。空返计工时和燃油，军车载重含往返油。厂车可用煤油，首次用汽油另付供油件0.004组和安装1小时。");
+                list.note("履带底盘交割后另签装甲整合单。坦克按机型加油，检修、战损重装另付工料。");
             }
             for (label,action) in record.trucks {
                 if let Some(order)=action {
@@ -563,6 +564,12 @@ impl Display<'_> {
                 list.note("联运票据 · 现货抵港后铁路中断，海运方和站方均须掌握联运，货主同意才接运。续程上限为原程退款，保质期从原购入日算。");
             }
             for (label,action) in record.intermodal {
+                if let Some(order)=action {
+                    list.button(label,Control::Research(orders.len()));
+                    orders.push(order);
+                } else {list.note(&label);}
+            }
+            for (label,action) in record.refining {
                 if let Some(order)=action {
                     list.button(label,Control::Research(orders.len()));
                     orders.push(order);

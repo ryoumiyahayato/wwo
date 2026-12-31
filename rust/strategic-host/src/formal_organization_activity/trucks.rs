@@ -19,6 +19,8 @@ struct Run {
     morning:bool,
     day:u32, center:String, buyer:String, buyer_shift:String,
     origin:AdminId, good:String, milli:i64, metres:i64, rate:i64, oil:i64,
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    petrol:Option<MotorFuel>,
     // A subsequent dispatch refers to the original vehicle, never a new
     // general machinery purchase. Only the first dispatch has a build.
     build:Option<Build>,
@@ -30,13 +32,23 @@ struct Build { works:String, receipt:String, set:i64 }
 
 #[derive(Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Vehicle { purchase:Run, latest:Option<Run> }
+struct Vehicle {
+    purchase:Run, latest:Option<Run>,
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    conversion:Option<Run>,
+}
+
+#[derive(Clone,Serialize,Deserialize)]
+#[serde(deny_unknown_fields)]
+struct MotorFuel { seller:String, adapter:i64, reference:String }
 
 #[derive(Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Permit {
     day:i64, buyer:String, works:Option<String>, limit:i64,
     origin:AdminId, good:String, min_milli:i64, centre:String,
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    petrol:Option<(String,bool)>,
 }
 
 #[derive(Default,Serialize,Deserialize)]
@@ -62,12 +74,15 @@ impl Orders {
 // The two legs share a driver. Simulation rate is 0.3 kg/km, rounded up
 // once on the round trip. The catalogue sells kerosene in tonnes.
 impl Run {
-    fn hours(&self)->i64 {(2*self.metres+7500+14999)/15000}
+    fn adapter(&self)->i64 {self.petrol.as_ref().map_or(0,|p|p.adapter)}
+    fn fuel_order(&self)->Option<(String,bool)> {self.petrol.as_ref().map(|p|(p.seller.clone(),p.adapter>0))}
+    fn hours(&self)->i64 {(2*self.metres+7500+14999)/15000+i64::from(self.adapter()>0)}
     fn kilograms(&self)->i64 {(6*self.metres+9999)/10000}
     fn works(&self)->Option<&str>{self.build.as_ref().map(|b|b.works.as_str())}
     fn total(&self)->Option<i64>{
         if !(1..=56_250).contains(&self.metres) || self.rate<=0 || self.oil<=0 {return None;}
-        let mut total=self.rate.checked_mul(self.hours())?.checked_add(self.oil)?;
+        if self.adapter()<0 || self.hours()>8 || self.petrol.is_some() && self.build.is_some() {return None;}
+        let mut total=self.rate.checked_mul(self.hours())?.checked_add(self.oil)?.checked_add(self.adapter())?;
         if let Some(b)=&self.build {
             if b.set<=0 {return None;}
             total=total.checked_add(b.set)?;
@@ -79,9 +94,13 @@ impl Run {
     fn invoices(&self,market:String,workers:String,maker:Option<String>)->Vec<(String,String,i64,&'static str,String)> {
         let id=self.batch();
         let mut rows=vec![
-            (format!("{id}:oil"),market.clone(),self.oil,"goods","kerosene".to_owned()),
+            (format!("{id}:oil"),self.petrol.as_ref().map_or_else(||market.clone(),|p|p.seller.clone()),
+                self.oil,"goods",self.petrol.as_ref().map_or_else(||"kerosene".into(),|p|p.reference.clone())),
             (format!("{id}:driver"),workers,self.hours()*self.rate,"wage",self.order_key()),
         ];
+        if self.adapter()>0 {
+            rows.push((format!("{id}:adapter"),market.clone(),self.adapter(),"goods","machinery".into()));
+        }
         if let Some(b)=&self.build {
             rows.push((format!("{id}:set"),market,b.set,"goods","machinery".into()));
             if b.works!=self.buyer {
@@ -98,6 +117,18 @@ fn compatible(plant:&IndustrialPlant,origin:AdminId,good:&str)->bool {
 }
 
 impl InitialWorld {
+    pub(in crate::formal_bootstrap) fn refining_demand(&self,firm:&str,center:&str,day:u32)->Option<(String,String)> {
+        self.activity.trucks.fleet.iter().find_map(|(buyer,v)|{
+            let r=v.latest.as_ref().unwrap_or(&v.purchase);
+            let receipt=format!("{}:oil",r.batch());
+            let p=self.funded_site_base(buyer)?;
+            (buyer!=firm && r.center==center && r.day<=day && day-r.day<=TERM as u32
+                && self.truck_site(p) && self.credit_center(p).ok()?.as_str()==center
+                && !self.ledger.disputed(&receipt) && self.valid_truck_run(r,true))
+                .then(||(buyer.clone(),receipt))
+        })
+    }
+
     fn truck_site(&self,p:&IndustrialPlant)->bool {
         let owner=p.organization();
         self.maintenance_principal(p)==Some((owner.clone(),p.firm()))
@@ -127,6 +158,7 @@ impl InitialWorld {
         }
         self.activity.trucks.signed.get(&p.firm()).is_some_and(|s|
             s.buyer==r.buyer && s.works.as_deref()==r.works() && total<=s.limit
+                && s.petrol==r.fuel_order()
                 && s.origin==r.origin && s.good==r.good && s.min_milli<=r.milli && s.centre==r.center
                 && (1..=TERM).contains(&(i64::from(r.day)-s.day)))
     }
@@ -139,7 +171,7 @@ impl InitialWorld {
     }
 
     fn quote_truck(&self,day:u32,center:&str,b:&IndustrialPlant,
-        maker:Option<&IndustrialPlant>,load:(AdminId,String,i64,i64),morning:bool)->Option<(Run,i64)> {
+        maker:Option<&IndustrialPlant>,load:(AdminId,String,i64,i64),morning:bool,input:&mut LocalInputs)->Option<(Run,i64)> {
         let buyer=b.firm();
         let shift_day=day.checked_sub(u32::from(morning))?;
         let buyer_shift=self.truck_shift(b,shift_day)?;
@@ -171,14 +203,42 @@ impl InitialWorld {
         };
         let (origin,good,milli,metres)=load;
         if self.administration().get(origin).is_none_or(|a|a.contested) {return None;}
-        let mut run=Run{morning,day,buyer,buyer_shift,center:center.into(),origin,good,milli,metres,rate,oil:0,build};
-        run.oil=economy.construction_input_quote(&b.polity,center,"kerosene",run.kilograms()).ok()?;
+        let mut run=Run{morning,day,buyer,buyer_shift,center:center.into(),origin,good,milli,metres,rate,oil:0,build,petrol:None};
+        let ordinary=economy.construction_input_quote(&b.polity,center,"kerosene",run.kilograms()).ok();
+        let fuel=(||{
+            let vehicle=self.activity.trucks.fleet.get(&run.buyer)?;
+            let (seller,price)=self.petrol_quote(center,run.kilograms())?;
+            if seller==b.account() {return None;}
+            let adapter=if let Some(fitted)=&vehicle.conversion {
+                if self.ledger.disputed(&format!("{}:adapter",fitted.batch())) {return None;}
+                0
+            } else {
+                if run.hours()>=8 {return None;}
+                // Recheck the same manifest after reserving the driver's fitting hour.
+                let hours=input.resources.district_budget(origin)?;
+                *hours-=1.;
+                input.hours-=1.;
+                let spare=economy.factory_load(center,i64::from(day),input,|id,g|id==origin && g==run.good).is_some();
+                input.hours+=1.;
+                *input.resources.district_budget(origin).unwrap()+=1.;
+                if !spare {return None;}
+                economy.construction_input_quote(&b.polity,center,"machinery",4).ok()?
+            };
+            let directed=self.player_directs(&b.organization());
+            let prefer=if directed {
+                self.activity.trucks.signed.get(&run.buyer).is_none_or(|s|s.petrol.is_some())
+            } else {ordinary.is_none_or(|n|price+adapter+i64::from(adapter>0)*rate<=n)};
+            let reference=self.petrol_reference(&seller,run.kilograms())?;
+            prefer.then_some((MotorFuel{seller,adapter,reference},price))
+        })();
+        if let Some((source,price))=fuel {run.petrol=Some(source);run.oil=price;}
+        else {run.oil=ordinary?;}
         let total=run.total()?;
         let account=self.ledger.default_account(&run.buyer)?;
         let free=account.available-self.ledger.dividend_guard(account.account_id,&run.buyer);
         let worker=self.ledger.opening_class_account(center,0).ok()?;
         let market=Ledger::market_account_id(&economy.markets()[&b.polity].id);
-        let goods=run.oil+run.build.as_ref().map_or(0,|q|q.set);
+        let goods=if run.petrol.is_some(){run.adapter()}else{run.oil+run.build.as_ref().map_or(0,|q|q.set)};
         if free<total || MAX_AMOUNT-node.receipts_due<goods
             || self.ledger.room_for_receipt(&market).unwrap_or(MAX_AMOUNT)<goods
             || self.ledger.room_for_receipt(&worker)?<run.hours()*rate
@@ -199,11 +259,23 @@ impl InitialWorld {
         let invoices=r.invoices(Ledger::market_account_id(&market),worker,maker);
         let legs:Vec<_>=invoices.iter().map(|(id,to,n,kind,reference)|PaymentLeg{
             id,from:&payer,to,amount:*n,kind,reference}).collect();
+        let lots=if let Some(fuel)=&r.petrol {
+            if self.petrol_quote(&r.center,r.kilograms())!=Some((fuel.seller.clone(),r.oil))
+                || self.petrol_reference(&fuel.seller,r.kilograms()).as_ref()!=Some(&fuel.reference) {
+                return Err(invalid("卡车汽油罐余量或报价已变"));
+            }
+            if fuel.adapter>0 {vec![("machinery",4)]} else {Vec::new()}
+        } else {vec![("kerosene",r.kilograms())]};
         let ledger=&mut self.ledger;
-        self.macro_economy.purchase_construction_inputs(&unit,&r.center,&[("kerosene",r.kilograms())],|prices|{
-            if prices!=[r.oil] {return Err(invalid("卡车往返煤油报价已变"));}
+        self.macro_economy.purchase_construction_inputs(&unit,&r.center,&lots,|prices|{
+            if prices.first().is_some_and(|&n|n!=if r.petrol.is_some(){r.adapter()}else{r.oil}) {
+                return Err(invalid("卡车供油件或煤油报价已变"));
+            }
             ledger.with_market_seller(&market,|l|l.batch_payment(&r.batch(),&legs,minute,&BTreeMap::new()))
         })?;
+        if let Some(fuel)=&r.petrol {
+            self.collect_petrol(&r.center,r.kilograms(),&fuel.seller,&format!("{}:oil",r.batch()));
+        }
         if let Some(build)=&r.build {
             if !r.morning {self.macro_economy.hold_truck_set(&r.center);}
             self.macro_economy.collect_truck_set(&r.center,build.set);
@@ -258,7 +330,7 @@ impl InitialWorld {
                 let reserve=load.is_none() && maker.is_some();
                 if load.is_none() && !reserve {continue;}
                 let Some(load)=load.or_else(||self.activity.trucks.demand.get(&firm).cloned()) else {continue};
-                let Some((run,free))=self.quote_truck(day,&center,b,maker,load,false) else {continue};
+                let Some((run,free))=self.quote_truck(day,&center,b,maker,load,false,inputs) else {continue};
                 let ready=maker.is_none_or(|p|self.technology_known_by(&p.organization(),SUBJECT,now-1)
                     && self.truck_consent(p,&run,free)) && self.truck_consent(b,&run,free);
                 if !ready {
@@ -285,7 +357,7 @@ impl InitialWorld {
 
     pub(in crate::formal_bootstrap) fn truck_receipts(&self)->impl Iterator<Item=String>+'_ {
         let book=&self.activity.trucks;
-        book.offers.values().chain(book.held.values()).chain(book.fleet.values().flat_map(|v|std::iter::once(&v.purchase).chain(&v.latest)))
+        book.offers.values().chain(book.held.values()).chain(book.fleet.values().flat_map(|v|std::iter::once(&v.purchase).chain(&v.latest).chain(&v.conversion)))
             .chain(book.lessons.tickets())
             .flat_map(|r|[Some(r.buyer_shift.clone()),r.build.as_ref().map(|b|b.receipt.clone()),Some(r.batch())].into_iter().flatten())
     }
@@ -308,6 +380,16 @@ impl InitialWorld {
             Some(m.account())
         } else {None};
         if self.ledger.has_payment_batch(&r.batch())!=paid {return false;}
+        if let Some(fuel)=&r.petrol {
+            let Some(vehicle)=self.activity.trucks.fleet.get(&r.buyer) else {return false};
+            let fitted=vehicle.conversion.as_ref().map(|c|c.day);
+            let compatible=if fuel.adapter>0 {fitted==paid.then_some(r.day)}
+                else {fitted.is_some_and(|d|d<r.day)};
+            if fuel.seller==p.account() || self.ledger.registered_account_owner(&fuel.seller)
+                .and_then(|f|self.funded_site_base(f)).is_none_or(|q|q.recipe!="oil_refinery" || q.polity!=p.polity)
+                || !compatible
+                || paid && !self.valid_petrol_delivery(&r.center,r.kilograms(),&fuel.seller,&format!("{}:oil",r.batch()),&fuel.reference) {return false;}
+        }
         if !paid {return true;}
         let Ok(worker)=self.ledger.opening_class_account(&r.center,0) else {return false};
         let market=Ledger::market_account_id(&self.macro_economy.markets()[&p.polity].id);
@@ -336,6 +418,8 @@ impl InitialWorld {
             || book.fleet.iter().any(|(f,v)|{
                 let r=&v.purchase;
                 f!=&r.buyer || r.build.is_none() || !used.insert((r.works(),r.day.saturating_sub(u32::from(r.morning)))) || !self.valid_truck_run(r,true)
+                    || v.conversion.as_ref().is_some_and(|c|c.buyer!=*f || c.center!=r.center || c.day<=r.day
+                        || c.adapter()<=0 || v.latest.as_ref().is_none_or(|l|l.day<c.day) || !self.valid_truck_run(c,true))
                     || v.latest.as_ref().is_some_and(|l|l.day<=r.day || l.buyer!=*f || l.center!=r.center
                         || l.build.is_some() || !self.valid_truck_run(l,true))
             }) {return Err(invalid("卡车订单、班次或运输付款记录不符"));}
@@ -376,7 +460,8 @@ impl InitialWorld {
         let book=&self.activity.trucks;
         let describe=|r:&Run| {
             let kg=self.macro_economy.truck_payload_grams(&r.good,r.milli).unwrap_or(0)/1000;
-            format!("{}千克{} · 单程折合{:.1}公里 · 往返煤油{}千克 · 司机{}小时 · 合计{}",
+            let fuel=if r.adapter()>0 {"加装供油件并加汽油"} else if r.petrol.is_some() {"汽油"} else {"煤油"};
+            format!("{}千克{} · 单程折合{:.1}公里 · {fuel}{}千克 · 司机{}小时 · 合计{}",
                 kg,r.good,r.metres as f64/1000.,r.kilograms(),r.hours(),self.organization_currency(owner).amount(r.total().unwrap()))
         };
         if let Some(v)=book.fleet.get(f) {
@@ -414,14 +499,15 @@ impl InitialWorld {
         let r=book.offers.values().find(|q|q.order_key()==key).unwrap();
         book.signed.insert(f,Permit{day:self.clock.current_day(),buyer:r.buyer.clone(),
             origin:r.origin,good:r.good.clone(),min_milli:r.milli,centre:r.center.clone(),
-            works:r.works().map(str::to_owned),limit:r.total().unwrap()});
+            works:r.works().map(str::to_owned),limit:r.total().unwrap(),petrol:r.fuel_order()});
         Ok(())
     }
 }
 
 impl Run {
     fn order_key(&self)->String {
-        let prefix=if self.morning {"am:"} else {""};
+        let mut prefix=if self.morning {"am:".to_owned()} else {String::new()};
+        if let Some(fuel)=&self.petrol {prefix.push_str(&format!("petrol:{}:{}:",fuel.seller,fuel.adapter));}
         format!("{prefix}{}:{}:{}:{}:{}:{}:{}:{}:{}",self.batch(),self.works().unwrap_or(""),self.origin.index(),self.center,
             self.good,self.milli,self.metres,self.rate,self.total().unwrap())
     }
@@ -462,9 +548,10 @@ impl InitialWorld {
         if let Some(works)=run.works() {
             book.signed.remove(works);
             book.held.remove(&run.buyer);
-            book.fleet.insert(run.buyer.clone(),Vehicle{purchase:run,latest:None});
+            book.fleet.insert(run.buyer.clone(),Vehicle{purchase:run,latest:None,conversion:None});
         } else {
             let vehicle=book.fleet.get_mut(&run.buyer).unwrap();
+            if run.adapter()>0 {vehicle.conversion=Some(run.clone());}
             vehicle.latest=Some(run);
         }
         Ok(())
@@ -491,7 +578,7 @@ impl InitialWorld {
                     Some(self.truck_plant(r.works()?)?)
                 } else {None};
                 let load=self.truck_load(b,&center,day,input)?;
-                let (run,free)=self.quote_truck(day as u32,&center,b,maker,load,true)?;
+                let (run,free)=self.quote_truck(day as u32,&center,b,maker,load,true,input)?;
                 let ready=self.truck_consent(b,&run,free)
                     && maker.is_none_or(|m|self.truck_consent(m,&run,free));
                 Some((run,ready))

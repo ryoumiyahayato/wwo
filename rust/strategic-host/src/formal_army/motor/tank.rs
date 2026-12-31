@@ -12,6 +12,8 @@ const SUBJECT:&str="early_tanks";
 pub(super) struct Target {
     pub(super) army:String,
     pub(super) fuel:String,
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    pub(super) refinery:Option<String>,
     repair:bool,
     rebuild:bool,
 }
@@ -21,11 +23,17 @@ pub(super) struct Target {
 pub(super) struct Kit {
     pub(super) target:Target,
     pub(super) oil:i64,
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    pub(super) reference:Option<String>,
 }
 
 impl Kit {
-    pub(super) fn hours(&self)->i64 {if self.target.repair && !self.target.rebuild {16} else {96}}
-    pub(super) fn steel(&self)->i64 {if self.target.repair && !self.target.rebuild {100} else {2000}}
+    pub(super) fn hours(&self)->i64 {
+        if self.target.repair && !self.target.rebuild {16} else if self.target.refinery.is_some() {112} else {96}
+    }
+    pub(super) fn steel(&self)->i64 {
+        if self.target.repair && !self.target.rebuild {100} else if self.target.refinery.is_some() {2100} else {2000}
+    }
 }
 
 #[derive(Serialize,Deserialize)]
@@ -82,15 +90,22 @@ impl InitialWorld {
             self.funded_site_base(&o.maker).is_some_and(|p|self.tank_candidate(o,p.district_id).is_some()))
     }
 
-    pub(super) fn tank_kit(&self,day:u32,o:&Order,maker:&str,site:AdminId)->Option<Kit> {
+    pub(super) fn tank_kit(&self,day:u32,o:&Order,maker:&str,site:AdminId,petrol:bool)->Option<Kit> {
         if maker!=o.maker || day<=o.day || !self.technology_known_by(&o.owner,SUBJECT,i64::from(day)-1) {return None;}
         let army=self.tank_candidate(o,site)?;
         let repair=self.armies.motors.chassis.tanks.contains_key(&o.slot());
         let rebuild=self.armies.motors.chassis.tanks.get(&o.slot()).and_then(Vehicle::wreck).is_some();
         let node=self.macro_economy.local.get(&o.center)?;
-        let fuel="kerosene";
-        let oil=self.macro_economy.construction_input_quote(&node.unit,&o.center,fuel,FILL).ok()?;
-        Some(Kit{target:Target{army,fuel:fuel.into(),repair,rebuild},oil})
+        let fuel=if petrol {"gasoline"} else {"kerosene"};
+        if let Some(v)=self.armies.motors.chassis.tanks.get(&o.slot()) {
+            if v.jobs.first()?.kit.as_ref()?.target.fuel!=fuel {return None;}
+        }
+        let (refinery,oil)=if petrol {
+            let (supplier,price)=self.petrol_quote(&o.center,FILL)?;
+            (Some(supplier),price)
+        } else {(None,self.macro_economy.construction_input_quote(&node.unit,&o.center,fuel,FILL).ok()?)};
+        let reference=if let Some(a)=&refinery {Some(self.petrol_reference(a,FILL)?)} else {None};
+        Some(Kit{target:Target{army,fuel:fuel.into(),refinery,repair,rebuild},oil,reference})
     }
 
     pub(super) fn tank_live(&self,o:&Order)->bool {
@@ -99,6 +114,8 @@ impl InitialWorld {
         let Some(base)=w.deliveries.get(&o.slot()) else {return false};
         let Some(p)=self.funded_site_base(&o.maker) else {return false};
         base.maker==o.maker && self.tank_candidate(base,p.district_id).as_deref()==Some(o.army.as_str())
+            && k.target.refinery.as_ref().is_none_or(|account|self.petrol_quote(&o.center,FILL)
+                .is_some_and(|(seller,price)|seller==*account && price==k.oil && self.petrol_reference(account,FILL)==k.reference))
             && !self.org_registry.allocation.stopped(&o.owner,&k.target.fuel)
             && !self.org_registry.allocation.stopped(&o.army,&k.target.fuel)
             && self.technology_known_by(&o.owner,SUBJECT,i64::from(o.day)-1)
@@ -154,7 +171,8 @@ impl InitialWorld {
             let mut losses=0;
             for (i,o) in v.jobs.iter().enumerate() {
                 if *slot!=o.slot() || o.army!=v.crew() || o.day<=prev || o.kit.as_ref().is_none_or(|k|
-                    k.target.repair!=(i>0) || k.target.rebuild!=v.losses.contains_key(&prev)) {
+                    k.target.repair!=(i>0) || k.target.rebuild!=v.losses.contains_key(&prev)
+                        || v.jobs[0].kit.as_ref().is_none_or(|first|first.target.fuel!=k.target.fuel)) {
                     return Err(invalid("坦克修造单的底盘、部队或日期不符"));
                 }
                 if let Some(l)=v.losses.get(&o.day) {
@@ -171,7 +189,7 @@ impl InitialWorld {
         if w.deliveries.values().any(|o|o.kit.is_some()) {return Err(invalid("底盘重复装甲"));}
         for o in w.quotes.values().chain(w.paid()) {
             let Some(k)=&o.kit else {continue};
-            if k.target.fuel!="kerosene" || k.target.army!=o.army
+            if !k.target.valid_fuel() || k.target.army!=o.army || k.reference.is_some()!=k.target.refinery.is_some()
                 || w.deliveries.get(&o.slot()).is_none_or(|b|b.maker!=o.maker || b.day>=o.day)
                 || !self.technology_known_by(&o.owner,SUBJECT,i64::from(o.day)-1) {
                 return Err(invalid("坦克整合资格、燃料或厂方不符"));
@@ -179,7 +197,7 @@ impl InitialWorld {
         }
         for p in w.permits.values() {
             if let Some(t)=&p.kit {
-                if t.army.is_empty() || t.fuel!="kerosene" || !self.technology_known_by(&p.owner,SUBJECT,p.day)
+                if t.army.is_empty() || !t.valid_fuel() || !self.technology_known_by(&p.owner,SUBJECT,p.day)
                     || w.deliveries.get(&depot(&p.owner,&p.center)).is_none_or(|o|o.maker!=p.maker || i64::from(o.day)>=p.day) {
                     return Err(invalid("坦克委托与供货厂不符"));
                 }
@@ -191,7 +209,8 @@ impl InitialWorld {
     pub(super) fn tank_report(&self,o:&Order)->String {
         let Some(v)=self.armies.motors.chassis.tanks.get(&o.slot()) else {return "尚未装甲".into()};
         let status=if v.wreck().is_some() {"战损停机，需回收重装"} else if v.available()==0 {"需回厂检修补油"} else if self.tank_sorties(v.crew())>0 {"可突击"} else {"待整备"};
-        format!("已装早期坦克 · {} · {status} · 余油{}千克 · 累计突击{}次",v.crew(),v.available() as i64*BURN,v.sorties)
+        format!("已装早期坦克 · {} · {status} · {}余{}千克 · 累计突击{}次",v.crew(),
+            v.jobs[0].kit.as_ref().unwrap().target.fuel_name(),v.available() as i64*BURN,v.sorties)
     }
 
     pub(super) fn tank_adoption(&self,owner:&str,out:&mut crate::formal_bootstrap::tech::Adoption<'_>) {
@@ -210,5 +229,9 @@ impl InitialWorld {
 }
 
 impl Target {
+    fn valid_fuel(&self)->bool {
+        self.refinery.as_ref().map_or(self.fuel=="kerosene",|a|self.fuel=="gasoline" && !a.is_empty())
+    }
+    pub(super) fn fuel_name(&self)->&'static str {if self.refinery.is_some() {"汽油"} else {"煤油"}}
     pub(super) fn task(&self)->&'static str {if self.rebuild {"战损重装"} else if self.repair {"检修补油"} else {"装甲整合"}}
 }

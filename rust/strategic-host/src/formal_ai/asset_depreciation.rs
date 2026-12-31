@@ -13,6 +13,8 @@ use std::{collections::BTreeMap, io};
 
 #[path="asset_depreciation/alloy.rs"]
 pub(in crate::formal_bootstrap) mod alloy;
+#[path="asset_depreciation/refining.rs"]
+pub(in crate::formal_bootstrap) mod refining;
 #[path="asset_depreciation/sampling.rs"]
 pub(in crate::formal_bootstrap) mod sampling;
 
@@ -159,6 +161,7 @@ impl InitialWorld {
             }
         }
         self.service_allocated_assets(boundary,&result?,local)?;
+        self.settle_refining(boundary,local)?;
         self.dispatch_seed_lots(boundary.current_day(),local)
     }
 
