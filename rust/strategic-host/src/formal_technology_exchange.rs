@@ -134,6 +134,28 @@ impl InitialWorld {
         }).collect()
     }
 
+    // Called by the staggered spending review only. A workshop contract
+    // still needs the same local mentors and paid shifts after commissioning.
+    pub(in crate::formal_bootstrap) fn defer_automatic_study(&self,owner:&str,id:&str)->bool {
+        let day=self.clock.current_day();
+        if self.shop_process_matches(owner,id) {
+            let Some(plant)=self.operating_workshop(owner) else {return true};
+            let Some(shop)=self.technology_v2.workshops.get(owner) else {return true};
+            let valid=|s:&ShiftSeal|shift_present(&self.ledger,plant,s.day,&s.receipt)
+                && !self.ledger.disputed(&s.receipt);
+            let Some(last)=shop.shift_seals.iter().rev().find(|s|valid(s)) else {return true};
+            let age=day-i64::from(last.day);
+            let (count,licensed)=shop.acceptances(day,valid);
+            // One remaining mentored shift: allow a week to finish. A
+            // whole review without a mentor is no basis for a new payment.
+            return !(0..=crate::formal_bootstrap::ai::REVIEW_DAYS).contains(&age)
+                || age<=7 && (count==3 || licensed==2);
+        }
+        self.pending_industrial_acceptance(owner,id,day)
+            || self.pending_municipal_acceptance(owner,id,day)
+            || self.pending_civic_acceptance(owner,id,day)
+    }
+
     pub(in crate::formal_bootstrap) fn workshop_acceptances(&self, owner:&str, id:&str) -> (usize,Option<usize>) {
         let Some(plant) = self.operating_workshop(owner) else {return (0,None)};
         let Some(shop) = self.technology_v2.workshops.get(owner).filter(|s|s.trade.tech()==id)

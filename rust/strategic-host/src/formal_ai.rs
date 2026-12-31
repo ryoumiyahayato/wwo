@@ -366,7 +366,7 @@ impl InitialWorld {
         } else if gap(&["coal","iron_ore","steel","machinery"]) { Some(Category::Industry) } else { None };
         // Simulation appropriation: one centime per project-day; retain half of the free balance.
         self.eligible_research(owner)
-            .filter(|(_, t, _)| i64::from(t.research_days) <= available / 2)
+            .filter(|(key, t, _)| i64::from(t.research_days) <= available / 2 && !self.defer_automatic_study(owner,key))
             .min_by_key(|(id, t, priority)| {
                 (target.is_some_and(|c| t.category != c), *priority, t.research_days, *id)
             })

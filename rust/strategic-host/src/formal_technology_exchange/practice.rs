@@ -111,6 +111,19 @@ fn due(samples: &[ShiftSeal], day: u32, days: u16, staff: i64, comparison: bool)
 }
 
 impl InitialWorld {
+    pub(super) fn pending_industrial_acceptance(&self,owner:&str,id:&str,day:i64)->bool {
+        let Some(samples)=self.technology_v2.practice.0.get(owner).and_then(|r|r.get(id))
+            .filter(|v|v.len()+1==OBSERVATIONS) else {return false};
+        let Some(firm)=self.organization(owner).and_then(|o|o.firm.as_deref()) else {return false};
+        let Some(line)=self.enterprises.lines.get(firm) else {return false};
+        let Some(method)=line.plant.method.as_deref() else {return false};
+        let staff=self.enterprises.industry_staffed_positions.get(firm).copied().unwrap_or(0);
+        if staff<2 || line.state.operating_id()!=Some(method.id.as_str()) || !subjects(method).contains(&id)
+            || !samples.iter().all(|s|shift_present(&self.ledger,&line.plant,s.day,&s.receipt)
+                && !self.ledger.disputed(&s.receipt)) {return false;}
+        u32::try_from(day).is_ok_and(|now|!due(samples,now,self.technologies()[id].research_days,staff,false))
+    }
+
     fn practice_prerequisites(&self, owner: &str, subject: &str, day: u32) -> bool {
         // The preceding shift cannot use knowledge acquired at its close.
         let start = i64::from(day) - 1;

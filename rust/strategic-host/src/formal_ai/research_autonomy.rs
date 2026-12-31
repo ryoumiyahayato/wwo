@@ -101,11 +101,11 @@ impl InitialWorld {
     fn choose_funded_research(&self,id:&str,cap:i64,crisis:&crate::formal_bootstrap::dynamic_crises::IndustryEffects)
         ->Option<String> {
         let routes=self.local_research_returns(id,crisis).unwrap_or_default();
-        self.eligible_research(id)
-            // eligible_research computes the owner's effect/prerequisite graph once.
-            .filter(|(_,t,_)| i64::from(t.research_days)<=cap)
+        self.ranked_research(id,Some(&routes))
+            // Rank once per institutional review. Manual orders use the full graph.
+            .filter(|(key,t,_)| i64::from(t.research_days)<=cap && !self.defer_automatic_study(id,key))
             .min_by_key(|(tech,t,rank)| {
-                let gain=routes.get(*tech).copied().unwrap_or_default();
+                let gain=routes.get(*tech).copied().unwrap_or_default().max(0);
                 (std::cmp::Reverse(gain),*rank,t.research_days,*tech)
             })
             .map(|(tech,_,_)|tech.to_owned())

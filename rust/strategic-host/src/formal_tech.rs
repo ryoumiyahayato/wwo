@@ -325,6 +325,10 @@ impl InitialWorld {
     /// Rank plant subjects by the fewest missing studies to a usable method.
     /// A shared prerequisite keeps its best route. General uses remain eligible.
     fn research_effects(&self, owner: &str) -> BTreeMap<&str, usize> {
+        self.ranked_effects(owner,None)
+    }
+
+    fn ranked_effects(&self,owner:&str,returns:Option<&BTreeMap<String,i128>>)->BTreeMap<&str,usize> {
         let mut general = Vec::new();
         if self.organization_operating(owner) {
             general.extend(["railway_post","metric_standards","census_tabulation","vital_registers",
@@ -351,6 +355,9 @@ impl InitialWorld {
                 let path = self.missing_research(owner, method.required_technologies());
                 let remaining = path.len();
                 for id in path {
+                    // A losing conversion cannot confer priority or erase
+                    // a separate general use already recorded above.
+                    if returns.and_then(|r|r.get(id)).is_some_and(|&n|n<0) {continue;}
                     let rank = effects.entry(id).or_insert(remaining);
                     *rank = (*rank).min(remaining);
                 }
@@ -508,12 +515,17 @@ impl InitialWorld {
     }
 
     pub(super) fn eligible_research<'a>(&'a self, owner: &'a str) -> impl Iterator<Item = (&'a str, &'a Technology, usize)> {
+        self.ranked_research(owner,None)
+    }
+
+    pub(super) fn ranked_research<'a>(&'a self, owner:&'a str, returns:Option<&BTreeMap<String,i128>>)
+        -> impl Iterator<Item=(&'a str,&'a Technology,usize)> {
         let catalog = &self.technology.catalog;
         let state = self.technology.research.get(owner);
         let agenda = catalog.opening.get(owner);
         let day = self.clock.current_day();
         let year = self.clock.current_date().year;
-        let effects=self.research_effects(owner);
+        let effects=self.ranked_effects(owner,returns);
         catalog.technologies.iter().filter_map(move |(id, tech)| {
             let empty = OwnerResearch::default();
             let s = state.unwrap_or(&empty);

@@ -67,6 +67,13 @@ impl InitialWorld {
             && !self.ledger.disputed(r.id))
     }
 
+    pub(super) fn pending_civic_acceptance(&self,owner:&str,id:&str,day:i64)->bool {
+        self.technology_v2.records.0.get(owner).and_then(|r|r.get(id)).is_some_and(|v|
+            v.len()+1==COUNT && (0..=REVIEW_DAYS).contains(&(day-v[COUNT-2].day))
+                && v.iter().all(|e|!self.ledger.disputed(&e.dues)
+                    && self.printed_invoice(owner,&e.purpose,&e.order).is_some_and(|(_,p)|!self.ledger.disputed(&p))))
+    }
+
     fn civic_conditions(&self, owner:&str, subject:&str, day:i64) -> bool {
         let row=&self.technologies()[subject];
         day>0 && i64::from(row.available_from)<=crate::calendar::date_at_day(day-1).0

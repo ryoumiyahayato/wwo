@@ -87,6 +87,13 @@ impl Reviews {
 }
 
 impl InitialWorld {
+    pub(super) fn pending_municipal_acceptance(&self,owner:&str,id:&str,day:i64)->bool {
+        self.technology_v2.municipal.0.get(owner).and_then(|r|r.get(id)).is_some_and(|v|
+            v.len()+1==COUNT && (0..=REVIEW_DAYS).contains(&(day-v[COUNT-2].day))
+                && v.iter().all(|r|r.pair.iter().all(|s|s.paid(self,owner,&r.unit,r.day)
+                    && !self.ledger.disputed(&s.receipt(owner,r.day)))))
+    }
+
     fn municipal_conditions(&self, owner:&str, subject:&str, day:i64)->bool {
         let row=&self.technologies()[subject];
         day>0 && self.political_organization(owner).is_some_and(|g|g.founded_minute<=day*MINUTES_PER_DAY)

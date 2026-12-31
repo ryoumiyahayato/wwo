@@ -115,18 +115,21 @@ impl InitialWorld {
             let study=path.iter().map(|&id|i128::from(self.technologies()[id].research_days)).sum();
             // Scarcity is provisional. Leave the structural prerequisite route
             // available without claiming any profit from absent prices or stock.
-            let Some(future)=margin(target) else {continue};
-            let mut capital=i128::from(target.retrofit_centimes)*1000;
-            let mut supplied=true;
-            for (good,&qty) in &target.equipment_milli {
-                let Some(cost)=price(good,true) else {supplied=false;break;};
-                capital+=(cost*f64::from(qty)).ceil() as i128;
-                if available(good)<i128::from(qty) {supplied=false;break;}
-            }
-            if !supplied || target.inputs_milli.iter().any(|(g,&qty)|g!="electricity_service"
-                && available(g)<i128::from(qty)*i128::from(target.batches_per_day)
-                    +i128::from(target.equipment_milli.get(g).copied().unwrap_or(0))) {continue;}
-            let gain=net_gain(baseline,future,study,target.retrofit_days,capital);
+            let estimate=||->Option<i128> {
+                let future=margin(target)?;
+                let mut capital=i128::from(target.retrofit_centimes)*1000;
+                for (good,&qty) in &target.equipment_milli {
+                    capital+=(price(good,true)?*f64::from(qty)).ceil() as i128;
+                    if available(good)<i128::from(qty) {return None;}
+                }
+                if target.inputs_milli.iter().any(|(g,&qty)|g!="electricity_service"
+                    && available(g)<i128::from(qty)*i128::from(target.batches_per_day)
+                        +i128::from(target.equipment_milli.get(g).copied().unwrap_or(0))) {return None;}
+                Some(net_gain(baseline,future,study,target.retrofit_days,capital))
+            };
+            // Neutral rank for a missing quote. A shared prerequisite is
+            // excluded only when every route has a known negative return.
+            let gain=estimate().unwrap_or(0);
             for id in path {
                 let best=returns.entry(id.to_owned()).or_insert(gain);
                 *best=(*best).max(gain);
