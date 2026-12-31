@@ -512,11 +512,33 @@ impl InitialWorld {
             let Some(receipt)=candidates.into_iter().find(|r|shift_present(&self.ledger,p,day,r)) else {continue;};
             // Forward estimates include signed reservations that start next shift.
             let priority_day=pool.is_none().then_some(day);
-            let signed=self.paid_workshop_priority(&org,t.tech(),priority_day).unwrap_or(i64::MAX);
+            let signed=self.paid_workshop_priority(&org,t.tech(),priority_day)
+                .or_else(||self.returning_workshop(&org,t.tech(),i64::from(day)))
+                .unwrap_or(i64::MAX);
             queue.push((signed,firm.clone(),t,receipt));
         }
         queue.sort_by_key(|row|row.0);
         queue
+    }
+
+    pub(in crate::formal_bootstrap) fn workshop_days(&self,org:&str,id:&str)->Vec<i64> {
+        self.technology_v2.workshops.get(org).filter(|w|w.trade.tech()==id)
+            .map(|w|w.shift_seals.iter().map(|s|i64::from(s.day)).collect()).unwrap_or_default()
+    }
+
+    pub(in crate::formal_bootstrap) fn workshop_block(&self,org:&str)->Option<&'static str> {
+        let Some(p)=self.operating_workshop(org) else {return Some("无在册工场");};
+        if self.maintenance_principal(p)!=Some((org.into(),p.firm())) {return Some("原厂经营权或开工许可失效");}
+        if self.enterprises.stopped.contains(&p.firm()) || self.org_registry.allocation.stopped(org,"production") {
+            return Some("生产已停");
+        }
+        let Some(day)=self.technology_v2.last_workshop_shift_day else {return Some("尚无结算班");};
+        if !(0..=1).contains(&(self.clock.current_day()-i64::from(day))) {return Some("近期没有结算班");}
+        let cap=self.workshop_capacity(&p.labor_pool,day);
+        if cap==0 {return Some("本工区无空闲导师");}
+        let queue=self.workshop_queue(day,Some(&p.labor_pool));
+        let Some(i)=queue.iter().position(|r|r.1==p.firm()) else {return Some("未取得足员实产班的结清凭据");};
+        (i as u64>=cap).then_some("导师班额已由在先合同占用")
     }
 
     fn reservation_advances_workshop(&self,org:&str)->bool {

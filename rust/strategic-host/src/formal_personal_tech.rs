@@ -24,6 +24,7 @@ pub struct OrganizationTechnology<'a> {
     pub partner:Option<String>,
     pub news:Vec<(String,Option<ResearchOrder>)>,
     pub alloy:Vec<(String,Option<ResearchOrder>)>,
+    pub workshop_wait:Option<String>,
     pub drawings:Vec<DrawingOffer<'a>>,
     pub pending_license:Option<(&'a str,ResearchOrder)>,
     pub licensed_shifts:Option<usize>,
@@ -406,6 +407,7 @@ impl InitialWorld {
         }
         Some(OrganizationTechnology {
             owner,
+            workshop_wait:self.shop_wait_note(owner,category),
             known,
             active,
             methods,

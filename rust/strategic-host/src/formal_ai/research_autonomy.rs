@@ -126,6 +126,7 @@ impl InitialWorld {
         let mut schools=BTreeMap::new();
         for id in due {
             self.review_patent_listing(&id);
+            if self.review_workshop_wait(&id,day) {continue;}
             if !self.vacant_unpaused_research(&id) || self.patent_request(&id).is_some() {continue;}
             let firm=self.organization(&id).is_some_and(|o|o.kind==OrganizationKind::Enterprise);
             if firm {
@@ -146,7 +147,10 @@ impl InitialWorld {
                 if general
                     && self.offer_local_apprenticeship(&id,cap,&mut schools)? {continue;}
             }
-            if let Some(subject)=subject {self.start_research(&id,subject)?;}
+            if let Some(subject)=subject {
+                self.start_research(&id,subject)?;
+                if firm {self.mark_automatic_workshop(&id,subject);}
+            }
         }
         Ok(())
     }

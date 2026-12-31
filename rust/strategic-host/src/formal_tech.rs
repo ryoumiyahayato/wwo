@@ -12,6 +12,8 @@ mod foundation;
 mod social;
 #[path = "formal_tech_institutes.rs"]
 mod institutes;
+#[path = "formal_tech_workshop_wait.rs"]
+mod workshop_wait;
 #[path = "formal_tech_routes.rs"]
 mod routes;
 #[cfg(test)]
@@ -191,6 +193,8 @@ pub(super) struct OwnerResearch {
     // At most the two exchange-verifiable industrial studies per registered owner.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     workshop_starts: BTreeMap<String, i64>,
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    automatic_shop:Option<workshop_wait::Contract>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     autonomous_research_paused: bool,
     // Applies only to the current paid attempt. Idle pauses remain separate.
@@ -485,6 +489,7 @@ impl InitialWorld {
             .is_some_and(|d|d<=day) || self.dated_holder_learning(owner,id,day))
     }
     fn can_study(&self,owner:&str,state:&OwnerResearch,id:&str,day:i64,year:i64)->bool {
+        if state.shop_waiting_for(id) {return false;}
         if id=="alloy_steel" && !self.alloy_study_site(owner) {return false;}
         self.technologies().get(id).is_some_and(|row|i64::from(row.available_from)<=year
             && self.technology.catalog.unlocked_on(owner,state,id).is_none()
@@ -609,7 +614,8 @@ impl InitialWorld {
         let project = state.active.as_ref()?;
         Some(ResearchProgress {
             technology: &project.technology, start_day: project.start_day,
-            elapsed_days: state.joint().map_or_else(||(self.clock.current_day() - project.start_day).max(0),
+            elapsed_days: state.joint().map_or_else(||(self.clock.current_day()-project.start_day
+                -state.shop_idle_days(&project.technology)).max(0),
                 |a|a.days.len() as i64),
             required_days: self.technologies()[&project.technology].research_days,
         })
@@ -669,6 +675,7 @@ impl InitialWorld {
         }
         let state=self.technology.research.get_mut(&owner).ok_or_else(||invalid("no active research project"))?;
         let project=state.active.take().ok_or_else(||invalid("no active research project"))?;
+        state.clear_automatic_shop(&project.technology);
         state.appropriations.remove(&project.technology);
         state.legacy_unreceipted.remove(&project.technology);
         state.pause_after_project=false;
@@ -779,7 +786,10 @@ impl InitialWorld {
         let project = Project { technology: id.to_owned(), start_day: next_full_day(self.clock),
             workshop_required: self.open_shop_project(&owner,id) };
         let state=self.technology.research.entry(owner).or_default();
-        if let Some(old)=state.active.take(){state.appropriations.remove(&old.technology);state.legacy_unreceipted.remove(&old.technology);}
+        if let Some(old)=state.active.take(){
+            state.clear_automatic_shop(&old.technology);
+            state.appropriations.remove(&old.technology);state.legacy_unreceipted.remove(&old.technology);
+        }
         state.appropriations.insert(id.into(),Appropriation{payment,payer:account,market,start_day:project.start_day,joint:None});
         state.pause_after_project=false;
         state.active=Some(project);
@@ -788,6 +798,7 @@ impl InitialWorld {
 
     pub(super) fn settle_research_day(&mut self, boundary: GameClock) {
         let day = boundary.current_day();
+        self.accept_returning_workshops(day);
         self.close_partnerships(day);
         let retired: BTreeSet<_> = self.technology.research.keys()
             .filter(|owner| self.political_successor(owner).is_some()).cloned().collect();
@@ -902,9 +913,10 @@ impl InitialWorld {
             if state.workshop_starts.len()>2 || state.workshop_starts.keys().any(|id|!state.completed.contains_key(id)){
                 return Err(invalid("invalid workshop research archive"));
             }
+            self.validate_shop_wait(owner,state,day)?;
             if self.technology.dated_enterprise_opening && !state.legacy_unreceipted.is_empty()
                 || state.legacy_unreceipted.iter().any(|id|state.appropriations.contains_key(id))
-                || state.appropriations.keys().chain(state.legacy_unreceipted.iter()).any(|id|!state.completed.contains_key(id) &&
+                || state.appropriations.keys().chain(state.legacy_unreceipted.iter()).any(|id|!state.completed.contains_key(id) && !state.shop_waiting_for(id) &&
                 state.active.as_ref().or(state.retired_project.as_ref()).is_none_or(|a|a.technology!=*id)){return Err(invalid("orphan research payment"));}
             // None of the new projects existed on the legacy wire.
             // Losses or demobilization after acceptance do not invalidate a paid study.
@@ -972,7 +984,7 @@ impl InitialWorld {
                     start
                 } else if let Some(a)=state.appropriations.get(id).filter(|r|r.joint.is_some()) {a.start_day} else { end - i64::from(row.research_days) };
                 if !paid(id,start){return Err(invalid("invalid completed research payment"));}
-                intervals.push((start, end, row));
+                if !state.scheduled_shop(id) {intervals.push((start, end, row));}
             }
             if let Some(project) = state.active.as_ref().or(state.retired_project.as_ref()) {
                 let id = &project.technology;
@@ -985,8 +997,11 @@ impl InitialWorld {
                     return Err(invalid("invalid saved research progress"));
                 }
                 if !paid(id,project.start_day){return Err(invalid("invalid active research payment"));}
-                intervals.push((project.start_day, project.start_day + i64::from(row.research_days), row));
+                if !state.scheduled_shop(id) {
+                    intervals.push((project.start_day, project.start_day + i64::from(row.research_days), row));
+                }
             }
+            state.append_shop_intervals(&mut intervals,catalog,day);
             intervals.sort_unstable_by_key(|&(start, _, _)| start);
             let mut free_day = first_day;
             for (start, end, row) in intervals {
