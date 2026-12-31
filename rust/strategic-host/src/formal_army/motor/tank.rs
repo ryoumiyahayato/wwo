@@ -8,6 +8,8 @@ mod variants;
 mod medium;
 #[path="carrier.rs"]
 mod carrier;
+#[path="flatcar.rs"]
+mod flatcar;
 pub(super) use variants::TankModel;
 const LIMIT:u64=6;
 const SUBJECT:&str="early_tanks";
@@ -54,6 +56,8 @@ struct Loss {day:i64,point:[f64;2],unused:u64}
 #[derive(Default,Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Vehicle {
+    #[serde(default,skip_serializing_if="flatcar::Rail::empty")]
+    rail:flatcar::Rail,
     #[serde(default,skip_serializing_if="Vec::is_empty")]
     lifts:Vec<carrier::Lift>,
     #[serde(default,skip_serializing_if="medium::Trials::empty")]
@@ -126,7 +130,7 @@ impl InitialWorld {
                 let yard=self.place_coordinates(station)?;
                 if ground_distance_metres(yard,loss.point)>250. || !self.administrative_opening.land_segment(yard,loss.point).ok()? {
                     let (serial,_,_,kg)=self.wreck_at(&o.owner,&o.center,None)?;
-                    if !self.recovery_delivered(&o.owner,station,serial,kg) {return None;}
+                    if !self.recovery_delivered(&o.owner,station,serial,kg) && !self.rail_delivered(v,serial) {return None;}
                 }
             }
             return (v.available()==0 && present(v.crew()) && self.tank_paid(v)).then(||v.crew().into());
@@ -237,6 +241,7 @@ impl InitialWorld {
         }
         for (slot,v) in &w.tanks {
             self.validate_medium(v)?;
+            self.validate_flatcar(v)?;
             if v.losses.values().any(|l|l.unused>LIMIT) {return Err(invalid("坦克战损余油超限"));}
             let used=v.sorties.saturating_add(v.losses.values().map(|l|l.unused).sum::<u64>());
             if v.jobs.is_empty() || !assigned.insert(v.crew()) || used>LIMIT*v.jobs.len() as u64

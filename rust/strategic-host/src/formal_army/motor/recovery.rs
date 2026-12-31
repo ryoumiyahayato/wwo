@@ -111,6 +111,13 @@ impl InitialWorld {
             && r.state==Arrival::Returned).map(|r|r.trip.kg).sum()
     }
 
+    pub(super) fn road_claimed_wreck(&self,owner:&str,station:&str,serial:u32)->bool {
+        let slot=self.armies.motors.slot(owner,station);
+        let b=&self.armies.motors.rescue;
+        b.orders.get(&slot).is_some_and(|t|t.serial==serial)
+            || b.runs.values().any(|r|r.trip.serial==serial && r.trip.slot==slot)
+    }
+
     fn recovery_open(&self,slot:&str,serial:u32)->bool {
         self.armies.motors.rescue.runs.values().filter(|r|r.trip.slot==slot && r.trip.serial==serial).all(|r|{
             let b=r.trip.batch();
@@ -130,6 +137,7 @@ impl InitialWorld {
     fn recovery_route(&self,slot:&str)->Option<(u32,i64,String,String,i64,i64)> {
         let l=self.recovery_load(slot)?;
         let (serial,_,point,kg)=self.wreck_at(&l.owner,&l.center,None)?;
+        if self.rail_claimed_wreck(&l.owner,&l.center,serial) {return None;}
         let yard=self.place_coordinates(&l.station)?;
         if ground_distance_metres(yard,point)<=250. || kg<=self.recovered_kg(slot,serial)
             || !self.recovery_open(slot,serial) {return None;}
@@ -155,6 +163,7 @@ impl InitialWorld {
         let day=self.clock.current_day()+1;
         self.armies.motors.fleet.iter().any(|(slot,v)|v.purchase.load.owner==owner
             && self.recovery_quote(slot,day).is_some_and(|(t,out,_)|t.original.is_none() && out.is_some()))
+            || self.rail_recovery_study(owner)
     }
     fn recovery_trip(&self,slot:&str,day:i64)->Option<(Trip,Option<Plan>,Plan)> {
         if !self.technology_known_by(&self.recovery_load(slot)?.owner,TECH,day-1) {return None;}
@@ -381,6 +390,7 @@ impl InitialWorld {
                 rows.push((format!("motor:recover-cancel:{}",t.key()),format!("撤回装甲回收单 · {} · 第{}日",l.station,t.day)));
             }
             let Some((serial,_,_,total))=self.wreck_at(owner,&l.center,None) else {continue};
+            if self.rail_claimed_wreck(owner,&l.center,serial){continue;}
             let kg=self.recovered_kg(slot,serial);
             let state=match b.rescue.latest(slot).map(|r|&r.state) {
                 Some(Arrival::Moving)=>"回收车在途",
@@ -415,6 +425,7 @@ impl InitialWorld {
 
     pub(super) fn recovery_adoption(&self,owner:&str,out:&mut crate::formal_bootstrap::tech::Adoption<'_>) {
         if !out.has(TECH) {return;}
+        self.flatcar_adoption(owner,out);
         for t in self.armies.motors.rescue.orders.values().filter(|t|self.recovery_load(&t.slot).is_some_and(|l|l.owner==owner)) {
             out.signed(TECH,t.day-1,&t.edge,"装甲回收派车单");
         }

@@ -66,9 +66,11 @@ impl Works {
             .chain(self.paid().map(Order::batch))
             .chain(self.patrols.receipts())
             .chain(self.tanks.values().flat_map(tank::Vehicle::trial_receipts))
+            .chain(self.tanks.values().flat_map(tank::Vehicle::rail_receipts))
     }
     pub(super) fn shifts(&self)->impl Iterator<Item=(Option<&str>,u32)> {
         self.paid().map(|o|(Some(o.maker.as_str()),o.day))
+            .chain(self.tanks.values().filter_map(tank::Vehicle::rail_shift))
     }
 }
 
@@ -308,6 +310,7 @@ impl InitialWorld {
         w.permits.retain(|_,p|i64::from(day)-p.day<=TERM);
         w.quotes.retain(|_,q|day.saturating_sub(q.day)<=TERM as u32);
         if self.armies.motors.farms.is_empty() {return Ok(());}
+        self.finish_flatcars(day,local)?;
         for (center,firms) in makers {
             let Some(input)=local.get_mut(center) else {continue};
             let mut options=firms.iter().filter(|f|!used.contains(*f))
@@ -420,10 +423,12 @@ impl InitialWorld {
         }
         out.extend(self.scout_choices(owner));
         out.extend(self.medium_choices(owner));
+        out.extend(self.flatcar_choices(owner));
         out
     }
 
     pub(super) fn sign_chassis(&mut self,owner:&str,key:&str)->io::Result<()> {
+        if key.starts_with("motor:chassis:rail:") {return self.sign_flatcar(owner,key);}
         if key.starts_with("motor:chassis:trial:") {return self.sign_medium(owner,key);}
         if key.starts_with("motor:chassis:patrol") {return self.sign_scout(owner,key);}
         let w=&mut self.armies.motors.chassis;

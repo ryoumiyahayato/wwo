@@ -216,6 +216,7 @@ impl InitialWorld {
         Some((t,out,back))
     }
     pub(in crate::formal_bootstrap) fn dispatch_medium(&mut self,day:i64,minute:i64,local:&mut BTreeMap<String,LocalInputs>)->io::Result<()> {
+        self.dispatch_flatcars(day,minute,local)?;
         let slots=self.armies.motors.chassis.tanks.iter().filter(|(_,v)|v.model().medium_family())
             .map(|(slot,_)|slot.clone()).collect::<Vec<_>>();
         for slot in slots {
@@ -272,8 +273,10 @@ impl InitialWorld {
     pub(in crate::formal_bootstrap) fn medium_ids(&self)->impl Iterator<Item=u64>+'_ {
         self.armies.motors.chassis.tanks.values().filter_map(|v|v.trials.runs.last().filter(|r|r.moving()))
             .flat_map(|r|r.out.into_iter().chain([r.back]))
+            .chain(self.rail_ids())
     }
     pub(in crate::formal_bootstrap) fn settle_medium(&mut self)->io::Result<()> {
+        self.settle_flatcars();
         let now=self.clock.snapshot().total_minutes;
         for v in self.armies.motors.chassis.tanks.values_mut(){
             let Some(r)=v.trials.runs.last_mut().filter(|r|r.moving()) else{continue;};

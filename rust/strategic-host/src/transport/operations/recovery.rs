@@ -3,6 +3,22 @@
 use super::*;
 
 impl Operations {
+    // Only a dated, through named line. Exclude modelled access stubs,
+    // transhipment links and ore-only payload allowances.
+    pub(crate) fn flatcar_route(&self,edge:&str,from:&str,to:&str,at:i64,kg:u32)->Option<Plan> {
+        let e=self.network.segment(edge)?;
+        if e.id!=edge || e.mode!=TransportMode::Rail || e.prototype_only || !e.bidirectional
+            || !((from==e.from && to==e.to)||(from==e.to && to==e.from))
+            || self.network.evidence(edge)?.opened_on.is_none() || at<self.now || kg==0
+            || self.network.catalogue.retired_access.contains(edge)
+            || self.state.rail_out_of_service.contains_key(edge) {return None;}
+        let load=kg.div_ceil(1000);
+        if !self.network.availability(edge)?.supports(load) {return None;}
+        let route=self.direct_route(edge,from,to).ok()?;
+        let p=self.schedule(route,load,at,Traffic::Trade,at,None).ok()?;
+        (p.first_departure_minute()==at && p.fare_centimes()>0 && p.arrival_minute()>at).then_some(p)
+    }
+
     pub(crate) fn recovery_road(&self,edge:&str,from:&str,to:&str,load:u32,at:i64,gross_kg:u32)->Option<Plan> {
         if !self.vehicle_fits(edge,gross_kg) {return None;}
         let road=self.network.segment(edge)?;
