@@ -62,6 +62,7 @@ impl InitialWorld {
             && self.naval_demand(owner,&f.home_port_id));
         yard.then_some("destroyers").into_iter().chain(escort.then_some("convoy_escort"))
             .chain((yard && self.declared_opponent(owner).is_some()).then_some("coastal_submarines"))
+            .chain((escort && self.technology_known_by(owner,"convoy_escort",self.clock.current_day())).then_some("active_sonar"))
     }
 
     fn destroyer_quote(&self, id: &str, automatic: bool) -> io::Result<Quote> {
@@ -195,6 +196,7 @@ impl InitialWorld {
     pub(in crate::formal_bootstrap) fn destroyer_receipts(&self)->impl Iterator<Item=String>+'_ {
         self.navy.destroyers.keys().flat_map(|id|MATERIALS.map(|(g,_)|format!("{id}:{g}")))
             .chain(self.submarine_receipts())
+            .chain(self.sonar_receipts())
     }
 
     pub(super) fn validate_destroyer_orders(&self)->io::Result<()> {

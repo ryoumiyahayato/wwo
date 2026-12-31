@@ -16,8 +16,8 @@ fn slip()->ShipComposition {ShipComposition{escorts:1,..Default::default()}}
 #[derive(Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Purchase {
-    batch:String,
-    minute:i64,
+    pub(super) batch:String,
+    pub(super) minute:i64,
     market:String,
     prices:Vec<i64>,
 }
@@ -276,13 +276,15 @@ impl InitialWorld {
                 self.naval_war(owner,enemy).then_some(l.id)
             })
         }else{None};
+        let search=target.map(|ticket|(ticket,owner.to_owned(),p.zone.clone()));
         let b=self.navy.submarines.get_mut(key).unwrap();
         b.fuel-=BURN;
         b.readiness=b.readiness.saturating_sub(1000);
         b.patrol.as_mut().unwrap().returning=true;
-        if let Some(ticket)=target {
+        if let Some((ticket,attacker,zone))=search {
+            if self.screen_submarine(&attacker,ticket,&edge,&zone,day) {return Ok(());}
             if self.transport.intercept_coastal_merchant(ticket,&edge,&node) {
-                b.last_interception=Some((day,ticket));
+                self.navy.submarines.get_mut(key).unwrap().last_interception=Some((day,ticket));
                 self.retire_convoys();
             }
         }

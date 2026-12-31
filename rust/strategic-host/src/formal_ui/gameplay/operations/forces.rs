@@ -100,6 +100,17 @@ fn navy(list: &mut List, state: &State, w: &InitialWorld, en: bool) {
     let ships=&fleet.ships;
     if w.commissioned_destroyer(id) {
         list.text(if en {"Destroyer · 500 t"} else {"驱逐舰 · 500 吨"});
+        if let Some((tested,contact))=w.sonar_report(id) {
+            list.text(match (tested,en) {
+                (true,true)=>"Active sonar ready", (true,false)=>"主动声呐可用",
+                (false,true)=>"Sonar awaiting harbour trials · 20% readiness and one day of coal",
+                (false,false)=>"声呐待驻港试机 · 战备至少两成，另耗一日用煤",
+            });
+            if let Some((day,ticket))=contact {
+                list.note(if en {format!("Last sonar contact on day {day} · booking {ticket}")}
+                    else {format!("上次声呐接触在第 {day} 日 · 护航订舱号 {ticket}")});
+            }
+        }
         if let Some(ticket)=w.convoy_ticket(id) {
             list.text(if en {format!("Escorting booking {ticket}")}else{format!("护航中 · 订舱号 {ticket}")});
         }
@@ -162,6 +173,12 @@ fn navy(list: &mut List, state: &State, w: &InitialWorld, en: bool) {
                     if en {"60 days · 350 t steel, 8 machinery sets and 3 t copper. Buy oil for drills after delivery."}
                     else {"工期 60 日。钢 350 吨、机械 8 组、铜 3 吨。交付后另购船用油训练。"},
                     Request::Submarine(id.into(),price),true);
+            }
+            if let Ok(price)=w.player_sonar_price(id) {
+                offer(list,state,if en {format!("Fit active sonar · {price} centimes")}else{format!("加装主动声呐 · {price} 分")},
+                    if en {"500 kg copper and one machinery set. Harbour trial uses a day of coal. Active search burns a quarter day on an unrestricted escort leg."}
+                    else {"铜 500 千克，机械 1 组。驻港试机耗一日煤。航道未减容时，护航主动搜索另耗四分之一日煤。"},
+                    Request::Sonar(id.into(),price),true);
             }
             if w.commissioned_destroyer(id) && fleet.fuel_milli<60*fleet.daily_coal_milli() {
                 offer(list,state,if en {"Bunker for 60 days"} else {"补足 60 日用煤"},

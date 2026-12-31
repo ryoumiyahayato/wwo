@@ -777,6 +777,7 @@ impl InitialWorld {
         }
         self.review_destroyers(day,&ids)?;
         self.advance_submarines(day,&ids)?;
+        self.review_sonar(day,&ids)?;
         self.review_convoys(&ids)?;
         self.review_ai_naval_departures(day, &ids)?;
         self.navy.last_day = Some(day);

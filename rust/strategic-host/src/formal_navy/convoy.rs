@@ -17,6 +17,8 @@ pub(super) struct Mission {
     opponent:String,
     automatic:bool,
     assembling:bool,
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    last_search:Option<i64>,
 }
 
 struct Sortie {
@@ -75,7 +77,7 @@ impl InitialWorld {
                 if !automatic && f.fuel_milli<coal {continue;}
                 choices.push(Sortie{voyage:voyage.clone(),coal,mission:Mission{
                     ticket,edge:r.id.clone(),zone:zone.clone(),starts,ends,slots,ordered,rendezvous,
-                    opponent:opponent.into(),automatic,assembling:true}});
+                    opponent:opponent.into(),automatic,assembling:true,last_search:None}});
             }
         }
         choices.sort_by_key(|s|(std::cmp::Reverse(s.mission.slots),s.mission.ticket));
@@ -92,6 +94,22 @@ impl InitialWorld {
 
     pub fn convoy_ticket(&self,id:&str)->Option<u64> {
         self.navy.convoys.get(id).map(|m|m.ticket)
+    }
+
+    pub(super) fn escort_on_station(&self,enemy:&str,ticket:u64,edge:&str,zone:&str)->Option<String> {
+        let now=self.transport.migration_clock();
+        self.navy.convoys.iter().find_map(|(id,m)|{
+            let f=self.navy.fleets.get(id)?;
+            (m.ticket==ticket && m.edge==edge && m.zone==zone && !m.assembling && now>=m.rendezvous
+                && m.last_search!=Some(now/DAY) && self.live_merchant(m) && f.effective_power()>0
+                && self.naval_war(enemy,&f.government) && self.domestic_merchant(&f.government,ticket)
+                && matches!(&f.station,NavalStation::Sea{route_id,zone:z} if route_id==edge && z==zone))
+                .then(||id.clone())
+        })
+    }
+
+    pub(super) fn mark_escort_search(&mut self,id:&str,day:i64) {
+        self.navy.convoys.get_mut(id).unwrap().last_search=Some(day);
     }
 
     pub fn order_player_convoy(&mut self,id:&str,ticket:u64,edge:&str)->io::Result<()> {
@@ -200,6 +218,7 @@ impl InitialWorld {
                 || m.ticket==0 || m.slots==0 || u64::from(m.slots)>f.ships.tonnage()
                 || !(0..=now).contains(&m.ordered) || m.starts<0 || m.starts>m.ordered
                 || m.rendezvous/DAY<m.ordered/DAY+2 || m.rendezvous%DAY!=0 || m.rendezvous>=m.ends
+                || m.last_search.is_some_and(|d|m.assembling || d<m.rendezvous/DAY || d>now/DAY)
                 || !self.technology_known_by(&f.government,"convoy_escort",m.ordered/DAY)
                 || f.repairing || f.embarked_army.is_some() || f.blockade_target.is_some()
                 || !catalogue()?.routes.get(&m.edge).is_some_and(|r|r.sea_zones.contains(&m.zone))
