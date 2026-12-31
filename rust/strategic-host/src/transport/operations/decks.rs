@@ -30,6 +30,11 @@ impl Plan {
 }
 
 impl Operations {
+    pub(crate) fn bulk_payload_kg(&self,path:&BulkRoute)->Option<u32> {
+        if self.network.bridge_limits.is_empty(){return None;}
+        path.route.legs.iter().filter_map(|l|self.network.bridge_limits.get(&l.segment_id))
+            .map(|kg|kg-EMPTY_KG as u32).min()
+    }
     // A partially filled last slot may fit where a full slot would not.
     // Never put the resulting mass-specific path in the shared slot cache.
     pub(crate) fn weighed_station_route(&mut self,start:usize,end:usize,modes:ModeSet,load:u32,grams:u64)
@@ -37,7 +42,7 @@ impl Operations {
         if self.network.bridge_limits.is_empty() || !modes.contains(TransportMode::Road)
             || self.network.bridge_limits.values().all(|&limit| {
                 let room=u64::from(limit)-EMPTY_KG;
-                room<grams.div_ceil(1000) || room>=1000*u64::from(load)
+                room<=1000*u64::from(load.saturating_sub(1)) || room>=1000*u64::from(load)
             }) {
             return self.one_off_station_route(start,end,modes,load);
         }

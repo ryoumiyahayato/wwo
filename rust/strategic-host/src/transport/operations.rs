@@ -579,7 +579,7 @@ impl BulkTree {
                     minutes + u64::from(edge.profile.travel_minutes));
                 if next >= costs[arc.to] || !ModeSet::ALL.contains(edge.mode)
                     || net.bridge_limits.get(&edge.id).is_some_and(|&kg|traffic!=Traffic::Trade
-                        || decks::EMPTY_KG+1000*u64::from(load)>u64::from(kg))
+                        || decks::EMPTY_KG+1000*u64::from(load.saturating_sub(1))>=u64::from(kg))
                     || !net.availability[arc.segment].supports(load)
                     || net.freight_limits(arc.segment, edge.profile.capacity_units,
                         technology.get(node).copied().unwrap_or(0)).class_limit(traffic) < load
@@ -1493,12 +1493,12 @@ impl Operations {
             let from = self.network.nodes[start].id.clone();
             let to = self.network.nodes[end].id.clone();
             self.network.route_with_weight(&TransportRequest { from, to,
-                allowed_modes: modes, capacity_units: load }, Some(Traffic::Trade), &self.freight_technology,None,Some(u64::from(load)*1_000_000)).ok()
+                allowed_modes: modes, capacity_units: load }, Some(Traffic::Trade), &self.freight_technology,None,Some(u64::from(load.saturating_sub(1))*1_000_000+1)).ok()
             .filter(|route| !route.legs.is_empty()).map(|mut route| {
                 self.nominal_profiles(&mut route);
                 let ceiling = self.route_load_limit(&route, Traffic::Trade).min(route.legs.iter()
                     .filter_map(|l|self.network.bridge_limits.get(&l.segment_id))
-                    .map(|kg|(kg-decks::EMPTY_KG as u32)/1000).min().unwrap_or(u32::MAX));
+                    .map(|kg|(kg-decks::EMPTY_KG as u32).div_ceil(1000)).min().unwrap_or(u32::MAX));
                 let lines = route.legs.iter().map(|leg| self.network.segment_ids[&leg.segment_id]).collect();
                 let departures = route.legs.iter().map(|leg| self.network.node_ids[&leg.from]).collect();
                 Arc::new(BulkRoute { heavy:BTreeMap::new(),route: Arc::new(route), lines, departures, ceiling })
@@ -1516,7 +1516,7 @@ impl Operations {
             let bonus = technology.get(from).copied().unwrap_or_default();
             net.freight_limits(i, net.segments[i].profile.capacity_units, bonus)
                 .cargo_limit.min(access.capacity_units)
-                .min(net.bridge_limits.get(&net.segments[i].id).map_or(u32::MAX,|kg|(kg-decks::EMPTY_KG as u32)/1000))
+                .min(net.bridge_limits.get(&net.segments[i].id).map_or(u32::MAX,|kg|(kg-decks::EMPTY_KG as u32).div_ceil(1000)))
         }).min().unwrap_or_default()
     }
 

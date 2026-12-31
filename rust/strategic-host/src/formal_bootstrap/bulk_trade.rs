@@ -865,6 +865,10 @@ impl LotLimit {
             (self.budget.max(0) as u64 / base).min(u64::from(path.ceiling)) as u32
         };
         let limit = self.amount.min(self.capital.min(MAX_AMOUNT as f64) / self.ask).min(self.mass.units_fitting(slots));
+        // The last cargo slot can be partly full. Its exact billed weight
+        // depends on the bid quantity, even on a cached departure.
+        let deck=world.transport.bulk_payload_kg(path);
+        let limit=deck.map_or(limit,|kg|limit.min(self.mass.units_fitting(kg)/1000.));
         let scale = if self.whole_units { 1. } else { 1000. };
         // Multiplication can round the float just below a milli-unit up to
         // the next integer. Never invoice more than the physical inventory.
@@ -881,6 +885,7 @@ impl LotLimit {
             let value = (units * self.ask).ceil() as i64;
             if value as f64 > self.capital || value > MAX_AMOUNT { return Ok(None); }
             let slots = self.mass.slots(units)?;
+            if deck.is_some_and(|kg|self.mass.grams(units)>1000*u64::from(kg)) {return Ok(None);}
             if last.as_ref().is_none_or(|(load, _)| *load != slots) {
                 let mut plan = world.transport.quote_bulk(path, slots, ready, latest).and_then(|plan|
                     world.macro_economy.quote_pooled_sea(&world.transport, plan,

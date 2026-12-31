@@ -239,6 +239,9 @@ impl InitialWorld {
             |port, kg| self.can_supply_bulk_quay(port, kg))
             .ok_or_else(|| io::Error::new(io::ErrorKind::NotConnected, "救济航线没有可用装料码头"))?;
         let ready = minute + self.rail_interchange_wait(&route.route);
+        if self.transport.bulk_payload_kg(&route).is_some_and(|kg|grams>u64::from(kg)*1000) {
+            return Err(io::Error::new(io::ErrorKind::NotConnected,"救济货运改道超出桥面核载"));
+        }
         let plan = self.transport.quote_bulk(&route, slots, ready, i64::MAX)?.with_goods(grams);
         let plan = self.macro_economy.quote_pooled_sea(&self.transport, plan, Traffic::Trade, i64::MAX)?;
         let plan = assign_carrier(plan, &self.bulk_carriers());
