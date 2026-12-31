@@ -15,8 +15,19 @@ use crate::{
 const PREFIX: &str = "pm-order:";
 
 /// Player view omits foreign inventories, treasury balances and unchosen offers.
-#[derive(Default, serde::Serialize)]
+#[derive(Default, PartialEq, serde::Serialize)]
 pub struct RetrofitCashQuote {
+    pub firm: String,
+    pub target: String,
+    pub installation_centimes: i64,
+    pub downtime_days: u16,
+    pub machinery_milli: i64,
+    pub goods_centimes: i64,
+    pub fare_centimes: i64,
+    pub duty_centimes: i64,
+    pub signing_block: Option<&'static str>,
+    #[serde(skip)]
+    acceptance: Option<CashTerms>,
     pub budget_centimes: i64,
     pub delivered_cost_centimes: Option<i64>,
     pub arrival_minute: Option<i64>,
@@ -26,6 +37,39 @@ pub struct RetrofitCashQuote {
     pub routed_machine_offer: bool,
     pub limits: BTreeSet<&'static str>,
     pub outcome: &'static str,
+}
+
+// Never restored or exposed to the caller. A fresh allocation, including
+// each train's windows and bunker calls, must still match on acceptance.
+#[derive(PartialEq)]
+struct CashTerms {
+    player: String,
+    operator: String,
+    payer: String,
+    current: String,
+    scale: u32,
+    room: usize,
+    booking_revision: u64,
+    stock_revision: u64,
+    cargo: serde_json::Value,
+    shelves: Vec<(f64, f64, i64)>,
+}
+
+impl RetrofitCashQuote {
+    pub fn can_sign(&self) -> bool {
+        self.acceptance.is_some() && self.signing_block.is_none() && self.outcome == "quoted"
+    }
+}
+
+#[derive(Debug, serde::Serialize)]
+pub struct RetrofitCashReceipt {
+    pub order: String,
+    pub lots: Vec<u64>,
+    pub goods_centimes: i64,
+    pub fare_centimes: i64,
+    pub duty_centimes: i64,
+    pub paid_centimes: i64,
+    pub arrival_minute: i64,
 }
 
 #[derive(Default, serde::Serialize)]
@@ -388,9 +432,8 @@ impl InitialWorld {
 
     fn local_machine_orders(&self) -> bool {
         use crate::formal_bootstrap::EconomicOpening;
-        matches!(self.economic_opening,
-            EconomicOpening::EquipmentWorks1900V2 | EconomicOpening::ParisClichyEquipment1900V2
-                | EconomicOpening::ParisClichyEquipmentNobel1900V3 | EconomicOpening::ParisClichyEquipmentNobelSalin1900V4 | EconomicOpening::ParisClichyEquipmentNobelSalinBaku1900V5 | EconomicOpening::JointIndustryDonbas1900V6 | EconomicOpening::JointIndustryBlackSea1900V7 | EconomicOpening::JointIndustryRailwayWorks1900V8 | EconomicOpening::JointIndustryChemnitz1900V9 | EconomicOpening::JointIndustryDonbasRail1900V10)
+        self.economic_opening.joint_industry_rules() || matches!(self.economic_opening,
+            EconomicOpening::EquipmentWorks1900V2 | EconomicOpening::ParisClichyEquipment1900V2)
     }
 
     #[cfg(test)]
@@ -450,21 +493,119 @@ impl InitialWorld {
             && lot.arbitrage.is_none() && lot.retail_ticks.is_none() && lot.consignee_army.is_none()
     }
 
+    /// The operating firm may differ from the registered site after acquisition.
+    pub fn player_retrofit_operator(&self, firm: &str) -> Option<String> {
+        if !self.economic_opening.donbas_rail() || !self.player_alive() { return None; }
+        let plant = &self.enterprises.lines.get(firm)?.plant;
+        let (operator, _, _) = self.industrial_principal(plant)?;
+        (self.player_directs(&operator) && self.player_controls_research(&operator)).then_some(operator)
+    }
+
     /// Cash-only inquiry. The transport planner may warm its route cache.
     /// Nothing is reserved and no credit, payment or stock movement is posted.
     pub fn player_retrofit_cash_quote(&mut self, firm: &str, target: &str)
         -> io::Result<Option<RetrofitCashQuote>> {
-        self.ensure_no_incomplete_day()?;
-        let Some(line) = self.enterprises.lines.get(firm) else { return Ok(None) };
-        let Some((operator, _, _)) = self.industrial_principal(&line.plant) else { return Ok(None) };
-        if !self.player_directs(&operator) || !self.player_controls_research(&operator) {
-            return Ok(None);
-        }
-        Ok(self.retrofit_procurement(firm, target)?.map(|report| report.quote))
+        Ok(self.player_cash_order(firm, target)?.map(|(quote, _)| quote))
     }
 
+    fn player_cash_order(&mut self, firm: &str, target: &str)
+        -> io::Result<Option<(RetrofitCashQuote, Option<Kit>)>> {
+        self.ensure_no_incomplete_day()?;
+        let Some(line) = self.enterprises.lines.get(firm) else { return Ok(None) };
+        let Some((operator, owner, payer)) = self.industrial_principal(&line.plant) else { return Ok(None) };
+        if !self.player_alive() || !self.player_directs(&operator) || !self.player_controls_research(&operator) {
+            return Ok(None);
+        }
+        let org = line.plant.organization();
+        let current = line.state.current_id().to_owned();
+        let scale = line.plant.batch_scale();
+        let Some((report, kit)) = self.prepare_retrofit(firm, target)? else { return Ok(None) };
+        let mut quote = report.quote;
+        let Some(kit) = kit else { return Ok(Some((quote, None))) };
+        let room = self.allocation_room(&operator);
+        quote.signing_block = if !self.economic_opening.donbas_rail() {
+            Some("当前开局仅支持询价")
+        } else if self.clock.snapshot().total_minutes % MINUTES_PER_DAY != 0 {
+            Some("须在每日 00:00 重新询价签购")
+        } else if !self.org_can_borrow_or_transfer_asset(&operator, &self.player) {
+            Some("当前签字权限不足以办理企业设备投资")
+        } else if self.equipment_buyer(&org, &owner) != Some(operator.as_str())
+            || !crate::tech_pm::industrial::compatible_predecessor(&current, target) {
+            Some("现经营权或原工艺不符")
+        } else if self.has_owned_equipment(&org) || self.ledger.machine_holds().any(|(_, a, _)| a == payer)
+            || self.ledger.has_payment_batch(kit.key())
+            || kit.key().strip_suffix("|works").is_some_and(|old| self.ledger.has_payment_batch(old)) {
+            Some("已有待结设备、扩产留款或重复订单")
+        } else if room == 0 {
+            Some("没有空余执行名额")
+        } else if self.union_shift(&operator).is_some_and(|s| s.striking > 0) {
+            Some("经营方仍在罢工")
+        } else { None };
+        if quote.signing_block.is_none() {
+            let destination = &kit.cargo[0].0.equipment.as_ref().unwrap().destination_stock;
+            let onsite = kit.cargo.iter().filter(|(_, plan, _)| plan.is_none())
+                .map(|(lot, _, _)| lot.purchase_centimes).sum::<i64>();
+            if onsite + quote.installation_centimes > MAX_AMOUNT - self.macro_economy.local[destination].receipts_due {
+                quote.signing_block = Some("当地市场应收空间不足以收取设备款和安装费");
+                return Ok(Some((quote, None)));
+            }
+            let mut shelves = Vec::new();
+            for (lot, _, _) in &kit.cargo {
+                let e = lot.equipment.as_ref().unwrap();
+                let node = &self.macro_economy.local[&e.source_stock];
+                let stock = &node.goods[&lot.good];
+                shelves.push((stock.inventory, self.macro_economy.markets()[&node.unit].commodities[&lot.good].inventory,
+                    stock.ask_ticks_at(stock.price_centimes)));
+            }
+            quote.acceptance = Some(CashTerms {
+                player: self.player.clone(), operator, payer, current, scale, room,
+                booking_revision: self.transport.freight_booking_revision(),
+                stock_revision: self.macro_economy.stock_revision(),
+                cargo: serde_json::to_value(&kit.cargo)?, shelves,
+            });
+        }
+        Ok(Some((quote, Some(kit))))
+    }
+
+    /// Cash only. The signed invoice covers delivery. Installation remains
+    /// subject to the ordinary later shift close, its own fee and review.
+    pub fn accept_retrofit_cash_quote(&mut self, quote: &RetrofitCashQuote) -> io::Result<RetrofitCashReceipt> {
+        if !quote.can_sign() {
+            return Err(invalid(quote.signing_block.unwrap_or("未取得可签购的整套报价")));
+        }
+        let Some((fresh, Some(kit))) = self.player_cash_order(&quote.firm, &quote.target)? else {
+            return Err(invalid("经营权、工艺资格、余款或整套供货已变，请重新询价"));
+        };
+        if let Some(reason) = fresh.signing_block { return Err(invalid(reason)); }
+        if &fresh != quote { return Err(invalid("报价、货源、班期或执行条件已变，请重新询价")); }
+        let receipt = RetrofitCashReceipt {
+            order: kit.key().to_owned(),
+            lots: kit.cargo.iter().map(|(lot, _, _)| lot.id).collect(),
+            goods_centimes: fresh.goods_centimes, fare_centimes: fresh.fare_centimes,
+            duty_centimes: fresh.duty_centimes, paid_centimes: kit.total, arrival_minute: kit.arrival,
+        };
+        for (lot, _, _) in &kit.cargo {
+            for (account, _) in &lot.equipment.as_ref().unwrap().duties {
+                let government = account.strip_prefix("account:treasury:")
+                    .ok_or_else(|| invalid("关税收款方不符"))?;
+                self.ledger.treasury_account(government)?;
+            }
+        }
+        self.checkout_kit(kit, &fresh.acceptance.unwrap().payer, None)?;
+        if !self.ledger.has_payment_batch(&receipt.order) {
+            return Err(invalid("货源、准入或运输席位复核失败，未签购，请重新询价"));
+        }
+        Ok(receipt)
+    }
+
+    #[cfg(test)]
     pub(in crate::formal_bootstrap) fn retrofit_procurement(&mut self, firm: &str, target: &str)
         -> io::Result<Option<KitInquiry>> {
+        Ok(self.prepare_retrofit(firm, target)?.map(|(report, _)| report))
+    }
+
+    fn prepare_retrofit(&mut self, firm: &str, target: &str)
+        -> io::Result<Option<(KitInquiry, Option<Kit>)>> {
         let Some(line) = self.enterprises.lines.get(firm) else { return Ok(None) };
         let plant = &line.plant;
         let Some((operator, owner, payer)) = self.industrial_principal(plant) else { return Ok(None) };
@@ -493,6 +634,11 @@ impl InitialWorld {
         let center = self.credit_center(plant).unwrap_or_else(|_| self.macro_economy.markets()[&plant.polity].id.clone());
         let plant = plant.clone();
         let mut report = KitInquiry::default();
+        report.quote.firm = firm.into();
+        report.quote.target = target.into();
+        report.quote.installation_centimes = i64::from(method.retrofit_centimes);
+        report.quote.downtime_days = method.retrofit_days;
+        report.quote.machinery_milli = i64::from(method.equipment_milli.get("machinery").copied().unwrap_or_default());
         report.quote.budget_centimes = budget;
         report.quote.outcome = "no_destination_terminal";
         let kit = self.quote_kit_inner::<false>(&plant, &center, method, lines as u32, &owner,
@@ -501,7 +647,12 @@ impl InitialWorld {
             report.quote.local_machine_offer = machine.local_quoted_milli > 0;
             report.quote.routed_machine_offer = machine.remote_first_wave_quoted_milli > 0;
         }
-        if let Some(kit) = kit {
+        if let Some(kit) = &kit {
+            for (lot, plan, _) in &kit.cargo {
+                report.quote.goods_centimes += lot.purchase_centimes;
+                report.quote.fare_centimes += plan.as_ref().map_or(0, Plan::fare_centimes);
+                report.quote.duty_centimes += lot.equipment.as_ref().unwrap().duties.iter().map(|(_, fee)| fee).sum::<i64>();
+            }
             report.quote.delivered_cost_centimes = Some(kit.total);
             report.quote.arrival_minute = Some(kit.arrival);
             report.quote.incomplete_good = None;
@@ -510,7 +661,7 @@ impl InitialWorld {
             report.quote.incomplete_good_includes_startup = item.startup_milli > 0;
             report.quote.limits.clone_from(&item.limits);
         }
-        Ok(Some(report))
+        Ok(Some((report, kit)))
     }
 
     pub(in crate::formal_bootstrap) fn quote_kit(
@@ -576,6 +727,7 @@ impl InitialWorld {
         let mut destinations = [None, None];
         let mut source_tariffs = BTreeMap::new();
         let requirements = bill(plant.method.as_ref().unwrap(), target, works);
+        let read_only = inquiry.is_some() || report.is_some();
         if inquiry.is_some() && (requirements.len() != 1 || !requirements.contains_key("machinery")) {
             return Ok(None);
         }
@@ -931,7 +1083,7 @@ impl InitialWorld {
                         let duties = dues
                             .into_iter()
                             .map(|(gov, amt)| {
-                                let account = if inquiry.is_some() { format!("account:treasury:{gov}") }
+                                let account = if read_only { format!("account:treasury:{gov}") }
                                     else { self.ledger.treasury_account(&gov)? };
                                 Ok((account, amt))
                             })
