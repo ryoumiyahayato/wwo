@@ -22,6 +22,7 @@ mod service;
 pub use service::{RepairBuyer, RepairPurchase};
 pub(crate) mod civic_upkeep;
 pub(crate) mod susu;
+pub(crate) mod susu_inquiry;
 pub(crate) mod paris_lighting;
 pub use paris_lighting::ParisLightingService;
 pub(crate) mod housing;
@@ -272,6 +273,7 @@ pub struct MacroEconomy {
     industrial_bids: BTreeMap<String, BTreeMap<String, Vec<IndustrialBid>>>,
     // One boundary only. A pooled market booking confers no title on a mill.
     pub(crate) input_inquiries: BTreeMap<String, BTreeMap<String, InputInquiry>>,
+    pub(crate) susu_inquiry: Option<Box<susu_inquiry::OilInquiry>>,
     // Same-boundary quote ceilings only. The original cash is never moved
     // until the carrier and stock are committed, and never via a voucher.
     reorders: BTreeMap<String, crate::formal_ledger::producer_clearing::Reorder>,
@@ -573,6 +575,7 @@ impl MacroEconomy {
         }
         Self { minerals: crate::mineral_lifecycle::opening().clone(),
             input_inquiries: BTreeMap::new(),
+            susu_inquiry: None,
             trade_sequence: 0, inputs, markets, shipments: BTreeMap::new(), trade_positions: BTreeMap::new(), shipment_view: Default::default(), last_arrivals: Vec::new(), settled_cargo: Vec::new(), last_settlement_hour: 0, next_shipment: 1, stock_revision: 0, local: BTreeMap::new(), producer_receipts: BTreeMap::new(), industrial_orders:BTreeMap::new(),industrial_bids:BTreeMap::new(), reorders:BTreeMap::new(), service_requests:BTreeMap::new(), repairs:None, industrial_payroll:BTreeMap::new(), industrial_hours: BTreeMap::new(), industrial_output_milli: BTreeMap::new() }
     }
 
@@ -1321,6 +1324,7 @@ impl MacroEconomy {
         self.settle_warehouses(clock.snapshot().total_minutes, ledger)?;
         self.industrial_bids.clear();
         self.input_inquiries.clear();
+        self.susu_inquiry = None;
         self.reorders.clear();
         self.service_requests.clear();
         self.repairs = None;
