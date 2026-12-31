@@ -115,22 +115,128 @@ fn enterprises(list: &mut List, state: &State, w: &InitialWorld, en: bool) {
 }
 
 fn show_retrofits(list: &mut List, state: &State, w: &InitialWorld, site: &str, firm: &str) {
+    let books = w.player_factory_operator(firm).is_some();
+    if books {
+        offer(list, state, format!("{} · 查生产收付与应收", org_name(w, site)), "",
+            Request::FactoryStatus(firm.into()), false);
+    }
     let Some(operator) = w.player_retrofit_operator(firm) else { return };
     let Some(line) = w.player_production_method(firm) else { return };
     let catalog = wwo_map_lab::tech_pm::catalog();
     let Ok(active) = catalog.method(line.current_id()) else { return };
     let mut choices = catalog.methods().filter(|m| m.recipe == active.recipe && m.id != active.id
         && !m.equipment_milli.is_empty()).peekable();
-    if choices.peek().is_none() && line.retrofit().is_none() { return; }
+    let inquiry = choices.peek().is_some();
+    if !inquiry && line.retrofit().is_none() && !(books && !active.equipment_milli.is_empty()) { return; }
     list.heading(format!("{} · 设备改装", org_name(w, site)));
     if operator != site { list.note(format!("经营及付款方 · {}", org_name(w, &operator))); }
-    offer(list, state, "查设备进度与安装条件", "", Request::KitStatus(firm.into(), site.into()), false);
-    if line.retrofit().is_some() { return; }
+    let title = if books { "查设备进度、付款与安装条件" } else { "查设备进度与安装条件" };
+    offer(list, state, title, "", Request::KitStatus(firm.into(), site.into()), false);
+    if !inquiry || line.retrofit().is_some() { return; }
     list.note("询价不扣款。每日 00:00 暂停后可询价签购整套设备。技术、年代和场址须先满足条件。");
     for method in choices {
         offer(list, state, format!("询价 · {}", method.name_zh), "",
             Request::QuoteKit(firm.into(), method.id.clone()), false);
     }
+}
+
+pub(super) fn factory_statement(w: &InitialWorld, firm: &str, op: &str) -> io::Result<String> {
+    let row = w.player_factory_statement(firm)?;
+    let money = w.organization_currency(op);
+    let site = w.industrial_plants().find(|(plant, _)| plant.firm() == firm)
+        .map(|(plant, _)| org_name(w, &plant.organization())).unwrap_or_else(|| org_name(w, op));
+    let mut lines = vec![
+        format!("{site} · {} 结算", super::super::pages::instant(row.minute)),
+        format!("收付方 · {}", org_name(w, op)),
+        format!("本班实收 {} · 旧款到账 {}", money.amount(row.current_cash), money.amount(row.prior_cash)),
+        format!("企业实付材料 {} · 工资及加薪 {}", money.amount(row.materials), money.amount(row.wages)),
+        format!("本班新增应收 {} · 前欠余额 {}", money.amount(row.current_due), money.amount(row.prior_due)),
+        "仅列本经营方的生产收付。已抵扣的料费和工资不重复列支。".into(),
+    ];
+    if !row.counter_orders.is_empty() {
+        lines.push("本地市场设备订单出库 · 混仓收款，不能归到单厂".into());
+        for (good, (qty, value)) in row.counter_orders {
+            let name = w.macro_economy().commodity_info(&good).map_or("物料", |g| g.0);
+            lines.push(format!("{name} {:.3} · 市场实收 {}", qty as f64 / 1000., money.ledger_amount(value)));
+        }
+    }
+    if firm == "firm:paris_clichy_1890" {
+        append_meter_statement(w, firm, &mut lines);
+    }
+    Ok(lines.join("\n"))
+}
+
+fn append_meter_statement(w: &InitialWorld, firm: &str, lines: &mut Vec<String>) {
+    let Some(circuits) = w.local_power_settlement("market:center:place:paris")
+        .and_then(|power| power.circuits.as_deref()) else {
+        lines.push("本次没有分表记录。读档后须待下一次日结。".into());
+        return;
+    };
+    let Some(contract) = &circuits.contract else {
+        lines.push("当班没有居民电表合同。".into());
+        return;
+    };
+    let Some(r) = &contract.receipt else {
+        lines.push("当班电表合同暂无收款明细。".into());
+        return;
+    };
+    let signed = contract.signed_kwh.iter().sum::<u64>();
+    lines.push(format!("居民用电分表 · 已签 {signed} 千瓦时 · 有款未签 {} 千瓦时 · 已签未交 {} 千瓦时",
+        r.unsigned_kwh, r.undelivered_kwh));
+    lines.push("以下单位为生丁。居民电费已计入市场收款，厂方实收见生产账。".into());
+    lines.push(format!("居民实付 {} · 计量原值 {:.3} · 取整差 {:.3}",
+        r.retail_paid_centimes, r.retail_exact_centimes, r.rounding_centimes));
+    lines.push(format!("配电分成 {:.3} · 生产者账户分成 {:.3}",
+        r.distributor_centimes, r.producer_pool_centimes));
+    let advance = circuits.generator_dispatch.get(firm).map_or(0, |d| d.advanced_payroll_centimes);
+    lines.push(format!("工资总额 {:.3} · 其中厂方垫付 {advance}", r.gross_wage_centimes));
+    lines.push("市场按该厂归属支付的工资可含前欠。具名工人所得已计入实付。".into());
+    for (i, class) in ["体力劳动者", "小农", "受薪者", "业主", "未分类"].iter().enumerate() {
+        lines.push(format!("{class} · 工资净应计 {:.3} · 市场实付 {} · 其中具名 {}",
+            r.net_wage_claim_centimes[i], r.factory_wage_paid_centimes[i], r.named_wage_paid_centimes[i]));
+        lines.push(format!("未付整分 {} · 期初零头 {:.3} · 混合结清 {:.3} · 期末零头 {:.3}",
+            r.unpaid_whole_centimes[i], r.opening_fraction_centimes[i], r.mixed_retired_centimes[i],
+            r.fractional_balance_centimes[i]));
+    }
+}
+
+pub(super) fn kit_payments(w: &InitialWorld, firm: &str, op: &str, lines: &mut Vec<String>) -> io::Result<()> {
+    use wwo_map_lab::formal_bootstrap::freight::FreightState;
+    use super::super::pages::instant;
+    let money = w.organization_currency(op);
+    let rows = w.player_kit_payments(firm)?;
+    for order in rows.chunk_by(|a, b| a.minute == b.minute && a.target == b.target) {
+        let first = &order[0];
+        let target = wwo_map_lab::tech_pm::catalog().method(first.target)?.name_zh.as_str();
+        let total: i128 = order.iter().map(|row| i128::from(row.lot.purchase_centimes)
+            + row.duty + i128::from(row.lot.freight_centimes)).sum();
+        lines.push(format!("{} 已签 · {target} · {}", instant(first.minute), org_name(w, op)));
+        lines.push(format!("货税及净运费合计 {}", money.ledger_amount(total)));
+        if let Some((at, paid)) = first.installed {
+            lines.push(format!("{} 开工 · 整单另付安装费 {}", instant(at), money.amount(paid)));
+        }
+        for row in order {
+            let lot = row.lot;
+            let good = w.macro_economy().commodity_info(&lot.good).map_or("物料", |g| g.0);
+            let status = match &lot.state {
+                FreightState::Purchased => "待发运".into(),
+                FreightState::InTransit { destination, .. } => format!("在途，运往 {}", place_name(w, destination)),
+                FreightState::Interrupted { place } => format!("中断于 {}", place_name(w, place)),
+                FreightState::Delivered { destination } => format!("已到 {}", place_name(w, destination)),
+                FreightState::Sold { .. } => "已售".into(),
+            };
+            lines.push(format!("货批 {} · {} · {good} {:.3} · {status}",
+                lot.id, place_name(w, &lot.origin), lot.quantity_milli as f64 / 1000.));
+            lines.push(format!("货款 {} · 关税 {} · 净运费 {}", money.amount(lot.purchase_centimes),
+                money.ledger_amount(row.duty), money.amount(lot.freight_centimes)));
+            for leg in &row.legs {
+                let landed = leg.landed.map(|p| format!(" · 卸于 {}", place_name(w, p))).unwrap_or_default();
+                lines.push(format!("运单 {} · {} → {}{landed} · 付 {} · 退 {}", leg.ticket,
+                    place_name(w, leg.from), place_name(w, leg.to), money.amount(leg.paid), money.amount(leg.refunded)));
+            }
+        }
+    }
+    Ok(())
 }
 
 fn kit_limit(reason: &str) -> &'static str {
@@ -161,6 +267,13 @@ pub(super) fn show_quote(list: &mut List, w: &InitialWorld,
     list.note(format!("安装费 {} 另付，未冻结。设备到齐后最早在签购次日结算时复核收益和余款。",
         money.amount(quote.installation_centimes)));
     list.note(format!("安装开工后停产 {} 整天。完工后下一班仍需备齐人手和原料。", quote.downtime_days));
+    if let Some((supply, need)) = quote.power_kwh {
+        list.text(format!("本厂可核实工业供电 {supply} 千瓦时 · 新工艺全厂每日需 {need} 千瓦时"));
+        if supply < need {
+            list.note(if supply == 0 { "本厂尚无可核实的工业供电。购入设备后仍须等接线和供电条件满足才能安装。" }
+                else { "本厂供电不足。购入设备后仍须等供电量达标才能安装。" });
+        }
+    }
     let Some(total) = quote.delivered_cost_centimes else {
         let good = quote.incomplete_good.as_deref().and_then(|id| w.macro_economy().commodity_info(id))
             .map_or("设备", |g| g.0);

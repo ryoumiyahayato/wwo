@@ -338,6 +338,7 @@ impl InitialWorld {
         // deductions, production records, hiring or new claims in this pass.
         let mut bids = Vec::new();
         let mut grants = BTreeMap::new();
+        let mut feeders = crate::formal_macro::FeederPlan::default();
         let minute = boundary.snapshot().total_minutes;
         let mut candidates = self.industrial_candidates(minute);
         let mut receipts = Vec::<crate::formal_enterprise::IndustryReceipt>::new();
@@ -377,7 +378,10 @@ impl InitialWorld {
         // ordering on ties and consume the same pool of people and hours.
         // Electricity cannot sit on a shelf waiting for tomorrow. Dispatch
         // generators ahead of manufacturing on this settlement shift.
-        shifts.sort_by_key(|(p, recruiting)| (p.recipe != "thermal_power", !*recruiting));
+        // In V13 collect conditional industrial bids before quoting their
+        // generators. Live dispatch always runs the generators first.
+        let quote_loads = measuring && self.economic_opening.industrial_feeders();
+        shifts.sort_by_key(|(p, recruiting)| ((p.recipe != "thermal_power") ^ quote_loads, !*recruiting));
         self.enterprises.industry_batches.get_or_insert_with(BTreeMap::new);
         for (plant, recruiting) in shifts {
             let firm = plant.firm();
@@ -667,6 +671,8 @@ impl InitialWorld {
             } else { 0. };
             #[cfg(test)]
             let quoted_capacity = shift.batches;
+            self.macro_economy.prepare_feeder(&mut feeders, plant, &center,
+                if !stopped || trial { shift.batches } else { 0 }, crew, wage_bp, &self.ledger, measuring);
             self.macro_economy.prepare_metered_power(plant, &center, inputs, crew, wage_bp,
                 if !stopped || trial { shift.batches } else { 0 }, &mut self.ledger,
                 boundary.snapshot().total_minutes, !measuring)?;
@@ -696,6 +702,7 @@ impl InitialWorld {
                 }
             }
             if measuring {
+                feeders.quote(&mut self.macro_economy, &firm, &costs);
                 if self.economic_opening.metered_power() && plant.clichy_meter() {
                     if let Some(circuits) = self.macro_economy.local.get_mut(&center)
                         .and_then(|node| node.power.as_mut()).and_then(|meter| meter.circuits.as_mut()) {
@@ -823,7 +830,10 @@ impl InitialWorld {
                 self.enterprises.industry_batches.as_mut().unwrap().insert(firm, prior + completed);
             }
         }
-            if measuring { grants = allocate_shift_funding(std::mem::take(&mut bids), market_budgets.clone(), room.clone()); }
+            if measuring {
+                grants = allocate_shift_funding(std::mem::take(&mut bids), market_budgets.clone(), room.clone(), &mut feeders);
+                feeders.publish(&mut self.macro_economy, &grants);
+            }
         }
         crate::formal_bootstrap::step::mark("industrial_shifts");
         self.macro_economy.settle_producer_payouts(

@@ -1,4 +1,4 @@
-use super::{IndustrialBid, MacroEconomy};
+use super::{FeederPlan, IndustrialBid, MacroEconomy};
 use crate::formal_bootstrap::ai::enterprise_lifecycle::SupplyMandate;
 use crate::formal_enterprise::IndustrialPlant;
 use crate::formal_ledger::producer_clearing::PlantInvoice;
@@ -33,6 +33,7 @@ pub(crate) struct ShiftBid {
 // true tie. Local clearing cash is never transferred across catchments.
 pub(crate) fn allocate_shift_funding(
     bids: Vec<ShiftBid>, mut markets: BTreeMap<String, i64>, mut till: BTreeMap<String, i64>,
+    feeders: &mut FeederPlan,
 ) -> BTreeMap<String, ShiftGrant> {
     let mut grouped = BTreeMap::<String, Vec<ShiftBid>>::new();
     for bid in bids {
@@ -49,6 +50,7 @@ pub(crate) fn allocate_shift_funding(
                 // the first solvent run. Never award a loss-making prefix.
                 let (index, &next) = bid.costs.iter().enumerate().skip(old.batches as usize)
                     .find(|(_, cost)| **cost >= 0)?;
+                if !feeders.permits(&bid.firm, index as i64 + 1 - old.batches, &grants) { return None; }
                 let local = till.get(&bid.center).copied().unwrap_or(0);
                 let from_till = bid.clearing && next <= local + if old.market { 0 } else { old.ceiling };
                 let from_market = next <= *budget + if old.market { old.ceiling } else { 0 };
@@ -67,6 +69,7 @@ pub(crate) fn allocate_shift_funding(
             if old.market { *budget += old.ceiling; } else { *local += old.ceiling; }
             if grant.market { *budget -= grant.ceiling; } else { *local -= grant.ceiling; }
             *batches_by_recipe.entry(&bid.recipe).or_default() += grant.batches - old.batches;
+            feeders.assign(&bid.firm, grant.batches - old.batches);
             grants.insert(bid.firm.clone(), grant);
         }
     }
@@ -606,6 +609,9 @@ impl MacroEconomy {
                 .map_or(paid + pending, |(units, _)| units as f64 / 1000.);
             (total, residential)
         } else {
+            if self.inputs.industrial_feeders {
+                if let Some(p) = plant { return Some(self.station_orders(center, &p.firm())); }
+            }
             let used = node.material_turnover.get(good).copied().unwrap_or_default();
             let requested = node.input_orders.get(good).copied().unwrap_or_default();
             let total = self.industrial_output_milli.get(center).and_then(|goods| goods.get(good))
@@ -786,6 +792,8 @@ impl MacroEconomy {
             self.power_sale_batches(plant, center)
         } else { f64::INFINITY };
         let contract = self.metered_contract(plant, center);
+        let feeder = plant.inputs.contains_key("electricity_service").then(||
+            self.feeder_limit(center, &plant.firm(), matches!(&funding, ShiftFunding::Measure(..)))).flatten();
         let Some(market) = self.markets.get_mut(&plant.polity) else {
             return Ok(IndustrialRun::Stopped(StopReason::MissingMarket, None));
         };
@@ -802,8 +810,12 @@ impl MacroEconomy {
             q.ceiling.min(if q.market { market_cash } else { clearing_cash })
         });
         let stock = |good: &str| local.map_or(&market.commodities[good], |node| &node.goods[good]);
-        let market_stock_milli = |good: &str| if good == "electricity_service" && local.is_none() { 0 }
-            else { (stock(good).inventory.max(0.) * 1000.).floor() as i64 };
+        let market_stock_milli = |good: &str| {
+            let shelf = (stock(good).inventory.max(0.) * 1000.).floor() as i64;
+            if good != "electricity_service" { return shelf; }
+            if local.is_none() { return 0; }
+            feeder.map_or(shelf, |limit| if grant.is_none() { limit } else { shelf.min(limit) })
+        };
         let revenue = plant.outputs.iter().map(|(good, qty)| {
             let price = mandate.filter(|m| m.good == *good).map_or_else(||
                 contract.map_or_else(|| stock(good).unit_price(), |(_, price)| price), |m| m.price);
@@ -925,6 +937,7 @@ impl MacroEconomy {
         let demand = shift.batches.max(0).min(marginal_limit).min(joint_capacity).min(cap)
             .min(mandate.map_or(i64::MAX, |m| m.batches));
         if let ShiftFunding::Measure(costs, ready) = funding {
+            if feeder == Some(0) { return Ok(IndustrialRun::Produced(0)); }
             if operating && local.is_some() && demand > 0 {
                 let on_shelf = plant.inputs.iter().fold(demand, |limit, (id, qty)| {
                     limit.min(plant.remaining_material_milli(id).saturating_add(market_stock_milli(id)) / qty)
@@ -932,7 +945,7 @@ impl MacroEconomy {
                 *ready = on_shelf > 0 && viable(on_shelf);
                 // A physically missing ingredient can get one conditional
                 // restart/ordering slot, but never before a ready shift.
-                let maximum = on_shelf.max(minimum);
+                let maximum = if feeder.is_some() { on_shelf } else { on_shelf.max(minimum) };
                 for n in 1..=maximum {
                     if !viable(n) {
                         costs.push(-1);
@@ -1046,11 +1059,13 @@ impl MacroEconomy {
             if order > 0. {
                 let book = orders.entry(good.clone()).or_default();
                 book.ordered += order;
-                if operating && reserve < funded.saturating_mul(*per_batch) {
+                if operating && reserve < funded.saturating_mul(*per_batch)
+                    && !(self.inputs.industrial_feeders && good == "electricity_service") {
                     book.next_batch += order.min(*per_batch as f64 / 1000.);
                 }
             }
-            if order > 0. && needs_import(good, *per_batch, true) {
+            if order > 0. && !(self.inputs.industrial_feeders && good == "electricity_service")
+                && needs_import(good, *per_batch, true) {
                 // Reserve half the prospective margin for the factory. The other
                 // half may cover freight and duties even above the local quote.
                 let weekly = needs_import(good, *per_batch, false);
@@ -1098,6 +1113,7 @@ impl MacroEconomy {
                 let complete = plant.inputs.iter().all(|(id, &qty)| {
                     let missing = (qty - plant.remaining_material_milli(id)).max(0) - market_stock_milli(id);
                     if missing <= 0 { return true; }
+                    if self.inputs.industrial_feeders && id == "electricity_service" { return false; }
                     if id == "crude_petroleum" && resources.named_oil_only() { return false; }
                     let Some((index, hours)) = self.inputs.primary_labor(country, id)
                     else { return false };
@@ -1148,6 +1164,9 @@ impl MacroEconomy {
         let own_funded = can_front(batches) && direct.is_empty();
         if let Some(record) = dispatch {
             record.wholesale_invoice_centimes = settlement(batches).0;
+            if self.inputs.industrial_feeders {
+                record.actual_payroll_centimes = Some(pay.total(batches));
+            }
             if own_funded {
                 (record.advanced_material_centimes, record.advanced_payroll_centimes) = outlay(batches);
                 record.new_receivable_centimes = record.wholesale_invoice_centimes;
@@ -1414,7 +1433,10 @@ mod tests {
                     else if plant.clichy_meter() { node.funded_household_orders(good).iter().sum::<f64>() }
                     else { node.input_orders.get(good).copied().unwrap_or_default()
                         .max(node.material_turnover.get(good).copied().unwrap_or_default()) };
-                orders = Self::lots_for_shortfall((required - generated as f64 / 1000.).max(0.), plant.outputs[good]);
+                let gap = if self.inputs.industrial_feeders && !plant.clichy_meter() {
+                    self.station_orders(&q.center, &plant.firm()).1
+                } else { (required - generated as f64 / 1000.).max(0.) };
+                orders = Self::lots_for_shortfall(gap, plant.outputs[good]);
             } else if plant.clichy_meter() {
                 let [paid, pending] = node.funded_household_orders("electricity_service");
                 orders = Self::lots_for_shortfall(paid + pending, plant.outputs["electricity_service"]);
@@ -1436,7 +1458,10 @@ mod tests {
             for (good, &qty) in &plant.inputs {
                 let stock = node.goods[good];
                 let reserve = plant.remaining_material_milli(good);
-                let local = (stock.inventory.max(0.) * 1000.).floor() as i64;
+                let mut local = (stock.inventory.max(0.) * 1000.).floor() as i64;
+                if good == "electricity_service" {
+                    if let Some(limit) = self.feeder_limit(&q.center, &plant.firm(), false) { local = local.min(limit); }
+                }
                 if reserve.saturating_add(local) < qty * minimum {
                     let row = missing.next().unwrap();
                     assert_eq!(&row.good, good);
@@ -1792,7 +1817,8 @@ mod shift_funding_tests {
             .into_iter().map(|(firm, recipe, center, costs, ready, clearing)| ShiftBid {
                 firm: firm.into(), recipe: recipe.into(), market: "country".into(), center: center.into(), costs, ready, clearing,
             }).collect::<Vec<_>>();
-        let run = |bids| allocate_shift_funding(bids, [("country".into(), 13)].into(), [("a".into(), 3)].into());
+        let run = |bids| allocate_shift_funding(bids, [("country".into(), 13)].into(),
+            [("a".into(), 3)].into(), &mut FeederPlan::default());
         let grants = run(bids());
         assert_eq!(grants, run(bids().into_iter().rev().collect()));
         assert_eq!((grants["coal_a"].batches, grants["steel"].batches, grants["grain"].batches), (1, 1, 1));

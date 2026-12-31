@@ -118,6 +118,8 @@ enum Request {
     QuoteKit(String, String),
     SignKit(std::sync::Arc<wwo_map_lab::formal_bootstrap::freight::RetrofitCashQuote>, String, i64),
     KitStatus(String, String),
+    FactoryStatus(String),
+    FactoryRecord(String, String),
     KitRecord(String, String),
 }
 
@@ -170,10 +172,13 @@ pub(super) fn draw(display: &Display<'_>, list: &mut List, map: &World, w: &Init
     let state = &display.hud.desk.operations;
     state.offers.borrow_mut().clear();
     if let Some(pending) = &state.pending {
-        if let Request::KitRecord(firm, operator) = &pending.request {
-            if w.player_retrofit_operator(firm).as_ref() == Some(operator) {
+        if let Request::KitRecord(firm, operator) | Request::FactoryRecord(firm, operator) = &pending.request {
+            let current = if matches!(&pending.request, Request::FactoryRecord(..)) {
+                w.player_factory_operator(firm)
+            } else { w.player_retrofit_operator(firm) };
+            if current.as_ref() == Some(operator) {
                 list.heading(&pending.title);
-                list.text(&pending.detail);
+                for line in pending.detail.lines() { list.text(line); }
             } else {
                 list.note("经营权限已变，请重新查询。");
             }
@@ -282,15 +287,25 @@ pub(crate) fn apply(control: Control, desk: &mut Desk, w: &mut InitialWorld, red
                 request: Request::SignKit(std::sync::Arc::new(quote), operator, w.clock().snapshot().total_minutes),
             });
         }
+        Request::FactoryStatus(firm) => {
+            let op = w.player_factory_operator(&firm).ok_or_else(|| io::Error::other("工厂经营权限已变"))?;
+            let detail = finance::factory_statement(w, &firm, &op)?;
+            state.pending = Some(Offer {
+                title: "生产收付与应收账".into(), detail,
+                request: Request::FactoryRecord(firm, op), confirm: false,
+            });
+        }
         Request::KitStatus(firm, site) => {
             let op = w.player_retrofit_operator(&firm).ok_or_else(|| io::Error::other("设备经营权限已变"))?;
             let key = if op == site { "equipment".to_owned() } else { format!("equipment:{site}") };
-            let details = w.allocation_view(&op)?.items.into_iter()
+            let mut details = w.allocation_view(&op)?.items.into_iter()
                 .filter(|item| item.id == key).map(|item| item.detail).collect::<Vec<_>>();
+            if details.is_empty() { details.push("未查到在办设备订单或改装工程。".into()); }
+            finance::kit_payments(w, &firm, &op, &mut details)?;
             let time = super::pages::instant(w.clock().snapshot().total_minutes);
             state.pending = Some(Offer {
                 title: format!("设备进度 · {time}"),
-                detail: if details.is_empty() { "未查到在办设备订单或改装工程。".into() } else { details.join(" · ") },
+                detail: details.join("\n"),
                 request: Request::KitRecord(firm, op), confirm: false,
             });
         }
@@ -360,7 +375,8 @@ fn execute(request: Request, w: &mut InitialWorld) -> io::Result<String> {
             w.order_player_amphibious_landing(&id, &army, &fleet, &origin, wwo_map_lab::formal_bootstrap::navy::LandingTarget::Port(destination))?;
             Ok("跨海登陆已下达；运输、补给与敌海岸条件由海军系统核验".into())
         }
-        Request::QuoteKit(..) | Request::KitStatus(..) => unreachable!("handled by the inquiry sheet"),
+        Request::QuoteKit(..) | Request::KitStatus(..) | Request::FactoryStatus(..) => unreachable!("handled by the inquiry sheet"),
+        Request::FactoryRecord(..) => Err(io::Error::other("生产账仅供查看")),
         Request::KitRecord(..) => Err(io::Error::other("设备进度仅供查看")),
         Request::SignKit(quote, operator, _) => {
             let receipt = w.accept_retrofit_cash_quote(&quote)?;

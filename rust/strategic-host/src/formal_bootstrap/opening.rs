@@ -73,6 +73,10 @@ impl WorldBootstrap {
         Self::load_industrial_revision(data, water, EconomicOpening::ParisClichyEquipmentNobelSalin1900V4)
     }
 
+    pub fn load_joint_industry_v13_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
+        Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryFeeders1900V13)
+    }
+
     pub fn load_joint_industry_v12_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
         Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryRangoon1900V12)
     }
@@ -143,6 +147,7 @@ impl WorldBootstrap {
         // Shared by new openings and restores of this same industrial revision.
         markets.separate_power_circuits = industrial_revision.donbas_rail();
         markets.metered_power = industrial_revision.metered_power();
+        markets.industrial_feeders = industrial_revision.industrial_feeders();
         // Load one catalog for the selected alternate plus the unchanged legacy
         // anchor, not an extra full catalog in every ordinary single-player world.
         let markets = if equipment_opening { markets.with_registered_equipment_only() } else { markets };

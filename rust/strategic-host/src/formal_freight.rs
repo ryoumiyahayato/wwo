@@ -5,7 +5,7 @@ mod trade_arbitrage;
 mod equipment;
 #[path = "formal_freight/retrofit.rs"]
 mod retrofit;
-pub use retrofit::{RetrofitCashQuote, RetrofitCashReceipt};
+pub use retrofit::{FactoryStatement, KitFare, KitPayment, RetrofitCashQuote, RetrofitCashReceipt};
 #[path = "formal_freight/logistics.rs"]
 pub mod logistics;
 use equipment::OwnedEquipment;

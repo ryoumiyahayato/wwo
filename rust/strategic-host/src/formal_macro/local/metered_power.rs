@@ -5,9 +5,33 @@ use crate::formal_enterprise::IndustrialPlant;
 use crate::formal_household::demand::{self, Account, Good, ServiceBudget, Tier};
 
 const POWER: &str = "electricity_service";
+pub(super) const SITE: &str = "site:paris_clichy_1890";
+
+#[derive(Clone, Default, Serialize)]
+pub struct MeterReceipt {
+    pub unsigned_kwh: u64,
+    pub undelivered_kwh: u64,
+    pub retail_paid_centimes: u64,
+    pub retail_exact_centimes: f64,
+    pub rounding_centimes: f64,
+    // Contributions to the existing pooled accounts before taxes and
+    // redistribution. These are not additional cash payments to the firm.
+    pub distributor_centimes: f64,
+    pub producer_pool_centimes: f64,
+    pub gross_wage_centimes: f64,
+    pub net_wage_claim_centimes: [f64; 5],
+    pub factory_wage_paid_centimes: [i64; 5],
+    pub named_wage_paid_centimes: [i64; 5],
+    pub unpaid_whole_centimes: [i64; 5],
+    pub opening_fraction_centimes: [f64; 5],
+    pub mixed_retired_centimes: [f64; 5],
+    pub fractional_balance_centimes: [f64; 5],
+}
 
 #[derive(Clone, Default, Serialize)]
 pub struct MeterContract {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub receipt: Option<Box<MeterReceipt>>,
     pub status: &'static str,
     pub quote_source: &'static str,
     pub commission_rate: f64,
@@ -198,5 +222,45 @@ impl MacroEconomy {
             }
         }
         Ok(())
+    }
+}
+
+impl LocalMarket {
+    // Capture the opening balance even if a closed plant skipped bidding.
+    pub(super) fn open_meter_receipt(&mut self) {
+        let Some(power) = self.power.as_mut().filter(|p| !p.released && p.residential_connection_limit > 0)
+            else { return };
+        let Some(circuits) = power.circuits.as_mut() else { return };
+        let line = circuits.contract.get_or_insert_with(|| Box::new(MeterContract {
+            status: "not_dispatched", ..Default::default()
+        }));
+        line.receipt = Some(Box::new(MeterReceipt {
+            opening_fraction_centimes: self.background_wages.factory_fraction(SITE),
+            ..Default::default()
+        }));
+    }
+
+    pub(super) fn finish_meter_receipt(&mut self, minute: i64, before_retail: [f64; 5]) {
+        let Some(power) = self.power.as_mut() else { return };
+        let Some(circuits) = power.circuits.as_mut() else { return };
+        let Some(line) = circuits.contract.as_mut() else { return };
+        let signed = line.units();
+        let Some(receipt) = line.receipt.as_mut() else { return };
+        receipt.unsigned_kwh = line.affordable_kwh.iter().sum::<u64>().saturating_sub(signed);
+        receipt.undelivered_kwh = signed.saturating_sub(power.purchased_milli_mwh);
+        receipt.retail_paid_centimes = power.paid_centimes_by_class.iter().sum();
+        receipt.retail_exact_centimes = power.purchased_milli_mwh as f64 * line.retail_ticks_per_mwh as f64
+            / (1000. * PRICE_SCALE as f64);
+        receipt.rounding_centimes = receipt.retail_paid_centimes as f64 - receipt.retail_exact_centimes;
+        receipt.distributor_centimes = receipt.retail_paid_centimes as f64 * RETAIL_COMMISSION;
+        receipt.producer_pool_centimes = receipt.retail_paid_centimes as f64 - receipt.distributor_centimes;
+        receipt.gross_wage_centimes = circuits.generator_dispatch.get("firm:paris_clichy_1890")
+            .and_then(|d| d.actual_payroll_centimes).unwrap_or_default();
+        (receipt.factory_wage_paid_centimes, receipt.named_wage_paid_centimes, receipt.unpaid_whole_centimes)
+            = self.background_wages.factory_remittance(minute, SITE);
+        receipt.fractional_balance_centimes = self.background_wages.factory_fraction(SITE);
+        for (c, original) in before_retail.into_iter().enumerate() {
+            receipt.mixed_retired_centimes[c] += (original - receipt.fractional_balance_centimes[c]).max(0.);
+        }
     }
 }

@@ -1,5 +1,7 @@
 #[path = "formal_enterprise/market_production.rs"]
 mod market_production;
+mod industrial_feeders;
+pub(crate) use industrial_feeders::FeederPlan;
 pub(crate) mod fuel_energy;
 pub use market_production::{MaterialShortfall, PlantAssessment, StopReason, StoppedPlantAttribution};
 pub(crate) use market_production::{IndustrialRun, ShiftCapacity, CARRIAGE};
@@ -219,6 +221,7 @@ pub(crate) struct MarketInputs {
     registered_equipment_only: bool,
     pub(crate) separate_power_circuits: bool,
     pub(crate) metered_power: bool,
+    pub(crate) industrial_feeders: bool,
     // Inventory estimates describe the opening state, not current permission
     // to operate an anonymous industrial line. Populated only for the
     // explicitly selected equipment restriction; no per-world/save state.
@@ -2505,6 +2508,7 @@ impl MarketInputs {
         }
         Ok(Self { countries, commodities: goods.commodities, routes, indexes, processes,
             registered_equipment_only: false, separate_power_circuits: false, metered_power: false,
+            industrial_feeders: false,
             opening_stock_processes: None, heating, milling_grains: goods.milling_grains })
     }
 }

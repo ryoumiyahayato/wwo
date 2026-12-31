@@ -115,6 +115,35 @@ fn row(source: Source, hours: f64, amounts: Shares) -> Accrual {
 }
 
 impl BackgroundWages {
+    pub(super) fn factory_fraction(&self, site: &str) -> [f64; GROUPS] {
+        self.fractional.iter().find(|(s, _)| s.kind == WorkKind::Factory && s.operation == site)
+            .map_or([0.; GROUPS], |(_, amounts)| *amounts)
+    }
+
+    /// Only market remittances posted at this boundary. A direct firm
+    /// advance or a mixed-source cent is never attributed to this site.
+    pub(super) fn factory_remittance(&self, minute: i64, site: &str) -> (Shares, Shares, Shares) {
+        let mut paid = [0; GROUPS];
+        let mut named = [0; GROUPS];
+        let mut later = BTreeMap::new();
+        for payment in self.remittances.iter().rev().take_while(|p| p.minute == minute) {
+            for a in &payment.allocations {
+                let Some(row) = self.claim(a.work_minute, a.row) else { continue };
+                if row.source.kind != WorkKind::Factory || row.source.operation != site { continue; }
+                let cohort = self.anonymous_allocation(a, &mut later, None);
+                for c in 0..GROUPS {
+                    paid[c] += a.amount[c];
+                    named[c] += a.amount[c] - cohort[c];
+                }
+            }
+        }
+        let unpaid = std::array::from_fn(|c| self.outstanding[c].iter()
+            .filter_map(|&(_, when, index)| self.claim(when, index))
+            .filter(|row| row.source.kind == WorkKind::Factory && row.source.operation == site)
+            .map(|row| row.unpaid[c]).sum());
+        (paid, named, unpaid)
+    }
+
     /// Settled cents per worked hour in the recent observed farm/industry
     /// books. Income draws, proposed job offers and unpaid claims are not wages.
     pub(super) fn paid_class_work_since(&self, since: i64) -> [i128; GROUPS] {

@@ -251,6 +251,8 @@ pub struct GeneratorDispatch {
     pub priced_batches: i64,
     pub quoted_sale_centimes: f64,
     pub quoted_payroll_centimes: f64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub actual_payroll_centimes: Option<f64>,
     pub replacement_centimes: f64,
     pub quoted_spot_centimes: f64,
     pub materials: BTreeMap<String, GeneratorMaterial>,
@@ -274,6 +276,8 @@ pub struct GeneratorMaterial {
 /// of industrial_use_mwh. Household payments remain part of the basket debit.
 #[derive(Clone, Default, Serialize)]
 pub struct PowerCircuits {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub feeders: Option<Box<super::industrial_feeders::FeederReadings>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub contract: Option<Box<metered_power::MeterContract>>,
     pub generator_dispatch: BTreeMap<String, GeneratorDispatch>,
@@ -1560,6 +1564,11 @@ impl MacroEconomy {
         inputs: &BTreeMap<String, LocalInputs>,
     ) -> io::Result<()> {
         let mut budgets = ledger.producer_budgets(minute);
+        if self.inputs.industrial_feeders {
+            if let Some(node) = self.local.get_mut("market:center:place:paris") {
+                node.open_meter_receipt();
+            }
+        }
         for center in invoices.keys() {
             budgets.entry(center.clone()).or_default();
         }
@@ -1790,7 +1799,13 @@ impl MacroEconomy {
                     *asked = asked.saturating_add(gap).min(MAX_AMOUNT);
 
                 }
+                let before_retail = node.power.as_ref().and_then(|p| p.circuits.as_ref())
+                    .and_then(|c| c.contract.as_ref()).and_then(|line| line.receipt.as_ref())
+                    .map(|_| node.background_wages.factory_fraction(metered_power::SITE));
                 node.close_retail_income(ledger, id, &market.id, *minute)?;
+                if let Some(before) = before_retail {
+                    node.finish_meter_receipt(*minute, before);
+                }
                 for a in node.class_accounts.as_mut().unwrap().iter_mut().take(4) {
                     a.living.surplus = a.living.surplus.saturating_add(a.income as i64 - a.spending as i64);
                 }
@@ -2162,6 +2177,12 @@ impl LocalMarket {
             }
         }
         let mut processes = catalog.processes.clone();
+        if catalog.industrial_feeders {
+            // A workshop without an identified connection cannot withdraw
+            // from a private industrial line or order power for tomorrow.
+            let power = catalog.indexes["electricity_service"];
+            processes.retain(|p| !p.inputs.iter().chain(&p.outputs).any(|&(i, _)| i == power));
+        }
         if pop.resources.named_oil_only() {
             // One list drives reservations, planned hours, actual shifts,
             // workshop wages and next-day replenishment in both oil markets.
@@ -2351,6 +2372,15 @@ impl LocalMarket {
         self.producer_cash -= gross;
         let shifts = std::mem::take(&mut self.background_shifts);
         if let Some(minute) = work_minute {
+            // The producer window has already paid yesterday's claims.
+            // Measure fractions retired there before adding today's wages.
+            let mut meter = self.power.as_mut().and_then(|p| p.circuits.as_mut())
+                .and_then(|c| c.contract.as_mut()).and_then(|line| line.receipt.as_deref_mut());
+            if let Some(receipt) = meter.as_deref_mut() {
+                let carried = self.background_wages.factory_fraction(metered_power::SITE);
+                receipt.mixed_retired_centimes = std::array::from_fn(|c|
+                    (receipt.opening_fraction_centimes[c] - carried[c]).max(0.));
+            }
             // The class shares and withholding below are the same as the
             // checkout's aggregate. Decompose, rather than fund, that accrual.
             let crop = self.farm.earnings.min(wages);
@@ -2370,7 +2400,13 @@ impl LocalMarket {
                 let smallholder = (shift.crop_payroll * crop_share).min(shift.payroll);
                 let mut pay = earned_shares(pop.classes, shift.payroll - smallholder, 0.);
                 pay[SMALLHOLDER] += smallholder;
-                self.background_wages.accrue(minute, source, shift.hours, pay.map(|n| n * rate))?;
+                let net_pay = pay.map(|n| n * rate);
+                if source.kind == WorkKind::Factory && source.operation == metered_power::SITE {
+                    if let Some(receipt) = meter.as_deref_mut() {
+                        receipt.net_wage_claim_centimes = net_pay;
+                    }
+                }
+                self.background_wages.accrue(minute, source, shift.hours, net_pay)?;
             }
             self.background_wages.accrue(minute, operating_income("market_sales"), 0., net.map(|n| n * rate))?;
         }
@@ -4079,9 +4115,8 @@ impl MacroEconomy {
         (total, origin)
     }
 
-    #[cfg(test)]
     pub(crate) fn factory_credit(&self, center: &str, site: &str) -> Option<(&str, i64, i64, i64)> {
-        self.local[center].factory_payables.get(site)
+        self.local.get(center)?.factory_payables.get(site)
             .map(|bill| (bill.account.as_str(), bill.minute, bill.prior, bill.remaining))
     }
 

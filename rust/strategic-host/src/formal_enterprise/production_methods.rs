@@ -474,7 +474,7 @@ impl InitialWorld {
         // settles competing claims on the same last machine deterministically.
         // Keep the saved shift's output coefficient available before detaching lines.
         const PARIS: &str = "market:center:place:paris";
-        if self.economic_opening.joint_industry_rules() {
+        if self.economic_opening.joint_industry_rules() && !self.economic_opening.industrial_feeders() {
             inputs.paris_industrial_power = self.macro_economy.local.get(PARIS)
                 .map(|node| self.retrofit_industrial_power(PARIS, node));
         }
@@ -702,7 +702,9 @@ impl InitialWorld {
         let terms = LocalTerms {
             unit_centimes: &|id| node.goods.get(id).map(|g| g.price_centimes),
             hourly_wage_milli: &wages,
-            available_electricity_milli: self.retrofit_industrial_power(&center, node),
+            available_electricity_milli: if self.economic_opening.industrial_feeders() {
+                self.macro_economy.industrial_supply_kwh(center, &firm)
+            } else { self.retrofit_industrial_power(center, node) },
         };
         let Ok(decision) = self.conversion_decision(line, org, &options, &terms, known, node, cash, Some(&order.target))
             else { return "待核对现有产线成本与报价".into() };
@@ -719,6 +721,14 @@ impl InitialWorld {
             }
         } else {
             return match decision.unavailable.iter().find(|(id, _)| *id == order.target).map(|(_, reason)| reason.as_str()) {
+                Some("insufficient electricity or no local power quote") if self.economic_opening.industrial_feeders() => {
+                    let supply = terms.available_electricity_milli;
+                    let need = u64::from(target.inputs_milli.get("electricity_service").copied().unwrap_or(0))
+                        * u64::from(target.batches_per_day);
+                    if supply == 0 { "待核实本厂接线和工业供电".into() }
+                    else if supply < need { format!("本厂每日可用 {supply} 千瓦时，新工艺需 {need} 千瓦时") }
+                    else { "待本厂用电报价".into() }
+                }
                 Some("insufficient electricity or no local power quote") => "待当地供电及电价满足新工艺".into(),
                 Some(r) if r.starts_with("missing wage") => "待当地工种工资报价".into(),
                 Some("insufficient supply or missing equipment quote") => "待军工生产资格与交战条件满足".into(),
@@ -904,9 +914,12 @@ impl InitialWorld {
             hourly_wage_milli: &wages,
             // Feasibility of a future retrofit uses metered local generation;
             // production itself still needs current, undrawn same-shift power.
-            available_electricity_milli: inputs.paris_industrial_power
-                .filter(|_| center == "market:center:place:paris")
-                .unwrap_or_else(|| self.retrofit_industrial_power(&center, node)),
+            available_electricity_milli: if self.economic_opening.industrial_feeders() {
+                self.macro_economy.industrial_supply_kwh(&center, firm)
+            } else {
+                inputs.paris_industrial_power.filter(|_| center == "market:center:place:paris")
+                    .unwrap_or_else(|| self.retrofit_industrial_power(&center, node))
+            },
         };
         let knows: BTreeSet<_> = options
             .methods()
@@ -2655,6 +2668,8 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
             EconomicOpening::ParisClichyEquipmentNobelSalinBaku1900V5, "V5"),
         Ok("v6") => (WorldBootstrap::load_joint_industry_v6_candidate(&data, &water)?,
             EconomicOpening::JointIndustryDonbas1900V6, "V6"),
+        Ok("v13") => (WorldBootstrap::load_joint_industry_v13_candidate(&data, &water)?,
+            EconomicOpening::JointIndustryFeeders1900V13, "V13"),
         Ok("v12") => (WorldBootstrap::load_joint_industry_v12_candidate(&data, &water)?,
             EconomicOpening::JointIndustryRangoon1900V12, "V12"),
         Ok("v11") => (WorldBootstrap::load_joint_industry_v11_candidate(&data, &water)?,
@@ -2667,7 +2682,7 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
             EconomicOpening::JointIndustryRailwayWorks1900V8, "V8"),
         Ok("v7") => (WorldBootstrap::load_joint_industry_v7_candidate(&data, &water)?,
             EconomicOpening::JointIndustryBlackSea1900V7, "V7"),
-        _ => return Err(invalid("expected WWO_B3_INDUSTRY_VERSION=v2, v3, v4, v5, v6, v7, v8, v9, v10, v11 or v12")),
+        _ => return Err(invalid("expected WWO_B3_INDUSTRY_VERSION=v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12 or v13")),
     };
     let isolated = std::env::var_os("WWO_ISOLATED_LOCAL_ROOT").filter(|root| !root.is_empty());
     let resume = std::env::var_os("WWO_B3_SUPPLY_RESUME");
@@ -2937,6 +2952,8 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
                 let row = &economy.local[&market].goods[product];
                 if line.plant.rangoon_site() {
                     let node = &economy.local[&market];
+                    let residents_in_basket = w.local_power_settlement(&market)
+                        .and_then(|s| s.circuits.as_ref()).map(|c| c.basket_people);
                     for good in ["coal", "crude_petroleum", "kerosene"] {
                         let (demand, output) = node.public_flows(good);
                         let mut freight = BTreeMap::<_, f64>::new();
@@ -2955,7 +2972,7 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
                                 else if w.transport.moving(c.reservation) { "moving" } else { "booked" };
                             *freight.entry((source, dest, state)).or_default() += s.units;
                         }
-                        eprintln!("B3 D{day} market={market} good={good} shelf={} demand={demand} hub_output={output} factory_purchases_milli={} funded_daily={} export_bids={} freight_by_route_state={freight:?}",
+                        eprintln!("B3 D{day} market={market} good={good} shelf={} demand={demand} hub_output={output} factory_purchases_milli={} funded_daily={} export_bids={} freight_by_route_state={freight:?} residents_in_basket={residents_in_basket:?}",
                             node.goods[good].inventory, node.settled_factory_material_milli(good),
                             node.funded_daily_orders(good), node.export_bids.get(good).copied().unwrap_or_default());
                     }
