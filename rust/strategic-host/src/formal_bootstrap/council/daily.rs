@@ -4,6 +4,7 @@ struct ScheduledMotion {
     sponsor: usize,
     measure: Measure,
     date: (i64, Power),
+    discussion: Option<&'static str>,
 }
 
 #[cfg(test)]
@@ -252,7 +253,33 @@ impl InitialWorld {
     fn schedule_initiative(&self, id: &OrgId, sponsor: usize, measure: Measure) -> Option<ScheduledMotion> {
         if self.under_review_or_recent(id, &measure) { return None; }
         let date = self.draft_date(id, sponsor, &measure).ok()?;
-        Some(ScheduledMotion { sponsor, measure, date })
+        Some(ScheduledMotion { sponsor, measure, date, discussion: None })
+    }
+
+    fn discussion_draft(&self,row:&Org)->Option<ScheduledMotion> {
+        if !matches!(row.kind(),Kind::Party|Kind::Guild) {return None;}
+        let id=row.id();
+        let raw=id.as_str();
+        let (ideology,key,labour)=self.reading_circle(raw)?;
+        if let Some(label)=labour {
+            if let Some((slot,Measure::Position(axis,n)))=self.chapter_request_among(row,std::iter::once(PolicyAxis::Labour)) {
+                if self.civic_chapter(raw)?.platform.program[axis as usize]<n && !self.survey_warns_position(raw,axis as usize,n) {
+                    if let Some(mut draft)=self.schedule_initiative(id,slot,Measure::Position(axis,n)) {
+                        draft.discussion=Some(label);
+                        return Some(draft);
+                    }
+                }
+            }
+        }
+        let (slot,measure)=self.platform_request_among(row,Some(ideology))?;
+        let mut draft=self.schedule_initiative(id,slot,measure)?;
+        draft.discussion=Some(key);
+        Some(draft)
+    }
+
+    pub(in crate::formal_bootstrap) fn reading_agenda_subject(&self,raw:&str)->Option<&'static str> {
+        let id=OrgId::new(raw).ok()?;
+        self.business_need(self.meeting_body(&id).ok()?)?.discussion
     }
 
     // An ineligible or recently decided issue uses no place on this month's
@@ -312,6 +339,7 @@ impl InitialWorld {
                 }
             }
         }
+        if let Some(draft)=self.discussion_draft(row) {return Some(draft);}
         self.chapter_request(row).and_then(|(slot, measure)| schedule(slot, measure))
             .or_else(|| self.local_platform_request(row).and_then(|(slot, measure)| schedule(slot, measure)))
     }
@@ -344,6 +372,13 @@ impl InitialWorld {
             .collect::<Vec<_>>();
         for (id, draft) in proposals {
             self.commit_motion(&id, draft.sponsor, draft.measure, draft.date);
+            if let Some(key)=draft.discussion {
+                let name=&self.research_foundation().society.topics[key].name;
+                let note=format!("本地读者讨论 · {name} · 派系起草中，允许其他派系提交替案");
+                if let Some(m)=self.chamber_mut(&id).motions.last_mut() {
+                    m.note=note;
+                }
+            }
         }
         if day.rem_euclid(7) == 1 {
             for (issuer, other, action) in self.affiliation_agenda() {
@@ -356,6 +391,7 @@ impl InitialWorld {
                 let proposal = Measure::Affiliation { other, action };
                 if let Some(draft) = self.schedule_initiative(&id, slot, proposal) {
                     self.commit_motion(&id, draft.sponsor, draft.measure, draft.date);
+
                 }
             }
         }

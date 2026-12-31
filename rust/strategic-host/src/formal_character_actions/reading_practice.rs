@@ -72,18 +72,8 @@ impl InitialWorld {
     fn editor_copy(&self,p:&Publication,now:i64)->Option<Reading> {
         let (r,source)=self.reading_at(&p.organization,now)?;
         if r.minute>=now || !r.cheap && r.report.is_none() || source.place!=p.place || source.closed {return None;}
-        let language=self.character.system.language(&source.editor)?;
-        let mut readers=self.organization_members(&p.organization).into_iter().filter_map(|m|
-            (matches!(m.role,OrganizationRole::Member|OrganizationRole::Coordinator)
-                && m.person!=source.editor && self.current_place(m.person)==Some(p.place.as_str())
-                && self.character.system.can_read(m.person,language)).then_some(m.person)).collect::<Vec<_>>();
-        readers.sort_unstable();
-        let n=r.pool?;
-        if n<=0 || readers.len() as i64!=n {return None;}
-        let seat=readers.binary_search(&p.editor.as_str()).ok()? as i64;
-        ((seat-r.minute/ISSUE_INTERVAL).rem_euclid(n)<r.readers).then(||r.clone())
+        self.seated_readers(&p.organization,r,source)?.contains(&p.editor.as_str()).then(||r.clone())
     }
-
     fn print_conditions(&self,owner:&str,id:&str,day:i64)->bool {
         let row=&self.technologies()[id];
         day>0 && i64::from(row.available_from)<=crate::calendar::date_at_day(day-1).0

@@ -139,6 +139,54 @@ impl InitialWorld {
                 && self.character.system.can_read(m.person,language)).count() as i64
     }
 
+    // The same rotating seats serve the discussion and editorial reference.
+    // Seats are allocated now. Matching headcount does not prove past attendance.
+    fn seated_readers<'a>(&'a self,id:&str,r:&Reading,p:&Publication)->Option<Vec<&'a str>> {
+        let language=self.character.system.language(&p.editor)?;
+        let mut readers=self.organization_members(id).into_iter().filter_map(|m|
+            (matches!(m.role,OrganizationRole::Member|OrganizationRole::Coordinator)
+                && m.person!=p.editor && self.current_place(m.person)==Some(p.place.as_str())
+                && self.character.system.can_read(m.person,language)).then_some(m.person)).collect::<Vec<_>>();
+        readers.sort_unstable();
+        readers.dedup();
+        let n=r.pool?;
+        if n<=0 || readers.len() as i64!=n {return None;}
+        readers.rotate_left((r.minute/ISSUE_INTERVAL).rem_euclid(n) as usize);
+        readers.truncate(r.readers as usize);
+        Some(readers)
+    }
+
+    fn employed_reader(&self,person:&str,place:&str,minute:i64)->bool {
+        let Some(job)=self.work.contract(&self.work_opening,person) else {return false};
+        if job.place!=place || job.id.starts_with("manager:") {return false;}
+        let day=self.clock.current_day();
+        self.ledger.personal_receipts(person).take_while(|r|r.minute>=minute).any(|r|{
+            r.incoming && r.kind=="wage" && r.amount>0 && !self.ledger.disputed(r.id)
+                && (minute/MINUTES_PER_DAY..=day).any(|d|r.reference==format!("work:{d}:{person}:{}",job.id))
+        })
+    }
+
+    pub(in crate::formal_bootstrap) fn reading_circle(&self,id:&str)->Option<(Ideology,&'static str,Option<&'static str>)> {
+        let (r,p)=self.current_reading(id)?;
+        if p.closed || self.organization(id)?.place!=p.place || !self.organization_operating(id)
+            || self.civic_legality(id)!=Some(CivicLegality::Legal)
+            || self.civic_legality(&p.organization)!=Some(CivicLegality::Legal)
+            || !self.reading_budgets().any(|(owner,_)|owner==id) {return None;}
+        let seated=self.seated_readers(id,r,p)?;
+        if seated.len()<2 {return None;}
+        let topics=&self.research_foundation().society.topics;
+        let day=r.minute/MINUTES_PER_DAY;
+        let available=|key:&str|topics.get(key).is_some_and(|t|
+            i64::from(t.reference_year)<=crate::calendar::date_at_day(day).0 && t.related_practices.is_empty()
+                && t.related_research.iter().all(|k|self.technology_known_by(id,k,day-1)));
+        let subject=topic(p.ideology);
+        if !available(subject) {return None;}
+        let labour=if p.ideology!=Ideology::Socialist {None}
+            else if available("syndicalism") && seated.iter().any(|who|self.on_union_strike(who)) {Some("syndicalism")}
+            else if available("social_democracy") && seated.iter().any(|who|self.employed_reader(who,&p.place,r.minute)) {Some("social_democracy")}
+            else {None};
+        Some((p.ideology,subject,labour))
+    }
     // Quote one available copy only. Actual subscriptions wait for a new
     // print run and repeat all checks at the then-current price.
     pub(in crate::formal_bootstrap) fn local_reading_quote(&self,id:&str)->Option<i64> {
@@ -266,6 +314,9 @@ impl InitialWorld {
             || !self.character.system.language(&p.editor).is_some_and(|l|self.can_read_language(l)) {return rows;}
         let archive=&self.research_foundation().society;
         let year=crate::calendar::date_at_day(r.minute/MINUTES_PER_DAY).0;
+        if let Some(key)=self.reading_agenda_subject(id) {
+            rows.push(format!("本地读者讨论 · {} · 仅建议议程先后，须经本会审议",archive.topics[key].name));
+        }
         let article=&archive.topics[topic(p.ideology)];
         if i64::from(article.reference_year)<=year {
             rows.push(format!("公刊议题 · {} · {}",article.name,article.limit));
