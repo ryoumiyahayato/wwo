@@ -34,6 +34,8 @@ enum Order {
     Priority(SupplyPriority),
     March(MilitaryCell),
     Demobilize,
+    ReplacementQuote,
+    Reinforce((u64,i64,i64,String,String,Option<String>)),
     Amount(i64),
     Negotiate(ArmyMandate, String),
 }
@@ -132,6 +134,24 @@ impl Action {
             Order::March(destination) => {
                 w.march_player_army(id, destination)?;
                 "行军命令已下达，按世界时钟推进".into()
+            }
+            Order::ReplacementQuote => {
+                if !government_command(w,id){return Err(io::Error::other("军团指挥权已变化"));}
+                let quote=w.player_replacement_quote(id)?;
+                let (n,fare,kit,from,to,edge)=&quote;
+                let route=match edge {
+                    None=>format!("常规客运 · {from} 至 {to}。票款 {fare} 分。"),
+                    Some(edge)=>format!("临时桥 {edge} · {from} 至 {to}。票款 {fare} 分，桥材 {kit} 分。钢 {} 千克、锯材 {} 千克、机械 1 组。",n*500,n*650),
+                };
+                state.pending=Some(Offer{title:format!("增援 {n} 人 · 国库合计 {} 分",fare+kit),detail:route,
+                    request:Action::request(w,id,Order::Reinforce(quote)),confirm:true});
+                "请核对增援报价".into()
+            }
+            Order::Reinforce(quote) => {
+                if !government_command(w,id){return Err(io::Error::other("军团指挥权已变化"));}
+                let n=quote.0;
+                w.confirm_player_replacements(id,quote)?;
+                format!("{n} 名增援已购票，按运输时刻表到队")
             }
             Order::Demobilize => {
                 if !government_command(w, id) || serving(w, id) {
@@ -318,6 +338,11 @@ fn command(list: &mut List, state: &State, w: &InitialWorld, id: &str) {
                 request(Order::Priority(priority)),
                 false,
             );
+        }
+    }
+    if government_command(w,id) {
+        if let Some(n)=w.player_replacement_need(id) {
+            offer(list,state,format!("查询跨区增援费用 · 缺额 {n} 人"),"",request(Order::ReplacementQuote),false);
         }
     }
     if government_command(w, id) && !serving(w, id) {

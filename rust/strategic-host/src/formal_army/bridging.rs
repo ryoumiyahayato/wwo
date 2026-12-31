@@ -11,6 +11,11 @@ const MAX_PARTY:u32=12;
 const SHIFTS:i64=3;
 const KIT:[&str;3]=["steel","lumber","machinery"];
 
+pub(super) enum Pass {
+    Quoted(i64,i64,String),
+    Booked(u64,Crossing),
+}
+
 #[derive(Clone,Debug,Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(in crate::formal_bootstrap::army) struct Detail {
@@ -108,7 +113,7 @@ impl InitialWorld {
     }
 
     pub(super) fn book_bridge_batch(&mut self,owner:&str,id:&str,from:&str,to:&str,seats:u32,
-        budget:i64,pool:&str,assignments:&[(CohortId,u64,u64)])->io::Result<Option<(u64,Crossing)>> {
+        budget:i64,pool:&str,assignments:&[(CohortId,u64,u64)],preview:bool)->io::Result<Option<Pass>> {
         let player=self.player_directs(owner);
         if !(CREW..=MAX_PARTY).contains(&seats)
             || !self.technology_known_by(owner,"bridging_engineers",self.clock.current_day())
@@ -132,7 +137,8 @@ impl InitialWorld {
         let seller=Ledger::market_account_id(&market);
         let Some(cash)=self.ledger.default_account(owner) else {return Ok(None)};
         let payer=cash.account_id.to_owned();
-        let room=i128::from(self.discretionary_cash(owner).min(budget))-i128::from(self.wages.unpaid_for(&payer));
+        let room=(i128::from(self.discretionary_cash(owner).min(cash.available))-i128::from(self.wages.unpaid_for(&payer)))
+            .min(i128::from(budget));
         let minute=self.clock.snapshot().total_minutes;
         let pending=match self.transport.prepare_military_bridge(from,to,seats,minute) {
             Ok(p)=>p,
@@ -154,6 +160,7 @@ impl InitialWorld {
         if fare<=0 || i128::from(fare)+i128::from(materials)>room || local.receipts_due>MAX_AMOUNT-materials
             || self.ledger.room_for_receipt(&seller).unwrap_or(MAX_AMOUNT)<materials
             || self.ledger.room_for_receipt(TRANSPORT_ACCOUNT).unwrap_or(0)<fare {return Ok(None);}
+        if preview {return Ok(Some(Pass::Quoted(fare,materials,segment)));}
         let target=TroopTransit::target(booking);
         let mut enlisted=0;
         let result=(|| {
@@ -182,7 +189,7 @@ impl InitialWorld {
         }
         let booking=pending.commit();
         self.armies.units.get_mut(&engineer).unwrap().condition.engineers=None;
-        Ok(Some((booking,Crossing{segment,market,prices,engineer,work})))
+        Ok(Some(Pass::Booked(booking,Crossing{segment,market,prices,engineer,work})))
     }
 
     pub(super) fn valid_bridge_batch(&self,booking:u64,row:&TroopTransit)->bool {
