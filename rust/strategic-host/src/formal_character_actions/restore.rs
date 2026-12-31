@@ -171,6 +171,7 @@ impl InitialWorld {
                 }
             }
         }
+        self.gallery_holds(&mut holds)?;
         let actual: BTreeMap<_,_> = self.ledger.character_action_holds().map(|(id, a, n)| (id.into(), (a.into(), n))).collect();
         if actual != holds { return Err(invalid("character capital holds differ from pending actions")); }
         for (&id, o) in &b.offers {

@@ -252,6 +252,7 @@ impl InitialWorld {
         let mut rows=self.daily_choices(owner);
         rows.extend(self.letter_choices(owner));
         rows.extend(self.poster_choices(owner));
+        rows.extend(self.gallery_choice(owner));
         rows.extend(self.branch_choice(owner));
         rows.extend(self.brief_choices(owner));
         for q in self.publications().filter(|q|q.organization==owner && q.editor==self.player && self.news_editor(q)) {
@@ -295,6 +296,7 @@ impl InitialWorld {
         self.ensure_no_incomplete_day()?;
         self.check_leisure()?;
         if key.starts_with("branch:") || key.starts_with("letter:") {return self.sign_letter(owner,key);}
+        if key.starts_with("gallery:") {return self.sign_gallery(owner,key);}
         if key.starts_with("poster:") {return self.sign_poster(owner,key);}
         if key.starts_with("press:") {return self.sign_brief(owner,key);}
         if key.starts_with("daily") {return self.sign_daily(owner,key);}

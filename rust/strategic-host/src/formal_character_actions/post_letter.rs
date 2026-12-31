@@ -42,7 +42,7 @@ impl Letter {
 impl InitialWorld {
     pub(in crate::formal_bootstrap) fn writing_letter(&self,actor:&str)->bool {
         let now=self.clock.snapshot().total_minutes;
-        self.character_actions.panels.values().map(|p|p.shift())
+        self.character_actions.panels.values().flat_map(|p|std::iter::once(p.shift()).chain(p.display_shift()))
             .chain(self.character_actions.visits.values().filter_map(|v|v.writing()))
             .any(|(who,s)|who==actor && (s..s+WRITE).contains(&now))
             || !self.character_actions.letters.is_empty() && self.character_actions.letters.values()
@@ -50,7 +50,7 @@ impl InitialWorld {
     }
 
     pub(in crate::formal_bootstrap) fn writing_minutes(&self,minute:i64,minutes:&mut BTreeMap<String,i64>) {
-        for (who,s) in self.character_actions.panels.values().map(|p|p.shift())
+        for (who,s) in self.character_actions.panels.values().flat_map(|p|std::iter::once(p.shift()).chain(p.display_shift()))
             .chain(self.character_actions.visits.values().filter_map(|v|v.writing())){
             let n=(s+WRITE).min(minute)-s.max(minute-MINUTES_PER_DAY);
             if n>0{*minutes.entry(who.into()).or_default()+=n;}
@@ -205,6 +205,7 @@ impl InitialWorld {
     pub(super) fn letter_receipts(&self)->impl Iterator<Item=String>+'_ {
         self.character_actions.letters.iter().flat_map(|(id,l)|l.tickets(id))
             .chain(self.character_actions.panels.values().map(|p|p.receipt()))
+            .chain(self.character_actions.panels.values().flat_map(|p|p.display_receipts()))
     }
 
     pub(super) fn letter_bookings(&self,ids:&mut BTreeSet<u64>)->bool {
@@ -228,7 +229,7 @@ impl InitialWorld {
         let bad=||invalid("invalid vacancy letter, writing time or paid booking");
         let now=self.clock.snapshot().total_minutes;
         self.validate_panels()?;
-        let mut writing=self.character_actions.panels.values().map(|p|p.shift()).collect::<Vec<_>>();
+        let mut writing=self.character_actions.panels.values().flat_map(|p|std::iter::once(p.shift()).chain(p.display_shift())).collect::<Vec<_>>();
         for (id,l) in &self.character_actions.letters {
             let (origin,subject)=if let Some(r)=&l.resolution {
                 if !l.job.is_empty() || !r.valid(l.signed) || !r.original_office(self,l) {return Err(bad());}

@@ -423,6 +423,7 @@ impl InitialWorld {
             Some(OrganizationRole::Member|OrganizationRole::Coordinator)) {return Vec::new();}
         let mut rows=self.postal_lines(id);
         rows.extend(self.letter_lines(id));
+        rows.extend(self.gallery_result(id));
         let Some((r,p))=self.current_reading(id) else {return rows};
         rows.extend(self.arts_result(id,r));
         rows.push(format!("本期订阅 · {} · {} 份 · 单价 {} · 在地读者 {} 人{}",

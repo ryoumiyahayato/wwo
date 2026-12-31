@@ -74,8 +74,8 @@ impl InitialWorld {
         // One copy per week, for a real cultural sitting only. A new issue
         // must qualify afresh. Last week's winner goes behind other applicants.
         self.character_actions.evening_sites.iter().filter_map(|(id,&(day,issue,_,counts,_))|{
-            if day!=self.clock.current_day() || issue/ISSUE_INTERVAL!=period || counts[9]==0
-                || (counts[..5].iter().all(|n|*n==0) && counts[8]==0){return None;}
+            if day!=self.clock.current_day() || issue/ISSUE_INTERVAL!=period || (!self.gallery_attended(id,issue,day)
+                && (counts[9]==0 || counts[..5].iter().all(|n|*n==0) && counts[8]==0)){return None;}
             let (r,p)=self.current_reading(id)?;
             let leader=self.active_coordinator(id)?;
             if r.minute!=issue || !r.room || p.closed || r.price>cap || !self.dues_paid_room(id,r)
@@ -103,7 +103,7 @@ impl InitialWorld {
         if !self.government_signatory(owner,&self.player)
             || !self.technology_known_by(owner,TOPIC,self.clock.current_day()-1){return None;}
         let c=self.arts_claim(owner)?;
-        Some((c.key(),format!("签拨本周夜校文艺补助 · {} · 第{}日刊一份 · {} 分 · 每周一席，上周受助者后排",
+        Some((c.key(),format!("签拨本周夜校文艺补助（含临展，仅补会刊） · {} · 第{}日刊一份 · {} 分 · 每周一席，上周受助者后排",
             c.recipient,c.issue/MINUTES_PER_DAY,c.price)))
     }
 
@@ -124,8 +124,8 @@ impl InitialWorld {
             return Some(format!("本周文艺补助到账 {} 分。下周如有新班，先审其他合格申请。",p.amount));
         }
         let &(day,issue,_,counts,_)=self.character_actions.evening_sites.get(id)?;
-        if day!=self.clock.current_day() || issue!=r.minute || issue/ISSUE_INTERVAL!=period || counts[9]==0
-            || counts[..5].iter().all(|n|*n==0) && counts[8]==0 || !self.dues_paid_room(id,r){return None;}
+        if day!=self.clock.current_day() || issue!=r.minute || issue/ISSUE_INTERVAL!=period || (!self.gallery_attended(id,issue,day)
+            && (counts[9]==0 || counts[..5].iter().all(|n|*n==0) && counts[8]==0)) || !self.dues_paid_room(id,r){return None;}
         let place=&self.organization(id)?.place;
         let owner=self.administrative_state.get(*self.administrative_opening.places.get(place)?)?
             .controlling_government_org_id.as_deref()?;

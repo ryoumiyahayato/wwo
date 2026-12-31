@@ -11,6 +11,7 @@ const REST:i64=8*HOUR;
 
 #[derive(Default)]
 pub(in crate::formal_bootstrap) struct Evening {
+    pub(in crate::formal_bootstrap) gallery_guides:BTreeMap<String,String>,
     pub(in crate::formal_bootstrap) occupied:BTreeMap<String,i64>,
     pub(in crate::formal_bootstrap) studies:Vec<super::practice::classroom::Planned>,
     pub(in crate::formal_bootstrap) lessons:Vec<(String,String,Language,u16)>,
@@ -313,6 +314,9 @@ impl InitialWorld {
                     }
                 }
                 let extra=i64::from(paired.contains(&i));
+                if self.character_actions.panels.contains_key(&p.place) && extended.contains(teacher) {
+                    plan.gallery_guides.insert(teacher.into(),id.clone());
+                }
                 plan.occupied.insert(teacher.into(),(2+extra+i64::from(choir.contains(&i)))*HOUR);
                 plan.occupied.insert(pupil.into(),(1+extra)*HOUR);
                 plan.lessons.push((teacher.into(),pupil.into(),language,effort.saturating_mul(1+extra as u16)));

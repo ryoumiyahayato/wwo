@@ -3,12 +3,16 @@
 use super::*;
 use crate::formal_bootstrap::organization_registration::OrganizationKind;
 use crate::formal_work::Job;
+#[path="gallery.rs"]
+mod gallery;
 
 #[derive(Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(in crate::formal_bootstrap) struct Poster {
     owner:String, signer:String, job:String, language:Language, signed:i64,
     market:String, center:String, cost:i64, labor:Option<u16>,
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    show:Option<gallery::Show>,
 }
 
 impl Poster {
@@ -16,6 +20,12 @@ impl Poster {
         format!("poster:{}:{}:{}:{:?}:{}:{:?}:{}",self.owner,self.signer,self.job,self.language,self.signed,self.labor,self.cost)
     }
     pub(super) fn receipt(&self)->String {format!("{}:paper",self.batch())}
+    pub(super) fn display_shift(&self)->Option<(&str,i64)> {
+        self.show.as_ref().map(|s|(self.signer.as_str(),s.signed))
+    }
+    pub(super) fn display_receipts(&self)->Vec<String> {
+        self.show.as_ref().map(|s|s.receipts(self)).unwrap_or_default()
+    }
     pub(super) fn shift(&self)->(&str,i64){(&self.signer,self.signed)}
     pub(super) fn live(&self,now:i64)->bool {now-self.signed<ISSUE_INTERVAL}
 }
@@ -78,7 +88,7 @@ impl InitialWorld {
                 && (!self.work.knows_job(&self.work_opening,&self.player,job,self.clock.current_day())
                     || !self.can_access_player_job(&job.id)) {continue;}
             out.push(Poster{owner:id.into(),signer:self.player.clone(),job:job.id.clone(),language:lang,
-                signed:now,market:market.id.clone(),center:center.clone(),cost,labor});
+                signed:now,market:market.id.clone(),center:center.clone(),cost,labor,show:None});
         }
         out
     }
