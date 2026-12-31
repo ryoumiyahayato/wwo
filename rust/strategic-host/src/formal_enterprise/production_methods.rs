@@ -290,7 +290,9 @@ impl InitialWorld {
                 continue;
             }
             let salin = plant.salin_site();
-            let selected = if salin { v4 } else { self.economic_opening.donbas_opening() };
+            let selected = if salin { v4 } else if plant.kharkov_site() {
+                self.economic_opening.railway_works_opening()
+            } else { self.economic_opening.donbas_opening() };
             if plant.historical_operator_site() && (!selected || !self.enterprise_opening.industry.get(&plant.firm())
                     .is_some_and(|original| std::ptr::eq(plant, original))) {
                 return Err(invalid("historical installation outside the selected opening roster"));
@@ -2610,9 +2612,11 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
             EconomicOpening::ParisClichyEquipmentNobelSalinBaku1900V5, "V5"),
         Ok("v6") => (WorldBootstrap::load_joint_industry_v6_candidate(&data, &water)?,
             EconomicOpening::JointIndustryDonbas1900V6, "V6"),
+        Ok("v8") => (WorldBootstrap::load_joint_industry_v8_candidate(&data, &water)?,
+            EconomicOpening::JointIndustryRailwayWorks1900V8, "V8"),
         Ok("v7") => (WorldBootstrap::load_joint_industry_v7_candidate(&data, &water)?,
             EconomicOpening::JointIndustryBlackSea1900V7, "V7"),
-        _ => return Err(invalid("expected WWO_B3_INDUSTRY_VERSION=v2, v3, v4, v5, v6 or v7")),
+        _ => return Err(invalid("expected WWO_B3_INDUSTRY_VERSION=v2, v3, v4, v5, v6, v7 or v8")),
     };
     let isolated = std::env::var_os("WWO_ISOLATED_LOCAL_ROOT").filter(|root| !root.is_empty());
     let resume = std::env::var_os("WWO_B3_SUPPLY_RESUME");
@@ -2643,6 +2647,9 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
     let org = base.organization();
     let center = w.credit_center(&base)?;
     let mut observed = vec![FIRM, "firm:standard_oil_nj", "firm:paris_clichy_1890"];
+    if revision.railway_works_opening() {
+        observed.extend(["firm:kharkov_locomotive", "firm:baldwin_locomotive"]);
+    }
     if revision.donbas_opening() {
         observed.extend(["firm:new_russia_yuzovka", "firm:bosse_gennefeld"]);
     }
@@ -2867,6 +2874,7 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
                     },
                     "firm:salin_solvay" => "industrial_chemicals",
                     "firm:new_russia_yuzovka" => "pig_iron",
+                    "firm:kharkov_locomotive" | "firm:baldwin_locomotive" => "railway_equipment",
                     _ => "kerosene",
                 };
                 let row = &economy.local[&market].goods[product];

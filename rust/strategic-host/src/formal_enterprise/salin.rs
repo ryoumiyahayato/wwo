@@ -43,8 +43,15 @@ impl IndustrialPlant {
         donbas(&self.key, &self.recipe, &self.polity, &self.district, &self.labor_pool)
     }
 
+    pub(crate) fn kharkov_site(&self) -> bool {
+        self.key == "kharkov_locomotive" && self.recipe == "railway_works"
+            && self.polity == "russian_empire" && self.district_id.index() == 846
+            && self.district == "administrative_region:ristat_district_483"
+            && self.labor_pool == "administrative_region:ristat_province_52"
+    }
+
     pub(crate) fn historical_operator_site(&self) -> bool {
-        self.salin_site() || self.donbas_site()
+        self.salin_site() || self.donbas_site() || self.kharkov_site()
     }
 
     pub(crate) fn historical_staff_site(&self) -> bool {

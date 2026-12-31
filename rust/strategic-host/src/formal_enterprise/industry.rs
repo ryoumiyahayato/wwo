@@ -195,7 +195,7 @@ impl IndustrialPlant {
     pub(crate) fn batch_scale(&self) -> u32 {
         // Historical overlays use hundredth batches. The site record caps the
         // count per shift. Actual output still requires funded inputs and labor.
-        if self.historical_staff_site() { 1 }
+        if self.historical_staff_site() || self.kharkov_site() { 1 }
         else if self.is_historical_operation_only() { 100 }
         else if self.source.contains("1/100 catalogue batch") { 100 } else { 1 }
     }
@@ -537,6 +537,7 @@ impl EnterpriseOpening {
         nobel: bool,
         salin: bool,
         donbas: bool,
+        railway_works: bool,
         valid_pool: impl Fn(&str, &str) -> bool,
     ) -> io::Result<()> {
         #[derive(Deserialize)]
@@ -594,6 +595,37 @@ impl EnterpriseOpening {
                 if salin::valid_donbas(furnace, salin::FURNACE) && salin::valid_donbas(machine, salin::MACHINE)) {
                 return Err(invalid("invalid Donbas opening sites"));
             }
+            opening.sites.extend(sample.sites);
+        }
+        if railway_works {
+            #[derive(Deserialize)]
+            struct Capacity { key: String, daily_capacity: i64, workers_1899: i64 }
+            #[derive(Deserialize)]
+            struct RailOpening { date: String, sites: Vec<SiteRecord>, baldwin: Capacity }
+            let sample: RailOpening = serde_json::from_slice(include_bytes!(
+                "../../../../data/world_map/historical/industrial_kharkov_v8.json"
+            ))?;
+            if sample.date != START_DATE || !matches!(sample.sites.as_slice(), [row]
+                if row.key == "kharkov_locomotive" && row.daily_capacity == 1
+                    && row.crew_from_unclassified == 0 && row.opening_stock_milli.is_empty()) {
+                return Err(invalid("invalid Kharkov locomotive works"));
+            }
+            let limit = sample.baldwin;
+            let plant = opening.sites.iter_mut().find(|row| row.key == "baldwin_locomotive")
+                .ok_or_else(|| invalid("missing Philadelphia locomotive works"))?;
+            if limit.key != plant.key || limit.workers_1899 != 6336 || limit.daily_capacity != limit.workers_1899 / 1800
+                || plant.polity != "united_states_1900" || plant.recipe != "railway_works"
+                || plant.district != "administrative_region:newberry_us_pa_state"
+                || plant.labor_pool != "us_city_pennsylvania_philadelphia"
+                || plant.daily_capacity != 1 || plant.crew_from_unclassified != 0
+                || plant.opening_stock_milli != BTreeMap::from([
+                    ("steel".into(), 168_000), ("lumber".into(), 28_000), ("machinery".into(), 8_400)])
+            {
+                return Err(invalid("invalid Baldwin opening works or materials"));
+            }
+            // Same firm, paid inventory and technology. Only the installed
+            // ceiling changes before working capital competes for local savings.
+            plant.daily_capacity = limit.daily_capacity;
             opening.sites.extend(sample.sites);
         }
         for row in opening.sites {
@@ -656,6 +688,9 @@ impl EnterpriseOpening {
                 outputs,
                 opening_stock_milli: row.opening_stock_milli,
             };
+            if plant.key == "kharkov_locomotive" && (!railway_works || !plant.kharkov_site()) {
+                return Err(invalid("invalid Kharkov opening roster"));
+            }
             if plant.key == salin::KEY && (!salin || !plant.salin_site()) {
                 return Err(invalid("invalid Salin roster"));
             }
