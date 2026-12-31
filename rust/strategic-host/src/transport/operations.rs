@@ -5,6 +5,8 @@ use crate::formal_clock::MINUTES_PER_DAY;
 mod fleet;
 mod canal;
 mod heavy;
+mod meeting;
+pub(crate) use meeting::Meeting;
 #[cfg(test)]
 mod waterway_tests;
 use serde::{Deserialize, Serialize};

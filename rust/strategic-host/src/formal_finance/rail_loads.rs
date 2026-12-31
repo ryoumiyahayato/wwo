@@ -4,6 +4,8 @@ use crate::{formal_clock::MINUTES_PER_DAY,formal_ledger::TRANSPORT_ACCOUNT,
     formal_macro::SettlementMode,transport::operations::BulkRoute};
 
 const TOPIC:&str="heavy_haul_rail";
+#[path="signals.rs"]
+mod signals;
 
 #[derive(Default,Deserialize,Serialize)]
 #[serde(default,deny_unknown_fields)]
@@ -14,6 +16,8 @@ pub(in crate::formal_bootstrap) struct Book {
     signed:BTreeMap<u64,(i64,i64)>,
     installed:BTreeMap<u64,Install>,
     used:BTreeMap<u64,Trip>,
+    #[serde(default,skip_serializing_if="signals::Signals::empty")]
+    signals:signals::Signals,
 }
 
 #[derive(Clone,Deserialize,Serialize)]
@@ -33,7 +37,7 @@ struct Install {
 impl Book {
     pub(in crate::formal_bootstrap) fn empty(&self)->bool {
         self.pending.is_empty() && self.first.is_empty() && self.latest.is_empty()
-            && self.signed.is_empty() && self.installed.is_empty() && self.used.is_empty()
+            && self.signed.is_empty() && self.installed.is_empty() && self.used.is_empty() && self.signals.empty()
     }
     fn trips(&self)->impl Iterator<Item=&Trip> {
         self.pending.values().flatten().chain(self.first.values()).chain(self.latest.values())
@@ -65,6 +69,35 @@ fn materials(t:&Trip)->[(&'static str,i64);3] {
 }
 fn hours(t:&Trip)->i64 {8*i64::from(t.service-t.ordinary)}
 
+#[allow(clippy::too_many_arguments)]
+fn fit_rail_kit(economy:&mut crate::formal_macro::MacroEconomy,ledger:&mut Ledger,local:&mut BTreeMap<String,LocalInputs>,
+    w:&CorridorWork,minute:i64,id:String,site:&str,lots:[(&str,i64);3],hours:i64,prices:[i64;3],total:i64)->io::Result<bool> {
+    let payer=w.payer();
+    let Some(input)=local.get_mut(&w.center) else {return Ok(false)};
+    let Some(budget)=input.resources.district_budget(w.district.unwrap()) else {return Ok(false)};
+    let time=hours as f64;
+    let wage=hours*w.hourly_wage;
+    if input.classes[0]<=0. || input.hours.min(*budget)<time {return Ok(false);}
+    let Some(to)=ledger.default_account(&format!("cohort:producers:{}:0",w.center)) else {return Ok(false)};
+    let market=economy.markets()[&w.unit].id.clone();
+    let seller=Ledger::market_account_id(&market);
+    if to.cash>MAX_AMOUNT-wage || economy.local[&w.center].receipts_due>MAX_AMOUNT-(total-wage)
+        || ledger.room_for_receipt(&seller).unwrap_or(MAX_AMOUNT)<total-wage {return Ok(false);}
+    let worker=to.account_id.to_owned();
+    economy.purchase_construction_inputs(&w.unit,&w.center,&lots,|costs|{
+        if costs!=prices.as_slice() {return Err(invalid("轨料报价发生变化。"));}
+        let ids=lots.map(|(g,_)|format!("{id}:{g}"));
+        let pay=format!("{id}:wage");
+        let mut legs=costs.iter().zip(&lots).zip(&ids).map(|((&amount,&(good,_)),id)|
+            PaymentLeg{id,from:&payer,to:&seller,amount,kind:"goods",reference:good}).collect::<Vec<_>>();
+        legs.push(PaymentLeg{id:&pay,from:&payer,to:&worker,amount:wage,kind:"wage",reference:site});
+        ledger.with_market_seller(&market,|l|l.batch_payment(&id,&legs,minute,&BTreeMap::new()))
+    })?;
+    input.hours-=time;
+    *budget-=time;
+    Ok(true)
+}
+
 impl InitialWorld {
     fn rail_open(&self,edge:&str,w:&CorridorWork)->bool {
         if !w.completed() || w.canal || w.concession.is_some() || w.arrears!=0 || self.corridor_paused(w) {return false;}
@@ -88,8 +121,9 @@ impl InitialWorld {
                 .then_some((w.serial,i.source.service-i.source.ordinary))
         })
     }
-    pub(in crate::formal_bootstrap) fn note_rail_dispatch(&mut self) {
+    pub(in crate::formal_bootstrap) fn note_rail_dispatch(&mut self,shift:Option<crate::transport::operations::Meeting>) {
         if self.finance.works.is_empty() {return;}
+        self.note_meeting(shift);
         let Some(row)=self.macro_economy.last_rail_order().filter(|r|r.commodity=="iron_ore") else {return};
         let Some(c)=row.carriage.as_ref().filter(|c|!c.held && !c.returning && c.fare_centimes>0
             && matches!(c.settlement,SettlementMode::OpenMarket)) else {return};
@@ -144,9 +178,12 @@ impl InitialWorld {
         self.technology_v2.rail.latest.values().any(|t|t.owner==owner && self.recent_ore(t,self.clock.current_day()))
     }
     fn quote_track(&self,t:&Trip,w:&CorridorWork)->Option<([i64;3],i64)> {
+        self.quote_rail_kit(w,materials(t),hours(t))
+    }
+    fn quote_rail_kit(&self,w:&CorridorWork,lots:[(&str,i64);3],hours:i64)->Option<([i64;3],i64)> {
         let mut prices=[0;3];
-        let mut total=hours(t).checked_mul(w.hourly_wage)?;
-        for ((good,qty),price) in materials(t).into_iter().zip(&mut prices) {
+        let mut total=hours.checked_mul(w.hourly_wage)?;
+        for ((good,qty),price) in lots.into_iter().zip(&mut prices) {
             *price=self.macro_economy.construction_input_quote(&w.unit,&w.center,good,qty).ok()?;
             if *price<=0 {return None;}
             total=total.checked_add(*price)?;
@@ -157,8 +194,8 @@ impl InitialWorld {
         self.land_ore(day);
         let b=&mut self.technology_v2.rail;
         b.signed.retain(|_,(d,_)|day-*d<=28);
-        if b.latest.is_empty() {return Ok(());}
         let mut acted=BTreeSet::new();
+        self.settle_signals(day,minute,local,&mut acted)?;
         for (&serial,t) in &self.technology_v2.rail.latest {
             let owner=&t.owner;
             if self.technology_v2.rail.installed.contains_key(&serial) || acted.contains(owner)
@@ -172,31 +209,7 @@ impl InitialWorld {
             let cash=self.discretionary_cash(owner).saturating_sub(i64::try_from(self.wages.unpaid_for(&payer)).unwrap_or(i64::MAX));
             if total>cash || if player {self.technology_v2.rail.signed.get(&serial).is_none_or(|&(d,n)|d>=day || n<total)}
                 else {total>cash/28} {continue;}
-            let Some(input)=local.get_mut(&w.center) else {continue};
-            let Some(budget)=input.resources.district_budget(w.district.unwrap()) else {continue};
-            let time=hours(t) as f64;
-            let wage=hours(t)*w.hourly_wage;
-            if input.classes[0]<=0. || input.hours.min(*budget)<time {continue;}
-            let Some(to)=self.ledger.default_account(&format!("cohort:producers:{}:0",w.center)) else {continue};
-            let market=self.macro_economy.markets()[&w.unit].id.clone();
-            let seller=Ledger::market_account_id(&market);
-            if to.cash>MAX_AMOUNT-wage || self.macro_economy.local[&w.center].receipts_due>MAX_AMOUNT-(total-wage)
-                || self.ledger.room_for_receipt(&seller).unwrap_or(MAX_AMOUNT)<total-wage {continue;}
-            let worker=to.account_id.to_owned();
-            let lots=materials(t);
-            let id=batch(serial);
-            let ledger=&mut self.ledger;
-            self.macro_economy.purchase_construction_inputs(&w.unit,&w.center,&lots,|costs|{
-                if costs!=prices.as_slice() {return Err(invalid("轨料报价发生变化。"));}
-                let ids=lots.map(|(g,_)|format!("{id}:{g}"));
-                let pay=format!("{id}:wage");
-                let mut legs=costs.iter().zip(&lots).zip(&ids).map(|((&amount,&(good,_)),id)|
-                    PaymentLeg{id,from:&payer,to:&seller,amount,kind:"goods",reference:good}).collect::<Vec<_>>();
-                legs.push(PaymentLeg{id:&pay,from:&payer,to:&worker,amount:wage,kind:"wage",reference:&t.edge});
-                ledger.with_market_seller(&market,|l|l.batch_payment(&id,&legs,minute,&BTreeMap::new()))
-            })?;
-            input.hours-=time;
-            *budget-=time;
+            if !fit_rail_kit(&mut self.macro_economy,&mut self.ledger,local,w,minute,batch(serial),&t.edge,materials(t),hours(t),prices,total)? {continue;}
             acted.insert(owner.clone());
             self.technology_v2.rail.installed.insert(serial,Install{source:t.clone(),day,prices});
             self.technology_v2.rail.signed.remove(&serial);
@@ -208,17 +221,18 @@ impl InitialWorld {
         let b=&self.technology_v2.rail;
         b.trips().flat_map(|t|[t.batch(),t.ticket(),t.shipment.clone(),format!("goods:{}",t.shipment)])
             .chain(b.installed.keys().copied().map(batch))
+            .chain(b.signals.receipts())
     }
 
-    fn valid_rail_trip(&self,t:&Trip)->bool {
+    fn valid_rail_trip(&self,t:&Trip,ore:bool)->bool {
         let Some(w)=self.finance.works.get(&t.edge) else {return false};
         let Some(at)=self.ledger.payment_minute(&t.ticket()) else {return false};
         let Some(seg)=self.transport.network().segment(&t.edge) else {return false};
         let day=at/MINUTES_PER_DAY;
         if w.serial!=t.serial || w.government!=t.owner || w.canal || !w.completed() || w.concession.is_some()
-            || t.ordinary==0 || t.service<=t.ordinary || t.service>seg.profile.capacity_units
-            || !(t.ordinary..=t.service).contains(&t.load) || !t.paid(&self.ledger)
-            || !self.ledger.has_payment_batch(&t.batch()) || !(0..=day).contains(&t.upkeep)
+            || t.ordinary==0 || t.service<t.ordinary || t.service>seg.profile.capacity_units || t.load==0
+            || ore && (t.service==t.ordinary || !(t.ordinary..=t.service).contains(&t.load) || t.upkeep>day)
+            || !t.paid(&self.ledger) || !self.ledger.has_payment_batch(&t.batch()) || !(0..=self.clock.current_day()).contains(&t.upkeep)
             || t.arrived.is_some_and(|d|!(day..=self.clock.current_day()).contains(&d)) {return false;}
         let seller=Ledger::market_account_id(&self.macro_economy.markets()[&w.unit].id);
         w.lots(true).iter().all(|&(good,_)|{
@@ -250,7 +264,8 @@ impl InitialWorld {
     pub(in crate::formal_bootstrap) fn validate_rail_upgrades(&self)->io::Result<()> {
         let b=&self.technology_v2.rail;
         let now=self.clock.current_day();
-        if b.trips().any(|t|!self.valid_rail_trip(t))
+        self.validate_signals()?;
+        if b.trips().any(|t|!self.valid_rail_trip(t,true))
             || b.first.iter().any(|(owner,t)|t.owner!=*owner || t.arrived.is_none() || t.load!=t.ordinary)
             || b.latest.iter().any(|(&s,t)|t.serial!=s || t.load!=t.ordinary || t.arrived.is_none_or(|d|!self.rail_record(&t.owner,d)))
             || b.pending.iter().any(|(&id,ts)|ts.is_empty() || ts.iter().any(|t|t.reservation!=id || t.arrived.is_some()))
@@ -285,6 +300,7 @@ impl InitialWorld {
     pub(in crate::formal_bootstrap) fn rail_choices(&self,owner:&str)->Vec<(String,String)> {
         let mut rows=Vec::new();
         if !self.player_directs(owner) {return rows;}
+        self.signal_choices(owner,&mut rows);
         let b=&self.technology_v2.rail;
         let now=self.clock.current_day();
         for (&serial,t) in &b.latest {
@@ -304,6 +320,7 @@ impl InitialWorld {
     }
     pub(in crate::formal_bootstrap) fn sign_track(&mut self,owner:&str,key:&str)->io::Result<()> {
         if key.is_empty() || !self.rail_choices(owner).iter().any(|(k,_)|k==key) {return Err(invalid("铁路改造条件已变。"));}
+        if let Some(key)=key.strip_prefix("box:") {return self.sign_signal(key);}
         let (serial,cap)=key.split_once(':').unwrap();
         let s=serial.parse::<u64>().unwrap();
         let orders=&mut self.technology_v2.rail.signed;
@@ -311,6 +328,7 @@ impl InitialWorld {
         Ok(())
     }
     pub(in crate::formal_bootstrap) fn rail_adoption(&self,owner:&str,out:&mut crate::formal_bootstrap::tech::Adoption<'_>) {
+        self.signal_adoption(owner,out);
         if !out.has(TOPIC) {return;}
         let b=&self.technology_v2.rail;
         for (s,&(day,_)) in &b.signed {

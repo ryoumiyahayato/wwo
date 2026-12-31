@@ -596,7 +596,7 @@ impl InitialWorld {
                     }
                 };
                 #[cfg(test)] super::step::settlement_tests::count(3, 1);
-                let Some(Lot { units, value, landed, plan }) = result else { continue };
+                let Some(Lot { units, value, landed, plan, meeting }) = result else { continue };
                 // DeliveryWindow already capped the quote. A stale prepared
                 // lot must never silently disappear after a clearing change.
                 let timely = plan.arrival_minute() <= cutoff;
@@ -637,7 +637,7 @@ impl InitialWorld {
                 self.macro_economy.dispatch_order(cargo, plan, SettlementMode::OpenMarket, value,
                     &mut self.transport, self.finance.trade_ledger(&mut self.ledger)?, self.clock.snapshot().total_minutes,
                     Some(duties), buyers[offer.target].as_mut())?;
-                self.note_rail_dispatch();
+                self.note_rail_dispatch(meeting);
                 if let (Some(started), Some(s)) = (started, &mut summary) {
                     s.dispatch_order_time += started.elapsed();
                     s.dispatched += 1;
@@ -819,6 +819,7 @@ struct LotLimit {
 }
 
 struct Lot {
+    meeting:Option<crate::transport::operations::Meeting>,
     units: f64,
     value: i64,
     landed: i64,
@@ -874,15 +875,17 @@ impl LotLimit {
         // Binary search can visit the same whole-slot load many times.
         // The calendar is immutable for the duration of this quotation.
         let mut last: Option<(u32, Option<Plan>)> = None;
+        let mut meeting=None;
         let mut quote = |units: f64, take_plan: bool| -> io::Result<Option<Lot>> {
             if *full || units > limit { return Ok(None); }
             let value = (units * self.ask).ceil() as i64;
             if value as f64 > self.capital || value > MAX_AMOUNT { return Ok(None); }
             let slots = self.mass.slots(units)?;
             if last.as_ref().is_none_or(|(load, _)| *load != slots) {
-                let plan = world.transport.quote_bulk(path, slots, ready, latest).and_then(|plan|
+                let mut plan = world.transport.quote_bulk(path, slots, ready, latest).and_then(|plan|
                     world.macro_economy.quote_pooled_sea(&world.transport, plan,
                         crate::transport::operations::Traffic::Trade, latest)).ok();
+                meeting=plan.as_mut().and_then(|p|world.coordinate_new_train(p));
                 last = Some((slots, plan));
             }
             let Some(plan) = &last.as_ref().unwrap().1 else {
@@ -898,7 +901,7 @@ impl LotLimit {
             let landed = value.saturating_add(fees);
             if landed - value.min(self.separate) > self.budget || landed > MAX_AMOUNT { return Ok(None); }
             let plan = if take_plan { last.take().unwrap().1.unwrap() } else { plan.clone() };
-            Ok(Some(Lot { units, value, landed, plan }))
+            Ok(Some(Lot { units, value, landed, plan, meeting }))
         };
         if let Some(lot) = quote(desired, true)? { return Ok(Some(lot)); }
         if high <= 1 { return Ok(None); }

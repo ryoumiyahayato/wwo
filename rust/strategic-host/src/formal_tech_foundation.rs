@@ -110,7 +110,8 @@ pub(super) const FIELD_TRIALS: [(&str, &str); 7] = [
     ("soil_nutrient_analysis", "experimental_plot_statistics"),
 ];
 
-pub(super) const CARRIAGE_TRIALS:[(&str,&str);4]=[("submarine_cable_network","civil_telegraph"),
+pub(super) const CARRIAGE_TRIALS:[(&str,&str);5]=[("submarine_cable_network","civil_telegraph"),
+    ("centralized_traffic_control","rail_dispatch"),
     ("heavy_haul_rail","steam_railway"),
     ("cold_storage_transshipment","refrigerated_shipping"),("intermodal_bills","rail_dispatch")];
 
@@ -167,7 +168,7 @@ impl Foundation {
                         _ => "agronomy",
                     })
                 || category == super::Category::Transport && candidate.direction != (match id {
-                    "heavy_haul_rail"=>"railway_engineering",
+                    "heavy_haul_rail"|"centralized_traffic_control"=>"railway_engineering",
                     "submarine_cable_network"=>"telecommunications","intermodal_bills"=>"transport_management",_=>"refrigeration"})
                 || basis.category != category || !self.research.existing.contains_key(analogue)
                 || !candidate.prerequisites.iter().all(|p| implemented(p))

@@ -854,6 +854,9 @@ impl MacroEconomy {
     pub(crate) fn last_rail_order(&self)->Option<&Shipment> {
         self.shipments.get(&self.next_shipment.checked_sub(1)?)
     }
+    pub(crate) fn rail_order(&self,reservation:u64)->Option<&Shipment> {
+        self.shipments.get(self.trade_positions.get(&reservation)?)
+    }
 
     pub(crate) fn shipment_rows(&self) -> impl Iterator<Item = &Shipment> {
         self.shipments.values()

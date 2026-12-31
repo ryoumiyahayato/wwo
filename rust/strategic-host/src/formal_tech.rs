@@ -383,6 +383,7 @@ impl InitialWorld {
         if self.gun_study_site(owner) {offer("anti_tank_guns",Some(Category::Military),true);}
         if self.armory_alloy_site(owner) {offer("alloy_steel",Some(Category::Military),true);}
         if self.rail_study_site(owner) {offer("heavy_haul_rail",Some(Category::Transport),true);}
+        if self.control_site(owner) {offer("centralized_traffic_control",Some(Category::Transport),true);}
         if self.chassis_study_site(owner) {offer("tracked_chassis",Some(Category::Military),true);}
         if self.army_plate_site(owner) {offer("continuous_rolling",Some(Category::Military),true);}
         if self.tank_study_site(owner) {offer("early_tanks",Some(Category::Military),true);}
@@ -539,6 +540,7 @@ impl InitialWorld {
     fn can_study(&self,owner:&str,state:&OwnerResearch,id:&str,day:i64,year:i64)->bool {
         if state.shop_waiting_for(id) {return false;}
         if id=="heavy_haul_rail" && (!self.rail_study_site(owner) || !self.rail_record(owner,day)) {return false;}
+        if id=="centralized_traffic_control" && (!self.control_site(owner) || !self.control_record(owner,day)) {return false;}
         if id=="intermodal_bills" && (!self.intermodal_site(owner) || !self.intermodal_record(owner,day)) {return false;}
         if id=="alloy_steel" && !self.alloy_study_site(owner) && !self.armory_alloy_site(owner) {return false;}
         if id=="catalytic_refining" && (!self.refining_site(owner) || !self.refining_record(owner,day)) {return false;}
@@ -1023,6 +1025,10 @@ impl InitialWorld {
                                 o.kind!=crate::formal_bootstrap::organization_registration::OrganizationKind::LaborUnion)
                             || state.appropriations.get(id).is_none_or(|r| self.organization_fund(owner)
                                 .is_none_or(|fund| fund.account_id != r.payer))
+                    } else if id=="centralized_traffic_control" {
+                        self.political_organization(owner).is_none() || state.appropriations.get(id)
+                            .and_then(|r|self.ledger.payment_minute(&r.payment))
+                            .is_none_or(|minute|!self.control_record(owner,minute/MINUTES_PER_DAY))
                     } else if id=="heavy_haul_rail" {
                         self.political_organization(owner).is_none() || state.appropriations.get(id)
                             .and_then(|r|self.ledger.payment_minute(&r.payment))
