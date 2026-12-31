@@ -17,6 +17,7 @@ mod franchise;
 mod business;
 mod meetings;
 mod peace;
+mod recall;
 mod mandates;
 pub use mandates::Brief;
 mod negotiation;
@@ -49,6 +50,7 @@ const DRAFT_DAYS: i64 = 2;
 const REVIEW_DAYS: i64 = 4;
 const COMMISSION_DAYS: i64 = 30;
 pub(in crate::formal_bootstrap) const MANDATE_DAYS:u16=COMMISSION_DAYS as u16;
+pub(in crate::formal_bootstrap) const RECALL_DAYS:u16=(2*(DRAFT_DAYS+REVIEW_DAYS)) as u16;
 const REPRESENTATION_DAYS: i64 = 90;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
@@ -116,6 +118,7 @@ pub enum Measure {
     Invest { issuer: String, units: i64 },
     Issue { subscriber: String, authorization: u64, units: i64 },
     Programme(Ideology),
+    Recall {person:String,slot:usize,until:i64,receipt:u64},
     Mandate {person:String,slot:usize,joined:i64,topic:Brief},
     PeacePetition { government:String, opponent:String, declaration:String, declared:i64 },
     Position(PolicyAxis, u16),
@@ -133,7 +136,7 @@ pub enum Measure {
 
 #[derive(Debug, Eq, PartialEq)]
 enum Subject<'a> {
-    Fund, Subscriptions, Mandate(usize), PeacePetition, Programme, Position(PolicyAxis), Levy(Levy),
+    Fund, Subscriptions, Recall(usize), Mandate(usize), PeacePetition, Programme, Position(PolicyAxis), Levy(Levy),
     Investment(&'a str), NewCapital,
     Disclosure, Franchise, Succession, Distribution, Office, Affiliation(&'a str),
     Priority(&'a str), Share(&'a str), Target(&'a str), Project(&'a str), Revocation(u64),
@@ -156,6 +159,7 @@ impl Measure {
             Self::Issue { .. } => Subject::NewCapital,
             Self::Subscriptions(_) => Subject::Subscriptions,
             Self::Programme(_) => Subject::Programme,
+            Self::Recall{slot,..} => Subject::Recall(*slot),
             Self::Mandate{slot,..} => Subject::Mandate(*slot),
             Self::PeacePetition{..} => Subject::PeacePetition,
             Self::Position(axis, _) => Subject::Position(*axis),

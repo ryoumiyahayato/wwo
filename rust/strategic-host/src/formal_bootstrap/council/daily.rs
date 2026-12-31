@@ -176,6 +176,7 @@ impl InitialWorld {
                 }
                 Ok(())
             }
+            Err(e) if matches!(measure,Measure::Recall{..}) => self.close_motion(id,n,Stage::Failed,&e.to_string()),
             Err(e) if day >= deadline => self.close_motion(id, n, Stage::Failed, &format!("超过启动期限 · {e}")),
             Err(e) => {
                 let m = self.chamber_mut(id).motions.iter_mut().find(|a| a.number == n).unwrap();
@@ -329,6 +330,11 @@ impl InitialWorld {
             let next=(row.charter().openness.get()/25+1)*25;
             if let Some(draft)=schedule(slot,Measure::Disclosure(next)) {return Some(draft);}
         }
+        if matches!(row.kind(),Kind::Party|Kind::Guild) {
+            if let Some((s,m))=self.disputed_seat(row) {
+                if let Some(draft)=schedule(s,m) {return Some(draft);}
+            }
+        }
         if pressure >= 65 && row.kind() == Kind::Enterprise && !self.public_proprietor(row)
             && row.charter().distribution == Distribution::Dividends {
             if let Some(draft) = schedule(slot, Measure::Distribution(Distribution::ProfitSharing)) {
@@ -454,6 +460,7 @@ impl InitialWorld {
                     || m.stage.open() && (m.decide <= today || m.tally != Tally::default())
                     || m.tally.checked_total().is_none()
                     || !self.valid_mandate_record(id,m,seats)
+                    || !self.valid_recall(id,m,seats)
                     || m.faction_votes.iter().enumerate().any(|(slot, vote)| vote.is_some()
                         && (slot >= seats || m.stage.open()))
                     || !m.stage.open() && m.decide > today

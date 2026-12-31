@@ -44,8 +44,19 @@ impl InitialWorld {
     // Returning and renewing a seat on the same day gives both receipts
     // the same expiry. Only the last grant can describe the live mandate.
     pub(super) fn delegate_receipt(&self, id: &OrgId, slot: usize, until: i64) -> Option<u64> {
+        self.delegate_receipt_for(id,&self.player,slot,until)
+    }
+
+    pub(super) fn original_delegate_receipt(&self,id:&OrgId,person:&str,slot:usize,until:i64,serial:u64)->bool {
+        self.org_registry.councils.sessions.get(id).is_some_and(|c|
+            c.agreements.iter().find(|a|a.serial==serial).map_or(until<=self.clock.current_day(),|a|
+                a.actor==person && a.faction==slot && matches!(a.purpose,Purpose::Delegate)
+                    && a.day()+REPRESENTATION_DAYS==until))
+    }
+
+    pub(super) fn delegate_receipt_for(&self,id:&OrgId,actor:&str,slot:usize,until:i64)->Option<u64> {
         self.org_registry.councils.sessions.get(id)?.agreements.iter().rev()
-            .find(|a| a.actor == self.player && a.faction == slot && matches!(a.purpose, Purpose::Delegate)
+            .find(|a| a.actor == actor && a.faction == slot && matches!(a.purpose, Purpose::Delegate)
                 && a.day() + REPRESENTATION_DAYS == until)
             .map(|a| a.serial)
     }

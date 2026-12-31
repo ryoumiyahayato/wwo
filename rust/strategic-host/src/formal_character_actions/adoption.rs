@@ -6,6 +6,7 @@ use crate::formal_bootstrap::tech::Adoption;
 
 impl InitialWorld {
     pub(in crate::formal_bootstrap) fn civic_adoption(&self,owner:&str,out:&mut Adoption<'_>) {
+        self.delegation_adoption(owner,out);
         if out.has("public_primary_schools") || out.has("vocational_education") {
             for (pool,c) in self.population.invoiced_classes().filter(|(_,c)|c.government==owner) {
                 let Some(t)=&c.term else {continue};

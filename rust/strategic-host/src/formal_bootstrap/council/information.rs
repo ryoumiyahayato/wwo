@@ -289,6 +289,8 @@ impl InitialWorld {
                 self.holding_party(subscriber), self.organization_currency(id.as_str()).ledger_amount(i128::from(*units))),
             Measure::Subscriptions(0) => "暂停从居民会员收取会费".into(),
             Measure::Subscriptions(bp) => format!("四周会费上限调整为会员结余的 {}.{:02}%", bp / 100, bp % 100),
+            Measure::Recall{person,slot,until,receipt} => format!("撤换{} · {}代表 · 原件 #{} · 任期至{} · 保留协议与债务",
+                self.principal_name(id,&Principal::Person(person.clone())),self.faction_name(id,*slot),receipt,meeting_date(*until)),
             Measure::Mandate{person,slot,topic,..} => format!("委任{} · {} · 代提或代议一次 · {}",
                 self.principal_name(id,&Principal::Person(person.clone())),self.faction_name(id,*slot),
                 self.measure_name(id,&topic.text())),

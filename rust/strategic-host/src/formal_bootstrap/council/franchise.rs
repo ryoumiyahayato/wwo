@@ -144,7 +144,7 @@ impl InitialWorld {
         }
         p.support = slot;
         let person = self.player.clone();
-        self.chamber_mut(id).participation.insert(person, p);
+        self.chamber_mut(id).participation.insert(person.clone(), p);
         Ok(())
     }
 
@@ -187,7 +187,7 @@ impl InitialWorld {
         p.chair_until = 0;
         p.delivered = 0;
         let person = self.player.clone();
-        self.chamber_mut(id).participation.insert(person, p);
+        self.chamber_mut(id).participation.insert(person.clone(), p);
         if let Some(previous) = former {
             self.chamber_mut(id).drop_commissions(&person);
             if !self.represents_faction(id, previous, &self.player) {

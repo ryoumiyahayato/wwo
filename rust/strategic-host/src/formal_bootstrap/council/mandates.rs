@@ -23,7 +23,7 @@ pub(super) struct Seal {
 }
 
 impl InitialWorld {
-    fn delegation_body(&self,id:&OrgId)->Option<&Chamber> {
+    pub(super) fn delegation_body(&self,id:&OrgId)->Option<&Chamber> {
         let raw=id.as_str();
         if !self.organization(raw)?.kind.accepts_members() || !self.organization_operating(raw)
             || self.civic_legality(raw)!=Some(crate::formal_bootstrap::organization_registration::CivicLegality::Legal)

@@ -9,7 +9,7 @@ impl InitialWorld {
         let ordinary = row.charter().power;
         let basis = match measure {
             Measure::Allocate(change) if change.item()=="research_dues" => Power::Members,
-            Measure::Mandate{..} | Measure::PeacePetition{..} | Measure::Programme(_) | Measure::Position(..) | Measure::OpenFund | Measure::Subscriptions(_) => Power::Members,
+            Measure::Recall{..} | Measure::Mandate{..} | Measure::PeacePetition{..} | Measure::Programme(_) | Measure::Position(..) | Measure::OpenFund | Measure::Subscriptions(_) => Power::Members,
             Measure::Invest { .. } => Power::Members,
             Measure::Issue { .. } => Power::Capital,
             Measure::Levy { .. } => if self.elected_revenue(id) == Some(true) { Power::Members } else { Power::Command },
@@ -88,6 +88,7 @@ impl InitialWorld {
         let row = self.meeting_body(id)?;
         let raw = id.as_str();
         match measure {
+            Measure::Recall{..} => self.check_recall(id,measure),
             Measure::Mandate{..} => self.check_mandate(id,measure),
             Measure::PeacePetition{..} => self.peace_petition(raw).filter(|m|m==measure)
                 .map(|_|()).ok_or_else(||invalid("本地征兵争议、交战或防卫条件已变化")),
@@ -156,6 +157,7 @@ impl InitialWorld {
             Measure::Invest { .. } | Measure::Issue { .. } => return Err(invalid("须核对认购与增发两项决定")),
             Measure::Subscriptions(bp) => self.adopt_subscription_rule(id, *bp),
             Measure::Levy { axis, before, after } => self.enact_rate(raw, *axis, *before, *after)?,
+            Measure::Recall{..} => self.recall_delegate(id,measure)?,
             Measure::PeacePetition{government,opponent,..} =>
                 self.report_peace_petition(raw,government,opponent),
             Measure::Programme(axis) => self.adopt_programme(id, *axis)?,
@@ -262,6 +264,7 @@ impl InitialWorld {
         if self.check_business(id, &Measure::OpenFund).is_ok() { choices.insert(0, Measure::OpenFund); }
         choices.extend(self.investment_choices(row, false));
         choices.extend(self.mandate_agenda(id));
+        choices.extend(self.recall_agenda(id));
         if row.kind().is_government() { choices.extend(self.levy_agenda(id)); }
         for rate in subscriptions::RATES {
             if self.check_subscription_rule(id, rate).is_ok() {

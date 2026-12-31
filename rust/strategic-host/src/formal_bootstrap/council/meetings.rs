@@ -231,10 +231,13 @@ impl InitialWorld {
     }
 
     pub(super) fn clear_delegate_instructions(&mut self, id: &OrgId, slot: usize) {
-        let actor = self.player.clone();
+        self.clear_personal_instructions(id,slot,&self.player.clone());
+    }
+
+    pub(super) fn clear_personal_instructions(&mut self,id:&OrgId,slot:usize,actor:&str) {
         for m in &mut self.chamber_mut(id).motions {
             if !m.stage.open() || m.basis != Power::Members { continue; }
-            m.stances.retain(|s| s.agreement || s.author.as_ref() != Some(&actor)
+            m.stances.retain(|s| s.agreement || s.author.as_deref() != Some(actor)
                 || s.principal != Principal::Faction(slot));
         }
     }
@@ -302,6 +305,11 @@ impl InitialWorld {
             Measure::Issue { units, .. } => if debt { 35 } else if self.original_par(row.id().as_str())
                 .is_some_and(|n| u128::from(n) >= (*units as u128) * 10) { 23 } else { -9 },
             Measure::Subscriptions(bp) => self.subscription_preference(row, *bp, grassroots),
+            Measure::Recall{slot,..} => {
+                let pressure=row.factions().get(*slot).map_or(0,|f|f.discontent.get());
+                if pressure>=40 && row.demand(*slot).is_some_and(|d|d.progress.get()>=40) {32}
+                else if unhappy && grassroots {8} else {-24}
+            }
             Measure::Mandate{slot,topic,..} => {
                 let interest=self.issue_preference(row,principal,&topic.text());
                 if interest<=-25 {interest} else if principal==&Principal::Faction(*slot) {interest.max(10)} else {interest/2}

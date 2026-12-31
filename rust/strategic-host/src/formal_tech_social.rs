@@ -5,7 +5,7 @@ use crate::formal_population::skill_pipeline::TERM;
 
 enum Requirement { Institute, Planning, Protection, Primary, Apprenticeship, Prices, Housing, Civic(MemberUse) }
 #[derive(Clone,Copy)]
-enum MemberUse { Delegation, Poll, Members, Press, Postal, Daily, Agency, Reporting, Library, Evening, Adult }
+enum MemberUse { Recall, Delegation, Poll, Members, Press, Postal, Daily, Agency, Reporting, Library, Evening, Adult }
 
 pub(super) struct Trial {
     use_case: Requirement,
@@ -44,6 +44,8 @@ pub(super) const TRIALS: &[Trial] = &[
         days: (12 * TERM) as u16, basis: "技工实习十二学期" },
     Trial { use_case: Requirement::Civic(MemberUse::Delegation), id:"delegate_mandates", direction:"governance",
         days: crate::formal_bootstrap::council::MANDATE_DAYS, basis:"沿用会员决议三十日履约期，核对单项委任与用印" },
+    Trial { use_case: Requirement::Civic(MemberUse::Recall), id:"delegate_recall", direction:"governance",
+        days:crate::formal_bootstrap::council::RECALL_DAYS, basis:"按两轮会员议程的起草与审议期核对任期、撤换及交接" },
     // Round the 130-day budget audit up to whole four-week issue cycles.
     Trial { use_case: Requirement::Civic(MemberUse::Members), id: "member_audits", direction: "governance",
         days: 5 * crate::formal_bootstrap::ai::REVIEW_DAYS as u16, basis: "预算审计一百三十日按四周会务期进位" },
@@ -79,6 +81,7 @@ impl InitialWorld {
         TRIALS.iter().filter_map(|t|{
             let Requirement::Civic(use_case)=t.use_case else {return None};
             let eligible=match use_case {
+                MemberUse::Recall=>self.recall_site(owner),
                 MemberUse::Delegation=>self.delegation_site(owner),
                 MemberUse::Poll=>self.chapter_sampling_site(owner),
                 MemberUse::Members=>self.audit_research_site(owner),
