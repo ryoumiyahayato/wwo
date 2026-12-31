@@ -590,15 +590,47 @@ impl MacroEconomy {
         Self::lots_for_shortfall(self.commissioning_shortfall(center, good), lot_milli)
     }
 
-    pub(crate) fn plant_commission(&self, plant: &IndustrialPlant, center: &str, good: &str, lot: i64) -> i64 {
-        if !plant.clichy_meter() || good != "electricity_service" {
-            return self.commission_batches(center, good, lot);
-        }
-        Self::lots_for_shortfall(self.clichy_sale_batches(plant, center) * lot as f64 / 1000., lot)
+    /// Gross and uncovered orders in MWh. New sites have no residential concession.
+    pub(crate) fn circuit_orders(&self, plant: Option<&IndustrialPlant>, center: &str, good: &str) -> Option<(f64, f64)> {
+        if !self.inputs.separate_power_circuits || good != "electricity_service" { return None; }
+        let node = &self.local[center];
+        let residential = node.power.as_ref().filter(|p| !p.released)
+            .and_then(|p| p.generation_milli_mwh.get("firm:paris_clichy_1890"))
+            .copied().unwrap_or_default();
+        let (orders, supplied) = if plant.is_some_and(IndustrialPlant::clichy_meter) {
+            let [paid, pending] = node.funded_household_orders(good);
+            (paid + pending, residential)
+        } else {
+            let used = node.material_turnover.get(good).copied().unwrap_or_default();
+            let requested = node.input_orders.get(good).copied().unwrap_or_default();
+            let total = self.industrial_output_milli.get(center).and_then(|goods| goods.get(good))
+                .copied().unwrap_or_default();
+            (used.max(requested), total - residential)
+        };
+        Some((orders, (orders - supplied as f64 / 1000.).max(0.)))
     }
 
-    pub(crate) fn clichy_sale_batches(&self, plant: &IndustrialPlant, center: &str) -> f64 {
+    pub(crate) fn plant_shortfall(&self, plant: &IndustrialPlant, center: &str, good: &str) -> f64 {
+        self.circuit_orders(Some(plant), center, good)
+            .map_or_else(|| self.commissioning_shortfall(center, good), |(_, missing)| missing)
+    }
+
+    pub(crate) fn plant_commission(&self, plant: &IndustrialPlant, center: &str, good: &str, lot: i64) -> i64 {
+        if !plant.clichy_meter() || good != "electricity_service" {
+            return Self::lots_for_shortfall(self.plant_shortfall(plant, center, good), lot);
+        }
+        Self::lots_for_shortfall(self.power_sale_batches(plant, center) * lot as f64 / 1000., lot)
+    }
+
+    pub(crate) fn metered_output(&self, plant: &IndustrialPlant) -> bool {
+        plant.clichy_meter() || self.inputs.separate_power_circuits && plant.outputs.contains_key("electricity_service")
+    }
+
+    pub(crate) fn power_sale_batches(&self, plant: &IndustrialPlant, center: &str) -> f64 {
         let good = "electricity_service";
+        if let Some((_, missing)) = self.circuit_orders(Some(plant), center, good) {
+            return missing * 1000. / plant.outputs[good] as f64;
+        }
         // Only paid household turnover and still-funded household bids reach
         // this residential circuit. Other generators serve a different bus.
         let node = &self.local[center];
@@ -686,7 +718,7 @@ impl MacroEconomy {
         clearing: Option<(&mut Vec<PlantInvoice>, u16, &mut i64)>,
     ) -> std::io::Result<IndustrialRun> {
         self.process_industrial_shift(plant, center, shift, wage_bp, operating, mandate,
-            suppliers, ledger, minute, clearing, ShiftFunding::Unscheduled, None, false, 0, 0.)
+            suppliers, ledger, minute, clearing, ShiftFunding::Unscheduled, None, false, 0, 0., &mut None)
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -707,6 +739,7 @@ impl MacroEconomy {
         rubber_cover: bool,
         machine_interest_milli: i64,
         oil_refill: f64,
+        dispatch: &mut Option<super::local::GeneratorDispatch>,
     ) -> std::io::Result<IndustrialRun> {
         let crew = shift.crew;
         let pay = self.shift_pay(plant, center, crew, wage_bp);
@@ -721,7 +754,8 @@ impl MacroEconomy {
             let rate = |bp| self.pm_wages(center, &plant.recipe, bp)(&job.occupation_id, None).map(f64::from);
             Some((r, rate(base)?, rate(wage_bp)?))
         });
-        let commission = ((self.last_settlement_hour > 0 || plant.clichy_meter()) && self.local.contains_key(center)).then(|| {
+        let metered = self.metered_output(plant);
+        let commission = ((self.last_settlement_hour > 0 || metered) && self.local.contains_key(center)).then(|| {
             plant.outputs.iter().map(|(good, qty)| {
                 let ordinary = self.plant_commission(plant, center, good, *qty);
                 if oil_refill > 0. && good == "kerosene" && operating && mandate.is_none() {
@@ -741,8 +775,8 @@ impl MacroEconomy {
                 if missing > 0 { ordinary.max(1 + (missing - 1) / *qty) } else { ordinary }
             }).max().unwrap_or_default()
         });
-        let sale_limit = if plant.clichy_meter() && mandate.is_none() && commission.is_some() {
-            self.clichy_sale_batches(plant, center)
+        let sale_limit = if metered && mandate.is_none() && commission.is_some() {
+            self.power_sale_batches(plant, center)
         } else { f64::INFINITY };
         let Some(market) = self.markets.get_mut(&plant.polity) else {
             return Ok(IndustrialRun::Stopped(StopReason::MissingMarket, None));
@@ -801,6 +835,28 @@ impl MacroEconomy {
         };
         let site = plant.site();
         let account = plant.account();
+        if metered && self.inputs.separate_power_circuits && !matches!(&funding, ShiftFunding::Measure(..)) {
+            let n = if shared { priced } else { 1 };
+            *dispatch = Some(super::local::GeneratorDispatch {
+                account: account.clone(),
+                priced_batches: n,
+                quoted_sale_centimes: gross_sale(n),
+                quoted_payroll_centimes: pay.total(n),
+                replacement_centimes: materials * n as f64,
+                quoted_spot_centimes: spot_value(n),
+                materials: plant.inputs.iter().map(|(id, qty)| {
+                    let row = stock(id);
+                    (id.clone(), super::local::GeneratorMaterial {
+                        shelf_centimes_per_unit: row.unit_price(),
+                        landed_centimes_per_unit: row.landed_unit_cost.filter(|_| row.inventory > super::QUANTITY_EPSILON),
+                        replacement_centimes_per_unit: row.input_price(),
+                        quoted_milli: n * qty,
+                        spot_withdrawn_milli: 0,
+                    })
+                }).collect(),
+                ..Default::default()
+            });
+        }
         let own_cash = ledger.operating_cash(&account, &plant.firm());
         let workers_room = ledger.room_for_receipt(&format!("account:cohort:producers:{center}:0")).unwrap_or(0);
         let sellers_room = ledger.room_for_receipt(crate::formal_ledger::SOURCE).unwrap_or(0);
@@ -848,7 +904,7 @@ impl MacroEconomy {
             let reason = if operating { shift.blocked_by.unwrap_or(reason) } else { StopReason::OperatorStopped };
             IndustrialRun::Stopped(reason, Some(assessment))
         };
-        if plant.clichy_meter() && commission == Some(0) {
+        if metered && commission == Some(0) {
             return Ok(stopped(StopReason::NoFundedDemand));
         }
         if replacement_margin <= 0. && mandate.is_none() {
@@ -1077,6 +1133,15 @@ impl MacroEconomy {
             return Ok(stopped(StopReason::MissingMarket));
         }
         let own_funded = can_front(batches) && direct.is_empty();
+        if let Some(record) = dispatch {
+            record.wholesale_invoice_centimes = settlement(batches).0;
+            if own_funded {
+                (record.advanced_material_centimes, record.advanced_payroll_centimes) = outlay(batches);
+                record.new_receivable_centimes = record.wholesale_invoice_centimes;
+            } else {
+                record.netted_material_centimes = spot_value(batches).round() as i64;
+            }
+        }
         let plant_hours = mining_hours.unwrap_or((plant.assigned_posts(batches, crew) * plant.shift_hours()) as f64);
         let has_local = local.is_some();
         let advance = if own_funded {
@@ -1167,6 +1232,9 @@ impl MacroEconomy {
         for (good, per_batch) in &plant.inputs {
             let reserve = plant.remaining_material_milli(good);
             let withdrawal = (batches * per_batch - reserve).max(0);
+            if let Some(record) = dispatch {
+                record.materials.get_mut(good).expect("quoted generator input").spot_withdrawn_milli = withdrawal;
+            }
             // Direct lots were consumed at source and never entered the warehouse.
             let delivered = direct.get(good).copied().unwrap_or_default();
             let book = orders.entry(good.clone()).or_default();
@@ -1184,6 +1252,11 @@ impl MacroEconomy {
                 crate::formal_macro::l1_split_ledger::mutation(Some(center), good,
                     crate::formal_macro::l1_split_ledger::Kind::Industry, amount, node.goods[good].inventory);
                 node.goods.get_mut(good).unwrap().inventory -= amount;
+                if good == "electricity_service" && withdrawal > delivered {
+                    if let Some(circuits) = node.power.as_mut().and_then(|meter| meter.circuits.as_mut()) {
+                        *circuits.factory_use_milli_mwh.entry(plant.firm()).or_default() += withdrawal - delivered;
+                    }
+                }
             }
             market.commodities.get_mut(good).unwrap().inventory -= amount;
         }
@@ -1317,13 +1390,23 @@ mod tests {
                 let price = mandate.filter(|m| m.good == *good).map_or(node.goods[good].unit_price(), |m| m.price);
                 sale += price * qty as f64 / 1000.;
             }
-            if plant.clichy_meter() {
+            if self.inputs.separate_power_circuits && plant.outputs.contains_key("electricity_service") {
+                let good = "electricity_service";
+                let generated = node.power.as_ref().filter(|p| !p.released)
+                    .map_or(0, |p| p.generation_milli_mwh.iter()
+                        .filter(|(firm, _)| (firm.as_str() == "firm:paris_clichy_1890") == plant.clichy_meter())
+                        .map(|(_, n)| *n).sum::<i64>());
+                let required = if plant.clichy_meter() { node.funded_household_orders(good).iter().sum::<f64>() }
+                    else { node.input_orders.get(good).copied().unwrap_or_default()
+                        .max(node.material_turnover.get(good).copied().unwrap_or_default()) };
+                orders = Self::lots_for_shortfall((required - generated as f64 / 1000.).max(0.), plant.outputs[good]);
+            } else if plant.clichy_meter() {
                 let [paid, pending] = node.funded_household_orders("electricity_service");
                 orders = Self::lots_for_shortfall(paid + pending, plant.outputs["electricity_service"]);
             }
-            assert_eq!(q.commissioned_batches, (self.last_settlement_hour > 0 || plant.clichy_meter()).then_some(orders));
+            assert_eq!(q.commissioned_batches, (self.last_settlement_hour > 0 || self.metered_output(plant)).then_some(orders));
             let wage = self.industrial_wage_bill(plant, &q.center, q.crew, wage_bp);
-            let limit = if plant.clichy_meter() && mandate.is_none() { self.clichy_sale_batches(plant, &q.center) }
+            let limit = if self.metered_output(plant) && mandate.is_none() { self.power_sale_batches(plant, &q.center) }
                 else { f64::INFINITY };
             let unit_cost = plant.inputs.iter().map(|(id, qty)| node.goods[id].input_price() * *qty as f64 / 1000.).sum::<f64>();
             let shared = plant.shared_crew() && mandate.is_none();

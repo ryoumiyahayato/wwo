@@ -802,6 +802,15 @@ impl WorldBootstrap {
             return Err(invalid("trade catalogue order differs from the opening"));
         }
         if let Some(local) = saved.local_markets {
+            // Lamp oil has no private opening endowment. It can first appear
+            // after a paid V10 Qing checkout. Grain retains its own rules.
+            if local.values().any(|node| node.seasonal.pantry.contains_key("kerosene")
+                && (!world.economic_opening.donbas_rail() || node.unit != "qing_empire"
+                    || world.macro_economy.last_settlement_hour() < 24
+                    || !node.goods.contains_key("kerosene") || node.class_checkout.is_none()))
+            {
+                return Err(invalid("household lamp oil outside the eligible checkout"));
+            }
             world.macro_economy.restore_local(local, catalog_migration, &world.ledger, minute)?;
             world.refresh_administrative_markets();
         }

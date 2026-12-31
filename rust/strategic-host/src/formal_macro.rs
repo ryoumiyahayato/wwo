@@ -217,6 +217,7 @@ pub(crate) struct MarketInputs {
     routes: Vec<TradeRoute>,
     processes: Vec<local::Process>,
     registered_equipment_only: bool,
+    pub(crate) separate_power_circuits: bool,
     // Inventory estimates describe the opening state, not current permission
     // to operate an anonymous industrial line. Populated only for the
     // explicitly selected equipment restriction; no per-world/save state.
@@ -2502,7 +2503,8 @@ impl MarketInputs {
             }
         }
         Ok(Self { countries, commodities: goods.commodities, routes, indexes, processes,
-            registered_equipment_only: false, opening_stock_processes: None, heating, milling_grains: goods.milling_grains })
+            registered_equipment_only: false, separate_power_circuits: false,
+            opening_stock_processes: None, heating, milling_grains: goods.milling_grains })
     }
 }
 

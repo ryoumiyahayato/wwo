@@ -272,6 +272,7 @@ impl InitialWorld {
                     day,
                     residents_in_basket: input.people,
                     base_tonnes: input.basket.get("kerosene").copied().unwrap_or_default(),
+                    household_oil: self.economic_opening.donbas_rail().then(Default::default),
                     pre_shift_stock_tonnes: stock.inventory,
                     arrivals_through_boundary_tonnes: stock.imports,
                     ..Default::default()
@@ -280,6 +281,7 @@ impl InitialWorld {
             node.power = Some(Box::new(crate::formal_macro::LocalPowerSettlement {
                 day,
                 residential_connection_limit: pop.connected_dwellings.unwrap_or_default(),
+                circuits: self.economic_opening.donbas_rail().then(Default::default),
                 potential_mwh: demand * input.people / pop.residents.max(1) as f64,
                 connected_mwh: input.basket.get("electricity_service").copied().unwrap_or_default(),
                 ..Default::default()
@@ -290,6 +292,7 @@ impl InitialWorld {
 
     /// None before a successful live V3 checkout or after loading a native save.
     pub fn local_power_settlement(&self, center: &str) -> Option<&crate::formal_macro::LocalPowerSettlement> {
+        self.ensure_no_incomplete_day().ok()?;
         self.macro_economy.local.get(center)?.power.as_deref().filter(|p| p.settled)
     }
 
@@ -303,6 +306,9 @@ impl InitialWorld {
         oil.observed_minute = self.clock.snapshot().total_minutes;
         oil.dispatches_after_checkout_tonnes = stock.exports;
         oil.observed_stock_tonnes = stock.inventory;
+        if let Some(households) = &mut oil.household_oil {
+            households.observed_tonnes = node.seasonal.pantry.get("kerosene").copied().unwrap_or_default();
+        }
         Some(oil)
     }
 

@@ -22,7 +22,7 @@ impl MacroEconomy {
         let mut excess_demand = false;
         for (good, qty) in &plant.outputs {
             revenue += local.goods.get(good)?.unit_price() * *qty as f64 / 1000.;
-            excess_demand |= if plant.clichy_meter() { self.plant_commission(plant, center, good, *qty) > shift }
+            excess_demand |= if self.metered_output(plant) { self.plant_commission(plant, center, good, *qty) > shift }
                 else { self.commissioning_shortfall(center, good) * 1000. >= *qty as f64 };
         }
         let mut can_expand = expansion_limit > 0 && shift == plant.shift_capacity() && plant.daily_capacity < 1000
@@ -38,14 +38,18 @@ impl MacroEconomy {
         let daily = if pay.added.is_some() {
             (cost - pay.first) * shift as f64 + pay.total(shift)
         } else { cost * shift as f64 };
-        if pay.shared && revenue * self.clichy_sale_batches(plant, center).min(shift as f64) <= daily { return None; }
+        let metered = self.inputs.separate_power_circuits && self.metered_output(plant);
+        if (pay.shared || metered) && revenue * self.power_sale_batches(plant, center).min(shift as f64) <= daily { return None; }
+        let added_revenue = if metered {
+            revenue * (self.power_sale_batches(plant, center) - shift as f64).clamp(0., 1.)
+        } else { revenue };
         let reserve = (daily * REVIEW_DAYS as f64).ceil() as i64;
         let contribution = (cash - reserve).max(0);
         if can_expand {
             if let Ok((_, price)) = self.credit_spot_quote(&plant.polity, center, "machinery", 1000) {
                 let principal = price - contribution;
                 // The extra batch must cover the first weekly installment with headroom.
-                if (1..=expansion_limit).contains(&principal) && (revenue - added_cost) * 7. >= principal as f64 * 0.4 {
+                if (1..=expansion_limit).contains(&principal) && (added_revenue - added_cost) * 7. >= principal as f64 * 0.4 {
                     return Some((LoanPurpose::Expansion, "machinery".into(), 1000, principal));
                 }
             }

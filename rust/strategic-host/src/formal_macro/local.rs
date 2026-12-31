@@ -210,8 +210,77 @@ pub struct LightingOilSettlement {
     /// Gross physical withdrawals since checkout, through observed_minute.
     pub dispatches_after_checkout_tonnes: f64,
     pub observed_stock_tonnes: f64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub household_oil: Option<Box<HouseholdOil>>,
     #[serde(skip)]
     pub(crate) settled: bool,
+}
+
+/// V10 Qing lamp fuel. Each array follows the five retail wallets, in tonnes.
+/// Only the pantry quantity survives a save. Purchases are measured in kg.
+#[derive(Clone, Default, Serialize)]
+pub struct HouseholdOil {
+    pub opening_tonnes: [f64; 5],
+    pub lighting_need_tonnes: [f64; 5],
+    pub burned_tonnes: [f64; 5],
+    pub after_checkout_tonnes: [f64; 5],
+    pub observed_tonnes: [f64; 5],
+}
+
+impl LightingOilSettlement {
+    pub(crate) fn add_household_oil(&mut self, market: &Self) {
+        let Some(local) = &market.household_oil else { return; };
+        let total = self.household_oil.get_or_insert_with(Default::default);
+        for c in 0..5 {
+            total.opening_tonnes[c] += local.opening_tonnes[c];
+            total.lighting_need_tonnes[c] += local.lighting_need_tonnes[c];
+            total.burned_tonnes[c] += local.burned_tonnes[c];
+            total.after_checkout_tonnes[c] += local.after_checkout_tonnes[c];
+            total.observed_tonnes[c] += local.observed_tonnes[c];
+        }
+    }
+}
+
+/// Wholesale terms at dispatch. The last four entries are actual postings,
+/// not hypothetical receipts from the household checkout.
+#[derive(Clone, Default, Serialize)]
+pub struct GeneratorDispatch {
+    pub account: String,
+    pub priced_batches: i64,
+    pub quoted_sale_centimes: f64,
+    pub quoted_payroll_centimes: f64,
+    pub replacement_centimes: f64,
+    pub quoted_spot_centimes: f64,
+    pub materials: BTreeMap<String, GeneratorMaterial>,
+    pub wholesale_invoice_centimes: i64,
+    pub netted_material_centimes: i64,
+    pub advanced_material_centimes: i64,
+    pub advanced_payroll_centimes: i64,
+    pub new_receivable_centimes: i64,
+}
+
+#[derive(Clone, Default, Serialize)]
+pub struct GeneratorMaterial {
+    pub shelf_centimes_per_unit: f64,
+    pub landed_centimes_per_unit: Option<f64>,
+    pub replacement_centimes_per_unit: f64,
+    pub quoted_milli: i64,
+    pub spot_withdrawn_milli: i64,
+}
+
+/// Two independent delivery circuits in V10. Factory withdrawals are components
+/// of industrial_use_mwh. Household payments remain part of the basket debit.
+#[derive(Clone, Default, Serialize)]
+pub struct PowerCircuits {
+    pub generator_dispatch: BTreeMap<String, GeneratorDispatch>,
+    pub industrial_order_mwh: f64,
+    pub industrial_unfilled_mwh: f64,
+    pub factory_use_milli_mwh: BTreeMap<String, i64>,
+    pub workshop_use_mwh: f64,
+    pub residential_supply_milli_mwh: i64,
+    pub residential_purchase_milli_mwh_by_class: [u64; 5],
+    pub residential_budget_gap_milli_mwh: u64,
+    pub checkout_centimes_per_mwh: f64,
 }
 
 /// Last live V3 checkout only. A native restore has no itemized payment record.
@@ -232,6 +301,8 @@ pub struct LocalPowerSettlement {
     pub discarded_industrial_mwh: f64,
     pub discarded_residential_mwh: f64,
     pub discarded_mwh: f64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub circuits: Option<Box<PowerCircuits>>,
     #[serde(skip)]
     pub(crate) released: bool,
     #[serde(skip)]
@@ -2273,8 +2344,12 @@ impl LocalMarket {
             if power.released { return Err(invalid("residential power already released this shift")); }
             let row = &mut rows[catalog.indexes["electricity_service"]];
             power.discarded_industrial_mwh = row.inventory;
-            row.inventory = power.generation_milli_mwh.get("firm:paris_clichy_1890")
-                .copied().unwrap_or_default() as f64 / 1000.;
+            let residential = power.generation_milli_mwh.get("firm:paris_clichy_1890")
+                .copied().unwrap_or_default();
+            if let Some(circuits) = &mut power.circuits {
+                circuits.residential_supply_milli_mwh = residential;
+            }
+            row.inventory = residential as f64 / 1000.;
             power.released = true;
         }
         let shelf: Vec<_> = rows.iter().zip(goods).map(|(r,g)| r.inventory + self.seasonal.private(&g.commodity_id)).collect();
@@ -2387,6 +2462,12 @@ impl LocalMarket {
             if g.commodity_id == "electricity_service" {
                 if let Some(power) = &mut self.power {
                     power.industrial_use_mwh = inputs_used[i];
+                    if let Some(circuits) = &mut power.circuits {
+                        circuits.industrial_order_mwh = input_orders[i];
+                        circuits.industrial_unfilled_mwh = (input_orders[i] - inputs_used[i]).max(0.);
+                        circuits.workshop_use_mwh = self.internal_use.get(&g.commodity_id)
+                            .map_or(0., |amounts| amounts[1]);
+                    }
                     power.discarded_residential_mwh = row.inventory;
                     power.discarded_mwh = power.discarded_industrial_mwh + row.inventory;
                 }
@@ -3028,12 +3109,18 @@ impl LocalMarket {
         };
         let mut pantry_meals = vec![0.; goods.len()];
         let mut class_use = vec![[[0.; 2]; 5]; goods.len()];
-        let class_needs = std::array::from_fn::<_, 5, _>(|c| {
+        let mut lamp = self.lighting_oil.as_mut().and_then(|oil| oil.household_oil.as_deref_mut());
+        if let Some(book) = lamp.as_mut() {
+            book.opening_tonnes = self.seasonal.pantry.get("kerosene").copied().unwrap_or_default();
+        }
+        let mut class_needs = std::array::from_fn::<_, 5, _>(|c| {
             let mut basket: Vec<_> = match smallholder_needs {
                 Some(residual) if c == SMALLHOLDER => residual.to_vec(),
                 _ => needs.iter().map(|q| q * shares[c]).collect(),
             };
             for (i,g) in goods.iter().enumerate() {
+                // Lamp stocks offset the scaled target below, not the base basket.
+                if g.commodity_id == "kerosene" { continue; }
                 let eaten = self.seasonal.draw(&g.commodity_id, c, basket[i], rows[i].inventory * shares[c], available(c), rows[i].unit_price());
                 basket[i] -= eaten;
                 pantry_meals[i] += eaten;
@@ -3090,8 +3177,26 @@ impl LocalMarket {
         }
         let (purchases, basic) = demand::settle_with_retail(&fixed_goods, &mut stock, &mut fixed_accounts, &retail, day as u64,
             |i, c, factor| {
-                let q = carryover::order(&mut remainders[i][c], class_needs[c][i],
-                    accounts[c].living.scale(fixed_goods[i].tier, factor));
+                let tier = fixed_goods[i].tier;
+                let scale = accounts[c].living.scale(tier, factor);
+                let base = class_needs[c][i];
+                let q = if let Some(book) = lamp.as_mut().filter(|_| goods[i].commodity_id == "kerosene") {
+                    // Preference and habits affect lamp use. Cash and prices
+                    // affect the purchase target, including multi-day lots.
+                    let preference = demand::parameters().profiles[c].preference_bp;
+                    let need = base * accounts[c].living.scale(tier, preference) as f64 / demand::BP as f64;
+                    book.lighting_need_tonnes[c] = need;
+                    let held = book.opening_tonnes[c];
+                    class_needs[c][i] = (need - held).max(0.);
+                    if held > 0. {
+                        let net = (base * scale as f64 / demand::BP as f64 - held).max(0.);
+                        carryover::order(&mut remainders[i][c], net, demand::BP)
+                    } else {
+                        carryover::order(&mut remainders[i][c], base, scale)
+                    }
+                } else {
+                    carryover::order(&mut remainders[i][c], base, scale)
+                };
                 class_use[i][c][0] += q as f64 / 1000.;
                 q
             });
@@ -3171,6 +3276,25 @@ impl LocalMarket {
                     oil.unsupported_by_budget_kg = purchases.demand[i] - purchases.bought[i]
                         - purchases.unfilled_funded[i];
                     oil.bought_kg_by_class = purchases.by_class[i];
+                    if let Some(book) = &mut oil.household_oil {
+                        for (c, kg) in purchases.by_class[i].into_iter().enumerate() {
+                            let need = book.lighting_need_tonnes[c];
+                            let drawn = self.seasonal.draw(id, c, need, 0., 0., 0.);
+                            let paid = kg as f64 / 1000.;
+                            let used = paid.min(need - drawn);
+                            let extra = paid - used;
+                            if extra > 0. {
+                                let held = &mut self.seasonal.pantry.entry(id.clone()).or_default()[c];
+                                #[cfg(test)]
+                                split::rounding(None, id, *held, extra, 0.);
+                                *held += extra;
+                            }
+                            #[cfg(test)]
+                            split::post(None, id, Kind::Household, used);
+                            book.burned_tonnes[c] = (drawn + used).min(need);
+                            book.after_checkout_tonnes[c] = self.seasonal.holding(id, c);
+                        }
+                    }
                     // Components of the combined debit, at the original checkout
                     // ticks. A partial refill shares the same rounded invoice.
                     oil.paid_centimes_by_class = purchases.by_class[i]
@@ -3182,6 +3306,12 @@ impl LocalMarket {
                     power.ordered_milli_mwh = purchases.demand[i];
                     power.purchased_milli_mwh = purchases.bought[i];
                     power.funded_shortfall_milli_mwh = purchases.unfilled_funded[i];
+                    if let Some(circuits) = &mut power.circuits {
+                        circuits.residential_purchase_milli_mwh_by_class = purchases.by_class[i];
+                        circuits.residential_budget_gap_milli_mwh = purchases.demand[i]
+                            - purchases.bought[i] - purchases.unfilled_funded[i];
+                        circuits.checkout_centimes_per_mwh = fixed_goods[i].price as f64 / PRICE_SCALE as f64;
+                    }
                     // clear() charges increments of this same rounded invoice.
                     power.paid_centimes_by_class = purchases.by_class[i]
                         .map(|q| demand::precise_expense(q, fixed_goods[i].price));
@@ -3199,7 +3329,9 @@ impl LocalMarket {
             let withdrawn = filled + saved;
             #[cfg(test)]
             {
-                split::post(None, id, Kind::Household, filled);
+                if id != "kerosene" || self.lighting_oil.as_ref().is_none_or(|o| o.household_oil.is_none()) {
+                    split::post(None, id, Kind::Household, filled);
+                }
                 split::rounding(None, id, row.inventory, -withdrawn, 0.);
                 split::rounding(None, id, -filled, -saved, 0.);
             }
@@ -3227,6 +3359,13 @@ impl LocalMarket {
             for (amount, bought) in classes.iter_mut().zip(purchases.by_class[i]) {
                 amount[1] += bought as f64 / 1000.;
             }
+            if id == "kerosene" {
+                if let Some(book) = self.lighting_oil.as_ref().and_then(|o| o.household_oil.as_ref()) {
+                    // Commodity consumption and class totals record burning.
+                    // funded_household and the checkout debit retain gross purchases.
+                    classes = std::array::from_fn(|c| [book.lighting_need_tonnes[c], book.burned_tonnes[c]]);
+                }
+            }
             // Internal use [0] is grain actually eaten by the producing smallholders;
             // public relief has no household wallet receipt and stays in the total.
             let retained = self.internal_use.get(id).map_or(0., |q| q[0]);
@@ -3239,8 +3378,15 @@ impl LocalMarket {
             }
         }
         self.class_checkout = Some(receipt);
-        let bought = purchases.bought.into_iter().zip(&pantry_meals).map(|(q,m)| q as f64 / 1000. + m).collect();
-        let demand = purchases.demand.into_iter().zip(pantry_meals).map(|(q,m)| q as f64 / 1000. + m).collect();
+        let mut bought: Vec<_> = purchases.bought.into_iter().zip(&pantry_meals).map(|(q,m)| q as f64 / 1000. + m).collect();
+        let mut demand: Vec<_> = purchases.demand.into_iter().zip(pantry_meals).map(|(q,m)| q as f64 / 1000. + m).collect();
+        if let Some(book) = self.lighting_oil.as_ref().and_then(|o| o.household_oil.as_ref()) {
+            if let Some(i) = goods.iter().position(|g| g.commodity_id == "kerosene") {
+                demand[i] = book.lighting_need_tonnes.iter().sum();
+                bought[i] = book.burned_tonnes.iter().sum();
+                rows[i].unmet = (demand[i] - bought[i]).max(0.);
+            }
+        }
         self.household_cash = accounts.iter().map(|a| a.cash).sum();
         if wallets.is_some() { self.income = accounts.iter().map(|a| a.income).sum(); }
         self.class_accounts = Some(accounts);

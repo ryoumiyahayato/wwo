@@ -93,8 +93,8 @@ impl InitialWorld {
             let gross = line.outputs.iter().map(|(good, qty)| {
                 let price = mandate.as_ref().filter(|m| m.good == *good)
                     .map_or_else(|| market.goods[good].unit_price(), |m| m.price);
-                let sold = if line.clichy_meter() && mandate.is_none() {
-                    self.macro_economy.clichy_sale_batches(&line, &signal.center).min(signal.startup_batches as f64)
+                let sold = if self.macro_economy.metered_output(&line) && mandate.is_none() {
+                    self.macro_economy.power_sale_batches(&line, &signal.center).min(signal.startup_batches as f64)
                 } else { signal.startup_batches as f64 };
                 price * *qty as f64 * sold / 1000.
             }).sum::<f64>().round() as i64;
@@ -662,6 +662,7 @@ impl InitialWorld {
             } else { 0. };
             #[cfg(test)]
             let quoted_capacity = shift.batches;
+            let mut dispatch = None;
             let run = self.macro_economy.process_industrial_shift(
                 plant,
                 &center,
@@ -678,7 +679,14 @@ impl InitialWorld {
                 rubber_cover,
                 machine_interest.get(&firm).copied().unwrap_or(0),
                 oil_refill,
+                &mut dispatch,
             )?;
+            if let Some(record) = dispatch {
+                if let Some(circuits) = self.macro_economy.local.get_mut(&center)
+                    .and_then(|node| node.power.as_mut()).and_then(|meter| meter.circuits.as_mut()) {
+                    circuits.generator_dispatch.insert(firm.clone(), record);
+                }
+            }
             if measuring {
                 if !costs.is_empty() {
                     bids.push(ShiftBid { firm, market: plant.polity.clone(), center,
@@ -697,7 +705,7 @@ impl InitialWorld {
                         if matches!(reason, StopReason::NoFundedDemand | StopReason::MissingMaterials
                             | StopReason::InsufficientWorkingCash) {
                             assert!(quote.replacement_margin > 0. || mandate.is_some()
-                                || plant.clichy_meter() && reason == StopReason::NoFundedDemand);
+                                || self.macro_economy.metered_output(plant) && reason == StopReason::NoFundedDemand);
                         }
                         if reason == StopReason::SubsidySuspended { assert!(mandate.is_some()); }
                         self.macro_economy.assert_stop_quote(plant, wage_bp, base_bp, mandate.as_ref(), quote, quoted_capacity);

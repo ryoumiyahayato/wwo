@@ -131,7 +131,9 @@ impl WorldBootstrap {
         let legacy_markets = Arc::new(MarketInputs::load(legacy_countries)?);
         let (polity_units, population_name_aliases) = load_population_bindings(&roster, &populations)?;
         let population_income = countries.iter().map(|(unit, inputs)| (unit.clone(), inputs.income)).collect();
-        let markets = MarketInputs::load(countries)?;
+        let mut markets = MarketInputs::load(countries)?;
+        // Shared by new openings and restores of this same industrial revision.
+        markets.separate_power_circuits = industrial_revision.donbas_rail();
         // Load one catalog for the selected alternate plus the unchanged legacy
         // anchor, not an extra full catalog in every ordinary single-player world.
         let markets = if equipment_opening { markets.with_registered_equipment_only() } else { markets };

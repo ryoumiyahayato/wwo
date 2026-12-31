@@ -124,14 +124,18 @@ impl InitialWorld {
         feasible &= room >= expanded;
         for (good, qty) in &plant.outputs {
             let row = local.goods.get(good)?;
-            let (turnover, open) = self.macro_economy.commissioned_orders(&center, good);
-            let orders = turnover + open;
             let lots = self.macro_economy.plant_commission(plant, &center, good, *qty);
             ordered_batches = ordered_batches.max(lots);
-            let missing = if plant.clichy_meter() { lots as f64 * *qty as f64 / 1000. } else if lots > 0 {
-                self.macro_economy.commissioning_shortfall(&center, good)
-            } else { 0. };
-            gap = gap.max((missing / orders.max(1.)).clamp(0., 1.));
+            let circuit = self.macro_economy.circuit_orders(Some(plant), &center, good);
+            let (orders, missing) = circuit.unwrap_or_else(|| {
+                let (turnover, open) = self.macro_economy.commissioned_orders(&center, good);
+                let missing = if plant.clichy_meter() { lots as f64 * *qty as f64 / 1000. } else if lots > 0 {
+                    self.macro_economy.commissioning_shortfall(&center, good)
+                } else { 0. };
+                (turnover + open, missing)
+            });
+            let missing = if lots > 0 { missing } else { 0. };
+            gap = gap.max((missing / orders.max(if circuit.is_some() { 0.001 } else { 1. })).clamp(0., 1.));
             premium = premium.max(row.unit_price() / domestic.get(good)?.unit_price() - 1.);
             glut &= missing <= 0.;
             let sales = row.unit_price() * *qty as f64 / 1000.;
@@ -155,7 +159,16 @@ impl InitialWorld {
             working_cost += price * (batches * *qty as f64 - prepaid).max(0.) / 1000.;
             value -= price * *qty as f64 / 1000.;
         }
-        let expansion_margin = pay.added.map_or(value, |(_, wage)| value + pay.first - wage);
+        let mut expansion_margin = pay.added.map_or(value, |(_, wage)| value + pay.first - wage);
+        if let Some((_, missing)) = plant.outputs.get("electricity_service")
+            .and_then(|_| self.macro_economy.circuit_orders(Some(plant), &center, "electricity_service")) {
+            let available = missing * 1000. / plant.outputs["electricity_service"] as f64;
+            expansion_margin -= revenue * (expanded as f64 - available).clamp(0., 1.);
+            if !pay.shared {
+                value -= revenue * (1. - available).clamp(0., 1.);
+                can_restart &= value > 0.;
+            }
+        }
         let mut startup_batches = 1;
         if pay.shared {
             let mut n = ordered_batches.min(plant.salin_first_batches());
@@ -164,7 +177,7 @@ impl InitialWorld {
                 n = n.min(stock / *qty);
             }
             let spread = value + pay.first;
-            let limit = self.macro_economy.clichy_sale_batches(plant, &center);
+            let limit = self.macro_economy.power_sale_batches(plant, &center);
             let profit = |k: i64| spread * k as f64 - revenue * (k as f64 - limit).max(0.) - pay.total(k);
             if n > 1 && profit(n) <= profit(n - 1) { n -= 1; }
             let minimum = (1..=n).find(|&k| profit(k) > 0.);
@@ -279,9 +292,11 @@ impl InitialWorld {
                 && org.goods.contains(&m.primary_output)) {
                 let good = &m.primary_output;
                 let Some(row) = node.goods.get(good) else { continue };
-                let missing = self.macro_economy.commissioning_shortfall(&center, good);
-                let (paid, open) = self.macro_economy.commissioned_orders(&center, good);
-                let gap = missing / (paid + open).max(0.001);
+                let (orders, missing) = self.macro_economy.circuit_orders(None, &center, good).unwrap_or_else(|| {
+                    let (paid, open) = self.macro_economy.commissioned_orders(&center, good);
+                    (paid + open, self.macro_economy.commissioning_shortfall(&center, good))
+                });
+                let gap = missing / orders.max(0.001);
                 if gap < 0.25 { continue; }
                 let batch = m.batch(100);
                 let units = f64::from(batch.outputs_milli[good]) / 1000.;
@@ -424,7 +439,7 @@ impl InitialWorld {
                 && signal.feasible && signal.expansion_margin > 0. && signal.gap >= 0.25 && !signal.glut
                 && plant.outputs.iter().any(|(good, qty)| {
                     let price = self.macro_economy.local[&signal.center].goods[good].unit_price();
-                    self.macro_economy.commissioning_shortfall(&signal.center, good) >= *qty as f64 / 1000.
+                    self.macro_economy.plant_shortfall(plant, &signal.center, good) >= *qty as f64 / 1000.
                         && (self.sustained_gap(&signal.center, good) || signal.high_margin
                             && self.sustained_sales(&signal.center, good, price - signal.expansion_margin * 1000. / *qty as f64))
                 });

@@ -43,7 +43,7 @@ pub(super) fn bid(economy: &MacroEconomy, plant: &IndustrialPlant, center: &str,
     let revenue = plant.outputs.iter().map(|(id, units)|
         economy.local[center].goods[id].unit_price() * *units as f64 / 1000.).sum::<f64>();
     let inputs = input_cost(economy, plant, center);
-    let revenue = revenue * if plant.clichy_meter() { economy.clichy_sale_batches(plant, center).min(scale as f64) }
+    let revenue = revenue * if economy.metered_output(plant) { economy.power_sale_batches(plant, center).min(scale as f64) }
         else { scale as f64 };
     let inputs = inputs * scale as f64;
     let offer = wage_offer(base_bp, wage, revenue - inputs - wage, missing, requested);
@@ -90,7 +90,7 @@ pub(super) fn return_offer(economy: &MacroEconomy, plant: &IndustrialPlant, cent
         let revenue = plant.outputs.iter().map(|(id, qty)|
             economy.local[center].goods[id].unit_price() * *qty as f64 / 1000.).sum::<f64>();
         return (1..=n).find(|&k| {
-            let sale = (revenue * economy.clichy_sale_batches(plant, center).min(k as f64)).round() as i64;
+            let sale = (revenue * economy.power_sale_batches(plant, center).min(k as f64)).round() as i64;
             let cost = amount(lo as u16) + (input_cost(economy, plant, center) * k as f64).ceil() as i64;
             cost <= cash && sale > cost && sale <= economy.local[center].producer_cash.floor() as i64
                 && plant.inputs.iter().all(|(id, qty)| plant.remaining_material_milli(id)
@@ -98,8 +98,9 @@ pub(super) fn return_offer(economy: &MacroEconomy, plant: &IndustrialPlant, cent
         }).map(|_| lo as u16);
     }
     let cost = amount(lo as u16).checked_add(input_cost(economy, plant, center).ceil() as i64)?;
+    let sold = if economy.metered_output(plant) { economy.power_sale_batches(plant, center).min(1.) } else { 1. };
     let sale = plant.outputs.iter().map(|(id, qty)|
-        economy.local[center].goods[id].unit_price() * *qty as f64 / 1000.).sum::<f64>().round() as i64;
+        economy.local[center].goods[id].unit_price() * *qty as f64 / 1000. * sold).sum::<f64>().round() as i64;
     (cost <= cash && sale > cost && sale <= economy.local[center].producer_cash.floor() as i64)
         .then_some(lo as u16)
 }

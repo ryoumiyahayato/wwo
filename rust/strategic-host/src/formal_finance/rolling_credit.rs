@@ -98,7 +98,7 @@ impl InitialWorld {
             let mut sustained = false;
             if shift == capacity * plant.shifts_per_line() && capacity < 1_000 && signal.high_margin {
                 for (good, &lot) in &plant.outputs {
-                    if self.macro_economy.commissioning_shortfall(&signal.center, good) * 1000. < lot as f64 {
+                    if self.macro_economy.plant_shortfall(plant, &signal.center, good) * 1000. < lot as f64 {
                         continue;
                     }
                     let line = (firm.clone(), signal.center.clone(), good.clone());

@@ -1,4 +1,4 @@
-//! Grain set aside still belongs to its owner. Targets never materialize stock.
+//! Household stores remain with the class that bought or retained them.
 use super::*;
 use crate::l0_seasons::reserve::{cereal, Horizon};
 
@@ -173,7 +173,7 @@ impl ReserveBook {
         let valid = |x: f64| x.is_finite() && (0. ..=MAX_AMOUNT as f64 / 1000.).contains(&x);
         self.windows.iter().all(|(g,(h,q))| cereal(g) && (1..=366).contains(&h.days) && valid(*q))
             && self.retained.iter().all(|(g,q)| cereal(g) && valid(*q))
-            && self.pantry.iter().all(|(g,c)| cereal(g) && c.iter().all(|&x| valid(x)))
+            && self.pantry.iter().all(|(g,c)| (cereal(g) || g == "kerosene") && c.iter().all(|&x| valid(x)))
             && self.granary.iter().all(|(g,q)| cereal(g) && valid(*q)
                 && *q <= relief.get(g).copied().unwrap_or_default() + QUANTITY_EPSILON)
     }
