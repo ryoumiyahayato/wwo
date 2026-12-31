@@ -533,3 +533,5 @@ mod tests {
         assert!(Leg::overland(4.,10.,0.,0.8).cart_hours()>port.cart_hours());
     }
 }
+
+mod seed;

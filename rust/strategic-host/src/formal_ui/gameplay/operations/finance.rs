@@ -43,6 +43,11 @@ fn field_orders(list: &mut List, state: &State, map: &World, w: &InitialWorld, e
         }
         list.note(if en {"Three stages build channels, pump and basin. Later reviews fund pumping and eligible field methods."}
             else {"分三期铺渠、装泵、蓄水。建成后按农时支付抽水、排涝、轮作、测土施肥、机耕挂接、机收和烘干。"});
+        if stage==3 && matches!(crop,0|3) {
+            list.note(if en {"Two matching orders also fund one shared seed batch, grading and cartage. Both plots must renew to run a trial. Only the selected plot can reuse its delivered seed."}
+                else {"两地同作物授权可合购同批原种，分摊种价、检样和运费。试播须两地授权。下季只在优选田用原批留种，停签可暂停。"});
+            if let Some(summary)=w.public_seed_status(&owner,d,en) {list.text(summary);}
+        }
         if cap > 0 {
             list.text(if en {format!("Current cap {} · {left} days left",money.amount(cap))}
                 else {format!("现行上限 {} · 剩余 {left} 天",money.amount(cap))});

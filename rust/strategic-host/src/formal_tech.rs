@@ -493,6 +493,7 @@ impl InitialWorld {
         if state.shop_waiting_for(id) {return false;}
         if id=="alloy_steel" && !self.alloy_study_site(owner) {return false;}
         if id=="motor_trucks" && !self.truck_study_site(owner) {return false;}
+        if id=="regional_variety_trials" && !self.received_seed_pair(owner,day) {return false;}
         self.technologies().get(id).is_some_and(|row|i64::from(row.available_from)<=year
             && self.technology.catalog.unlocked_on(owner,state,id).is_none()
             && !self.dated_holder_learning(owner,id,day) && self.owner_prerequisites(owner,state,row,day))
@@ -609,6 +610,11 @@ impl InitialWorld {
             .or_else(|| state.active.as_ref().filter(|p| p.technology == id).map(|p| p.start_day))
             .or_else(|| state.completed.get(id).map(|end| state.workshop_starts.get(id).copied()
                 .unwrap_or_else(|| end - i64::from(self.technologies()[id].research_days))))
+    }
+
+    pub(super) fn seed_study_payment_day(&self,owner:&str)->Option<i64> {
+        let bill=self.technology.research.get(owner)?.appropriations.get("regional_variety_trials")?;
+        Some(self.ledger.payment_minute(&bill.payment)?/MINUTES_PER_DAY)
     }
 
     pub(super) fn research_progress(&self, owner: &str) -> Option<ResearchProgress<'_>> {
@@ -925,7 +931,13 @@ impl InitialWorld {
             // Losses or demobilization after acceptance do not invalidate a paid study.
             if state.completed.keys().chain(state.active.iter().chain(&state.retired_project).map(|p| &p.technology))
                 .any(|id| {
-                    let invalid_owner = if foundation::service_trial(id) || matches!(id.as_str(), "cost_of_living_surveys" | "housing_surveys" | "economic_planning" | "university_research_institutes")
+                    let invalid_owner = if id=="regional_variety_trials" {
+                        let b=&self.technology_v2.varieties;
+                        self.political_organization(owner).is_none()
+                            || state.appropriations.get(id).and_then(|r|self.ledger.payment_minute(&r.payment))
+                                .is_none_or(|minute|![b.lots.get(owner),b.originals.get(owner)].into_iter()
+                                    .flatten().any(|l|l.arrived(minute/MINUTES_PER_DAY)))
+                    } else if foundation::service_trial(id) || matches!(id.as_str(), "cost_of_living_surveys" | "housing_surveys" | "economic_planning" | "university_research_institutes")
                         || foundation::FIELD_TRIALS.iter().any(|&(k, _)| k == id.as_str()) {
                         self.political_organization(owner).is_none()
                     } else if social::member_trial(id) {

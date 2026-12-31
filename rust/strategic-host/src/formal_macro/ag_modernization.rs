@@ -1,6 +1,7 @@
 //! Physical field dressings and reservoir service allocated to one surveyed cereal plot.
 //! Quantities expire in the field. They cannot be sold, carried as food or harvested off-season.
 use serde::{Deserialize, Serialize};
+pub(crate) mod seed;
 
 pub(crate) const CEREALS: [&str; 4] = ["wheat", "rye", "rice", "maize"];
 
@@ -81,6 +82,8 @@ pub(crate) struct Field {
     // Transient between preparation and settlement of the same shift.
     #[serde(skip)]
     pub(crate) harvested_kg: u32,
+    #[serde(skip)]
+    pub(crate) trial_grams: u32,
     #[serde(skip)]
     pub(crate) retained_kg: u32,
     #[serde(skip_serializing_if = "FieldProjects::empty")]

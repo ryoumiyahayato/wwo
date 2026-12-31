@@ -25,6 +25,8 @@ impl InitialWorld {
         if year < 1910 { return vec![]; }
         let mut choices = BTreeSet::new();
         let now = self.clock.current_day();
+        if self.received_seed_pair(owner,now) {choices.insert("regional_variety_trials");}
+        let mut first_grain=BTreeSet::new();
         for (center,node) in &self.macro_economy.local {
             for (&d, f) in &node.farm_fields {
                 if f.stage != 3 || f.private_works || !(0..REVIEW_DAYS).contains(&(now - f.reviewed))
@@ -39,6 +41,9 @@ impl InitialWorld {
                         && !self.ledger.disputed(&bill)
                 }) { continue; }
                 if fertility(d).is_some_and(|n| n < 0.6) { choices.insert("crop_rotation"); }
+                if year>=1945 && matches!(f.crop,0|3) && !first_grain.insert((center,f.crop)) {
+                    choices.extend(["field_trials","seed_testing"]);
+                }
                 if year >= 1933 && lowland(d) { choices.insert("irrigation_drainage"); }
                 if year >= 1946 && fertility(d).is_some_and(|n| n >= 0.4) {
                     choices.insert("soil_nutrient_analysis");
@@ -55,7 +60,7 @@ impl InitialWorld {
                         "universal_tractor_hitch"
                     } else {"row_crop_tractors"});
                 }
-                if choices.len() == 7 { return choices.into_iter().collect(); }
+                if choices.len() == 10 { return choices.into_iter().collect(); }
             }
         }
         choices.into_iter().collect()
@@ -66,6 +71,7 @@ impl InitialWorld {
             f.projects.bills().into_iter().filter(|&(_, day)| day > 0)
                 .map(move |(action,day)| key(d, day, action))))
             .chain(self.field_study_payments())
+            .chain(self.seed_receipts())
     }
 
     // The first crop day is the day being settled, before the clock boundary.
@@ -86,6 +92,7 @@ impl InitialWorld {
     pub(in crate::formal_bootstrap) fn validate_field_projects(&self) -> io::Result<()> {
         self.validate_field_studies()?;
         self.validate_field_orders()?;
+        self.validate_seed_trials()?;
         for (center,node) in &self.macro_economy.local {
             if !node.seasonal.validate_drying(&node.farm_fields,self.clock.current_day()) {
                 return Err(invalid("unbacked dried grain in farmhouse stores"));

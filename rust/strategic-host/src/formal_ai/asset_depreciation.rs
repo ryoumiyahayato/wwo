@@ -156,7 +156,8 @@ impl InitialWorld {
                 limits.remove(&firm);
             }
         }
-        self.service_allocated_assets(boundary,&result?,local)
+        self.service_allocated_assets(boundary,&result?,local)?;
+        self.dispatch_seed_lots(boundary.current_day(),local)
     }
 
     pub(in crate::formal_bootstrap) fn due_maintenance_bill(

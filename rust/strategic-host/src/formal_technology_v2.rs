@@ -78,6 +78,8 @@ pub(super) struct HostTechnology {
     pub(super) field_studies: BTreeMap<String,BTreeMap<String,crate::formal_macro::ag_modernization::FieldStudy>>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub(super) field_orders: BTreeMap<crate::administrative::AdminId,crate::formal_macro::ag_modernization::FieldOrder>,
+    #[serde(default,skip_serializing_if="crate::formal_macro::ag_modernization::seed::Book::empty")]
+    pub(super) varieties: crate::formal_macro::ag_modernization::seed::Book,
     #[serde(default,skip_serializing_if="super::ai::asset_depreciation::alloy::Book::empty")]
     pub(super) alloy:super::ai::asset_depreciation::alloy::Book,
     #[serde(default,skip_serializing_if="super::ai::Tariffs::empty")]
@@ -149,6 +151,7 @@ impl HostTechnology {
             field_studies: Default::default(),
             sea_trials: Default::default(),
             field_orders: Default::default(),
+            varieties: Default::default(),
             alloy: Default::default(),
             furnace_remainder_kg: BTreeMap::new(), legacy_pm_cutoff:None,legacy_paid_pm:BTreeMap::new() })
     }

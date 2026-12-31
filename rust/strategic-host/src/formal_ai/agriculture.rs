@@ -13,6 +13,8 @@ mod tractor;
 mod orders;
 #[path = "agriculture_learning.rs"]
 mod learning;
+#[path = "agriculture_variety.rs"]
+mod variety;
 use crate::{
     formal_ledger::{Ledger, PaymentLeg, MAX_AMOUNT},
     formal_macro::{ag_modernization::{Field, CEREALS}, LocalInputs},
@@ -26,6 +28,7 @@ impl InitialWorld {
     ) -> io::Result<()> {
         if day < 1 { return Ok(()); }
         self.expire_field_orders(day);
+        self.technology_v2.varieties.offers.clear();
         let indices = CEREALS.map(|id| self.macro_economy.commodity_index(id).expect("standard cereal"));
         let calendar = Arc::clone(&self.ai_calendar);
         let due = &calendar.days[(day-1).rem_euclid(REVIEW_DAYS) as usize].taxes;
@@ -46,6 +49,7 @@ impl InitialWorld {
                 let k = indices.iter().position(|&index| index == good).unwrap();
                 let mut field = prior.unwrap_or(Field {crop:k as u8, ..Default::default()});
                 field.harvested_kg = 0;
+                field.trial_grams = 0;
                 field.retained_kg = 0;
                 let center = center.clone();
                 let Some(input) = inputs.get_mut(&center) else {continue};
@@ -147,12 +151,22 @@ impl InitialWorld {
                         }
                     }
                 }
+                if before==3 && !field.private_works && hectares==40 && matches!(field.crop,0|3)
+                    && rate>0 && self.clock.current_date().year>=1945 {
+                    if let Some(owner)=self.fiscal_district_owner(d).map(str::to_owned) {
+                        if let Some(&cap)=budgets.get(&owner).filter(|&&n|n>0) {
+                            self.technology_v2.varieties.offers.entry(center.clone()).or_default()
+                                .push(crate::formal_macro::ag_modernization::seed::Offer{owner,crop:field.crop,plot:d,cap,rate});
+                        }
+                    }
+                }
                 if field.stage>0 || field.soil.daily(day)>0. || prior.is_some() {
                     field.reviewed=day;
                     self.macro_economy.local.get_mut(&center).unwrap().farm_fields.insert(d,field);
                 }
             }
         }
+        self.prepare_seed_strips(day,inputs,&public_budgets)?;
         // Only daily readout: no purchases, allocation, or search for candidate fields here.
         for (center,input) in inputs {
             if let Some(node) = self.macro_economy.local.get(center) {

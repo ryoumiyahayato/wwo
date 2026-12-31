@@ -74,6 +74,21 @@ impl InitialWorld {
     }
 
     fn plot_adoption(&self,owner:&str,out:&mut Adoption<'_>) {
+        let trial="regional_variety_trials";
+        if let Some(lot)=self.technology_v2.varieties.lots.get(owner).filter(|l|out.has(trial) && l.sown>0) {
+            let plot=|i:usize|self.administrative_opening.market_regions.get(&lot.plots[i]).map(|r|r.name.as_str());
+            if let (Some(a),Some(b))=(plot(0),plot(1)) {
+                let pair=format!("{a}、{b}");
+                out.installed(trial,lot.sown,&pair,format!("同批试播 · {} #{}",lot.farm,lot.day));
+                if lot.harvest>0 {
+                    out.used(trial,lot.harvest,format!("{a} {}克、{b} {}克",lot.grams[0],lot.grams[1]),2,"地实收");
+                }
+                if let Some(name)=lot.winner().and_then(plot).filter(|_|lot.extended>0) {
+                    out.used(trial,lot.extended,name,lot.dose(),"克留种推广");
+                    out.used(trial,lot.extended_harvest,name,i64::from(lot.extended_grams),"克推广实收");
+                }
+            }
+        }
         if !["row_crop_tractors","universal_tractor_hitch","combine_harvesters","mechanical_grain_drying",
             "irrigation_drainage","crop_rotation","soil_nutrient_analysis"].iter().any(|id|out.has(id)) {return;}
         for node in self.macro_economy.local.values() {

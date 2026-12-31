@@ -101,6 +101,7 @@ impl InitialWorld {
     }
 
     pub(in crate::formal_bootstrap) fn observe_field_work(&mut self, day:i64) {
+        self.observe_seed_strips(day);
         if day < 1 || crate::calendar::date_at_day(day-1).0 < 1910 { return; }
         let calendar = Arc::clone(&self.ai_calendar);
         for unit in &calendar.days[(day-1).rem_euclid(REVIEW_DAYS) as usize].taxes {

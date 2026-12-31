@@ -121,6 +121,9 @@ fn natural_crop_factor(traits: Option<&crate::resource_geography::DistrictNatura
 
 impl DistrictSlots {
     pub(crate) fn combine_area(&self) -> bool { self.cropland_m2 >= 200_000 }
+    pub(crate) fn strip_grams(&self,crop:CropDay)->u32 {
+        (self.natural_crop_factor*f64::from(crop.output_bp)*100./365.).ceil() as u32
+    }
     pub(crate) fn surveyed_ceiling_kg(&self,good:usize,crop:CropDay) -> u32 {
         if crop.yield_bp == 0 || crop.output_bp == 0 {return 0;}
         let Some((_,base,_)) = self.annual_slots().find(|&(i,_,c)| i == good && c) else {return 0;};
@@ -421,6 +424,7 @@ pub(crate) struct ResourceDay {
     crop_day_number: i64,
     improved_tonnes: BTreeMap<(AdminId, ResourceKey), f64>,
     surveyed_share: BTreeMap<(AdminId, usize), f64>,
+    seed_strip: BTreeMap<AdminId,f64>,
     pub(crate) combine_drivers: BTreeSet<String>,
     combine_share: BTreeMap<(AdminId, ResourceKey), f64>,
     renewable: Arc<[RenewableDay]>,
@@ -545,6 +549,7 @@ impl ResourceDay {
             ice_window: Default::default(),
             last_draw: Vec::new(), crop_day_number: day, improved_tonnes: BTreeMap::new(),
             surveyed_share: BTreeMap::new(),
+            seed_strip:BTreeMap::new(),
             combine_drivers: BTreeSet::new(), combine_share: BTreeMap::new(),
             harvest: slots.districts.iter().map(|slot| {
                 let seasonal = slot.crop_day(day).map_or(1., |crop| f64::from(crop.output_bp) / 10_000.);
@@ -777,6 +782,8 @@ impl ResourceDay {
             + if limit.crop { self.improved_tonnes.get(&(self.slots.districts[i].id, good)).copied().unwrap_or(0.) } else { 0. }
     }
 
+    pub(crate) fn mark_seed_strip(&mut self, id:AdminId) {self.seed_strip.insert(id,0.);}
+
     pub(crate) fn bind_farm_fields(&mut self, day: i64, fields: &BTreeMap<AdminId, super::ag_modernization::Field>, grain: &[usize; 4]) {
         if fields.is_empty() { return; }
         for (i, site) in self.slots.districts.iter().enumerate() {
@@ -801,6 +808,11 @@ impl ResourceDay {
             if field.stage == 3 && !field.private_works && field.reviewed == day && base + tonnes > 0. {
                 let share = ((plot + tonnes) / (base + tonnes)).clamp(0., 1.);
                 self.surveyed_share.insert((site.id, good), share);
+                // Baseline tonne, with this site's own soil and weather.
+                // Improvements and cover strips belong to the other 39.
+                if let Some(part)=self.seed_strip.get_mut(&site.id) {
+                    *part=(self.harvest[i]/365./(base+tonnes)).clamp(0.,share);
+                }
                 if field.projects.combine == day && day > 0 && !self.combine_drivers.is_empty() {
                     // One paid eight-hour shift, at most one tonne. Factor the
                     // full daily ceiling so split passes cannot reuse a shift.
@@ -822,6 +834,10 @@ impl ResourceDay {
             if let (Some(&share), Some(field)) = (self.surveyed_share.get(&(d,good)), fields.get_mut(&d)) {
                 let kg = (output * (draw / total) * share * 1000.).floor() as u32;
                 field.harvested_kg = field.harvested_kg.saturating_add(kg);
+                if let Some(&part)=self.seed_strip.get(&d) {
+                    let grams=(output.min(total)*(draw/total)*part*1_000_000.).floor() as u32;
+                    field.trial_grams=field.trial_grams.saturating_add(grams);
+                }
                 let retained = kept * (draw / total) * share;
                 field.retained_kg = field.retained_kg.saturating_add((retained * 1000.).floor() as u32)
                     .min(field.harvested_kg);
