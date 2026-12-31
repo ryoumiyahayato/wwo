@@ -637,6 +637,7 @@ impl WorldBootstrap {
         let mut book=saved.technology;
         if saved.research_opening_basis.is_none(){tech::mark_original_research_history(&mut book);}
         world.restore_research(book)?;
+        world.validate_industrial_practice()?;
         world.admit_legacy_paid_pm(saved.research_opening_basis.is_none())?;
         world.validate_method_technology()?;
         world.transport = if checkpointed_control {

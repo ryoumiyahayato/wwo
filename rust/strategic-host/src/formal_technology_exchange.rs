@@ -53,12 +53,12 @@ struct License {
 }
 #[derive(Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
-struct ShiftSeal {day:u32,receipt:String}
+pub(super) struct ShiftSeal {pub(super) day:u32,pub(super) receipt:String}
 #[derive(Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
 struct DeliverySeal { seller:String, buyer:String, goods:String, carriage:String, arrived:i64 }
 
-fn shift_present(ledger:&crate::formal_ledger::Ledger,p:&IndustrialPlant,day:u32,receipt:&str)->bool {
+pub(super) fn shift_present(ledger:&crate::formal_ledger::Ledger,p:&IndustrialPlant,day:u32,receipt:&str)->bool {
     let minute=i64::from(day)*MINUTES_PER_DAY;
     let site=p.site(); let firm=p.firm();
     let Some(from)=ledger.payment_party(receipt,true).and_then(|o|ledger.default_account(o)).map(|a|a.account_id) else{return false;};
@@ -191,6 +191,7 @@ impl InitialWorld {
     pub(in crate::formal_bootstrap) fn workshop_license_receipts(&self) -> impl Iterator<Item=String> + '_ {
         self.technology_v2.workshops.iter().filter(|(_,w)|w.license.is_some())
             .map(|(id,w)|format!("patent:{}:{id}:grant",w.trade.tech())).chain(self.exhibition_receipts()).chain(self.retained_research_payments())
+            .chain(self.technology_v2.practice.receipts())
             .chain(self.technology_v2.workshops.values().flat_map(|w|w.shift_seals.iter().map(|s|s.receipt.clone())
                 .chain(w.delivered.iter().flat_map(|d|[d.goods.clone(),d.carriage.clone()]))))
     }

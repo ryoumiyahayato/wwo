@@ -440,6 +440,16 @@ impl InitialWorld {
         self.legacy_transport_departure_limits(&former)
     }
 
+    // Practice can precede a paid order, but it cannot supply further
+    // observations for the same subject once that study has started.
+    pub(super) fn research_committed_from(&self, owner: &str, id: &str) -> Option<i64> {
+        let state = self.technology.research.get(owner)?;
+        state.appropriations.get(id).map(|r| r.start_day)
+            .or_else(|| state.active.as_ref().filter(|p| p.technology == id).map(|p| p.start_day))
+            .or_else(|| state.completed.get(id).map(|end| state.workshop_starts.get(id).copied()
+                .unwrap_or_else(|| end - i64::from(self.technologies()[id].research_days))))
+    }
+
     pub(super) fn research_progress(&self, owner: &str) -> Option<ResearchProgress<'_>> {
         let state = self.technology.research.get(self.research_owner(owner)?)?;
         let project = state.active.as_ref()?;

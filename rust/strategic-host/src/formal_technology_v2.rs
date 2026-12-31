@@ -17,6 +17,8 @@ use std::{collections::{BTreeMap, BTreeSet}, io, num::NonZeroU32, sync::OnceLock
 
 #[path = "formal_technology_exchange.rs"]
 mod exchange;
+#[path = "formal_technology_exchange/practice.rs"]
+mod practice;
 #[path = "formal_technology_exchange/standards.rs"]
 mod standards;
 
@@ -51,6 +53,8 @@ pub(super) struct HostTechnology {
     standards: standards::Registry,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     workshops: BTreeMap<String, exchange::Workshop>,
+    #[serde(default, skip_serializing_if = "practice::Practice::empty")]
+    practice: practice::Practice,
     // Exact already-paid conversion contracts, not additional organization
     // knowledge. Only admitted when importing a genuine pre-witness slot.
     #[serde(default,skip_serializing_if="Option::is_none")]
@@ -106,7 +110,7 @@ impl HostTechnology {
         for (i, stable) in countries(sources) {
             state.bind_country(i, stable).map_err(core_error)?;
         }
-        Ok(Self { last_closed_day: None, last_workshop_shift_day: None, state, standards: Default::default(), workshops: BTreeMap::new(), license_offers: BTreeSet::new(), rail_evidence: BTreeMap::new(),
+        Ok(Self { last_closed_day: None, last_workshop_shift_day: None, state, standards: Default::default(), workshops: BTreeMap::new(), practice: Default::default(), license_offers: BTreeSet::new(), rail_evidence: BTreeMap::new(),
             furnace_remainder_kg: BTreeMap::new(), legacy_pm_cutoff:None,legacy_paid_pm:BTreeMap::new() })
     }
 
@@ -231,7 +235,7 @@ impl InitialWorld {
 
     pub(super) fn dated_holder_learning(&self, org:&str, tech:&str, day:i64) -> bool {
         if day<0 {return false;}
-        if self.exchange_verified_on(org,tech,day) {return true;}
+        if self.technology_v2.practice.mastered(org,tech,day) || self.exchange_verified_on(org,tech,day) {return true;}
         let Some(holder)=self.organization(org) else {return false;};
         let polity=self.sources.place_polity(&holder.place).map_or(holder.unit.as_str(), |p|p.id.as_str());
         let state = &self.technology_v2.state;
@@ -430,6 +434,7 @@ impl InitialWorld {
         let minute = boundary.snapshot().total_minutes;
         let catalog = catalogs()?;
         self.verify_exchange_shifts(day);
+        self.observe_industrial_practice(day);
         let mut milestone_facts = self.constitutional_technology_facts(minute);
         // The furnace's installed recipe, paid batch counter and issued
         // pig iron attest operational practice. Ordinary ore inventory alone
