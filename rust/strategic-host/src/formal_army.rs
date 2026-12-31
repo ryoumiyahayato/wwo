@@ -993,6 +993,7 @@ impl InitialWorld {
                 (self.navy_army_supplied(&id) || (!self.army_unavailable_for_land(&id) && sites.army_supplied(self, army)));
             self.settle_army_condition(&id, supplied && !self.army_delivery_delayed(&id))?;
             self.close_field_post(&id);
+            self.close_engineer_detail(&id);
             let army = &self.armies.units[&id];
             if army.strength > 0
                 && !self.army_unavailable_for_land(&id)
@@ -1269,6 +1270,7 @@ impl InitialWorld {
                 || a.morale > 100
                 || !a.condition.valid()
                 || !self.valid_field_post(id, a) || !self.valid_sections(a)
+                || !self.valid_engineer_detail(a)
                 || a.composition.is_some_and(|c| c.total() != Some(a.strength) || c.armor > 0 && !self.armor_available(&a.government))
                 || !a.ordnance.valid(self.clock.current_day())
                 || a.ordnance.rations.as_ref().is_some_and(|r| !r.valid(self, id, &a.ordnance))

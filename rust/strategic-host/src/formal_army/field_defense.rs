@@ -17,6 +17,7 @@ pub(super) struct Post {
 impl StrategicArmy {
     pub(in crate::formal_bootstrap) fn leave_post(&mut self) {
         self.condition.post = None;
+        self.condition.engineers = None;
     }
 
     // Field equipment uses the same milli-units as ordnance demand.
@@ -32,6 +33,9 @@ impl StrategicArmy {
 
     pub(super) fn resize_post(&mut self) {
         let infantry = self.effective_composition().infantry;
+        if self.condition.engineers.as_ref().is_some_and(|e|infantry<e.infantry) {
+            self.condition.engineers=None;
+        }
         if infantry == 0 { self.leave_post(); }
         if let Some(p) = &mut self.condition.post {
             p.infantry = p.infantry.min(infantry);

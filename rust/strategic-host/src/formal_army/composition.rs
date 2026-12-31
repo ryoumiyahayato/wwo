@@ -2,6 +2,8 @@
 //! explicit game assumptions for 1900–1925, not historical equipment statistics.
 use super::*;
 use crate::land_battle::LandCombatModifiers;
+#[path = "bridging.rs"]
+pub(super) mod bridging;
 
 #[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(default, deny_unknown_fields)]
@@ -116,6 +118,8 @@ pub(super) struct TroopTransit {
     members: u32,
     #[serde(default, skip_serializing_if = "TroopTransit::not_recalled")]
     recalled: bool,
+    #[serde(default, skip_serializing_if="Option::is_none")]
+    bridge: Option<bridging::Crossing>,
 }
 
 impl TroopTransit {
@@ -271,7 +275,14 @@ impl InitialWorld {
                 depart=slot;
             }
         }
-        let plan=match choice {Ok(p)=>p,Err(e)=>return Ok(Declined(e))};
+        let (reservation,bridge)=match choice {
+        Err(e)=>{
+            if e.kind()!=io::ErrorKind::InvalidInput {return Err(e);}
+            let Some((booking,pass))=self.book_bridge_batch(owner,id,&from,&to,seats,
+                fare_limit,&pool,&assignments)? else {return Ok(Declined(e))};
+            (booking,Some(pass))
+        }
+        Ok(plan)=>{
         let fare = plan.fare_centimes();
         if fare <= 0 || fare > fare_limit || self.ledger.default_account(owner).is_none_or(|row| row.available < fare) {
             return Ok(Declined(invalid("insufficient treasury cash to buy reinforcement tickets")));
@@ -296,11 +307,14 @@ impl InitialWorld {
             self.transport.finish(reservation);
             return Err(err);
         }
+        (reservation,None)
+        }
+        };
         // Hold the kit with the actual receiving unit. If the passengers
         // cannot join it the kit stays there, still available to a later intake.
         if let Some(issue)=issue {self.issue_muster_stock(owner,deployed,id,issue);}
         self.armies.troop_transits.insert(reservation, TroopTransit {
-            army: id.into(), owner: owner.into(), pool, from, to, district: deployed, members: seats, recalled: false,
+            army: id.into(), owner: owner.into(), pool, from, to, district: deployed, members: seats, recalled: false, bridge,
         });
         self.administrative_market_book = None;
         Ok(Accepted)
@@ -408,7 +422,7 @@ impl InitialWorld {
                 || self.transport.traffic(booking) != Some(Traffic::Passenger)
                 || row.recalled && !self.transport.moving(booking)
                 || self.transport.held(booking).is_some() || self.transport.completed(booking).is_some()
-                || !route_valid
+                || !route_valid || !self.valid_bridge_batch(booking,row)
             { return Err(bad()); }
         }
         if self.named_people().any(|person| matches!(self.service.named_target(person),

@@ -258,6 +258,45 @@ impl Operations {
         Ok(())
     }
 
+    // Only an explicit physical bridge closure permits a temporary deck.
+    // The closed network is never mutated. The sole booked batch occupies
+    // the real passenger calendar through arrival, including after restore.
+    pub(crate) fn military_bridge(&self,from:&str,to:&str,seats:u32)->Option<&str> {
+        use crate::transport::InterruptionCause::BrokenBridge;
+        if seats==0 || self.state.restrictions.is_empty() {return None;}
+        let blocked=self.network.blocked_for_trip(from,to);
+        self.state.restrictions.iter().find_map(|(id,access)| {
+            if access.open || access.cause!=Some(BrokenBridge)
+                || self.network.catalogue.retired_access.contains(id) || blocked.contains(id)
+                || self.state.rail_out_of_service.contains_key(id) {return None;}
+            let edge=self.network.segment(id)?;
+            if edge.prototype_only || !matches!(edge.mode,TransportMode::Rail|TransportMode::Road)
+                || !(edge.from==from && edge.to==to || edge.bidirectional && edge.to==from && edge.from==to)
+                || self.network.availability(id)!=Some(*access) {return None;}
+            let limits=self.directional_limits(id,from,edge.profile.capacity_units);
+            (seats<=limits.seat_limit && seats<=limits.line_limit).then_some(id.as_str())
+        })
+    }
+
+    pub(crate) fn prepare_military_bridge(&mut self,from:&str,to:&str,seats:u32,now:i64)
+        ->io::Result<PendingBooking<'_>> {
+        let edge=self.military_bridge(from,to,seats).ok_or_else(||invalid("无停用断桥"))?;
+        let route=self.direct_route(edge,from,to)?;
+        let leg=&route.legs[0];
+        let ends=now.checked_add(i64::from(leg.profile.travel_minutes)).ok_or_else(||invalid("过桥时间超限"))?;
+        let window=Window{starts:now,ends};
+        if now!=self.now || ends<=now || self.occupied.get(edge).is_some_and(|occupied|occupied.iter()
+            .any(|&(id,k)| {let w=self.state.reservations[&id].occupied_window(k);w.starts<ends && now<w.ends}))
+            || !self.fits_reserved(leg,window,seats,Traffic::Passenger,true,0,true) {
+            return Err(invalid("临时桥面已占用或超载"));
+        }
+        let plan=Plan{route:Arc::new(route),naval_origin:None,steam_vessel:None,liner_fuel_fare:None,
+            bunker_calls:BTreeMap::new(),pooled_steam:false,tier_berths:true,insured_merchant:false,
+            freight_gates:false,load:seats,departure:now,windows:vec![window],congestion_tariff:true,service_limits:true};
+        self.validate_plan(&plan)?;
+        self.pending(plan,Traffic::Passenger,Status::Moving)
+    }
+
     // A naval order refers to the current signed leg only. A ship already
     // turning back cannot acquire an escort, even within the same minute.
     pub(crate) fn convoy_leg(&self,id:u64,edge:&str)->Option<(i64,i64,u32)> {

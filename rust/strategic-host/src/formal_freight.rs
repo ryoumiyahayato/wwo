@@ -362,6 +362,7 @@ impl InitialWorld {
         live.references.extend(self.active_population_ticket_references());
         live.ids.extend(self.workshop_license_receipts());
         live.ids.extend(self.destroyer_receipts());
+        live.ids.extend(self.bridge_receipts());
         live.references.extend(self.transport.reservation_ids().map(|id| format!("transport:{id}")));
         live.ids.extend(self.transport.reservation_ids().flat_map(|id|
             self.transport.booked_bunker_calls(id).filter(|(_,_,_,_,boarded)| *boarded)

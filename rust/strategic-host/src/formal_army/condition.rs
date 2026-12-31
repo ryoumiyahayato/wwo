@@ -9,6 +9,8 @@ pub struct ArmyCondition {
     pub organization_bp: u16,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(super) post: Option<super::field_defense::Post>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(super) engineers: Option<super::composition::bridging::Detail>,
     #[serde(default)]
     pub conscripted: bool,
     #[serde(default,skip_serializing_if="Option::is_none")]
@@ -44,6 +46,7 @@ impl Default for ArmyCondition {
         Self {
             organization_bp: FULL,
             post: None,
+            engineers: None,
             conscripted: false, last_field_day: None,
             shortage_days: 0,
             legacy_unpaid: 0, arrears_centimes: 0, payees: BTreeMap::new(),
@@ -157,7 +160,9 @@ impl StrategicArmy {
         let maintenance = u64::from(self.ordnance.maintenance_bp);
         let fed=self.ordnance.rations.as_ref().map_or(FULL as u64, |r|
             (u128::from(FULL)*r.issued_milli() as u128 / r.required_milli.max(1) as u128) as u64);
-        (cohesion * (1_000 + 9 * equipment.min(ammunition).min(maintenance) / 10) / 10_000).min(fed)
+        let ready=(cohesion * (1_000 + 9 * equipment.min(ammunition).min(maintenance) / 10) / 10_000).min(fed);
+        if self.condition.engineers.is_none() {return ready;}
+        (u128::from(ready)*u128::from(self.strength.saturating_sub(6))/u128::from(self.strength.max(1))) as u64
     }
 }
 

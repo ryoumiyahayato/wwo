@@ -6,6 +6,11 @@ impl StrategicArmy {
     // Targets use the same milli-units as rearm_present_group. Armor's
     // machinery is never a field set. A gun also needs its steel equipment.
     pub(super) fn equipped_personnel(&self) -> (u64, u64) {
+        let (rifles,guns)=self.issued_personnel();
+        (rifles.saturating_sub(if self.condition.engineers.is_some(){6}else{0}),guns)
+    }
+
+    pub(super) fn issued_personnel(&self) -> (u64, u64) {
         let stores = &self.ordnance;
         if self.strength == 0 || stores.pattern_issue.empty() { return (0, 0); }
         let carried = |good: &str| stores.equipment_milli.get(good).copied().unwrap_or(0).max(0);
@@ -66,6 +71,7 @@ impl InitialWorld {
             .chain(super::sections::SPECIAL.into_iter().filter(move |&id|if id=="infantry_anti_tank_weapons" {launchers} else {sections}))
             .chain(heavy.then_some("heavy_howitzers"))
             .chain(works.then_some("field_fortification")).chain(open.then_some(tactics))
+            .chain(self.bridge_muster_site(owner).then_some("bridging_engineers"))
             .chain(crews.then_some("heavy_machine_guns")).chain(crews.then_some("mortars"))
             .chain(crews.then_some("artillery_spotting"))
             .chain((crews && communications).then_some("infantry_artillery_coordination"))
