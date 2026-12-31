@@ -129,12 +129,13 @@ impl InitialWorld {
             .and_then(|firm| self.production_method(firm));
         let own_plant=self.organization(owner).and_then(|o|o.firm.as_deref())
             .and_then(|firm|self.funded_site_base(firm));
+        let upgrade = self.research_line(owner);
         let methods = catalog()
             .methods()
             .filter_map(|m| {
                 if own_plant.is_none_or(|p|p.recipe!=m.recipe ||
                     !crate::tech_pm::industrial::installation_valid(p.registered_key(),&m.id)){return None;}
-                if !m.requires.iter().any(|id| tree[id].category == category) {
+                if !m.required_technologies().any(|id| tree[id].category == category) {
                     return None;
                 }
                 let status = if line.is_some_and(|l| l.current_id() == m.id) {
@@ -145,7 +146,10 @@ impl InitialWorld {
                 {
                     MethodStatus::Converting
                 } else {
-                    let researching = m.requires.iter().any(|id| current == Some(id.as_str()));
+                    if !upgrade.is_some_and(|(plant, from)| self.research_conversion(plant, from, m)) {
+                        return None;
+                    }
+                    let researching = m.required_technologies().any(|id| current == Some(id));
                     if !m.unlocked(self.clock, |id| {
                         current == Some(id) || self.technology_known_by(owner, id, self.clock.current_day())
                     }) {

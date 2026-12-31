@@ -85,11 +85,11 @@ impl InitialWorld {
         (cap>0).then_some(cap)
     }
 
-    fn choose_institutional_subject(&self,id:&str,cap:i64,firm:bool)->Option<String> {
+    fn choose_institutional_subject(&self,id:&str,cap:i64)->Option<String> {
         self.eligible_research(id)
             // eligible_research computes the owner's effect/prerequisite graph once.
             .filter(|(_,t,_)| i64::from(t.research_days)<=cap)
-            .min_by_key(|(tech,t,rank)|(firm && t.category!=Category::Industry,*rank,t.research_days,*tech))
+            .min_by_key(|(tech,t,rank)|(*rank,t.research_days,*tech))
             .map(|(tech,_,_)|tech.to_owned())
     }
 
@@ -108,7 +108,7 @@ impl InitialWorld {
             let cap=if firm {self.enterprise_research_cap(&id,&arrears,&busy,&crisis)}
                 else {self.autonomous_civic_research_funds(&id).map(|(_,_,n)|n)};
             let Some(cap)=cap else {continue};
-            if let Some(subject)=self.choose_institutional_subject(&id,cap,firm)
+            if let Some(subject)=self.choose_institutional_subject(&id,cap)
                 .filter(|_|self.research_slot_available(&id,false)) {
                 self.start_research(&id,&subject)?;
             }
@@ -141,6 +141,29 @@ mod tests {
         assert_eq!(surplus_cap(1_001,201,600),100);
         assert_eq!(surplus_cap(5,6,0),0);
         assert_eq!(surplus_cap(i64::MAX,u64::MAX,i64::MAX),0);
+    }
+
+    #[test]
+    fn tech_route_machine_prerequisites_and_dated_refinery_priority() -> io::Result<()> {
+        let mut w = WorldBootstrap::load()?.create("german_empire")?;
+        // Mawei starts with machine tools. Its grinding method also needs
+        // abrasive wheels, which cannot be studied before electric generators.
+        let shop = "organization:foochoo_arsenal";
+        let ranks: BTreeMap<_, _> = w.eligible_research(shop)
+            .map(|(id, _, rank)| (id.to_owned(), rank)).collect();
+        assert!(ranks["electric_generators"] < ranks["steam_railway"]);
+        assert!(!ranks.contains_key("abrasive_wheels"));
+        assert!(!ranks.contains_key("machine_tools"));
+        assert_eq!(w.choose_institutional_subject(shop, i64::MAX).as_deref(), Some("metric_standards"));
+        let refinery = "organization:standard_oil_nj";
+        assert!(!w.eligible_research(refinery).any(|(id, _, _)| id == "refinery_cracking"));
+        let days = crate::calendar::year_start_day(1913) - crate::calendar::year_start_day(1900);
+        w.clock.advance_minutes(days * MINUTES_PER_DAY)?;
+        let fee = i64::from(w.technologies()["refinery_cracking"].research_days);
+        assert_eq!(w.choose_institutional_subject(refinery, fee).as_deref(), Some("refinery_cracking"));
+        assert_ne!(w.choose_institutional_subject(refinery, fee - 1).as_deref(), Some("refinery_cracking"));
+        assert_ne!(w.choose_institutional_subject(shop, fee).as_deref(), Some("refinery_cracking"));
+        Ok(())
     }
 
     // All three owner scenarios share the same verified opening/catalog load.

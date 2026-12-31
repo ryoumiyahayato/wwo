@@ -212,6 +212,14 @@ pub struct ResearchProgress<'a> {
     pub required_days: u16,
 }
 
+fn conversion_path(site: &str, recipe: &str, current: &str,
+    target: &crate::tech_pm::ProductionMethod, year: i64) -> bool {
+    use crate::tech_pm::industrial::{compatible_predecessor, installation_valid, site_allows};
+    target.recipe == recipe && target.id != current && i64::from(target.available_from) <= year
+        && installation_valid(site, &target.id) && site_allows(site, &target.id)
+        && compatible_predecessor(current, &target.id)
+}
+
 fn next_full_day(clock: GameClock) -> i64 {
     let time = clock.snapshot();
     clock.current_day() + i64::from(time.total_minutes % MINUTES_PER_DAY != 0 || time.subminute_millis != 0)
@@ -246,43 +254,77 @@ impl InitialWorld {
             .is_some_and(|s|s.autonomous_research_paused)
     }
 
-    /// A documented budget duration is necessary, not sufficient: follow an
-    /// executable effect for this owner. Only corresponding paid conversions
-    /// benefit from method research; no equipment or stock is credited here.
-    pub(super) fn research_effects(&self, owner:&str) -> BTreeSet<&str> {
-        let mut pending: Vec<&str>=Vec::new();
+    // Only new conversions use today's site and predecessor restrictions.
+    // Existing installations and paid contracts keep their original authority.
+    fn research_line(&self, owner: &str) -> Option<(&crate::formal_enterprise::IndustrialPlant, &str)> {
+        let firm = self.organization(owner)?.firm.as_deref()?;
+        let plant = self.funded_site_base(firm)?;
+        let current = self.production_method(firm)?.operating_id()?;
+        if !self.organization_operating(owner) || self.industrial_principal(plant)?.0 != owner
+            || self.administration().get(plant.district_id).is_some_and(|r| r.contested)
+            || self.pending_kit(owner).is_some()
+        {
+            return None;
+        }
+        Some((plant, current))
+    }
+
+    fn research_conversion(&self, plant: &crate::formal_enterprise::IndustrialPlant,
+        current: &str, target: &crate::tech_pm::ProductionMethod) -> bool {
+        conversion_path(plant.registered_key(), &plant.recipe, current, target, self.clock.current_date().year)
+            && (target.id != "arms_factory.field_sets" || self.administration().get(plant.district_id)
+                .and_then(|r| r.controlling_government_org_id.as_deref())
+                .and_then(|o| self.active_opponent(o)).is_some())
+    }
+
+    // The catalogue validates an acyclic graph with prerequisites dated no later
+    // than their dependent. Stop at knowledge already held by this organization.
+    fn missing_research<'a>(&'a self, owner: &str, roots: impl IntoIterator<Item = &'a str>)
+        -> BTreeSet<&'a str> {
+        let mut pending: Vec<_> = roots.into_iter().collect();
+        let mut missing = BTreeSet::new();
+        while let Some(id) = pending.pop() {
+            let Some((key, row)) = self.technologies().get_key_value(id) else { continue };
+            if i64::from(row.available_from) <= self.clock.current_date().year
+                && !self.technology_known_by(owner, id, self.clock.current_day())
+                && missing.insert(key.as_str())
+            {
+                pending.extend(row.prerequisites.iter().map(String::as_str));
+            }
+        }
+        missing
+    }
+
+    /// Rank plant subjects by the fewest missing studies to a usable method.
+    /// A shared prerequisite keeps its best route. General uses remain eligible.
+    fn research_effects(&self, owner: &str) -> BTreeMap<&str, usize> {
+        let mut general = Vec::new();
         if self.organization_operating(owner) {
-            pending.extend(["railway_post","metric_standards","census_tabulation","vital_registers",
+            general.extend(["railway_post","metric_standards","census_tabulation","vital_registers",
                 "telephone_repeaters","statistical_process_control"]);
         }
         if self.political_organization(owner).is_some() {
-            pending.extend(["triangulation_mapping","machine_tools","ac_distribution"]);
+            general.extend(["triangulation_mapping","machine_tools","ac_distribution"]);
         }
-        if let Some(firm)=self.organization(owner).and_then(|o|o.firm.as_deref())
-            .filter(|f|!self.enterprises.construction.removed(f) && self.private_credit().active_operator(owner)==Some(owner)) {
-            if let (Some(plant),Some(line))=(self.funded_site_base(firm),self.production_method(firm)) {
-                for method in crate::tech_pm::catalog().methods().filter(|m| m.recipe==plant.recipe &&
-                    m.id!=line.current_id() && i64::from(m.available_from)<=self.clock.current_date().year &&
-                    crate::tech_pm::industrial::site_allows(plant.registered_key(), &m.id)) {
-                    pending.extend(method.required_technologies());
+        let mut effects: BTreeMap<_, _> = self.missing_research(owner, general).into_iter()
+            .map(|id| (id, usize::MAX)).collect();
+        if let Some((plant, current)) = self.research_line(owner) {
+            for method in crate::tech_pm::catalog().methods()
+                .filter(|m| self.research_conversion(plant, current, m))
+            {
+                let path = self.missing_research(owner, method.required_technologies());
+                let remaining = path.len();
+                for id in path {
+                    let rank = effects.entry(id).or_insert(remaining);
+                    *rank = (*rank).min(remaining);
                 }
             }
         }
-        let year=self.clock.current_date().year;
-        pending.retain(|id|self.technologies().get(*id).is_some_and(|r|i64::from(r.available_from)<=year));
-        let mut useful=BTreeSet::new();
-        while let Some(id)=pending.pop() {
-            if let Some((id,row))=self.technologies().get_key_value(id) {
-                if useful.insert(id.as_str()) {
-                    pending.extend(row.prerequisites.iter().map(String::as_str));
-                }
-            }
-        }
-        useful
+        effects
     }
 
     pub(super) fn autonomous_research_has_effect(&self, owner:&str, tech:&str)->bool {
-        self.research_effects(owner).contains(tech)
+        self.research_effects(owner).contains_key(tech)
     }
 
     fn owner_prerequisites(&self, owner:&str, state:&OwnerResearch, row:&Technology, day:i64)->bool {
@@ -418,9 +460,10 @@ impl InitialWorld {
         catalog.technologies.iter().filter_map(move |(id, tech)| {
             let empty = OwnerResearch::default();
             let s = state.unwrap_or(&empty);
-            if s.active.is_some() || !effects.contains(id.as_str()) || !self.can_study(owner, s, id, day, year) { return None; }
+            let route = *effects.get(id.as_str())?;
+            if s.active.is_some() || !self.can_study(owner, s, id, day, year) { return None; }
             let priority = agenda.and_then(|a| a.agenda.iter().position(|entry| entry == id)).unwrap_or(usize::MAX);
-            Some((id.as_str(), tech, priority))
+            Some((id.as_str(), tech, route.min(priority)))
         })
     }
 
@@ -700,6 +743,27 @@ mod tests {
     use super::*;
     use crate::formal_bootstrap::{organization_registration::OrganizationKind, WorldBootstrap};
     use crate::formal_save::{read_native_slot, write_native_slot};
+
+    #[test]
+    fn tech_route_conversion_requires_site_date_and_predecessor() -> io::Result<()> {
+        let catalog = crate::tech_pm::catalog();
+        let ground = catalog.method("machine_works.ground")?;
+        assert!(conversion_path("foochoo_arsenal", "machine_works", "machine_works", ground, 1900));
+        assert!(!conversion_path("foochoo_arsenal", "machine_works", &ground.id, ground, 1900));
+        assert!(!conversion_path("standard_oil_nj", "oil_refinery", "oil_refinery", ground, 1900));
+        let crack = catalog.method("oil_refinery.cracking")?;
+        assert!(!conversion_path("standard_oil_nj", "oil_refinery", "oil_refinery", crack, 1912));
+        assert!(conversion_path("standard_oil_nj", "oil_refinery", "oil_refinery", crack, 1913));
+        let boiler = catalog.method("freight_network.marine_oil_boiler")?;
+        let steam = "freight_network.marine_compound";
+        assert!(!conversion_path("cunard", "freight_network", "freight_network", boiler, 1925));
+        assert!(!conversion_path("buenos_aires_great_southern", "freight_network", steam, boiler, 1925));
+        assert!(conversion_path("cunard", "freight_network", steam, boiler, 1925));
+        let rail = catalog.method("freight_network.compound")?;
+        assert!(crate::tech_pm::industrial::installation_valid("cunard", &rail.id));
+        assert!(!conversion_path("cunard", "freight_network", steam, rail, 1925));
+        Ok(())
+    }
 
     #[test]
     fn b3_foundation_and_unpriced_research_are_separate() -> io::Result<()> {
