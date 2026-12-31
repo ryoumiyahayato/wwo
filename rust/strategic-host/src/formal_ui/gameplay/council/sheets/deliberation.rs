@@ -413,6 +413,11 @@ impl Sheet {
                 self.text(format!("雇主 {} · 班末 {} 分钟 · 第 {} 日有效",q.0,q.1,q.3));
                 self.note("按本地已领厂薪和生活篮子登记。本人付款，不同时签署谈判或罢工。");
             }
+            Decision::WageTerms(n) => {
+                let Some((_,label))=w.wage_signatures(id).into_iter().find(|q|q.0==*n) else {self.note("谈判条件已变更。");return;};
+                self.text(label);
+                self.note("签约次日起三日内、授权到期前的首个合格新班。按原工资全额实付后仍有的生活差额给付，限签约时本厂在册会员。未用款解冻。");
+            }
             Decision::Conference(n) => {
                 let Some(label)=w.conference_signature(id,*n) else {self.note("代表或授权已变更");return;};
                 self.text(label);

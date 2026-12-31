@@ -70,6 +70,7 @@ enum Decision {
     Constitution(ConstitutionCommand),
     Issue(Measure),
     Sponsor(usize, Measure),
+    WageTerms(u64),
     Conference(u64),
     Mandate(u64,Option<(u64,bool)>),
     Agree(Negotiation),
@@ -503,6 +504,10 @@ fn commit(w: &mut InitialWorld, id: &OrgId, decision: Decision) -> io::Result<(T
         Decision::LaborEntry(q) => {
             w.sign_labor_entry(id.as_str(),&q)?;
             (Tab::Motions,"已付入会费并记入本会实名簿。".into())
+        }
+        Decision::WageTerms(n) => {
+            w.sign_wage_terms(id,n)?;
+            (Tab::Motions,format!("第 {n} 号谈判已签署。补薪须等新班结算。"))
         }
         Decision::Conference(n) => {
             w.sign_conference(id,n)?;

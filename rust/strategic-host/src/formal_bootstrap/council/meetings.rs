@@ -14,7 +14,7 @@ impl InitialWorld {
             return Err(invalid("撤销案表决时原决定已过执行期限"));
         }
         if decide <= prior.implementation_day() || prior.project.is_some()
-            || matches!(prior.measure, Measure::Conference(_) | Measure::Mandate{..} | Measure::Allocate(AllocationChange::Start(_))
+            || matches!(prior.measure, Measure::Bargain(_) | Measure::Conference(_) | Measure::Mandate{..} | Measure::Allocate(AllocationChange::Start(_))
                 | Measure::Invest { .. } | Measure::Issue { .. }) {
             return Ok(());
         }
@@ -308,6 +308,7 @@ impl InitialWorld {
             Measure::Issue { units, .. } => if debt { 35 } else if self.original_par(row.id().as_str())
                 .is_some_and(|n| u128::from(n) >= (*units as u128) * 10) { 23 } else { -9 },
             Measure::Subscriptions(bp) => self.subscription_preference(row, *bp, grassroots),
+            Measure::Bargain(_) => if grassroots || unhappy {32} else {12},
             Measure::Conference(c) => self.issue_preference(row,principal,&c.terms.text()) / 2,
             Measure::Recall{slot,..} => {
                 let pressure=row.factions().get(*slot).map_or(0,|f|f.discontent.get());

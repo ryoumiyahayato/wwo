@@ -17,6 +17,8 @@ mod franchise;
 mod business;
 mod meetings;
 mod peace;
+mod bargain;
+pub use bargain::Bargain;
 mod conference;
 pub use conference::Conference;
 mod recall;
@@ -120,6 +122,7 @@ pub enum Measure {
     Invest { issuer: String, units: i64 },
     Issue { subscriber: String, authorization: u64, units: i64 },
     Programme(Ideology),
+    Bargain(Bargain),
     Conference(Conference),
     Recall {person:String,slot:usize,until:i64,receipt:u64},
     Mandate {person:String,slot:usize,joined:i64,topic:Brief},
@@ -139,7 +142,7 @@ pub enum Measure {
 
 #[derive(Debug, Eq, PartialEq)]
 enum Subject<'a> {
-    Fund, Subscriptions, Conference, Recall(usize), Mandate(usize), PeacePetition, Programme, Position(PolicyAxis), Levy(Levy),
+    Fund, Subscriptions, Bargain, Conference, Recall(usize), Mandate(usize), PeacePetition, Programme, Position(PolicyAxis), Levy(Levy),
     Investment(&'a str), NewCapital,
     Disclosure, Franchise, Succession, Distribution, Office, Affiliation(&'a str),
     Priority(&'a str), Share(&'a str), Target(&'a str), Project(&'a str), Revocation(u64),
@@ -162,6 +165,7 @@ impl Measure {
             Self::Issue { .. } => Subject::NewCapital,
             Self::Subscriptions(_) => Subject::Subscriptions,
             Self::Programme(_) => Subject::Programme,
+            Self::Bargain(_) => Subject::Bargain,
             Self::Conference(_) => Subject::Conference,
             Self::Recall{slot,..} => Subject::Recall(*slot),
             Self::Mandate{slot,..} => Subject::Mandate(*slot),
@@ -325,6 +329,8 @@ pub struct CouncilTotals {
 pub(crate) struct CouncilBook {
     pub(super) day: Option<i64>,
     totals: CouncilTotals,
+    #[serde(default,skip_serializing_if="BTreeMap::is_empty")]
+    offers:BTreeMap<u64,bargain::Offer>,
     sessions: BTreeMap<OrgId, Chamber>,
 }
 

@@ -86,6 +86,7 @@ impl InitialWorld {
 
     pub(super) fn close_motion(&mut self, id: &OrgId, n: u64, stage: Stage, reason: &str) -> io::Result<()> {
         if !self.motion(id, n)?.stage.binding() { return Err(invalid("决定已结案")); }
+        self.clear_offer(id,n)?;
         let day = self.clock.current_day();
         let body = self.chamber_mut(id);
         let m = body.motions.iter_mut().find(|m| m.number == n).unwrap();
@@ -146,6 +147,7 @@ impl InitialWorld {
         if !self.same_mandate(id, m) {
             return self.close_motion(id, n, Stage::Failed, "原隶属关系已变更，决定不得用于后续关系");
         }
+        if matches!(m.measure,Measure::Bargain(_)) {return self.follow_bargain(id,n,day);}
         if matches!(m.measure,Measure::Conference(_)) {return self.follow_conference(id,n,day);}
         if matches!(m.measure,Measure::Mandate{..}) {return self.maintain_mandate(id,n,day);}
         let due = m.implementation_day();
@@ -357,6 +359,7 @@ impl InitialWorld {
             }
         }
         if matches!(row.kind(),Kind::Party|Kind::Guild) && !self.player_directs(raw) {
+            if let Some(draft)=self.wage_agenda(id).and_then(|m|schedule(lead,m)){return Some(draft);}
             if let Some(draft)=self.conference_start(id).and_then(|m|schedule(lead,m)) {return Some(draft);}
         }
         if let Some(draft)=self.discussion_draft(row) {return Some(draft);}
@@ -367,6 +370,7 @@ impl InitialWorld {
     pub(in crate::formal_bootstrap) fn advance_councils(&mut self) -> io::Result<()> {
         let day = self.clock.current_day();
         if self.org_registry.councils.day.is_some_and(|last| last >= day) { return Ok(()); }
+        self.settle_bargains()?;
         let active: Vec<_> = self.org_registry.councils.sessions.iter()
             .filter(|(_, body)| !body.participation.is_empty() || body.motions.iter().any(|m| !m.stage.finished()))
             .map(|(id, _)| id.clone()).collect();
@@ -429,7 +433,7 @@ impl InitialWorld {
         let today = self.clock.current_day();
         let book = &self.org_registry.councils;
         let bad = || invalid("组织议案、任期或执行记录不一致");
-        if book.day.is_none_or(|d| d < 0 || d > today) { return Err(bad()); }
+        if !self.valid_bargains() || book.day.is_none_or(|d| d < 0 || d > today) { return Err(bad()); }
         let mut unique = BTreeSet::new();
         let mut contracts = BTreeSet::new();
         let (mut reviewing, mut executing) = (0u64, 0u64);
@@ -471,6 +475,7 @@ impl InitialWorld {
                     || m.tally.checked_total().is_none()
                     || !self.valid_mandate_record(id,m,seats)
                     || !self.valid_recall(id,m,seats)
+                    || !self.valid_wage_terms(id,m)
                     || !self.valid_conference(id,m,today)
                     || m.faction_votes.iter().enumerate().any(|(slot, vote)| vote.is_some()
                         && (slot >= seats || m.stage.open()))

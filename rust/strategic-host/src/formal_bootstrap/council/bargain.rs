@@ -1,0 +1,260 @@
+//! One member mandate and one employer authorization. Only a later ordinary
+//! factory watch can earn the supplement. Existing wage claims remain senior.
+use super::*;
+use crate::{formal_clock::MINUTES_PER_DAY,formal_ledger::PaymentLeg};
+use crate::formal_bootstrap::organization_registration::{CivicLegality,OrganizationKind};
+
+const TOPIC:&str="collective_bargaining";
+
+#[derive(Clone,Debug,Eq,PartialEq,Serialize,Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Bargain {
+    pub(super) operator:String,
+    site:String,
+    agent:String,
+    officer:String,
+    hours:i64,
+    limit:i64,
+    seats:usize,
+}
+
+impl Bargain {
+    pub(super) fn label(&self)->String {
+        format!("{} · 普工新班限 {} 小时 · 最多 {} 人 · 每人补足生活差额上限 {} 分",self.site,self.hours,self.seats,self.limit)
+    }
+    fn total(&self)->Option<i64>{self.limit.checked_mul(i64::try_from(self.seats).ok()?)}
+}
+
+#[derive(Serialize,Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct Offer {
+    union:OrgId,
+    proposed:i64,
+    funded:Option<(i64,String,BTreeSet<String>)>,
+}
+
+fn hold(n:u64)->String{format!("union-shift:{n}")}
+pub(super) fn payroll(n:u64)->String{format!("union-wage:{n}")}
+
+impl InitialWorld {
+    fn bargaining_agent(&self,id:&OrgId)->Option<&str>{
+        let raw=id.as_str();
+        if self.organization(raw)?.kind!=OrganizationKind::LaborUnion
+            || self.civic_legality(raw)==Some(CivicLegality::Underground)
+            || !self.organization_operating(raw) || self.constituency(id,Power::Members).is_empty(){return None;}
+        let agent=self.active_coordinator(raw)?;
+        self.require_coordinator(raw,agent).ok()?;
+        Some(agent)
+    }
+
+    fn wage_group(&self,id:&OrgId,b:&Bargain)->BTreeMap<String,i64>{
+        self.organization_members(id.as_str()).into_iter().filter_map(|m|{
+            if m.person==b.agent || m.person==b.officer {return None;}
+            let (site,op,_,hours,wage,cost)=self.paid_factory_terms(m.person)?;
+            (site==b.site && op==b.operator && hours==b.hours && cost>wage)
+                .then(||(m.person.to_owned(),cost-wage))
+        }).collect()
+    }
+
+    fn wage_proposal(&self,id:&OrgId)->Option<Bargain>{
+        let agent=self.bargaining_agent(id)?;
+        self.organization_members(id.as_str()).into_iter().find_map(|m|{
+            let (site,operator,_,hours,wage,cost)=self.paid_factory_terms(m.person)?;
+            if wage>=cost || agent==m.person {return None;}
+            let key=OrgId::new(&operator).ok()?;
+            let officer=self.org_registry.office_person(&key)
+                .or_else(||self.organization(&operator)?.principal()).unwrap_or(&operator).to_owned();
+            if officer==agent || officer==m.person {return None;}
+            let mut b=Bargain{operator,site,agent:agent.into(),officer,hours,limit:0,seats:0};
+            let group=self.wage_group(id,&b);
+            b.seats=group.len(); if b.seats>512{return None;}
+            b.limit=(*group.values().max()?).min(self.workshop_license_budget(&b.operator)?/b.seats as i64);
+            (b.limit>0).then_some(b)
+        })
+    }
+
+    pub(in crate::formal_bootstrap) fn bargaining_site(&self,owner:&str)->bool{
+        OrgId::new(owner).ok().and_then(|id|self.wage_proposal(&id)).is_some()
+    }
+
+    pub(super) fn wage_agenda(&self,id:&OrgId)->Option<Measure>{
+        self.technology_known_by(id.as_str(),TOPIC,self.clock.current_day())
+            .then(||self.wage_proposal(id)).flatten().map(Measure::Bargain)
+    }
+
+    pub(super) fn check_wage_offer(&self,id:&OrgId,b:&Bargain)->io::Result<()>{
+        let key=OrgId::new(&b.operator)?;
+        let officer=self.org_registry.office_person(&key)
+            .or_else(||self.organization(&b.operator)?.principal()).unwrap_or(&b.operator);
+        if !self.technology_known_by(id.as_str(),TOPIC,self.clock.current_day())
+            || self.bargaining_agent(id)!=Some(b.agent.as_str()) || officer!=b.officer || officer==b.agent
+            || b.limit<=0 || b.seats==0 || b.seats>512 || self.wage_group(id,b).len()!=b.seats
+            || b.total().is_none_or(|sum|self.workshop_license_budget(&b.operator).is_none_or(|free|free<sum)){
+            return Err(invalid("工种名册、生活缺口、代表或企业周转余款不符"));
+        }
+        Ok(())
+    }
+
+    fn make_wage_offer(&mut self,id:&OrgId,n:u64){
+        self.org_registry.councils.offers.insert(n,Offer{union:id.clone(),proposed:self.clock.snapshot().total_minutes,funded:None});
+        self.chamber_mut(id).motions.iter_mut().find(|m|m.number==n).unwrap().note="工会代表已签，待企业确认预留一班补薪".into();
+    }
+
+    fn fund_wage_offer(&mut self,id:&OrgId,n:u64,b:&Bargain)->io::Result<()>{
+        self.check_wage_offer(id,b)?;
+        let now=self.clock.snapshot().total_minutes;
+        let group:BTreeSet<_>=self.wage_group(id,b).into_keys().collect();
+        let book=&self.org_registry.councils;
+        if book.offers.get(&n).is_none_or(|o|o.union!=*id || o.funded.is_some())
+            || book.offers.values().any(|o|o.funded.as_ref().is_some_and(|(_,_,people)|!people.is_disjoint(&group)))
+            {return Err(invalid("工人已有补薪合同或原授权已结束"));}
+        let account=self.organization(&b.operator).and_then(|r|r.account.clone()).ok_or_else(||invalid("无雇主账户"))?;
+        self.ledger.reserve(&hold(n),&account,b.total().unwrap())?;
+        self.org_registry.councils.offers.get_mut(&n).unwrap().funded=Some((now,account,group));
+        self.chamber_mut(id).motions.iter_mut().find(|m|m.number==n).unwrap().note=
+            "双方已签。先保留已排班，次日起三日内首个合格新班按实补差，余款解冻。".into();
+        Ok(())
+    }
+
+    pub(super) fn follow_bargain(&mut self,id:&OrgId,n:u64,day:i64)->io::Result<()>{
+        let m=self.motion(id,n)?;
+        let Measure::Bargain(b)=m.measure.clone() else{return Err(invalid("缺谈判原件"));};
+        let o=self.org_registry.councils.offers.get(&n);
+        if day>=m.deadline || o.and_then(|o|o.funded.as_ref()).is_some_and(|(at,_,_)|
+            self.clock.snapshot().total_minutes>*at+4*MINUTES_PER_DAY) {
+            return self.close_motion(id,n,Stage::Revoked,"谈判或新班期限届满，未领款解冻");
+        }
+        if day<m.implementation_day() || o.is_some_and(|o|o.funded.is_some()){return Ok(());}
+        let offered=o.is_some();
+        let pending=self.chamber_mut(id).motions.iter_mut().find(|m|m.number==n).unwrap();
+        pending.stage=Stage::Executing;
+        if self.check_wage_offer(id,&b).is_err(){
+            self.chamber_mut(id).motions.iter_mut().find(|m|m.number==n).unwrap().note="待复核在岗名册、签署人及企业可付余款".into();
+            return Ok(());
+        }
+        if !offered {
+            if b.agent==self.player || self.player_directs(id.as_str()){
+                self.chamber_mut(id).motions.iter_mut().find(|m|m.number==n).unwrap().note="会员已授权，待工会代表提交".into();
+                return Ok(());
+            }
+            self.make_wage_offer(id,n);
+        }
+        if b.officer!=self.player && !self.player_directs(&b.operator)
+            && self.fund_wage_offer(id,n,&b).is_err(){
+            self.chamber_mut(id).motions.iter_mut().find(|m|m.number==n).unwrap().note="未能预留班款，原工资照旧".into();
+        }
+        Ok(())
+    }
+
+    pub fn wage_signatures(&self,id:&OrgId)->Vec<(u64,String)>{
+        let mut result=Vec::new();
+        let offers=&self.org_registry.councils.offers;
+        let mut add=|host:&OrgId,m:&Motion,firm:bool|{
+            let Measure::Bargain(b)=&m.measure else{return};
+            if m.stage!=Stage::Executing || self.clock.current_day()>=m.deadline
+                || if firm { b.operator!=id.as_str() || b.officer!=self.player }
+                   else {b.agent!=self.player || offers.contains_key(&m.number)} {return;}
+            if self.check_wage_offer(host,b).is_ok(){
+                let action=if firm {"企业签约并冻结一班总额"}else{"向雇主提交会员条件"};
+                result.push((m.number,format!("{action} #{} · {} · {} · 合计上限 {} 分",m.number,host.as_str(),b.label(),b.total().unwrap())));
+            }
+        };
+        for m in self.organization_motions(id){add(id,m,false);}
+        for (&n,o) in offers {if o.funded.is_none(){if let Ok(m)=self.motion(&o.union,n){add(&o.union,m,true);}}}
+        result
+    }
+
+    pub fn sign_wage_terms(&mut self,id:&OrgId,n:u64)->io::Result<()>{
+        self.ensure_no_incomplete_day()?;
+        if !self.wage_signatures(id).iter().any(|q|q.0==n){return Err(invalid("授权或班款已变化"));}
+        if let Some(o)=self.org_registry.councils.offers.get(&n){
+            let host=o.union.clone();
+            let Measure::Bargain(b)=self.motion(&host,n)?.measure.clone() else{return Err(invalid("缺原授权"));};
+            self.fund_wage_offer(&host,n,&b)
+        }else{self.make_wage_offer(id,n);Ok(())}
+    }
+}
+
+impl InitialWorld {
+    pub(super) fn clear_offer(&mut self,id:&OrgId,n:u64)->io::Result<()>{
+        if let Some(o)=self.org_registry.councils.offers.get(&n){
+            if o.funded.is_some(){
+                let Measure::Bargain(b)=&self.motion(id,n)?.measure else{return Err(invalid("缺原授权"));};
+                let amount=b.total().ok_or_else(||invalid("无预留额"))?;
+                self.ledger.release(&hold(n),amount)?;
+            }
+            self.org_registry.councils.offers.remove(&n);
+        }
+        Ok(())
+    }
+
+    // At this point the factory attendance and the market's ordinary wages
+    // have both closed. Settle before hearing any revocations for the next day.
+    pub(super) fn settle_bargains(&mut self)->io::Result<()>{
+        let now=self.clock.snapshot().total_minutes;
+        let keys:Vec<_>=self.org_registry.councils.offers.keys().copied().collect();
+        for n in keys{
+            let o=&self.org_registry.councils.offers[&n];
+            let Some((at,account,people))=&o.funded else{continue};
+            let id=o.union.clone();
+            let Measure::Bargain(b)=&self.motion(&id,n)?.measure else{return Err(invalid("缺原授权"));};
+            if now<=*at+MINUTES_PER_DAY || now>*at+4*MINUTES_PER_DAY
+                || self.organization(&b.operator).and_then(|r|r.account.as_deref())!=Some(account.as_str()){continue;}
+            let batch=payroll(n);
+            let rows:Vec<_>=self.wage_group(&id,b).into_iter().filter_map(|(who,gap)|{
+                let watch=self.work.factory_staff.get(&who)?;
+                if !people.contains(&who) || watch.end!=now || watch.start<(*at/MINUTES_PER_DAY+1)*MINUTES_PER_DAY{return None;}
+                Some((format!("{batch}:{who}"),self.ledger.default_account(&who)?.account_id.to_owned(),gap.min(b.limit)))
+            }).collect();
+            if rows.is_empty(){continue;}
+            let legs:Vec<_>=rows.iter().map(|(key,to,amount)|PaymentLeg{id:key,from:account,to,amount:*amount,
+                kind:"wage",reference:&b.site}).collect();
+            let key=hold(n);
+            let released=BTreeMap::from([(key.as_str(),b.total().unwrap())]);
+            self.ledger.batch_payment(&batch,&legs,now,&released)?;
+            self.org_registry.councils.offers.remove(&n);
+            self.close_motion(&id,n,Stage::Completed,&format!("新班实领补差 {} 人，共 {} 分，余款已解冻",
+                rows.len(),rows.iter().map(|r|r.2).sum::<i64>()))?;
+        }
+        Ok(())
+    }
+
+    pub(super) fn valid_bargains(&self)->bool{
+        let mut taken=BTreeSet::new();
+        let now=self.clock.snapshot().total_minutes;
+        self.org_registry.councils.offers.iter().all(|(&n,o)|{
+            let Ok(m)=self.motion(&o.union,n) else{return false};
+            let Measure::Bargain(b)=&m.measure else{return false};
+            if m.stage!=Stage::Executing || o.proposed/MINUTES_PER_DAY<m.implementation_day()
+                || o.proposed>now || o.proposed/MINUTES_PER_DAY>=m.deadline{return false;}
+            o.funded.as_ref().is_none_or(|(at,account,people)|{
+                *at>=o.proposed && *at<=now && *at/MINUTES_PER_DAY<m.deadline && people.len()==b.seats
+                    && people.iter().all(|p|p.starts_with("person:") && p!=&b.agent && p!=&b.officer && taken.insert(p.clone()))
+                    && self.organization(&b.operator).and_then(|r|r.account.as_ref())==Some(account)
+                    && b.total().is_some_and(|sum|self.ledger.corridor_payroll_reserved(&hold(n),account,sum))
+            })
+        })
+    }
+
+    pub(super) fn valid_wage_terms(&self,id:&OrgId,m:&Motion)->bool{
+        let Measure::Bargain(b)=&m.measure else{return true};
+        m.basis==Power::Members && b.agent.starts_with("person:") && b.agent!=b.officer
+            && !b.site.is_empty() && OrgId::new(&b.operator).is_ok() && id.as_str()!=b.operator
+            && (1..=24).contains(&b.hours) && (1..=512).contains(&b.seats) && b.limit>0 && b.total().is_some()
+            && self.held_before_retirement(id.as_str(),TOPIC,m.opened)
+            && (!(m.stage.binding() || m.stage==Stage::Completed) || m.tally.carried(false))
+            && (m.stage==Stage::Completed)==self.ledger.has_payment_batch(&payroll(m.number))
+    }
+
+    pub(super) fn wage_adoption(&self,id:&OrgId,out:&mut crate::formal_bootstrap::tech::Adoption<'_>){
+        if !out.has(TOPIC){return;}
+        for m in self.organization_motions(id){
+            let Measure::Bargain(b)=&m.measure else{continue};
+            if m.stage==Stage::Completed && self.ledger.has_payment_batch(&payroll(m.number)){
+                out.used(TOPIC,m.closed.unwrap_or(m.decide),b.site.clone(),1,"次新班实付");
+            }else if let Some(o)=self.org_registry.councils.offers.get(&m.number){
+                out.signed(TOPIC,o.proposed/MINUTES_PER_DAY,b.site.clone(),if o.funded.is_some(){"双方已签，预留班款"}else{"工会已提交"});
+            }
+        }
+    }
+}
