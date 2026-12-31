@@ -82,6 +82,8 @@ pub(super) struct HostTechnology {
     pub(super) varieties: crate::formal_macro::ag_modernization::seed::Book,
     #[serde(default,skip_serializing_if="super::ai::asset_depreciation::alloy::Book::empty")]
     pub(super) alloy:super::ai::asset_depreciation::alloy::Book,
+    #[serde(default,skip_serializing_if="super::ai::asset_depreciation::sampling::Book::empty")]
+    pub(super) spares:super::ai::asset_depreciation::sampling::Book,
     #[serde(default,skip_serializing_if="super::ai::Tariffs::empty")]
     pub(super) tariffs:super::ai::Tariffs,
     #[serde(default, skip_serializing_if = "service::Drills::empty")]
@@ -153,6 +155,7 @@ impl HostTechnology {
             field_orders: Default::default(),
             varieties: Default::default(),
             alloy: Default::default(),
+            spares: Default::default(),
             furnace_remainder_kg: BTreeMap::new(), legacy_pm_cutoff:None,legacy_paid_pm:BTreeMap::new() })
     }
 
@@ -299,6 +302,7 @@ impl InitialWorld {
             || self.technology_v2.municipal.mastered(org,tech,day)
             || self.classes_mastered(org,tech,day)
             || self.field_study_mastered(org,tech,day)
+            || self.technology_v2.spares.mastered(org,tech,day)
             || self.technology_v2.tariffs.mastered(org,tech,day)
             || self.technology_v2.drills.mastered(org,tech,day)
             || self.technology_v2.sea_trials.mastered(org,tech,day)

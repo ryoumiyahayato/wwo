@@ -267,7 +267,7 @@ impl InitialWorld {
             }
         }
         self.plan_military_trucks(day,&makers,&mut used);
-        Ok(())
+        self.settle_spares(now,local,&makers,&used)
     }
 
     pub(in crate::formal_bootstrap) fn truck_receipts(&self)->impl Iterator<Item=String>+'_ {
@@ -324,7 +324,7 @@ impl InitialWorld {
                     || v.latest.as_ref().is_some_and(|l|l.day<=r.day || l.buyer!=*f || l.center!=r.center
                         || l.build.is_some() || !self.valid_truck_run(l,true))
             }) {return Err(invalid("卡车订单、班次或运输付款记录不符"));}
-        Ok(())
+        self.validate_spares(&used)
     }
 
     pub(in crate::formal_bootstrap) fn truck_adoption(&self,owner:&str,out:&mut crate::formal_bootstrap::tech::Adoption<'_>) {

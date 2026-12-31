@@ -13,6 +13,8 @@ use std::{collections::BTreeMap, io};
 
 #[path="asset_depreciation/alloy.rs"]
 pub(in crate::formal_bootstrap) mod alloy;
+#[path="asset_depreciation/sampling.rs"]
+pub(in crate::formal_bootstrap) mod sampling;
 
 // Simulation parameters. A line is one installed batch/day. Service consumes
 // these milli-units per line every 28 days with actual output, regardless of profit.

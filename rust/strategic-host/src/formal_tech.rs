@@ -443,6 +443,9 @@ impl InitialWorld {
         if self.alloy_study_site(owner) {
             for id in self.missing_research(owner,["alloy_steel"]) {effects.insert(id,1);}
         }
+        if self.spare_site(owner) {
+            for id in self.missing_research(owner,["acceptance_sampling"]) {effects.insert(id,1);}
+        }
         if self.truck_study_site(owner) || self.motor_supplier_site(owner) {
             for id in self.missing_research(owner,["motor_trucks"]) {effects.insert(id,1);}
         }
@@ -493,6 +496,7 @@ impl InitialWorld {
     fn can_study(&self,owner:&str,state:&OwnerResearch,id:&str,day:i64,year:i64)->bool {
         if state.shop_waiting_for(id) {return false;}
         if id=="alloy_steel" && !self.alloy_study_site(owner) {return false;}
+        if id=="acceptance_sampling" && !self.spare_site(owner) {return false;}
         if id=="motor_trucks" && !self.truck_study_site(owner) && !self.motor_supplier_site(owner)
             && !self.motor_study_site(owner) {return false;}
         if id=="motor_supply" && !self.motor_study_site(owner) {return false;}
@@ -873,6 +877,7 @@ impl InitialWorld {
             .chain(self.field_project_receipts())
             .chain(self.alloy_receipts())
             .chain(self.truck_receipts())
+            .chain(self.spare_receipts())
             .chain(self.motor_receipts())
             .chain(self.retained_rolling_wages())
     }
@@ -952,6 +957,9 @@ impl InitialWorld {
                                 .is_none_or(|fund| fund.account_id != r.payer))
                     } else if foundation::CARRIAGE_TRIALS.iter().any(|&(k,_)|k==id.as_str()) {
                         self.organization(owner).is_none_or(|o|!o.is_merchant())
+                    } else if id=="acceptance_sampling" {
+                        state.appropriations.get(id).and_then(|r|self.ledger.payment_minute(&r.payment))
+                            .is_none_or(|minute|!self.spare_record(owner,minute/MINUTES_PER_DAY))
                     } else if id=="motor_trucks" {
                         self.political_organization(owner).is_none() && self.organization(owner).and_then(|o|o.firm.as_deref())
                             .and_then(|f|self.funded_site_base(f))

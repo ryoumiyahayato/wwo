@@ -121,6 +121,7 @@ impl InitialWorld {
         let mut evidence=Vec::new();
         evidence.extend(self.print_evidence(owner));
         evidence.extend(self.field_study_evidence(owner));
+        evidence.extend(self.spare_evidence(owner));
         if let Some((n,d))=book.tariffs.observation(owner) {
             evidence.push(("trade_protection",n,d,("本厂完税到货比对","期")));
         }

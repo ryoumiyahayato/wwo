@@ -707,7 +707,10 @@ impl InitialWorld {
         let minute = boundary.snapshot().total_minutes;
         let mut quotes = BTreeMap::new();
         let service: Vec<_> = service.into_iter().map(|(center, operator, firm, worked, org)| {
-            let [steel, parts] = self.org_registry.allocation.shop_lots(&org, worked);
+            let [steel, mut parts] = self.org_registry.allocation.shop_lots(&org, worked);
+            if self.clock.current_date().year>=1929 && operator==firm {
+                self.technology_v2.spares.issue(&firm,&org,day,&mut parts);
+            }
             (center, operator, firm, worked, org, [("steel", steel), ("machinery", parts)])
         }).collect();
         for (center, _, firm, _, _, lots) in &service {
