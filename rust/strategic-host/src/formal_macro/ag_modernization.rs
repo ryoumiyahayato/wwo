@@ -4,6 +4,23 @@ use serde::{Deserialize, Serialize};
 
 pub(crate) const CEREALS: [&str; 4] = ["wheat", "rye", "rice", "maize"];
 
+// A single experimental plot per sponsor and subject. Keep its original
+// catchment, even if political control of the district subsequently changes.
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct FieldStudy {
+    pub(crate) center: String,
+    pub(crate) plot: crate::administrative::AdminId,
+    pub(crate) samples: Vec<FieldSample>,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct FieldSample {
+    pub(crate) day: i64,
+    pub(crate) harvested_kg: u32,
+}
+
 #[derive(Clone, Copy, Debug, Default, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub(crate) struct Term {
@@ -35,6 +52,9 @@ impl Term {
 #[derive(Clone, Copy, Debug, Default, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub(crate) struct Field {
+    // Transient between preparation and settlement of the same shift.
+    #[serde(skip)]
+    pub(crate) harvested_kg: u32,
     #[serde(skip_serializing_if = "FieldProjects::empty")]
     pub(crate) projects: FieldProjects,
     pub(crate) crop: u8,

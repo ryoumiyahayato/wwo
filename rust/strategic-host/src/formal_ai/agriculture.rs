@@ -3,6 +3,8 @@
 use super::*;
 #[path = "agriculture_trials.rs"]
 mod trials;
+#[path = "agriculture_observations.rs"]
+mod observations;
 use crate::{
     formal_ledger::{Ledger, PaymentLeg, MAX_AMOUNT},
     formal_macro::{ag_modernization::{Field, CEREALS}, LocalInputs},
@@ -34,6 +36,7 @@ impl InitialWorld {
                     .max_by(|a,b|a.1.total_cmp(&b.1).then(a.0.cmp(&b.0))) else {continue};
                 let k = indices.iter().position(|&index| index == good).unwrap();
                 let mut field = prior.unwrap_or(Field {crop:k as u8, ..Default::default()});
+                field.harvested_kg = 0;
                 let center = center.clone();
                 let Some(input) = inputs.get_mut(&center) else {continue};
                 let rate = *wages.entry(center.clone()).or_insert_with(||node.paid_sector_work(minute).into_iter()

@@ -405,6 +405,7 @@ pub(crate) struct ResourceDay {
     harvest: Arc<[f64]>,
     crop_day_number: i64,
     improved_tonnes: BTreeMap<(AdminId, ResourceKey), f64>,
+    surveyed_share: BTreeMap<(AdminId, usize), f64>,
     renewable: Arc<[RenewableDay]>,
     crop_windows: [crate::l0_seasons::reserve::Horizon; 3],
     pub(crate) ice_window: crate::l0_seasons::reserve::Horizon,
@@ -526,6 +527,7 @@ impl ResourceDay {
                     crate::l0_seasons::harvest_month(crate::calendar::date_at_day(d).1, lat), 93)),
             ice_window: Default::default(),
             last_draw: Vec::new(), crop_day_number: day, improved_tonnes: BTreeMap::new(),
+            surveyed_share: BTreeMap::new(),
             harvest: slots.districts.iter().map(|slot| {
                 let seasonal = slot.crop_day(day).map_or(1., |crop| f64::from(crop.output_bp) / 10_000.);
                 seasonal * slot.natural_crop_factor
@@ -778,7 +780,24 @@ impl ResourceDay {
                 plot * (10_000. / f64::from(crop.yield_bp) - 1.).max(0.)
             } else { 0. };
             let tonnes = soil + water.min(dry_loss) + field.projects.effect(day, plot, flood_loss);
+            if field.stage == 3 && !field.private_works && field.reviewed == day && base + tonnes > 0. {
+                self.surveyed_share.insert((site.id, good), ((plot + tonnes) / (base + tonnes)).clamp(0., 1.));
+            }
             if tonnes != 0. { self.improved_tonnes.insert((site.id, ResourceKey::Commodity(good)), tonnes); }
+        }
+    }
+
+    // Attribute only the surveyed fraction of this pass's actual grain draw.
+    pub(super) fn record_field_harvest(&self, good: usize, output: f64,
+        fields: &mut BTreeMap<AdminId, super::ag_modernization::Field>) {
+        if self.surveyed_share.is_empty() || output <= 0. { return; }
+        let total = self.last_draw.iter().map(|(_, q)| q).sum::<f64>();
+        if total <= 0. { return; }
+        for &(d, draw) in &self.last_draw {
+            if let (Some(&share), Some(field)) = (self.surveyed_share.get(&(d,good)), fields.get_mut(&d)) {
+                let kg = (output * (draw / total) * share * 1000.).floor() as u32;
+                field.harvested_kg = field.harvested_kg.saturating_add(kg);
+            }
         }
     }
 

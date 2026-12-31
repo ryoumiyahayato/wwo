@@ -120,6 +120,7 @@ impl InitialWorld {
         let book=&self.technology_v2;
         let mut evidence=Vec::new();
         evidence.extend(self.print_evidence(owner));
+        evidence.extend(self.field_study_evidence(owner));
         if let Some((n,d))=book.tariffs.observation(owner) {
             evidence.push(("trade_protection",n,d,("本厂完税到货比对","期")));
         }
@@ -154,6 +155,7 @@ impl InitialWorld {
         self.pending_industrial_acceptance(owner,id,day)
             || self.pending_print_acceptance(owner,id,day)
             || self.pending_class_acceptance(owner,id,day)
+            || self.pending_field_acceptance(owner,id,day)
             || self.technology_v2.tariffs.pending(owner,id,day)
             || self.pending_municipal_acceptance(owner,id,day)
             || self.pending_service_acceptance(owner,id,day)

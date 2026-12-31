@@ -3,7 +3,7 @@
 use super::*;
 use crate::formal_clock::MINUTES_PER_DAY;
 
-fn lowland(d: AdminId) -> bool {
+pub(super) fn lowland(d: AdminId) -> bool {
     // Model screen for a flat, low catchment. Missing data never qualifies.
     district_natural_traits(d).is_some_and(|t| {
         t.mean_elevation_m.is_some_and(|m| m.is_finite() && m <= 50.)
@@ -11,11 +11,11 @@ fn lowland(d: AdminId) -> bool {
     })
 }
 
-fn fertility(d: AdminId) -> Option<f64> {
+pub(super) fn fertility(d: AdminId) -> Option<f64> {
     district_natural_traits(d)?.soil_fertility_index.filter(|v| (0. ..=1.).contains(v))
 }
 
-fn key(d: AdminId, day: i64, action: &str) -> String {
+pub(super) fn key(d: AdminId, day: i64, action: &str) -> String {
     format!("farm-field:{}:{day}:{action}", d.index())
 }
 
@@ -53,6 +53,7 @@ impl InitialWorld {
         self.macro_economy.local.values().flat_map(|node| node.farm_fields.iter().flat_map(|(&d,f)|
             f.projects.bills().into_iter().filter(|&(_, day)| day > 0)
                 .map(move |(action,day)| key(d, day, action))))
+            .chain(self.field_study_payments())
     }
 
     // The first crop day is the day being settled, before the clock boundary.
@@ -71,6 +72,7 @@ impl InitialWorld {
     }
 
     pub(in crate::formal_bootstrap) fn validate_field_projects(&self) -> io::Result<()> {
+        self.validate_field_studies()?;
         for (center,node) in &self.macro_economy.local {
             for (&d,f) in &node.farm_fields {
                 let p = f.projects;

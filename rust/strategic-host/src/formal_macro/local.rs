@@ -2624,6 +2624,7 @@ impl LocalMarket {
                     { output.min(rations.needs[i]) } else { 0. };
                     let saleable = if process.inputs.is_empty()
                         && goods[i].category == "agricultural_food" && staple(&goods[i].commodity_id) {
+                        resources.record_field_harvest(i, output, &mut self.farm_fields);
                         let remaining = rations.harvest(i, output);
                         let id = goods[i].commodity_id.as_str();
                         let farmer_meal = rations.eaten[i] + rations.needs[i];
