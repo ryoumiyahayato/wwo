@@ -236,7 +236,7 @@ impl InitialWorld {
         local: &mut BTreeMap<String, crate::formal_macro::LocalInputs>,
     ) -> std::io::Result<BTreeMap<String,i64>> {
         self.refresh_named_restock();
-        self.open_power_meters(boundary.current_day(), local);
+        self.open_power_meters(boundary.current_day(), local)?;
         let bids = self.macro_economy.capital_bids(&self.ledger);
         let paper=self.paper_orders()?;
         if !bids.is_empty() || !paper.is_empty() {

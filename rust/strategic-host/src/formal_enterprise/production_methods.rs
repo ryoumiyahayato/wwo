@@ -2538,6 +2538,11 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
                     _ => "kerosene",
                 };
                 let row = &economy.local[&market].goods[product];
+                if product == "electricity_service" {
+                    if let Some(power) = w.local_power_settlement(&market) {
+                        eprintln!("B3 D{day} firm={firm} market={market} power={}", serde_json::to_string(power)?);
+                    }
+                }
                 if product == "kerosene" {
                     let node = &economy.local[&market];
                     let [bought, pending] = node.funded_household_orders("kerosene");

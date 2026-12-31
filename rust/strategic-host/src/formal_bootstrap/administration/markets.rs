@@ -181,6 +181,17 @@ pub struct MarketPopulation {
     pub pending_arrivals: u64,
     pub pending_departures: u64,
     pub(in crate::formal_bootstrap) household_demand: BTreeMap<&'static str, f64>,
+    pub(in crate::formal_bootstrap) connected_dwellings: Option<u64>,
+}
+
+impl MarketPopulation {
+    pub(in crate::formal_bootstrap) fn connected_power(&self, potential: f64) -> f64 {
+        use crate::formal_population::households::{
+            ANNUAL_POWER_MWH_PER_PERSON, DEMAND_YEAR_DAYS, URBAN_HOUSEHOLD_SIZE,
+        };
+        self.connected_dwellings.map_or(potential, |homes| potential.min(
+            homes as f64 * URBAN_HOUSEHOLD_SIZE * ANNUAL_POWER_MWH_PER_PERSON / DEMAND_YEAR_DAYS))
+    }
 }
 
 #[derive(Clone)]
@@ -907,6 +918,16 @@ impl MarketBook {
         for (market, population) in populations {
             self.nodes.get_mut(&market).unwrap().population = population;
         }
+        if world.economic_opening == super::super::EconomicOpening::ParisClichyEquipmentNobel1900V3 {
+            let connections = world.clichy_connections(self);
+            for (id, node) in &mut self.nodes {
+                let pop = &mut node.population;
+                pop.connected_dwellings = Some(if id == "market:center:place:paris" { connections } else { 0 });
+                // A missing entry invokes the generic opening service estimate.
+                // An explicit zero preserves the separate industrial input path.
+                pop.household_demand.entry("electricity_service").or_default();
+            }
+        }
         for (source, destination, members) in world.market_migrations() {
             if self.pool_markets.get(source) == self.pool_markets.get(destination) {
                 continue;
@@ -976,8 +997,13 @@ impl MarketBook {
         let population = &node.population;
         let stock = row.inventory;
         let (demand, production) = if economy.last_settlement_hour() == 0 {
-            let opening = population.household_demand.get(good.id).copied()
-                .unwrap_or(good.demand_per_resident * population.residents as f64);
+            let need = population.household_demand.get(good.id).copied();
+            let opening = if good.id == "electricity_service" && population.connected_dwellings.is_some() {
+                population.connected_power(need.unwrap_or_default() * population.background as f64
+                    / population.residents.max(1) as f64)
+            } else {
+                need.unwrap_or(good.demand_per_resident * population.residents as f64)
+            };
             (opening + settled.input_orders.get(good.id).copied().unwrap_or_default()
                 + settled.paid_order_rate(good.id), row.produced)
         } else { settled.public_flows(good.id) };

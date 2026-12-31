@@ -202,7 +202,11 @@ pub struct LocalPowerSettlement {
     pub funded_shortfall_milli_mwh: u64,
     /// Included in each class's combined retail payment. No separate transfer.
     pub paid_centimes_by_class: [u64; 5],
+    pub discarded_industrial_mwh: f64,
+    pub discarded_residential_mwh: f64,
     pub discarded_mwh: f64,
+    #[serde(skip)]
+    pub(crate) released: bool,
     #[serde(skip)]
     pub(crate) settled: bool,
 }
@@ -2232,6 +2236,16 @@ impl LocalMarket {
             }
             self.background_wages.accrue(minute, operating_income("market_sales"), 0., net.map(|n| n * rate))?;
         }
+        // Close the industrial bus before any household shelf calculation.
+        // Another station's unsold power cannot substitute for this feeder.
+        if let Some(power) = &mut self.power {
+            if power.released { return Err(invalid("residential power already released this shift")); }
+            let row = &mut rows[catalog.indexes["electricity_service"]];
+            power.discarded_industrial_mwh = row.inventory;
+            row.inventory = power.generation_milli_mwh.get("firm:paris_clichy_1890")
+                .copied().unwrap_or_default() as f64 / 1000.;
+            power.released = true;
+        }
         let shelf: Vec<_> = rows.iter().zip(goods).map(|(r,g)| r.inventory + self.seasonal.private(&g.commodity_id)).collect();
         substitute(catalog, rows, &mut household, &shelf);
         let own_shelf: Vec<_> = shelf.iter().map(|q| q * pop.classes[SMALLHOLDER]).collect();
@@ -2250,13 +2264,6 @@ impl LocalMarket {
         // Yesterday's closing receipts fund this checkout. They were already
         // reported as income yesterday and must not enter today's report twice.
         let carried = self.class_accounts.unwrap_or_default().map(|a| a.closing_income.unwrap_or(0));
-        // The residential feeder was never on the industrial bus. Release
-        // its actual output once, after production and before household checkout.
-        if let Some(power) = self.power.as_ref().filter(|p| !p.settled) {
-            if let Some(&generated) = power.generation_milli_mwh.get("firm:paris_clichy_1890") {
-                rows[catalog.indexes["electricity_service"]].inventory += generated as f64 / 1000.;
-            }
-        }
         let (effective, consumed, spending, stock_sales) = self.checkout_with_reserves(
             goods,
             rows,
@@ -2280,6 +2287,13 @@ impl LocalMarket {
             self.income -= credit as f64;
         }
         for (i, units) in held {
+            // Energy set aside for a replacement batch also expires today.
+            if goods[i].commodity_id == "electricity_service" {
+                if let Some(power) = &mut self.power {
+                    power.discarded_industrial_mwh += units;
+                    continue;
+                }
+            }
             #[cfg(test)]
             split::rounding(None, &goods[i].commodity_id, rows[i].inventory, units, 0.);
             rows[i].inventory += units;
@@ -2336,7 +2350,8 @@ impl LocalMarket {
             if g.commodity_id == "electricity_service" {
                 if let Some(power) = &mut self.power {
                     power.industrial_use_mwh = inputs_used[i];
-                    power.discarded_mwh = row.inventory;
+                    power.discarded_residential_mwh = row.inventory;
+                    power.discarded_mwh = power.discarded_industrial_mwh + row.inventory;
                 }
                 row.inventory = 0.;
             }
