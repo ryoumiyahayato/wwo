@@ -2,6 +2,9 @@
 //! payments even after the detailed weekly issue log rolls out of history.
 use super::*;
 
+#[path="evening_practice.rs"]
+pub(super) mod classroom;
+use classroom::{ADULT,SCHOOL};
 const PRESS:&str="cheap_press";
 const LIBRARY:&str="public_libraries";
 const COUNT:usize=5;
@@ -13,6 +16,8 @@ pub(in crate::formal_bootstrap) struct Sale {
     issue:Reading,
     #[serde(default,skip_serializing_if="Option::is_none")]
     example:Option<Reading>,
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    class:Option<classroom::Meeting>,
 }
 
 impl Reading {
@@ -26,7 +31,7 @@ impl Sale {
     fn tickets(&self)->impl Iterator<Item=String> + '_ {
         self.issue.tickets().into_iter().chain(self.example.iter().flat_map(Reading::tickets))
     }
-    fn day(&self)->i64 {self.issue.minute/MINUTES_PER_DAY}
+    fn day(&self)->i64 {self.class.as_ref().map_or(self.issue.minute/MINUTES_PER_DAY,|m|m.day)}
 
     // Small circulations take another issue to compare. A current local
     // example can remove that delay only, never the four/eight week floor.
@@ -43,7 +48,7 @@ impl InitialWorld {
     }
 
     pub(in crate::formal_bootstrap) fn reading_mastered(&self,owner:&str,id:&str,day:i64)->bool {
-        if !matches!(id,PRESS|LIBRARY) {return false;}
+        if !matches!(id,PRESS|LIBRARY|SCHOOL|ADULT) {return false;}
         let v=self.sales(owner,id);
         v.len()==COUNT && v[COUNT-1].day()<=day
     }
@@ -54,16 +59,16 @@ impl InitialWorld {
 
     pub(in crate::formal_bootstrap) fn print_evidence(&self,owner:&str)
         -> Vec<(&'static str,usize,u32,(&'static str,&'static str))> {
-        [PRESS,LIBRARY].into_iter().filter_map(|id|{
+        [PRESS,LIBRARY,SCHOOL,ADULT].into_iter().filter_map(|id|{
             let v=self.sales(owner,id);
             Some((id,v.len(),v.last()?.day().try_into().ok()?,
-                (if id==PRESS {"本地公刊实售"} else {"本地付费轮阅"},"期")))
+                (match id {SCHOOL=>"在岗会员教材试排",ADULT=>"实到成年工人授课",PRESS=>"本地公刊实售",_=>"本地付费轮阅"},"期")))
         }).collect()
     }
 
     pub(in crate::formal_bootstrap) fn pending_print_acceptance(&self,owner:&str,id:&str,day:i64)->bool {
         let v=self.sales(owner,id);
-        v.len()==COUNT-1 && (0..=if id==PRESS {14} else {21}).contains(&(day-v[COUNT-2].day()))
+        v.len()==COUNT-1 && (0..=if matches!(id,PRESS|SCHOOL) {14} else {21}).contains(&(day-v[COUNT-2].day()))
             && v.iter().flat_map(Sale::tickets).all(|t|!self.ledger.disputed(&t))
     }
 
@@ -92,7 +97,7 @@ impl InitialWorld {
                 || id==LIBRARY && r.readers<2 {continue;}
             let past=self.sales(owner,id);
             if past.len()>=COUNT || past.iter().flat_map(Sale::tickets).any(|t|self.ledger.disputed(&t)) {continue;}
-            let mut sale=Sale {buyer:buyer.into(),issue:r.clone(),example:None};
+            let mut sale=Sale {buyer:buyer.into(),issue:r.clone(),class:None,example:None};
             if let Some(last)=past.last() {
                 let gap=r.minute-last.issue.minute;
                 if gap<sale.interval(id) && id==PRESS && gap>=ISSUE_INTERVAL {
@@ -135,17 +140,28 @@ impl InitialWorld {
 
     pub(super) fn validate_print_studies(&self)->io::Result<()> {
         let bad=||invalid("invalid paid press or local circulation evidence");
+        let mut observed=std::collections::BTreeSet::new();
         for (owner,rows) in &self.character_actions.print_studies {
             if rows.is_empty() || !self.civic_retired(owner) && self.organization(owner).is_none_or(|o|!o.kind.accepts_members())
                 {return Err(bad());}
             for (key,v) in rows {
                 let id=key.as_str();
-                if !matches!(id,PRESS|LIBRARY) || v.is_empty() || v.len()>COUNT {return Err(bad());}
+                if !matches!(id,PRESS|LIBRARY|SCHOOL|ADULT) || v.is_empty() || v.len()>COUNT {return Err(bad());}
                 let paid=self.research_committed_from(owner,id);
+                let mut previous=None;
                 let mut prior=None;
                 for sale in v {
                     let r=&sale.issue;
                     let p=self.historical_sale(&sale.buyer,r).ok_or_else(bad)?;
+                    if matches!(id,SCHOOL|ADULT) {
+                        if !self.valid_evening_close(owner,id,sale,p,previous)
+                            || paid.is_some_and(|start|start<sale.day() || v.len()==COUNT) {return Err(bad());}
+                        let m=sale.class.as_ref().ok_or_else(bad)?;
+                        if !observed.insert((m.day,&m.worker)) || !observed.insert((m.day,&m.tutor)){return Err(bad());}
+                        previous=Some(sale);
+                        continue;
+                    }
+                    if sale.class.is_some(){return Err(bad());}
                     if id==PRESS && p.organization!=*owner || id==LIBRARY && (sale.buyer!=*owner || r.readers<2)
                         || prior.is_some_and(|last:i64|r.minute-last<sale.interval(id))
                         || !self.print_conditions(owner,id,sale.day())

@@ -823,6 +823,7 @@ impl InitialWorld {
         phase!("settle_research_day", self.settle_research_day(boundary));
         mark("settle_research_day");
         self.clock = boundary;
+        self.close_evening_study(evening.studies);
         if let Some(start)=injury_shift{ self.settle_injury_cover(start)?; }
         timed_detail!("research_succession.service_retrofits", {
             phase!("service_retrofits", self.service_retrofits())?;

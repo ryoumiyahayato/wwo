@@ -12,6 +12,7 @@ const REST:i64=8*HOUR;
 #[derive(Default)]
 pub(in crate::formal_bootstrap) struct Evening {
     pub(in crate::formal_bootstrap) occupied:BTreeMap<String,i64>,
+    pub(in crate::formal_bootstrap) studies:Vec<super::practice::classroom::Planned>,
     pub(in crate::formal_bootstrap) lessons:Vec<(String,String,Language,u16)>,
     pub(in crate::formal_bootstrap) sites:BTreeMap<String,(i64,i64,[bool;2],[usize;10],[usize;2])>,
 }
@@ -101,7 +102,20 @@ impl InitialWorld {
             if teachers.is_empty() || workers.is_empty() && adults.is_empty() {continue;}
             let trained=self.technology_known_by(id,"workers_evening_schools",day-1);
             plan.sites.insert(id.clone(),(day,r.minute,[!workers.is_empty(),trained && !adults.is_empty()],[0;10],[0;2]));
-            if !trained || seats==0 {continue;}
+            if seats==0 {continue;}
+            if !trained {
+                // Approved materials and an actual working adult. The
+                // rehearsal consumes time, but cannot grant a reading lesson.
+                if let Some(&worker)=workers.first(){
+                    if let Some(study)=worked.get(worker).and_then(|job|
+                        self.plan_evening_study(id,r,day,teachers[0],worker,job,false)){
+                        plan.occupied.insert(teachers[0].into(),HOUR);
+                        plan.occupied.insert(worker.into(),HOUR);
+                        plan.studies.push(study);
+                    }
+                }
+                continue;
+            }
             let employee_count=workers.len();
             if self.technology_known_by(id,"adult_literacy",day-1) {workers.extend(adults);}
             let actual=teachers.len().min(workers.len()).min(seats as usize);
@@ -292,6 +306,12 @@ impl InitialWorld {
             // for a shorter sitting and no teacher can supervise two pupils.
             let effort=(i64::from(self.activities.lesson_effort)/self.activities.lesson_hours).max(1) as u16;
             for (i,(teacher,pupil)) in teachers.into_iter().zip(workers).take(seats as usize).enumerate() {
+                if i==0 && employee_count>0 {
+                    if let Some(study)=worked.get(pupil).and_then(|job|
+                        self.plan_evening_study(id,r,day,teacher,pupil,job,true)){
+                        plan.studies.push(study);
+                    }
+                }
                 let extra=i64::from(paired.contains(&i));
                 plan.occupied.insert(teacher.into(),(2+extra+i64::from(choir.contains(&i)))*HOUR);
                 plan.occupied.insert(pupil.into(),(1+extra)*HOUR);

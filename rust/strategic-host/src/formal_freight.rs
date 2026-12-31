@@ -352,6 +352,7 @@ impl InitialWorld {
             .filter(|id| id.starts_with("work:")).cloned());
         live.references.extend(self.finance.auctions.sales().flat_map(|(lot,_)|lot.claims.iter())
             .filter(|(id, c)| c.paid > 0 && id.starts_with("work:")).map(|(id, _)| id.clone()));
+        self.retain_evening_work(&mut live);
         self.wages.close_history(now - WINDOW, &days, &mut live)?;
         self.finance.close_debts(&self.ledger, now - WINDOW, &mut live);
         self.finance.private_credit.close_history(now - WINDOW, &self.ledger,&self.finance.auctions);
