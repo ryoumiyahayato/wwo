@@ -3,7 +3,7 @@
 use super::InitialWorld;
 use crate::formal_population::skill_pipeline::TERM;
 
-enum Requirement { HomeRule, Institute, Planning, Protection, Primary, Apprenticeship, Prices, Housing, Civic(MemberUse) }
+enum Requirement { Arts, HomeRule, Institute, Planning, Protection, Primary, Apprenticeship, Prices, Housing, Civic(MemberUse) }
 #[derive(Clone,Copy)]
 enum MemberUse { Income, Injury, Sector, Secret, Relief, Enforcement, Arbitration, Works, Bargaining, Federation, Branch, Recall, Delegation, Poll, Members, Press, Postal, Daily, Agency, Reporting, Library, Exchange, Evening, Adult }
 
@@ -18,6 +18,8 @@ pub(super) struct Trial {
 // Simulation cycles follow the actual three-term literacy curriculum and
 // twelve-term trade certificate. A completed study confers neither credential.
 pub(super) const TRIALS: &[Trial] = &[
+    Trial { use_case:Requirement::Arts,id:"arts_funding",direction:"cultural_policy",
+        days:crate::formal_bootstrap::ai::REVIEW_DAYS as u16,basis:"四周预算评审内核对四期夜校文艺刊款与名额" },
     Trial { use_case: Requirement::Institute, id:"university_research_institutes", direction:"education",
         days: (3 * TERM) as u16, basis:"沿用本地三学期初等教学试办期，核对合作厂班、课时与结算" },
     Trial { use_case:Requirement::HomeRule,id:"local_self_government",direction:"public_administration",
@@ -143,6 +145,7 @@ impl InitialWorld {
         let members=self.autonomous_civic_research_funds(owner).map(|_|self.member_research_uses(owner)).unwrap_or_default();
         let institute=self.institute_site(owner);
         let planning=self.planning_research_site(owner);
+        let arts=self.arts_study_site(owner);
         let home=self.local_government_site(owner);
         let protection=self.trade_protection_site(owner);
         let [prices, housing] = self.survey_research_sites(owner);
@@ -150,6 +153,7 @@ impl InitialWorld {
             let eligible = match trial.use_case {
                 Requirement::Institute => institute,
                 Requirement::Planning => planning,
+                Requirement::Arts=>arts,
                 Requirement::HomeRule=>home,
                 Requirement::Protection => protection,
                 Requirement::Primary => basic,

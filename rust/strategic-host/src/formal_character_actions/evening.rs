@@ -13,7 +13,7 @@ const REST:i64=8*HOUR;
 pub(in crate::formal_bootstrap) struct Evening {
     pub(in crate::formal_bootstrap) occupied:BTreeMap<String,i64>,
     pub(in crate::formal_bootstrap) lessons:Vec<(String,String,Language,u16)>,
-    pub(in crate::formal_bootstrap) sites:BTreeMap<String,(i64,i64,[bool;2],[usize;8],[usize;2])>,
+    pub(in crate::formal_bootstrap) sites:BTreeMap<String,(i64,i64,[bool;2],[usize;10],[usize;2])>,
 }
 
 impl InitialWorld {
@@ -100,7 +100,7 @@ impl InitialWorld {
             }
             if teachers.is_empty() || workers.is_empty() && adults.is_empty() {continue;}
             let trained=self.technology_known_by(id,"workers_evening_schools",day-1);
-            plan.sites.insert(id.clone(),(day,r.minute,[!workers.is_empty(),trained && !adults.is_empty()],[0;8],[0;2]));
+            plan.sites.insert(id.clone(),(day,r.minute,[!workers.is_empty(),trained && !adults.is_empty()],[0;10],[0;2]));
             if !trained || seats==0 {continue;}
             let employee_count=workers.len();
             if self.technology_known_by(id,"adult_literacy",day-1) {workers.extend(adults);}
@@ -108,7 +108,7 @@ impl InitialWorld {
             // A discussion happens inside the preparation hour. Only seated
             // readers actually scheduled to teach may volunteer. The paper,
             // curriculum, copy count and lesson duration remain unchanged.
-            let mut matches=[0_usize;8];
+            let mut matches=[0_usize;10];
             let mut paired=std::collections::BTreeSet::new();
             // Only one paid, locally printed issue and one preparation hour.
             // Written comparison needs no inferred proficiency in speech.
@@ -247,6 +247,43 @@ impl InitialWorld {
                     }
                 }
             }
+            // The two occupied places are reused before preparation, never
+            // during translation. Rehearsal earns no additional literacy.
+            let mut choir=std::collections::BTreeSet::new();
+            if public && r.room && actual>0 && self.dues_paid_room(id,r) {
+                let seated=self.seated_readers(id,r,p).unwrap_or_default();
+                if let Some(actor)=self.active_coordinator(id) {
+                    matches[9]=usize::from(teachers[..actual].contains(&actor)
+                        && seated.contains(&actor) && self.require_coordinator(id,actor).is_ok());
+                }
+                if applicable("workers_choirs") && actual>=2 && r.minute<=minute-3*HOUR
+                    && seats as usize>=2+paired.len() {
+                    let mut first=None;
+                    for (i,&person) in teachers[..actual].iter().enumerate() {
+                        if paired.contains(&i) || !extended.contains(person) || !seated.contains(&person)
+                            || !self.character.system.literacy(person).is_ok_and(|l|
+                                l.can_speak(language) && l.can_listen(language)) {continue;}
+                        let Some(job)=self.work.contract(&self.work_opening,person) else{continue};
+                        if worked.get(person)!=Some(&job.id) || self.work_opening.manager_job(&job.id).is_some(){continue;}
+                        // Different shops offering the same counter job are
+                        // one occupation. Never classify by employer alone.
+                        let role=match job.id.as_str(){
+                            "job:opening_paris_workshop"|"job:opening_paris_bakery"=>"bakery",
+                            "job:yokohama_port_handling"=>"handling",
+                            _ if self.work_opening.regional_employer(&job.employer)=>"counter",
+                            _=>continue,
+                        };
+                        if let Some((index,other))=first {
+                            if other!=role {
+                                choir.insert(index);
+                                choir.insert(i);
+                                matches[8]=2;
+                                break;
+                            }
+                        }else{first=Some((i,role));}
+                    }
+                }
+            }
             if let Some(site)=plan.sites.get_mut(id) {
                 site.3=matches;
                 site.4=[actual.min(employee_count),actual.saturating_sub(employee_count)];
@@ -256,7 +293,7 @@ impl InitialWorld {
             let effort=(i64::from(self.activities.lesson_effort)/self.activities.lesson_hours).max(1) as u16;
             for (i,(teacher,pupil)) in teachers.into_iter().zip(workers).take(seats as usize).enumerate() {
                 let extra=i64::from(paired.contains(&i));
-                plan.occupied.insert(teacher.into(),(2+extra)*HOUR);
+                plan.occupied.insert(teacher.into(),(2+extra+i64::from(choir.contains(&i)))*HOUR);
                 plan.occupied.insert(pupil.into(),(1+extra)*HOUR);
                 plan.lessons.push((teacher.into(),pupil.into(),language,effort.saturating_mul(1+extra as u16)));
             }

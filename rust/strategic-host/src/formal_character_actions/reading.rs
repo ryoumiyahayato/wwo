@@ -3,6 +3,8 @@
 //! transfer pays for access to copies from that run only.
 #[path="adoption.rs"]
 mod adoption;
+#[path="arts.rs"]
+mod arts;
 #[path="war_literature.rs"]
 mod memoir;
 use memoir::Memoir;
@@ -358,6 +360,7 @@ impl InitialWorld {
         let mut rows=self.postal_lines(id);
         rows.extend(self.letter_lines(id));
         let Some((r,p))=self.current_reading(id) else {return rows};
+        rows.extend(self.arts_result(id,r));
         rows.push(format!("本期订阅 · {} · {} 份 · 单价 {} · 在地读者 {} 人{}",
             if r.cheap {"廉价版"} else {"普通版"},r.copies,self.organization_currency(id).ledger_amount(r.price.into()),
             r.readers,if r.room {" · 两轮阅览"} else {""}));
@@ -395,6 +398,7 @@ impl InitialWorld {
         }
         if let Some(&(day,issue,_,counts,_))=self.character_actions.evening_sites.get(id) {
             if day==self.clock.current_day() && issue==r.minute {
+                if counts[8]==2 {rows.push("工人合唱团 · 两个工种的在岗教员在本会阅览室各排练一小时，原班不计加课".into());}
                 if counts[7]>0 {rows.push("本人到访 · 作者亲签对照译页已供一对师生各加练一小时".into());}
                 if counts[6]>0 {rows.push(format!("作品交换 · 异地稿件对照读写 {} 对，每对另用一份实付教材，师生各加一小时",counts[6]));}
                 for ((key,reason),count) in [("new_literature","原刊日常语讲读"),("realism","同一雇主的带薪师生讲述工作经历"),("war_literature","原刊亲历者署名战地回忆讲读"),

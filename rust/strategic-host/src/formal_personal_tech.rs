@@ -75,6 +75,7 @@ enum Directive {
     Freeze(String),
     Through(String),
     Truck(String),
+    Arts(String),
     News(String),
     Propose(institutes::Proposal,bool),
     Collaborate{firm:String,subject:String,closed:i64},
@@ -168,6 +169,7 @@ impl ResearchOrder {
             Directive::Propose(_,true)=>"已撤回本届共研提议，未扣款",
             Directive::Propose(_,false)=>"提议已递交，未预扣。仅此届本题在有效期内通过院方评审后分摊付款。",
             Directive::Collaborate{..}=>"双方已实付，仅共享本题。按本地教员实到且工厂带薪生产的班日推进。",
+            Directive::Arts(_)=>"本周夜校文艺补助已付，下一周按新履约重新核定名额",
             Directive::News(_)=>"已办理本期电稿指令，实际刊发仍须当地付印",
             Directive::Alloy(_)=>"含铜件授权已更新。仅在实际交割时付款。",
             Directive::Spares(_)=>"备件委托已更新。封箱、检验各付工时，验收后付实收货款。",
@@ -396,11 +398,14 @@ impl InitialWorld {
             self.grid_choices(owner).into_iter().map(|(key,label)|
                 (label,(!key.is_empty()).then(||quote(Directive::Grid(key),0)))).collect()
         } else {Vec::new()};
-        let news=if authorized && tree["news_agencies"].category==category {
+        let mut news:Vec<_>=if authorized && tree["news_agencies"].category==category {
             self.news_choices(owner).into_iter().map(|(key,label)|{
                 (label,(!key.is_empty()).then(||quote(Directive::News(key),0)))
             }).collect()
         } else {Vec::new()};
+        if authorized && tree["arts_funding"].category==category {
+            if let Some((key,label))=self.arts_choice(owner){news.push((label,Some(quote(Directive::Arts(key),0))));}
+        }
         let patent=if authorized {
             self.patent_offer(owner).filter(|(tech,_)|tree[*tech].category==category)
                 .map(|(tech,listed)|(listed,quote(Directive::Patent{tech:tech.into(),listed},tree[tech].research_days)))
@@ -559,6 +564,7 @@ impl InitialWorld {
         match &order.action {
             Directive::Propose(q,withdraw)=>self.submit_institute_proposal(&order.owner,q,*withdraw),
             Directive::Collaborate{firm,subject,closed}=>self.sign_partnership(&order.owner,firm,subject,*closed,true),
+            Directive::Arts(key)=>self.sign_arts(&order.owner,key),
             Directive::News(key)=>self.sign_news_choice(&order.owner,key),
             Directive::Alloy(key)=>self.sign_alloy_choice(&order.owner,key),
             Directive::Spares(key)=>self.sign_spares(&order.owner,key),
