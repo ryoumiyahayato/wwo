@@ -479,6 +479,7 @@ impl InitialWorld {
                 #[cfg(test)]
                 day_measurement::mark_organization(&mut institutions, 1);
                 phase!("advance_councils", self.advance_councils())?;
+                self.review_settlement_pacts()?;
                 self.refresh_organization_contacts();
                 #[cfg(test)]
                 day_measurement::mark_organization(&mut institutions, 2);

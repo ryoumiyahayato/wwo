@@ -26,6 +26,7 @@ impl InitialWorld {
                         + closer(rates.import_bp, customs_delta, programme[0])
                 }
                 Bill::Labor(_) => (i32::from(programme[2]) - 2500) / 3,
+                Bill::Settlement(_) => 0,
                 Bill::WarDebt(_) | Bill::Army(_) | Bill::Navy(_) => (i32::from(programme[3]) - 2500) / 3,
             };
             return Some((u128::from(voters), preference));
@@ -39,7 +40,8 @@ impl InitialWorld {
                 (national + traditional - liberal - labour) * customs_delta.signum()
                 - (liberal + labour - traditional - military) * domestic_delta.signum(),
             Bill::Labor(_) => labour + liberal - traditional - military,
-            Bill::WarDebt(_) | Bill::Army(_) | Bill::Navy(_) => military + national - liberal - labour,
+            Bill::Settlement(_) => 0,
+                Bill::WarDebt(_) | Bill::Army(_) | Bill::Navy(_) => military + national - liberal - labour,
         };
         let active = self.org_registry.allocation.last_served(id, "activity")
             .is_some_and(|last| self.clock.current_day() - last < 28);
@@ -92,6 +94,7 @@ impl InitialWorld {
                         -(domestic_delta / 4 + weight * customs_delta / 4).clamp(-2_000, 3_000)
                     }
                     Bill::Labor(_) => match class { 0 => 900 + radical / 12, 3 => -900, _ => 0 },
+                    Bill::Settlement(_) => (5_000 - saving) / 3,
                     Bill::WarDebt(_) => (mobilization - saving) / 3,
                     Bill::Army(_) | Bill::Navy(_) => (mobilization - 5_000) / 2,
                 };

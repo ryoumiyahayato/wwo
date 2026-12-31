@@ -18,6 +18,8 @@ pub mod banknotes;
 pub mod corridor_works;
 #[path = "formal_finance/sovereign_spread.rs"]
 mod sovereign_spread;
+#[path = "formal_finance/settlement_pacts.rs"]
+mod settlement_pacts;
 #[path = "formal_finance/private_credit.rs"]
 pub mod private_credit;
 #[path = "formal_finance/retrofit_loan.rs"]
@@ -95,6 +97,7 @@ impl TaxRates {
 pub enum BondPurpose {
     War,
     Construction,
+    Settlement,
 }
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
@@ -201,6 +204,8 @@ pub(super) struct Finance {
     rates: BTreeMap<String, TaxRates>,
     bonds: BTreeMap<String, IssuedBond>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pacts: BTreeMap<u64, settlement_pacts::Pact>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     past_defaults: BTreeMap<String, u16>,
     // Legacy only. New saves retain terms and receipts together until closure.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -285,6 +290,7 @@ impl Default for Finance {
             customs_pledges: BTreeMap::new(),
             rates: BTreeMap::new(),
             bonds: BTreeMap::new(),
+            pacts: BTreeMap::new(),
             past_defaults: BTreeMap::new(),
             paid_peace: BTreeMap::new(),
             peace_terms: Some(BTreeMap::new()),
@@ -660,6 +666,7 @@ impl Finance {
             carry_default(&mut self.past_defaults, debt);
             false
         });
+        self.retain_pacts(cutoff,live);
     }
 
     pub(super) fn record_funded_peace(&mut self, reference: &str, amount: i64) {
@@ -770,6 +777,13 @@ impl InitialWorld {
     }
 
     pub fn issue_government_bond(&mut self, order: BondOrder) -> io::Result<()> {
+        if order.purpose==BondPurpose::Settlement || order.id.starts_with("settle_relief_"){
+            return Err(invalid("公粮结算短券须经双边签约"));
+        }
+        self.issue_checked_bond(order)
+    }
+
+    fn issue_checked_bond(&mut self, order: BondOrder) -> io::Result<()> {
         if order.id.starts_with("corridor_") { return Err(invalid("银行承销须按已批准的工程额度办理。")); }
         if let Some(issued) = self.finance.bonds.get(&order.id) {
             return if issued.order == order {
@@ -1120,6 +1134,7 @@ impl InitialWorld {
             }
             book.debts.insert(reference.clone(), term.debt());
         }
+        self.validate_settlement_pacts(&book)?;
         for (id, issued) in &book.bonds {
             let order = &issued.order;
             let government = self

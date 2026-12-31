@@ -3,7 +3,7 @@
 use super::InitialWorld;
 use crate::formal_population::skill_pipeline::TERM;
 
-enum Requirement { Appeals, Accounts, Arts, HomeRule, Institute, Planning, Protection, Primary, Apprenticeship, Prices, Housing, Civic(MemberUse) }
+enum Requirement { Settlement, Appeals, Accounts, Arts, HomeRule, Institute, Planning, Protection, Primary, Apprenticeship, Prices, Housing, Civic(MemberUse) }
 #[derive(Clone,Copy)]
 enum MemberUse { Income, Injury, Sector, Secret, Relief, Enforcement, Arbitration, Works, Bargaining, Federation, Branch, Recall, Delegation, Poll, Members, Press, Postal, Daily, Agency, Reporting, Library, Exchange, Evening, Adult }
 
@@ -18,6 +18,8 @@ pub(super) struct Trial {
 // Simulation cycles follow the actual three-term literacy curriculum and
 // twelve-term trade certificate. A completed study confers neither credential.
 pub(super) const TRIALS: &[Trial] = &[
+    Trial { use_case:Requirement::Settlement,id:"balance_of_payments_coordination",direction:"economic_thought",
+        days:4*crate::formal_bootstrap::ai::REVIEW_DAYS as u16,basis:"沿用国民收入核算四轮评审，按四周短券核对两国签署、实付与偿付条件" },
     Trial { use_case:Requirement::Accounts,id:"national_income_accounting",direction:"population_statistics",
         days:4*crate::formal_bootstrap::ai::REVIEW_DAYS as u16,basis:"沿用生活费用调查四轮市政评审，分列家庭实收、产业工资与市政实付" },
     Trial { use_case:Requirement::Arts,id:"arts_funding",direction:"cultural_policy",
@@ -152,6 +154,7 @@ impl InitialWorld {
         let arts=self.arts_study_site(owner);
         let home=self.local_government_site(owner);
         let appeals=self.appeals_site(owner);
+        let settlement=self.settlement_site(owner);
         let protection=self.trade_protection_site(owner);
         let [prices, housing, accounts] = self.survey_research_sites(owner);
         TRIALS.iter().filter_map(move |trial| {
@@ -162,6 +165,7 @@ impl InitialWorld {
                 Requirement::Arts=>arts,
                 Requirement::HomeRule=>home,
                 Requirement::Appeals=>appeals,
+                Requirement::Settlement=>settlement,
                 Requirement::Protection => protection,
                 Requirement::Primary => basic,
                 Requirement::Apprenticeship => apprentice,

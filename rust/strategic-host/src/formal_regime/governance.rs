@@ -144,7 +144,7 @@ impl Government {
         }).unwrap_or(self.founding_clauses)
     }
     pub fn clauses(&self) -> GovernanceClauses { self.clauses_after(self.records.len()) }
-    fn cabinet_after(&self, count: usize) -> &Cabinet {
+    pub(in crate::formal_bootstrap) fn cabinet_after(&self, count: usize) -> &Cabinet {
         self.records[..count].iter().rev().find_map(|record| match &record.action {
             GovernmentAction::Ratified { motion: GovernmentMotion { proposal: GovernmentProposal::Transfer { incoming, .. }, .. }, .. } => Some(incoming),
             GovernmentAction::Defection { remaining, .. } | GovernmentAction::Vacated { remaining, .. }
