@@ -40,6 +40,8 @@ struct Attendance {
     // teaching evidence until that day's population/development close.
     #[serde(skip)]
     reservation: Option<(i64, u64)>,
+    #[serde(skip)]
+    paired: Option<(i64, u64)>,
 }
 
 impl SchoolTerm {
@@ -152,6 +154,54 @@ impl Population {
         self.history.development.get(pool).and_then(|r|r.school.as_ref())
             .map_or([0;3],|s|s.completed(self.resident_pool(pool).unwrap_or(0)))
     }
+    pub(crate) fn school_continuing(&self, pool: &str) -> u64 {
+        self.history.development.get(pool).and_then(|r| r.school.as_ref()).map_or(0, |s| s.continuing())
+    }
+
+    pub(crate) fn school_booking(&self, pool: &str) -> Option<(&str, i64)> {
+        let c = self.history.development.get(pool)?.course.as_ref()?;
+        c.term.as_ref()?;
+        Some((&c.government, c.due - TERM))
+    }
+
+    pub(crate) fn taught_pools<'a>(&'a self, owner: &'a str, day: i64) -> impl Iterator<Item = (&'a str, bool)> {
+        let by_sponsor = self.history.school_sponsors.get_or_init(|| {
+            let mut index = std::collections::BTreeMap::<String, Vec<String>>::new();
+            for (pool, row) in &self.history.development {
+                if let Some(c) = &row.course {
+                    index.entry(c.government.clone()).or_default().push(pool.clone());
+                }
+            }
+            index
+        });
+        let (closed_day, closed) = &self.history.closed_schools;
+        by_sponsor.get(owner).into_iter().flatten().filter_map(move |pool| {
+            let c = self.history.development.get(pool)?.course.as_ref()?;
+            let a = &c.term.as_ref()?.attendance;
+            (c.government == owner && c.paid_centimes > 0 && a.theory_hours > 0
+                && day > c.due - TERM && day <= c.due
+                && a.last_day.is_some_and(|last| last > c.due - TERM && last <= day))
+                .then_some((pool.as_str(), a.practical_hours[..2].iter().any(|&h| h > 0)))
+        }).chain(closed.get(owner).filter(|_| *closed_day == day).into_iter().flatten()
+            .map(|(pool, practical)| (pool.as_str(), *practical)))
+    }
+
+    pub(crate) fn reserve_school_pairs(&mut self, pool: &str, day: i64, hours: u64) -> u64 {
+        let Some(c) = self.history.development.get_mut(pool).and_then(|r| r.course.as_mut())
+            else { return 0 };
+        let Some(t) = c.term.as_mut() else { return 0 };
+        if day <= c.due - TERM || t.attendance.last_day.is_some_and(|d| d >= day)
+            || t.attendance.paired.is_some_and(|(d, _)| d == day) { return 0; }
+        let requested = (0..2).map(|i| {
+            let left = (t.vocational[i] * TERM_HOURS).saturating_sub(t.attendance.practical_hours[i]);
+            t.vocational[i].min(left.div_ceil(LESSON_HOURS_PER_DAY))
+        }).sum::<u64>();
+        let per_pair = 2 * LESSON_HOURS_PER_DAY;
+        let pairs = requested.min(hours / per_pair);
+        t.attendance.paired = Some((day, pairs));
+        pairs * per_pair
+    }
+
     pub(crate) fn school_teaching_hours(&self, pool: &str) -> u64 {
         self.history.development.get(pool).and_then(|r| r.course.as_ref())
             .and_then(|c| c.term.as_ref()).map_or(0, |t|
@@ -179,6 +229,10 @@ impl Population {
     /// uses the hours actually reserved; a partially completed practical seat
     /// still needs one paired mentor. No attendance or credentials are issued.
     pub(crate) fn industrial_school_claims(&self, pool: &str, day: i64) -> u64 {
+        let (seen, claims) = &self.history.school_claims;
+        if *seen == day {
+            if let Some(&used) = claims.get(pool) { return used; }
+        }
         let Some(course) = self.history.development.get(pool).and_then(|r| r.course.as_ref()) else { return 0; };
         let Some(term) = &course.term else { return 0; };
         if day <= course.due - TERM || term.attendance.last_day.is_some_and(|d| d >= day) { return 0; }
@@ -205,6 +259,7 @@ impl Population {
     }
 
     pub(crate) fn enroll_instruction(&mut self, pool: &str, course: Course) {
+        self.history.school_sponsors.take();
         self.history.development.entry(pool.to_owned()).or_default().course = Some(course);
     }
 
@@ -261,7 +316,7 @@ impl Population {
     }
 
     pub(crate) fn settle_school_instruction(
-        &mut self, pool: &str, day: i64, teachers: u64, placements: [u64; 3],
+        &mut self, pool: &str, day: i64, teachers: u64, mut placements: [u64; 3], organized: bool, apprenticeship: bool,
     ) {
         let people = self.resident_pool(pool).unwrap_or(0);
         let Some(row) = self.history.development.get_mut(pool) else { return; };
@@ -280,6 +335,10 @@ impl Population {
             .map_or(0, |(_, hours)| hours);
         let given = reserved.min(term.theory_room()).min(teachers.saturating_mul(LESSON_HOURS_PER_DAY));
         term.attendance.theory_hours += given;
+        if apprenticeship {
+            let paid_pairs = term.attendance.paired.take().filter(|&(d, _)| d == day).map_or(0, |(_, n)| n);
+            placements[0] = placements[0].min(paid_pairs);
+        }
         let mut record_practice = |i: usize, places: u64| {
             let cap = term.vocational[i] * TERM_HOURS;
             let hours = &mut term.attendance.practical_hours[i];
@@ -291,8 +350,13 @@ impl Population {
         };
         // Engineering placements are a subset of the industrial capacity.
         let engineering = record_practice(1, placements[1].min(placements[0]));
-        record_practice(0, placements[0].saturating_sub(engineering));
+        let trade = record_practice(0, placements[0].saturating_sub(engineering));
         record_practice(2, placements[2]);
+        // A later workshop comparison must see today's actual instructors
+        // and mentors even after graduation or renewal removed the course.
+        let (seen, claims) = &mut self.history.school_claims;
+        if *seen != day { *seen = day; claims.clear(); }
+        claims.insert(pool.to_owned(), given.div_ceil(LESSON_HOURS_PER_DAY) + trade + engineering);
         term.attendance.last_day = Some(day);
         if day < course.due || term.theory_room() != 0 { return; }
         let basic = if term.attendance.awarded[0] {
@@ -313,10 +377,21 @@ impl Population {
         let mut taught = 0;
         if basic > 0 || seats != [0; 3] {
             let school = row.school.get_or_insert_with(Default::default);
-            if basic > 0 { taught = school.finish_basic(basic); }
+            if basic > 0 { taught = school.finish_basic(basic, organized); }
             if seats != [0; 3] { school.finish_vocational(seats, people); }
         }
-        if finished { row.course = None; }
+        if finished {
+            // Renewal can precede the sponsor’s research decision this day.
+            // Do not use the new booking as proof of an attended lesson.
+            if course.paid_centimes > 0 && term.attendance.theory_hours > 0 {
+                let (closed_day, closed) = &mut self.history.closed_schools;
+                if *closed_day != day { *closed_day = day; closed.clear(); }
+                closed.entry(course.government.clone()).or_default().push((
+                    pool.to_owned(), term.attendance.practical_hours[..2].iter().any(|&h| h > 0),
+                ));
+            }
+            row.course = None;
+        }
         if taught > 0 { self.grant_completed_literacy(pool, taught); }
     }
 
@@ -361,5 +436,59 @@ impl Population {
         self.ethos.set_social_axis(pool, SocialTraitAxis::Radicalization, Bp::try_from(radical).unwrap());
         self.ethos.set_social_axis(pool, SocialTraitAxis::InstitutionalTrust, Bp::try_from(trust).unwrap());
         self.ethos.nudge_axis(pool, SocialTraitAxis::CivicMobilization, (i32::from(mobilized) - previous as i32) as i16);
+    }
+}
+
+#[cfg(test)]
+mod school_tests {
+    use super::*;
+
+    #[test]
+    fn tech_school_preexisting_booking_keeps_original_practical_seat() {
+        let mut p = Population::initialize(std::collections::BTreeMap::from([("a".into(), 100)]));
+        p.enroll_instruction("a", Course { government: "sponsor".into(), graduates: 1, due: TERM,
+            paid_centimes: 100, term: Some(SchoolTerm::booked([1, 0, 0], 1)) });
+        for day in 1..=TERM {
+            assert_eq!(p.reserve_school_teaching("a", day, 2), 2);
+            p.settle_school_instruction("a", day, 1, [1, 0, 0], false, false);
+        }
+        assert!(!p.instruction_busy("a"));
+        p.enroll_instruction("a", Course { government: "new".into(), graduates: 1, due: TERM * 2,
+            paid_centimes: 100, term: Some(SchoolTerm::booked([0; 3], 1)) });
+        assert_eq!(p.taught_pools("sponsor", TERM).next(), Some(("a", true)));
+        assert!(p.taught_pools("new", TERM).next().is_none());
+        assert!(p.taught_pools("sponsor", TERM + 1).next().is_none());
+    }
+
+    #[test]
+    fn tech_school_pair_hours_stops_and_last_day_claims() {
+        let mut p = Population::initialize(std::collections::BTreeMap::from([("a".into(), 100)]));
+        p.enroll_instruction("a", Course { government: "sponsor".into(), graduates: 1, due: TERM,
+            paid_centimes: 100, term: Some(SchoolTerm::booked([1, 0, 0], 1)) });
+        assert!(p.taught_pools("sponsor", TERM).next().is_none());
+        for day in 1..=TERM {
+            assert_eq!(p.reserve_school_teaching("a", day, 2), 2);
+            let hours = if day == 1 { 3 } else { 4 };
+            assert_eq!(p.reserve_school_pairs("a", day, hours), if day == 1 { 0 } else { 4 });
+            assert_eq!(p.reserve_school_pairs("a", day, 4), 0);
+            let slots = if day == 2 { [0; 3] } else { [1, 1, 0] };
+            p.settle_school_instruction("a", day, 1, slots, true, true);
+            assert_eq!(p.industrial_school_claims("a", day), if day <= 2 { 1 } else { 2 });
+        }
+        assert_eq!(p.taught_pools("sponsor", TERM).next(), Some(("a", true)));
+        assert!(p.taught_pools("other", TERM).next().is_none());
+        assert!(p.taught_pools("sponsor", TERM + 1).next().is_none());
+        assert_eq!(p.school_teaching_hours("a"), 0);
+        for day in [TERM + 1, TERM + 2] {
+            assert!(p.instruction_busy("a"));
+            assert_eq!(p.reserve_school_pairs("a", day, 4), 4);
+            p.settle_school_instruction("a", day, 0, [1, 0, 0], true, true);
+        }
+        assert!(!p.instruction_busy("a"));
+        assert_eq!(p.taught_pools("sponsor", TERM + 2).next(), Some(("a", true)));
+        assert!(p.taught_pools("sponsor", TERM + 3).next().is_none());
+        assert_eq!(p.industrial_school_claims("a", TERM + 2), 1);
+        assert_eq!(p.industrial_school_claims("a", TERM + 3), 0);
+        assert_eq!(p.school_qualifications("a"), [0; 3]);
     }
 }

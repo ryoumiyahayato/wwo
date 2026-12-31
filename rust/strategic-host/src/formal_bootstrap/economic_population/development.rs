@@ -23,7 +23,62 @@ impl Practice {
     }
 }
 
+// General classes keep the prior quarter allocation. A participating shop
+// may take a second quarter for trade students after continuing pupils.
+fn allocate_seats(seats: u64, learning: u64, returning: u64, limits: [u64; 3],
+                  apprenticeship: bool) -> ([u64; 3], u64) {
+    let reserved = returning.min(learning).min(seats);
+    let mut space = seats - reserved;
+    let mut vocational = [0; 3];
+    for (i, limit) in limits.into_iter().enumerate() {
+        let quota = if apprenticeship && i == 0 { seats / 2 } else { seats / 4 };
+        vocational[i] = limit.min(quota).min(space);
+        space -= vocational[i];
+    }
+    space -= (learning - reserved).min(space);
+    for (i, limit) in limits.into_iter().enumerate() {
+        let extra = space.min(limit - vocational[i]);
+        vocational[i] += extra;
+        space -= extra;
+    }
+    (vocational, space)
+}
+
 impl InitialWorld {
+    // A new booking can use only knowledge held before its booking day.
+    // Imported courses without a proven term retain their earlier rules.
+    fn school_methods(&self, owner: &str, booked: i64) -> (bool, bool) {
+        if booked <= 0 { return (false, false); }
+        let primary = self.technology_known_by(owner, "public_primary_schools", booked - 1);
+        (primary, primary && self.technology_known_by(owner, "vocational_education", booked - 1))
+    }
+
+    pub(in crate::formal_bootstrap) fn school_research_conditions(&self, owner: &str) -> [bool; 2] {
+        let Some(book) = &self.administrative_market_book else { return [false; 2] };
+        let public = self.political_organization(owner).is_some();
+        let mut eligible = [false; 2];
+        for (pool, practical) in self.population.taught_pools(owner, self.clock.current_day()) {
+            let Some(center) = book.pool_markets.get(pool) else { continue };
+            let Some(node) = self.macro_economy.local.get(center) else { continue };
+            if self.school_instructors_at(pool) == 0 || self.migration_reserved_at(pool) > 0
+                || book.portions(pool, center, 1).len() != 1 { continue; }
+            if public {
+                let shares = self.customs_shares(&node.unit, center.strip_prefix("market:center:"));
+                if shares.len() != 1 || !shares.contains_key(&Some(owner.to_owned())) { continue; }
+            } else if self.finance.private_credit.active_operator(owner) != Some(owner)
+                || self.organization(owner).is_none_or(|o| o.firm.is_none() || o.account.is_none()
+                    || self.stock_center(&o.unit, &o.place) != *center) { continue; }
+            let [learning, reading] = self.population.observed_literacy(pool);
+            let [skilled, engineers, officers] = self.population.school_qualifications(pool);
+            let classes = self.population.market_classes(pool, self.population.resident_pool(pool).unwrap_or(0));
+            eligible[0] |= learning > 0;
+            eligible[1] |= practical && (skilled > engineers ||
+                reading.min(classes[0].saturating_add(classes[1])) > skilled.saturating_add(officers));
+            if eligible == [true; 2] { break; }
+        }
+        eligible
+    }
+
     fn school_instructors_at(&self, pool: &str) -> u64 {
         let people = self.population.resident_pool(pool).unwrap_or(0);
         let [_, readers] = self.population.observed_literacy(pool);
@@ -86,7 +141,9 @@ impl InitialWorld {
         let teachers = self.school_instructors_at(pool);
         let placements = self.population.school_practice_sponsor(pool, day)
             .map_or([0; 3], |sponsor| practice.at(pool, sponsor));
-        self.population.settle_school_instruction(pool, day, teachers, placements);
+        let (primary, vocational) = self.population.school_booking(pool)
+            .map_or((false, false), |(owner, booked)| self.school_methods(owner, booked));
+        self.population.settle_school_instruction(pool, day, teachers, placements, primary, vocational);
     }
 
 
@@ -131,6 +188,7 @@ impl InitialWorld {
         let available=budget.min(self.ledger.opening_cash_available(payer)?).max(0);
         if available<teach_pay {return Ok(0);}
         let mut remaining=available;
+        let (primary, apprenticeship) = self.school_methods(owner, day);
         let Some(catchment)=book.nodes.get(center) else {return Ok(0)};
         if self.ledger.opening_class_account(center,2).is_err() {return Ok(0)}
         let mut hours=(catchment.population.annual_civilian_labor_hours as f64/365.-node.worked_hours).max(0.) as u64;
@@ -176,17 +234,9 @@ impl InitialWorld {
             if lo==0 {continue;}
             let (stock,total)=quotes(lo).unwrap();
             let seats=lo*24;
-            let mut space=seats;
-            let mut vocational=[0;3];
-            for (i,limit) in [trade,engineering,officers].into_iter().enumerate() {
-                vocational[i]=limit.min(seats/4);space-=vocational[i];
-            }
-            let basic=learning.min(space);
-            // Allocate any unused elementary desks to eligible placements only.
-            space-=basic;
-            for (i,limit) in [trade,engineering,officers].into_iter().enumerate(){
-                let extra=space.min(limit-vocational[i]);vocational[i]+=extra;space-=extra;
-            }
+            let returning = if primary { self.population.school_continuing(&pool) } else { 0 };
+            let (vocational, space) = allocate_seats(seats, learning, returning,
+                [trade, engineering, officers], apprenticeship);
             let salary=total-stock;
             let lots=[("paper",lo as i64*2),("coal",lo as i64*28)];
             let ledger=&mut self.ledger;
@@ -215,6 +265,16 @@ impl InitialWorld {
                 .min(self.school_instructors_at(pool).saturating_mul(LESSON_HOURS_PER_DAY));
             let reserved = self.population.reserve_school_teaching(pool, day, available);
             row.hours -= reserved as f64;
+        }
+        // Existing paid teacher claims across all pools have priority. Only
+        // uncommitted labor can supply the additional mentor and trainee hours.
+        for (pool, center) in &book.pool_markets {
+            let Some(owner) = self.population.school_practice_sponsor(pool, day) else { continue };
+            let Some((_, booked)) = self.population.school_booking(pool) else { continue };
+            if !self.school_methods(owner, booked).1 { continue; }
+            let Some(row) = inputs.get_mut(center) else { continue };
+            if !row.hours.is_finite() || row.hours < 1.0 { continue; }
+            row.hours -= self.population.reserve_school_pairs(pool, day, row.hours.floor() as u64) as f64;
         }
     }
 
@@ -269,4 +329,107 @@ impl InitialWorld {
         }
         for pool in schools { self.close_school_pool(&pool, day, &practice); }
     }
+}
+
+#[cfg(test)]
+#[test]
+fn tech_school_continuity_uses_prior_local_terms_and_fixed_desks() {
+    let ordinary = allocate_seats(24, 24, 0, [24, 0, 0], false);
+    assert_eq!(ordinary, ([6, 0, 0], 0));
+    assert_eq!(allocate_seats(24, 24, 20, [24, 0, 0], true), ([4, 0, 0], 0));
+    assert_eq!(allocate_seats(24, 24, 0, [24, 0, 0], true), ([12, 0, 0], 0));
+    assert_eq!(allocate_seats(24, 0, 0, [0, 0, 0], true), ([0; 3], 24));
+}
+
+#[cfg(test)]
+#[test]
+fn tech_school_paid_terms_and_sponsor_research() -> io::Result<()> {
+    use crate::formal_bootstrap::WorldBootstrap;
+    let mut w = WorldBootstrap::load()?.create("german_empire")?;
+    w.clock.advance_minutes(MINUTES_PER_DAY)?;
+    let mut local = w.local_economic_inputs(&BTreeMap::new());
+    w.settle_industrial_plants(w.clock, &mut local)?;
+    let practice = w.school_practice(1);
+    let book = w.administrative_market_book.as_ref().unwrap();
+    let (pool, center, owner) = practice.industry.iter().find_map(|(pool, &[pairs, _])| {
+        let center = book.pool_markets.get(pool)?;
+        let node = w.macro_economy.local.get(center)?;
+        let shares = w.customs_shares(&node.unit, center.strip_prefix("market:center:"));
+        let owner = shares.keys().next()?.as_ref()?;
+        let [learning, reading] = w.population.observed_literacy(pool);
+        let classes = w.population.market_classes(pool, w.population.resident_pool(pool)?);
+        (pairs > 0 && practice.at(pool, owner)[2] == 0 && learning > 0 && reading > 0 && classes[0] + classes[1] > 0 &&
+            shares.len() == 1 && w.political_organization(owner).is_some()
+            && w.research_slot_available(owner, false) && w.school_instructors_at(pool) > 0
+            && book.portions(pool, center, 1).len() == 1 && node.class_accounts.is_some()
+            && w.ledger.opening_class_account(center, 2).is_ok()
+            && w.ledger.default_account(owner).is_some()
+            && w.migration_reserved_at(pool) == 0)
+            .then(|| (pool.clone(), center.clone(), owner.clone()))
+    }).expect("paid factory with an eligible local school sponsor");
+    w.fund_research_fixture(&owner, 20_000_000);
+    let payer = w.ledger.treasury_account(&owner)?;
+    let cash = |w: &InitialWorld| w.ledger.default_account(&owner).unwrap().cash;
+    let buy = |w: &mut InitialWorld| -> io::Result<()> {
+        let minute = w.clock.snapshot().total_minutes;
+        let node = w.macro_economy.local.get_mut(&center).unwrap();
+        if !node.paid_sector_work(minute).iter().any(|(r, _)| r.is_some_and(|n| n > 0)) {
+            node.fixture_occupational_wages(minute)?;
+        }
+        for good in ["paper", "coal"] {
+            w.macro_economy.set_test_local_inventory(&center, good, 1000.);
+        }
+        let before = cash(w);
+        let spent = w.purchase_public_instruction(&center, &owner, 10_000_000)?;
+        assert!(spent > 0);
+        assert_eq!(cash(w), before - spent);
+        for part in ["pay", "paper", "coal"] {
+            assert_eq!(w.ledger.payment_minute(&format!("school:{payer}:{pool}:{minute}:{part}")), Some(minute));
+        }
+        Ok(())
+    };
+    // Withhold placements for the first booking. Close just this pool's
+    // paid theory lessons, without simulating five years of world activity.
+    w.enterprises.industry_daily_batches.clear();
+    buy(&mut w)?;
+    assert!(!w.school_research_conditions(&owner)[0]);
+    for day in 2..=TERM + 1 {
+        w.population.reserve_school_teaching(&pool, day, u64::MAX);
+        w.clock.advance_minutes(MINUTES_PER_DAY)?;
+        w.close_school_pool(&pool, day, &Practice::default());
+    }
+    assert!(!w.population.instruction_busy(&pool));
+    assert_eq!(w.school_research_conditions(&owner), [true, false]);
+    let before = cash(&w);
+    w.start_research(&owner, "public_primary_schools")?;
+    assert_eq!(before - cash(&w), 84);
+    w.clock.advance_minutes(84 * MINUTES_PER_DAY)?;
+    w.settle_research_day(w.clock);
+    w.clock.advance_minutes(5 * 366 * MINUTES_PER_DAY)?;
+    assert_eq!(w.school_research_conditions(&owner), [false; 2]);
+    assert!(w.start_research(&owner, "vocational_education").is_err());
+    let mut local = w.local_economic_inputs(&BTreeMap::new());
+    w.settle_industrial_plants(w.clock, &mut local)?;
+    buy(&mut w)?;
+    assert!(!w.school_research_conditions(&owner)[1]);
+    let mut local = w.local_economic_inputs(&BTreeMap::new());
+    w.reserve_school_hours(&mut local);
+    w.clock.advance_minutes(MINUTES_PER_DAY)?;
+    w.settle_industrial_plants(w.clock, &mut local)?;
+    let day = w.clock.current_day();
+    let placements = w.school_practice(day);
+    w.close_school_pool(&pool, day, &placements);
+    assert!(w.school_research_conditions(&owner)[1]);
+    let before = cash(&w);
+    w.start_research(&owner, "vocational_education")?;
+    assert_eq!(before - cash(&w), 336);
+    w.clock.advance_minutes(336 * MINUTES_PER_DAY)?;
+    w.settle_research_day(w.clock);
+    assert_eq!(w.school_research_conditions(&owner), [false; 2]);
+    assert_eq!(w.school_methods(&owner, 1), (false, false));
+    assert_eq!(w.school_methods(&owner, w.clock.current_day()), (true, false));
+    assert_eq!(w.school_methods(&owner, w.clock.current_day() + 1), (true, true));
+    assert!(w.population.instruction_busy(&pool));
+    assert_eq!(w.population.school_qualifications(&pool), [0; 3]);
+    Ok(())
 }

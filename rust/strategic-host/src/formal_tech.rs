@@ -8,6 +8,11 @@ mod personal;
 pub use personal::{MethodStatus, OrganizationTechnology, ResearchOrder};
 #[path = "formal_tech_foundation.rs"]
 mod foundation;
+#[path = "formal_tech_social.rs"]
+mod social;
+#[cfg(test)]
+#[path = "formal_tech_native_tests.rs"]
+mod native_tests;
 pub use foundation::Foundation;
 use serde::{Deserialize, Serialize};
 use std::{collections::{BTreeMap, BTreeSet}, io, sync::Arc};
@@ -309,6 +314,11 @@ impl InitialWorld {
         }
         let mut effects: BTreeMap<_, _> = self.missing_research(owner, general).into_iter()
             .map(|id| (id, usize::MAX)).collect();
+        // A paid local classroom competes ahead of generic subjects.
+        // Government crisis priorities and explicit orders remain external.
+        for id in self.social_research_subjects(owner) {
+            effects.insert(id, 1);
+        }
         if let Some((plant, current)) = self.research_line(owner) {
             for method in crate::tech_pm::catalog().methods()
                 .filter(|m| self.research_conversion(plant, current, m))
@@ -697,6 +707,9 @@ impl InitialWorld {
                 .any(|id| {
                     let invalid_owner = if foundation::service_trial(id) {
                         self.political_organization(owner).is_none()
+                    } else if social::trial(id) {
+                        self.political_organization(owner).is_none() &&
+                            self.organization(owner).is_none_or(|o| o.firm.is_none() || o.account.is_none())
                     } else if let Some(t) = crate::tech_pm::expansion::trial(id) {
                         self.organization(owner).and_then(|o| o.firm.as_deref())
                             .and_then(|firm| self.funded_site_base(firm))
@@ -885,7 +898,7 @@ mod tests {
         assert_eq!((f.research.existing.len(),f.research.additions.len(),f.society.topics.len(),f.society.practices.len()),(109,191,16,19));
         for id in f.research.additions.keys() {
             assert_eq!(w.technologies().contains_key(id),
-                matches!(id.as_str(), "service_rifles" | "quick_firing_field_guns" | "individual_electric_drives" | "food_canning"), "{id}");
+                matches!(id.as_str(), "service_rifles" | "quick_firing_field_guns" | "individual_electric_drives" | "food_canning" | "public_primary_schools" | "vocational_education"), "{id}");
         }
         assert!(f.society.topics.keys().chain(f.society.practices.keys()).all(|id|!w.technologies().contains_key(id)));
         Ok(())

@@ -43,6 +43,10 @@ pub(super) struct History {
     pub(super) social_outflow: BTreeMap<String, u64>,
     pub(super) mobile_social: BTreeMap<String, MobileSocial>,
     pub(super) development: BTreeMap<String, Development>,
+    // Derived from live terms, never serialized or used as payment evidence.
+    pub(super) school_sponsors: std::sync::OnceLock<BTreeMap<String, Vec<String>>>,
+    pub(super) closed_schools: (i64, BTreeMap<String, Vec<(String, bool)>>),
+    pub(super) school_claims: (i64, BTreeMap<String, u64>),
     pub(super) restoring_social: bool,
 }
 
@@ -339,6 +343,9 @@ impl Population {
             return Err(invalid("invalid live population development snapshot"));
         }
         self.history.development = snapshot.development;
+        self.history.school_sponsors.take();
+        self.history.school_claims = Default::default();
+        self.history.closed_schools = Default::default();
         self.history.restoring_social = false;
         if !snapshot.ethos.restore_review_day(minute / MINUTES_PER_DAY)
             || !snapshot.ethos.valid_for(&self.pools) {

@@ -98,6 +98,23 @@ impl Foundation {
             };
             rows.insert(id.into(), row);
         }
+        for trial in super::social::TRIALS {
+            let id = trial.id;
+            let candidate = self.research.additions.get(id).ok_or_else(|| invalid("missing social trial"))?;
+            if self.research.directions[&candidate.direction].domain != Domain::Society
+                || candidate.direction != trial.direction || trial.days == 0 || rows.contains_key(id)
+                || !candidate.prerequisites.iter().all(|p| rows.contains_key(p))
+            {
+                return Err(invalid("unpriced or unreachable social trial"));
+            }
+            rows.insert(id.into(), Technology {
+                name: candidate.name.clone(), category: super::Category::AgriculturePopulation,
+                available_from: candidate.available_from, research_days: trial.days,
+                prerequisites: candidate.prerequisites.clone(), modifiers: BTreeMap::new(),
+                history: format!("{}{}", candidate.effect_note, candidate.adoption_note),
+                source: format!("data/technology_foundation/research.json#{id} · 模拟工期参照{}", trial.basis),
+            });
+        }
         Ok(())
     }
 
