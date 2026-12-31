@@ -331,12 +331,20 @@ fn cheapest_counted<const OBSERVE: bool>(
 
 impl InitialWorld {
     fn quote_kit_freight(&self, route: &crate::transport::operations::BulkRoute,
-        slots: u32, start: i64, latest: i64) -> io::Result<Plan> {
-        let plan = self.transport.quote_bulk(route, slots, start, latest)?;
+        slots: u32, start: i64, latest: i64) -> Result<Plan, &'static str> {
+        let plan = self.transport.quote_bulk(route, slots, start, latest).map_err(|_| "no_transport_slot")?;
         if self.economic_opening.black_sea_opening()
             && plan.route().legs.iter().any(|leg| leg.mode == crate::transport::TransportMode::Shipping)
         {
-            return self.macro_economy.quote_pooled_sea(&self.transport, plan, Traffic::PlayerFreight, latest);
+            let mut failure = "no_steam_service";
+            return self.transport.price_pooled_steam(plan, Traffic::PlayerFreight, latest, |shore, kg| {
+                self.macro_economy.quote_pooled_call(&self.transport, shore, kg).map_err(|err| {
+                    failure = if self.macro_economy.pooled_bunker_market(&self.transport, shore).is_none() {
+                        "no_bunker_market"
+                    } else { "no_bunker_quote" };
+                    err
+                })
+            }).map_err(|_| failure);
         }
         Ok(plan)
     }
@@ -670,7 +678,7 @@ impl InitialWorld {
                                 route = wider;
                             }
                             count_work::<OBSERVE>(work, 2, 1);
-                            let Ok(plan) = self.quote_kit_freight(
+                            let plan = match self.quote_kit_freight(
                                 &route,
                                 slots,
                                 start,
@@ -680,9 +688,12 @@ impl InitialWorld {
                                 } else {
                                     start + MINUTES_PER_DAY - 1
                                 }.min(deadline.unwrap_or(i64::MAX)),
-                            ) else {
-                                note_limit(&mut item, "no_transport_slot");
-                                break;
+                            ) {
+                                Ok(plan) => plan,
+                                Err(reason) => {
+                                    note_limit(&mut item, reason);
+                                    break;
+                                }
                             };
                             if deadline.is_some_and(|by| plan.arrival_minute() > by) {
                                 note_limit(&mut item, "deadline");
@@ -806,10 +817,12 @@ impl InitialWorld {
                             ) else {
                                 return incomplete(report, "no_load_capacity");
                             };
-                            let Ok(later) =
-                                self.quote_kit_freight(&route, plan.load_units(), at, deadline.unwrap_or(i64::MAX))
-                            else {
-                                return incomplete(report, "no_transport_slot");
+                            let later = match self.quote_kit_freight(&route, plan.load_units(), at, deadline.unwrap_or(i64::MAX)) {
+                                Ok(plan) => plan,
+                                Err(reason) => {
+                                    note_limit(&mut item, reason);
+                                    return incomplete(report, reason);
+                                }
                             };
                             plan = later;
                         }
