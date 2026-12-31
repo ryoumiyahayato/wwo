@@ -514,6 +514,15 @@ impl InitialWorld {
                     .insert(r.id.clone());
             }
         }
+        // Both Black Sea services use the same Constantinople approach.
+        // Apply the existing blockade and escort outcome on restore as well.
+        if self.economic_opening.black_sea_opening() {
+            for table in [&mut restrictions, &mut exposure, &mut protected] {
+                for edges in table.values_mut().filter(|edges| edges.contains("sea:013")) {
+                    edges.insert(crate::transport::BLACK_SEA.to_owned());
+                }
+            }
+        }
         let mut owners = BTreeMap::new();
         if !restrictions.is_empty() {
             for unit in self.macro_economy.markets().keys() {

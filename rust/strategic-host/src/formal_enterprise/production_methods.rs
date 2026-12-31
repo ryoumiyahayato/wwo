@@ -2610,7 +2610,9 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
             EconomicOpening::ParisClichyEquipmentNobelSalinBaku1900V5, "V5"),
         Ok("v6") => (WorldBootstrap::load_joint_industry_v6_candidate(&data, &water)?,
             EconomicOpening::JointIndustryDonbas1900V6, "V6"),
-        _ => return Err(invalid("expected WWO_B3_INDUSTRY_VERSION=v2, v3, v4, v5 or v6")),
+        Ok("v7") => (WorldBootstrap::load_joint_industry_v7_candidate(&data, &water)?,
+            EconomicOpening::JointIndustryBlackSea1900V7, "V7"),
+        _ => return Err(invalid("expected WWO_B3_INDUSTRY_VERSION=v2, v3, v4, v5, v6 or v7")),
     };
     let isolated = std::env::var_os("WWO_ISOLATED_LOCAL_ROOT").filter(|root| !root.is_empty());
     let resume = std::env::var_os("WWO_B3_SUPPLY_RESUME");

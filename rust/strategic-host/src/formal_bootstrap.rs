@@ -355,23 +355,28 @@ pub(crate) enum EconomicOpening {
     ParisClichyEquipmentNobelSalin1900V4,
     ParisClichyEquipmentNobelSalinBaku1900V5,
     JointIndustryDonbas1900V6,
+    JointIndustryBlackSea1900V7,
 }
 
 impl EconomicOpening {
     pub(crate) fn joint_industry_rules(self) -> bool {
-        matches!(self, Self::ParisClichyEquipmentNobel1900V3 | Self::ParisClichyEquipmentNobelSalin1900V4 | Self::ParisClichyEquipmentNobelSalinBaku1900V5 | Self::JointIndustryDonbas1900V6)
+        matches!(self, Self::ParisClichyEquipmentNobel1900V3 | Self::ParisClichyEquipmentNobelSalin1900V4 | Self::ParisClichyEquipmentNobelSalinBaku1900V5 | Self::JointIndustryDonbas1900V6 | Self::JointIndustryBlackSea1900V7)
     }
 
     pub(crate) fn salin_opening(self) -> bool {
-        matches!(self, Self::ParisClichyEquipmentNobelSalin1900V4 | Self::ParisClichyEquipmentNobelSalinBaku1900V5 | Self::JointIndustryDonbas1900V6)
+        matches!(self, Self::ParisClichyEquipmentNobelSalin1900V4 | Self::ParisClichyEquipmentNobelSalinBaku1900V5 | Self::JointIndustryDonbas1900V6 | Self::JointIndustryBlackSea1900V7)
     }
 
     pub(crate) fn baku_rail(self) -> bool {
-        matches!(self, Self::ParisClichyEquipmentNobelSalinBaku1900V5 | Self::JointIndustryDonbas1900V6)
+        matches!(self, Self::ParisClichyEquipmentNobelSalinBaku1900V5 | Self::JointIndustryDonbas1900V6 | Self::JointIndustryBlackSea1900V7)
     }
 
     pub(crate) fn donbas_opening(self) -> bool {
-        self == Self::JointIndustryDonbas1900V6
+        matches!(self, Self::JointIndustryDonbas1900V6 | Self::JointIndustryBlackSea1900V7)
+    }
+
+    pub(crate) fn black_sea_opening(self) -> bool {
+        self == Self::JointIndustryBlackSea1900V7
     }
 
     fn from_industrial_options(paris: bool, equipment: bool) -> Self {
@@ -421,6 +426,7 @@ pub struct WorldBootstrap {
 #[derive(Clone)]
 pub struct WorldSources {
     pub(crate) baku_rail: bool,
+    pub(crate) black_sea: bool,
     pub(crate) historical_population: Option<Arc<HistoricalOpening>>,
     polities: BTreeMap<String, Polity>,
     places: Arc<BTreeMap<String, Place>>,

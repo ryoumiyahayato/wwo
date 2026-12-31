@@ -2,6 +2,10 @@
 pub mod geometry;
 mod local_stations;
 mod baku;
+mod black_sea;
+
+pub(crate) const BLACK_SEA: &str = "sea:ge_batumi__tr_istanbul";
+pub(super) const BATUM_PORT: &str = "water:russian_empire:batumi";
 
 use super::{
     NodeKind, SegmentProfile, TransportMode, TransportNetwork, TransportNode, TransportSegment,
@@ -718,6 +722,7 @@ pub(super) fn load(
     for route in feeders.routes {
         b.import_sea(route, "maritime_feeders_1900.json/routes")?;
     }
+    if sources.black_sea { b.black_sea()?; }
     let feeder_access_start = b.segments.len();
     b.bind_domestic();
     b.bind_external(&external);
@@ -756,6 +761,7 @@ pub(super) fn load(
     for (id, historical) in super::profile_history::port_profiles()? {
         b.catalogue.remember_profile(id, historical);
     }
+    if sources.black_sea { b.seal_black_sea()?; }
     // Add late to leave previously released port and catchment allocations intact.
     b.import_sea(Maritime {corridor_id:"sea:canal:hamburg_kiel".into(),origin_port:"Hamburg".into(),
         destination_port:"Kiel".into(),origin_entity_id:"german_empire".into(),destination_entity_id:"german_empire".into(),

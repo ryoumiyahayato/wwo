@@ -65,6 +65,14 @@ mod shared_route {
     }
 }
 
+// The 1892 postal calls on January 16 and 22 supply a phase difference
+// only. Anchor the model at day zero, without backdating a 1900 sailing.
+fn black_sea_departure(leg: &RouteLeg, minute: i64) -> Option<i64> {
+    let repeat = 14 * MINUTES_PER_DAY;
+    let phase = if leg.from == super::historical::BATUM_PORT { 6 * MINUTES_PER_DAY } else { 0 };
+    minute.checked_add((phase - minute.rem_euclid(repeat)).rem_euclid(repeat))
+}
+
 fn next_liner_sailing(route: &Route, minute: i64) -> Option<i64> {
     let key = route.carrier_account_id.as_ref()?.bytes().chain(route.from.bytes())
         .chain(route.to.bytes()).fold(0u64, |h,b| h.wrapping_mul(131).wrapping_add(u64::from(b)));
@@ -131,7 +139,9 @@ impl Plan {
         let first_liner_leg = self.liner_fuel_fare.is_some() && leg.mode == TransportMode::Shipping
             && !self.route.legs[..index].iter().any(|l| l.mode == TransportMode::Shipping);
         // A future timetabled departure on an empty berth is not congestion.
-        let ready = if first_liner_leg { next_liner_sailing(&self.route, ready).unwrap_or(ready) }
+        let ready = if leg.segment_id == super::BLACK_SEA {
+            black_sea_departure(leg, ready).unwrap_or(ready)
+        } else if first_liner_leg { next_liner_sailing(&self.route, ready).unwrap_or(ready) }
             else { ready };
         let duration = i64::from(leg.profile.travel_minutes);
         let wait = (self.windows[index].starts - ready).clamp(0, duration);
@@ -1558,14 +1568,21 @@ impl Operations {
             let mut ready=if public_call { at.max(self.now.saturating_add(1)) } else { at };
             if liner_fuel.is_some() && leg.mode == TransportMode::Shipping && first_sea {
                 first_sea=false;
-                ready = next_liner_sailing(&route, at).ok_or_else(||invalid("班轮时刻超限。"))?;
+                if leg.segment_id != super::BLACK_SEA {
+                    ready = next_liner_sailing(&route, at).ok_or_else(||invalid("班轮时刻超限。"))?;
+                }
             }
             // A quay delay changes the candidate time, not this leg's transfer
             // edge or loading duration. Never reuse the old availability window.
             let mut retry_pier = None;
             let starts=loop {
+                if leg.segment_id == super::BLACK_SEA {
+                    ready = black_sea_departure(leg, ready).ok_or_else(|| invalid("黑海班轮时刻超限。"))?;
+                }
                 let sail=self.first_slot(line,&leg.from,traffic,load,limits,true,ready,duration,latest_start,true)
                     .ok_or_else(||invalid("线路容量不足。"))?;
+                // A free berth between two sailings cannot create a departure.
+                if leg.segment_id == super::BLACK_SEA && sail != ready { ready = sail; continue; }
                 if !traffic.seats(){
                     let next=self.gate_window(leg,sail,load).ok_or_else(||invalid("货载超出运河日限额。"))?;
                     if next!=sail {ready=next;continue}
@@ -2769,6 +2786,7 @@ impl Operations {
             let former = restoring && (self.accepts_installed_profile(segment, leg) || self.network.catalogue
                 .has_historical_profile(&segment.id, leg.profile, leg.prototype_only));
             if !direction || leg.from != from || leg.mode != segment.mode || !(current || former) || window.starts < at
+                || (segment.id == super::BLACK_SEA && black_sea_departure(leg, window.starts) != Some(window.starts))
                 || window.ends.checked_sub(window.starts) != Some(i64::from(leg.profile.travel_minutes))
                 || plan.load > leg.profile.capacity_units
             {

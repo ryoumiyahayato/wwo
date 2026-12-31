@@ -8,7 +8,7 @@ pub mod map_data;
 mod historical;
 pub use historical::geometry;
 mod profile_history;
-pub(crate) use historical::opening_place_jurisdictions;
+pub(crate) use historical::{opening_place_jurisdictions, BLACK_SEA};
 pub use historical::{DomesticStatistics, MapIdentity, MapIdentityKind, NetworkLayer, NodeCoverage, SegmentEvidence};
 pub mod models;
 pub mod operations;
