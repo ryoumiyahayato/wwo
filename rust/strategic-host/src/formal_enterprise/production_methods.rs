@@ -22,6 +22,8 @@ mod salin_rights;
 
 #[path = "retrofit_propensity.rs"]
 mod propensity;
+#[path = "retrofit_queue.rs"]
+mod retrofit_queue;
 use propensity::HORIZON;
 use crate::runtime_perf::ProductionMethodsSummary;
 use std::time::{Duration, Instant};
@@ -81,6 +83,7 @@ impl ReviewTrace for ReviewRecording {
 #[derive(Default)]
 struct ReviewInputs {
     interest: Option<MachineInterest>,
+    queue: Option<retrofit_queue::Queue>,
     paris_industrial_power: Option<u64>,
     unpaid: Option<BTreeMap<String, u64>>,
     crisis: Option<super::dynamic_crises::IndustryEffects>,
@@ -505,8 +508,7 @@ impl InitialWorld {
     }
 
     fn method_round(&mut self, trace: &mut impl ReviewTrace, inputs: &mut ReviewInputs) -> io::Result<()> {
-        // Detach the component while receipts and local stocks change. Firm order
-        // settles competing claims on the same last machine deterministically.
+        // Detach the component while receipts and local stocks change.
         // Keep the saved shift's output coefficient available before detaching lines.
         const PARIS: &str = "market:center:place:paris";
         if self.economic_opening.joint_industry_rules() && !self.economic_opening.industrial_feeders() {
@@ -539,10 +541,17 @@ impl InitialWorld {
             }
         }
         trace.end();
-        let result = lines
-            .iter_mut()
-            .try_for_each(|(firm, line)| {
-                trace.count(|s| s.factories_reviewed += 1);
+        let queue_enabled = self.economic_opening.industry_retrofit_queue();
+        let sequence = if queue_enabled && inputs.interest.is_none() {
+            let occupied = inputs.kit_organizations.get_or_insert_with(|| self.pending_kit_organizations());
+            let (queue, sequence) = retrofit_queue::Queue::open(self, &lines, occupied);
+            inputs.queue = Some(queue);
+            Some(sequence)
+        } else { None };
+        let mut review = |firm: &String, line: &mut Line, inputs: &mut ReviewInputs| {
+                if !inputs.queue.as_ref().is_some_and(|q| q.residual()) {
+                    trace.count(|s| s.factories_reviewed += 1);
+                }
                 let was_installing = line.state.retrofit().is_some();
                 if inputs.interest.is_some() && (was_installing || line.plant.is_market_opening()
                     || self.enterprises.stopped.contains(firm)) {
@@ -558,7 +567,19 @@ impl InitialWorld {
                 // All normal early returns (and Err) close the current phase.
                 trace.end();
                 result
-            });
+        };
+        // Restore the detached lines even if either pass returns an error.
+        let result = if let Some(sequence) = sequence {
+            sequence.into_iter().try_for_each(|firm| {
+                review(&firm, lines.get_mut(&firm).unwrap(), inputs)
+            }).and_then(|()| {
+                inputs.queue.as_mut().unwrap().remaining().into_iter().try_for_each(|firm| {
+                    review(&firm, lines.get_mut(&firm).unwrap(), inputs)
+                })
+            })
+        } else {
+            lines.iter_mut().try_for_each(|(firm, line)| review(firm, line, inputs))
+        };
         self.enterprises.lines = lines;
         if result.is_ok() && inputs.interest.is_none() {
             self.org_registry.allocation.review_kit_returns(self.clock.current_day(), std::mem::take(&mut inputs.uneconomic));
@@ -917,6 +938,14 @@ impl InitialWorld {
         } else {
             None
         };
+        let residual = inputs.queue.as_ref().is_some_and(|q| q.residual());
+        if residual && pending.as_ref().is_some_and(|o| o.ready || !o.staged()) {
+            return Ok(());
+        }
+        if (residual || pending.as_ref().is_some_and(|o| o.staged() && !o.ready))
+            && inputs.queue.as_ref().is_some_and(|q|
+                !q.same_project(firm, pending.as_ref().map(|o| o.key.as_str())))
+        { return Ok(()); }
         let continuation = if let Some(order) = pending.as_ref().filter(|o| o.staged() && !o.ready) {
             let options = catalog().site_options(&plant.recipe, order.lines, scale);
             let method = options.method(&order.target)?;
@@ -1134,11 +1163,11 @@ impl InitialWorld {
                 }
                 return Ok(());
             }
-            let offer = (owner == firm && payer == plant.account() && cushion.is_some())
+            let offer = (!residual && owner == firm && payer == plant.account() && cushion.is_some())
                 .then(|| self.retrofit_offer(plant))
                 .flatten();
             let mut best = None;
-            let mut staged_candidate = continuation.is_some();
+            let mut staged_candidate = residual || continuation.is_some();
             let mut surplus = 0;
             // Separately close an iteration on every continue. The interval
             // between iterations includes filtering the next candidate.
@@ -1148,11 +1177,11 @@ impl InitialWorld {
                     continue;
                 }};
             }
-            trace.count(|s| s.candidate_factories += 1);
+            if !residual { trace.count(|s| s.candidate_factories += 1); }
             for estimate in decision
                 .estimates
                 .iter()
-                .filter(|e| continuation.is_none() && e.horizon_gain_milli > 0 && (general_motive || energy_savers.contains(e.method_id)))
+                .filter(|e| !residual && continuation.is_none() && e.horizon_gain_milli > 0 && (general_motive || energy_savers.contains(e.method_id)))
             {
                 trace.count(|s| s.procurement_candidates += 1);
                 let method = options.method(estimate.method_id)?;
@@ -1303,8 +1332,21 @@ impl InitialWorld {
                 let Some(balance) = continuation.or_else(|| self.staged_balance(plant, method, lines as u32, None))
                     else { return Ok(()) };
                 let need = i64::from(method.equipment_milli["machinery"]);
-                let Some(kit) = self.quote_installment(plant, &center, method, lines as u32, &balance, budget, None)?
-                    else { return Ok(()) };
+                let complete_only = inputs.queue.is_some() && !residual;
+                if let Some(queue) = &mut inputs.queue {
+                    if residual && !queue.permits(firm, target, &payer, balance.paid) { return Ok(()); }
+                    if complete_only && balance.paid == 0 {
+                        queue.defer(firm, target, &payer, 0);
+                        return Ok(());
+                    }
+                }
+                let Some(kit) = self.quote_installment_phase(plant, &center, method, lines as u32,
+                    &balance, budget, complete_only, None)? else {
+                    if complete_only {
+                        inputs.queue.as_mut().unwrap().defer(firm, target, &payer, balance.paid);
+                    }
+                    return Ok(());
+                };
                 if (balance.paid > 0 || kit.quantity() < need)
                     && balance.projected_gain(&kit, now, need, estimate.horizon_gain_milli, estimate.daily_gain_milli)
                         .is_some_and(|gain| gain > 0)
@@ -2799,6 +2841,8 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
             EconomicOpening::JointIndustryDonbas1900V6, "V6"),
         Ok("v26") => (WorldBootstrap::load_joint_industry_v26_candidate(&data, &water)?,
             EconomicOpening::JointIndustryRegisteredStills1900V26, "V26"),
+        Ok("v27") => (WorldBootstrap::load_joint_industry_v27_candidate(&data, &water)?,
+            EconomicOpening::JointIndustryRetrofitQueue1900V27, "V27"),
         Ok("v25") => (WorldBootstrap::load_joint_industry_v25_candidate(&data, &water)?,
             EconomicOpening::JointIndustryBakuRailFuel1900V25, "V25"),
         Ok("v24") => (WorldBootstrap::load_joint_industry_v24_candidate(&data, &water)?,
@@ -2965,13 +3009,22 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
         }
         eprintln!("B3 D{day} machinery local hub_output/consumed/factory_material/household_bought/warehouse_loss/short_leg_stock={flows:?}");
         let mut total = [0_i64; 8];
+        let mut latest_plan = None::<i64>;
+        let mut unplanned_milli = 0_i64;
         let mut mixed = BTreeMap::new();
         for lot in w.allocation_lots().filter(|l| l.good == GOOD) {
             let Some(contract) = lot.equipment_order() else { continue };
             let (source, dest, installed, minute, qty, duty) = lot.test_equipment_terms(&w.ledger)?;
             let mut row = [qty, 0, 0, 0, 0, lot.purchase_centimes, lot.freight_centimes, duty];
             let bucket = match &lot.state {
-                FreightState::InTransit { .. } => 1,
+                FreightState::InTransit { .. } => {
+                    if let Some(at) = w.kit_arrival_plan(lot) {
+                        latest_plan = Some(latest_plan.map_or(at, |old| old.max(at)));
+                    } else {
+                        unplanned_milli += lot.quantity_milli;
+                    }
+                    1
+                }
                 FreightState::Delivered { .. } if installed.is_none() => 2,
                 FreightState::Delivered { .. } => 3,
                 _ => 4,
@@ -2986,7 +3039,7 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
             for (v, q) in group.iter_mut().zip(row) { *v += q; }
         }
         let both: Vec<_> = mixed.iter().filter_map(|(key, mask)| (*mask == 3).then_some(key)).collect();
-        eprintln!("B3 D{day} {stage} enterprise_machinery all signed/transit/delivered_uninstalled/installed/other_milli/goods/net_fare/duty={total:?} mixed={both:?}");
+        eprintln!("B3 D{day} {stage} enterprise_machinery all signed/transit/delivered_uninstalled/installed/other_milli/goods/net_fare/duty={total:?} mixed={both:?} latest_planned_minute={latest_plan:?} transit_unplanned_milli={unplanned_milli}");
         for ((minute, contract, owner, source, dest), row) in rows {
             eprintln!("B3 D{day} {stage} minute={minute} contract={contract} owner={owner} {source}->{dest} row={row:?}");
         }

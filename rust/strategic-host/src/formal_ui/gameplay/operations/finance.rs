@@ -266,7 +266,12 @@ pub(super) fn kit_payments(w: &InitialWorld, firm: &str, op: &str, lines: &mut V
             let good = w.macro_economy().commodity_info(&lot.good).map_or("物料", |g| g.0);
             let status = match &lot.state {
                 FreightState::Purchased => "待发运".into(),
-                FreightState::InTransit { destination, .. } => format!("在途，运往 {}", place_name(w, destination)),
+                FreightState::InTransit { destination, reservation_id } => {
+                    let arrival = row.legs.iter().find(|leg| leg.ticket == *reservation_id)
+                        .and_then(|leg| leg.expected_arrival)
+                        .map_or_else(|| "到达时间未定".to_owned(), |at| format!("预计 {} 到达", instant(at)));
+                    format!("在途，运往 {} · {arrival}", place_name(w, destination))
+                }
                 FreightState::Interrupted { place } => format!("中断于 {}", place_name(w, place)),
                 FreightState::Delivered { destination } => format!("已到 {}", place_name(w, destination)),
                 FreightState::Sold { .. } => "已售".into(),

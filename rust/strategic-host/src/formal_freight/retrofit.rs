@@ -102,6 +102,7 @@ pub struct KitPayment<'a> {
 
 pub struct KitFare<'a> {
     pub ticket: u64,
+    pub expected_arrival: Option<i64>,
     pub from: &'a str,
     pub to: &'a str,
     pub landed: Option<&'a str>,
@@ -746,6 +747,16 @@ impl InitialWorld {
         Ok(row)
     }
 
+    pub(in crate::formal_bootstrap) fn kit_arrival_plan(&self, lot: &FreightLot) -> Option<i64> {
+        let FreightState::InTransit { reservation_id, .. } = lot.state else { return None };
+        if self.transport.held(reservation_id).is_some()
+            || self.transport.completed(reservation_id).is_some()
+            || self.transport.freight_leg(reservation_id).is_some_and(|(_, _, stopping)| stopping)
+        { return None; }
+        let at = self.transport.plan(reservation_id)?.arrival_minute();
+        (at >= self.clock.snapshot().total_minutes).then_some(at)
+    }
+
     pub fn player_kit_payments(&self, firm: &str) -> io::Result<Vec<KitPayment<'_>>> {
         self.ensure_no_incomplete_day()?;
         let denied = || invalid("无权查看该厂设备付款账。");
@@ -791,7 +802,13 @@ impl InitialWorld {
                     TRANSPORT_ACCOUNT, &account, "transport_refund", &format!("transport:{ticket}")).unwrap_or(0);
                 if refunded != d.refund_centimes || !(0..=paid).contains(&refunded) { return Err(bad()); }
                 net += i128::from(paid - refunded);
-                legs.push(KitFare { ticket, from: &d.from, to: &d.to, landed: d.landed.as_deref(), paid, refunded });
+                let expected_arrival = match lot.state {
+                    FreightState::InTransit { reservation_id, .. } if reservation_id == ticket =>
+                        self.kit_arrival_plan(lot),
+                    _ => None,
+                };
+                legs.push(KitFare { ticket, expected_arrival, from: &d.from, to: &d.to,
+                    landed: d.landed.as_deref(), paid, refunded });
             }
             if net != i128::from(lot.freight_centimes) { return Err(bad()); }
             let (mut remaining_days, mut completed_minute, mut latest_shift) = (None, None, None);

@@ -375,6 +375,7 @@ pub(crate) enum EconomicOpening {
     JointIndustryBranobel1900V24,
     JointIndustryBakuRailFuel1900V25,
     JointIndustryRegisteredStills1900V26,
+    JointIndustryRetrofitQueue1900V27,
 }
 
 impl EconomicOpening {
@@ -471,7 +472,11 @@ impl EconomicOpening {
     }
 
     pub(crate) fn industry_registered_stills(self) -> bool {
-        self == Self::JointIndustryRegisteredStills1900V26
+        self == Self::JointIndustryRegisteredStills1900V26 || self.industry_retrofit_queue()
+    }
+
+    pub(crate) fn industry_retrofit_queue(self) -> bool {
+        self == Self::JointIndustryRetrofitQueue1900V27
     }
 
     fn from_industrial_options(paris: bool, equipment: bool) -> Self {

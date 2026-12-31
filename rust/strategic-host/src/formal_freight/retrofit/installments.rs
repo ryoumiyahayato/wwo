@@ -173,7 +173,16 @@ impl InitialWorld {
     // separate routes are ceilings only. Requote each smaller basket jointly.
     pub(in crate::formal_bootstrap) fn quote_installment(&mut self, plant: &IndustrialPlant,
         center: &str, target: &ProductionMethod, lines: u32, balance: &Installments,
-        budget: i64, mut details: Option<&mut KitInquiry>) -> io::Result<Option<Kit>> {
+        budget: i64, details: Option<&mut KitInquiry>) -> io::Result<Option<Kit>> {
+        self.quote_installment_phase(plant, center, target, lines, balance, budget, false, details)
+    }
+
+    // The first automatic pass may complete an already paid project only.
+    // Rejected baskets reserve nothing. Any later visit reads live supplies.
+    pub(in crate::formal_bootstrap) fn quote_installment_phase(&mut self, plant: &IndustrialPlant,
+        center: &str, target: &ProductionMethod, lines: u32, balance: &Installments,
+        budget: i64, complete_only: bool, mut details: Option<&mut KitInquiry>) -> io::Result<Option<Kit>> {
+        if complete_only && balance.paid <= 0 { return Ok(None); }
         let Some(need) = plant.method.as_ref().and_then(|a| standard(a, target)) else { return Ok(None) };
         let left = need - balance.paid;
         if budget <= 0 || left <= 0 {
@@ -204,6 +213,7 @@ impl InitialWorld {
                 info.merge_sources(report);
             }
             if let Some(mut kit) = result {
+                if complete_only && kit.quantity() != left { return Ok(None); }
                 if kit.cargo.is_empty() || kit.total > budget { return Ok(None); }
                 let onsite = kit.cargo.iter().filter(|(_, plan, _)| plan.is_none())
                     .map(|(lot, _, _)| lot.purchase_centimes).sum::<i64>();
@@ -214,6 +224,7 @@ impl InitialWorld {
                 }
                 return Ok(Some(kit));
             }
+            if complete_only { break; }
             quantity = next;
         }
         Ok(None)
