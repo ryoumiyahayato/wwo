@@ -1464,6 +1464,9 @@ impl ViewInput {
                 "actions":[work_action("登记工作", "native:work", can_book),
                            work_action("离职", "native:leave_employment", !booked)]}));
         } else {
+            if let Some(label)=world.local_vacancy_panel() {
+                work.push(json!({"label":label,"details":[],"actions":[]}));
+            }
             let mut jobs = world.jobs().peekable();
             if current.is_some() && jobs.peek().is_none() {
                 let consult = world.can_consult_player_work();

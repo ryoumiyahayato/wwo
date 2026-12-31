@@ -602,6 +602,7 @@ impl InitialWorld {
                     // Never use a visit to bypass a referral's delivery delay.
                     self.consult_local_work(&person)?;
                 }
+                self.read_job_panel(&person,place);
                 let job = self.work.local_jobs(&self.work_opening, &person, Some(place), day)
                     .filter(|job| self.work.vacancies(job) > 0 && self.can_take_organization_job(&person, job)
                         && self.work.ready_to_apply(&self.work_opening, &person, job, day))

@@ -511,6 +511,11 @@ impl InitialWorld {
 
     pub(super) fn deliver_telegraph(&mut self, through: i64) {
         self.end_brief_holds(through);
+        if !self.character_actions.panels.is_empty() {
+            if let Some(place)=self.player_current_place().map(str::to_owned) {
+                self.read_job_panel(&self.player.clone(),&place);
+            }
+        }
         while self.telegraph.wire.front().is_some_and(|item| item.arrives_minute <= through) {
             let mut row = self.telegraph.wire.pop_front().expect("checked wire queue").row;
             // The publication date is the delivery date, not the filing date.

@@ -3,6 +3,8 @@
 use super::*;
 #[path="branch.rs"]
 mod branch;
+#[path="poster.rs"]
+pub(in crate::formal_bootstrap) mod poster;
 use crate::formal_ledger::Ledger;
 use wwo_character_core::Language;
 
@@ -40,14 +42,16 @@ impl Letter {
 impl InitialWorld {
     pub(in crate::formal_bootstrap) fn writing_letter(&self,actor:&str)->bool {
         let now=self.clock.snapshot().total_minutes;
-        self.character_actions.visits.values().filter_map(|v|v.writing())
+        self.character_actions.panels.values().map(|p|p.shift())
+            .chain(self.character_actions.visits.values().filter_map(|v|v.writing()))
             .any(|(who,s)|who==actor && (s..s+WRITE).contains(&now))
             || !self.character_actions.letters.is_empty() && self.character_actions.letters.values()
             .any(|l|l.working(actor,self.clock.snapshot().total_minutes))
     }
 
     pub(in crate::formal_bootstrap) fn writing_minutes(&self,minute:i64,minutes:&mut BTreeMap<String,i64>) {
-        for (who,s) in self.character_actions.visits.values().filter_map(|v|v.writing()){
+        for (who,s) in self.character_actions.panels.values().map(|p|p.shift())
+            .chain(self.character_actions.visits.values().filter_map(|v|v.writing())){
             let n=(s+WRITE).min(minute)-s.max(minute-MINUTES_PER_DAY);
             if n>0{*minutes.entry(who.into()).or_default()+=n;}
         }
@@ -200,6 +204,7 @@ impl InitialWorld {
 
     pub(super) fn letter_receipts(&self)->impl Iterator<Item=String>+'_ {
         self.character_actions.letters.iter().flat_map(|(id,l)|l.tickets(id))
+            .chain(self.character_actions.panels.values().map(|p|p.receipt()))
     }
 
     pub(super) fn letter_bookings(&self,ids:&mut BTreeSet<u64>)->bool {
@@ -208,6 +213,7 @@ impl InitialWorld {
     }
 
     pub(super) fn expire_letters(&mut self,now:i64) {
+        self.character_actions.panels.retain(|_,p|p.live(now));
         let transport=&mut self.transport;
         self.character_actions.letters.retain(|_,l|{
             if now-l.signed<ISSUE_INTERVAL {return true;}
@@ -221,7 +227,8 @@ impl InitialWorld {
     pub(super) fn validate_letters(&self)->io::Result<()> {
         let bad=||invalid("invalid vacancy letter, writing time or paid booking");
         let now=self.clock.snapshot().total_minutes;
-        let mut writing=Vec::new();
+        self.validate_panels()?;
+        let mut writing=self.character_actions.panels.values().map(|p|p.shift()).collect::<Vec<_>>();
         for (id,l) in &self.character_actions.letters {
             let (origin,subject)=if let Some(r)=&l.resolution {
                 if !l.job.is_empty() || !r.valid(l.signed) || !r.original_office(self,l) {return Err(bad());}
