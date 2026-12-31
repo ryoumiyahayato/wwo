@@ -830,6 +830,7 @@ impl WorldBootstrap {
         world.validate_alloy_orders()?;
         world.validate_refining()?;
         world.validate_freezing()?;
+        world.validate_rail_upgrades()?;
         world.validate_grid()?;
         world.validate_trucks()?;
         if legacy_affiliations { world.retire_legacy_runtime_permits()?; }

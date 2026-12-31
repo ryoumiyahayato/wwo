@@ -851,6 +851,10 @@ impl MacroEconomy {
             .map_or(0.0, |(commodity, country)| commodity.daily_demand(1, country.income) * 1000.0)
     }
 
+    pub(crate) fn last_rail_order(&self)->Option<&Shipment> {
+        self.shipments.get(&self.next_shipment.checked_sub(1)?)
+    }
+
     pub(crate) fn shipment_rows(&self) -> impl Iterator<Item = &Shipment> {
         self.shipments.values()
     }
@@ -1441,7 +1445,8 @@ impl MacroEconomy {
         let source = stock_markets.as_ref().map_or(&self.markets[origin].id, |ids| &ids[0]).clone();
         let destination = stock_markets.as_ref().map_or(&self.markets[receiver].id, |ids| &ids[1]).clone();
         let slots = self.freight_mass(commodity)?.slots(units)?;
-        if slots != plan.load_units() || source == destination
+        if !plan.heavy.is_empty() && (commodity!="iron_ore" || !matches!(&settlement,SettlementMode::OpenMarket))
+            || slots != plan.load_units() || source == destination
             || !self.local.get(&source).is_some_and(|s| s.unit == origin && s.goods.get(commodity).is_some_and(|g| g.inventory >= units))
             || !self.local.get(&destination).is_some_and(|s| s.unit == receiver && s.goods.contains_key(commodity)) {
             return Err(invalid("invalid freight load, stock or destination"));
@@ -1676,6 +1681,9 @@ impl MacroEconomy {
         for shipment in self.shipments.values() {
             let Some(c) = &shipment.carriage else { continue };
             let plan = transport.plan(c.reservation).ok_or_else(|| invalid("macro freight reservation missing"))?;
+            if !plan.heavy.is_empty() && (shipment.commodity!="iron_ore" || !matches!(&c.settlement,SettlementMode::OpenMarket)) {
+                return Err(invalid("重载车次与矿石现货单不符。"));
+            }
             let buyer = c.settlement.payer(&self.markets[&shipment.destination].id);
             self.validate_pooled_bunkers(ledger, transport, c.reservation)?;
             let refund = transport.unused_fare(c.reservation).unwrap_or(0);

@@ -10,6 +10,8 @@ use std::{collections::{BTreeMap, BTreeSet}, io};
 
 #[path = "rail_recovery.rs"]
 mod rail_recovery;
+#[path = "rail_loads.rs"]
+pub(in crate::formal_bootstrap) mod rail_loads;
 #[path = "rail_concessions.rs"]
 mod rail_concessions;
 use rail_concessions::{RailConcession,RailOrder};
@@ -397,7 +399,7 @@ impl InitialWorld {
                 work.arrears=days-paid_days;
             }
         }
-        Ok(())
+        self.settle_rail_loads(day,minute,local)
     }
 
     pub(in crate::formal_bootstrap) fn settle_pledged_carrier_fare(&mut self,reservation:u64)->io::Result<()>{

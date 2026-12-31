@@ -323,6 +323,7 @@ impl InitialWorld {
             let budget = (*fees).saturating_add(*remaining).saturating_add(*staple).min(MAX_AMOUNT);
             if *cash < 1. || budget <= 0 { continue; }
             let Some(path) = bid.stock_route(self, &mut routes, 1) else { continue };
+            let path=self.upgraded_ore_route(&bid.good,&path).map(Arc::new).unwrap_or(path);
             let (mass, _, _) = self.macro_economy.center_terms(&bid.good).expect("freight bid");
             let foreign = bid.destination.pool.unit != bid.origin.pool.unit;
             let drawer = imports.entry(bid.destination.pool.unit.clone())
@@ -636,6 +637,7 @@ impl InitialWorld {
                 self.macro_economy.dispatch_order(cargo, plan, SettlementMode::OpenMarket, value,
                     &mut self.transport, self.finance.trade_ledger(&mut self.ledger)?, self.clock.snapshot().total_minutes,
                     Some(duties), buyers[offer.target].as_mut())?;
+                self.note_rail_dispatch();
                 if let (Some(started), Some(s)) = (started, &mut summary) {
                     s.dispatch_order_time += started.elapsed();
                     s.dispatched += 1;
@@ -990,6 +992,8 @@ impl Offer {
     fn quote_path(&self, world: &InitialWorld, limit: &LotLimit, route: &BulkRoute, full: &mut bool,
         window: DeliveryWindow) -> io::Result<Option<Lot>> {
         if *full { return Ok(None); }
+        let upgraded=world.upgraded_ore_route(&self.good,route);
+        let route=upgraded.as_ref().unwrap_or(route);
         let units = limit.amount.min(limit.capital / limit.ask).min(limit.mass.units_fitting(route.ceiling));
         if !can_pay_freight(units, self.ask, self.bid, self.mass, route.route.cost_units, self.duty_bp) { return Ok(None); }
         let now = world.clock.snapshot().total_minutes;
