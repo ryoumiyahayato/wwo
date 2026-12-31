@@ -4,6 +4,7 @@
 use super::*;
 #[path="tank.rs"]
 mod tank;
+use tank::TankModel;
 #[path="scout.rs"]
 mod scout;
 const CAR:&str="armoured_cars";
@@ -67,13 +68,16 @@ impl Order {
     fn slot(&self)->String {depot(&self.owner,&self.center)}
     fn refinery(&self)->Option<&str> {self.kit.as_ref()?.target.refinery.as_deref()}
     fn quote_slot(&self)->String {
+        if let Some(k)=&self.kit {
+            if k.target.model!=TankModel::Early {return format!("{}:{}:{}",k.target.model.subject(),k.target.fuel,self.slot());}
+        }
         if self.car {format!("car:{}",self.slot())} else if self.refinery().is_some() {format!("petrol:{}",self.slot())} else {self.slot()}
     }
     fn batch(&self)->String {
         let kind=if self.car {"scout"} else if self.kit.is_some() {"tank"} else {"chassis"};
         format!("{kind}:{}:{}",self.day,self.slot())
     }
-    fn key(&self)->String {format!("motor:chassis:{}:{}:{}:{}:{}",self.batch(),self.maker,self.army,self.total().unwrap(),self.refinery().unwrap_or(""))}
+    fn key(&self)->String {format!("motor:chassis:{}:{}:{}:{}:{}:{}",self.batch(),self.maker,self.army,self.total().unwrap(),self.refinery().unwrap_or(""),self.quote_slot())}
     fn hours(&self)->i64 {if self.car {48} else {self.kit.as_ref().map_or(HOURS,tank::Kit::hours)}}
     fn steel_kg(&self)->i64 {if self.car {750} else {self.kit.as_ref().map_or(STEEL,tank::Kit::steel)}}
     fn total(&self)->Option<i64> {
@@ -175,12 +179,12 @@ impl InitialWorld {
             && self.funded_site_base(&s.maker).is_some_and(|p|p.organization()==who))
     }
 
-    fn chassis_quote(&self,day:u32,center:&str,maker:&str,petrol:bool)->Option<Order> {
+    fn chassis_quote(&self,day:u32,center:&str,maker:&str,petrol:bool,model:TankModel)->Option<Order> {
         let p=self.enterprises.lines.get(maker).map(|l|&l.plant).or_else(||self.funded_site_base(maker))?;
         let site=p.district_id;
         let owner=self.supply_controller(site)?;
         let delivered=self.armies.motors.chassis.deliveries.get(&depot(owner,center));
-        if petrol && delivered.is_none() {return None;}
+        if (petrol || model!=TankModel::Early) && delivered.is_none() {return None;}
         let node=self.macro_economy.local.get(center)?;
         let station=center.strip_prefix("market:center:").or_else(||self.transport.network().area_node(&node.unit))?;
         if self.administrative_opening.station_district(self.transport.network(),station)!=Some(site)
@@ -189,7 +193,7 @@ impl InitialWorld {
         let output=self.truck_shift(p,day)?;
         let base=self.macro_economy.truck_set_price(center)?;
         let (army,kit)=if let Some(chassis)=delivered {
-            let k=self.tank_kit(day,chassis,maker,site,petrol)?;
+            let k=self.tank_kit(day,chassis,maker,site,petrol,model)?;
             (k.target.army.clone(),Some(k))
         } else {(self.armies.units.keys().find(|id|self.chassis_unit(id,site,owner))?.clone(),None)};
         let steel=self.macro_economy.construction_input_quote(&node.unit,center,"steel",kit.as_ref().map_or(STEEL,tank::Kit::steel)).ok()?;
@@ -233,7 +237,7 @@ impl InitialWorld {
         let mut inputs=vec![("steel",o.steel_kg())];
         let mut costs=vec![o.steel];
         if let Some(k)=o.kit.as_ref().filter(|k|k.target.refinery.is_none()) {
-            inputs.push((k.target.fuel.as_str(),tank::FILL));
+            inputs.push((k.target.fuel.as_str(),k.target.model.fill()));
             costs.push(k.oil);
         }
         let goods=o.base+costs.iter().sum::<i64>();
@@ -259,7 +263,7 @@ impl InitialWorld {
             ledger.with_market_seller(&market,|l|l.batch_payment(&o.batch(),&legs,day*MINUTES_PER_DAY,&BTreeMap::new()))
         })?;
         if let Some(account)=o.refinery() {
-            self.collect_petrol(&o.center,tank::FILL,account,&format!("{}:oil",o.batch()));
+            self.collect_petrol(&o.center,o.kit.as_ref().unwrap().target.model.fill(),account,&format!("{}:oil",o.batch()));
         }
         self.macro_economy.hold_truck_set(&o.center);
         self.macro_economy.collect_truck_set(&o.center,o.base);
@@ -284,12 +288,13 @@ impl InitialWorld {
         for (center,firms) in makers {
             let Some(input)=local.get_mut(center) else {continue};
             let mut options=firms.iter().filter(|f|!used.contains(*f))
-                .flat_map(|f|[self.chassis_quote(day,center,f,false),self.chassis_quote(day,center,f,true)])
+                .flat_map(|f|[TankModel::Early,TankModel::Light,TankModel::Infantry].into_iter().map(move |m|(f,m)))
+                .flat_map(|(f,m)|[self.chassis_quote(day,center,f,false,m),self.chassis_quote(day,center,f,true,m)])
                 .flatten().collect::<Vec<_>>();
             options.sort_by_key(|o|{
                 let shop=self.funded_site_base(&o.maker).unwrap().organization();
                 (!self.chassis_permitted(o,&shop) || !self.chassis_permitted(o,&o.owner),
-                    !self.technology_known_by(&shop,ID,i64::from(day)-1),o.total())
+                    !self.technology_known_by(&shop,ID,i64::from(day)-1),self.tank_preference(o),o.total())
             });
             let Some(o)=options.first() else {continue};
             if self.accept_chassis(o,input)? {used.insert(o.maker.clone());}
@@ -338,8 +343,8 @@ impl InitialWorld {
                 let worker=self.ledger.opening_class_account(&o.center,0)?;
                 let payer=format!("account:treasury:{}",o.owner);
                 if !(if o.car {self.technology_known_by(&o.owner,CAR,day-1)} else {self.technology_known_by(&p.organization(),ID,day-1)})
-                    || o.refinery().is_some_and(|a|o.kit.as_ref().and_then(|k|k.reference.as_deref()).is_none_or(|r|
-                        !self.valid_petrol_delivery(&o.center,tank::FILL,a,&format!("{}:oil",o.batch()),r)))
+                    || o.refinery().is_some_and(|a|o.kit.as_ref().is_none_or(|k|k.reference.as_deref().is_none_or(|r|
+                        !self.valid_petrol_delivery(&o.center,k.target.model.fill(),a,&format!("{}:oil",o.batch()),r))))
                     || !self.ledger.has_payment_batch(&o.batch())
                     || o.invoices(&seller,&worker,&p.account()).iter().any(|(k,to,n,kind,r)|
                         self.ledger.payment_minute(k)!=Some(day*MINUTES_PER_DAY)
@@ -373,8 +378,9 @@ impl InitialWorld {
             }
             if let Some(k)=&o.kit {
                 out.push((if can_sign {o.key()} else {String::new()},format!(
-                    "{action}早期坦克{} · {} → {} · {}驻地 · 装甲兵6人 · 机械1组、钢{}千克、{}{}千克、{}工时 · 28日总限额{} · 仅用本型燃油，每次壕前突击耗油20千克，6次后返厂",
-                    k.target.task(),p.name,o.army,o.center,k.steel(),k.target.fuel_name(),tank::FILL,o.hours(),self.organization_currency(owner).amount(o.total().unwrap()))));
+                    "{action}{}{} · {} → {} · {}驻地 · 装甲兵6人 · 机械1组、钢{}千克、{}{}千克、{}工时 · 28日总限额{} · {}，每次耗油{}千克，6次后返厂",
+                    k.target.model.label(),k.target.task(),p.name,o.army,o.center,k.steel(),k.target.fuel_name(),k.target.model.fill(),o.hours(),
+                    self.organization_currency(owner).amount(o.total().unwrap()),k.target.model.description(),k.target.model.burn())));
                 continue;
             }
             out.push((if can_sign {o.key()} else {String::new()},format!(

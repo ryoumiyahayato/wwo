@@ -473,6 +473,7 @@ impl InitialWorld {
             let lost=self.armies.units[*id].strength-result.surviving-result.captured;
             if lost>0 {self.record_tactical_losses(id,lost,0)?;}
             self.record_tank_use(id,result.tank_sorties);
+            if result.tank_lost {self.record_tank_loss(id,self.armies.units[*id].point);}
             let unit=self.armies.units.get_mut(*id).unwrap();
             unit.condition.last_field_day=Some(day);
             unit.morale=result.morale;

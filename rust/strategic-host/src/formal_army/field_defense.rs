@@ -186,6 +186,9 @@ impl InitialWorld {
         let mut defense = FieldDefense { armor_target, detached, tank_crew, sheltered, dispersed, ..Default::default() };
         if assigned && armor>=6 {
             defense.tanks=self.tank_sorties(id);
+            defense.model=self.tank_model(id);
+            defense.wet_approach=self.deployed_district(a).and_then(crate::resource_geography::district_natural_traits)
+                .and_then(|r|r.water_availability_index).is_some_and(|v|v>=0.85);
             defense.strength=a.strength;
             defense.training=u64::from(a.condition.organization_bp);
             defense.rounds=a.ordnance.field_stores_milli.get("ammunition").copied().unwrap_or(0);

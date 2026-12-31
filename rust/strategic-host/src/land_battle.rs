@@ -62,12 +62,16 @@ impl Default for LandCombatModifiers {
 
 #[derive(Clone, Copy, Debug)]
 pub enum FormationTerrain { Open, Rough, Urban }
+#[derive(Clone,Copy,Default,Debug,PartialEq,Eq,Serialize,Deserialize)]
+pub(crate) enum TankModel {#[default] Early, Light, Infantry}
 // Share of the force actually sheltered or trained and issued rifles.
 // Simulation balance: up to 1/4 extra cover for a prepared position;
 // skirmishers gain half a frontage in open ground against concentrated fire.
 // A soldier uses the better cover, never both for the same impact.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) struct FieldDefense {
+    pub model:TankModel,
+    pub wet_approach:bool,
     pub guns:u64,
     pub tanks:u64,
     pub tank_crew:u64,
@@ -114,7 +118,9 @@ impl FieldDefense {
             let rate=7_500u128*u128::from(armored_bp)/(10_000+u128::from(protection));
             (BurstRole::AntiArmor,self.sections[2],rate)
         } else if armored_bp==BASIS_POINTS {return None}
-        else if close && trench && self.tanks>0 && remaining>=6 {
+        else if self.tanks>0 && remaining>=6 && (if self.model==TankModel::Light {
+            matches!(terrain,FormationTerrain::Open) && (moving || !close)
+        } else {close && trench}) {
             (BurstRole::Tank,6,30_000u128)
         }
         else if !moving && self.sheltered>0 && trench && self.heavy>0 {
@@ -238,6 +244,8 @@ pub struct LandUnit {
     pub(crate) armored:bool,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub(crate) tank:bool,
+    #[serde(default)]
+    tank_ticks:u16,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub(crate) anti_tank:bool,
     pub position: [f32; 2],
@@ -368,6 +376,7 @@ impl LandBattle {
                     artillery: false,
                     armored:false,
                     tank:false,
+                    tank_ticks:0,
                     anti_tank:false,
                     position: position.to_array(),
                     heading,
@@ -509,6 +518,7 @@ impl LandBattle {
                     && unit.team == formation_team(formation)
                     && !(unit.artillery && (unit.armored || unit.anti_tank) || unit.armored && unit.anti_tank)
                     && (!unit.tank || unit.armored && !self.units[..index].iter().any(|u|u.team==unit.team && u.tank))
+                    && (unit.tank_ticks==0 || unit.tank && unit.tank_ticks<=20*STEPS_PER_SECOND)
                     && in_region(unit.position)
                     && unit.heading.is_finite()
                     && unit.turret_heading.is_finite()
@@ -590,7 +600,15 @@ impl LandBattle {
                 continue;
             }
             let team = self.units[index].team;
+            self.units[index].tank_ticks=self.units[index].tank_ticks.saturating_sub(1);
             if self.move_unit(index, order, terrain, modifiers[team.index()]) {
+                let unit=&mut self.units[index];
+                let duty=&mut modifiers[team.index()].defense;
+                if unit.tank && duty.model==TankModel::Light && duty.tanks>0 && unit.tank_ticks==0 {
+                    duty.tanks-=1;
+                    unit.tank_ticks=20*STEPS_PER_SECOND;
+                    activity(LandBattleActivity::Tank(team));
+                }
                 moved = true;
                 let leaving_gun=self.units[index].anti_tank && modifiers[team.index()].defense.guns>0;
                 self.units[index].anti_tank=false;
@@ -625,6 +643,7 @@ impl LandBattle {
                             support.rounds-=1;
                             if role==BurstRole::Tank {
                                 support.tanks-=1;
+                                if support.model==TankModel::Infantry {self.units[index].tank_ticks=5*STEPS_PER_SECOND;}
                                 activity(LandBattleActivity::Tank(team));
                             }
                             activity(LandBattleActivity::Burst(team));
@@ -745,7 +764,8 @@ impl LandBattle {
         let Some(target) = target else {
             return ordered.map_or_else(UnitOrder::default, |point| drive_toward(unit, point));
         };
-        let range = ENGAGE_DISTANCE * modifiers.observation_factor();
+        let patrol=unit.tank && unit.tank_ticks>0 && modifiers.defense.model==TankModel::Light;
+        let range = ENGAGE_DISTANCE * modifiers.observation_factor()*if patrol {1.2}else{1.};
         let visible = position.distance_squared(target) < range * range
             && clear_shot(terrain, position, target);
         let destination = ordered.or_else(|| (!visible && !emplaced && modifiers.defense.sheltered == 0).then_some(target + offset));
@@ -766,7 +786,16 @@ impl LandBattle {
         } else {
             FORWARD_SPEED
         };
-        let target_speed = order.throttle * maximum * modifiers.mobility_bp(formation_terrain(terrain, unit.position)) as f32 / 10_000.;
+        let pace=if !unit.tank {1.} else {match modifiers.defense.model {
+            TankModel::Light if unit.tank_ticks>0 || modifiers.defense.tanks>0=>{
+                let mud=modifiers.defense.wet_approach && terrain.parcel_at(f64::from(position.x),f64::from(position.y))
+                    .is_some_and(|p|p.ground==crate::battlefield_terrain::GameGround::Open && !p.provides_cover());
+                if mud {0.5} else {1.35}
+            }
+            TankModel::Infantry=>0.65,
+            _=>1.,
+        }};
+        let target_speed = order.throttle * maximum * pace * modifiers.mobility_bp(formation_terrain(terrain, unit.position)) as f32 / 10_000.;
         let speed = approach(unit.speed, target_speed, 7.0 * STEP);
         let next = position + direction(heading) * speed * STEP;
         let ground_clear = terrain.is_passable(f64::from(next.x), f64::from(next.y))
@@ -891,6 +920,15 @@ impl LandBattle {
                 if units[index].team != shot.team {
                     let shooter = shot.source.0 as usize - 1;
                     let mut defender = modifiers[units[index].team.index()];
+                    let victim=&units[index];
+                    if defender.defense.model==TankModel::Infantry && !victim.armored && !victim.artillery
+                        && victim.speed!=0. && units.iter().any(|cover|cover.team==victim.team && cover.tank
+                            && cover.health>0 && cover.tank_ticks>0
+                            && Vec2::from_array(cover.position).distance(Vec2::from_array(victim.position))<=20.
+                            && Vec2::from_array(cover.position).distance(Vec2::from_array(units[shooter].position))
+                                <Vec2::from_array(victim.position).distance(Vec2::from_array(units[shooter].position))) {
+                        defender.protection+=2500;
+                    }
                     if !units[index].artillery && defender.defense != FieldDefense::default() {
                         let terrain = formation_terrain(terrain, units[index].position);
                         let concentration = if units[shooter].artillery { BASIS_POINTS }
@@ -932,9 +970,13 @@ impl LandBattle {
                             remaining, source.speed == 0., d <= ENGAGE_DISTANCE / 2.,
                             formation_terrain(terrain, units[index].position), defender.defense.sheltered > 0, fresh, assault);
                     }
-                    let damage = attacker
+                    let mut damage = attacker
                         .on_terrain(formation_terrain(terrain, units[shooter].position))
                         .hit_damage(defender, units[shooter].hits);
+                    if units[index].tank && defender.defense.model==TankModel::Light && shot.burst_target==Some(units[index].id)
+                        && matches!(shot.burst_role,Some(BurstRole::Gun|BurstRole::AntiArmor|BurstRole::Launcher)) {
+                        damage=damage.saturating_add(damage/2);
+                    }
                     let target = &mut units[index];
                     target.health = target.health.saturating_sub(damage);
                     if target.health == 0 {

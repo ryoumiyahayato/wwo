@@ -680,7 +680,7 @@ impl InitialWorld {
         }
         for team in [LandTeam::Friendly, LandTeam::Opposing] {
             let used=extra_rounds[team_index(team)];
-            if used>0 {
+            if used>0 || sorties[team_index(team)]>0 {
                 if let Some(id)=self.battle_army_id(team).map(str::to_owned) {
                     let stores=&mut self.armies.units.get_mut(&id).unwrap().ordnance.field_stores_milli;
                     if let Some(rounds)=stores.get_mut("ammunition") { *rounds-=used; }

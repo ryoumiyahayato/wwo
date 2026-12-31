@@ -2,14 +2,19 @@
 // separate 120 kg tank and require a workshop overhaul (simulation quantities).
 use super::*;
 
-pub(super) const FILL:i64=120;
-const BURN:i64=20;
-const LIMIT:u64=(FILL/BURN) as u64;
+#[path="variants.rs"]
+mod variants;
+pub(super) use variants::TankModel;
+const LIMIT:u64=6;
 const SUBJECT:&str="early_tanks";
 
 #[derive(Serialize,Deserialize,Clone,PartialEq,Eq)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Target {
+    #[serde(default)]
+    pub(super) model:TankModel,
+    #[serde(default)]
+    convert:bool,
     pub(super) army:String,
     pub(super) fuel:String,
     #[serde(default,skip_serializing_if="Option::is_none")]
@@ -29,10 +34,10 @@ pub(super) struct Kit {
 
 impl Kit {
     pub(super) fn hours(&self)->i64 {
-        if self.target.repair && !self.target.rebuild {16} else if self.target.refinery.is_some() {112} else {96}
+        self.target.model.hours(self.target.service())+if !self.target.service() && self.target.refinery.is_some() {16}else{0}
     }
     pub(super) fn steel(&self)->i64 {
-        if self.target.repair && !self.target.rebuild {100} else if self.target.refinery.is_some() {2100} else {2000}
+        self.target.model.steel(self.target.service())+if !self.target.service() && self.target.refinery.is_some() {100}else{0}
     }
 }
 
@@ -43,6 +48,8 @@ struct Loss {day:i64,point:[f64;2],unused:u64}
 #[derive(Default,Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Vehicle {
+    #[serde(default,skip_serializing_if="BTreeMap::is_empty")]
+    operations:BTreeMap<u32,i64>,
     pub(super) jobs:Vec<Order>,
     sorties:u64,
     last:Option<i64>,
@@ -67,7 +74,7 @@ impl InitialWorld {
         let job=serial.unwrap_or(v.jobs.last()?.day);
         let loss=v.losses.get(&job)?;
         if serial.is_none() && (!self.uncontested_chassis(w.deliveries.get(&slot)?) || !self.tank_paid(v)) {return None;}
-        let kit=v.jobs.first()?.kit.as_ref()?;
+        let kit=v.jobs.iter().rev().filter(|o|o.day<=job).filter_map(|o|o.kit.as_ref()).find(|k|!k.target.service())?;
         // Grams per milli-set equal kilograms per full set. The whole
         // vehicle exceeds the payload query's single-truck ceiling.
         let kg=self.macro_economy.truck_payload_grams("machinery",1)?*2+STEEL+kit.steel();
@@ -106,10 +113,11 @@ impl InitialWorld {
             self.funded_site_base(&o.maker).is_some_and(|p|self.tank_candidate(o,p.district_id).is_some()))
     }
 
-    pub(super) fn tank_kit(&self,day:u32,o:&Order,maker:&str,site:AdminId,petrol:bool)->Option<Kit> {
-        if maker!=o.maker || day<=o.day || !self.technology_known_by(&o.owner,SUBJECT,i64::from(day)-1) {return None;}
+    pub(super) fn tank_kit(&self,day:u32,o:&Order,maker:&str,site:AdminId,petrol:bool,model:TankModel)->Option<Kit> {
+        if maker!=o.maker || day<=o.day || !self.technology_known_by(&o.owner,model.subject(),i64::from(day)-1) {return None;}
         let army=self.tank_candidate(o,site)?;
         let repair=self.armies.motors.chassis.tanks.contains_key(&o.slot());
+        let convert=self.armies.motors.chassis.tanks.get(&o.slot()).is_some_and(|v|v.model()!=model);
         let rebuild=self.armies.motors.chassis.tanks.get(&o.slot()).and_then(Vehicle::wreck).is_some();
         let node=self.macro_economy.local.get(&o.center)?;
         let fuel=if petrol {"gasoline"} else {"kerosene"};
@@ -117,11 +125,11 @@ impl InitialWorld {
             if v.jobs.first()?.kit.as_ref()?.target.fuel!=fuel {return None;}
         }
         let (refinery,oil)=if petrol {
-            let (supplier,price)=self.petrol_quote(&o.center,FILL)?;
+            let (supplier,price)=self.petrol_quote(&o.center,model.fill())?;
             (Some(supplier),price)
-        } else {(None,self.macro_economy.construction_input_quote(&node.unit,&o.center,fuel,FILL).ok()?)};
-        let reference=if let Some(a)=&refinery {Some(self.petrol_reference(a,FILL)?)} else {None};
-        Some(Kit{target:Target{army,fuel:fuel.into(),refinery,repair,rebuild},oil,reference})
+        } else {(None,self.macro_economy.construction_input_quote(&node.unit,&o.center,fuel,model.fill()).ok()?)};
+        let reference=if let Some(a)=&refinery {Some(self.petrol_reference(a,model.fill())?)} else {None};
+        Some(Kit{target:Target{army,fuel:fuel.into(),refinery,repair,rebuild,model,convert},oil,reference})
     }
 
     pub(super) fn tank_live(&self,o:&Order)->bool {
@@ -130,11 +138,11 @@ impl InitialWorld {
         let Some(base)=w.deliveries.get(&o.slot()) else {return false};
         let Some(p)=self.funded_site_base(&o.maker) else {return false};
         base.maker==o.maker && self.tank_candidate(base,p.district_id).as_deref()==Some(o.army.as_str())
-            && k.target.refinery.as_ref().is_none_or(|account|self.petrol_quote(&o.center,FILL)
-                .is_some_and(|(seller,price)|seller==*account && price==k.oil && self.petrol_reference(account,FILL)==k.reference))
+            && k.target.refinery.as_ref().is_none_or(|account|self.petrol_quote(&o.center,k.target.model.fill())
+                .is_some_and(|(seller,price)|seller==*account && price==k.oil && self.petrol_reference(account,k.target.model.fill())==k.reference))
             && !self.org_registry.allocation.stopped(&o.owner,&k.target.fuel)
             && !self.org_registry.allocation.stopped(&o.army,&k.target.fuel)
-            && self.technology_known_by(&o.owner,SUBJECT,i64::from(o.day)-1)
+            && self.technology_known_by(&o.owner,k.target.model.subject(),i64::from(o.day)-1)
     }
 
     fn tank_paid(&self,v:&Vehicle)->bool {
@@ -151,7 +159,7 @@ impl InitialWorld {
         let Some(base)=w.deliveries.get(slot) else {return 0};
         if v.available()==0 || !self.uncontested_chassis(base) || !self.tank_paid(v)
             || !self.tank_crew(id,&base.owner) || !self.armies.units[id].supplied_infantry(self.clock.current_day())
-            || !self.technology_known_by(&base.owner,SUBJECT,self.clock.current_day()) {return 0;}
+            || !self.technology_known_by(&base.owner,v.model().subject(),self.clock.current_day()) {return 0;}
         v.available()
     }
 
@@ -160,6 +168,11 @@ impl InitialWorld {
         let Some(v)=self.armies.motors.chassis.tanks.values_mut().find(|v|v.crew()==id) else {return};
         v.sorties+=amount;
         v.last=Some(self.clock.current_day());
+        if let Some(job)=v.jobs.last() {v.operations.insert(job.day,self.clock.current_day());}
+    }
+
+    pub(in crate::formal_bootstrap) fn record_tactical_wreck(&mut self,id:&str,cell:Option<[f64;2]>) {
+        self.record_tank_loss(id,cell.unwrap_or(self.armies.units[id].point));
     }
 
     pub(in crate::formal_bootstrap) fn record_tank_loss(&mut self,id:&str,point:[f64;2]) {
@@ -188,6 +201,7 @@ impl InitialWorld {
             for (i,o) in v.jobs.iter().enumerate() {
                 if *slot!=o.slot() || o.army!=v.crew() || o.day<=prev || o.kit.as_ref().is_none_or(|k|
                     k.target.repair!=(i>0) || k.target.rebuild!=v.losses.contains_key(&prev)
+                        || k.target.convert!=(i>0 && v.jobs[i-1].kit.as_ref().is_some_and(|x|x.target.model!=k.target.model))
                         || v.jobs[0].kit.as_ref().is_none_or(|first|first.target.fuel!=k.target.fuel)) {
                     return Err(invalid("坦克修造单的底盘、部队或日期不符"));
                 }
@@ -200,20 +214,24 @@ impl InitialWorld {
                 }
                 prev=o.day;
             }
-            if losses!=v.losses.len() {return Err(invalid("坦克战损与装车记录不符"));}
+            if losses!=v.losses.len() || v.operations.iter().any(|(serial,d)|
+                *d<i64::from(*serial) || *d>today || !v.jobs.iter().any(|j|j.day==*serial)
+                || v.jobs.iter().any(|j|j.day>*serial && i64::from(j.day)<=*d)
+                || v.losses.get(serial).is_some_and(|l|l.day<*d || l.unused==LIMIT))
+            {return Err(invalid("坦克战损与装车记录不符"));}
         }
         if w.deliveries.values().any(|o|o.kit.is_some()) {return Err(invalid("底盘重复装甲"));}
         for o in w.quotes.values().chain(w.paid()) {
             let Some(k)=&o.kit else {continue};
             if !k.target.valid_fuel() || k.target.army!=o.army || k.reference.is_some()!=k.target.refinery.is_some()
                 || w.deliveries.get(&o.slot()).is_none_or(|b|b.maker!=o.maker || b.day>=o.day)
-                || !self.technology_known_by(&o.owner,SUBJECT,i64::from(o.day)-1) {
+                || !self.technology_known_by(&o.owner,k.target.model.subject(),i64::from(o.day)-1) {
                 return Err(invalid("坦克整合资格、燃料或厂方不符"));
             }
         }
         for p in w.permits.values() {
             if let Some(t)=&p.kit {
-                if t.army.is_empty() || !t.valid_fuel() || !self.technology_known_by(&p.owner,SUBJECT,p.day)
+                if t.army.is_empty() || !t.valid_fuel() || !self.technology_known_by(&p.owner,t.model.subject(),p.day)
                     || w.deliveries.get(&depot(&p.owner,&p.center)).is_none_or(|o|o.maker!=p.maker || i64::from(o.day)>=p.day) {
                     return Err(invalid("坦克委托与供货厂不符"));
                 }
@@ -225,29 +243,42 @@ impl InitialWorld {
     pub(super) fn tank_report(&self,o:&Order)->String {
         let Some(v)=self.armies.motors.chassis.tanks.get(&o.slot()) else {return "尚未装甲".into()};
         let status=if v.wreck().is_some() {"战损停机，需回收重装"} else if v.available()==0 {"需回厂检修补油"} else if self.tank_sorties(v.crew())>0 {"可突击"} else {"待整备"};
-        format!("已装早期坦克 · {} · {status} · {}余{}千克 · 累计突击{}次",v.crew(),
-            v.jobs[0].kit.as_ref().unwrap().target.fuel_name(),v.available() as i64*BURN,v.sorties)
+        format!("已装{} · {} · {status} · {}余{}千克 · 底盘累计出勤{}次",v.model().label(),v.crew(),
+            v.jobs[0].kit.as_ref().unwrap().target.fuel_name(),v.available() as i64*v.model().burn(),v.sorties)
     }
 
     pub(super) fn tank_adoption(&self,owner:&str,out:&mut crate::formal_bootstrap::tech::Adoption<'_>) {
-        if !out.has(SUBJECT) {return;}
+        if ![SUBJECT,"light_tanks","infantry_tanks"].into_iter().any(|id|out.has(id)) {return;}
         let w=&self.armies.motors.chassis;
         if let Some(p)=w.permits.get(owner).filter(|p|p.kit.is_some()) {
-            out.signed(SUBJECT,p.day,&p.center,"装甲整合或返厂检修委托");
+            let id=p.kit.as_ref().unwrap().model.subject();
+            if out.has(id) {out.signed(id,p.day,&p.center,"装甲整合或返厂检修委托");}
         }
         for (slot,v) in &w.tanks {
             let o=&v.jobs[0];
             if o.owner!=owner || !self.tank_paid(v) || !self.uncontested_chassis(&w.deliveries[slot]) {continue;}
-            out.installed(SUBJECT,i64::from(o.day),&o.center,format!("整车实领 · {} · {}",v.crew(),o.batch()));
-            if let Some(day)=v.last {out.used(SUBJECT,day,v.crew(),v.sorties as i64,"次壕前突击");}
+            for (index,job) in v.jobs.iter().enumerate() {
+                let target=&job.kit.as_ref().unwrap().target;
+                let id=target.model.subject();
+                if !out.has(id) {continue;}
+                out.installed(id,i64::from(job.day),&job.center,format!("{} · {} · {}",target.task(),v.crew(),job.batch()));
+                if let Some(&day)=v.operations.get(&job.day) {
+                    let left=v.losses.get(&job.day).map_or_else(||if index+1==v.jobs.len(){v.available()}else{0},|l|l.unused);
+                    if left<LIMIT {out.used(id,day,v.crew(),(LIMIT-left) as i64,"次当批出勤");}
+                }
+            }
+            if v.operations.is_empty() && out.has(SUBJECT) {
+                if let Some(day)=v.last {out.used(SUBJECT,day,v.crew(),v.sorties as i64,"次壕前突击");}
+            }
         }
     }
 }
 
 impl Target {
+    fn service(&self)->bool {self.repair && !self.rebuild && !self.convert}
     fn valid_fuel(&self)->bool {
         self.refinery.as_ref().map_or(self.fuel=="kerosene",|a|self.fuel=="gasoline" && !a.is_empty())
     }
     pub(super) fn fuel_name(&self)->&'static str {if self.refinery.is_some() {"汽油"} else {"煤油"}}
-    pub(super) fn task(&self)->&'static str {if self.rebuild {"战损重装"} else if self.repair {"检修补油"} else {"装甲整合"}}
+    pub(super) fn task(&self)->&'static str {if self.convert {"全套换型"} else if self.rebuild {"战损重装"} else if self.repair {"检修补油"} else {"装甲整合"}}
 }

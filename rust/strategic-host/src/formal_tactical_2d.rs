@@ -8,7 +8,7 @@ use crate::{
     battlefield_terrain::{GameGround, GameParcel},
     formal_bootstrap::army::{ArmyComposition, ArmyCondition, ArmySupply},
     military_grid::GridTopology,
-    land_battle::{BurstRole,FormationTerrain},
+    land_battle::{BurstRole,FormationTerrain,TankModel},
 };
 use std::{
     collections::{BTreeMap, VecDeque},
@@ -290,6 +290,7 @@ impl TacticalEntrySnapshot {
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct TacticalForceState {
+    pub(in crate::formal_bootstrap) tank_lost:bool,
     pub(in crate::formal_bootstrap) tank_sorties:u64,
     relief_committed:bool,
     route_index: usize,
@@ -388,6 +389,7 @@ impl TacticalBattle {
             .all(|&n|n>=i64::from(self.turn)) {enemy.cover(target.terrain(own),force.ordinary_fire().artillery)} else {0};
         let mut support=force.defense;
         support.tanks=support.tanks.saturating_sub(side.tank_sorties);
+        if side.tank_lost {support.tanks=0;}
         if side.route_index>0 || side.marching {support.sheltered=0;support.guns=0;}
         support.burst(side.surviving,side.moved,own.cell==target.cell,target.terrain(own),
             enemy.armor_target,protection,enemy.sheltered>0 && protection>0)
@@ -445,7 +447,12 @@ impl TacticalBattle {
         } else { 0 };
         let loss = (effect * u128::from(BASIS_POINTS + bonus))
             .div_ceil(16 * 100 * u128::from(BASIS_POINTS).pow(3) * cover);
-        let protection = defense.cover(terrain, force.ordinary_fire().artillery);
+        let mut protection = defense.cover(terrain, force.ordinary_fire().artillery);
+        if defense.model==TankModel::Infantry && self.sides[target].moved
+            && self.burst_order(target).is_some_and(|(role,_)|role==BurstRole::Tank) {
+            let escorted=self.entry.forces[target].composition.infantry.min(12).min(self.sides[target].surviving.saturating_sub(6));
+            protection+=2500*escorted/self.sides[target].surviving.max(1);
+        }
         // Apply before rounding; a positive volley always consumes its issue.
         let loss = if protection == 0 { loss } else {
             (effect * u128::from(BASIS_POINTS + bonus) * u128::from(BASIS_POINTS))
@@ -465,6 +472,11 @@ impl TacticalBattle {
                 side.tank_sorties+=u64::from(burst[i]==Some(BurstRole::Tank));
             }
             if losses[i] > 0 {
+                let vehicle=self.entry.forces[i].defense;
+                if vehicle.model==TankModel::Light && vehicle.tanks>0 && side.tank_sorties>0
+                    && matches!(burst[1-i],Some(BurstRole::Gun|BurstRole::Launcher|BurstRole::AntiArmor)) {
+                    side.tank_lost=true;
+                }
                 let shock = 5 + (100 * u128::from(losses[i]) / u128::from(side.surviving)) as u8;
                 side.morale = side.morale.saturating_sub(shock);
                 side.surviving -= losses[i];
@@ -518,10 +530,14 @@ impl TacticalBattle {
                 let force = &self.entry.forces[i];
                 // Only an adjacent open sight line or close contact gives
                 // a fresh fix. A shaken observer can miss one exchange.
-                if force.defense.spotting && side.morale >= 50 && !side.marching
+                let patrol=force.defense.model==TankModel::Light && side.moved && !side.tank_lost
+                    && force.defense.tanks>side.tank_sorties && side.surviving>=6 && !force.cut_off
+                    && !force.defense.wet_approach && matches!(own.terrain(target),FormationTerrain::Open);
+                if force.defense.spotting && side.morale >= 50 && (!side.marching || patrol)
                     && side.ammunition_milli > 0 && force.supplies_milli.values().all(|&n| n >= i64::from(self.turn))
                     && (own.cell == target.cell || (matches!(target.terrain(own), FormationTerrain::Open)
                         && matches!(own.terrain(target), FormationTerrain::Open))) {
+                    if side.marching {self.sides[i].tank_sorties+=1;}
                     self.sides[i].last_observation = Some((target.cell, self.turn));
                 }
             }
@@ -553,6 +569,7 @@ impl TacticalBattle {
             let (wounded, _) = ArmyCondition::battle_wounds(casualties, force.wound_terms);
             TacticalSideDelta {
                 tank_sorties:side.tank_sorties,
+                tank_lost:side.tank_lost,
                 position: self.tile(i).cell,
                 surviving: side.surviving,
                 killed: casualties - wounded,
@@ -573,6 +590,7 @@ impl TacticalBattle {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TacticalSideDelta {
+    tank_lost:bool,
     tank_sorties:u64,
     pub position: MilitaryCell,
     pub surviving: u64,
@@ -734,6 +752,7 @@ impl TacticalWritebackDelta {
             let named = world.service.serving_in(id).and_then(|p|world.service.field_duty(p)).map(|d|d.condition);
             world.record_tactical_losses(id, side.killed + side.wounded, side.captured)?;
             world.record_tank_use(id,side.tank_sorties);
+            if side.tank_lost {world.record_tactical_wreck(id,side.position.interior_point());}
             let other = if team == LandTeam::Friendly { LandTeam::Opposing } else { LandTeam::Friendly };
             if let Some(holder) = &self.entry.force(other).army_id {
                 world.record_custody_from_report(id, holder, side.captured, named);
