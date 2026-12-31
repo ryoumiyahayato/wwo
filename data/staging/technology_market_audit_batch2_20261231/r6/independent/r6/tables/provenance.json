@@ -1,0 +1,34 @@
+{
+  "hashes": {
+    "baseline": {
+      "day4.json": "5115ae156fb89fef2593e515d7250e4e9de446861e3284308452afb7592aa65c",
+      "day1.json": "8eed5518ecc1cb42c74a760ed742cc6aaf1ae5092d6c9789d72b8fe041e6b09e",
+      "day6.json": "37f6bc89c222e6309757f3be00a07f52e3df9abf5cfd12df0b2f6f73968ac6f1",
+      "day3.json": "cad5502e0bcf5f7928d6378ce3ed34916f00cd0598ab1b413e8d4b81f39f4f27",
+      "day5.json": "c0130f01824689116550b26e1cb014ecdcdded56b00ea0fb84e6699652eb78f9",
+      "day7.json": "77b16d38fd2adfbb5137c61d333cc61c8a2bf798b9dfb7eab4b4f505f2ee2dcc",
+      "day2.json": "bbc23d71c988cfbceb2714fea026f930ec527684b4269bf18a67f816169a21bb",
+      "day0.json": "eaf0405e330998084b95fd65db00503135c626a743ab6cecbe79f7cccdddd869",
+      "events.jsonl": "edcb05858f85b7595a97b190e2f9409b9292af508d78bd2602a7d56978c5b1db"
+    },
+    "AB": {
+      "day4.json": "032d6351e77d1055051f16c2b51500cd53d9891916b3715a0e5c70878b5e2d39",
+      "day1.json": "af57e6de674abf66a0117b0213fac8793a64335425147efb2c5968e29acee420",
+      "day6.json": "084d78602fb6c58fa22fa8370ff87d34dc7d98b61e8fdbc76c7e74285ed57d03",
+      "day3.json": "dc1d7bba0238b482ccde580fadf858f0fa08646d4d16ad23cb3e6efe9bcf7888",
+      "day5.json": "2ef493184e932c12d2e039f1b847c5b50ae939e4025df1704726d272016b6efd",
+      "day7.json": "016962c35896dfe505f150940eeb1c0396845a8f8e1afc7358d4dfe28ff68f0a",
+      "day2.json": "06a949d9d90899f4cdd42e291986b3dc33efcc3492dfe4835e957616aca61100",
+      "day0.json": "05b3426a8cab28564ba79b8bfde94f2eeec72d831d22c1d6c5c3375342b96bcc",
+      "events.jsonl": "88fb1b97d7118e12bc286a572bb6be2b7c535c6d3496f181fd85045c34a8bad3"
+    }
+  },
+  "max_source_error": [
+    "1.3582E-11",
+    "1.3058E-11"
+  ],
+  "max_input_error": [
+    "1.557E-9",
+    "1.594E-9"
+  ]
+}

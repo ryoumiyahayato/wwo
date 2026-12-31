@@ -1,0 +1,9 @@
+day,baseline_site_count,candidate_site_count,baseline_active_sites,candidate_active_sites,baseline_transit_plus_recent_count,candidate_transit_plus_recent_count
+0,625,625,0,0,0,0
+1,625,625,349,349,1291,1072
+2,625,625,86,83,2139,1710
+3,625,625,94,87,2448,2015
+4,625,625,135,120,2650,2327
+5,625,625,137,125,2755,2436
+6,625,625,147,136,2865,2537
+7,625,625,138,128,2834,2588

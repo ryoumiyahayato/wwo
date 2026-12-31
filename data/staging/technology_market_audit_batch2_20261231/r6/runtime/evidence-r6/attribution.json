@@ -1,0 +1,470 @@
+{
+  "run": {
+    "1": {
+      "max_market_good_error": 7.275957614183426e-12,
+      "market_good_count": 10117,
+      "sample": {
+        "kerosene": {
+          "formal": 15.600000000000001,
+          "workshop": 0,
+          "resource": 0,
+          "direct": 0,
+          "recorded": 15.600000000000001
+        },
+        "industrial_chemicals": {
+          "formal": 11.5,
+          "workshop": 0,
+          "resource": 0,
+          "direct": 0,
+          "recorded": 11.5
+        },
+        "pig_iron": {
+          "formal": 16.0,
+          "workshop": 0,
+          "resource": 0,
+          "direct": 0,
+          "recorded": 16.0
+        },
+        "steel": {
+          "formal": 96.2,
+          "workshop": 0,
+          "resource": 0,
+          "direct": 0,
+          "recorded": 96.2
+        },
+        "coal": {
+          "formal": 29300.0,
+          "workshop": 0,
+          "resource": 101485.218,
+          "direct": 0,
+          "recorded": 130785.21800000001
+        },
+        "railway_equipment": {
+          "formal": 7.0,
+          "workshop": 0.005803320578203397,
+          "resource": 0,
+          "direct": 0,
+          "recorded": 7.005803320578203
+        },
+        "machinery": {
+          "formal": 5.0,
+          "workshop": 0.07486634042863341,
+          "resource": 0,
+          "direct": 0,
+          "recorded": 5.074866340428633
+        },
+        "electricity_service": {
+          "formal": 0,
+          "workshop": 0,
+          "resource": 0,
+          "direct": 0,
+          "recorded": 0.0
+        }
+      }
+    },
+    "2": {
+      "max_market_good_error": 1.4551915228366852e-11,
+      "market_good_count": 10117,
+      "sample": {
+        "kerosene": {
+          "formal": 0,
+          "workshop": 0,
+          "resource": 0,
+          "direct": 0,
+          "recorded": 0.0
+        },
+        "industrial_chemicals": {
+          "formal": 0,
+          "workshop": 0,
+          "resource": 0,
+          "direct": 0,
+          "recorded": 0.0
+        },
+        "pig_iron": {
+          "formal": 0,
+          "workshop": 0,
+          "resource": 0,
+          "direct": 0,
+          "recorded": 0.0
+        },
+        "steel": {
+          "formal": 74.0,
+          "workshop": 0,
+          "resource": 0,
+          "direct": 0,
+          "recorded": 74.0
+        },
+        "coal": {
+          "formal": 30675.0,
+          "workshop": 0,
+          "resource": 100373.253,
+          "direct": 0,
+          "recorded": 131048.253
+        },
+        "railway_equipment": {
+          "formal": 0,
+          "workshop": 0.09417711156191433,
+          "resource": 0,
+          "direct": 0,
+          "recorded": 0.09417711156191433
+        },
+        "machinery": {
+          "formal": 4.0,
+          "workshop": 0.01985418946616716,
+          "resource": 0,
+          "direct": 0,
+          "recorded": 4.019854189466168
+        },
+        "electricity_service": {
+          "formal": 0,
+          "workshop": 0,
+          "resource": 0,
+          "direct": 0,
+          "recorded": 0.0
+        }
+      }
+    },
+    "3": {
+      "max_market_good_error": 1.4551915228366852e-11,
+      "market_good_count": 10117,
+      "sample": {
+        "kerosene": {
+          "formal": 0,
+          "workshop": 0,
+          "resource": 0,
+          "direct": 0,
+          "recorded": 0.0
+        },
+        "industrial_chemicals": {
+          "formal": 0,
+          "workshop": 0,
+          "resource": 0,
+          "direct": 0,
+          "recorded": 0.0
+        },
+        "pig_iron": {
+          "formal": 0,
+          "workshop": 0,
+          "resource": 0,
+          "direct": 0,
+          "recorded": 0.0
+        },
+        "steel": {
+          "formal": 51.8,
+          "workshop": 0,
+          "resource": 0,
+          "direct": 0,
+          "recorded": 51.8
+        },
+        "coal": {
+          "formal": 30600.0,
+          "workshop": 0,
+          "resource": 139800.16600000003,
+          "direct": 0,
+          "recorded": 170400.166
+        },
+        "railway_equipment": {
+          "formal": 0,
+          "workshop": 0.018636139519908862,
+          "resource": 0,
+          "direct": 0,
+          "recorded": 0.018636139519908862
+        },
+        "machinery": {
+          "formal": 5.0,
+          "workshop": 1.8190750932502803e-06,
+          "resource": 0,
+          "direct": 0,
+          "recorded": 5.000001819075093
+        },
+        "electricity_service": {
+          "formal": 0,
+          "workshop": 0,
+          "resource": 0,
+          "direct": 0,
+          "recorded": 0.0
+        }
+      }
+    },
+    "4": {
+      "max_market_good_error": 7.275957614183426e-12,
+      "market_good_count": 10117,
+      "sample": {
+        "kerosene": {
+          "formal": 5.2,
+          "workshop": 0,
+          "resource": 0,
+          "direct": 0,
+          "recorded": 5.2
+        },
+        "industrial_chemicals": {
+          "formal": 0.5,
+          "workshop": 0,
+          "resource": 0,
+          "direct": 0,
+          "recorded": 0.5
+        },
+        "pig_iron": {
+          "formal": 0,
+          "workshop": 0,
+          "resource": 0,
+          "direct": 0,
+          "recorded": 0.0
+        },
+        "steel": {
+          "formal": 44.4,
+          "workshop": 0,
+          "resource": 0,
+          "direct": 0,
+          "recorded": 44.4
+        },
+        "coal": {
+          "formal": 28725.0,
+          "workshop": 0,
+          "resource": 142172.827,
+          "direct": 1.0,
+          "recorded": 170898.827
+        },
+        "railway_equipment": {
+          "formal": 0,
+          "workshop": 0.01694522913654996,
+          "resource": 0,
+          "direct": 0,
+          "recorded": 0.01694522913654996
+        },
+        "machinery": {
+          "formal": 5.0,
+          "workshop": 0.0004072765680191829,
+          "resource": 0,
+          "direct": 0,
+          "recorded": 5.000407276568019
+        },
+        "electricity_service": {
+          "formal": 0,
+          "workshop": 0,
+          "resource": 0,
+          "direct": 0,
+          "recorded": 0.0
+        }
+      }
+    },
+    "5": {
+      "max_market_good_error": 1.4551915228366852e-11,
+      "market_good_count": 10117,
+      "sample": {
+        "kerosene": {
+          "formal": 5.2,
+          "workshop": 0,
+          "resource": 0,
+          "direct": 0,
+          "recorded": 5.2
+        },
+        "industrial_chemicals": {
+          "formal": 0.5,
+          "workshop": 0,
+          "resource": 0,
+          "direct": 0,
+          "recorded": 0.5
+        },
+        "pig_iron": {
+          "formal": 0,
+          "workshop": 0,
+          "resource": 0,
+          "direct": 0,
+          "recorded": 0.0
+        },
+        "steel": {
+          "formal": 59.2,
+          "workshop": 0,
+          "resource": 0,
+          "direct": 0,
+          "recorded": 59.2
+        },
+        "coal": {
+          "formal": 29225.0,
+          "workshop": 0,
+          "resource": 144079.66,
+          "direct": 1.0,
+          "recorded": 173305.66
+        },
+        "railway_equipment": {
+          "formal": 1.0,
+          "workshop": 0.012894103976111732,
+          "resource": 0,
+          "direct": 0,
+          "recorded": 1.012894103976112
+        },
+        "machinery": {
+          "formal": 5.0,
+          "workshop": 0.0050995694198314,
+          "resource": 0,
+          "direct": 0,
+          "recorded": 5.005099569419832
+        },
+        "electricity_service": {
+          "formal": 0,
+          "workshop": 0,
+          "resource": 0,
+          "direct": 0,
+          "recorded": 0.0
+        }
+      }
+    },
+    "6": {
+      "max_market_good_error": 1.4551915228366852e-11,
+      "market_good_count": 10117,
+      "sample": {
+        "kerosene": {
+          "formal": 5.2,
+          "workshop": 0,
+          "resource": 0,
+          "direct": 0,
+          "recorded": 5.2
+        },
+        "industrial_chemicals": {
+          "formal": 0.5,
+          "workshop": 0,
+          "resource": 0,
+          "direct": 0,
+          "recorded": 0.5
+        },
+        "pig_iron": {
+          "formal": 0,
+          "workshop": 0,
+          "resource": 0,
+          "direct": 0,
+          "recorded": 0.0
+        },
+        "steel": {
+          "formal": 14.8,
+          "workshop": 0,
+          "resource": 0,
+          "direct": 0,
+          "recorded": 14.8
+        },
+        "coal": {
+          "formal": 17675.0,
+          "workshop": 0,
+          "resource": 155553.78100000002,
+          "direct": 0,
+          "recorded": 173228.78100000002
+        },
+        "railway_equipment": {
+          "formal": 0,
+          "workshop": 0.16311544468414566,
+          "resource": 0,
+          "direct": 0,
+          "recorded": 0.16311544468414566
+        },
+        "machinery": {
+          "formal": 5.0,
+          "workshop": 0.0010699870631599101,
+          "resource": 0,
+          "direct": 0,
+          "recorded": 5.00106998706316
+        },
+        "electricity_service": {
+          "formal": 0,
+          "workshop": 0,
+          "resource": 0,
+          "direct": 0,
+          "recorded": 0.0
+        }
+      }
+    },
+    "7": {
+      "max_market_good_error": 1.4551915228366852e-11,
+      "market_good_count": 10117,
+      "sample": {
+        "kerosene": {
+          "formal": 5.2,
+          "workshop": 0,
+          "resource": 0,
+          "direct": 0,
+          "recorded": 5.2
+        },
+        "industrial_chemicals": {
+          "formal": 0.5,
+          "workshop": 0,
+          "resource": 0,
+          "direct": 0,
+          "recorded": 0.5
+        },
+        "pig_iron": {
+          "formal": 0,
+          "workshop": 0,
+          "resource": 0,
+          "direct": 0,
+          "recorded": 0.0
+        },
+        "steel": {
+          "formal": 29.6,
+          "workshop": 0,
+          "resource": 0,
+          "direct": 0,
+          "recorded": 29.6
+        },
+        "coal": {
+          "formal": 15450.0,
+          "workshop": 0,
+          "resource": 153818.739,
+          "direct": 0,
+          "recorded": 169268.739
+        },
+        "railway_equipment": {
+          "formal": 0,
+          "workshop": 0.009783450657810581,
+          "resource": 0,
+          "direct": 0,
+          "recorded": 0.009783450657810581
+        },
+        "machinery": {
+          "formal": 5.0,
+          "workshop": 0.001858777714236634,
+          "resource": 0,
+          "direct": 0,
+          "recorded": 5.001858777714237
+        },
+        "electricity_service": {
+          "formal": 0,
+          "workshop": 0,
+          "resource": 0,
+          "direct": 0,
+          "recorded": 0.0
+        }
+      }
+    }
+  },
+  "max_input_withdrawal_error": 8.585629984736443e-10,
+  "unreconciled_input_count": 0,
+  "unreconciled_input_examples": [],
+  "events": {
+    "(1, 'fund')": 344,
+    "(1, 'named')": 212,
+    "(1, 'batch')": 8203,
+    "(2, 'named')": 68,
+    "(2, 'batch')": 7104,
+    "(2, 'fund')": 344,
+    "(2, 'direct')": 3,
+    "(3, 'fund')": 344,
+    "(3, 'named')": 73,
+    "(3, 'batch')": 5856,
+    "(3, 'direct')": 1,
+    "(4, 'fund')": 344,
+    "(4, 'named')": 106,
+    "(4, 'batch')": 5255,
+    "(4, 'direct')": 3,
+    "(5, 'fund')": 344,
+    "(5, 'named')": 108,
+    "(5, 'batch')": 5162,
+    "(5, 'direct')": 3,
+    "(6, 'named')": 123,
+    "(6, 'fund')": 344,
+    "(6, 'batch')": 4941,
+    "(6, 'direct')": 2,
+    "(7, 'fund')": 344,
+    "(7, 'batch')": 4830,
+    "(7, 'named')": 117,
+    "(7, 'direct')": 2
+  }
+}

@@ -1,0 +1,1 @@
+6bb7a615f926970bac59814604cab0940bd4180fc8a8dff7a2ae70cf6b5350a6  R6-AB-reviewed-candidate.patch

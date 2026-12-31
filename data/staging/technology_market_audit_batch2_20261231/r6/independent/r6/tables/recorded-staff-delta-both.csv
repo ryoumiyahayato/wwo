@@ -1,0 +1,8 @@
+day,firm_records_in_native_delta_before,firm_records_in_native_delta_after,positions_sum_in_delta_NOT_world_total_before,positions_sum_in_delta_NOT_world_total_after,factory_budget_record_count_before,factory_budget_record_count_after
+1,349,349,1208180,1208180,625,625
+2,371,371,1298690,1298645,625,625
+3,379,379,1322040,1323995,625,625
+4,391,388,1351460,1349925,625,625
+5,394,393,1314760,1315515,625,625
+6,398,397,946020,933160,625,625
+7,400,398,993630,976910,625,625

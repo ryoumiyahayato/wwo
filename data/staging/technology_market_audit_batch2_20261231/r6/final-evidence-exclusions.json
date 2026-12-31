@@ -1,0 +1,30 @@
+[
+  {
+    "source": "WWO-B2-R6-seven-day-comparison.zip",
+    "member": "R6-AB-reviewed-candidate.patch",
+    "retained": "r6/frozen/WWO-R6-AB.patch",
+    "reason": "exact duplicate"
+  },
+  {
+    "source": "WWO-B2-R6-seven-day-comparison.zip",
+    "member": "r6-tests.log",
+    "reason": "full failed compiler command and local path dumps preserved in original private ZIP; report describes both failures"
+  },
+  {
+    "source": "WWO-B2-R6-seven-day-comparison.zip",
+    "member": "r6-tests-resume.log",
+    "reason": "full failed compiler command and local path dumps preserved in original private ZIP; report describes both failures"
+  },
+  {
+    "source": "WWO-B2-R6-seven-day-comparison.zip",
+    "member": "summarize.py",
+    "retained": "r4/runtime/summarize.py",
+    "reason": "exact duplicate"
+  },
+  {
+    "source": "WWO-R6-AB七日独立对照.zip",
+    "member": "r6/tables/r5-opening-market-stage.csv",
+    "retained": "r5/opening/opening-market-stage.csv.gz",
+    "reason": "exact duplicate"
+  }
+]
