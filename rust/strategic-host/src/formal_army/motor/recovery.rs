@@ -147,9 +147,16 @@ impl InitialWorld {
     }
 
     pub(in crate::formal_bootstrap) fn recovery_study_site(&self,owner:&str)->bool {
-        self.armies.motors.fleet.iter().any(|(slot,v)|v.purchase.load.owner==owner && self.recovery_route(slot).is_some())
+        let day=self.clock.current_day()+1;
+        self.armies.motors.fleet.iter().any(|(slot,v)|v.purchase.load.owner==owner
+            && self.recovery_quote(slot,day).is_some_and(|(t,out,_)|t.original.is_none() && out.is_some()))
     }
     fn recovery_trip(&self,slot:&str,day:i64)->Option<(Trip,Option<Plan>,Plan)> {
+        if !self.technology_known_by(&self.recovery_load(slot)?.owner,TECH,day-1) {return None;}
+        self.recovery_quote(slot,day)
+    }
+
+    fn recovery_quote(&self,slot:&str,day:i64)->Option<(Trip,Option<Plan>,Plan)> {
         let b=&self.armies.motors;
         let v=b.fleet.get(slot)?;
         let l=&v.purchase.load;
@@ -162,7 +169,7 @@ impl InitialWorld {
             || i64::from(v.latest.as_ref().unwrap_or(&v.purchase).day)>=day
             || self.supply_controller(l.site)!=Some(owner) || self.fiscal_district_owner(l.site)!=Some(owner)
             || self.administration().get(l.site)?.contested || self.military_pay_overdue(owner)
-            || !self.technology_known_by(owner,TECH,day-1) || self.ledger.disputed(&v.purchase.batch())
+            || self.ledger.disputed(&v.purchase.batch())
             || self.ledger.disputed(&format!("{}:set",v.purchase.batch()))
             || !self.public_works_authorized(owner,manual.then_some(self.player.as_str()))
             || !manual && self.fiscal_standing(owner).is_some_and(|s|s.under_pressure)
