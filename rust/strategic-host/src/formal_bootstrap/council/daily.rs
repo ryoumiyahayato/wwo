@@ -49,7 +49,7 @@ fn equipment_fare_keeps_voted_deadline_and_repeal_target_after_reload() -> io::R
         number: 12, sponsor: 0, basis: Power::Capital,
         measure: Measure::Allocate(AllocationChange::Start(item.into())),
         opened: 0, decide: 6, deadline: 6 + COMMISSION_DAYS, stage: Stage::Executing, closed: None,
-        project: Some(8), affiliation_revision: None, tally: Tally { support: 100, ..Tally::default() },
+        project: Some(8), seal:None, departed:false, affiliation_revision: None, tally: Tally { support: 100, ..Tally::default() },
         faction_votes: [None; 4], stances: Vec::new(), note: String::new(),
     };
     let mut restored: Vec<Motion> = serde_json::from_str(&serde_json::to_string(&[motion])?)?;
@@ -146,6 +146,7 @@ impl InitialWorld {
         if !self.same_mandate(id, m) {
             return self.close_motion(id, n, Stage::Failed, "原隶属关系已变更，决定不得用于后续关系");
         }
+        if matches!(m.measure,Measure::Mandate{..}) {return self.maintain_mandate(id,n,day);}
         let due = m.implementation_day();
         let deadline = m.deadline;
         let measure = m.measure.clone();
@@ -231,9 +232,11 @@ impl InitialWorld {
         if remove > 0 {
             let referenced = motions.iter().filter(|m| !m.stage.finished())
                 .filter_map(|m| match m.measure { Measure::Revoke(n) => Some(n), _ => None }).collect::<Vec<_>>();
+            let live: BTreeSet<_>=motions.iter().filter(|m|m.stage.open()).map(|m|m.number).collect();
             motions.retain(|m| {
                 let authority = m.stage == Stage::Completed &&
-                    (matches!(m.measure, Measure::Subscriptions(_)) && m.closed == receipt
+                    (m.seal.is_some_and(|s|live.contains(&s.target))
+                    || matches!(m.measure, Measure::Subscriptions(_)) && m.closed == receipt
                     || matches!(m.measure, Measure::Allocate(AllocationChange::KitExecution { .. })));
                 if remove > 0 && m.stage.finished() && !authority && !referenced.contains(&m.number) {
                     remove -= 1;
@@ -450,6 +453,7 @@ impl InitialWorld {
                     || m.closed.is_some_and(|d| !(m.decide..=today).contains(&d))
                     || m.stage.open() && (m.decide <= today || m.tally != Tally::default())
                     || m.tally.checked_total().is_none()
+                    || !self.valid_mandate_record(id,m,seats)
                     || m.faction_votes.iter().enumerate().any(|(slot, vote)| vote.is_some()
                         && (slot >= seats || m.stage.open()))
                     || !m.stage.open() && m.decide > today

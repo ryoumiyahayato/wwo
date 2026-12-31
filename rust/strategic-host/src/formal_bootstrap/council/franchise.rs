@@ -189,6 +189,7 @@ impl InitialWorld {
         let person = self.player.clone();
         self.chamber_mut(id).participation.insert(person, p);
         if let Some(previous) = former {
+            self.chamber_mut(id).drop_commissions(&person);
             if !self.represents_faction(id, previous, &self.player) {
                 self.clear_delegate_instructions(id, previous);
             }
@@ -220,6 +221,7 @@ impl InitialWorld {
     pub(in crate::formal_bootstrap) fn leave_organization_factions(&mut self, org: &str, person: &str) {
         let Ok(id) = OrgId::new(org) else { return };
         if let Some(chamber) = self.org_registry.councils.sessions.get_mut(&id) {
+            chamber.drop_commissions(person);
             chamber.participation.remove(person);
             for m in chamber.motions.iter_mut().filter(|m| m.stage.open()) {
                 m.stances.retain(|s| s.author.as_deref() != Some(person));

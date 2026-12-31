@@ -14,7 +14,7 @@ impl InitialWorld {
             return Err(invalid("撤销案表决时原决定已过执行期限"));
         }
         if decide <= prior.implementation_day() || prior.project.is_some()
-            || matches!(prior.measure, Measure::Allocate(AllocationChange::Start(_))
+            || matches!(prior.measure, Measure::Mandate{..} | Measure::Allocate(AllocationChange::Start(_))
                 | Measure::Invest { .. } | Measure::Issue { .. }) {
             return Ok(());
         }
@@ -89,7 +89,7 @@ impl InitialWorld {
         self.chamber_mut(id).motions.push(Motion {
             number, sponsor: slot, measure, basis, opened: day, decide, affiliation_revision,
             deadline: decide + COMMISSION_DAYS, stage: Stage::Draft, closed: None,
-            tally: Tally::default(), faction_votes: [None; 4], stances: Vec::new(), project: None,
+            tally: Tally::default(), faction_votes: [None; 4], stances: Vec::new(), project: None, seal:None, departed:false,
             note: "派系起草中，允许其他派系提交替案".into(),
         });
         number
@@ -302,6 +302,10 @@ impl InitialWorld {
             Measure::Issue { units, .. } => if debt { 35 } else if self.original_par(row.id().as_str())
                 .is_some_and(|n| u128::from(n) >= (*units as u128) * 10) { 23 } else { -9 },
             Measure::Subscriptions(bp) => self.subscription_preference(row, *bp, grassroots),
+            Measure::Mandate{slot,topic,..} => {
+                let interest=self.issue_preference(row,principal,&topic.text());
+                if interest<=-25 {interest} else if principal==&Principal::Faction(*slot) {interest.max(10)} else {interest/2}
+            }
             Measure::PeacePetition{..} => self.petition_preference(row.id().as_str(),grassroots),
             Measure::Programme(axis) => self.programme_preference(row.id(), *axis, grassroots),
             Measure::Position(axis, value) => self.position_preference(row.id(), *axis, *value, grassroots),
@@ -359,7 +363,10 @@ impl InitialWorld {
                 votes.push(Ballot::Neutral);
                 continue;
             }
-            let value = self.preference(row, voter, m);
+            let mut value = self.preference(row, voter, m);
+            if (-25..=25).contains(&value) {
+                value=(value+self.brief_advice(row.id(),m,voter)).max(-25);
+            }
             let vote = if value < -25 && self.has_veto(row.id(), m, voter) {
                 Ballot::Veto
             } else if value < -5 { Ballot::Oppose }
@@ -416,7 +423,7 @@ impl InitialWorld {
                 || self.org_registry.live(id).is_ok_and(|row|
                     self.appointment_before_election(row, self.clock.current_day())
                     && self.org_registry.office(id).is_none_or(|o| o.since_day <= m.opened));
-            if !current || !self.same_mandate(id, m) || self.measure_basis(id, &m.measure)? != m.basis {
+            if m.departed || !current || !self.same_mandate(id, m) || self.measure_basis(id, &m.measure)? != m.basis {
                 return Err(invalid("事项或法定权源已变化"));
             }
             self.check_local_decision_at(id, &m.measure, true)

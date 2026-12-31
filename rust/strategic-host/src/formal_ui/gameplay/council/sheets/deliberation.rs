@@ -2,6 +2,9 @@ use super::*;
 
 impl Sheet {
     fn execution_note(&mut self, measure: &Measure) {
+        if matches!(measure,Measure::Mandate{..}) {
+            self.note("须会员决议通过且受托派系投赞成票。表决次日起生效，表决后第30日失效。代提和代议共用一次授权。");
+        }
         if let Measure::Allocate(AllocationChange::KitExecution { resume, .. }) = measure {
             self.note(if *resume {
                 "恢复原单须另案落实。届时重核运力报价和空余名额，恢复后重新占用名额。"
@@ -101,6 +104,12 @@ impl Sheet {
         self.fact("提案派系", format!("{}   ·   按{}权表决", w.faction_name(id,m.sponsor), m.basis.label()));
         self.fact("日程", format!("起草 {}   审议 {}   决定 {}", date(m.opened), date(m.review_day()), date(m.decide)));
         self.note(m.note.clone());
+        if matches!(m.measure,Measure::Mandate{..}) && !m.stage.finished() {
+            self.fact("单项授权期限",format!("{} 生效，{} 失效",date(m.implementation_day()),date(m.deadline)));
+            for (action,label) in w.mandate_actions(id,n) {
+                self.confirm(label,Decision::Mandate(n,action));
+            }
+        }
         if m.stage.open() {
             let majority = if w.requires_supermajority(id, &m.measure) {
                 "支持须达全部票权的三分之二"
@@ -390,6 +399,15 @@ impl Sheet {
             Decision::Issue(m) => {
                 self.fact("行政命令",w.measure_name(id,m));
                 self.note("立即依现任权限办理。已结清的支付和交付予以保留。");
+            }
+            Decision::Mandate(n,action) => {
+                let Some((_,label))=w.mandate_actions(id,*n).into_iter().find(|(a,_)|a==action) else {
+                    self.note("授权或议案已变更，请返回议程。");
+                    return;
+                };
+                self.fact("单项委任",format!("第 {n} 号"));
+                self.text(label);
+                self.note("本次用印后委任结束。代议仅供派系参考，不增票、不修改已签指示。");
             }
             Decision::Sponsor(i,m) => {
                 self.fact("提案派系", w.faction_name(id,*i));

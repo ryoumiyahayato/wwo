@@ -69,6 +69,7 @@ enum Decision {
     Constitution(ConstitutionCommand),
     Issue(Measure),
     Sponsor(usize, Measure),
+    Mandate(u64,Option<(u64,bool)>),
     Agree(Negotiation),
     Vote(u64, Principal, Ballot),
 }
@@ -496,6 +497,10 @@ fn commit(w: &mut InitialWorld, id: &OrgId, decision: Decision) -> io::Result<(T
                 else if matches!(measure, Measure::Affiliation { .. }) { Tab::Hierarchy } else { Tab::Charter };
             w.issue_organization_order(id, measure)?;
             (tab, "行政命令已生效。".into())
+        }
+        Decision::Mandate(n,action) => {
+            w.use_mandate(id,n,action)?;
+            (Tab::Motions,format!("第 {n} 号单项委任已用印。"))
         }
         Decision::Sponsor(slot, measure) => {
             let n = w.propose_organization_measure(id, slot, measure)?;

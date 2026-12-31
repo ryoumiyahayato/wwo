@@ -17,6 +17,8 @@ mod franchise;
 mod business;
 mod meetings;
 mod peace;
+mod mandates;
+pub use mandates::Brief;
 mod negotiation;
 mod daily;
 mod information;
@@ -46,6 +48,7 @@ const HISTORY: usize = 8;
 const DRAFT_DAYS: i64 = 2;
 const REVIEW_DAYS: i64 = 4;
 const COMMISSION_DAYS: i64 = 30;
+pub(in crate::formal_bootstrap) const MANDATE_DAYS:u16=COMMISSION_DAYS as u16;
 const REPRESENTATION_DAYS: i64 = 90;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
@@ -113,6 +116,7 @@ pub enum Measure {
     Invest { issuer: String, units: i64 },
     Issue { subscriber: String, authorization: u64, units: i64 },
     Programme(Ideology),
+    Mandate {person:String,slot:usize,joined:i64,topic:Brief},
     PeacePetition { government:String, opponent:String, declaration:String, declared:i64 },
     Position(PolicyAxis, u16),
     Levy { axis: Levy, before: u16, after: u16 },
@@ -129,7 +133,7 @@ pub enum Measure {
 
 #[derive(Debug, Eq, PartialEq)]
 enum Subject<'a> {
-    Fund, Subscriptions, PeacePetition, Programme, Position(PolicyAxis), Levy(Levy),
+    Fund, Subscriptions, Mandate(usize), PeacePetition, Programme, Position(PolicyAxis), Levy(Levy),
     Investment(&'a str), NewCapital,
     Disclosure, Franchise, Succession, Distribution, Office, Affiliation(&'a str),
     Priority(&'a str), Share(&'a str), Target(&'a str), Project(&'a str), Revocation(u64),
@@ -152,6 +156,7 @@ impl Measure {
             Self::Issue { .. } => Subject::NewCapital,
             Self::Subscriptions(_) => Subject::Subscriptions,
             Self::Programme(_) => Subject::Programme,
+            Self::Mandate{slot,..} => Subject::Mandate(*slot),
             Self::PeacePetition{..} => Subject::PeacePetition,
             Self::Position(axis, _) => Subject::Position(*axis),
             Self::Levy { axis, .. } => Subject::Levy(*axis),
@@ -232,6 +237,10 @@ pub struct Motion {
     pub deadline: i64,
     pub closed: Option<i64>,
     pub project: Option<u64>,
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    seal:Option<mandates::Seal>,
+    #[serde(default,skip_serializing_if="std::ops::Not::not")]
+    departed:bool,
     /// A withdrawal or intervention cannot be reused after detaching and
     /// reattaching the same two organizations. Legacy links start at zero.
     #[serde(default, skip_serializing_if = "Option::is_none")]
