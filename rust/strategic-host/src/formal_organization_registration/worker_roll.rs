@@ -31,7 +31,7 @@ impl InitialWorld {
         Some((b.site.clone(),b.operator.clone(),b.end,hours,wage,basket))
     }
 
-    pub(crate) fn labor_entry(&self,id:&str)->Option<(String,i64,i64,i64)> {
+    pub fn labor_entry(&self,id:&str)->Option<(String,i64,i64,i64)> {
         let net=self.civic_network(network_key(id)?).ok()?;
         let r=&net.registration;
         let c=net.live.get(id)?;
@@ -47,7 +47,7 @@ impl InitialWorld {
         (basket>wage).then_some((employer,end,r.charter.entry_fee,day))
     }
 
-    pub(crate) fn sign_labor_entry(&mut self,id:&str,quote:&(String,i64,i64,i64))->io::Result<()> {
+    pub fn sign_labor_entry(&mut self,id:&str,quote:&(String,i64,i64,i64))->io::Result<()> {
         if self.labor_entry(id).as_ref()!=Some(quote) {return Err(invalid("劳工身份、入会窗口或会费已变更"));}
         let key=network_key(id).ok_or_else(||invalid("unknown chapter"))?;
         let mut net=self.civic_network(key)?.clone();
