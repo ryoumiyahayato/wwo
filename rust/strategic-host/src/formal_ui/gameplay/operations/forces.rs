@@ -115,6 +115,32 @@ fn navy(list: &mut List, state: &State, w: &InitialWorld, en: bool) {
     let ready = fleet.voyage.is_none() && !fleet.repairing && fleet.embarked_army.is_none()
         && !(w.convoy_ticket(id).is_some() && matches!(fleet.station,NavalStation::Port(_)));
     back(list, Control::Tab(Panel::Forces, 1));
+    for (key,port,oil,readiness,route,contact) in w.fleet_submarines(id) {
+        let home=localized_port(w,&port,en);
+        list.text(if en {format!("Coastal submarine {key} · {home} · {oil} kg oil · {}% ready",readiness/100)}
+            else {format!("近海潜艇 {key} · {home} · 船用油 {oil} 千克 · 战备 {}%",readiness/100)});
+        if let Some((day,ticket))=contact {
+            list.note(if en {format!("Last interception on day {day} · booking {ticket}")}
+                else {format!("上次拦截在第 {day} 日 · 商船订舱号 {ticket}")});
+        }
+        if let Some(edge)=route {
+            let line=names::entity("shipping_routes",&edge,en);
+            list.note(if en {format!("At sea · {line}")}else{format!("出海中 · {line}")});
+        }
+        if let Ok(price)=w.player_oil_price(&key) {
+            offer(list,state,if en {format!("Fill oil tank · {price} centimes")}else{format!("补满油舱 · {price} 分")},
+                if en {"6 t tank. The game uses crude petroleum for diesel engines. Each drill burns 500 kg."}
+                else {"油舱 6 吨。游戏未单列柴油，压燃机使用原油商品。每日训练耗油 500 千克。"},
+                Request::BunkerOil(key.clone(),price),true);
+        }
+        for (edge,_) in w.player_coastal_orders(&key) {
+            let line=names::entity("shipping_routes",&edge,en);
+            offer(list,state,if en {format!("Coastal patrol · {line}")}else{format!("近岸巡逻 · {line}")},
+                if en {"One search off the home port, then return. Requires 50% readiness and 1,500 kg oil including reserve."}
+                else {"母港附近搜索一次后返航。战备至少五成，含余量需油 1500 千克。"},
+                Request::CoastalPatrol(key.clone(),edge),true);
+        }
+    }
     if ready {
         let mut choices = vec![
             ((if en {"Choose a patrol route"} else {"选择航路出航"}).into(), super::super::Control::Operations(Control::Picker(Picker::Patrol)), false),
@@ -130,6 +156,12 @@ fn navy(list: &mut List, state: &State, w: &InitialWorld, en: bool) {
                     if en {"60 days · 350 t steel, 100 t coal and 5 machinery sets. Bunker and train after delivery."}
                     else {"工期 60 日。钢 350 吨、煤 100 吨、机械 5 组。交付后另行补煤训练。"},
                     Request::Destroyer(id.into(),price),true);
+            }
+            if let Ok(price)=w.player_submarine_price(id) {
+                offer(list,state,if en {format!("Order coastal submarine · {price} centimes")}else{format!("订造近海潜艇 · {price} 分")},
+                    if en {"60 days · 350 t steel, 8 machinery sets and 3 t copper. Buy oil for drills after delivery."}
+                    else {"工期 60 日。钢 350 吨、机械 8 组、铜 3 吨。交付后另购船用油训练。"},
+                    Request::Submarine(id.into(),price),true);
             }
             if w.commissioned_destroyer(id) && fleet.fuel_milli<60*fleet.daily_coal_milli() {
                 offer(list,state,if en {"Bunker for 60 days"} else {"补足 60 日用煤"},

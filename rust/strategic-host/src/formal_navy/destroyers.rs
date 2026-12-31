@@ -31,7 +31,7 @@ impl InitialWorld {
             && self.navy.shipyards.get(id).is_some_and(|o| o.completed))
     }
 
-    fn domestic_yard(&self, owner: &str, port: &str) -> bool {
+    pub(super) fn domestic_yard(&self, owner: &str, port: &str) -> bool {
         let Some(p) = catalogue().ok().and_then(|c| c.ports.get(port)) else {return false};
         p.dockyard && self.port_owner(port).as_deref() == Some(owner)
             && self.naval_harbour_access(owner, port)
@@ -61,6 +61,7 @@ impl InitialWorld {
         let escort = self.navy.fleets.values().any(|f|f.government==owner && self.commissioned_destroyer(&f.id)
             && self.naval_demand(owner,&f.home_port_id));
         yard.then_some("destroyers").into_iter().chain(escort.then_some("convoy_escort"))
+            .chain((yard && self.declared_opponent(owner).is_some()).then_some("coastal_submarines"))
     }
 
     fn destroyer_quote(&self, id: &str, automatic: bool) -> io::Result<Quote> {
@@ -193,6 +194,7 @@ impl InitialWorld {
 
     pub(in crate::formal_bootstrap) fn destroyer_receipts(&self)->impl Iterator<Item=String>+'_ {
         self.navy.destroyers.keys().flat_map(|id|MATERIALS.map(|(g,_)|format!("{id}:{g}")))
+            .chain(self.submarine_receipts())
     }
 
     pub(super) fn validate_destroyer_orders(&self)->io::Result<()> {

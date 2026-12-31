@@ -21,6 +21,8 @@ mod operations;
 mod destroyers;
 #[path = "formal_navy/convoy.rs"]
 mod convoy;
+#[path = "formal_navy/submarines.rs"]
+mod submarines;
 pub use landing::{AmphibiousLanding, LandingStatus, LandingTarget};
 #[cfg(test)]
 #[path = "formal_navy/tests.rs"]
@@ -164,6 +166,8 @@ pub(super) struct NavyBook {
     destroyers: BTreeMap<String, destroyers::Commission>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     convoys: BTreeMap<String, convoy::Mission>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    submarines: BTreeMap<String, submarines::Boat>,
 }
 impl NavyBook {
     pub(super) fn trim_encounters(&mut self) {
@@ -674,6 +678,9 @@ impl InitialWorld {
         }
         if let Err(error) = self.validate_destroyer_orders() {
             report.push(state_error("navy", "destroyers", &error.to_string()));
+        }
+        if let Err(error)=self.validate_submarines() {
+            report.push(state_error("navy","submarines",&error.to_string()));
         }
         if let Err(error) = self.validate_convoys() {
             report.push(state_error("navy", "convoys", &error.to_string()));

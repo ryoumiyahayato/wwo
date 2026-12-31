@@ -756,6 +756,10 @@ impl InitialWorld {
             .map(|(id, _)| id.clone())
             .collect();
         for id in completed {
+            if self.navy.submarines.contains_key(&id) {
+                self.deliver_submarine(&id);
+                continue;
+            }
             if self.navy.destroyers.contains_key(&id) {
                 self.deliver_destroyer(&id);
                 continue;
@@ -772,6 +776,7 @@ impl InitialWorld {
             }
         }
         self.review_destroyers(day,&ids)?;
+        self.advance_submarines(day,&ids)?;
         self.review_convoys(&ids)?;
         self.review_ai_naval_departures(day, &ids)?;
         self.navy.last_day = Some(day);

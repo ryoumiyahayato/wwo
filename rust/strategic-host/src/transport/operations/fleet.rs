@@ -297,6 +297,32 @@ impl Operations {
         self.pending(plan,Traffic::Passenger,Status::Moving)
     }
 
+    // At most a day's passage from the endpoint, in the actual direction
+    // of this sailing. A submarine never blocks other slots on the route.
+    pub(crate) fn coastal_contact(&self,id:u64,edge:&str,node:&str)->bool {
+        let Some((start,end,_))=self.convoy_leg(id,edge) else {return false};
+        let r=&self.state.reservations[&id];
+        let leg=&r.plan.route.legs[r.leg];
+        start<self.now && leg.mode==TransportMode::Shipping &&
+            (leg.from==node && self.now-start<=MINUTES_PER_DAY || leg.to==node && end-self.now<=MINUTES_PER_DAY)
+    }
+
+    pub(crate) fn intercept_coastal_merchant(&mut self,id:u64,edge:&str,node:&str)->bool {
+        if !self.coastal_contact(id,edge,node) {return false;}
+        let r=self.state.reservations.get_mut(&id).unwrap();
+        if self.now.checked_add(self.now-r.plan.windows[r.leg].starts).is_none(){return false;}
+        if let Some(event)=r.next_event(){self.events.remove(&(event,id));}
+        if r.freight {self.freight_movement_revision=self.freight_movement_revision.wrapping_add(1);}
+        r.status=Status::Returning;
+        r.intercepted_at=Some(self.now);
+        r.merchant_casualty=true;
+        r.stop_at_next=false;
+        if let Some(event)=r.next_event(){self.events.insert((event,id));}
+        self.release_unused(id);
+        self.reserve_return_extension(id);
+        true
+    }
+
     // A naval order refers to the current signed leg only. A ship already
     // turning back cannot acquire an escort, even within the same minute.
     pub(crate) fn convoy_leg(&self,id:u64,edge:&str)->Option<(i64,i64,u32)> {
