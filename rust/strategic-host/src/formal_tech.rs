@@ -10,6 +10,8 @@ pub use personal::{MethodStatus, OrganizationTechnology, ResearchOrder};
 mod foundation;
 #[path = "formal_tech_social.rs"]
 mod social;
+#[path = "formal_tech_routes.rs"]
+mod routes;
 #[cfg(test)]
 #[path = "formal_tech_native_tests.rs"]
 mod native_tests;

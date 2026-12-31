@@ -86,11 +86,21 @@ impl InitialWorld {
         (cap>0).then_some(cap)
     }
 
+    #[cfg(test)]
     fn choose_institutional_subject(&self,id:&str,cap:i64)->Option<String> {
+        self.choose_funded_research(id,cap,&self.dynamic_crises.industry_effects(self.clock.current_day()))
+    }
+
+    fn choose_funded_research(&self,id:&str,cap:i64,crisis:&crate::formal_bootstrap::dynamic_crises::IndustryEffects)
+        ->Option<String> {
+        let routes=self.local_research_returns(id,crisis).unwrap_or_default();
         self.eligible_research(id)
             // eligible_research computes the owner's effect/prerequisite graph once.
             .filter(|(_,t,_)| i64::from(t.research_days)<=cap)
-            .min_by_key(|(tech,t,rank)|(*rank,t.research_days,*tech))
+            .min_by_key(|(tech,t,rank)| {
+                let gain=routes.get(*tech).copied().unwrap_or_default();
+                (std::cmp::Reverse(gain),*rank,t.research_days,*tech)
+            })
             .map(|(tech,_,_)|tech.to_owned())
     }
 
@@ -109,7 +119,7 @@ impl InitialWorld {
             let cap=if firm {self.enterprise_research_cap(&id,&arrears,&busy,&crisis)}
                 else {self.autonomous_civic_research_funds(&id).map(|(_,_,n)|n)};
             let Some(cap)=cap else {continue};
-            if let Some(subject)=self.choose_institutional_subject(&id,cap)
+            if let Some(subject)=self.choose_funded_research(&id,cap,&crisis)
                 .filter(|_|self.research_slot_available(&id,false)) {
                 self.start_research(&id,&subject)?;
             }
