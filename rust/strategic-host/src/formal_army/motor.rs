@@ -35,6 +35,8 @@ impl Book {
 #[serde(deny_unknown_fields)]
 struct Vehicle {
     purchase:Run,
+    #[serde(default)]
+    closed:u32,
     #[serde(default,skip_serializing_if="Vec::is_empty")]
     past:Vec<Run>,
     latest:Option<Run>,
@@ -83,6 +85,9 @@ struct Permit { day:i64, load:Load, maker:Option<String>, limit:i64 }
 #[derive(Clone,Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Run {
+    // Absent in older contracts. They and all manual orders remain itemized.
+    #[serde(default)]
+    automatic:bool,
     #[serde(default)]
     by_station:bool,
     day:u32, load:Load, rate:i64, oil:i64, build:Option<Build>,
@@ -110,7 +115,8 @@ impl Run {
     }
     fn key(&self)->String {
         let l=&self.load;
-        format!("{}:{}:{}:{}:{}:{}:{}:{}:{}:{}:{}:{}",self.batch(),l.army,l.station,l.center,l.site.index(),
+        let origin=if self.automatic {"auto:"} else {""};
+        format!("{origin}{}:{}:{}:{}:{}:{}:{}:{}:{}:{}:{}:{}",self.batch(),l.army,l.station,l.center,l.site.index(),
             l.national,l.good,l.milli,l.metres,self.maker().unwrap_or(""),self.rate,self.total().unwrap())
     }
 }
@@ -241,7 +247,7 @@ impl InitialWorld {
             });
             Some(options.min_by_key(|(unknown,_)|*unknown)?.1)
         };
-        self.motor_quote(Run{by_station:true,day:day.checked_add(1)?,load,build,rate:0,oil:0})
+        self.motor_quote(Run{automatic:false,by_station:true,day:day.checked_add(1)?,load,build,rate:0,oil:0})
     }
 }
 
@@ -281,7 +287,11 @@ impl InitialWorld {
     }
 
     pub(in crate::formal_bootstrap) fn motor_study_site(&self,owner:&str)->bool {
-        self.armies.motors.offers.values().any(|r|r.load.owner==owner && self.current_motor_offer(r)
+        self.armies.motors.fleet.values().any(|v|{
+            let p=&v.purchase;
+            p.load.owner==owner && self.supply_controller(p.load.site)==Some(owner)
+                && !self.ledger.disputed(&format!("{}:set",p.batch())) && self.motor_valid_run(p,true,false)
+        }) || self.armies.motors.offers.values().any(|r|r.load.owner==owner && self.current_motor_offer(r)
             && r.maker().and_then(|f|self.funded_site_base(f))
                 .is_some_and(|p|self.technology_known_by(&p.organization(),TRUCK,self.clock.current_day())))
     }
@@ -321,6 +331,14 @@ impl InitialWorld {
     pub(in crate::formal_bootstrap) fn plan_military_trucks(&mut self,day:u32,
         makers:&BTreeMap<String,Vec<String>>,used:&mut BTreeSet<String>) {
         let b=&mut self.armies.motors;
+        for v in b.fleet.values_mut() {
+            // A purchase and the last run stay live. Let the existing ledger
+            // close older automatic trips only after its settlement window.
+            let before=v.past.len();
+            v.past.retain(|r|!r.automatic || !self.ledger.before_window((i64::from(r.day)+1)*MINUTES_PER_DAY-1)
+                || ["driver","oil"].iter().any(|part|self.ledger.disputed(&format!("{}:{part}",r.batch()))));
+            v.closed+=u32::try_from(before-v.past.len()).unwrap();
+        }
         b.offers.retain(|_,r|i64::from(day)+1-i64::from(r.day)<=TERM);
         b.signed.retain(|_,s|i64::from(day)-s.day<=TERM);
         if makers.is_empty() && b.fleet.is_empty() {return;}
@@ -399,7 +417,8 @@ impl InitialWorld {
         let l=&r.load;
         if id!=l.army || g!=l.good || need<l.milli || self.motor_stock(l).is_none_or(|n|n<l.milli)
             || self.clock.current_day()!=i64::from(r.day) {return Ok(0);}
-        let Some(r)=self.motor_quote(r.clone()).filter(|q|self.motor_ready(q)) else {return Ok(0)};
+        let Some(mut r)=self.motor_quote(r.clone()).filter(|q|self.motor_ready(q)) else {return Ok(0)};
+        r.automatic=!self.player_directs(owner) && self.armies.motors.permit(owner,&r.load.station).is_none();
         let l=&r.load;
         let Some(rows)=self.motor_invoices(&r) else {return Ok(0)};
         let node=&self.macro_economy.local[&l.center];
@@ -432,7 +451,7 @@ impl InitialWorld {
         if let Some(b)=&r.build {
             self.macro_economy.collect_truck_set(&l.center,b.set);
             book.consume_permit(&maker.unwrap(),&l.station);
-            book.fleet.insert(slot,Vehicle{purchase:r,past:Vec::new(),latest:None});
+            book.fleet.insert(slot,Vehicle{purchase:r,closed:0,past:Vec::new(),latest:None});
         } else {
             let v=book.fleet.get_mut(&slot).unwrap();
             if let Some(previous)=v.latest.replace(r) {v.past.push(previous);}
@@ -472,7 +491,7 @@ impl InitialWorld {
         let l=&r.load;
         let day=i64::from(r.day);
         let now=self.clock.current_day();
-        if day<2 || day>now+1 || paid && day>now || held && day!=now+1
+        if day<2 || day>now+1 || r.automatic && !paid || paid && day>now || held && day!=now+1
             || crate::calendar::date_at_day(day-1).0<1911 || r.total().is_none()
             || !self.motor_valid_load(l) || self.ledger.has_payment_batch(&r.batch())!=paid {return false;}
         if let Some(b)=&r.build {
@@ -521,7 +540,10 @@ impl InitialWorld {
             || b.fleet.iter().any(|(key,v)|{
                 let l=&v.purchase.load;
                 if *key!=b.slot(&l.owner,&l.station) || v.purchase.build.is_none()
-                    || !v.past.is_empty() && v.latest.is_none() {return true;}
+                    || (!v.past.is_empty() || v.closed>0) && v.latest.is_none()
+                    || u64::from(v.closed)+v.trips().count() as u64>
+                        u64::from(v.latest.as_ref().unwrap_or(&v.purchase).day.saturating_sub(v.purchase.day))+1
+                {return true;}
                 let mut last=0;
                 v.trips().any(|r|{
                     let invalid=r.load.owner!=l.owner || r.load.center!=l.center || r.load.station!=l.station
@@ -548,7 +570,8 @@ impl InitialWorld {
                 l.station,l.army,l.good,l.milli,l.metres,l.fuel(),l.hours(),self.organization_currency(owner).amount(r.total().unwrap()))
         };
         for v in book.fleet.values().filter(|v|v.purchase.load.owner==owner) {
-            rows.push((String::new(),format!("{} 军车1辆 · 已配送{}趟",v.purchase.load.station,v.trips().count())));
+            rows.push((String::new(),format!("{} 军车1辆 · 已配送{}趟 · 其中已结清归总{}趟",
+                v.purchase.load.station,u64::from(v.closed)+v.trips().count() as u64,v.closed)));
             for r in v.trips() {
                 rows.push((String::new(),format!("第{}日 · {} · 票号 {}",r.day,describe(r),r.batch())));
             }
