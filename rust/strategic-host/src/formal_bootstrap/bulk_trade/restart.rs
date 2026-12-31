@@ -9,7 +9,8 @@ impl InitialWorld {
     pub(super) fn prepare_restarts(&mut self, retries: Vec<Candidate>, offers: &mut [Offer],
         incoming: &[f64], used: &[f64], buyers: &mut [Option<DailyBuyer>],
         reserve: &mut bunker_reserve::Reserve, paths: &mut Vec<DispatchPath>,
-        routes: &mut BunkerRoutes, secondary: bool, rail: &mut Vec<Candidate>) -> io::Result<Vec<Candidate>> {
+        routes: &mut BunkerRoutes, secondary: bool, last: bool, rail: &mut Vec<Candidate>,
+        detours: &mut steel::Detours) -> io::Result<Vec<Candidate>> {
         let day = self.clock.current_day();
         let mut queue = Vec::new();
         let mut quotes = BTreeMap::new();
@@ -34,12 +35,20 @@ impl InitialWorld {
                 .and_then(|rows| rows.get_mut(o.good.as_str())) { row.cash_checked += 1; }
             let limit = LotLimit { mass: o.mass, amount, ask: o.ask, capital, budget, separate, whole_units: false };
             let window = DeliveryWindow { cutoff: self.spot_cutoff(), ordinary: open };
-            let quote = if secondary {
+            let quote = if last {
+                candidate.quote_steel_detour(self, o, paths, limit, window, detours)?
+            } else if secondary {
                 candidate.quote_rail(self, o, paths, limit, window)?
             } else {
                 o.quote_stock(self, limit, false, &mut paths[o.pair], window, routes)?
             };
-            if secondary && quote.is_none() { continue; }
+            if secondary && quote.is_none() {
+                if !last && domestic && self.economic_opening.industry_steel()
+                    && o.good.as_str() == "steel" && !o.aggregate && !candidate.spot {
+                    rail.push(candidate);
+                }
+                continue;
+            }
             let path = &paths[o.pair];
             #[cfg(test)]
             if !secondary {

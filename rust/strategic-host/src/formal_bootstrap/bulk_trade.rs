@@ -16,6 +16,7 @@ mod bunker_reserve;
 mod susu;
 mod restart;
 mod restart_rail;
+mod steel;
 mod rubber;
 pub(super) use equipment::EquipmentFreightQuote;
 mod transfer;
@@ -628,6 +629,7 @@ impl InitialWorld {
         let mut targets = vec![None; used.len()];
         let mut queue = Vec::with_capacity(offers.len());
         let mut retries = Vec::new();
+        let mut economic = Vec::new();
         // The heap compares (spot, netback, lower ask, original index),
         // equivalent to stable sorting all offers by ask before insertion.
         super::step::mark("prepare_auction");
@@ -658,7 +660,8 @@ impl InitialWorld {
             }
             if offer.need > due && (offer.need > immediate || timely < due) {
                 let candidate = Candidate { index, ask: offer.ask, net, need: offer.need, spot: false };
-                if offer.fallback.is_some() { retries.push(candidate); } else { queue.push(candidate); }
+                if offer.steel_request.is_some() { economic.push(candidate); }
+                else if offer.fallback.is_some() { retries.push(candidate); } else { queue.push(candidate); }
             }
         }
         // Freeze the plan against one pre-auction balance, once per
@@ -696,7 +699,7 @@ impl InitialWorld {
         for (target, buyer) in plan { buyers[target] = Some(buyer); }
         queue.par_sort_unstable();
         let mut summary = crate::runtime_perf::auction_summary_enabled().then(|| crate::runtime_perf::AuctionSummary {
-            initial_candidates: (queue.len() + retries.len()) as u64, ..Default::default()
+            initial_candidates: (queue.len() + retries.len() + economic.len()) as u64, ..Default::default()
         });
         let mut queue = Auction { initial: queue, revised: BinaryHeap::new() };
         super::step::mark("priorities");
@@ -707,12 +710,23 @@ impl InitialWorld {
         // back into the live heap before taking the next item in the window.
         let mut phases = [std::time::Duration::ZERO; 4];
         let mut rail = Vec::new();
-        while queue.peek().is_some() || !retries.is_empty() || !rail.is_empty() {
+        let mut blocked = Vec::new();
+        let mut detours = steel::Detours::default();
+        while queue.peek().is_some() || !retries.is_empty() || !rail.is_empty()
+            || !blocked.is_empty() || !economic.is_empty() {
             if queue.peek().is_none() {
+                // All existing lots, including their alternative routes, clear
+                // before a larger single-slot steel purchase may use the balance.
+                if retries.is_empty() && rail.is_empty() && blocked.is_empty() {
+                    retries = std::mem::take(&mut economic);
+                }
                 let secondary = retries.is_empty();
-                let candidates = if secondary { std::mem::take(&mut rail) } else { std::mem::take(&mut retries) };
+                let last = secondary && rail.is_empty();
+                let (candidates, next) = if last { (std::mem::take(&mut blocked), &mut rail) }
+                    else if secondary { (std::mem::take(&mut rail), &mut blocked) }
+                    else { (std::mem::take(&mut retries), &mut rail) };
                 queue.initial = self.prepare_restarts(candidates, &mut offers,
-                    &incoming, &used, &mut buyers, reserve, &mut paths, &mut routes, secondary, &mut rail)?;
+                    &incoming, &used, &mut buyers, reserve, &mut paths, &mut routes, secondary, last, next, &mut detours)?;
                 if queue.initial.is_empty() { continue; }
                 queue.initial.sort_unstable();
             }
@@ -867,6 +881,8 @@ impl InitialWorld {
                 };
                 #[cfg(test)] super::step::settlement_tests::count(3, 1);
                 let Some(Lot { units, value, landed, plan }) = result else { continue };
+                if offer.steel_request.as_ref().is_some_and(|r|
+                    !r.accepts(offer.need - incoming[offer.target], units, landed, &self.ledger)) { continue; }
                 // DeliveryWindow already capped the quote. A stale prepared
                 // lot must never silently disappear after a clearing change.
                 let timely = plan.arrival_minute() <= cutoff;
@@ -1039,7 +1055,7 @@ impl InitialWorld {
                     let duty_bp = if schedule.is_some() { None }
                         else { destination.customs.uniform_rate(&origin.customs, false) };
                     offers.push(Offer {
-                        baseline, shift_supply: None, fallback: None,
+                        baseline, shift_supply: None, fallback: None, steel_request: None,
                         source: offset + a, target: offset + b, pair: first + b * n + a,
                         aggregate: true, meal_ticks: None, origin: Arc::clone(origin), destination: Arc::clone(destination),
                         good: Arc::new(good.clone()), mass, modes, ask, bid, margin, supply, need,
@@ -1235,6 +1251,7 @@ pub(super) struct Offer {
     // Opening uncovered amount of a last-resort cash inquiry. Any sale
     // to the same stock account for this good retires all its retries.
     fallback: Option<f64>,
+    steel_request: Option<Arc<crate::formal_macro::steel_request::SteelRequest>>,
     shift_supply: Option<f64>,
     meal_ticks: Option<i64>,
     source: usize, target: usize, pair: usize, aggregate: bool,
@@ -1317,7 +1334,9 @@ impl Offer {
         let duties = |value| self.duties(value).saturating_add(crate::formal_macro::marine_premium(rate, value));
         if let Some(open) = self.fallback {
             if window.ordinary < open { return Ok(None); }
-            return self.minimum_restart(world, limit, route, full, window, now, probe, duties);
+            let lot = self.minimum_restart(world, limit, route, full, window, now, probe, duties)?;
+            return Ok(lot.filter(|lot| self.steel_request.as_ref().is_none_or(|r|
+                r.accepts(open, lot.units, lot.landed, &world.ledger))));
         }
         let Some(lot) = limit.quote_departure(world, route, now, duties, full, oil_loading, probe)? else { return Ok(None); };
         let accepts = |lot: &Lot| (lot.landed as f64) < self.bid * lot.units * saleable_at(world,&self.origin.pool.stock,&self.good, &lot.plan, now) && window.admits(lot);
@@ -1747,6 +1766,11 @@ fn match_quotes(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
                 world.macro_economy.industrial_freight_curve(key, good, local_price,
                     days.min(7.), physical, baseline, &world.ledger)
             } else { Default::default() };
+            let steel_request = if *good == "steel" && inquiry.is_some() && quay_coal.is_none()
+                && world.economic_opening.industry_steel() {
+                world.macro_economy.steel_request(key, physical, incoming, baseline,
+                    local_price, &curve, &world.ledger).map(Arc::new)
+            } else { None };
             let industrial = curve.regular;
             let mut supply_seen = inquiry.map(|_| crate::formal_macro::InputSupply {
                 inbound: incoming, ..Default::default()
@@ -1806,7 +1830,8 @@ fn match_quotes(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
                 let ordinary = indicative && ask < local_price;
                 let available = indicative && restock >= 0.001 && supply >= 0.001 && wholesale < local_price;
                 let quote_stock = seek_quote && supply >= 0.001;
-                if from == *to || !ordinary && industrial.is_empty() && curve.fallback.is_empty() && !available && !quote_stock { continue; }
+                if from == *to || !ordinary && industrial.is_empty() && curve.fallback.is_empty()
+                    && steel_request.is_none() && !available && !quote_stock { continue; }
                 #[cfg(test)]
                 if let Some(t) = &mut trace { t.0 += usize::from(supply >= 0.001); }
                 // Economic sanctions decide whether these parties may trade. Only
@@ -1862,7 +1887,7 @@ fn match_quotes(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
                         .uniform_rate(&endpoints[index].customs, domestic))
                 };
                 let offer = |price, bid, quantity| Offer {
-                    baseline: baseline.min(quantity), shift_supply: None, fallback: None,
+                    baseline: baseline.min(quantity), shift_supply: None, fallback: None, steel_request: None,
                     meal_ticks,
                     source: offset + center_indices[index], target: offset + center_indices[target_index], aggregate: false, pair: (2 * target_index + fresh) * centers.len() + index,
                     origin: Arc::clone(&endpoints[index]), destination: Arc::clone(&endpoints[target_index]),
@@ -1933,6 +1958,16 @@ fn match_quotes(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
                         retry.fallback = Some(open);
                         if let Some(seen) = &mut supply_seen { seen.retries += 1; }
                         list.push(retry);
+                    }
+                    if let Some(r) = &steel_request {
+                        let open = r.maximum - incoming;
+                        if wholesale < r.bid && can_pay_freight(supply.min(open), wholesale, r.bid, mass, rate.fare, duty_bp) {
+                            let mut retry = offer(wholesale, r.bid, r.maximum);
+                            retry.fallback = Some(open);
+                            retry.steel_request = Some(Arc::clone(r));
+                            if let Some(seen) = &mut supply_seen { seen.retries += 1; }
+                            list.push(retry);
+                        }
                     }
                 }
                 for (is_restock, (quantity, bid)) in industrial.iter().copied().map(|o| (true, o))

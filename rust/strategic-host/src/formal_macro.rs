@@ -16,6 +16,7 @@ pub mod warehouse;
 pub(crate) mod cold_chain;
 mod settlement;
 mod purchase_budget;
+pub(crate) mod steel_request;
 pub(crate) use purchase_budget::DailyBuyer;
 mod service;
 pub use service::{RepairBuyer, RepairPurchase};
@@ -320,6 +321,7 @@ pub(crate) struct InputSupply {
 
 // One shift's indication. No reservation, receivable or future cash flow.
 struct InputCover {
+    steel: Option<steel_request::SteelShift>,
     account: String,
     firm: String,
     days: f64,

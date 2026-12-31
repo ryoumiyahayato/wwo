@@ -505,3 +505,10 @@ V3 首日实测每 60 kWh 预计亏损 3.649 生丁。旧稿误用目录煤价�
 - [法国制棒配方，第 183–184 页](https://upload.wikimedia.org/wikipedia/commons/b/bc/The_elements_of_electric_lighting_%28IA_elementsofelectr00atki%29.pdf#page=197)列 Napoli 厂以焦粉 75%、煤焦油 25% 配料，焙烧、冷却后再烧。按[后期煤气工业资料](https://cnum.cnam.fr/pgi/redir.php?ident=SCVIE.035&onglet=c)的煤焦油下限 4%，取煤 38 千克制焦油 1.5 千克及焦粉 4.5 千克，蒸汽另耗煤 3 千克。制料与两次焙烧各付焦炭 6 千克。余料不入市。此为工艺估算，未见楠泰尔原配方。
 - [制棒与工时](../rust/strategic-host/src/formal_macro/paris_lighting/carbon.rs)先付制料 2 工时，两次焙烧各 24 工时，中隔一日冷却，另付 6 工时配送。每批 48 根，按 304.8 毫米、夹持端 50.8 毫米计。[美国 1900 年制造业调查](https://www2.census.gov/library/publications/decennial/1900/volume-10/volume-10-p3.pdf#page=22)给出正负极每时消耗约 25.4 和 12.7 毫米。按正极先耗尽，每批可供 12 次，每次另付 3 工时维护。工时从实际所在区扣，按本地已付工业工资计。此处按市政出料付工核算，未另立私厂资本与利润。
 - [供电合同范本](https://www.e-rara.ch/download/pdf/22131153.pdf#page=23)按季结算。候选沿用原 28 日财政周期，只取巴黎既有工程后可用额。住宅按原价先供，公共组须能另交足 11 kWh，电价受同日住宅等量零售价上限约束。交付时划付电费及维护费，未交释放预留、归还维护工时，碳棒不耗。
+
+### V23 机厂钢材补库
+
+V21 次日开姆尼茨、尤佐夫卡与彼得堡机厂的橡胶询盘均为 1 千克。钢材与橡胶不混装。缺胶时仍不能靠买钢开班。
+
+- [改道](../rust/strategic-host/src/transport/operations/steel.rs)只用于本国非汇总仓的现钢。原路及原陆铁复询都失败后，从起点顺查第一段在当日剩余等待额度内无空位的线路。仅排除此段，按同起讫点再找一次有铁路线的国内陆路。既有站点、技术、时刻、封锁、运价和实际余位继续约束成交。
+- [追加报价](../rust/strategic-host/src/formal_macro/steel_request.rs)按单厂实际可付班次算七日缺口及原备料期上限。已付备料、柜存、来货先抵扣。在途受扣押时不追加。原有报价出清后才可为摊薄单票运费加购到足以成交的最小货批。全批最多一槽，保留开工支出和橡胶款，再核原仓付款能力。不改开仓、钢价和运力。

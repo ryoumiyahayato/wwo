@@ -2768,6 +2768,8 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
             EconomicOpening::ParisClichyEquipmentNobelSalinBaku1900V5, "V5"),
         Ok("v6") => (WorldBootstrap::load_joint_industry_v6_candidate(&data, &water)?,
             EconomicOpening::JointIndustryDonbas1900V6, "V6"),
+        Ok("v23") => (WorldBootstrap::load_joint_industry_v23_candidate(&data, &water)?,
+            EconomicOpening::JointIndustrySteel1900V23, "V23"),
         Ok("v22") => (WorldBootstrap::load_joint_industry_v22_candidate(&data, &water)?,
             EconomicOpening::JointIndustryClichyArcs1900V22, "V22"),
         Ok("v21") => (WorldBootstrap::load_joint_industry_v21_candidate(&data, &water)?,

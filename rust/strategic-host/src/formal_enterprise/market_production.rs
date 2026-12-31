@@ -1086,6 +1086,10 @@ impl MacroEconomy {
                 (daily * (days - horizon(id, false)) * ceiling(id, qty)).ceil() as i64
             })
         } else { 0 };
+        let working_centimes = if fallback {
+            let (materials, payroll) = outlay(funded);
+            materials.saturating_add(payroll)
+        } else { 0 };
         let orders = self.industrial_orders.entry(center.into()).or_default();
         for (good, per_batch) in &plant.inputs {
             let reserve = plant.remaining_material_milli(good);
@@ -1126,7 +1130,10 @@ impl MacroEconomy {
                 let cover = (days > horizon(good, false) && landed_limit > 0.
                     && spare.saturating_sub(prior) as f64 >= (landed_limit / 1000.).ceil())
                     .then(|| super::InputCover { account: account.clone(), firm: plant.firm(), days, cash: spare,
-                        prior, fallback: fallback && weekly });
+                        steel: (steel && weekly).then_some(super::steel_request::SteelShift {
+                            daily_milli: funded.saturating_mul(*per_batch),
+                            prepaid_milli: reserve, working_centimes,
+                        }), prior, fallback: fallback && weekly });
                 if weekly || cover.is_some() {
                     self.industrial_bids.entry(center.to_owned()).or_default().entry(good.clone())
                         .or_default().push(IndustrialBid { units_per_day: order, landed_limit, cover });
