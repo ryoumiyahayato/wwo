@@ -288,6 +288,14 @@ impl InitialWorld {
             let workers=self.population.school_qualifications(pool)[0];
             (workers>0).then(||(pool.clone(),workers.saturating_sub(self.migration_reserved_at(pool)) as i64))
         }).collect();
+        for pool in local.values().flat_map(|row| &row.resources.combine_drivers) {
+            if let Some(available) = certified.get_mut(pool) {
+                *available = (*available - 1).max(0);
+            }
+            for (scope,(adults,_,_)) in &mut labor {
+                if self.population.pool_in_scope(pool,scope) { *adults = (*adults - 1).max(0); }
+            }
+        }
         crate::formal_bootstrap::step::mark("shift_labor");
         // Reservations remain residents at the origin until arrival. They are
         // absent from its workforce even when another pool supplies market hours.

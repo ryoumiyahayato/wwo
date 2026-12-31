@@ -120,6 +120,7 @@ fn natural_crop_factor(traits: Option<&crate::resource_geography::DistrictNatura
 }
 
 impl DistrictSlots {
+    pub(crate) fn combine_area(&self) -> bool { self.cropland_m2 >= 200_000 }
     pub(crate) fn undeveloped_milli(&self, good: usize) -> u64 {
         let opening = self.limits.iter().find(|(g, _)| *g == good)
             .map_or(0, |(_, limit)| (limit.base * 1000.).round() as u64);
@@ -406,6 +407,8 @@ pub(crate) struct ResourceDay {
     crop_day_number: i64,
     improved_tonnes: BTreeMap<(AdminId, ResourceKey), f64>,
     surveyed_share: BTreeMap<(AdminId, usize), f64>,
+    pub(crate) combine_drivers: BTreeSet<String>,
+    combine_share: BTreeMap<(AdminId, ResourceKey), f64>,
     renewable: Arc<[RenewableDay]>,
     crop_windows: [crate::l0_seasons::reserve::Horizon; 3],
     pub(crate) ice_window: crate::l0_seasons::reserve::Horizon,
@@ -528,6 +531,7 @@ impl ResourceDay {
             ice_window: Default::default(),
             last_draw: Vec::new(), crop_day_number: day, improved_tonnes: BTreeMap::new(),
             surveyed_share: BTreeMap::new(),
+            combine_drivers: BTreeSet::new(), combine_share: BTreeMap::new(),
             harvest: slots.districts.iter().map(|slot| {
                 let seasonal = slot.crop_day(day).map_or(1., |crop| f64::from(crop.output_bp) / 10_000.);
                 seasonal * slot.natural_crop_factor
@@ -781,7 +785,13 @@ impl ResourceDay {
             } else { 0. };
             let tonnes = soil + water.min(dry_loss) + field.projects.effect(day, plot, flood_loss);
             if field.stage == 3 && !field.private_works && field.reviewed == day && base + tonnes > 0. {
-                self.surveyed_share.insert((site.id, good), ((plot + tonnes) / (base + tonnes)).clamp(0., 1.));
+                let share = ((plot + tonnes) / (base + tonnes)).clamp(0., 1.);
+                self.surveyed_share.insert((site.id, good), share);
+                if field.projects.combine == day && day > 0 && !self.combine_drivers.is_empty() {
+                    // One paid eight-hour shift, at most one tonne. Factor the
+                    // full daily ceiling so split passes cannot reuse a shift.
+                    self.combine_share.insert((site.id,ResourceKey::Commodity(good)), share.min(1. / (base + tonnes)));
+                }
             }
             if tonnes != 0. { self.improved_tonnes.insert((site.id, ResourceKey::Commodity(good)), tonnes); }
         }
@@ -983,12 +993,23 @@ impl ResourceDay {
     }
 
     fn extract_for(&mut self, good: ResourceKey, requested: f64, hours_per_unit: f64, district: Option<AdminId>) -> f64 {
+        self.draw_crop_or_resource(good, requested, hours_per_unit, district, false).0
+    }
+
+    pub(super) fn local_primary_shift(&mut self, good:usize, requested:f64, rate:f64) -> (f64,f64) {
+        self.last_draw.clear();
+        self.draw_crop_or_resource(ResourceKey::Commodity(good),requested,rate,None,true)
+    }
+
+    fn draw_crop_or_resource(&mut self, good:ResourceKey, requested:f64, hours_per_unit:f64,
+        district:Option<AdminId>, local:bool) -> (f64,f64) {
         if !requested.is_finite() || requested <= 0. || !hours_per_unit.is_finite() || hours_per_unit <= 0. {
-            return 0.;
+            return (0.,0.);
         }
         let mut extracted = 0.;
+        let mut saved = 0.;
         let Some(entries) = self.slots.by_resource.get(&good) else {
-            return 0.;
+            return (0.,0.);
         };
         for &(i, cap) in entries {
             let id = self.slots.districts[i].id;
@@ -997,7 +1018,13 @@ impl ResourceDay {
             }
             let limit = self.remaining_limit(i, good, cap);
             let hours = self.district_hours[i].unwrap_or(self.unlocated_hours);
-            let units = (requested - extracted).min(limit).min(hours / hours_per_unit);
+            // Simulation assumption: one third fewer manual hours on the
+            // machine's part of the crop. No change to standing grain or area.
+            let fraction = if local && cap.crop {
+                self.combine_share.get(&(id,good)).copied().unwrap_or(0.) / 3.
+            } else { 0. };
+            let rate = hours_per_unit * (1. - fraction);
+            let units = (requested - extracted).min(limit).min(hours / rate);
             if units > 0. {
                 if cap.uses_cropland {
                     // Price, labor, and the seasonal per-area yield set this
@@ -1012,7 +1039,8 @@ impl ResourceDay {
                 }
                 *self.used.entry((id, good)).or_default() += units;
                 let remaining_hours = self.district_hours[i].as_mut().unwrap_or(&mut self.unlocated_hours);
-                *remaining_hours = (hours - units * hours_per_unit).max(0.);
+                *remaining_hours = (hours - units * rate).max(0.);
+                saved += units * hours_per_unit * fraction;
                 self.last_draw.push((id,units));
                 extracted += units;
                 if extracted >= requested {
@@ -1020,7 +1048,7 @@ impl ResourceDay {
                 }
             }
         }
-        extracted
+        (extracted,saved)
     }
 }
 

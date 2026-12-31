@@ -84,8 +84,7 @@ impl InitialWorld {
                 let rows = self.technology_v2.field_studies.get(owner);
                 if rows.is_some_and(|r| r.values().any(|s| s.samples.last().is_some_and(|v| v.day >= day))) {continue;}
                 let Some(id) = TOPICS.into_iter().find(|&id| {
-                    let gap = i64::from(self.technologies()[id].research_days).div_euclid(4)
-                        + i64::from(self.technologies()[id].research_days % 4 != 0);
+                    let gap = i64::from(self.technologies()[id].research_days.div_ceil(4));
                     rows.and_then(|r| r.get(id)).is_none_or(|s| s.plot == d && s.center == *center
                         && s.samples.len() < SAMPLES && s.samples.last().is_none_or(|v| day-v.day >= gap.max(REVIEW_DAYS)))
                         && self.research_committed_from(owner,id).is_none() && !self.technology_known_by(owner,id,day)

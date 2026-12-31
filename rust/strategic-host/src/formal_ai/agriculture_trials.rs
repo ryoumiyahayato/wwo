@@ -43,7 +43,11 @@ impl InitialWorld {
                 if year >= 1946 && fertility(d).is_some_and(|n| n >= 0.4) {
                     choices.insert("soil_nutrient_analysis");
                 }
-                if choices.len() == 3 { return choices.into_iter().collect(); }
+                if year >= 1930 && !choices.contains("combine_harvesters")
+                    && self.combine_site(center,d,f.crop,now+1).is_some() {
+                    choices.insert("combine_harvesters");
+                }
+                if choices.len() == 4 { return choices.into_iter().collect(); }
             }
         }
         choices.into_iter().collect()
@@ -81,6 +85,9 @@ impl InitialWorld {
                 let market = Ledger::market_account_id(&self.macro_economy.markets()[&node.unit].id);
                 for (action,day) in p.bills().into_iter().filter(|&(_,day)| day != 0) {
                     let (topic, goods, valid): (&str, &[&str], bool) = match action {
+                        "combine" => ("combine_harvesters", &["kerosene","machinery"],
+                            self.combine_terrain(d,f.crop) && self.district_crop_day(d,day-1)
+                                .is_some_and(|c| c.phase == CropPhase::Harvest && c.output_bp > 0)),
                         "ditch" | "clear" => ("irrigation_drainage", &["cement","machinery"], lowland(d)),
                         "rest" => ("crop_rotation", &["machinery"], fertility(d).is_some_and(|n| n < 0.6)
                             && self.harvest_strip(d,day)),
@@ -122,6 +129,22 @@ impl InitialWorld {
         if *room <= 0 { return Ok(false); }
         let payer = format!("account:treasury:{owner}");
         let mut p = field.projects;
+        if phase == CropPhase::Harvest && self.technology_known_by(&owner,"combine_harvesters",day-1) {
+            if let Some(pool) = self.combine_site(center,d,field.crop,day) {
+                if !input.resources.combine_drivers.contains(&pool) {
+                    let cost = self.purchase_field_lot(center,d,minute,day,"combine",&payer,*room,rate,
+                        8, machinery::SHIFT, input)?;
+                    if cost > 0 {
+                        *room -= cost;
+                        input.resources.combine_drivers.insert(pool);
+                        p.combine = day;
+                        field.projects = p;
+                        field.reviewed = day;
+                        self.macro_economy.local.get_mut(center).unwrap().farm_fields.insert(d,*field);
+                    }
+                }
+            }
+        }
         // Same public ceiling as the pump, separate channel and crew. No
         // reservoir water or pumping service is credited to drainage.
         if self.technology_known_by(&owner,"irrigation_drainage",day-1) && lowland(d) {

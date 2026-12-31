@@ -2596,8 +2596,9 @@ impl LocalMarket {
                         actual = extracted / units;
                         worked = used;
                     } else {
-                        actual = resources.extract(primary, actual * units, rate, None) / units;
-                        worked = hours * actual / batches;
+                        let (draw, saved) = resources.local_primary_shift(primary, actual * units, rate);
+                        actual = draw / units;
+                        worked = (hours * actual / batches - saved).max(0.);
                     }
                 }
                 let mut added_value = 0.;
