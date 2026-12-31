@@ -1397,11 +1397,12 @@ fn match_quotes(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
     if bids.is_some() {
         // An idle workshop can receive a forward order if its own inputs
         // can cover a profitable start. It still has to produce before dispatch.
-        let workshops: Vec<_> = centers.par_iter().map(|&(center, ..)| {
+        let workshops: Vec<_> = centers.par_iter().map(|&(center, _, _, node, _)| {
             let mut outputs = Vec::new();
             let seller = &world.macro_economy.local[center];
             for recipe in crate::formal_population::workforce::production_recipes() {
                 if recipe.inputs.is_empty() { continue; }
+                if node.resources.named_oil_only && recipe.recipe_id == "oil_refinery" { continue; }
                 // Qualify a joint process for each export separately. Only
                 // existing local orders can cover its other outputs.
                 for out in &recipe.outputs {
@@ -1440,6 +1441,7 @@ fn match_quotes(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
             if mine.daily_limit_milli() == 0 { continue; }
             let district = crate::administrative::AdminId::from_pixel(admin).unwrap();
             if let Some(center) = book.resource_centers.get(&district) {
+                if good == "crude_petroleum" && book.nodes[center].resources.named_oil_only { continue; }
                 potential_outputs.insert((center.as_str(), good));
             }
         }

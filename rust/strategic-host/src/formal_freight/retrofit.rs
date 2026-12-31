@@ -610,7 +610,8 @@ impl InitialWorld {
         let plant = &line.plant;
         let Some((operator, owner, payer)) = self.industrial_principal(plant) else { return Ok(None) };
         let org = plant.organization();
-        if plant.historical_operator_site() && self.salin_retrofit_operator(plant, self.private_credit(), None)
+        if self.retrofit_operator_required(plant, self.private_credit(), &org)
+            && self.verified_retrofit_operator(plant, self.private_credit(), None)
             .as_deref() != Some(operator.as_str()) { return Ok(None); }
         if line.state.operating_id().is_none_or(|active| active == target)
             || plant.method.is_none() || self.pending_kit(&org).is_some()

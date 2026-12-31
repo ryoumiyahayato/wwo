@@ -311,6 +311,7 @@ impl InitialWorld {
             }
             let salin = plant.salin_site();
             let selected = if plant.chemnitz_site() { self.economic_opening.chemnitz_opening() }
+                else if plant.rangoon_site() { self.economic_opening.rangoon_opening() }
                 else if salin { v4 } else if plant.kharkov_site() || plant.clichy_meter() {
                 self.economic_opening.railway_works_opening()
             } else { self.economic_opening.donbas_opening() };
@@ -378,10 +379,11 @@ impl InitialWorld {
             for job in line.state.contracts() {
                 let mut start = crate::formal_clock::GameClock::default();
                 start.advance_minutes(job.started_minute)?;
-                let org = if line.plant.historical_operator_site() {
-                    self.salin_retrofit_operator(&line.plant, credit, Some(job))
-                        .ok_or_else(|| invalid("missing historical retrofit operator evidence"))?
-                } else { line.plant.organization() };
+                let site = line.plant.organization();
+                let org = if self.retrofit_operator_required(&line.plant, credit, &site) {
+                    self.verified_retrofit_operator(&line.plant, credit, Some(job))
+                        .ok_or_else(|| invalid("missing retrofit operator evidence"))?
+                } else { site };
                 if !crate::tech_pm::industrial::installation_valid(line.plant.registered_key(), &job.target_id)
                     || !catalog().method(&job.target_id)?.unlocked(start, |id| {
                     self.site_pm_known_on(&org, &line.plant.polity, &line.plant.recipe, id, start.current_day())
@@ -675,8 +677,8 @@ impl InitialWorld {
         let (Ok(active), Ok(target)) = (options.method(line.state.current_id()), options.method(&order.target))
             else { return "套件与当前生产线不匹配".into() };
         if !order.matches_bill(active, target) { return "到厂物料与改装清单不符".into(); }
-        let authority = if plant.historical_operator_site() {
-            if self.salin_retrofit_operator(plant, self.private_credit(), None).as_deref() != Some(operator) {
+        let authority = if self.retrofit_operator_required(plant, self.private_credit(), org) {
+            if self.verified_retrofit_operator(plant, self.private_credit(), None).as_deref() != Some(operator) {
                 return "待确认改装签约日经营权".into();
             }
             operator
@@ -740,14 +742,15 @@ impl InitialWorld {
         let clock = self.clock;
         let now = clock.snapshot().total_minutes;
         let org = plant.organization();
-        let salin_authority = if plant.historical_operator_site() {
-            self.salin_retrofit_operator(plant, self.private_credit(), line.state.retrofit())
+        let must_verify = self.retrofit_operator_required(plant, self.private_credit(), &org);
+        let signed_authority = if must_verify {
+            self.verified_retrofit_operator(plant, self.private_credit(), line.state.retrofit())
         } else { None };
-        if plant.historical_operator_site() && salin_authority.is_none() {
-            if line.state.retrofit().is_some() { return Err(invalid("unverified historical retrofit contract")); }
+        if must_verify && signed_authority.is_none() {
+            if line.state.retrofit().is_some() { return Err(invalid("unverified retrofit contract")); }
             return Ok(());
         }
-        let authority = salin_authority.as_deref().unwrap_or(&org);
+        let authority = signed_authority.as_deref().unwrap_or(&org);
         let known = |id: &str| self.site_pm_known_on(authority, &plant.polity, &plant.recipe, id, clock.current_day());
         if line.state.retrofit().is_some() {
             trace.phase(|s| &mut s.active_retrofit_time);
@@ -2652,6 +2655,8 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
             EconomicOpening::ParisClichyEquipmentNobelSalinBaku1900V5, "V5"),
         Ok("v6") => (WorldBootstrap::load_joint_industry_v6_candidate(&data, &water)?,
             EconomicOpening::JointIndustryDonbas1900V6, "V6"),
+        Ok("v12") => (WorldBootstrap::load_joint_industry_v12_candidate(&data, &water)?,
+            EconomicOpening::JointIndustryRangoon1900V12, "V12"),
         Ok("v11") => (WorldBootstrap::load_joint_industry_v11_candidate(&data, &water)?,
             EconomicOpening::JointIndustryClichyMeter1900V11, "V11"),
         Ok("v10") => (WorldBootstrap::load_joint_industry_v10_candidate(&data, &water)?,
@@ -2662,7 +2667,7 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
             EconomicOpening::JointIndustryRailwayWorks1900V8, "V8"),
         Ok("v7") => (WorldBootstrap::load_joint_industry_v7_candidate(&data, &water)?,
             EconomicOpening::JointIndustryBlackSea1900V7, "V7"),
-        _ => return Err(invalid("expected WWO_B3_INDUSTRY_VERSION=v2, v3, v4, v5, v6, v7, v8, v9, v10 or v11")),
+        _ => return Err(invalid("expected WWO_B3_INDUSTRY_VERSION=v2, v3, v4, v5, v6, v7, v8, v9, v10, v11 or v12")),
     };
     let isolated = std::env::var_os("WWO_ISOLATED_LOCAL_ROOT").filter(|root| !root.is_empty());
     let resume = std::env::var_os("WWO_B3_SUPPLY_RESUME");
@@ -2693,6 +2698,9 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
     let org = base.organization();
     let center = w.credit_center(&base)?;
     let mut observed = vec![FIRM, "firm:standard_oil_nj", "firm:paris_clichy_1890"];
+    if revision.rangoon_opening() {
+        observed.extend(["firm:burma_yenangyaung", "firm:burma_rangoon"]);
+    }
     if revision.chemnitz_opening() { observed.push("firm:hartmann_chemnitz"); }
     if revision.railway_works_opening() {
         observed.extend(["firm:kharkov_locomotive", "firm:baldwin_locomotive"]);
@@ -2921,11 +2929,37 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
                         GOOD
                     },
                     "firm:salin_solvay" => "industrial_chemicals",
+                    "firm:burma_yenangyaung" => "crude_petroleum",
                     "firm:new_russia_yuzovka" => "pig_iron",
                     "firm:kharkov_locomotive" | "firm:baldwin_locomotive" => "railway_equipment",
                     _ => "kerosene",
                 };
                 let row = &economy.local[&market].goods[product];
+                if line.plant.rangoon_site() {
+                    let node = &economy.local[&market];
+                    for good in ["coal", "crude_petroleum", "kerosene"] {
+                        let (demand, output) = node.public_flows(good);
+                        let mut freight = BTreeMap::<_, f64>::new();
+                        for (s, arrived) in economy.shipment_rows().map(|s| (s, false))
+                            .chain(economy.last_arrivals().iter().map(|s| (s, true)))
+                            .filter(|(s, _)| s.commodity == good)
+                        {
+                            let Some(c) = &s.carriage else { continue };
+                            let source = c.stock_markets.as_ref().map(|m| m[0].clone())
+                                .or_else(|| c.centers.as_ref().map(|m| format!("market:center:{}", m[0])))
+                                .unwrap_or_else(|| economy.markets()[&s.origin].id.clone());
+                            let dest = economy.receiving_market(s);
+                            if source != market && dest != market { continue; }
+                            let state = if arrived && c.returning { "returned" } else if arrived { "arrived" }
+                                else if c.returning { "returning" } else if c.held { "held" }
+                                else if w.transport.moving(c.reservation) { "moving" } else { "booked" };
+                            *freight.entry((source, dest, state)).or_default() += s.units;
+                        }
+                        eprintln!("B3 D{day} market={market} good={good} shelf={} demand={demand} hub_output={output} factory_purchases_milli={} funded_daily={} export_bids={} freight_by_route_state={freight:?}",
+                            node.goods[good].inventory, node.settled_factory_material_milli(good),
+                            node.funded_daily_orders(good), node.export_bids.get(good).copied().unwrap_or_default());
+                    }
+                }
                 if product == "electricity_service" {
                     if let Some(power) = w.local_power_settlement(&market) {
                         eprintln!("B3 D{day} firm={firm} market={market} power={}", serde_json::to_string(power)?);

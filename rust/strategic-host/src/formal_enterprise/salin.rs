@@ -1,4 +1,4 @@
-//! Salin and Yuzovka carry their opening crew patterns on the original equipment.
+//! Salin, Yuzovka and Yenangyaung carry opening crew patterns on the original equipment.
 //! Added units use the catalogue. A completed conversion retires the pattern.
 use super::{IndustrialPlant, Line, SiteRecord, MacroEconomy};
 use crate::tech_pm::{catalog, ProductionMethod};
@@ -75,17 +75,21 @@ impl IndustrialPlant {
 
     pub(crate) fn historical_operator_site(&self) -> bool {
         self.chemnitz_site() || self.salin_site() || self.donbas_site() || self.kharkov_site() || self.clichy_meter()
+            || self.rangoon_site()
     }
 
     pub(crate) fn historical_staff_site(&self) -> bool {
         self.salin_site() || (self.key == FURNACE && self.donbas_site())
+            || (self.key == super::rangoon::FIELD && self.rangoon_site())
     }
 
     fn original_units(&self) -> i64 {
+        if self.key == super::rangoon::FIELD { return 1; }
         if self.key == FURNACE { FURNACE_BATCHES } else { UNITS }
     }
 
     fn original_crew(&self) -> i64 {
+        if self.key == super::rangoon::FIELD { return 400; }
         if self.key == FURNACE { 30 } else { 25 }
     }
 
@@ -96,10 +100,15 @@ impl IndustrialPlant {
     pub(super) fn apply_salin_staff(&mut self) {
         debug_assert!(self.historical_staff_site());
         let furnace = self.key == FURNACE;
+        let field = self.key == super::rangoon::FIELD;
         let method = std::sync::Arc::make_mut(self.method.as_mut().expect("installed opening method"));
-        debug_assert_eq!(method.id, if furnace { "blast_furnace" } else { METHOD });
+        debug_assert_eq!(method.id, if furnace { "blast_furnace" } else if field { "oil_well" } else { METHOD });
         for job in &mut method.labor {
             job.workers = match (job.occupation_id.as_str(), job.skill_id.as_deref()) {
+                // Gazetteer XVI, pp.416–419: about 400 local employees.
+                // Preserve the catalogue's 580:100 mix, without granting personnel.
+                ("laborer", None) if field => 341,
+                ("skilled_worker", None) if field => 59,
                 ("laborer", None) if furnace => 24,
                 ("skilled_worker", None) if furnace => 6,
                 ("laborer", None) => 10,

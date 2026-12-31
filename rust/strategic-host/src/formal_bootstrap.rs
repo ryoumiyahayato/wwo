@@ -360,6 +360,7 @@ pub(crate) enum EconomicOpening {
     JointIndustryChemnitz1900V9,
     JointIndustryDonbasRail1900V10,
     JointIndustryClichyMeter1900V11,
+    JointIndustryRangoon1900V12,
 }
 
 impl EconomicOpening {
@@ -396,7 +397,11 @@ impl EconomicOpening {
     }
 
     pub(crate) fn metered_power(self) -> bool {
-        self == Self::JointIndustryClichyMeter1900V11
+        self == Self::JointIndustryClichyMeter1900V11 || self.rangoon_opening()
+    }
+
+    pub(crate) fn rangoon_opening(self) -> bool {
+        self == Self::JointIndustryRangoon1900V12
     }
 
     fn from_industrial_options(paris: bool, equipment: bool) -> Self {
@@ -448,6 +453,7 @@ pub struct WorldSources {
     pub(crate) baku_rail: bool,
     pub(crate) black_sea: bool,
     pub(crate) donbas_rail: bool,
+    pub(crate) rangoon: bool,
     pub(crate) historical_population: Option<Arc<HistoricalOpening>>,
     polities: BTreeMap<String, Polity>,
     places: Arc<BTreeMap<String, Place>>,

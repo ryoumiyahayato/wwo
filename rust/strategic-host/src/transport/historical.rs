@@ -4,6 +4,7 @@ mod local_stations;
 mod baku;
 mod black_sea;
 mod donbas;
+mod rangoon;
 
 pub(crate) const BLACK_SEA: &str = "sea:ge_batumi__tr_istanbul";
 pub(super) const BATUM_PORT: &str = "water:russian_empire:batumi";
@@ -675,7 +676,11 @@ pub(super) fn load(
     }
     b.import_naval_extensions()?;
     for river in rivers {
-        b.import_river(river)?;
+        if sources.rangoon && river.corridor_id == "river:irrawaddy" {
+            b.irrawaddy(river)?;
+        } else {
+            b.import_river(river)?;
+        }
     }
     b.import_international_rail(sources, RAIL)?;
     if !b.river_bindings.is_empty() {
@@ -724,6 +729,7 @@ pub(super) fn load(
         b.import_sea(route, "maritime_feeders_1900.json/routes")?;
     }
     if sources.black_sea { b.black_sea()?; }
+    if sources.rangoon { b.rangoon()?; }
     let feeder_access_start = b.segments.len();
     b.bind_domestic();
     b.bind_external(&external);
@@ -763,12 +769,14 @@ pub(super) fn load(
         b.catalogue.remember_profile(id, historical);
     }
     if sources.black_sea { b.seal_black_sea()?; }
+    if sources.rangoon { b.seal_rangoon()?; }
     // Add late to leave previously released port and catchment allocations intact.
     b.import_sea(Maritime {corridor_id:"sea:canal:hamburg_kiel".into(),origin_port:"Hamburg".into(),
         destination_port:"Kiel".into(),origin_entity_id:"german_empire".into(),destination_entity_id:"german_empire".into(),
         duration_days:1,capacity_index:30,mode:"steamship".into(),confidence_bp:6500},"Kaiser-Wilhelm-Kanal")?;
     b.import_gauge_interchanges()?;
     b.import_map_identities(sources)?;
+    if sources.rangoon { b.bind_rangoon()?; }
     // Bind census identities to the final physical stops too.
     b.bind_local_stations()?;
     b.bind_population(sources)?;

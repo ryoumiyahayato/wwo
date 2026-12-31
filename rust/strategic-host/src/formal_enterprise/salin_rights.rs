@@ -1,13 +1,21 @@
-//! Reconstruct the historical site's operator at the start of a retrofit. An acquisition
+//! Reconstruct the site's operator at the start of a retrofit. An acquisition
 //! price can be paid before its creditor waterfall has actually closed.
 use super::{InitialWorld, MINUTES_PER_DAY};
 use crate::{formal_bootstrap::finance::private_credit::PrivateCredit,
     formal_enterprise::IndustrialPlant, tech_pm::Retrofit};
 
 impl InitialWorld {
-    pub(in crate::formal_bootstrap) fn salin_retrofit_operator(&self, plant: &IndustrialPlant,
+    // Older ordinary sites used the registered firm's technology. Preserve that
+    // rule on replay. The supplied credit book can precede finance restoration.
+    pub(in crate::formal_bootstrap) fn retrofit_operator_required(&self, plant: &IndustrialPlant,
+        credit: &PrivateCredit, org: &str) -> bool {
+        plant.historical_operator_site() || (self.economic_opening.rangoon_opening()
+            && (credit.cases.contains_key(org)
+                || credit.sites.get(org).is_some_and(|site| site.operator != org)))
+    }
+
+    pub(in crate::formal_bootstrap) fn verified_retrofit_operator(&self, plant: &IndustrialPlant,
         credit: &PrivateCredit, contract: Option<&Retrofit>) -> Option<String> {
-        if !plant.historical_operator_site() { return None; }
         let org = plant.organization();
         let minute = contract.map_or_else(|| self.clock.snapshot().total_minutes, |j| j.started_minute);
         let day = minute / MINUTES_PER_DAY;

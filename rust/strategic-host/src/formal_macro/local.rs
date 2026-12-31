@@ -1343,6 +1343,13 @@ impl MacroEconomy {
         self.stock_revision += 1;
     }
 
+    // Price and restore passes have no ResourceDay. Only the registered
+    // oil opening has a well warehouse, and the address set is immutable.
+    pub(super) fn named_oil_center(&self, center: &str) -> bool {
+        const FIELD: &str = "market:center:hub:cshapes_gw_750:yenangyaung";
+        matches!(center, FIELD | "market:center:place:rangoon") && self.local.contains_key(FIELD)
+    }
+
     pub(crate) fn restore_local(&mut self, mut local: BTreeMap<String, LocalMarket>, migration: CatalogMigration,
         ledger: &Ledger, minute: i64,
     ) -> io::Result<()> {
@@ -1463,6 +1470,7 @@ impl MacroEconomy {
                 })
                 || node.workshop_hourly_wages.iter().any(|(recipe, wage)| {
                     !wage.is_finite() || *wage <= 0.
+                        || matches!(recipe.as_str(), "oil_well" | "oil_refinery") && self.named_oil_center(id)
                         || !self.inputs.processes.iter().any(|process| process.recipe == Some(recipe.as_str()))
                 })
                 || expected.unit != node.unit
@@ -2154,6 +2162,11 @@ impl LocalMarket {
             }
         }
         let mut processes = catalog.processes.clone();
+        if pop.resources.named_oil_only() {
+            // One list drives reservations, planned hours, actual shifts,
+            // workshop wages and next-day replenishment in both oil markets.
+            processes.retain(|p| !matches!(p.recipe, Some("oil_well" | "oil_refinery")));
+        }
         // Bulk cement stays local; it does not need export sacks.
         for process in processes.iter_mut().filter(|p| p.recipe == Some("cement_works")) {
             process.inputs.retain(|&(j, _)| goods[j].commodity_id != "jute");

@@ -258,6 +258,12 @@ fn locate(
     });
     let atlas = &world.administrative_opening;
     for &id in ids {
+        if world.economic_opening.rangoon_opening() {
+            if let Some(center) = super::rangoon::district_market(unit, id) {
+                centers.insert(id, center.to_owned());
+                continue;
+            }
+        }
         if Some(id) == seat {
             centers.insert(id, capital.clone().unwrap());
             continue;

@@ -14,6 +14,8 @@ use crate::formal_bootstrap::MarketLayout;
 use super::super::bulk_trade::TradePolicy;
 
 mod alignment;
+mod rangoon;
+pub(super) use rangoon::stock_market as burma_stock_market;
 
 #[derive(serde::Deserialize)]
 struct MarketPlan {
@@ -536,6 +538,10 @@ impl MarketBook {
     pub(in crate::formal_bootstrap) fn plant_market(
         &self, plant: &crate::formal_enterprise::IndustrialPlant, domestic: &str,
     ) -> Option<&str> {
+        if plant.rangoon_site() {
+            let center = rangoon::district_market(&plant.polity, plant.district_id)?;
+            return self.nodes.get(center).filter(|n| n.unit == plant.polity).map(|_| center);
+        }
         if self.donbas_rail {
             let market = match plant.registered_key() {
                 "new_russia_yuzovka" | "bosse_gennefeld" => {
@@ -832,6 +838,12 @@ impl MarketBook {
             }
             (pool_shares, district_shares, settlement_centers) = alignment::align(world, &nodes, &mut districts, &mut resource_centers,
                 &mut pool_markets, &mut census_districts);
+        }
+        if world.economic_opening.rangoon_opening() {
+            rangoon::bind(world, &mut nodes, &mut pool_markets, &mut pool_shares, &mut census_districts,
+                &mut district_shares, &mut resource_centers, &mut districts);
+        }
+        if installed || world.economic_opening.rangoon_opening() {
             district_slots.clear();
             for (&id, center) in &resource_centers {
                 district_slots.entry(center.clone()).or_default().push(Arc::clone(&slots[&id]));
@@ -876,6 +888,9 @@ impl MarketBook {
         for (center, resources) in district_slots {
             let node=nodes.get_mut(&center).expect("district resource market");
             let mut catchment:crate::formal_macro::resources::Catchment=resources.into();
+            catchment.named_oil_only = world.economic_opening.rangoon_opening()
+                && center.strip_prefix("market:center:").is_some_and(|place|
+                    rangoon::stock_market(&node.unit, place) == Some(center.as_str()));
             let place=center.strip_prefix("market:center:").or_else(||network.market_capital(&node.unit));
             catchment.locate_hub(place.and_then(|p|market_coordinates(world,p)),place.and_then(|p|network.routing_node(p)),
                 |from,to| opening.land_segment(from,to).unwrap_or(false));

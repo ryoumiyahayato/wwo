@@ -284,6 +284,7 @@ impl MacroEconomy {
         let available = |id: &str, milli: i64| {
             let short = milli as f64 / 1000. - node.goods[id].inventory;
             short <= 0. || resources.is_some_and(|r| {
+                if id == "crude_petroleum" && r.named_oil_only() { return false; }
                 catalog.primary_labor(&catalog.countries[&node.unit], id)
                     .is_some_and(|(i,h)| r.capacity(i, h, None) >= short)
             })
@@ -419,6 +420,7 @@ impl MacroEconomy {
         use crate::formal_population::workforce::opening_recipes;
         for (center, node) in &self.local {
             if node.input_orders.is_empty() { continue; }
+            let named_oil = self.named_oil_center(center);
             let mut cash = node.producer_cash - self.industrial_payroll.get(center).copied().unwrap_or_default();
             let open = |id: &str| {
                 let requested = node.input_orders.get(id).copied().unwrap_or_default();
@@ -426,7 +428,8 @@ impl MacroEconomy {
                 (requested - taken).max(0.)
             };
             for recipe in opening_recipes().iter().filter(|r|
-                !r.inputs.is_empty() && self.inputs.anonymous_quote_permitted(&r.recipe_id)) {
+                !r.inputs.is_empty() && self.inputs.anonymous_quote_permitted(&r.recipe_id)
+                    && !(named_oil && r.recipe_id == "oil_refinery")) {
                 if cash <= 0. { break; }
                 // A joint process can replenish any deficient product.
                 // Count receipts only for the part of each output already
@@ -1095,6 +1098,7 @@ impl MacroEconomy {
                 let complete = plant.inputs.iter().all(|(id, &qty)| {
                     let missing = (qty - plant.remaining_material_milli(id)).max(0) - market_stock_milli(id);
                     if missing <= 0 { return true; }
+                    if id == "crude_petroleum" && resources.named_oil_only() { return false; }
                     let Some((index, hours)) = self.inputs.primary_labor(country, id)
                     else { return false };
                     let units = missing as f64 / 1000.;

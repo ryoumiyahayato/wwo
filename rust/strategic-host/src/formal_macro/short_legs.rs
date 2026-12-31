@@ -214,8 +214,11 @@ impl Book {
         resources: &super::resources::ResourceDay) -> Vec<f64> {
         let mut pending = vec![0.; catalog.commodities.len()];
         for (district, stock) in &self.origin {
-            if resources.short_leg(*district).is_none() { continue; }
-            for (good, s) in stock { pending[catalog.indexes[good]] += s.units; }
+            for (good, s) in stock {
+                if resources.collection_leg(*district, good).is_some() {
+                    pending[catalog.indexes[good]] += s.units;
+                }
+            }
         }
         for stock in self.arrivals.values() {
             for (good, &q) in stock { pending[catalog.indexes[good]] += q; }
@@ -317,8 +320,8 @@ impl Book {
         // passes to the remaining lots; each cart still pays once for its load.
         let mut order = Vec::new();
         for (&origin, goods) in &self.origin {
-            let Some(leg) = input.resources.short_leg(origin) else { continue };
             for (good, s) in goods {
+                let Some(leg) = input.resources.collection_leg(origin, good) else { continue };
                 order.push((s.since, std::cmp::Reverse(super::warehouse::base_loss_bp(good)
                     .unwrap_or(0)), leg.days(), origin, good.clone()));
             }
@@ -331,7 +334,7 @@ impl Book {
             let peers = waiting.get_mut(&since).expect("listed haulage vintage");
             let dock_share = dock / (*peers as f64);
             *peers -= 1;
-            let Some(leg)=input.resources.short_leg(origin) else {continue};
+            let Some(leg)=input.resources.collection_leg(origin, &good) else {continue};
             let Some(site_hours)=input.resources.district_budget(origin) else {continue};
             let stock=self.origin.get_mut(&origin).unwrap().get_mut(&good).unwrap();
             let mass=f64::from(catalog.commodities[catalog.indexes[&good]].unit_mass_kg)/1000.;

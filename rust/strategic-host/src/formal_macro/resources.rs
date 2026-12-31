@@ -355,6 +355,7 @@ pub(super) struct PreviousLot<const N: usize> {
 #[derive(Clone, Default)]
 pub(crate) struct Catchment {
     pub districts: Vec<Arc<DistrictSlots>>,
+    pub(crate) named_oil_only: bool,
     by_resource: BTreeMap<ResourceKey, Vec<(usize, DailyLimit)>>,
     collection: Option<BTreeMap<AdminId, super::short_legs::Leg>>,
     station: Option<String>,
@@ -394,7 +395,7 @@ impl From<Vec<Arc<DistrictSlots>>> for Catchment {
         for sites in by_resource.values_mut() {
             sites.sort_by_key(|&(i, _)| std::cmp::Reverse(fewest_sources[i]));
         }
-        Self { districts, by_resource, collection:None, station:None }
+        Self { districts, by_resource, collection:None, station:None, named_oil_only: false }
     }
 }
 
@@ -630,8 +631,19 @@ impl ResourceDay {
         (self.slots.districts.len(),self.slots.collection.as_ref().map_or(0,BTreeMap::len))
     }
     pub(crate) fn short_legs_active(&self)->bool {self.slots.collection.is_some()}
+    pub(crate) fn named_oil_only(&self) -> bool { self.slots.named_oil_only }
     pub(super) fn short_leg(&self,id:AdminId)->Option<super::short_legs::Leg> {
         self.slots.collection.as_ref()?.get(&id).copied()
+    }
+    pub(super) fn collection_leg(&self, id: AdminId, good: &str) -> Option<super::short_legs::Leg> {
+        // V12's well landing is at the calibrated field, 153 km north of
+        // the district centroid. Keep loading, unloading, cost and transit.
+        if id.index() == 6033 && good == "crude_petroleum" && self.named_oil_only() && self.short_legs_active()
+            && self.short_leg_station() == Some("hub:cshapes_gw_750:yenangyaung") {
+            let well = [94.880, 20.460];
+            return Some(super::short_legs::Leg::from_site(id, well, well));
+        }
+        self.short_leg(id)
     }
     pub(super) fn short_leg_station(&self)->Option<&str>{self.slots.short_leg_station()}
     /// Paid mature stands increase only the daily physical ceiling on suitable
