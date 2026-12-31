@@ -126,7 +126,8 @@ pub(super) const CARRIAGE_TRIALS:[(&str,&str);7]=[("submarine_cable_network","ci
     ("heavy_haul_rail","steam_railway"),
     ("cold_storage_transshipment","refrigerated_shipping"),("intermodal_bills","rail_dispatch")];
 
-pub(super) const MILL_TRIALS:[(&str,&str);10]=[("alloy_steel","crystal_analysis"),("motor_trucks","internal_combustion"),
+pub(super) const MILL_TRIALS:[(&str,&str);11]=[("alloy_steel","crystal_analysis"),("motor_trucks","internal_combustion"),
+    ("supercharged_engines","compression_ignition"),
     ("welded_hulls","crystal_analysis"),
     ("sectional_shipbuilding","moving_assembly"),
     ("quick_freezing","centrifugal_chillers"),
@@ -171,7 +172,7 @@ impl Foundation {
                 || matches!(id,"welded_hulls"|"sectional_shipbuilding") && candidate.direction!="shipbuilding"
                 || id=="catalytic_refining" && candidate.direction!="chemical_materials"
                 || id=="quick_freezing" && candidate.direction!="refrigeration"
-                || id=="motor_trucks" && candidate.direction!="combustion_engines"
+                || matches!(id,"motor_trucks"|"supercharged_engines") && candidate.direction!="combustion_engines"
                 || matches!(id,"regional_power_grid"|"interconnected_dispatch") && candidate.direction!="power_engineering"
                 || matches!(id,"acceptance_sampling"|"interchangeable_parts_standards") && candidate.direction!="quality_control"
                 || category == super::Category::AgriculturePopulation && candidate.direction !=

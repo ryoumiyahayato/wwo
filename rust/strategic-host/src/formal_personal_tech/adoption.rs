@@ -70,13 +70,13 @@ impl InitialWorld {
             self.army_adoption(owner,&mut out);
         } else if let Some(firm)=self.organization(owner).and_then(|o|o.firm.as_deref()) {
             self.shop_adoption(owner,firm,&mut out);
-            if out.has("alloy_steel") {self.alloy_adoption(owner,&mut out);}
             self.spare_adoption(owner,&mut out);
             self.grid_adoption(owner,&mut out);
             self.refining_adoption(owner,&mut out);
             self.freezing_adoption(owner,&mut out);
             self.intermodal_adoption(owner,&mut out);
         }
+        if out.has("alloy_steel") || out.has("supercharged_engines") {self.alloy_adoption(owner,&mut out);}
         self.truck_adoption(owner, &mut out);
         self.naval_adoption(owner, &mut out);
         self.welding_adoption(owner,&mut out);

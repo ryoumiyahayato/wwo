@@ -187,9 +187,14 @@ fn navy(list: &mut List, state: &State, w: &InitialWorld, en: bool) {
         }
         for (edge,out,total,burn) in w.player_ocean_routes(&key){
             let line=names::entity("shipping_routes",&edge,en);
-            offer(list,state,if en {format!("Ocean patrol · {line} · {total} days")}else{format!("远洋巡逻 · {line} · 往返 {total} 日")},
-                if en {format!("Search after {out} sailing days. Round trip burns {burn} kg plus 1 t held in reserve. No contact without passing enemy traffic.")}
-                else {format!("航行 {out} 日至搜索点，往返耗油 {burn} 千克，另留 1 吨。没有敌方商船经过就没有战果。")},
+            let fast=burn>1000*total;
+            let mode=match (fast,en){(true,true)=>"Boost · 1.25×",(true,false)=>"增压 · 日航程1.25倍",
+                (false,true)=>"Cruise",(false,false)=>"常速"};
+            let service=match (fast,en){(true,true)=>" Service requires 0.009 machinery sets (31.5 kg) and 8 work hours.",
+                (true,false)=>"再增压前须另付机械0.009套（31.5公斤）及8工时。",_=>""};
+            offer(list,state,if en {format!("Ocean patrol · {mode} · {line} · {total} days")}else{format!("远洋巡逻 · {mode} · {line} · 往返 {total} 日")},
+                if en {format!("Search after {out} sailing days. Round trip burns {burn} kg of crude equivalent plus 1 t held in reserve. No contact without passing enemy traffic.{service}")}
+                else {format!("航行 {out} 日至搜索点，按游戏原油折算往返耗油 {burn} 千克，另留 1 吨。没有敌方商船经过就没有战果。{service}")},
                 Request::OceanPatrol(key.clone(),edge,out,total),true);
         }
     }

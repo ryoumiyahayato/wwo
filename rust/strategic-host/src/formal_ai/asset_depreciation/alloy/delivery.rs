@@ -87,6 +87,7 @@ impl InitialWorld {
                 let Some(plan)=self.fitting_train(&gov,a,&l.dest,day) else{return Ok(())};
                 let fare=plan.fare_centimes();
                 let carrier=plan.route().carrier_account_id.clone();
+                self.ledger.ensure_transport_account()?;
                 if fare>room || self.ledger.room_for_receipt(TRANSPORT_ACCOUNT).unwrap_or(0)<fare
                     || !self.fitting_vote(&gov)?{return Ok(());}
                 let payer=self.ledger.treasury_account(&gov)?;
@@ -117,6 +118,7 @@ impl InitialWorld {
         let payer=self.ledger.treasury_account(&gov)?;
         let Ok(worker)=self.ledger.opening_class_account(center,0) else{return Ok(())};
         let batch=format!("engine-fit:{key}:{tag}");
+        if fee>0 {self.ledger.ensure_transport_account()?;}
         if !self.macro_economy.yard_trial_hours(center,input,d,hours) || cost>room
             || self.ledger.room_for_receipt(&worker).unwrap_or(0)<cost-fee
             || fee>0 && self.ledger.room_for_receipt(TRANSPORT_ACCOUNT).unwrap_or(0)<fee
@@ -145,7 +147,9 @@ impl InitialWorld {
         y.buys.retain(|_,p|p.signed+TERM>=day);
         y.sales.retain(|_,p|p.signed+TERM>=day);
         let mut busy=BTreeSet::new();
-        let keys:Vec<_>=self.ocean_motors().map(str::to_owned).collect();
+        // The carrier settles even if the addressed boat is no longer eligible.
+        let keys:BTreeSet<_>=self.ocean_motors().map(str::to_owned)
+            .chain(self.technology_v2.alloy.yard.lots.keys().cloned()).collect();
         for key in keys {
             if let Some(mut l)=self.technology_v2.alloy.yard.lots.get(&key).cloned(){
                 if i64::from(l.melt.day)<day && l.trial.is_none(){
@@ -164,6 +168,6 @@ impl InitialWorld {
                 break;
             }
         }
-        Ok(())
+        self.engine_shifts(day,local,&mut busy)
     }
 }

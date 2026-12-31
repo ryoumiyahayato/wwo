@@ -7,6 +7,8 @@ use crate::{formal_ledger::TRANSPORT_ACCOUNT,
 mod delivery;
 #[path="yard_records.rs"]
 mod records;
+#[path="engines.rs"]
+mod engines;
 
 #[derive(Default,Serialize,Deserialize)]
 #[serde(default,deny_unknown_fields)]
@@ -14,6 +16,10 @@ pub(super) struct Yard {
     buys:BTreeMap<String,Consent>,
     sales:BTreeMap<String,Consent>,
     lots:BTreeMap<String,Fitting>,
+    #[serde(skip_serializing_if="BTreeMap::is_empty")]
+    service:BTreeMap<String,Consent>,
+    #[serde(skip_serializing_if="BTreeMap::is_empty")]
+    gear:BTreeMap<String,Vec<engines::Service>>,
 }
 #[derive(Clone,Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -59,7 +65,8 @@ impl Fitting {
     }
 }
 impl Yard {
-    pub(super) fn empty(&self)->bool{self.buys.is_empty() && self.sales.is_empty() && self.lots.is_empty()}
+    pub(super) fn empty(&self)->bool{self.buys.is_empty() && self.sales.is_empty() && self.lots.is_empty()
+        && self.service.is_empty() && self.gear.is_empty()}
 }
 impl InitialWorld {
     fn fitting_cash(&self,gov:&str)->i64 {
@@ -131,6 +138,7 @@ impl InitialWorld {
     pub(super) fn yard_choices(&self,owner:&str)->Vec<(String,String)> {
         let mut out=Vec::new();
         if !self.player_directs(owner){return out;}
+        self.engine_choices(owner,&mut out);
         let y=&self.technology_v2.alloy.yard;
         let day=self.clock.current_day();
         let cap=self.fitting_cash(owner);
@@ -173,6 +181,12 @@ impl InitialWorld {
         let signed=self.clock.current_day();
         let y=&mut self.technology_v2.alloy.yard;
         if let Some(k)=key.strip_prefix("stop:"){y.buys.remove(k);}
+        else if let Some(k)=key.strip_prefix("halt:"){y.service.remove(k);}
+        else if let Some(s)=key.strip_prefix("work:"){
+            let (cap,k)=s.split_once(':').ok_or_else(||invalid("缺增压机预算"))?;
+            let limit=cap.parse().map_err(|_|invalid("增压机上限有误"))?;
+            y.service.insert(k.into(),Consent{owner:owner.into(),peer:y.lots[k].port.clone(),signed,limit});
+        }
         else if let Some(m)=key.strip_prefix("cancel:"){y.sales.remove(m);}
         else if let Some(s)=key.strip_prefix("sell:"){
             let (m,k)=s.split_once('|').ok_or_else(||invalid("缺船厂编号"))?;

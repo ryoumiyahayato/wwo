@@ -13,7 +13,7 @@ impl Yard {
                 if r.landed.is_some(){ids.extend([format!("transport:refund:{id}"),format!("alloy-carrier:{id}")]);}
             }
             ids
-        })
+        }).chain(self.engine_receipts())
     }
     pub(in super::super) fn reserved(&self,day:u32)->impl Iterator<Item=String>+'_{
         self.lots.values().filter(move |l|l.melt.day==day).map(|l|l.melt.mill.clone())
@@ -100,7 +100,8 @@ impl InitialWorld {
             || y.sales.iter().any(|(m,p)|!valid(p) || self.ocean_motor_note(&p.peer).is_none()
                 || self.funded_site_base(m).is_none_or(|f|f.recipe!="steelworks" || f.organization()!=p.owner))
             || y.lots.iter().any(|(k,l)| !filled.insert((&l.melt.mill,l.melt.day))
-                || l.trial.as_ref().is_some_and(|t|!docks.insert((&l.port,t.day))) || !self.valid_fitting(k,l,&mut tickets)){
+                || l.trial.as_ref().is_some_and(|t|!docks.insert((l.port.clone(),t.day))) || !self.valid_fitting(k,l,&mut tickets))
+            || !self.validate_gear(&mut docks){
             return Err(invalid("船厂专件炉批、实运票、试装班或授权额不符"));
         }
         Ok(())
@@ -116,6 +117,7 @@ impl InitialWorld {
             && l.trial.as_ref().is_some_and(|w|w.day<=day))
     }
     pub(in super::super) fn fitting_adoption(&self,owner:&str,out:&mut crate::formal_bootstrap::tech::Adoption<'_>){
+        self.engine_adoption(owner,out);
         for l in self.technology_v2.alloy.yard.lots.values().filter(|l|l.maker==owner){
             if !self.ledger.disputed(&l.melt.output) && !self.ledger.disputed(&format!("{}:fee",l.melt.batch())){
                 out.used("alloy_steel",i64::from(l.melt.day),&l.melt.center,1,"件船用含铜钢件");

@@ -384,6 +384,7 @@ impl InitialWorld {
         if self.rocket_study_site(owner) {offer("rocket_artillery",Some(Category::Military),true);}
         if self.mobile_fuel_site(owner) {offer("mobile_fuel_depots",Some(Category::Military),true);}
         if self.armory_alloy_site(owner) || self.yard_alloy_site(owner) {offer("alloy_steel",Some(Category::Military),true);}
+        if self.yard_alloy_site(owner) {offer("supercharged_engines",Some(Category::Military),true);}
         if self.welding_site(owner) {offer("welded_hulls",Some(Category::Industry),true);}
         if self.section_site(owner) {offer("sectional_shipbuilding",Some(Category::Industry),true);}
         if self.arsenal_parts_site(owner) {offer("interchangeable_parts_standards",Some(Category::Industry),true);}
@@ -558,6 +559,7 @@ impl InitialWorld {
         if id=="centralized_traffic_control" && (!self.control_site(owner) || !self.control_record(owner,day)) {return false;}
         if id=="intermodal_bills" && (!self.intermodal_site(owner) || !self.intermodal_record(owner,day)) {return false;}
         if id=="alloy_steel" && !self.alloy_study_site(owner) && !self.armory_alloy_site(owner) && !self.yard_alloy_site(owner) {return false;}
+        if id=="supercharged_engines" && (!self.yard_alloy_site(owner) || !self.yard_alloy_record(owner,day)){return false;}
         if id=="welded_hulls" && (!self.welding_site(owner) || !self.welding_record(owner,day)) {return false;}
         if id=="sectional_shipbuilding" && (!self.section_site(owner) || !self.section_record(owner,day)) {return false;}
         if id=="standardized_escort_ships" && !self.series_record(owner,day,true) {return false;}
@@ -1134,6 +1136,9 @@ impl InitialWorld {
                             .is_none_or(|minute|!self.refining_record(owner,minute/MINUTES_PER_DAY))
                     } else if matches!(id.as_str(),"welded_hulls"|"sectional_shipbuilding") {
                         self.political_organization(owner).is_none() || !state.appropriations.contains_key(id)
+                    } else if id=="supercharged_engines" {
+                        state.appropriations.get(id).and_then(|r|self.ledger.payment_minute(&r.payment))
+                            .is_none_or(|minute|!self.yard_alloy_record(owner,minute/MINUTES_PER_DAY))
                     } else if id=="alloy_steel" {
                         state.appropriations.get(id).and_then(|r|self.ledger.payment_minute(&r.payment))
                             .is_none_or(|minute|!self.alloy_study_record(owner,minute/MINUTES_PER_DAY)

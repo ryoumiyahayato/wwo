@@ -1,6 +1,8 @@
 //! A new deep-sea boat has two slips' displacement, radio, additional
 //! machine sets and a larger tank. Old coastal contracts never acquire it.
 use super::*;
+#[path="ocean_boost.rs"]
+mod boost;
 
 pub(super) const DEEP:[(&str,i64);3]=[("steel",700_000),("machinery",18_000),("copper",8_000)];
 pub(super) const DEEP_TANK:i64=48_000;
@@ -24,6 +26,8 @@ pub(super) struct Expedition {
     departed:i64,
     days_sailed:i64,
     departure_fuel:i64,
+    #[serde(default)]
+    boost:bool,
     automatic:bool,
 }
 
@@ -32,8 +36,8 @@ fn duration(legs:&[Sailing])->i64 {
 }
 
 impl Expedition {
-    fn outbound(&self)->i64 {duration(&self.outward)}
-    fn total(&self)->i64 {self.outbound()+duration(&self.homeward)}
+    fn outbound(&self)->i64 {self.leg_days(&self.outward)}
+    fn total(&self)->i64 {self.outbound()+self.leg_days(&self.homeward)}
     pub(super) fn edge(&self)->&str {&self.outward.last().unwrap().edge}
 }
 
@@ -109,7 +113,7 @@ impl InitialWorld {
         }
         let outward=approaches.into_iter().min_by_key(|a|duration(a))?;
         let homeward=returns.into_iter().min_by_key(|a|duration(a))?;
-        Some(Expedition{outward,homeward,departed:self.clock.current_day(),days_sailed:0,departure_fuel:0,automatic:auto})
+        Some(Expedition{outward,homeward,departed:self.clock.current_day(),days_sailed:0,departure_fuel:0,automatic:auto,boost:false})
     }
 
     fn ocean_options(&self,key:&str,auto:bool,only:Option<&str>)->Vec<Expedition>{
@@ -132,15 +136,16 @@ impl InitialWorld {
                 || self.navy.submarines.iter().any(|(k,boat)|boat.expedition.as_ref().is_some_and(|e|e.edge()==edge)
                     && self.boat_owner(k).is_ok_and(|(o,_)|o==owner))) {continue;}
             let Some(mut e)=self.ocean_passage(owner,home,edge,auto) else{continue};
-            if (e.total()+1)*DAILY>b.fuel {continue;}
-            let at=(e.departed+e.outbound())*DAY;
             e.departure_fuel=b.fuel;
-            if auto && !self.transport.reserved_legs(edge).any(|l|l.moving
-                && self.transport.ocean_contact_at(l.id,edge,at) && self.hostile_sailing(owner,l.id)) {
-                // A current sighting remains evidence of an active lane.
-                // It promises no contact on arrival and never reveals future orders.
-                sightings.push(e);
-            }else{options.push(e);}
+            let boosted=if self.boost_ready(key,e.departed){e.faster()}else{None};
+            for e in boosted.into_iter().chain(std::iter::once(e)) {
+                if e.required()>b.fuel {continue;}
+                let at=(e.departed+e.outbound())*DAY;
+                if auto && !self.transport.reserved_legs(edge).any(|l|l.moving
+                    && self.transport.ocean_contact_at(l.id,edge,at) && self.hostile_sailing(owner,l.id)) {
+                    sightings.push(e);
+                }else{options.push(e);}
+            }
         }
         options.sort_by_key(Expedition::total);
         sightings.sort_by_key(Expedition::total);
@@ -151,7 +156,7 @@ impl InitialWorld {
     pub fn ocean_boat(&self,key:&str)->bool {self.navy.submarines.get(key).is_some_and(|b|b.ocean)}
     pub fn player_ocean_routes(&self,key:&str)->Vec<(String,i64,i64,i64)>{
         self.ocean_options(key,false,None).into_iter().map(|e|
-            (e.edge().into(),e.outbound(),e.total(),e.total()*DAILY)).collect()
+            (e.edge().into(),e.outbound(),e.total(),e.total()*e.burn())).collect()
     }
     pub fn order_player_ocean(&mut self,key:&str,edge:&str,out:i64,total:i64)->io::Result<()>{
         let e=self.ocean_options(key,false,Some(edge)).into_iter().find(|e|e.outbound()==out && e.total()==total)
@@ -174,7 +179,8 @@ impl InitialWorld {
         c.routes.keys().filter(|edge|self.transport.reserved_legs(edge).any(|l|l.moving
             && self.transport.convoy_leg(l.id,edge).is_some() && self.hostile_sailing(owner,l.id)))
             .any(|edge|self.ocean_passage(owner,&c.ports[port].transport_node_id,edge,true)
-                .is_some_and(|e|(e.total()+1)*DAILY<=DEEP_TANK && (e.total()+1)*DAILY>b.fuel))
+                .is_some_and(|e|e.required()<=DEEP_TANK && e.required()>b.fuel
+                    || self.boost_ready(key,e.departed) && e.faster().is_some_and(|f|f.required()>b.fuel)))
     }
 
     pub(super) fn advance_expedition(&mut self,key:&str,day:i64)->io::Result<()> {
@@ -185,11 +191,13 @@ impl InitialWorld {
         let out=e.outbound();
         let days=e.days_sailed;
         let done=days+1==e.total();
-        let (legs,offset)=if days<out {(&e.outward,days*DAY)}else{(&e.homeward,(days-out)*DAY)};
+        let span=e.progress_minutes();
+        let burn=e.burn();
+        let (legs,offset)=if days<out {(&e.outward,days*span)}else{(&e.homeward,(days-out)*span)};
         let mut start=0;
         let pass=legs.iter().all(|l|{
             let end=start+l.minutes;
-            let open=end<=offset || start>=offset+DAY || self.passage_open(owner,&l.edge);
+            let open=end<=offset || start>=offset+span || self.passage_open(owner,&l.edge);
             start=end;
             open
         });
@@ -211,8 +219,9 @@ impl InitialWorld {
                 Some((l.id,owner.to_owned(),self.merchant_zone(l.id,&edge,at)?))
             })
         }else{None};
+        if days==0 && e.boost {self.boost_departed(key,e.departed,day)?;}
         let b=self.navy.submarines.get_mut(key).unwrap();
-        b.fuel-=DAILY;
+        b.fuel-=burn;
         if days==0 {b.service.sailed=Some(day);}
         b.expedition.as_mut().unwrap().days_sailed+=1;
         if done {b.expedition=None;}
@@ -238,8 +247,10 @@ impl InitialWorld {
             || b.fill.as_ref().is_some_and(|p|p.minute/DAY>e.departed)
             || !(0..e.total()).contains(&e.days_sailed) || e.days_sailed>self.clock.current_day()-e.departed
             || !(1..DEEP_TANK/DAILY).contains(&e.total())
-            || !((e.total()+1)*DAILY..=DEEP_TANK).contains(&e.departure_fuel)
-            || e.departure_fuel-e.days_sailed*DAILY!=b.fuel
+            || !(e.required()..=DEEP_TANK).contains(&e.departure_fuel)
+            || e.departure_fuel-e.days_sailed*e.burn()!=b.fuel
+            || e.boost && (!self.valid_boost(&b.build.batch,e.departed,e.days_sailed,b.service.sailed)
+                || e.total()>=duration(&e.outward).saturating_add(duration(&e.homeward)))
         {return false;}
         for legs in [&e.outward,&e.homeward] {
             if legs.windows(2).any(|w|w[0].to!=w[1].from){return false;}

@@ -188,7 +188,7 @@ impl InitialWorld {
     fn boat_owner(&self,key:&str)->io::Result<(&str,&str)> {
         let o=self.navy.shipyards.get(key).filter(|o|o.completed && self.navy.submarines.contains_key(key))
             .ok_or_else(||invalid("潜艇尚未交付"))?;
-        Ok((&self.navy.fleets[&o.fleet].government,&o.port_id))
+        Ok((&self.navy.fleets.get(&o.fleet).ok_or_else(||invalid("潜艇缺所属舰队"))?.government,&o.port_id))
     }
     pub(in crate::formal_bootstrap) fn ocean_motors(&self)->impl Iterator<Item=&str> {
         self.navy.submarines.iter().filter(|(_,b)|b.ocean && b.service.sailed.is_some()).map(|(k,_)|k.as_str())
