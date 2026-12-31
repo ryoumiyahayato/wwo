@@ -253,8 +253,9 @@ impl InitialWorld {
                 Some((format!("{batch}:{who}"),wallet.account_id.to_owned(),amount))
             }).collect();
             if rows.is_empty(){continue;}
+            let site=b.site.clone();
             let legs:Vec<_>=rows.iter().map(|(key,to,amount)|PaymentLeg{id:key,from:account,to,amount:*amount,
-                kind:"wage",reference:&b.site}).collect();
+                kind:"wage",reference:&site}).collect();
             let key=hold(n);
             let released=BTreeMap::from([(key.as_str(),b.total().unwrap())]);
             self.ledger.batch_payment(&batch,&legs,now,&released)?;

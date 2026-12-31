@@ -448,7 +448,8 @@ impl InitialWorld {
             book.held.remove(&run.buyer);
             book.fleet.insert(run.buyer.clone(),Vehicle{purchase:run,latest:None});
         } else {
-            book.fleet.get_mut(&run.buyer).unwrap().latest=Some(run);
+            let vehicle=book.fleet.get_mut(&run.buyer).unwrap();
+            vehicle.latest=Some(run);
         }
         Ok(())
     }

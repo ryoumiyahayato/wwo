@@ -116,7 +116,7 @@ impl InitialWorld {
             .then(||self.conference_offer(id)).flatten().map(Measure::Conference)
     }
 
-    fn counteroffer(&self,host:&OrgId,m:&Motion)->Option<(OrgId,Measure)> {
+    fn federation_counteroffer(&self,host:&OrgId,m:&Motion)->Option<(OrgId,Measure)> {
         let Measure::Conference(c)=&m.measure else {return None};
         if c.invitation.is_some() || m.signature.is_none() || m.stage!=Stage::Executing
             || self.clock.current_day()+DRAFT_DAYS+REVIEW_DAYS+1>=m.deadline {return None;}
@@ -132,7 +132,7 @@ impl InitialWorld {
         for (host,body) in &self.org_registry.councils.sessions {
             for m in body.motions.iter().filter(|m|m.stage==Stage::Executing &&
                 matches!(&m.measure,Measure::Conference(c) if c.partner==id.as_str())) {
-                if let Some((_,response))=self.counteroffer(host,m) {choices.push(response);}
+                if let Some((_,response))=self.federation_counteroffer(host,m) {choices.push(response);}
             }
         }
         let variants=choices.iter().filter_map(|m|{
@@ -192,7 +192,7 @@ impl InitialWorld {
             matches!(&m.measure,Measure::Conference(b) if b.invitation==Some(n)));
         let Some(second)=response else {
             if a.peer==self.player || self.player_directs(other.as_str()) {return Ok(());}
-            let Some((_,reply))=self.counteroffer(host,first) else {return Ok(())};
+            let Some((_,reply))=self.federation_counteroffer(host,first) else {return Ok(())};
             if self.under_review_or_recent(&other,&reply) {return Ok(());}
             let sponsor=self.meeting_body(&other)?.ruling_faction();
             if let Ok(date)=self.draft_date(&other,sponsor,&reply) {
