@@ -379,6 +379,10 @@ impl InitialWorld {
         live.references.extend(self.holdings.values().flat_map(|goods| goods.values())
             .flat_map(|holding| holding.live_records()).chain(self.livelihood.live_records()).chain(self.enterprises.contested_records()).map(str::to_owned));
         live.ids.extend(self.final_fares());
+        if let Some(book) = self.macro_economy.local.get(crate::formal_macro::paris_lighting::CENTER)
+            .and_then(|node| node.avenue_carbons.as_deref()) {
+            book.retain(&mut live);
+        }
         live.ids.extend(self.transport.fleet_receipts());
         self.transport.retain_population_fare_books(self.open_population_contract_ids(),&mut live);
         live.references.extend(self.active_population_ticket_references());

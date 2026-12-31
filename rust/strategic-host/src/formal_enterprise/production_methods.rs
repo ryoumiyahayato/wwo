@@ -2768,6 +2768,8 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
             EconomicOpening::ParisClichyEquipmentNobelSalinBaku1900V5, "V5"),
         Ok("v6") => (WorldBootstrap::load_joint_industry_v6_candidate(&data, &water)?,
             EconomicOpening::JointIndustryDonbas1900V6, "V6"),
+        Ok("v22") => (WorldBootstrap::load_joint_industry_v22_candidate(&data, &water)?,
+            EconomicOpening::JointIndustryClichyArcs1900V22, "V22"),
         Ok("v21") => (WorldBootstrap::load_joint_industry_v21_candidate(&data, &water)?,
             EconomicOpening::JointIndustryIndiesLighting1900V21, "V21"),
         Ok("v20") => (WorldBootstrap::load_joint_industry_v20_candidate(&data, &water)?,
@@ -3177,7 +3179,23 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
                     }
                 }
                 if product == "electricity_service" {
-                    if let Some(power) = w.local_power_settlement(&market) {
+                    let power = w.local_power_settlement(&market);
+                    if revision.industry_clichy_arcs() {
+                        let service = w.clichy_avenue_service();
+                        let mut carbon = serde_json::to_value(&service)?;
+                        // The live power row already carries this shift. If it
+                        // is absent, retain the settled quantities from the bill.
+                        if service.as_ref().is_some_and(|s| s.dispatch.is_some()) {
+                            if let Some(fields) = carbon.as_object_mut() {
+                                for key in ["dispatch", "delivered_today_kwh", "lamps_today",
+                                    "minutes_today", "arc_today_kwh", "regulator_today_kwh"] {
+                                    fields.remove(key);
+                                }
+                            }
+                        }
+                        eprintln!("B3 D{day} firm={firm} market={market} power={} clichy_carbon={carbon}",
+                            serde_json::to_string(&power)?);
+                    } else if let Some(power) = power {
                         eprintln!("B3 D{day} firm={firm} market={market} power={}", serde_json::to_string(power)?);
                     }
                 }

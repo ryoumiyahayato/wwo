@@ -309,6 +309,13 @@ impl InitialWorld {
     ) -> std::io::Result<BTreeMap<String,i64>> {
         self.refresh_named_restock();
         self.open_local_meters(boundary.current_day(), local)?;
+        // Only one set of paid jobs per day. Both the quotation and the
+        // dispatch must see exactly the same net workforce and goods.
+        let avenue_roster = if self.economic_opening.industry_clichy_arcs() {
+            let mut roster = self.shift_labor(boundary);
+            self.avenue_job(boundary.current_day(), local, &mut roster)?;
+            Some(roster)
+        } else { None };
         if !matches!(self.economic_opening, super::EconomicOpening::Legacy | super::EconomicOpening::BatchX) {
             self.macro_economy.begin_repairs(boundary.current_day());
         }
@@ -385,7 +392,7 @@ impl InitialWorld {
             .iter()
             .map(|(id, node)| (id.clone(), node.hours))
             .collect();
-        let mut labor = self.shift_labor(boundary);
+        let mut labor = avenue_roster.clone().unwrap_or_else(|| self.shift_labor(boundary));
         let mut langkat = self.langkat_crew_limits(boundary);
         let mut certified:BTreeMap<_,_>=labor.keys().filter_map(|pool| {
             let workers=self.population.school_qualifications(pool)[0];

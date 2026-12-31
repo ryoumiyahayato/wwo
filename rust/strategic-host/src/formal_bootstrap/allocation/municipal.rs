@@ -5,6 +5,7 @@ use serde::{Deserialize,Serialize};
 use crate::{administrative::AdminId, formal_macro::civic_upkeep::TownWorks};
 
 const SERVICE: [&str;4]=["供水","排污","有轨电车","街灯"];
+mod avenue;
 
 #[derive(Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -75,6 +76,7 @@ impl InitialWorld {
                 }
             }
         }
+        self.append_avenue_history(owner, &mut text);
         text
     }
     pub(in crate::formal_bootstrap) fn municipal_sponsor<'a>(&'a self,w:&'a TownWorks,d:AdminId,i:usize)->Option<&'a str>{

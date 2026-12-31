@@ -1,6 +1,8 @@
 //! Staggered civil engineering, using located urban demand and existing treasury,
 //! manual-household and goods-collector accounts. Work is done before today's shops.
 use super::*;
+#[path = "municipal_works/clichy.rs"]
+mod clichy;
 use crate::{
     formal_ledger::{Ledger, PaymentLeg, MAX_AMOUNT},
     formal_macro::{LocalInputs, civic_upkeep::TownWorks, paris_lighting as lamps, ParisLightingService},
@@ -164,8 +166,12 @@ impl InitialWorld {
                     Some(*paris_sample.get_or_insert_with(|| node.industry_wage_sample(minute)))
                 } else { None };
                 if share > 0 && (rate > 0 || lighting.is_some_and(|(paid, hours)| paid > 0 && hours > 0.)) {
-                    budget -= self.buy_municipal_term(&owner, district, &center, day, minute, urban,
+                    let paid = self.buy_municipal_term(&owner, district, &center, day, minute, urban,
                         share, rate, lighting, input,&mut slots)?;
+                    budget -= paid;
+                    if self.economic_opening.industry_clichy_arcs() && center == lamps::CENTER {
+                        budget -= self.authorize_avenue(&owner, district, day, share - paid);
+                    }
                 }
             }
         }

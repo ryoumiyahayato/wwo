@@ -3,6 +3,7 @@
 use super::*;
 use crate::formal_enterprise::IndustrialPlant;
 use crate::formal_household::demand::{self, Account, Good, ServiceBudget, Tier};
+mod avenue;
 
 const POWER: &str = "electricity_service";
 pub(super) const SITE: &str = "site:paris_clichy_1890";
@@ -88,15 +89,16 @@ impl MacroEconomy {
         if !self.inputs.metered_power || !plant.clichy_meter() { return None; }
         let power = self.local.get(center)?.power.as_ref().filter(|p| !p.released)?;
         let contract = power.circuits.as_ref()?.contract.as_ref()?;
-        Some((contract.units(), contract.wholesale_centimes_per_mwh))
+        let municipal = self.avenue_terms(plant, center).map_or(0, |_| super::super::paris_lighting::arcs::KWH);
+        Some((contract.units() + municipal, contract.wholesale_centimes_per_mwh))
     }
 
     pub(crate) fn release_metered_power(&mut self, ledger: &mut Ledger) -> io::Result<()> {
         if self.inputs.metered_power {
             for (center, node) in &mut self.local {
-                if let Some(line) = node.power.as_mut().and_then(|p| p.circuits.as_mut())
-                    .and_then(|c| c.contract.as_mut()) {
-                    line.release(ledger, center)?;
+                if let Some(circuits) = node.power.as_mut().and_then(|p| p.circuits.as_mut()) {
+                    if let Some(service) = &mut circuits.avenue { service.release(ledger)?; }
+                    if let Some(line) = &mut circuits.contract { line.release(ledger, center)?; }
                 }
             }
         }
@@ -147,6 +149,10 @@ impl MacroEconomy {
         let material = plant.inputs.iter().map(|(id, q)|
             node.goods[id].input_price() * *q as f64 / 1000.).sum::<f64>();
         let lot = plant.outputs[POWER] as u64;
+        let spot_cost = |n: i64| plant.inputs.iter().map(|(id, qty)| {
+            let q = (n.saturating_mul(*qty) - plant.remaining_material_milli(id)).max(0);
+            q as f64 / 1000. * node.goods[id].input_price()
+        }).sum::<f64>();
         // As in the funding pass, an absent input permits one conditional
         // procurement inquiry. Never quote a long run on an empty shelf.
         let on_shelf = plant.inputs.iter().fold(capacity, |limit, (id, qty)| {
@@ -174,10 +180,7 @@ impl MacroEconomy {
             let cost = material * n as f64 + payroll;
             let marginal = material + payroll - pay.total(n - 1);
             let floor = (cost / units as f64).max(marginal / tail as f64);
-            let spot = plant.inputs.iter().map(|(id, qty)| {
-                let q = (n.saturating_mul(*qty) - plant.remaining_material_milli(id)).max(0);
-                q as f64 / 1000. * node.goods[id].input_price()
-            }).sum::<f64>();
+            let spot = spot_cost(n);
             let scale = 1000. * PRICE_SCALE as f64 / (1. - RETAIL_COMMISSION);
             let rounded_floor = (spot.round() + payroll.round() - 0.5) / units as f64;
             let ticks = ((floor * scale).floor() as u64).saturating_add(1)
@@ -205,6 +208,11 @@ impl MacroEconomy {
                 best.signed_kwh = demand::allocate_stock(units, affordable);
             }
         }
+        let mut avenue = meter.circuits.as_ref().and_then(|c| c.avenue.clone());
+        if let Some(service) = &mut avenue {
+            best.add_avenue(service, ledger, &self.markets[&node.unit].id, capacity, lot, material,
+                |n| pay.total(n), spot_cost, MAX_AMOUNT - node.receipts_due, commit);
+        }
         let circuits = self.local.get_mut(center).unwrap().power.as_mut().unwrap().circuits.as_mut()
             .ok_or_else(|| invalid("missing concession circuits"))?;
         if circuits.contract.as_ref().is_some_and(|old| old.held != [0; 5]) {
@@ -214,6 +222,7 @@ impl MacroEconomy {
         circuits.discretionary_centimes_by_class = budget.available;
         circuits.residential_budget_centimes_by_class = budget.limits;
         circuits.contract = Some(Box::new(best));
+        circuits.avenue = avenue;
         if commit {
             let line = circuits.contract.as_mut().unwrap();
             if let Err(error) = line.reserve(ledger, center) {
@@ -222,6 +231,7 @@ impl MacroEconomy {
                 }
                 return Err(error);
             }
+            if let Some(service) = &mut circuits.avenue { service.reserve(ledger)?; }
         }
         Ok(())
     }

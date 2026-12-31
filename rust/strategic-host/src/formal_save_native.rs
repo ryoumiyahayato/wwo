@@ -805,6 +805,7 @@ impl WorldBootstrap {
             return Err(invalid("trade catalogue order differs from the opening"));
         }
         if let Some(local) = saved.local_markets {
+            world.validate_avenue_book(&local)?;
             // The neutral opening was priced before the first sale. Never
             // recreate this lot from an arrived shipment or a depleted shelf.
             const SHANGHAI: &str = "market:center:place:shanghai";

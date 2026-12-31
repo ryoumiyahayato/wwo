@@ -805,6 +805,9 @@ impl MacroEconomy {
             self.power_sale_batches(plant, center)
         } else { f64::INFINITY };
         let contract = self.metered_contract(plant, center);
+        let avenue = if metered && mandate.is_none() && commission.is_some() {
+            self.avenue_terms(plant, center)
+        } else { None };
         let feeder = plant.inputs.contains_key("electricity_service").then(||
             self.feeder_limit(center, &plant.firm(), matches!(&funding, ShiftFunding::Measure(..)))).flatten();
         let Some(market) = self.markets.get_mut(&plant.polity) else {
@@ -837,7 +840,18 @@ impl MacroEconomy {
         let materials = plant.inputs.iter()
             .map(|(good, qty)| stock(good).input_price() * *qty as f64 / 1000.).sum::<f64>();
         let shared = pay.shared && mandate.is_none();
-        let gross_sale = |n: i64| revenue * sale_limit.min(n as f64);
+        let gross_sale = |n: i64| {
+            if let Some((home, invoice)) = avenue {
+                let lot = plant.outputs["electricity_service"] as u64;
+                let generated = (n.max(0) as u64).saturating_mul(lot);
+                let domestic = revenue * (generated.min(home) as f64 / lot as f64);
+                // No prorating the complete municipal circuit. A short
+                // shift can sell the household portion only.
+                if generated.saturating_sub(home) >= crate::formal_macro::paris_lighting::arcs::KWH {
+                    domestic + invoice as f64
+                } else { domestic }
+            } else { revenue * sale_limit.min(n as f64) }
+        };
         let mut cap = commission.unwrap_or(i64::MAX);
         if cap > 1 && sale_limit < cap as f64
             && gross_sale(cap) - gross_sale(cap - 1) <= materials + pay.total(cap) - pay.total(cap - 1) {

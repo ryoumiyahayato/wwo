@@ -292,6 +292,8 @@ pub struct GeneratorMaterial {
 #[derive(Clone, Default, Serialize)]
 pub struct PowerCircuits {
     #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) avenue: Option<Box<super::paris_lighting::arcs::ArcService>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub basf_lighting: Option<Box<works_lighting::WorksLighting>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub feeders: Option<Box<super::industrial_feeders::FeederReadings>>,
@@ -353,6 +355,8 @@ pub(crate) struct LocalMarket {
     pub(crate) shanghai_oil: Option<Box<shanghai_oil::ShanghaiOil>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) susu: Option<Box<susu::Susu>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) avenue_carbons: Option<Box<super::paris_lighting::carbon::CarbonBook>>,
     #[serde(default)]
     pub(crate) short_legs:short_legs::Book,
     #[serde(skip)] named_origin_milli:BTreeMap<String,i64>,
@@ -1282,6 +1286,7 @@ impl MacroEconomy {
                     relief_food: BTreeMap::new(), public_meals: None,
                     seasonal: Default::default(), opening_float_share: None, shanghai_oil: None,
                     susu: (self.inputs.industry_service && id == susu::CENTER).then(Box::default),
+                    avenue_carbons: None,
                     unit: unit.into(),
                     goods,
                     input_orders: BTreeMap::new(),
@@ -2553,8 +2558,11 @@ impl LocalMarket {
             if power.released { return Err(invalid("residential power already released this shift")); }
             let row = &mut rows[catalog.indexes["electricity_service"]];
             power.discarded_industrial_mwh = row.inventory;
-            let residential = power.generation_milli_mwh.get("firm:paris_clichy_1890")
+            let station = power.generation_milli_mwh.get("firm:paris_clichy_1890")
                 .copied().unwrap_or_default();
+            let municipal = power.circuits.as_ref().and_then(|c| c.avenue.as_ref())
+                .map_or(0, |a| a.delivered_kwh as i64);
+            let residential = station - municipal;
             if let Some(circuits) = &mut power.circuits {
                 circuits.residential_supply_milli_mwh = residential;
                 circuits.basket_people = pop.people;
@@ -2685,7 +2693,8 @@ impl LocalMarket {
             quote.produced = self.net_hub_output(&g.commodity_id, row.produced);
             if feeder {
                 let generated = self.power.as_ref().and_then(|p| p.circuits.as_ref())
-                    .map_or(0., |c| c.residential_supply_milli_mwh as f64 / 1000.);
+                    .map_or(0., |c| (c.residential_supply_milli_mwh
+                        + c.avenue.as_ref().map_or(0, |a| a.delivered_kwh as i64)) as f64 / 1000.);
                 quote.produced = (quote.produced - generated).max(0.);
                 quote.inventory = 0.;
             }
@@ -3888,6 +3897,7 @@ mod migration_cash_tests {
             relief_food: BTreeMap::new(), public_meals: None,
             seasonal: Default::default(), opening_float_share: None, shanghai_oil: None,
             susu: None,
+            avenue_carbons: None,
             unit: "fixture".into(), goods: BTreeMap::new(), input_orders: BTreeMap::new(), export_bids: BTreeMap::new(), net_restock: Default::default(), workshop_runs: None, paper_forwarded:None, rubber_collection_bid:None, paid_orders: BTreeMap::new(),
             funded_household: BTreeMap::new(), class_checkout: None, household_remainders: BTreeMap::new(),
             clichy_meter_prepayment: None,

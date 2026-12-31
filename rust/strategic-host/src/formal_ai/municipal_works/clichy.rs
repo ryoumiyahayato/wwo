@@ -1,0 +1,131 @@
+//! One Avenue de Clichy concession. Never modify TownWorks, its 32-lamp
+//! blocks, their service dates, or the population attributed to them.
+use super::*;
+use lamps::{arcs::ArcService, carbon::{CarbonBook, Job, Posting, NANTERRE, PARIS}};
+
+const STATION: &str = "firm:paris_clichy_1890";
+
+impl InitialWorld {
+    fn avenue_authority(&self, owner: &str) -> bool {
+        if !self.economic_opening.industry_clichy_arcs()
+            || self.org_registry.allocation.stopped(owner, "services") { return false; }
+        let Some(book) = self.administrative_market_book.as_ref() else { return false };
+        let Some(city) = book.nodes.get(lamps::CENTER).filter(|m| m.unit == "country_fra")
+            else { return false };
+        [PARIS, NANTERRE].into_iter().all(|code| AdminId::from_pixel(code).is_some_and(|d| {
+            book.districts.get(&d).is_some_and(|(center,_)| center == lamps::CENTER)
+                && city.population.district_hours.get(&d).is_some_and(|&hours| hours > 0)
+                && self.administration().get(d).is_some_and(|s| !s.contested)
+                && self.fiscal_district_owner(d) == Some(owner)
+        }))
+    }
+
+    // Called ONLY from the normal urban grant loop, after existing municipal
+    // work has had first claim on the district share. No new budget request.
+    pub(super) fn authorize_avenue(&mut self, owner: &str, d: AdminId, day: i64, grant: i64) -> i64 {
+        if grant <= 0 || Some(d) != AdminId::from_pixel(PARIS) || !self.avenue_authority(owner) {
+            return 0;
+        }
+        let Some(node) = self.macro_economy.local.get_mut(lamps::CENTER) else { return 0 };
+        if let Some(book) = &mut node.avenue_carbons {
+            if book.owner != owner || day - book.opened < REVIEW_DAYS { return 0; }
+            book.authorize(owner, day, grant);
+        } else {
+            node.avenue_carbons = Some(Box::new(CarbonBook {
+                owner: owner.into(), opened: day, appropriation: grant, revoked: false,
+                lot: vec![], prior: vec![],
+            }));
+        }
+        grant
+    }
+
+    // Called once, before either of the two factory passes. Hours and
+    // definite adult positions are shared with the ordinary plant roster.
+    pub(in crate::formal_bootstrap) fn avenue_job(&mut self, day: i64,
+        local: &mut BTreeMap<String,LocalInputs>, labor: &mut BTreeMap<String,(i64,i64,i64)>)
+        -> io::Result<()> {
+        let Some(node) = self.macro_economy.local.get(lamps::CENTER) else { return Ok(()) };
+        let Some(book) = node.avenue_carbons.as_ref() else { return Ok(()) };
+        let owner = book.owner.clone();
+        if !self.avenue_authority(&owner) {
+            // Fiscal changes suspend the grant without transferring the lot.
+            self.macro_economy.local.get_mut(lamps::CENTER).unwrap()
+                .avenue_carbons.as_mut().unwrap().revoked = true;
+            return Ok(());
+        }
+        let Some(job) = book.next(day) else { return Ok(()) };
+        let Some(line) = self.enterprises.lines.get(STATION).filter(|l| l.plant.clichy_meter()
+            && l.state.operating_id().is_some() && l.state.retrofit().is_none()
+            && !self.enterprises.stopped.contains(STATION)) else { return Ok(()) };
+        let Some((operator, payer_firm)) = self.industrial_shift_principal(&line.plant)
+            else { return Ok(()) };
+        if self.credit_center(&line.plant).ok().as_deref() != Some(lamps::CENTER)
+            || self.player_directs(&operator) && self.enterprises.stopped.contains(&payer_firm)
+            || self.org_registry.allocation.stopped(&operator, "production")
+            || self.supply_mandate(&line.plant, &operator, lamps::CENTER).is_some() { return Ok(()); }
+        let Some(treasury) = self.ledger.default_account(&owner) else { return Ok(()) };
+        let ceiling = book.available(day).min(treasury.available).min(self.discretionary_cash(&owner));
+        if ceiling <= 0 || treasury.account_id != format!("account:treasury:{owner}") { return Ok(()); }
+        let payer = treasury.account_id.to_owned();
+        let minute = day * MINUTES_PER_DAY;
+        let Some(wage) = lamps::wage_bill(node.industry_wage_sample(minute), job.hours())
+            .filter(|b| b.paid_centimes <= ceiling) else { return Ok(()) };
+        let Ok(worker) = self.ledger.opening_class_account(lamps::CENTER, 0) else { return Ok(()) };
+        if self.ledger.room_for_receipt(&worker).unwrap_or(0) < wage.paid_centimes { return Ok(()); }
+        let Some(input) = local.get_mut(lamps::CENTER) else { return Ok(()) };
+        let Some(district) = AdminId::from_pixel(job.district()) else { return Ok(()) };
+        let Some(hours) = input.resources.district_budget(district) else { return Ok(()) };
+        let Some((adults,_,_)) = labor.get_mut(job.pool()) else { return Ok(()) };
+        let work = f64::from(job.hours());
+        let plant = &line.plant;
+        let posts = plant.assigned_posts(plant.shift_capacity(), plant.workers_per_batch);
+        if work > *hours || input.hours < work + (posts * plant.shift_hours()) as f64
+            || *adults < job.staff() + if job == Job::Light { posts } else { 0 } { return Ok(()); }
+        if job == Job::Light {
+            if !lamps::arcs::evening_window(day, plant.shift_hours()) || ceiling <= wage.paid_centimes {
+                return Ok(());
+            }
+            let Some(circuits) = self.macro_economy.local.get_mut(lamps::CENTER)
+                .and_then(|n| n.power.as_mut()).filter(|p| p.day == day && !p.released)
+                .and_then(|p| p.circuits.as_mut()) else { return Ok(()) };
+            circuits.avenue = Some(Box::new(ArcService::authorized(day, &owner, ceiling, wage.paid_centimes)));
+        } else {
+            let unit = node.unit.clone();
+            let market = self.macro_economy.markets()[&unit].id.clone();
+            let seller = Ledger::market_account_id(&market);
+            // A production job cannot remove the last coal of a residential
+            // shift. Reserve the installed line's full potential need here.
+            let lots = job.inputs();
+            for &(good, qty) in lots {
+                let protected = plant.inputs.get(good).copied().unwrap_or(0) * plant.shift_capacity();
+                if self.macro_economy.construction_input_quote(&unit, lamps::CENTER, good,
+                    protected + qty).is_err() { return Ok(()); }
+            }
+            let Some(goods) = lots.iter().map(|&(good,qty)| self.macro_economy
+                .construction_input_quote(&unit, lamps::CENTER, good, qty).ok().filter(|&p| p > 0))
+                .collect::<Option<Vec<_>>>() else { return Ok(()) };
+            let amount = goods.iter().copied().fold(0_i64, i64::saturating_add);
+            if amount > ceiling - wage.paid_centimes || node.receipts_due > MAX_AMOUNT - amount
+                || self.ledger.room_for_receipt(&seller).unwrap_or(MAX_AMOUNT) < amount { return Ok(()); }
+            let key = job.key(day);
+            let wage_id = format!("{key}:pay");
+            let ids: Vec<_> = lots.iter().map(|(g,_)| format!("{key}:{g}")).collect();
+            let ledger = &mut self.ledger;
+            self.macro_economy.purchase_construction_inputs(&unit, lamps::CENTER, lots, |prices| {
+                let mut legs = vec![PaymentLeg { id: &wage_id, from: &payer, to: &worker,
+                    amount: wage.paid_centimes, kind: "wage", reference: lamps::CENTER }];
+                for (((good,_),id),&price) in lots.iter().zip(&ids).zip(prices) {
+                    legs.push(PaymentLeg { id, from: &payer, to: &seller,
+                        amount: price, kind: "goods", reference: good });
+                }
+                ledger.with_market_seller(&market, |l| l.batch_payment(&key, &legs, minute, &BTreeMap::new()))
+            })?;
+            self.macro_economy.local.get_mut(lamps::CENTER).unwrap().avenue_carbons.as_mut().unwrap()
+                .post(Posting { day, job, wage: wage.paid_centimes, goods, power: 0 });
+        }
+        *hours -= work;
+        input.hours -= work;
+        *adults -= job.staff();
+        Ok(())
+    }
+}

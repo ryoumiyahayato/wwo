@@ -775,6 +775,9 @@ impl InitialWorld {
         self.work.industrial.retain(|who,_| character.work_eligible.contains(who));
         let retail = (|| -> io::Result<_> {
             phase!("settle_factory_shifts", self.settle_factory_shifts(boundary, &mut local))?;
+            if self.economic_opening.industry_clichy_arcs() {
+                self.macro_economy.close_avenue(&mut self.ledger, minute, &mut local)?;
+            }
             let mut player_worked = player_worked;
             for (person, b) in &self.work.factory_staff {
                 if b.end != minute { continue; }
