@@ -3,13 +3,15 @@
 //! transfer pays for access to copies from that run only.
 #[path = "evening.rs"]
 mod evening;
+#[path = "reading_practice.rs"]
+pub(super) mod practice;
 use super::{InitialWorld, Ideology, Publication, PublicationIssue, ISSUE_INTERVAL, MINUTES_PER_DAY};
 use crate::formal_bootstrap::organization_registration::{CivicLegality, FundPayment, OrganizationRole};
 use crate::formal_save::invalid;
 use serde::{Deserialize, Serialize};
 use std::{collections::BTreeMap, io};
 
-#[derive(Serialize,Deserialize)]
+#[derive(Clone,Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Reading {
     publication:u64,
@@ -24,9 +26,12 @@ pub(super) struct Reading {
     teaching:Option<i64>,
     #[serde(default,skip_serializing_if="Option::is_none")]
     report:Option<Report>,
+    // Signed local circulation pool. Legacy transfers have no practice proof.
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    pool:Option<i64>,
 }
 
-#[derive(Serialize,Deserialize)]
+#[derive(Clone,Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Report { disputed:bool }
 
@@ -36,6 +41,7 @@ impl Reading {
             self.copies,self.readers,self.price,u8::from(self.cheap),u8::from(self.room));
         if let Some(report)=&self.report {order.push_str(if report.disputed {"_r1"} else {"_r0"});}
         if let Some(n)=self.teaching { order.push_str(&format!("_class_{n}")); }
+        if let Some(n)=self.pool {order.push_str(&format!("_pool_{n}"));}
         order
     }
     fn live(&self,now:i64)->bool { self.minute<=now && now-self.minute<ISSUE_INTERVAL }
@@ -45,10 +51,14 @@ impl Reading {
 // One half of the run is left to the original public distribution. Simulation
 // prices include a unit of distribution work for the full-size edition.
 fn edition(issue:&PublicationIssue, cheap:bool)->Option<(i64,i64)> {
-    if issue.paper_milli<=0 || issue.paid<=0 || issue.paper_milli>1000 {return None;}
+    paid_edition(issue.paper_milli,issue.paid,cheap)
+}
+
+fn paid_edition(paper:i64,paid:i64,cheap:bool)->Option<(i64,i64)> {
+    if !(1..=1000).contains(&paper) || paid<=0 {return None;}
     // One market unit is a tonne. One thousandth is a kilogram.
-    let run=issue.paper_milli*1000/if cheap {5} else {10};
-    let price=issue.paid/run+i64::from(issue.paid%run!=0)+i64::from(!cheap);
+    let run=paper*1000/if cheap {5} else {10};
+    let price=paid/run+i64::from(paid%run!=0)+i64::from(!cheap);
     Some((run/2,price))
 }
 
@@ -194,7 +204,7 @@ impl InitialWorld {
             // A second reading sitting reuses the same issue in the same place.
             let seats=if room {2} else {1};
             let copies=((members+seats-1)/seats).min(run-sold).min(cap/price);
-            let reading=Reading {publication:p.action_id,minute:now,offset:sold,copies,
+            let reading=Reading {publication:p.action_id,minute:now,offset:sold,copies,pool:Some(members),
                 readers:members.min(copies*seats),price,cheap,room,report:report.map(|disputed|Report{disputed}),
                 teaching:Some(self.teaching_copies(&owner,copies)).filter(|&n|n>0)};
             let order=reading.order();
@@ -203,6 +213,7 @@ impl InitialWorld {
             if self.post_organization_payment(&order,&owner,&actor,price*copies,
                 FundPayment::Transfer{recipient:&p.organization}).is_ok() {
                 sold+=copies;
+                self.observe_print_sale(&owner,p,&reading);
                 self.character_actions.readings.insert(owner,reading);
             }
         }
@@ -279,6 +290,7 @@ impl InitialWorld {
     }
 
     pub(super) fn validate_readings(&self)->io::Result<()> {
+        self.validate_print_studies()?;
         let bad=||invalid("invalid paid local reading or print run");
         let now=self.clock.snapshot().total_minutes;
         let mut batches=BTreeMap::new();
@@ -298,6 +310,7 @@ impl InitialWorld {
                 || r.report.is_some() && !self.held_before_retirement(&p.organization,"investigative_reporting",day-1)
                 || r.teaching.is_some_and(|n|n<=0 || n>r.copies)
                 || r.readers<r.copies || r.readers>r.copies*(if r.room {2} else {1})
+                || r.pool.is_some_and(|n|r.readers!=n.min(r.copies*if r.room {2} else {1}))
                 || r.price!=price || r.cheap!=self.held_before_retirement(&p.organization,"cheap_press",day-1)
                 || r.room!=self.held_before_retirement(id,"public_libraries",day-1)
                 || self.civic_retirement(id).is_some_and(|v|day>v.day)

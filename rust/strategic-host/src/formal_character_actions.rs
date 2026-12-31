@@ -252,6 +252,8 @@ pub(super) struct CharacterActions {
     pub(super) publications: BTreeMap<u64, Publication>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     readings: BTreeMap<String, reading::Reading>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    print_studies: BTreeMap<String, BTreeMap<String, Vec<reading::practice::Sale>>>,
     // Fresh closing-day attendance only. Never infer a class from a saved issue.
     #[serde(skip)]
     pub(in crate::formal_bootstrap) evening_sites: BTreeMap<String, (i64, i64, [bool;2])>,

@@ -268,6 +268,7 @@ impl InitialWorld {
     pub(super) fn dated_holder_learning(&self, org:&str, tech:&str, day:i64) -> bool {
         if day<0 {return false;}
         if self.technology_v2.comparisons.mastered(org,tech,day)
+            || self.reading_mastered(org,tech,day)
             || self.technology_v2.records.mastered(org,tech,day)
             || self.technology_v2.municipal.mastered(org,tech,day)
             || self.technology_v2.drills.mastered(org,tech,day)

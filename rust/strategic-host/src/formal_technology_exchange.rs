@@ -116,6 +116,7 @@ impl InitialWorld {
         -> Vec<(&str, usize, u32, (&'static str,&'static str))> {
         let book=&self.technology_v2;
         let mut evidence=Vec::new();
+        evidence.extend(self.print_evidence(owner));
         evidence.extend(book.records.observations(owner).into_iter().map(|(id,n,d)|(id,n,d,("会务核账","期"))));
         evidence.extend(book.municipal.observations(owner).into_iter().map(|(id,n,d)|(id,n,d,("市政实付调查","期"))));
         evidence.extend(book.drills.observations(owner).map(|(id,n,d)|(id,n,d,("驻军实装勤务","次"))));
@@ -144,6 +145,7 @@ impl InitialWorld {
             return !self.reservation_advances_workshop(owner);
         }
         self.pending_industrial_acceptance(owner,id,day)
+            || self.pending_print_acceptance(owner,id,day)
             || self.pending_municipal_acceptance(owner,id,day)
             || self.pending_service_acceptance(owner,id,day)
             || self.pending_civic_acceptance(owner,id,day)
@@ -276,6 +278,7 @@ impl InitialWorld {
             .map(|(id,w)|format!("patent:{}:{id}:grant",w.trade.tech())).chain(self.exhibition_receipts()).chain(self.retained_research_payments())
             .chain(self.technology_v2.practice.receipts())
             .chain(self.technology_v2.records.receipts())
+            .chain(self.print_receipts())
             .chain(self.technology_v2.municipal.receipts())
             .chain(self.technology_v2.drills.receipts())
             .chain(self.technology_v2.workshops.values().flat_map(|w|w.shift_seals.iter().map(|s|s.receipt.clone())
