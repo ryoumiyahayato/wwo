@@ -180,6 +180,8 @@ struct Appropriation {
 pub(super) struct OwnerResearch {
     #[serde(default,skip_serializing_if="BTreeMap::is_empty")]
     affiliated:BTreeMap<String,institutes::Placement>,
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    proposal:Option<institutes::Proposal>,
     /// Opening knowledge belongs to the catalog. Only subsequent unlock dates are saved.
     completed: BTreeMap<String, i64>,
     #[serde(default,skip_serializing_if="BTreeMap::is_empty")]
@@ -398,11 +400,13 @@ impl InitialWorld {
         }).min().map(|(_,_,_,_,id)|id.to_owned());
         // Preserve government crisis and opening priorities. An ordinary
         // review may take the mutually agreed study before a general item.
-        if crisis.is_none() && !self.player_directs(owner) && state.affiliated.len()>0
+        if crisis.is_none() && !state.affiliated.is_empty()
             && selected.as_deref().is_none_or(|id|self.general_research_subjects(owner).contains(&id)
                 && !opening.is_some_and(|o|o.agenda.iter().any(|k|k==id))) {
             if let Some((firm,id,close))=self.partnership_quotes(owner).into_iter()
-                .find(|(firm,id,_)|!self.player_directs(firm) && (i64::from(self.technologies()[id].research_days)+1)/2<=cap) {
+                .filter(|(_,id,_)|(i64::from(self.technologies()[id].research_days)+1)/2<=cap)
+                .filter(|(firm,id,close)|self.live_proposal(owner,firm,id,*close))
+                .min_by_key(|(firm,_,_)|self.open_proposal(firm).map(|q|q.minute)) {
                 return self.sign_partnership(owner,&firm,&id,close,false);
             }
         }
@@ -767,6 +771,7 @@ impl InitialWorld {
         self.ledger.ensure_market_seller(&market)?;
         self.ledger.transfer(&payment, &account, &format!("account:market_receipts:{market}"),
             fee, minute, "research", id)?;
+        self.withdraw_proposals(&owner);
         let project = Project { technology: id.to_owned(), start_day: next_full_day(self.clock),
             workshop_required: self.open_shop_project(&owner,id) };
         let state=self.technology.research.entry(owner).or_default();

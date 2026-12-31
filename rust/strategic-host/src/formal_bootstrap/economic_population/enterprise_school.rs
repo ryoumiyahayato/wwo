@@ -52,28 +52,28 @@ impl InitialWorld {
         }
     }
     pub(in crate::formal_bootstrap) fn offer_local_apprenticeship(&mut self,owner:&str,budget:i64,
-        hours:&mut BTreeMap<String,u64>)->io::Result<()> {
-        let Some(o)=self.organization(owner) else {return Ok(())};
-        let Some((account,firm))=o.account.as_deref().zip(o.firm.as_deref()) else {return Ok(())};
-        let Some(line)=self.enterprises.lines.get(firm) else {return Ok(())};
+        hours:&mut BTreeMap<String,u64>)->io::Result<bool> {
+        let Some(o)=self.organization(owner) else {return Ok(false)};
+        let Some((account,firm))=o.account.as_deref().zip(o.firm.as_deref()) else {return Ok(false)};
+        let Some(line)=self.enterprises.lines.get(firm) else {return Ok(false)};
         let pool=&line.plant.labor_pool;
         if self.population.instruction_busy(pool) || self.migration_reserved_at(pool)>0
-            || self.wages.unpaid_for(account)>0 || self.school_instructors_at(pool)==0 {return Ok(());}
+            || self.wages.unpaid_for(account)>0 || self.school_instructors_at(pool)==0 {return Ok(false);}
         let site=line.plant.site();
-        let Some((mut available,posts))=self.paid_training_posts(owner,pool,&site,self.clock.current_day()) else {return Ok(())};
+        let Some((mut available,posts))=self.paid_training_posts(owner,pool,&site,self.clock.current_day()) else {return Ok(false)};
         let [qualified,_,_]=self.population.school_qualifications(pool);
         // A certificate can fill an existing skilled post. Count a local
         // qualification gap only, never report that paid post as vacant.
         let missing=posts.saturating_sub(qualified);
-        if missing==0 {return Ok(());}
+        if missing==0 {return Ok(false);}
         available[0]=available[0].min(missing);
         // Engineers are already certified tradespeople. Only new trade
         // students address this plant's gap in certified workers.
         available[1]=0;
         let center=self.stock_center(&o.unit,&o.place);
-        let Some(book)=self.administrative_market_book() else {return Ok(())};
+        let Some(book)=self.administrative_market_book() else {return Ok(false)};
         if book.pool_markets.get(pool)!=Some(&center) || book.portions(pool,&center,1).len()!=1
-            || self.credit_center(&line.plant).ok().as_ref()!=Some(&center) {return Ok(());}
+            || self.credit_center(&line.plant).ok().as_ref()!=Some(&center) {return Ok(false);}
         if hours.is_empty() {
             for (key,market) in &book.pool_markets {
                 let n=self.population.school_teaching_hours(key);
@@ -85,7 +85,8 @@ impl InitialWorld {
         let payer=account.to_owned();
         if self.buy_located_term(&center,owner,&payer,budget,false,Some(factory))?>0 {
             *reserved=reserved.saturating_add(LESSON_HOURS_PER_DAY);
+            return Ok(true);
         }
-        Ok(())
+        Ok(false)
     }
 }

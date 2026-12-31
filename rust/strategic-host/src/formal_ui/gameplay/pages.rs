@@ -541,8 +541,9 @@ impl Display<'_> {
                 list.note("撤牌后不再自动挂牌，已付许可继续有效。");
                 orders.push(offer);
             }
+            if let Some(note)=record.proposal_note {list.note(note);}
             if !record.partnerships.is_empty() {
-                list.note("双方分摊同一课题，完成后各自掌握本题。取消同时结束双方项目，已付款不退。");
+                list.note("提议最多保留28日，不预留教员或资金。签约后仅共享本题，撤销不退。双方自主签约连续56日无有效班即结项，手签保留。");
             }
             for (label,order) in record.partnerships {
                 list.button(label,Control::Research(orders.len()));

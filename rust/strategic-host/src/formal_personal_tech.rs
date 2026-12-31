@@ -20,6 +20,7 @@ pub struct OrganizationTechnology<'a> {
     pub automatic_listing:bool,
     pub live_listing:bool,
     pub partnerships:Vec<(String,ResearchOrder)>,
+    pub proposal_note:Option<String>,
     pub partner:Option<String>,
     pub news:Vec<(String,Option<ResearchOrder>)>,
     pub drawings:Vec<DrawingOffer<'a>>,
@@ -55,6 +56,7 @@ struct Attempt {
 #[derive(Clone)]
 enum Directive {
     News(String),
+    Propose(institutes::Proposal,bool),
     Collaborate{firm:String,subject:String,closed:i64},
     Patent { tech:String, listed:bool },
     Drawings { seller:String, tech:String },
@@ -143,6 +145,8 @@ impl ResearchOrder {
     pub fn replacing(&self) -> bool { self.previous.is_some() }
     pub fn confirmation(&self) -> &'static str {
         match &self.action {
+            Directive::Propose(_,true)=>"已撤回本届共研提议，未扣款",
+            Directive::Propose(_,false)=>"提议已递交，未预扣。仅此届本题在有效期内通过院方评审后分摊付款。",
             Directive::Collaborate{..}=>"双方已实付，仅共享本题。按本地教员实到且工厂带薪生产的班日推进。",
             Directive::News(_)=>"已办理本期电稿指令，实际刊发仍须当地付印",
             Directive::Drawings{..}=>"已签署许可购买指令。查本厂待办或许可班次确认成交。",
@@ -294,6 +298,29 @@ impl InitialWorld {
         let partner=state.and_then(OwnerResearch::joint).and_then(|a|
             a.parties().into_iter().find(|&id|id!=owner).map(|id|format!("{} · {}",self.organization_display_name(id,false),self.partnership_status(a))));
         let mut partnerships=Vec::new();
+        let mut proposal_note=None;
+        if authorized && self.organization(owner).is_some_and(|o|o.firm.is_some()) {
+            if let Some(q)=state.and_then(|s|s.proposal.as_ref()) {
+                proposal_note=Some(format!("共研提议 · {} · 本届第 {} 日结课 · 第 {} 日截止 · {} · 未预留经费或名额",
+                    self.organization_display_name(&q.government,false),q.close,q.expiry(),self.proposal_status(owner,q)));
+            }
+            if let Some(q)=self.open_proposal(owner) {
+                partnerships.push(("撤回本届共研提议".into(),quote(Directive::Propose(q.clone(),true),0)));
+            } else {
+                for q in self.firm_agreements(owner,true) {
+                    let row=&tree[&q.topic];
+                    if row.category!=category {continue;}
+                    let title=if observations.iter().any(|(id,_,_,_,_)|*id==q.topic.as_str()) {
+                        row.name.as_str()
+                    } else {"本方向未公开课题"};
+                    let fee=i64::from(row.research_days);
+                    let label=format!("向 {} 提议共研 · {} · 厂付 {} · 院付 {} · 第 {} 日截止",
+                        self.organization_display_name(&q.government,false),title,self.organization_currency(owner).amount(fee/2),
+                        self.organization_currency(&q.government).amount(fee-fee/2),q.expiry());
+                    partnerships.push((label,quote(Directive::Propose(q,false),row.research_days)));
+                }
+            }
+        }
         if authorized && self.player_directs(owner) && self.political_organization(owner).is_some() {
             for (firm,subject,closed) in self.partnership_quotes(owner) {
                 let row=&tree[&subject];
@@ -377,7 +404,7 @@ impl InitialWorld {
             methods,
             factory_teaching: self.organization(owner).and_then(|o|o.firm.as_deref())
                 .is_some_and(|f|self.enterprises.lines.contains_key(f)),
-            observations, partnerships,partner,news, order, autonomy, paused, named, after, pause_after, workshop,
+            observations, partnerships,proposal_note,partner,news, order, autonomy, paused, named, after, pause_after, workshop,
             live_listing:patent.is_some() && self.live_patent_listing(owner),
             automatic_listing:self.automatic_patent(owner),drawings,pending_license,licensed_shifts,patent,
         })
@@ -448,6 +475,7 @@ impl InitialWorld {
             if !valid { return Err(invalid("无法核实在研项目凭据")); }
         }
         match &order.action {
+            Directive::Propose(q,withdraw)=>self.submit_proposal(&order.owner,q,*withdraw),
             Directive::Collaborate{firm,subject,closed}=>self.sign_partnership(&order.owner,firm,subject,*closed,true),
             Directive::News(key)=>self.sign_news_choice(&order.owner,key),
             Directive::RecallDrawings{seller,minute}=>{
@@ -473,6 +501,7 @@ impl InitialWorld {
                 Ok(())
             }
             Directive::IdleToggle if order.previous.is_none() => {
+                self.withdraw_proposals(&order.owner);
                 self.suspend_drawing_orders(&order.owner);
                 self.technology.research.entry(order.owner.clone()).or_default()
                     .autonomous_research_paused = !order.was_paused;

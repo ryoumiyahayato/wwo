@@ -98,11 +98,11 @@ impl InitialWorld {
 
     #[cfg(test)]
     fn choose_institutional_subject(&self,id:&str,cap:i64)->Option<String> {
-        self.choose_funded_research(id,cap,&self.dynamic_crises.industry_effects(self.clock.current_day()))
+        self.choose_funded_research(id,cap,&self.dynamic_crises.industry_effects(self.clock.current_day())).map(|(id,_)|id)
     }
 
     fn choose_funded_research(&self,id:&str,cap:i64,crisis:&crate::formal_bootstrap::dynamic_crises::IndustryEffects)
-        ->Option<String> {
+        ->Option<(String,bool)> {
         let routes=self.local_research_returns(id,crisis).unwrap_or_default();
         self.ranked_research(id,Some(&routes))
             // Rank once per institutional review. Manual orders use the full graph.
@@ -111,7 +111,7 @@ impl InitialWorld {
                 let gain=routes.get(*tech).copied().unwrap_or_default().max(0);
                 (std::cmp::Reverse(gain),*rank,t.research_days,*tech)
             })
-            .map(|(tech,_,_)|tech.to_owned())
+            .map(|(tech,_,rank)|(tech.to_owned(),rank==usize::MAX && !routes.contains_key(tech)))
     }
 
     pub(super) fn review_institutional_research(&mut self,batch:&Batch,day:i64)->io::Result<()> {
@@ -135,15 +135,18 @@ impl InitialWorld {
             let cap=if firm {self.enterprise_research_cap(&id,&arrears,&busy,&crisis)}
                 else {self.autonomous_civic_research_funds(&id).map(|(_,_,n)|n)};
             let Some(cap)=cap else {continue};
-            if let Some(subject)=self.choose_funded_research(&id,cap,&crisis)
-                .filter(|_|self.research_slot_available(&id,false)) {
-                self.start_research(&id,&subject)?;
-            } else if firm && self.research_slot_available(&id,false)
-                && self.finance.private_credit.active_operator(&id)==Some(id.as_str()) {
-                // Lower priority than every affordable study. The same surplus
-                // and signature are still live. No research subsidy is issued.
-                self.offer_local_apprenticeship(&id,cap,&mut schools)?;
+            if !self.research_slot_available(&id,false) {continue;}
+            let selection=self.choose_funded_research(&id,cap,&crisis);
+            let subject=selection.as_ref().map(|(id,_)|id.as_str());
+            let general=selection.as_ref().is_none_or(|(_,general)|*general);
+            if firm && self.finance.private_credit.active_operator(&id)==Some(id.as_str()) {
+                if self.review_industrial_proposal(&id,subject,general,cap) {continue;}
+                // A genuine skill gap can precede a generic study. Never displace
+                // a specific conversion, a protected agenda or an existing order.
+                if general
+                    && self.offer_local_apprenticeship(&id,cap,&mut schools)? {continue;}
             }
+            if let Some(subject)=subject {self.start_research(&id,subject)?;}
         }
         Ok(())
     }

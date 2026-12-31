@@ -169,6 +169,8 @@ impl InitialWorld {
         let mut out=Vec::new();
         for (firm,p) in &state.affiliated {
             for topic in SUBJECTS {
+                if self.technology.research.get(firm).and_then(|s|s.proposal.as_ref()).is_some_and(|q|
+                    q.close==p.close && !self.live_proposal(gov,firm,topic,p.close)) {continue;}
                 let a=Agreement{state:gov.into(),partner:p.clone(),topic:topic.into(),signed:self.clock.snapshot().total_minutes,
                     serial:0,automatic:true,days:Vec::new()};
                 if self.joint_funds(&a).is_some() {out.push((firm.clone(),topic.into(),p.close));}
@@ -179,11 +181,14 @@ impl InitialWorld {
 
     pub(super) fn sign_partnership(&mut self,gov:&str,firm:&str,id:&str,close:i64,personal:bool)->io::Result<()> {
         let bad=||invalid("共研双方授权、厂班、预算或可用研究名额已变化");
-        if !SUBJECTS.contains(&id) || self.player_directs(gov)!=personal
-            || self.player_directs(firm) && (!personal || self.player_research_owner(firm).is_err()) {return Err(bad());}
+        let proposed=self.live_proposal(gov,firm,id,close);
+        if !SUBJECTS.contains(&id) || (personal && !self.player_directs(gov)) || !personal && !proposed
+            || !proposed && self.technology.research.get(firm).and_then(|s|s.proposal.as_ref()).is_some_and(|q|q.close==close)
+            || self.player_directs(firm) && !proposed && (!personal || self.player_research_owner(firm).is_err()) {return Err(bad());}
         let partner=self.technology.research.get(gov).and_then(|s|s.affiliated.get(firm)).filter(|p|p.close==close).ok_or_else(bad)?.clone();
         let signed=self.clock.snapshot().total_minutes;
-        let mut a=Agreement{state:gov.to_owned(),partner,topic:id.into(),signed,serial:0,automatic:!personal,days:Vec::new()};
+        let automatic=!personal && !self.open_proposal(firm).is_some_and(|q|q.personal);
+        let mut a=Agreement{state:gov.to_owned(),partner,topic:id.into(),signed,serial:0,automatic,days:Vec::new()};
         let (payers,market)=self.joint_funds(&a).ok_or_else(bad)?;
         while self.ledger.has_payment_batch(&a.batch()) {a.serial=a.serial.checked_add(1).ok_or_else(bad)?;}
         let shares=a.shares(i64::from(self.technologies()[id].research_days));
@@ -200,6 +205,7 @@ impl InitialWorld {
         }
         // This specific paid placement can authorize one agreement only.
         self.technology.research.get_mut(gov).unwrap().affiliated.remove(firm);
+        self.technology.research.get_mut(firm).unwrap().proposal=None;
         self.technology.partnerships.insert(gov.into());
         Ok(())
     }
@@ -312,6 +318,14 @@ impl InitialWorld {
         let mut pools=BTreeSet::new();
         let mut used=BTreeSet::new();
         for (owner,s) in book {
+            if let Some(q)=&s.proposal {
+                if q.close<TERM || q.close>today || q.minute<q.close*MINUTES_PER_DAY
+                    || q.minute>self.clock.snapshot().total_minutes || q.minute/MINUTES_PER_DAY>q.close+12*TERM
+                    || q.personal!=q.signer.is_some() || !SUBJECTS.contains(&q.topic.as_str()) || self.technologies().get(&q.topic).is_none_or(|t|t.research_days!=q.days)
+                    || self.political_organization(&q.government).is_none()
+                    || self.organization(owner).is_none_or(|o|o.firm.is_none())
+                    || !q.withdrawn && (s.active.is_some() || s.autonomous_research_paused) {return Err(bad());}
+            }
             for (firm,p) in &s.affiliated {
                 if !used.insert((firm,p.close)) || self.political_organization(owner).is_none() || firm!=&p.course.government
                     || p.close>today || !self.proven_training(p,false) {return Err(bad());}
@@ -354,5 +368,107 @@ impl InitialWorld {
             }
         }
         Ok(())
+    }
+}
+
+// A proposal is not a reservation. Only the named firm, term and topic may
+// be charged, and only while both institutions still meet the signing tests.
+#[derive(Clone,Deserialize,Serialize,PartialEq,Eq)]
+#[serde(deny_unknown_fields)]
+pub(super) struct Proposal {
+    pub(super) government:String,
+    pub(super) topic:String,
+    pub(super) close:i64,
+    pub(super) minute:i64,
+    pub(super) personal:bool,
+    signer:Option<String>,
+    withdrawn:bool,
+    days:u16,
+}
+
+impl Proposal {
+    pub(super) fn expiry(&self)->i64 {(self.minute/MINUTES_PER_DAY+TERM).min(self.close+12*TERM)}
+}
+
+impl InitialWorld {
+    fn placement_owner(&self,firm:&str)->Option<&str> {
+        let plant=self.funded_site_base(self.organization(firm)?.firm.as_deref()?)?;
+        let district=self.administration().get(plant.district_id)?;
+        let gov=district.controlling_government_org_id.as_deref()?;
+        (!district.contested && self.technology.research.get(gov)?.affiliated.contains_key(firm)).then_some(gov)
+    }
+
+    pub(super) fn open_proposal(&self,firm:&str)->Option<&Proposal> {
+        let q=self.technology.research.get(firm)?.proposal.as_ref()?;
+        (!q.withdrawn && self.clock.current_day()<=q.expiry()).then_some(q)
+    }
+
+    pub(super) fn withdraw_proposals(&mut self,owner:&str) {
+        if let Some(q)=self.technology.research.get_mut(owner).and_then(|s|s.proposal.as_mut()) {
+            q.withdrawn=true;
+        }
+        let Some(state)=self.technology.research.get(owner) else {return};
+        if state.affiliated.is_empty() {return;}
+        let firms:Vec<_>=state.affiliated.keys().cloned().collect();
+        for firm in firms {
+            if let Some(q)=self.technology.research.get_mut(&firm).and_then(|s|s.proposal.as_mut()) {
+                if q.government==owner {q.withdrawn=true;}
+            }
+        }
+    }
+
+    pub(super) fn firm_agreements(&self,firm:&str,personal:bool)->Vec<Proposal> {
+        if self.open_proposal(firm).is_some() {return vec![];}
+        let Some(gov)=self.placement_owner(firm) else {return vec![]};
+        let placement=&self.technology.research[gov].affiliated[firm];
+        if !self.technology_known_by(gov,INSTITUTE,self.clock.current_day())
+            || !personal && self.technology.research.get(firm).and_then(|s|s.proposal.as_ref())
+                .is_some_and(|q|q.close==placement.close) {return vec![];}
+        SUBJECTS.into_iter().filter_map(|topic| {
+            let minute=self.clock.snapshot().total_minutes;
+            let a=Agreement{state:gov.into(),partner:placement.clone(),topic:topic.into(),signed:minute,
+                serial:0,automatic:!personal,days:vec![]};
+            self.joint_funds(&a)?;
+            Some(Proposal{government:gov.into(),topic:topic.into(),close:placement.close,minute,
+                personal,signer:personal.then(||self.player.clone()),withdrawn:false,days:self.technologies()[topic].research_days})
+        }).collect()
+    }
+
+    pub(super) fn submit_proposal(&mut self,firm:&str,q:&Proposal,withdraw:bool)->io::Result<()> {
+        let bad=||invalid("本期合作名额、人员、授权或分摊报价已变更");
+        if withdraw {
+            if self.open_proposal(firm)!=Some(q) {return Err(bad());}
+            self.withdraw_proposals(firm);
+        } else {
+            let fresh=self.firm_agreements(firm,true).into_iter().find(|p|p.topic==q.topic
+                && p.government==q.government && p.close==q.close && p.days==q.days && p.expiry()==q.expiry() && p.signer==q.signer).ok_or_else(bad)?;
+            self.technology.research.entry(firm.to_owned()).or_default().proposal=Some(fresh);
+        }
+        Ok(())
+    }
+
+    pub(in crate::formal_bootstrap) fn review_industrial_proposal(&mut self,firm:&str,selected:Option<&str>,general:bool,cap:i64)->bool {
+        if let Some(q)=self.open_proposal(firm) {return q.expiry()>self.clock.current_day();}
+        let Some(q)=self.firm_agreements(firm,false).into_iter().filter(|q|
+            i64::from(q.days)/2<=cap && (selected==Some(q.topic.as_str())
+                || general))
+            .min_by_key(|q|(selected!=Some(q.topic.as_str()),q.days)) else {return false};
+        self.technology.research.entry(firm.to_owned()).or_default().proposal=Some(q);
+        true
+    }
+
+    pub(super) fn live_proposal(&self,gov:&str,firm:&str,topic:&str,close:i64)->bool {
+        self.open_proposal(firm).is_some_and(|q|q.government==gov && q.topic==topic && q.close==close
+            && (!q.personal || q.signer.as_ref()==Some(&self.player) && self.player_research_owner(firm).is_ok()))
+    }
+
+    pub(super) fn proposal_status(&self,firm:&str,q:&Proposal)->&'static str {
+        if q.withdrawn {"已撤回"}
+        else if self.clock.current_day()>q.expiry() {"已到期"}
+        else if self.placement_owner(firm)!=Some(q.government.as_str())
+            || self.technology.research[&q.government].affiliated[firm].close!=q.close {"已换届或辖区已变"}
+        else if self.research_progress(&q.government).is_some() || !self.research_slot_available(&q.government,false) {"院方名额已占用"}
+        else if !self.partnership_quotes(&q.government).iter().any(|(f,id,close)|f==firm && id==&q.topic && *close==q.close) {"资金、生产或师资待复核"}
+        else {"等候院方审议"}
     }
 }
