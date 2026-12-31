@@ -589,6 +589,7 @@ impl InitialWorld {
         country.daily_spending = country.daily_spending.saturating_add(spending).min(MAX_AMOUNT);
         country.fiscal_pressure |= treasury_shortfall
             || spending > 0 && i128::from(spending) * 10 >= i128::from(opening_cash);
+        self.observe_service_issue(id,&unit.sources);
         Ok(())
     }
 }

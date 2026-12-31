@@ -23,6 +23,8 @@ mod practice;
 mod member_audits;
 #[path = "formal_technology_exchange/municipal.rs"]
 mod municipal;
+#[path = "formal_technology_exchange/service.rs"]
+mod service;
 #[path = "formal_technology_exchange/contacts.rs"]
 mod contacts;
 #[path = "formal_technology_exchange/standards.rs"]
@@ -65,6 +67,8 @@ pub(super) struct HostTechnology {
     records: member_audits::Records,
     #[serde(default, skip_serializing_if = "municipal::Reviews::empty")]
     municipal: municipal::Reviews,
+    #[serde(default, skip_serializing_if = "service::Drills::empty")]
+    drills: service::Drills,
     #[serde(default,skip_serializing_if="super::freight::Comparisons::empty")]
     pub(super) comparisons:super::freight::Comparisons,
     // Exact already-paid conversion contracts, not additional organization
@@ -122,7 +126,7 @@ impl HostTechnology {
         for (i, stable) in countries(sources) {
             state.bind_country(i, stable).map_err(core_error)?;
         }
-        Ok(Self { last_closed_day: None, last_workshop_shift_day: None, state, standards: Default::default(), workshops: BTreeMap::new(), practice: Default::default(), records: Default::default(), municipal: Default::default(), comparisons: Default::default(), license_offers: BTreeSet::new(), rail_evidence: BTreeMap::new(),
+        Ok(Self { last_closed_day: None, last_workshop_shift_day: None, state, standards: Default::default(), workshops: BTreeMap::new(), practice: Default::default(), records: Default::default(), municipal: Default::default(), drills: Default::default(), comparisons: Default::default(), license_offers: BTreeSet::new(), rail_evidence: BTreeMap::new(),
             furnace_remainder_kg: BTreeMap::new(), legacy_pm_cutoff:None,legacy_paid_pm:BTreeMap::new() })
     }
 
@@ -266,6 +270,7 @@ impl InitialWorld {
         if self.technology_v2.comparisons.mastered(org,tech,day)
             || self.technology_v2.records.mastered(org,tech,day)
             || self.technology_v2.municipal.mastered(org,tech,day)
+            || self.technology_v2.drills.mastered(org,tech,day)
             || self.technology_v2.practice.mastered(org,tech,day) || self.exchange_verified_on(org,tech,day) {return true;}
         let Some(holder)=self.organization(org) else {return false;};
         let polity=self.sources.place_polity(&holder.place).map_or(holder.unit.as_str(), |p|p.id.as_str());

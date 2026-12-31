@@ -18,6 +18,16 @@ impl StrategicArmy {
 }
 
 impl InitialWorld {
+    pub(in crate::formal_bootstrap) fn service_observers(&self,id:&str)->Option<[u64;3]> {
+        let a=self.armies.units.get(id)?;
+        let (post,open)=self.field_trial_site(id,a);
+        if !post {return None;}
+        let (rifles,guns)=a.equipped_personnel();
+        let c=a.effective_composition();
+        let armed=rifles.saturating_sub(c.cavalry).min(c.infantry);
+        Some([armed,guns,if open {armed}else{0}])
+    }
+
     pub(in crate::formal_bootstrap) fn service_research_subjects(&self, owner: &str)
         -> impl Iterator<Item = &'static str> {
         let mut rifle = false;
