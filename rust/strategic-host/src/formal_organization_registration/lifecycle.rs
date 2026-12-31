@@ -538,7 +538,7 @@ impl InitialWorld {
             self.close_network(&key, &mut net, q, &mut plan)?;
             plan.commit(self, &key, net)?;
         }
-        Ok(())
+        self.review_local_workers()
     }
 
     fn close_network(&self, key: &str, net: &mut Network, q: CivicClose, plan: &mut Settlement) -> io::Result<()> {

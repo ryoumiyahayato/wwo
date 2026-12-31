@@ -59,3 +59,82 @@ impl InitialWorld {
         plan.commit(self,key,net)
     }
 }
+
+impl InitialWorld {
+    fn worker_application_value(&self,person:&str,fee:i64)->Option<i64>{
+        let day=self.clock.current_day();
+        if person==self.player || !self.personal_signature_available(person)
+            || !self.eligible_for_civil_work(person) || self.character_action_busy(person)
+            || self.work.booking(person).is_some() || self.on_regime_strike(person)
+            || self.regime_office_for(person).is_some() {return None;}
+        let food=self.official_food_allowance(person)?.max(1);
+        let cash=self.ledger.default_account(person)?.available;
+        // Preserve the existing four-week food reserve and one-percent
+        // discretionary limit used for voluntary mutual contributions.
+        if (cash-food.saturating_mul(28)).max(0)/100<fee{return None;}
+        if let Some((site,op,end,_,pay,cost))=self.paid_factory_terms(person){
+            if pay<cost && self.work.factory_history.get(person)?.iter().any(|b|{
+                b.site==site && b.operator==op && b.end<end
+                    && end-b.end<=3*crate::formal_clock::MINUTES_PER_DAY
+                    && b.center.as_ref().and_then(|c|self.macro_economy.local.get(c))
+                        .and_then(|m|m.factory_worker_pay(person,&b.site,b.end))
+                        .is_some_and(|p|p.hours>0 && p.ordinary_due==p.ordinary_paid
+                            && (1..cost).contains(&(p.private_paid+p.ordinary_paid)))
+            }){
+                return (cost-pay>fee).then_some(cost-pay-fee);
+            }
+        }
+        let job=self.work.contract(&self.work_opening,person)?;
+        if self.current_place(person)!=Some(job.place.as_str()) || self.work_opening.manager_job(&job.id).is_some(){return None;}
+        let due=self.wages.oldest_unpaid_day(person,&job.employer)?;
+        if !self.work_opening.refuses_arrears(person,||Some(due),day)
+            && !(self.work_opening.regional_employer(&job.employer) && due<=day){return None;}
+        let unpaid=job.hours.checked_mul(job.wage_per_hour)?;
+        (unpaid>fee).then_some(unpaid-fee)
+    }
+
+    pub(super) fn review_local_workers(&mut self)->io::Result<()>{
+        let day=self.clock.current_day();
+        let mut nearby=BTreeMap::<String,Vec<(i64,String,String)>>::new();
+        let mut joined=BTreeSet::new();
+        for (key,net) in &self.organization_members.civic_registry.networks{
+            let r=&net.registration;
+            if r.kind!=OrganizationKind::LaborUnion{continue;}
+            joined.extend(net.live.values().flat_map(|c|c.members.iter().cloned()));
+            if net.live.len()!=1 || net.pending.is_some() || net.last_day>=day || net.dissent_days!=0
+                || net.size()>=MAX_ROLL || r.legality==CivicLegality::Underground {continue;}
+            let (id,c)=net.live.first_key_value().unwrap();
+            if c.state!=CivicState::Active || self.active_coordinator(id).is_none()
+                || self.organization_fund(id).is_none_or(|a|a.reserved!=0){continue;}
+            nearby.entry(r.place.clone()).or_default().push((r.charter.entry_fee,key.clone(),id.clone()));
+        }
+        if nearby.is_empty(){return Ok(());}
+        for choices in nearby.values_mut(){choices.sort();}
+        let candidates=self.work.factory_staff.keys().map(String::as_str)
+            .chain(self.work_opening.automatic()).chain(self.work.dispatched_employees(&self.work_opening))
+            .chain(self.referral_members()).collect::<BTreeSet<_>>();
+        let mut applications=BTreeMap::<(String,String),Vec<(std::cmp::Reverse<i64>,String)>>::new();
+        for who in candidates{
+            if joined.contains(who) || who==self.player {continue;}
+            let Some((fee,key,id))=self.current_place(who).and_then(|p|nearby.get(p)) .and_then(|v|v.first()) else{continue};
+            let net=self.civic_network(key)?;
+            if !self.civic_signer(who,&net.registration){continue;}
+            if let Some(gain)=self.worker_application_value(who,*fee){
+                applications.entry((key.clone(),id.clone())).or_default().push((std::cmp::Reverse(gain),who.into()));
+            }
+        }
+        for ((key,id),mut volunteers) in applications{
+            let mut net=self.civic_network(&key)?.clone();
+            let rules=net.registration.charter;
+            let mut plan=Settlement{batch:format!("civic_day:{key}:{day}"),..Default::default()};
+            volunteers.sort();
+            for (_,who) in volunteers.into_iter().take(rules.daily_capacity.min(MAX_ROLL-net.size()).min(512)){
+                plan.pay(&who,self.personal_fund(&who)?,fund_account(&id),rules.entry_fee,"civic_entry");
+                net.live.get_mut(&id).unwrap().members.insert(who);
+            }
+            net.last_day=day;
+            plan.commit(self,&key,net)?;
+        }
+        Ok(())
+    }
+}
