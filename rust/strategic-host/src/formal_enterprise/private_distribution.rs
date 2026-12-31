@@ -31,21 +31,25 @@ pub(super) fn bid(economy: &MacroEconomy, plant: &IndustrialPlant, center: &str,
     crew: i64, base_bp: u16, labor: i64, capacity: i64, recruiting: bool, free_cash: i64) -> u16 {
     if free_cash <= 0 || (!recruiting && labor >= capacity) { return base_bp; }
     let orders = plant.outputs.iter().map(|(id, units)| {
-        economy.commission_batches(center, id, *units)
+        economy.plant_commission(plant, center, id, *units)
     }).max().unwrap_or_default();
     // An opening capacity allowance by itself is not a funded job.
     let requested = orders.min(capacity);
     let missing = if recruiting { requested } else { requested - labor };
     if missing <= 0 { return base_bp; }
     let bill = economy.shift_pay(plant, center, crew, base_bp);
-    let wage = bill.first;
+    let scale = if bill.shared { requested.min(plant.salin_first_batches()).max(1) } else { 1 };
+    let wage = bill.total(scale);
     let revenue = plant.outputs.iter().map(|(id, units)|
         economy.local[center].goods[id].unit_price() * *units as f64 / 1000.).sum::<f64>();
     let inputs = input_cost(economy, plant, center);
+    let revenue = revenue * if plant.clichy_meter() { economy.clichy_sale_batches(plant, center).min(scale as f64) }
+        else { scale as f64 };
+    let inputs = inputs * scale as f64;
     let offer = wage_offer(base_bp, wage, revenue - inputs - wage, missing, requested);
     if offer == base_bp { return base_bp; }
     let offered = economy.shift_pay(plant, center, crew, offer);
-    let raised = offered.first;
+    let raised = offered.total(scale);
     // The firm's free Ledger balance must cover the largest promised
     // premium. Even a partial shift must actually pay an extra centime.
     // Production rechecks the buyer's remaining cash and realized surplus.
@@ -71,7 +75,7 @@ pub(super) fn return_offer(economy: &MacroEconomy, plant: &IndustrialPlant, cent
     let base = economy.industrial_wage_bill(plant, center, crew, base_bp).round() as i64;
     let target = floor.max(base.checked_add(crew)?);
     if crew <= 0 || daily_floor <= 0 || cash < target || !plant.outputs.iter()
-        .any(|(id, qty)| economy.commission_batches(center, id, *qty) > 0) { return None; }
+        .any(|(id, qty)| economy.plant_commission(plant, center, id, *qty) > 0) { return None; }
     let amount = |bp| economy.industrial_wage_bill(plant, center, crew, bp).round() as i64;
     if amount(u16::MAX) < target { return None; }
     // PM job wages round independently; find the first offer actually clearing the floor.
@@ -79,6 +83,19 @@ pub(super) fn return_offer(economy: &MacroEconomy, plant: &IndustrialPlant, cent
     while lo < hi {
         let mid = (lo + hi) / 2;
         if amount(mid as u16) < target { lo = mid + 1; } else { hi = mid; }
+    }
+    if plant.shared_crew() {
+        let n = plant.outputs.iter().map(|(id, qty)| economy.plant_commission(plant, center, id, *qty))
+            .max().unwrap_or(0).min(plant.salin_first_batches());
+        let revenue = plant.outputs.iter().map(|(id, qty)|
+            economy.local[center].goods[id].unit_price() * *qty as f64 / 1000.).sum::<f64>();
+        return (1..=n).find(|&k| {
+            let sale = (revenue * economy.clichy_sale_batches(plant, center).min(k as f64)).round() as i64;
+            let cost = amount(lo as u16) + (input_cost(economy, plant, center) * k as f64).ceil() as i64;
+            cost <= cash && sale > cost && sale <= economy.local[center].producer_cash.floor() as i64
+                && plant.inputs.iter().all(|(id, qty)| plant.remaining_material_milli(id)
+                    + (economy.local[center].goods[id].inventory * 1000.).floor() as i64 >= k * *qty)
+        }).map(|_| lo as u16);
     }
     let cost = amount(lo as u16).checked_add(input_cost(economy, plant, center).ceil() as i64)?;
     let sale = plant.outputs.iter().map(|(id, qty)|

@@ -225,6 +225,7 @@ impl InitialWorld {
         let line = self.enterprises.lines.get(firm)?;
         if !self.player_controls_research(&line.plant.organization()) { return None; }
         let batches = *self.enterprises.industry_daily_batches.get(firm)?;
+        if line.plant.shared_crew() && batches > 1 { return None; }
         if line.plant.salin_original_staff() && batches > line.plant.salin_batches_on(self.clock.current_day()) { return None; }
         Some(crate::tech_pm::ProductionShift {
             method: line.plant.method.as_deref()?,
@@ -242,6 +243,24 @@ impl InitialWorld {
         let method = line.plant.method.as_deref()?;
         let batches = *self.enterprises.industry_daily_batches.get(firm)?;
         let first = line.plant.salin_batches_on(self.clock.current_day());
+        if line.plant.shared_crew() {
+            use crate::tech_pm::{ProductionMethod, ProductionShift};
+            // Display the continuing output and losses without counting the same crew twice.
+            static CONTINUATION: std::sync::OnceLock<ProductionMethod> = std::sync::OnceLock::new();
+            let scale = line.plant.batch_scale();
+            let mut sections = vec![ProductionShift { method, batches: 1, scale }];
+            let continued = batches.min(first) - 1;
+            if continued > 0 {
+                let continuation = CONTINUATION.get_or_init(|| {
+                    let mut view = (*method).clone();
+                    view.labor.clear();
+                    view
+                });
+                sections.push(ProductionShift { method: continuation, batches: continued, scale });
+            }
+            if batches > first { sections.push(ProductionShift { method, batches: batches - first, scale }); }
+            return Some(sections);
+        }
         Some(vec![
             crate::tech_pm::ProductionShift { method, batches: first, scale: 1 },
             crate::tech_pm::ProductionShift { method: catalog().method(&method.id).ok()?,
@@ -290,7 +309,7 @@ impl InitialWorld {
                 continue;
             }
             let salin = plant.salin_site();
-            let selected = if salin { v4 } else if plant.kharkov_site() {
+            let selected = if salin { v4 } else if plant.kharkov_site() || plant.clichy_meter() {
                 self.economic_opening.railway_works_opening()
             } else { self.economic_opening.donbas_opening() };
             if plant.historical_operator_site() && (!selected || !self.enterprise_opening.industry.get(&plant.firm())

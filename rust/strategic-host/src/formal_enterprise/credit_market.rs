@@ -22,7 +22,8 @@ impl MacroEconomy {
         let mut excess_demand = false;
         for (good, qty) in &plant.outputs {
             revenue += local.goods.get(good)?.unit_price() * *qty as f64 / 1000.;
-            excess_demand |= self.commissioning_shortfall(center, good) * 1000. >= *qty as f64;
+            excess_demand |= if plant.clichy_meter() { self.plant_commission(plant, center, good, *qty) > shift }
+                else { self.commissioning_shortfall(center, good) * 1000. >= *qty as f64 };
         }
         let mut can_expand = expansion_limit > 0 && shift == plant.shift_capacity() && plant.daily_capacity < 1000
             && excess_demand && !plant.inputs.is_empty();
@@ -32,11 +33,12 @@ impl MacroEconomy {
                 .saturating_add((local.goods.get(good)?.inventory * 1000.).floor() as i64);
             can_expand &= stock >= *qty * (shift + plant.shifts_per_line());
         }
-        if revenue <= cost { return None; }
+        if !pay.shared && revenue <= cost { return None; }
         let added_cost = pay.added.map_or(cost, |(_, wage)| cost - pay.first + wage);
         let daily = if pay.added.is_some() {
             (cost - pay.first) * shift as f64 + pay.total(shift)
         } else { cost * shift as f64 };
+        if pay.shared && revenue * self.clichy_sale_batches(plant, center).min(shift as f64) <= daily { return None; }
         let reserve = (daily * REVIEW_DAYS as f64).ceil() as i64;
         let contribution = (cash - reserve).max(0);
         if can_expand {

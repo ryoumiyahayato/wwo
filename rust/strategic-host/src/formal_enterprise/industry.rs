@@ -38,6 +38,8 @@ pub struct IndustrialPlant {
     pub(crate) method: Option<std::sync::Arc<crate::tech_pm::ProductionMethod>>,
     // Derived from the transfer record. Never trust a saved staffing projection.
     #[serde(skip)]
+    pub(super) clichy_original: Option<bool>,
+    #[serde(skip)]
     pub(super) salin_transfer: Option<(i64, i64)>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(super) settlement_account: Option<String>,
@@ -78,6 +80,10 @@ impl Line {
             return Err(invalid("PM belongs to another site or recipe"));
         }
         let mut plant = base.with_method(method);
+        if base.clichy_meter() {
+            plant.clichy_original = Some(method.id == "thermal_power"
+                && !state.contracts().any(|job| job.remaining_days == 0));
+        }
         // New machinery does not consume warehouse stock.
         if base.historical_staff_site() && method.id == base.opening_method_id()
             && !state.contracts().any(|job| job.remaining_days == 0) {
@@ -175,7 +181,14 @@ impl IndustrialPlant {
         // One month of scheduled shifts and a second delivery horizon for distant inputs.
         let lead = self.inputs.keys().filter_map(|good| economy.freight_terms(good))
             .map(|(_, days, _)| days.ceil() as i64).max().unwrap_or(0).clamp(0, 30);
-        self.shift_cost(economy, center).checked_mul(self.shift_capacity())
+        let daily = if self.shared_crew() {
+            let n = self.shift_capacity();
+            let material = self.inputs.iter().map(|(id, q)|
+                economy.industrial_input_price(center, id) * *q as f64 / 1000.).sum::<f64>();
+            Some((economy.shift_pay(self, center, self.workers_per_batch, 10_000).total(n)
+                + material * n as f64).ceil() as i64)
+        } else { self.shift_cost(economy, center).checked_mul(self.shift_capacity()) };
+        daily
             .and_then(|daily| daily.checked_mul(30 + lead))
             .filter(|&target| (0..=crate::formal_ledger::MAX_AMOUNT).contains(&target))
             .ok_or_else(|| invalid("opening working capital exceeds ledger limits"))
@@ -670,6 +683,7 @@ impl EnterpriseOpening {
             }
             let mut plant = IndustrialPlant {
                 method: None,
+                clichy_original: (railway_works && row.key == "paris_clichy_1890").then_some(true),
                 salin_transfer: None,
                 settlement_account: None,
                 key: row.key,
@@ -688,6 +702,9 @@ impl EnterpriseOpening {
                 outputs,
                 opening_stock_milli: row.opening_stock_milli,
             };
+            if plant.clichy_original.is_some() && !plant.clichy_meter() {
+                return Err(invalid("invalid Clichy generator location"));
+            }
             if plant.key == "kharkov_locomotive" && (!railway_works || !plant.kharkov_site()) {
                 return Err(invalid("invalid Kharkov opening roster"));
             }

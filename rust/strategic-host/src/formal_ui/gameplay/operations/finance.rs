@@ -61,7 +61,10 @@ fn enterprises(list: &mut List, state: &State, w: &InitialWorld, en: bool) {
         let method = wwo_map_lab::tech_pm::catalog().method(line.current_id()).unwrap();
         let crews = plant.production_crews(capacity);
         capacity *= i64::from(method.batches_per_day);
-        if crews.len() == 1 {
+        if plant.shared_crew() {
+            list.text(format!("生产方式 · {} · 原机组最多 {} 批共用 {} 人", method.name_zh, crews[0].0, crews[0].1));
+            if let Some((count, crew)) = crews.get(1) { list.note(format!("扩建 {count} 批 · 每批 {crew} 人")); }
+        } else if crews.len() == 1 {
             list.text(format!("生产方式 · {} · 每批 {} 人", method.name_zh, plant.workers_per_batch));
         } else {
             list.text(format!("生产方式 · {}", method.name_zh));
@@ -84,7 +87,8 @@ fn enterprises(list: &mut List, state: &State, w: &InitialWorld, en: bool) {
             };
             format!("{name} {count}")
         }).collect::<Vec<_>>();
-        list.note(format!("当日 {} 批 · {}", shift.batches, jobs.join(" · ")));
+        if jobs.is_empty() && plant.shared_crew() { list.note(format!("同班续发 {} 批", shift.batches)); }
+        else { list.note(format!("当日 {} 批 · {}", shift.batches, jobs.join(" · "))); }
         for (id, quantity) in shift.losses_milli() {
             let good = if id == "milk" { "鲜奶" } else { id };
             list.note(format!("{good}损耗 {:.3} 吨", quantity as f64 / 1000.));

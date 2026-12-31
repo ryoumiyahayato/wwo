@@ -61,7 +61,8 @@ impl InitialWorld {
             let live = plant.shift_stock(None, funded);
             let limit = self.enterprises.industry_restart_limits.get(&firm).copied()
                 .unwrap_or(live.shift_capacity()).min(live.shift_capacity());
-            let slots = if live.salin_expansion().is_some() { live.salin_watch(limit).0 }
+            let slots = if live.shared_crew() { (live.crew_runs(limit) * posts) as usize }
+                else if live.salin_expansion().is_some() { live.salin_watch(limit).0 }
                 else { (posts * limit.min(live.daily_capacity)) as usize };
             return (limit > 0 && hours > 0).then_some((hours, slots));
         }
@@ -87,12 +88,15 @@ impl InitialWorld {
         let signal = self.assess_industrial_line(&line, center, crisis)?;
         let market = self.macro_economy.local.get(&signal.center)?;
         let orders = signal.ordered_batches;
-        let ready = orders > 0 && signal.can_restart && {
+        let ready = orders > 0 && batches >= signal.startup_batches && signal.can_restart && {
             let mandate = self.supply_mandate(plant, operator, &signal.center);
             let gross = line.outputs.iter().map(|(good, qty)| {
                 let price = mandate.as_ref().filter(|m| m.good == *good)
                     .map_or_else(|| market.goods[good].unit_price(), |m| m.price);
-                price * *qty as f64 / 1000.
+                let sold = if line.clichy_meter() && mandate.is_none() {
+                    self.macro_economy.clichy_sale_batches(&line, &signal.center).min(signal.startup_batches as f64)
+                } else { signal.startup_batches as f64 };
+                price * *qty as f64 * sold / 1000.
             }).sum::<f64>().round() as i64;
             let materials = signal.batch_spot_cost;
             let wage = signal.batch_wages.round() as i64;
@@ -123,6 +127,7 @@ impl InitialWorld {
     pub(in crate::formal_bootstrap) fn industrial_recruitment_slots(&self, plant: &IndustrialPlant, lots: i64) -> usize {
         if plant.salin_original_staff() {
             let live = plant.shift_stock(None, self.private_credit().sites.get(&plant.organization()));
+            if live.shared_crew() { return (live.crew_runs(lots) * live.ordinary_posts()) as usize; }
             if live.salin_expansion().is_some() { return live.salin_watch(lots).0; }
         }
         (lots * plant.ordinary_posts()) as usize
@@ -505,7 +510,7 @@ impl InitialWorld {
             let shift_hours = plant.shift_hours();
             // Grade consumes additional hours without changing registered positions.
             let nominal_hours = (shift_hours * crew) as f64;
-            let mixed = plant.salin_expansion().is_some();
+            let mixed = plant.shared_crew() || plant.salin_expansion().is_some();
             let hours_limit = if mixed {
                 plant.batches_for_posts((*remaining / shift_hours as f64).floor().max(0.) as i64, crew)
             } else { primary.map_or(*remaining / nominal_hours, |(good, units)| {
@@ -520,7 +525,11 @@ impl InitialWorld {
             let roster_crew=crew * watches;
             let skilled_slots=skilled_slots * watches;
             let classified=*adults+documented;
-            let regular=if mixed {
+            let regular=if plant.shared_crew() {
+                let crews = ((classified + (*eligible).min(*recruitable)) / roster_crew)
+                    .min(classified / (roster_crew - skilled_slots).max(1));
+                plant.batches_for_posts(crews * crew, crew)
+            } else if mixed {
                 plant.salin_regular_batches(classified, (*eligible).min(*recruitable), watches)
             } else if skilled_slots==0 { classified/roster_crew } else {
                 let offered=(classified+(*eligible).min(*recruitable))/roster_crew;
@@ -604,7 +613,7 @@ impl InitialWorld {
                 } else { s.batch_limit(roster_crew as u64).unwrap_or(0).min(i64::MAX as u64) as i64 };
                 shift.limit(limit, StopReason::Strike);
             }
-            if stopped { shift.batches = shift.batches.min(1); }
+            if stopped { shift.batches = shift.batches.min(if plant.shared_crew() { plant.salin_first_batches() } else { 1 }); }
             let mut costs = Vec::new();
             let mut ready = false;
             let first_receipt = receipts.len();
@@ -651,6 +660,8 @@ impl InitialWorld {
                     .copied().unwrap_or_default();
                 sold.min((protected - node.goods[good].inventory - due).max(0.))
             } else { 0. };
+            #[cfg(test)]
+            let quoted_capacity = shift.batches;
             let run = self.macro_economy.process_industrial_shift(
                 plant,
                 &center,
@@ -685,10 +696,11 @@ impl InitialWorld {
                         assert_eq!(quote.crew, crew);
                         if matches!(reason, StopReason::NoFundedDemand | StopReason::MissingMaterials
                             | StopReason::InsufficientWorkingCash) {
-                            assert!(quote.replacement_margin > 0. || mandate.is_some());
+                            assert!(quote.replacement_margin > 0. || mandate.is_some()
+                                || plant.clichy_meter() && reason == StopReason::NoFundedDemand);
                         }
                         if reason == StopReason::SubsidySuspended { assert!(mandate.is_some()); }
-                        self.macro_economy.assert_stop_quote(plant, wage_bp, base_bp, mandate.as_ref(), quote);
+                        self.macro_economy.assert_stop_quote(plant, wage_bp, base_bp, mandate.as_ref(), quote, quoted_capacity);
                     }
                     self.enterprises.industry_daily_stops.insert(firm.clone(), StoppedPlantAttribution {
                         day, reason, assessment,

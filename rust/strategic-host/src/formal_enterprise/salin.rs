@@ -35,6 +35,22 @@ pub(super) fn valid_record(row: &SiteRecord) -> bool {
 }
 
 impl IndustrialPlant {
+    pub(crate) fn clichy_meter(&self) -> bool {
+        self.clichy_original.is_some() && self.key == "paris_clichy_1890"
+            && self.recipe == "thermal_power" && self.polity == "country_fra"
+            && self.district == "administrative_region:france_arrondissement_751"
+            && self.labor_pool == self.district
+    }
+
+    pub fn shared_crew(&self) -> bool {
+        self.clichy_original == Some(true) && self.clichy_meter()
+    }
+
+    pub(crate) fn crew_runs(&self, batches: i64) -> i64 {
+        if batches <= 0 { return 0; }
+        1 + (batches - self.salin_first_batches()).max(0)
+    }
+
     pub(crate) fn salin_site(&self) -> bool {
         anchored(&self.key, &self.recipe, &self.polity, &self.district, &self.labor_pool)
     }
@@ -51,7 +67,7 @@ impl IndustrialPlant {
     }
 
     pub(crate) fn historical_operator_site(&self) -> bool {
-        self.salin_site() || self.donbas_site() || self.kharkov_site()
+        self.salin_site() || self.donbas_site() || self.kharkov_site() || self.clichy_meter()
     }
 
     pub(crate) fn historical_staff_site(&self) -> bool {
@@ -96,13 +112,19 @@ impl IndustrialPlant {
     }
 
     pub(crate) fn salin_added_method(&self) -> Option<&'static ProductionMethod> {
-        if !self.salin_original_staff() { return None; }
+        if self.shared_crew() || !self.salin_original_staff() { return None; }
         Some(catalog().method(self.opening_method_id()).expect("registered opening method"))
     }
 
     /// Installed batches and crew per batch in dispatch order.
     pub fn production_crews(&self, units: i64) -> Vec<(i64, i64)> {
         let batches = units * self.shifts_per_line();
+        if self.shared_crew() {
+            let original = units.min(self.salin_units());
+            let mut groups = vec![(original, self.workers_per_batch)];
+            if units > original { groups.push((units - original, self.workers_per_batch)); }
+            return groups;
+        }
         if self.salin_original_staff() && units > self.salin_units() {
             let first = self.salin_first_batches();
             let extra = catalog().method(self.opening_method_id()).expect("registered opening method");
@@ -114,7 +136,7 @@ impl IndustrialPlant {
 
     pub(crate) fn salin_original_staff(&self) -> bool {
         // The projected method is never accepted from a serialized plant.
-        self.historical_staff_site() && self.method.as_ref()
+        self.shared_crew() || self.historical_staff_site() && self.method.as_ref()
             .is_some_and(|m| m.id == self.opening_method_id() && m.crew() == self.original_crew())
     }
 
@@ -137,8 +159,9 @@ impl IndustrialPlant {
         let historical = self.method.as_ref()?;
         let total = i64::from(method.batches_per_day);
         let old = total.min(self.salin_first_batches());
+        let old_runs = if self.shared_crew() { old.min(1) } else { old };
         let mut payroll = 0i128;
-        for (bill, batches) in [(historical.as_ref(), old), (method, total - old)] {
+        for (bill, batches) in [(historical.as_ref(), old_runs), (method, total - old)] {
             for post in &bill.labor {
                 let rate = (terms.hourly_wage_milli)(&post.occupation_id, post.skill_id.as_deref())
                     .filter(|rate| *rate > 0)?;
@@ -152,12 +175,16 @@ impl IndustrialPlant {
     /// Compute one cumulative bill, with both sections drawing from the same
     /// grants, warehouse, cash balance, workforce and account for the day.
     pub(crate) fn assigned_posts(&self, batches: i64, crew: i64) -> i64 {
+        if self.shared_crew() { return self.crew_runs(batches) * crew; }
         let Some(extra) = self.salin_expansion() else { return batches * crew };
         let first = batches.min(self.salin_first_batches());
         first * crew + (batches - first) * extra.crew()
     }
 
     pub(crate) fn batches_for_posts(&self, posts: i64, crew: i64) -> i64 {
+        if self.shared_crew() {
+            return if posts < crew { 0 } else { self.salin_first_batches() + posts / crew - 1 };
+        }
         let Some(extra) = self.salin_expansion() else { return posts / crew };
         let first = self.salin_first_batches().min(posts / crew);
         first + (posts - first * crew) / extra.crew()
@@ -192,11 +219,15 @@ impl IndustrialPlant {
 #[derive(Clone, Copy)]
 pub(crate) struct ShiftPay {
     pub(crate) first: f64,
+    pub(crate) shared: bool,
     pub(crate) added: Option<(i64, f64)>,
 }
 
 impl ShiftPay {
     pub(crate) fn total(self, batches: i64) -> f64 {
+        if self.shared && batches > 0 {
+            return self.first * (1 + (batches - self.added.unwrap().0).max(0)) as f64;
+        }
         if let Some((limit, expanded)) = self.added.filter(|(limit, _)| batches > *limit) {
             self.first * limit as f64 + expanded * (batches - limit) as f64
         } else {
@@ -208,6 +239,9 @@ impl ShiftPay {
 impl MacroEconomy {
     pub(crate) fn shift_pay(&self, plant: &IndustrialPlant, center: &str, crew: i64, bp: u16) -> ShiftPay {
         let first = self.industrial_wage_bill(plant, center, crew, bp);
+        if plant.shared_crew() {
+            return ShiftPay { first, shared: true, added: Some((plant.salin_first_batches(), first)) };
+        }
         let added = plant.salin_added_method().map(|extra| {
             let wages = self.pm_wages(center, &plant.recipe, bp);
             let pay = extra.labor.iter().map(|job| {
@@ -216,13 +250,13 @@ impl MacroEconomy {
             }).sum::<f64>() / 1000.;
             (plant.salin_first_batches(), pay)
         });
-        ShiftPay { first, added }
+        ShiftPay { first, added, shared: false }
     }
 }
 
 impl Line {
     pub(crate) fn project_salin_transfer(&mut self, credit: &crate::formal_bootstrap::finance::private_credit::PrivateCredit) {
-        if !self.plant.historical_staff_site() { return; }
+        if !self.plant.historical_staff_site() && !self.plant.clichy_meter() { return; }
         let id = self.plant.organization();
         self.plant.salin_transfer = credit.cases.get(&id).and_then(|case| {
             case.acquirer.as_ref()?;
@@ -242,7 +276,7 @@ impl Line {
 
     /// A job signed at day close follows that day's production.
     pub(crate) fn salin_original_on(&self, day: i64) -> bool {
-        self.plant.historical_staff_site() && self.state.contracts().next()
+        (self.plant.historical_staff_site() || self.plant.clichy_meter()) && self.state.contracts().next()
             .is_none_or(|j| day <= j.started_minute / crate::formal_clock::MINUTES_PER_DAY)
     }
 
@@ -258,6 +292,9 @@ impl Line {
         let old = if self.salin_original_on(day) {
             batches.min(self.plant.salin_batches_on(day))
         } else { 0 };
+        if self.plant.clichy_meter() {
+            return (old.min(1) + batches - old) * method.batch(self.plant.batch_scale()).crew();
+        }
         old * self.plant.original_crew() + (batches - old) * method.crew()
     }
 }

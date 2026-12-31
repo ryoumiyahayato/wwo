@@ -361,7 +361,7 @@ impl InitialWorld {
                 line.method_on(p.day).ok_or_else(|| invalid("production during retrofit"))).transpose()?;
             let shifts = method.map_or(1, |m| i64::from(m.batches_per_day));
             let posts = || match (self.enterprises.lines.get(&site.firm), method) {
-                (Some(line), Some(m)) if plant.historical_staff_site() => {
+                (Some(line), Some(m)) if plant.historical_staff_site() || plant.clichy_meter() => {
                     // A controlled resale resets takeover_peak. The original transfer
                     // and latest restart are dated, but the intermediate split is lost.
                     let after_transfer = credit.cases.get(&p.organization).and_then(|c| c.resolved_day)
@@ -369,7 +369,7 @@ impl InitialWorld {
                     let before_resale = self.auctions().last_sale(&site.firm)
                         .and_then(|lot| lot.sale.as_ref()).is_some_and(|sale| p.day <= sale.day);
                     if after_transfer && before_resale {
-                        p.batches * m.crew()
+                        p.batches * m.batch(plant.batch_scale()).crew()
                     } else {
                         line.salin_credit_posts(p.day, p.batches, m)
                     }

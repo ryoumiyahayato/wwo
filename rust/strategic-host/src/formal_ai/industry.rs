@@ -16,6 +16,7 @@ pub(in crate::formal_bootstrap) struct Opportunity {
     pub working_reserve: i64,
     pub ordered_batches: i64,
     pub batch_wages: f64,
+    pub startup_batches: i64,
     pub batch_spot_cost: f64,
 }
 
@@ -125,9 +126,9 @@ impl InitialWorld {
             let row = local.goods.get(good)?;
             let (turnover, open) = self.macro_economy.commissioned_orders(&center, good);
             let orders = turnover + open;
-            let lots = self.macro_economy.commission_batches(&center, good, *qty);
+            let lots = self.macro_economy.plant_commission(plant, &center, good, *qty);
             ordered_batches = ordered_batches.max(lots);
-            let missing = if lots > 0 {
+            let missing = if plant.clichy_meter() { lots as f64 * *qty as f64 / 1000. } else if lots > 0 {
                 self.macro_economy.commissioning_shortfall(&center, good)
             } else { 0. };
             gap = gap.max((missing / orders.max(1.)).clamp(0., 1.));
@@ -155,7 +156,28 @@ impl InitialWorld {
             value -= price * *qty as f64 / 1000.;
         }
         let expansion_margin = pay.added.map_or(value, |(_, wage)| value + pay.first - wage);
+        let mut startup_batches = 1;
+        if pay.shared {
+            let mut n = ordered_batches.min(plant.salin_first_batches());
+            for (good, qty) in &plant.inputs {
+                let stock = plant.remaining_material_milli(good) + (local.goods[good].inventory * 1000.).floor() as i64;
+                n = n.min(stock / *qty);
+            }
+            let spread = value + pay.first;
+            let limit = self.macro_economy.clichy_sale_batches(plant, &center);
+            let profit = |k: i64| spread * k as f64 - revenue * (k as f64 - limit).max(0.) - pay.total(k);
+            if n > 1 && profit(n) <= profit(n - 1) { n -= 1; }
+            let minimum = (1..=n).find(|&k| profit(k) > 0.);
+            can_restart &= minimum.is_some();
+            startup_batches = minimum.unwrap_or(1);
+            value = profit(n.max(1)) / n.max(1) as f64;
+            batch_spot_cost = plant.inputs.iter().map(|(good, qty)| {
+                (*qty * startup_batches - plant.remaining_material_milli(good)).max(0) as f64
+                    * self.macro_economy.industrial_input_price(&center, good) / 1000.
+            }).sum();
+        }
         Some(Opportunity {
+            startup_batches,
             expansion_margin,
             center,
             ordered_batches,
@@ -444,7 +466,7 @@ impl InitialWorld {
             // profitable, demanded and physically possible recovery batch.
             if self.enterprises.stopped.contains(&firm) && recovery {
                 self.enterprises.set_operating(&firm, true);
-                self.enterprises.industry_restart_limits.insert(firm.clone(), 1);
+                self.enterprises.industry_restart_limits.insert(firm.clone(), signal.startup_batches);
             }
             // An unqualified proposal drops out before keep, so its unspent
             // machine reservation is released by the normal review below.
