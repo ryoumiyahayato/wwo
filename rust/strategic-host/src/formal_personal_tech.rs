@@ -496,7 +496,7 @@ impl InitialWorld {
             if !valid { return Err(invalid("无法核实在研项目凭据")); }
         }
         match &order.action {
-            Directive::Propose(q,withdraw)=>self.submit_proposal(&order.owner,q,*withdraw),
+            Directive::Propose(q,withdraw)=>self.submit_institute_proposal(&order.owner,q,*withdraw),
             Directive::Collaborate{firm,subject,closed}=>self.sign_partnership(&order.owner,firm,subject,*closed,true),
             Directive::News(key)=>self.sign_news_choice(&order.owner,key),
             Directive::Alloy(key)=>self.sign_alloy_choice(&order.owner,key),

@@ -434,7 +434,7 @@ impl InitialWorld {
         }).collect()
     }
 
-    pub(super) fn submit_proposal(&mut self,firm:&str,q:&Proposal,withdraw:bool)->io::Result<()> {
+    pub(super) fn submit_institute_proposal(&mut self,firm:&str,q:&Proposal,withdraw:bool)->io::Result<()> {
         let bad=||invalid("本期合作名额、人员、授权或分摊报价已变更");
         if withdraw {
             if self.open_proposal(firm)!=Some(q) {return Err(bad());}
