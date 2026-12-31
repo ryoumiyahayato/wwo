@@ -5,21 +5,25 @@ use crate::{formal_clock::MINUTES_PER_DAY as DAY,formal_ledger::{Ledger,PaymentL
     formal_macro::LocalInputs,org_core::parliament::{Bill,is_veto}};
 
 const TOPIC:&str="welded_hulls";
+#[path="welding/sections.rs"]
+mod sections;
 const GOODS:[&str;3]=["steel","electricity_service","machinery"];
 
 #[derive(Clone,Copy,PartialEq,Eq,Deserialize,Serialize)]
-enum Task { Practice, BreakTest, Root, Cover, Repair, Inspect }
+enum Task { Practice, BreakTest, Root, Cover, Repair, Inspect, Join, Proof }
 impl Task {
     fn qty(self)->[i64;3] {
         match self {
             Self::Practice=>[5,20,3], Self::BreakTest=>[1,5,1],
             Self::Root|Self::Cover=>[450,50,2], Self::Repair=>[4,20,1], Self::Inspect=>[1,5,1],
+            Self::Join=>[8,40,2],Self::Proof=>[1,10,1],
         }
     }
     fn name(self)->&'static str {
         match self {
             Self::Practice=>"试焊培训",Self::BreakTest=>"试样断口考核",Self::Root=>"首班组焊",
             Self::Cover=>"接班盖面",Self::Repair=>"断班返修",Self::Inspect=>"船段验收",
+            Self::Join=>"双段合拢",Self::Proof=>"合拢后验收",
         }
     }
 }
@@ -45,7 +49,7 @@ impl InitialWorld {
         let idx=self.navy.welding.open(owner,port);
         let item=Shift{day,pool:q.pool.clone(),task:q.task,prices:q.prices,rate:q.rate};
         let new=Section{owner:owner.into(),port:port.into(),center:q.center.clone(),market:q.market.clone(),
-            work:Vec::new(),order:None};
+            work:Vec::new(),order:None,lost:false};
         let batch=new.batch(&item);
         if self.ledger.has_payment_batch(&batch) || self.ledger.retired_order(&batch) {return Ok(());}
         if let Err(e)=self.review_budget_bill(owner,Bill::Navy(1)) {
@@ -68,8 +72,13 @@ impl InitialWorld {
         let b=&mut self.navy.welding;
         b.busy.insert(q.pool);
         let i=idx.unwrap_or_else(||{b.sections.push(new);b.sections.len()-1});
-        b.sections[i].work.push(item);
-        if b.sections[i].accepted() {b.permits.remove(port);}
+        if let Some(r)=b.lifts.iter_mut().find(|r|r.local==i && r.active()) {
+            r.fitting.push(item);
+            if r.accepted() {b.permits.remove(port);}
+        } else {
+            b.sections[i].work.push(item);
+            if b.sections[i].accepted() {b.permits.remove(port);}
+        }
         Ok(())
     }
 
@@ -91,7 +100,8 @@ impl InitialWorld {
                 && self.naval_demand(gov,port) {sites.insert((gov.clone(),port.clone()));}
         }
         for s in &self.navy.welding.sections {
-            if s.occupied() && !self.player_directs(&s.owner) {sites.insert((s.owner.clone(),s.port.clone()));}
+            if !self.player_directs(&s.owner) && (s.occupied()
+                || self.navy.welding.joining(&s.owner,&s.port).is_some()) {sites.insert((s.owner.clone(),s.port.clone()));}
         }
         for (gov,port) in sites {
             let player=self.player_directs(&gov);
@@ -140,6 +150,8 @@ struct Shift {
 struct Section {
     owner:String, port:String, center:String, market:String,
     work:Vec<Shift>, order:Option<String>,
+    #[serde(default,skip_serializing_if="std::ops::Not::not")]
+    lost:bool,
 }
 
 impl Section {
@@ -149,10 +161,11 @@ impl Section {
         format!("yard-weld:{}:{}:{}:{}:{}",self.owner,self.port,s.day,s.pool,s.task.name())
     }
     fn clear(&self,w:&InitialWorld)->bool {
-        self.work.iter().all(|s|{
-            let b=self.batch(s);
-            !w.ledger.disputed(&b) && GOODS.into_iter().chain(["pay"]).all(|g|!w.ledger.disputed(&format!("{b}:{g}")))
-        })
+        self.work.iter().all(|s|self.shift_clear(w,s))
+    }
+    fn shift_clear(&self,w:&InitialWorld,s:&Shift)->bool {
+        let b=self.batch(s);
+        !w.ledger.disputed(&b) && GOODS.into_iter().chain(["pay"]).all(|g|!w.ledger.disputed(&format!("{b}:{g}")))
     }
 }
 
@@ -180,7 +193,7 @@ impl<'a> Run<'a> {
         match s.task {
             Task::Practice=>self.passed=None,Task::BreakTest=>self.passed=Some(s),
             Task::Root=>self.root=Some(s.day),Task::Cover=>self.covered=true,
-            Task::Repair=>self.repaired=true,Task::Inspect=>{},
+            Task::Repair=>self.repaired=true,Task::Inspect|Task::Join|Task::Proof=>{},
         }
     }
 }
@@ -189,6 +202,8 @@ impl<'a> Run<'a> {
 #[serde(default,deny_unknown_fields)]
 pub(super) struct Book {
     sections:Vec<Section>,
+    #[serde(default,skip_serializing_if="Vec::is_empty")]
+    lifts:Vec<sections::Lift>,
     // (signatory government, signing day, ceiling per 8h shift)
     permits:BTreeMap<String,(String,i64,i64)>,
     #[serde(skip)]
@@ -197,9 +212,9 @@ pub(super) struct Book {
     reserved:Vec<(String,String,String,String,crate::administrative::AdminId)>,
 }
 impl Book {
-    pub(super) fn empty(&self)->bool {self.sections.is_empty() && self.permits.is_empty()}
+    pub(super) fn empty(&self)->bool {self.sections.is_empty() && self.permits.is_empty() && self.lifts.is_empty()}
     fn open(&self,owner:&str,port:&str)->Option<usize> {
-        self.sections.iter().rposition(|s|s.owner==owner && s.port==port && s.order.is_none())
+        self.sections.iter().rposition(|s|s.owner==owner && s.port==port && s.order.is_none() && !s.lost)
     }
 }
 struct Offer {
@@ -211,6 +226,8 @@ impl InitialWorld {
         self.navy.welding.busy.iter()
     }
     pub(super) fn yard_occupied(&self,port:&str)->bool {
+        if !self.navy.welding.lifts.is_empty() && self.port_owner(port)
+            .is_some_and(|o|self.navy.welding.joining(&o,port).is_some()) {return true;}
         self.navy.welding.sections.iter().any(|s|s.port==port && s.occupied()
             && self.port_owner(port).as_deref()==Some(&s.owner))
     }
@@ -218,9 +235,18 @@ impl InitialWorld {
         let b=&self.navy.welding;
         let i=b.open(owner,port)?;
         let s=&b.sections[i];
+        if let Some(r)=b.lift(i) {
+            if r.local!=i || !r.accepted() || !r.clear(self,s) {return None;}
+        }
         (s.accepted() && s.clear(self)).then_some(i)
     }
+    pub(super) fn panel_count(&self,section:Option<usize>)->i64 {
+        section.map_or(0,|i|if self.navy.welding.paired(i).is_some() {2}else{1})
+    }
     pub(super) fn use_section(&mut self,i:usize,key:&str) {
+        if let Some(remote)=self.navy.welding.paired(i) {
+            self.navy.welding.sections[remote].order=Some(key.into());
+        }
         self.navy.welding.sections[i].order=Some(key.into());
     }
 
@@ -240,10 +266,15 @@ impl InitialWorld {
         let mut run=Run::default();
         if let Some(i)=b.open(owner,port) {
             let s=&b.sections[i];
-            if s.accepted() || s.center!=center || s.market!=market || !s.clear(self) {return None;}
+            if s.center!=center || s.market!=market || !s.clear(self) {return None;}
+            if s.accepted() && b.joining(owner,port).is_none() {return None;}
             for item in &s.work {run.add(item);}
         }
-        let task=run.next(day,&pool);
+        let task=if let Some(r)=b.joining(owner,port) {
+            let s=&b.sections[r.local];
+            if !r.clear(self,s) || !self.technology_known_by(owner,sections::SUBJECT,day-1) {return None;}
+            r.next(s,&pool,day)?
+        } else {run.next(day,&pool)};
         if live && self.macro_economy.public_kwh(&center)<task.qty()[1] {return None;}
         let mut total=rate*8;
         let mut prices=[0;3];
@@ -268,7 +299,8 @@ impl InitialWorld {
     }
 
     pub(super) fn welding_receipts(&self)->impl Iterator<Item=String>+'_ {
-        self.navy.welding.sections.iter().flat_map(|s|s.work.iter().flat_map(move |item|{
+        self.navy.welding.sections.iter().enumerate().flat_map(move |(i,s)|s.work.iter()
+            .chain(self.navy.welding.lifts.iter().filter(move |r|r.local==i).flat_map(|r|&r.fitting)).flat_map(move |item|{
             let batch=s.batch(item);
             GOODS.into_iter().chain(["pay"]).map(move |g|format!("{batch}:{g}"))
         }))
@@ -281,12 +313,13 @@ impl InitialWorld {
         self.validate_welding_studies()?;
         let b=&self.navy.welding;
         if b.empty() {return Ok(());}
+        self.validate_lifts()?;
         let ports=&catalogue()?.ports;
         let now=self.clock.current_day();
         for (port,(gov,day,cap)) in &b.permits {
             if !(1..=MAX_AMOUNT).contains(cap) || !(0..=now).contains(day) || now-*day>28
                 || ports.get(port).is_none_or(|p|!p.dockyard) || !self.technology_known_by(gov,TOPIC,*day)
-                || b.open(gov,port).is_some_and(|i|b.sections[i].accepted()) {
+                || b.open(gov,port).is_some_and(|i|b.sections[i].accepted() && b.joining(gov,port).is_none()) {
                 return Err(invalid("焊接工令、港口或逐班限额不符"));
             }
         }
@@ -307,15 +340,17 @@ impl InitialWorld {
                 return Err(invalid("焊接船段重复入库或工料市场不符"));
             }
             let mut run=Run::default();
-            for item in &s.work {
+            let lift=b.lift(i).filter(|r|r.local==i);
+            for (n,item) in s.work.iter().chain(lift.into_iter().flat_map(|r|&r.fitting)).enumerate() {
                 let day=item.day;
                 let batch=s.batch(item);
                 let pay=format!("{batch}:pay");
                 if !(1..=now).contains(&day) || item.pool.is_empty()
                     || !(1..=1_000_000).contains(&item.rate)
                     || !pools.insert((&item.pool,day)) || !shifts.insert((&s.port,day))
-                    || run.last.is_some_and(|prev|prev.day>=day || prev.task==Task::Inspect)
-                    || run.next(day,&item.pool)!=item.task || !self.technology_known_by(&s.owner,TOPIC,day-1)
+                    || run.last.is_some_and(|prev|prev.day>=day)
+                    || n<s.work.len() && (run.last.is_some_and(|prev|prev.task==Task::Inspect) || run.next(day,&item.pool)!=item.task)
+                    || !self.technology_known_by(&s.owner,TOPIC,day-1)
                     || !self.technology_known_by(&s.owner,"destroyers",day-1)
                     || !self.ledger.has_payment_batch(&batch) || self.ledger.payment_minute(&pay)!=Some(day*DAY)
                     || !self.ledger.has_payment(&pay,&payer,&worker,item.rate*8,"wage",&item.pool)
@@ -326,8 +361,10 @@ impl InitialWorld {
                     }) {return Err(invalid("船段培训、考核、返修、工料付款或验收不符"));}
                 run.add(item);
             }
-            *entry=if let Some(key)=&s.order {
-                if !s.accepted() || self.navy.destroyers.get(key).is_none_or(|c|c.section!=Some(i)) {
+            *entry=if s.lost {b.loss_day(i).ok_or_else(||invalid("遗失船段缺运单"))?}
+            else if let Some(key)=&s.order {
+                if !s.accepted() || self.navy.destroyers.get(key).is_none_or(|c|c.section!=Some(i)
+                    && c.section.and_then(|j|b.paired(j))!=Some(i)) {
                     return Err(invalid("船段领用与驱逐舰订单不符"));
                 }
                 self.ledger.payment_minute(&format!("{key}:steel")).ok_or_else(||invalid("缺少余钢付款"))?/DAY
@@ -341,6 +378,7 @@ impl InitialWorld {
         let now=self.clock.current_day();
         if !self.player_directs(gov) || !self.technology_known_by(gov,TOPIC,now) {return out;}
         let Ok(c)=catalogue() else {return out};
+        self.section_options(gov,&mut out);
         let b=&self.navy.welding;
         let ports=self.navy.fleets.values().filter(|f|f.government==gov).flat_map(|f|
             std::iter::once(&f.home_port_id).chain(match &f.station {NavalStation::Port(p)=>Some(p),_=>None}))
@@ -356,7 +394,8 @@ impl InitialWorld {
             if let Some(i)=b.open(gov,port) {
                 let s=&b.sections[i];
                 if !s.clear(self) {out.push((String::new(),format!("{name}焊接付款争议，暂停领用")));continue;}
-                if s.accepted() {
+                if s.accepted() && b.lift(i).is_some() && b.joining(gov,port).is_none() {continue;}
+                if s.accepted() && b.lift(i).is_none() {
                     out.push((String::new(),format!("{name}已存900千克焊接段，下张驱逐舰单少购1000千克钢、船台少占1日")));
                     continue;
                 }
@@ -367,7 +406,8 @@ impl InitialWorld {
             };
             let Some(cap)=self.weld_ceiling(&q) else {continue};
             if b.permits.get(port).is_some_and(|v|v.0==gov && v.2>=q.total) {continue;}
-            out.push((format!("{cap}:{port}"),format!("签{name}驱逐舰焊接段 · 下班{} · 每班8工时及钢电设备，限{} · 28日内分班考核、施工与验收，断班另付返修，验收后随同港新单领用",
+            let job=if b.joining(gov,port).is_some() {"双段合拢复验"} else {"驱逐舰焊接段"};
+            out.push((format!("{cap}:{port}"),format!("签{name}{job} · 下一班{} · 每班8工时及钢电设备，限{} · 28日内分班考核、施工与验收，断班另付返修，验收后随同港新单领用",
                 q.task.name(),self.organization_currency(gov).amount(cap))));
         }
         out
@@ -384,6 +424,7 @@ impl InitialWorld {
     }
     pub(in crate::formal_bootstrap) fn sign_welding(&mut self,owner:&str,key:&str)->io::Result<()> {
         if key.is_empty() || !self.welding_choices(owner).iter().any(|(k,_)|k==key) {return Err(invalid("船段报价或权限已变"));}
+        if key.starts_with("lift:") {return self.order_lift(owner,key);}
         let (cap,port)=key.split_once(':').unwrap();
         if cap=="0" {self.navy.welding.permits.remove(port);}
         else {
@@ -393,6 +434,7 @@ impl InitialWorld {
         Ok(())
     }
     pub(in crate::formal_bootstrap) fn welding_adoption(&self,owner:&str,out:&mut crate::formal_bootstrap::tech::Adoption<'_>) {
+        self.panel_adoption(owner,out);
         if !out.has(TOPIC) {return;}
         let Ok(c)=catalogue() else {return};
         for (port,(o,day,_)) in &self.navy.welding.permits {

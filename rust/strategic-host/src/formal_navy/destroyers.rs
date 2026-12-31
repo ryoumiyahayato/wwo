@@ -106,11 +106,13 @@ impl InitialWorld {
             || self.yard_occupied(port) || self.navy.shipyards.values().any(|o| o.port_id == *port && !o.completed)
         {return Err(invalid("须有本国空闲船坞、军政及国库授权和相应舰种技术"));}
         let mut design=design;
-        let section=if design.code==DD.code {self.available_section(owner,port)} else {None};
-        if section.is_some() {
-            design.materials[0].1-=1000;
-            design.days-=1;
+        if design.code==DD.code && self.waiting_sections(owner,port) {
+            return Err(invalid("分段造船须交齐并合拢复验后才能下单"));
         }
+        let section=if design.code==DD.code {self.available_section(owner,port)} else {None};
+        let panels=self.panel_count(section);
+        design.materials[0].1-=1000*panels;
+        design.days-=self.panel_days(section);
         let p = &catalogue()?.ports[port];
         let unit = self.market_unit_at(&p.transport_node_id).unwrap_or(&p.market_unit).to_owned();
         let center = self.stock_center(&unit,&p.transport_node_id);
@@ -267,7 +269,7 @@ impl InitialWorld {
                 || !c.service.valid(o,self.clock.current_day(),true)
                 || !key.strip_prefix(&format!("{}:{}:",d.code,c.minute)).is_some_and(|n|n.parse::<u64>().is_ok_and(|v|v.to_string()==n))
                 || !self.ledger.has_payment_batch(key) || o.ships!=(d.ships)()
-                || o.completes_day!=day+d.days-i64::from(c.section.is_some()) || !self.technology_known_by(owner,d.subject,day)
+                || o.completes_day!=day+d.days-self.panel_days(c.section) || !self.technology_known_by(owner,d.subject,day)
                 || c.section.is_some_and(|i|d.code!=DD.code || !self.section_used(i,key,owner,&o.port_id,day))
                 || c.lookout.as_ref().is_some_and(|l|d.code!=cruisers::CA.code || !l.valid(self,c,owner))
                 || d.code!=BB.code && !c.magazines.is_empty()

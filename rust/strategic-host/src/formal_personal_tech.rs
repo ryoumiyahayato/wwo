@@ -180,6 +180,7 @@ impl ResearchOrder {
             Directive::Grid(_)=>"电网委托已更新。建线须复核两端工厂、区间和实付工料。",
             Directive::Refine(_)=>"催化炼油单已更新。到班复核工料、油罐和购油需求。",
             Directive::Track(_)=>"铁路改造令已更新。施工前复核工料、权限和预算。",
+            Directive::Weld(key) if key.starts_with("lift:")=>"船段运单已签。运输舰队保留至指定船坞卸货，合拢须另签工令。",
             Directive::Weld(_)=>"船段工令已更新。逐班复核工料、技工资格和军费上限。",
             Directive::Freeze(_)=>"速冻单已更新。复核肉厂实班、家庭缺口、冷库和运力后发运。",
             Directive::Through(_)=>"联运签认已更新。续运须三方同意，重新核定余货、运费与铁路运力。",

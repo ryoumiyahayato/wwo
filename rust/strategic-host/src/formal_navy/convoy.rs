@@ -113,7 +113,7 @@ impl InitialWorld {
         let owner=&f.government;
         let Some(opponent)=self.declared_opponent(owner) else {return choices};
         let NavalStation::Port(port)=&f.station else {return choices};
-        if !self.surface_escort(id) || self.navy.convoys.contains_key(id)
+        if !self.surface_escort(id) || self.navy.convoys.contains_key(id) || self.section_aboard(id)
             || f.voyage.is_some() || f.repairing || f.embarked_army.is_some() || f.blockade_target.is_some()
             || f.integrity_bp<3500 || f.readiness_bp<2000 || !self.naval_harbour_access(owner,port)
             || !self.public_works_authorized(owner,(!automatic).then_some(self.player.as_str()))
@@ -230,7 +230,7 @@ impl InitialWorld {
         let f=self.navy.fleets.get(id)?;
         let owner=&f.government;
         let NavalStation::Port(port)=&f.station else {return None};
-        if f.repairing || f.voyage.is_some() || f.embarked_army.is_some() || f.blockade_target.is_some()
+        if self.section_aboard(id) || f.repairing || f.voyage.is_some() || f.embarked_army.is_some() || f.blockade_target.is_some()
             || f.integrity_bp<3500 || f.readiness_bp<2000 || !self.naval_harbour_access(owner,port)
             || !self.public_works_authorized(owner,(!m.automatic).then_some(self.player.as_str()))
             || m.automatic && self.license_research_stopped(owner)
@@ -291,7 +291,7 @@ impl InitialWorld {
         for (id,m) in &self.navy.convoys {
             let f=self.navy.fleets.get(id).ok_or_else(||invalid("缺失护航舰"))?;
             let sea=NavalStation::Sea{route_id:m.edge.clone(),zone:m.zone.clone()};
-            if !self.surface_escort(id) || !tickets.insert(m.ticket)
+            if !self.surface_escort(id) || self.section_aboard(id) || !tickets.insert(m.ticket)
                 || self.commissioned_cruiser(id) && !self.cruiser_lane(&m.edge)
                 || m.ticket==0 || m.slots==0 || u64::from(m.slots)>f.ships.tonnage()
                 || !(0..=now).contains(&m.ordered) || m.starts<0 || m.starts>m.ordered

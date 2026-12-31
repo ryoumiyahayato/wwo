@@ -183,6 +183,7 @@ impl InitialWorld {
     }
 
     fn begin_naval_deployment(&mut self, owner: &str, id: &str, route_id: &str, zone: &str) -> io::Result<()> {
+        if self.section_aboard(id) {return Err(invalid("运输舰已装运船段，须先交货"));}
         if self.navy.convoys.contains_key(id) && matches!(self.navy.fleets[id].station,NavalStation::Port(_)) {
             return Err(invalid("护航集结中"));
         }
@@ -227,6 +228,7 @@ impl InitialWorld {
     }
 
     fn begin_naval_docking(&mut self, owner: &str, id: &str, port: &str) -> io::Result<bool> {
+        if !self.section_destination(id,port) {return Err(invalid("运输舰须前往原合拢船坞"));}
         if self.navy.convoys.contains_key(id) && matches!(self.navy.fleets[id].station,NavalStation::Port(_)) {
             return Err(invalid("护航集结中"));
         }
@@ -506,7 +508,7 @@ impl InitialWorld {
                 hash.wrapping_mul(131).wrapping_add(u64::from(byte))) % 7;
             let routine = day.rem_euclid(7) as u64 == slot;
             let blockaded = self.naval_blockade_pressure(&owner);
-            if !routine && !blockaded || committed.contains(&owner) || self.player_directs(&owner)
+            if !routine && !blockaded || committed.contains(&owner) || self.player_directs(&owner) || self.section_aboard(id)
                 || f.voyage.is_some() || f.repairing || f.embarked_army.is_some() || f.blockade_target.is_some()
                 || f.integrity_bp < 3500 || f.readiness_bp < 2000 || f.ships.combat_power() == 0
             { continue; }
@@ -816,6 +818,8 @@ impl InitialWorld {
                 self.navy.shipyards.get_mut(&id).unwrap().completed = true;
             }
         }
+        self.receive_sections(day);
+        self.review_sections(day)?;
         self.review_destroyers(day,&ids)?;
         self.review_cruisers(day,&ids)?;
         self.review_capital_ships(day,&ids)?;

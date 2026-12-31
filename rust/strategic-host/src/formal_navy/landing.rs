@@ -164,7 +164,7 @@ impl InitialWorld {
                     && f.station == NavalStation::Port(origin.into())
             })
             .ok_or_else(|| invalid("escort fleet must be available in embarkation harbour"))?;
-        if f.ships.transport_capacity() < members
+        if self.section_aboard(fleet_id) || f.ships.transport_capacity() < members
             || f.effective_power() == 0
             || f.integrity_bp < 3500
         {
