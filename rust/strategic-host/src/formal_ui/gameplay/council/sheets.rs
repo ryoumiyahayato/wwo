@@ -145,7 +145,9 @@ impl Sheet {
         if w.domiciled_elector(id, actor) {
             self.note("按成年居民的登记住所确认选民身份。可支持派系，取得代表席后可由派系提名参选。迁出辖区后失去本地资格。");
         }
-        if w.can_join_local_association(raw) {
+        if let Some(q)=w.labor_entry(raw) {
+            self.confirm(format!("签署入会  ·  {}",w.organization_currency(raw).amount(q.2)), Decision::LaborEntry(q));
+        } else if w.can_join_local_association(raw) {
             self.button("登记加入本会", Choice::Enroll);
             self.note("普通会员可阅卷、支持派系并提出协商请求。");
         } else if let Some(amount) = w.organization_partnership_offer(raw) {

@@ -57,6 +57,7 @@ enum Page {
 enum Decision {
     Leave,
     Partnership(i64),
+    LaborEntry((String,i64,i64,i64)),
     ApplyDock(i64, i64),
     CancelDock(i64),
     ApplyFactory(String, String, i64),
@@ -498,6 +499,10 @@ fn commit(w: &mut InitialWorld, id: &OrgId, decision: Decision) -> io::Result<(T
                 else if matches!(measure, Measure::Affiliation { .. }) { Tab::Hierarchy } else { Tab::Charter };
             w.issue_organization_order(id, measure)?;
             (tab, "行政命令已生效。".into())
+        }
+        Decision::LaborEntry(q) => {
+            w.sign_labor_entry(id.as_str(),&q)?;
+            (Tab::Motions,"已付入会费并记入本会实名簿。".into())
         }
         Decision::Conference(n) => {
             w.sign_conference(id,n)?;

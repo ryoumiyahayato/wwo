@@ -19,6 +19,8 @@ use std::{
 
 #[path = "bridge.rs"]
 mod bridge;
+#[path = "worker_roll.rs"]
+mod worker_roll;
 #[cfg(test)]
 #[path = "lifecycle_tests.rs"]
 mod tests;
