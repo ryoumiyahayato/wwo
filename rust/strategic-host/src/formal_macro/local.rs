@@ -1098,14 +1098,27 @@ impl Process {
         }
     }
 
-    // These anonymous shifts send their entire output to the hub. Milk
-    // requires a cart, but shares its livestock limit with other shifts.
+    // These shifts send their entire output to the hub. Livestock and hides
+    // use the same ordinary collection leg. Milk shares their pasture limit.
     fn collection_product<'a>(&self, goods: &'a [Commodity], resources: &resources::ResourceDay) -> Option<&'a str> {
-        let [(i, _)] = self.outputs.as_slice() else { return None };
-        let good = &goods[*i];
-        let id = good.commodity_id.as_str();
-        (self.inputs.is_empty() && resources.short_legs_active() && good.unit_mass_kg > 0
-            && matches!(id, "milk" | "fish" | "timber" | "coal" | "iron_ore")).then_some(id)
+        if !self.inputs.is_empty() || !resources.short_legs_active()
+            || self.outputs.iter().any(|&(i, _)| goods[i].unit_mass_kg == 0) {
+            return None;
+        }
+        match self.outputs.as_slice() {
+            [(i, _)] => {
+                let id = goods[*i].commodity_id.as_str();
+                matches!(id, "milk" | "fish" | "timber" | "coal" | "iron_ore"
+                    | "wool" | "tea" | "coffee").then_some(id)
+            }
+            [(a, _), (b, _)] if self.recipe == Some("farm_livestock") => {
+                match (goods[*a].commodity_id.as_str(), goods[*b].commodity_id.as_str()) {
+                    ("livestock", "hides") | ("hides", "livestock") => Some("livestock"),
+                    _ => None,
+                }
+            }
+            _ => None,
+        }
     }
 
     pub(super) fn primary_hours(&self, index: usize) -> Option<f64> {
@@ -4431,6 +4444,38 @@ mod migration_cash_tests {
         assert_eq!(row.quote(1000).unwrap(), 71);
         let restored: CommodityState = serde_json::from_value(serde_json::to_value(row).unwrap()).unwrap();
         assert_eq!(row, restored);
+    }
+
+    #[test]
+    fn hub_collection_recognizes_split_pasture_and_single_cash_crops() {
+        use crate::formal_macro::resources::{Catchment, ResourceDay};
+        let mut catalog = MarketInputs::load(BTreeMap::new()).unwrap();
+        let mut sites = Catchment::default();
+        let inactive = ResourceDay::new(0, &Default::default(), 0, 1., &BTreeMap::new(), |_| true);
+        sites.locate_hub(None, None, |_, _| false);
+        let active = ResourceDay::new(0, &sites.into(), 0, 1., &BTreeMap::new(), |_| true);
+        let shift = |id: &str| catalog.processes.iter().find(|p| p.inputs.is_empty()
+            && p.outputs.iter().any(|&(i, _)| i == catalog.indexes[id])).unwrap();
+        let product = |p: &Process| p.collection_product(&catalog.commodities, &active);
+        for id in ["milk", "wool", "tea", "coffee"] {
+            assert_eq!(product(shift(id)), Some(id));
+        }
+        assert_eq!(product(shift("wheat")), None);
+        let joint = shift("livestock");
+        assert_eq!(product(joint), Some("livestock"));
+        assert_eq!(joint.resource(&catalog), shift("milk").resource(&catalog));
+        assert_eq!(joint.collection_product(&catalog.commodities, &inactive), None);
+        let mut other = joint.clone();
+        other.recipe = None;
+        assert_eq!(product(&other), None);
+        other = joint.clone();
+        other.outputs[1] = shift("milk").outputs[0];
+        assert_eq!(product(&other), None);
+        other = joint.clone();
+        other.inputs.push((catalog.indexes["wheat"], 1.));
+        assert_eq!(product(&other), None);
+        catalog.commodities[catalog.indexes["hides"]].unit_mass_kg = 0;
+        assert_eq!(joint.collection_product(&catalog.commodities, &active), None);
     }
 
     #[test]
