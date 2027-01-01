@@ -43,6 +43,10 @@ pub(in crate::formal_bootstrap) struct Care {
 }
 
 impl Care {
+    pub(in crate::formal_bootstrap) fn clinical_claim(&self,center:&str,day:i64)->bool{
+        self.available.contains(center) || self.served.values().any(|r|r.day==day && r.center()==center)
+            || self.hospitals.admissions.ward_claim(self,center,day)
+    }
     pub(in crate::formal_bootstrap) fn empty(&self)->bool {self.waiting.is_empty()&&self.served.is_empty()&&self.hospitals.empty()}
     pub(in crate::formal_bootstrap) fn retain(&self,live:&mut crate::formal_ledger::Retention) {
         self.hospitals.retain(live);

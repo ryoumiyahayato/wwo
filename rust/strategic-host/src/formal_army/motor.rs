@@ -513,6 +513,7 @@ impl InitialWorld {
             .chain(b.chassis.receipts())
             .chain(b.rescue.receipts())
             .chain(b.orders.receipts())
+            .chain(self.rear_receipts())
     }
 
     pub(in crate::formal_bootstrap) fn motor_shifts(&self)->io::Result<BTreeSet<(Option<&str>,u32)>> {
@@ -631,6 +632,7 @@ impl InitialWorld {
         rows.extend(self.dispatch_choices(owner));
         rows.extend(self.radio_choices(owner));
         rows.extend(self.rifle_choices(owner));
+        rows.extend(self.rear_choices(owner));
         let book=&self.armies.motors;
         let describe=|r:&Run| {
             let l=&r.load;
@@ -679,6 +681,7 @@ impl InitialWorld {
         if key.starts_with("motor:dispatch:") {return self.sign_dispatch(owner,key);}
         if key.starts_with("motor:radio:") {return self.sign_radio(owner,key);}
         if key.starts_with("motor:rifles:") {return self.sign_rifle_choice(owner,key);}
+        if key.starts_with("motor:care:"){return self.sign_rear(owner,key);}
         if key.starts_with("motor:recover:") || key.starts_with("motor:recover-cancel:") {return self.sign_recovery(owner,key);}
         if key.starts_with("motor:tow:") || key.starts_with("motor:tow-cancel:") {
             return self.sign_tow(owner,key);
@@ -703,6 +706,7 @@ impl InitialWorld {
         self.chassis_adoption(owner,out);
         self.recovery_adoption(owner,out);
         self.radio_adoption(owner,out);
+        self.rear_adoption(owner,out);
         if !out.has(TRUCK) && !out.has(SUPPLY) {return;}
         let book=&self.armies.motors;
         for (key,s) in &book.signed {

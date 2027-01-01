@@ -538,7 +538,9 @@ impl InitialWorld {
                 // facts, and cannot retroactively change completed departures.
                 phase!("review_diplomacy", self.review_diplomacy(boundary.current_day()))?;
                 mark("review_diplomacy");
+                let rear=self.prepare_rear(&mut inputs);
                 phase!("advance_army_day", self.advance_army_day())?;
+                self.close_rear(&mut inputs,rear);
                 mark("advance_army_day");
                 #[cfg(test)]
                 let mut allocations = day_measurement::start();

@@ -23,6 +23,8 @@ pub use board::StaffSiteIndex;
 pub use board::facts::StaffReadings;
 #[path = "formal_army/condition.rs"]
 mod condition;
+#[path = "formal_army/care.rs"]
+mod care;
 #[path = "formal_army/occupation.rs"]
 mod occupation;
 #[path = "resource_layers/battlefield_salvage.rs"]
@@ -135,6 +137,8 @@ pub(super) struct Contact {
 #[derive(Default, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct ArmyBook {
+    #[serde(default,skip_serializing_if="care::Book::empty")]
+    care:care::Book,
     #[serde(default,skip_serializing_if="aviation::AirSection::empty")]
     air:aviation::AirSection,
     #[serde(default,skip_serializing_if="BTreeMap::is_empty")]
@@ -1055,6 +1059,7 @@ impl InitialWorld {
             let supplied = self.army_supplied_by_home(army) &&
                 (self.navy_army_supplied(&id) || (!self.army_unavailable_for_land(&id) && sites.army_supplied(self, army)));
             self.settle_army_condition(&id, supplied && !self.army_delivery_delayed(&id))?;
+            self.settle_rear(&id)?;
             self.close_field_post(&id);
             self.close_engineer_detail(&id);
             let army = &self.armies.units[&id];
@@ -1300,6 +1305,7 @@ impl InitialWorld {
     pub(super) fn validate_armies(&self) -> io::Result<()> {
         self.validate_formations()?;
         self.validate_motors()?;
+        self.validate_rear()?;
         self.validate_arms_contracts()?;
         self.validate_war_state()?;
         self.validate_occupation_ledger()?;
@@ -1491,6 +1497,7 @@ impl InitialWorld {
         // Reclassify only the doomed wounded for the existing cohort-loss ledger.
         let wounded_losses = (u128::from(losses) * u128::from(a.condition.wounded) / u128::from(members.max(1))) as u64;
         a.condition.wounded -= wounded_losses;
+        a.condition.rear=a.condition.rear.min(a.condition.wounded);
         a.strength += wounded_losses;
         self.record_army_deaths(id, losses)
     }

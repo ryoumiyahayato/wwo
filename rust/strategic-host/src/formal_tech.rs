@@ -395,6 +395,7 @@ impl InitialWorld {
         if self.float_study(owner){offer("floatplane_reconnaissance",Some(Category::Military),true);}
         if self.deck_training_site(owner){offer("carrier_aircrew_training",Some(Category::Military),true);}
         if self.naval_group_site(owner){offer("carrier_task_groups",Some(Category::Military),true);}
+        if self.rear_site(owner){offer("echeloned_casualty_care",Some(Category::Military),true);}
         if self.radar_study(owner){offer("air_warning_radar",Some(Category::Military),true);}
         if self.board_study(owner){offer("military_switchboards",Some(Category::Military),true);}
         if self.net_study(owner){offer("air_defence_network",Some(Category::Military),true);}
@@ -692,6 +693,7 @@ impl InitialWorld {
         if id=="floatplane_reconnaissance" && !self.float_study(owner){return false;}
         if id=="carrier_aircrew_training" && !self.deck_training_site(owner){return false;}
         if id=="carrier_task_groups" && !self.naval_group_site(owner){return false;}
+        if id=="echeloned_casualty_care" && !self.rear_site(owner){return false;}
         if id=="air_warning_radar" && !self.radar_study(owner){return false;}
         if id=="military_switchboards" && !self.board_study(owner){return false;}
         if id=="air_defence_network" && !self.net_study(owner){return false;}
@@ -1282,6 +1284,8 @@ impl InitialWorld {
                             .and_then(|r|self.ledger.payment_minute(&r.payment)).is_none_or(|m|if id=="close_air_support"{
                                 !self.close_record(owner,m/MINUTES_PER_DAY)
                             }else{!self.escort_record(owner,m/MINUTES_PER_DAY)})
+                    } else if id=="echeloned_casualty_care" {
+                        self.political_organization(owner).is_none() || !state.appropriations.contains_key(id)
                     } else if id=="carrier_task_groups" {
                         self.political_organization(owner).is_none() || state.appropriations.get(id)
                             .and_then(|r|self.ledger.payment_minute(&r.payment))

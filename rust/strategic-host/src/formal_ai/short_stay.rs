@@ -46,6 +46,10 @@ pub(in crate::formal_bootstrap::ai::clinic) struct Admissions {
     #[serde(skip)] present:BTreeSet<String>,
 }
 impl Admissions {
+    pub(in crate::formal_bootstrap::ai::clinic) fn ward_claim(&self,c:&Care,center:&str,day:i64)->bool{
+        self.present.iter().any(|p|c.served.get(p).is_some_and(|v|v.center()==center))
+            || self.used.values().any(|r|r.day==day && r.center==center)
+    }
     pub(in crate::formal_bootstrap::ai::clinic) fn keep(&self,id:&str)->bool {self.waiting.contains_key(id)||self.used.contains_key(id)}
     pub(in crate::formal_bootstrap::ai::clinic) fn retain(&self,c:&Care,live:&mut crate::formal_ledger::Retention){
         for (id,s) in &self.used {if let Some(v)=c.served.get(id){live.ids.extend(s.ids(v));}}

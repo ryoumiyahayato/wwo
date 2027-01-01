@@ -36,6 +36,8 @@ pub struct ArmyCondition {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(super) last_payroll_day: Option<i64>,
     pub wounded: u64,
+    #[serde(default,skip_serializing_if="no_rear")]
+    pub(super) rear:u64,
     /// Still living and reserved on the service roll, unavailable for recovery.
     #[serde(default)]
     pub captured: u64,
@@ -47,6 +49,7 @@ pub struct ArmyCondition {
     recovery_credit: u16,
 }
 
+fn no_rear(n:&u64)->bool{*n==0}
 impl Default for ArmyCondition {
     fn default() -> Self {
         Self {
@@ -62,6 +65,7 @@ impl Default for ArmyCondition {
             arrears_days: 0,
             last_payroll_day: None,
             wounded: 0,
+            rear:0,
             captured: 0,
             camps: BTreeMap::new(),
             march_credit: 0,
@@ -109,6 +113,11 @@ fn accrue(count: u64, rate: u64, credit: &mut u16) -> u64 {
 }
 
 impl ArmyCondition {
+    pub(super) fn return_from_rear(&mut self,n:u64){
+        self.rear-=1;
+        self.wounded-=n;
+        if self.wounded==0{self.recovery_credit=0;}
+    }
     /// Open wage balances for this debtor, including obligations from before
     /// a change of command. Each tuple is (accrued, overdue, first overdue day).
     pub fn payroll_balances(&self, debtor: &str) -> impl Iterator<Item = (i128, i128, Option<i64>)> + '_ {
@@ -247,6 +256,7 @@ impl InitialWorld {
                 let rate = (1_000 + medical / 10).min(u64::from(FULL));
                 let recovered = accrue(state.wounded, rate, &mut state.recovery_credit);
                 state.wounded -= recovered;
+                state.rear=state.rear.min(state.wounded);
                 army.strength += recovered;
 
                 if state.wounded == 0 {
@@ -345,6 +355,7 @@ impl InitialWorld {
         let army = self.armies.units.get_mut(id).unwrap();
         army.strength -= wounded + captured;
         army.condition.wounded += wounded;
+        army.condition.rear+=wounded/4;
         army.condition.captured += captured;
         army.condition.wound_credit = credit;
         army.resize_composition();
@@ -594,6 +605,7 @@ impl InitialWorld {
         self.capture_named_wounded(id);
         let a=self.armies.units.get_mut(id).unwrap();
         a.condition.captured+=std::mem::take(&mut a.condition.wounded);
+        a.condition.rear=0;
         if active != 0 || wounded != 0 {
             let camp = occupation::camp_entry(&mut a.condition, &a.government, &owner, location);
             camp.active += active; camp.wounded += wounded;
