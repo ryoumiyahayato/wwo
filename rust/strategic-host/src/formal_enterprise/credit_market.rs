@@ -15,53 +15,84 @@ impl MacroEconomy {
         &self, plant: &IndustrialPlant, center: &str, shift: i64,
         wage_bp: u16, cash: i64, expansion_limit: i64, working_limit: i64,
     ) -> Option<(LoanPurpose, String, i64, i64)> {
-        self.first_credit_purchase_with_outlet(plant, center, shift, wage_bp, cash, expansion_limit, working_limit, None)
+        self.first_credit_purchase_with_outlet(plant, center, shift, wage_bp, cash, expansion_limit, working_limit, None,
+            #[cfg(feature = "cycle-observer")] &mut serde_json::Value::default(),
+        )
     }
 
     pub(crate) fn first_credit_purchase_with_outlet(
         &self, plant: &IndustrialPlant, center: &str, shift: i64,
         wage_bp: u16, cash: i64, expansion_limit: i64, working_limit: i64, still_margin: Option<f64>,
+        #[cfg(feature = "cycle-observer")] observed: &mut serde_json::Value,
     ) -> Option<(LoanPurpose, String, i64, i64)> {
-        let local = self.local.get(center)?;
+        macro_rules! unavailable {
+            ($reason:literal) => {{
+                #[cfg(feature = "cycle-observer")]
+                { observed["outcome"] = $reason.into(); }
+                return None;
+            }};
+        }
+        let Some(local) = self.local.get(center) else { unavailable!("missing_market") };
         let pay = self.shift_pay(plant, center, plant.workers_per_batch, wage_bp);
         let mut cost = pay.first;
         let mut revenue = 0.;
         let mut excess_demand = false;
         for (good, qty) in &plant.outputs {
             let output = if plant.original_still_batches() > 0 {
-                if shift <= 0 { return None; }
+                if shift <= 0 { unavailable!("no_shift"); }
                 plant.output_lots(good, *qty).total(shift) as f64 / shift as f64
             } else { *qty as f64 };
-            revenue += local.goods.get(good)?.unit_price() * output / 1000.;
+            let Some(shelf) = local.goods.get(good) else { unavailable!("missing_output") };
+            revenue += shelf.unit_price() * output / 1000.;
             excess_demand |= if self.metered_output(plant) { self.plant_commission(plant, center, good, *qty) > shift }
                 else { self.commissioning_shortfall(center, good) * 1000. >= plant.output_lots(good, *qty).interval(shift, 1) as f64 };
         }
         let mut can_expand = expansion_limit > 0 && shift == plant.shift_capacity() && plant.daily_capacity < 1000
             && excess_demand && !plant.inputs.is_empty();
+        #[cfg(feature = "cycle-observer")]
+        {
+            observed["expansion_before_stock"] = can_expand.into();
+            observed["excess_demand"] = excess_demand.into();
+        }
         let retained = self.clichy_cement_offset(plant, center);
         let lots = |good: &str, n: i64| if good == "cement" && retained > 0 { (n - retained).max(0) } else { n };
         let mut extra_input = 0.;
         for (good, qty) in &plant.inputs {
             let price = self.industrial_input_price(center, good) * plant.charge_milli(good, *qty) / 1000.;
             if good == "cement" && retained > 0 { extra_input = price; } else { cost += price; }
-            let stock = plant.paid_charges(good)
-                .saturating_add((local.goods.get(good)?.inventory * 1000. * plant.charges_per_milli(good) as f64).floor() as i64);
-            can_expand &= stock >= *qty * lots(good, shift + plant.shifts_per_line());
+            let paid = plant.paid_charges(good);
+            let Some(shelf) = local.goods.get(good) else { unavailable!("missing_input") };
+            let stock = paid.saturating_add((shelf.inventory * 1000. * plant.charges_per_milli(good) as f64).floor() as i64);
+            let required = *qty * lots(good, shift + plant.shifts_per_line());
+            can_expand &= stock >= required;
+            #[cfg(feature = "cycle-observer")]
+            {
+                observed["inputs"][good] = serde_json::json!({
+                    "batch_charges": qty, "paid_charges": paid,
+                    "expansion_required_charges": required, "total_charges": stock
+                });
+            }
         }
-        if still_margin.is_none() && !pay.shared && revenue <= cost { return None; }
+        #[cfg(feature = "cycle-observer")]
+        { observed["can_expand"] = can_expand.into(); }
+        if still_margin.is_none() && !pay.shared && revenue <= cost { unavailable!("batch_margin"); }
         let added_cost = pay.added.map_or(cost, |(_, wage)| cost - pay.first + wage) + extra_input;
         let daily = if pay.added.is_some() {
             (cost - pay.first) * shift as f64 + pay.total(shift) + extra_input * lots("cement", shift) as f64
         } else { cost * shift as f64 };
         // Match the output of the last run with the crews of that same run.
-        if still_margin.is_some() && revenue * shift as f64 <= daily { return None; }
+        if still_margin.is_some() && revenue * shift as f64 <= daily { unavailable!("still_margin"); }
         let metered = self.inputs.separate_power_circuits && self.metered_output(plant);
-        if (pay.shared || metered) && revenue * self.power_sale_batches(plant, center).min(shift as f64) <= daily { return None; }
+        if (pay.shared || metered) && revenue * self.power_sale_batches(plant, center).min(shift as f64) <= daily {
+            unavailable!("power_margin");
+        }
         let added_revenue = if plant.original_still_batches() > 0 {
             let mut sale = 0.;
-            for (id, &qty) in &plant.method.as_ref()?.outputs_milli {
+            let Some(method) = plant.method.as_ref() else { unavailable!("missing_method") };
+            for (id, &qty) in &method.outputs_milli {
                 let units = plant.output_lots(id, i64::from(qty)).interval(shift, 1);
-                sale += local.goods.get(id)?.unit_price() * units as f64 / 1000.;
+                let Some(shelf) = local.goods.get(id) else { unavailable!("missing_added_output") };
+                sale += shelf.unit_price() * units as f64 / 1000.;
             }
             sale
         } else if metered {
@@ -69,22 +100,44 @@ impl MacroEconomy {
         } else { revenue };
         let reserve = (daily * REVIEW_DAYS as f64).ceil() as i64;
         let contribution = (cash - reserve).max(0);
+        #[cfg(feature = "cycle-observer")]
+        {
+            observed["reserve"] = reserve.into();
+            observed["contribution"] = contribution.into();
+            observed["ask_scale"] = crate::formal_macro::PRICE_SCALE.into();
+        }
         if can_expand {
-            if let Ok((_, price)) = self.credit_spot_quote(&plant.polity, center, "machinery", 1000) {
+            let spot = self.credit_spot_quote(&plant.polity, center, "machinery", 1000);
+            #[cfg(feature = "cycle-observer")]
+            if let Err(error) = &spot { observed["machine_quote_error"] = error.to_string().into(); }
+            if let Ok((_, price)) = spot {
                 let principal = price - contribution;
                 // The extra batch must cover the first weekly installment with headroom.
                 let margin = added_revenue - added_cost;
                 let margin = still_margin.map_or(margin, |backed| {
                     if backed.is_finite() { margin.min(backed) } else { 0. }
                 });
+                #[cfg(feature = "cycle-observer")]
+                {
+                    observed["machine"] = serde_json::json!({
+                        "invoice": price, "net": principal, "margin": margin
+                    });
+                }
                 if (1..=expansion_limit).contains(&principal) && margin * 7. >= principal as f64 * 0.4 {
+                    #[cfg(feature = "cycle-observer")]
+                    { observed["outcome"] = "expansion".into(); }
                     return Some((LoanPurpose::Expansion, "machinery".into(), 1000, principal));
+                }
+                #[cfg(feature = "cycle-observer")]
+                {
+                    observed["machine"]["outcome"] = (if principal <= 0 { "covered_by_contribution" }
+                        else if principal > expansion_limit { "over_limit" } else { "margin" }).into();
                 }
             }
         }
         // Replenish up to one week of actual throughput. Count opening stock
         // before bidding and buy only whole batch requirements available locally.
-        if working_limit <= 0 { return None; }
+        if working_limit <= 0 { unavailable!("no_working_limit"); }
         plant.inputs.iter().filter_map(|(good, qty)| {
             let stock = plant.paid_charges(good);
             // Size the lot at the executable ask used by credit_spot_quote.
@@ -93,11 +146,47 @@ impl MacroEconomy {
             let affordable = (i128::from(working_limit) + i128::from(contribution)) * 1000 * i128::from(crate::formal_macro::PRICE_SCALE)
                 / i128::from(price);
             let available = (local.goods[good].inventory * 1000.).floor() as i64;
-            let milli = ((lots(good, shift) * 7 * qty - stock) / plant.charges_per_milli(good)).min(available)
+            let runs = lots(good, shift);
+            let required = runs * 7 * qty;
+            let scale = plant.charges_per_milli(good);
+            let needed = (required - stock) / scale;
+            let milli = needed.min(available)
                 .min(affordable.min(1_000_000_000) as i64) / qty * qty;
+            #[cfg(feature = "cycle-observer")]
+            let input = &mut observed["inputs"][good];
+            #[cfg(feature = "cycle-observer")]
+            {
+                input["lot"] = serde_json::json!({
+                    "runs": runs, "weekly_charges": required, "charges_per_milli": scale,
+                    "needed_milli": needed, "available_milli": available, "whole_lots": available / qty,
+                    "ask_ticks": price, "affordable_milli": affordable.to_string(), "milli": milli
+                });
+                // Multiple bounds may bind. Do not assign a single cause or infer an invoice.
+                if milli <= 0 {
+                    input["outcome"] = "no_whole_lot".into();
+                    input["bounds"] = serde_json::json!({
+                        "paid_covers_week": stock >= required, "need_below_lot": needed < *qty,
+                        "stock_below_lot": available < *qty, "budget_below_lot": affordable < i128::from(*qty),
+                        "cap_below_lot": *qty > 1_000_000_000
+                    });
+                }
+            }
             if milli <= 0 { return None; }
-            let (_, invoice) = self.credit_spot_quote(&plant.polity, center, good, milli).ok()?;
+            let spot = self.credit_spot_quote(&plant.polity, center, good, milli);
+            #[cfg(feature = "cycle-observer")]
+            if let Err(error) = &spot {
+                input["outcome"] = "quote_error".into();
+                input["error"] = error.to_string().into();
+            }
+            let (_, invoice) = spot.ok()?;
             let principal = invoice - contribution;
+            #[cfg(feature = "cycle-observer")]
+            {
+                input["invoice"] = invoice.into();
+                input["net"] = principal.into();
+                input["outcome"] = (if principal <= 0 { "covered_by_contribution" }
+                    else if principal > working_limit { "over_limit" } else { "eligible" }).into();
+            }
             (1..=working_limit).contains(&principal).then_some((principal, good.clone(), milli))
         }).max().map(|(principal, good, milli)| (LoanPurpose::WorkingCapital, good, milli, principal))
     }
