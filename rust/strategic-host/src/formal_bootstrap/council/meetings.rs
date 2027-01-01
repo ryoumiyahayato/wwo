@@ -396,6 +396,14 @@ impl InitialWorld {
                 continue;
             }
             let mut value = self.preference(row, voter, m);
+            if let (Principal::Faction(i),Measure::Levy{axis:Levy::Domestic,..})=(voter,&m.measure){
+                if let Some((pair,plan,changed))=self.joint_advice(row.id()){
+                    if m.opened>changed && pair.contains(i){
+                        // A joint programme guides an uncommitted faction only.
+                        value=if m.measure==plan {value.max(45)}else{value.min(-8)};
+                    }
+                }
+            }
             if (-25..=25).contains(&value) {
                 value=(value+self.brief_advice(row.id(),m,voter)).max(-25);
             }

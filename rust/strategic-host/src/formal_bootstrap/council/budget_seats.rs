@@ -22,6 +22,8 @@ pub(super) struct Term {
     proportional:bool,
     counts:BTreeMap<AdminId,[u32;4]>,
     attendance:Tally,
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    compact:Option<crate::formal_bootstrap::regime::governance::JointMinistry>,
 }
 
 fn allocate(counts:&BTreeMap<AdminId,[u32;4]>)->Option<([u32;4],Option<[u32;4]>)>{
@@ -134,7 +136,7 @@ impl InitialWorld {
         };
         let note=format!("预算代表 · 有效票 {}，弃权 {}，未投 {} · 选区 {:?}，比例 {} · 次日起九十日，仅政府预算议席",
             attendance.support,attendance.abstain,attendance.neutral,local,pr.map_or_else(||"末席同余未决".to_owned(),|s|format!("{s:?}")));
-        self.chamber_mut(id).term=Some(Term{motion:n,first:day+1,proportional,counts,attendance});
+        self.chamber_mut(id).term=Some(Term{motion:n,first:day+1,proportional,counts,attendance,compact:None});
         self.close_motion(id,n,Stage::Completed,&note)
     }
 
@@ -200,7 +202,8 @@ impl InitialWorld {
                 || t.counts.iter().any(|(d,r)|self.administration().get(*d).is_none() || r.iter().skip(seats).any(|&v|v>0))
                 || t.attendance.checked_total().is_none() || !t.attendance.quorum() || t.attendance.veto!=0 || t.attendance.oppose!=0
                 || t.counts.values().flatten().map(|&n|u64::from(n)).sum::<u64>()!=t.attendance.support
-                || allocate(&t.counts).is_none_or(|(_,pr)|t.proportional && pr.is_none()){return false;}
+                || allocate(&t.counts).is_none_or(|(_,pr)|t.proportional && pr.is_none()
+                    || t.compact.as_ref().is_some_and(|c|!t.proportional || !c.valid_for(self,id,t.motion,t.first,t.first+REPRESENTATION_DAYS,pr.unwrap_or_default()))){return false;}
         }
         true
     }
@@ -208,7 +211,7 @@ impl InitialWorld {
 
 impl InitialWorld{
     pub(in crate::formal_bootstrap) fn seat_adoption(&self,owner:&str,out:&mut crate::formal_bootstrap::tech::Adoption<'_>){
-        if !out.has(PR) && !out.has(DISTRICT){return;}
+        if !out.has(PR) && !out.has(DISTRICT) && !out.has("coalition_government"){return;}
         let Ok(id)=OrgId::new(owner) else{return};
         let Some(c)=self.org_registry.councils.sessions.get(&id) else{return};
         if let Some(p)=&c.poll{
@@ -218,10 +221,32 @@ impl InitialWorld{
             }
         }
         if let Some(t)=&c.term{
+            if let Some(c)=&t.compact{c.adoption(self,&id,out);}
             let Some((local,_))=allocate(&t.counts) else{return};
             let n=local.iter().sum::<u32>();
             out.used(DISTRICT,t.first-1,"预算代表改选",n as i64,"席");
             if t.proportional{out.used(PR,t.first-1,"跨区按票分席",n as i64,"席");}
         }
+    }
+}
+
+impl InitialWorld{
+    pub(in crate::formal_bootstrap) fn elected_budget_term(&self,id:&OrgId)
+        ->Option<(u64,i64,i64,Option<&crate::formal_bootstrap::regime::governance::JointMinistry>)>{
+        let t=self.org_registry.councils.sessions.get(id)?.term.as_ref()?;
+        let end=t.first+REPRESENTATION_DAYS;
+        (t.proportional && (t.first..end).contains(&self.clock.current_day())
+            && self.budget_resident_franchise(id.as_str())).then_some((t.motion,t.first,end,t.compact.as_ref()))
+    }
+
+    pub(in crate::formal_bootstrap) fn record_ministry(&mut self,id:&OrgId,c:crate::formal_bootstrap::regime::governance::JointMinistry){
+        self.chamber_mut(id).term.as_mut().expect("verified budget term").compact=Some(c);
+    }
+
+    pub(in crate::formal_bootstrap) fn common_revenue_plan(&self,id:&OrgId,pair:[usize;2])->Option<(u16,u16)>{
+        self.levy_agenda(id).into_iter().find_map(|m|{
+            let Measure::Levy{axis:Levy::Domestic,before,after}=m else{return None};
+            pair.into_iter().all(|i|self.levy_preference(id,Levy::Domestic,before,after,i==0)>0).then_some((before,after))
+        })
     }
 }

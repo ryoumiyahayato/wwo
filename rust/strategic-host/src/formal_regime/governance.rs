@@ -12,6 +12,7 @@ mod motions;
 #[path = "governance/assembly.rs"]
 mod assembly;
 pub use assembly::ConstitutionCommand;
+pub(in crate::formal_bootstrap) type JointMinistry=assembly::coalition::Compact;
 #[path = "governance/procedure.rs"]
 mod procedure;
 #[path = "governance/restore.rs"]

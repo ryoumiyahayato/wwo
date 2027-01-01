@@ -3,7 +3,7 @@
 use super::InitialWorld;
 use crate::formal_population::skill_pipeline::TERM;
 
-enum Requirement { Representation, Network, Clinic, Brief, Higher, Demand, Roads, Settlement, Appeals, Accounts, Arts, HomeRule, Institute, Planning, Protection, Primary, Apprenticeship, Prices, Housing, Civic(MemberUse) }
+enum Requirement { Coalition, Representation, Network, Clinic, Brief, Higher, Demand, Roads, Settlement, Appeals, Accounts, Arts, HomeRule, Institute, Planning, Protection, Primary, Apprenticeship, Prices, Housing, Civic(MemberUse) }
 #[derive(Clone,Copy)]
 enum MemberUse { MineHours, Pool, Pension, Income, Injury, Sector, Secret, Relief, Enforcement, Arbitration, Works, Bargaining, Federation, Branch, Recall, Delegation, Poll, Members, Press, Postal, Illustrated, Daily, Agency, Reporting, Library, Exchange, Evening, Adult }
 
@@ -78,6 +78,8 @@ pub(super) const TRIALS: &[Trial] = &[
         days:crate::formal_bootstrap::council::MANDATE_DAYS, basis:"按会员决议三十日履约期核对实名投保、工班与会费准备金" },
     Trial { use_case:Requirement::Civic(MemberUse::Sector),id:"sectoral_agreements",direction:"labour_relations",
         days:2*crate::formal_bootstrap::council::MANDATE_DAYS, basis:"两会各用三十日授权期核对同业工资底线与分厂签约" },
+    Trial { use_case:Requirement::Coalition,id:"coalition_government",direction:"elections",
+        days:2*TERM as u16,basis:"依两轮四周财政评审，核验联合提名及一档共同预算主张"},
     Trial { use_case:Requirement::Representation,id:"proportional_representation",direction:"elections",
         days:2*TERM as u16,basis:"按两轮四周财政评审，核验各区得票并比较总票分席"},
     Trial { use_case:Requirement::Civic(MemberUse::Secret),id:"secret_ballots",direction:"elections",
@@ -180,6 +182,7 @@ impl InitialWorld {
         let clinic=self.clinic_site(owner);
         let network=self.network_site(owner);
         let representation=self.budget_seat_site(owner);
+        let coalition=self.coalition_site(owner);
         let roads=self.road_planning_site(owner);
         let planning=self.planning_research_site(owner);
         let arts=self.arts_study_site(owner);
@@ -197,6 +200,7 @@ impl InitialWorld {
                 Requirement::Clinic=>clinic,
                 Requirement::Network=>network,
                 Requirement::Representation=>representation,
+                Requirement::Coalition=>coalition,
                 Requirement::Civic(MemberUse::Delegation) if representation=>true,
                 Requirement::Roads=>roads,
                 Requirement::Planning => planning,

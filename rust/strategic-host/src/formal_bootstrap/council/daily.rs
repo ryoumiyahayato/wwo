@@ -333,6 +333,9 @@ impl InitialWorld {
             if let Some(draft) = schedule(lead, Measure::OpenFund) { return Some(draft); }
         }
         if !self.player_directs(raw) && (row.kind()==Kind::Department || row.kind().is_government()) {
+            if let Some((pair,m,_))=self.joint_advice(id){
+                if let Some(draft)=schedule(pair[0],m){return Some(draft);}
+            }
             for m in self.home_agenda(row).into_iter().chain(self.budget_agenda(id)){
                 if let Some(draft)=schedule(lead,m){return Some(draft);}
             }
@@ -426,6 +429,9 @@ impl InitialWorld {
             .filter(|(_, body)| !body.participation.is_empty() || body.motions.iter().any(|m| !m.stage.finished()))
             .map(|(id, _)| id.clone()).collect();
         for id in &active { self.process_chamber(id, day)?; }
+        let terms:Vec<_>=self.org_registry.councils.sessions.iter().filter(|(_,body)|body.term.is_some())
+            .map(|(id,_)|id.clone()).collect();
+        for id in terms{self.consider_ministry(&id)?;}
         self.hear_sector_invitations();
         for id in &active {
             if let Some(n)=self.organization_motions(id).iter().find(|m|m.stage==Stage::Executing
