@@ -21,7 +21,7 @@
 
 - 金额用生丁。`shift_payroll_quoted` 是实开班次工资报价。工资账按当日整数应付记账，含分币结转。`factory_payable`、`factory_paid` 分别为市场工厂应付、汇付加本日企业直付。直付只加一次。`factory_paid_arrears` 是实付中补发旧欠的部分。`factory_unpaid_today` 只含本日应付未付部分。
 - `work_*` 覆盖农场、矿业、工坊及工厂，已经包含 `factory_*`。不计经营收益、无法分配到单一来源的混合分币。企业账户的 `direct_wages_posted` 可含多个经营地点，不能按厂重复加总。工时也按其来源分别读数。
-- `class_income_close` 汇总日末各居民类账户的 `income`。正式购物使用钱包本期收入加上日结转。本日晚间到账记入本日收入，同时在 `closing_income` 保留给次日购物。存量现金已到账，次日只取该收入信号。候选对已经同步到现金的部分只确认收入。故不可把 `class_carry_for_next_checkout` 加回本日收入或现金，也不能把相邻两日收入直接当两日净入账额。基线遗漏的晚间入账不能用日末余额反推。`class_spending` 是实际购物支出。分品实际消费看 `household_use`。
+- `class_income_close` 汇总日末各居民类账户的 `income`。正式购物使用钱包本期收入加上日结转。两组都在购物后从当日收入扣回上日结转，候选对应 formal_macro/local.rs 的 2956、3808、2998–3001 行。本日晚间到账记入本日收入，同时在 `closing_income` 保留给次日购物。存量现金已到账，次日只取该收入信号。候选对已经同步到现金的部分只确认收入。故不可把 `class_carry_for_next_checkout` 加回本日收入或现金。该列还含购物阶段收尾时到账的零售工资，不等同于本次修复补认的金额。基线遗漏的晚间入账不能用日末余额反推。`class_spending` 是实际购物支出。分品实物消费看 `household_use`，含已发口粮等来源，与现金支出分列。
 - `output_by_sku.csv` 同时列日末库存和实际成交。成交金额、加权成交价和收盘价来自成交历史。居民加权参考价仅供对照。`dashboard_turnover_fr` 按前台全球商品表顺序，把每项成交生丁换算为法郎再求和。`freight_turnover_fr` 仅含有可运输质量的商品。已记录且无成交为零，缺记录留空。不用参考价乘成交量补空值。
 
 ## 授信、设备与技术
