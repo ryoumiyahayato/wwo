@@ -42,13 +42,22 @@ impl WorldBootstrap {
         Self::load_from_with_water_geometry(data, &water)
     }
 
-    /// The live host supplies the same QWG selected for rendering and preflight.
+    /// Desktop games and slot restores share the QWG selected for rendering and preflight.
+    pub fn load_current_game(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
+        Self::load_joint_industry_v164_candidate(data, water)
+    }
+
+    /// Header-only check for the slot list. Full restore still validates the world and grid.
+    pub fn matches_slot_economy(&self, summary: &crate::formal_save::NativeSlotSummary) -> bool {
+        summary.economic_opening.matches_revision(self.industrial_revision)
+    }
+
+    /// BatchX baseline for historical comparisons and fixtures.
     pub fn load_from_with_water_geometry(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
         Self::load_industrial_scenario(data, water, false, false)
     }
 
-    /// Research worktree only: the caller must explicitly select the versioned
-    /// history. New-player defaults and the neutral basis for prior saves stay unchanged.
+    /// Historical Paris overlay with its own opening and save basis.
     pub fn load_paris_clichy_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
         Self::load_industrial_scenario(data, water, true, false)
     }

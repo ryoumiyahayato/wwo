@@ -286,7 +286,7 @@ impl NativeSession {
         fs::create_dir_all(&save_dir)
             .map_err(|error| io::Error::other(format!("无法创建存档目录 {} · {error}", save_dir.display())))?;
         crate::desktop_start::require_writable_directory(&save_dir)?;
-        let bootstrap = WorldBootstrap::load_from_with_water_geometry(data, water_geometry)
+        let bootstrap = WorldBootstrap::load_current_game(data, water_geometry)
             .map_err(|error| DiagnosticReport::from_error("startup.world", &error).into_io())?;
         let mut session = Self::from_bootstrap(bootstrap, save_dir, preferences, lock);
         session.refresh_slots();
@@ -392,6 +392,13 @@ impl NativeSession {
             let name = if slot == 0 { "自动存档".into() } else { format!("手动存档 {slot}") };
             let path = self.slot_path(slot);
             let preview = native_slot_summary_with_format(&path).and_then(|(row, format)| {
+                if !self.bootstrap.matches_slot_economy(&row) {
+                    return Err(Diagnostic::error(
+                        "save.slot.economic_opening", "save.native", "save.slot",
+                        "存档的经济版本与当前游戏不符，请开始新游戏。",
+                        "存档与当前游戏使用不同的经济开局数据。",
+                    ).with_path(&path).with_record(row.opening.clone()).with_field("economic_opening").into_io());
+                }
                 let opening_error = |dependency: &str, cause: &str| Diagnostic::error(
                     "save.slot.opening", "save.native", "save.slot", "该槽位的开局在当前构建中不可读取", cause,
                 ).with_path(&path).with_record(row.opening.clone())
