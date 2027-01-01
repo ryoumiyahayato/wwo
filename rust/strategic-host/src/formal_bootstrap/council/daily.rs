@@ -253,7 +253,7 @@ impl InitialWorld {
                 .filter_map(|m| match m.measure { Measure::Revoke(n) => Some(n), _ => None }).collect::<Vec<_>>();
             let live: BTreeSet<_>=motions.iter().filter(|m|m.stage.open()).map(|m|m.number).collect();
             let mut rules:BTreeSet<_>=motions.iter().filter_map(|m|m.secret).collect();
-            for d in (day.saturating_sub(9)..=day).chain(std::iter::once(i64::MAX)){if let Some(m)=language_policy::rule(motions,d){rules.insert(m.number);}if let Some(m)=broadcast_charter::rule(motions,d){rules.insert(m.number);}}
+            for d in (day.saturating_sub(9)..=day).chain(std::iter::once(i64::MAX)){if let Some(m)=broadcast_charter::room_rule(motions,d){rules.insert(m.number);}if let Some(m)=language_policy::rule(motions,d){rules.insert(m.number);}if let Some(m)=broadcast_charter::rule(motions,d){rules.insert(m.number);}}
             if let Some(m)=secrecy::rule(motions,i64::MAX){rules.insert(m.number);}
             if let Some(m)=secrecy::rule(motions,day){rules.insert(m.number);}
             motions.retain(|m| {
@@ -404,6 +404,7 @@ impl InitialWorld {
             if let Some(draft)=self.hours_agenda(id).filter(|_|!self.awaiting_sector_invite(id)).and_then(|m|schedule(lead,m)){return Some(draft);}
             if let Some(draft)=self.wage_agenda(id).filter(|_|!self.awaiting_sector_invite(id)).and_then(|m|schedule(lead,m)){return Some(draft);}
             if let Some(draft)=self.consumer_agenda(id).and_then(|m|schedule(lead,m)){return Some(draft);}
+            if let Some(draft)=self.room_agenda(id,true).and_then(|m|schedule(slot,m)){return Some(draft);}
             if let Some(draft)=self.conference_start(id).and_then(|m|schedule(lead,m)) {return Some(draft);}
         }
         if let Some(draft)=self.discussion_draft(row) {return Some(draft);}
@@ -561,7 +562,7 @@ impl InitialWorld {
                     || m.stage.open() && (m.decide <= today || m.tally != Tally::default())
                     || m.tally.checked_total().is_none()
                     || !self.valid_mandate_record(id,m,seats)
-                    || !self.valid_home_record(id,m) || !self.valid_recall(id,m,seats) || !self.valid_secrecy(id,chamber,m) || !self.valid_broadcast_motion(id,m) || !self.valid_bilingual_motion(id,m)
+                    || !self.valid_home_record(id,m) || !self.valid_recall(id,m,seats) || !self.valid_secrecy(id,chamber,m) || !self.valid_broadcast_motion(id,m) || !self.valid_room_motion(id,m) || !self.valid_bilingual_motion(id,m)
                     || m.stage.binding() && m.cover.as_ref().is_some_and(|c|!insured.insert(c.person.as_str()))
                     || m.stage.binding() && m.income.as_ref().is_some_and(|c|!earnings_cover.insert(c.person.as_str()))
                     || matches!(m.measure,Measure::Pension{limit} if limit<=0

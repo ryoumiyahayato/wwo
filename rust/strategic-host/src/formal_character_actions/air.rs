@@ -59,7 +59,7 @@ impl InitialWorld{
         people.sort();people.dedup();
         people.into_iter().map(|(_,_,p)|p).collect()
     }
-    fn air_copy(&self,room:&str,at:i64,authorized:bool)->Option<Script>{
+    fn air_scripts(&self,room:&str,at:i64,authorized:bool)->Option<Vec<Script>>{
         let (r,p)=self.reading_at(room,at)?;
         if !r.room || r.pool.is_none() || !self.news_editor(p) || !self.organization_operating(room)
             || self.civic_legality(room)!=Some(CivicLegality::Legal)
@@ -73,13 +73,29 @@ impl InitialWorld{
         if self.current_place(host)!=Some(p.place.as_str()) || self.require_coordinator(room,host).is_err(){return None;}
         let center=self.stock_center(self.market_unit_at(&p.place)?,&p.place);
         let day=at/MINUTES_PER_DAY;
-        self.work_opening.entry_jobs_at(&p.place).filter_map(|job|{
+        let signed=self.character_actions.radio.permits.get(&p.action_id);
+        let protected=self.local_transmitter(&center).is_some_and(|gov|
+            self.public_air_since(gov,r.minute/MINUTES_PER_DAY).is_some());
+        let mut scripts=Vec::new();
+        for job in self.work_opening.entry_jobs_at(&p.place){
             let s=Script{room:room.into(),press:p.action_id,editor:p.editor.clone(),issue:r.minute,
                 job:job.id.clone(),center:center.clone()};
-            if authorized && (p.editor==self.player || self.player_directs(&p.organization))
-                && self.character_actions.radio.permits.get(&p.action_id)!=Some(&s){return None;}
-            (!self.hearing_group(&s,room,&p.place,day).is_empty()).then_some(s)
-        }).next()
+            if authorized {
+                if let Some(order)=signed{if order!=&s{continue;}}
+                else if p.editor==self.player || self.player_directs(&p.organization){continue;}
+                else if protected && (job.employer==p.organization ||
+                    self.work.contract(&self.work_opening,&p.editor).is_some_and(|j|j.employer==job.employer)){continue;}
+            }
+            let count=self.hearing_group(&s,room,&p.place,day).len();
+            if count==0{continue;}
+            scripts.push((count,s));
+            if !protected || authorized && signed.is_some(){break;}
+        }
+        if protected && authorized {scripts.sort_by_key(|(n,_)|std::cmp::Reverse(*n));}
+        Some(scripts.into_iter().map(|(_,s)|s).collect())
+    }
+    fn air_copy(&self,room:&str,at:i64,authorized:bool)->Option<Script>{
+        self.air_scripts(room,at,authorized)?.into_iter().next()
     }
     pub(in crate::formal_bootstrap) fn local_air_copy(&self,center:&str,day:i64,authorized:bool)->bool{
         let now=self.clock.snapshot().total_minutes;
@@ -96,10 +112,12 @@ impl InitialWorld{
                 continue;
             }
             for room in self.character_actions.readings.keys(){
-                let Some(s)=self.air_copy(room,now,false).filter(|s|s.press==p.action_id) else{continue};
-                if self.local_transmitter(&s.center).is_none(){continue;}
+                for s in self.air_scripts(room,now,false).into_iter().flatten().filter(|s|s.press==p.action_id){
+                let Some(gov)=self.local_transmitter(&s.center) else{continue};
+                let independent=self.public_air_since(gov,s.issue/MINUTES_PER_DAY).is_some();
                 rows.push((format!("air:network:{}",s.key()),format!("另允同一播稿沿本国已付专线同步转播 · {} · {} · 只播一次，未接通可照常本地播出",s.room,s.job)));
-                rows.push((s.key(),format!("签本期一小时自愿播报 · {} · {} · 有在场听众及已付班才播，不代签聘约",s.room,s.job)));
+                rows.push((s.key(),format!("{}签本期一小时自愿播报 · {} · {} · 有在场听众及已付班才播，不代签聘约",if independent{"按公共章程独立选稿 · "}else{""},s.room,s.job)));
+                }
             }
         }
         rows
@@ -112,7 +130,7 @@ impl InitialWorld{
             radio.simulcast.retain(|k|radio.permits.contains_key(k));
         }else{
             let now=self.clock.snapshot().total_minutes;
-            let s=self.character_actions.readings.keys().filter_map(|r|self.air_copy(r,now,false))
+            let s=self.character_actions.readings.keys().flat_map(|r|self.air_scripts(r,now,false).into_iter().flatten())
                 .find(|s|s.key()==key.strip_prefix("air:network:").unwrap_or(key)).ok_or_else(||invalid("本期无可用岗位稿"))?;
             if key.starts_with("air:network:"){self.character_actions.radio.simulcast.insert(s.press);}
             self.character_actions.radio.permits.insert(s.press,s);
@@ -148,7 +166,7 @@ impl InitialWorld{
             centers.insert(s.center.clone());
             self.character_actions.radio.permits.remove(&s.press);
             self.character_actions.radio.simulcast.remove(&s.press);
-            self.character_actions.radio.recent.insert(s.center.clone(),Audience{day,script:s,issue,listeners,remote});
+            self.character_actions.radio.recent.insert(format!("{}:{day}",s.center),Audience{day,script:s,issue,listeners,remote});
         }
         self.character_actions.radio.seats.retain(|_,t|t.day>day);
     }
@@ -156,8 +174,8 @@ impl InitialWorld{
         self.character_actions.radio.recent.values().flat_map(|a|a.issue.tickets().into_iter().chain(a.remote.iter().flat_map(|r|r.issue.tickets())))
     }
     pub(super) fn air_line(&self,id:&str)->Option<String>{
-        let a=self.character_actions.radio.recent.values().find(|a|a.script.room==id || a.remote.as_ref().is_some_and(|r|r.room==id)
-            || self.character_actions.publications.get(&a.script.press).is_some_and(|p|p.organization==id))?;
+        let a=self.character_actions.radio.recent.values().filter(|a|a.script.room==id || a.remote.as_ref().is_some_and(|r|r.room==id)
+            || self.character_actions.publications.get(&a.script.press).is_some_and(|p|p.organization==id)).max_by_key(|a|a.day)?;
         let remote=a.remote.as_ref().map(|r|format!(" · 同步转播至 {}，实到 {} 人",r.center,r.listeners.len())).unwrap_or_default();
         Some(format!("第{}日晚 · {} 本地广播 · {} 播报岗位 {} · 实到 {} 人{remote}",a.day,a.script.center,a.script.editor,a.script.job,a.listeners.len()))
     }
@@ -169,10 +187,14 @@ impl InitialWorld{
                 || self.work_opening.entry_job(&s.job).is_none() || s.issue<0 || s.issue>self.clock.snapshot().total_minutes{return Err(bad());}
         }
         let mut present=BTreeSet::new();
-        for (center,a) in &self.character_actions.radio.recent{
+        let mut shifts=BTreeSet::new();
+        let mut editions=BTreeSet::new();
+        for (key,a) in &self.character_actions.radio.recent{
+            let center=&a.script.center;
             let s=&a.script;
             let p=self.historical_sale(&s.room,&a.issue).ok_or_else(bad)?;
-            if center!=&s.center || p.editor!=s.editor || p.action_id!=s.press || a.issue.minute!=s.issue || !a.issue.room
+            if (key!=center && key!=&format!("{center}:{}",a.day)) || !shifts.insert((center,a.day))
+                || !editions.insert((s.press,s.issue)) || p.editor!=s.editor || p.action_id!=s.press || a.issue.minute!=s.issue || !a.issue.room
                 || !(0..self.clock.current_day()).contains(&a.day) || !a.issue.live((a.day+1)*MINUTES_PER_DAY-1)
                 || !self.recorded_air_shift(center,a.day) || self.work_opening.entry_job(&s.job).is_none_or(|j|j.place!=p.place)
                 || a.listeners.is_empty() || a.listeners.len() as i64>a.issue.copies || !present.insert((a.day,&s.editor))
@@ -189,7 +211,7 @@ impl InitialWorld{
         }).sum()
     }
     pub(in crate::formal_bootstrap) fn heard_local_air(&self,center:&str)->Option<(i64,i64)>{
-        let a=self.character_actions.radio.recent.get(center)?;
+        let a=self.character_actions.radio.recent.values().filter(|a|a.script.center==center).max_by_key(|a|a.day)?;
         Some((a.day,a.listeners.len() as i64))
     }
 }

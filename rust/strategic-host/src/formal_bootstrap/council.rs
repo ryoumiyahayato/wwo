@@ -165,6 +165,7 @@ pub enum Measure {
     ConsumerStore(String,i64),
     PublicRadio(bool),
     Bilingual(bool),
+    LocalReception(bool),
 }
 
 #[derive(Debug, Eq, PartialEq)]
@@ -172,7 +173,7 @@ enum Subject<'a> {
     Fund, Subscriptions, LayoffAid, Pension, InjuryAid, StrikeAid, Bargain, Conference, Recall(usize), Mandate(usize), PeacePetition, Programme, Position(PolicyAxis), Levy(Levy),
     Investment(&'a str), NewCapital,
     HomeAct(&'a str), LocalWorks, Secrecy, Disclosure, Franchise, Succession, Distribution, Office, Affiliation(&'a str),
-    Priority(&'a str), Share(&'a str), Target(&'a str), Project(&'a str), Revocation(u64), HomePetition, Consult, BudgetSeats, ConsumerStore, PublicRadio, Bilingual,
+    Priority(&'a str), Share(&'a str), Target(&'a str), Project(&'a str), Revocation(u64), HomePetition, Consult, BudgetSeats, ConsumerStore, PublicRadio, Bilingual, LocalReception,
 }
 
 impl Measure {
@@ -206,6 +207,7 @@ impl Measure {
             Self::BudgetSeats(_)=>Subject::BudgetSeats,
             Self::PublicRadio(_)=>Subject::PublicRadio,
             Self::Bilingual(_)=>Subject::Bilingual,
+            Self::LocalReception(_)=>Subject::LocalReception,
             Self::ConsumerStore(..)=>Subject::ConsumerStore,
             Self::Position(axis, _) => Subject::Position(*axis),
             Self::Levy { axis, .. } => Subject::Levy(*axis),
@@ -231,7 +233,7 @@ impl Measure {
     }
 
     fn protected(&self) -> bool {
-        matches!(self, Self::Bilingual(_) | Self::PublicRadio(_) | Self::ConsumerStore(..) | Self::BudgetSeats(_) | Self::HomeAct{..} | Self::Secrecy(_) | Self::Disclosure(_) | Self::Franchise(_) | Self::Succession(_)
+        matches!(self, Self::LocalReception(_) | Self::Bilingual(_) | Self::PublicRadio(_) | Self::ConsumerStore(..) | Self::BudgetSeats(_) | Self::HomeAct{..} | Self::Secrecy(_) | Self::Disclosure(_) | Self::Franchise(_) | Self::Succession(_)
             | Self::Distribution(_) | Self::Subscriptions(_) | Self::Allocate(AllocationChange::Share(..)))
     }
 

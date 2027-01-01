@@ -37,3 +37,30 @@ impl InitialWorld{
             && (m.stage!=Stage::Completed || m.closed.is_some_and(|d|d>=m.implementation_day()))
     }
 }
+
+pub(super) fn room_rule(motions:&[Motion],day:i64)->Option<&Motion>{
+    motions.iter().filter(|m|matches!(m.measure,Measure::LocalReception(_)) && m.stage==Stage::Completed
+        && m.closed.is_some_and(|d|d<day)).max_by_key(|m|(m.closed,m.number))
+}
+impl InitialWorld{
+    pub(super) fn room_agenda(&self,id:&OrgId,automatic:bool)->Option<Measure>{
+        if !self.meeting_body(id).is_ok_and(|r|matches!(r.kind(),Kind::Party|Kind::Guild)){return None;}
+        let active=room_rule(self.organization_motions(id),i64::MAX);
+        if active.is_some_and(|m|m.measure==Measure::LocalReception(true)){
+            return (!automatic).then_some(Measure::LocalReception(false));
+        }
+        if automatic && active.is_some(){return None;}
+        let crowded=self.paid_relay_objection(id.as_str())?;
+        (!automatic || crowded).then_some(Measure::LocalReception(true))
+    }
+    pub(in crate::formal_bootstrap) fn local_room_only(&self,owner:&str,day:i64)->bool{
+        OrgId::new(owner).ok().and_then(|id|room_rule(self.organization_motions(&id),day))
+            .is_some_and(|m|m.measure==Measure::LocalReception(true))
+    }
+    pub(super) fn valid_room_motion(&self,id:&OrgId,m:&Motion)->bool{
+        !matches!(m.measure,Measure::LocalReception(_)) || m.basis==Power::Members
+            && self.organization_fund(id.as_str()).is_some()
+            && (!(m.stage.binding() || m.stage==Stage::Completed) || m.tally.carried(true))
+            && (m.stage!=Stage::Completed || m.closed.is_some_and(|d|d>=m.implementation_day()))
+    }
+}

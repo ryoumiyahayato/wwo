@@ -429,6 +429,11 @@ impl InitialWorld {
         rows.extend(self.letter_lines(id));
         rows.extend(self.gallery_result(id));
         rows.extend(self.air_line(id));
+        if self.current_reading(id).is_some_and(|(r,_)|self.local_room_only(id,r.minute/MINUTES_PER_DAY)){
+            rows.push("本会已决议保留本期阅览席，不接异地联播；本地节目照常".into());
+        }else if let Some(crowded)=self.paid_relay_objection(id){
+            rows.push(format!("会费实购刊本曾接联播 · {} · 可提请会员表决以后是否保留地方席",if crowded{"收听与教学核准上限合计超过共用份额"}else{"未超共用份额"}));
+        }
         let Some((r,p))=self.current_reading(id) else {return rows};
         rows.extend(self.arts_result(id,r));
         rows.push(format!("本期订阅 · {} · {} 份 · 单价 {} · 在地读者 {} 人{}",

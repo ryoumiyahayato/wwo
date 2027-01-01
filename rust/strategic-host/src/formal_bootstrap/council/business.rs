@@ -9,7 +9,7 @@ impl InitialWorld {
         let ordinary = row.charter().power;
         let basis = match measure {
             Measure::Allocate(change) if change.item()=="research_dues" => Power::Members,
-            Measure::Bilingual(_) | Measure::PublicRadio(_) | Measure::ConsumerStore(..) | Measure::BudgetSeats(_) | Measure::HomeAct{..} | Measure::LocalWorks{..} | Measure::Secrecy(_) | Measure::LayoffAid{..} | Measure::PooledAid{..} | Measure::Pension{..} | Measure::InjuryAid{..} | Measure::StrikeAid{..} | Measure::Consult(_) | Measure::Bargain(_) | Measure::Conference(_) | Measure::Recall{..} | Measure::Mandate{..} | Measure::PeacePetition{..} | Measure::HomePetition{..} | Measure::Programme(_) | Measure::Position(..) | Measure::OpenFund | Measure::Subscriptions(_) => Power::Members,
+            Measure::LocalReception(_) | Measure::Bilingual(_) | Measure::PublicRadio(_) | Measure::ConsumerStore(..) | Measure::BudgetSeats(_) | Measure::HomeAct{..} | Measure::LocalWorks{..} | Measure::Secrecy(_) | Measure::LayoffAid{..} | Measure::PooledAid{..} | Measure::Pension{..} | Measure::InjuryAid{..} | Measure::StrikeAid{..} | Measure::Consult(_) | Measure::Bargain(_) | Measure::Conference(_) | Measure::Recall{..} | Measure::Mandate{..} | Measure::PeacePetition{..} | Measure::HomePetition{..} | Measure::Programme(_) | Measure::Position(..) | Measure::OpenFund | Measure::Subscriptions(_) => Power::Members,
             Measure::Invest { .. } => Power::Members,
             Measure::Issue { .. } => Power::Capital,
             Measure::Levy { .. } => if self.elected_revenue(id) == Some(true) { Power::Members } else { Power::Command },
@@ -103,6 +103,8 @@ impl InitialWorld {
                 }
                 Ok(())
             }
+            Measure::LocalReception(_) => self.room_agenda(id,false).filter(|m|m==measure)
+                .map(|_|()).ok_or_else(||invalid("本会实付接收记录或会员授权已变")),
             Measure::Bilingual(_) => self.bilingual_agenda(id,false).filter(|m|m==measure)
                 .map(|_|()).ok_or_else(||invalid("双文教学授权或本级议事权已变")),
             Measure::PublicRadio(_) => self.broadcast_agenda(id,false).filter(|m|m==measure)
@@ -183,7 +185,7 @@ impl InitialWorld {
             Measure::Levy { axis, before, after } => self.enact_rate(raw, *axis, *before, *after)?,
             Measure::ConsumerStore(..)=>return Err(invalid("消费社须另签个人份额与集购单")),
             Measure::BudgetSeats(_)=>return Err(invalid("预算改选须经正式投票")),
-            Measure::Bilingual(_) | Measure::PublicRadio(_) | Measure::HomeAct{..} | Measure::HomePetition{..} | Measure::Secrecy(_) => (), // The completed resolution is the rule.
+            Measure::LocalReception(_) | Measure::Bilingual(_) | Measure::PublicRadio(_) | Measure::HomeAct{..} | Measure::HomePetition{..} | Measure::Secrecy(_) => (), // The completed resolution is the rule.
             Measure::Recall{..} => self.recall_delegate(id,measure)?,
             Measure::PeacePetition{government,opponent,..} =>
                 self.report_peace_petition(raw,government,opponent),
@@ -238,7 +240,7 @@ impl InitialWorld {
         match measure {
             // A superior's power over statutes cannot pledge the savings
             // of the affiliate's resident membership.
-            Measure::Bilingual(_) | Measure::PublicRadio(_) | Measure::ConsumerStore(..) | Measure::BudgetSeats(_) | Measure::Subscriptions(_) | Measure::HomeAct{..} | Measure::Secrecy(_) => false,
+            Measure::LocalReception(_) | Measure::Bilingual(_) | Measure::PublicRadio(_) | Measure::ConsumerStore(..) | Measure::BudgetSeats(_) | Measure::Subscriptions(_) | Measure::HomeAct{..} | Measure::Secrecy(_) => false,
             Measure::Levy { .. } => direct && self.elected_revenue(id) == Some(false)
                 && self.government_signatory(id.as_str(), &self.player) && self.check_business(id, measure).is_ok(),
             article if article.protected() => parent && row.can_direct(SuperiorRight::Charter)
@@ -296,6 +298,7 @@ impl InitialWorld {
         choices.extend(self.home_agenda(row));
         choices.extend(self.budget_agenda(id));
         choices.extend(self.broadcast_agenda(id,false));
+        choices.extend(self.room_agenda(id,false));
         choices.extend(self.bilingual_agenda(id,false));
         choices.extend(self.consumer_agenda(id));
         choices.extend(self.home_petition(id));
