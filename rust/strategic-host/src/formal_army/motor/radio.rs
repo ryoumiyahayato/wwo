@@ -187,6 +187,18 @@ impl InitialWorld {
     pub(in crate::formal_bootstrap::army) fn support_set_paid(&self,id:&str,o:&str,day:i64)->bool{
         self.receiver_crew(id,o) && self.air_set_days(id,o).contains(&day) && self.radios().kit(self,o,id).is_some()
     }
+    // The forward operator and the portable set went out with the column
+    // before contact. No new radio may be acquired during the engagement.
+    pub(in crate::formal_bootstrap::army) fn close_set_paid(&self,id:&str,o:&str,day:i64)->bool{
+        let Some(a)=self.armies.units.get(id) else{return false;};
+        let c=a.effective_composition();
+        a.government==o && self.home_commands_army(a) && self.army_supplied_by_home(a)
+            && !self.army_unavailable_for_land(id) && !self.military_refuses_orders(id)
+            && a.condition.organization_bp>=7500 && c.infantry>0
+            && self.army_specialist_limit(id).is_some_and(|n|n>c.artillery.saturating_add(c.armor))
+            && self.support_set_record(id,o,day) && self.air_set_days(id,o).contains(&day)
+            && self.radios().kit(self,o,id).is_some()
+    }
     pub(in crate::formal_bootstrap::army) fn support_set_record(&self,id:&str,o:&str,day:i64)->bool{
         self.radios().log.get(id).is_some_and(|v|v.iter().any(|s|s.job.owner==o && s.job.day<day && s.job.task==Task::Pack))
             && !self.radios().log.values().flatten().any(|s|s.job.owner==o && s.job.day==day)

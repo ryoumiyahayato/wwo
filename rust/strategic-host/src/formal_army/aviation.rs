@@ -20,6 +20,10 @@ mod frame;
 mod fighter;
 #[path="aviation/bomber.rs"]
 mod bomber;
+#[path="aviation/close.rs"]
+mod close;
+#[path="aviation/escort.rs"]
+mod escort;
 #[path="aviation/radar.rs"]
 mod radar;
 #[path="aviation/circuit.rs"]
@@ -90,6 +94,10 @@ struct Entry{
     #[serde(default,skip_serializing_if="Option::is_none")]
     release:Option<bomber::Release>,
     #[serde(default,skip_serializing_if="Option::is_none")]
+    stand_down:Option<close::StandDown>,
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    screened:Option<fighter::Deflected>,
+    #[serde(default,skip_serializing_if="Option::is_none")]
     alert:Option<radar::Alert>,
     #[serde(default,skip_serializing_if="BTreeSet::is_empty")]
     patches:BTreeSet<String>,
@@ -144,7 +152,9 @@ impl Job{
             Mission::Survey(p,_)=>p.lots(),
         };
         if !self.base.petrol && self.fuel()>0{
-            v.push(("kerosene",self.fuel()+i64::from(matches!(&self.mission,Mission::Support(q) if q.radio))));
+            v.push(("kerosene",self.fuel()+i64::from(self.front_call().is_some() || matches!(&self.mission,Mission::Support(q) if q.radio))));
+        }else if self.front_call().is_some(){
+            v.push(("kerosene",1));
         }
         v
     }
@@ -245,6 +255,7 @@ impl InitialWorld{
         let mut jobs=self.support_jobs(o,day,false);
         jobs.extend(self.battery_jobs(o,day,false));
         jobs.extend(self.fighter_jobs(o,day,false));
+        jobs.extend(self.close_jobs(o,day,false));
         jobs.extend(self.bomber_jobs(o,day,false));
         jobs.extend(self.radar_jobs(o,day,false));
         jobs.extend(self.board_jobs(o,day));
@@ -268,6 +279,7 @@ impl InitialWorld{
         rows.extend(self.photo_rows(o));
         for log in self.armies.air.logs.values(){
             if let Some(r)=log.last().filter(|r|r.job.owner==o){
+                if let Some(key)=r.can_stop(self,o){rows.push((key,"停飞或召回，班费与燃油不退，保留未投弹".into()));}
                 let status=match r.leg{
                     Some(sortie::Leg::Grounded)=>" · 未起飞",
                     Some(sortie::Leg::Interrupted)=>" · 返场交接受阻，未交付",
@@ -297,6 +309,7 @@ impl InitialWorld{
         if key.starts_with("watch:engine:") || key.starts_with("watch:withdraw:"){return self.sign_engine(o,key);}
         if key.is_empty() || !self.air_watch_choices(o).iter().any(|(k,_)|k==key){return Err(invalid("军机班次或报价已变"));}
         if key.starts_with("watch:cancel:"){self.armies.air.orders.remove(o);return Ok(());}
+        if key.starts_with("watch:stop:"){return self.stop_air_watch(o,key);}
         for j in self.air_jobs(o,self.clock.current_day()+1){
             let Some(q)=self.air_watch_quote(j) else{continue;};
             let Some(limit)=q.cost().filter(|n|q.job.key(*n)==key) else{continue;};

@@ -32,7 +32,8 @@ impl InitialWorld{
         }else{None};
         let leg=(j.fuel()>0 && !j.network()).then_some(sortie::Leg::Booked);
         let q=Entry{job:j,rate,prices,oil,order:None,sight:None,plates:None,brief:None,leg,sent:false,request:None,
-            fire:None,recalled:None,engine:None,challenge:None,intercepted:None,release:None,alert:None,patches:BTreeSet::new(),patched:false};
+            fire:None,recalled:None,engine:None,challenge:None,intercepted:None,release:None,stand_down:None,screened:None,
+            alert:None,patches:BTreeSet::new(),patched:false};
         q.cost()?;
         Some(q)
     }
@@ -175,6 +176,8 @@ impl InitialWorld{
         self.battery_adoption(o,out);
         self.fighter_adoption(o,out);
         self.bomber_adoption(o,out);
+        self.close_adoption(o,out);
+        self.escort_adoption(o,out);
         self.radar_adoption(o,out);
         self.board_adoption(o,out);
         self.net_adoption(o,out);
@@ -215,11 +218,13 @@ impl InitialWorld{
                 if j.day<=previous || j.day>now || &b.trainer!=trainer || !valid(j)
                     || !shifts.insert((&j.owner,j.day)) || !sites.insert((&b.center,j.day))
                     || !r.valid_sight(self,self.clock.snapshot().total_minutes)
-                    || !r.valid_leg(self.clock.snapshot().total_minutes)
+                    || !r.valid_stop(self.clock.snapshot().total_minutes) || !r.valid_leg(self.clock.snapshot().total_minutes)
                     || !r.valid_request(&log[..index],self.clock.snapshot().total_minutes)
                     || !r.valid_battery(self,&log[..index],self.clock.snapshot().total_minutes)
                     || !r.valid_fighter(self,&log[..index],self.clock.snapshot().total_minutes)
                     || !r.valid_bomber(self,&log[..index],self.clock.snapshot().total_minutes)
+                    || !r.close_valid(&log[..index])
+                    || !r.valid_screen(self,&log[..index])
                     || !r.valid_radar(self,&log[..index],self.clock.snapshot().total_minutes)
                     || !r.valid_board(&log[..index])
                     || !r.valid_net(self,&log[..index],self.clock.snapshot().total_minutes)

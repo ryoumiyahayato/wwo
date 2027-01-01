@@ -102,6 +102,10 @@ impl State{
                     _=>{}
                 }
                 if e.hit(){s.damaged=true;}
+            }else if e.job.escorted() && e.flew(){
+                s.flights+=1;
+                if e.screened.is_some(){s.ammo-=1;}
+                if e.screened_hit() || e.leg==Some(sortie::Leg::Interrupted){s.damaged=true;}
             }else if matches!(e.job.mission,Mission::RepairTrainer){s.trainer_damage=false;}
             else if !matches!(e.job.mission,Mission::Bomber(_)) && e.hit(){s.trainer_damage=true;}
         }
@@ -161,10 +165,10 @@ impl InitialWorld{
 
 #[derive(Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
-pub(super) struct Challenge{t:i64,target:String,site:[f64;2]}
+pub(super) struct Challenge{pub(super) t:i64,pub(super) target:String,site:[f64;2]}
 #[derive(Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
-pub(super) struct Deflected{t:i64,source:String,damage:bool}
+pub(super) struct Deflected{pub(super) t:i64,pub(super) source:String,pub(super) damage:bool}
 impl Entry{
     pub(super) fn fighter_station(&self,t:i64)->Option<[f64;2]>{
         let Mission::Fighter(task)=&self.job.mission else{return None;};
@@ -212,7 +216,7 @@ impl Entry{
             if c.t>now || c.t%5!=0 || !self.airborne_before(w,c.t) || !e.airborne_before(w,c.t)
                 || self.recall_time(w)==Some(c.t) || e.job.owner==j.owner || distance>5000.
                 || !self.can_acquire(w,e,c.t,false) || e.air_position(c.t)!=Some(c.site)
-                || e.intercepted.as_ref().is_none_or(|d|d.source!=j.base.trainer || d.t!=c.t || d.damage!=(distance<=1000.)){return false;}
+                || !e.intercepted.iter().chain(e.screened.iter()).any(|d|d.source==j.base.trainer && d.t==c.t && d.damage==(distance<=1000.)){return false;}
         }
         match &j.mission{
             Mission::Fighter(t)=>t.valid(w,j) && prior.next().as_ref().map_or(matches!(t,Patrol{..}|Standby(_)|Vector(_)|FitRadio),|next|next==t),
@@ -261,6 +265,10 @@ impl InitialWorld{
         for (source,target,site,damage) in engagements{
             logs.get_mut(&source).unwrap().last_mut().unwrap().challenge=Some(Challenge{t,target:target.clone(),site});
             let e=logs.get_mut(&target).unwrap().last_mut().unwrap();
+            if e.job.escorted() && e.screened.is_none(){
+                e.screened=Some(Deflected{t,source,damage});
+                continue;
+            }
             e.intercepted=Some(Deflected{t,source,damage});
             e.plates=None;
             e.sight=None;

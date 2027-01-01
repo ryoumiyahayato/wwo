@@ -5,7 +5,7 @@ use super::*;
 pub(super) const SIGNAL:&str="air_ground_radio";
 
 #[derive(Clone,Copy,Debug,PartialEq,Eq,Serialize,Deserialize)]
-pub(super) enum Service{Visual}
+pub(super) enum Service{Visual,Close}
 #[derive(Clone,Debug,PartialEq,Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Call{
@@ -74,6 +74,12 @@ impl Entry{
     }
     pub(super) fn valid_request(&self,log:&[Entry],now:i64)->bool{
         let j=&self.job;
+        if j.front_call().is_some(){
+            let start=j.day*DAY+420;
+            return (!self.sent || now>=start) && (self.sent || self.request.is_none())
+                && (!self.flew() || self.request.is_some()) && self.request.as_ref().is_none_or(|r|now>=start+5
+                    && r.sent==start && r.arrived==start+5 && r.service==Service::Close && r.trainer==j.base.trainer);
+        }
         let Mission::Support(q)=&j.mission else{return self.request.is_none() && !self.sent;};
         if q.radio && !equipped(log){return false;}
         let [sent,arrived,_]=q.times(j.day);
@@ -83,6 +89,7 @@ impl Entry{
                 && r.service==q.service && r.trainer==j.base.trainer)
     }
     pub(super) fn request_status(&self)->&'static str{
+        if self.job.front_call().is_some(){return if self.request.is_some(){" · 近支请求已收"}else{" · 尚无近支请求"};}
         match &self.job.mission{
             Mission::Support(_) if self.request.is_some()=>" · 请求已交接",
             Mission::Support(_)=>" · 请求未交接",
@@ -155,6 +162,7 @@ impl InitialWorld{
     }
     pub(in crate::formal_bootstrap::army) fn air_set_days(&self,id:&str,o:&str)->Vec<i64>{
         let mut days=self.armies.air.logs.values().flatten().filter_map(|e|{
+            if let Some((p,_))=e.job.front_call(){return (p.ally==id && e.job.owner==o).then_some(e.job.day);}
             let Mission::Support(q)=&e.job.mission else{return None;};
             (q.radio && q.army==id && e.job.owner==o).then_some(e.job.day)
         }).collect::<Vec<_>>();
@@ -165,6 +173,7 @@ impl InitialWorld{
         let now=self.clock.snapshot().total_minutes;
         self.armies.air.logs.values().filter_map(|l|{
             let j=&l.last()?.job;
+            if j.front_call().is_some(){return [j.day*DAY+420,j.day*DAY+425].into_iter().find(|&t|t>now);}
             let Mission::Support(q)=&j.mission else{return None;};
             let [start,arrival,_]=q.times(j.day);
             [start,arrival].into_iter().find(|&t|t>now)
@@ -183,6 +192,16 @@ impl InitialWorld{
         let mut updates=Vec::new();
         for (serial,log) in &self.armies.air.logs{
             let Some(r)=log.last() else{continue;};
+            if r.job.front_call().is_some(){
+                let sent=r.job.day*DAY+420;
+                let arrived=sent+5;
+                if (t==sent || t==arrived) && r.leg==Some(sortie::Leg::Booked) && r.request.is_none()
+                    && r.close_live(self) && log.iter().all(|e|e.clear(self)){
+                    if t==sent{updates.push((serial.clone(),None));}
+                    else if r.sent{updates.push((serial.clone(),Some(Receipt{sent,arrived,trainer:serial.clone(),service:Service::Close})));}
+                }
+                continue;
+            }
             let Mission::Support(q)=&r.job.mission else{continue;};
             let [sent,arrived,_]=q.times(r.job.day);
             if (t!=sent && t!=arrived) || r.leg!=Some(sortie::Leg::Booked) || r.request.is_some()

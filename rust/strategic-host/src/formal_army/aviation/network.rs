@@ -38,6 +38,14 @@ impl Entry{
     // The paid offer contains the defence post but no prediction of the
     // enemy's time of arrival. Only the actual report starts the clock.
     pub(super) fn wheels(&self)->Option<[i64;2]>{
+        if let Some(stop)=&self.stand_down{
+            let [up,end]=self.job.wheels()?;
+            if (up..end).contains(&stop.at){
+                let km=(end-up-15)/2;
+                return Some([up,stop.at+(stop.at-up).clamp(1,km.max(1))]);
+            }
+            return Some([up,end]);
+        }
         let Some(p)=self.plan() else{return self.job.wheels();};
         let start=self.alert.as_ref()?.seen+10;
         let end=start+30+2*p.km;
