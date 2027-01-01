@@ -159,7 +159,8 @@ pub(super) const CARRIAGE_TRIALS:[(&str,&str);13]=[("teleprinters","automatic_ex
     ("heavy_haul_rail","steam_railway"),
     ("cold_storage_transshipment","refrigerated_shipping"),("intermodal_bills","rail_dispatch")];
 
-pub(super) const MILL_TRIALS:[(&str,&str);15]=[("alloy_steel","crystal_analysis"),("motor_trucks","internal_combustion"),
+pub(super) const MILL_TRIALS:[(&str,&str);16]=[("alloy_steel","crystal_analysis"),("motor_trucks","internal_combustion"),
+    ("electronic_computers","thermionic_triode"),
     ("synthetic_rubber","high_pressure_catalysis"),
     ("carbide_cutting_tools","abrasive_wheels"),
     ("copying_machine_tools","self_aligning_bearings"),
@@ -206,6 +207,7 @@ impl Foundation {
             let basis = rows.get(analogue).ok_or_else(|| invalid("missing trial duration basis"))?;
             if self.research.directions[&candidate.direction].domain != domain
                 || id=="alloy_steel" && candidate.direction!="metallurgy"
+                || id=="electronic_computers" && candidate.direction!="electrical_equipment"
                 || matches!(id,"precision_grinders"|"copying_machine_tools"|"carbide_cutting_tools") && candidate.direction!="precision_machining"
                 || matches!(id,"welded_hulls"|"sectional_shipbuilding") && candidate.direction!="shipbuilding"
                 || matches!(id,"catalytic_refining"|"synthetic_rubber") && candidate.direction!="chemical_materials"

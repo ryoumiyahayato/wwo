@@ -91,6 +91,7 @@ impl InitialWorld {
         self.naval_adoption(owner, &mut out);
         self.welding_adoption(owner,&mut out);
         self.civic_adoption(owner, &mut out);
+        self.computer_adoption(owner,&mut out);
         self.consumer_adoption(owner,&mut out);
         self.broadcast_adoption(owner,&mut out);
         self.disc_adoption(owner,&mut out);

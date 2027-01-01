@@ -6,6 +6,7 @@ use crate::{formal_ledger::{Ledger,PaymentLeg,MAX_AMOUNT},formal_macro::{civic_u
 
 #[path="statistics/work.rs"]mod work;
 #[path="statistics/history.rs"]mod history;
+#[path="statistics/equipment.rs"]mod equipment;
 const TAB:&str="census_tabulation";
 const TERM:i64=28;
 const KEEP:i64=TERM*3;
@@ -20,6 +21,7 @@ pub(super) struct Office {
 #[derive(Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Bureau{
+    #[serde(default)] computer:equipment::Computer,
     site:Site,
     queue:Vec<File>,
     permit:Option<Permit>,
@@ -32,6 +34,7 @@ struct Site{d:AdminId,pool:String,center:String,unit:String,market:String}
 #[derive(Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
 struct File{
+    #[serde(default)] machine:Option<equipment::Job>,
     filed:i64,band:u8,good:String,rows:Vec<Row>,work:Vec<Shift>,
     #[serde(default)] applied:Option<i64>,
 }
@@ -43,7 +46,7 @@ struct Row {
 }
 #[derive(Clone,Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Permit{signer:String,day:i64,limit:i64,filed:i64}
+struct Permit{signer:String,day:i64,limit:i64,filed:i64,#[serde(default)] entry_only:bool}
 #[derive(Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Shift{day:i64,rate:i64,paper:i64,permit:Option<Permit>}
@@ -76,13 +79,14 @@ impl File{
     fn entry(&self)->usize{self.rows.len().div_ceil(4)}
     fn checks(&self)->usize{self.rows.len()*self.rows.len().saturating_sub(1)/2*3}
     fn required(&self)->usize{self.entry()+self.checks().div_ceil(4)}
-    fn finished(&self)->bool{self.work.len()==self.required()}
+    fn finished(&self)->bool{self.machine.is_some() || self.work.len()==self.required()}
+    fn closed(&self)->Option<i64>{self.machine.as_ref().map(|j|j.day).or_else(||self.work.last().map(|w|w.day))}
     fn stamp(&self,o:&str,s:&Site,i:usize)->String{
         if i==0 {format!("{}:{}:{}:{}:{}:{}:{}:{:?}",o,s.center,s.pool,s.d.index(),self.filed,self.band,self.good,self.rows)}
         else{format!("{}:{}:{}:{}",o,s.center,self.filed,i)}
     }
     fn clear(&self,l:&Ledger,o:&str)->bool{
-        self.rows.iter().all(|r|!l.disputed(&r.receipt(o,self)))
+        self.machine.as_ref().is_none_or(|j|j.clear(l,o)) && self.rows.iter().all(|r|!l.disputed(&r.receipt(o,self)))
             && self.work.iter().all(|w|{let id=batch(o,w.day);
                 !l.disputed(&id) && !l.disputed(&format!("{id}:paper")) && !l.disputed(&format!("{id}:pay"))})
     }
@@ -108,7 +112,8 @@ impl InitialWorld{
         let day=self.clock.current_day();
         if b.stop || b.site.unit!=unit || !self.statistics_right(o,&b.site)
             || self.org_registry.allocation.stopped(o,"housing"){return;}
-        let ready=|f:&File|f.finished() && f.work.last().is_some_and(|w|w.day<day)
+        let ready=|f:&File|f.finished() && f.closed().is_some_and(|d|d<day)
+            && (f.machine.is_none() || b.computer.clean(&self.ledger,o))
             && day-f.filed<=KEEP && f.clear(&self.ledger,o) && f.valid_places(self,o,unit);
         let Some(i)=b.queue.iter().rposition(|f|ready(f)) else{return};
         if i==0{return;}
@@ -165,12 +170,12 @@ impl InitialWorld{
         let Some(((band,good),mut rows))=groups.into_iter().filter(|(_,v)|v.len()>=4)
             .max_by_key(|(_,v)|v.len()) else{return};
         rows.sort_by(|a,b|a.center.cmp(&b.center));
-        let f=File{filed:day,band,good:good.into(),rows,work:vec![],applied:None};
+        let f=File{filed:day,band,good:good.into(),rows,work:vec![],applied:None,machine:None};
         let b=&self.technology_v2.statistics.bureaus;
         let site=if let Some(b)=b.get(o){&b.site}else{
             let Some(site)=self.find_bureau(&f,unit,day) else{return};
             if !f.rows.iter().all(|r|r.paid(&self.ledger,o,&f,&site)) || !f.clear(&self.ledger,o){return;}
-            self.technology_v2.statistics.bureaus.insert(o.into(),Bureau{site,queue:vec![f],permit:None,stop:false});
+            self.technology_v2.statistics.bureaus.insert(o.into(),Bureau{site,queue:vec![f],permit:None,stop:false,computer:Default::default()});
             return;
         };
         if !f.rows.iter().all(|r|r.paid(&self.ledger,o,&f,site)) || !f.clear(&self.ledger,o){return;}

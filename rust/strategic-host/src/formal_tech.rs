@@ -424,6 +424,7 @@ impl InitialWorld {
         if self.section_site(owner) {offer("sectional_shipbuilding",Some(Category::Industry),true);}
         if self.arsenal_parts_site(owner) {offer("interchangeable_parts_standards",Some(Category::Industry),true);}
         if self.teleprinter_site(owner) {offer("teleprinters",Some(Category::Transport),true);}
+        if self.computer_study(owner,self.clock.current_day(),true){offer("electronic_computers",Some(Category::Industry),true);}
         if self.long_phone_site(owner) {offer("long_distance_telephony",Some(Category::Transport),true);}
         if self.rail_study_site(owner) {offer("heavy_haul_rail",Some(Category::Transport),true);}
         if self.panel_study(owner,self.clock.current_day(),true){offer("prefabricated_housing",Some(Category::Transport),true);}
@@ -636,6 +637,7 @@ impl InitialWorld {
         if id=="paved_trunk_roads" && !self.road_study_site(owner,id,day) {return false;}
         if id=="prefabricated_housing" && !self.panel_study(owner,day,true){return false;}
         if id=="postwar_reconstruction" && !self.rebuilding_study(owner,day,true){return false;}
+        if id=="electronic_computers" && !self.computer_study(owner,day,true){return false;}
         if id=="reinforced_concrete_bridges" && !self.bridge_study_site(owner,day,true) {return false;}
         if id=="heavy_haul_rail" && (!self.rail_study_site(owner) || !self.rail_record(owner,day)) {return false;}
         if id=="diesel_electric_locomotives" && (!self.diesel_study_site(owner) || !self.diesel_record(owner,day)){return false}
@@ -1033,6 +1035,7 @@ impl InitialWorld {
         self.ledger.ensure_market_seller(&market)?;
         self.ledger.transfer(&payment, &account, &format!("account:market_receipts:{market}"),
             fee, minute, "research", id)?;
+        if id=="electronic_computers"{self.pin_computer_study(&owner);}
         self.withdraw_proposals(&owner);
         let project = Project { technology: id.to_owned(), start_day: next_full_day(self.clock),
             workshop_required: self.open_shop_project(&owner,id) };
@@ -1327,6 +1330,10 @@ impl InitialWorld {
                                 o.kind!=crate::formal_bootstrap::organization_registration::OrganizationKind::LaborUnion)
                             || state.appropriations.get(id).is_none_or(|r| self.organization_fund(owner)
                                 .is_none_or(|fund| fund.account_id != r.payer))
+                    } else if id=="electronic_computers" {
+                        self.political_organization(owner).is_none() || state.appropriations.get(id)
+                            .and_then(|r|self.ledger.payment_minute(&r.payment))
+                            .is_none_or(|m|!self.computer_study(owner,m/MINUTES_PER_DAY,false))
                     } else if id=="postwar_reconstruction" {
                         self.political_organization(owner).is_none() || state.appropriations.get(id)
                             .and_then(|r|self.ledger.payment_minute(&r.payment))

@@ -3,7 +3,7 @@ const HOURS:i64=16;
 const PAPER:&str="paper";
 
 impl Bureau {
-    fn front(&self,day:i64)->Option<&File>{
+    pub(super) fn front(&self,day:i64)->Option<&File>{
         self.queue.iter().find(|f|!f.finished() && (1..=KEEP).contains(&(day-f.filed)))
     }
     fn signed(&self,f:&File,day:i64)->Option<&Permit>{
@@ -20,13 +20,20 @@ impl InitialWorld{
         if b.stop{return v;}
         for f in &b.queue{
             let n=f.work.len();
-            let phase=if f.finished(){"已核清"}else if n>=f.entry(){"人工复核"}else{"待录入"};
+            let phase=if f.machine.is_some(){"机器核清"}else if f.finished(){"已核清"}else if d-f.filed>KEEP{"试研存档"}else if n>=f.entry(){"人工复核"}else{"待录入"};
             v.push((String::new(),format!("{} · 第{}日报 · {}处同档{}原单与劳动实收 · {phase} {n}/{}班 · 最迟第{}日失效",
                 b.site.center,f.filed,f.rows.len(),f.good,f.required(),f.filed+KEEP)));
         }
+        self.machine_choices(o,b,d,&mut v);
+        if b.computer.permit.is_some(){return v;}
         if let Some(f)=b.front(d+1){
             if let Some((rate,paper))=self.statistics_quote(o,b,f,d+1){
                 let cost=rate*HOURS+paper;
+                if f.work.len()<f.entry(){
+                    if let Some(limit)=cost.checked_mul((f.entry()-f.work.len()) as i64).filter(|n|*n<=MAX_AMOUNT){
+                        v.push((format!("entry:{}:{limit}",f.filed),format!("仅签第{}日报表录入 · 28日内总额上限{limit}分，录完停付，另签核算",f.filed)));
+                    }
+                }
                 let steps=(f.required()-f.work.len()).min(TERM as usize);
                 if let Some(limit)=cost.checked_mul(steps as i64).filter(|n|*n<=MAX_AMOUNT){
                     v.push((format!("{}:{limit}",f.filed),format!("签第{}日统计委托 · 28日内总额上限{limit}分 · 每班2人各8小时、纸1千分单位。相邻两期同档住房人均用料都偏低且持续高负担或低收入，限调一次，最多5%。",f.filed)));
@@ -37,16 +44,18 @@ impl InitialWorld{
     }
     pub(in crate::formal_bootstrap) fn sign_statistics(&mut self,o:&str,key:&str)->io::Result<()>{
         if key.is_empty() || !self.statistics_choices(o).iter().any(|(k,_)|k==key){return Err(invalid("统计委托条件已变"));}
+        if key.starts_with("machine:"){self.order_machine(o);return Ok(());}
         let b=self.technology_v2.statistics.bureaus.get_mut(o).unwrap();
-        if matches!(key,"stop"|"resume"){b.stop=key=="stop";b.permit=None;}
+        if matches!(key,"stop"|"resume"){b.stop=key=="stop";b.permit=None;b.computer.permit=None;}
+        else if key=="cancel-machine"{b.computer.permit=None;}
         else{
-            let (f,n)=key.split_once(':').unwrap();
-            b.permit=Some(Permit{signer:self.player.clone(),day:self.clock.current_day(),filed:f.parse().unwrap(),limit:n.parse().unwrap()});
+            let (f,n)=key.trim_start_matches("entry:").split_once(':').unwrap();
+            b.permit=Some(Permit{signer:self.player.clone(),day:self.clock.current_day(),filed:f.parse().unwrap(),limit:n.parse().unwrap(),entry_only:key.starts_with("entry:")});
         }
         Ok(())
     }
     // Leave engineering graduates for their assigned technical posts.
-    fn clerks(&self,pool:&str,day:i64)->bool{
+    pub(super) fn clerks(&self,pool:&str,day:i64)->bool{
         let [trained,engineers,_]=self.population.school_qualifications(pool);
         let absent=self.migration_reserved_at(pool).saturating_add(self.population.industrial_school_claims(pool,day))
             .saturating_add(self.research_post(pool,day));
@@ -84,7 +93,7 @@ impl InitialWorld{
             && self.macro_economy.local.get(&s.center).is_some_and(|n|n.unit==s.unit)
             && self.macro_economy.markets().get(&s.unit).is_some_and(|m|m.id==s.market)
     }
-    fn statistics_quote(&self,o:&str,b:&Bureau,f:&File,day:i64)->Option<(i64,i64)>{
+    pub(super) fn statistics_quote(&self,o:&str,b:&Bureau,f:&File,day:i64)->Option<(i64,i64)>{
         let s=&b.site;
         if b.stop || self.org_registry.allocation.stopped(o,"housing") || self.org_registry.allocation.stopped(o,PAPER)
             || self.military_pay_overdue(o) || !self.statistics_right(o,s) || !self.clerks(&s.pool,day)
@@ -100,11 +109,13 @@ impl InitialWorld{
         Some((rate,paper))
     }
     fn statistical_shift(&self,o:&str,b:&Bureau,day:i64)->Option<Shift>{
+        if b.computer.permit.is_some(){return None;}
         let f=b.front(day)?;
         let (rate,paper)=self.statistics_quote(o,b,f,day)?;
         let total=rate*HOURS+paper;
         let permit=if self.player_directs(o){
             let p=b.signed(f,day)?;
+            if p.entry_only && f.work.len()>=f.entry(){return None;}
             let paid=f.work.iter().filter(|s|s.permit.as_ref().is_some_and(|a|a.day==p.day))
                 .try_fold(0i64,|n,s|n.checked_add(HOURS*s.rate+s.paper))?;
             if p.signer!=self.player || !self.public_works_authorized(o,Some(&p.signer)) || total>p.limit-paid{return None;}
@@ -121,8 +132,9 @@ impl InitialWorld{
         labor:&BTreeMap<String,(i64,i64,i64)>,certified:&BTreeMap<String,i64>,hours:&BTreeMap<String,f64>){
         let mut held=Vec::new();
         for b in self.technology_v2.statistics.bureaus.values_mut(){
-            b.queue.retain(|f|day-f.filed<=KEEP);
-            if b.permit.as_ref().is_some_and(|p|day-p.day>TERM || !b.queue.iter().any(|f|f.filed==p.filed && !f.finished())){b.permit=None;}
+            b.queue.retain(|f|day-f.filed<=KEEP || b.computer.pinned(f));
+            if b.computer.permit.as_ref().is_some_and(|p|day-p.day>TERM || p.run.is_some_and(|k|day-k>KEEP)){b.computer.permit=None;}
+            if b.permit.as_ref().is_some_and(|p|day-p.day>TERM || day-p.filed>KEEP || !b.queue.iter().any(|f|f.filed==p.filed && !f.finished())){b.permit=None;}
         }
         for (o,b) in &self.technology_v2.statistics.bureaus{
             let s=&b.site;
@@ -130,7 +142,7 @@ impl InitialWorld{
                 || labor.get(&s.pool).is_none_or(|r|r.0<2)
                 || labor.iter().any(|(scope,r)|r.0<2 && self.population.pool_in_scope(&s.pool,scope))
                 || hours.get(&s.center).is_none_or(|h|!h.is_finite() || *h<HOURS as f64){continue;}
-            if self.statistical_shift(o,b,day).is_none() || self.military_pool_booked(&s.pool)
+            if self.statistical_shift(o,b,day).is_none() && self.machine_shift(o,b,day).is_none() || self.military_pool_booked(&s.pool)
                 || self.yard_shifts().chain(self.radio_shifts()).chain(self.phone_shifts())
                     .chain(self.flight_shifts()).chain(self.flight_labor()).any(|p|p==&s.pool){continue;}
             let Some(i)=local.get_mut(&s.center) else{continue};
@@ -149,6 +161,9 @@ impl InitialWorld{
             let i=local.get_mut(&s.center).ok_or_else(||invalid("统计局无属地"))?;
             let h=i.resources.district_budget(s.d).ok_or_else(||invalid("统计局无工时账"))?;
             *h+=HOURS as f64;i.hours+=HOURS as f64;
+            if self.pay_machine(&o,day)?{*h-=HOURS as f64;i.hours-=HOURS as f64;continue;}
+            let b=&self.technology_v2.statistics.bureaus[&o];
+            let s=&b.site;
             let Some(w)=self.statistical_shift(&o,b,day) else{continue};
             let f=b.front(day).unwrap();
             let filed=f.filed;
@@ -174,7 +189,7 @@ impl InitialWorld{
             let b=self.technology_v2.statistics.bureaus.get_mut(&o).unwrap();
             let f=b.queue.iter_mut().find(|f|f.filed==filed).unwrap();
             f.work.push(w);
-            if f.finished(){b.permit=None;}
+            if f.finished() || b.permit.as_ref().is_some_and(|p|p.entry_only && f.work.len()>=f.entry()){b.permit=None;}
         }
         Ok(())
     }
