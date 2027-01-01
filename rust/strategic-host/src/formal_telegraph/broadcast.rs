@@ -154,7 +154,17 @@ impl InitialWorld{
         rows
     }
     pub(in crate::formal_bootstrap) fn broadcast_adoption(&self,owner:&str,out:&mut crate::formal_bootstrap::tech::Adoption<'_>){
-        if !out.has(LOCAL) && !out.has(relay::RELAY){return;}
+        let charter="public_broadcasting_charters";
+        if !out.has(LOCAL) && !out.has(relay::RELAY) && !out.has(charter){return;}
+        if let Some(d)=self.public_air_since(owner,self.clock.current_day()){
+            out.signed(charter,d,owner,"议决保留地方编辑时段，公开工资及纸电");
+            for (a,v) in &self.telegraph.phones.air.watches{
+                if self.telegraph.phones.stations.get(a).is_none_or(|r|r.site.owner!=owner){continue;}
+                if let Some(w)=v.iter().rev().find(|w|w.day>d && w.permit.as_ref().is_none_or(|p|p.signed>d)){
+                    out.used(charter,w.day,a.as_str(),w.rate*w.step.hours()+w.prices.iter().sum::<i64>(),"分公示班款");
+                }
+            }
+        }
         for (a,w) in &self.telegraph.phones.air.plant{
             if self.telegraph.phones.stations.get(a).is_none_or(|r|r.site.owner!=owner){continue;}
             if let Some((day,b,n))=self.heard_relay(a){out.used(relay::RELAY,day,format!("{a} → {b}"),n,"异地听众");}

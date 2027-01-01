@@ -31,6 +31,7 @@ mod conference;
 pub use conference::Conference;
 mod recall;
 mod secrecy;
+mod broadcast_charter;
 mod home_rule;
 mod appeals;
 mod mandates;
@@ -161,6 +162,7 @@ pub enum Measure {
     Consult(Consult),
     BudgetSeats(bool),
     ConsumerStore(String,i64),
+    PublicRadio(bool),
 }
 
 #[derive(Debug, Eq, PartialEq)]
@@ -168,7 +170,7 @@ enum Subject<'a> {
     Fund, Subscriptions, LayoffAid, Pension, InjuryAid, StrikeAid, Bargain, Conference, Recall(usize), Mandate(usize), PeacePetition, Programme, Position(PolicyAxis), Levy(Levy),
     Investment(&'a str), NewCapital,
     HomeAct(&'a str), LocalWorks, Secrecy, Disclosure, Franchise, Succession, Distribution, Office, Affiliation(&'a str),
-    Priority(&'a str), Share(&'a str), Target(&'a str), Project(&'a str), Revocation(u64), HomePetition, Consult, BudgetSeats, ConsumerStore,
+    Priority(&'a str), Share(&'a str), Target(&'a str), Project(&'a str), Revocation(u64), HomePetition, Consult, BudgetSeats, ConsumerStore, PublicRadio,
 }
 
 impl Measure {
@@ -200,6 +202,7 @@ impl Measure {
             Self::PeacePetition{..} => Subject::PeacePetition,
             Self::HomePetition{..} => Subject::HomePetition,
             Self::BudgetSeats(_)=>Subject::BudgetSeats,
+            Self::PublicRadio(_)=>Subject::PublicRadio,
             Self::ConsumerStore(..)=>Subject::ConsumerStore,
             Self::Position(axis, _) => Subject::Position(*axis),
             Self::Levy { axis, .. } => Subject::Levy(*axis),
@@ -225,7 +228,7 @@ impl Measure {
     }
 
     fn protected(&self) -> bool {
-        matches!(self, Self::ConsumerStore(..) | Self::BudgetSeats(_) | Self::HomeAct{..} | Self::Secrecy(_) | Self::Disclosure(_) | Self::Franchise(_) | Self::Succession(_)
+        matches!(self, Self::PublicRadio(_) | Self::ConsumerStore(..) | Self::BudgetSeats(_) | Self::HomeAct{..} | Self::Secrecy(_) | Self::Disclosure(_) | Self::Franchise(_) | Self::Succession(_)
             | Self::Distribution(_) | Self::Subscriptions(_) | Self::Allocate(AllocationChange::Share(..)))
     }
 

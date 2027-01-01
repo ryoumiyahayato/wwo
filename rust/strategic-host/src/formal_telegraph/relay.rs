@@ -71,7 +71,7 @@ impl InitialWorld{
             && !self.network_options(gov,day+1,false).is_empty()
     }
     pub(in super::super) fn relay_menu(&self,gov:&str,day:i64)->Vec<(String,String,Option<Permit>)>{
-        if !self.technology_known_by(gov,RELAY,day){return vec![];}
+        if !self.technology_known_by(gov,RELAY,day) || self.local_evening(gov,day+1,None){return vec![];}
         self.network_options(gov,day+1,true).into_iter().filter_map(|l|{
             let site=self.telegraph.phones.stations.get(&l.from)?.site.clone();
             let limit=l.total()?;
@@ -95,7 +95,7 @@ impl InitialWorld{
         for gov in governments{
             let n=&self.telegraph.phones;
             let permit=n.permits.get(&gov).cloned();
-            if !self.technology_known_by(&gov,RELAY,day-1) || n.reserved.iter().any(|(s,_)|s.owner==gov)
+            if self.local_evening(&gov,day,permit.as_ref()) || !self.technology_known_by(&gov,RELAY,day-1) || n.reserved.iter().any(|(s,_)|s.owner==gov)
                 || !self.phone_authority(&gov,permit.as_ref(),day)
                 || permit.as_ref().is_some_and(|p|!self.relay_permit(p)){continue;}
             let Some(mut link)=self.network_options(&gov,day,true).into_iter().find(|l|{
@@ -166,5 +166,37 @@ impl InitialWorld{
                 .is_some_and(|v|v.iter().any(|w|w.day==day && w.step==t
                     && (!live || (self.local_transmitter(center).is_some() && clean(&n.stations[center].site,w,&self.ledger)))))))
             .then_some(l.to.as_str())
+    }
+}
+
+impl InitialWorld{
+    pub(in crate::formal_bootstrap) fn recent_simulcast(&self,gov:&str)->bool{
+        let n=&self.telegraph.phones;
+        n.air.relays.turns.keys().any(|a|n.stations.get(a).is_some_and(|r|r.site.owner==gov)
+            && self.heard_relay(a).is_some_and(|(d,_,_)|self.relay_destination(a,d,true).is_some()))
+    }
+    pub(in crate::formal_bootstrap) fn charter_equipment(&self,gov:&str)->bool{
+        let n=&self.telegraph.phones;
+        n.air.plant.len()>=2 && self.free_air_lines(gov,self.clock.current_day()+1).iter().any(|(_,ends)|
+            ends.iter().all(|a|self.local_transmitter(a)==Some(gov)))
+    }
+    // One protected local evening in every two, including the first.
+    // The original signed two-studio appropriation is not changed.
+    fn local_evening(&self,gov:&str,day:i64,p:Option<&Permit>)->bool{
+        self.public_air_since(gov,day).is_some_and(|d|(day-d)%2==1 && p.is_none_or(|q|q.signed>d))
+    }
+    pub fn published_radio_accounts(&self)->Vec<String>{
+        let Some(a)=self.player_current_place().and_then(|p|self.market_center_at(p)) else{return vec![]};
+        let n=&self.telegraph.phones;
+        let Some(r)=n.stations.get(&a) else{return vec![]};
+        let gov=&r.site.owner;
+        n.air.watches.get(&a).into_iter().flatten().filter_map(|w|{
+            let d=self.public_air_since(gov,w.day)?;
+            if w.permit.as_ref().is_some_and(|p|p.signed<=d){return None;}
+            let wage=w.rate*w.step.hours();
+            let bill=w.prices.iter().sum::<i64>();
+            Some(format!("{} · 第{}日 · {} · 财政实付工资{}分，纸电{}分 · {}",
+                gov,w.day,w.step.label(),wage,bill,if clean(&r.site,w,&self.ledger){"已结"}else{"争议中"}))
+        }).collect()
     }
 }

@@ -324,6 +324,7 @@ impl InitialWorld {
             Measure::Bargain(_) => if grassroots || unhappy {32} else {12},
             Measure::Conference(c) => self.issue_preference(row,principal,&c.terms.text()) / 2,
             Measure::ConsumerStore(..)=>if grassroots || unhappy {29} else {14},
+            Measure::PublicRadio(on)=>if *on {if grassroots || opaque<50 {32} else {15}}else if debt {-4} else {-18},
             Measure::BudgetSeats(pr)=>if *pr && unhappy {34} else if grassroots {24} else {14},
             Measure::HomeAct{..}=>if grassroots {32} else {13},
             Measure::HomePetition{..}=>if grassroots {26} else if unhappy {12} else {-8},

@@ -1441,6 +1441,9 @@ impl ViewInput {
             for status in world.public_hospital_status(){
                 work.push(json!({"label":"短住病房","details":[status]}));
             }
+            for line in world.published_radio_accounts(){
+                work.push(json!({"label":"当地公共广播账","details":[line]}));
+            }
             for (label,key) in world.listening_choices(){
                 work.push(json!({"label":"广播共听","actions":[work_action(&label,&format!("native:listen:{key}"),true)]}));
             }

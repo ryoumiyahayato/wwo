@@ -1272,7 +1272,7 @@ impl InitialWorld {
                         self.political_organization(owner).is_none() || state.appropriations.get(id)
                             .and_then(|r|self.ledger.payment_minute(&r.payment))
                             .is_none_or(|minute|!self.rail_record(owner,minute/MINUTES_PER_DAY))
-                    } else if matches!(id.as_str(),"long_distance_telephony"|"teleprinters"|"radio_broadcasting"|"national_broadcast_network") {
+                    } else if matches!(id.as_str(),"long_distance_telephony"|"teleprinters"|"radio_broadcasting"|"national_broadcast_network"|"public_broadcasting_charters") {
                         // Circuit wage records load with the telegraph snapshot, after this book.
                         self.political_organization(owner).is_none() || !state.appropriations.contains_key(id)
                     } else if id=="international_air_traffic_control" {

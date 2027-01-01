@@ -253,6 +253,7 @@ impl InitialWorld {
                 .filter_map(|m| match m.measure { Measure::Revoke(n) => Some(n), _ => None }).collect::<Vec<_>>();
             let live: BTreeSet<_>=motions.iter().filter(|m|m.stage.open()).map(|m|m.number).collect();
             let mut rules:BTreeSet<_>=motions.iter().filter_map(|m|m.secret).collect();
+            for d in (day.saturating_sub(9)..=day).chain(std::iter::once(i64::MAX)){if let Some(m)=broadcast_charter::rule(motions,d){rules.insert(m.number);}}
             if let Some(m)=secrecy::rule(motions,i64::MAX){rules.insert(m.number);}
             if let Some(m)=secrecy::rule(motions,day){rules.insert(m.number);}
             motions.retain(|m| {
@@ -338,7 +339,7 @@ impl InitialWorld {
             if let Some((pair,m,_))=self.joint_advice(id){
                 if let Some(draft)=schedule(pair[0],m){return Some(draft);}
             }
-            for m in self.home_agenda(row).into_iter().chain(self.budget_agenda(id)){
+            for m in self.home_agenda(row).into_iter().chain(self.budget_agenda(id)).chain(self.broadcast_agenda(id,true)){
                 if let Some(draft)=schedule(lead,m){return Some(draft);}
             }
         }
@@ -560,7 +561,7 @@ impl InitialWorld {
                     || m.stage.open() && (m.decide <= today || m.tally != Tally::default())
                     || m.tally.checked_total().is_none()
                     || !self.valid_mandate_record(id,m,seats)
-                    || !self.valid_home_record(id,m) || !self.valid_recall(id,m,seats) || !self.valid_secrecy(id,chamber,m)
+                    || !self.valid_home_record(id,m) || !self.valid_recall(id,m,seats) || !self.valid_secrecy(id,chamber,m) || !self.valid_broadcast_motion(id,m)
                     || m.stage.binding() && m.cover.as_ref().is_some_and(|c|!insured.insert(c.person.as_str()))
                     || m.stage.binding() && m.income.as_ref().is_some_and(|c|!earnings_cover.insert(c.person.as_str()))
                     || matches!(m.measure,Measure::Pension{limit} if limit<=0
