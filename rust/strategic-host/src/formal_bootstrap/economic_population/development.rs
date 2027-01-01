@@ -461,6 +461,10 @@ fn tech_school_continuity_uses_prior_local_terms_and_fixed_desks() {
 fn tech_school_paid_terms_and_sponsor_research() -> io::Result<()> {
     use crate::formal_bootstrap::WorldBootstrap;
     let mut w = WorldBootstrap::load()?.create("german_empire")?;
+    // Opening cash belongs to the fixture until a settled shift identifies the school sponsor.
+    let grant = 20_000_000;
+    let fund = "account:school_research_fixture";
+    w.ledger.open_firm("firm:school_research_fixture", fund, grant)?;
     w.clock.advance_minutes(MINUTES_PER_DAY)?;
     let mut local = w.local_economic_inputs(&BTreeMap::new());
     w.settle_industrial_plants(w.clock, &mut local)?;
@@ -482,9 +486,12 @@ fn tech_school_paid_terms_and_sponsor_research() -> io::Result<()> {
             && w.migration_reserved_at(pool) == 0)
             .then(|| (pool.clone(), center.clone(), owner.clone()))
     }).expect("paid factory with an eligible local school sponsor");
-    w.fund_research_fixture(&owner, 20_000_000);
     let payer = w.ledger.treasury_account(&owner)?;
     let cash = |w: &InitialWorld| w.ledger.default_account(&owner).unwrap().cash;
+    let before = cash(&w);
+    w.ledger.transfer(&format!("research-fixture:{owner}"), fund, &payer, grant,
+        w.clock.snapshot().total_minutes, "service_fee", &owner)?;
+    assert_eq!(cash(&w), before + grant);
     let buy = |w: &mut InitialWorld| -> io::Result<()> {
         let minute = w.clock.snapshot().total_minutes;
         let node = w.macro_economy.local.get_mut(&center).unwrap();
@@ -501,6 +508,7 @@ fn tech_school_paid_terms_and_sponsor_research() -> io::Result<()> {
         for part in ["pay", "paper", "coal"] {
             assert_eq!(w.ledger.payment_minute(&format!("school:{payer}:{pool}:{minute}:{part}")), Some(minute));
         }
+        eprintln!("V164 school D{} owner={owner} pool={pool} paid={spent}", w.clock.current_day());
         Ok(())
     };
     // Withhold placements for the first booking. Close just this pool's
@@ -517,7 +525,8 @@ fn tech_school_paid_terms_and_sponsor_research() -> io::Result<()> {
     assert_eq!(w.school_research_conditions(&owner), [true, false]);
     let before = cash(&w);
     w.start_research(&owner, "public_primary_schools")?;
-    assert_eq!(before - cash(&w), 84);
+    let primary_fee = before - cash(&w);
+    assert_eq!(primary_fee, 84);
     w.clock.advance_minutes(84 * MINUTES_PER_DAY)?;
     w.settle_research_day(w.clock);
     w.clock.advance_minutes(5 * 366 * MINUTES_PER_DAY)?;
@@ -537,7 +546,8 @@ fn tech_school_paid_terms_and_sponsor_research() -> io::Result<()> {
     assert!(w.school_research_conditions(&owner)[1]);
     let before = cash(&w);
     w.start_research(&owner, "vocational_education")?;
-    assert_eq!(before - cash(&w), 336);
+    let vocational_fee = before - cash(&w);
+    assert_eq!(vocational_fee, 336);
     w.clock.advance_minutes(336 * MINUTES_PER_DAY)?;
     w.settle_research_day(w.clock);
     assert_eq!(w.school_research_conditions(&owner), [false; 2]);
@@ -546,6 +556,8 @@ fn tech_school_paid_terms_and_sponsor_research() -> io::Result<()> {
     assert_eq!(w.school_methods(&owner, w.clock.current_day() + 1), (true, true));
     assert!(w.population.instruction_busy(&pool));
     assert_eq!(w.population.school_qualifications(&pool), [0; 3]);
+    eprintln!("V164 school D{} owner={owner} grant={grant} primary_fee={primary_fee} vocational_fee={vocational_fee} next_day={:?} qualifications={:?}",
+        w.clock.current_day(), w.school_methods(&owner, w.clock.current_day() + 1), w.population.school_qualifications(&pool));
     Ok(())
 }
 
