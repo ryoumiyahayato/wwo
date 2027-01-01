@@ -404,6 +404,7 @@ impl InitialWorld {
         if self.army_plate_site(owner) {offer("continuous_rolling",Some(Category::Military),true);}
         if self.tank_study_site(owner) {offer("early_tanks",Some(Category::Military),true);}
         if self.heavy_tank_site(owner) {offer("heavy_tanks",Some(Category::Military),true);}
+        if self.universal_site(owner){offer("universal_tanks",Some(Category::Military),true);}
         if self.carrier_site(owner) {offer("armoured_personnel_carriers",Some(Category::Military),true);}
         if self.tank_design_site(owner) {
             for design in ["light_tanks","infantry_tanks"] {offer(design,Some(Category::Military),true);}
@@ -600,6 +601,7 @@ impl InitialWorld {
         if id=="continuous_rolling" && self.political_organization(owner).is_some() && !self.army_plate_site(owner) {return false;}
         if id=="early_tanks" && !self.tank_study_site(owner) {return false;}
         if id=="heavy_tanks" && !self.heavy_tank_site(owner) {return false;}
+        if id=="universal_tanks" && !self.universal_site(owner){return false;}
         if matches!(id,"armoured_formations"|"mechanized_combined_arms") && !self.group_site(owner,id=="mechanized_combined_arms"){return false;}
         if id=="armoured_personnel_carriers" && !self.carrier_site(owner) {return false;}
         if matches!(id,"light_tanks"|"infantry_tanks") && !self.tank_design_site(owner) {return false;}
@@ -1116,11 +1118,12 @@ impl InitialWorld {
                         self.political_organization(owner).is_none() || state.appropriations.get(id)
                             .and_then(|r|self.ledger.payment_minute(&r.payment))
                             .is_none_or(|minute|!self.radio_record(owner,id,minute/MINUTES_PER_DAY))
-                    } else if matches!(id.as_str(),"heavy_tanks"|"medium_tanks"|"tank_destroyers"|"self_propelled_artillery") {
+                    } else if matches!(id.as_str(),"universal_tanks"|"heavy_tanks"|"medium_tanks"|"tank_destroyers"|"self_propelled_artillery") {
                         self.political_organization(owner).is_none() || state.appropriations.get(id)
                             .and_then(|r|self.ledger.payment_minute(&r.payment)).is_none_or(|minute|
                                 !self.chassis_study_record(owner,minute/MINUTES_PER_DAY)
                                 || id=="heavy_tanks" && !self.heavy_tank_record(owner,minute/MINUTES_PER_DAY)
+                                || id=="universal_tanks" && !self.universal_record(owner,minute/MINUTES_PER_DAY)
                                 || !self.army_plate_record(owner,minute/MINUTES_PER_DAY))
                     } else if matches!(id.as_str(),"tracked_chassis"|"early_tanks"|"light_tanks"|"infantry_tanks"|"armoured_personnel_carriers") {
                         id!="tracked_chassis" && self.political_organization(owner).is_none() ||

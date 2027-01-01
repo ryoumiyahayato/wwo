@@ -247,6 +247,9 @@ impl InitialWorld {
         if assigned && armor>=6 {
             defense.tanks=self.tank_sorties(id);
             defense.model=self.tank_model(id);
+            if defense.model==crate::land_battle::TankModel::Universal {
+                defense.model=self.universal_role(id);
+            }
             if defense.model==crate::land_battle::TankModel::Carrier {
                 defense.carried=self.carried_now(id);
                 defense.tanks=0;

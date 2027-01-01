@@ -66,6 +66,12 @@ pub(super) struct Trials {
 impl Trials {
     pub(super) fn empty(&self)->bool {self.order.is_none() && self.runs.is_empty()}
 }
+impl Vehicle {
+    pub(super) fn proven_model(&self,owner:&str,model:TankModel,day:i64)->bool {
+        self.jobs.iter().any(|j|j.owner==owner && j.kit.as_ref().is_some_and(|k|k.target.model==model)
+            && self.trials.runs.iter().any(|r|r.test.job==j.day && r.returned.is_some_and(|m|m/MINUTES_PER_DAY<day)))
+    }
+}
 #[derive(Debug,Clone,PartialEq,Eq,Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Test {

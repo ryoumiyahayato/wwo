@@ -63,11 +63,11 @@ impl Default for LandCombatModifiers {
 #[derive(Clone, Copy, Debug)]
 pub enum FormationTerrain { Open, Rough, Urban }
 #[derive(Clone,Copy,Default,Debug,PartialEq,Eq,Serialize,Deserialize)]
-pub(crate) enum TankModel {#[default] Early, Light, Infantry, Medium, Destroyer, Howitzer, Carrier, Heavy}
+pub(crate) enum TankModel {#[default] Early, Light, Infantry, Medium, Destroyer, Howitzer, Carrier, Heavy, Universal}
 
 impl TankModel {
     pub(crate) fn mounted(self)->bool {matches!(self,Self::Destroyer|Self::Howitzer)}
-    pub(crate) fn medium_family(self)->bool {self==Self::Medium || self.mounted()}
+    pub(crate) fn medium_family(self)->bool {matches!(self,Self::Medium|Self::Universal) || self.mounted()}
     pub(crate) fn needs_plate(self)->bool {self.medium_family() || self==Self::Heavy}
 }
 // Share of the force actually sheltered or trained and issued rifles.

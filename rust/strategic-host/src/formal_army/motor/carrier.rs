@@ -37,7 +37,7 @@ impl Lift {
 }
 
 fn lead_model(model:TankModel)->bool {
-    matches!(model,TankModel::Early|TankModel::Light|TankModel::Infantry|TankModel::Medium)
+    matches!(model,TankModel::Early|TankModel::Light|TankModel::Infantry|TankModel::Medium|TankModel::Universal)
 }
 
 impl InitialWorld {

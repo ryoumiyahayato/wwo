@@ -6,6 +6,8 @@ use super::*;
 mod variants;
 #[path="medium.rs"]
 mod medium;
+#[path="universal.rs"]
+mod universal;
 #[path="carrier.rs"]
 mod carrier;
 #[path="flatcar.rs"]
@@ -196,7 +198,8 @@ impl InitialWorld {
         let w=&self.armies.motors.chassis;
         let (slot,v)=w.tanks.iter().find(|(_,v)|v.crew()==id)?;
         let base=w.deliveries.get(slot)?;
-        if !matches!(v.model(),TankModel::Early|TankModel::Light|TankModel::Infantry)
+        if !matches!(v.model(),TankModel::Early|TankModel::Light|TankModel::Infantry|TankModel::Universal)
+            || !self.medium_released(v) || self.medium_assigned_today(id,day)
             || v.rail_bound() || v.wreck().is_some() || v.last.is_some_and(|d|d>=day)
             || v.jobs.last().is_none_or(|o|i64::from(o.day)>=day)
             || self.tow_assigned_today(id,day) || self.patrol_assigned_today(id,day)
@@ -208,7 +211,7 @@ impl InitialWorld {
         self.armies.motors.chassis.tanks.values().any(|v|v.crew()==id && v.jobs.iter().rev()
             .find(|o|i64::from(o.day)<day && o.kit.as_ref().is_some_and(|k|!k.target.repair || k.target.rebuild || k.target.convert))
             .is_some_and(|o|o.owner==owner && o.batch()==serial && o.kit.as_ref().is_some_and(|k|
-                matches!(k.target.model,TankModel::Early|TankModel::Light|TankModel::Infantry))))
+                matches!(k.target.model,TankModel::Early|TankModel::Light|TankModel::Infantry|TankModel::Universal))))
     }
 
     pub(in crate::formal_bootstrap::army::motor) fn group_chassis_record(&self,owner:&str,day:i64,combined:bool)->bool{
@@ -218,7 +221,7 @@ impl InitialWorld {
             for job in v.jobs.iter().filter(|j|j.owner==owner && i64::from(j.day)<=day){
                 let Some(k)=&job.kit else{continue;};
                 match k.target.model{
-                    TankModel::Early|TankModel::Light|TankModel::Infantry|TankModel::Medium=>{tanks.insert(v.crew());}
+                    TankModel::Early|TankModel::Light|TankModel::Infantry|TankModel::Universal|TankModel::Medium=>{tanks.insert(v.crew());}
                     TankModel::Carrier=>{carriers.insert(v.crew());}
                     _=>{}
                 }
@@ -230,7 +233,7 @@ impl InitialWorld {
         let v=self.armies.motors.chassis.tanks.values().find(|v|v.crew()==id)?;
         let o=v.jobs.iter().rev().find(|o|i64::from(o.day)<day && o.kit.as_ref()
             .is_some_and(|k|!k.target.repair || k.target.rebuild || k.target.convert))?;
-        matches!(o.kit.as_ref()?.target.model,TankModel::Early|TankModel::Light|TankModel::Infantry|TankModel::Medium)
+        matches!(o.kit.as_ref()?.target.model,TankModel::Early|TankModel::Light|TankModel::Infantry|TankModel::Universal|TankModel::Medium)
             .then(||o.batch())
     }
     pub(in crate::formal_bootstrap) fn tank_sorties(&self,id:&str)->u64 {
@@ -359,7 +362,7 @@ impl InitialWorld {
     }
 
     pub(super) fn tank_adoption(&self,owner:&str,out:&mut crate::formal_bootstrap::tech::Adoption<'_>) {
-        if ![SUBJECT,"light_tanks","infantry_tanks","medium_tanks","tank_destroyers","self_propelled_artillery","armoured_personnel_carriers","heavy_tanks"].into_iter().any(|id|out.has(id)) {return;}
+        if ![SUBJECT,"light_tanks","infantry_tanks","medium_tanks","tank_destroyers","self_propelled_artillery","armoured_personnel_carriers","heavy_tanks","universal_tanks"].into_iter().any(|id|out.has(id)) {return;}
         let w=&self.armies.motors.chassis;
         if let Some(p)=w.permits.get(owner).filter(|p|p.kit.is_some()) {
             let id=p.kit.as_ref().unwrap().model.subject();
