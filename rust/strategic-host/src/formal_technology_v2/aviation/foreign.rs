@@ -4,6 +4,8 @@ use super::*;
 use crate::transport::map_data::distance_km;
 #[path="foreign/orders.rs"]
 mod orders;
+#[path="foreign/practice.rs"]
+mod practice;
 #[path="foreign/settle.rs"]
 mod settle;
 #[path="foreign/history.rs"]
@@ -16,11 +18,13 @@ pub(super) const AGREEMENT:&str="international_postal_agreements";
 #[serde(default,deny_unknown_fields)]
 pub(super) struct Book{
     offers:Vec<Manifest>,paid:Vec<Exchange>,
+    #[serde(skip_serializing_if="BTreeMap::is_empty")]
+    practice:BTreeMap<String,BTreeMap<String,Vec<practice::Observation>>>,
     #[serde(skip)]
     pub(super) booked:Vec<Exchange>,
 }
 impl Book{
-    pub(super) fn empty(&self)->bool{self.offers.is_empty() && self.paid.is_empty()}
+    pub(super) fn empty(&self)->bool{self.offers.is_empty() && self.paid.is_empty() && self.practice.is_empty()}
 }
 #[derive(Clone,Serialize,Deserialize,PartialEq,Eq)]
 #[serde(deny_unknown_fields)]

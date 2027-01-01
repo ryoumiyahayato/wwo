@@ -117,6 +117,7 @@ impl InitialWorld{
             }
             last=q.day;
         }
+        self.validate_postal_practice()?;
         let mut pending=BTreeSet::new();
         for m in &a.offers{
             if !self.valid_manifest(m,now,false) || m.sites.iter().any(|s|!pending.insert(&s.works)){

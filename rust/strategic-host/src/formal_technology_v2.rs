@@ -348,6 +348,7 @@ impl InitialWorld {
             || self.yard_mastered(org,tech,day)
             || self.road_mastered(org,tech,day)
             || self.lorry_mastered(org,tech,day)
+            || self.postal_practice_mastered(org,tech,day)
             || self.refinery_mastered(org,tech,day)
             || self.technology_v2.sea_trials.mastered(org,tech,day)
             || self.technology_v2.practice.mastered(org,tech,day) || self.exchange_verified_on(org,tech,day) {return true;}

@@ -105,6 +105,7 @@ impl InitialWorld{
             // physical bill after factory output and verify both signed caps.
             if let Some(invoice)=self.exchange_quote(&q.terms,day,true){
                 if self.pay_air_exchange(&invoice)?{
+                    self.observe_air_post(&invoice);
                     let b=&mut self.technology_v2.air.foreign;
                     b.offers.retain(|m|*m!=invoice.terms);
                     b.paid.push(invoice);

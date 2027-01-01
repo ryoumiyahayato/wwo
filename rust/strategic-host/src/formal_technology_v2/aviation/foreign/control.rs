@@ -180,7 +180,7 @@ impl InitialWorld{
                 m.alternate().unwrap().center),2,"架次错峰起降");
         }
     }
-    fn alternate_field(&self,f:&Field,g:&Field,day:i64,live:bool)->Option<Clearance>{
+    pub(super) fn alternate_field(&self,f:&Field,g:&Field,day:i64,live:bool)->Option<Clearance>{
         let a=&f.site;
         let b=&g.site;
         let d=g.destination()?;

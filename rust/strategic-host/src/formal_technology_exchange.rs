@@ -120,6 +120,7 @@ impl InitialWorld {
         let book=&self.technology_v2;
         let mut evidence=Vec::new();
         evidence.extend(self.labor_study_evidence(owner));
+        evidence.extend(self.postal_practice_evidence(owner));
         evidence.extend(self.print_evidence(owner));
         evidence.extend(self.field_study_evidence(owner));
         evidence.extend(self.spare_evidence(owner));
@@ -176,6 +177,7 @@ impl InitialWorld {
             || self.pending_yard_work(owner,id,day)
             || self.pending_road_learning(owner,id,day)
             || self.pending_lorry(owner,id,day)
+            || self.pending_postal_practice(owner,id,day)
             || self.pending_refinery_run(owner,id)
             || self.pending_print_acceptance(owner,id,day)
             || self.pending_class_acceptance(owner,id,day)
