@@ -26,16 +26,17 @@ fn next(log:&[Entry])->Stage{
         Mission::Radar(Install)=>Some(Align),Mission::Radar(Align|Watch)=>Some(Watch),_=>None
     }).unwrap_or(Install)
 }
+pub(super) fn aligned(log:&[Entry])->bool{next(log)==Watch}
 #[derive(Serialize,Deserialize,PartialEq)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Alert{
-    seen:i64,
-    source:String,
+    pub(super) seen:i64,
+    pub(super) source:String,
     sector:u8,
     range:u8,
 }
 fn origin(b:&AirBase)->[f64;2]{b.strip[0].map(|n|f64::from(n)/1_000_000.)}
-fn trace(base:&AirBase,j:&Job,t:i64)->Option<Alert>{
+fn trace(base:&AirBase,j:&Entry,t:i64)->Option<Alert>{
     if t%5!=0 || !(425..900).contains(&(t%DAY)){return None;}
     let p=j.air_position(t-5)?;
     let q=j.air_position(t)?;
@@ -47,20 +48,20 @@ fn trace(base:&AirBase,j:&Job,t:i64)->Option<Alert>{
     let east=((q[0]-a[0]+180.).rem_euclid(360.)-180.)*a[1].to_radians().cos();
     let north=q[1]-a[1];
     let sector=(east.atan2(north).to_degrees()/45.).round() as i32;
-    Some(Alert{seen:t,source:j.base.trainer.clone(),sector:sector.rem_euclid(8) as u8,
+    Some(Alert{seen:t,source:j.job.base.trainer.clone(),sector:sector.rem_euclid(8) as u8,
         range:(distance/5000.).ceil().max(1.) as u8})
 }
 impl Entry{
     pub(super) fn valid_radar(&self,w:&InitialWorld,prior:&[Entry],now:i64)->bool{
         let j=&self.job;
-        let Mission::Radar(stage)=j.mission else{return self.alert.is_none();};
+        let stage=match j.mission{Mission::Radar(t)=>t,_ if j.network()=>Watch,_=>return self.alert.is_none()};
         if next(prior)!=stage{return false;}
         let Some(alert)=&self.alert else{return true;};
         let Some(log)=w.armies.air.logs.get(&alert.source) else{return false;};
         let Ok(i)=log.binary_search_by_key(&j.day,|e|e.job.day) else{return false;};
         let r=&log[i];
         stage==Watch && alert.seen<=now && r.airborne_before(w,alert.seen) && r.job.owner!=j.owner
-            && trace(&j.base,&r.job,alert.seen).as_ref()==Some(alert)
+            && trace(&j.base,r,alert.seen).as_ref()==Some(alert)
     }
     pub(super) fn radar_display(&self,w:&InitialWorld)->Option<String>{
         let a=self.alert.as_ref()?;
@@ -107,8 +108,8 @@ impl InitialWorld{
         let mut looking=false;
         let mut contact=false;
         for r in self.armies.air.logs.values().filter_map(|l|l.last()).filter(|r|r.job.day==today){
-            looking|=matches!(r.job.mission,Mission::Radar(Watch)) && r.alert.is_none();
-            contact|=r.leg==Some(sortie::Leg::Flying) && !r.stopped() && r.job.wheels().is_some_and(|[_,down]|t<down);
+            looking|=(r.job.network() || matches!(r.job.mission,Mission::Radar(Watch))) && r.alert.is_none();
+            contact|=r.leg==Some(sortie::Leg::Flying) && !r.stopped() && r.wheels().is_some_and(|[_,down]|t<down);
         }
         (looking && contact).then_some(t)
     }
@@ -118,7 +119,7 @@ impl InitialWorld{
         for (key,log) in &self.armies.air.logs{
             let Some(r)=log.last() else{continue;};
             let j=&r.job;
-            if j.day!=t/DAY || !matches!(j.mission,Mission::Radar(Watch)) || r.alert.is_some()
+            if j.day!=t/DAY || !(j.network() || matches!(j.mission,Mission::Radar(Watch))) || r.alert.is_some()
                 || self.jurisdiction_controller(j.base.d)!=Some(j.owner.as_str())
                 || self.supply_controller(j.base.d)!=Some(j.owner.as_str())
                 || self.administration().get(j.base.d).is_none_or(|d|d.contested)
@@ -127,11 +128,15 @@ impl InitialWorld{
                 let other=v.last()?;
                 if other.leg!=Some(sortie::Leg::Flying) || other.stopped() || !other.clear(self)
                     || !self.at_war(&j.owner,&other.job.owner){return None;}
-                trace(&j.base,&other.job,t)
+                trace(&j.base,other,t)
             }).min_by_key(|a|a.range);
             if let Some(a)=best{messages.push((key.clone(),a));}
         }
-        for (key,msg) in messages{self.armies.air.logs.get_mut(&key).unwrap().last_mut().unwrap().alert=Some(msg);}
+        for (key,msg) in messages{
+            let r=self.armies.air.logs.get_mut(&key).unwrap().last_mut().unwrap();
+            r.alert=Some(msg);
+            if r.job.network() && r.wheels().is_some(){r.leg=Some(sortie::Leg::Booked);}
+        }
     }
     pub(super) fn radar_adoption(&self,o:&str,out:&mut crate::formal_bootstrap::tech::Adoption<'_>){
         if !out.has(RADAR){return;}
@@ -144,7 +149,7 @@ impl InitialWorld{
                 if j.owner!=o || !r.clear(self){break;}
                 match j.mission{
                     Mission::Radar(Align)=>out.installed(RADAR,j.day,&j.base.center,"预警台带电校准"),
-                    Mission::Radar(Watch) if r.alert.is_some()=>out.used(RADAR,j.day,&j.base.center,1,"次接近通报"),
+                    _ if r.alert.is_some()=>out.used(RADAR,j.day,&j.base.center,1,"次接近通报"),
                     _=>{}
                 }
             }

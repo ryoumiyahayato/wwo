@@ -173,20 +173,20 @@ impl InitialWorld{
     }
 }
 
-impl Job{
+impl Entry{
     // Use the paid sortie clock in both directions. The search lasts 15
     // minutes. A local plate pass remains over the surveyed strip.
     pub(super) fn air_position(&self,t:i64)->Option<[f64;2]>{
         let [up,down]=self.wheels()?;
         if t<up || t>=down{return None;}
-        let start=origin(&self.base);
-        if let Mission::Fighter(task)=&self.mission{
-            let fighter::Task::Patrol{point,km,..}=task else{return Some(start);};
-            let flown=(t-up).min(down-t).min(*km);
-            return Some(march_leg(start,*point,ground_distance_metres(start,*point)*flown as f64/ *km as f64).0);
+        let start=origin(&self.job.base);
+        if let Mission::Fighter(task)=&self.job.mission{
+            let Some((point,km))=task.post() else{return Some(start);};
+            let flown=(t-up).min(down-t).min(km);
+            return Some(march_leg(start,point,ground_distance_metres(start,point)*flown as f64/km as f64).0);
         }
-        if matches!(self.mission,Mission::Survey(survey::Phase::Expose,_)){return Some(start);}
-        let (_,_,target,_)=self.target()?;
+        if matches!(self.job.mission,Mission::Survey(survey::Phase::Expose,_)){return Some(start);}
+        let (_,_,target,_)=self.job.target()?;
         let leg=(down-up-15)/2;
         let elapsed=(t-up).min(down-t).min(leg);
         Some(march_leg(start,target,ground_distance_metres(start,target)*elapsed as f64/leg as f64).0)
@@ -216,7 +216,7 @@ impl Entry{
         target.job.owner!=j.owner && target.airborne_before(w,f.time) && f.time<=now && f.time%5==0
             && sortie::dry(p.point,j.day) && sortie::dry(f.point,j.day)
             && p.on_station(f.time) && d<=COVER && f.turned==(d<=STOP)
-            && target.job.air_position(f.time)==Some(f.point)
+            && target.air_position(f.time)==Some(f.point)
             && (!f.turned || target.recalled.as_ref()==Some(&j.base.trainer))
     }
     pub(super) fn flak_note(&self)->&'static str{
@@ -233,7 +233,7 @@ impl InitialWorld{
         let mut duty=false;
         for r in self.armies.air.logs.values().filter_map(|v|v.last()).filter(|e|e.job.day==today){
             if matches!(r.job.mission,Mission::Battery(Duty(_))) && r.fire.is_none(){duty=true;}
-            else if r.flew() && !r.stopped(){if let Some([_,down])=r.job.wheels(){until=until.max(down);}}
+            else if r.flew() && !r.stopped(){if let Some([_,down])=r.wheels(){until=until.max(down);}}
         }
         let next=(now/5+1)*5;
         (duty && next<until).then_some(next)
@@ -252,11 +252,11 @@ impl InitialWorld{
                 let j=&target.job;
                 if target.leg!=Some(sortie::Leg::Flying) || target.stopped() || stopped.contains(serial)
                     || !self.at_war(&r.job.owner,&j.owner) || !target.clear(self){return None;}
-                let point=j.air_position(t)?;
+                let point=target.air_position(t)?;
                 let d=ground_distance_metres(p.point,point);
                 // Hold fire on an approaching aircraft while it is still
                 // beyond the inner zone. Do not use a future waypoint.
-                if d>STOP && j.air_position(t-5).is_some_and(|old|ground_distance_metres(p.point,old)>d){return None;}
+                if d>STOP && target.air_position(t-5).is_some_and(|old|ground_distance_metres(p.point,old)>d){return None;}
                 (d<=COVER && sortie::dry(point,j.day)).then_some((d,serial,point))
             }).min_by(|a,b|a.0.total_cmp(&b.0));
             if let Some((d,serial,point))=target{

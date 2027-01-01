@@ -312,6 +312,8 @@ impl Job{
             Mission::Battery(_)=>w.technology_known_by(&self.owner,battery::AA,self.day-1),
             Mission::Radar(_)=>w.technology_known_by(&self.owner,radar::RADAR,self.day-1),
             Mission::Board(ref t)=>t.eligible(w,self),
+            Mission::Fighter(fighter::Task::Standby(ref p))=>p.valid(w,self)
+                && w.technology_known_by(&self.owner,fighter::TOPIC,self.day-1),
             Mission::Fighter(_)=>w.technology_known_by(&self.owner,fighter::TOPIC,self.day-1),
             Mission::RepairTrainer=>recon || eligible(w,&self.owner,self.day),
             Mission::Receiver=>recon && w.technology_known_by(&self.owner,support::SIGNAL,self.day-1),

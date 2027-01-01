@@ -389,6 +389,8 @@ impl InitialWorld {
         if self.flak_candidate(owner){offer("anti_aircraft_guns",Some(Category::Military),true);}
         if self.fighter_study(owner){offer("fighter_aircraft",Some(Category::Military),true);}
         if self.radar_study(owner){offer("air_warning_radar",Some(Category::Military),true);}
+        if self.board_study(owner){offer("military_switchboards",Some(Category::Military),true);}
+        if self.net_study(owner){offer("air_defence_network",Some(Category::Military),true);}
         let today=self.clock.current_day();
         if self.photo_study_record(owner,today,false,true){
             offer("aerial_survey_photography",Some(Category::Military),true);
@@ -663,6 +665,8 @@ impl InitialWorld {
         if id=="anti_aircraft_guns" && !self.flak_candidate(owner){return false;}
         if id=="fighter_aircraft" && !self.fighter_study(owner){return false;}
         if id=="air_warning_radar" && !self.radar_study(owner){return false;}
+        if id=="military_switchboards" && !self.board_study(owner){return false;}
+        if id=="air_defence_network" && !self.net_study(owner){return false;}
         if matches!(id,"aerial_survey_photography"|"aerial_photo_interpretation")
             && !self.photo_study_record(owner,day,id=="aerial_photo_interpretation",true){return false;}
         if id=="guerrilla_organization" && (!self.liaison_site(owner) || !self.radio_record(owner,id,day)){return false;}
@@ -954,7 +958,8 @@ impl InitialWorld {
         let fee = i64::from(self.technologies()[id].research_days);
         if fee > budget { return Err(invalid("insufficient available research budget")); }
         let minute = self.clock.snapshot().total_minutes;
-        let prefix = format!("research:{owner}:{id}:{minute}");
+        let mut prefix = format!("research:{owner}:{id}:{minute}");
+        if id=="military_switchboards"{prefix.push_str(":board");}
         let mut attempt = 0_u64;
         let mut payment = format!("{prefix}:{attempt}");
         // Cancel/restart and A -> B -> A in one minute are new paid attempts, never
@@ -1075,12 +1080,27 @@ impl InitialWorld {
         minute>=0 && minute<=self.clock.snapshot().total_minutes && r.start_day==start
             && (start==minute/MINUTES_PER_DAY+i64::from(minute%MINUTES_PER_DAY!=0) ||
                 minute%MINUTES_PER_DAY==0 && start==minute/MINUTES_PER_DAY+1)
-            && r.payment.strip_prefix(&prefix).is_some_and(|a|a.parse::<u64>().is_ok_and(|n|n.to_string()==a))
+            && r.payment.strip_prefix(&prefix).is_some_and(|a|{
+                let suffix=if id=="military_switchboards"{a.strip_prefix("board:").unwrap_or(a)}else{a};
+                suffix.parse::<u64>().is_ok_and(|n|n.to_string()==suffix)
+            })
             && (payer_owner==Some(owner) || payer_owner.is_some() && payer_owner==self.organization(owner).and_then(|o|o.firm.as_deref()))
             && self.ledger.has_payment(&r.payment,&r.payer,&format!("account:market_receipts:{}",r.market),
                 i64::from(row.research_days),"research",id)
     }
 
+    // The switchboard site is restored with the telephone office. Old
+    // numeric receipts predate this commissioning route.
+    pub(in crate::formal_bootstrap) fn validate_board_studies(&self)->io::Result<()>{
+        for (owner,state) in &self.technology.research {
+            let Some(r)=state.appropriations.get("military_switchboards") else{continue;};
+            if let Some(m)=self.ledger.payment_minute(&r.payment){
+                if r.payment.starts_with(&format!("research:{owner}:military_switchboards:{m}:board:"))
+                    && !self.board_record(owner,m/MINUTES_PER_DAY){return Err(invalid("军用交换台研究缺原同站回线和改装记录"));}
+            }
+        }
+        Ok(())
+    }
     // The civil works ledger is restored after the research book.
     pub(in crate::formal_bootstrap) fn validate_road_studies(&self)->io::Result<()> {
         for (owner,state) in &self.technology.research {
@@ -1178,6 +1198,10 @@ impl InitialWorld {
                         self.political_organization(owner).is_none() || state.appropriations.get(id)
                             .and_then(|r|self.ledger.payment_minute(&r.payment))
                             .is_none_or(|m|!self.support_record(owner,m/MINUTES_PER_DAY))
+                    } else if id=="air_defence_network" {
+                        self.political_organization(owner).is_none() || state.appropriations.get(id)
+                            .and_then(|r|self.ledger.payment_minute(&r.payment))
+                            .is_none_or(|m|!self.net_record(owner,m/MINUTES_PER_DAY))
                     } else if id=="air_warning_radar" {
                         self.political_organization(owner).is_none() || state.appropriations.get(id)
                             .and_then(|r|self.ledger.payment_minute(&r.payment))

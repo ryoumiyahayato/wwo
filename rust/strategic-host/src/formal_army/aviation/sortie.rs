@@ -74,6 +74,7 @@ impl InitialWorld{
     }
     pub(in crate::formal_bootstrap) fn observe_air_patrols(&mut self,minute:i64){
         self.receive_support(minute);
+        self.patch_alerts(minute);
         self.move_watch_aircraft(minute);
         self.sweep_airfields(minute);
         self.engage_air_posts(minute);
@@ -157,7 +158,8 @@ impl InitialWorld{
     pub(in crate::formal_bootstrap) fn next_air_watch_minute(&self)->Option<i64>{
         let now=self.clock.snapshot().total_minutes;
         self.armies.air.logs.values().filter_map(|v|v.last()?.job.times())
-            .flat_map(|(a,b)|[a,b]).chain(self.armies.air.logs.values().filter_map(|v|v.last()?.job.wheels()).flatten())
+            .flat_map(|(a,b)|[a,b]).chain(self.armies.air.logs.values().filter_map(|v|v.last()?.wheels()).flatten())
+            .chain(self.armies.air.logs.values().filter_map(|v|v.last()?.patch_time()))
             .chain(self.next_plate_minute()).chain(self.next_request_event()).chain(self.next_flak_minute())
             .chain(self.next_fighter_minute()).chain(self.next_radar_minute()).filter(|&t|t>now).min()
     }
@@ -184,13 +186,13 @@ impl Job{
 }
 impl Entry{
     pub(super) fn flew(&self)->bool{
-        self.job.wheels().is_some() && !matches!(self.leg,Some(Leg::Booked|Leg::Grounded))
+        self.wheels().is_some() && !matches!(self.leg,Some(Leg::Booked|Leg::Grounded))
     }
     pub(super) fn returned(&self)->bool{
         self.flew() && matches!(self.leg,None|Some(Leg::Returned))
     }
     pub(super) fn valid_leg(&self,now:i64)->bool{
-        let Some([start,end])=self.job.wheels() else{return self.leg.is_none();};
+        let Some([start,end])=self.wheels() else{return self.leg.is_none();};
         if self.sight.as_ref().is_some_and(|s|s.handed) && !self.returned(){return false;}
         if !self.flew() && (self.sight.is_some() || self.plates.is_some()){return false;}
         match self.leg{
@@ -208,7 +210,7 @@ impl InitialWorld{
         for (key,log) in &self.armies.air.logs{
             let Some(r)=log.last() else{continue;};
             let j=&r.job;
-            let Some([from,to])=j.wheels() else{continue;};
+            let Some([from,to])=r.wheels() else{continue;};
             if minute!=from && minute!=to{continue;}
             let d=j.base.d;
             let ok=self.jurisdiction_controller(d)==Some(j.owner.as_str()) && self.supply_controller(d)==Some(j.owner.as_str())
@@ -218,6 +220,7 @@ impl InitialWorld{
                 let wanted=match &j.mission{
                     Mission::Support(_)=>r.assigned(minute) && self.support_ready(r),
                     Mission::Board(_)=>self.live_patches(j).len()>=2 && self.declared_opponent(&j.owner).is_some(),
+                    Mission::Fighter(fighter::Task::Standby(_))=>r.patched && r.net_live(self),
                     Mission::Fighter(_)=>j.fighter_launch(self),
                     Mission::Watch{army,..}=>self.patrol_recipient(army,&j.owner) && self.declared_opponent(&j.owner).is_some(),
                     _=>true,

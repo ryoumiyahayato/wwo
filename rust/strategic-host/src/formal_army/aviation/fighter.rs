@@ -6,14 +6,20 @@ pub(super) const TOPIC:&str="fighter_aircraft";
 pub(super) enum Task{
     Frame(u8),Arm,Drill,Reload,Service,Repair,
     Patrol{post:String,point:[f64;2],km:i64,up:i64},
+    Standby(network::Plan),
 }
 use Task::*;
 impl Task{
+    pub(super) fn post(&self)->Option<([f64;2],i64)>{
+        match self{Patrol{point,km,..}=>Some((*point,*km)),Standby(p)=>Some((p.point,p.km)),_=>None}
+    }
     pub(super) fn crew(&self)->[i64;4]{match self{
+        Standby(_)=>[3,6,3,8],
         Frame(n)=>frame::hours(*n),Arm|Repair=>[2,3,1,8],Drill=>[1,2,2,4],
         Reload=>[1,1,1,2],Patrol{..}=>[2,2,1,4],Service=>[1,2,1,6],
     }}
     pub(super) fn lots(&self)->Vec<(&'static str,i64)>{match self{
+        Standby(_)=>vec![("electricity_service",42),("paper",4)],
         Frame(n)=>frame::frame(*n),
         // One weapon, an air mount and four 22 kg equivalents, of which
         // the first is reserved for live instructor qualification.
@@ -32,9 +38,11 @@ impl Task{
         }
     }
     pub(super) fn fuel(&self)->i64{
+        if let Standby(p)=self{return p.fill();}
         self.wheels(0).map_or(0,|[up,down]|((down-up+15)*12+29)/30)
     }
     pub(super) fn label(&self)->String{match self{
+        Standby(p)=>p.label(),
         Frame(n)=>format!("战斗机机架第{n}/13班{}",if *n==1{" · 布22、木130、原厂机械38千分组"}else{""}),
         Arm=>"战斗机加固与装枪，四份弹药".into(),
         Drill=>"战斗机教员带飞与实弹考核".into(),
@@ -77,7 +85,7 @@ impl State{
                     Reload=>s.ammo=3,
                     Service=>s.flights=0,
                     Repair=>s.damaged=false,
-                    Drill|Patrol{..} if e.flew()=>{
+                    Drill|Patrol{..}|Standby(_) if e.flew()=>{
                         s.flights+=1;
                         if *t==Drill{
                             s.ammo-=1;
@@ -95,6 +103,7 @@ impl State{
     }
 }
 pub(super) fn trainer_damage(log:&[Entry])->bool{State::prior(log).trainer_damage}
+pub(super) fn ready(log:&[Entry])->bool{State::prior(log).next().is_none()}
 
 impl InitialWorld{
     pub(in crate::formal_bootstrap) fn fighter_study(&self,o:&str)->bool{
@@ -150,12 +159,15 @@ pub(super) struct Challenge{t:i64,target:String,site:[f64;2]}
 #[derive(Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Deflected{t:i64,source:String,damage:bool}
-impl Job{
+impl Entry{
     pub(super) fn fighter_station(&self,t:i64)->Option<[f64;2]>{
-        let Mission::Fighter(Patrol{point,km,up,..})=&self.mission else{return None;};
-        let at=self.day*DAY+up+km;
-        (at..at+30).contains(&t).then_some(*point)
+        let Mission::Fighter(task)=&self.job.mission else{return None;};
+        let (point,km)=task.post()?;
+        let at=self.wheels()?[0]+km;
+        (at..at+30).contains(&t).then_some(point)
     }
+}
+impl Job{
     pub(super) fn fighter_launch(&self,w:&InitialWorld)->bool{
         let Mission::Fighter(Patrol{post,point,..})=&self.mission else{return true;};
         w.declared_opponent(&self.owner).is_some() && (post==&self.base.works || w.patrol_recipient(post,&self.owner)
@@ -166,13 +178,15 @@ impl Entry{
     fn hit(&self)->bool{self.intercepted.as_ref().is_some_and(|d|d.damage)}
     pub(super) fn stopped(&self)->bool{self.recalled.is_some() || self.intercepted.is_some()}
     pub(super) fn airborne_before(&self,w:&InitialWorld,t:i64)->bool{
-        self.flew() && self.leg.is_some() && self.job.wheels().is_some_and(|[up,down]|(up..down).contains(&t))
+        self.flew() && self.leg.is_some() && self.wheels().is_some_and(|[up,down]|(up..down).contains(&t))
             && self.intercepted.as_ref().is_none_or(|d|d.t>=t) && self.recall_time(w).is_none_or(|time|time>=t)
     }
     pub(super) fn fighter_note(&self)->&'static str{
         if self.hit(){" · 拦截受损，需实修"}
         else if self.intercepted.is_some(){" · 遭战斗机迫返"}
         else if self.challenge.is_some(){" · 已拦截，耗一份弹"}
+        else if self.patched{" · 空情已接到值班机"}
+        else if self.job.network(){" · 尚未接到可用警报"}
         else{""}
     }
     pub(super) fn valid_fighter(&self,w:&InitialWorld,log:&[Entry],now:i64)->bool{
@@ -184,18 +198,18 @@ impl Entry{
                     .and_then(|i|v[i].challenge.as_ref()).is_some_and(|c|c.target==j.base.trainer && c.t==d.t)){return false;}
         }
         if let Some(c)=&self.challenge{
-            let Some(p)=j.fighter_station(c.t) else{return false;};
+            let Some(p)=self.fighter_station(c.t) else{return false;};
             let Some(v)=w.armies.air.logs.get(&c.target) else{return false;};
             let Ok(i)=v.binary_search_by_key(&j.day,|e|e.job.day) else{return false;};
             let e=&v[i];
             let distance=ground_distance_metres(c.site,p);
             if c.t>now || c.t%5!=0 || !self.airborne_before(w,c.t) || !e.airborne_before(w,c.t)
                 || self.recall_time(w)==Some(c.t) || e.job.owner==j.owner || distance>5000.
-                || !sortie::dry(c.site,j.day) || e.job.air_position(c.t)!=Some(c.site)
+                || !sortie::dry(c.site,j.day) || e.air_position(c.t)!=Some(c.site)
                 || e.intercepted.as_ref().is_none_or(|d|d.source!=j.base.trainer || d.t!=c.t || d.damage!=(distance<=1000.)){return false;}
         }
         match &j.mission{
-            Mission::Fighter(t)=>t.valid(w,j) && prior.next().as_ref().map_or(matches!(t,Patrol{..}),|next|next==t),
+            Mission::Fighter(t)=>t.valid(w,j) && prior.next().as_ref().map_or(matches!(t,Patrol{..}|Standby(_)),|next|next==t),
             Mission::RepairTrainer=>prior.trainer_damage,
             _=>!prior.trainer_damage || j.fuel()==0,
         }
@@ -206,8 +220,8 @@ impl InitialWorld{
         let t=(self.clock.snapshot().total_minutes/5+1)*5;
         self.armies.air.logs.values().filter_map(|v|{
             let e=v.last()?;
-            let Mission::Fighter(Patrol{km,up,..})=&e.job.mission else{return None;};
-            let start=e.job.day*DAY+up+km;
+            let Mission::Fighter(task)=&e.job.mission else{return None;};
+            let start=e.wheels()?[0]+task.post()?.1;
             let next=t.max((start+4)/5*5);
             (e.leg==Some(sortie::Leg::Flying) && !e.stopped() && e.challenge.is_none() && next<start+30).then_some(next)
         }).min()
@@ -220,14 +234,14 @@ impl InitialWorld{
         let mut pursued=BTreeSet::<String>::new();
         for (key,log) in &self.armies.air.logs{
             let Some(e)=log.last() else{continue;};
-            let Some(p)=e.job.fighter_station(t) else{continue;};
+            let Some(p)=e.fighter_station(t) else{continue;};
             if e.leg!=Some(sortie::Leg::Flying) || e.stopped() || e.challenge.is_some()
                 || log.iter().any(|r|!r.clear(self)) || !sortie::dry(p,e.job.day){continue;}
             let target=self.armies.air.logs.iter().filter_map(|(k,v)|{
                 let a=v.last()?;
                 if a.leg!=Some(sortie::Leg::Flying) || a.stopped() || pursued.contains(k)
                     || !self.at_war(&e.job.owner,&a.job.owner) || !a.clear(self){return None;}
-                let point=a.job.air_position(t)?;
+                let point=a.air_position(t)?;
                 let d=ground_distance_metres(point,p);
                 (d<=5000. && sortie::dry(point,e.job.day)).then_some((d,k,point))
             }).min_by(|a,b|a.0.total_cmp(&b.0));
@@ -258,6 +272,7 @@ impl InitialWorld{
                     Mission::Fighter(Drill) if e.returned() && !e.stopped()=>out.installed(TOPIC,j.day,&j.base.center,
                         format!("独立战斗机 fighter:{} 带飞合格",j.base.works)),
                     Mission::Fighter(Patrol{post,..}) if e.challenge.is_some()=>out.used(TOPIC,j.day,post,1,"次实机拦截"),
+                    Mission::Fighter(Standby(p)) if e.challenge.is_some()=>out.used(TOPIC,j.day,&p.post,1,"次实机拦截"),
                     Mission::Fighter(Patrol{post,..}) if e.returned() && !e.stopped()=>out.used(TOPIC,j.day,post,1,"次实飞巡逻"),
                     _=>{}
                 }
@@ -288,13 +303,13 @@ impl InitialWorld{
         jobs.extend(repairs);
         if self.player_directs(o) || jobs.len()<2{return;}
         let family=|m:&Mission|match m{
-            Mission::Battery(_)=>0, Mission::Fighter(_)=>1, Mission::Survey(..)=>2,
+            Mission::Fighter(Standby(_))=>6,Mission::Battery(_)=>0, Mission::Fighter(_)=>1, Mission::Survey(..)=>2,
             Mission::Support(_)|Mission::Receiver=>3,Mission::Radar(_)=>5,_=>4,
         };
-        let mut latest=[0i64;6];
+        let mut latest=[0i64;7];
         for log in self.armies.air.logs.values(){
             if log.first().is_none_or(|e|e.job.owner!=o){continue;}
-            let mut seen=[false;6];
+            let mut seen=[false;7];
             for e in log.iter().rev(){
                 let i=family(&e.job.mission);
                 if !seen[i]{latest[i]=latest[i].max(e.job.day);seen[i]=true;}

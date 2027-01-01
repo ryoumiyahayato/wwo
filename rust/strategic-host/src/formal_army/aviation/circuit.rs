@@ -84,8 +84,9 @@ impl Entry {
 }
 impl InitialWorld {
     pub(in crate::formal_bootstrap) fn validate_military_boards(&self)->io::Result<()>{
+        self.validate_board_studies()?;
         for j in self.armies.air.logs.values().flatten().map(|r|&r.job).chain(self.armies.air.orders.values().map(|p|&p.job)){
-            if matches!(j.mission,Mission::Board(_)) && !self.military_phone_bench(&j.owner,&j.base.center,j.base.d,j.day,false){
+            if (matches!(j.mission,Mission::Board(_)) || j.network()) && !self.military_phone_bench(&j.owner,&j.base.center,j.base.d,j.day,false){
                 return Err(invalid("军用接线台缺少本地带电回线实付记录"));
             }
         }
@@ -101,9 +102,24 @@ impl InitialWorld {
         let Mission::Board(Relay(lines))=&j.mission else{return BTreeSet::new();};
         lines.iter().filter(|r|self.connected_patch(j,r)).map(|r|r.army.clone()).collect()
     }
+    pub(in crate::formal_bootstrap) fn board_study(&self,o:&str)->bool{
+        let day=self.clock.current_day()+1;
+        crate::calendar::date_at_day(day-1).0>=1918 && self.technology_known_by(o,"field_telephone",day-1)
+            && !self.board_opportunities(o,day).is_empty()
+    }
+    pub(in crate::formal_bootstrap) fn board_record(&self,o:&str,day:i64)->bool{
+        self.armies.air.logs.values().flatten().any(|r|{
+            let j=&r.job;
+            j.owner==o && j.day<=day && matches!(j.mission,Mission::Convert)
+                && self.military_phone_bench(o,&j.base.center,j.base.d,day+1,false)
+        })
+    }
     pub(super) fn board_jobs(&self,o:&str,day:i64)->Vec<Job>{
+        if self.technology_known_by(o,BOARD,day-1){self.board_opportunities(o,day)}else{Vec::new()}
+    }
+    fn board_opportunities(&self,o:&str,day:i64)->Vec<Job>{
         let mut out=Vec::new();
-        if !self.technology_known_by(o,BOARD,day-1) || !self.technology_known_by(o,RECON,day-1)
+        if !self.technology_known_by(o,RECON,day-1)
             || self.declared_opponent(o).is_none(){return out;}
         for b in self.military_airfields(o,day){
             let Some(log)=self.armies.air.logs.get(&b.trainer) else{continue;};
@@ -154,6 +170,7 @@ impl InitialWorld {
                 match &j.mission{
                     Mission::Board(Proof(2))=>out.installed(BOARD,j.day,&j.base.center,"军用交换台两轮接线考核"),
                     Mission::Board(Relay(_)) if r.patches.len()>1=>out.used(BOARD,j.day,&j.base.center,r.patches.len() as i64,"路并行接通"),
+                    _ if r.patched=>out.used(BOARD,j.day,&j.base.center,2,"路空情接通"),
                     _=>{}
                 }
             }

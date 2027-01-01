@@ -30,9 +30,9 @@ impl InitialWorld{
             let r=self.petrol_reference(&a,j.fuel())?;
             Some((a,r,n))
         }else{None};
-        let leg=(j.fuel()>0).then_some(sortie::Leg::Booked);
+        let leg=(j.fuel()>0 && !j.network()).then_some(sortie::Leg::Booked);
         let q=Entry{job:j,rate,prices,oil,order:None,sight:None,plates:None,brief:None,leg,sent:false,request:None,
-            fire:None,recalled:None,engine:None,challenge:None,intercepted:None,alert:None,patches:BTreeSet::new()};
+            fire:None,recalled:None,engine:None,challenge:None,intercepted:None,alert:None,patches:BTreeSet::new(),patched:false};
         q.cost()?;
         Some(q)
     }
@@ -176,6 +176,7 @@ impl InitialWorld{
         self.fighter_adoption(o,out);
         self.radar_adoption(o,out);
         self.board_adoption(o,out);
+        self.net_adoption(o,out);
         if !out.has(RECON){return;}
         if let Some(p)=self.armies.air.orders.get(o).filter(|p|!matches!(p.job.mission,Mission::Survey(..)|Mission::Receiver|Mission::Battery(_)|Mission::Fighter(_)|Mission::Radar(_)|Mission::Board(_))
             && self.technology_known_by(o,RECON,p.job.day-1)){
@@ -218,6 +219,7 @@ impl InitialWorld{
                     || !r.valid_fighter(self,&log[..index],self.clock.snapshot().total_minutes)
                     || !r.valid_radar(self,&log[..index],self.clock.snapshot().total_minutes)
                     || !r.valid_board(&log[..index])
+                    || !r.valid_net(self,&log[..index],self.clock.snapshot().total_minutes)
                     || !r.valid_survey(self,&log[..index]){return Err(bad());}
                 match j.mission{
                     Mission::Battery(_)|Mission::Fighter(_)|Mission::RepairTrainer|Mission::Radar(_)=>{},
