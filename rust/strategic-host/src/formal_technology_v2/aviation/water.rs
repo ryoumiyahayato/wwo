@@ -8,6 +8,8 @@ use site::point;
 #[path="water/work.rs"]mod work;
 #[path="water/passenger.rs"]mod passenger;
 #[path="water/history.rs"]mod history;
+#[path="water/transfer.rs"]mod transfer;
+use transfer::{Feeder,Haul};
 const BOAT:&str="flying_boat_service";
 #[derive(Default,Serialize,Deserialize)]
 #[serde(default,deny_unknown_fields)]
@@ -18,7 +20,7 @@ pub(super) struct Book{
 impl Book{
     pub(super) fn empty(&self)->bool{self.lines.is_empty()}
     pub(super) fn crews(&self)->impl Iterator<Item=(&String,[i64;4])>{
-        self.held.iter().flat_map(|(key,t)| self.lines[key].route.crews(*t))
+        self.held.iter().flat_map(|(key,t)| self.lines[key].crews(*t))
     }
 }
 #[derive(Debug,Clone,PartialEq,Eq,Serialize,Deserialize)]
@@ -36,9 +38,6 @@ impl Route{
     fn arrive(&self)->i64{self.land()+self.to.walk+15}
     fn batch(&self,day:i64)->String{format!("float:{}:{day}",self.works)}
     fn reference(&self,t:JobDay)->String{format!("{self:?}/{t:?}")}
-    fn crews(&self,t:JobDay)->impl Iterator<Item=(&String,[i64;4])>{
-        [(&self.from.pool,t.crew()),(&self.to.pool,t.ground())].into_iter().filter(|(_,h)|h[3]>0)
-    }
 }
 #[derive(Clone,Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -46,17 +45,19 @@ struct Licence{signer:String,day:i64,limit:i64}
 #[derive(Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Line{
+    #[serde(default,skip_serializing_if="Option::is_none")]feeder:Option<Feeder>,
     route:Route,request:Option<(String,i64)>,permit:Option<Licence>,release:Option<Licence>,
     log:Vec<Work>,tickets:Vec<Ticket>,
 }
 #[derive(Clone,Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Work{
+    #[serde(default,skip_serializing_if="Option::is_none")]rail:Option<Haul>,
     task:JobDay,day:i64,rates:[i64;2],costs:Vec<i64>,source:Option<String>,
     permit:Option<Licence>,release:Option<Licence>,stage:Option<Stage>,
 }
 #[derive(Clone,Copy,Debug,PartialEq,Eq,Serialize,Deserialize)]
-enum JobDay{SurveyBoth,PierWest,PierEast,Conversion,Check,BuildHull(u8),Test,Overhaul,Passenger}
+enum JobDay{SurveyBoth,PierWest,PierEast,Conversion,Check,BuildHull(u8),Test,Overhaul,Passenger,Send,Unload,Fit}
 use JobDay::*;
 #[derive(Clone,Copy,Debug,PartialEq,Eq,Serialize,Deserialize)]
 enum Stage{Ready,Boarding,Out,Landing,Divert,Return,Closed,Aborted,Returned}
@@ -70,7 +71,8 @@ impl Line{
     fn next(&self)->JobDay{
         match self.log.last().map(|w|w.task){
             None=>SurveyBoth,Some(SurveyBoth)=>PierWest,Some(PierWest)=>PierEast,Some(PierEast)=>Conversion,
-            Some(Conversion)=>Check,Some(Check)=>BuildHull(1),
+            Some(Conversion)=>Check,Some(Check)=>if self.feeder.is_some(){Send}else{BuildHull(1)},
+            Some(Send)=>Unload,Some(Unload)=>Fit,Some(Fit)=>BuildHull(2),
             Some(BuildHull(k)) if k<19=>BuildHull(k+1),Some(BuildHull(_))=>Test,
             Some(Test) if self.log.last().unwrap().stage!=Some(Stage::Closed)=>Test,
             _=>if self.log.iter().rev().take_while(|v|v.task!=Overhaul)
@@ -86,11 +88,12 @@ impl Line{
 }
 fn hours([a,b,c,h]:[i64;4])->i64{(a+b+c)*h}
 impl JobDay{
+    fn engine(self)->bool{matches!(self,Send|BuildHull(1))}
     fn flight(self)->bool{matches!(self,Test|Passenger)}
     fn crew(self)->[i64;4]{match self{
         SurveyBoth=>[1,1,1,4],PierWest=>[3,2,1,8],PierEast=>[0;4],
         Conversion|Check=>[1,3,2,8],BuildHull(k)=>[4,4,1,if k==19{6}else{8}],
-        Test|Passenger=>[1,2,1,8],Overhaul=>[1,2,1,6],
+        Test|Passenger=>[1,2,1,8],Overhaul=>[1,2,1,6],Send|Unload=>[1,1,0,2],Fit=>[4,4,1,8],
     }}
     fn ground(self)->[i64;4]{match self{
         SurveyBoth=>[1,1,1,4],PierEast=>[3,2,1,8],Test|Passenger=>[1,1,1,4],_=>[0;4],
@@ -103,6 +106,8 @@ impl JobDay{
         };
         match self{
             SurveyBoth=>vec![("paper",2)],PierWest|PierEast=>vec![("lumber",240),("steel",15)],
+            Send=>bill(true).into_iter().filter(|(g,_)|*g=="machinery").collect(),
+            Unload=>vec![],Fit=>bill(true).into_iter().filter(|(g,_)|*g!="machinery").collect(),
             Conversion=>vec![("cotton_cloth",2),("lumber",5),("steel",2)],
             Check=>vec![("kerosene",2),("paper",1)],BuildHull(1)=>bill(true),BuildHull(_)=>vec![],
             Overhaul=>vec![("steel",4),("cotton_cloth",3),("lumber",10)],

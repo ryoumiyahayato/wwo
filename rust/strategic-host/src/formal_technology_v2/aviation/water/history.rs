@@ -21,7 +21,7 @@ impl InitialWorld{
     pub(in super::super) fn boat_mentors(&self,pool:&str,day:i64)->u64{
         self.technology_v2.air.water.lines.values().filter_map(|l|{
             let v=l.log.last().filter(|s|s.day==day)?;
-            l.route.crews(v.task).find(|(p,_)|p.as_str()==pool).map(|(_,h)|h[2] as u64)
+            l.crews(v.task).find(|(p,_)|p.as_str()==pool).map(|(_,h)|h[2] as u64)
         }).sum()
     }
     pub(in super::super) fn boat_receipts(&self)->impl Iterator<Item=String>+'_{
@@ -75,9 +75,10 @@ impl InitialWorld{
         let now=self.clock.snapshot().total_minutes;
         let mut flying=BTreeSet::new();
         let mut rosters=BTreeSet::new();
+        let mut engines=BTreeSet::new();
         for (k,l) in &self.technology_v2.air.water.lines{
             let r=&l.route;
-            let p=self.funded_site_base(k).filter(|p|p.recipe=="machine_works" && p.district_id==r.from.d)
+            let p=self.funded_site_base(k).filter(|p|p.recipe=="machine_works" && p.district_id==l.feeder.as_ref().map_or(r.from.d,|s|s.d))
                 .ok_or_else(||invalid("飞行艇缺承制厂"))?;
             if k!=&r.works || r.owner.is_empty() || r.from.d==r.to.d || r.from.center==r.to.center || r.from.market!=r.to.market
                 || !self.pier_geometry(&r.from) || !self.pier_geometry(&r.to)
@@ -85,7 +86,13 @@ impl InitialWorld{
                 || l.request.as_ref().is_some_and(|(person,d)|person.is_empty() || !(0..=now/DAY).contains(d) || now/DAY-*d>120)
                 || l.log.is_empty() && l.request.is_none() || [&l.permit,&l.release].into_iter().flatten().any(|a|!a.valid(now/DAY+1))
                 || l.release.as_ref().is_some_and(|p|p.limit!=100){return Err(invalid("水上客运岸站或授权无效"));}
-            let mut prior=Line{route:r.clone(),request:None,permit:None,release:None,log:vec![],tickets:vec![]};
+            if let Some(f)=&l.feeder{
+                if f.pool.is_empty() || f.center==r.from.center || f.center.strip_prefix("market:center:")
+                    .and_then(|a|self.administrative_opening.station_district(self.transport.network(),a))!=Some(f.d){
+                    return Err(invalid("飞行艇原厂装运站不符"));
+                }
+            }
+            let mut prior=Line{route:r.clone(),feeder:l.feeder.clone(),request:None,permit:None,release:None,log:vec![],tickets:vec![]};
             for w in &l.log{
                 let t=w.task;
                 let d=w.day;
@@ -94,16 +101,18 @@ impl InitialWorld{
                     || !self.technology_known_by(&r.owner,BOAT,d-1) || !self.ledger.has_payment_batch(&b)
                     || t.flight() && !self.boat_weather(r,d) || t==Passenger && (!prior.vacancy(d)
                         || !l.tickets.iter().any(|s|s.day==d && s.refund.is_none_or(|m|m>=d*DAY)))
-                    || r.crews(t).any(|(pool,_)|!rosters.insert((pool,d)))
+                    || l.crews(t).any(|(pool,_)|!rosters.insert((pool,d)))
+                    || !self.valid_boat_train(l,w) || w.rail.as_ref().is_some_and(|h|!engines.insert(h.id))
+                    || t==Unload && !prior.delivered(d*DAY)
                     || [t.crew(),t.ground()].into_iter().zip(w.rates).any(|(c,h)|if c[3]>0{!(1..=1_000_000).contains(&h)}else{h!=0})
                     || w.costs.len()!=t.lots(self,r.km).len() || w.costs.iter().any(|v|!(1..=MAX_AMOUNT/16).contains(v))
-                    || w.source.is_some()!=(t==BuildHull(1))
+                    || w.source.is_some()!=t.engine()
                     || w.source.as_ref().is_some_and(|id|trucks.contains(&(Some(k.as_str()),d as u32)) ||
                         slots.insert((k,d),b.clone()).is_some() || !tariff_shift_present(&self.ledger,p,d as u32,id))
-                    || w.release.as_ref().is_some_and(|a|!a.valid(d) || a.limit!=100 || t!=BuildHull(1))
+                    || w.release.as_ref().is_some_and(|a|!a.valid(d) || a.limit!=100 || !t.engine())
                     || w.permit.as_ref().is_some_and(|a|!a.valid(d) || prior.log.iter().rev().take_while(|v|v.day>a.day)
                         .fold(w.total(),|v,r|v.saturating_add(r.total()))>a.limit)
-                    || w.postings(self,r)?.iter().any(|v|self.ledger.payment_minute(&v.id)!=Some(d*DAY) ||
+                    || w.postings(self,l)?.iter().any(|v|self.ledger.payment_minute(&v.id)!=Some(d*DAY) ||
                         !self.ledger.has_payment(&v.id,&v.from,&v.to,v.amount,v.kind,&v.reference)){
                     return Err(invalid("水上客运造艇班、交割或返航不符"));
                 }

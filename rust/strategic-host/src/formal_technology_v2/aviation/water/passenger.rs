@@ -87,7 +87,8 @@ impl InitialWorld{
             "request"=>{
                 let r=self.propose_piers(self.passenger_origin(&person)?).into_iter().find(|r|r.to.station==k)
                     .ok_or_else(||invalid("水面已不可用"))?;
-                self.technology_v2.air.water.lines.insert(r.works.clone(),Line{route:r,request,permit:None,release:None,log:vec![],tickets:vec![]});
+                let feeder=self.engine_origin(&r.owner,&r.works,&r.from,day+1).ok_or_else(||invalid("机件供货路线已变"))?;
+                self.technology_v2.air.water.lines.insert(r.works.clone(),Line{route:r,feeder,request,permit:None,release:None,log:vec![],tickets:vec![]});
             }
             "drop"|"renew"=>{
                 let b=&mut self.technology_v2.air.water.lines;

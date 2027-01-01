@@ -414,6 +414,7 @@ impl InitialWorld {
     pub(super) fn rail_ids(&self)->impl Iterator<Item=u64>+'_ {
         self.armies.motors.chassis.tanks.values().filter_map(|v|v.rail.runs.last().filter(|r|r.landed.is_none()).map(|r|r.id))
             .chain(self.parts_ids())
+            .chain(self.boat_engine_ids())
     }
     pub(super) fn settle_flatcars(&mut self){
         let now=self.clock.snapshot().total_minutes;
@@ -426,6 +427,7 @@ impl InitialWorld {
             r.landed=Some(now);
         }
         self.settle_parts();
+        self.land_boat_engines();
     }
 }
 

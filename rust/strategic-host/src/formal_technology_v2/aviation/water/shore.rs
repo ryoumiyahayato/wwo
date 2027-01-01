@@ -56,7 +56,7 @@ impl InitialWorld{
         self.shoreline(&p.station,p.d)==Some((p.shore,p.lane)) && self.transport.network().node_coordinates(&p.station)
             .is_some_and(|a|p.walk==(distance_km(a,point(p.shore))*15.).ceil() as i64)
     }
-    fn pier_control(&self,id:AdminId,o:&str)->bool{
+    pub(super) fn pier_control(&self,id:AdminId,o:&str)->bool{
         self.supply_controller(id)==Some(o) && self.jurisdiction_controller(id)==Some(o)
             && self.administration().get(id).is_some_and(|r|!r.contested)
     }
@@ -108,15 +108,15 @@ impl InitialWorld{
         let book=&self.technology_v2.air;
         if self.clock.current_date().year<1914 || !book.fields.values().any(|f|f.site.owner==o && f.flew() && f.clear(&self.ledger))
             || book.water.lines.values().any(|l|l.route.from.station==from){return vec![];}
-        if !self.enterprises.lines.values().any(|l|l.plant.recipe=="machine_works" && l.plant.district_id==d){return vec![];}
+        if !self.enterprises.lines.values().any(|l|l.plant.recipe=="machine_works" && self.pier_control(l.plant.district_id,o)){return vec![];}
         let Some(p)=self.pier(from,o,day+1,true) else{return vec![]};
-        let Some((works,_))=self.enterprises.lines.iter().find(|(k,l)|{
+        let Some((works,_))=self.enterprises.lines.iter().filter(|(k,l)|{
             let t=&l.plant;
-            t.recipe=="machine_works" && t.district_id==d && !book.water.lines.contains_key(*k)
-                && self.credit_center(t).as_ref().is_ok_and(|c|c==&p.center)
+            t.recipe=="machine_works" && !book.water.lines.contains_key(*k)
+                && self.engine_origin(o,k,&p,day+1).is_some()
                 && self.maintenance_principal(t)==Some((t.organization(),(*k).clone()))
                 && !self.org_registry.allocation.stopped(&t.organization(),"production")
-        }) else{return vec![]};
+        }).min_by_key(|(_,l)|l.plant.district_id!=d) else{return vec![]};
         net.nodes().filter(|n|n.kind==crate::transport::NodeKind::City && n.id!=from).filter_map(|n|{
             let z=net.node_coordinates(&n.id)?;
             if (a[0]-z[0]).abs()>180. || distance_km(a,z)>107.{return None;}
