@@ -881,6 +881,44 @@ impl MacroEconomy {
                 if good == "machinery" { ordinary.max(machine_batches) } else { ordinary }
             }).max().unwrap_or_default()
         });
+        // Inspect the real shift, after earlier plants have committed their output.
+        // Funding probes must not add a second observation of the same factory.
+        #[cfg(feature = "cycle-observer")]
+        if !matches!(&funding, ShiftFunding::Measure(..)) && self.local.contains_key(center) {
+            let node = &self.local[center];
+            for (good, &lot) in &plant.outputs {
+                let (turnover, open) = self.commissioned_orders(center, good);
+                let pending = self.industrial_orders.get(center).and_then(|q| q.get(good))
+                    .map_or(0., |q| q.pending_assets);
+                let shelf = node.bulk_inventory(good);
+                let eligible = if self.target_stock_days(good) == Some(0.) { 0. } else { shelf.max(0.) };
+                let credit = node.shift_shelf_credit(good);
+                let paid_exports = node.funded_export_turnover(good);
+                let reserve = if industrial_buffer(good) { 6. * (turnover - paid_exports).max(0.) } else { 0. };
+                let circuit = self.circuit_orders(Some(plant), center, good);
+                let rules = serde_json::json!({
+                    "metered": metered, "circuit": circuit, "namdang": plant.namdang_site(),
+                    "namdang_cover": namdang_cover, "still": plant.original_still_batches() > 0,
+                    "machine_interest_milli": machine_interest_milli, "machine_batches": machine_batches,
+                    "oil_refill": oil_refill, "mandate": mandate.is_some(), "operating": operating,
+                    "joint_capacity": joint_capacity, "last_settlement_hour": self.last_settlement_hour
+                });
+                eprintln!("CYCLE_DEMAND {}", serde_json::json!({
+                    "minute": minute, "center": center, "firm": plant.firm(), "site": plant.site(),
+                    "good": good, "lot_milli": lot, "turnover": turnover, "open": open,
+                    "pending_assets": pending, "raw_orders": turnover + open + pending,
+                    "shift_shelf_credit": credit, "inventory": node.goods[good].inventory,
+                    "shelf": shelf, "eligible": eligible, "reserve": reserve, "protected": eligible.min(reserve),
+                    "available": (eligible - reserve).max(0.), "committed": self.committed_output(center, good),
+                    "export_bids": node.export_bids.get(good).copied().unwrap_or_default(),
+                    "net_restock": node.net_restock.contains(good), "exports": node.goods[good].exports,
+                    "funded_exports": paid_exports, "generic_shortfall": self.commissioning_shortfall(center, good),
+                    "shortfall": self.plant_shortfall(plant, center, good),
+                    "ordinary_batches": self.plant_commission(plant, center, good, lot),
+                    "commission": commission, "rules": rules
+                }));
+            }
+        }
         let sale_limit = if metered && mandate.is_none() && commission.is_some() {
             self.power_sale_batches(plant, center)
         } else { f64::INFINITY };
@@ -1611,6 +1649,15 @@ impl MacroEconomy {
                 }
             }
             *outputs.entry(good.clone()).or_default() += quantity;
+            #[cfg(feature = "cycle-observer")]
+            eprintln!("CYCLE_OUTPUT {}", serde_json::json!({
+                "minute": minute, "center": center, "firm": plant.firm(), "site": plant.site(),
+                "good": good, "quantity_milli": quantity, "batches": batches,
+                "actual_posts": plant.assigned_posts(batches, crew), "plant_hours": plant_hours,
+                "named_hours": named_hours, "supplier_hours": supplier_hours, "supplier_wages": supplier_wages,
+                "payroll_due_centimes": pay.total(batches), "wage_premium_centimes": premium,
+                "own_funded": own_funded, "market_payroll_centimes": unpaid_payroll
+            }));
         }
         Ok(IndustrialRun::Produced(batches))
     }

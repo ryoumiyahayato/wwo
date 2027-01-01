@@ -3027,3 +3027,6 @@ mod character_lifecycle_tests;
 #[cfg(test)]
 #[path = "player_prologue_tests.rs"]
 mod player_prologue_tests;
+
+#[cfg(feature = "cycle-observer")]
+mod cycle_observer;

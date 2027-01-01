@@ -18,6 +18,61 @@ pub(super) enum WorkKind {
     Farm, Mine, Workshop, Factory, OperatingIncome, LegacyIncome,
 }
 
+#[cfg(feature = "cycle-observer")]
+impl super::LocalMarket {
+    pub(crate) fn cycle_payroll(&self, minute: i64) -> serde_json::Value {
+        // A payment can settle an older shift. Keep that component separate.
+        // Firm advances never enter the market remittance queue.
+        #[derive(Default, Serialize)]
+        struct Totals {
+            hours: f64,
+            due: i64,
+            paid: i64,
+            paid_arrears: i64,
+            unpaid_today: i64,
+        }
+        let b = &self.background_wages;
+        let since = minute - 1440;
+        let mut totals = BTreeMap::<WorkKind, Totals>::new();
+        let mut factories = BTreeMap::<&str, Totals>::new();
+        for (_, rows) in b.accruals.range((since + 1)..=minute) {
+            for row in rows {
+                let accrue = |t: &mut Totals| {
+                    t.hours += row.worked_hours;
+                    t.due += row.payable.iter().sum::<i64>();
+                    t.unpaid_today += row.unpaid.iter().sum::<i64>();
+                };
+                accrue(totals.entry(row.source.kind).or_default());
+                if row.source.kind == WorkKind::Factory {
+                    accrue(factories.entry(&row.source.operation).or_default());
+                }
+            }
+        }
+        let mut unattributed = 0;
+        for p in b.remittances.iter().filter(|p| since < p.minute && p.minute <= minute) {
+            for a in &p.allocations {
+                let amount = a.amount.iter().sum::<i64>();
+                let Some(row) = b.claim(a.work_minute, a.row) else {
+                    unattributed += amount;
+                    continue;
+                };
+                let remit = |t: &mut Totals| {
+                    t.paid += amount;
+                    if a.work_minute <= since { t.paid_arrears += amount; }
+                };
+                remit(totals.entry(row.source.kind).or_default());
+                if row.source.kind == WorkKind::Factory {
+                    remit(factories.entry(&row.source.operation).or_default());
+                }
+            }
+        }
+        let private: Vec<_> = b.private_payments.values()
+            .filter(|p| since < p.minute && p.minute <= minute).collect();
+        serde_json::json!({"by_kind": totals, "factories": factories,
+            "private": private, "unattributed_payments": unattributed})
+    }
+}
+
 #[derive(Clone, Debug, Deserialize, Eq, Ord, PartialEq, PartialOrd, Serialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Source {
