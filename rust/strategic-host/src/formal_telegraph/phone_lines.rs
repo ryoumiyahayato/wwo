@@ -1,6 +1,8 @@
 //! Civil pole lines follow an open, named rail alignment. Neither access
 //! to the right of way nor payment for one end constitutes a connection.
 use super::*;
+#[path="phone_calls.rs"]
+mod calls;
 use crate::transport::map_data::distance_km;
 
 #[derive(Clone,Serialize,Deserialize,PartialEq,Eq)]
@@ -23,6 +25,7 @@ struct Circuit {route:Route,paid:Vec<Span>}
 #[serde(default,deny_unknown_fields)]
 pub(super) struct Lines {
     lines:BTreeMap<String,Circuit>,
+    desk:calls::Desk,
     orders:BTreeMap<String,Order>,
     #[serde(skip)] crews:BTreeSet<String>,
 }
@@ -245,7 +248,9 @@ impl InitialWorld {
         let mut dates=BTreeSet::new();
         for (edge,c) in &network.trunks.lines {
             let r=&c.route;
-            if &r.edge!=edge || c.paid.is_empty() || self.phone_alignment(&r.nodes[0],&r.nodes[1],edge)!=Some(r.km)
+            if &r.edge!=edge || c.paid.is_empty()
+                || (0..2).any(|i|network.stations.get(&r.centers[i]).is_none_or(|s|
+                    self.administrative_opening.station_district(self.transport.network(),&r.nodes[i])!=Some(s.site.district))) || self.phone_alignment(&r.nodes[0],&r.nodes[1],edge)!=Some(r.km)
                 || r.centers.iter().any(|a|!used.insert(a) || network.stations.get(a).is_none_or(|s|
                     s.site.owner!=r.gov || s.work.len()!=ORDER.len() || s.work.last().is_none_or(|w|w.day>=c.paid[0].day))) {
                 return Err(invalid("敷线走廊或两端验收不符"));

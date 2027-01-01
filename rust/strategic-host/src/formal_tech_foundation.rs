@@ -123,7 +123,7 @@ pub(super) const FIELD_TRIALS: [(&str, &str); 7] = [
     ("soil_nutrient_analysis", "experimental_plot_statistics"),
 ];
 
-pub(super) const CARRIAGE_TRIALS:[(&str,&str);7]=[("submarine_cable_network","civil_telegraph"),
+pub(super) const CARRIAGE_TRIALS:[(&str,&str);8]=[("long_distance_telephony","civil_telephone"),("submarine_cable_network","civil_telegraph"),
     ("reinforced_concrete_bridges","road_inventory"),
     ("paved_trunk_roads","interregional_highways"),
     ("centralized_traffic_control","rail_dispatch"),
@@ -157,7 +157,7 @@ impl Foundation {
         let field = FIELD_TRIALS.into_iter().map(|(id, basis)|
             (id, basis, Domain::Production, super::Category::AgriculturePopulation));
         let carriage=CARRIAGE_TRIALS.into_iter().map(|(id,basis)|
-            (id,basis,if matches!(id,"submarine_cable_network"|"intermodal_bills") {Domain::Society} else {Domain::Production},super::Category::Transport));
+            (id,basis,if matches!(id,"submarine_cable_network"|"long_distance_telephony"|"intermodal_bills") {Domain::Society} else {Domain::Production},super::Category::Transport));
         let mill=MILL_TRIALS.into_iter().map(|(id,basis)|
             (id,basis,Domain::Production,super::Category::Industry));
         // Collect only implemented trials. Archive-only additions cannot
@@ -193,7 +193,7 @@ impl Foundation {
                 || category == super::Category::Transport && candidate.direction != (match id {
                     "heavy_haul_rail"|"centralized_traffic_control"=>"railway_engineering",
                     "paved_trunk_roads"|"reinforced_concrete_bridges"=>"municipal_engineering",
-                    "submarine_cable_network"=>"telecommunications","intermodal_bills"=>"transport_management",_=>"refrigeration"})
+                    "submarine_cable_network"|"long_distance_telephony"=>"telecommunications","intermodal_bills"=>"transport_management",_=>"refrigeration"})
                 || basis.category != category || !self.research.existing.contains_key(analogue)
                 || !candidate.prerequisites.iter().all(|p| implemented(p))
             {

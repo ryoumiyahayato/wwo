@@ -1228,6 +1228,11 @@ impl InitialWorld {
 
     fn quote_org_standing_order(&mut self, request: &ShipmentRequest, inbound: &mut Option<InboundBook>)
         -> Result<(Merchant, Order, ShipmentPreview), DenyReason> {
+        self.quote_after_confirmation(request,inbound,false)
+    }
+
+    fn quote_after_confirmation(&mut self,request:&ShipmentRequest,inbound:&mut Option<InboundBook>,connected:bool)
+        -> Result<(Merchant, Order, ShipmentPreview), DenyReason> {
         self.validate_shipment_request(request)?;
         let org = self.organization(&request.organization).ok_or(DenyReason::Unauthorized)?;
         let active_manager = self.merchant_operator(org).ok_or(DenyReason::Blocked)?;
@@ -1265,7 +1270,8 @@ impl InitialWorld {
         let ask = self.macro_economy.retail_quote(&source, &from_stock, good, quantity, price)
             .map_err(|_| DenyReason::NoStock)?;
         if cash < ask.amount_centimes { return Err(DenyReason::NoCash); }
-        let sale = *self.market_quote_snapshot(&from_stock, &to_stock, good).ok_or(DenyReason::NoPublishedQuote)?;
+        let observer=if connected {&to_stock} else {&from_stock};
+        let sale = *self.market_quote_snapshot(observer,&to_stock,good).ok_or(DenyReason::NoPublishedQuote)?;
         let slots = mass.slots_milli(quantity).map_err(|_| DenyReason::InvalidRoute)?;
         let now = self.clock.snapshot().total_minutes;
         let mut plan = self.transport.quote_service_from_origin(&owner.place, to, &owner.place, modes,
@@ -1495,6 +1501,33 @@ impl InitialWorld {
             return Err(invalid("商号已结购销记录无效。"));
         }
         Ok(())
+    }
+
+    // No change to the exchange sheet or outstanding instructions. A paid
+    // live confirmation allows a single earlier review of a settled route.
+    pub(in crate::formal_bootstrap) fn phone_sale(&self,owner:&str,center:&str,other:&str,eligible:impl Fn(u64)->bool)
+        -> Option<(u64,String,String,i64)> {
+        self.freight.commercial_samples.iter().rev().filter(|s|s.organization==owner && eligible(s.lot)).find_map(|s|{
+            let lot=self.freight.lots.get(&s.lot)?;
+            if lot.arbitrage.as_ref()?.standing_route.is_some() || self.clock.current_day()-s.day>90
+                || self.market_center_at(&s.origin)?.as_str()!=center || self.market_center_at(&s.destination)?.as_str()!=other
+                || self.org_registry.allocation.stopped(owner,&format!("trade:{}",s.good))
+                || self.freight.standing.values().any(|r|r.request.organization==owner
+                    && r.request.destination==s.destination && r.request.good==s.good) {return None;}
+            let paid=self.paid_trade_sample(s.lot,&lot.sale_reference(&s.destination,self.transport.network()))?;
+            (paid.organization==owner && paid.origin==s.origin && paid.destination==s.destination
+                && paid.day==s.day && paid.good==s.good && paid.quantity_milli==s.quantity_milli)
+                .then(||(s.lot,s.destination.clone(),s.good.clone(),s.quantity_milli))
+        })
+    }
+
+    pub(in crate::formal_bootstrap) fn phone_review(&mut self,owner:&str,manager:&str,destination:&str,good:&str,quantity_milli:i64)->bool {
+        let request=ShipmentRequest { organization:owner.into(),destination:destination.into(),good:good.into(),
+            quantity_milli,minimum_margin_centimes:1 };
+        if self.quote_after_confirmation(&request,&mut None,true).is_err()
+            || self.register_route_instruction(manager,request,manager!=self.player).is_err() {return false;}
+        self.freight.commercial_samples.retain(|s|s.organization!=owner || s.destination!=destination || s.good!=good);
+        true
     }
 
     fn cable_lane(&self,s:&SettledTrade)->Option<(String,i64,i64)> {

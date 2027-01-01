@@ -407,7 +407,9 @@ impl InitialWorld {
             self.rail_choices(owner).into_iter().map(|(key,label)|
                 (label,(!key.is_empty()).then(||quote(Directive::Track(key),0))))
                 .chain(self.road_choices(owner).into_iter().map(|(key,label)|
-                    (label,(!key.is_empty()).then(||quote(Directive::Road(key),0))))).collect()
+                    (label,(!key.is_empty()).then(||quote(Directive::Road(key),0)))))
+                .chain(self.call_choices(owner).into_iter().map(|(key,label)|
+                    (label,(!key.is_empty()).then(||quote(Directive::Telephone(key),0))))).collect()
         } else {Vec::new()};
         let freezing=if authorized && category==Category::Industry {
             self.freezing_choices(owner).into_iter().map(|(key,label)|

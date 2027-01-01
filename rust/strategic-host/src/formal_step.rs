@@ -393,6 +393,7 @@ impl InitialWorld {
                 .chain(self.next_character_action_minute())
                 .chain(self.next_negotiation_minute())
                 .chain(self.next_telegraph_minute())
+                .chain(self.next_phone_call())
                 .chain(self.next_runner_minute())
                 .chain(self.next_historical_boundary())
                 .min().map_or(through, |event| event.min(through));
@@ -447,6 +448,7 @@ impl InitialWorld {
             // treaty restrictions) must be visible to new freight quotes.
             phase!("settle_due_negotiations", self.settle_due_negotiations())?;
             self.deliver_field_orders(minute);
+            self.connect_calls(minute)?;
             mark("settle_due_negotiations");
             if Some(minute) == dock_start { self.run_dock_selection(); }
             #[cfg(feature = "baseline-profile")]

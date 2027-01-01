@@ -11,11 +11,11 @@ const POWER:&str="electricity_service";
 const TECH:&str="telephone_repeaters";
 
 #[derive(Clone,Copy,Debug,PartialEq,Eq,Serialize,Deserialize)]
-enum Stage { Wind, Test, Exchange, Bench, Repeater, Loop }
+enum Stage { Wind, Test, Exchange, Bench, Repeater, Loop, Duty }
 const ORDER:[Stage;6]=[Stage::Wind,Stage::Test,Stage::Exchange,Stage::Bench,Stage::Repeater,Stage::Loop];
 impl Stage {
     fn label(self)->&'static str {match self {
-        Self::Wind=>"工程员绕线实训",Self::Test=>"带电测阻考核",Self::Exchange=>"本地电话局及一对端机",
+        Self::Duty=>"长途接线值班",Self::Wind=>"工程员绕线实训",Self::Test=>"带电测阻考核",Self::Exchange=>"本地电话局及一对端机",
         Self::Bench=>"安装专用测线台",Self::Repeater=>"装电子管中继",Self::Loop=>"本地回线带电接通试验",
     }}
     // Model costs. Two distinct 8h qualification shifts like the yard
@@ -27,9 +27,9 @@ impl Stage {
         Self::Test=>&[("copper",1),("glass",1),(POWER,3)],
         Self::Exchange=>&[("copper",18),("leather_goods",2),("machinery",8)],
         Self::Bench|Self::Repeater=>&[("copper",4),("glass",2),("machinery",2)],
-        Self::Loop=>&[(POWER,3)],
+        Self::Loop|Self::Duty=>&[(POWER,3)],
     }}
-    fn crew(self)->u64 {match self {Self::Wind|Self::Test|Self::Loop=>2,_=>3}}
+    fn crew(self)->u64 {match self {Self::Wind|Self::Test|Self::Loop|Self::Duty=>2,_=>3}}
     fn hours(self)->i64 {self.crew() as i64*8}
 }
 
@@ -189,7 +189,9 @@ impl InitialWorld {
             self.telegraph.phones.occupied.insert(s.pool.clone());
             self.telegraph.phones.reserved.push((s,t));
         }
-        self.lay_poles(day,local)
+        self.lay_poles(day,local)?;
+        self.reserve_calls(day,local);
+        Ok(())
     }
 
     pub(in crate::formal_bootstrap) fn settle_phones(&mut self,day:i64,local:&mut BTreeMap<String,LocalInputs>)->io::Result<()> {
@@ -200,11 +202,20 @@ impl InitialWorld {
             *hours+=h;
             i.hours+=h;
             self.telegraph.phones.occupied.remove(&s.pool);
-            let permit=self.telegraph.phones.permits.get(&s.owner).cloned();
-            if !self.phone_authority(&s.owner,permit.as_ref(),day) || !self.local_utility_shift(&s.center,day)
-                || self.phone_site(&s.owner,s.district,day)!=Some((s.clone(),t)) {continue;}
+            if !self.local_utility_shift(&s.center,day){continue;}
+            let duty=self.phone_duty(&s,day);
+            let permit=if t==Stage::Duty {
+                if duty.is_none(){continue;}
+                None
+            } else {
+                let permit=self.telegraph.phones.permits.get(&s.owner).cloned();
+                if !self.phone_authority(&s.owner,permit.as_ref(),day)
+                    || self.phone_site(&s.owner,s.district,day)!=Some((s.clone(),t)) {continue;}
+                permit
+            };
             let Some((rate,prices,total))=self.phone_offer(&s,t,day,true) else {continue};
             if permit.as_ref().is_some_and(|p|p.site!=s || p.step!=t || total>p.limit) {continue;}
+            if duty.as_ref().is_some_and(|(_,cap)|total>*cap || *cap>total+total/4){continue;}
             let wage=rate*t.hours();
             let Ok(worker)=self.ledger.opening_class_account(&s.center,0) else {continue};
             let payer=self.ledger.treasury_account(&s.owner)?;
@@ -216,7 +227,7 @@ impl InitialWorld {
                 || self.ledger.room_for_receipt(&seller).unwrap_or(MAX_AMOUNT)<total-wage
                 || node.receipts_due>MAX_AMOUNT-(total-wage) || self.ledger.has_payment_batch(&b)
                 || self.ledger.retired_order(&b) {continue;}
-            let reference=s.reference(t);
+            let reference=self.duty_reference(&s).unwrap_or_else(||s.reference(t));
             let pay=format!("{b}:pay");
             let ids=t.lots().iter().map(|(g,_)|format!("{b}:{g}")).collect::<Vec<_>>();
             let ledger=&mut self.ledger;
@@ -232,6 +243,10 @@ impl InitialWorld {
             i.hours-=h;
             let book=&mut self.telegraph.phones;
             book.occupied.insert(s.pool.clone());
+            if let Some((edge,_))=duty {
+                book.trunks.log_duty(&edge,s.center,Shift{day,step:t,rate,prices,permit:None});
+                continue;
+            }
             book.permits.remove(&s.owner);
             book.stations.entry(s.center.clone()).or_insert_with(||Station{site:s,work:Vec::new()})
                 .work.push(Shift{day,step:t,rate,prices,permit});
@@ -240,11 +255,12 @@ impl InitialWorld {
     }
 
     pub(in crate::formal_bootstrap) fn phone_receipts(&self)->impl Iterator<Item=String>+'_ {
-        self.telegraph.phones.stations.values().flat_map(|s|s.work.iter().map(move |w|format!("{}:pay",s.site.batch(w.day)))).chain(self.wire_receipts())
+        self.telegraph.phones.stations.values().flat_map(|s|s.work.iter().map(move |w|format!("{}:pay",s.site.batch(w.day)))).chain(self.wire_receipts()).chain(self.duty_receipts())
     }
     pub(in crate::formal_bootstrap) fn validate_phones(&self)->io::Result<()> {
         let now=self.clock.current_day();
         self.validate_poles()?;
+        self.validate_duties()?;
         let mut crews=BTreeSet::new();
         let mut payers=BTreeSet::new();
         for (center,r) in &self.telegraph.phones.stations {
@@ -321,6 +337,7 @@ impl InitialWorld {
         self.phone_menu(gov).into_iter().map(|(k,label,_)|(k,label)).chain(self.wire_choices(gov)).collect()
     }
     pub(in crate::formal_bootstrap) fn sign_phone(&mut self,gov:&str,key:&str)->io::Result<()> {
+        if key.starts_with("call:"){return self.sign_call(gov,key);}
         if key.starts_with("line:") || key.starts_with("line-stop:"){return self.sign_wire(gov,key);}
         let (_,_,p)=self.phone_menu(gov).into_iter().find(|(k,_,_)|!key.is_empty() && k==key)
             .ok_or_else(||invalid("电话局单班报价或权限已变"))?;
