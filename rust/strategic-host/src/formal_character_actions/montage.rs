@@ -11,6 +11,7 @@ pub(super) struct Cut{lead:Lead,materials:Vec<Cost>}
 impl Event{
     fn pieces(&self)->(String,String){
         match self{
+            Self::Location(s)=>s.pieces(),
             Self::Premiere{place,visitors,minute,..}=>(
                 format!("{} · 揭幕，《末班车前》片名牌",place),
                 format!("第{}晚公开首映，到场{}人",minute/MINUTES_PER_DAY-1,visitors)),
@@ -140,6 +141,7 @@ impl InitialWorld{
         for viewer in guests{
             if viewer==&self.player{q.undecided+=1;continue;}
             let experience=match n.event.as_ref()?{
+                Event::Location(_)=>self.employed_reader(viewer,&o.place,r.minute),
                 Event::Road{..}=>self.ledger.personal_receipts(viewer).take_while(|a|a.minute>=o.close()-28*MINUTES_PER_DAY)
                     .any(|a|!a.incoming && a.kind=="transport_fare" && a.amount>0 && !self.ledger.disputed(a.id)),
                 Event::Premiere{..}=>self.character_actions.reels.values().any(|y|y.shows.iter()

@@ -22,6 +22,22 @@ impl InitialWorld {
         }
         rows
     }
+    pub(in crate::formal_bootstrap) fn road_shift_scenes(&self,place:&str,day:i64,source:Option<&str>)->Vec<(String,String)>{
+        let mut scenes=Vec::new();
+        for (key,works) in &self.finance.roads.contracts{
+            for w in works{
+                let Some(s)=w.shifts.iter().find(|s|s.day==day-1) else{continue};
+                let wage=format!("{}:wage",invoice(key,w.grade,s.day));
+                if source.is_some_and(|k|k!=wage){continue;}
+                let Some(site)=self.road_sites().get(key) else{continue};
+                if site.ends.get(w.at).is_none_or(|p|p!=place) || s.hours<8
+                    || w.finished(site) && w.shifts.last().is_some_and(|last|last.day==s.day)
+                    || source.is_none() && (!w.clean(&self.ledger,key) || w.finished(site)){continue;}
+                scenes.push((wage,format!("第{}日 · {} · {}在建，当班实付{}工时",s.day,self.road_name(site),LABEL[usize::from(w.grade-1)],s.hours)));
+            }
+        }
+        scenes
+    }
     pub fn road_site_report(&self,district:AdminId)->Vec<String> {
         self.finance.roads.contracts.iter().filter_map(|(key,rows)|{
             let site=self.road_sites().get(key)?;

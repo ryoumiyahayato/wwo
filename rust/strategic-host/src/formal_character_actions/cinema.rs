@@ -144,7 +144,7 @@ impl InitialWorld{
     pub(super) fn sign_cinema(&mut self,id:&str,key:&str)->io::Result<()>{
         let bad=||invalid("巡演授权、原卷、席位或价格有变");
         let now=self.clock.snapshot().total_minutes;
-        if ["cut:","roadshot:","filmwork:","shoot:","withdraw:shoot:"].iter().any(|p|key.starts_with(*p)){return self.sign_news(id,key);}
+        if ["location:","cut:","roadshot:","filmwork:","shoot:","withdraw:shoot:"].iter().any(|p|key.starts_with(*p)){return self.sign_news(id,key);}
         if key.starts_with("seat:") || key.starts_with("withdraw:"){return self.sign_seat(id,key);}
         if key.starts_with("cancel:cinema:"){
             let x=self.character_actions.reels.get_mut(id).filter(|x|x.operator==self.player).ok_or_else(bad)?;

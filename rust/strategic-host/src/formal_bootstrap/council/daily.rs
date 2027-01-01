@@ -407,6 +407,19 @@ impl InitialWorld {
             if let Some(draft)=self.room_agenda(id,true).and_then(|m|schedule(slot,m)){return Some(draft);}
             if let Some(draft)=self.conference_start(id).and_then(|m|schedule(lead,m)) {return Some(draft);}
         }
+        // A screened work can bring an already eligible local proposal
+        // forward. Prior mandates, petitions and relief cases went first.
+        if matches!(row.kind(),Kind::Party|Kind::Guild) && !self.player_directs(raw) {
+            if let Some(housing)=self.film_policy_floor(raw){
+                let axis=if housing{PolicyAxis::Spending}else{PolicyAxis::Labour};
+                if let Some((slot,Measure::Position(_,new)))=self.chapter_request_among(row,std::iter::once(axis)){
+                    if self.civic_chapter(raw).is_some_and(|c|new>c.platform.program[axis as usize])
+                        && !self.survey_warns_position(raw,axis as usize,new) && !self.represents_faction(id,slot,&self.player){
+                        if let Some(draft)=schedule(slot,Measure::Position(axis,new)){return Some(draft);}
+                    }
+                }
+            }
+        }
         if let Some(draft)=self.discussion_draft(row) {return Some(draft);}
         if let Some(draft)=self.chapter_request(row).and_then(|(slot, measure)| schedule(slot, measure))
             .or_else(|| self.local_platform_request(row).and_then(|(slot, measure)| schedule(slot, measure))) {

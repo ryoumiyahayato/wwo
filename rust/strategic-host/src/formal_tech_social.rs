@@ -5,7 +5,7 @@ use crate::formal_population::skill_pipeline::TERM;
 
 enum Requirement { Bilingual, PublicRadio, Relay, Radio, Coalition, Representation, Network, Clinic, Brief, Higher, Demand, Roads, Settlement, Appeals, Accounts, Arts, HomeRule, Institute, Planning, Protection, Primary, Apprenticeship, Prices, Housing, Civic(MemberUse) }
 #[derive(Clone,Copy)]
-enum MemberUse { Montage, Newsreel, Film, Consumers, MineHours, Pool, Pension, Income, Injury, Sector, Secret, Relief, Enforcement, Arbitration, Works, Bargaining, Federation, Branch, Recall, Delegation, Poll, Members, Press, Postal, Illustrated, Daily, Agency, Reporting, Library, Exchange, Evening, Adult }
+enum MemberUse { RealLife, Montage, Newsreel, Film, Consumers, MineHours, Pool, Pension, Income, Injury, Sector, Secret, Relief, Enforcement, Arbitration, Works, Bargaining, Federation, Branch, Recall, Delegation, Poll, Members, Press, Postal, Illustrated, Daily, Agency, Reporting, Library, Exchange, Evening, Adult }
 
 pub(super) struct Trial {
     use_case: Requirement,
@@ -18,6 +18,10 @@ pub(super) struct Trial {
 // Simulation cycles follow the actual three-term literacy curriculum and
 // twelve-term trade certificate. A completed study confers neither credential.
 pub(super) const TRIALS: &[Trial] = &[
+    Trial {use_case:Requirement::Civic(MemberUse::RealLife),id:"documentary_film",direction:"film",
+        days:4*7,basis:"沿用四期放映试制，凭实拍在建工地与实付工班制作纪实拷贝"},
+    Trial {use_case:Requirement::Civic(MemberUse::RealLife),id:"neorealist_cinema",direction:"film",
+        days:4*7,basis:"沿用四期放映试制，按和约后本区实租公屋和住房缺口实拍"},
     Trial {use_case:Requirement::Civic(MemberUse::Montage),id:"film_montage",direction:"film",
         days:4*7,basis:"参照电影放映四个周刊周期，核对同源两段剪接、字幕及重印"},
     Trial {use_case:Requirement::Civic(MemberUse::Newsreel),id:"newsreels",direction:"film",
@@ -155,6 +159,7 @@ impl InitialWorld {
         TRIALS.iter().filter_map(|t|{
             let Requirement::Civic(use_case)=t.use_case else {return None};
             let eligible=match use_case {
+                MemberUse::RealLife=>self.location_study(owner,t.id),
                 MemberUse::Montage=>self.montage_study_site(owner),
                 MemberUse::Newsreel=>self.news_study_site(owner),
                 MemberUse::Film=>self.film_study_site(owner),

@@ -2,6 +2,7 @@
 //! Only the public opening is filmed. No ticket buyer is identified.
 use super::*;
 #[path="studio.rs"]mod studio;
+#[path="location_film.rs"]mod location;
 #[path="montage.rs"]pub(super) mod montage;
 pub(super) const NEWS:&str="newsreels";
 #[derive(Serialize,Deserialize,Default)]
@@ -17,22 +18,25 @@ struct Request{owner:String,session:String,signed:i64}
 #[derive(Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
 enum Event{
+    Location(location::Location),
     Road{receipt:String,minute:i64,caption:String},
     Premiere{request:Request,minute:i64,place:String,visitors:i64},
 }
 impl Event{
     fn report(&self)->String{
         match self{
+            Self::Location(shot)=>{let (a,b)=shot.pieces();format!("{a} · {b}")},
             Self::Road{caption,..}=>caption.clone(),
             Self::Premiere{minute,place,visitors,..}=>format!("第{}晚，{} · {TITLE} 在当地首映，实到{}人。镜头记录开场揭幕和片名牌。",minute/MINUTES_PER_DAY-1,place,visitors)
         }
     }
+    fn topic(&self)->&'static str{if let Self::Location(s)=self{s.topic()}else{NEWS}}
     fn valid(&self,w:&InitialWorld)->bool{
-        let key=match self{Self::Road{receipt,..}=>receipt.clone(),Self::Premiere{request,..}=>format!("{}:room",request.session)};
+        let key=match self{Self::Location(s)=>return s.clean(w),Self::Road{receipt,..}=>receipt.clone(),Self::Premiere{request,..}=>format!("{}:room",request.session)};
         !w.ledger.disputed(&key)
     }
     fn receipt(&self)->&str{
-        match self{Self::Road{receipt,..}=>receipt,Self::Premiere{request,..}=>&request.session}
+        match self{Self::Location(s)=>s.source(),Self::Road{receipt,..}=>receipt,Self::Premiere{request,..}=>&request.session}
     }
 }
 impl Footage{
@@ -44,13 +48,17 @@ impl Footage{
         let (id,who)=(id.to_owned(),who.to_owned());
         self.lots.iter().enumerate().map(move |(i,c)|format!("{}:goods",self.lot_id(&id,&who,i,c)))
     }
+    pub(super) fn location_receipts(&self,id:&str,who:&str)->Vec<String>{
+        if let Some(Event::Location(s))=&self.event{s.tickets(id,who)}else{vec![]}
+    }
+    pub(super) fn topic(&self)->&'static str{self.event.as_ref().map_or(NEWS,Event::topic)}
     pub(super) fn progress(&self)->String{
         if let Some(e)=&self.event{format!("现场记录 · {} · 工单 {}/3，签购异地客票前须冲印和装盒",e.report(),self.lots.len())}
         else{"待摄录 · 仅限已许可的首映或验收次日的公路端点".into()}
     }
     pub(super) fn work<'a>(&'a self,who:&'a str)->impl Iterator<Item=(&'a str,i64)>{
         self.lots.iter().filter(move |_|!self.funded).chain(self.editing()).map(move |c|(who,c.minute)).chain(self.event.iter().filter_map(move |e|
-            if let Event::Road{minute,..}=e{(!self.funded).then_some((who,*minute))}else{None}))
+            if let Event::Location(s)=e{Some((who,s.minute()))}else if let Event::Road{minute,..}=e{(!self.funded).then_some((who,*minute))}else{None}))
     }
 }
 impl InitialWorld{
@@ -60,7 +68,9 @@ impl InitialWorld{
             || !self.operator_here(id,&x.operator,&x.home) || x.shows[0].order.close()>now
             || !self.technology_known_by(id,TOPIC,now/MINUTES_PER_DAY){return None;}
         if let Some(n)=&x.news{
-            if matches!(&n.event,Some(Event::Road{minute,..}) if *minute+HOUR>now)
+            if matches!(&n.event,Some(Event::Location(s)) if s.minute()+HOUR>now)
+                || n.location_receipts(id,&x.operator).iter().any(|k|self.ledger.disputed(k))
+                || matches!(&n.event,Some(Event::Road{minute,..}) if *minute+HOUR>now)
                 || n.lots.last().is_some_and(|c|c.minute+HOUR>now)
                 || n.receipts(id,&x.operator).any(|key|self.ledger.disputed(&key)){return None;}
         }
@@ -83,7 +93,7 @@ impl InitialWorld{
         let i=n.lots.len();
         // Use the paid camera outfit. New stock, processing and packing
         // are separate from the original positive. No free second copy.
-        if i>=3 || i>0 && (n.event.is_none() || !self.technology_known_by(id,NEWS,now/MINUTES_PER_DAY)){return None;}
+        if i>=3 || i>0 && (n.event.is_none() || !self.technology_known_by(id,n.topic(),now/MINUTES_PER_DAY)){return None;}
         let (good,q,_)=SHOPS[2+i];
         let c=self.film_cost(&x.home,now,good,q)?;
         if self.ledger.default_account(&self.player)?.available<c.price{return None;}
@@ -101,6 +111,7 @@ impl InitialWorld{
             rows.push((format!("filmwork:{key}"),format!("现场新闻短片 · {} · 本人另付{}分且占一小时，实付不退",SHOPS[i+2].2,c.price)));
         }
         if x.news.as_ref().is_some_and(|n|n.lots.len()==1 && n.event.is_none()){
+            self.location_choices(id,now,rows);
             if self.camera_ready(id,now).is_some() && now%MINUTES_PER_DAY<=MINUTES_PER_DAY-HOUR{
                 for (receipt,caption) in self.road_opening_report(&x.home,now/MINUTES_PER_DAY,None,true){
                     rows.push((format!("roadshot:{id}:{now}:{receipt}"),format!("本人现场拍摄一小时 · {caption}")));
@@ -117,6 +128,7 @@ impl InitialWorld{
         let bad=||invalid("首映、工料或拍摄资格已变");
         let now=self.clock.snapshot().total_minutes;
         if key.starts_with("cut:"){return self.sign_edit(id,key);}
+        if key.starts_with("location:"){return self.sign_location(id,key,now);}
         if key.starts_with("roadshot:"){
             let x=self.camera_ready(id,now).ok_or_else(bad)?;
             let (receipt,caption)=self.road_opening_report(&x.home,now/MINUTES_PER_DAY,None,true).into_iter()
@@ -165,13 +177,14 @@ impl InitialWorld{
         let Some(x)=self.camera_ready(id,now) else{return false};
         if x.funded && self.film_cap(id).is_none(){return false;}
         let Some(e)=x.news.as_ref().and_then(|n|n.event.as_ref()) else{return false};
-        e.valid(self)
+        e.topic()==NEWS && e.valid(self)
             && self.film_cost(&x.home,now,SHOPS[3].0,1).is_some() && self.film_cost(&x.home,now,SHOPS[4].0,1).is_some()
     }
     pub(super) fn travelling_story(&self,id:&str,x:&Reel)->Option<String>{
         let n=x.news.as_ref()?;
         let paid=x.fare_minute(self)?;
         if n.lots.len()!=3 || n.lots[2].minute+HOUR>paid || n.receipts(id,&x.operator).any(|k|self.ledger.disputed(&k))
+            || n.location_receipts(id,&x.operator).iter().any(|k|self.ledger.disputed(k))
             || !n.event.as_ref()?.valid(self){return None;}
         n.title(self,id,x,paid)
     }
@@ -186,7 +199,7 @@ impl InitialWorld{
         for (i,(c,key)) in n.lots.iter().zip(n.receipts(id,actor)).enumerate(){
             if !(after..=now).contains(&c.minute) || c.minute%MINUTES_PER_DAY>MINUTES_PER_DAY-HOUR
                 || crate::calendar::date_at_day(c.minute/MINUTES_PER_DAY).0<1910 || c.price<=0
-                || i>0 && !self.held_before_retirement(id,NEWS,c.minute/MINUTES_PER_DAY)
+                || i>0 && !self.held_before_retirement(id,n.topic(),c.minute/MINUTES_PER_DAY)
                 || self.ledger.payment_minute(&key)!=Some(c.minute)
                 || !self.ledger.has_payment(&key,wallet.account_id,&Ledger::market_account_id(&c.market),c.price,"goods",SHOPS[2+i].0){return Err(bad());}
             if n.funded && (c.minute%MINUTES_PER_DAY!=0 || c.minute-HOUR<after){return Err(bad());}
@@ -208,6 +221,10 @@ impl InitialWorld{
                         || !self.road_opening_report(&x.home,*minute/MINUTES_PER_DAY,Some(receipt),false).iter().any(|(_,c)|c==caption){return Err(bad());}
                     work.push((actor,*minute));
                     after=*minute+HOUR;
+                }else if let Some(Event::Location(s))=&n.event{
+                    if n.funded || !(after..=now).contains(&s.minute()) || s.minute()%MINUTES_PER_DAY>MINUTES_PER_DAY-HOUR || !s.verified(self,id,x){return Err(bad());}
+                    work.push((actor,s.minute()));
+                    after=s.minute()+HOUR;
                 }else if n.lots.len()>1{return Err(bad());}
             }
         }

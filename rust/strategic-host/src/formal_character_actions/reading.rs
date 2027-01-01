@@ -429,6 +429,10 @@ impl InitialWorld {
         let mut rows=self.postal_lines(id);
         rows.extend(self.cinema_report(id));
         rows.extend(self.film_floor(id));
+        if let Some(housing)=self.film_policy_floor(id){
+            rows.push(if housing{"实景讨论 · 本区也有住房缺口，可优先审议既有增加公共支出的主张。未指定救助用途。"}
+                else{"工地纪录讨论 · 本地实薪读者在场，可优先审议既有加强劳动保障的主张。"}.into());
+        }
         if let Some(topic)=self.news_discussion(id){rows.push(format!("阅览会 · 同场观众带来异地实录，增一名未占读席的讨论者 · {topic}"));}
         rows.extend(self.letter_lines(id));
         rows.extend(self.gallery_result(id));

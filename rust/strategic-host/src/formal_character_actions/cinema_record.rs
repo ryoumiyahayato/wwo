@@ -5,7 +5,7 @@ impl InitialWorld{
     pub(in crate::formal_bootstrap::character_actions::reading) fn reel_receipts(&self)->impl Iterator<Item=String>+'_{
         self.character_actions.reels.iter().flat_map(|(id,x)|{
             let mut receipts=x.steps.iter().enumerate().map(|(i,c)|format!("{}:goods",c.batch(id,&x.operator,i))).collect::<Vec<_>>();
-            if let Some(n)=&x.news{receipts.extend(n.receipts(id,&x.operator));receipts.extend(n.edit_receipts(id,x));}
+            if let Some(n)=&x.news{receipts.extend(n.receipts(id,&x.operator));receipts.extend(n.location_receipts(id,&x.operator));receipts.extend(n.edit_receipts(id,x));}
             if let Some(d)=&x.dispatch{receipts.push(d.receipt());}
             if let Some(t)=&x.trip{receipts.push(format!("transport:fare:{}",t.id));}
             for s in &x.shows{
@@ -121,7 +121,7 @@ impl InitialWorld{
         rows
     }
     pub(in crate::formal_bootstrap::character_actions::reading) fn film_adoption(&self,id:&str,out:&mut Adoption<'_>){
-        if !out.has(TOPIC) && !out.has(newsreel::NEWS) && !out.has(newsreel::montage::MONTAGE){return;}
+        if !out.has("documentary_film") && !out.has("neorealist_cinema") && !out.has(TOPIC) && !out.has(newsreel::NEWS) && !out.has(newsreel::montage::MONTAGE){return;}
         let Some(x)=self.character_actions.reels.get(id) else{return};
         if let Some(o)=&x.booked{out.signed(TOPIC,o.signed/MINUTES_PER_DAY,o.place.as_str(),"未结算包场");}
         for s in &x.shows{
@@ -131,7 +131,7 @@ impl InitialWorld{
                 && ["oil","room","gate"].iter().all(|k|!self.ledger.disputed(&format!("{batch}:{k}"))){
                 if o.place!=x.home && self.travelling_story(id,x).is_some(){
                     if s.questions.is_some(){out.used(newsreel::montage::MONTAGE,o.signed/MINUTES_PER_DAY,o.place.as_str(),s.audience.len() as i64,"剪辑版观影人次");}
-                    out.used(newsreel::NEWS,o.signed/MINUTES_PER_DAY,o.place.as_str(),s.audience.len() as i64,"实录观影人次");
+                    out.used(x.news.as_ref().map_or(newsreel::NEWS,|n|n.topic()),o.signed/MINUTES_PER_DAY,o.place.as_str(),s.audience.len() as i64,"实录观影人次");
                 }
                 out.used(TOPIC,o.signed/MINUTES_PER_DAY,o.place.as_str(),s.audience.len() as i64,"观影人次");
             }
