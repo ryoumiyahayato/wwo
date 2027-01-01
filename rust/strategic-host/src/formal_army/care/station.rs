@@ -4,6 +4,8 @@
 use super::*;
 const FIELD:&str="field_hospital";
 const CORPS:&str="military_nursing";
+const REHAB:&str="military_rehabilitation";
+const SPLINT:&str="fracture_splints";
 #[derive(Default,Serialize,Deserialize)]
 #[serde(default,deny_unknown_fields)]
 pub(super) struct Posts{
@@ -20,6 +22,7 @@ struct Site{
 #[derive(Copy,Clone,Debug,PartialEq,Serialize,Deserialize)]
 enum Work{
     Equip,Fit(u8),Build(u8),Clinician(u8),School,Nurse(u8),Corps(u8),Beds(bool),
+    Jig,Splint,Transfer(u16),TherapyTools,RehabFit(u8),TherapyClass(u8),Session,
 }
 use Work::*;
 #[derive(Clone,Debug,PartialEq,Serialize,Deserialize)]
@@ -34,7 +37,12 @@ struct Duty{
 }
 impl Work{
     fn subject(self)->&'static str{
-        match self{School|Nurse(_)|Corps(_)|Beds(true)=>CORPS,_=>FIELD}
+        match self{
+            School|Nurse(_)|Corps(_)|Beds(true)=>CORPS,
+            Jig|Splint|Transfer(_)=>SPLINT,
+            TherapyTools|RehabFit(_)|TherapyClass(_)|Session=>REHAB,
+            _=>FIELD,
+        }
     }
     fn label(self)->String{
         match self{
@@ -43,20 +51,39 @@ impl Work{
             School=>"开护理学堂并备教具".into(),Nurse(n)=>format!("护理岗实训 {n}/2"),
             Corps(n)=>format!("组建常设护理队 {n}/2"),Beds(false)=>"开六床班，最多3人归队".into(),
             Beds(true)=>"开六床班和护理班，最多6人归队".into(),
+            Jig=>"军医院工坊安装夹板样架".into(),
+            Splint=>"按样架制作转运夹板一套".into(),
+            Transfer(m)=>format!("夹板转运一人 · 单程{m}米 · 占原站一床"),
+            TherapyTools=>"配备康复室器具".into(),
+            RehabFit(n)=>format!("装配康复室 {n}/4"),
+            TherapyClass(n)=>format!("康复专岗实训 {n}/2"),
+            Session=>"康复班 · 原站占床，最多3名后送伤员归队".into(),
         }
     }
     fn crew(self)->[i64;3]{
         match self{
             Equip|School=>[2,1,1],Fit(_)|Clinician(_)|Nurse(_)=>[1,1,1],
             Build(_)=>[3,2,1],Corps(_)=>[1,2,1],Beds(false)=>[2,1,1],Beds(true)=>[3,3,2],
+            Jig|Splint=>[0,1,1],Transfer(_)=>[2,1,1],
+            TherapyTools|RehabFit(_)=>[2,2,1],TherapyClass(_)|Session=>[1,1,1],
         }
     }
-    fn hours(self)->i64{self.crew().into_iter().sum::<i64>()*8}
+    fn shift(self)->i64{
+        match self{
+            Splint=>3,Session=>6,
+            // The two-hour fitting and the round trip occupy the same crew.
+            Transfer(m)=>2+(2*i64::from(m)+2999)/3000,
+            _=>8,
+        }
+    }
+    fn hours(self)->i64{self.crew().into_iter().sum::<i64>()*self.shift()}
     fn cases(self,n:u64)->Option<(u64,u64)>{
         match self{
             Beds(true) if n>=4=>Some((n.min(6),n.min(6))),
             Beds(false) if n>0=>Some((n.min(6),n.min(3))),
-            Beds(_)=>None,_=>Some((0,0)),
+            Transfer(501..=4500) if n>0=>Some((1,1)),
+            Session if n>0=>Some((n.min(3),n.min(3))),
+            Beds(_)|Transfer(_)|Session=>None,_=>Some((0,0)),
         }
     }
     fn lots(self,w:&InitialWorld)->Option<Vec<(&'static str,i64)>>{
@@ -75,6 +102,13 @@ impl Work{
             Clinician(_)|Nurse(_)=>return Some(vec![("paper",2),("cotton_cloth",2),("soap",1)]),
             Build(1)=>add(FIELD,true)?,Corps(1)=>add(CORPS,true)?,
             Beds(team)=>{add(FIELD,false)?;if team{add(CORPS,false)?;}}
+            Jig=>return Some(vec![("lumber",8),("steel",2)]),
+            Splint=>add(SPLINT,true)?,
+            Transfer(_)=>{add(SPLINT,false)?;add(FIELD,false)?;}
+            TherapyTools=>return Some(vec![("lumber",20),("machinery",1),("cotton_cloth",4)]),
+            RehabFit(1)=>add(REHAB,true)?,
+            TherapyClass(_)=>return Some(vec![("paper",2),("cotton_cloth",2),("soap",1)]),
+            Session=>add(REHAB,false)?,
             _=>(),
         }
         Some(sums.into_iter().collect())
@@ -88,7 +122,8 @@ impl Duty{
     fn reference(&self)->String{format!("{}:{}:{}:{}",self.ticket.key(),self.rate,self.admitted,self.back)}
     fn wages(&self)->[i64;2]{
         let [a,b,c]=self.ticket.job.crew();
-        [8*(a+b)*self.rate,8*c*self.rate]
+        let h=self.ticket.job.shift();
+        [h*(a+b)*self.rate,h*c*self.rate]
     }
     fn total(&self)->Option<i64>{
         if self.rate<=0 || self.prices.iter().any(|p|*p<=0){return None;}
@@ -103,21 +138,31 @@ impl Duty{
     }
 }
 #[derive(Default)]
-struct History{base:u8,team:u8}
+struct History{base:u8,team:u8,splint:u8,rehab:u8,hold_splint:bool,hold_rehab:bool}
 impl History{
     fn allowed(&self,k:Work)->bool{
+        if k.subject()==SPLINT && self.hold_splint || k.subject()==REHAB && self.hold_rehab{return false;}
         match self.base{
             0=>k==Equip,1|2=>k==Fit(self.base),3..=5=>k==Build(self.base-2),6|7=>k==Clinician(self.base-5),
             _=>match k{
                 Beds(team)=>!team || self.team==5,
+                Jig=>self.splint==0,Splint=>self.splint==1,Transfer(501..=4500)=>self.splint==2,
+                TherapyTools=>self.team==5 && self.rehab==0,
+                RehabFit(n)=>self.rehab==n && (1..=4).contains(&n),
+                TherapyClass(n)=>(1..=2).contains(&n) && self.rehab==n+4,
+                Session=>self.rehab==7,
                 School=>self.team==0,Nurse(n)=>self.team==n && (1..=2).contains(&n),
                 Corps(n)=>(1..=2).contains(&n) && self.team==n+2,_=>false,
             },
         }
     }
     fn record(&mut self,k:Work){
-        if !matches!(k,Beds(_)){
-            if k.subject()==FIELD{self.base+=1;}else{self.team+=1;}
+        match k{
+            Beds(_)|Transfer(_)|Session=>(),
+            Jig|Splint=>self.splint+=1,
+            TherapyTools|RehabFit(_)|TherapyClass(_)=>self.rehab+=1,
+            School|Nurse(_)|Corps(_)=>self.team+=1,
+            _=>self.base+=1,
         }
     }
     fn next(&self,n:u64,nursing:bool)->Vec<Work>{
@@ -130,6 +175,10 @@ impl History{
         }
         if n>=4 && self.team==5{out.push(Beds(true));}
         if n>0{out.push(Beds(false));}
+        if self.splint<2{out.push(if self.splint==0{Jig}else{Splint});}
+        if self.team==5 && self.rehab<7{
+            out.push(match self.rehab{0=>TherapyTools,1..=4=>RehabFit(self.rehab),_=>TherapyClass(self.rehab-4)});
+        }
         out
     }
 }
@@ -174,12 +223,28 @@ impl InitialWorld{
     fn post_history(&self,center:&str)->Option<History>{
         let mut h=History::default();
         if let Some(rows)=self.armies.care.posts.log.get(center){
-            for r in rows.iter().filter(|r|!matches!(r.ticket.job,Beds(_))){
-                if !r.clear(self){return None;}
+            for r in rows.iter().filter(|r|!matches!(r.ticket.job,Beds(_)|Transfer(_)|Session)){
+                if !r.clear(self){
+                    match r.ticket.job.subject(){
+                        SPLINT=>h.hold_splint=true,REHAB=>h.hold_rehab=true,_=>return None,
+                    }
+                }
                 h.record(r.ticket.job);
             }
         }
         Some(h)
+    }
+    fn litter_post(&self,id:&str,day:i64)->Option<(Site,u64,u16)>{
+        let (d,station,center,metres)=self.rear_route(id)?;
+        if !(501..=4500).contains(&metres){return None;}
+        let a=self.armies.units.get(id)?;
+        let site=&self.armies.care.posts.log.get(&center)?.first()?.ticket.site;
+        if site.owner!=a.government || site.station!=station || site.d!=d || !self.rear_team(&site.pool,day)
+            || !self.technology_known_by(&site.owner,SPLINT,day-1){return None;}
+        let absent=u64::from(self.service.serving_in(id).and_then(|p|self.service.field_duty(p))
+            .is_some_and(|f|f.condition==DutyCondition::Wounded));
+        let n=a.condition.rear.min(a.condition.wounded.saturating_sub(absent));
+        (n>0).then(|| (site.clone(),n,metres as u16))
     }
     fn post_permitted(&self,q:&Ticket)->bool{
         let o=&q.site.owner;
@@ -198,7 +263,7 @@ impl InitialWorld{
         let s=&q.site;
         let o=&s.owner;
         let [a,b,c]=q.job.crew();
-        if !self.air_headcount(&s.pool,q.day,[a,b,c,8]) || self.military_pay_overdue(o){return None;}
+        if !self.air_headcount(&s.pool,q.day,[a,b,c,q.job.shift()]) || self.military_pay_overdue(o){return None;}
         if c>1{
             let pop=self.population.structure(Some(&s.pool),self.clock)?;
             let social=self.population.social_distribution(Some(&s.pool))?;
@@ -220,22 +285,33 @@ impl InitialWorld{
     }
     fn post_candidates(&self,id:&str,day:i64,agent:Option<String>,study:bool)->Vec<Ticket>{
         let mut out=Vec::new();
-        let Some((site,n))=self.post_location(id,day) else{return out;};
+        let (site,n,remote)=if let Some((s,n))=self.post_location(id,day){(s,n,None)}
+            else if study{return out;}
+            else if let Some((s,n,m))=self.litter_post(id,day){(s,n,Some(m))}
+            else{return out;};
         let Some(h)=self.post_history(&site.center) else{return out;};
         let point=self.armies.units[id].point;
-        for job in h.next(n,study || self.technology_known_by(&site.owner,CORPS,day-1)){
+        let rear=n.min(self.armies.units[id].condition.rear);
+        let mut work=if let Some(m)=remote{vec![Transfer(m)]}
+            else{h.next(n,study || self.technology_known_by(&site.owner,CORPS,day-1))};
+        if remote.is_none() && rear>0 && h.allowed(Session){
+            if rear==n && n<=3{work.insert(0,Session);}else{work.push(Session);}
+        }
+        for job in work{
+            if !h.allowed(job){continue;}
             let q=Ticket{site:site.clone(),day,agent:agent.clone(),army:id.to_owned(),job,limit:0,point};
             if !study && !self.post_permitted(&q){continue;}
-            if let Some(r)=self.post_quote(q,n){out.push(r.ticket);}
+            if let Some(r)=self.post_quote(q,if job==Session{rear}else{n}){out.push(r.ticket);}
         }
         out
     }
     pub(in crate::formal_bootstrap) fn field_station_subject(&self,o:&str)->Option<&'static str>{
         let day=self.clock.current_day();
-        if self.technology_known_by(o,CORPS,day){return None;}
+        if [CORPS,SPLINT,REHAB].into_iter().all(|t|self.technology_known_by(o,t,day)){return None;}
         self.armies.units.iter().filter(|(_,a)|a.government==o)
             .flat_map(|(id,_)|self.post_candidates(id,day+1,self.player_directs(o).then(||self.player.clone()),true))
-            .map(|q|q.job.subject()).find(|id|!self.technology_known_by(o,id,day))
+            .map(|q|q.job.subject()).find(|id|!self.technology_known_by(o,id,day)
+                && i64::from(self.technologies()[*id].available_from)<=self.clock.current_date().year)
     }
     // The same authorised post can rehearse handover with its paid staff
     // and litter stores. A quote supplies no beds or completed transfers.
@@ -267,8 +343,8 @@ impl InitialWorld{
             for q in self.post_candidates(id,day,Some(self.player.clone()),false){
                 if p.signed.contains_key(&q.site.center) || self.armies.care.signed.contains_key(&q.site.center){continue;}
                 let [x,y,z]=q.job.crew();
-                out.push((q.key(),format!("{} · {} · {} · 普工{} 技工{} 专员{}各8时 · 本班上限{} · 同站与单床后送互斥",
-                    q.site.station,q.army,q.job.label(),x,y,z,self.organization_currency(o).amount(q.limit))));
+                out.push((q.key(),format!("{} · {} · {} · 普工{} 技工{} 专员{}各{}时 · 本班上限{} · 同站与单床后送互斥",
+                    q.site.station,q.army,q.job.label(),x,y,z,q.job.shift(),self.organization_currency(o).amount(q.limit))));
             }
         }
         for v in p.log.values(){
@@ -287,6 +363,8 @@ impl InitialWorld{
         for (id,_) in self.armies.units.iter().filter(|(_,a)|a.government==o){
             if let Some(q)=self.post_candidates(id,self.clock.current_day()+1,Some(self.player.clone()),false)
                 .into_iter().find(|q|q.key()==key){
+                if self.armies.care.posts.signed.contains_key(&q.site.center)
+                    || self.armies.care.signed.contains_key(&q.site.center){return Err(invalid("同站已有签单"));}
                 self.armies.care.posts.signed.insert(q.site.center.clone(),q);
                 return Ok(());
             }
@@ -349,7 +427,7 @@ impl InitialWorld{
             let free=i.hours-node.worked_hours;
             let d=q.site.d;
             let h=q.job.hours();
-            if !(free.is_finite() && free*i.classes[0]>=((a+b)*8) as f64 && free*i.classes[2]>=(c*8) as f64
+            if !(free.is_finite() && free>=h as f64 && free*i.classes[0]>=((a+b)*q.job.shift()) as f64 && free*i.classes[2]>=(c*q.job.shift()) as f64
                 && i.people*i.classes[0]>=(a+b) as f64 && i.people*i.classes[2]>=c as f64
                 && i.resources.district_budget(d).is_some_and(|n|n.is_finite())
                 && self.macro_economy.reserve_motor_hours(&center,day,i,d,h)){continue;}
@@ -360,7 +438,14 @@ impl InitialWorld{
     pub(super) fn close_post_hours(&mut self){self.armies.care.posts.held.clear();}
     pub(super) fn settle_post_duty(&mut self,id:&str)->io::Result<()>{
         let Some(q)=self.armies.care.posts.held.remove(id) else{return Ok(());};
-        let Some((s,n))=self.post_location(id,q.day) else{return Ok(());};
+        let (s,n)=if let Transfer(m)=q.job{
+            let Some((s,n,actual))=self.litter_post(id,q.day) else{return Ok(());};
+            if actual!=m{return Ok(());}
+            (s,n)
+        }else{
+            let Some((s,n))=self.post_location(id,q.day) else{return Ok(());};
+            (s,if q.job==Session{n.min(self.armies.units[id].condition.rear)}else{n})
+        };
         if s!=q.site || self.armies.units[id].point!=q.point || !self.post_permitted(&q)
             || self.post_history(&s.center).is_none_or(|h|!h.allowed(q.job)){return Ok(());}
         let Some(r)=self.post_quote(q.clone(),n) else{return Ok(());};
@@ -381,7 +466,7 @@ impl InitialWorld{
         let lots=q.job.lots(self).unwrap();
         let ids=lots.iter().map(|(g,_)|*g).chain(["crew","staff"]).map(|g|format!("{batch}:{g}")).collect::<Vec<_>>();
         if ids.iter().any(|k|self.ledger.payment(k).is_some() || self.ledger.retired_order(k)){return Ok(());}
-        if let Err(e)=self.review_budget_bill(&s.owner,Bill::Army((q.job.hours()/8) as u64)){
+        if let Err(e)=self.review_budget_bill(&s.owner,Bill::Army(((q.job.hours()+7)/8) as u64)){
             return if is_veto(&e){Ok(())}else{Err(e)};
         }
         let payer=self.ledger.treasury_account(&s.owner)?;
@@ -405,7 +490,9 @@ impl InitialWorld{
         node.worked_hours+=q.job.hours() as f64;
         if r.back>0{
             let a=self.armies.units.get_mut(id).unwrap();
-            a.condition.return_from_ward(r.back);
+            if matches!(q.job,Transfer(_)|Session){
+                for _ in 0..r.back{a.condition.return_from_rear(1);}
+            }else{a.condition.return_from_ward(r.back);}
             a.strength+=r.back;
             a.resize_composition();
         }
@@ -427,7 +514,11 @@ impl InitialWorld{
             && !q.army.is_empty() && !s.pool.is_empty() && !s.center.is_empty()
             && q.agent.as_ref().is_none_or(|p|!p.is_empty())
             && self.technology_known_by(&s.owner,q.job.subject(),q.day-1)
-            && self.place_coordinates(&s.station).is_some_and(|p|ground_distance_metres(p,q.point)<=500.)
+            && self.place_coordinates(&s.station).is_some_and(|p|{
+                let d=ground_distance_metres(p,q.point);
+                match q.job{Transfer(m)=>d.ceil()==f64::from(m) && self.administrative_opening.land_segment(p,q.point).ok()==Some(true),
+                    _=>d<=500.}
+            })
             && self.administrative_opening.station_district(self.transport.network(),&s.station)==Some(s.d)
     }
     fn valid_post_shift(&self,r:&Duty)->bool{
@@ -483,7 +574,7 @@ impl InitialWorld{
         Ok(())
     }
     pub(super) fn post_adoption(&self,o:&str,out:&mut crate::formal_bootstrap::tech::Adoption<'_>){
-        if !out.has(FIELD) && !out.has(CORPS){return;}
+        if ![FIELD,CORPS,SPLINT,REHAB].into_iter().any(|t|out.has(t)){return;}
         let p=&self.armies.care.posts;
         for q in p.signed.values().filter(|q|q.site.owner==o){
             if out.has(q.job.subject()){out.signed(q.job.subject(),q.day-1,&q.site.station,q.job.label());}
@@ -495,6 +586,12 @@ impl InitialWorld{
                 match q.job{
                     Build(3) if out.has(FIELD)=>out.installed(FIELD,q.day,at,"六床军医院"),
                     Corps(2) if out.has(CORPS)=>out.installed(CORPS,q.day,at,"常设护理队"),
+                    Splint if out.has(SPLINT)=>out.installed(SPLINT,q.day,at,"转运夹板"),
+                    TherapyClass(2) if out.has(REHAB)=>out.installed(REHAB,q.day,at,"康复室及专岗"),
+                    Transfer(_)|Session=>{
+                        if out.has(FIELD){out.used(FIELD,q.day,at,r.admitted as i64,"床次");}
+                        if out.has(q.job.subject()){out.used(q.job.subject(),q.day,at,r.back as i64,"人归队");}
+                    }
                     Beds(team)=>{
                         if out.has(FIELD){out.used(FIELD,q.day,at,r.admitted as i64,"人收治");}
                         if team && out.has(CORPS){out.used(CORPS,q.day,at,(r.back-3) as i64,"人护理归队");}
