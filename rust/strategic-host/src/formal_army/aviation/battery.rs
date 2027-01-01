@@ -193,6 +193,10 @@ impl Job{
     }
 }
 impl Entry{
+    pub(super) fn recall_time(&self,w:&InitialWorld)->Option<i64>{
+        let log=w.armies.air.logs.get(self.recalled.as_ref()?)?;
+        Some(log[log.binary_search_by_key(&self.job.day,|r|r.job.day).ok()?].fire.as_ref()?.time)
+    }
     pub(super) fn valid_battery(&self,w:&InitialWorld,prior:&[Entry],now:i64)->bool{
         let j=&self.job;
         if let Some(key)=&self.recalled{
@@ -209,7 +213,7 @@ impl Entry{
         let Ok(i)=v.binary_search_by_key(&j.day,|e|e.job.day) else{return false;};
         let target=&v[i];
         let d=ground_distance_metres(p.point,f.point);
-        target.job.owner!=j.owner && target.flew() && f.time<=now && f.time%5==0
+        target.job.owner!=j.owner && target.airborne_before(w,f.time) && f.time<=now && f.time%5==0
             && sortie::dry(p.point,j.day) && sortie::dry(f.point,j.day)
             && p.on_station(f.time) && d<=COVER && f.turned==(d<=STOP)
             && target.job.air_position(f.time)==Some(f.point)

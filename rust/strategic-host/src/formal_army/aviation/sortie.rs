@@ -72,6 +72,7 @@ impl InitialWorld{
     pub(in crate::formal_bootstrap) fn observe_air_patrols(&mut self,minute:i64){
         self.receive_support(minute);
         self.move_watch_aircraft(minute);
+        self.sweep_airfields(minute);
         self.engage_air_posts(minute);
         self.encounter_fighters(minute);
         self.take_air_plates(minute);
@@ -143,7 +144,7 @@ impl InitialWorld{
         self.armies.air.logs.values().filter_map(|v|v.last()?.job.times())
             .flat_map(|(a,b)|[a,b]).chain(self.armies.air.logs.values().filter_map(|v|v.last()?.job.wheels()).flatten())
             .chain(self.next_plate_minute()).chain(self.next_request_event()).chain(self.next_flak_minute())
-            .chain(self.next_fighter_minute()).filter(|&t|t>now).min()
+            .chain(self.next_fighter_minute()).chain(self.next_radar_minute()).filter(|&t|t>now).min()
     }
 }
 

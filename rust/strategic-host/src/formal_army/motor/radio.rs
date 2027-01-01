@@ -352,7 +352,14 @@ impl InitialWorld {
 
     pub(in crate::formal_bootstrap) fn radio_record(&self,o:&str,id:&str,day:i64)->bool{
         self.radios().log.values().flatten().any(|s|s.job.owner==o && s.job.day<=day
-            && (id==FIELD && s.job.task==Task::Gain || matches!(id,VEHICLE|"guerrilla_organization"|"air_ground_radio") && s.job.task==Task::Pack))
+            && (id==FIELD && s.job.task==Task::Gain || matches!(id,VEHICLE|"guerrilla_organization"|"air_ground_radio"|"air_warning_radar") && s.job.task==Task::Pack))
+    }
+
+    pub(in crate::formal_bootstrap::army) fn radar_operator(&self,o:&str,d:AdminId,day:i64)->bool {
+        self.radios().log.iter().any(|(id,log)|log.iter().any(|s|s.job.owner==o && s.job.day<day
+            && s.job.task==Task::Pack && s.clear(self)
+            && self.administrative_opening.station_district(self.transport.network(),&s.job.station)==Some(d))
+            && self.radios().kit(self,o,id).is_some_and(|k|k.pack))
     }
 
     fn authorized_set(&self,j:&Job)->bool {

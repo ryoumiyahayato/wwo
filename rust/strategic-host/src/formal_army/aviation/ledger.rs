@@ -9,6 +9,9 @@ impl Entry{
 }
 impl InitialWorld{
     pub(super) fn air_watch_quote(&self,j:Job)->Option<Entry>{
+        self.watch_materials(j,false)
+    }
+    fn watch_materials(&self,j:Job,live:bool)->Option<Entry>{
         let m=&self.macro_economy;
         let b=&j.base;
         let row=m.local.get(&b.center)?;
@@ -17,7 +20,8 @@ impl InitialWorld{
         let mut prices=Vec::new();
         for (g,n) in j.lots(){
             if self.org_registry.allocation.stopped(&j.owner,g){return None;}
-            prices.push(if j.engine() && g=="machinery"{m.factory_service_budget_quote(&b.center,&[(g,n)])?}
+            if live && g=="electricity_service" && (!self.local_utility_shift(&b.center,j.day) || m.public_kwh(&b.center)<n){return None;}
+            prices.push(if j.engine() && g=="machinery" || !live && g=="electricity_service"{m.factory_service_budget_quote(&b.center,&[(g,n)])?}
                 else{m.construction_input_quote(&row.unit,&b.center,g,n).ok()?});
         }
         let oil=if b.petrol && j.fuel()>0{
@@ -28,7 +32,7 @@ impl InitialWorld{
         }else{None};
         let leg=(j.fuel()>0).then_some(sortie::Leg::Booked);
         let q=Entry{job:j,rate,prices,oil,order:None,sight:None,plates:None,brief:None,leg,sent:false,request:None,
-            fire:None,recalled:None,engine:None,challenge:None,intercepted:None};
+            fire:None,recalled:None,engine:None,challenge:None,intercepted:None,alert:None};
         q.cost()?;
         Some(q)
     }
@@ -104,7 +108,7 @@ impl InitialWorld{
     }
 
     fn pay_air_watch(&mut self,hold:&Entry)->io::Result<bool>{
-        let Some(mut r)=self.air_watch_quote(hold.job.clone()) else{return Ok(false);};
+        let Some(mut r)=self.watch_materials(hold.job.clone(),true) else{return Ok(false);};
         r.order=hold.order.clone();
         if r.job.engine(){
             let Some(e)=self.engine_issue(&r.job) else{return Ok(false);};
@@ -170,8 +174,9 @@ impl InitialWorld{
         self.support_adoption(o,out);
         self.battery_adoption(o,out);
         self.fighter_adoption(o,out);
+        self.radar_adoption(o,out);
         if !out.has(RECON){return;}
-        if let Some(p)=self.armies.air.orders.get(o).filter(|p|!matches!(p.job.mission,Mission::Survey(..)|Mission::Receiver|Mission::Battery(_)|Mission::Fighter(_))
+        if let Some(p)=self.armies.air.orders.get(o).filter(|p|!matches!(p.job.mission,Mission::Survey(..)|Mission::Receiver|Mission::Battery(_)|Mission::Fighter(_)|Mission::Radar(_))
             && self.technology_known_by(o,RECON,p.job.day-1)){
             out.signed(RECON,p.job.day-1,&p.job.base.center,p.job.label());
         }
@@ -210,9 +215,10 @@ impl InitialWorld{
                     || !r.valid_request(&log[..index],self.clock.snapshot().total_minutes)
                     || !r.valid_battery(self,&log[..index],self.clock.snapshot().total_minutes)
                     || !r.valid_fighter(self,&log[..index],self.clock.snapshot().total_minutes)
+                    || !r.valid_radar(self,&log[..index],self.clock.snapshot().total_minutes)
                     || !r.valid_survey(self,&log[..index]){return Err(bad());}
                 match j.mission{
-                    Mission::Battery(_)|Mission::Fighter(_)|Mission::RepairTrainer=>{},
+                    Mission::Battery(_)|Mission::Fighter(_)|Mission::RepairTrainer|Mission::Radar(_)=>{},
                     Mission::Convert if !battery::converted(&log[..index])=>{},
                     Mission::Overhaul if used==3=>used=0,
                     Mission::Receiver if battery::converted(&log[..index]) && !support::equipped(&log[..index])=>{},

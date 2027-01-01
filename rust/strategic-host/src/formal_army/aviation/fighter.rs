@@ -165,6 +165,10 @@ impl Job{
 impl Entry{
     fn hit(&self)->bool{self.intercepted.as_ref().is_some_and(|d|d.damage)}
     pub(super) fn stopped(&self)->bool{self.recalled.is_some() || self.intercepted.is_some()}
+    pub(super) fn airborne_before(&self,w:&InitialWorld,t:i64)->bool{
+        self.flew() && self.leg.is_some() && self.job.wheels().is_some_and(|[up,down]|(up..down).contains(&t))
+            && self.intercepted.as_ref().is_none_or(|d|d.t>=t) && self.recall_time(w).is_none_or(|time|time>=t)
+    }
     pub(super) fn fighter_note(&self)->&'static str{
         if self.hit(){" · 拦截受损，需实修"}
         else if self.intercepted.is_some(){" · 遭战斗机迫返"}
@@ -185,8 +189,8 @@ impl Entry{
             let Ok(i)=v.binary_search_by_key(&j.day,|e|e.job.day) else{return false;};
             let e=&v[i];
             let distance=ground_distance_metres(c.site,p);
-            if c.t>now || c.t%5!=0 || !self.flew() || e.job.owner==j.owner || distance>5000.
-                || self.intercepted.as_ref().is_some_and(|d|d.t<c.t)
+            if c.t>now || c.t%5!=0 || !self.airborne_before(w,c.t) || !e.airborne_before(w,c.t)
+                || self.recall_time(w)==Some(c.t) || e.job.owner==j.owner || distance>5000.
                 || !sortie::dry(c.site,j.day) || e.job.air_position(c.t)!=Some(c.site)
                 || e.intercepted.as_ref().is_none_or(|d|d.source!=j.base.trainer || d.t!=c.t || d.damage!=(distance<=1000.)){return false;}
         }
@@ -285,12 +289,12 @@ impl InitialWorld{
         if self.player_directs(o) || jobs.len()<2{return;}
         let family=|m:&Mission|match m{
             Mission::Battery(_)=>0, Mission::Fighter(_)=>1, Mission::Survey(..)=>2,
-            Mission::Support(_)|Mission::Receiver=>3,_=>4,
+            Mission::Support(_)|Mission::Receiver=>3,Mission::Radar(_)=>5,_=>4,
         };
-        let mut latest=[0i64;5];
+        let mut latest=[0i64;6];
         for log in self.armies.air.logs.values(){
             if log.first().is_none_or(|e|e.job.owner!=o){continue;}
-            let mut seen=[false;5];
+            let mut seen=[false;6];
             for e in log.iter().rev(){
                 let i=family(&e.job.mission);
                 if !seen[i]{latest[i]=latest[i].max(e.job.day);seen[i]=true;}
