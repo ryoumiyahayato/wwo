@@ -4,6 +4,7 @@
 use super::*;
 
 const FIELD:&str="field_radio";
+const VEHICLE:&str="vehicle_radio";
 
 const GOODS:[&str;5]=["glass","copper","machinery","electricity_service","kerosene"];
 
@@ -19,14 +20,14 @@ pub(super) struct Radio {
 }
 
 #[derive(Clone,Copy,Debug,PartialEq,Eq,Serialize,Deserialize)]
-enum Task { Bench, Gain, Pack, Service, Send }
+enum Task { Bench, Gain, Pack, Service, Send, Mount }
 impl Task {
     // Game quantities in thousandths of the market units, including
     // milli-sets for machinery. The receiver carries its own generator.
     fn lots(self)->[i64;5] {
         match self {
             Self::Bench=>[4,8,60,50,0], Self::Gain=>[2,2,3,20,0],
-            Self::Pack=>[3,8,10,30,4], 
+            Self::Pack=>[3,8,10,30,4], Self::Mount=>[4,12,16,40,4],
             Self::Service=>[1,1,1,10,4], Self::Send=>[0,0,0,15,0],
         }
     }
@@ -34,20 +35,34 @@ impl Task {
         Self::Bench=>"设真空台，封装整流管并检验单向导通",
         Self::Gain=>"装栅极，复核供电与信号放大",
         Self::Pack=>"装野战收发机，配煤油发电机及4班油料",
+        Self::Mount=>"另装车台、减震架和4班油料",
         Self::Service=>"驻站换管、检修并补4班油料",
         Self::Send=>"供电发令，接收机耗1班油料",
     }}
 }
-#[derive(Clone,Debug,PartialEq,Serialize,Deserialize)]
+#[derive(Clone,PartialEq,Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Job {
     day:i64,owner:String,army:String,station:String,center:String,task:Task,
     message:Option<Request>,
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    vehicle:Option<String>,
+}
+// Existing station invoices predate the optional vehicle serial.
+impl std::fmt::Debug for Job {
+    fn fmt(&self,f:&mut std::fmt::Formatter<'_>)->std::fmt::Result{
+        let mut d=f.debug_struct("Job");
+        d.field("day",&self.day).field("owner",&self.owner).field("army",&self.army)
+            .field("station",&self.station).field("center",&self.center).field("task",&self.task).field("message",&self.message);
+        if let Some(s)=&self.vehicle {d.field("vehicle",s);}
+        d.finish()
+    }
 }
 impl Job {
+    fn range(&self)->f64 {if self.vehicle.is_some(){60_000.}else{40_000.}}
     fn batch(&self)->String{format!("army-set:{}:{}",self.owner,self.day)}
     fn key(&self,total:i64)->String{format!("motor:radio:{total}:{self:?}")}
-    fn topic(&self)->&'static str{FIELD}
+    fn topic(&self)->&'static str{if self.vehicle.is_some(){VEHICLE}else{FIELD}}
     fn lots(&self)->Vec<(&'static str,i64)> {
         GOODS.into_iter().zip(self.task.lots()).filter(|(_,n)|*n>0).collect()
     }
@@ -70,7 +85,7 @@ impl Shift {
     fn clear(&self,w:&InitialWorld)->bool {self.ids().all(|s|!w.ledger.disputed(&s))}
 }
 #[derive(Default)]
-struct Kit{bench:bool,gain:bool,pack:bool,fuel:u8}
+struct Kit{bench:bool,gain:bool,pack:bool,fuel:u8,cars:BTreeMap<String,u8>}
 impl Kit{
     fn next(&self)->Option<Task>{
         if !self.bench {Some(Task::Bench)}
@@ -80,9 +95,17 @@ impl Kit{
         else {None}
     }
     fn add(&mut self,j:&Job)->bool {
+        if let Some(s)=&j.vehicle{
+            if !self.pack{return false;}
+            return match (j.task,self.cars.get(s).copied()){
+                (Task::Mount,None)|(Task::Service,Some(0))=>{self.cars.insert(s.clone(),4);true}
+                (Task::Send,Some(n)) if n>0=>{self.cars.insert(s.clone(),n-1);true}
+                _=>false,
+            };
+        }
         match j.task {
             Task::Send if self.pack && self.fuel>0=>self.fuel-=1,
-            Task::Send=>return false,
+            Task::Mount|Task::Send=>return false,
             _ if self.next()!=Some(j.task)=>return false,
             Task::Bench=>self.bench=true,
             Task::Gain=>self.gain=true,
@@ -127,6 +150,13 @@ impl InitialWorld {
     }
 
     fn radio_job(&self,id:&str,day:i64,message:Option<Request>)->Option<Job>{
+        self.set_job(id,day,message,None)
+    }
+    fn car_job(&self,id:&str,day:i64,message:Option<Request>)->Option<Job>{
+        let vehicle=self.radio_hull(id,day)?;
+        self.set_job(id,day,message,Some(vehicle))
+    }
+    fn set_job(&self,id:&str,day:i64,message:Option<Request>,vehicle:Option<String>)->Option<Job>{
         let a=self.armies.units.get(id)?;
         let o=&a.government;
         if !self.receiver_crew(id,o) || !(self.runner_supplied(a,day-1)
@@ -140,19 +170,28 @@ impl InitialWorld {
             || self.administration().get(a.district)?.contested || self.validate_concession_entry(o,origin).is_err()
             || self.administrative_opening.station_district(self.transport.network(),station)!=Some(a.district){return None;}
         let kit=self.radios().kit(self,o,id)?;
+        if vehicle.is_some() && !kit.pack{return None;}
         let known=|t:&str|self.technology_known_by(o,t,day-1);
         let distance=ground_distance_metres(origin,a.point);
         let task=if let Some(q)=&message{
             if q.army!=id || q.owner!=*o || q.day!=day || q.station!=*station || q.center()!=center
-                || !self.dispatch_permitted(q,day-1) || kit.fuel==0 || !known(FIELD)
-                || distance>40_000. {return None;}
+                || !self.dispatch_permitted(q,day-1) || !known(FIELD) {return None;}
+            if let Some(serial)=&vehicle{
+                if kit.cars.get(serial).copied().unwrap_or(0)==0 || distance>60_000. || !known(VEHICLE){return None;}
+                let end=self.land_march_point(q.old).ok()??;
+                let (p,arrived)=march_leg(a.point,end,MARCH_LEG_METRES as f64);
+                if arrived || ground_distance_metres(origin,p)>60_000.
+                    || !self.administrative_opening.land_segment(a.point,p).ok()?{return None;}
+            }else if kit.fuel==0 || distance>40_000.{return None;}
             Task::Send
         } else {
             if a.destination.is_some() || distance>1500. || self.deployed_district(a)!=Some(a.district)
                 || self.tow_path(o,origin,a.point).is_none(){return None;}
-            kit.next()?
+            if let Some(serial)=&vehicle{
+                match kit.cars.get(serial){None=>Task::Mount,Some(0)=>Task::Service,_=>return None}
+            }else{kit.next()?}
         };
-        Some(Job{day,owner:o.clone(),army:id.into(),station:station.clone(),center,task,message})
+        Some(Job{day,owner:o.clone(),army:id.into(),station:station.clone(),center,task,message,vehicle})
     }
 
     fn radio_quote(&self,j:Job,live:bool)->Option<Quote>{
@@ -180,6 +219,8 @@ impl InitialWorld {
         if crate::calendar::date_at_day(day-1).0<1917{return None;}
         self.armies.units.iter().filter(|(_,a)|a.government==owner && a.destination.is_none())
             .find_map(|(id,_)|{
+                if !self.technology_known_by(owner,VEHICLE,day-1) && crate::calendar::date_at_day(day-1).0>=1933
+                    && self.car_job(id,day,None).and_then(|j|self.radio_quote(j,false)).is_some(){return Some(VEHICLE);}
                 let j=self.radio_job(id,day,None)?;
                 let t=match j.task {
                     Task::Bench=>"thermionic_diode",
@@ -194,7 +235,7 @@ impl InitialWorld {
 
     pub(in crate::formal_bootstrap) fn radio_record(&self,o:&str,id:&str,day:i64)->bool{
         self.radios().log.values().flatten().any(|s|s.job.owner==o && s.job.day<=day
-            && id==FIELD && s.job.task==Task::Gain)
+            && (id==FIELD && s.job.task==Task::Gain || id==VEHICLE && s.job.task==Task::Pack))
     }
 
     fn authorized_set(&self,j:&Job)->bool {
@@ -219,10 +260,19 @@ impl InitialWorld {
                 if let Some(x)=self.radio_job(&id,day,Some(q)).filter(|j|self.authorized_set(j))
                     .and_then(|j|self.radio_quote(j,false)){out.push(x);}
             }
+            if self.technology_known_by(o,VEHICLE,day-1){
+                for q in self.runner_options(o,day,self.player_directs(o),true) {
+                    let id=q.army.clone();
+                    if let Some(x)=self.car_job(&id,day,Some(q)).filter(|j|self.authorized_set(j))
+                        .and_then(|j|self.radio_quote(j,false)){out.push(x);}
+                }
+            }
         }
         for (id,a) in &self.armies.units{
             if a.government!=o || a.destination.is_some(){continue;}
             if let Some(x)=self.radio_job(id,day,None).filter(|j|self.authorized_set(j))
+                .and_then(|j|self.radio_quote(j,false)){out.push(x);}
+            if let Some(x)=self.car_job(id,day,None).filter(|j|self.authorized_set(j))
                 .and_then(|j|self.radio_quote(j,false)){out.push(x);}
         }
         out
@@ -262,8 +312,10 @@ impl InitialWorld {
             let hours=input.resources.district_budget(hold.d).ok_or_else(||invalid("radio shift district"))?;
             *hours+=8.;
             input.hours+=8.;
+            let current=if j.vehicle.is_some(){self.car_job(&j.army,day,j.message.clone())}
+                else{self.radio_job(&j.army,day,j.message.clone())};
             if input.resources.combine_drivers.contains(&hold.s.pool) || !self.authorized_set(j)
-                || self.radio_job(&j.army,day,j.message.clone()).as_ref()!=Some(j){continue;}
+                || current.as_ref()!=Some(j){continue;}
             let Some(q)=self.radio_quote(j.clone(),true) else{continue;};
             if q.total>hold.total || q.s.pool!=hold.s.pool || q.d!=hold.d || q.s.market!=hold.s.market{continue;}
             let batch=j.batch();
@@ -305,9 +357,11 @@ impl InitialWorld {
         Ok(())
     }
 
-    pub(in crate::formal_bootstrap::army) fn receive_radio(&mut self,id:&str)->Option<MilitaryCell>{
+    pub(in crate::formal_bootstrap::army) fn expecting_signal(&self,id:&str)->bool{self.radios().sending.contains_key(id)}
+    pub(in crate::formal_bootstrap::army) fn receive_radio(&mut self,id:&str,moving:bool)->Option<MilitaryCell>{
         let &index=self.radios().sending.get(id)?;
         let shift=&self.radios().log[id][index];
+        if shift.job.vehicle.is_some()!=moving{return None;}
         let m=shift.job.message.clone()?;
         let j=shift.job.clone();
         let a=self.armies.units.get(id)?;
@@ -316,8 +370,10 @@ impl InitialWorld {
         if j.day!=self.clock.current_day() || !self.dispatch_permitted(&m,j.day)
             || !self.authorized_set(&j) || !self.receiver_crew(id,&m.owner)
             || self.radios().kit(self,&m.owner,id).is_none() || self.runner_site(&m).is_none()
-            || ground_distance_metres(origin,p)>40_000. {return None;}
+            || ground_distance_metres(origin,p)>j.range()
+            || moving && (self.tank_sorties(id)==0 || self.radio_hull(id,j.day)!=j.vehicle) {return None;}
         self.order_army_march(&m.owner,id,m.target).ok()?;
+        if moving{self.record_tank_use(id,1);}
         if m.signer.is_none(){self.govt_march(id);}
         self.armies.motors.orders.radio.log.get_mut(id)?[index].received=Some(p);
         Some(m.target)
@@ -333,7 +389,8 @@ impl InitialWorld {
             if let Some(s)=v.iter().rev().find(|s|s.job.owner==o){
                 let state=if let Some(k)=self.radios().kit(self,o,id){
                     if s.job.task==Task::Send && s.received.is_none(){"已发未收".to_owned()}
-                    else{format!("{} · 余油{}班",if s.received.is_some(){"已收令"}else{s.job.task.label()},k.fuel)}
+                    else{format!("{} · 余油{}班",if s.received.is_some(){"已收令"}else{s.job.task.label()},
+                        s.job.vehicle.as_ref().and_then(|v|k.cars.get(v).copied()).unwrap_or(k.fuel))}
                 }else{"工票存疑，暂停".into()};
                 rows.push((String::new(),format!("{} · {} · 第{}日 · {}",s.job.station,id,s.job.day,state)));
             }
@@ -344,7 +401,7 @@ impl InitialWorld {
             for q in self.radio_options(o,self.clock.current_day()+1){
                 let j=&q.s.job;
                 let detail=j.message.as_ref().map_or_else(String::new,|r|format!(" · 改赴 {:?}，失联照付",r.target));
-                let mode="野战出发前40公里";
+                let mode=if j.vehicle.is_some(){"车载首段后60公里，收令占战车1次出勤"}else{"野战出发前40公里"};
                 rows.push((j.key(q.total),format!("{} · {} · {}{} · {} · 电工8小时，次晨限付{}",
                     j.station,j.army,j.task.label(),detail,mode,self.organization_currency(o).amount(q.total))));
             }
@@ -366,7 +423,7 @@ impl InitialWorld {
         for s in self.radios().log.values().flatten().filter(|s|s.job.owner==o){
             let j=&s.job;
             if !out.has(j.topic()) || !s.clear(self){continue;}
-            if matches!(j.task,Task::Pack){out.installed(j.topic(),j.day,&j.station,&j.army);}
+            if matches!(j.task,Task::Pack|Task::Mount){out.installed(j.topic(),j.day,&j.station,&j.army);}
             if s.received.is_some(){out.used(j.topic(),j.day,&j.army,1,"次收令");}
         }
     }
@@ -377,6 +434,7 @@ impl InitialWorld {
         let valid=|j:&Job|{
             self.armies.units.contains_key(&j.army) && self.place_coordinates(&j.station).is_some()
                 && !j.owner.is_empty() && !j.center.is_empty() && (j.task==Task::Send)==j.message.is_some()
+                && j.vehicle.as_ref().is_none_or(|s|self.radio_hull_record(&j.army,&j.owner,s,j.day))
                 && j.message.as_ref().is_none_or(|m|m.army==j.army && m.station==j.station && m.center()==j.center
                     && m.day==j.day && m.owner==j.owner && strategic(m.old) && strategic(m.target)
                     && !same_space(m.old,m.target) && self.armies.units.contains_key(&m.enemy))
@@ -402,7 +460,7 @@ impl InitialWorld {
                 if let Some(p)=s.received{
                     let origin=self.place_coordinates(&j.station).ok_or_else(bad)?;
                     if j.task!=Task::Send || !(-180.0..=180.0).contains(&p[0]) || !(-90.0..=90.0).contains(&p[1])
-                        || ground_distance_metres(origin,p)>40_000.{return Err(bad());}
+                        || ground_distance_metres(origin,p)>j.range(){return Err(bad());}
                 }
                 previous=j.day;
                 let payer=format!("account:treasury:{}",j.owner);

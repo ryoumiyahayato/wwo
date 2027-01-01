@@ -928,7 +928,7 @@ impl InitialWorld {
         self.deploy_guns()?;
         let mut vehicle_marches=Vec::new();
         for id in &ids {
-            let _=self.receive_radio(id);
+            let _=self.receive_radio(id,false);
             let army = &self.armies.units[id];
             if self.army_unavailable_for_land(id) || army.strength == 0
                 || army.destination.is_none()
@@ -937,9 +937,9 @@ impl InitialWorld {
             {
                 continue;
             }
-            let goal = army.destination.unwrap();
+            let mut goal = army.destination.unwrap();
             let march_start=army.point;
-            let end = match self.land_march_point(goal) {
+            let mut end = match self.land_march_point(goal) {
                 Ok(Some(end)) => end,
                 Ok(None) => {
                     self.cancel_invalid_army_march(id, "land march destination has no dry position");
@@ -961,6 +961,8 @@ impl InitialWorld {
                 .mobility_bp(crate::land_battle::FormationTerrain::Open);
             let base_metres = army.condition.march_metres(DAILY_MARCH_METRES, communications);
             let mut budget_metres = army.ordnance.march_metres(base_metres, mobility);
+            let mut first=true;
+            let mut diverted=false;
             while budget_metres > 0 {
                 let army = &self.armies.units[id];
                 if army.destination.is_none()
@@ -1001,7 +1003,20 @@ impl InitialWorld {
                 army.cell = cell;
                 if arrived { army.destination = None; break; }
                 budget_metres -= allowance;
+                if first && budget_metres>0 && self.expecting_signal(id) && self.army_enemy(id).is_none()
+                    && self.enemy_objective(&sites,&self.armies.units[id],cell,None).is_none() {
+                    if let Some(target)=self.receive_radio(id,true){
+                        goal=target;
+                        diverted=true;
+                        let Ok(Some(point))=self.land_march_point(goal) else{break;};
+                        end=point;
+                    }
+                }
+                first=false;
             }
+            // The turn has consumed the original first leg. No second tow,
+            // straight-line lift or observation may claim the broken route.
+            if diverted {continue;}
             if budget_metres==0 {
                 self.finish_tow(id,end,base_metres,&sites)?;
             }

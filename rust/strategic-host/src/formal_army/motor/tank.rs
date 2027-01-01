@@ -190,6 +190,27 @@ impl InitialWorld {
         self.armies.motors.chassis.tanks.values().any(|v|v.crew()==id)
     }
 
+    // The mount remains on its original hull through routine service only.
+    // A reconstruction or conversion has a separate paid serial.
+    pub(in crate::formal_bootstrap::army::motor) fn radio_hull(&self,id:&str,day:i64)->Option<String>{
+        let w=&self.armies.motors.chassis;
+        let (slot,v)=w.tanks.iter().find(|(_,v)|v.crew()==id)?;
+        let base=w.deliveries.get(slot)?;
+        if !matches!(v.model(),TankModel::Early|TankModel::Light|TankModel::Infantry)
+            || v.rail_bound() || v.wreck().is_some() || v.last.is_some_and(|d|d>=day)
+            || v.jobs.last().is_none_or(|o|i64::from(o.day)>=day)
+            || self.tow_assigned_today(id,day) || self.patrol_assigned_today(id,day)
+            || !self.tank_crew(id,&base.owner) || v.available()==0 || !self.tank_paid(v)
+            || !self.uncontested_chassis(base) || !self.technology_known_by(&base.owner,v.model().subject(),day-1){return None;}
+        v.jobs.iter().rev().find(|o|o.kit.as_ref().is_some_and(|k|!k.target.repair || k.target.rebuild || k.target.convert)).map(Order::batch)
+    }
+    pub(in crate::formal_bootstrap::army::motor) fn radio_hull_record(&self,id:&str,owner:&str,serial:&str,day:i64)->bool{
+        self.armies.motors.chassis.tanks.values().any(|v|v.crew()==id && v.jobs.iter().rev()
+            .find(|o|i64::from(o.day)<day && o.kit.as_ref().is_some_and(|k|!k.target.repair || k.target.rebuild || k.target.convert))
+            .is_some_and(|o|o.owner==owner && o.batch()==serial && o.kit.as_ref().is_some_and(|k|
+                matches!(k.target.model,TankModel::Early|TankModel::Light|TankModel::Infantry))))
+    }
+
     pub(in crate::formal_bootstrap) fn tank_sorties(&self,id:&str)->u64 {
         let w=&self.armies.motors.chassis;
         let Some((slot,v))=w.tanks.iter().find(|(_,v)|v.crew()==id) else {return 0};
