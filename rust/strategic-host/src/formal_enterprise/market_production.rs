@@ -919,13 +919,15 @@ impl MacroEconomy {
                 }));
             }
         }
-        // The hub order remains funded. When named_source holds the whole lot
-        // at origin, funding and dispatch need a collection leg from that site.
+        // A shortage mandate still needs collection from the named source
+        // in both passes. An explicit zero commission remains a demand stop.
         // Namdang uses its own order and dedicated coal route.
-        if self.last_settlement_hour > 0 && mandate.is_none() && commission.is_some_and(|n| n > 0)
-            && !plant.namdang_site() && plant.outputs.len() == 1 && self.local[center].short_legs.started()
+        if self.last_settlement_hour > 0 && commission.is_none_or(|n| n > 0)
+            && !plant.namdang_site() && plant.outputs.len() == 1
+            && self.local.get(center).is_some_and(|node| node.short_legs.started())
             && plant.outputs.first_key_value().is_some_and(|(good, &qty)| {
                 qty > 0 && matches!(good.as_str(), "timber" | "coal" | "iron_ore")
+                    && mandate.map_or(commission.is_some(), |m| m.good == *good && m.batches > 0)
                     && plant.resource_lot().is_some_and(|(source, _)| source == good.as_str())
                     && self.inputs.commodities[self.inputs.indexes[good]].unit_mass_kg > 0
                     && suppliers.as_ref().is_some_and(|(input, _)| input.resources.short_legs_active()
