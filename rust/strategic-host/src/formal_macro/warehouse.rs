@@ -116,7 +116,7 @@ impl Warehouse {
         self.slots_per_tonne = 1. - 0.5 * farms - 0.25 * shops;
     }
 
-    fn loss_rate(&self, bp: u16, outdoor_share: f64) -> f64 {
+    pub(crate) fn loss_rate(&self, bp: u16, outdoor_share: f64) -> f64 {
         let penalty = self.site_penalty.max(0.);
         let indoor = 1. + penalty * (1. - self.protection.clamp(0., 1.));
         let outdoor = 2. + 3. * penalty;

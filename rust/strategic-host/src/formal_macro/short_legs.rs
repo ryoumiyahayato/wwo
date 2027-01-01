@@ -7,7 +7,7 @@ use std::{collections::BTreeMap, io};
 mod kryvyi;
 pub(super) use kryvyi::Cart as OreCart;
 
-const UNLOAD_HOURS_PER_TONNE: f64 = 0.25;
+pub(super) const UNLOAD_HOURS_PER_TONNE: f64 = 0.25;
 
 #[derive(Clone,Copy)]
 pub(crate) struct Leg { pub effort_km: f64 }
@@ -147,6 +147,9 @@ impl Manifest {
 pub(crate) struct Book {
     #[serde(skip)]
     pub(super) remaining_dock: f64,
+    // Unused collection and handling capacity after this clearing's actual work.
+    #[serde(skip)]
+    pub(super) rubber_room: Option<(f64, i64, i64)>,
     last_day: Option<i64>,
     // Capacity for an unloading shift, observed before dock/crew hours are spent.
     #[serde(default)]
@@ -162,6 +165,9 @@ pub(crate) struct Book {
     pub(crate) paid_centimes: i64,
 }
 impl Book {
+    pub(crate) fn rubber_room_today(&self, day: i64) -> Option<(f64, i64, i64)> {
+        self.rubber_room.filter(|_| self.last_day == Some(day))
+    }
     pub(super) fn valid_receipts(&self, catalog:&MarketInputs, ledger:&Ledger, market:&str,
         center:&str, now:i64)->bool {
         if !self.valid_ore(catalog,ledger,market,center,now) { return false; }
@@ -309,6 +315,7 @@ impl Book {
         if self.last_day.is_some_and(|d|d>day) {return Err(invalid("short haul day reversed"))}
         if self.last_day==Some(day) {return Ok((0,BTreeMap::new(),0))}
         self.last_day=Some(day);
+        self.rubber_room = None;
         if let Some(mark) = &mut self.kryvyi { mark.begin(); }
         let mut ore_load = None;
         self.traced=true;

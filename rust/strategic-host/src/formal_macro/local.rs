@@ -1153,6 +1153,11 @@ impl MacroEconomy {
     // Do not pool unrelated factories' prices, volumes or cash positions.
     pub(crate) fn rubber_buyer(&self, center: &str, price: f64, incoming: f64, ledger: &Ledger)
         -> Option<(&str, f64)> {
+        self.rubber_buyer_window(center, price, incoming, ledger).map(|(a, q, _)| (a, q))
+    }
+
+    pub(crate) fn rubber_buyer_window(&self, center: &str, price: f64, incoming: f64, ledger: &Ledger)
+        -> Option<(&str, f64, f64)> {
         let bids = self.industrial_bids.get(center)?.get("natural_rubber")?;
         let shelf = self.local[center].bulk_inventory("natural_rubber");
         bids.iter().filter_map(|bid| {
@@ -1161,7 +1166,7 @@ impl MacroEconomy {
                 || bid.units_per_day * c.days.min(7.) <= shelf + incoming { return None; }
             let cash = c.cash.min(ledger.operating_cash(&c.account, &c.firm)).saturating_sub(c.prior);
             let volume = (bid.units_per_day * c.days - shelf).min(cash as f64 / price);
-            (volume >= 0.001).then_some((c.account.as_str(), volume))
+            (volume >= 0.001).then_some((c.account.as_str(), volume, c.days))
         }).max_by(|a,b| a.1.total_cmp(&b.1))
     }
 
@@ -1180,7 +1185,7 @@ impl MacroEconomy {
             / self.inputs.countries[&seller.unit].production_factor(&self.inputs.commodities[i]);
         let dock = seller.warehouse.as_ref().map_or(0., |w| w.transfer_tonnes());
         input.resources.rubber_collection(i, rate, room.min(input.hours / rate).min(dock),
-            self.inputs.industry_rubber_haul)
+            self.inputs.industry_rubber_haul, None)
     }
 
     /// Called once per market after the last household/relief delivery and
@@ -3438,6 +3443,20 @@ impl LocalMarket {
         // against the warehouse once across all recipes, after withdrawals.
         for ((order, &used), stock) in input_orders.iter_mut().zip(&inputs_used).zip(rows.iter()) {
             *order = used + (*order - used - stock.inventory).max(0.);
+        }
+        // Use the depleted district ledger, not the opening headcount. Both
+        // loading and unloading draw from the same observed handling capacity.
+        self.short_legs.rubber_room = None;
+        if catalog.industry_rubber_haul && pop.hours > self.worked_hours
+            && self.short_legs.remaining_dock > 0. {
+            if let Some(&i) = catalog.indexes.get("natural_rubber") {
+                let rate = WORKSHOPS.iter().find(|w| w.0 == "natural_rubber").unwrap().3
+                    / country.production_factor(&goods[i]);
+                let room = (self.short_legs.remaining_dock / 2.).min(1.);
+                let spare = resources.rubber_collection(i, rate, room, true,
+                    Some(pop.hours - self.worked_hours));
+                if spare.0 >= 0.001 { self.short_legs.rubber_room = Some(spare); }
+            }
         }
         (wages, input_orders, inputs_used, material_gap, resources.mine_lots())
     }

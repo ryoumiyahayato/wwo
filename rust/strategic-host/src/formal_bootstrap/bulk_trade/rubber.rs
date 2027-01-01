@@ -1,6 +1,7 @@
 //! Non-binding rubber collection inquiries after spot dispatch and ordinary bids.
 //! Only unloaded stock can be sold, at a fresh clearing on the actual day.
 use super::*;
+mod accumulation;
 
 impl InitialWorld {
     pub(crate) fn validate_rubber_inquiries(&self) -> io::Result<()> {
@@ -41,13 +42,17 @@ impl Requests {
         routes: &mut BunkerRoutes) -> io::Result<()> {
         const GOOD: &str = "natural_rubber";
         if !world.economic_opening.industry_susu() { return Ok(()); }
-        for bid in self.extra {
+        let mut retry = BTreeSet::new();
+        for accumulate in [false, true] {
+          if accumulate && retry.is_empty() { break; }
+          for (index, bid) in self.extra.iter().enumerate() {
+            if accumulate && !retry.contains(&index) { continue; }
             if self.targets.contains(&bid.target) { continue; }
             let from = &bid.origin.pool;
             let to = &bid.destination.pool;
             let economy = &world.macro_economy;
             let incoming = inbound.all.get(&(to.stock.clone(), GOOD.into())).copied().unwrap_or_default();
-            let Some((payer, cap)) = economy.rubber_buyer(&to.stock, bid.bid, incoming, &world.ledger) else { continue };
+            let Some((payer, cap, cover)) = economy.rubber_buyer_window(&to.stock, bid.bid, incoming, &world.ledger) else { continue };
             if self.accounts.contains(payer) { continue; }
             let open = bid.need.min(cap) - incoming;
             // Any actual sale since matching retires this extra request.
@@ -58,37 +63,59 @@ impl Requests {
             let (_, days, _) = economy.center_terms(GOOD).expect("rubber terms");
             let protected = available_reserve(GOOD, seller.funded_daily_orders(GOOD),
                 seller.public_flows(GOOD).1, days).max(seller.reserve_shelf(GOOD));
-            let held = (seller.bulk_inventory(GOOD) - protected).max(0.) + economy.pending_rubber(&from.stock, input);
+            let shelf = (seller.bulk_inventory(GOOD) - protected).max(0.);
+            let held = shelf + economy.pending_rubber(&from.stock, input);
             if open - held < 0.001 { continue; }
 
             // Keep the collecting district's own wage and haulage pools
             // separate from the machine buyer's freight and invoice limits.
             let float = *capital.entry(from.stock.clone()).or_insert_with(|| seller.producer_cash.floor());
             let wage = 0.72 * seller.goods[GOOD].unit_price();
-            let (shift, delay, cart) = economy.rubber_shift(&from.stock, input, (open - held).min(float / wage));
+            let room = (open - held).min(float / wage);
+            let (shift, delay, cart) = if accumulate {
+                let Some((q, days, fee)) = seller.short_legs.rubber_room_today(world.clock.current_day()) else { continue };
+                (room.min(q), days, fee)
+            } else { economy.rubber_shift(&from.stock, input, room) };
             if shift < 0.001 || delay < 1 { continue; }
             let haul = *budgets.entry(from.unit.clone()).or_insert_with(|| economy.trade_budget(&from.unit, &world.ledger));
             if haul < cart { continue; }
+            let now = world.clock.snapshot().total_minutes;
+            let (amount, next, haul_cost) = if accumulate {
+                let Some(store) = seller.warehouse.as_ref() else { continue };
+                let Some(projection) = accumulation::project(store, now, shelf, room,
+                    shift, delay, cart, haul, cover.min(days)) else { continue };
+                projection
+            } else {
+                (open.min(held + shift), now + (2 + delay) * MINUTES_PER_DAY, cart)
+            };
             let fees = *budgets.entry(to.unit.clone()).or_insert_with(|| economy.trade_budget(&to.unit, &world.ledger))
-                - if from.unit == to.unit { cart } else { 0 };
+                - if from.unit == to.unit { haul_cost } else { 0 };
             let cash = *capital.entry(to.stock.clone()).or_insert_with(|| economy.local[&to.stock].producer_cash.floor());
             let reorder = *reorders.entry(to.stock.clone()).or_insert_with(|| economy.reorder_cash(&to.stock));
             let foreign = from.unit != to.unit;
             let separate = if foreign {
                 *imports.entry(to.unit.clone()).or_insert_with(|| economy.discretionary_import_budget(&to.unit))
             } else { MAX_AMOUNT };
-            let amount = open.min(held + shift);
             let budget = fees.saturating_add(reorder).min(MAX_AMOUNT);
-            if budget <= 0 || cash < 1. || !bid.can_cover_fare(amount) { continue; }
+            if budget <= 0 || cash < 1. { continue; }
+            let later = !accumulate && world.economic_opening.industry_rubber_lots() && amount < open;
+            if !bid.can_cover_fare(amount) {
+                if later { retry.insert(index); }
+                continue;
+            }
             let payer = payer.to_owned();
             let Some(route) = bid.stock_route(world, routes, 1) else { continue };
             // Collect before production each day. Tomorrow's shift can load
             // the following day and must still complete the cart journey.
-            let next = world.clock.snapshot().total_minutes + (2 + delay) * MINUTES_PER_DAY;
             let window = DeliveryWindow { cutoff: world.spot_cutoff(), ordinary: open };
             let limit = LotLimit { mass: bid.mass, amount, ask: bid.ask, capital: cash,
                 budget, separate, whole_units: false };
-            let Some(lot) = bid.quote_path_at(world, &limit, &route, &mut false, window, next)? else { continue };
+            let Some(lot) = bid.quote_path_at(world, &limit, &route, &mut false, window, next)? else {
+                if later { retry.insert(index); }
+                continue;
+            };
+            if accumulate && (lot.units <= held + shift || lot.plan.arrival_minute() >
+                now.saturating_add((cover.min(days) * MINUTES_PER_DAY as f64).floor() as i64)) { continue; }
             let net = (lot.units - held).min(shift);
             if net < 0.001 { continue; }
             let dedicated = lot.value.min(separate);
@@ -110,6 +137,7 @@ impl Requests {
             }
             world.macro_economy.local.get_mut(&from.stock).unwrap().rubber_collection_bid =
                 Some((world.clock.current_day(), net));
+          }
         }
         Ok(())
     }

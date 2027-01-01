@@ -16,6 +16,7 @@ mod bunker_reserve;
 mod aden;
 mod raj_oil;
 mod oil_route;
+mod chemical_lots;
 mod susu;
 mod restart;
 mod restart_rail;
@@ -401,7 +402,9 @@ impl InitialWorld {
         // Quotes preceded physical dispatch. Refresh joint-output headroom
         // from the remaining stock, after expiry of the previous inquiries.
         let mut refineries = BTreeMap::<String, Vec<(i64, f64, f64)>>::new();
-        if self.economic_opening.donbas_rail() && bids.iter().any(|b| b.good.as_str() == "kerosene") {
+        let chemical_lots = self.economic_opening.industry_chemical_lots();
+        if self.economic_opening.donbas_rail() && bids.iter().any(|b|
+            b.good.as_str() == "kerosene" || chemical_lots && b.good.as_str() == "industrial_chemicals") {
             if let Some(book) = self.administrative_market_book() {
                 let crisis = self.dynamic_crises.industry_effects(day + 1);
                 for (plant, _) in self.industrial_plants().filter(|(p, _)| p.recipe == "oil_refinery") {
@@ -447,6 +450,8 @@ impl InitialWorld {
             }
             let machinery = bid.good.as_str() == "machinery";
             let industrial = v3 && restock_product(&bid.good);
+            let chemical = chemical_lots && bid.good.as_str() == "industrial_chemicals";
+            let compare_loads = chemical || bid.good.as_str() == "kerosene" && self.economic_opening.donbas_rail();
             let upkeep = inbound.upkeep_lot(&bid.destination.pool.stock, &bid.good);
             let carbon = inbound.carbon.tonnes(&bid.destination.pool.stock, &bid.good);
             let alternatives = machinery || bid.good.as_str() == "coke" || industrial || upkeep > 0. || carbon > 0.;
@@ -531,10 +536,20 @@ impl InitialWorld {
                 // The cheapest indicative route is not a ceiling on other
                 // routes. Each oil quote below applies its own physical cap.
                 let mut gross = normal.max(extra);
-                if bid.good.as_str() != "kerosene" || !self.economic_opening.donbas_rail() {
+                if chemical {
+                    // All stock dispatches have cleared. An incoming chemical
+                    // lot covers the order even if it misses the spot window.
+                    gross = gross.min(bid.need - incoming);
+                } else if !compare_loads {
                     gross = gross.min(bid.route_units);
                 }
                 if let Some(mut limit) = bid.shift_supply {
+                    if chemical {
+                        let origin = &bid.origin.pool.stock;
+                        if let Some(lines) = refineries.get(origin) {
+                            limit = chemical_lots::with_oil_room(self, origin, lines, limit);
+                        }
+                    }
                     if bid.good.as_str() == "kerosene" {
                         let origin = &bid.origin.pool.stock;
                         if let Some(lines) = refineries.get(origin) {
@@ -594,11 +609,11 @@ impl InitialWorld {
             let limit = LotLimit { mass, amount, ask: bid.ask, capital: *cash, budget, separate, whole_units: false };
             let rate = if foreign { self.transport.marine_cover_bp(&path.route) } else { 0 };
             let duties = |value| bid.duties(value).saturating_add(crate::formal_macro::marine_premium(rate,value));
-            let quoted = if self.economic_opening.donbas_rail() && bid.good.as_str() == "kerosene" {
+            let quoted = if compare_loads {
                 // Quote the next shift against its actual departure day. A
                 // narrow cheap path may not carry even the existing surplus.
                 let window = DeliveryWindow { cutoff: self.spot_cutoff(), ordinary: bid.need - incoming };
-                let quote_oil = |world: &InitialWorld, path: &BulkRoute| -> io::Result<Option<Lot>> {
+                let quote_load = |world: &InitialWorld, path: &BulkRoute| -> io::Result<Option<Lot>> {
                     let mut sized = limit;
                     loop {
                         let Some(lot) = bid.quote_path_at(world, &sized, path, &mut false, window, next)?
@@ -612,11 +627,11 @@ impl InitialWorld {
                         sized.amount = cap;
                     }
                 };
-                let primary = quote_oil(self, &path)?;
+                let primary = quote_load(self, &path)?;
                 let mut best = primary.filter(|lot| lot.units - spare >= 0.001);
                 if mass.tonnes(amount.min(*cash / bid.ask)) > f64::from(path.ceiling) {
                     if let Some(wide) = bid.stock_route(self, &mut routes, path.ceiling.saturating_add(1)) {
-                        let other = quote_oil(self, &wide)?;
+                        let other = quote_load(self, &wide)?;
                         if let Some(lot) = other.filter(|lot| lot.units - spare >= 0.001) {
                             let unit_cost = |q: &Lot| q.landed as f64 / q.units;
                             if best.as_ref().is_none_or(|old| unit_cost(&lot) < unit_cost(old)) {
@@ -725,8 +740,10 @@ impl InitialWorld {
                 });
             }
         }
+        let chemical_lots = self.economic_opening.industry_chemical_lots();
         let compare_routes = |candidate: &Candidate, offer: &Offer| {
             candidate.spot || oil_trade && offer.good.as_str() == "kerosene"
+                || chemical_lots && offer.good.as_str() == "industrial_chemicals"
         };
         let mut used = vec![0.; stocks];
         // This round only. A prior voyage that actually unloaded may be

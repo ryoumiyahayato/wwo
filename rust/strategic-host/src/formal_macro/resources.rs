@@ -860,7 +860,7 @@ impl ResourceDay {
 
     // A connected inquiry uses the same filter as its incremental draw.
     pub(super) fn rubber_collection(&self, good: usize, rate: f64, mut room: f64,
-        connected_only: bool) -> (f64, i64, i64) {
+        connected_only: bool, mut spare_hours: Option<f64>) -> (f64, i64, i64) {
         let key = ResourceKey::Commodity(good);
         let mut shared = self.unlocated_hours;
         let mut total = 0.;
@@ -875,9 +875,18 @@ impl ResourceDay {
                 if connected_only { continue; }
                 break;
             };
+            let mut field_rate = rate;
+            let mut units = units;
+            if let Some(free) = &mut spare_hours {
+                field_rate += leg.cart_hours();
+                let all_hours = field_rate + super::short_legs::UNLOAD_HOURS_PER_TONNE;
+                units = units.min(hours / field_rate).min(*free / all_hours);
+                if units <= 0. { continue; }
+                *free = (*free - units * all_hours).max(0.);
+            }
             delay = delay.max(leg.days());
             fee += (units * leg.fee_per_tonne()).ceil() as i64;
-            if self.district_hours[i].is_none() { shared = (shared - units * rate).max(0.); }
+            if self.district_hours[i].is_none() { shared = (shared - units * field_rate).max(0.); }
             total += units;
             room -= units;
             if room <= 0. { break; }
