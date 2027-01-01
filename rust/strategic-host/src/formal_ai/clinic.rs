@@ -4,6 +4,9 @@ use super::*;
 use crate::{formal_clock::MINUTES_PER_DAY,formal_ledger::{Ledger,PaymentLeg,MAX_AMOUNT},formal_macro::LocalInputs};
 use serde::{Deserialize,Serialize};
 
+#[path="hospital.rs"]
+mod hospital;
+
 const STUDY:&str="community_clinics";
 const TERM:i64=REVIEW_DAYS;
 
@@ -18,6 +21,7 @@ pub(super) struct Visit {
     request:Request, day:i64, market:String, fees:[i64;3],
 }
 impl Visit {
+    pub(super) fn center(&self)->&str{&self.request.center}
     pub(super) fn total(&self)->i64 {self.fees.iter().copied().fold(0i64,i64::saturating_add)}
     fn batch(&self,person:&str)->String {
         format!("community-care:{}:{}:{}:{}:{}:{}",self.request.owner,self.request.center,self.request.pool,self.request.day,person,self.day)
@@ -30,6 +34,8 @@ impl Visit {
 #[derive(Default,Serialize,Deserialize)]
 #[serde(default,deny_unknown_fields)]
 pub(in crate::formal_bootstrap) struct Care {
+    #[serde(default,skip_serializing_if="hospital::Hospitals::empty")]
+    hospitals:hospital::Hospitals,
     waiting:BTreeMap<String,Request>,
     served:BTreeMap<String,Visit>,
     #[serde(skip)] pub(in crate::formal_bootstrap) attending:BTreeSet<String>,
@@ -37,13 +43,15 @@ pub(in crate::formal_bootstrap) struct Care {
 }
 
 impl Care {
-    pub(in crate::formal_bootstrap) fn empty(&self)->bool {self.waiting.is_empty()&&self.served.is_empty()}
+    pub(in crate::formal_bootstrap) fn empty(&self)->bool {self.waiting.is_empty()&&self.served.is_empty()&&self.hospitals.empty()}
     pub(in crate::formal_bootstrap) fn retain(&self,live:&mut crate::formal_ledger::Retention) {
+        self.hospitals.retain(live);
+        self.hospitals.admissions.retain(self,live);
         for (person,v) in &self.served {live.ids.extend(v.tickets(person));}
     }
     pub(super) fn spent(&self,owner:&str,since:i64)->i64 {
         self.served.values().filter(|v|v.request.owner==owner && v.day*MINUTES_PER_DAY>since)
-            .fold(0i64,|sum,v|sum.saturating_add(v.total()))
+            .fold(self.hospitals.spent(owner,since).saturating_add(self.hospitals.admissions.spent(self,owner,since)),|sum,v|sum.saturating_add(v.total()))
     }
 }
 
@@ -131,7 +139,7 @@ impl InitialWorld {
     pub fn community_care_status(&self)->(String,Option<bool>) {
         let c=&self.character_actions.care;
         if let Some(v)=c.served.get(&self.player) {
-            return (format!("{} · 第{}日基层照护一小时，公费{}分。无住院床位。",v.request.center,v.day,v.total()),None);
+            return (format!("{} · 第{}日基层照护一小时，公费{}分。基层站不含住院。",v.request.center,v.day,v.total()),None);
         }
         if let Some(r)=c.waiting.get(&self.player) {
             let n=c.waiting.iter().filter(|(p,a)|a.center==r.center && (a.day,*p)<(r.day,&self.player)).count();
@@ -162,7 +170,7 @@ impl InitialWorld {
     // wages. Count the hour spent waiting at the office even if stock runs out.
     pub(in crate::formal_bootstrap) fn review_care_queue(&mut self,day:i64)->BTreeSet<String> {
         let c=&mut self.character_actions.care;
-        c.served.retain(|_,v|day-v.day<=TERM);
+        c.served.retain(|p,v|day-v.day<=TERM || c.hospitals.admissions.keep(p));
         c.waiting.retain(|p,r|day-r.day<=2*TERM && self.character.care_needs.contains(p));
         c.available.clear();
         c.attending.clear();
@@ -191,7 +199,10 @@ impl InitialWorld {
     }
 
     pub(in crate::formal_bootstrap) fn clinic_hours(&mut self,local:&mut BTreeMap<String,LocalInputs>,day:i64) {
+        self.prepare_ward_sites(local,day);
+        self.accept_public_rooms(day);
         let people=std::mem::take(&mut self.character_actions.care.attending);
+        self.ward_hours(local,&people,day);
         let mut centers=BTreeSet::new();
         let mut seen=BTreeSet::new();
         for person in people {
@@ -269,6 +280,8 @@ impl InitialWorld {
     pub(in crate::formal_bootstrap) fn validate_community_care(&self)->io::Result<()> {
         let c=&self.character_actions.care;
         let day=self.clock.current_day();
+        self.validate_public_rooms()?;
+        self.validate_stays()?;
         let bad=||invalid("invalid local care appointment or invoice");
         let registered=|person:&str,r:&Request| self.identities.contains_key(person)
             && !r.pool.is_empty() && !r.owner.is_empty() && !r.center.is_empty()
@@ -280,7 +293,7 @@ impl InitialWorld {
         for (person,v) in &c.served {
             let r=&v.request;
             if !registered(person,r) || !(r.day..=day).contains(&v.day)
-                || v.day-r.day>2*TERM || day-v.day>TERM || !booked.insert((&r.center,v.day))
+                || v.day-r.day>2*TERM || (day-v.day>TERM && !c.hospitals.admissions.keep(person)) || !booked.insert((&r.center,v.day))
                 || v.fees.iter().any(|&n|n<=0 || n>MAX_AMOUNT) || v.total()>MAX_AMOUNT
                 || !self.technology_known_by(&r.owner,STUDY,v.day-1) {return Err(bad());}
             let payer=format!("account:treasury:{}",r.owner);
@@ -297,6 +310,7 @@ impl InitialWorld {
     }
 
     pub(in crate::formal_bootstrap) fn clinic_adoption(&self,owner:&str,out:&mut crate::formal_bootstrap::tech::Adoption<'_>){
+        self.network_adoption(owner,out);
         if out.has(STUDY){
             for (who,v) in &self.character_actions.care.served {
                 if v.request.owner==owner && !self.ledger.disputed(&v.batch(who)) && v.tickets(who).iter().all(|id|!self.ledger.disputed(id)) {

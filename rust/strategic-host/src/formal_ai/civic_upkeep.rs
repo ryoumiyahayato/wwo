@@ -193,6 +193,18 @@ impl InitialWorld {
                 clinics.push((who,v,prior));
                 prior+=cost;
             }
+            let stay=loads.iter().filter(|(center,..)|!clinics.iter().any(|(_,v,_)|v.center()==center))
+                .filter_map(|(center,..)|self.stay_tender(&owner,center))
+                .find(|s|limit("housing",s.public())==s.public()
+                    && prior.saturating_add(services.offered).saturating_add(s.public())<=budget.min(shared));
+            if let Some(s)=&stay {
+                housing.add(CivicQuote{gap:s.public(),offered:s.public()});
+                prior+=s.public();
+            }
+            let ward=loads.iter().filter_map(|(center,..)|self.ward_tender(&owner,center))
+                .find(|w|limit("housing",w.total())==w.total()
+                    && prior.saturating_add(services.offered).saturating_add(w.total())<=budget.min(shared));
+            if let Some(w)=&ward {housing.add(CivicQuote{gap:w.total(),offered:w.total()});}
             let civic = [housing.claim("housing"), services.claim("services")];
             let grants=if let Some((districts,limit))=stores.remove(&owner) {
                 self.settle_treasury_batch(&owner,Some((&area.unit,districts,limit,limit/4)),shared,budget,&civic,
@@ -217,6 +229,11 @@ impl InitialWorld {
                         let end=start.saturating_add(v.total());
                         if end>cap {break;}
                         bound=end;
+                    }
+                    if stay.is_some() && prior<=cap {bound=prior;}
+                    if let Some(w)=&ward {
+                        let end=prior.saturating_add(w.total());
+                        if end<=cap {bound=end;}
                     }
                     bound
                 };
@@ -289,6 +306,11 @@ impl InitialWorld {
                 let limit=housing_cap.saturating_sub(earlier);
                 paid[0]+=self.settle_clinic(who,v,limit)?;
             }
+            if let Some(s)=stay {
+                let room=housing_cap.saturating_sub(prior-s.public());
+                paid[0]+=self.pay_stay(s,room)?;
+            }
+            if let Some(w)=ward {paid[0]+=self.build_ward(w,housing_cap.saturating_sub(prior))?;}
             self.record_civic_receipts(&owner, &civic, paid);
             self.observe_municipal_review(&owner, &area.unit, &paid_centers);
         }

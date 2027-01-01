@@ -709,6 +709,7 @@ impl InitialWorld {
         // schedule. Travel and active service have no civilian rest allocation.
         // A paid visit completed after last night's health close is
         // credited once. Waiting alone changes only the applicant's time.
+        let beds=self.review_ward_queue(i64::from(day));
         let candidates=self.review_care_queue(i64::from(day));
         let mut attendees=BTreeSet::new();
         self.writing_minutes(minute,&mut action_minutes);
@@ -731,11 +732,12 @@ impl InitialWorld {
                 let committed_action = action_minutes.get(person.as_str()).copied().unwrap_or(0);
                 let night = evening.occupied.get(person).copied().unwrap_or(0);
                 let mut left=(MINUTES_PER_DAY-work_minutes-lesson_minutes-committed_action-night).clamp(0,MINUTES_PER_DAY);
-                if left>=9*super::MINUTES_PER_HOUR && candidates.contains(person)
+                let care_minutes=if beds.contains(person){8*super::MINUTES_PER_HOUR}else{super::MINUTES_PER_HOUR};
+                if left>=8*super::MINUTES_PER_HOUR+care_minutes && (candidates.contains(person)||beds.contains(person))
                     && !self.work.dock.contains_key(person) && !self.work.industrial.contains_key(person)
                     && (person!=&self.player || booking.is_none()) {
                     attendees.insert(person.clone());
-                    left-=super::MINUTES_PER_HOUR;
+                    left-=care_minutes;
                 }
                 (left*1000/MINUTES_PER_DAY) as u16
             };
@@ -752,6 +754,7 @@ impl InitialWorld {
             rest_by_person,
             medical_care_known_zero: true,
             attended_care:self.care_delivered(i64::from(day)),
+            inpatient_care:self.completed_stays(i64::from(day)),
             settled_meal_purchases,
         };
         let mut character = phase!("advance_opening_day", formal_character::advance_opening_day(

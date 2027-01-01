@@ -261,6 +261,7 @@ pub(crate) struct DayActivity<'a> {
     pub rest_by_person: BTreeMap<&'a str, u16>,
     pub medical_care_known_zero: bool,
     pub attended_care: BTreeSet<String>,
+    pub inpatient_care: BTreeSet<String>,
     pub nutrition: Option<u16>,
     pub nutrition_by_person: BTreeMap<String, u16>,
     pub settled_meal_purchases: BTreeSet<String>,
@@ -373,7 +374,8 @@ impl CharacterHost for RuntimeRequest<'_> {
             medical_care: self.activity.and_then(|activity| {
                 // Basic outpatient care gets the midpoint of the existing
                 // care scale for one health close, never inpatient coverage.
-                if activity.attended_care.contains(id) {Some(500)}
+                if activity.inpatient_care.contains(id) {Some(1000)}
+                else if activity.attended_care.contains(id) {Some(500)}
                 else {activity.medical_care_known_zero.then_some(0)}
             }),
             ..ObservedConditions::default()

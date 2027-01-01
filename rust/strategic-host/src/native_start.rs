@@ -1438,6 +1438,12 @@ impl ViewInput {
                 work_action("撤回候位","native:care_withdraw",true)
             } else {work_action("登记候位","native:care_request",true)}).collect::<Vec<_>>();
             work.push(json!({"label":"社区照护","details":[care],"actions":actions}));
+            for status in world.public_hospital_status(){
+                work.push(json!({"label":"短住病房","details":[status]}));
+            }
+            for (label,key) in world.public_hospital_actions(){
+                work.push(json!({"label":"公立短住病房","actions":[work_action(&label,&format!("native:hospital:{key}"),true)]}));
+            }
         }
 
         if let Some((_, household)) = world.household_of(&world.player().id) {
@@ -1504,6 +1510,7 @@ fn perform_work_action(world: &mut InitialWorld, action: &str) -> io::Result<Str
             world.consult_local_work(&world.player().id.clone())?;
             Ok("已查看当地入门岗位。".into())
         }
+        s if s.starts_with("native:hospital:")=>world.sign_hospital_order(&s["native:hospital:".len()..]),
         "native:care_request" => { world.request_community_care(false)?; Ok("已登记照护候位。".into()) }
         "native:care_withdraw" => { world.request_community_care(true)?; Ok("已撤回照护申请。".into()) }
         "native:leave_household" => {
