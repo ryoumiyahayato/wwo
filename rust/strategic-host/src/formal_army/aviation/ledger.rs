@@ -24,7 +24,7 @@ impl InitialWorld{
             Some((a,r,n))
         }else{None};
         let leg=(j.fuel()>0).then_some(sortie::Leg::Booked);
-        let q=Entry{job:j,rate,prices,oil,order:None,sight:None,plates:None,brief:None,leg};
+        let q=Entry{job:j,rate,prices,oil,order:None,sight:None,plates:None,brief:None,leg,sent:false,request:None};
         q.cost()?;
         Some(q)
     }
@@ -45,8 +45,8 @@ impl InitialWorld{
             || !self.fiscal_standing(o).is_some_and(|f|!f.under_pressure){return false;}
         // One patrol per week while mobilised. A quiet sector does not
         // generate a daily bill. Do not inspect hidden enemy movements.
-        !matches!(j.mission,Mission::Watch{..}) || !self.armies.air.logs.get(&j.base.trainer).is_some_and(|log|log.iter().rev()
-            .find(|v|matches!(v.job.mission,Mission::Watch{..})).is_some_and(|v|j.day-v.job.day<7))
+        j.target().is_none() || !self.armies.air.logs.get(&j.base.trainer).is_some_and(|log|log.iter().rev()
+            .find(|v|v.job.target().is_some()).is_some_and(|v|j.day-v.job.day<7))
     }
 
     pub(in crate::formal_bootstrap) fn reserve_air_watches(&mut self,day:i64,local:&mut BTreeMap<String,LocalInputs>){
@@ -149,8 +149,9 @@ impl InitialWorld{
     }
     pub(in crate::formal_bootstrap) fn watch_adoption(&self,o:&str,out:&mut crate::formal_bootstrap::tech::Adoption<'_>){
         self.photo_adoption(o,out);
+        self.support_adoption(o,out);
         if !out.has(RECON){return;}
-        if let Some(p)=self.armies.air.orders.get(o).filter(|p|!matches!(p.job.mission,Mission::Survey(..))
+        if let Some(p)=self.armies.air.orders.get(o).filter(|p|!matches!(p.job.mission,Mission::Survey(..)|Mission::Receiver)
             && self.technology_known_by(o,RECON,p.job.day-1)){
             out.signed(RECON,p.job.day-1,&p.job.base.center,p.job.label());
         }
@@ -160,7 +161,7 @@ impl InitialWorld{
                 if j.owner!=o || !r.clear(self){break;}
                 match j.mission{
                     Mission::Convert if self.technology_known_by(o,RECON,j.day-1)=>out.installed(RECON,j.day,&j.base.center,j.label()),
-                    Mission::Watch{..} if r.returned() && self.clock.snapshot().total_minutes>=j.day*DAY+720=>
+                    Mission::Watch{..}|Mission::Support(_) if r.returned() && self.clock.snapshot().total_minutes>=j.day*DAY+720=>
                         out.used(RECON,j.day,&j.base.center,1,"次返航巡察"),
                     _=>{}
                 }
@@ -186,11 +187,16 @@ impl InitialWorld{
                     || !shifts.insert((&j.owner,j.day)) || !sites.insert((&b.center,j.day))
                     || !r.valid_sight(self,self.clock.snapshot().total_minutes)
                     || !r.valid_leg(self.clock.snapshot().total_minutes)
+                    || !r.valid_request(&log[..index],self.clock.snapshot().total_minutes)
                     || !r.valid_survey(self,&log[..index]){return Err(bad());}
                 match j.mission{
                     Mission::Convert if previous==0=>{},
                     Mission::Overhaul if used==3=>used=0,
-                    Mission::Watch{..} if previous>0 && used<3=>{
+                    Mission::Receiver if previous>0 && !support::equipped(&log[..index])=>{},
+                    Mission::Watch{..}|Mission::Support(_) if previous>0 && used<3=>{
+                        if matches!(&j.mission,Mission::Support(q) if q.radio && !self.support_set_record(&q.army,&j.owner,j.day)){
+                            return Err(bad());
+                        }
                         if r.flew(){used+=1;}
                         active|=j.day==now;
                     },

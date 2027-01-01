@@ -20,8 +20,8 @@ impl Job {
     // The field pays at midnight for the new day's roster. Time at target,
     // return and hand delivery are distinct, even on short local circuits.
     fn times(&self)->Option<(i64,i64)>{
-        let Mission::Watch{km,..}=self.mission else{return None;};
-        let seen=self.day*DAY+540+((km+14)/15)*15;
+        let (_,_,_,km)=self.target()?;
+        let seen=self.wheels()?[0]+((km+14)/15)*15;
         // Include up to 1.5 km from the recruiting desk to the recipient.
         let courier=((km+3)/2)*15;
         Some((seen,seen+15+((km+14)/15)*15+courier))
@@ -37,18 +37,19 @@ impl Entry{
     }
     pub(super) fn report(&self,w:&InitialWorld,o:&str)->Option<String>{
         let s=self.current_sight(w,o)?;
-        let Mission::Watch{station,..}=&self.job.mission else{return None;};
+        let (army,station,_,_)=self.job.target()?;
+        let station=if matches!(self.job.mission,Mission::Support(_)){army}else{station};
         Some(format!("{}附近 · 第{}日 {:02}:{:02} 目视敌军调动，至少{}百人，返场递交 {:02}:{:02}，观察后24小时失效",
             station,self.job.day,s.seen%DAY/60,s.seen%60,s.hundreds,s.delivered%DAY/60,s.delivered%60))
     }
     pub(super) fn valid_sight(&self,w:&InitialWorld,now:i64)->bool{
-        let Mission::Watch{army,point,station,km}=&self.job.mission else{return self.sight.is_none();};
-        w.armies.units.contains_key(army) && w.place_coordinates(station)==Some(*point)
-            && range(&self.job.base,*point)==Some(*km) && dry(*point,self.job.day) && w.air_dry(&self.job.base,self.job.day)
-            && self.sight.as_ref().is_none_or(|s|s.enemy!=*army && s.owner!=self.job.owner && !s.owner.is_empty()
+        let Some((army,station,point,km))=self.job.target() else{return self.sight.is_none();};
+        w.armies.units.contains_key(army) && (matches!(self.job.mission,Mission::Support(_)) || w.place_coordinates(station)==Some(point))
+            && range(&self.job.base,point)==Some(km) && dry(point,self.job.day) && w.air_dry(&self.job.base,self.job.day)
+            && self.sight.as_ref().is_none_or(|s|s.enemy!=army && s.owner!=self.job.owner && !s.owner.is_empty()
                 && w.armies.units.contains_key(&s.enemy) && s.hundreds>0 && s.seen<=now && (!s.handed || s.delivered<=now)
                 && (-180. ..=180.).contains(&s.point[0]) && (-90. ..=90.).contains(&s.point[1])
-                && ground_distance_metres(*point,s.point)<=5000. && self.job.times()==Some((s.seen,s.delivered)))
+                && ground_distance_metres(point,s.point)<=5000. && self.job.times()==Some((s.seen,s.delivered)))
     }
 }
 impl InitialWorld{
@@ -69,6 +70,7 @@ impl InitialWorld{
         }
     }
     pub(in crate::formal_bootstrap) fn observe_air_patrols(&mut self,minute:i64){
+        self.receive_support(minute);
         self.move_watch_aircraft(minute);
         self.take_air_plates(minute);
         if self.armies.air.marches.is_empty(){return;}
@@ -78,13 +80,16 @@ impl InitialWorld{
             let Some(r)=v.last() else{continue;};
             let Some((seen,delivered))=r.job.times() else{continue;};
             if minute!=seen && minute!=delivered || !r.clear(self){continue;}
-            let Mission::Watch{point,army,..}=&r.job.mission else{continue;};
+            let Some((army,_,target,_))=r.job.target() else{continue;};
+            let point=&target;
             let o=&r.job.owner;
             if self.jurisdiction_controller(r.job.base.d)!=Some(o.as_str()) || self.supply_controller(r.job.base.d)!=Some(o.as_str())
                 || self.administration().get(r.job.base.d).is_none_or(|d|d.contested){continue;}
             if minute==delivered{
-                if r.returned() && r.sight.is_some() && self.patrol_recipient(army,o)
-                    && self.supply_controller(self.armies.units[army].district)==Some(o.as_str())
+                let position=if matches!(r.job.mission,Mission::Support(_)){
+                    self.armies.units.get(army).is_some_and(|a|a.point==*point && self.deployed_district(a)==Some(r.job.base.d))
+                }else{self.armies.units.get(army).is_some_and(|a|self.supply_controller(a.district)==Some(o.as_str()))};
+                if r.returned() && position && r.sight.is_some() && self.patrol_recipient(army,o)
                     && ground_distance_metres(*point,self.armies.units[army].point)<=1500.
                     && self.administrative_opening.land_segment(*point,self.armies.units[army].point).unwrap_or(false){
                     delivered_reports.push(trainer.clone());
@@ -116,12 +121,12 @@ impl InitialWorld{
         self.armies.air.logs.values().filter_map(|v|{
             let r=v.iter().rev().find(|r|r.sight.is_some())?;
             let s=r.current_sight(self,&a.government)?;
-            let Mission::Watch{army,station,point,..}=&r.job.mission else{return None;};
+            let (army,station,point,_)=r.job.target()?;
             let e=self.armies.units.get(&s.enemy)?;
-            if army!=id || station!=&a.recruiting_place || !self.armies.contact.values().any(|c|
+            if army!=id || station!=a.recruiting_place.as_str() || !self.armies.contact.values().any(|c|
                 c.defender.as_ref().is_some_and(|d|c.attacker.id==id && d.id==s.enemy || d.id==id && c.attacker.id==s.enemy))
                 || e.point!=s.point || e.government!=s.owner || !self.military_counter_public(e)
-                || ground_distance_metres(a.point,*point)>5000. || self.supply_controller(r.job.base.d)!=Some(a.government.as_str()){
+                || ground_distance_metres(a.point,point)>5000. || self.supply_controller(r.job.base.d)!=Some(a.government.as_str()){
                 return None;
             }
             let hours=(self.clock.snapshot().total_minutes-s.delivered)/60;
@@ -135,7 +140,7 @@ impl InitialWorld{
         let now=self.clock.snapshot().total_minutes;
         self.armies.air.logs.values().filter_map(|v|v.last()?.job.times())
             .flat_map(|(a,b)|[a,b]).chain(self.armies.air.logs.values().filter_map(|v|v.last()?.job.wheels()).flatten())
-            .chain(self.next_plate_minute()).filter(|&t|t>now).min()
+            .chain(self.next_plate_minute()).chain(self.next_request_event()).filter(|&t|t>now).min()
     }
 }
 
@@ -147,6 +152,10 @@ impl Job{
         let at=self.day*DAY;
         match self.mission{
             Mission::Watch{km,..}=>Some([at+540,at+555+30*((km+14)/15)]),
+            Mission::Support(ref q)=>{
+                let up=q.takeoff(self.day);
+                Some([up,up+15+30*((q.target().3+14)/15)])
+            }
             Mission::Survey(survey::Phase::Expose,_)=>Some([at+585,at+615]),
             _=>None
         }
@@ -186,6 +195,7 @@ impl InitialWorld{
                 && log.iter().all(|e|e.clear(self));
             let leg=if minute==from && r.leg==Some(Leg::Booked){
                 let wanted=match &j.mission{
+                    Mission::Support(_)=>r.assigned(minute) && self.support_ready(r),
                     Mission::Watch{army,..}=>self.patrol_recipient(army,&j.owner) && self.declared_opponent(&j.owner).is_some(),
                     _=>true,
                 };

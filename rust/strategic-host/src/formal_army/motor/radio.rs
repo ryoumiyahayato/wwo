@@ -108,6 +108,11 @@ impl Shift {
 #[derive(Default)]
 struct Kit{bench:bool,gain:bool,pack:bool,fuel:u8,cars:BTreeMap<String,u8>}
 impl Kit{
+    fn air_duty(&mut self)->bool{
+        if !self.pack || self.fuel==0{return false;}
+        self.fuel-=1;
+        true
+    }
     fn next(&self)->Option<Task>{
         if !self.bench {Some(Task::Bench)}
         else if !self.gain {Some(Task::Gain)}
@@ -151,16 +156,41 @@ impl Radio {
     pub(super) fn empty(&self)->bool {self.permits.is_empty() && self.log.is_empty()}
     pub(super) fn receipts(&self)->impl Iterator<Item=String>+'_ {self.log.values().flatten().flat_map(Shift::ids)}
     fn kit(&self,w:&InitialWorld,owner:&str,id:&str)->Option<Kit>{
+        if !self.log.contains_key(id){return Some(Kit::default());}
+        self.replay_kit(w,owner,id,true)
+    }
+    // Replay duties in date order. Aircraft support is paid by the air
+    // invoice, but consumes one real charge before the next shop visit.
+    fn replay_kit(&self,w:&InitialWorld,owner:&str,id:&str,live:bool)->Option<Kit>{
         let mut kit=Kit::default();
+        let mut days=w.air_set_days(id,owner).into_iter().peekable();
         for s in self.log.get(id).into_iter().flatten().filter(|s|s.job.owner==owner){
-            if !s.clear(w) || !kit.add(&s.job){return None;}
+            while days.peek().is_some_and(|&day|day<s.job.day){
+                days.next();
+                if !kit.air_duty(){return None;}
+            }
+            if days.peek()==Some(&s.job.day) || live && !s.clear(w) || !kit.add(&s.job){return None;}
         }
+        for _ in days{if !kit.air_duty(){return None;}}
         Some(kit)
     }
 }
 
 impl InitialWorld {
     fn radios(&self)->&Radio {&self.armies.motors.orders.radio}
+    pub(in crate::formal_bootstrap::army) fn support_set_ready(&self,id:&str,o:&str,day:i64)->bool{
+        self.receiver_crew(id,o) && self.technology_known_by(o,FIELD,day-1)
+            && self.radios().kit(self,o,id).is_some_and(|k|k.fuel>0)
+            && !self.radios().permits.contains_key(o) && !self.radios().held.contains_key(o)
+            && !self.radios().log.values().any(|v|v.last().is_some_and(|s|s.job.day==day && s.job.owner==o))
+    }
+    pub(in crate::formal_bootstrap::army) fn support_set_paid(&self,id:&str,o:&str,day:i64)->bool{
+        self.receiver_crew(id,o) && self.air_set_days(id,o).contains(&day) && self.radios().kit(self,o,id).is_some()
+    }
+    pub(in crate::formal_bootstrap::army) fn support_set_record(&self,id:&str,o:&str,day:i64)->bool{
+        self.radios().log.get(id).is_some_and(|v|v.iter().any(|s|s.job.owner==o && s.job.day<day && s.job.task==Task::Pack))
+            && !self.radios().log.values().flatten().any(|s|s.job.owner==o && s.job.day==day)
+    }
     pub(in crate::formal_bootstrap::army::motor) fn scout_watches(&self)->BTreeSet<(i64,String)>{
         self.radios().log.values().flatten().filter(|s|s.job.task==Task::Patrol)
             .filter_map(|s|Some((s.job.day,s.job.vehicle.clone()?))).collect()
@@ -322,7 +352,7 @@ impl InitialWorld {
 
     pub(in crate::formal_bootstrap) fn radio_record(&self,o:&str,id:&str,day:i64)->bool{
         self.radios().log.values().flatten().any(|s|s.job.owner==o && s.job.day<=day
-            && (id==FIELD && s.job.task==Task::Gain || matches!(id,VEHICLE|"guerrilla_organization") && s.job.task==Task::Pack))
+            && (id==FIELD && s.job.task==Task::Gain || matches!(id,VEHICLE|"guerrilla_organization"|"air_ground_radio") && s.job.task==Task::Pack))
     }
 
     fn authorized_set(&self,j:&Job)->bool {
@@ -568,7 +598,8 @@ impl InitialWorld {
         let mut bills=BTreeSet::new();
         for (id,log) in &self.radios().log{
             let mut previous=0;
-            let mut kits=BTreeMap::new();
+            let owners=log.iter().map(|s|s.job.owner.as_str()).collect::<BTreeSet<_>>();
+            if owners.into_iter().any(|o|self.radios().replay_kit(self,o,id,false).is_none()){return Err(bad());}
             for s in log{
                 let j=&s.job;
                 let b=j.batch();
@@ -576,7 +607,6 @@ impl InitialWorld {
                 if j.army!=*id || j.day<=previous || j.day>now || !valid(j) || !self.valid_contact(j,true) || s.totals().is_none()
                     || !self.valid_group(j,s.breach.as_ref(),s.received)
                     || s.pool.is_empty() || !pools.insert((j.day,&s.pool)) || !bills.insert(b.clone())
-                    || !kits.entry(&j.owner).or_insert_with(Kit::default).add(j)
                     || (j.task==Task::Patrol && s.received.is_some())!=s.scout_minute.is_some()
                     || j.task==Task::Patrol && !self.scout_set_record(id,&j.owner,j.vehicle.as_deref().unwrap_or(""),
                         &j.station,j.day,j.patrol.as_deref(),s.received.zip(s.scout_minute))

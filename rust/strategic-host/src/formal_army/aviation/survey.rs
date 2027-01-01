@@ -309,6 +309,8 @@ impl Job{
         let recon=w.technology_known_by(&self.owner,RECON,self.day-1);
         match self.mission{
             Mission::Watch{..}=>recon,
+            Mission::Receiver=>recon && w.technology_known_by(&self.owner,support::SIGNAL,self.day-1),
+            Mission::Support(ref q)=>q.qualifying(self,w),
             Mission::Survey(..)=>eligible(w,&self.owner,self.day),
             Mission::Convert|Mission::Overhaul=>recon || eligible(w,&self.owner,self.day),
         }

@@ -10,6 +10,8 @@ mod sortie;
 mod ledger;
 #[path="aviation/survey.rs"]
 mod survey;
+#[path="aviation/support.rs"]
+mod support;
 
 const RECON:&str="aerial_reconnaissance";
 
@@ -36,6 +38,7 @@ struct Job{
 enum Mission{
     Convert,Overhaul,Watch{army:String,station:String,point:[f64;2],km:i64},
     Survey(survey::Phase,survey::Control),
+    Receiver,Support(support::Call),
 }
 #[derive(Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -47,6 +50,10 @@ struct Entry{
     plates:Option<survey::Plates>,
     #[serde(default,skip_serializing_if="Option::is_none")]
     brief:Option<survey::Brief>,
+    #[serde(default)]
+    sent:bool,
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    request:Option<support::Receipt>,
     #[serde(default,skip_serializing_if="Option::is_none")]
     leg:Option<sortie::Leg>,
 }
@@ -55,13 +62,18 @@ impl Job{
     fn key(&self,cap:i64)->String{format!("watch:{self:?}:{cap}")}
     fn crew(&self)->[i64;4]{
         match self.mission{Mission::Convert=>[2,3,1,8],Mission::Overhaul=>[1,2,1,6],
+            Mission::Receiver=>[1,2,1,8],
+            Mission::Support(ref q)=>if q.radio{[2,3,2,4]}else{[3,2,2,4]},
             Mission::Watch{..}=>[2,2,2,4],Mission::Survey(p,_)=>p.crew()}
     }
     // Ground runner stays for eight hours including the return leg.
-    fn hours(&self)->i64{let [a,b,c,h]=self.crew();(a+b+c)*h+if matches!(self.mission,Mission::Watch{..}){4}else{0}}
+    fn hours(&self)->i64{let [a,b,c,h]=self.crew();(a+b+c)*h+match self.mission{
+        Mission::Watch{..}=>4,Mission::Support(_)=>8,_=>0
+    }}
     // Training flights consume 12 kg per half-hour. Include a 15 minute
     // search at the destination and a 15 minute reserve for the circuit.
     fn fuel(&self)->i64{
+        if let Mission::Support(q)=&self.mission{return ((2*q.target().3+30)*12+29)/30;}
         match self.mission{Mission::Watch{km,..}=>((2*km+30)*12+29)/30,Mission::Survey(survey::Phase::Expose,_)=>12,_=>0}
     }
     fn lots(&self)->Vec<(&'static str,i64)>{
@@ -69,15 +81,26 @@ impl Job{
             Mission::Convert=>vec![("steel",12),("lumber",10),("glass",3),("copper",2)],
             Mission::Overhaul=>vec![("steel",4),("lumber",3),("copper",1)],
             Mission::Watch{..}=>vec![("paper",2)],
+            Mission::Receiver=>vec![("steel",2),("copper",8),("glass",3),("machinery",10)],
+            Mission::Support(ref q)=>{
+                let mut lots=vec![("paper",3)];
+                if q.radio && self.base.petrol{lots.push(("kerosene",1));}
+                lots
+            }
             Mission::Survey(p,_)=>p.lots(),
         };
-        if !self.base.petrol && self.fuel()>0{v.push(("kerosene",self.fuel()));}
+        if !self.base.petrol && self.fuel()>0{
+            v.push(("kerosene",self.fuel()+i64::from(matches!(&self.mission,Mission::Support(q) if q.radio))));
+        }
         v
     }
     fn label(&self)->String{
         match &self.mission{
             Mission::Convert=>format!("军校试飞机 {} 专改观察席与加固件",self.base.trainer),
             Mission::Overhaul=>"已飞3架次，停场检修".into(),
+            Mission::Receiver=>"为试飞机值班室另装地面接收台与发电机".into(),
+            Mission::Support(q)=>format!("{} · {}{}公斤{}",q.label(),if self.base.petrol{"汽油"}else{"煤油"},
+                self.fuel(),if q.radio{"，另用接收台煤油1公斤"}else{""}),
             Mission::Survey(p,_)=>format!("航测 · {}{}",p.label(),if self.fuel()>0{
                 if self.base.petrol{"，汽油12公斤"}else{"，煤油12公斤"}
             }else{""}),
@@ -152,7 +175,10 @@ impl InitialWorld{
             && self.patrol_jobs(o,day).into_iter().any(|j|self.air_watch_quote(j).is_some())
     }
     fn air_jobs(&self,o:&str,day:i64)->Vec<Job>{
-        let mut jobs=if self.technology_known_by(o,RECON,day-1){self.patrol_jobs(o,day)}else{Vec::new()};
+        let mut jobs=self.support_jobs(o,day,false);
+        if self.technology_known_by(o,RECON,day-1){
+            for j in self.patrol_jobs(o,day){if !jobs.contains(&j){jobs.push(j);}}
+        }
         for j in self.photo_jobs(o,day){if !jobs.contains(&j){jobs.push(j);}}
         jobs
     }
@@ -172,7 +198,7 @@ impl InitialWorld{
                     Some(sortie::Leg::Returned)=>" · 已返场",
                     None=>"",
                 };
-                rows.push((String::new(),format!("{} · 第{}日 · {}{}",r.job.base.center,r.job.day,r.job.label(),status)));
+                rows.push((String::new(),format!("{} · 第{}日 · {}{}{}",r.job.base.center,r.job.day,r.job.label(),status,r.request_status())));
             }
             if let Some(note)=log.iter().rev().find_map(|r|r.report(self,o)){rows.push((String::new(),note));}
         }
