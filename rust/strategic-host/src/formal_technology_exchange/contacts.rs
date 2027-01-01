@@ -1,7 +1,7 @@
 //! One close only. A comparison may guide a paid local shift, never replace it.
-use super::{practice::subjects, InitialWorld, MINUTES_PER_DAY};
+use super::{practice::{subjects, working_method}, InitialWorld, MINUTES_PER_DAY};
 use crate::{formal_work::FactoryBooking, tech_pm::ProductionMethod};
-use std::collections::{BTreeMap, BTreeSet};
+use std::{borrow::Cow, collections::{BTreeMap, BTreeSet}};
 
 #[derive(Default)]
 pub(super) struct Contacts(BTreeMap<String, BTreeSet<&'static str>>, SpotSamples);
@@ -11,7 +11,8 @@ fn transfer(old: &FactoryBooking, current: &FactoryBooking) -> bool {
         && old.site != current.site && old.operator != current.operator
 }
 
-fn paid_method(w: &InitialWorld, who: &str, b: &FactoryBooking, cutoff: i64) -> Option<&'static ProductionMethod> {
+fn paid_method<'a>(w: &'a InitialWorld, who: &str, b: &FactoryBooking, cutoff: i64, minute: i64)
+    -> Option<Cow<'a, ProductionMethod>> {
     let market = w.macro_economy.local.get(b.center.as_ref()?)?;
     let pay = market.factory_worker_pay(who, &b.site, b.end)?;
     if market.factory_operator(&b.site, b.end) != Some(b.operator.as_str())
@@ -23,7 +24,7 @@ fn paid_method(w: &InitialWorld, who: &str, b: &FactoryBooking, cutoff: i64) -> 
     let firm = w.organization(&b.operator)?.firm.as_deref()?;
     let line = w.enterprises.lines.get(firm)?;
     if line.plant.site() != b.site || line.plant.organization() != b.operator { return None; }
-    line.method_on(b.end / MINUTES_PER_DAY)
+    w.contact_method(firm, b.end / MINUTES_PER_DAY, minute / MINUTES_PER_DAY)
 }
 
 // A workshop comparison needs a fully paid, identified worker at
@@ -40,7 +41,7 @@ fn settled_introduction(w:&InitialWorld,who:&str,b:&FactoryBooking,cutoff:i64)->
             .is_ok_and(|d|super::exchange::shift_present(&w.ledger,&line.plant,d,&wage))
 }
 fn operating_shift<'a>(w:&'a InitialWorld,party:&crate::formal_bootstrap::market_party::MarketFirm,
-                       unit:&str,center:&str,minute:i64)->Option<&'a ProductionMethod> {
+                       unit:&str,center:&str,minute:i64)->Option<Cow<'a, ProductionMethod>> {
     let line=w.enterprises.lines.get(&party.firm)?;
     let plant=&line.plant;
     let method=plant.method.as_deref()?;
@@ -55,7 +56,8 @@ fn operating_shift<'a>(w:&'a InitialWorld,party:&crate::formal_bootstrap::market
         return None;
     }
     super::exchange::shift_receipts(plant, minute)
-        .iter().any(|r|!w.ledger.disputed(r) && super::exchange::shift_present(&w.ledger,plant,day,r)).then_some(method)
+        .iter().any(|r|!w.ledger.disputed(r) && super::exchange::shift_present(&w.ledger,plant,day,r))
+        .then(||working_method(plant, method, Some(batches)))
 }
 
 impl Contacts {
@@ -154,9 +156,10 @@ impl Contacts {
             let received=shipment.received_units();
             let day=dispatch/MINUTES_PER_DAY;
             if !received.is_finite() || received * 1000.0 < f64::from(batch)
-                || w.enterprises.lines[&terms.seller.firm].method_on(day+1)
-                    .is_none_or(|m|m.id!=source.id) {continue;}
-            self.compare_operation(terms.buyer.org.as_str(),source,local,good,
+                || w.contact_method(&terms.seller.firm, day+1, minute/MINUTES_PER_DAY)
+                    .is_none_or(|m|m.id!=source.id || m.recipe=="oil_refinery"
+                        && m.outputs_milli.get(good).is_none_or(|&n|n==0)) {continue;}
+            self.compare_operation(terms.buyer.org.as_str(),&source,&local,good,
                 |id|w.technology_known_by(terms.seller.org.as_str(),id,day-1));
         }
     }
@@ -181,8 +184,8 @@ impl Contacts {
             if current.end != minute || w.population.unit_for_person(who).is_none() { continue; }
             let Some(history) = w.work.factory_history.get(who) else { continue };
             for old in history.iter().rev().filter(|b| transfer(b, current)) {
-                let Some(source) = paid_method(w, who, old, current.start) else { continue };
-                let Some(local) = paid_method(w, who, current, minute) else { break };
+                let Some(source) = paid_method(w, who, old, current.start, minute) else { continue };
+                let Some(local) = paid_method(w, who, current, minute, minute) else { break };
                 if source.recipe==local.recipe && matches!(source.recipe.as_str(),"machine_works"|"railway_works")
                     // A paid local comparison needs no public patent offer.
                     && w.technology_known_by(&old.operator,if source.recipe=="machine_works" {"machine_tools"}
@@ -192,11 +195,11 @@ impl Contacts {
                 }
                 if source.recipe!=local.recipe {
                     for good in source.outputs_milli.keys() {
-                        self.compare_operation(&current.operator,source,local,good,
+                        self.compare_operation(&current.operator,&source,&local,good,
                             |id|w.technology_known_by(&old.operator,id,old.end/MINUTES_PER_DAY-1));
                     }
                 }
-                self.compare(&current.operator, source, local, |id|
+                self.compare(&current.operator, &source, &local, |id|
                     w.technology_known_by(&old.operator, id, old.end / MINUTES_PER_DAY - 1));
             }
         }
@@ -342,6 +345,18 @@ mod tests {
         assert!(!c.supports("mill","seed_testing"));
         c.compare_operation("other",machine,rail,"steel",|_|true);
         assert!(!c.supports("other","metric_standards"));
+        let mixed = catalog.method("oil_refinery")?;
+        let mut original = mixed.clone();
+        original.outputs_milli.remove("industrial_chemicals");
+        c.compare("still", mixed, &original, |_| true);
+        c.compare("still", &original, mixed, |_| true);
+        assert!(c.supports("still", "petroleum_distillation"));
+        assert!(!c.supports("still", "chemical_processing"));
+        let paper = catalog.method("paper_mill")?;
+        c.compare_operation("paper", &original, paper, "industrial_chemicals", |_| true);
+        assert!(!c.supports("paper", "chemical_processing"));
+        c.compare_operation("paper", mixed, paper, "industrial_chemicals", |_| true);
+        assert!(c.supports("paper", "chemical_processing"));
         c.measured("b");
         assert!(c.supports("b", "metric_standards"));
         assert!(!c.supports("b", "abrasive_wheels"));
