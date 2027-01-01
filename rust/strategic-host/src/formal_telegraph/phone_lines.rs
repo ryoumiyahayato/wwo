@@ -238,7 +238,7 @@ impl InitialWorld {
         }
         Ok(())
     }
-    pub(super) fn wire_receipts(&self)->impl Iterator<Item=String>+'_ {
+    pub(super) fn phone_line_receipts(&self)->impl Iterator<Item=String>+'_ {
         self.telegraph.phones.trunks.lines.values().flat_map(|c|c.paid.iter().map(move |s|format!("{}:pay",c.route.batch(s.day))))
     }
     pub(super) fn validate_poles(&self)->io::Result<()> {

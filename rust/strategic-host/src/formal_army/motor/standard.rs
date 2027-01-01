@@ -55,7 +55,8 @@ impl Transfer {
     }
     fn uncontested(&self,w:&InitialWorld)->bool{
         let b=self.batch();
-        [&b,&format!("{b}:haul"),&format!("{b}:load")].into_iter().all(|k|!w.ledger.disputed(k))
+        let clear=[&b,&format!("{b}:haul"),&format!("{b}:load")].into_iter().all(|k|!w.ledger.disputed(k));
+        clear
     }
 }
 impl Parts{

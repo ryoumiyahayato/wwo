@@ -72,22 +72,25 @@ impl InitialWorld{
     }
 
     pub(in crate::formal_bootstrap) fn reserve_flights(&mut self,day:i64,local:&mut BTreeMap<String,LocalInputs>)->io::Result<()>{
-        let a=&mut self.technology_v2.air;
-        a.reserved.clear();
-        a.ground.clear();
-        a.signed.retain(|_,p|day-p.day<=TERM);
-        a.suppliers.retain(|_,p|day-p.day<=TERM);
+        {
+            let a=&mut self.technology_v2.air;
+            a.reserved.clear();
+            a.ground.clear();
+            a.signed.retain(|_,p|day-p.day<=TERM);
+            a.suppliers.retain(|_,p|day-p.day<=TERM);
+        }
         if crate::calendar::date_at_day(day-1).0<1903{return Ok(());}
+        let a=&self.technology_v2.air;
         let mut sites=a.signed.values().map(|p|(p.site.works.clone(),p.site.petrol)).collect::<Vec<_>>();
         sites.extend(a.fields.values().filter(|f|!a.signed.contains_key(&f.site.owner) && (f.next(day).is_some() || f.flew()))
             .map(|f|(f.site.works.clone(),f.site.petrol)));
         if day%TERM==0{
-            let active=a.fields.values().map(|f|&f.site.owner).collect::<BTreeSet<_>>();
+            let active=a.fields.values().map(|f|f.site.owner.clone()).collect::<BTreeSet<_>>();
             for (key,line) in &self.enterprises.lines{
                 let p=&line.plant;
                 if p.recipe!="machine_works"{continue;}
                 let Some(gov)=self.jurisdiction_controller(p.district_id) else{continue};
-                if self.player_directs(gov) || active.iter().any(|o|o.as_str()==gov){continue;}
+                if self.player_directs(gov) || active.contains(gov){continue;}
                 sites.push((key.clone(),false));
             }
         }

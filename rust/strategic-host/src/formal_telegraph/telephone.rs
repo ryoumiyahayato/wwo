@@ -267,7 +267,7 @@ impl InitialWorld {
     }
 
     pub(in crate::formal_bootstrap) fn phone_receipts(&self)->impl Iterator<Item=String>+'_ {
-        self.telegraph.phones.stations.values().flat_map(|s|s.work.iter().map(move |w|format!("{}:pay",s.site.batch(w.day)))).chain(self.wire_receipts()).chain(self.duty_receipts())
+        self.telegraph.phones.stations.values().flat_map(|s|s.work.iter().map(move |w|format!("{}:pay",s.site.batch(w.day)))).chain(self.phone_line_receipts()).chain(self.duty_receipts())
             .chain(self.telegraph.phones.terminals.iter().map(|(a,w)|format!("{}:pay",self.telegraph.phones.stations[a].site.batch(w.day))))
     }
     pub(in crate::formal_bootstrap) fn validate_phones(&self)->io::Result<()> {
