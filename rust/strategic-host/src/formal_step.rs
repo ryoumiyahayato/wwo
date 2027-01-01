@@ -35,6 +35,9 @@ impl Drop for Completion {
 }
 
 thread_local! {
+    // Sum repeated retail reads on the settlement owner only. This overlaps the
+    // enclosing stage and never moves its clock.
+    static RETAIL: std::cell::Cell<std::time::Duration> = const { std::cell::Cell::new(std::time::Duration::ZERO) };
     static PHASE: std::cell::Cell<&'static str> = const { std::cell::Cell::new("advance.clock") };
     static CONTROL: std::cell::RefCell<Option<Arc<Stop>>> = const { std::cell::RefCell::new(None) };
     static TIMING: std::cell::Cell<Option<(i64, std::time::Instant)>> = const { std::cell::Cell::new(None) };
@@ -100,10 +103,27 @@ pub(super) fn detail_since(stage: &'static str, start: std::time::Instant) {
     }
 }
 
+pub(super) fn observe_retail<T>(read: impl FnOnce() -> T) -> T {
+    if TIMING.get().is_none() { return read(); }
+    let start = std::time::Instant::now();
+    let value = read();
+    RETAIL.set(RETAIL.get() + start.elapsed());
+    value
+}
+
+pub(super) fn detail_elapsed(stage: &'static str, elapsed: std::time::Duration) {
+    if let Some((minute, _)) = TIMING.get() {
+        if elapsed >= std::time::Duration::from_millis(1) {
+            crate::runtime_perf::stage(minute, stage, elapsed);
+        }
+    }
+}
+
 pub(super) fn mark(stage: &'static str) {
     #[cfg(test)] settlement_tests::mark(stage);
     if let Some((minute, start)) = TIMING.get() {
         let now = std::time::Instant::now();
+        detail_elapsed("markets.retail", RETAIL.take());
         // Most transport boundaries cost microseconds. Keep slow events
         // and every close/preparation stage, plus the per-step total.
         if now - start >= std::time::Duration::from_millis(1) || !matches!(stage,
@@ -835,22 +855,32 @@ impl InitialWorld {
         let start = std::time::Instant::now();
         let mut local = phase!("local_economic_inputs", self.local_economic_inputs(&managed));
         detail_since("inputs.local", start);
-        self.reserve_deck_crews(&mut local);
-        self.reserve_school_hours(&mut local);
-        self.reserve_research_posts(boundary.current_day(),&mut local);
+        timed_detail!("inputs.staff", {
+            self.reserve_deck_crews(&mut local);
+            self.reserve_school_hours(&mut local);
+            self.reserve_research_posts(boundary.current_day(),&mut local);
+        });
         timed_detail!("inputs.minerals", {
             phase!("prepare_mineral_shifts", self.prepare_mineral_shifts(boundary.current_day(), &mut local))?;
         });
+        let start = std::time::Instant::now();
         phase!("settle_corridor_works", self.settle_corridor_works(boundary.current_day(), minute, &mut local))?;
+        detail_since("inputs.corridors", start);
+        let start = std::time::Instant::now();
         self.reserve_welding(boundary.current_day(),&mut local)?;
         self.reserve_radio(boundary.current_day(),&mut local);
         self.reserve_phones(boundary.current_day(),&mut local)?;
         self.reserve_flights(boundary.current_day(),&mut local)?;
         self.reserve_air_watches(boundary.current_day(),&mut local);
         self.reserve_boats(boundary.current_day(),&mut local);
+        detail_since("inputs.services", start);
+        let start = std::time::Instant::now();
         self.dispatch_field_orders(boundary.current_day(),minute,&mut local)?;
         phase!("dispatch_factory_trucks", self.dispatch_factory_trucks(boundary, &mut local))?;
-        phase!("collect_short_legs", self.settle_dock_workers(minute, &mut local, &mut character))?;
+        detail_since("inputs.orders", start);
+        timed_detail!("inputs.docks", {
+            phase!("collect_short_legs", self.settle_dock_workers(minute, &mut local, &mut character))?;
+        });
         if self.economic_opening.industry_susu() {
             if let Some(input)=local.get_mut(crate::formal_macro::susu::CENTER) {
                 self.settle_susu_shift(minute,input)?;

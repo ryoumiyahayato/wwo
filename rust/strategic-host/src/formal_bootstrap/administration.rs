@@ -50,8 +50,10 @@ impl InitialWorld {
     }
 
     pub(crate) fn retail_quote_at(&self, unit: &str, center: &str, good: &str, quantity: i64) -> std::io::Result<crate::formal_macro::RetailQuote> {
-        let price = self.local_market_quote(unit, center, good)?.unit_centimes;
-        self.macro_economy.retail_quote(unit, center, good, quantity, price)
+        super::step::observe_retail(|| {
+            let price = self.local_market_quote(unit, center, good)?.unit_centimes;
+            self.macro_economy.retail_quote(unit, center, good, quantity, price)
+        })
     }
 
     pub(crate) fn freight_bid_at(&self, unit: &str, center: &str, good: &str, quantity: i64) -> std::io::Result<crate::formal_macro::FreightBid> {

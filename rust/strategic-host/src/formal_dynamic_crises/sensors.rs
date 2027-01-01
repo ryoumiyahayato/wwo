@@ -87,7 +87,10 @@ impl InitialWorld {
             *firms.entry(p.district_id).or_default() += 1;
         }
         // Country pressure is the mean of observed administrative districts.
+        let start = std::time::Instant::now();
         let labor_districts = self.organized_workplaces();
+        crate::formal_bootstrap::step::detail_since("crisis.workplaces", start);
+        let start = std::time::Instant::now();
         let crisis_effects = self.district_crisis_effects();
         let mut food_by_center = BTreeMap::new();
         let mut government_by_unit = BTreeMap::new();
@@ -111,6 +114,8 @@ impl InitialWorld {
         }
         // District indicators are independent. National sums and the sequence of
         // news, watches and government responses must follow district ID order.
+        crate::formal_bootstrap::step::detail_since("crisis.food", start);
+        let start = std::time::Instant::now();
         let readings: Vec<_> = districts.into_par_iter().map(|(district, center, node, owner, stock_days, price_bp)| {
             #[cfg(test)] crate::formal_bootstrap::step::settlement_tests::worker(3);
             let (crisis_unrest, ideology_shift) = crisis_effects(district);
@@ -182,6 +187,7 @@ impl InitialWorld {
             };
             (famine, strike, owner, ideology, unrest)
         }).collect();
+        crate::formal_bootstrap::step::detail_since("crisis.districts", start);
         for (famine, strike, owner, ideology, unrest) in readings {
             out.push(famine);
             out.push(strike);
