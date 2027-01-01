@@ -80,6 +80,7 @@ impl InitialWorld {
             self.refining_adoption(owner,&mut out);
             self.freezing_adoption(owner,&mut out);
             self.intermodal_adoption(owner,&mut out);
+            self.inquiry_adoption(owner,&mut out);
         }
         if out.has("alloy_steel") || out.has("supercharged_engines") {self.alloy_adoption(owner,&mut out);}
         self.truck_adoption(owner, &mut out);

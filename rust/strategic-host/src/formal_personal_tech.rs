@@ -80,6 +80,7 @@ enum Directive {
     Road(String),
     Prefab(String),
     Train(String),
+    Inquiry(String),
     Telephone(String),
     Weld(String),
     Freeze(String),
@@ -190,6 +191,7 @@ impl ResearchOrder {
             Directive::Road(_)=>"道路工令已更新。逐班复核全程路权、工料和预算，验收后才通车或提级。",
             Directive::Prefab(_)=>"住宅工令已更新。成批制件和吊装先付款，供水、道路、实购电力验线齐备后入册。",
             Directive::Train(_)=>"专班授权已更新。实单另付机车工料、司炉与修料。重车实交冲回原运费，返空占一槽另付，受阻按未行程退回。",
+            Directive::Inquiry(_)=>"按在柜签令办理。两局费用在发报时收取，撤回不退。收报时复核同一经理、章程、可见报价和库存，最多发一单。",
             Directive::Telephone(_)=>"电话局单班令已更新。到班复核签字、专业实训、出勤和供电。",
             Directive::Weld(key) if key.starts_with("lift:")=>"船段运单已签。运输舰队保留至指定船坞卸货，合拢须另签工令。",
             Directive::Weld(_)=>"船段工令已更新。逐班复核工料、技工资格和军费上限。",
@@ -426,6 +428,8 @@ impl InitialWorld {
                     (label,(!key.is_empty()).then(||quote(Directive::Prefab(key),0)))))
                 .chain(self.train_choices(owner).into_iter().map(|(key,label)|
                     (label,(!key.is_empty()).then(||quote(Directive::Train(key),0)))))
+                .chain(self.inquiry_choices(owner).into_iter().map(|(key,label)|
+                    (label,(!key.is_empty()).then(||quote(Directive::Inquiry(key),0)))))
                 .chain(self.call_choices(owner).into_iter().map(|(key,label)|
                     (label,(!key.is_empty()).then(||quote(Directive::Telephone(key),0))))).collect()
         } else {Vec::new()};
@@ -619,6 +623,7 @@ impl InitialWorld {
             Directive::Road(key)=>self.sign_road(&order.owner,key),
             Directive::Prefab(key)=>self.sign_panels(&order.owner,key),
             Directive::Train(key)=>self.sign_train(&order.owner,key),
+            Directive::Inquiry(key)=>self.sign_inquiry(&order.owner,key),
             Directive::Telephone(key)=>self.sign_phone(&order.owner,key),
             Directive::Weld(key)=>self.sign_welding(&order.owner,key),
             Directive::Freeze(key)=>self.sign_freezing(&order.owner,key),

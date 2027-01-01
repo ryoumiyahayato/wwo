@@ -40,6 +40,9 @@ pub(super) struct Outage {
 impl Outage { pub(super) fn valid(&self, now:i64)->bool { (0..=now).contains(&self.since) } }
 
 impl InitialWorld {
+    pub(in crate::formal_bootstrap) fn wire_hubs(&self)->impl Iterator<Item=&'static str>{
+        HUBS.into_iter().map(|(_,place)|place)
+    }
     /// Civil service status in backbone order. The optional minute is the
     /// start of the current outage. The endpoints identify exchange catchments.
     pub fn civil_wire_status(&self) -> impl Iterator<Item = (CivilCircuit, [&'static str; 2], Option<i64>)> + '_ {

@@ -57,6 +57,8 @@ pub(crate) struct FreightBook {
     bills:intermodal::Bills,
     #[serde(default,skip_serializing_if="trade_arbitrage::trains::Trains::empty")]
     trains:trade_arbitrage::trains::Trains,
+    #[serde(default,skip_serializing_if="trade_arbitrage::inquiries::Desk::empty")]
+    inquiries:trade_arbitrage::inquiries::Desk,
     // These lots transfer depot-owned stock rather than buying market stock.
     // Keep their invoices separate from commercial purchase/sale counts.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -381,6 +383,8 @@ impl InitialWorld {
         let pending_ocean_bills = self.pending_ocean_bills();
         let mut comparison_lots=self.technology_v2.comparisons.pins();
         comparison_lots.extend(self.freight.trains.pins());
+        comparison_lots.extend(self.freight.inquiries.pins());
+        live.ids.extend(self.freight.inquiries.receipts());
         comparison_lots.extend(self.technology_v2.measured.values().map(|r|r.0));
         let through_lots=self.freight.bills.pins();
         let retired = &mut self.freight.settled;

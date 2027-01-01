@@ -15,6 +15,8 @@ use std::{collections::BTreeMap, io};
 use crate::transport::operations::BunkerRoutes;
 #[path="formal_freight/trains.rs"]
 pub(super) mod trains;
+#[path="formal_freight/inquiries.rs"]
+pub(super) mod inquiries;
 
 const CLEARING: &str = "scenario:livelihood_r1";
 

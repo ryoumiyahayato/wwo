@@ -502,6 +502,7 @@ impl InitialWorld {
                 general.push("statistical_process_control");
             }
         }
+        if self.merchant_wire_site(owner){general.push("civil_telegraph");}
         if self.received_rail_post(owner).is_some() {general.push("railway_post");}
         general
     }

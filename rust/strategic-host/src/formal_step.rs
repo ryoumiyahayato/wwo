@@ -393,6 +393,7 @@ impl InitialWorld {
                 .chain(self.next_character_action_minute())
                 .chain(self.next_negotiation_minute())
                 .chain(self.next_telegraph_minute())
+                .chain(self.next_inquiry_minute())
                 .chain(self.next_phone_call())
                 .chain(self.next_runner_minute())
                 .chain(self.next_air_watch_minute())
@@ -451,6 +452,7 @@ impl InitialWorld {
             self.deliver_field_orders(minute);
             self.observe_air_patrols(minute);
             self.connect_calls(minute)?;
+            self.close_inquiries(minute)?;
             mark("settle_due_negotiations");
             if Some(minute) == dock_start { self.run_dock_selection(); }
             #[cfg(feature = "baseline-profile")]
@@ -470,6 +472,7 @@ impl InitialWorld {
                 phase!("settle_arbitrage_with", self.settle_arbitrage_with(inbound))?;
                 phase!("settle_standing_routes", self.settle_standing_routes())?;
                 self.close_train_shifts(&mut inputs)?;
+                self.send_inquiries(minute)?;
                 mark("arbitrage");
                 checkpoint()?;
                 phase!("settle_customs", self.settle_customs())?;
