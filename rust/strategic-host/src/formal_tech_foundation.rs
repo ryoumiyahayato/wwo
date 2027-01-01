@@ -132,7 +132,8 @@ pub(super) const FIELD_TRIALS: [(&str, &str); 7] = [
     ("soil_nutrient_analysis", "experimental_plot_statistics"),
 ];
 
-pub(super) const CARRIAGE_TRIALS:[(&str,&str);11]=[("teleprinters","automatic_exchange"),("long_distance_telephony","civil_telephone"),("submarine_cable_network","civil_telegraph"),
+pub(super) const CARRIAGE_TRIALS:[(&str,&str);12]=[("teleprinters","automatic_exchange"),("long_distance_telephony","civil_telephone"),("submarine_cable_network","civil_telegraph"),
+    ("prefabricated_housing","interregional_highways"),
     ("international_air_traffic_control","aerodrome_control"),
     ("international_postal_agreements","scheduled_airmail"),
     ("reinforced_concrete_bridges","road_inventory"),
@@ -205,7 +206,7 @@ impl Foundation {
                     "international_postal_agreements"=>"postal_services",
                     "international_air_traffic_control"=>"transport_management",
                     "heavy_haul_rail"|"centralized_traffic_control"=>"railway_engineering",
-                    "paved_trunk_roads"|"reinforced_concrete_bridges"=>"municipal_engineering",
+                    "paved_trunk_roads"|"reinforced_concrete_bridges"|"prefabricated_housing"=>"municipal_engineering",
                     "submarine_cable_network"|"long_distance_telephony"|"teleprinters"=>"telecommunications","intermodal_bills"=>"transport_management",_=>"refrigeration"})
                 || basis.category != category || !self.research.existing.contains_key(analogue)
                 || !candidate.prerequisites.iter().all(|p| implemented(p))

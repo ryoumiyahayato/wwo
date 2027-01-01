@@ -409,6 +409,7 @@ impl InitialWorld {
         if self.teleprinter_site(owner) {offer("teleprinters",Some(Category::Transport),true);}
         if self.long_phone_site(owner) {offer("long_distance_telephony",Some(Category::Transport),true);}
         if self.rail_study_site(owner) {offer("heavy_haul_rail",Some(Category::Transport),true);}
+        if self.panel_study(owner,self.clock.current_day(),true){offer("prefabricated_housing",Some(Category::Transport),true);}
         if self.bridge_study_site(owner,self.clock.current_day(),true) {offer("reinforced_concrete_bridges",Some(Category::Transport),true);}
         for id in ["interregional_highways","paved_trunk_roads"] {
             if self.road_study_site(owner,id,self.clock.current_day()) {offer(id,Some(Category::Transport),true);}
@@ -608,6 +609,7 @@ impl InitialWorld {
     fn can_study(&self,owner:&str,state:&OwnerResearch,id:&str,day:i64,year:i64)->bool {
         if state.shop_waiting_for(id) {return false;}
         if id=="paved_trunk_roads" && !self.road_study_site(owner,id,day) {return false;}
+        if id=="prefabricated_housing" && !self.panel_study(owner,day,true){return false;}
         if id=="reinforced_concrete_bridges" && !self.bridge_study_site(owner,day,true) {return false;}
         if id=="heavy_haul_rail" && (!self.rail_study_site(owner) || !self.rail_record(owner,day)) {return false;}
         if id=="centralized_traffic_control" && (!self.control_site(owner) || !self.control_record(owner,day)) {return false;}
@@ -1040,6 +1042,7 @@ impl InitialWorld {
             .chain(self.refining_receipts())
             .chain(self.freezing_receipts())
             .chain(self.rail_receipts())
+            .chain(self.panel_receipts())
             .chain(self.truck_receipts())
             .chain(self.spare_receipts())
             .chain(self.grid_receipts())
@@ -1195,6 +1198,10 @@ impl InitialWorld {
                                 o.kind!=crate::formal_bootstrap::organization_registration::OrganizationKind::LaborUnion)
                             || state.appropriations.get(id).is_none_or(|r| self.organization_fund(owner)
                                 .is_none_or(|fund| fund.account_id != r.payer))
+                    } else if id=="prefabricated_housing" {
+                        self.political_organization(owner).is_none() || state.appropriations.get(id)
+                            .and_then(|r|self.ledger.payment_minute(&r.payment))
+                            .is_none_or(|minute|!self.panel_study(owner,minute/MINUTES_PER_DAY,false))
                     } else if matches!(id.as_str(),"paved_trunk_roads"|"reinforced_concrete_bridges") {
                         self.political_organization(owner).is_none() || !state.appropriations.contains_key(id)
                     } else if id=="centralized_traffic_control" {

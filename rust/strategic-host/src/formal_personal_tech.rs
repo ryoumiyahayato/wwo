@@ -78,6 +78,7 @@ enum Directive {
     Refine(String),
     Track(String),
     Road(String),
+    Prefab(String),
     Telephone(String),
     Weld(String),
     Freeze(String),
@@ -186,6 +187,7 @@ impl ResearchOrder {
             Directive::Refine(_)=>"催化炼油单已更新。到班复核工料、油罐和购油需求。",
             Directive::Track(_)=>"铁路改造令已更新。施工前复核工料、权限和预算。",
             Directive::Road(_)=>"道路工令已更新。逐班复核全程路权、工料和预算，验收后才通车或提级。",
+            Directive::Prefab(_)=>"住宅工令已更新。成批制件和吊装先付款，供水、道路、实购电力验线齐备后入册。",
             Directive::Telephone(_)=>"电话局单班令已更新。到班复核签字、专业实训、出勤和供电。",
             Directive::Weld(key) if key.starts_with("lift:")=>"船段运单已签。运输舰队保留至指定船坞卸货，合拢须另签工令。",
             Directive::Weld(_)=>"船段工令已更新。逐班复核工料、技工资格和军费上限。",
@@ -417,6 +419,8 @@ impl InitialWorld {
                 (label,(!key.is_empty()).then(||quote(Directive::Track(key),0))))
                 .chain(self.road_choices(owner).into_iter().map(|(key,label)|
                     (label,(!key.is_empty()).then(||quote(Directive::Road(key),0)))))
+                .chain(self.panel_choices(owner).into_iter().map(|(key,label)|
+                    (label,(!key.is_empty()).then(||quote(Directive::Prefab(key),0)))))
                 .chain(self.call_choices(owner).into_iter().map(|(key,label)|
                     (label,(!key.is_empty()).then(||quote(Directive::Telephone(key),0))))).collect()
         } else {Vec::new()};
@@ -608,6 +612,7 @@ impl InitialWorld {
             Directive::Refine(key)=>self.sign_refining(&order.owner,key),
             Directive::Track(key)=>self.sign_track(&order.owner,key),
             Directive::Road(key)=>self.sign_road(&order.owner,key),
+            Directive::Prefab(key)=>self.sign_panels(&order.owner,key),
             Directive::Telephone(key)=>self.sign_phone(&order.owner,key),
             Directive::Weld(key)=>self.sign_welding(&order.owner,key),
             Directive::Freeze(key)=>self.sign_freezing(&order.owner,key),

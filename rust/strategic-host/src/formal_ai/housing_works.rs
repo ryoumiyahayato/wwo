@@ -148,7 +148,10 @@ impl InitialWorld {
                 h.repair(area); room-=pay; *hours-=area as f64; input.hours-=area as f64;
             }
         }
-        let mut hi=h.shortage().min(h.build_room()).min(100_000)
+        let (shells,test)=self.panel_reserve(owner,d,center,day,room);
+        room-=test;
+        let need=h.shortage().min(h.build_room()).saturating_sub(shells);
+        let mut hi=need.min(100_000)
             .min((hours.min(input.hours).floor().max(0.) as u64)/HOURS as u64) as i64;
         let mut lo=0;
         let seller_room=self.ledger.room_for_receipt(&seller).unwrap_or(MAX_AMOUNT)
@@ -161,6 +164,13 @@ impl InitialWorld {
             let fits=goods.zip(rate.checked_mul(HOURS*n)).is_some_and(|(g,w)|
                 w<=worker_room && g<=seller_room && w<=room && g<=room-w);
             if fits {lo=n;} else {hi=n-1;}
+        }
+        if shells==0 && need>=2 {
+            if let Some((labor,reserved))=self.buy_panel_sets(owner,d,center,day,rate,lo,need,
+                hours.min(input.hours).floor() as i64,room,worker_room,seller_room,BUILD)? {
+                *hours-=labor as f64;input.hours-=labor as f64;
+                return Ok(budget-room+reserved);
+            }
         }
         if lo>0 {
             let pay=rate*HOURS*lo;
@@ -178,6 +188,7 @@ impl InitialWorld {
             })?;
             *hours-=(HOURS*lo) as f64; input.hours-=(HOURS*lo) as f64;
             h.build(lo as u64);
+            if shells==0 {self.note_housing_shortfall(d,owner,center,&market,day,rate,lo,need);}
         }
         Ok(budget-room)
     }

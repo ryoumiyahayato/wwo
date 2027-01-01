@@ -67,6 +67,7 @@ impl InitialWorld {
             self.plot_adoption(owner,&mut out);
             self.rail_adoption(owner,&mut out);
             self.road_adoption(owner,&mut out);
+            self.prefab_adoption(owner,&mut out);
             self.clinic_adoption(owner,&mut out);
             self.army_adoption(owner,&mut out);
             self.flight_adoption(owner,&mut out);

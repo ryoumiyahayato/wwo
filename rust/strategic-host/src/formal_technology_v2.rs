@@ -36,6 +36,8 @@ mod contacts;
 mod standards;
 #[path = "formal_technology_v2/aviation.rs"]
 mod aviation;
+#[path="formal_technology_v2/prefab.rs"]
+mod prefab;
 pub(super) use aviation::{AirBase,MailBag};
 
 fn core_error(e: impl std::fmt::Debug) -> io::Error {
@@ -62,6 +64,8 @@ fn catalogs() -> io::Result<&'static Catalogs> {
 pub(super) struct HostTechnology {
     #[serde(default,skip_serializing_if="aviation::Hangars::empty")]
     air:aviation::Hangars,
+    #[serde(default,skip_serializing_if="prefab::Book::empty")]
+    prefab:prefab::Book,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     last_closed_day: Option<u32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -175,6 +179,7 @@ impl HostTechnology {
         Ok(Self { last_closed_day: None, last_workshop_shift_day: None, state, standards: Default::default(), workshops: BTreeMap::new(), practice: Default::default(), records: Default::default(), municipal: Default::default(), reports: Default::default(), measured: Default::default(), classes: Default::default(), tariffs: Default::default(), drills: Default::default(), comparisons: Default::default(), license_offers: BTreeSet::new(), licenses: Default::default(), rail_evidence: BTreeMap::new(),
             field_studies: Default::default(),
             air:Default::default(),
+            prefab:Default::default(),
             sea_trials: Default::default(),
             field_orders: Default::default(),
             varieties: Default::default(),

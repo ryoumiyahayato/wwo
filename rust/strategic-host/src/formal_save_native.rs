@@ -832,6 +832,7 @@ impl WorldBootstrap {
         world.validate_refining()?;
         world.validate_freezing()?;
         world.validate_rail_upgrades()?;
+        world.validate_panels()?;
         world.validate_grid()?;
         world.validate_trucks()?;
         world.validate_air_watches()?;

@@ -97,6 +97,20 @@ impl Book {
     fn grade(&self,s:&Site)->u8 {self.last(&s.source).map_or(1,|w|w.grade+u8::from(w.finished(s)))}
 }
 impl InitialWorld {
+    pub(in crate::formal_bootstrap) fn housing_road(&self,gov:&str,d:AdminId,day:i64,chosen:Option<&str>)->Option<String>{
+        self.finance.roads.contracts.iter().find_map(|(key,rows)|{
+            if chosen.is_some_and(|id|id!=key) {return None;}
+            let s=self.road_sites().get(key)?;
+            let w=rows.first()?;
+            (s.districts.contains(&d) && w.finished(s) && w.shifts.last()?.day<day
+                && self.road_owner(s)==Some(gov) && self.road_operating(s) && w.clean(&self.ledger,key)).then(||key.clone())
+        })
+    }
+    pub(in crate::formal_bootstrap) fn housing_road_record(&self,key:&str,d:AdminId,day:i64)->bool{
+        self.road_sites().get(key).is_some_and(|s|s.districts.contains(&d)
+            && self.finance.roads.contracts.get(key).and_then(|v|v.first())
+                .is_some_and(|w|w.finished(s) && w.shifts.last().is_some_and(|r|r.day<day)))
+    }
     fn road_neighbor(&self,site:&Site,gov:&str,day:i64)->Option<String> {
         self.finance.roads.contracts.iter().find_map(|(k,rows)|{
             let other=self.road_sites().get(k)?;
