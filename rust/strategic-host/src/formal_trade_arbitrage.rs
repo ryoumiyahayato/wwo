@@ -62,6 +62,24 @@ struct Terminal {
 struct OpeningDesk<'a> {
     sheet: Option<&'a [Option<crate::formal_bootstrap::market_quotes::MarketQuoteSnapshot>]>,
     sample: Option<(crate::transport::ModeSet, Option<Plan>)>,
+    demand: &'a [[OnceLock<DemandTerms>; 2]],
+}
+
+// The public receiver's stock and incoming loads are common to this batch.
+// A merchant's own goods and spending target are never shared with its peers.
+#[derive(Clone, Copy)]
+struct DemandTerms {
+    horizon: f64, spot: f64, on_hand: f64, incoming: f64, soon: f64,
+}
+
+impl DemandTerms {
+    fn remaining(self, ratio: f64, manual: &ManualStock, center: &str) -> (f64, f64) {
+        let target = self.horizon * ratio - self.on_hand;
+        let (held, timely) = manual.cover(center);
+        let total = self.incoming + held;
+        let near = self.soon + timely;
+        (uncovered(target, self.spot * ratio - self.on_hand, total, near), target - total)
+    }
 }
 
 // Uncontracted goods remain private stock. A shipment to one market
@@ -668,6 +686,12 @@ impl InitialWorld {
         // Opening bids and their resizes only observe funds. One lazy pair
         // per terminal, discarded before the first standing route can settle.
         let opening_funds = vec![OnceLock::new(); terminals.len()];
+        // At world opening demand is the shop's own dated telegram. Only
+        // settled daily orders can share receiver terms across merchants.
+        let width = if self.macro_economy.last_settlement_hour() > 0 {
+            self.macro_economy.trade_catalogue().len()
+        } else { 0 };
+        let demand = vec![[OnceLock::new(), OnceLock::new()]; terminals.len() * width];
         let mut shops = merchants.iter().enumerate().filter_map(|(shop, owner)| {
             let mut cash = self.ledger.default_account(&owner.party.firm).unwrap().available;
             if self.work_opening.unfunded_regional_shop(&owner.party.firm, &self.ledger) {
@@ -718,9 +742,10 @@ impl InitialWorld {
                     }
                     let Some(supply) = self.merchant_supply(owner, good, held(owner,good), incoming, soon) else { continue };
                     let Some(index) = self.macro_economy.trade_index(good) else { continue };
-                    let desks = desks.get_or_insert_with(|| terminals.iter().map(|terminal| OpeningDesk {
+                    let desks = desks.get_or_insert_with(|| terminals.iter().enumerate().map(|(i, terminal)| OpeningDesk {
                         sheet: self.delivered_sheet(&supply.market.stock, &terminal.market.stock),
                         sample: None,
+                        demand: &demand[i * width..(i + 1) * width],
                     }).collect::<Vec<_>>());
                     // Preferences rank already feasible paid offers. They never create a bid,
                     // export consumed household staples, or send an unprofitable cargo.
@@ -757,6 +782,7 @@ impl InitialWorld {
             quoted.extend(batch);
         }
         crate::runtime_perf::stage(minute, "spot.opening_quotes", start.elapsed());
+        drop(demand);
         start = std::time::Instant::now();
         for result in quoted {
             let (shop, cash, slots, mut lines, supplies) = result?;
@@ -918,6 +944,7 @@ impl InitialWorld {
         let (mass, days, liquidity) = self.macro_economy.freight_terms(good)?;
         let source = self.market_unit_at(&owner.place)?.to_owned();
         let from_stock = self.stock_center(&source, &owner.place);
+        if self.macro_economy.local.get(&from_stock)?.goods.get(good)?.inventory <= 0. { return None; }
         let buy = self.local_market_quote(&source, &from_stock, good).ok()?;
         let (price, ticks, supply) = self.consignment_supply(
             &from_stock, good, &buy, days, liquidity,
@@ -1009,6 +1036,15 @@ impl InitialWorld {
         good: &str, days: f64, opening_daily: f64, target_ratio: f64, manual:&ManualStock,
         incoming: &BTreeMap<(String, String), f64>, soon: &BTreeMap<(String, String), f64>,
     ) -> (f64, f64) {
+        self.consignment_terms(source, customer, import_credit_bp, good, days, opening_daily, incoming, soon)
+            .remaining(target_ratio, manual, &customer.stock)
+    }
+
+    fn consignment_terms(
+        &self, source: &str, customer: &BackgroundPool, import_credit_bp: i64,
+        good: &str, days: f64, opening_daily: f64,
+        incoming: &BTreeMap<(String, String), f64>, soon: &BTreeMap<(String, String), f64>,
+    ) -> DemandTerms {
         let local = &self.macro_economy.local[&customer.stock];
         let daily = if self.macro_economy.last_settlement_hour() == 0 { opening_daily }
             else { local.funded_daily_orders(good) };
@@ -1020,12 +1056,12 @@ impl InitialWorld {
         let horizon = lamps.as_ref().map_or(days * financing * daily, |oil| oil.purchase(days * financing));
         let spot = lamps.as_ref().map_or(crate::formal_macro::SPOT_DAYS * daily,
             |oil| oil.purchase(crate::formal_macro::SPOT_DAYS));
-        let target = horizon.max(local.reserve_bid(good, daily)) * target_ratio - on_hand;
         let key = (customer.stock.clone(), good.into());
-        let (held, timely) = manual.cover(&customer.stock);
-        let total = incoming.get(&key).copied().unwrap_or_default() + held;
-        let near = soon.get(&key).copied().unwrap_or_default() + timely;
-        (uncovered(target, spot * target_ratio - on_hand, total, near), target - total)
+        DemandTerms {
+            horizon: horizon.max(local.reserve_bid(good, daily)), spot, on_hand,
+            incoming: incoming.get(&key).copied().unwrap_or_default(),
+            soon: soon.get(&key).copied().unwrap_or_default(),
+        }
     }
 
     fn arbitrage_offer_with_room(
@@ -1057,10 +1093,15 @@ impl InitialWorld {
         if ticks >= bid_ticks {
             return None;
         }
-        let modes = policy.modes_for_good(&owner.station, to, None, good)?;
-        let (need, regular_need) = self.consignment_demand(source, &carrier.market, carrier.import_credit_bp,
-            good, days, sale.demand, supply.target_ratio, &supply.manual, incoming, soon);
+        let read = || self.consignment_terms(source, &carrier.market, carrier.import_credit_bp,
+            good, days, sale.demand, incoming, soon);
+        let terms = match opening.as_ref().and_then(|(i, desk)| desk.demand.get(*i)) {
+            Some(cases) => *cases[usize::from(source != target)].get_or_init(read),
+            None => read(),
+        };
+        let (need, regular_need) = terms.remaining(supply.target_ratio, &supply.manual, to_stock);
         if need <= 0. { return None; }
+        let modes = policy.modes_for_good(&owner.station, to, None, good)?;
         // Only the opening allocation can give a zero-balance owner a
         // positive quote limit. Eligibility is checked once per merchant.
         let seed = self.ledger.default_account(&owner.party.firm)?.cash == 0;
@@ -1138,6 +1179,12 @@ impl InitialWorld {
             .min(i128::from(super::MAX_AMOUNT)) as i64;
         let minimum = ((scale + i128::from(bid_ticks) - 1) / i128::from(bid_ticks)) as i64;
         if upper < minimum { return None; }
+        // Even a full slot cannot pay for this path if the unrounded
+        // spread falls below its posted fare. Bound each slot upwards by
+        // one milli-unit. Real invoices round the bid down and the ask up.
+        let per_slot = upper.min(mass.milli_fitting(1) + 1);
+        if i128::from(bid_ticks - ticks) * i128::from(per_slot)
+            <= i128::from(sample.route().cost_units) * scale { return None; }
 
         let clearing = self.ledger.default_account(CLEARING)?.available;
         let mut plan = sample;
