@@ -77,7 +77,7 @@ impl InitialWorld{
             || !self.army_supplied_by_home(a) || !self.military_counter_public(a)
             || !matches!(a.supply,ArmySupply::Connected) || self.army_unavailable_for_land(id)
             || self.military_refuses_orders(id) || self.armies.engaged(id) || self.army_enemy(id).is_some()
-            || self.armies.pending.contains(id) || self.army_detained(id){return None;}
+            || self.armies.pending.iter().any(|key|key==id) || self.army_detained(id){return None;}
         let d=self.deployed_district(a)?;
         let row=self.administration().get(d)?;
         if row.contested || row.occupation!=crate::administrative::Occupation::Unoccupied
@@ -333,7 +333,7 @@ impl InitialWorld{
         Ok(())
     }
     pub(super) fn rear_adoption(&self,o:&str,out:&mut crate::formal_bootstrap::tech::Adoption<'_>){
-        self.post_adoption(o,out);
+        self.field_hospital_adoption(o,out);
         if !out.has(STUDY){return;}
         for q in self.armies.care.signed.values().filter(|q|q.owner==o){
             out.signed(STUDY,q.day-1,&q.station,"后站转运与前线护理班");

@@ -196,7 +196,7 @@ impl InitialWorld{
         if a.strength==0 || !self.home_commands_army(a) || a.destination.is_some() || !self.army_supplied_by_home(a)
             || !matches!(a.supply,ArmySupply::Connected) || self.army_unavailable_for_land(id)
             || self.military_refuses_orders(id) || self.armies.engaged(id) || self.army_enemy(id).is_some()
-            || self.armies.pending.contains(id) || self.army_detained(id) || !self.military_counter_public(a){return None;}
+            || self.armies.pending.iter().any(|key|key==id) || self.army_detained(id) || !self.military_counter_public(a){return None;}
         let d=self.deployed_district(a)?;
         let area=self.administration().get(d)?;
         if area.contested || area.occupation!=crate::administrative::Occupation::Unoccupied
@@ -329,7 +329,8 @@ impl InitialWorld{
                 .try_fold(wages,|sum,(g,n)|sum.checked_add(
                     self.macro_economy.construction_input_quote(&node.unit,&s.center,g,n).ok()?));
             price.is_some_and(|n|n>0 && n<=t.available
-                && n<=self.discretionary_cash(o).saturating_sub(self.wages.unpaid_for(t.account_id)))
+                && i64::try_from(self.wages.unpaid_for(t.account_id)).ok()
+                    .and_then(|unpaid|self.discretionary_cash(o).checked_sub(unpaid)).is_some_and(|free|n<=free))
         })
     }
     pub(super) fn ward_options(&self,o:&str)->Vec<(String,String)>{
@@ -575,7 +576,7 @@ impl InitialWorld{
         }
         Ok(())
     }
-    pub(super) fn post_adoption(&self,o:&str,out:&mut crate::formal_bootstrap::tech::Adoption<'_>){
+    pub(super) fn field_hospital_adoption(&self,o:&str,out:&mut crate::formal_bootstrap::tech::Adoption<'_>){
         if ![FIELD,CORPS,SPLINT,REHAB].into_iter().any(|t|out.has(t)){return;}
         let p=&self.armies.care.posts;
         for q in p.signed.values().filter(|q|q.site.owner==o){
