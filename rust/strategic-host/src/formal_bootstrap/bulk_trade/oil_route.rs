@@ -1,4 +1,5 @@
-//! Domestic kerosene. A nominally wide route may have no one-slot departure.
+//! Domestic kerosene and Salin's single missing raw material.
+//! A nominally wide route may have no one-slot departure.
 //! Keep the retry on the same offer, with the same origin and buyer voucher.
 use super::*;
 use crate::transport::TransportMode;
@@ -10,7 +11,8 @@ pub(super) struct RailQuotes(BTreeMap<usize, Option<Arc<BulkRoute>>>);
 
 impl RailQuotes {
     pub(super) fn available(&self, enabled: bool, offer: &Offer, path: &DispatchPath) -> bool {
-        enabled && !offer.aggregate && offer.fallback.is_none() && offer.good.as_str() == "kerosene"
+        enabled && !offer.aggregate && offer.fallback.is_none()
+            && (offer.good.as_str() == "kerosene" || offer.salin_gap.is_some())
             && offer.origin.pool.unit == offer.destination.pool.unit
             && path.primary.is_some() && !matches!(self.0.get(&offer.pair), Some(None))
     }

@@ -3190,6 +3190,12 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
             EconomicOpening::JointIndustryBakuWorks1900V37, "V37"),
         Ok("v38") => (WorldBootstrap::load_joint_industry_v38_candidate(&data, &water)?,
             EconomicOpening::JointIndustryAdenCoal1900V38, "V38"),
+        Ok("v79") => (WorldBootstrap::load_joint_industry_v79_candidate(&data, &water)?,
+            EconomicOpening::JointIndustryKitWindows1900V79, "V79"),
+        Ok("v78") => (WorldBootstrap::load_joint_industry_v78_candidate(&data, &water)?,
+            EconomicOpening::JointIndustrySalinRail1900V78, "V78"),
+        Ok("v77") => (WorldBootstrap::load_joint_industry_v77_candidate(&data, &water)?,
+            EconomicOpening::JointIndustryBalakhanyWatches1900V77, "V77"),
         Ok("v76") => (WorldBootstrap::load_joint_industry_v76_candidate(&data, &water)?,
             EconomicOpening::JointIndustryChemicalLots1900V76, "V76"),
         Ok("v75") => (WorldBootstrap::load_joint_industry_v75_candidate(&data, &water)?,
@@ -3310,7 +3316,7 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
             EconomicOpening::JointIndustryRailwayWorks1900V8, "V8"),
         Ok("v7") => (WorldBootstrap::load_joint_industry_v7_candidate(&data, &water)?,
             EconomicOpening::JointIndustryBlackSea1900V7, "V7"),
-        _ => return Err(invalid("expected WWO_B3_INDUSTRY_VERSION=v2 through v76")),
+        _ => return Err(invalid("expected WWO_B3_INDUSTRY_VERSION=v2 through v79")),
     };
     let isolated = std::env::var_os("WWO_ISOLATED_LOCAL_ROOT").filter(|root| !root.is_empty());
     let resume = std::env::var_os("WWO_B3_SUPPLY_RESUME");

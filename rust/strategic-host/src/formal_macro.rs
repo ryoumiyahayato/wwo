@@ -248,6 +248,7 @@ pub(crate) struct MarketInputs {
     pub(crate) industry_namdang: bool,
     pub(crate) industry_balakhany: bool,
     pub(crate) industry_field_supply: bool,
+    pub(crate) industry_balakhany_watches: bool,
     pub(crate) industry_indies_lighting: bool,
     pub(crate) industry_raj_lighting: bool,
     pub(crate) industry_raj_lamp_budget: bool,
@@ -319,6 +320,8 @@ struct IndustrialBid {
     units_per_day: f64,
     landed_limit: f64,
     cover: Option<InputCover>,
+    // Factory net requirement and its uncovered part at the failed shift (kg).
+    salin_milli: Option<(i64, i64)>,
 }
 
 #[derive(Default, Debug)]
@@ -846,6 +849,15 @@ impl MacroEconomy {
             self.industrial_orders.entry(center).or_default().entry(good)
                 .or_default().replacement_cost = cost;
         }
+    }
+
+    pub(crate) fn salin_rail_gap(&self, center: &str, good: &str, shelf: f64) -> Option<(f64, f64)> {
+        let bids = self.industrial_bids.get(center)?.get(good)?;
+        bids.iter().find_map(|bid| {
+            let (net, missing) = bid.salin_milli?;
+            let gap = missing.min(net - (shelf.max(0.) * 1000.).floor() as i64);
+            (gap > 0).then_some((bid.landed_limit, gap as f64 / 1000.))
+        })
     }
 
     /// Descending delivered-price ceilings; each volume is cumulative, not a
@@ -2755,6 +2767,7 @@ impl MarketInputs {
             industry_namdang: false,
             industry_balakhany: false,
             industry_field_supply: false,
+            industry_balakhany_watches: false,
             industry_indies_lighting: false,
             industry_raj_lighting: false,
             industry_raj_lamp_budget: false,

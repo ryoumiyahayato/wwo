@@ -1057,7 +1057,15 @@ impl InitialWorld {
                         });
                         let mut result = offer.quote_stock(self, limit, compare_routes(&candidate, offer), path, window, &mut routes)?;
                         if result.is_none() && path.full && oil_rail.available(oil_retry, offer, path) {
-                            result = oil_rail.quote(self, offer, path, limit, window)?;
+                            // Spot coverage excludes slow arrivals. A single factory
+                            // batch, however, cannot order the same cargo twice.
+                            let mut retry = limit;
+                            if let Some(gap) = offer.salin_gap {
+                                retry.amount = retry.amount.min(gap - incoming[offer.target]);
+                            }
+                            if retry.amount >= 0.001 {
+                                result = oil_rail.quote(self, offer, path, retry, window)?;
+                            }
                         }
                         if let (Some(started), Some(s)) = (started, &mut summary) {
                             s.quote_stock_time += started.elapsed();
@@ -1264,7 +1272,7 @@ impl InitialWorld {
                     let duty_bp = if schedule.is_some() { None }
                         else { destination.customs.uniform_rate(&origin.customs, false) };
                     offers.push(Offer {
-                        raj_storage: false, weekly_limit: None,
+                        raj_storage: false, weekly_limit: None, salin_gap: None,
                         baseline, shift_supply: None, fallback: None, steel_request: None,
                         source: offset + a, target: offset + b, pair: first + b * n + a,
                         aggregate: true, meal_ticks: None, origin: Arc::clone(origin), destination: Arc::clone(destination),
@@ -1464,6 +1472,7 @@ struct Endpoint {
 pub(super) struct Offer {
     raj_storage: bool,
     weekly_limit: Option<f64>,
+    salin_gap: Option<f64>,
     baseline: f64,
     // Opening uncovered amount of a last-resort cash inquiry. Any sale
     // to the same stock account for this good retires all its retries.
@@ -2015,6 +2024,10 @@ fn match_quotes(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
                     local_price, &curve, &world.ledger).map(Arc::new)
             } else { None };
             let industrial = curve.regular;
+            let salin = if !industrial.is_empty() && world.economic_opening.industry_salin_rail()
+                && matches!(*good, "coal" | "salt" | "limestone") {
+                world.macro_economy.salin_rail_gap(key, good, physical)
+            } else { None };
             let mut supply_seen = inquiry.map(|_| crate::formal_macro::InputSupply {
                 inbound: incoming, ..Default::default()
             });
@@ -2155,7 +2168,7 @@ fn match_quotes(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
                         .uniform_rate(&endpoints[index].customs, domestic))
                 };
                 let offer = |price, bid, quantity| Offer {
-                    raj_storage: false, weekly_limit: None,
+                    raj_storage: false, weekly_limit: None, salin_gap: None,
                     baseline: baseline.min(quantity), shift_supply: None, fallback: None, steel_request: None,
                     meal_ticks,
                     source: offset + center_indices[index], target: offset + center_indices[target_index], aggregate: false, pair: (2 * target_index + fresh) * centers.len() + index,
@@ -2304,6 +2317,10 @@ fn match_quotes(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
                     if price + mass.tonnes(1.) * rate.fare as f64 >= bid || !viable(price, bid, quantity) { continue; }
                     if let Some(list) = orders.as_mut() {
                         let mut order = offer(price, bid, quantity);
+                        if is_restock && domestic {
+                            order.salin_gap = salin.filter(|&(price, gap)| price == bid && gap > incoming)
+                                .map(|(_, gap)| gap);
+                        }
                         order.raj_storage = raj_storage && !is_restock;
                         if !is_restock && *good == "kerosene" {
                             order.weekly_limit = Some(if raj_storage { 0. } else { restock.max(0.) });

@@ -489,7 +489,7 @@ impl MacroEconomy {
                     let good = &input.commodity_id;
                     if quantity <= 0. || bids.contains_key(good) { continue; }
                     let limit = node.goods[good].input_price() + allowance / input.units;
-                    bids.insert(good.clone(), vec![IndustrialBid { units_per_day: quantity, landed_limit: limit, cover: None }]);
+                    bids.insert(good.clone(), vec![IndustrialBid { units_per_day: quantity, landed_limit: limit, cover: None, salin_milli: None }]);
                     cash -= quantity * limit;
                 }
             }
@@ -1184,6 +1184,7 @@ impl MacroEconomy {
             let (materials, payroll) = outlay(funded);
             materials.saturating_add(payroll)
         } else { 0 };
+        let mut salin_bid = None;
         let orders = self.industrial_orders.entry(center.into()).or_default();
         for (good, per_batch) in &plant.inputs {
             let reserve = plant.remaining_material_milli(good);
@@ -1229,8 +1230,15 @@ impl MacroEconomy {
                             prepaid_milli: reserve, working_centimes,
                         }), prior, fallback: fallback && weekly });
                 if weekly || cover.is_some() {
-                    self.industrial_bids.entry(center.to_owned()).or_default().entry(good.clone())
-                        .or_default().push(IndustrialBid { units_per_day: order, landed_limit, cover });
+                    let bids = self.industrial_bids.entry(center.to_owned()).or_default().entry(good.clone()).or_default();
+                    bids.push(IndustrialBid { units_per_day: order, landed_limit, cover, salin_milli: None });
+                    if weekly && operating && mandate.is_none() && grant.is_some_and(|g| g.batches > 0)
+                        && commission.is_some_and(|n| n > 0) && replacement_margin > 0. && minimum == 1
+                        && reserve.saturating_add(market_milli) < *per_batch
+                        && matches!(good.as_str(), "coal" | "salt" | "limestone")
+                        && plant.salin_site() && plant.salin_original_staff() && plant.salin_first_batches() > 0 {
+                        salin_bid = Some((good, bids.len() - 1));
+                    }
                 }
             }
             batches = batches.min((reserve.saturating_add(market_milli) / per_batch).saturating_add(skip(good)));
@@ -1302,7 +1310,21 @@ impl MacroEconomy {
                 debug_assert!(funded > 0);
                 StopReason::MissingMaterials
             };
-            return Ok(stopped(reason));
+            let run = stopped(reason);
+            // Only the final failed run signs this week's existing bid. A
+            // successful local direct delivery above needs no rail retry.
+            if let (Some((good, i)), IndustrialRun::Stopped(StopReason::MissingMaterials, Some(a))) = (salin_bid, &run) {
+                if let [m] = a.missing_materials.as_slice() {
+                    if &m.good == good && a.available_cash.is_some_and(|cash| cash >= a.required_cash) {
+                        let net = m.required_milli - m.reserve_milli;
+                        if let Some(bid) = self.industrial_bids.get_mut(center).and_then(|b| b.get_mut(good))
+                            .and_then(|rows| rows.get_mut(i)) {
+                            bid.salin_milli = Some((net, net - m.local_milli));
+                        }
+                    }
+                }
+            }
+            return Ok(run);
         }
         let (_, _, surplus) = settlement(batches);
         // Split the original net invoice, rounding the two payrolls on the

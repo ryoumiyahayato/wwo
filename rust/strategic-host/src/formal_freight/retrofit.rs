@@ -1549,24 +1549,28 @@ impl InitialWorld {
                     } else {
                         let mut plan = supplier.plans.remove(&mass.slots_milli(qty)?).unwrap();
                         let quoted_fare = plan.fare_centimes();
-                        // Independent sellers can share a bottleneck. Requote behind
-                        // the last intersecting route, using the actual later fare.
-                        let clear = kit
-                            .cargo
-                            .iter()
-                            .filter_map(|(_, other, _)| other.as_ref())
-                            .filter(|other| {
-                                other.arrival_minute() > start
-                                    && other.route().legs.iter().any(|a| {
-                                        plan.route()
-                                            .legs
-                                            .iter()
-                                            .any(|b| a.segment_id == b.segment_id)
-                                    })
-                            })
-                            .map(|other| other.arrival_minute())
-                            .max();
-                        if let Some(at) = clear {
+                        // Only the first machinery wave can keep independently
+                        // quoted land tickets with provably separate occupations.
+                        let mut parallel = self.economic_opening.industry_kit_windows()
+                            && good == "machinery" && start == now && unit == &plant.polity
+                            && source.starts_with("market:center:") && center.starts_with("market:center:");
+                        let mut clear = start;
+                        for (lot, other, _) in &kit.cargo {
+                            let Some(other) = other else { continue };
+                            if other.arrival_minute() <= start || !other.route().legs.iter().any(|a|
+                                plan.route().legs.iter().any(|b| a.segment_id == b.segment_id))
+                            { continue; }
+                            // Keep the original maximum across ALL shared paths
+                            // if any ticket must be re-quoted at another time.
+                            clear = clear.max(other.arrival_minute());
+                            parallel = parallel && lot.good == good && lot.equipment.as_ref().is_some_and(|e|
+                                e.source_stock.starts_with("market:center:")
+                                    && self.macro_economy.local.get(&e.source_stock)
+                                        .is_some_and(|node| node.unit == plant.polity))
+                                && self.transport.disjoint_land_windows(other, &plan, &plant.polity);
+                        }
+                        if !parallel && clear > start {
+                            let at = clear;
                             let from = terminal(self, source).unwrap();
                             let Some(modes)=self.equipment_trade_modes(&from,&to,&good,&policy)
                                 else {

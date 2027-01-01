@@ -181,6 +181,18 @@ impl WorldBootstrap {
         Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryBakuJoint1900V74)
     }
 
+    pub fn load_joint_industry_v79_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
+        Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryKitWindows1900V79)
+    }
+
+    pub fn load_joint_industry_v78_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
+        Self::load_industrial_revision(data, water, EconomicOpening::JointIndustrySalinRail1900V78)
+    }
+
+    pub fn load_joint_industry_v77_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
+        Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryBalakhanyWatches1900V77)
+    }
+
     pub fn load_joint_industry_v76_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
         Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryChemicalLots1900V76)
     }
@@ -411,6 +423,7 @@ impl WorldBootstrap {
         markets.industry_namdang = industrial_revision.industry_namdang();
         markets.industry_balakhany = industrial_revision.industry_balakhany();
         markets.industry_field_supply = industrial_revision.industry_field_supply();
+        markets.industry_balakhany_watches = industrial_revision.industry_balakhany_watches();
         markets.industry_indies_lighting = industrial_revision.industry_indies_lighting();
         markets.industry_raj_lighting = industrial_revision.industry_raj_lighting();
         markets.industry_raj_lamp_budget = industrial_revision.industry_raj_lamp_budget();

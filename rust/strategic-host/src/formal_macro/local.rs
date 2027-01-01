@@ -1552,7 +1552,8 @@ impl MacroEconomy {
         for (id, node) in &mut local {
             if node.balakhany.as_ref().is_some_and(|book| !self.inputs.industry_balakhany
                 || id != super::balakhany::CENTER || node.unit != "russian_empire"
-                || !book.valid(minute,ledger,self.minerals.get(super::balakhany::FIELD,"crude_petroleum"),self.inputs.industry_field_supply)) {
+                || !book.valid(minute,ledger,self.minerals.get(super::balakhany::FIELD,"crude_petroleum"),
+                    self.inputs.industry_field_supply, self.inputs.industry_balakhany_watches)) {
                 return Err(invalid("invalid Balakhany pipeline custody"));
             }
             if node.namdang.is_some() != (self.inputs.industry_namdang && id == super::assam::CENTER)

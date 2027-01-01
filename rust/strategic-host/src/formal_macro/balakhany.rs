@@ -12,8 +12,15 @@ const LOT: u64 = 10_000;
 const CART: &str = "site:branobel_starting_oil";
 // 1902 Caspian lease discussion, 90 poods per well-day including pumping.
 // One eight-hour share rounded up, a costing proxy, not measured consumption.
-const FIRE: u64 = 492;
-const START: u64 = FIRE + 1;
+const FIRE_PER_WATCH: u64 = 492;
+const FIELD_HANDS: i64 = 8;
+const WATCHES: i64 = 2;
+
+// The pipe counts daily consignments, not the crews handing over one well.
+// A single kg of reserve covers rounding and storage loss on the day's fuel.
+fn daily_fire(paired: bool) -> u64 {
+    FIRE_PER_WATCH * if paired { WATCHES as u64 } else { 1 }
+}
 
 pub(crate) struct Working {
     net: u64,
@@ -94,7 +101,10 @@ impl Pipe {
         }
     }
 
-    pub(super) fn valid(&self, now: i64, ledger: &Ledger, mine: Option<&crate::mineral_lifecycle::Deposit>, revised:bool) -> bool {
+    pub(super) fn valid(&self, now: i64, ledger: &Ledger, mine: Option<&crate::mineral_lifecycle::Deposit>,
+        revised: bool, paired: bool) -> bool {
+        let fire = daily_fire(paired);
+        let start = fire + 1;
         let at = self.last_minute;
         if revised != self.deliveries.is_some() { return false; }
         let mut total = self.shifts.saturating_mul(LOT);
@@ -118,19 +128,19 @@ impl Pipe {
                     account.account_id, &format!("account:cohort:producers:{CENTER}:0"),cents,"wage",site))
         };
         if !paid(CART,self.cart_minute,self.cart_pay)
-            || !(1..=START).contains(&self.cart_kg) || !(START..=140_000).contains(&self.cart_from_opening)
+            || !(1..=start).contains(&self.cart_kg) || !(start..=140_000).contains(&self.cart_from_opening)
             || self.cart_from_tank > self.shifts.saturating_mul(LOT)
             || u128::from(self.cart_from_tank) + u128::from(self.cart_from_opening)
-                > u128::from(START) * (self.cart_minute / MINUTES_PER_DAY) as u128
-            || self.cart_pending && (self.moving_kg > 0 || self.fuel_kg + self.cart_kg as f64 >= START as f64 + 1.)
+                > u128::from(start) * (self.cart_minute / MINUTES_PER_DAY) as u128
+            || self.cart_pending && (self.moving_kg > 0 || self.fuel_kg + self.cart_kg as f64 >= start as f64 + 1.)
             || !mine.is_some_and(|d| source(d) && self.lifted_kg <= d.extracted_milli()
-                && (self.shifts == 0 || d.extraction_at(at / MINUTES_PER_DAY).is_none_or(|kg|kg >= last + FIRE)))
+                && (self.shifts == 0 || d.extraction_at(at / MINUTES_PER_DAY).is_none_or(|kg|kg >= last + fire)))
             || ![self.tank_kg, self.loss_kg,self.fuel_kg,self.fuel_loss_kg].iter().all(|n| n.is_finite() && *n >= 0.)
-            || self.fuel_kg >= START as f64 + 1.
+            || self.fuel_kg >= start as f64 + 1.
             || (self.tank_kg + self.loss_kg + self.moving_kg as f64 + self.consumed_kg as f64
                 + self.cart_from_tank as f64 - total as f64).abs() > 1e-6
             || (self.fuel_kg + self.fuel_loss_kg + if self.cart_pending { self.cart_kg as f64 } else { 0. }
-                + total as f64 + self.shifts as f64 * FIRE as f64 - self.lifted_kg as f64
+                + total as f64 + self.shifts as f64 * fire as f64 - self.lifted_kg as f64
                 - self.cart_from_opening as f64 - self.cart_from_tank as f64).abs() > 1e-6 {
             return false;
         }
@@ -141,7 +151,7 @@ impl Pipe {
         at != self.cart_minute && (!self.cart_pending || at < self.cart_minute) && paid(SITE,at,self.last_wage)
             && self.shifts < (at / MINUTES_PER_DAY) as u64
             && self.wages >= self.last_wage && (self.moving_kg == 0 || self.moving_kg == last)
-            && (total.saturating_add(self.shifts.saturating_mul(FIRE))..=total.saturating_add(self.shifts.saturating_mul(START))).contains(&self.lifted_kg)
+            && (total.saturating_add(self.shifts.saturating_mul(fire))..=total.saturating_add(self.shifts.saturating_mul(start))).contains(&self.lifted_kg)
     }
 
     pub(crate) fn arriving(&self) -> i64 { self.moving_kg as i64 }
@@ -195,17 +205,29 @@ impl super::MacroEconomy {
             || pipe.is_some_and(|p| p.last_minute >= minute || p.cart_minute >= minute
                 || p.cart_pending || p.moving_kg > 0) { return None; }
         let held = pipe.map_or(0.,|p| p.fuel_kg);
-        let cart_kg = if held < FIRE as f64 { (START as f64 - held).ceil() as u64 } else { 0 };
+        let paired = self.inputs.industry_balakhany_watches;
+        let fire = daily_fire(paired);
+        let start = fire + 1;
+        let cart_kg = if held < fire as f64 { (start as f64 - held).ceil() as u64 } else { 0 };
         let cart = cart_kg as f64 / 1000.;
         let dock = if node.short_legs.started() { node.short_legs.remaining_dock }
             else { node.warehouse.as_ref()?.transfer_tonnes() };
         if cart_kg > 0 && (opening < (reserve * 2 + cart_kg) as i64 || dock < cart) { return None; }
         let field = crate::administrative::AdminId::from_pixel(FIELD)?;
-        let (i,rate) = self.inputs.primary_labor(&self.inputs.countries[&node.unit],OIL)?;
+        // Two disjoint crews on the same installed bailer. The 1899 district
+        // average and a Balakhany density sample bound the draw for grade
+        // accounting only. Neither a deposit nor a full delivery is guaranteed.
+        let well_hours = (FIELD_HANDS * WATCHES * 8) as f64;
+        let (i,rate) = if paired {
+            let reference_tonnes = 174. * 158.987 * 0.871 * 16. / 24. / 1000.;
+            (self.inputs.commodity_index(OIL)?, well_hours / reference_tonnes)
+        } else {
+            self.inputs.primary_labor(&self.inputs.countries[&node.unit],OIL)?
+        };
         let fuel = held + cart_kg as f64;
-        let gross = net + (START as f64 - (fuel - FIRE as f64)).ceil() as u64;
+        let gross = net + (start as f64 - (fuel - fire as f64)).ceil() as u64;
         let units = gross as f64 / 1000.;
-        if !(net+FIRE..=net+START).contains(&gross) || !resource.resources.is_mineral(i)
+        if !(net+fire..=net+start).contains(&gross) || !resource.resources.is_mineral(i)
             || resource.resources.named_lift_cost(field,i,units) != [0;2] { return None; }
         let mut draw = resource.resources.clone();
         let before = |r: &super::resources::ResourceDay| r.mine_lots().into_iter()
@@ -222,12 +244,25 @@ impl super::MacroEconomy {
             || !worked.is_finite() || worked <= 0. { return None; }
         // Hoist and bailer hands, driver and stoker, plus a separate pump
         // attendant. The common mine's actual hours set the higher floor.
-        let posts = ((worked / 8.).ceil() as i64).max(4) + 1;
+        let (posts, skilled_posts) = if paired {
+            if worked > well_hours { return None; }
+            ((FIELD_HANDS + 1) * WATCHES, 2 * WATCHES)
+        } else {
+            (((worked / 8.).ceil() as i64).max(4) + 1, 2)
+        };
         let need = posts as f64 * 8.;
+        if paired && !posted {
+            // The draw charged only productive hoisting. The pump and the
+            // balance of both full watches cannot work a second local mine.
+            let left = draw.district_budget(field)?;
+            if *left < need - worked { return None; }
+            *left -= need - worked;
+        }
         let pay = self.pm_wages(CENTER,"oil_well",bp);
         let basic = i64::from(pay("laborer",None)?);
         let skilled = i64::from(pay("skilled_worker",None)?);
-        let wages = ((posts - 2) * basic + 2 * skilled).checked_mul(8)?.checked_add(999)? / 1000;
+        let wages = ((posts - skilled_posts) * basic + skilled_posts * skilled)
+            .checked_mul(8)?.checked_add(999)? / 1000;
         let road = super::short_legs::Leg { effort_km: 9. };
         let cart_hours = cart * (road.cart_hours() + 0.25);
         let cart_wage = (cart_hours * basic as f64 / 1000.).ceil() as i64;
@@ -276,14 +311,15 @@ impl super::MacroEconomy {
             pipe.tank_kg -= tank as f64;
         } else {
             let pipe = node.balakhany.as_mut().unwrap();
+            let fire = daily_fire(self.inputs.industry_balakhany_watches) as f64;
             #[cfg(test)] {
                 use super::l1_split_ledger::{mutation,Kind,private_oil_leg};
-                mutation(Some(CENTER),OIL,Kind::Industry,FIRE as f64/1000.,pipe.stock(OIL));
-                let left = pipe.stock(OIL) - FIRE as f64/1000.;
+                mutation(Some(CENTER),OIL,Kind::Industry,fire/1000.,pipe.stock(OIL));
+                let left = pipe.stock(OIL) - fire/1000.;
                 mutation(Some(CENTER),OIL,Kind::Primary,q.gross as f64/1000.,left);
                 private_oil_leg(CENTER,true,q.net as f64/1000.,left+q.gross as f64/1000.);
             }
-            pipe.fuel_kg -= FIRE as f64;
+            pipe.fuel_kg -= fire;
             pipe.fuel_kg += (q.gross - q.net) as f64;
             pipe.lifted_kg += q.gross;
             pipe.shifts += 1;

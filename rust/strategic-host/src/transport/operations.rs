@@ -1447,6 +1447,30 @@ impl Operations {
         }).min().unwrap_or_default()
     }
 
+    // Only compare the calendars of ordinary domestic land freight. A
+    // shipping gate, a shared berth or an unknown intermediate jurisdiction
+    // still requires a separate sequential quote. This creates no booking.
+    pub(crate) fn disjoint_land_windows(&self, a: &Plan, b: &Plan, unit: &str) -> bool {
+        let local = |p: &Plan| {
+            !p.windows.is_empty() && p.windows.len() == p.route.legs.len()
+                && p.steam_vessel.is_none() && p.liner_fuel_fare.is_none()
+                && !p.pooled_steam && p.bunker_calls.is_empty()
+                && p.route.legs.iter().zip(&p.windows).all(|(leg, w)| {
+                    w.starts < w.ends && matches!(leg.mode,
+                        TransportMode::Rail | TransportMode::Road | TransportMode::Domestic)
+                        && self.network.segment_ids.get(&leg.segment_id)
+                            .is_some_and(|i| !self.berth_edges.contains_key(i))
+                        && self.network.unit_at(&leg.from) == Some(unit)
+                        && self.network.unit_at(&leg.to) == Some(unit)
+                })
+        };
+        local(a) && local(b) && a.route.legs.iter().zip(&a.windows).all(|(x, u)| {
+            b.route.legs.iter().zip(&b.windows).all(|(y, v)| {
+                x.segment_id != y.segment_id || u.ends <= v.starts || v.ends <= u.starts
+            })
+        })
+    }
+
     pub(crate) fn quote_bulk(&self, path: &BulkRoute, load: u32, now: i64, latest: i64) -> io::Result<Plan> {
         if load == 0 || load > path.ceiling || now < self.now { return Err(invalid("无有效货运载荷或发车时间。")); }
         self.schedule_nominal(Arc::clone(&path.route), load, now, Traffic::Trade, latest, None, Some(path))
