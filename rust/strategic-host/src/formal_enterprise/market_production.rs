@@ -1154,7 +1154,19 @@ impl MacroEconomy {
             if demand > 0 && grant.batches == 0 && operating {
                 // An exhausted public allocation cannot veto private capital, but
                 // zero granted batches must never spend even a cent from that pool.
-                if !shared && !can_front(1) { return Ok(stopped(StopReason::InsufficientBacking)); }
+                if !shared && !can_front(1) {
+                    // Measure never bids for a loss-making ordinary lot. With
+                    // only one commissioned lot, no larger run can offset it.
+                    if demand == 1 && commission.is_some() && mandate.is_none() {
+                        let (invoice, draw, profit) = settlement(1);
+                        let premium = pay.total(1).round() as i64 - ordinary.total(1).round() as i64;
+                        if profit < 0 && profit + premium <= buyer
+                            && available.is_some_and(|cash| (invoice as f64).max(draw) <= cash) {
+                            return Ok(stopped(StopReason::NegativeRoundedSurplus));
+                        }
+                    }
+                    return Ok(stopped(StopReason::InsufficientBacking));
+                }
                 while batches > 0 && !(viable(batches) && can_front(batches)) { batches -= 1; }
                 if shared && batches == 0 { return Ok(stopped(StopReason::InsufficientBacking)); }
             } else {
@@ -1914,6 +1926,22 @@ mod tests {
         check(&mut market, InsufficientWorkingCash, 1);
         market.local.get_mut(&center).unwrap().goods.get_mut("cotton_cloth").unwrap().set_price(1.);
         check(&mut market, NegativeMargin, 1);
+
+        // The 108.444 sale covers 100.6 of inputs and wages before rounding.
+        // The three posted amounts leave 108 - 101 - 8 = -1, so no bid was due.
+        market.industrial_payroll.remove(&center);
+        market.set_test_local_inventory(&center, "coal", 0.);
+        let node = market.local.get_mut(&center).unwrap();
+        node.goods.get_mut("raw_cotton").unwrap().set_price(19.52);
+        node.goods.get_mut("coal").unwrap().set_price(3.);
+        node.goods.get_mut("cotton_cloth").unwrap().set_price(25.82);
+        let shift = ShiftCapacity { batches: 1, crew: plant.workers_per_batch, labor_batches: 1, blocked_by: None };
+        let run = market.process_industrial_shift(plant, &center, shift, 10_000, true, None, None,
+            &mut ledger, 2880, None, ShiftFunding::Granted(ShiftGrant::default()), None, false, 0, 0.,
+            None, &mut None, None).unwrap();
+        assert!(matches!(run, IndustrialRun::Stopped(NegativeRoundedSurplus, Some(q))
+            if q.commissioned_batches == Some(1) && q.replacement_margin > 0. && q.rounded_surplus == -1
+                && q.missing_materials.iter().any(|row| row.good == "coal")));
     }
 
     #[test]
