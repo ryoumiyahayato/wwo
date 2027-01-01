@@ -4,7 +4,7 @@ use crate::resource_geography::agriculture::CellId;
 #[path="civil/route.rs"]
 mod route;
 #[path="civil/records.rs"]
-mod records;
+pub(super) mod records;
 
 pub(super) const MAIL:&str="scheduled_airmail";
 pub(super) const NAV:&str="civil_air_navigation";

@@ -135,6 +135,7 @@ impl InitialWorld{
             selected.push((s,t));
         }
         self.technology_v2.air.reserved=selected;
+        self.reserve_air_exchange(day,local);
         Ok(())
     }
 
@@ -173,7 +174,7 @@ impl InitialWorld{
             }
         }
         self.technology_v2.air.ground.clear();
-        Ok(())
+        self.settle_air_exchange(day,local)
     }
 
     fn pay_flight(&mut self,s:&Location,t:Task,day:i64)->io::Result<bool>{

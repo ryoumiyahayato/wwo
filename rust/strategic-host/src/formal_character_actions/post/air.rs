@@ -45,14 +45,16 @@ impl InitialWorld{
     pub(super) fn receive_air_copy(&self,id:&str)->Option<&Publication>{
         let (a,batch,i)=self.current_air_copy(id)?;
         let p=self.character_actions.publications.get(&a.publication)?;
-        (self.rural_address(id)==Some(a.address.as_str()) && self.rural_reader(id,&a.reader,p)
+        let reader=if batch.starts_with("air-post:"){self.foreign_reader(a,p)}
+            else{self.rural_address(id)==Some(a.address.as_str()) && self.rural_reader(id,&a.reader,p)};
+        (reader
             && self.printed_public_issue(p,a.issue) && !self.ledger.disputed(&format!("{batch}:copy:{i}"))
             && !self.ledger.disputed(&format!("{batch}:post:{i}"))).then_some(p)
     }
     pub(super) fn validate_air_circulation(&self,batches:&mut BTreeMap<(u64,i64),Vec<(i64,i64)>>)->io::Result<()>{
         let bad=||invalid("航空周刊印量、付款或收件人不符");
         let mut buyers=BTreeSet::new();
-        for (a,origin,_) in self.active_air_copies(){
+        for (a,origin,batch) in self.active_air_copies(){
             let id=&a.reader_org;
             let p=self.character_actions.publications.get(&a.publication).ok_or_else(bad)?;
             let issue=p.issues.iter().find(|r|r.minute==a.issue).ok_or_else(bad)?;
@@ -60,7 +62,7 @@ impl InitialWorld{
             let (run,price)=edition(issue,self.held_before_retirement(&p.organization,"cheap_press",day-1)).ok_or_else(bad)?;
             if !buyers.insert(id) || self.character_actions.post.contains_key(id) || p.underground || p.place!=origin
                 || id==&p.organization || a.reader==p.editor || a.signer==p.editor || !self.identities.contains_key(&a.reader)
-                || !self.identities.contains_key(&a.signer) || !self.held_before_retirement(id,POST,day-1)
+                || !self.identities.contains_key(&a.signer) || !batch.starts_with("air-post:") && !self.held_before_retirement(id,POST,day-1)
                 || !(1..run).contains(&a.offset) || a.price!=price
                 || self.organization_fund(id).is_none_or(|v|v.account_id!=a.payer)
                 || self.organization_fund(&p.organization).is_none_or(|v|v.account_id!=a.publisher)

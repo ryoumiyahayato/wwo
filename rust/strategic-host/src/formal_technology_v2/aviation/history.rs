@@ -21,7 +21,7 @@ impl InitialWorld{
             std::iter::once(format!("{b}:pay")).chain(w.source.clone()).chain(w.oil.as_ref().map(|_|format!("{b}:oil")))
                 .chain(ids)
                 .chain((0..w.costs.len()).map(move |i|format!("{b}:{i}")))
-        }))
+        })).chain(self.foreign_post_receipts())
     }
 
     pub(in crate::formal_bootstrap) fn validate_aircraft_issues<'a>(&'a self,trucks:&BTreeSet<(Option<&str>,u32)>,
@@ -102,6 +102,7 @@ impl InitialWorld{
                 prior.log.push(w.clone());
             }
         }
+        self.validate_air_exchange(&mut copies)?;
         for (supplier,key,o) in book.signed.iter().map(|(k,o)|(false,k,o)).chain(book.suppliers.iter().map(|(k,o)|(true,k,o))){
             let s=&o.site;
             let t=book.fields.get(&s.works).map_or(Some(Survey),|f|f.next(now+1));

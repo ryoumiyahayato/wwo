@@ -134,7 +134,7 @@ impl InitialWorld {
         let prior=self.character_actions.daily.get(&r.publication).map_or(0,|desk|desk.delivery.iter()
             .filter(|d|d.buyer==buyer && d.issue==r.minute).fold(0i64,|n,d|n.saturating_add(d.price)));
         let spent=r.price.saturating_mul(r.copies).saturating_add(prior);
-        read.limit(net).saturating_sub(spent).max(0)
+        read.limit(net).saturating_sub(spent).saturating_sub(self.foreign_spent(buyer,self.clock.current_day())).max(0)
     }
 
     fn daily_budget(&self,buyer:&str)->i64 {

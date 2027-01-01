@@ -15,7 +15,8 @@ impl InitialWorld {
     pub(in crate::formal_bootstrap) fn paid_air_base(&self,gov:&str,works:&str,day:i64)->Option<AirBase>{
         let f=self.technology_v2.air.fields.get(works)?;
         let s=&f.site;
-        if s.owner!=gov || f.service()!=(30,3) || f.log.binary_search_by_key(&day,|v|v.day).is_ok(){return None;}
+        if s.owner!=gov || f.service()!=(30,3) || f.log.binary_search_by_key(&day,|v|v.day).is_ok()
+            || self.foreign_slot(works,day){return None;}
         let ready=f.log.iter().rev().find(|v|v.task.group()==4)?.day;
         if ready>=day{return None;}
         let receipt=|task|f.log.iter().find(|v|v.task==task).map(|v|s.batch(v.day));
@@ -41,6 +42,7 @@ impl InitialWorld {
                 || book.pool_markets.get(&s.pool)!=Some(&s.center) || book.fixed_residence_district(&s.pool)!=Some(s.d)
                 || self.yard_shifts().chain(self.phone_shifts()).any(|p|p==&s.pool)
                 || a.reserved.iter().any(|(r,_)|r.center==s.center || r.pool==s.pool)
+                || a.foreign.booked.iter().flat_map(|q|q.crews()).any(|(p,_)|p==&s.pool)
                 || a.ground.values().any(|q|q.dest.ground.center==s.center || q.dest.ground.pool==s.pool){
                 return None;
             }

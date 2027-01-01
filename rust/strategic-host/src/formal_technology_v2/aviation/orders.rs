@@ -27,6 +27,12 @@ impl InitialWorld{
     pub(in crate::formal_bootstrap) fn mail_topic(&self,owner:&str)->Option<&'static str>{
         let day=self.clock.current_day();
         if self.clock.current_date().year<1918{return None;}
+        if self.postal_trial_record(owner,day,true){
+            if !self.technology_known_by(owner,civil::MAIL,day){return Some(civil::MAIL);}
+            if self.clock.current_date().year>=1930 && !self.technology_known_by(owner,foreign::AGREEMENT,day){
+                return Some(foreign::AGREEMENT);
+            }
+        }
         for f in self.technology_v2.air.fields.values().filter(|f|f.site.owner==owner && f.flew()){
             let Some((d,rows))=self.civil_demand(f,day+1) else{continue};
             if rows.is_empty() || !f.clear(&self.ledger){continue;}
@@ -133,11 +139,13 @@ impl InitialWorld{
     }
     pub(in crate::formal_bootstrap) fn flight_choices(&self,owner:&str)->Vec<(String,String)>{
         match self.air_menu(owner){
-            Ok(rows)=>rows.into_iter().map(|(key,label,_)|(key,label)).collect(),
+            Ok(rows)=>rows.into_iter().map(|(key,label,_)|(key,label))
+                .chain(self.player_directs(owner).then(||self.exchange_menu(owner)).into_iter().flatten()).collect(),
             Err(e)=>vec![(String::new(),format!("飞行场资料不可用 · {e}"))],
         }
     }
     pub(in crate::formal_bootstrap) fn sign_flight(&mut self,owner:&str,key:&str)->io::Result<()>{
+        if key.starts_with("accept:exchange:") || key.starts_with("revoke:exchange:"){return self.sign_exchange(owner,key);}
         let (_,_,p)=self.air_menu(owner)?.into_iter().find(|(k,_,_)|!key.is_empty() && key==k)
             .ok_or_else(||invalid("飞行场授权或工料已变"))?;
         let firm=self.organization(owner).and_then(|o|o.firm.clone());

@@ -60,7 +60,7 @@ impl InitialWorld{
                 w.civil.iter().flat_map(move|v|v.bags.iter()).filter(move|a|a.issue<=now && now-a.issue<7*DAY)
                     .map(move|a|(a,f.site.center.strip_prefix("market:center:").unwrap_or(""),f.site.batch(w.day)))
             })
-        })
+        }).chain(self.active_foreign_copies())
     }
     pub(in crate::formal_bootstrap) fn current_air_copy(&self,id:&str)->Option<(&MailBag,String,usize)>{
         let now=self.clock.snapshot().total_minutes;
@@ -71,6 +71,6 @@ impl InitialWorld{
                 let (i,a)=v.bags.iter().enumerate().find(|(_,a)|a.reader_org==id && a.issue<=now && now-a.issue<7*DAY)?;
                 Some((a,f.site.batch(w.day),i))
             })
-        })
+        }).or_else(||self.current_foreign_copy(id))
     }
 }

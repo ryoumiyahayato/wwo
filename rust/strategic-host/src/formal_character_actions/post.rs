@@ -5,6 +5,8 @@ use super::*;
 pub(in crate::formal_bootstrap) mod letter;
 #[path="post/air.rs"]
 mod air;
+#[path="post/foreign.rs"]
+mod foreign;
 use crate::formal_ledger::{PaymentLeg,TRANSPORT_ACCOUNT};
 use crate::transport::{operations::{Plan,Traffic},TransportMode};
 use std::collections::BTreeSet;
@@ -148,7 +150,7 @@ impl InitialWorld {
 
     pub(super) fn post_adoption(&self,owner:&str,out:&mut crate::formal_bootstrap::tech::Adoption<'_>) {
         self.letter_adoption(owner,out);
-        if let Some((a,_,_))=self.current_air_copy(owner).filter(|_|self.receive_air_copy(owner).is_some()){
+        if let Some((a,_,_))=self.current_air_copy(owner).filter(|(_,b,_)|!b.starts_with("air-post:") && self.receive_air_copy(owner).is_some()){
             out.used(POST,a.issue/MINUTES_PER_DAY,self.place_name(&a.address),1,"份周刊空运到站");
         }
         let Some(a)=self.character_actions.post.get(owner) else {return};

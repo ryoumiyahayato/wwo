@@ -47,6 +47,7 @@ impl InitialWorld{
     }
 
     pub(in crate::formal_bootstrap) fn flight_adoption(&self,owner:&str,out:&mut crate::formal_bootstrap::tech::Adoption<'_>){
+        self.postal_agreement_adoption(owner,out);
         let a=&self.technology_v2.air;
         if let Some(p)=a.signed.get(owner).filter(|p|p.through>1){
             let id=match p.through{2=>AIR,3|4=>SCHOOL,8=>civil::NAV,9=>civil::CONTROL,_=>civil::MAIL};
