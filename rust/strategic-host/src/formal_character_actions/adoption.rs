@@ -20,6 +20,7 @@ impl InitialWorld {
         self.settlement_adoption(owner,out);
         self.demand_adoption(owner,out);
         self.arts_adoption(owner,out);
+        self.film_adoption(owner,out);
         self.delegation_adoption(owner,out);
         if out.has("public_primary_schools") || out.has("vocational_education") || out.has("public_higher_education") {
             for (pool,c) in self.population.invoiced_classes().filter(|(_,c)|c.government==owner) {

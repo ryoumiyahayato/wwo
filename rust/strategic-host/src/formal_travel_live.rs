@@ -386,7 +386,7 @@ impl InitialWorld {
                 self.travel.notice.push_str(" 已取消本次赴任及每日出勤。");
             }
         } else if self.transport.completed(id).is_some() {
-            if !passenger.legacy && purpose==Purpose::Personal{self.register_guest_author(id);}
+            if !passenger.legacy && purpose==Purpose::Personal{self.register_guest_author(id);self.carry_reel(id);}
             self.transport.finish(id);
             self.travel.passenger = None;
             self.travel.notice = "已抵达。".into();

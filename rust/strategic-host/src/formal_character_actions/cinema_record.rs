@@ -1,0 +1,106 @@
+use super::*;
+use crate::formal_bootstrap::tech::Adoption;
+use std::collections::BTreeSet;
+impl InitialWorld{
+    pub(in crate::formal_bootstrap::character_actions::reading) fn reel_receipts(&self)->impl Iterator<Item=String>+'_{
+        self.character_actions.reels.iter().flat_map(|(id,x)|{
+            let mut receipts=x.steps.iter().enumerate().map(|(i,c)|format!("{}:goods",c.batch(id,&x.operator,i))).collect::<Vec<_>>();
+            if let Some(t)=&x.trip{receipts.push(format!("transport:fare:{}",t.id));}
+            for s in &x.shows{
+                let batch=s.order.key(id,&x.operator);
+                receipts.extend(["oil","room","gate"].map(|k|format!("{batch}:{k}")));
+            }
+            for o in x.shows.iter().map(|s|&s.order).chain(x.booked.iter()){receipts.extend(o.issue.tickets());}
+            receipts
+        })
+    }
+    pub(in crate::formal_bootstrap::character_actions::reading) fn validate_reels(&self)->io::Result<()>{
+        let bad=||invalid("巡回放映工料、客票或入场账不符");
+        let now=self.clock.snapshot().total_minutes;
+        let mut fares=BTreeSet::new();
+        let mut rooms=BTreeSet::new();
+        let mut people=BTreeSet::new();
+        let mut work=Vec::new();
+        for (id,x) in &self.character_actions.reels{
+            let actor=&x.operator;
+            let a=self.ledger.default_account(actor).ok_or_else(bad)?;
+            if x.steps.is_empty() || x.steps.len()>SHOPS.len() || x.shows.len()+usize::from(x.booked.is_some())>2
+                || self.organization_fund(id).is_none() || self.person(actor).is_none()
+                || self.organization(id).is_some_and(|o|o.place!=x.home){return Err(bad());}
+            let mut earliest=0;
+            for (i,c) in x.steps.iter().enumerate(){
+                let key=format!("{}:goods",c.batch(id,actor,i));
+                if !(earliest..=now).contains(&c.minute) || c.price<=0 || c.minute%MINUTES_PER_DAY>MINUTES_PER_DAY-HOUR
+                    || self.ledger.payment_minute(&key)!=Some(c.minute)
+                    || !self.ledger.has_payment(&key,a.account_id,&Ledger::market_account_id(&c.market),c.price,"goods",SHOPS[i].0){return Err(bad());}
+                earliest=c.minute+HOUR;
+                work.push((actor,c.minute));
+            }
+            if let Some(t)=&x.trip{
+                let key=format!("transport:fare:{}",t.id);
+                let paid=self.ledger.payment(&key).ok_or_else(bad)?;
+                if !fares.insert(t.id) || x.shows.first().is_none_or(|s|s.order.close()>paid.minute)
+                    || t.arrival<=paid.minute || t.arrival>now || paid.amount<=0 || t.place==x.home
+                    || self.ledger.payment(&format!("transport:refund:{}",t.id)).is_some()
+                    || !self.ledger.has_payment(&key,a.account_id,TRANSPORT_ACCOUNT,paid.amount,"transport_fare",&format!("transport:{}",t.id)){return Err(bad());}
+            }
+            for (i,(o,show)) in x.shows.iter().map(|s|(&s.order,Some(s))).chain(x.booked.iter().map(|o|(o,None))).enumerate(){
+                let day=o.signed/MINUTES_PER_DAY;
+                if !(earliest..=now).contains(&o.signed) || !x.ready(o.signed) || o.signed%MINUTES_PER_DAY>22*HOUR
+                    || o.oil.minute!=o.close() || o.rent<=0 || o.oil.price<=0 || !o.issue.room || !o.issue.live(o.signed)
+                    || !o.issue.live(o.close()-1) || !(1..=o.issue.copies).contains(&o.limit) || o.total(o.limit).is_none()
+                    || !rooms.insert((&o.host,day)) || !people.insert((actor,day)) || self.person(&o.officer).is_none()
+                    || !self.held_before_retirement(id,TOPIC,day)
+                    || self.historical_sale(&o.host,&o.issue).is_none_or(|p|p.place!=o.place)
+                    || if i==0 {o.host!=*id || o.place!=x.home || o.officer!=*actor}
+                        else{x.trip.as_ref().is_none_or(|t|t.arrival>o.signed || t.place!=o.place)}
+                    {return Err(bad());}
+                earliest=o.close();
+                let Some(s)=show else{if o.close()<=now{return Err(bad());}continue;};
+                if o.close()>now || s.audience.is_empty() || s.audience.len() as i64>o.limit
+                    || s.audience.iter().any(|p|self.person(p).is_none() || !people.insert((p,day))){return Err(bad());}
+                let room=self.organization_fund(&o.host).ok_or_else(bad)?;
+                let seller=Ledger::market_account_id(&o.oil.market);
+                let batch=o.key(id,actor);
+                for (suffix,to,value,kind,reference) in [
+                    ("oil",seller.as_str(),o.oil.price,"goods",o.oil.center.as_str()),
+                    ("room",room.account_id,o.rent,"lease_rent",o.host.as_str()),
+                    ("gate",room.account_id,o.issue.price*s.audience.len() as i64,"service_fee",TOPIC)]{
+                    let key=format!("{batch}:{suffix}");
+                    if self.ledger.payment_minute(&key)!=Some(o.close()) || !self.ledger.has_payment(&key,a.account_id,to,value,kind,reference){return Err(bad());}
+                }
+            }
+        }
+        work.sort();
+        if work.windows(2).any(|p|p[0].0==p[1].0 && p[0].1+HOUR>p[1].1){return Err(bad());}
+        Ok(())
+    }
+    pub(in crate::formal_bootstrap::character_actions::reading) fn cinema_report(&self,id:&str)->Vec<String>{
+        let mut rows=vec![];
+        if let Some(x)=self.character_actions.reels.get(id){
+            let state=if x.shows.len()==2{"两地放映已结清"}else if x.booked.is_some(){"已申请包场，未付款"}
+                else if x.trip.is_some(){"同卷已抵达次城"}else if !x.shows.is_empty(){"待原操作员持普通客票直达另一城"}
+                else if x.ready(self.clock.snapshot().total_minutes){"试映训练完成，须本会独立掌握电影放映"}else{"实训中"};
+            rows.push(format!("{TITLE} · {} / 6 · {state}",x.steps.len()));
+        }
+        for (owner,x) in &self.character_actions.reels{
+            for s in x.shows.iter().filter(|s|owner==id || s.order.host==id){
+                rows.push(format!("第{}晚 · {} · {TITLE} · 到场{}人，场租{}分，包场入场款{}分",
+                    s.order.signed/MINUTES_PER_DAY,s.order.place,s.audience.len(),s.order.rent,s.order.issue.price*s.audience.len() as i64));
+            }
+        }
+        rows
+    }
+    pub(in crate::formal_bootstrap::character_actions::reading) fn film_adoption(&self,id:&str,out:&mut Adoption<'_>){
+        if !out.has(TOPIC){return;}
+        let Some(x)=self.character_actions.reels.get(id) else{return};
+        if let Some(o)=&x.booked{out.signed(TOPIC,o.signed/MINUTES_PER_DAY,o.place.as_str(),"未结算包场");}
+        for s in &x.shows{
+            let o=&s.order;
+            let batch=o.key(id,&x.operator);
+            if ["oil","room","gate"].iter().all(|k|!self.ledger.disputed(&format!("{batch}:{k}"))){
+                out.used(TOPIC,o.signed/MINUTES_PER_DAY,o.place.as_str(),s.audience.len() as i64,"观影人次");
+            }
+        }
+    }
+}

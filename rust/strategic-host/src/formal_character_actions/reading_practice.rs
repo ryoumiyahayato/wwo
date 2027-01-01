@@ -58,7 +58,7 @@ impl InitialWorld {
     }
 
     pub(in crate::formal_bootstrap) fn print_receipts(&self)->impl Iterator<Item=String> + '_ {
-        self.character_actions.print_studies.values().flat_map(|rows|rows.values().flatten().flat_map(Sale::tickets)).chain(self.guest_receipts()).chain(self.wire_receipts()).chain(self.daily_receipts()).chain(self.air_receipts()).chain(self.postal_receipts()).chain(self.arts_receipts())
+        self.character_actions.print_studies.values().flat_map(|rows|rows.values().flatten().flat_map(Sale::tickets)).chain(self.reel_receipts()).chain(self.guest_receipts()).chain(self.wire_receipts()).chain(self.daily_receipts()).chain(self.air_receipts()).chain(self.postal_receipts()).chain(self.arts_receipts())
     }
 
     pub(in crate::formal_bootstrap) fn print_evidence(&self,owner:&str)

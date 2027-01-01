@@ -3,6 +3,7 @@
 //! transfer pays for access to copies from that run only.
 #[path="adoption.rs"]
 mod adoption;
+#[path="cinema.rs"]pub(super) mod cinema;
 #[path="air.rs"]
 pub(super) mod air;
 #[path="arts.rs"]
@@ -426,6 +427,7 @@ impl InitialWorld {
         if !self.player_alive() || !matches!(self.player_organization_role(id),
             Some(OrganizationRole::Member|OrganizationRole::Coordinator)) {return Vec::new();}
         let mut rows=self.postal_lines(id);
+        rows.extend(self.cinema_report(id));
         rows.extend(self.letter_lines(id));
         rows.extend(self.gallery_result(id));
         rows.extend(self.air_line(id));
@@ -500,6 +502,7 @@ impl InitialWorld {
 
     pub(super) fn validate_readings(&self)->io::Result<()> {
         self.validate_visits()?;
+        self.validate_reels()?;
         self.validate_print_studies()?;
         self.validate_daily()?;
         self.validate_oral()?;

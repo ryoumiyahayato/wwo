@@ -1441,6 +1441,9 @@ impl ViewInput {
             for status in world.public_hospital_status(){
                 work.push(json!({"label":"短住病房","details":[status]}));
             }
+            for (label,key) in world.personal_cinema(){
+                work.push(json!({"label":"巡回放映","actions":[work_action(&label,&format!("native:cinema:{key}"),true)]}));
+            }
             for (label,key) in world.spoken_choices(){
                 work.push(json!({"label":"听讲与练说","actions":[work_action(&label,&format!("native:spoken:{key}"),true)]}));
             }
@@ -1522,6 +1525,7 @@ fn perform_work_action(world: &mut InitialWorld, action: &str) -> io::Result<Str
             world.consult_local_work(&world.player().id.clone())?;
             Ok("已查看当地入门岗位。".into())
         }
+        s if s.starts_with("native:cinema:")=>world.sign_personal_cinema(&s["native:cinema:".len()..]),
         s if s.starts_with("native:spoken:")=>world.sign_spoken_course(&s["native:spoken:".len()..]),
         s if s.starts_with("native:listen:")=>world.reserve_listening(&s["native:listen:".len()..]),
         s if s.starts_with("native:budget-seat:")=>world.cast_budget_ballot(&s["native:budget-seat:".len()..]),

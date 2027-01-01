@@ -43,7 +43,7 @@ impl InitialWorld {
     pub(in crate::formal_bootstrap) fn writing_letter(&self,actor:&str)->bool {
         let now=self.clock.snapshot().total_minutes;
         self.character_actions.panels.values().flat_map(|p|std::iter::once(p.shift()).chain(p.display_shift()))
-            .chain(self.character_actions.visits.values().filter_map(|v|v.writing()))
+            .chain(self.character_actions.visits.values().filter_map(|v|v.writing())).chain(self.film_work())
             .any(|(who,s)|who==actor && (s..s+WRITE).contains(&now))
             || !self.character_actions.letters.is_empty() && self.character_actions.letters.values()
             .any(|l|l.working(actor,self.clock.snapshot().total_minutes))
@@ -51,7 +51,7 @@ impl InitialWorld {
 
     pub(in crate::formal_bootstrap) fn writing_minutes(&self,minute:i64,minutes:&mut BTreeMap<String,i64>) {
         for (who,s) in self.character_actions.panels.values().flat_map(|p|std::iter::once(p.shift()).chain(p.display_shift()))
-            .chain(self.character_actions.visits.values().filter_map(|v|v.writing())){
+            .chain(self.character_actions.visits.values().filter_map(|v|v.writing())).chain(self.film_work()){
             let n=(s+WRITE).min(minute)-s.max(minute-MINUTES_PER_DAY);
             if n>0{*minutes.entry(who.into()).or_default()+=n;}
         }
