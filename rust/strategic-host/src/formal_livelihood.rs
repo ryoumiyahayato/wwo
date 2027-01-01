@@ -673,8 +673,9 @@ impl InitialWorld {
             .filter_map(|&good| {
                 let stock = self.macro_economy().local_good(&center, good)?;
                 let quantity = (stock.inventory * 1000.).floor() as i64;
+                if quantity <= 0 { return None; }
                 let price = self.retail_quote_at(&unit, &center, good, 1).ok()?.unit_centimes;
-                (quantity > 0).then_some((
+                Some((
                     stock.ask_ticks_at(price),
                     price,
                     good,

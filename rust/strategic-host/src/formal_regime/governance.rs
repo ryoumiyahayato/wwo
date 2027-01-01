@@ -292,6 +292,19 @@ impl InitialWorld {
             (gov.cabinet().contains(person) && self.political_successor(id).is_none()).then_some(id.as_str()))
     }
 
+    // The caller already iterates live residents. In the event of overlapping
+    // cabinets, keep the same first government as regime_office_for.
+    pub(in crate::formal_bootstrap) fn current_cabinet_seats(&self) -> std::collections::BTreeMap<&str, &str> {
+        let mut seats = std::collections::BTreeMap::new();
+        for (id, government) in &self.regime.governance.0 {
+            if self.political_successor(id).is_some() { continue; }
+            for member in government.cabinet().members() {
+                seats.entry(member).or_insert(id.as_str());
+            }
+        }
+        seats
+    }
+
     pub(in crate::formal_bootstrap) fn office_history_count(&self, id: &str) -> Option<usize> {
         Some(self.regime_government(id)?.records.len())
     }
