@@ -424,7 +424,8 @@ pub(crate) struct ResourceDay {
     crop_day_number: i64,
     improved_tonnes: BTreeMap<(AdminId, ResourceKey), f64>,
     surveyed_share: BTreeMap<(AdminId, usize), f64>,
-    seed_strip: BTreeMap<AdminId,f64>,
+    seed_strip: BTreeMap<AdminId,(f64,bool,bool)>,
+    registered: BTreeMap<AdminId,bool>,
     pub(crate) combine_drivers: BTreeSet<String>,
     combine_share: BTreeMap<(AdminId, ResourceKey), f64>,
     renewable: Arc<[RenewableDay]>,
@@ -550,6 +551,7 @@ impl ResourceDay {
             last_draw: Vec::new(), crop_day_number: day, improved_tonnes: BTreeMap::new(),
             surveyed_share: BTreeMap::new(),
             seed_strip:BTreeMap::new(),
+            registered:BTreeMap::new(),
             combine_drivers: BTreeSet::new(), combine_share: BTreeMap::new(),
             harvest: slots.districts.iter().map(|slot| {
                 let seasonal = slot.crop_day(day).map_or(1., |crop| f64::from(crop.output_bp) / 10_000.);
@@ -782,7 +784,8 @@ impl ResourceDay {
             + if limit.crop { self.improved_tonnes.get(&(self.slots.districts[i].id, good)).copied().unwrap_or(0.) } else { 0. }
     }
 
-    pub(crate) fn mark_seed_strip(&mut self, id:AdminId) {self.seed_strip.insert(id,0.);}
+    pub(crate) fn mark_seed_strip(&mut self, id:AdminId) {self.seed_strip.insert(id,(0.,false,false));}
+    pub(crate) fn register_seed_crop(&mut self,id:AdminId,cover:bool){self.registered.insert(id,cover);}
 
     pub(crate) fn bind_farm_fields(&mut self, day: i64, fields: &BTreeMap<AdminId, super::ag_modernization::Field>, grain: &[usize; 4]) {
         if fields.is_empty() { return; }
@@ -804,14 +807,22 @@ impl ResourceDay {
             let flood_loss = if crop.shock == crate::l0_seasons::Shock::Flood {
                 plot * (10_000. / f64::from(crop.yield_bp) - 1.).max(0.)
             } else { 0. };
-            let tonnes = soil + water.min(dry_loss) + field.projects.effect(day, plot, flood_loss);
+            let affected=self.registered.contains_key(&site.id)
+                && crop.phase==crate::l0_seasons::CropPhase::Harvest
+                && super::ag_modernization::seed::event(site.id,field.crop,day);
+            let covered=affected && self.registered[&site.id];
+            // Only the registered tonne is exposed. The comparison is the
+            // same strip without protection, not a second physical draw.
+            let strip=(self.harvest[i]/365.).min(plot/40.);
+            let loss=if covered{strip*0.05}else if affected{strip*0.10}else{0.};
+            let tonnes = soil + water.min(dry_loss) + field.projects.effect(day, plot, flood_loss)-loss;
             if field.stage == 3 && !field.private_works && field.reviewed == day && base + tonnes > 0. {
                 let share = ((plot + tonnes) / (base + tonnes)).clamp(0., 1.);
                 self.surveyed_share.insert((site.id, good), share);
                 // Baseline tonne, with this site's own soil and weather.
                 // Improvements and cover strips belong to the other 39.
                 if let Some(part)=self.seed_strip.get_mut(&site.id) {
-                    *part=(self.harvest[i]/365./(base+tonnes)).clamp(0.,share);
+                    *part=((strip/(base+tonnes)).clamp(0.,share),affected,covered);
                 }
                 if field.projects.combine == day && day > 0 && !self.combine_drivers.is_empty() {
                     // One paid eight-hour shift, at most one tonne. Factor the
@@ -834,9 +845,12 @@ impl ResourceDay {
             if let (Some(&share), Some(field)) = (self.surveyed_share.get(&(d,good)), fields.get_mut(&d)) {
                 let kg = (output * (draw / total) * share * 1000.).floor() as u32;
                 field.harvested_kg = field.harvested_kg.saturating_add(kg);
-                if let Some(&part)=self.seed_strip.get(&d) {
-                    let grams=(output.min(total)*(draw/total)*part*1_000_000.).floor() as u32;
-                    field.trial_grams=field.trial_grams.saturating_add(grams);
+                if let Some(&(part,affected,covered))=self.seed_strip.get(&d) {
+                    let before=(output.min(total)*(draw/total)*part*1_000_000.).floor() as u32;
+                    field.before_grams=field.before_grams.saturating_add(before);
+                    let base=field.before_grams;
+                    field.control_grams=if affected{(u64::from(base)*9/10) as u32}else{base};
+                    field.trial_grams=field.control_grams+if covered{base/20}else{0};
                 }
                 let retained = kept * (draw / total) * share;
                 field.retained_kg = field.retained_kg.saturating_add((retained * 1000.).floor() as u32)

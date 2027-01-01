@@ -103,7 +103,7 @@ impl InitialWorld {
         }
         if !(1..=MAX_CAP).contains(&cap) {return Err(invalid("田务预算超限"));}
         let order = FieldOrder { owner:owner.into(), signer:self.player.clone(), center:center.into(),
-            crop, signed_day:self.clock.current_day(), cap };
+            crop, signed_day:self.clock.current_day(), cap,local_trials:true };
         self.technology_v2.field_orders.insert(d,order);
         Ok(())
     }

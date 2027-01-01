@@ -26,6 +26,7 @@ impl InitialWorld {
         let mut choices = BTreeSet::new();
         let now = self.clock.current_day();
         if self.received_seed_pair(owner,now) {choices.insert("regional_variety_trials");}
+        if self.resistance_site(owner,now){choices.insert("disease_resistant_crops");}
         let mut first_grain=BTreeSet::new();
         for (center,node) in &self.macro_economy.local {
             for (&d, f) in &node.farm_fields {
@@ -41,8 +42,8 @@ impl InitialWorld {
                         && !self.ledger.disputed(&bill)
                 }) { continue; }
                 if fertility(d).is_some_and(|n| n < 0.6) { choices.insert("crop_rotation"); }
-                if year>=1945 && matches!(f.crop,0|3) && !first_grain.insert((center,f.crop)) {
-                    choices.extend(["field_trials","seed_testing"]);
+                if year>=1930 && matches!(f.crop,0|3) && !first_grain.insert((center,f.crop)) {
+                    choices.extend(["field_trials","seed_testing","mendelian_breeding"]);
                 }
                 if year >= 1933 && lowland(d) { choices.insert("irrigation_drainage"); }
                 if year >= 1946 && fertility(d).is_some_and(|n| n >= 0.4) {

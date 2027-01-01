@@ -47,6 +47,8 @@ fn field_orders(list: &mut List, state: &State, map: &World, w: &InitialWorld, e
             list.note(if en {"Two matching orders also fund one shared seed batch, grading and cartage. Both plots must renew to run a trial. Only the selected plot can reuse its delivered seed."}
                 else {"两地同作物授权可合购同批原种，分摊种价、检样和运费。试播须两地授权。下季只在优选田用原批留种，停签可暂停。"});
             if let Some(summary)=w.public_seed_status(&owner,d,en) {list.text(summary);}
+            list.note(if en {"New orders from 1930 allow paid local comparisons. Only the registered one-tonne strip risks a 10% loss. Two verified local seasons and adoption can save up to 5% of that strip's yield."}
+                else {"1930年起，新令可付费做同地两季对照。游戏病损季只扣登记的1吨试条当期剩余产量的10%。两季核验并采用后，同源试条最多保住原量的5%。"});
         }
         if cap > 0 {
             list.text(if en {format!("Current cap {} · {left} days left",money.amount(cap))}
@@ -63,8 +65,8 @@ fn field_orders(list: &mut List, state: &State, map: &World, w: &InitialWorld, e
                 (money.signed(delta),super::super::Control::Operations(Control::Picker(Picker::Field(d,value))),false)
             }).collect());
         }
-        let detail = if en {format!("{government} · {label} · Up to {} per 28 days for 168 days. Replaces any prior order. Pay for actual works and eligible operations only.",money.amount(limit))}
-            else {format!("{government} · {label} · 授权 168 天，替换原令。每 28 天审查一次，工程和已掌握的田务作业合计最多 {}。当期按实付款，余额不结转。",money.amount(limit))};
+        let detail = if en {format!("{government} · {label} · Up to {} per 28 days for 168 days. Replaces prior order. Includes works, eligible operations, seed deliveries and local two-season comparisons. Renew for later work.",money.amount(limit))}
+            else {format!("{government} · {label} · 授权168天，替换原令。每28天工程、田务、购运种粮与本地两季对照合计最多{}。按实支付，余额不结转，到期须续签。",money.amount(limit))};
         offer(list,state,if en {"Sign spending order"} else {"签署本田预算"},detail,Request::FieldOrder(owner,d,crop,limit),true);
         return;
     }

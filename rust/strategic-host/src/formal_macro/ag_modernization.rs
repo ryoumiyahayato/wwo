@@ -8,6 +8,8 @@ pub(crate) const CEREALS: [&str; 4] = ["wheat", "rye", "rice", "maize"];
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct FieldOrder {
+    #[serde(default)]
+    pub(crate) local_trials:bool,
     pub(crate) owner: String,
     pub(crate) signer: String,
     pub(crate) center: String,
@@ -79,6 +81,12 @@ impl Term {
 #[derive(Clone, Copy, Debug, Default, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub(crate) struct Field {
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    pub(crate) sow_review:Option<i64>,
+    #[serde(skip)]
+    pub(crate) before_grams:u32,
+    #[serde(skip)]
+    pub(crate) control_grams:u32,
     // Transient between preparation and settlement of the same shift.
     #[serde(skip)]
     pub(crate) harvested_kg: u32,
@@ -100,6 +108,8 @@ pub(crate) struct Field {
 impl Field {
     pub(crate) fn valid(self, day: i64) -> bool {
         self.reviewed > 0 && self.reviewed <= day && self.crop < 4 && self.stage <= 3
+            && self.sow_review.is_none_or(|s|(1..=self.reviewed).contains(&s)
+                && self.stage==3 && !self.private_works && matches!(self.crop,0|3))
             && (self.projects.empty() || self.stage == 3 && !self.private_works && self.projects.valid(self.reviewed))
             && self.stored_m3 <= 2_000 && (self.stage == 3 || self.stored_m3 == 0 && self.water.quantity == 0)
             && self.soil.valid(self.reviewed,112) && self.water.valid(self.reviewed,56)

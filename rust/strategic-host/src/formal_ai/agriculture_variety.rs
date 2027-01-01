@@ -1,4 +1,7 @@
 use super::*;
+#[path="agriculture_resistance.rs"]
+mod resistance;
+use crate::formal_macro::ag_modernization::seed::{RESISTANCE,LocalTrial,Harvest};
 use crate::{formal_clock::MINUTES_PER_DAY,formal_macro::ag_modernization::seed::{Offer,Lot,TOPIC,LIFE},
     formal_ledger::TRANSPORT_ACCOUNT,formal_bootstrap::technology_v2::tariff_shift_present};
 
@@ -30,9 +33,9 @@ impl InitialWorld {
             for owner in owners {
                 let Some(lot)=self.technology_v2.varieties.lots.get(owner) else {continue};
                 if lot.center!=*center || !lot.arrived(day) || lot.extended!=0
-                    || !self.technology_known_by(owner,TOPIC,day-1)
                     || lot.remaining(day)<lot.dose() {continue;}
                 let extend=lot.sown>0;
+                let regional=self.technology_known_by(owner,TOPIC,day-1);
                 let indices=if extend {
                     let Some(i)=lot.winner() else {continue};
                     if day<=lot.harvest || day-lot.sown<150 {continue;}
@@ -40,11 +43,26 @@ impl InitialWorld {
                 } else {vec![0,1]};
                 let Some(pair)=indices.iter().map(|&i|plots.iter().find(|p|
                     p.owner==owner && p.plot==lot.plots[i] && p.crop==lot.crop
+                    && self.seed_land(owner,center,lot.crop,p.plot)
                     && self.district_crop_day(p.plot,day-1).is_some_and(|c|c.phase==CropPhase::Sowing)))
                     .collect::<Option<Vec<_>>>() else {continue};
+                let local=lot.trial.is_some() && pair.iter().all(|p|p.local);
+                if !regional && !local || extend && lot.trial.is_some() && !local {continue;}
+                let mut trial=if local{lot.trial.clone()}else if extend{lot.trial.clone()}else{None};
+                if let Some(t)=&mut trial{
+                    if !extend{t.local_only=!regional;}
+                    for &i in &indices{
+                        t.cover[if extend{2}else{i}]=local && self.certified_seed(owner,lot,i,day);
+                    }
+                }
                 let key=format!("{}:sow:{day}",lot.key());
                 if self.pay_seed_crews(owner,center,day,input,&pair,&key)? {
+                    if trial.is_some(){
+                        let fields=&mut self.macro_economy.local.get_mut(center).unwrap().farm_fields;
+                        for p in &pair{fields.get_mut(&p.plot).unwrap().sow_review=Some(day);}
+                    }
                     let lot=self.technology_v2.varieties.lots.get_mut(owner).unwrap();
+                    lot.trial=trial;
                     if extend {lot.extended=day;} else {lot.sown=day;}
                 }
             }
@@ -53,7 +71,14 @@ impl InitialWorld {
         for (owner,lot) in &self.technology_v2.varieties.lots {
             let Some(input)=inputs.get_mut(&lot.center) else {continue};
             for i in 0..2 {
-                if self.seed_harvest_due(owner,lot,i,day) {input.resources.mark_seed_strip(lot.plots[i]);}
+                if !self.seed_harvest_due(owner,lot,i,day,false) {continue;}
+                if self.macro_economy.local[&lot.center].farm_fields[&lot.plots[i]].reviewed==day{
+                    input.resources.mark_seed_strip(lot.plots[i]);
+                }
+                if let Some(t)=&lot.trial{
+                    let second=lot.extended>0 && lot.winner()==Some(i);
+                    input.resources.register_seed_crop(lot.plots[i],t.cover[if second{2}else{i}]);
+                }
             }
         }
         Ok(())
@@ -86,14 +111,19 @@ impl InitialWorld {
         Ok(true)
     }
 
-    fn seed_harvest_due(&self,owner:&str,lot:&Lot,i:usize,day:i64)->bool {
-        let planted=if lot.harvest==0 {lot.sown} else if lot.extended_harvest==0 && lot.winner()==Some(i) {
+    fn seed_harvest_due(&self,owner:&str,lot:&Lot,i:usize,day:i64,review:bool)->bool {
+        // Taking a paid observation must not stop the rest of that crop's
+        // harvest. Only the receipt is single-use, not the seasonal exposure.
+        let planted=if !review && lot.trial.is_some(){
+            if lot.extended>0 && lot.winner()==Some(i){lot.extended}else{lot.sown}
+        }else if lot.harvest==0 {lot.sown} else if lot.extended_harvest==0 && lot.winner()==Some(i) {
             lot.extended
         } else {return false};
         let d=lot.plots[i];
         if planted<=0 || !(1..=300).contains(&(day-planted))
             || self.macro_economy.local.get(&lot.center).and_then(|n|n.farm_fields.get(&d))
-                .is_none_or(|f|f.reviewed!=day || f.private_works)
+                .is_none_or(|f|review && f.reviewed!=day || f.private_works
+                    || lot.trial.is_some() && f.sow_review!=Some(planted))
             || !self.seed_land(owner,&lot.center,lot.crop,d) {return false;}
         self.district_crop_day(d,day-1).is_some_and(|c|c.phase==CropPhase::Harvest && c.output_bp>0)
             && !(planted..day-1).any(|n|self.district_crop_day(d,n).is_some_and(|c|
@@ -106,23 +136,29 @@ impl InitialWorld {
             let sample=|i:usize| {
                 let d=lot.plots[i];
                 let f=self.macro_economy.local.get(&lot.center)?.farm_fields.get(&d)?;
-                if f.trial_grams==0 || !self.seed_harvest_due(owner,lot,i,day) {return None;}
+                if f.trial_grams==0 || !self.seed_harvest_due(owner,lot,i,day,true) {return None;}
                 let climate=self.district_crop_day(d,day-1)?;
-                Some((f.trial_grams,10_000_u32.saturating_sub(climate.yield_bp),climate.season_output_bp))
+                let sample=Harvest{before:f.before_grams,control:f.control_grams,saved:f.trial_grams-f.control_grams};
+                Some((f.trial_grams,10_000_u32.saturating_sub(climate.yield_bp),climate.season_output_bp,sample))
             };
             if lot.harvest==0 {
                 if let (Some(a),Some(b))=(sample(0),sample(1)) {
-                    if a.2==b.2 {records.push((owner.clone(),[a.0,b.0],[a.1,b.1]));}
+                    if a.2==b.2 {records.push((owner.clone(),[a.0,b.0],[a.1,b.1],[a.3,b.3]));}
                 }
             } else if let Some(x)=lot.winner().and_then(sample) {
-                records.push((owner.clone(),[x.0,0],[0,0]));
+                records.push((owner.clone(),[x.0,0],[0,0],[x.3,Harvest::default()]));
             }
         }
-        for (owner,grams,loss_bp) in records {
+        for (owner,grams,loss_bp,samples) in records {
             let lot=self.technology_v2.varieties.lots.get_mut(&owner).unwrap();
             if lot.harvest==0 {
+                if let Some(t)=&mut lot.trial {t.samples[..2].copy_from_slice(&samples);}
                 lot.harvest=day; lot.grams=grams; lot.loss_bp=loss_bp;
-            } else {lot.extended_harvest=day;lot.extended_grams=grams[0];}
+            } else {
+                if let Some(t)=&mut lot.trial {t.samples[2]=samples[0];}
+                lot.extended_harvest=day;lot.extended_grams=grams[0];
+            }
+            self.note_comparison(&owner);
         }
     }
 
@@ -169,6 +205,8 @@ impl InitialWorld {
                     || !["seed_testing","field_trials"].iter().all(|id|self.technology_known_by(owner,id,day-1)) {continue;}
                 for b in &plots[idx+1..] {
                     if b.owner!=owner || b.crop!=crop || b.cap<=0 {continue;}
+                    let local=a.local && b.local;
+                    if !local && crate::calendar::date_at_day(day-1).0<1945{continue;}
                     let pair=[a.plot,b.plot];
                     let Some((left,right))=self.district_crop_day(a.plot,day-1).zip(self.district_crop_day(b.plot,day-1)) else {continue};
                     if left.season!=right.season || left.phase!=right.phase
@@ -176,6 +214,7 @@ impl InitialWorld {
                     let Some((price,fare,days))=self.macro_economy.seed_quote(&center,day,input,origin,pair,CEREALS[usize::from(crop)])
                         else {continue};
                     let lot=Lot {day,days,center:center.clone(),farm:farm.clone(),output:output.clone(),
+                        trial:local.then(LocalTrial::default),
                         crop,plots:pair,price,fare,rate:a.rate,transfer:0,sown:0,harvest:0,grams:[0;2],loss_bp:[0;2],
                         extended:0,extended_harvest:0,extended_grams:0};
                     if !self.buy_seed_pair(owner,&lot,[a.cap,b.cap])? {continue;}
@@ -223,7 +262,7 @@ impl InitialWorld {
 
     pub(super) fn seed_receipts(&self)->impl Iterator<Item=String>+'_ {
         let b=&self.technology_v2.varieties;
-        b.lots.values().chain(b.originals.values()).flat_map(|lot|{
+        b.lots.values().chain(b.originals.values()).chain(b.comparisons.values().flatten()).flat_map(|lot|{
             let mut ids=vec![lot.output.clone(),lot.key()];
             for at in [lot.sown,lot.extended] {
                 if at>0 {ids.push(format!("{}:sow:{at}",lot.key()));}
@@ -243,7 +282,7 @@ impl InitialWorld {
         if b.originals.iter().any(|(owner,old)|b.lots.get(owner).is_none_or(|new|new.day<=old.day+LIFE)) {
             return Err(invalid("invalid archived seed delivery"));
         }
-        Ok(())
+        self.validate_comparisons()
     }
 
     pub fn public_seed_status(&self,owner:&str,d:AdminId,en:bool)->Option<String> {
@@ -268,14 +307,15 @@ impl InitialWorld {
             let result=|j:usize|format!("{} {}g · {}bp",name(j).unwrap_or("?"),lot.grams[j],lot.loss_bp[j]);
             let action=if let Some(j)=lot.winner() {
                 let place=name(j)?;
+                let follow=if lot.trial.as_ref().is_some_and(|t|t.local_only){"本地续试"}else{"推广"};
                 if lot.extended_harvest>0 {
                     if en {format!("{place} follow-up {}g",lot.extended_grams)}
-                    else {format!("{place} 推广实收{}克",lot.extended_grams)}
+                    else {format!("{place} {follow}实收{}克",lot.extended_grams)}
                 } else if lot.extended>0 {
                     if en {format!("{place} sown again day {}",lot.extended)}
-                    else {format!("{place} 第{}日已用留种推广",lot.extended)}
+                    else {format!("{place} 第{}日已用留种{follow}",lot.extended)}
                 } else if en {format!("Renew {place} to plant retained seed next season")}
-                    else {format!("下季续签{place}可用该地留种推广，停签则不播")}
+                    else {format!("下季续签{place}可用该地留种{follow}，停签则不播")}
             } else if en {"Tie".into()} else {"实收和风险相同，不推广".into()};
             if en {format!("Strip harvest / climate loss · {} · {} · {action}",result(0),result(1))}
             else {format!("试条实收及气候减产基点 · {} · {} · {action}",result(0),result(1))}
@@ -286,7 +326,8 @@ impl InitialWorld {
             let balance=lot.remaining(now)-if lot.sown==now {lot.dose()} else {0};
             if en {format!("Local seed {balance}g")} else {format!("本田种批余量{balance}克")}
         };
-        Some(format!("{batch} · {state} · {reserve}"))
+        let local=self.comparison_status(owner,lot,i,en);
+        Some(format!("{batch} · {state} · {reserve}{local}"))
     }
 
     fn valid_seed_lot(&self,owner:&str,lot:&Lot)->bool {
@@ -321,7 +362,7 @@ impl InitialWorld {
             let batch=format!("{key}:sow:{at}");
             let id=format!("{batch}:{}",lot.plots[i].index());
             at<=now && lot.arrived(at) && lot.remaining(at)>=lot.dose()
-                && self.technology_known_by(owner,TOPIC,at-1)
+                && (self.technology_known_by(owner,TOPIC,at-1) || lot.trial.as_ref().is_some_and(|t|t.local_only))
                 && self.district_crop_day(lot.plots[i],at-1).is_some_and(|c|c.phase==CropPhase::Sowing)
                 && self.ledger.has_payment_batch(&batch)
                 && self.ledger.payment(&id).is_some_and(|r|r.amount>0 && r.minute==at*MINUTES_PER_DAY
@@ -334,6 +375,7 @@ impl InitialWorld {
                     && loss.is_none_or(|n|n==10_000_u32.saturating_sub(c.yield_bp)))
         };
         if lot.sown!=0 && !(0..2).all(|i|planted(i,lot.sown)) {return false;}
+        if !(0..=now).contains(&lot.extended) || !self.valid_local_trial(owner,lot){return false;}
         if lot.harvest==0 {
             return lot.grams==[0;2] && lot.loss_bp==[0;2] && lot.extended==0
                 && lot.extended_harvest==0 && lot.extended_grams==0;

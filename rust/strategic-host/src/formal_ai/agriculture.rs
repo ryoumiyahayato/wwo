@@ -50,6 +50,8 @@ impl InitialWorld {
                 let mut field = prior.unwrap_or(Field {crop:k as u8, ..Default::default()});
                 field.harvested_kg = 0;
                 field.trial_grams = 0;
+                field.before_grams=0;
+                field.control_grams=0;
                 field.retained_kg = 0;
                 let center = center.clone();
                 let Some(input) = inputs.get_mut(&center) else {continue};
@@ -152,11 +154,16 @@ impl InitialWorld {
                     }
                 }
                 if before==3 && !field.private_works && hectares==40 && matches!(field.crop,0|3)
-                    && rate>0 && self.clock.current_date().year>=1945 {
+                    && self.clock.current_date().year>=1930 {
                     if let Some(owner)=self.fiscal_district_owner(d).map(str::to_owned) {
-                        if let Some(&cap)=budgets.get(&owner).filter(|&&n|n>0) {
+                        let local=crate::calendar::date_at_day(day-1).0>=1930 && (!self.player_directs(&owner)
+                            || self.technology_v2.field_orders.get(&d).is_some_and(|o|o.local_trials))
+                            && ["mendelian_breeding","seed_testing"].into_iter()
+                                .all(|id|self.technology_known_by(&owner,id,day-1));
+                        if let Some(&cap)=budgets.get(&owner).filter(|&&n|n>0 && rate>0
+                            && (local || self.clock.current_date().year>=1945)) {
                             self.technology_v2.varieties.offers.entry(center.clone()).or_default()
-                                .push(crate::formal_macro::ag_modernization::seed::Offer{owner,crop:field.crop,plot:d,cap,rate});
+                                .push(crate::formal_macro::ag_modernization::seed::Offer{owner,crop:field.crop,plot:d,cap,rate,local});
                         }
                     }
                 }

@@ -96,8 +96,24 @@ impl InitialWorld {
     }
 
     fn plot_adoption(&self,owner:&str,out:&mut Adoption<'_>) {
+        let id="disease_resistant_crops";
+        if let Some(l)=self.technology_v2.varieties.lots.get(owner).filter(|_|out.has(id)){
+            if let Some(t)=&l.trial{
+                for j in 0..3{
+                    if !t.cover[j]{continue;}
+                    let (i,start,end)=if j==2{(l.winner().unwrap_or(0),l.extended,l.extended_harvest)}
+                        else{(j,l.sown,l.harvest)};
+                    let Some(name)=self.administrative_opening.market_regions.get(&l.plots[i]) else{continue};
+                    out.installed(id,start,&name.name,format!("{} · 第{}日种批，实付试播",l.farm,l.day));
+                    if t.samples[j].saved>0{
+                        out.used(id,end,&name.name,i64::from(t.samples[j].saved),"克局地病损减免");
+                    }
+                }
+            }
+        }
         let trial="regional_variety_trials";
-        if let Some(lot)=self.technology_v2.varieties.lots.get(owner).filter(|l|out.has(trial) && l.sown>0) {
+        if let Some(lot)=self.technology_v2.varieties.lots.get(owner).filter(|l|out.has(trial) && l.sown>0
+            && l.trial.as_ref().is_none_or(|t|!t.local_only)) {
             let plot=|i:usize|self.administrative_opening.market_regions.get(&lot.plots[i]).map(|r|r.name.as_str());
             if let (Some(a),Some(b))=(plot(0),plot(1)) {
                 let pair=format!("{a}、{b}");

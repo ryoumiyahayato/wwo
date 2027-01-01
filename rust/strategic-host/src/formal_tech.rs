@@ -697,6 +697,7 @@ impl InitialWorld {
         if matches!(id,"field_radio"|"vehicle_radio") && (self.radio_topic(owner)!=Some(id) || !self.radio_record(owner,id,day)){return false;}
         if id=="mechanized_engineers" && !self.engineer_study_site(owner) {return false;}
         if id=="regional_variety_trials" && !self.received_seed_pair(owner,day) {return false;}
+        if id=="disease_resistant_crops" && !self.resistance_site(owner,day){return false;}
         self.technologies().get(id).is_some_and(|row|i64::from(row.available_from)<=year
             && self.technology.catalog.unlocked_on(owner,state,id).is_none()
             && !self.dated_holder_learning(owner,id,day) && self.owner_prerequisites(owner,state,row,day))
@@ -1233,7 +1234,11 @@ impl InitialWorld {
             // Losses or demobilization after acceptance do not invalidate a paid study.
             if state.completed.keys().chain(state.active.iter().chain(&state.retired_project).map(|p| &p.technology))
                 .any(|id| {
-                    let invalid_owner = if id=="regional_variety_trials" {
+                    let invalid_owner = if id=="disease_resistant_crops" {
+                        self.political_organization(owner).is_none()
+                            || state.appropriations.get(id).and_then(|r|self.ledger.payment_minute(&r.payment))
+                                .is_none_or(|m|!self.resistance_record(owner,m/MINUTES_PER_DAY))
+                    } else if id=="regional_variety_trials" {
                         let b=&self.technology_v2.varieties;
                         self.political_organization(owner).is_none()
                             || state.appropriations.get(id).and_then(|r|self.ledger.payment_minute(&r.payment))
