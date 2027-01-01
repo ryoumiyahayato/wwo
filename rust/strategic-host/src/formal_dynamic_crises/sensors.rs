@@ -116,6 +116,7 @@ impl InitialWorld {
         // news, watches and government responses must follow district ID order.
         crate::formal_bootstrap::step::detail_since("crisis.food", start);
         let start = std::time::Instant::now();
+        let read_ideology = self.crisis_ideology_reader();
         let readings: Vec<_> = districts.into_par_iter().map(|(district, center, node, owner, stock_days, price_bp)| {
             #[cfg(test)] crate::formal_bootstrap::step::settlement_tests::worker(3);
             let (crisis_unrest, ideology_shift) = crisis_effects(district);
@@ -123,7 +124,7 @@ impl InitialWorld {
                 + i32::from(self.war_unrest_bp(district))
                 + crisis_unrest)
             .clamp(0, 10_000) as u16;
-            let ideology = self.district_ideology_with_crises(district, || ideology_shift).ok();
+            let ideology = read_ideology(district, ideology_shift);
             let real = node
                 .class_accounts
                 .and_then(|a| {
