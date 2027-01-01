@@ -125,7 +125,12 @@ impl InitialWorld {
         let crisis=self.dynamic_crises.industry_effects(day);
         // Only the case itself may use a short review window. A failed
         // budget or consent check never falls through to a different study.
-        for (id,topics) in self.labor_study_windows(day){
+        let mut windows=self.labor_study_windows(day);
+        // Preserve an existing short labour case ahead of a publication.
+        for (id,topics) in self.publication_windows(day){
+            windows.entry(id).or_insert(topics);
+        }
+        for (id,topics) in windows {
             if due.contains(&id) || !self.vacant_unpaused_research(&id)
                 || self.patent_request(&id).is_some() || !self.research_slot_available(&id,false){continue;}
             let Some((_,_,cap))=self.autonomous_civic_research_funds(&id) else{continue};

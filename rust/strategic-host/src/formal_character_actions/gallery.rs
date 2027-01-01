@@ -5,7 +5,7 @@ use super::*;
 mod illustrated;
 use crate::formal_bootstrap::character_actions::reading::evening::Evening;
 
-#[derive(Serialize,Deserialize)]
+#[derive(Clone,Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Show {
     pub(super) signed:i64,
@@ -17,7 +17,7 @@ pub(super) struct Show {
     closed:bool,
 }
 
-#[derive(Serialize,Deserialize)]
+#[derive(Clone,Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Visit { guide:String, guest:String }
 
@@ -234,7 +234,7 @@ impl InitialWorld {
     pub(in crate::formal_bootstrap) fn gallery_holds(&self,holds:&mut BTreeMap<String,(String,i64)>)->io::Result<()> {
         let bad=||invalid("临展签名、场次、订刊票、展版或讲解账不符");
         let now=self.clock.snapshot().total_minutes;
-        for p in self.character_actions.panels.values() {
+        for p in self.character_actions.panels.values().chain(self.archived_plates().map(|(_,p)|p)) {
             let Some(s)=&p.show else {continue};
             let v=&s.visit;
             self.validate_insert(p,s,now)?;

@@ -6,7 +6,7 @@ use crate::formal_work::Job;
 #[path="gallery.rs"]
 mod gallery;
 
-#[derive(Serialize,Deserialize)]
+#[derive(Clone,Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(in crate::formal_bootstrap) struct Poster {
     owner:String, signer:String, job:String, language:Language, signed:i64,
@@ -174,12 +174,13 @@ impl InitialWorld {
     pub(super) fn validate_panels(&self)->io::Result<()> {
         let bad=||invalid("岗位宣传位、印纸票或署名工时不符");
         let now=self.clock.snapshot().total_minutes;
-        for (place,p) in &self.character_actions.panels {
+        for (place,p) in self.character_actions.panels.iter().map(|(place,p)|(place.as_str(),p))
+            .chain(self.archived_plates()) {
             let account=self.ledger.default_account(&p.signer).ok_or_else(bad)?.account_id;
             if !(0..=now).contains(&p.signed) || p.signed%MINUTES_PER_DAY+WRITE>MINUTES_PER_DAY
                 || !self.poster_year(p.signed) || p.labor.is_some_and(|n|n==0 || n>10_000)
                 || !self.identities.contains_key(&p.signer) || p.cost<=0
-                || self.work_opening.entry_job(&p.job).is_none_or(|j|j.place!=*place)
+                || self.work_opening.entry_job(&p.job).is_none_or(|j|j.place!=place)
                 || self.civic_retirement(&p.owner).is_some_and(|v|v.day<p.signed/MINUTES_PER_DAY)
                 || self.character_action_records().any(|a|a.actor==p.signer && a.start_minute<p.signed+WRITE
                     && a.completed_minute.unwrap_or(a.end_minute)>p.signed)

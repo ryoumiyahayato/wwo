@@ -5,6 +5,7 @@ use super::*;
 #[path="evening_practice.rs"]
 pub(super) mod classroom;
 use classroom::{ADULT,SCHOOL};
+const PICTURE:&str="illustrated_weeklies";
 const PRESS:&str="cheap_press";
 const LIBRARY:&str="public_libraries";
 const COUNT:usize=5;
@@ -18,6 +19,8 @@ pub(in crate::formal_bootstrap) struct Sale {
     example:Option<Reading>,
     #[serde(default,skip_serializing_if="Option::is_none")]
     class:Option<classroom::Meeting>,
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    proof:Option<Box<post::letter::poster::Poster>>,
 }
 
 impl Reading {
@@ -30,8 +33,9 @@ impl Reading {
 impl Sale {
     fn tickets(&self)->impl Iterator<Item=String> + '_ {
         self.issue.tickets().into_iter().chain(self.example.iter().flat_map(Reading::tickets))
+            .chain(self.proof.iter().flat_map(|p|p.proof_tickets()))
     }
-    fn day(&self)->i64 {self.class.as_ref().map_or(self.issue.minute/MINUTES_PER_DAY,|m|m.day)}
+    fn day(&self)->i64 {self.proof.as_ref().and_then(|p|p.proof_day()).unwrap_or_else(||self.class.as_ref().map_or(self.issue.minute/MINUTES_PER_DAY,|m|m.day))}
 
     // Small circulations take another issue to compare. A current local
     // example can remove that delay only, never the four/eight week floor.
@@ -48,7 +52,7 @@ impl InitialWorld {
     }
 
     pub(in crate::formal_bootstrap) fn reading_mastered(&self,owner:&str,id:&str,day:i64)->bool {
-        if !matches!(id,PRESS|LIBRARY|SCHOOL|ADULT) {return false;}
+        if !matches!(id,PRESS|LIBRARY|SCHOOL|ADULT|PICTURE) {return false;}
         let v=self.sales(owner,id);
         v.len()==COUNT && v[COUNT-1].day()<=day
     }
@@ -59,16 +63,16 @@ impl InitialWorld {
 
     pub(in crate::formal_bootstrap) fn print_evidence(&self,owner:&str)
         -> Vec<(&'static str,usize,u32,(&'static str,&'static str))> {
-        [PRESS,LIBRARY,SCHOOL,ADULT].into_iter().filter_map(|id|{
+        [PRESS,LIBRARY,SCHOOL,ADULT,PICTURE].into_iter().filter_map(|id|{
             let v=self.sales(owner,id);
             Some((id,v.len(),v.last()?.day().try_into().ok()?,
-                (match id {SCHOOL=>"在岗会员教材试排",ADULT=>"实到成年工人授课",PRESS=>"本地公刊实售",_=>"本地付费轮阅"},"期")))
+                (match id {PICTURE=>"实付闭展图稿校样",SCHOOL=>"在岗会员教材试排",ADULT=>"实到成年工人授课",PRESS=>"本地公刊实售",_=>"本地付费轮阅"},"期")))
         }).collect()
     }
 
     pub(in crate::formal_bootstrap) fn pending_print_acceptance(&self,owner:&str,id:&str,day:i64)->bool {
         let v=self.sales(owner,id);
-        v.len()==COUNT-1 && (0..=if matches!(id,PRESS|SCHOOL) {14} else {21}).contains(&(day-v[COUNT-2].day()))
+        v.len()==COUNT-1 && (0..=if matches!(id,PRESS|SCHOOL|PICTURE) {14} else {21}).contains(&(day-v[COUNT-2].day()))
             && v.iter().flat_map(Sale::tickets).all(|t|!self.ledger.disputed(&t))
     }
 
@@ -97,7 +101,7 @@ impl InitialWorld {
                 || id==LIBRARY && r.readers<2 {continue;}
             let past=self.sales(owner,id);
             if past.len()>=COUNT || past.iter().flat_map(Sale::tickets).any(|t|self.ledger.disputed(&t)) {continue;}
-            let mut sale=Sale {buyer:buyer.into(),issue:r.clone(),class:None,example:None};
+            let mut sale=Sale {buyer:buyer.into(),issue:r.clone(),class:None,example:None,proof:None};
             if let Some(last)=past.last() {
                 let gap=r.minute-last.issue.minute;
                 if gap<sale.interval(id) && id==PRESS && gap>=ISSUE_INTERVAL {
@@ -146,13 +150,20 @@ impl InitialWorld {
                 {return Err(bad());}
             for (key,v) in rows {
                 let id=key.as_str();
-                if !matches!(id,PRESS|LIBRARY|SCHOOL|ADULT) || v.is_empty() || v.len()>COUNT {return Err(bad());}
+                if !matches!(id,PRESS|LIBRARY|SCHOOL|ADULT|PICTURE) || v.is_empty() || v.len()>COUNT {return Err(bad());}
                 let paid=self.research_committed_from(owner,id);
                 let mut previous=None;
                 let mut prior=None;
                 for sale in v {
                     let r=&sale.issue;
                     let p=self.historical_sale(&sale.buyer,r).ok_or_else(bad)?;
+                    if id==PICTURE {
+                        if !self.valid_proof(owner,sale,p,previous)
+                            || paid.is_some_and(|start|start<sale.day() || v.len()==COUNT) {return Err(bad());}
+                        previous=Some(sale);
+                        continue;
+                    }
+                    if sale.proof.is_some(){return Err(bad());}
                     if matches!(id,SCHOOL|ADULT) {
                         if !self.valid_evening_close(owner,id,sale,p,previous)
                             || paid.is_some_and(|start|start<sale.day() || v.len()==COUNT) {return Err(bad());}
@@ -176,5 +187,104 @@ impl InitialWorld {
             }
         }
         Ok(())
+    }
+}
+ 
+impl InitialWorld {
+    // Only the live counter is eligible to supply today's proof. Archived
+    // plates retain the ordinary poster, class subscription and session
+    // receipts for restore, but cannot sell a copy or reserve another seat.
+    pub(in crate::formal_bootstrap::character_actions::reading) fn archived_plates(&self)
+        ->impl Iterator<Item=(&str,&post::letter::poster::Poster)>+'_ {
+        self.character_actions.print_studies.values().filter_map(|rows|rows.get(PICTURE))
+            .flatten().filter_map(|sale| {
+                let press=self.character_actions.publications.get(&sale.issue.publication)?;
+                Some((press.place.as_str(),sale.proof.as_deref()?))
+            })
+    }
+
+    fn valid_proof(&self,owner:&str,sale:&Sale,press:&Publication,previous:Option<&Sale>)->bool {
+        let Some(plate)=sale.proof.as_ref() else{return false};
+        let Some(day)=plate.proof_day() else{return false};
+        let r=&sale.issue;
+        day>0 && day<=self.clock.current_day() && r.live(day*MINUTES_PER_DAY)
+            && sale.class.is_none() && sale.example.is_none() && r.cheap && r.room
+            && r.teaching.is_some_and(|n|n>0) && press.organization==owner
+            && plate.proof_origin(&sale.buyer,r) && self.print_conditions(owner,PICTURE,day)
+            && self.civic_retirement(owner).is_none_or(|x|x.day>=day)
+            && self.civic_retirement(&sale.buyer).is_none_or(|x|x.day>=day)
+            && previous.is_none_or(|last|r.minute>last.issue.minute && day-last.day()>=7)
+    }
+
+    fn close_illustrated_proofs(&mut self){
+        let day=self.clock.current_day();
+        let mut plans=Vec::new();
+        for (place,plate) in &self.character_actions.panels {
+            if plate.proof_day()!=Some(day){continue;}
+            let Some((buyer,r))=self.character_actions.readings.iter()
+                .find(|(id,r)|plate.proof_origin(id,r)) else{continue};
+            let Some(press)=self.historical_sale(buyer,r) else{continue};
+            let owner=&press.organization;
+            if press.place!=*place || self.civic_retired(owner) || self.civic_retired(buyer)
+                || self.technology_known_by(owner,PICTURE,day)
+                || self.research_committed_from(owner,PICTURE).is_some(){continue;}
+            let sale=Sale{buyer:buyer.clone(),issue:r.clone(),proof:Some(Box::new(plate.clone())),
+                class:None,example:None};
+            let past=self.sales(owner,PICTURE);
+            if past.len()<COUNT && self.valid_proof(owner,&sale,press,past.last())
+                && !past.iter().chain([&sale]).flat_map(Sale::tickets).any(|k|self.ledger.disputed(&k)){
+                plans.push((owner.clone(),sale));
+            }
+        }
+        for (owner,sale) in plans {
+            let rows=self.character_actions.print_studies.entry(owner).or_default().entry(PICTURE.into()).or_default();
+            if rows.last().is_none_or(|s|s.day()<day){rows.push(sale);}
+        }
+    }
+}
+
+impl InitialWorld {
+    // Only settled issues and actual local sittings are indexed here. The
+    // regular ranking and signing paths recheck each use and its appropriation.
+    pub(in crate::formal_bootstrap) fn publication_windows(&self,day:i64)
+        ->BTreeMap<String,std::collections::BTreeSet<&'static str>> {
+        let mut rows=BTreeMap::<String,std::collections::BTreeSet<&'static str>>::new();
+        let now=self.clock.snapshot().total_minutes;
+        let mut offer=|owner:&str,topic:&'static str| {
+            if self.technologies().get(topic).is_some_and(|t|
+                i64::from(t.available_from)<=self.clock.current_date().year
+                && !self.technology_known_by(owner,topic,day)
+                && self.retained_prerequisites(owner,t,day)) {
+                rows.entry(owner.to_owned()).or_default().insert(topic);
+            }
+        };
+        for (buyer,r) in &self.character_actions.readings {
+            if !r.live(now) || r.pool.is_none() {continue;}
+            let Some((_,p))=self.current_reading(buyer) else{continue};
+            if p.closed || !self.organization_operating(buyer) || !self.organization_operating(&p.organization){continue;}
+            // One review after delivery and one near expiry. An actual new
+            // lesson or proof has its own closing time between those dates.
+            let age=(now-r.minute)/MINUTES_PER_DAY;
+            if age==0 || age==5 || now-r.minute==MINUTES_PER_DAY {
+                offer(&p.organization,PRESS);
+                if r.readers>1 {offer(buyer,LIBRARY);}
+                offer(&p.organization,"investigative_reporting");
+                offer(&p.organization,"daily_newspapers");
+                offer(&p.organization,"news_agencies");
+                if !self.technology_known_by(&p.organization,"civil_telegraph",day)
+                    && self.agency_site(&p.organization) {offer(&p.organization,"civil_telegraph");}
+            }
+            if self.character_actions.panels.get(&p.place).is_some_and(|plate|plate.proof_day()==Some(day))
+                && self.illustrated_site(&p.organization) {offer(&p.organization,PICTURE);}
+            if let Some(&(closed,issue,_,topics,n))=self.character_actions.evening_sites.get(buyer) {
+                if closed!=day || issue!=r.minute || r.teaching.unwrap_or(0)<=0 {continue;}
+                if n[0]>0 {offer(buyer,ADULT);}
+                if topics[5]>0 {offer(buyer,"cultural_exchange");}
+                if self.sales(buyer,SCHOOL).last().is_some_and(|s|s.day()==day && s.issue.minute==issue){
+                    offer(buyer,SCHOOL);
+                }
+            }
+        }
+        rows
     }
 }

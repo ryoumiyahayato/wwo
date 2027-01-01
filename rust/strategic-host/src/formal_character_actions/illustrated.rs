@@ -5,7 +5,7 @@ use crate::formal_bootstrap::tech::Adoption;
 
 const TOPIC:&str="illustrated_weeklies";
 
-#[derive(Serialize,Deserialize)]
+#[derive(Clone,Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Insert {
     publication:u64,
@@ -24,6 +24,25 @@ impl Insert {
     pub(super) fn receipt(&self,p:&Poster,s:&Show)->String {format!("{}:paper",self.batch(p,s))}
     pub(super) fn shifts<'a>(&'a self,p:&'a Poster)->[(&'a str,i64);2] {
         [(&p.signer,self.signed),(&self.editor,self.signed)]
+    }
+}
+
+impl Poster {
+    pub(in crate::formal_bootstrap::character_actions::reading) fn proof_day(&self)->Option<i64> {
+        let s=self.show.as_ref()?;
+        let i=s.insert.as_ref()?;
+        (s.opened && i.proof && i.signed>=0).then_some(i.signed/MINUTES_PER_DAY+1)
+    }
+
+    pub(in crate::formal_bootstrap::character_actions::reading) fn proof_tickets(&self)->Vec<String> {
+        let mut keys=self.display_receipts();
+        keys.push(self.receipt());
+        keys
+    }
+
+    pub(in crate::formal_bootstrap::character_actions::reading) fn proof_origin(&self,buyer:&str,r:&Reading)->bool {
+        self.owner==buyer && self.show.as_ref().is_some_and(|s|s.subscription==r.tickets()[0]
+            && s.issue==r.minute && s.insert.as_ref().is_some_and(|i|i.publication==r.publication))
     }
 }
 

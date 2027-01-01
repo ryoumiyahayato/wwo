@@ -49,11 +49,12 @@ impl InitialWorld {
     }
 
     pub(in crate::formal_bootstrap) fn close_evening_study(&mut self,plans:Vec<Planned>){
+        self.close_illustrated_proofs();
         for Planned{owner,subject,issue,meeting} in plans {
             if self.character.system.death(&meeting.tutor).is_some() || self.character.system.death(&meeting.worker).is_some()
                 || self.civic_retired(&owner) || self.research_committed_from(&owner,subject).is_some()
                 || self.technology_known_by(&owner,subject,meeting.day){continue;}
-            let sale=Sale{buyer:owner.clone(),issue,example:None,class:Some(meeting)};
+            let sale=Sale{buyer:owner.clone(),issue,example:None,class:Some(meeting),proof:None};
             let Some(p)=self.historical_sale(&owner,&sale.issue) else{continue};
             if !self.valid_evening_close(&owner,subject,&sale,p,self.sales(&owner,subject).last()){continue;}
             self.character_actions.print_studies.entry(owner).or_default().entry(subject.into()).or_default().push(sale);
