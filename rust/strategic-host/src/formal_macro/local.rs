@@ -1092,6 +1092,16 @@ impl Process {
         }
     }
 
+    // These anonymous shifts send their entire output to the hub. Milk
+    // requires a cart, but shares its livestock limit with other shifts.
+    fn collection_product<'a>(&self, goods: &'a [Commodity], resources: &resources::ResourceDay) -> Option<&'a str> {
+        let [(i, _)] = self.outputs.as_slice() else { return None };
+        let good = &goods[*i];
+        let id = good.commodity_id.as_str();
+        (self.inputs.is_empty() && resources.short_legs_active() && good.unit_mass_kg > 0
+            && matches!(id, "milk" | "fish" | "timber")).then_some(id)
+    }
+
     pub(super) fn primary_hours(&self, index: usize) -> Option<f64> {
         let [(product, units)] = self.outputs.as_slice() else { return None };
         (self.inputs.is_empty() && *product == index).then(|| self.hours / units)
@@ -3407,10 +3417,11 @@ impl LocalMarket {
             // Inventories clear gradually. Smoothed spot prices move jobs among profitable lines.
             // Scale the replacement plan before subtracting named farm deliveries.
             // Physical district caps, labor and cash still bind independently.
+            let product = process.collection_product(goods, &resources);
             let harvest = if process.recipe == Some(SUGAR_REFINERY) {
-                resources.harvest_factor(resources::ResourceKey::SugarCrop)
+                resources.harvest_factor(resources::ResourceKey::SugarCrop, None)
             } else if process.inputs.is_empty() {
-                resources.harvest_factor(resources::ResourceKey::Commodity(process.resource(catalog).0))
+                resources.harvest_factor(resources::ResourceKey::Commodity(process.resource(catalog).0), product)
             } else { 1. };
             let orders = process
                 .outputs
@@ -3492,7 +3503,7 @@ impl LocalMarket {
             } else if process.inputs.is_empty() {
                 let (primary, units) = process.resource(catalog);
                 batches = batches.min(
-                    resources.capacity(primary, process.hours / (capacity * units), None) / units,
+                    resources.local_primary_capacity(primary, process.hours / (capacity * units), product) / units,
                 );
             }
             let hours = batches * process.hours / capacity;
@@ -3606,15 +3617,8 @@ impl LocalMarket {
                             (resources.extract_rubber_order(primary, actual * units, rate,
                                 (ordinary - *completed).max(0.) * units), 0.)
                         } else {
-                            // Milk draws livestock capacity shared with slaughter.
-                            // Select by the single product sent to the cart book.
-                            let collection = match process.outputs.as_slice() {
-                                [(i, _)] if resources.short_legs_active() && goods[*i].unit_mass_kg > 0
-                                    && matches!(goods[*i].commodity_id.as_str(), "milk" | "fish" | "timber")
-                                    => Some(catalog),
-                                _ => None,
-                            };
-                            resources.local_primary_shift(primary, actual * units, rate, collection)
+                            let product = process.collection_product(goods, &resources);
+                            resources.local_primary_shift(primary, actual * units, rate, product)
                         };
                         actual = draw / units;
                         worked = (hours * actual / batches - saved).max(0.);

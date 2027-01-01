@@ -376,8 +376,6 @@ pub(crate) struct Catchment {
     pub districts: Vec<Arc<DistrictSlots>>,
     pub(crate) named_oil_only: bool,
     by_resource: BTreeMap<ResourceKey, Vec<(usize, DailyLimit)>>,
-    fewest_sources: Vec<usize>,
-    collection_order: OnceLock<BTreeMap<ResourceKey, Vec<(usize, DailyLimit)>>>,
     collection: Option<BTreeMap<AdminId, super::short_legs::Leg>>,
     namdang: Option<super::short_legs::Leg>,
     station: Option<String>,
@@ -397,30 +395,9 @@ impl Catchment {
     pub(crate) fn short_leg_station(&self)->Option<&str>{self.station.as_deref()}
 
     pub(crate) fn locate_hub(&mut self, point:Option<[f64;2]>, station:Option<&str>, can_collect:impl Fn([f64;2],[f64;2])->bool) {
-        self.collection_order = OnceLock::new();
         self.collection=Some(self.districts.iter().filter_map(|s|point.filter(|hub|can_collect(s.point,*hub)).map(|hub|
             (s.id,super::short_legs::Leg::from_site(s.id,s.point,hub)))).collect());
         self.station=station.map(str::to_owned);
-    }
-
-    // Cache only changed lists on the shared catchment. A missing cart leg
-    // breaks ties within a scarcity tier, never between tiers.
-    fn collection_sites(&self, catalog: &MarketInputs, good: ResourceKey) -> Option<&Vec<(usize, DailyLimit)>> {
-        let legs = self.collection.as_ref()?;
-        if legs.is_empty() || legs.len() == self.districts.len() { return None; }
-        self.collection_order.get_or_init(|| {
-            let priority = |&(i, _): &(usize, DailyLimit)| {
-                (std::cmp::Reverse(self.fewest_sources[i]), !legs.contains_key(&self.districts[i].id))
-            };
-            ["livestock", "fish", "timber"].into_iter().filter_map(|id| {
-                let key = ResourceKey::Commodity(*catalog.indexes.get(id)?);
-                let sites = self.by_resource.get(&key)?;
-                if sites.is_sorted_by_key(priority) { return None; }
-                let mut ordered = sites.clone();
-                ordered.sort_by_key(priority);
-                Some((key, ordered))
-            }).collect()
-        }).get(&good)
     }
 
     pub fn produces(&self, good: usize) -> bool {
@@ -458,8 +435,7 @@ impl From<Vec<Arc<DistrictSlots>>> for Catchment {
         for sites in by_resource.values_mut() {
             sites.sort_by_key(|&(i, _)| std::cmp::Reverse(fewest_sources[i]));
         }
-        Self { districts, by_resource, fewest_sources, collection_order: OnceLock::new(),
-            collection:None, namdang:None, station:None, named_oil_only: false }
+        Self { districts, by_resource, collection:None, namdang:None, station:None, named_oil_only: false }
     }
 }
 
@@ -865,13 +841,19 @@ impl ResourceDay {
         self.district_hours.iter().flatten().sum::<f64>() + self.unlocated_hours + self.non_extractive_hours + self.civilian_districts.values().sum::<f64>()
     }
 
+    // Skip unreachable sites without changing the existing scarcity order.
+    fn can_supply(&self, i: usize, product: Option<&str>) -> bool {
+        product.is_none_or(|id| self.collection_leg(self.slots.districts[i].id, id).is_some())
+    }
+
     // Weight the normal daily harvest plan by each open district's baseline yield.
     // The district limit below applies independently, before any hours are paid.
-    pub(super) fn harvest_factor(&self, good: ResourceKey) -> f64 {
+    pub(super) fn harvest_factor(&self, good: ResourceKey, product: Option<&str>) -> f64 {
         let Some(sites) = self.slots.by_resource.get(&good) else { return 1. };
         let mut base = 0.;
         let mut harvest = 0.;
         for &(i, limit) in sites {
+            if !self.can_supply(i, product) { continue; }
             if !limit.crop && matches!(limit.renewable, RenewableSeason::Steady) { return 1.; }
             if self.district_hours[i].unwrap_or(self.unlocated_hours) > 0. {
                 base += limit.base;
@@ -991,6 +973,14 @@ impl ResourceDay {
     pub fn capacity(&self, good: usize, hours_per_unit: f64, district: Option<AdminId>) -> f64 {
         if self.private_coal == Some(good) { return 0.; }
         self.shift_capacity(good, hours_per_unit, district, false)
+    }
+
+    pub(super) fn local_primary_capacity(&self, good: usize, rate: f64, product: Option<&str>) -> f64 {
+        if product.is_none() { return self.capacity(good, rate, None); }
+        let key = ResourceKey::Commodity(good);
+        self.capacity_for(key, rate, None, |i, limit| {
+            if self.can_supply(i, product) { self.remaining_limit(i, key, limit) } else { 0. }
+        })
     }
 
     // A connected inquiry uses the same filter as its incremental draw.
@@ -1207,25 +1197,24 @@ impl ResourceDay {
     }
 
     pub(super) fn local_primary_shift(&mut self, good: usize, requested: f64, rate: f64,
-        collection: Option<&MarketInputs>) -> (f64, f64) {
+        product: Option<&str>) -> (f64, f64) {
         self.last_draw.clear();
-        self.draw_crop_or_resource(ResourceKey::Commodity(good), requested, rate, |_| true, true, collection)
+        self.draw_crop_or_resource(ResourceKey::Commodity(good), requested, rate, |_| true, true, product)
     }
 
     fn draw_crop_or_resource(&mut self, good: ResourceKey, requested: f64, hours_per_unit: f64,
-        accepts: impl Fn(AdminId) -> bool, local: bool, collection: Option<&MarketInputs>) -> (f64, f64) {
+        accepts: impl Fn(AdminId) -> bool, local: bool, product: Option<&str>) -> (f64, f64) {
         if !requested.is_finite() || requested <= 0. || !hours_per_unit.is_finite() || hours_per_unit <= 0. {
             return (0.,0.);
         }
         let mut extracted = 0.;
         let mut saved = 0.;
-        let Some(entries) = collection.and_then(|catalog| self.slots.collection_sites(catalog, good))
-            .or_else(|| self.slots.by_resource.get(&good)) else {
+        let Some(entries) = self.slots.by_resource.get(&good) else {
             return (0.,0.);
         };
         for &(i, cap) in entries {
             let id = self.slots.districts[i].id;
-            if !accepts(id) {
+            if !accepts(id) || !self.can_supply(i, product) {
                 continue;
             }
             let limit = self.remaining_limit(i, good, cap);
@@ -1334,6 +1323,26 @@ mod tests {
         assert_eq!(day.mine_lots(), vec![(rock.id, 0, 1000)]);
         assert_eq!(day.available_labor_hours(), 2.);
         assert_eq!(day.capacity(0, 2., None), 0.);
+    }
+
+    #[test]
+    fn hub_timber_cannot_use_stranded_sites_on_the_first_shift_or_retry() {
+        use super::super::short_legs::Leg;
+        let timber = 0;
+        let product = Some("timber");
+        let stranded = district(1, 1., &[(timber, 10.)]);
+        let connected = district(2, 1., &[(timber, 2.)]);
+        let mut slots = Catchment::from(vec![stranded.clone(), connected.clone()]);
+        slots.collection = Some(BTreeMap::from([(connected.id, Leg { effort_km: 3. })]));
+        let mut day = ResourceDay::new(0, &Arc::new(slots), 12, 1., &BTreeMap::new(), |_| true);
+        assert_eq!(day.local_primary_capacity(timber, 2., product), 2.);
+        assert_eq!(day.local_primary_shift(timber, 3., 2., product), (2., 0.));
+        assert_eq!(day.last_draw, vec![(connected.id, 2.)]);
+        assert_eq!(day.local_primary_capacity(timber, 2., product), 0.);
+        assert_eq!(day.local_primary_shift(timber, 1., 2., product), (0., 0.));
+        assert!(day.last_draw.is_empty());
+        assert_eq!(day.available_labor_hours(), 8.);
+        assert_eq!(day.extract(timber, 4., 2., Some(stranded.id)), 4.);
     }
 
     #[test]
