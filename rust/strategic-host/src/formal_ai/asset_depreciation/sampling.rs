@@ -199,6 +199,7 @@ impl InitialWorld {
         let minute=day*MINUTES_PER_DAY;
         let mill=o.mill(o.cases.len());
         let m=&self.enterprises.lines[mill].plant;
+        if m.firm()!=mill || self.credit_center(m).ok().as_ref()!=Some(&o.center){return Ok(false);}
         let b=self.funded_site_base(&o.buyer).unwrap();
         // Self-financed shifts post the wage now and clear the factory
         // receivable later. Still require this maker's actual output below.
@@ -224,7 +225,7 @@ impl InitialWorld {
             o.cases.pop();
             return Ok(false);
         }
-        self.macro_economy.seal_spares(&o.center,qty);
+        self.macro_economy.seal_spares(&o.center,o.mill(n),qty);
         Ok(true)
     }
 

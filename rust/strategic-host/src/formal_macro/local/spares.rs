@@ -11,8 +11,11 @@ impl MacroEconomy {
         (made-reserved).max(0)
     }
 
-    pub(crate) fn seal_spares(&mut self,center:&str,n:i64) {
+    // Callers verify the named works and its centre against the plant before payment.
+    pub(crate) fn seal_spares(&mut self,center:&str,_maker:&str,n:i64) {
         *self.local.get_mut(center).unwrap().named_origin_milli.entry("machinery".into()).or_default()+=n;
+        // Industrial integration adds self.record_machine_hold(center,Some(_maker),n)
+        // here once for provenance only. Delivery and release never repeat this debit.
     }
 
     pub(crate) fn return_spares(&mut self,center:&str,n:i64) {

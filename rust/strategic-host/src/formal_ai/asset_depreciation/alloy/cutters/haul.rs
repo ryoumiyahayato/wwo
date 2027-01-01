@@ -67,6 +67,7 @@ impl InitialWorld {
 
     fn make_pack(&mut self,p:&Pack,input:&mut LocalInputs)->io::Result<()>{
         let m=self.funded_site_base(&p.maker).unwrap();
+        if m.firm()!=p.maker || self.credit_center(m)?!=p.origin{return Err(invalid("刀具制备厂或供货中心变更"));}
         let d=m.district_id;
         let unit=m.polity.clone();
         let market=self.macro_economy.markets()[&unit].id.clone();
@@ -79,7 +80,7 @@ impl InitialWorld {
             if prices[0]!=p.power{return Err(invalid("刀具制备电价变化"));}
             ledger.with_market_seller(&market,|q|q.batch_payment(&p.id(),&legs,p.day*MINUTES_PER_DAY,&BTreeMap::new()))
         })?;
-        self.macro_economy.seal_spares(&p.origin,1);
+        self.macro_economy.seal_spares(&p.origin,&p.maker,1);
         self.macro_economy.deliver_spares(&p.origin,1,p.tool);
         *input.resources.district_budget(d).unwrap()-=p.prep() as f64;
         input.hours-=p.prep() as f64;

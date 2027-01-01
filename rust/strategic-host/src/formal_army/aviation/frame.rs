@@ -32,7 +32,7 @@ impl InitialWorld{
     fn engine_supplier(&self,b:&AirBase)->Option<String>{
         let p=&self.enterprises.lines.get(&b.works)?.plant;
         let maker=p.organization();
-        if p.recipe!="machine_works" || p.district_id!=b.d || self.credit_center(p).ok()?!=b.center
+        if p.firm()!=b.works || p.recipe!="machine_works" || p.district_id!=b.d || self.credit_center(p).ok()?!=b.center
             || self.org_registry.allocation.stopped(&maker,"production") || self.org_registry.allocation.stopped(&maker,"machinery")
             || self.maintenance_principal(p)!=Some((maker.clone(),b.works.clone()))
             || self.civilian_engine_committed(&b.works){return None;}
@@ -56,7 +56,7 @@ impl InitialWorld{
     pub(super) fn deliver_engine(&mut self,r:&Entry){
         let b=&r.job.base;
         let i=r.job.lots().iter().position(|p|p.0=="machinery").unwrap();
-        self.macro_economy.seal_spares(&b.center,PARTS);
+        self.macro_economy.seal_spares(&b.center,&b.works,PARTS);
         self.macro_economy.deliver_spares(&b.center,PARTS,r.prices[i]);
         self.armies.air.offers.remove(&b.works);
     }

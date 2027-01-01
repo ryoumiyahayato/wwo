@@ -45,6 +45,7 @@ impl InitialWorld{
             let cost=if g=="machinery"{
                 if live{
                     let p=&self.enterprises.lines.get(&s.works)?.plant;
+                    if p.firm()!=s.works || self.credit_center(p).ok()?!=s.center{return None;}
                     let id=self.truck_shift(p,day as u32)?;
                     if self.ledger.disputed(&id) || m.spare_output(&s.center)<q
                         || p.outputs.get(g)?.checked_mul(*self.enterprises.industry_daily_batches.get(&s.works)?)?<q{return None;}
@@ -232,7 +233,7 @@ impl InitialWorld{
         if let Some((a,_,_))=&q.oil{self.collect_petrol(&s.center,t.fuel(),a,&oil);}
         for (i,(g,n)) in lots.into_iter().enumerate(){
             if g=="machinery"{
-                self.macro_economy.seal_spares(&s.center,n);
+                self.macro_economy.seal_spares(&s.center,&s.works,n);
                 self.macro_economy.deliver_spares(&s.center,n,q.costs[i]);
             }
         }

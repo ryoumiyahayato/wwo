@@ -56,7 +56,7 @@ impl InitialWorld{
             if self.org_registry.allocation.stopped(&r.owner,g){return None;}
             let cost=if g=="machinery"{
                 let p=&self.enterprises.lines.get(&r.works)?.plant;
-                if p.recipe!="machine_works" || self.credit_center(p).ok()?.as_str()!=center
+                if p.firm()!=r.works || p.recipe!="machine_works" || self.credit_center(p).ok()?.as_str()!=center
                     || self.civilian_engine_committed(&r.works) || self.org_registry.allocation.stopped(&p.organization(),"machinery")
                     || self.maintenance_principal(p)!=Some((p.organization(),r.works.clone()))
                     || self.org_registry.allocation.stopped(&p.organization(),"production"){return None;}
@@ -179,7 +179,7 @@ impl InitialWorld{
         if let Some(p)=pending{p.commit();}
         for ((g,n),cost) in lots.into_iter().zip(&q.costs){
             if g=="machinery"{
-                self.macro_economy.seal_spares(counter,n);
+                self.macro_economy.seal_spares(counter,&r.works,n);
                 self.macro_economy.deliver_spares(counter,n,*cost);
             }
         }

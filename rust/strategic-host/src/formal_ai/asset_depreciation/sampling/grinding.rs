@@ -234,6 +234,7 @@ impl InitialWorld {
         if !self.grinder_pair(o,day){return None;}
         let b=self.funded_site_base(&o.buyer)?;
         let m=self.funded_site_base(&o.maker)?;
+        if m.firm()!=o.maker || self.credit_center(m).ok()?!=o.center{return None;}
         let wear=self.enterprises.industry_wear.get(&o.buyer)?;
         let node=self.macro_economy.local.get(&o.center)?;
         let day_min=day*MINUTES_PER_DAY;
@@ -313,7 +314,7 @@ impl InitialWorld {
                 if prices[0]!=p.power || prices.get(1).copied().unwrap_or(0)!=p.plate(){return Err(invalid("精磨用电或制样钢价格变化"));}
                 ledger.with_market_seller(&market,|l|l.batch_payment(&p.id(),&legs,day*MINUTES_PER_DAY,&BTreeMap::new()))
             })?;
-            self.macro_economy.seal_spares(&o.center,p.count());
+            self.macro_economy.seal_spares(&o.center,&o.maker,p.count());
             self.macro_economy.deliver_spares(&o.center,p.count(),p.wheel);
             *input.resources.district_budget(district).unwrap()-=p.hours() as f64;
             input.hours-=p.hours() as f64;
