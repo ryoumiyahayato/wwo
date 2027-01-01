@@ -468,6 +468,7 @@ impl InitialWorld {
             let a=&self.armies.units[*id];
             let stocks=&a.ordnance.field_stores_milli;
             if result.surviving.checked_add(result.captured).is_none_or(|n|n>a.strength)
+                || result.assault_spent && !a.has_assault_packet()
                 || !(0..=stocks.get("ammunition").copied().unwrap_or(0)).contains(&result.ammunition_milli)
                 || result.supplies_milli.iter().any(|(good,n)|good=="ammunition" ||
                     !(0..=stocks.get(good).copied().unwrap_or(0)).contains(n)) {
@@ -478,6 +479,7 @@ impl InitialWorld {
             // Tactical rout is not a strategic surrender on an open flank.
             let lost=self.armies.units[*id].strength-result.surviving-result.captured;
             if result.rocket_spent {self.spend_rocket(id);}
+            if result.assault_spent {self.spend_assault_packet(id);}
             if lost>0 {self.record_tactical_losses(id,lost,0)?;}
             self.record_tank_use(id,result.tank_sorties);
             if result.tank_lost {self.record_tank_loss(id,self.armies.units[*id].point);}

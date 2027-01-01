@@ -180,6 +180,7 @@ pub(in crate::formal_bootstrap) fn field_round(world: &InitialWorld, cell: Milit
     // One turn, with a second issue for an eligible specialist shot.
     for i in 0..2 {
         if forces[i].ammunition_milli>=2 && (forces[i].defense.guns>0 && forces[1-i].defense.armor_target>0
+            || forces[i].defense.semi>0 && forces[1-i].defense.armor_target<BASIS_POINTS
             || forces[i].defense.tanks>0 && (forces[1-i].defense.sheltered>0
                 || forces[i].defense.model==TankModel::Destroyer && forces[1-i].defense.armor_target>0)) {
             forces[i].volleys=2;
@@ -292,6 +293,7 @@ impl TacticalEntrySnapshot {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct TacticalForceState {
     pub(in crate::formal_bootstrap) rocket_spent:bool,
+    pub(in crate::formal_bootstrap) assault_spent:bool,
     pub(in crate::formal_bootstrap) tank_lost:bool,
     pub(in crate::formal_bootstrap) tank_sorties:u64,
     relief_committed:bool,
@@ -379,8 +381,10 @@ impl TacticalBattle {
     fn burst_order(&self,i:usize)->Option<(BurstRole,u64)> {
         let side=&self.sides[i];
         let force=&self.entry.forces[i];
-        if side.ammunition_milli<2 || force.cut_off
-            || force.ammunition_milli-side.ammunition_milli+2>i64::from(force.volleys)
+        let left=i64::from(force.volleys)-(force.ammunition_milli-side.ammunition_milli);
+        let extra=side.ammunition_milli>=2 && left>=2;
+        if side.ammunition_milli<1 || left<1 || force.cut_off
+            || !extra && (!force.defense.packet || side.assault_spent)
             || force.supplies_milli.values().any(|&n|n<i64::from(self.turn)) {return None;}
         let (own,target)=(self.tile(i),self.tile(1-i));
         let mut enemy=self.entry.forces[1-i].defense;
@@ -390,7 +394,10 @@ impl TacticalBattle {
         let protection=if defender.ammunition_milli>0 && self.entry.forces[1-i].supplies_milli.values()
             .all(|&n|n>=i64::from(self.turn)) {enemy.cover(target.terrain(own),force.ordinary_fire().artillery)} else {0};
         let mut support=force.defense;
-        if self.turn!=1 {support.semi=0;}
+        if force.ammunition_milli!=side.ammunition_milli {support.semi=0;}
+        support.packet &= !side.assault_spent && (own.cell==target.cell ||
+            side.moved && matches!(own.terrain(target),FormationTerrain::Open)
+                && matches!(target.terrain(own),FormationTerrain::Open));
         if support.medium_road.is_some_and(|ends|!ends.contains(&own.cell)) {support.medium_road=None;}
         support.rocket &= !side.rocket_spent && side.route_index==0 && !side.marching;
         support.tanks=support.tanks.saturating_sub(side.tank_sorties);
@@ -399,6 +406,7 @@ impl TacticalBattle {
         if side.route_index>0 || side.marching {support.sheltered=0;support.guns=0;}
         support.burst(side.surviving,side.moved,own.cell==target.cell,target.terrain(own),
             enemy.armor_target,protection,enemy.sheltered>0 && protection>0)
+            .filter(|(role,_)|extra || *role==BurstRole::Assault)
     }
 
     // The reserve stays on the casualty roll and consumes maintenance.
@@ -492,7 +500,9 @@ impl TacticalBattle {
             if losses[1 - i] > 0 {
                 let rocket=burst[i]==Some(BurstRole::Rocket);
                 side.rocket_spent|=rocket;
-                side.ammunition_milli -= 1+i64::from(burst[i].is_some() && !rocket);
+                let assault=burst[i]==Some(BurstRole::Assault);
+                side.assault_spent|=assault;
+                side.ammunition_milli -= 1+i64::from(burst[i].is_some() && !rocket && !assault);
                 side.tank_sorties+=u64::from(burst[i]==Some(BurstRole::Tank));
             }
             if losses[i] > 0 {
@@ -595,6 +605,7 @@ impl TacticalBattle {
             let (wounded, _) = ArmyCondition::battle_wounds(casualties, force.wound_terms);
             TacticalSideDelta {
                 rocket_spent:side.rocket_spent,
+                assault_spent:side.assault_spent,
                 tank_sorties:side.tank_sorties,
                 tank_lost:side.tank_lost,
                 position: self.tile(i).cell,
@@ -618,6 +629,7 @@ impl TacticalBattle {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TacticalSideDelta {
     rocket_spent:bool,
+    assault_spent:bool,
     tank_lost:bool,
     tank_sorties:u64,
     pub position: MilitaryCell,
@@ -779,6 +791,7 @@ impl TacticalWritebackDelta {
             let side = self.side(team);
             let named = world.service.serving_in(id).and_then(|p|world.service.field_duty(p)).map(|d|d.condition);
             if side.rocket_spent {world.spend_rocket(id);}
+            if side.assault_spent {world.spend_assault_packet(id);}
             world.record_tactical_losses(id, side.killed + side.wounded, side.captured)?;
             world.record_tank_use(id,side.tank_sorties);
             if side.tank_lost {world.record_tactical_wreck(id,side.position.interior_point());}

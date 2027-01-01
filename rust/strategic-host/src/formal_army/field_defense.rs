@@ -272,9 +272,12 @@ impl InitialWorld {
         }
         let sections=a.section_strength();
         let semi=a.rapid_strength(day);
-        if (sections.iter().any(|&n|n>0) || semi>0) && !self.military_refuses_orders(id)
+        let assault=a.assault_strength(day);
+        if (sections.iter().any(|&n|n>0) || semi>0 || assault>0) && !self.military_refuses_orders(id)
             && a.condition.organization_bp>=7_500 {
             defense.semi=semi;
+            defense.assault=assault;
+            defense.packet=a.has_assault_packet();
             defense.sections=sections;
             if a.destination.is_some() {defense.sections[2..].fill(0);}
             defense.strength=a.strength;

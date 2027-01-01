@@ -4,7 +4,7 @@ use crate::formal_ledger::MAX_AMOUNT;
 use crate::formal_macro::PRICE_SCALE;
 #[path="rifles.rs"]
 mod rifles;
-pub(super) use rifles::{Rapid,SEMI};
+pub(super) use rifles::{Rapid,SEMI,ASSAULT};
 
 /// Fill empty places first. A returned piece must be both carried and
 /// replaced. An incomplete delivery cannot issue the unfilled balance.

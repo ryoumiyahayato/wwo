@@ -163,7 +163,9 @@ impl InitialWorld {
         }
         for unit in units {
             let range=unit.lines.clone();
+            let id=unit.id.clone();
             self.close_field_day(unit,&rows[range],opening)?;
+            if crate::calendar::date_at_day(day).0>=1944 {self.issue_assault(&id,day);}
         }
         Ok(())
     }

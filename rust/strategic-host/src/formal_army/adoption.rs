@@ -7,7 +7,7 @@ impl InitialWorld {
         if !["service_rifles","quick_firing_field_guns","heavy_howitzers","field_fortification",
             "open_order_tactics","heavy_machine_guns","mortars","positional_defence","defence_in_depth",
             "artillery_spotting","infantry_artillery_coordination","bridging_engineers"]
-            .into_iter().chain(sections::SPECIAL).chain([rearm::SEMI]).any(|t|out.has(t)) {return;}
+            .into_iter().chain(sections::SPECIAL).chain([rearm::SEMI,rearm::ASSAULT]).any(|t|out.has(t)) {return;}
         let day=self.clock.current_day();
         for (id,a) in &self.armies.units {
             if a.government!=owner || !self.home_commands_army(a) || a.strength==0
@@ -21,6 +21,7 @@ impl InitialWorld {
             };
             installed("service_rifles",rifles,"名持制式枪人员");
             installed(rearm::SEMI,a.rapid_strength(day),"名已换半自动步枪人员");
+            installed(rearm::ASSAULT,a.assault_strength(day),if a.has_assault_packet() {"名突击步枪手，备专弹一包"}else{"名突击步枪手，待领专弹"});
             installed("quick_firing_field_guns",guns,"个制式炮位");
             for (topic,issued) in sections::SPECIAL.into_iter().zip(a.section_strength()) {
                 installed(topic,issued,"名实领专械人员");

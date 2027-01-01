@@ -191,6 +191,8 @@ impl ResearchOrder {
             Directive::Weld(_)=>"船段工令已更新。逐班复核工料、技工资格和军费上限。",
             Directive::Freeze(_)=>"速冻单已更新。复核肉厂实班、家庭缺口、冷库和运力后发运。",
             Directive::Through(_)=>"联运签认已更新。续运须三方同意，重新核定余货、运费与铁路运力。",
+            Directive::Truck(key) if key.starts_with("motor:rifles:")=>"步枪换装指令已更新。已领专件及专弹随部队保管，未领部分按新指令执行。",
+            Directive::Truck(key) if key.starts_with("motor:chassis:parts:")=>"履带修理包调拨指令已更新。凭装车实付货票发运，到站后另签卸装。",
             Directive::Truck(key) if key.starts_with("motor:chassis:cancel:")=>"已撤回履带车辆委托，未扣款。",
             Directive::Truck(key) if key.starts_with("motor:chassis:tank:")=>"坦克修造委托已更新。复核底盘、乘员、工料和指定燃油后整单付款。",
             Directive::Truck(key) if key.starts_with("motor:chassis:")=>"履带底盘委托已更新。装配交割后入库，另行整合装甲。",
