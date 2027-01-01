@@ -46,9 +46,8 @@ pub(in crate::formal_bootstrap::ai::clinic) struct Admissions {
     #[serde(skip)] present:BTreeSet<String>,
 }
 impl Admissions {
-    pub(in crate::formal_bootstrap::ai::clinic) fn ward_claim(&self,c:&Care,center:&str,day:i64)->bool{
-        self.present.iter().any(|p|c.served.get(p).is_some_and(|v|v.center()==center))
-            || self.used.values().any(|r|r.day==day && r.center==center)
+    pub(in crate::formal_bootstrap::ai::clinic) fn ward_claim(&self,_:&Care,center:&str,day:i64)->bool{
+        self.used.values().any(|r|r.day==day && r.center==center)
     }
     pub(in crate::formal_bootstrap::ai::clinic) fn keep(&self,id:&str)->bool {self.waiting.contains_key(id)||self.used.contains_key(id)}
     pub(in crate::formal_bootstrap::ai::clinic) fn retain(&self,c:&Care,live:&mut crate::formal_ledger::Retention){
@@ -166,7 +165,7 @@ impl InitialWorld {
             let Some(node)=self.macro_economy.local.get(&r.center) else{continue};
             let left=input.hours-node.worked_hours;
             if input.classes[2].is_finite() && left.is_finite() && left*input.classes[2].clamp(0.,1.)>=SHIFT as f64
-                && input.resources.district_budget(d).is_some_and(|h|h.is_finite() && *h>=SHIFT as f64)
+                && input.resources.civil_budget(d).is_some_and(|h|h.is_finite() && *h>=SHIFT as f64)
                 && !self.work.factory_staff.get(p).is_some_and(|b|b.end==day*MINUTES_PER_DAY){present.insert(p.clone());}
         }
         self.character_actions.care.hospitals.admissions.present=present;
@@ -184,7 +183,7 @@ impl InitialWorld {
             Some(Stay{patient:p.clone(),center:center.into(),day,referral:f})
         })
     }
-    pub(in crate::formal_bootstrap::ai) fn pay_stay(&mut self,stay:Stay,limit:i64)->io::Result<i64>{
+    pub(in crate::formal_bootstrap::ai) fn pay_stay(&mut self,stay:Stay,limit:i64,local:&mut BTreeMap<String,LocalInputs>)->io::Result<i64>{
         let p=&stay.patient;
         let c=&self.character_actions.care;
         let Some(v)=c.served.get(p) else{return Ok(0)};
@@ -195,6 +194,7 @@ impl InitialWorld {
         if bill>limit || self.discretionary_cash(&r.owner)<bill
             || c.served.iter().any(|(_,v)|v.request.center==stay.center && v.day==day)
             || self.stay_tender(&r.owner,&stay.center).is_none_or(|s|s.patient!=*p || s.referral.terms!=*t || s.day!=day){return Ok(0);}
+        let Some(district)=self.care_labor(local,&stay.center,&r.pool,2,SHIFT) else{return Ok(0)};
         let payer=self.ledger.treasury_account(&r.owner)?;
         let supplies=if let Some(a)=&t.sponsor {Ledger::org_fund_account_id(&OrgId::new(&a.id)?)}else{payer.clone()};
         let worker=self.ledger.opening_class_account(&stay.center,2)?;
@@ -213,6 +213,7 @@ impl InitialWorld {
         })?;
         let n=self.macro_economy.local.get_mut(&stay.center).unwrap();
         n.post_public_instruction(t.wages)?;
+        *district-=SHIFT as f64;
         n.worked_hours+=SHIFT as f64;
         let a=&mut self.character_actions.care.hospitals.admissions;
         a.waiting.remove(p);

@@ -114,7 +114,7 @@ impl InitialWorld {
                 adults+=n.saturating_sub(self.service.cohort_serving(pool,cohort));
             }
         }
-        adults.saturating_sub(absent)>=count
+        adults.saturating_sub(absent).saturating_sub(self.population.reserved_learners(pool,day))>=count
     }
     fn phone_site(&self,owner:&str,d:AdminId,day:i64)->Option<(Site,Stage)> {
         if self.administration().get(d).is_none_or(|a|a.contested || a.controlling_government_org_id.as_deref()!=Some(owner))
@@ -212,7 +212,7 @@ impl InitialWorld {
             let h=t.hours() as f64;
             if i.resources.combine_drivers.contains(&s.pool) || !(i.people*i.classes[0]>=t.crew() as f64)
                 || !i.hours.is_finite() || i.hours<h {continue;}
-            let Some(hours)=i.resources.district_budget(d).filter(|a|a.is_finite() && **a>=h) else {continue};
+            let Some(hours)=i.resources.civil_budget(d).filter(|a|a.is_finite() && **a>=h) else {continue};
             *hours-=h;
             i.hours-=h;
             busy.insert(gov);
@@ -231,7 +231,7 @@ impl InitialWorld {
         for (s,t) in std::mem::take(&mut self.telegraph.phones.reserved) {
             let i=local.get_mut(&s.center).ok_or_else(||invalid("电话局市场缺失"))?;
             let h=t.hours() as f64;
-            let hours=i.resources.district_budget(s.district).ok_or_else(||invalid("电话局工时缺失"))?;
+            let hours=i.resources.civil_budget(s.district).ok_or_else(||invalid("电话局工时缺失"))?;
             *hours+=h;
             i.hours+=h;
             self.telegraph.phones.occupied.remove(&s.pool);

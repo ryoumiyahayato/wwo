@@ -128,43 +128,59 @@ impl InitialWorld{
         };
         Some(Shift{day,rate,paper,permit})
     }
-    pub(in crate::formal_bootstrap) fn reserve_statistics(&mut self,day:i64,local:&mut BTreeMap<String,LocalInputs>,
-        labor:&BTreeMap<String,(i64,i64,i64)>,certified:&BTreeMap<String,i64>,hours:&BTreeMap<String,f64>){
-        let mut held=Vec::new();
+    pub(in crate::formal_bootstrap) fn retain_shift_balances(&mut self,local:&BTreeMap<String,LocalInputs>,
+        labor:BTreeMap<String,(i64,i64,i64)>,certified:BTreeMap<String,i64>,mut hours:BTreeMap<String,f64>,
+        phones:BTreeMap<String,(Vec<String>,i64)>){
+        // 仅带走工业实耗。电话、运输等预排班在实结后才有最终余额。
+        for (center,h) in &mut hours{*h=local[center].hours-*h;}
+        self.technology_v2.statistics.remaining=Some((labor,certified,hours,phones));
+    }
+    pub(in crate::formal_bootstrap) fn settle_statistics(&mut self,day:i64,local:&mut BTreeMap<String,LocalInputs>)->io::Result<()>{
+        let Some((mut labor,mut certified,mut hours,phones))=self.technology_v2.statistics.remaining.take() else{return Ok(())};
+        for (center,h) in &mut hours{*h=local[center].hours-*h;}
+        for (pool,(scopes,posts)) in phones{
+            if self.phone_mentor(&pool)>0{continue;}
+            for scope in scopes{labor.get_mut(&scope).unwrap().0+=1;}
+            if let Some(n)=certified.get_mut(&pool){*n+=posts;}
+        }
         for b in self.technology_v2.statistics.bureaus.values_mut(){
             b.queue.retain(|f|day-f.filed<=KEEP || b.computer.pinned(f));
             if b.computer.permit.as_ref().is_some_and(|p|day-p.day>TERM || p.run.is_some_and(|k|day-k>KEEP)){b.computer.permit=None;}
             if b.permit.as_ref().is_some_and(|p|day-p.day>TERM || day-p.filed>KEEP || !b.queue.iter().any(|f|f.filed==p.filed && !f.finished())){b.permit=None;}
         }
-        for (o,b) in &self.technology_v2.statistics.bureaus{
+        let owners=self.technology_v2.statistics.bureaus.keys().cloned().collect::<Vec<_>>();
+        for o in owners{
+            let b=&self.technology_v2.statistics.bureaus[&o];
             let s=&b.site;
             if certified.get(&s.pool).copied().unwrap_or(0)<2
                 || labor.get(&s.pool).is_none_or(|r|r.0<2)
                 || labor.iter().any(|(scope,r)|r.0<2 && self.population.pool_in_scope(&s.pool,scope))
                 || hours.get(&s.center).is_none_or(|h|!h.is_finite() || *h<HOURS as f64){continue;}
-            if self.statistical_shift(o,b,day).is_none() && self.machine_shift(o,b,day).is_none() || self.military_pool_booked(&s.pool)
+            if self.statistical_shift(&o,b,day).is_none() && self.machine_shift(&o,b,day).is_none() || self.military_pool_booked(&s.pool)
                 || self.yard_shifts().chain(self.radio_shifts()).chain(self.phone_shifts())
                     .chain(self.flight_shifts()).chain(self.flight_labor()).any(|p|p==&s.pool){continue;}
             let Some(i)=local.get_mut(&s.center) else{continue};
             if i.resources.combine_drivers.contains(&s.pool) || !(i.people*i.classes[0]>=2.)
                 || !i.hours.is_finite() || i.hours<HOURS as f64 {continue;}
-            let Some(h)=i.resources.district_budget(s.d).filter(|v|v.is_finite() && **v>=HOURS as f64) else{continue};
+            let Some(h)=i.resources.civil_budget(s.d).filter(|v|v.is_finite() && **v>=HOURS as f64) else{continue};
+            if !self.finish_statistics_shift(&o,day)?{continue;}
+            let s=&self.technology_v2.statistics.bureaus[&o].site;
             *h-=HOURS as f64;i.hours-=HOURS as f64;
-            held.push((o.clone(),day));
+            for (scope,row) in &mut labor {
+                if self.population.pool_in_scope(&s.pool,scope){row.0-=2;}
+            }
+            *certified.get_mut(&s.pool).unwrap()-=2;
+            *hours.get_mut(&s.center).unwrap()-=HOURS as f64;
         }
-        self.technology_v2.statistics.held=held;
+        self.field_vacancies(day,local,&labor,&certified,&hours);
+        Ok(())
     }
-    pub(in crate::formal_bootstrap) fn settle_statistics(&mut self,day:i64,local:&mut BTreeMap<String,LocalInputs>)->io::Result<()>{
-        for (o,_) in std::mem::take(&mut self.technology_v2.statistics.held){
+    fn finish_statistics_shift(&mut self,owner:&str,day:i64)->io::Result<bool>{
+            let o=owner.to_owned();
+            if self.pay_machine(&o,day)?{return Ok(true);}
             let b=&self.technology_v2.statistics.bureaus[&o];
             let s=&b.site;
-            let i=local.get_mut(&s.center).ok_or_else(||invalid("统计局无属地"))?;
-            let h=i.resources.district_budget(s.d).ok_or_else(||invalid("统计局无工时账"))?;
-            *h+=HOURS as f64;i.hours+=HOURS as f64;
-            if self.pay_machine(&o,day)?{*h-=HOURS as f64;i.hours-=HOURS as f64;continue;}
-            let b=&self.technology_v2.statistics.bureaus[&o];
-            let s=&b.site;
-            let Some(w)=self.statistical_shift(&o,b,day) else{continue};
+            let Some(w)=self.statistical_shift(&o,b,day) else{return Ok(false)};
             let f=b.front(day).unwrap();
             let filed=f.filed;
             let id=batch(&o,day);
@@ -175,7 +191,7 @@ impl InitialWorld{
             if self.ledger.has_payment_batch(&id) || self.ledger.retired_order(&id)
                 || self.ledger.room_for_receipt(&worker).unwrap_or(0)<wage
                 || self.ledger.room_for_receipt(&seller).unwrap_or(MAX_AMOUNT)<w.paper
-                || self.macro_economy.local[&s.center].receipts_due>MAX_AMOUNT-w.paper{continue;}
+                || self.macro_economy.local[&s.center].receipts_due>MAX_AMOUNT-w.paper{return Ok(false);}
             let stamp=f.stamp(&o,s,f.work.len());
             let ledger=&mut self.ledger;
             self.macro_economy.purchase_construction_inputs(&s.unit,&s.center,&[(PAPER,1)],|prices|{
@@ -185,12 +201,10 @@ impl InitialWorld{
                     PaymentLeg{id:&format!("{id}:paper"),from:&payer,to:&seller,amount:w.paper,kind:"goods",reference:PAPER},
                 ],day*MINUTES_PER_DAY,&BTreeMap::new()))
             })?;
-            *h-=HOURS as f64;i.hours-=HOURS as f64;
             let b=self.technology_v2.statistics.bureaus.get_mut(&o).unwrap();
             let f=b.queue.iter_mut().find(|f|f.filed==filed).unwrap();
             f.work.push(w);
             if f.finished() || b.permit.as_ref().is_some_and(|p|p.entry_only && f.work.len()>=f.entry()){b.permit=None;}
-        }
-        Ok(())
+            Ok(true)
     }
 }

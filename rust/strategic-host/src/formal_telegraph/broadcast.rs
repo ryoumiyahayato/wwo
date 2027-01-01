@@ -82,7 +82,7 @@ impl InitialWorld{
             let h=t.hours() as f64;
             if i.resources.combine_drivers.contains(&s.pool) || !(i.people*i.classes[0]>=t.crew() as f64)
                 || !i.hours.is_finite() || i.hours<h{continue;}
-            let Some(hours)=i.resources.district_budget(s.district).filter(|a|a.is_finite() && **a>=h) else{continue};
+            let Some(hours)=i.resources.civil_budget(s.district).filter(|a|a.is_finite() && **a>=h) else{continue};
             *hours-=h;i.hours-=h;
             busy.insert(s.owner.clone());
             add.push((s.clone(),t));

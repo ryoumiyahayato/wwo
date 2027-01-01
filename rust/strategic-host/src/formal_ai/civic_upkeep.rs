@@ -119,7 +119,7 @@ impl InitialWorld {
     }
 
     pub(super) fn review_civic_upkeep(&mut self, area: &Assessment, owners: &[String],
-        stores:&mut BTreeMap<String,(&[AdminId],i64)>, shifts:&mut crate::formal_bootstrap::army::ShiftOffers) -> io::Result<()> {
+        stores:&mut BTreeMap<String,(&[AdminId],i64)>, shifts:&mut crate::formal_bootstrap::army::ShiftOffers,local:&mut BTreeMap<String,crate::formal_macro::LocalInputs>) -> io::Result<()> {
         let Some(book) = self.administrative_market_book() else { return Ok(()); };
         let allowed = owners.iter().collect::<BTreeSet<_>>();
         let payers = area.districts.iter().filter_map(|&district| {
@@ -305,13 +305,13 @@ impl InitialWorld {
             }
             for (who,v,earlier) in clinics {
                 let limit=housing_cap.saturating_sub(earlier);
-                paid[0]+=self.settle_clinic(who,v,limit)?;
+                paid[0]+=self.settle_clinic(who,v,limit,local)?;
             }
             if let Some(s)=stay {
                 let room=housing_cap.saturating_sub(prior-s.public());
-                paid[0]+=self.pay_stay(s,room)?;
+                paid[0]+=self.pay_stay(s,room,local)?;
             }
-            if let Some(w)=ward {paid[0]+=self.build_ward(w,housing_cap.saturating_sub(prior))?;}
+            if let Some(w)=ward {paid[0]+=self.build_ward(w,housing_cap.saturating_sub(prior),local)?;}
             self.record_civic_receipts(&owner, &civic, paid);
             self.observe_municipal_review(&owner, &area.unit, &paid_centers);
             self.collect_schedules(&owner,&area.unit,&paid_centers);

@@ -108,7 +108,7 @@ impl InitialWorld{
                     let h=t.hours() as f64;
                     !self.yard_shifts().any(|p|p==&s.pool) && !n.occupied.contains(&s.pool)
                         && !i.resources.combine_drivers.contains(&s.pool) && i.people*i.classes[0]>=t.crew() as f64
-                        && i.hours.is_finite() && i.hours>=h && i.resources.district_budget(s.district).is_some_and(|v|v.is_finite() && *v>=h)
+                        && i.hours.is_finite() && i.hours>=h && i.resources.civil_budget(s.district).is_some_and(|v|v.is_finite() && *v>=h)
                 })
             }) else{continue};
             if let Some(l)=permit.as_ref().and_then(|p|p.link.clone()){link=l;}
@@ -116,7 +116,7 @@ impl InitialWorld{
             for (a,t) in link.sides(){
                 let s=n.stations[a].site.clone();
                 let i=local.get_mut(a).unwrap();
-                *i.resources.district_budget(s.district).unwrap()-=t.hours() as f64;
+                *i.resources.civil_budget(s.district).unwrap()-=t.hours() as f64;
                 i.hours-=t.hours() as f64;
                 n.air.relays.plans.insert(a.into(),(link.clone(),permit.clone()));
                 n.occupied.insert(s.pool.clone());

@@ -128,7 +128,7 @@ impl InitialWorld {
                 }
             }
             let mut unknown = self.population.unclassified(id).expect("known residence");
-            let mut adults = 0;
+            let mut adults = 0_u64;
             let mut fractions = Vec::new();
             for (cohort, definition, members) in self.population.cohorts_in(id) {
                 let free = members.saturating_sub(self.service.cohort_serving(id, cohort))
@@ -141,7 +141,12 @@ impl InitialWorld {
                 let share = age_share(ages.youngest, ages.oldest, 18, 64);
                 if share > 0. && share < 1. { fractions.push(share * free as f64); }
             }
-            (scopes, adults, unknown, self.migration_reserved_at(id), fractions)
+            // Subtract before aggregation so a school cannot lend the same
+            // trainee or instructor back through a larger hiring district.
+            let day=boundary.current_day();
+            let staff=self.population.industrial_school_claims(id,day)+self.research_post(id,day);
+            let booked=staff+self.population.reserved_learners(id,day);
+            (scopes, adults.saturating_sub(booked), unknown, self.migration_reserved_at(id), fractions)
         }).collect();
         let mut totals = BTreeMap::<&str, (u64, u64, u64, f64)>::new();
         for (scopes, adults, unknown, reserved, fractions) in supply {
@@ -289,9 +294,11 @@ impl InitialWorld {
         let mut labor = self.shift_labor(boundary);
         let mut certified:BTreeMap<_,_>=labor.keys().filter_map(|pool| {
             let workers=self.population.school_qualifications(pool)[0];
-            (workers>0).then(||(pool.clone(),workers.saturating_sub(self.migration_reserved_at(pool)) as i64))
+            (workers>0).then(||(pool.clone(),workers.saturating_sub(self.migration_reserved_at(pool))
+                .saturating_sub(self.population.industrial_school_claims(pool,day))
+                .saturating_sub(self.research_post(pool,day)) as i64))
         }).collect();
-        for pool in local.values().flat_map(|row| &row.resources.combine_drivers).chain(self.yard_shifts()).chain(self.phone_shifts())
+        for pool in local.values().flat_map(|row| &row.resources.combine_drivers).chain(self.yard_shifts())
             .chain(self.flight_shifts()).chain(self.air_watch_workers(true)) {
             if let Some(available) = certified.get_mut(pool) {
                 *available = (*available - 1).max(0);
@@ -305,7 +312,18 @@ impl InitialWorld {
                 if self.population.pool_in_scope(pool,scope) { *adults=(*adults-1).max(0); }
             }
         }
-        self.exclude_research_posts(day,&mut labor);
+        // 只返还该预排班实际扣下的各层岗位，不能按目录人数增补。
+        let mut phone_claims=BTreeMap::<String,(Vec<String>,i64)>::new();
+        for pool in self.phone_shifts(){
+            let claim=phone_claims.entry(pool.clone()).or_default();
+            if let Some(n)=certified.get_mut(pool).filter(|n|**n>0){*n-=1;claim.1+=1;}
+            for (scope,(adults,_,_)) in &mut labor{
+                if *adults>0 && self.population.pool_in_scope(pool,scope){
+                    *adults-=1;
+                    claim.0.push(scope.clone());
+                }
+            }
+        }
         crate::formal_bootstrap::step::mark("shift_labor");
         // Reservations remain residents at the origin until arrival. They are
         // absent from its workforce even when another pool supplies market hours.
@@ -734,8 +752,8 @@ impl InitialWorld {
         }
             if measuring { grants = allocate_shift_funding(std::mem::take(&mut bids), market_budgets.clone(), room.clone()); }
             else {
-                self.reserve_statistics(day,local,&labor,&certified,&hours);
-                self.field_vacancies(day,local,&labor,&certified,&hours);
+                self.release_training_hours(boundary,local,&mut labor,&mut certified,&mut hours);
+                self.retain_shift_balances(local,labor,certified,hours,phone_claims);
             }
         }
         crate::formal_bootstrap::step::mark("industrial_shifts");

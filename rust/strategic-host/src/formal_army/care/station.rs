@@ -398,21 +398,23 @@ impl InitialWorld{
             }
         }
         let mut taken=BTreeMap::<String,i64>::new();
+        let mut qualified=BTreeMap::<String,i64>::new();
         for (center,q) in requests{
             let s=&q.site;
             if self.armies.care.signed.contains_key(&center) || q.day!=day || !self.post_permitted(&q)
-                || self.clerk_claim(&s.pool) || self.military_pool_booked(&s.pool)
+                || self.military_pool_booked(&s.pool)
                 || self.yard_shifts().chain(self.radio_shifts()).chain(self.phone_shifts()).chain(self.flight_shifts())
                     .chain(self.flight_labor()).any(|p|p==&s.pool){continue;}
             let [a,b,c]=q.job.crew();
             let n=a+b+c;
-            if certified.get(&s.pool).copied().unwrap_or(0)<b+c
+            if certified.get(&s.pool).copied().unwrap_or(0)<b+c+qualified.get(&s.pool).copied().unwrap_or(0)
                 || labor.get(&s.pool).is_none_or(|t|t.0<n)
                 || hours.get(&center).is_none_or(|h|!h.is_finite() || *h<q.job.hours() as f64)
                 || local.get(&center).is_none_or(|i|i.resources.combine_drivers.contains(&s.pool)){continue;}
             let scopes=labor.iter().filter(|(k,_)|self.population.pool_in_scope(&s.pool,k)).collect::<Vec<_>>();
             if scopes.iter().any(|(scope,t)|t.0<taken.get(*scope).copied().unwrap_or(0)+n){continue;}
             for (scope,_) in scopes{*taken.entry(scope.clone()).or_default()+=n;}
+            *qualified.entry(s.pool.clone()).or_default()+=b+c;
             self.armies.care.posts.open.insert(center,q);
         }
     }
@@ -429,8 +431,8 @@ impl InitialWorld{
             let h=q.job.hours();
             if !(free.is_finite() && free>=h as f64 && free*i.classes[0]>=((a+b)*q.job.shift()) as f64 && free*i.classes[2]>=(c*q.job.shift()) as f64
                 && i.people*i.classes[0]>=(a+b) as f64 && i.people*i.classes[2]>=c as f64
-                && i.resources.district_budget(d).is_some_and(|n|n.is_finite())
-                && self.macro_economy.reserve_motor_hours(&center,day,i,d,h)){continue;}
+                && i.resources.civil_budget(d).is_some_and(|n|n.is_finite())
+                && self.macro_economy.reserve_station_hours(&center,day,i,d,h)){continue;}
             reserved.push((center,d,q.batch(),h as f64));
             self.armies.care.posts.held.insert(q.army.clone(),q);
         }

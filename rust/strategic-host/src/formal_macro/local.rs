@@ -1380,10 +1380,16 @@ impl MacroEconomy {
     #[cfg(test)]
     pub(super) fn settle_local_markets(&mut self, inputs: &BTreeMap<String, LocalInputs>) -> io::Result<()> {
         // Standalone price and resource calculations have no world ledger.
-        self.clear_local_markets(inputs, None)
+        self.clear_local_markets(&mut inputs.clone(), None)
     }
 
+    #[cfg(test)]
     pub(crate) fn finish_resident_settlement(&mut self, clock: GameClock, inputs: &BTreeMap<String, LocalInputs>,
+        ledger: &mut Ledger) -> io::Result<()> {
+        self.close_resident_shifts(clock,&mut inputs.clone(),ledger)
+    }
+
+    pub(crate) fn close_resident_shifts(&mut self, clock: GameClock, inputs: &mut BTreeMap<String, LocalInputs>,
         ledger: &mut Ledger) -> io::Result<()> {
         if self.last_settlement_hour == 0 { ledger.release_opening_retail_bids()?; }
         self.clear_local_markets(inputs, Some((ledger, clock.snapshot().total_minutes)))?;
@@ -1392,7 +1398,7 @@ impl MacroEconomy {
         Ok(())
     }
 
-    fn clear_local_markets(&mut self, inputs: &BTreeMap<String, LocalInputs>,
+    fn clear_local_markets(&mut self, inputs: &mut BTreeMap<String, LocalInputs>,
         mut payment: Option<(&mut Ledger, i64)>) -> io::Result<()> {
         let catalog = &self.inputs;
         let fares = self.carriage_fares();
@@ -1483,9 +1489,10 @@ impl MacroEconomy {
                 if let Some(tape) = audit { tape.publish(); }
                 result
             };
+            let (commission, withholding, reorder, lots, remaining) = result?;
+            inputs.get_mut(id).unwrap().resources.close_labor(remaining);
             let population = &inputs[id];
             let market = self.markets.get_mut(&node.unit).unwrap();
-            let (commission, withholding, reorder, lots) = result?;
             if let Some((_, minute)) = &payment {
                 let day = minute / crate::formal_clock::MINUTES_PER_DAY;
                 for (district, i, quantity) in lots {
@@ -1797,7 +1804,7 @@ impl LocalMarket {
         material_orders: BTreeMap<String, MaterialOrder>,
         carriage: f64,
         checkout: Option<Checkout<'_>>,
-    ) -> io::Result<(f64, f64, i64, resources::MineLots)> {
+    ) -> io::Result<(f64, f64, i64, resources::MineLots, (Vec<Option<f64>>,f64))> {
         let work_minute = match &checkout {
             Some(Checkout::Planned { minute, .. }) => Some(*minute),
             #[cfg(test)]
@@ -2029,7 +2036,7 @@ impl LocalMarket {
             other_sales[i] = (other_sales[i] - units).max(0.);
         }
         let equipment = material_orders.get("machinery").map_or(0., |q| q.pending_assets);
-        let (smallholder_wages, mut input_orders, mut inputs_used, material_gap, lots) =
+        let (smallholder_wages, mut input_orders, mut inputs_used, material_gap, lots, remaining_labor) =
             self.produce(catalog, &processes, pop, rows, &orders, plant_hours, plant_wages, &mut rations, equipment);
         #[cfg(test)]
         soak::workshop(goods.iter().map(|g| g.commodity_id.as_str()).zip(&inputs_used));
@@ -2233,7 +2240,7 @@ impl LocalMarket {
         }
         self.producer_cash += self.sales;
         self.reserve_upstream_orders(catalog, &processes, &material_orders, rows, &pop.resources, (pop.hours - plant_hours).max(0.));
-        Ok((commission, withholding, reorder, lots))
+        Ok((commission, withholding, reorder, lots, remaining_labor))
     }
 
     fn reserve_upstream_orders(
@@ -2314,7 +2321,7 @@ impl LocalMarket {
         plant_wages: f64,
         rations: &mut Rations,
         equipment: f64,
-    ) -> (f64, Vec<f64>, Vec<f64>, Vec<Option<f64>>, resources::MineLots) {
+    ) -> (f64, Vec<f64>, Vec<f64>, Vec<Option<f64>>, resources::MineLots, (Vec<Option<f64>>,f64)) {
         let goods = &catalog.commodities;
         let country = &catalog.countries[&self.unit];
         let mut requirements: Vec<_> = household
@@ -2726,7 +2733,7 @@ impl LocalMarket {
         for ((order, &used), stock) in input_orders.iter_mut().zip(&inputs_used).zip(rows.iter()) {
             *order = used + (*order - used - stock.inventory).max(0.);
         }
-        (wages, input_orders, inputs_used, material_gap, resources.mine_lots())
+        (wages, input_orders, inputs_used, material_gap, resources.mine_lots(), resources.take_labor())
     }
 
     fn close_retail_income(&mut self, ledger: &mut Ledger, center: &str, market: &str, minute: i64) -> io::Result<()> {

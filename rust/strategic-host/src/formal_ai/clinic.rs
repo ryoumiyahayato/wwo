@@ -44,7 +44,7 @@ pub(in crate::formal_bootstrap) struct Care {
 
 impl Care {
     pub(in crate::formal_bootstrap) fn clinical_claim(&self,center:&str,day:i64)->bool{
-        self.available.contains(center) || self.served.values().any(|r|r.day==day && r.center()==center)
+        self.served.values().any(|r|r.day==day && r.center()==center)
             || self.hospitals.admissions.ward_claim(self,center,day)
     }
     pub(in crate::formal_bootstrap) fn empty(&self)->bool {self.waiting.is_empty()&&self.served.is_empty()&&self.hospitals.empty()}
@@ -241,7 +241,7 @@ impl InitialWorld {
             let Some(d)=self.administrative_market_book().and_then(|b|b.fixed_residence_district(&r.pool)) else{continue};
             let Some(input)=local.get_mut(&r.center) else{continue};
             let Some(node)=self.macro_economy.local.get(&r.center) else{continue};
-            let Some(hours)=input.resources.district_budget(d) else{continue};
+            let Some(hours)=input.resources.civil_budget(d) else{continue};
             // Resident production already accounted for all plant hours.
             // Never schedule more than one staff hour per center per review.
             if !input.hours.is_finite() || !node.worked_hours.is_finite() || !hours.is_finite()
@@ -264,7 +264,17 @@ impl InitialWorld {
         Some((person.clone(),self.care_quote(r)?))
     }
 
-    pub(super) fn settle_clinic(&mut self,who:String,v:Visit,limit:i64)->io::Result<i64> {
+    // The queue is screened before freight closes. At actual checkout
+    // use the remaining district and class hours, never the morning quote.
+    fn care_labor<'a>(&self,local:&'a mut BTreeMap<String,LocalInputs>,center:&str,pool:&str,class:usize,hours:i64)->Option<&'a mut f64>{
+        let d=self.administrative_market_book()?.fixed_residence_district(pool)?;
+        let i=local.get_mut(center)?;
+        let free=i.hours-self.macro_economy.local.get(center)?.worked_hours;
+        if !free.is_finite() || !i.classes[class].is_finite() || free*i.classes[class].clamp(0.,1.)<hours as f64{return None;}
+        i.resources.civil_budget(d).filter(|v|v.is_finite() && **v>=hours as f64)
+    }
+
+    pub(super) fn settle_clinic(&mut self,who:String,v:Visit,limit:i64,local:&mut BTreeMap<String,LocalInputs>)->io::Result<i64> {
         let r=&v.request;
         if v.total()>limit || v.total()>self.discretionary_cash(&r.owner)
             || !self.character_actions.care.available.contains(&r.center)
@@ -272,6 +282,7 @@ impl InitialWorld {
             || !self.care_present(&who,r) || !self.needs_care(&who) || !self.care_staff(r)
             || self.care_quote(r).is_none_or(|q|q.fees!=v.fees || q.market!=v.market || q.day!=v.day)
             {return Ok(0);}
+        let Some(district)=self.care_labor(local,&r.center,&r.pool,2,1) else{return Ok(0)};
         let payer=self.ledger.default_account(&r.owner).ok_or_else(||invalid("missing civic payer"))?.account_id.to_owned();
         if payer!=format!("account:treasury:{}",r.owner){return Ok(0);}
         let dest=self.ledger.opening_class_account(&r.center,2)?;
@@ -289,6 +300,7 @@ impl InitialWorld {
         })?;
         let node=self.macro_economy.local.get_mut(&r.center).unwrap();
         node.post_public_instruction(v.fees[0])?;
+        *district-=1.;
         node.worked_hours+=1.;
         let c=&mut self.character_actions.care;
         c.available.remove(&r.center);

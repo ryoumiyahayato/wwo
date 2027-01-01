@@ -295,6 +295,17 @@ impl InitialWorld {
         Ok(available-remaining)
     }
 
+    pub(in crate::formal_bootstrap) fn teaching_district(&self,pool:&str)->Option<crate::administrative::AdminId>{
+        let book=self.administrative_market_book()?;
+        let center=book.pool_markets.get(pool)?;
+        book.fixed_residence_district(pool).or_else(||{
+            let n=self.population.resident_pool(pool)?;
+            book.district_resident_portions(pool,center,n,self.population.named_in_pool(pool)).into_iter()
+                .filter(|(id,n)|*n>0 && book.districts.get(id).is_some_and(|r|&r.0==center))
+                .max_by_key(|(_,n)|*n).map(|(id,_)|id)
+        })
+    }
+
     pub(in crate::formal_bootstrap) fn reserve_school_hours(&mut self, inputs: &mut BTreeMap<String, LocalInputs>) {
         let Some(book) = &self.administrative_market_book else { return; };
         // The formal day is not advanced until the recorded production
@@ -304,10 +315,12 @@ impl InitialWorld {
             if self.population.school_teaching_hours(pool) == 0 { continue; }
             let Some(row) = inputs.get_mut(center) else { continue; };
             if !row.hours.is_finite() || row.hours < 1.0 { continue; }
-            let available = (row.hours.floor() as u64)
+            let Some(h)=row.resources.school_budget(self.teaching_district(pool)) else{continue};
+            let available = (row.hours.min(*h).floor() as u64)
                 .min(self.school_instructors_at(pool).saturating_mul(LESSON_HOURS_PER_DAY));
             let reserved = self.population.reserve_school_teaching(pool, day, available);
             row.hours -= reserved as f64;
+            *h -= reserved as f64;
         }
         // Existing paid teacher claims across all pools have priority. Only
         // uncommitted labor can supply the additional mentor and trainee hours.
@@ -317,13 +330,77 @@ impl InitialWorld {
             if !self.population.engineering_section(pool) && !self.school_methods(owner, booked).1 { continue; }
             let Some(row) = inputs.get_mut(center) else { continue };
             if !row.hours.is_finite() || row.hours < 1.0 { continue; }
-            row.hours -= self.population.reserve_school_pairs(pool, day, row.hours.floor() as u64) as f64;
+            let Some(h)=row.resources.school_budget(self.teaching_district(pool)) else{continue};
+            let used=self.population.reserve_school_pairs(pool,day,row.hours.min(*h).floor() as u64) as f64;
+            row.hours-=used;
+            *h-=used;
         }
         for (pool,center) in &book.pool_markets {
             if !self.population.supplement_in(pool){continue;}
             let Some(row)=inputs.get_mut(center) else{continue};
             let teachers=self.school_instructors_at(pool).saturating_sub(self.population.ordinary_school_load(pool)[0]);
-            row.hours-=self.population.reserve_supplement(pool,day,row.hours.floor() as u64,teachers) as f64;
+            let Some(h)=row.resources.school_budget(self.teaching_district(pool)) else{continue};
+            let used=self.population.reserve_supplement(pool,day,row.hours.min(*h).floor() as u64,teachers) as f64;
+            row.hours-=used;
+            *h-=used;
+        }
+    }
+
+    // A paid shift is known only after the real industrial clearing. Return
+    // unused teaching hours before clerks and station teams claim the remainder.
+    pub(in crate::formal_bootstrap) fn release_training_hours(&mut self,boundary:GameClock,inputs:&mut BTreeMap<String,LocalInputs>,
+        labor:&mut BTreeMap<String,(i64,i64,i64)>,certified:&mut BTreeMap<String,i64>,hours:&mut BTreeMap<String,f64>){
+        let day=boundary.current_day();
+        let mut released=BTreeMap::<String,(u64,u64)>::new();
+        let paired=self.population.paired_pools(day);
+        if !paired.is_empty(){
+            let practice=self.school_practice(day);
+            for pool in paired{
+                let paid=practice.paid_engineering.get(&pool).copied().unwrap_or_default();
+                let ordinary=self.population.school_practice_sponsor(&pool,day).map_or(0,|owner|{
+                    if let Some(site)=self.population.assigned_training_site(&pool).filter(|s|!self.training_site_gone(owner,s)){
+                        self.paid_training_posts(owner,&pool,site,day).map_or(0,|(n,_)|n[0])
+                    }else if self.population.engineering_section(&pool){paid[1]}else{practice.at(&pool,owner)[0]}
+                });
+                let n=self.population.limit_practice_pairs(&pool,day,ordinary,paid);
+                if n>0{released.insert(pool,(2*n,n));}
+            }
+        }
+        for pool in self.release_unstaffed_research(day){
+            let (people,staff)=released.entry(pool).or_default();
+            *people+=1;*staff+=1;
+        }
+        let Some(book)=self.administrative_market_book() else{return};
+        for (pool,(n,staff)) in released{
+            let Some(center)=book.pool_markets.get(&pool) else{continue};
+            let Some(i)=inputs.get_mut(center) else{continue};
+            let Some(h)=i.resources.school_budget(self.teaching_district(&pool)) else{continue};
+            let freed=(n*LESSON_HOURS_PER_DAY) as f64;
+            *h+=freed;i.hours+=freed;
+            if let Some(left)=hours.get_mut(center){*left+=freed;}
+            let occupied=self.population.industrial_school_claims(&pool,day)+self.research_post(&pool,day);
+            // A small residence may have fewer classified adults than seats.
+            // Credit at most the classified workers actually withheld above.
+            let mut adults=0_u64;
+            for (cohort,definition,members) in self.population.cohorts_in(&pool){
+                if self.population.cohort_age_at(cohort,definition,boundary)
+                    .is_some_and(|age|age.youngest>=18 && age.oldest.is_some_and(|hi|hi<=64)){
+                    adults+=members.saturating_sub(self.service.cohort_serving(&pool,cohort))
+                        .saturating_sub(self.migration_reserved_cohort(&pool,Some(cohort)));
+                }
+            }
+            let returned=n.min(adults.saturating_sub(occupied+self.population.reserved_learners(&pool,day)));
+            let path=self.population.opening_geography(&pool);
+            let subtotal=path.iter().rev().nth(1).map(|&(scope,_)|scope);
+            let mut scopes=vec![pool.as_str()];
+            for k in self.population.parent_unit(&pool).into_iter().chain(subtotal){
+                if !scopes.contains(&k) && self.population.pool_in_scope(&pool,k){scopes.push(k);}
+            }
+            for k in scopes {if let Some(row)=labor.get_mut(k){row.0+=returned as i64;}}
+            let trained=self.population.school_qualifications(&pool)[0].saturating_sub(self.migration_reserved_at(&pool));
+            if let Some(left)=certified.get_mut(&pool){
+                *left+=staff.min(trained.saturating_sub(occupied)) as i64;
+            }
         }
     }
 

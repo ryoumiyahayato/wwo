@@ -199,7 +199,7 @@ impl InitialWorld {
                     if self.yard_shifts().any(|p|p==&site.pool) || self.telegraph.phones.occupied.contains(&site.pool){continue;}
                     let Some(i)=local.get_mut(&site.center) else {continue};
                     if i.resources.combine_drivers.contains(&site.pool) || !(i.hours>=24. && i.people*i.classes[0]>=3.) || !i.hours.is_finite(){continue;}
-                    let Some(h)=i.resources.district_budget(site.district).filter(|v|v.is_finite() && **v>=24.) else {continue};
+                    let Some(h)=i.resources.civil_budget(site.district).filter(|v|v.is_finite() && **v>=24.) else {continue};
                     let payer=self.ledger.treasury_account(&gov)?;
                     let Ok(worker)=self.ledger.opening_class_account(&site.center,0) else {continue};
                     let seller=Ledger::market_account_id(&site.market);

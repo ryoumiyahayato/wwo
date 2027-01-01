@@ -253,7 +253,7 @@ impl InitialWorld{
             let h=t.hours() as f64;
             if i.resources.combine_drivers.contains(&s.pool) || !(i.people*i.classes[0]>=t.crew() as f64)
                 || !i.hours.is_finite() || i.hours<h{continue;}
-            let Some(hours)=i.resources.district_budget(s.district).filter(|a|a.is_finite() && **a>=h) else{continue};
+            let Some(hours)=i.resources.civil_budget(s.district).filter(|a|a.is_finite() && **a>=h) else{continue};
             *hours-=h;i.hours-=h;
             self.telegraph.phones.occupied.insert(s.pool.clone());
             self.telegraph.phones.discs.plan.push((id.clone(),s,t,*writer));
@@ -263,7 +263,7 @@ impl InitialWorld{
         for (id,s,t,writer) in std::mem::take(&mut self.telegraph.phones.discs.plan){
             let i=local.get_mut(&s.center).ok_or_else(||invalid("录放室市场缺失"))?;
             let h=t.hours() as f64;
-            let hours=i.resources.district_budget(s.district).ok_or_else(||invalid("录放室工时缺失"))?;
+            let hours=i.resources.civil_budget(s.district).ok_or_else(||invalid("录放室工时缺失"))?;
             *hours+=h;i.hours+=h;
             self.telegraph.phones.occupied.remove(&s.pool);
             if !self.local_utility_shift(&s.center,day) || !self.lessor_agrees(&id,&s,day)

@@ -236,11 +236,11 @@ impl InitialWorld {
     // formal day owner without advancing unrelated world domains.
     #[cfg(test)]
     pub(super) fn review_ai_day(&mut self) -> io::Result<()> {
-        self.review_ai_economy_day(Default::default())?;
+        self.review_ai_economy_day(Default::default(),&mut BTreeMap::new())?;
         self.review_diplomacy(self.clock.current_day())
     }
 
-    pub(super) fn review_ai_economy_day(&mut self, mut shifts:super::army::ShiftOffers) -> io::Result<()> {
+    pub(super) fn review_ai_economy_day(&mut self, mut shifts:super::army::ShiftOffers,local:&mut BTreeMap<String,crate::formal_macro::LocalInputs>) -> io::Result<()> {
         let calendar = Arc::clone(&self.ai_calendar);
         let day = self.clock.current_day();
         // Existing spot reorders have closed. Protect only collected cash
@@ -280,7 +280,7 @@ impl InitialWorld {
             }
             // Emergency relief and debt protection precede the discretionary
             // batch. Local services and reserve stores compete before payment.
-            self.review_civic_upkeep(area, &owners,&mut stores,&mut shifts)?;
+            self.review_civic_upkeep(area, &owners,&mut stores,&mut shifts,local)?;
             for (owner,(districts,cap)) in stores {
                 let offers=shifts.remove(&owner).unwrap_or_default();
                 self.procure_government_stores_with_shifts(&owner,unit,districts,cap,offers)?;

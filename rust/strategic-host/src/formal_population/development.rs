@@ -313,11 +313,31 @@ impl Population {
         if day <= course.due - TERM || term.attendance.last_day.is_some_and(|d| d >= day) { return extra; }
         let teaching = term.attendance.reservation.filter(|&(d, _)| d == day)
             .map_or(0, |(_, hours)| hours.div_ceil(LESSON_HOURS_PER_DAY));
-        (0..2).fold(teaching+extra, |used, i| {
-            let seats = term.vocational[i];
-            let hours = (seats * TERM_HOURS).saturating_sub(term.attendance.practical_hours[i]);
-            used.saturating_add(seats.min(hours.div_ceil(LESSON_HOURS_PER_DAY)))
-        })
+        teaching+extra+term.attendance.paired.filter(|(d,_)|*d==day).map_or(0,|(_,n)|n)
+    }
+
+    pub(crate) fn paired_pools(&self,day:i64)->Vec<String>{
+        self.school_index().values().flatten().filter(|p|self.reserved_learners(p,day)>0).cloned().collect()
+    }
+
+    pub(crate) fn limit_practice_pairs(&mut self,pool:&str,day:i64,ordinary:u64,paid:[u64;2])->u64{
+        let [_,trades,engineers]=self.ordinary_school_load(pool);
+        let extra=paid[0].saturating_sub(trades+engineers).min(paid[1].saturating_sub(engineers));
+        let Some(row)=self.history.development.get_mut(pool) else{return 0};
+        let mut released=0;
+        for (c,limit) in [(&mut row.course,ordinary),(&mut row.supplement,extra)] {
+            let Some((at,n))=c.as_mut().and_then(|c|c.term.as_mut())
+                .and_then(|t|t.attendance.paired.as_mut()) else{continue};
+            if *at==day && *n>limit {released+=*n-limit;*n=limit;}
+        }
+        released
+    }
+
+    pub(crate) fn reserved_learners(&self,pool:&str,day:i64)->u64{
+        let Some(d)=self.history.development.get(pool) else{return 0};
+        [d.course.as_ref(),d.supplement.as_ref()].into_iter().flatten()
+            .filter_map(|c|c.term.as_ref()?.attendance.paired)
+            .filter_map(|(at,n)|(at==day).then_some(n)).sum()
     }
 
     pub(crate) fn school_practice_sponsor(&self, pool: &str, day: i64) -> Option<&str> {

@@ -436,6 +436,7 @@ pub(crate) struct ResourceDay {
     district_hours: Vec<Option<f64>>,
     unlocated_hours: f64,
     non_extractive_hours: f64,
+    civilian_districts: BTreeMap<AdminId,f64>,
     used: BTreeMap<(AdminId, ResourceKey), f64>,
     // One budget per district and shift, shared by all cultivated outputs.
     // Quotes and direct-delivery trials already clone the rest of this shift.
@@ -535,13 +536,11 @@ impl ResourceDay {
         } else {
             0.
         };
-        let non_extractive_hours = without_resources.into_iter()
-            .map(|(id, hours)| {
-                if available(id) {
-                    unlocated_available = true;
-                    hours as f64 * located_share
-                } else { 0. }
-            }).sum::<f64>();
+        let civilian_districts = without_resources.into_iter().map(|(id,hours)| {
+            let open=available(id);
+            unlocated_available |= open;
+            (id,if open {hours as f64*located_share} else {0.})
+        }).collect();
         Self {
             slots: Arc::clone(slots),
             crop_windows: [-45., 0., 45.].map(|lat|
@@ -562,8 +561,8 @@ impl ResourceDay {
             unlocated_hours,
             // Missing extraction rights do not close ordinary workshops, but
             // their located workforce is still subject to the district contest.
-            non_extractive_hours: non_extractive_hours
-                + if unpartitioned == 0 && unlocated_available { remaining } else { 0. },
+            civilian_districts,
+            non_extractive_hours: if unpartitioned == 0 && unlocated_available { remaining } else { 0. },
             used: BTreeMap::new(),
             cropland_remaining_m2: slots.districts.iter().map(|slot| slot.cropland_m2).collect(),
             mines: BTreeMap::new(),
@@ -673,6 +672,26 @@ impl ResourceDay {
         else { entries.push((i, DailyLimit { base: added, crop: false, uses_cropland: false, renewable: RenewableSeason::Steady })); }
     }
 
+    // Resident production works on a quote clone. Carry only the final
+    // labor balances back to the shift, not its mine or crop postings.
+    pub(super) fn take_labor(self)->(Vec<Option<f64>>,f64){(self.district_hours,self.unlocated_hours)}
+    pub(super) fn close_labor(&mut self,left:(Vec<Option<f64>>,f64)){
+        (self.district_hours,self.unlocated_hours)=left;
+    }
+
+    pub(crate) fn civil_budget(&mut self,id:AdminId)->Option<&mut f64>{
+        if self.civilian_districts.contains_key(&id){return self.civilian_districts.get_mut(&id);}
+        self.district_budget(id)
+    }
+
+    pub(crate) fn school_budget(&mut self,id:Option<AdminId>)->Option<&mut f64>{
+        match id {
+            Some(id)=>self.civil_budget(id),
+            None if self.unlocated_hours>0. || self.non_extractive_hours==0.=>Some(&mut self.unlocated_hours),
+            None=>Some(&mut self.non_extractive_hours),
+        }
+    }
+
     pub(crate) fn district_budget(&mut self, id: AdminId) -> Option<&mut f64> {
         let slot = self.slots.districts.iter().position(|s| s.id == id)?;
         Some(self.district_hours[slot].as_mut().unwrap_or(&mut self.unlocated_hours))
@@ -756,7 +775,7 @@ impl ResourceDay {
     }
 
     pub fn available_labor_hours(&self) -> f64 {
-        self.district_hours.iter().flatten().sum::<f64>() + self.unlocated_hours + self.non_extractive_hours
+        self.district_hours.iter().flatten().sum::<f64>() + self.unlocated_hours + self.non_extractive_hours + self.civilian_districts.values().sum::<f64>()
     }
 
     // Weight the normal daily harvest plan by each open district's baseline yield.

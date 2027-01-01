@@ -234,11 +234,11 @@ impl InitialWorld {
                     && !self.telegraph.phones.occupied.contains(&s.pool)
                     && self.administrative_market_book().is_some_and(|b|b.pool_markets.get(&s.pool)==Some(&s.center))
                     && !i.resources.combine_drivers.contains(&s.pool) && i.people*i.classes[0]>=2.
-                    && i.hours.is_finite() && i.hours>=h && i.resources.district_budget(s.district).is_some_and(|v|v.is_finite() && *v>=h)
+                    && i.hours.is_finite() && i.hours>=h && i.resources.civil_budget(s.district).is_some_and(|v|v.is_finite() && *v>=h)
             }) {continue;}
             for s in sites {
                 let i=local.get_mut(&s.center).unwrap();
-                *i.resources.district_budget(s.district).unwrap()-=h;
+                *i.resources.civil_budget(s.district).unwrap()-=h;
                 i.hours-=h;
                 self.telegraph.phones.occupied.insert(s.pool.clone());
                 self.telegraph.phones.reserved.push((s,m.stage()));

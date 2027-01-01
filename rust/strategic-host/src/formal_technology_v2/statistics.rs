@@ -16,7 +16,8 @@ const MAX_ROWS:usize=12;
 #[serde(default,deny_unknown_fields)]
 pub(super) struct Office {
     bureaus:BTreeMap<String,Bureau>,
-    #[serde(skip)] held:Vec<(String,i64)>,
+    // Move, do not reconstruct, the paid industrial shift's residuals.
+    #[serde(skip)] remaining:Option<(BTreeMap<String,(i64,i64,i64)>,BTreeMap<String,i64>,BTreeMap<String,f64>,BTreeMap<String,(Vec<String>,i64)>)>,
 }
 #[derive(Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -102,10 +103,6 @@ impl File{
 fn batch(o:&str,day:i64)->String{format!("statistics:{o}:{day}")}
 
 impl InitialWorld{
-    pub(in crate::formal_bootstrap) fn clerk_claim(&self,pool:&str)->bool{
-        let b=&self.technology_v2.statistics;
-        b.held.iter().any(|(o,_)|b.bureaus.get(o).is_some_and(|r|r.site.pool==pool))
-    }
     pub(in crate::formal_bootstrap) fn rank_statistical_return(&mut self,o:&str,unit:&str,
         loads:&mut [(String,[i64;5],[i64;4],u128)]){
         let Some(b)=self.technology_v2.statistics.bureaus.get(o) else{return};

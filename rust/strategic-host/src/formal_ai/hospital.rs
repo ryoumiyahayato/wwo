@@ -109,7 +109,7 @@ impl InitialWorld {
             let Some(node)=self.macro_economy.local.get(&r.center) else{continue};
             let left=inputs.hours-node.worked_hours;
             if left.is_finite() && inputs.classes[0].is_finite() && left*inputs.classes[0].clamp(0.,1.)>=HOURS as f64+1.
-                && inputs.resources.district_budget(d).is_some_and(|h|h.is_finite() && *h>=HOURS as f64+1.) {
+                && inputs.resources.civil_budget(d).is_some_and(|h|h.is_finite() && *h>=HOURS as f64+1.) {
                 labor.insert((r.center.clone(),r.pool.clone()));
             }
         }
@@ -130,12 +130,13 @@ impl InitialWorld {
         self.ward_price(q)
     }
 
-    pub(in crate::formal_bootstrap::ai) fn build_ward(&mut self,w:Ward,limit:i64)->io::Result<i64>{
+    pub(in crate::formal_bootstrap::ai) fn build_ward(&mut self,w:Ward,limit:i64,local:&mut BTreeMap<String,LocalInputs>)->io::Result<i64>{
         let q=&w.order;
         let cost=w.total();
         if cost>limit || cost>self.discretionary_cash(&q.owner)
             || self.ward_tender(&q.owner,&q.center).is_none_or(|now|now.batch()!=w.batch() || now.prices!=w.prices
                 || now.wages!=w.wages || now.market!=w.market){return Ok(0);}
+        let Some(district)=self.care_labor(local,&q.center,&q.pool,0,HOURS) else{return Ok(0)};
         let worker=self.ledger.opening_class_account(&q.center,0)?;
         let payer=self.ledger.treasury_account(&q.owner)?;
         if self.ledger.opening_cash_available(&payer)?<cost{return Ok(0);}
@@ -158,6 +159,7 @@ impl InitialWorld {
         a.cash+=w.wages as f64;
         a.closing_income=Some(a.closing_income.unwrap_or(0)+w.wages);
         n.household_cash+=w.wages as f64;
+        *district-=HOURS as f64;
         n.worked_hours+=HOURS as f64;
         let h=&mut self.character_actions.care.hospitals;
         h.orders.remove(&q.center);

@@ -6,11 +6,19 @@ use super::*;
 impl MacroEconomy {
     pub(crate) fn reserve_motor_hours(&self,center:&str,day:i64,input:&mut LocalInputs,
         id:AdminId,hours:i64)->bool {
+        self.hold_local_hours(center,day,input,id,hours,false)
+    }
+    pub(crate) fn reserve_station_hours(&self,center:&str,day:i64,input:&mut LocalInputs,
+        id:AdminId,hours:i64)->bool {
+        self.hold_local_hours(center,day,input,id,hours,true)
+    }
+    fn hold_local_hours(&self,center:&str,day:i64,input:&mut LocalInputs,id:AdminId,hours:i64,civil:bool)->bool{
         let Some(node)=self.local.get(center) else {return false};
         let due=node.short_legs.arrivals.range(..=day).flat_map(|(_,goods)|goods).map(|(good,qty)|
             qty*f64::from(self.inputs.commodities[self.inputs.indexes[good]].unit_mass_kg)/1000.
         ).sum::<f64>();
-        let Some(free)=input.resources.district_budget(id) else {return false};
+        let balance=if civil {input.resources.civil_budget(id)}else{input.resources.district_budget(id)};
+        let Some(free)=balance else {return false};
         if (*free).min(input.hours-due*UNLOAD_HOURS_PER_TONNE)<hours as f64 {return false;}
         *free-=hours as f64;
         input.hours-=hours as f64;

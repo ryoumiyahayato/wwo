@@ -211,8 +211,8 @@ impl InitialWorld{
             let free=input.hours-node.worked_hours;
             if !(free.is_finite() && free*input.classes[2]>=hours as f64 && free*input.classes[0]>=(2*hours) as f64
                 && input.people*input.classes[0]>=2. && input.people*input.classes[2]>=1.
-                && input.resources.district_budget(d).is_some_and(|n|n.is_finite())
-                && self.macro_economy.reserve_motor_hours(&center,day,input,d,3*hours)){continue;}
+                && input.resources.civil_budget(d).is_some_and(|n|n.is_finite())
+                && self.macro_economy.reserve_station_hours(&center,day,input,d,3*hours)){continue;}
             reserved.push((center,d,q.batch(),(3*hours) as f64));
             self.armies.care.held.insert(q.army.clone(),q);
         }
@@ -223,10 +223,12 @@ impl InitialWorld{
         self.close_post_hours();
         self.armies.care.held.clear();
         for (center,d,batch,h) in reserved{
-            if self.armies.care.shifts.contains_key(&batch) || self.armies.care.posts.ran(&center,&batch){continue;}
             let input=local.get_mut(&center).unwrap();
-            *input.resources.district_budget(d).unwrap()+=h;
+            // Paid teams now appear in node.worked_hours. Retain only
+            // their district debit; a failed reservation returns both.
             input.hours+=h;
+            if self.armies.care.shifts.contains_key(&batch) || self.armies.care.posts.ran(&center,&batch){continue;}
+            *input.resources.civil_budget(d).unwrap()+=h;
         }
     }
     pub(super) fn settle_rear(&mut self,id:&str)->io::Result<()>{

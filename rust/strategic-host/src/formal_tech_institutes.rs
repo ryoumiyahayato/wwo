@@ -94,7 +94,7 @@ impl InitialWorld {
             if self.population.cohort_age_at(cohort,def,self.clock)
                 .is_some_and(|a|a.youngest>=18 && a.oldest.is_some_and(|hi|hi<=64)) {
                 adults=adults.saturating_add(n.saturating_sub(self.service.cohort_serving(pool,cohort)));
-                if adults>claims {return true;}
+                if adults>claims+self.population.reserved_learners(pool,day) {return true;}
             }
         }
         false
@@ -249,18 +249,24 @@ impl InitialWorld {
             let Some(row)=local.get_mut(&i.center) else {continue};
             if row.resources.combine_drivers.contains(pool) || !row.hours.is_finite()
                 || row.hours<LESSON_HOURS_PER_DAY as f64 {continue;}
+            let Some(book)=self.administrative_market_book() else{continue};
+            if book.pool_markets.get(pool)!=Some(&i.center){continue;}
+            let Some(h)=row.resources.school_budget(self.teaching_district(pool)) else{continue};
+            if !h.is_finite() || *h<LESSON_HOURS_PER_DAY as f64 {continue;}
+            *h-=LESSON_HOURS_PER_DAY as f64;
             row.hours-=LESSON_HOURS_PER_DAY as f64;
             self.technology.research_posts.insert(pool.clone(),(day,gov.clone()));
         }
     }
 
-    pub(in crate::formal_bootstrap) fn exclude_research_posts(&self,day:i64,labor:&mut BTreeMap<String,(i64,i64,i64)>) {
-        for (pool,(at,_)) in &self.technology.research_posts {
-            if *at!=day {continue;}
-            for (scope,(adults,_,_)) in labor.iter_mut() {
-                if self.population.pool_in_scope(pool,scope) {*adults=(*adults-1).max(0);}
-            }
-        }
+
+    pub(in crate::formal_bootstrap) fn release_unstaffed_research(&mut self,day:i64)->Vec<String>{
+        let absent=self.technology.research_posts.iter().filter_map(|(pool,(at,gov))|{
+            let a=self.technology.research.get(gov)?.joint()?;
+            (*at==day && !self.partner_present(gov,&a.partner,day)).then(||pool.clone())
+        }).collect::<Vec<_>>();
+        for pool in &absent {self.technology.research_posts.remove(pool);}
+        absent
     }
 
     pub(in crate::formal_bootstrap) fn research_post(&self,pool:&str,day:i64)->u64 {

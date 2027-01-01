@@ -502,7 +502,7 @@ impl InitialWorld {
                 mark("organization_councils");
                 #[cfg(feature = "baseline-profile")]
                 day_measurement::mark_extra(&mut daily_measure, 1);
-                phase!("review_ai_economy_day", self.review_ai_economy_day(shift_offers))?;
+                phase!("review_ai_economy_day", self.review_ai_economy_day(shift_offers,&mut inputs))?;
                 mark("ai_enterprises");
                 checkpoint()?;
                 #[cfg(feature = "baseline-profile")]
@@ -851,7 +851,7 @@ impl InitialWorld {
         for (center, orders) in self.unfilled_meal_bids(day) {
             if let Some(node) = self.macro_economy.local.get_mut(&center) { node.meal_bids = orders; }
         }
-        phase!("finish_resident_settlement", self.macro_economy.finish_resident_settlement(boundary, &local, &mut self.ledger))?;
+        phase!("finish_resident_settlement", self.macro_economy.close_resident_shifts(boundary, &mut local, &mut self.ledger))?;
         // The market posted retail and input-sale money under the current
         // authority. Scheduled territorial orders below cannot reassign it.
         phase!("accrue_domestic_sales_tax", self.accrue_domestic_sales_tax(minute))?;
