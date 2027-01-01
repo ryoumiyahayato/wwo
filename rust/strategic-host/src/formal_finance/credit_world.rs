@@ -210,6 +210,7 @@ impl InitialWorld {
                 settlement_account: plant.account(), daily_capacity: plant.daily_capacity, peak_capacity: plant.daily_capacity,
                 equipment_value: plant.daily_capacity * EQUIPMENT_PER_BATCH, equipment_disposals: BTreeMap::new(), purchased_materials_milli: BTreeMap::new(),
                 prepaid_materials_milli: BTreeMap::new(), disposed_materials_milli: BTreeMap::new(),
+                rubber_offcut: false,
                 retained_workers_bp: 10_000, employed: 0,
                 staffed_positions: self.enterprises.industry_staffed_positions.get(&plant.firm()).copied().unwrap_or(0),
                 original_equity_extinguished: false, liquidation_estate: None,

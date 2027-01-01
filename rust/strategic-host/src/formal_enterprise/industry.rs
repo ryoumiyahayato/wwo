@@ -54,6 +54,12 @@ pub struct IndustrialPlant {
     #[serde(skip)]
     pub(crate) black_town_crew: bool,
     #[serde(skip)]
+    pub(crate) bayonne_crew: bool,
+    #[serde(skip)]
+    pub(crate) half_rubber: bool,
+    #[serde(skip)]
+    pub(crate) rubber_offcut: bool,
+    #[serde(skip)]
     pub(crate) balakhany_cost: Option<super::branobel::feed::FeedQuote>,
     #[serde(skip)]
     pub(super) salin_transfer: Option<(i64, i64)>,
@@ -96,6 +102,8 @@ impl Line {
             return Err(invalid("PM belongs to another site or recipe"));
         }
         let mut plant = base.with_method(method);
+        plant.half_rubber &= method.id == base.opening_method_id()
+            && !state.contracts().any(|job| job.remaining_days == 0);
         if base.namdang_site() {
             if method.id != "coal_mine" || state.contracts().next().is_some() {
                 return Err(invalid("unauthorized Namdang installation"));
@@ -198,7 +206,36 @@ impl Line {
     }
 }
 
+impl EnterpriseOpening {
+    pub(crate) fn bind_rubber_charges(&mut self) -> io::Result<()> {
+        let method = crate::tech_pm::catalog().method("machine_works")?;
+        for plant in self.industry.values_mut() {
+            plant.half_rubber = plant.recipe == "machine_works" && plant.batch_scale() == 100
+                && plant.is_historical_operation_only() && plant.opening_method_id() == method.id
+                && method.inputs_milli.get("natural_rubber") == Some(&50)
+                && method.outputs_milli.get("machinery") == Some(&1000)
+                && plant.remaining_material_milli("natural_rubber") == 0;
+        }
+        Ok(())
+    }
+}
+
 impl IndustrialPlant {
+    // The scaled recipe's single rubber unit is a half-kilogram charge.
+    // Market orders and freight still use tonnes and whole kilograms.
+    pub(crate) fn charges_per_milli(&self, good: &str) -> i64 {
+        if self.half_rubber && good == "natural_rubber" { 2 } else { 1 }
+    }
+
+    pub(crate) fn paid_charges(&self, good: &str) -> i64 {
+        let scale = self.charges_per_milli(good);
+        self.remaining_material_milli(good).saturating_mul(scale)
+            .saturating_add(i64::from(scale == 2 && self.rubber_offcut))
+    }
+
+    pub(crate) fn charge_milli(&self, good: &str, n: i64) -> f64 {
+        n as f64 / self.charges_per_milli(good) as f64
+    }
     /// A source for a single installed line is not an organization research credential.
     pub(crate) fn is_historical_operation_only(&self) -> bool {
         self.historical_operator_site() || (self.key == "paris_clichy_1890" && self.recipe == "thermal_power"
@@ -211,9 +248,10 @@ impl IndustrialPlant {
     pub(crate) fn opening_working_target(&self, economy: &MacroEconomy, center: &str) -> io::Result<i64> {
         // Preserve the pre-existing opening subscriptions. Actual work draws
         // the installed crew's pay only when the shift is staffed.
-        if self.black_town_crew {
+        if self.black_town_crew || self.bayonne_crew {
             let mut basis = self.with_method(crate::tech_pm::catalog().method("oil_refinery")?);
             basis.black_town_crew = false;
+            basis.bayonne_crew = false;
             return basis.opening_working_target(economy, center);
         }
         // Historical sites can be costed before registration of their live PM line.
@@ -360,7 +398,15 @@ impl IndustrialPlant {
             line.opening_stock_milli.clone_from(stock);
         }
         if let Some(site) = credit {
+            line.rubber_offcut = line.half_rubber && site.rubber_offcut;
             line.daily_capacity = site.daily_capacity;
+            // project_salin_transfer removes post-acquisition purchases from
+            // usable capacity. Retaining one old still leaves only that still
+            // in service until a paid expansion raises daily_capacity.
+            if line.bayonne_crew && line.unclassified_still_batches == 2
+                && site.daily_capacity > 0 && matches!(line.salin_transfer, Some((_, 1))) {
+                line.unclassified_still_batches = 1;
+            }
             if line.mixed_still() {
                 // Added equipment uses the catalogue, including its co-product.
                 if let Some(method) = &line.method {
@@ -387,6 +433,9 @@ impl IndustrialPlant {
         for (id, per_batch) in &self.inputs {
             if id == "electricity_service" { continue; }
             let mut need = batches * per_batch;
+            if self.charges_per_milli(id) == 2 {
+                need = (need - i64::from(self.rubber_offcut)).max(0).saturating_add(1) / 2;
+            }
             if let Some(left) = opening.get_mut(id) {
                 let take = need.min(*left);
                 *left -= take;
@@ -818,6 +867,8 @@ impl EnterpriseOpening {
                 branobel_original: false,
                 unclassified_still_batches: 0,
                 black_town_crew: false,
+                bayonne_crew: false,
+                half_rubber: false, rubber_offcut: false,
                 balakhany_cost: None,
                 clichy_original: (railway_works && row.key == "paris_clichy_1890").then_some(true),
                 salin_transfer: None,

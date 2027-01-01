@@ -678,7 +678,7 @@ impl MacroEconomy {
         (1000. * (paid + open) - generated as f64).max(0.) / plant.outputs[good] as f64
     }
 
-    fn lots_for_shortfall(shortfall: f64, lot_milli: i64) -> i64 {
+    pub(crate) fn lots_for_shortfall(shortfall: f64, lot_milli: i64) -> i64 {
         let net = shortfall * 1000.;
         // Scenario assumption: leave residuals below 2.5% of a lot to fractional
         // workshops. Apply the threshold to the last lot, not just the first.
@@ -875,7 +875,7 @@ impl MacroEconomy {
         });
         let stock = |good: &str| local.map_or(&market.commodities[good], |node| &node.goods[good]);
         let market_stock_milli = |good: &str| {
-            let shelf = (stock(good).inventory.max(0.) * 1000.).floor() as i64;
+            let shelf = (stock(good).inventory.max(0.) * 1000. * plant.charges_per_milli(good) as f64).floor() as i64;
             if good != "electricity_service" { return shelf; }
             if local.is_none() { return 0; }
             feeder.map_or(shelf, |limit| if grant.is_none() { limit } else { shelf.min(limit) })
@@ -894,7 +894,7 @@ impl MacroEconomy {
             stock(good).input_price()
         };
         let unit_materials = |n| plant.inputs.iter().filter(|(id, _)| skip(id) == 0)
-            .map(|(good, qty)| replacement_price(good,n) * *qty as f64 / 1000.).sum::<f64>();
+            .map(|(good, qty)| replacement_price(good,n) * plant.charge_milli(good, *qty) / 1000.).sum::<f64>();
         let materials = unit_materials(1);
         let added = if retained > 0 {
             plant.inputs.get("cement").map_or(0., |q| stock("cement").input_price() * *q as f64 / 1000.)
@@ -945,8 +945,8 @@ impl MacroEconomy {
                 .max(0.)
         });
         let spot_value = |batches: i64| plant.inputs.iter().map(|(id, qty)| {
-            let spot = (input_lots(id, batches).saturating_mul(*qty) - plant.remaining_material_milli(id)).max(0);
-            spot as f64 / 1000. * stock(id).input_price()
+            let spot = (input_lots(id, batches).saturating_mul(*qty) - plant.paid_charges(id)).max(0);
+            plant.charge_milli(id, spot) / 1000. * stock(id).input_price()
         }).sum::<f64>();
         let settlement = |batches: i64| {
             let purchase = spot_value(batches).round() as i64;
@@ -1025,7 +1025,7 @@ impl MacroEconomy {
                 && pay > 0 && pay <= workers_room && (0..=sellers_room).contains(&materials) && materials.checked_add(pay).is_some_and(|cost|
                 cost <= own_cash && cost <= gross && gross <= super::MAX_AMOUNT)
                 && plant.inputs.iter().all(|(id,q)| input_lots(id, n).saturating_mul(*q) <=
-                    plant.remaining_material_milli(id).saturating_add(market_stock_milli(id)))
+                    plant.paid_charges(id).saturating_add(market_stock_milli(id)))
         };
         // Evaluate evidence lazily only for zero output. Include simultaneous
         // constraints even when the first rejection precludes placing bids.
@@ -1033,7 +1033,7 @@ impl MacroEconomy {
             let (invoice, draw, rounded_surplus) = settlement(if shared { priced } else { 1 });
             let missing_materials = plant.inputs.iter().filter_map(|(good, &required_milli)| {
                 let required_milli = required_milli * input_lots(good, minimum);
-                let reserve_milli = plant.remaining_material_milli(good);
+                let reserve_milli = plant.paid_charges(good);
                 let local_milli = market_stock_milli(good);
                 (reserve_milli.saturating_add(local_milli) < required_milli).then(|| MaterialShortfall {
                     good: good.clone(), required_milli, reserve_milli, local_milli,
@@ -1062,7 +1062,7 @@ impl MacroEconomy {
             if feeder == Some(0) { return Ok(IndustrialRun::Produced(0)); }
             if operating && local.is_some() && demand > 0 {
                 let on_shelf = plant.inputs.iter().fold(demand, |limit, (id, qty)| {
-                    limit.min((plant.remaining_material_milli(id).saturating_add(market_stock_milli(id)) / qty).saturating_add(skip(id)))
+                    limit.min((plant.paid_charges(id).saturating_add(market_stock_milli(id)) / qty).saturating_add(skip(id)))
                 });
                 *ready = on_shelf > 0 && viable(on_shelf);
                 // A physically missing ingredient can get one conditional
@@ -1130,7 +1130,7 @@ impl MacroEconomy {
             // Don't post unfunded procurement bids. Check the physical run, or
             // the single direct-delivery lot if local materials are missing.
             batches = plant.inputs.iter().fold(batches, |limit, (id, qty)| {
-                let reserve = plant.remaining_material_milli(id);
+                let reserve = plant.paid_charges(id);
                 limit.min((reserve.saturating_add(market_stock_milli(id)) / qty).saturating_add(skip(id)))
             }).max(1);
             if settlement(batches).2 < -policy.budget {
@@ -1168,7 +1168,7 @@ impl MacroEconomy {
             && plant.recipe == "machine_works" && plant.method.as_ref().is_some_and(|m| m.id == plant.opening_method_id());
         let ceiling = |id: &str, qty: i64| {
             let split = scarce + usize::from(!needs_import(id, qty, false));
-            stock(id).input_price() + 500. * replacement_margin.max(0.) / (split as f64 * qty as f64)
+            stock(id).input_price() + 500. * replacement_margin.max(0.) / (split as f64 * plant.charge_milli(id, qty))
         };
         // Preserve the established rubber inquiry first. The second input may
         // use only the remainder, including when live operating cash falls.
@@ -1177,7 +1177,8 @@ impl MacroEconomy {
                 let id = "natural_rubber";
                 if !needs_import(id, qty, true) { return 0; }
                 let days = horizon(id, true);
-                let daily = ((funded * qty) as f64 - plant.remaining_material_milli(id) as f64 / days).max(0.) / 1000.;
+                let daily = ((funded * qty) as f64 - plant.paid_charges(id) as f64 / days).max(0.)
+                    / (1000. * plant.charges_per_milli(id) as f64);
                 (daily * (days - horizon(id, false)) * ceiling(id, qty)).ceil() as i64
             })
         } else { 0 };
@@ -1188,7 +1189,7 @@ impl MacroEconomy {
         let mut salin_bid = None;
         let orders = self.industrial_orders.entry(center.into()).or_default();
         for (good, per_batch) in &plant.inputs {
-            let reserve = plant.remaining_material_milli(good);
+            let reserve = plant.paid_charges(good);
             // The opening buffer belongs to the factory. It covers today's
             // input, but withdrawing it must not hide orders until it runs dry.
             let days = self.inputs.commodities[self.inputs.indexes[good]].target_stock_days.max(1.);
@@ -1196,7 +1197,7 @@ impl MacroEconomy {
             let covered = reserve as f64 / days;
             let market_milli = market_stock_milli(good);
             let order = if operating || reserve.saturating_add(market_milli) < *per_batch {
-                (committed - covered).max(0.) / 1000.
+                (committed - covered).max(0.) / (1000. * plant.charges_per_milli(good) as f64)
             } else {
                 0.
             };
@@ -1211,7 +1212,7 @@ impl MacroEconomy {
                 book.ordered += order;
                 if operating && reserve < input_lots(good, funded).saturating_mul(*per_batch)
                     && !(self.inputs.industrial_feeders && good == "electricity_service") {
-                    book.next_batch += order.min(*per_batch as f64 / 1000.);
+                    book.next_batch += order.min(plant.charge_milli(good, *per_batch) / 1000.);
                 }
             }
             if order > 0. && !(self.inputs.industrial_feeders && good == "electricity_service")
@@ -1272,13 +1273,13 @@ impl MacroEconomy {
                 let mut resources = inputs.resources.clone();
                 let country = &self.inputs.countries[&node.unit];
                 let complete = plant.inputs.iter().all(|(id, &qty)| {
-                    let missing = (input_lots(id, 1) * qty - plant.remaining_material_milli(id)).max(0) - market_stock_milli(id);
+                    let missing = (input_lots(id, 1) * qty - plant.paid_charges(id)).max(0) - market_stock_milli(id);
                     if missing <= 0 { return true; }
                     if self.inputs.industrial_feeders && id == "electricity_service" { return false; }
                     if id == "crude_petroleum" && resources.named_oil_only() { return false; }
                     let Some((index, hours)) = self.inputs.primary_labor(country, id)
                     else { return false };
-                    let units = missing as f64 / 1000.;
+                    let units = plant.charge_milli(id, missing) / 1000.;
                     let on_site = resources.short_legs_active().then_some(plant.district_id);
                     // A local direct-delivery lot has no separate mine-kit invoice.
                     let (supplied, worked, _) = resources.extract_equipped(
@@ -1441,7 +1442,7 @@ impl MacroEconomy {
             *remaining -= supplier_hours;
         }
         for (good, per_batch) in &plant.inputs {
-            let reserve = plant.remaining_material_milli(good);
+            let reserve = plant.paid_charges(good);
             let withdrawal = (input_lots(good, batches) * per_batch - reserve).max(0);
             if let Some(record) = dispatch {
                 let row = record.materials.get_mut(good).expect("quoted generator input");
@@ -1451,16 +1452,28 @@ impl MacroEconomy {
             // Direct lots were consumed at source and never entered the warehouse.
             let delivered = direct.get(good).copied().unwrap_or_default();
             let book = orders.entry(good.clone()).or_default();
-            book.taken += withdrawal as f64 / 1000.;
-            book.direct += delivered as f64 / 1000.;
-            let amount = (withdrawal - delivered) as f64 / 1000.;
+            // A single nine-post Clichy watch covers several original lots.
+            // Count the first market lot above once. A mixed watch can
+            // protect only the original section, never an unsigned bid.
+            if self.inputs.industry_clichy_reserve && limited_dispatch && operating
+                && good == "coal" && batches.min(retained) > 1
+                && funded == batches && commission == Some(batches) {
+                let remaining = (reserve - batches * per_batch).max(0);
+                let next = (batches.min(retained) * per_batch - remaining).max(0);
+                let protected = if withdrawal > 0 { *per_batch } else { 0 };
+                book.next_batch += (next - protected).max(0) as f64 / 1000.;
+            }
+            let drawn = plant.charge_milli(good, withdrawal) / 1000.;
+            book.taken += drawn;
+            book.direct += plant.charge_milli(good, delivered) / 1000.;
+            let amount = plant.charge_milli(good, withdrawal - delivered) / 1000.;
             if let Some(node) = self.local.get_mut(center) {
                 if withdrawal > 0 {
                     node.history.fill(&mut self.trade_sequence, self.inputs.indexes[good],
-                        node.goods[good].input_price(), withdrawal as f64 / 1000.);
+                        node.goods[good].input_price(), drawn);
                 }
                 #[cfg(test)]
-                super::soak::netted(good, withdrawal, node.goods[good].input_price());
+                super::soak::netted(good, plant.charge_milli(good, withdrawal), node.goods[good].input_price());
                 #[cfg(test)]
                 crate::formal_macro::l1_split_ledger::mutation(Some(center), good,
                     crate::formal_macro::l1_split_ledger::Kind::Industry, amount, node.goods[good].inventory);
@@ -1499,7 +1512,7 @@ impl MacroEconomy {
                 crate::formal_macro::l1_split_ledger::factory_output(center, &plant.firm(), good,
                     quantity as f64 / 1000.,
                     (plant.assigned_posts(batches, crew) * plant.shift_hours()) as f64,
-                    plant.inputs.iter().map(|(id, q)| (id.clone(), (input_lots(id, batches) * q) as f64 / 1000.)));
+                    plant.inputs.iter().map(|(id, q)| (id.clone(), plant.charge_milli(id, input_lots(id, batches) * q) / 1000.)));
             }
             if good == "kerosene" && plant.recipe == "oil_refinery" {
                 // Use the same completed output lots as the warehouse. An
@@ -1658,7 +1671,7 @@ mod tests {
             // The stop assessment prices a prefix of the original section.
             // Only later lots can have a catalogue cement requirement.
             let unit_cost = plant.inputs.iter().filter(|(id, _)| retained == 0 || id.as_str() != "cement")
-                .map(|(id, qty)| node.goods[id].input_price() * *qty as f64 / 1000.).sum::<f64>();
+                .map(|(id, qty)| node.goods[id].input_price() * plant.charge_milli(id, *qty) / 1000.).sum::<f64>();
             let shared = plant.shared_crew() && mandate.is_none();
             let mixed = plant.mixed_still() && mandate.is_none();
             let public = if mandate.is_none() && plant.clichy_meter() {
@@ -1721,8 +1734,8 @@ mod tests {
                     continue;
                 }
                 let stock = node.goods[good];
-                let reserve = plant.remaining_material_milli(good);
-                let mut local = (stock.inventory.max(0.) * 1000.).floor() as i64;
+                let reserve = plant.paid_charges(good);
+                let mut local = (stock.inventory.max(0.) * 1000. * plant.charges_per_milli(good) as f64).floor() as i64;
                 if good == "electricity_service" {
                     if let Some(limit) = self.feeder_limit(&q.center, &plant.firm(), false) { local = local.min(limit); }
                 }
@@ -1739,8 +1752,8 @@ mod tests {
                 let unit = if good == "crude_petroleum" && q.commissioned_batches.is_some_and(|n| n > 0) {
                     plant.balakhany_cost.map_or_else(|| stock.input_price(), |c| c.average_price(priced * qty,stock.input_price()))
                 } else { stock.input_price() };
-                replacement += unit * qty as f64 / 1000.;
-                purchase += (priced * qty - reserve).max(0) as f64 / 1000. * stock.input_price();
+                replacement += unit * plant.charge_milli(good, qty) / 1000.;
+                purchase += plant.charge_milli(good, (priced * qty - reserve).max(0)) / 1000. * stock.input_price();
             }
             assert!(missing.next().is_none());
             let wage = if mixed { pay.total(priced) } else { wage };

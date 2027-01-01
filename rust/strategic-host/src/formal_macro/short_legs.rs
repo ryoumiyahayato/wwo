@@ -440,6 +440,7 @@ impl MacroEconomy {
             if let Some(port) = &node.susu { port.retain(cutoff, live); }
             if let Some(field) = &node.assam { field.retain(cutoff, live); }
             if let Some(pipe) = &node.balakhany { pipe.retain(cutoff, live); }
+            if let Some(lot) = &node.yuzovka { lot.retain(cutoff, live); }
             if let Some(m)=&node.short_legs.manifest {
                 live.ids.extend(m.bills.range(..cutoff).map(|(&minute,_)|receipt(minute,center)));
             }

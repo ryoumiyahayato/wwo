@@ -222,10 +222,10 @@ pub(crate) fn resale(id: &str, milli: i64, cents: i64) {
         row.resale += units;
     });
 }
-pub(crate) fn netted(id: &str, milli: i64, price: f64) {
-    if milli > 0 {
+pub(crate) fn netted(id: &str, milli: f64, price: f64) {
+    if milli > 0. {
         observe(id, |row| {
-            let units = milli as f64 / 1000.;
+            let units = milli / 1000.;
             // Actual input draw netted in a plant's invoice, not a separate cash posting.
             row.fill(units, price, None);
             row.factory += units;
@@ -741,7 +741,7 @@ fn gaps_are_not_zero_and_alerts_require_strict_threshold() {
 fn bill_rounding_netting_and_nontrade_inputs_stay_separate() {
     TAPE.set(Some(Tape::new()));
     checkout("fruit", [1, 1, 0, 0, 0], 2 * PRICE_SCALE as u64, None);
-    netted("fruit", 998, 2.);
+    netted("fruit", 998., 2.);
     dispatch("fruit", 3., 30);
     resale("fruit", 1, 0);
     workshop([("fruit", &8.)].into_iter());

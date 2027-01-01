@@ -22,6 +22,8 @@ mod salin_rights;
 
 #[path = "branobel/outlets.rs"]
 mod outlets;
+#[path = "branobel/stores.rs"]
+mod stores;
 
 #[path = "retrofit_propensity.rs"]
 mod propensity;
@@ -141,7 +143,7 @@ struct MachineRequest {
 #[cfg(test)]
 fn operating_week(method: &ProductionMethod, terms: &LocalTerms<'_>, stock: &BTreeMap<String, i64>,
     landed: impl Fn(&str) -> Option<f64>) -> Option<i64> {
-    operating_week_with_staff(None, method, terms, stock, landed)
+    operating_week_with_staff(None, method, terms, stock, None, landed)
 }
 
 fn operating_week_with_staff(
@@ -149,6 +151,7 @@ fn operating_week_with_staff(
     method: &ProductionMethod,
     terms: &LocalTerms<'_>,
     stock: &BTreeMap<String, i64>,
+    rubber_offcut: Option<bool>,
     landed: impl Fn(&str) -> Option<f64>,
 ) -> Option<i64> {
     let batches = i128::from(method.batches_per_day) * 7;
@@ -164,8 +167,11 @@ fn operating_week_with_staff(
     for (good, qty) in &method.inputs_milli {
         let paid = stock.get(good).copied().unwrap_or(0).max(0);
         let need = i128::from(*qty) * batches - i128::from(paid);
-        if need > 0 {
-            inputs += need as f64 * landed(good).filter(|p| p.is_finite() && *p > 0.)?;
+        let need = if let Some(offcut) = rubber_offcut.filter(|_| good == "natural_rubber") {
+            (i128::from(*qty) * batches - 2 * i128::from(paid) - i128::from(offcut)) as f64 / 2.
+        } else { need as f64 };
+        if need > 0. {
+            inputs += need * landed(good).filter(|p| p.is_finite() && *p > 0.)?;
         }
     }
     let week = payroll.checked_add(inputs.ceil() as i128)?.checked_add(999)? / 1000;
@@ -213,7 +219,8 @@ impl InitialWorld {
             self.private_credit().sites.get(&plant.organization()));
         self.include_field_stock(&mut paid);
         operating_week_with_staff(plant.salin_payroll_milli(active, &terms), active, &terms,
-            paid.initial_materials(), |id| node.goods.get(id).map(|row| row.input_price()))
+            paid.initial_materials(), paid.half_rubber.then_some(paid.rubber_offcut),
+            |id| node.goods.get(id).map(|row| row.input_price()))
     }
 
     fn retrofit_industrial_power(&self, center: &str, node: &crate::formal_macro::LocalMarket) -> u64 {
@@ -375,6 +382,17 @@ impl InitialWorld {
                 .and_then(|&kg| i64::from(kg).checked_mul(self.enterprises.industry_daily_batches.get(firm).copied().unwrap_or(0)));
             let ore = quote("iron_ore");
             let mut notes = crate::formal_enterprise::yuzovka_hearth::notes(output, ore, quote("pig_iron"));
+            if self.economic_opening.industry_yuzovka_coal() && self.ensure_no_incomplete_day().is_ok()
+                && center.as_deref() == Some(crate::formal_macro::yuzovka_coal::CENTER)
+                && self.finance.auctions.last_sale(firm).is_none() && !self.finance.auctions.state_owned(firm)
+                && self.player_factory_operator(firm).as_deref() == Some(line.plant.organization().as_str())
+                && self.industrial_principal(&line.plant).is_some_and(|(op,owner,account)|
+                    op == line.plant.organization() && owner == firm && account == "account:new_russia_yuzovka") {
+                if let Some(charge) = self.macro_economy.local.get(crate::formal_macro::yuzovka_coal::CENTER)
+                    .and_then(|node|node.yuzovka.as_deref()) {
+                    notes.extend(charge.notes());
+                }
+            }
             if self.economic_opening.industry_ore_origin() {
                 if let (Some(center), Some((minute, _))) = (center.as_deref(), ore) {
                     // A stale bulletin does not confer access to newer cargo.
@@ -882,7 +900,7 @@ impl InitialWorld {
     fn conversion_decision<'a>(
         &self, line: &Line, org: &str, options: &'a crate::tech_pm::ProductionMethodCatalog,
         terms: &LocalTerms<'_>, knows: impl Fn(&str) -> bool,
-        node: &crate::formal_macro::LocalMarket, cash: i64, paid_target: Option<&str>,
+        node: &crate::formal_macro::LocalMarket, cash: i64, paid_target: Option<(&str, stores::Inputs)>,
         measured_still: Option<&crate::formal_enterprise::IndustrialPlant>,
     ) -> io::Result<crate::tech_pm::Decision<'a>> {
         let plant = &line.plant;
@@ -949,7 +967,7 @@ impl InitialWorld {
                 }
                 // Upper bound before requesting routes. A paid order can only authorize its own bill.
                 (i64::from(m.retrofit_centimes) <= cash.min(MAX_AMOUNT - node.receipts_due)
-                    && paid_target.is_none_or(|target| target == m.id))
+                    && paid_target.is_none_or(|(target, inputs)| target == m.id && !matches!(inputs, stores::Inputs::Missing)))
                 .then_some(0)
             },
             |m| {
@@ -960,8 +978,12 @@ impl InitialWorld {
                 }
                 if let (Some(book), Some(stock)) = (&sales, original_stock) {
                     let active = m.id == line.state.current_id();
+                    let requested = match paid_target {
+                        Some((id, stores::Inputs::Quote(q))) if !active && m.id == id => q,
+                        _ => 0,
+                    };
                     return Ok(book.operating_day(m, active && plant.branobel_original, node,
-                        stock, active, field_quote, daily.payroll_milli, catalogue_payroll));
+                        stock, active, field_quote, daily.payroll_milli, catalogue_payroll, requested));
                 }
                 // Use the same landed input prices and fractional output quotes as dispatch.
                 let value = |basket: &BTreeMap<String, u32>, buying: bool| {
@@ -974,7 +996,9 @@ impl InitialWorld {
                             } else {
                                 row.unit_price()
                             };
-                            price * f64::from(qty)
+                            if buying && m.id == line.state.current_id() {
+                                price * plant.charge_milli(id, i64::from(qty))
+                            } else { price * f64::from(qty) }
                         })
                         .sum::<f64>();
                     let saving = if buying {
@@ -1001,18 +1025,19 @@ impl InitialWorld {
     pub(super) fn delivered_equipment_status(
         &self, org: &str, operator: &str, expansion: Option<(&str, i64)>,
     ) -> String {
-        self.assess_equipment(org, operator, expansion, &mut None)
+        self.assess_equipment(org, operator, expansion, &mut None, None)
     }
 
     // None means a physical, financial or legal prerequisite is missing.
     pub(super) fn kit_return(&self, org: &str, operator: &str) -> Option<bool> {
         let mut profitable = None;
-        self.assess_equipment(org, operator, None, &mut profitable);
+        self.assess_equipment(org, operator, None, &mut profitable, None);
         profitable
     }
 
     fn assess_equipment(
         &self, org: &str, operator: &str, expansion: Option<(&str, i64)>, profitable: &mut Option<bool>,
+        inquiry: Option<&mut i64>,
     ) -> String {
         let Ok(plant) = self.credit_plant(org) else { return "场址未登记".into() };
         let firm = plant.firm();
@@ -1091,6 +1116,12 @@ impl InitialWorld {
             .and_then(|b| b.plant_market(plant, market)).unwrap_or(market);
         let Some(node) = self.macro_economy.local.get(center) else { return "待场址接入市场".into() };
         if fee > MAX_AMOUNT - node.receipts_due { return "待当地市场结清应收款".into(); }
+        let inputs = match self.still_start_gap(plant, operator, &order.key, target, center, None) {
+            Some((_, q)) if inquiry.is_some() && q > 0 => stores::Inputs::Quote(q),
+            Some((gap, _)) => return gap,
+            None if inquiry.is_some() => return String::new(),
+            None => stores::Inputs::Ready,
+        };
         let wage_bp = self.dynamic_crises.industry_effects(self.clock.current_day()).wage_bp(plant.district_id);
         let wages = self.macro_economy.pm_wages(center, &plant.recipe, wage_bp);
         let terms = LocalTerms {
@@ -1100,8 +1131,20 @@ impl InitialWorld {
                 self.macro_economy.industrial_supply_kwh(center, &firm)
             } else { self.retrofit_industrial_power(center, node) },
         };
-        let Ok(decision) = self.conversion_decision(line, org, &options, &terms, known, node, cash, Some(&order.target), None)
+        if inquiry.is_some() && (self.org_registry.allocation.kit_stored(&order.key)
+            || self.verify_kit_payment(&order, &payer, plant).is_err()
+            || !stores::can_fund_start(target, &terms, node, cash - fee)) {
+            return String::new();
+        }
+        let Ok(decision) = self.conversion_decision(line, org, &options, &terms, known, node, cash, Some((&order.target, inputs)), None)
             else { return "待核对现有产线成本与报价".into() };
+        if let (Some(request), stores::Inputs::Quote(q)) = (inquiry, inputs) {
+            if decision.recommended_id() == order.target && decision.estimates.iter().any(|e|
+                e.method_id == order.target && e.daily.margin_milli() > 0 && e.horizon_gain_milli > 0) {
+                *request = q;
+            }
+            return String::new();
+        }
         if crate::tech_pm::industrial::installed_hull(active).is_some()
             && self.occupied_merchant_hulls(&plant.account()) != 0 {
             return "待已承运船舶全部返航".into();
@@ -1346,8 +1389,19 @@ impl InitialWorld {
             .filter(|id| known(id))
             .collect();
         let knows = |id: &str| knows.contains(id);
+        // Keep the contract bound to its target. A dry first shift supplies
+        // no estimate to the loss streak and cannot authorize installation.
+        let paid_target = pending.as_ref().map(|order| {
+            let missing = self.economic_opening.industry_still_inputs() && order.ready
+                && plant.registered_key() == "branobel" && operator == org.as_str()
+                && options.method(line.state.current_id()).is_ok_and(|active|
+                    options.method(&order.target).is_ok_and(|target|
+                        order.matches_bill(active, target)
+                            && self.still_start_gap(plant, operator, &order.key, target, &center, Some(&paid_stock)).is_some()));
+            (order.target.as_str(), if missing { stores::Inputs::Missing } else { stores::Inputs::Ready })
+        });
         let decision = self.conversion_decision(line, &org, &options, &terms, knows, node, cash,
-            pending.as_ref().map(|order| order.target.as_str()),
+            paid_target,
             inputs.interest.as_ref().and_then(|book| book.measured_still.as_ref()))?;
         let target = decision.recommended_id();
         if target == line.state.current_id() {
@@ -1400,7 +1454,7 @@ impl InitialWorld {
             } else { None };
             let comparison = adjusted.as_ref().unwrap_or(active);
             let general_motive = decision.estimates.iter().find(|e| e.method_id == active.id)
-                .is_none_or(|old| propensity::motivated(self, &center, comparison, &old.daily, competitors));
+                .is_none_or(|old| propensity::motivated(self, &center, comparison, &old.daily, competitors, plant.half_rubber));
             // A profitable utility, carrier or mill need not first lose money to
             // replace an expensive prime mover. Compare fuel per unit of the SAME
             // output; changing to a different product cannot masquerade as savings.
@@ -1418,7 +1472,7 @@ impl InitialWorld {
             let owner = owner.to_owned();
             let operator = operator.to_owned();
             let cushion = operating_week_with_staff(plant.salin_payroll_milli(active, &terms),
-                active, &terms, paid_stock.initial_materials(), |id| {
+                active, &terms, paid_stock.initial_materials(), paid_stock.half_rubber.then_some(paid_stock.rubber_offcut), |id| {
                 node.goods.get(id).map(|row| row.input_price())
             });
             if let Some(book) = &mut inputs.interest {
@@ -3243,6 +3297,24 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
             EconomicOpening::JointIndustryBakuWorks1900V37, "V37"),
         Ok("v38") => (WorldBootstrap::load_joint_industry_v38_candidate(&data, &water)?,
             EconomicOpening::JointIndustryAdenCoal1900V38, "V38"),
+        Ok("v117") => (WorldBootstrap::load_joint_industry_v117_candidate(&data, &water)?,
+            EconomicOpening::JointIndustryBayonneCrew1900V117, "V117"),
+        Ok("v116") => (WorldBootstrap::load_joint_industry_v116_candidate(&data, &water)?,
+            EconomicOpening::JointIndustryColdDraw1900V116, "V116"),
+        Ok("v115") => (WorldBootstrap::load_joint_industry_v115_candidate(&data, &water)?,
+            EconomicOpening::JointIndustryBakuTurnover1900V115, "V115"),
+        Ok("v114") => (WorldBootstrap::load_joint_industry_v114_candidate(&data, &water)?,
+            EconomicOpening::JointIndustryRubberCharge1900V114, "V114"),
+        Ok("v113") => (WorldBootstrap::load_joint_industry_v113_candidate(&data, &water)?,
+            EconomicOpening::JointIndustryYuzovkaCoal1900V113, "V113"),
+        Ok("v112") => (WorldBootstrap::load_joint_industry_v112_candidate(&data, &water)?,
+            EconomicOpening::JointIndustryStillStores1900V112, "V112"),
+        Ok("v111") => (WorldBootstrap::load_joint_industry_v111_candidate(&data, &water)?,
+            EconomicOpening::JointIndustryStillInputs1900V111, "V111"),
+        Ok("v110") => (WorldBootstrap::load_joint_industry_v110_candidate(&data, &water)?,
+            EconomicOpening::JointIndustryClichyReserve1900V110, "V110"),
+        Ok("v109") => (WorldBootstrap::load_joint_industry_v109_candidate(&data, &water)?,
+            EconomicOpening::JointIndustryMachineSupply1900V109, "V109"),
         Ok("v108") => (WorldBootstrap::load_joint_industry_v108_candidate(&data, &water)?,
             EconomicOpening::JointIndustryOilInquiry1900V108, "V108"),
         Ok("v107") => (WorldBootstrap::load_joint_industry_v107_candidate(&data, &water)?,
@@ -3427,7 +3499,7 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
             EconomicOpening::JointIndustryRailwayWorks1900V8, "V8"),
         Ok("v7") => (WorldBootstrap::load_joint_industry_v7_candidate(&data, &water)?,
             EconomicOpening::JointIndustryBlackSea1900V7, "V7"),
-        _ => return Err(invalid("expected WWO_B3_INDUSTRY_VERSION=v2 through v108")),
+        _ => return Err(invalid("expected WWO_B3_INDUSTRY_VERSION=v2 through v117")),
     };
     let isolated = std::env::var_os("WWO_ISOLATED_LOCAL_ROOT").filter(|root| !root.is_empty());
     let resume = std::env::var_os("WWO_B3_SUPPLY_RESUME");

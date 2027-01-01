@@ -35,10 +35,10 @@ impl MacroEconomy {
         let lots = |good: &str, n: i64| if good == "cement" && retained > 0 { (n - retained).max(0) } else { n };
         let mut extra_input = 0.;
         for (good, qty) in &plant.inputs {
-            let price = self.industrial_input_price(center, good) * *qty as f64 / 1000.;
+            let price = self.industrial_input_price(center, good) * plant.charge_milli(good, *qty) / 1000.;
             if good == "cement" && retained > 0 { extra_input = price; } else { cost += price; }
-            let stock = plant.remaining_material_milli(good)
-                .saturating_add((local.goods.get(good)?.inventory * 1000.).floor() as i64);
+            let stock = plant.paid_charges(good)
+                .saturating_add((local.goods.get(good)?.inventory * 1000. * plant.charges_per_milli(good) as f64).floor() as i64);
             can_expand &= stock >= *qty * lots(good, shift + plant.shifts_per_line());
         }
         if !pay.shared && revenue <= cost { return None; }
@@ -73,12 +73,12 @@ impl MacroEconomy {
         // before bidding and buy only whole batch requirements available locally.
         if working_limit <= 0 { return None; }
         plant.inputs.iter().filter_map(|(good, qty)| {
-            let stock = plant.remaining_material_milli(good);
+            let stock = plant.paid_charges(good);
             let price = local.goods.get(good)?.price_ticks();
             let affordable = (i128::from(working_limit) + i128::from(contribution)) * 1000 * i128::from(crate::formal_macro::PRICE_SCALE)
                 / i128::from(price);
             let available = (local.goods[good].inventory * 1000.).floor() as i64;
-            let milli = (lots(good, shift) * 7 * qty - stock).min(available)
+            let milli = ((lots(good, shift) * 7 * qty - stock) / plant.charges_per_milli(good)).min(available)
                 .min(affordable.min(1_000_000_000) as i64) / qty * qty;
             if milli <= 0 { return None; }
             let (_, invoice) = self.credit_spot_quote(&plant.polity, center, good, milli).ok()?;

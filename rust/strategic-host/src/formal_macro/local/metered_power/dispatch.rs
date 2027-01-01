@@ -61,14 +61,19 @@ pub struct ShiftMeter {
 
 impl LocalMarket {
     pub(crate) fn clichy_statement(&self, day: i64, lots: i64) -> Vec<String> {
+        let offer = self.power.as_ref().filter(|p| p.settled && p.day == day).and_then(|p| {
+            let line = p.circuits.as_ref()?.contract.as_ref()?;
+            Some(line.reserve.as_ref()?.notes(p.connected_mwh, line))
+        });
         if let Some(r) = self.last_clichy.as_deref().filter(|r| r.day == day && r.lots == lots) {
             let mut notes = self.clichy_notes(day, true);
+            if let Some(rows) = offer { notes.extend(rows); }
             let bought = r.purchased_kwh.iter().sum::<u64>();
             notes.push(format!("公灯实交 {} 千瓦时 · 住宅入线未购 {} 千瓦时 · 维护费另付",
                 r.avenue_kwh + r.square.as_ref().map_or(0, |s| s.kwh), r.home_sent_kwh - bought));
             return notes;
         }
-        if lots <= 0 { return Vec::new(); }
+        if lots <= 0 { return offer.map(Vec::from).unwrap_or_default(); }
         // A replacement's full batch output is not its delivery. Use only
         // the completed live reading, never a later recipe or the city total.
         let reading = || {

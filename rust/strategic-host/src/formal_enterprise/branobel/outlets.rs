@@ -14,6 +14,11 @@ struct Outlet {
     recurring: f64,
 }
 
+fn on_site(node: &LocalMarket, stock: &IndustrialPlant, good: &str) -> i64 {
+    let shelf = node.goods.get(good).map_or(0, |row| (row.inventory.max(0.) * 1000.).floor() as i64);
+    shelf.saturating_add(stock.remaining_material_milli(good))
+}
+
 pub(in crate::formal_bootstrap) struct Sales {
     oil: Outlet,
     chemicals: Outlet,
@@ -23,6 +28,80 @@ pub(in crate::formal_bootstrap) struct Sales {
 }
 
 impl InitialWorld {
+    // cold_invoice settles one room shift atomically before withdrawing
+    // the basket. Custody pays first, then the proprietor pays the balance.
+    // Neither the installation nor the separate ship bunker is a room shift.
+    fn paid_room_shift(&self, center: &str, seller: &str, day: i64) -> bool {
+        use crate::formal_ledger::TRANSPORT_ACCOUNT;
+        let minute = day * crate::formal_clock::MINUTES_PER_DAY;
+        let order = format!("cold:room:{center}:{minute}");
+        let ledger = &self.ledger;
+        let Some(ids) = ledger.payment_batch_ids(&order) else { return false };
+        let Ok(owner) = ledger.opening_proprietor_account(center) else { return false };
+        let Ok(worker) = ledger.opening_class_account(center, 0) else { return false };
+        let mut count = 0;
+        let mut private = false;
+        for (item, to, kind, reference) in [
+            ("wage", worker.as_str(), "wage", center),
+            ("coal", seller, "goods", "coal"),
+            ("industrial_chemicals", seller, "goods", "industrial_chemicals"),
+        ] {
+            let mut paid = 0_i64;
+            for (suffix, payer) in [(":custody", TRANSPORT_ACCOUNT), ("", owner.as_str())] {
+                let id = format!("{order}:{item}{suffix}");
+                if !ids.iter().any(|v| v.as_str() == Some(id.as_str())) { continue; }
+                let Some(amount) = ledger.posted_amount(&id, payer, to, kind, reference)
+                    else { return false };
+                if amount <= 0 || ledger.disputed(&id) || ledger.payment_minute(&id) != Some(minute)
+                    || (private && !suffix.is_empty()) { return false; }
+                private |= suffix.is_empty();
+                paid = paid.saturating_add(amount);
+                count += 1;
+            }
+            if paid == 0 || (kind == "wage" && paid != 300) { return false; }
+        }
+        count == ids.len()
+    }
+
+    // Call only after the complete paid manifest matches the active and
+    // target methods. Installation equipment never enters the shift bill.
+    pub(super) fn still_start_gap(&self, plant: &IndustrialPlant, operator: &str, key: &str,
+        target: &ProductionMethod, center: &str, paid: Option<&IndustrialPlant>) -> Option<(String, i64)> {
+        if !self.economic_opening.industry_still_inputs() || target.id != "oil_refinery.cracking"
+            || plant.organization() != operator || !self.field_owner(plant)
+            || self.kit_site(key).as_deref() != Some(operator)
+            || center != CENTER
+        { return None; }
+        let node = self.macro_economy.local.get(center)?;
+        // Only settled material balances and oil already received at the
+        // works. Neither tomorrow's well quote nor the old still's retained
+        // fuel is available to start the new unit.
+        let mut balances;
+        let stock = if let Some(stock) = paid { stock } else {
+            balances = plant.shift_stock(self.enterprises.material_stock(&plant.firm()),
+                self.private_credit().sites.get(operator));
+            self.include_field_stock(&mut balances);
+            &balances
+        };
+        let mut gaps = Vec::new();
+        let mut parts = 0;
+        for (id, &qty) in &target.inputs_milli {
+            let missing = i64::from(qty) - on_site(node, stock, id);
+            if missing <= 0 { continue; }
+            gaps.push(match id.as_str() {
+                "machinery" => {
+                    parts = missing;
+                    format!("机械 {:.3} 组", missing as f64 / 1000.)
+                }
+                "coal" => format!("煤 {missing} 千克"),
+                "crude_petroleum" => format!("原油 {missing} 千克"),
+                _ => continue,
+            });
+        }
+        (!gaps.is_empty()).then(|| (format!("改装套件已到齐，首批开工还缺{}", gaps.join("、")),
+            if gaps.len() == 1 { parts } else { 0 }))
+    }
+
     pub(in crate::formal_bootstrap) fn black_town_sales(&self, plant: &IndustrialPlant) -> Option<Sales> {
         let economy = &self.macro_economy;
         if !self.economic_opening.industry_baku_sales() || plant.registered_key() != "branobel"
@@ -48,32 +127,54 @@ impl InitialWorld {
             let (stock, target) = economy.joint_position(center, good);
             let arriving = inbound.all.get(&(center.to_owned(), good.to_owned())).copied().unwrap_or(0.);
             let ordinary = economy.commissioning_shortfall(center, good);
+            let cold = good == "industrial_chemicals" && self.economic_opening.industry_cold_draw();
+            let mut room_draw = 0.;
+            let mut traded = 0.;
+            let mut days_traded = 0;
+            if good == "industrial_chemicals" && (added_stills || cold) {
+                let tape = economy.daily_trades(crate::formal_macro::MarketScope::Local(center), good);
+                let seller = crate::formal_ledger::Ledger::market_account_id(&economy.markets()[&node.unit].id);
+                let mut shifts = 0;
+                for &(day, row) in tape.iter().rev().take(7) {
+                    let Some(bar) = row else { continue };
+                    if !bar.turnover_centimes().is_some_and(|amount| amount > 0.) { continue; }
+                    days_traded += 1;
+                    traded += bar.volume;
+                    if cold && bar.volume >= 0.002 && self.paid_room_shift(center, &seller, day) {
+                        shifts += 1;
+                    }
+                }
+                // Each paid room shift already appears once in the tape and
+                // paid orders. It can support turnover, never another order.
+                if shifts >= 4 { room_draw = f64::from(shifts) * 0.002 / 7.; }
+            }
             if added_stills && good == "industrial_chemicals" {
-                // Only other processors' actual draws support the added line.
+                // Keep processor draws separate from the paid room tickets.
                 // A price, unused stock or a single inquiry earns no turnover.
                 let draw = if plant.inputs.contains_key(good) { 0. } else {
                     node.settled_factory_material_milli(good).max(0) as f64 / 1000.
                 };
-                let tape = economy.daily_trades(crate::formal_macro::MarketScope::Local(center), good);
-                let mut days = 0;
-                let mut volume = 0.;
-                for bar in tape.iter().rev().take(7).filter_map(|(_, row)| *row) {
-                    if !bar.turnover_centimes().is_some_and(|amount| amount > 0.) { continue; }
-                    days += 1;
-                    volume += bar.volume;
-                }
                 // Match the four trading days used for sustained sales. Carry
                 // the entire shelf, even if an export inquiry is net of stock.
                 let physical = node.bulk_inventory(good) + economy.committed_output(center, good) + arriving;
-                let repeat = if days >= 4 { draw.min(volume / 7.) } else { 0. };
+                let repeat = if days_traded >= 4 { (draw + room_draw).min(traded / 7.) } else { 0. };
                 let horizon = economy.target_stock_days(good).unwrap_or_default();
                 let room = (target.min(repeat * horizon) - physical).max(0.);
                 return Outlet { price: node.goods[good].unit_price(), stock: physical, target,
                     current: (ordinary - arriving).max(0.), recurring: repeat.min(room) };
             }
-            let sold = node.funded_household_orders(good)[0]
-                + node.settled_factory_material_milli(good).max(0) as f64 / 1000.;
-            let lamps = if added_stills { self.raj_lamps(node, good) } else { None };
+            let mut sold = node.funded_household_orders(good)[0]
+                + if cold && plant.inputs.contains_key(good) { 0. }
+                    else { node.settled_factory_material_milli(good).max(0) as f64 / 1000. };
+            if room_draw > 0. {
+                sold += room_draw.min((traded / 7. - sold).max(0.));
+            }
+            // Black Town dispatch already uses this shelf's five checkout
+            // receipts. A pantry purchase releases stock once, but only net
+            // replacement after private carry supports repeated production.
+            let lamps = if added_stills || self.economic_opening.industry_baku_turnover() {
+                self.raj_lamps(node, good)
+            } else { None };
             let days = economy.target_stock_days(good).unwrap_or_default();
             // Same kerosene replenishment as dispatch. One household purchase
             // supports one replacement, even when it also appears in ordinary.
@@ -154,7 +255,7 @@ impl Sales {
 
     pub(super) fn operating_day(&self, m: &ProductionMethod, original: bool, node: &LocalMarket,
         stock: &IndustrialPlant, active: bool, quote: Option<FeedQuote>, payroll_milli: i128,
-        catalogue_payroll: i128) -> DailyAccount {
+        catalogue_payroll: i128, requested_parts: i64) -> DailyAccount {
         let batches = i64::from(m.batches_per_day);
         // Only the first run has the original watch. Every subsequent
         // installed line must clear its own full catalogue payroll.
@@ -164,10 +265,11 @@ impl Sales {
         for (id, &qty) in &m.inputs_milli {
             let q = i64::from(qty);
             if q <= 0 { continue; }
-            let shelf = (node.goods[id].inventory.max(0.) * 1000.).floor() as i64;
-            let owned = stock.remaining_material_milli(id);
             let retained = if active && original && id == "coal" && !stock.inputs.contains_key(id) { q } else { 0 };
-            possible = possible.min(shelf.saturating_add(owned).saturating_add(retained) / q);
+            // Only the buyer's conditional valuation can price the missing
+            // first lot. It pays full input cost below and owns no new stock.
+            let request = if id == "machinery" { requested_parts } else { 0 };
+            possible = possible.min(on_site(node, stock, id).saturating_add(retained).saturating_add(request) / q);
             materials += node.goods[id].input_price() * q as f64;
         }
         let mut best = DailyAccount::default();

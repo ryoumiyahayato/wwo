@@ -181,6 +181,42 @@ impl WorldBootstrap {
         Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryBakuJoint1900V74)
     }
 
+    pub fn load_joint_industry_v117_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
+        Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryBayonneCrew1900V117)
+    }
+
+    pub fn load_joint_industry_v116_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
+        Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryColdDraw1900V116)
+    }
+
+    pub fn load_joint_industry_v115_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
+        Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryBakuTurnover1900V115)
+    }
+
+    pub fn load_joint_industry_v114_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
+        Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryRubberCharge1900V114)
+    }
+
+    pub fn load_joint_industry_v113_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
+        Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryYuzovkaCoal1900V113)
+    }
+
+    pub fn load_joint_industry_v112_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
+        Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryStillStores1900V112)
+    }
+
+    pub fn load_joint_industry_v111_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
+        Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryStillInputs1900V111)
+    }
+
+    pub fn load_joint_industry_v110_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
+        Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryClichyReserve1900V110)
+    }
+
+    pub fn load_joint_industry_v109_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
+        Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryMachineSupply1900V109)
+    }
+
     pub fn load_joint_industry_v108_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
         Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryOilInquiry1900V108)
     }
@@ -548,6 +584,7 @@ impl WorldBootstrap {
         markets.industry_russian_lighting = industrial_revision.industry_russian_lighting();
         markets.industry_american_lighting = industrial_revision.industry_american_lighting();
         markets.industry_clichy_crew = industrial_revision.industry_clichy_crew();
+        markets.industry_clichy_reserve = industrial_revision.industry_clichy_reserve();
         markets.industry_clichy_entry = industrial_revision.industry_clichy_entry();
         markets.industry_clichy_spill = industrial_revision.industry_clichy_spill();
         markets.industry_clichy_settlement = industrial_revision.industry_clichy_settlement();
@@ -682,6 +719,8 @@ impl WorldBootstrap {
         if industrial_revision.industry_bayonne() { enterprise_opening.bind_bayonne()?; }
         if industrial_revision.industry_eastern_stills() { enterprise_opening.bind_eastern_stills()?; }
         if industrial_revision.industry_black_town_crew() { enterprise_opening.bind_black_town_crew()?; }
+        if industrial_revision.industry_bayonne_crew() { enterprise_opening.bind_bayonne_crew()?; }
+        if industrial_revision.industry_rubber_charge() { enterprise_opening.bind_rubber_charges()?; }
         if industrial_revision.industry_black_town() { enterprise_opening.bind_black_town()?; }
         let organization_directory = OrganizationDirectory::load(&world, &map.cities, &populations, &markets, &network, &districts, &administrative_opening, &enterprise_opening)?;
         let technology_catalog = super::tech::TechnologyCatalog::load(&organization_directory)?;

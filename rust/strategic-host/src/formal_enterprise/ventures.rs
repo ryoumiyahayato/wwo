@@ -88,6 +88,8 @@ impl IndustrialPlant {
         if outputs.values().any(|&milli| milli == 0) { return Err(invalid("recipe output is below workshop precision")); }
         Ok(Self {
             method: None, clichy_original: None, branobel_original: false, black_town_crew: false,
+            bayonne_crew: false,
+            half_rubber: false, rubber_offcut: false,
             unclassified_still_batches: 0,
             salin_transfer: None, settlement_account: None,
             balakhany_cost: None,

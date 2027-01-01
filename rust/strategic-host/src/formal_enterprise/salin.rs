@@ -80,16 +80,18 @@ impl IndustrialPlant {
     }
 
     pub(crate) fn historical_staff_site(&self) -> bool {
-        self.black_town_crew || self.salin_site() || (self.key == FURNACE && self.donbas_site())
+        self.black_town_crew || self.bayonne_crew || self.salin_site() || (self.key == FURNACE && self.donbas_site())
             || (self.key == super::rangoon::FIELD && self.rangoon_site())
     }
 
     fn original_units(&self) -> i64 {
+        if self.bayonne_crew { return 2; }
         if self.black_town_crew || self.key == super::rangoon::FIELD { return 1; }
         if self.key == FURNACE { FURNACE_BATCHES } else { UNITS }
     }
 
     fn original_crew(&self) -> i64 {
+        if self.bayonne_crew { return 9; }
         if self.black_town_crew { return 34; }
         if self.key == super::rangoon::FIELD { return 400; }
         if self.key == FURNACE { 30 } else { 25 }
@@ -103,11 +105,18 @@ impl IndustrialPlant {
         debug_assert!(self.historical_staff_site());
         let furnace = self.key == FURNACE;
         let field = self.key == super::rangoon::FIELD;
-        let still = self.black_town_crew;
+        let bayonne = self.bayonne_crew;
+        let still = self.black_town_crew || bayonne;
         let method = std::sync::Arc::make_mut(self.method.as_mut().expect("installed opening method"));
         debug_assert_eq!(method.id, if still { "oil_refinery" } else if furnace { "blast_furnace" } else if field { "oil_well" } else { METHOD });
         for job in &mut method.labor {
             job.workers = match (job.occupation_id.as_str(), job.skill_id.as_deref()) {
+                // NJ 1899 throughput proxy, not the Bayonne plant roll.
+                // 2,951 workers × 365 × 10 h / 1,599,794 t × 10 t / 8 h
+                // gives 8.416 posts per original lot. Keep all three trades.
+                ("laborer", None) if bayonne => 5,
+                ("skilled_worker", None) if bayonne => 3,
+                ("skilled_worker", Some("engineering")) if bayonne => 1,
                 // Black Town's 1879 kerosene works: 68 on the 1893 roll.
                 // Estimate one of two watches, apportioned by catalogue trade.
                 // Keep eight effective hours and one batch across all stills.
@@ -250,8 +259,8 @@ pub(crate) struct ShiftPay {
 
 impl ShiftPay {
     pub(crate) fn joint_wage(self, plant: &IndustrialPlant) -> f64 {
-        // Black Town checks joint outlets only for the added machinery.
-        if plant.branobel_original { self.added.map_or(self.first, |(_, wage)| wage) }
+        // Only additional stills sell the catalogue joint products.
+        if plant.original_still_batches() > 0 { self.added.map_or(self.first, |(_, wage)| wage) }
         else { self.first }
     }
 

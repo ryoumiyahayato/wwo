@@ -206,6 +206,7 @@ fn balances(economy: &MacroEconomy) -> Balances {
                         + if good == "kerosene" { port.pending() } else if good == "coal" { port.moving() } else { 0. });
                     let field = node.assam.as_ref().map_or(0., |book| book.stock(good));
                     let field = field + node.balakhany.as_ref().map_or(0., |book| book.stock(good));
+                    let field = field + node.yuzovka.as_ref().map_or(0., |lot| lot.stock(good));
                     let terminal = terminal + node.aden.as_ref().filter(|_| good == "coal").map_or(0., |y| y.stock());
                     [row.inventory + node.opening_oil_tonnes(good) + terminal + field, node.relief_food.get(good).copied().unwrap_or(0.),a,b,c,d,e]
                 }))

@@ -88,7 +88,7 @@ pub struct FactoryStatement {
     pub wages: i64,
     pub counter_orders: BTreeMap<String, (i128, i128)>,
     // Steel and rubber use kg. Market dispatches are shared warehouse cargo.
-    pub input_gaps: BTreeMap<String, (i64, i64, i64, f64, &'static str)>,
+    pub input_gaps: BTreeMap<String, (f64, f64, f64, f64, &'static str)>,
     /// One source at the freight floor: required kg, offerable kg, demand days.
     pub rubber_bounds: Option<(i64, i64, i64)>,
     /// Smallest executable warehouse retry before final allocation, kg and centimes.
@@ -762,8 +762,9 @@ impl InitialWorld {
                     _ if review.minimum.is_none() => "运费、税费与资金限制下未取得有利报价",
                     _ => "有利报价未在最终分摊与复核后成交",
                 };
-                row.input_gaps.insert(missing.good.clone(), (missing.required_milli, missing.reserve_milli,
-                    missing.local_milli, review.dispatched * 1000., status));
+                let kg = |charges| plant.charge_milli(&missing.good, charges);
+                row.input_gaps.insert(missing.good.clone(), (kg(missing.required_milli), kg(missing.reserve_milli),
+                    kg(missing.local_milli), review.dispatched * 1000., status));
                 if missing.good == "natural_rubber" {
                     row.rubber_bounds = review.supply.get().and_then(|s| s.rubber.get(firm))
                         .map(|r| (r.least_milli, r.available_milli, r.days_needed));

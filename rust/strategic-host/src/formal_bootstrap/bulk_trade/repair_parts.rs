@@ -10,6 +10,8 @@ impl InitialWorld {
         let buyers: Vec<_> = self.macro_economy.local.iter_mut().filter_map(|(key, node)|
             node.repair_parts.take().map(|row| (key.clone(), row))).collect();
         if buyers.is_empty() { return Ok(()); }
+        let mut local = BTreeMap::new();
+        let mut requests = Vec::new();
         let crisis = self.dynamic_crises.industry_effects(day);
         let mut routes = BunkerRoutes::default();
         let mut budgets = BTreeMap::new();
@@ -37,17 +39,31 @@ impl InitialWorld {
                 });
             if eligible <= 0 { continue; }
             let gross = eligible as f64 / 1000.;
-            let target = assets.entry(buyer.clone()).or_default();
-            *target += gross;
+            local.insert(buyer.clone(), gross);
             let Some((source, milli)) = row.forwarded() else { continue };
             let due = inbound.get(&(buyer.clone(), PARTS.into())).copied().unwrap_or_default();
             // Do not relay a customer's order. A replacement on this shelf
             // or a paid shipment retires the corresponding export inquiry.
             let (_, open) = self.macro_economy.commodity_orders(&buyer, PARTS);
             let others = node.export_bids.get(PARTS).copied().unwrap_or_default();
-            let gap = *target + open - others - shelf.inventory - due;
+            let gap = assets.get(&buyer).copied().unwrap_or_default() + gross + open - others - shelf.inventory - due;
             let net = milli.min(eligible).min((gap * 1000. + 1e-9).floor() as i64);
-            if net <= 0 { continue; }
+            if net > 0 { requests.push((buyer, source.to_owned(), net)); }
+        }
+        let mut supply = (self.economic_opening.industry_machine_supply() && !requests.is_empty())
+            .then(|| machine_supply::Supply::available(self, assets, inbound, |id|
+                local.get(id).copied().unwrap_or_default()));
+        for (buyer, quantity) in local {
+            *assets.entry(buyer).or_default() += quantity;
+        }
+        for (buyer, seller, net) in requests {
+            let source = seller.as_str();
+            let node = &self.macro_economy.local[&buyer];
+            let target = assets.get_mut(&buyer).expect("eligible repair order");
+            let net = if let Some(rooms) = &supply {
+                let Some(cap) = rooms.limit(source, net) else { continue };
+                cap
+            } else { net };
             let unit = node.unit.clone();
             let fees = budgets.entry(unit.clone()).or_insert_with(||
                 self.macro_economy.trade_budget(&unit, &self.ledger));
@@ -57,8 +73,10 @@ impl InitialWorld {
             let foreign = self.macro_economy.local.get(source).is_some_and(|s| s.unit != unit);
             let separate = if foreign { *drawer } else { MAX_AMOUNT };
             let budget = fees.saturating_add(own).min(MAX_AMOUNT);
-            let Some(lot) = self.requote_parts(source, &buyer, net, budget, separate,
+            let cash = node.producer_cash.floor();
+            let Some(lot) = self.requote_parts(source, &buyer, net, budget, separate, cash,
                 day * MINUTES_PER_DAY, &mut routes)? else { continue };
+            if supply.as_mut().is_some_and(|rooms| !rooms.accept(source, lot.units)) { continue; }
             let dedicated = lot.value.min(separate);
             if foreign { *drawer -= dedicated; }
             *fees -= (lot.landed - dedicated - own).max(0);
@@ -74,8 +92,8 @@ impl InitialWorld {
         Ok(())
     }
 
-    fn requote_parts(&mut self, seller: &str, buyer: &str, milli: i64, budget: i64,
-        separate: i64, minute: i64, routes: &mut BunkerRoutes) -> io::Result<Option<Lot>> {
+    pub(super) fn requote_parts(&mut self, seller: &str, buyer: &str, milli: i64, budget: i64,
+        separate: i64, capital: f64, minute: i64, routes: &mut BunkerRoutes) -> io::Result<Option<Lot>> {
         let endpoint = |key: &str| {
             let node = self.macro_economy.local.get(key)?;
             let place = key.strip_prefix("market:center:")
@@ -85,7 +103,6 @@ impl InitialWorld {
         };
         let Some((from, start, origin, ask)) = endpoint(seller) else { return Ok(None) };
         let Some((to, end, destination, bid)) = endpoint(buyer) else { return Ok(None) };
-        let capital = self.macro_economy.local[buyer].producer_cash.floor();
         if capital < 1. || budget <= 0 || ask >= bid || start == end { return Ok(None); }
         let domestic = from == to;
         if !domestic && self.civil_market_sheet(buyer, seller).is_some_and(|rows|

@@ -392,6 +392,8 @@ pub(crate) struct LocalMarket {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) balakhany: Option<Box<super::balakhany::Pipe>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) yuzovka: Option<Box<super::yuzovka_coal::Charge>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) avenue_carbons: Option<Box<super::paris_lighting::carbon::CarbonBook>>,
     #[serde(default)]
     pub(crate) short_legs:short_legs::Book,
@@ -1364,6 +1366,7 @@ impl MacroEconomy {
                     assam: (self.inputs.industry_assam && id == super::assam::CENTER).then(Box::default),
                     namdang: (self.inputs.industry_namdang && id == super::assam::CENTER).then(Box::default),
                     balakhany: None,
+                    yuzovka: None,
                     avenue_carbons: None,
                     unit: unit.into(),
                     goods,
@@ -4118,6 +4121,7 @@ mod migration_cash_tests {
             assam: None,
             namdang: None,
             balakhany: None,
+            yuzovka: None,
             avenue_carbons: None,
             unit: "fixture".into(), goods: BTreeMap::new(), input_orders: BTreeMap::new(), export_bids: BTreeMap::new(), net_restock: Default::default(), workshop_runs: None, paper_forwarded:None, upkeep: None, repair_parts: None, rubber_collection_bid:None, paid_orders: BTreeMap::new(),
             funded_household: BTreeMap::new(), class_checkout: None, household_remainders: BTreeMap::new(),

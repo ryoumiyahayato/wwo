@@ -302,6 +302,31 @@ impl InitialWorld {
             let investments: Vec<_> = credit.investments.values().filter(|i| i.organization == *id).collect();
             let prior = credit.site_carry.get(id);
             let line = self.enterprises.lines.get(&site.firm);
+            let mut offcut = prior.is_some_and(|c| c.rubber_offcut);
+            if offcut && (!plant.half_rubber || prior.is_none_or(|c|
+                c.batches <= 0 || c.used.get("natural_rubber").copied().unwrap_or(0) <= 0)) {
+                return Err(invalid("unbacked archived rubber offcut"));
+            }
+            if plant.half_rubber || site.rubber_offcut || offcut {
+                let mut last = site.enrolled_day;
+                for p in credit.production.iter().filter(|p| p.organization == *id) {
+                    if !plant.half_rubber || p.day <= last { return Err(invalid("invalid rubber issue order")); }
+                    last = p.day;
+                    let original = line.is_some_and(|l| !l.state.contracts()
+                        .any(|job| job.started_minute / MINUTES_PER_DAY < p.day));
+                    if original {
+                        let issued = p.prepaid_used.get("natural_rubber").copied().unwrap_or(0);
+                        let left = i128::from(issued) * 2 + i128::from(offcut) - i128::from(p.batches);
+                        if left > 1 || p.rubber_offcut != (left == 1) {
+                            return Err(invalid("rubber issue exceeds paid shift"));
+                        }
+                    } else if offcut != p.rubber_offcut {
+                        return Err(invalid("retired machine rubber changed"));
+                    }
+                    offcut = p.rubber_offcut;
+                }
+                if offcut != site.rubber_offcut { return Err(invalid("unmatched rubber balance")); }
+            }
             if plant.namdang_site() && site.peak_capacity > 1 {
                 return Err(invalid("credit exceeds the Namdang working"));
             }
@@ -385,7 +410,8 @@ impl InitialWorld {
             };
             let input = |g: &String| method.map_or_else(|| plant.inputs.get(g).copied(),
                 |m| m.inputs_milli.get(g).copied().map(i64::from));
-            if !produced_days.insert((&p.organization, p.day)) || !(site.enrolled_day + 1..=day).contains(&p.day)
+            if p.rubber_offcut && !plant.half_rubber
+                || !produced_days.insert((&p.organization, p.day)) || !(site.enrolled_day + 1..=day).contains(&p.day)
                 || !(1..=site.peak_capacity * shifts).contains(&p.batches) || p.workers <= 0 || p.workers > posts()
                 || p.prepaid_used.iter().any(|(g, n)| *n <= 0 || input(g).is_none_or(|q| *n > p.batches * q)) {
                 return Err(invalid("invalid credited production record"));

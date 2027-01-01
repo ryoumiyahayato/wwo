@@ -328,6 +328,9 @@ impl InitialWorld {
         if self.economic_opening.industry_balakhany() {
             self.macro_economy.receive_balakhany(boundary.snapshot().total_minutes);
         }
+        if self.economic_opening.industry_yuzovka_coal() {
+            self.macro_economy.receive_central_charge(boundary.snapshot().total_minutes);
+        }
         self.refresh_named_restock();
         self.open_local_meters(boundary.current_day(), local)?;
         // Only one set of paid jobs per day. Both the quotation and the
@@ -390,8 +393,6 @@ impl InitialWorld {
         self.enterprises.still_fuel.clear();
         self.enterprises.branobel_batch = None;
         self.enterprises.still_cost = None;
-        self.enterprises.industry_daily_batches.clear();
-        let previous_stops = std::mem::take(&mut self.enterprises.industry_daily_stops);
         let day = boundary.current_day();
         // Bind even idle sites before either direct or deferred production
         // sales can settle. An acquired plant uses the operator's real wallet.
@@ -405,6 +406,8 @@ impl InitialWorld {
             self.offer_repair_parts(day, &mut bids, paid)?;
             self.macro_economy.offer_machine_work(bids, paid);
         }
+        self.enterprises.industry_daily_batches.clear();
+        let previous_stops = std::mem::take(&mut self.enterprises.industry_daily_stops);
         let review = private_distribution::review_due(day);
         let borrowers: std::collections::BTreeSet<_> = self.finance.private_credit.loans()
             .filter(|loan| !loan.closed).map(|loan| loan.borrower_account.clone()).collect();
@@ -432,6 +435,7 @@ impl InitialWorld {
         let mut langkat = self.langkat_crew_limits(boundary);
         let mut assam = self.assam_crew_limits(boundary);
         let mut digboi = None;
+        let mut central = None;
         // None preserves the older market-wide rule. Zero is an explicit
         // refusal until the Margherita still has its own settled run or grant.
         let mut digboi_order = self.economic_opening.industry_digboi_order().then_some(0i64);
@@ -1006,6 +1010,26 @@ impl InitialWorld {
                 self.enterprises.stopped.remove(&firm);
             }
             let worked_posts = plant.assigned_posts(completed, crew);
+            if self.economic_opening.industry_yuzovka_coal()
+                && firm == crate::formal_macro::yuzovka_coal::FIRM
+                && center == crate::formal_macro::yuzovka_coal::CENTER
+                && completed == 0 && !stopped && mandate.is_none() && private
+                && plant.donbas_site() && plant.salin_original_staff() && plant.recipe == "blast_furnace"
+                && plant.district_id.index() == 867 && government.is_some()
+                && operator == plant.organization() && operating_firm == firm
+                && plant.account() == "account:new_russia_yuzovka"
+                && self.ledger.default_account(&firm).is_some_and(|a|a.account_id == plant.account())
+                && self.finance.auctions.last_sale(&firm).is_none()
+                && !self.finance.auctions.active.contains_key(&operator)
+                && credit.as_ref().is_none_or(|s| !s.original_equity_extinguished)
+                && !self.org_registry.allocation.stopped(&operator,"consumables")
+                && !crisis.strikes(plant.district_id) && union_shift.is_none_or(|u|u.striking==0)
+                && grants.get(&firm).is_some_and(|g|g.batches>0)
+                && self.macro_economy.local[&center].yuzovka.is_none() {
+                if let Some(origin) = book.resource_centers.get(&plant.district_id) {
+                    central = Some((plant.clone(),origin.clone(),wage_bp,act.watches(8)));
+                }
+            }
             if let Some(order) = digboi_order.as_mut().filter(|_|digboi.is_some() && plant.assam_site()) {
                 let oil = "crude_petroleum";
                 let batch = plant.inputs.get(oil).copied().unwrap_or_default();
@@ -1078,9 +1102,15 @@ impl InitialWorld {
                 state.employed = worked_posts;
                 if completed > 0 { state.staffed_positions = state.employed; }
                 if completed > 0 {
+                    if plant.half_rubber {
+                        let issued = prepaid_used.get("natural_rubber").copied().unwrap_or(0);
+                        let remaining = 2 * issued + i64::from(state.rubber_offcut) - completed;
+                        if remaining > 1 { return Err(crate::formal_save::invalid("excess rubber issue")); }
+                        state.rubber_offcut = remaining == 1;
+                    }
                     self.finance.private_credit.production.push(super::finance::private_credit::Production {
                         day: boundary.current_day(), organization: original.organization(), batches: completed,
-                        prepaid_used, workers: worked_posts,
+                        prepaid_used, workers: worked_posts, rubber_offcut: state.rubber_offcut,
                     });
                 }
             }
@@ -1288,6 +1318,24 @@ impl InitialWorld {
                         item.3 += posts;
                     } else {
                         service.push((center.into(), plant.firm(), plant.firm(), posts, plant.organization()));
+                    }
+                }
+            }
+            if let Some((plant,origin,bp,watches)) = central {
+                let center = crate::formal_macro::yuzovka_coal::CENTER;
+                let coke = inbound.as_ref().map(|incoming|incoming.all.get(&(center.into(),"coke".into()))
+                    .copied().unwrap_or_default());
+                let order = self.enterprises.industry_daily_stops.get(&plant.firm())
+                    .filter(|s|s.day==day && s.reason==StopReason::MissingMaterials)
+                    .and_then(|s|s.assessment.as_ref()).filter(|a|coke.is_some_and(|due|
+                        self.macro_economy.central_order(&plant,a,&self.ledger,due)));
+                if let (Some(resource),Some(a)) = (local.get_mut(&origin),order) {
+                    let protected = a.required_cash.ceil().max(0.) as i64;
+                    let posts = self.macro_economy.work_central_shaft(resource,origin != center,minute,
+                        &mut self.ledger,bp,watches,hours.get_mut(center).unwrap(),
+                        &mut labor.get_mut(&plant.labor_pool).unwrap().0,protected)?;
+                    if posts > 0 {
+                        service.push((center.into(),plant.firm(),plant.firm(),posts,plant.organization()));
                     }
                 }
             }

@@ -186,14 +186,15 @@ impl InitialWorld {
         for (good, qty) in &plant.inputs {
             if original && good == "cement" { continue; }
             let row = local.goods.get(good)?;
-            let stock = row.inventory * 1000. + plant.remaining_material_milli(good) as f64;
-            can_restart &= stock >= *qty as f64;
-            feasible &= stock >= *qty as f64 * expanded as f64;
-            let prepaid = plant.remaining_material_milli(good) as f64;
+            let prepaid = plant.charge_milli(good, plant.paid_charges(good));
+            let stock = row.inventory * 1000. + prepaid;
+            let per_batch = plant.charge_milli(good, *qty);
+            can_restart &= stock >= per_batch;
+            feasible &= stock >= per_batch * expanded as f64;
             let price = self.macro_economy.industrial_input_price(&center, good);
-            batch_spot_cost += (*qty as f64 - prepaid).max(0.) / 1000. * price;
-            working_cost += price * (batches * *qty as f64 - prepaid).max(0.) / 1000.;
-            value -= price * *qty as f64 / 1000.;
+            batch_spot_cost += (per_batch - prepaid).max(0.) / 1000. * price;
+            working_cost += price * (batches * per_batch - prepaid).max(0.) / 1000.;
+            value -= price * per_batch / 1000.;
         }
         let mut expansion_margin = pay.added.map_or(value, |(_, wage)| value + pay.first - wage);
         if original {

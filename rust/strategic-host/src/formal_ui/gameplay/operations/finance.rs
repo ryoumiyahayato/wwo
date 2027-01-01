@@ -163,7 +163,7 @@ pub(super) fn factory_statement(w: &InitialWorld, firm: &str, op: &str) -> io::R
     lines.extend(still::shift(w, firm));
     for (good, (needed, reserve, local, dispatched, status)) in row.input_gaps {
         let name = w.macro_economy().commodity_info(&good).map_or("物料", |g| g.0);
-        let gap = (needed - reserve - local).max(0);
+        let gap = (needed - reserve - local).max(0.);
         lines.push(format!("{name} · 开班需 {needed} 千克 · 厂存 {reserve} · 货架 {local} · 缺 {gap}"));
         lines.push(format!("本地市场本日订运 {dispatched:.3} 千克 · {status}"));
         if good == "natural_rubber" {

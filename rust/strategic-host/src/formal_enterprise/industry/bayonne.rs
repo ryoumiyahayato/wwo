@@ -1,6 +1,25 @@
 use super::{invalid, langkat, rangoon, EnterpriseOpening, IndustrialPlant};
 
 impl EnterpriseOpening {
+    pub(crate) fn bind_bayonne_crew(&mut self) -> std::io::Result<()> {
+        let plant = self.industry.get_mut("firm:standard_oil_nj")
+            .filter(|p| p.key == "standard_oil_nj" && p.unclassified_still_batches == 2
+                && p.daily_capacity == 2 && p.recipe == "oil_refinery")
+            .ok_or_else(|| invalid("missing original Bayonne stills"))?;
+        let method = crate::tech_pm::catalog().method("oil_refinery")?;
+        let posts = method.labor.iter().map(|job| {
+            (job.occupation_id.as_str(), job.skill_id.as_deref(), job.workers)
+        });
+        if method.hours_per_worker != 8 || !posts.eq([
+            ("laborer", None, 540), ("skilled_worker", None, 310),
+            ("skilled_worker", Some("engineering"), 50),
+        ]) {
+            return Err(invalid("unexpected Bayonne catalogue crew"));
+        }
+        plant.bayonne_crew = true;
+        Ok(())
+    }
+
     // The 1901 New Jersey industrial directory (p. 28) lists separate
     // chemical works. The original refinery has no verified reagent output.
     pub(crate) fn bind_bayonne(&mut self) -> std::io::Result<()> {

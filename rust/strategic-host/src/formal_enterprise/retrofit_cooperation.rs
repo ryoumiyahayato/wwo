@@ -30,8 +30,12 @@ impl Use {
         for (good, qty) in &plant.inputs {
             if good == "electricity_service" { continue; }
             let open = paid.as_ref().map_or_else(|| world.enterprises.opening_balance(plant, good),
-                |stock| stock.remaining_material_milli(good));
+                |stock| stock.paid_charges(good));
             let required = qty.saturating_mul(batches).saturating_sub(open);
+            // Sum rubber from all lines in 500 g charges, including full-size works.
+            let required = if good == "natural_rubber" && plant.charges_per_milli(good) == 1 {
+                required.saturating_mul(2)
+            } else { required };
             if required > 0 { self.materials.insert((source.into(), good.clone()), required); }
         }
     }
@@ -84,14 +88,16 @@ impl Use {
             if self.materials.contains_key(&(shelf.clone(), good.clone()))
                 || self.fuel.contains_key(&(shelf.clone(), good.clone(), false)) {
                 relevant.insert(key);
-                if node.bulk_inventory(good) + crate::formal_macro::QUANTITY_EPSILON < *qty as f64 / 1000. {
+                let scale = if good == "natural_rubber" { 2000. } else { 1000. };
+                if node.bulk_inventory(good) + crate::formal_macro::QUANTITY_EPSILON < *qty as f64 / scale {
                     return false;
                 }
             }
         }
         for (unit, good) in relevant {
+            let scale = if good == "natural_rubber" { 2000. } else { 1000. };
             if world.macro_economy.markets()[unit].commodities.get(good).is_none_or(|row|
-                row.inventory + crate::formal_macro::QUANTITY_EPSILON < aggregate[&(unit, good)] as f64 / 1000.)
+                row.inventory + crate::formal_macro::QUANTITY_EPSILON < aggregate[&(unit, good)] as f64 / scale)
             { return false; }
         }
         let due = receipts.entry(center.into()).or_default();

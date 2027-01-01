@@ -7,6 +7,7 @@ use crate::formal_household::demand::{self, Account, Good, ServiceBudget, Tier};
 mod avenue;
 mod dispatch;
 mod tail;
+mod reserve;
 pub(crate) use dispatch::ShiftMeter;
 
 const POWER: &str = "electricity_service";
@@ -41,6 +42,8 @@ pub struct MeterReceipt {
 
 #[derive(Clone, Default, Serialize)]
 pub struct MeterContract {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) reserve: Option<Box<reserve::WatchOffer>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub receipt: Option<Box<MeterReceipt>>,
     pub status: &'static str,
@@ -217,6 +220,7 @@ impl MacroEconomy {
             let stock = (node.goods[id].inventory.max(0.) * 1000.).floor() as i64;
             limit.min((plant.remaining_material_milli(id).saturating_add(stock) / qty).saturating_add(skip(id)))
         });
+        let scheduled = capacity;
         let capacity = capacity.min(on_shelf.max(1));
         let direct = self.clichy_dispatch(plant, center);
         // A replacement generator does not extend the residential feeder
@@ -383,6 +387,13 @@ impl MacroEconomy {
                 square.as_deref().is_some_and(accepted), best.batches, retained) {
                 return Err(invalid("Clichy contract exceeds the staffed feeder"));
             }
+        }
+        if commit && direct && self.inputs.industry_clichy_reserve {
+            let public = avenue.iter().chain(&square).any(|s| matches!(s.status, "accepted" | "quoted"));
+            best.reserve = Some(Box::new(reserve::WatchOffer::quote(&best, meter.day,
+                scheduled, retained, home_limit, plant.remaining_material_milli("coal"),
+                (node.goods["coal"].inventory.max(0.) * 1000.).floor() as i64,
+                material, pay.first, public)));
         }
         let circuits = self.local.get_mut(center).unwrap().power.as_mut().unwrap().circuits.as_mut()
             .ok_or_else(|| invalid("missing concession circuits"))?;

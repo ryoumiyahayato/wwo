@@ -31,6 +31,7 @@ pub(crate) const AMAZON_MARKETS: [(u16, &str, &str); 2] = [
     (9595, "br_para", "market:center:hub:brazil_1900:belem"),
 ];
 pub(crate) mod balakhany;
+pub(crate) mod yuzovka_coal;
 pub(crate) mod susu_inquiry;
 pub(crate) mod paris_lighting;
 pub use paris_lighting::ParisLightingService;
@@ -257,6 +258,7 @@ pub(crate) struct MarketInputs {
     pub(crate) industry_russian_lighting: bool,
     pub(crate) industry_american_lighting: bool,
     pub(crate) industry_clichy_crew: bool,
+    pub(crate) industry_clichy_reserve: bool,
     pub(crate) industry_clichy_entry: bool,
     pub(crate) industry_clichy_spill: bool,
     pub(crate) industry_clichy_settlement: bool,
@@ -2779,6 +2781,7 @@ impl MarketInputs {
             industry_russian_lighting: false,
             industry_american_lighting: false,
             industry_clichy_crew: false,
+            industry_clichy_reserve: false,
             industry_clichy_entry: false,
             industry_clichy_spill: false,
             industry_clichy_settlement: false,

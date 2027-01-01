@@ -457,6 +457,15 @@ pub(crate) enum EconomicOpening {
     JointIndustryRepairParts1900V106,
     JointIndustryLampWatches1900V107,
     JointIndustryOilInquiry1900V108,
+    JointIndustryMachineSupply1900V109,
+    JointIndustryClichyReserve1900V110,
+    JointIndustryStillInputs1900V111,
+    JointIndustryStillStores1900V112,
+    JointIndustryYuzovkaCoal1900V113,
+    JointIndustryRubberCharge1900V114,
+    JointIndustryBakuTurnover1900V115,
+    JointIndustryColdDraw1900V116,
+    JointIndustryBayonneCrew1900V117,
 }
 
 impl EconomicOpening {
@@ -881,7 +890,43 @@ impl EconomicOpening {
     }
 
     pub(crate) fn industry_oil_inquiry(self) -> bool {
-        self == Self::JointIndustryOilInquiry1900V108
+        self == Self::JointIndustryOilInquiry1900V108 || self.industry_machine_supply()
+    }
+
+    pub(crate) fn industry_machine_supply(self) -> bool {
+        self == Self::JointIndustryMachineSupply1900V109 || self.industry_clichy_reserve()
+    }
+
+    pub(crate) fn industry_clichy_reserve(self) -> bool {
+        self == Self::JointIndustryClichyReserve1900V110 || self.industry_still_inputs()
+    }
+
+    pub(crate) fn industry_still_inputs(self) -> bool {
+        self == Self::JointIndustryStillInputs1900V111 || self.industry_still_stores()
+    }
+
+    pub(crate) fn industry_still_stores(self) -> bool {
+        self == Self::JointIndustryStillStores1900V112 || self.industry_yuzovka_coal()
+    }
+
+    pub(crate) fn industry_yuzovka_coal(self) -> bool {
+        self == Self::JointIndustryYuzovkaCoal1900V113 || self.industry_rubber_charge()
+    }
+
+    pub(crate) fn industry_rubber_charge(self) -> bool {
+        self == Self::JointIndustryRubberCharge1900V114 || self.industry_baku_turnover()
+    }
+
+    pub(crate) fn industry_baku_turnover(self) -> bool {
+        self == Self::JointIndustryBakuTurnover1900V115 || self.industry_cold_draw()
+    }
+
+    pub(crate) fn industry_cold_draw(self) -> bool {
+        self == Self::JointIndustryColdDraw1900V116 || self.industry_bayonne_crew()
+    }
+
+    pub(crate) fn industry_bayonne_crew(self) -> bool {
+        self == Self::JointIndustryBayonneCrew1900V117
     }
 
     pub(crate) fn kerosene_only_checkout(self, unit: &str) -> bool {

@@ -838,6 +838,8 @@ impl WorldBootstrap {
                 return Err(invalid("household lamp oil outside the eligible checkout"));
             }
             world.macro_economy.restore_local(local, catalog_migration, &world.ledger, minute)?;
+            world.macro_economy.validate_yuzovka_charge(world.economic_opening.industry_yuzovka_coal(),
+                &world.ledger, minute)?;
             world.macro_economy.validate_susu_road_ticket(&world.ledger)?;
             world.macro_economy.validate_assam_train(&world.transport,&world.ledger,minute)?;
             if world.economic_opening.industry_namdang() {
