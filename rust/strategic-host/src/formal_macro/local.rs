@@ -4506,7 +4506,12 @@ mod migration_cash_tests {
             near(rows[steel].produced, output);
             near(rows[steel].inventory, limit.min(opening + output));
             if opening + output >= limit { assert!(rows[steel].inventory >= limit); }
-            near(rows[steel].inventory + 12. * rows[rail].produced, opening + output);
+            // opening_recipes applies the railway_works method (14,000 milli steel per 1,000 milli equipment).
+            let steel_used = 14. * rows[rail].produced;
+            near(node.material_turnover.get("steel").copied().unwrap_or_default(), steel_used);
+            near(rows[steel].inventory + steel_used, opening + output);
+            near(rows[rail].inventory, 0.001 + rows[rail].produced);
+            assert!(!node.material_turnover.contains_key("railway_equipment"));
             assert!(!rows[rail].manufactured_here);
             near(rows[rail].landed_unit_cost.unwrap(), (60. + rows[rail].produced * 50_000.) / rows[rail].inventory);
         }
