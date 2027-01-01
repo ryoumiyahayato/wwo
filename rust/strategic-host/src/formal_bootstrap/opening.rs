@@ -177,6 +177,14 @@ impl WorldBootstrap {
         Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryOilRoute1900V71)
     }
 
+    pub fn load_joint_industry_v74_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
+        Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryBakuJoint1900V74)
+    }
+
+    pub fn load_joint_industry_v73_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
+        Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryLampPriority1900V73)
+    }
+
     pub fn load_joint_industry_v72_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
         Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryClichySpill1900V72)
     }
@@ -399,6 +407,7 @@ impl WorldBootstrap {
         markets.industry_raj_lighting = industrial_revision.industry_raj_lighting();
         markets.industry_raj_lamp_budget = industrial_revision.industry_raj_lamp_budget();
         markets.industry_raj_lamp_use = industrial_revision.industry_raj_lamp_use();
+        markets.industry_lamp_priority = industrial_revision.industry_lamp_priority();
         markets.industry_clichy_crew = industrial_revision.industry_clichy_crew();
         markets.industry_clichy_entry = industrial_revision.industry_clichy_entry();
         markets.industry_clichy_spill = industrial_revision.industry_clichy_spill();

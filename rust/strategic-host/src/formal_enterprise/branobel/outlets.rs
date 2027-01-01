@@ -19,6 +19,7 @@ pub(in crate::formal_bootstrap) struct Sales {
     chemicals: Outlet,
     counter: f64,
     backing: i64,
+    check_joint: bool,
 }
 
 impl InitialWorld {
@@ -62,6 +63,7 @@ impl InitialWorld {
                 current, recurring }
         };
         Some(Sales { oil: outlet("kerosene"), chemicals: outlet("industrial_chemicals"),
+            check_joint: self.economic_opening.industry_baku_joint(),
             counter: node.producer_cash, backing: economy.trade_budget(&plant.polity, &self.ledger) })
     }
 }
@@ -121,6 +123,27 @@ impl Sales {
         }
         let mut best = DailyAccount::default();
         for n in 1..=possible {
+            if self.check_joint {
+                if n > 1 && quote.is_some_and(|q| q.starting()) { break; }
+                // The first old still makes no chemicals. Every joint lot must
+                // clear dispatch's stock discount before quoting its full invoice.
+                if !(original && n == 1) && m.outputs_milli.len() > 1 {
+                    let wage = (payroll_milli / i128::from(batches)) as f64 / 1000.;
+                    let saving = if n == 1 {
+                        quote.zip(m.inputs_milli.get("crude_petroleum")).map_or(0., |(q, &kg)|
+                            q.saving_milli(i64::from(kg), node.goods["crude_petroleum"].input_price()))
+                    } else { 0. };
+                    let rows = [("kerosene", &self.oil), ("industrial_chemicals", &self.chemicals)];
+                    if m.outputs_milli.len() != rows.len()
+                        || rows.iter().any(|(id, _)| !m.outputs_milli.contains_key(*id)) { break; }
+                    let room = crate::formal_macro::joint_limit(rows.into_iter().map(|(id, outlet)| {
+                        let qty = m.outputs_milli[id];
+                        let prior = Output::new(original, id, i64::from(qty)).total(n - 1);
+                        (f64::from(qty) / 1000., outlet.price, outlet.stock + prior as f64 / 1000., outlet.target)
+                    }), wage + (materials - saving) / 1000.);
+                    if room < 1. { break; }
+                }
+            }
             let wages = payroll_milli * i128::from(n) / i128::from(batches);
             let spot = m.inputs_milli.iter().map(|(id, &q)| {
                 let retained = if active && original && id == "coal" && !stock.inputs.contains_key(id) {

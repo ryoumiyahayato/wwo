@@ -97,7 +97,7 @@ fn accrue_retail_draw(accounts: &mut [ClassAccount; 5], shares: [f64; 5],
 
 // A fixed recipe cannot discard its slowest output. Allow one indivisible
 // startup lot, then value excess stock down to zero at twice the target.
-pub(super) fn joint_limit(outputs: impl Iterator<Item = (f64, f64, f64, f64)>, cost: f64) -> f64 {
+pub(crate) fn joint_limit(outputs: impl Iterator<Item = (f64, f64, f64, f64)>, cost: f64) -> f64 {
     let mut room = f64::INFINITY;
     let mut receipts = 0.;
     for (units, price, stock, target) in outputs {
@@ -2737,6 +2737,10 @@ impl LocalMarket {
             line.outstanding_industrial_kg = ((input_orders[i] - inputs_used[i] - protected)
                 .max(0.) * 1000.).ceil() as u64;
         }
+        // Clear tonight's lamp bids before optional pantry refills. The
+        // living basket includes paid oil drawn even on a cashless day.
+        let lamp_priority = catalog.industry_lamp_priority
+            && matches!(self.unit.as_str(), "qing_empire" | "cshapes_gw_850");
         let (effective, consumed, spending, stock_sales) = self.checkout_with_reserves(
             goods,
             rows,
@@ -2747,8 +2751,8 @@ impl LocalMarket {
             wages,
             proprietor_income,
             checkout,
-            catalog.industry_raj_lamp_budget && self.unit == "cshapes_gw_750",
-            catalog.industry_raj_lamp_use && self.unit == "cshapes_gw_750",
+            lamp_priority || catalog.industry_raj_lamp_budget && self.unit == "cshapes_gw_750",
+            lamp_priority || catalog.industry_raj_lamp_use && self.unit == "cshapes_gw_750",
         )?;
         if let Some(receipt) = &mut self.class_checkout {
             for (id, issued) in public_rations {
