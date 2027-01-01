@@ -2,16 +2,20 @@
 //! The dated paid watch powers the following evening only. An idle receiver
 //! is not evidence that anyone listened.
 use super::*;
+#[path="relay.rs"]
+pub(super) mod relay;
 const LOCAL:&str="radio_broadcasting";
 
 #[derive(Default,Serialize,Deserialize)]
 #[serde(default,deny_unknown_fields)]
 pub(super) struct Studios {
+    #[serde(skip_serializing_if="relay::Relays::empty")]
+    pub(super) relays:relay::Relays,
     plant:BTreeMap<String,Shift>,
     watches:BTreeMap<String,Vec<Shift>>,
 }
 impl Studios{
-    pub(super) fn empty(&self)->bool{self.plant.is_empty() && self.watches.is_empty()}
+    pub(super) fn empty(&self)->bool{self.relays.empty() && self.plant.is_empty() && self.watches.is_empty()}
     pub(super) fn log(&mut self,center:String,w:Shift){
         if w.step==Stage::Studio{self.plant.insert(center,w);}
         else{self.watches.entry(center).or_default().push(w);}
@@ -98,7 +102,7 @@ impl InitialWorld{
         let n=&self.telegraph.phones;
         let Some(s)=n.stations.get(center) else{return false};
         self.local_transmitter(center).is_some() && n.air.watches.get(center)
-            .and_then(|v|v.last()).is_some_and(|w|w.day==day && clean(&s.site,w,&self.ledger))
+            .and_then(|v|v.last()).is_some_and(|w|w.day==day && matches!(w.step,Stage::Broadcast|Stage::Uplink) && clean(&s.site,w,&self.ledger))
     }
     pub(super) fn broadcast_receipts(&self)->impl Iterator<Item=String>+'_{
         let n=&self.telegraph.phones;
@@ -109,7 +113,7 @@ impl InitialWorld{
         let bad=||invalid("广播机组、实训站址或供电工资联不符");
         let n=&self.telegraph.phones;
         let now=self.clock.current_day();
-        if n.air.watches.keys().any(|a|!n.air.plant.contains_key(a)){return Err(bad());}
+        if n.air.plant.keys().any(|a|!n.stations.contains_key(a)) || !self.valid_relays() || n.air.watches.keys().any(|a|!n.air.plant.contains_key(a)){return Err(bad());}
         for (a,plant) in &n.air.plant{
             let station=n.stations.get(a).filter(|s|s.work.len()==ORDER.len()).ok_or_else(bad)?;
             let s=&station.site;
@@ -117,7 +121,7 @@ impl InitialWorld{
             for (step,w) in std::iter::once((Stage::Studio,plant)).chain(n.air.watches.get(a).into_iter().flatten().map(|w|(Stage::Broadcast,w))){
                 if w.day<=prev || w.day>now || step==Stage::Broadcast && now-w.day>9
                     || !self.technology_known_by(&s.owner,LOCAL,w.day-1)
-                    || self.checked_phone_bill(s,w,step,&s.reference(step)).is_none_or(|bill|
+                    || !(step==Stage::Broadcast && self.logged_relay(a,w.day)) && self.checked_phone_bill(s,w,step,&s.reference(step)).is_none_or(|bill|
                         w.permit.as_ref().is_some_and(|p|p.site!=*s || p.step!=step || p.signer.is_empty()
                             || p.signed<0 || p.signed>=w.day || w.day-p.signed>28 || !(bill..=MAX_AMOUNT).contains(&p.limit)
                             || !self.technology_known_by(&s.owner,LOCAL,p.signed))){return Err(bad());}
@@ -145,14 +149,15 @@ impl InitialWorld{
             let Some(step)=self.broadcast_step(r,day+1) else{continue};
             let Some((_,_,limit))=self.phone_offer(s,step,day+1,false) else{continue};
             rows.push((format!("air:{}:{day}:{limit}",s.reference(step)),format!("{} · {} · {}人各8小时 · 单班上限{limit}分，28日有效，人员缺席不补播",s.center,step.label(),step.crew()),
-                Some(Permit{site:s.clone(),step,signed:day,signer:self.player.clone(),limit})));
+                Some(Permit{link:None,site:s.clone(),step,signed:day,signer:self.player.clone(),limit})));
         }
         rows
     }
     pub(in crate::formal_bootstrap) fn broadcast_adoption(&self,owner:&str,out:&mut crate::formal_bootstrap::tech::Adoption<'_>){
-        if !out.has(LOCAL){return;}
+        if !out.has(LOCAL) && !out.has(relay::RELAY){return;}
         for (a,w) in &self.telegraph.phones.air.plant{
             if self.telegraph.phones.stations.get(a).is_none_or(|r|r.site.owner!=owner){continue;}
+            if let Some((day,b,n))=self.heard_relay(a){out.used(relay::RELAY,day,format!("{a} → {b}"),n,"异地听众");}
             out.installed(LOCAL,w.day,a.as_str(),"广播台和移动共听接收机");
             if let Some((day,n))=self.heard_local_air(a){out.used(LOCAL,day,a.as_str(),n,"人");}
         }

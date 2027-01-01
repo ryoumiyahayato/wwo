@@ -13,10 +13,11 @@ const POWER:&str="electricity_service";
 const TECH:&str="telephone_repeaters";
 
 #[derive(Clone,Copy,Debug,PartialEq,Eq,Serialize,Deserialize)]
-enum Stage { Wind, Test, Exchange, Bench, Repeater, Loop, Duty, Printer, PrintDuty, Studio, Broadcast }
+enum Stage { Wind, Test, Exchange, Bench, Repeater, Loop, Duty, Printer, PrintDuty, Studio, Broadcast, Uplink, Downlink }
 const ORDER:[Stage;6]=[Stage::Wind,Stage::Test,Stage::Exchange,Stage::Bench,Stage::Repeater,Stage::Loop];
 impl Stage {
     fn label(self)->&'static str {match self {
+        Self::Uplink=>"联播送出",Self::Downlink=>"联播接收",
         Self::Studio=>"装专用播音机和移动共听机（铜8 玻璃4 机械4 电6）",Self::Broadcast=>"晚间播报值班（纸1 电6）",
         Self::Printer=>"安装自动接线电传机及试印（铜4 玻璃2 机械2 纸1 电3）",Self::PrintDuty=>"电传值班",Self::Duty=>"长途接线值班",Self::Wind=>"工程员绕线实训",Self::Test=>"带电测阻考核",Self::Exchange=>"本地电话局及一对端机",
         Self::Bench=>"安装专用测线台",Self::Repeater=>"装电子管中继",Self::Loop=>"本地回线带电接通试验",
@@ -29,6 +30,7 @@ impl Stage {
         // Two local amplifier sets and two powered proofs, then one
         // powered shift at both ends with a single physical running sheet.
         Self::Studio=>&[("copper",8),("glass",4),("machinery",4),(POWER,6)],
+        Self::Uplink|Self::Downlink=>&[("paper",1),(POWER,9)], // Local watch plus one switch duty.
         Self::Broadcast=>&[("paper",1),(POWER,6)],
         Self::Wind=>&[("copper",1),("paper",1)],
         Self::Test=>&[("copper",1),("glass",1),(POWER,3)],
@@ -49,7 +51,7 @@ impl Stage {
 struct Site { owner:String, district:AdminId, center:String, market:String, pool:String }
 #[derive(Clone,Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Permit { site:Site, signed:i64, signer:String, step:Stage, limit:i64 }
+struct Permit { site:Site, signed:i64, signer:String, step:Stage, limit:i64, #[serde(default,skip_serializing_if="Option::is_none")]link:Option<broadcast::relay::Link> }
 #[derive(Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Shift { day:i64, step:Stage, rate:i64, prices:Vec<i64>, permit:Option<Permit> }
@@ -216,6 +218,7 @@ impl InitialWorld {
         }
         self.lay_poles(day,local)?;
         self.reserve_calls(day,local);
+        self.reserve_relays(day,local);
         self.reserve_studios(day,local);
         Ok(())
     }
@@ -229,9 +232,13 @@ impl InitialWorld {
             i.hours+=h;
             self.telegraph.phones.occupied.remove(&s.pool);
             if !self.local_utility_shift(&s.center,day){continue;}
-            let air=matches!(t,Stage::Studio|Stage::Broadcast);
+            let relay=if matches!(t,Stage::Uplink|Stage::Downlink){
+                let Some(plan)=self.planned_relay(&s,t,day) else{continue};
+                Some(plan)
+            }else{None};
+            let air=relay.is_some() || matches!(t,Stage::Studio|Stage::Broadcast);
             let duty=if air{None}else{self.phone_duty(&s,day)};
-            let permit=if matches!(t,Stage::Duty|Stage::PrintDuty) {
+            let permit=if let Some((_,p))=&relay{p.clone()}else if matches!(t,Stage::Duty|Stage::PrintDuty) {
                 if duty.is_none(){continue;}
                 None
             } else {
@@ -242,7 +249,9 @@ impl InitialWorld {
                 permit
             };
             let Some((rate,prices,total))=self.phone_offer(&s,t,day,true) else {continue};
-            if permit.as_ref().is_some_and(|p|p.site!=s || p.step!=t || total>p.limit) {continue;}
+            if let Some((l,_))=&relay{
+                if total>l.caps[usize::from(t==Stage::Downlink)]{continue;}
+            }else if permit.as_ref().is_some_and(|p|p.site!=s || p.step!=t || total>p.limit) {continue;}
             if duty.as_ref().is_some_and(|(_,cap)|total>*cap || *cap>total+total/4){continue;}
             let wage=rate*t.hours();
             let Ok(worker)=self.ledger.opening_class_account(&s.center,0) else {continue};
@@ -255,7 +264,7 @@ impl InitialWorld {
                 || self.ledger.room_for_receipt(&seller).unwrap_or(MAX_AMOUNT)<total-wage
                 || node.receipts_due>MAX_AMOUNT-(total-wage) || self.ledger.has_payment_batch(&b)
                 || self.ledger.retired_order(&b) {continue;}
-            let reference=if duty.is_some(){self.duty_reference(&s).unwrap_or_else(||s.reference(t))}else{s.reference(t)};
+            let reference=if let Some((l,_))=&relay{l.reference(&s,t)}else if duty.is_some(){self.duty_reference(&s).unwrap_or_else(||s.reference(t))}else{s.reference(t)};
             let pay=format!("{b}:pay");
             let ids=t.lots().iter().map(|(g,_)|format!("{b}:{g}")).collect::<Vec<_>>();
             let ledger=&mut self.ledger;
@@ -276,6 +285,7 @@ impl InitialWorld {
                 continue;
             }
             book.permits.remove(&s.owner);
+            if relay.is_some(){book.air.relays.record(&s.center,day);}
             if air{book.air.log(s.center,Shift{day,step:t,rate,prices,permit});continue;}
             if t==Stage::Printer {
                 book.terminals.insert(s.center,Shift{day,step:t,rate,prices,permit});
@@ -330,12 +340,12 @@ impl InitialWorld {
         }
         let mut pending=BTreeSet::new();
         for (gov,p) in &self.telegraph.phones.permits {
-            if !pending.insert(&p.site.center) || self.telegraph.phones.stations.get(&p.site.center).is_some_and(|s|s.site!=p.site)
+            if p.link.is_some()!=(p.step==Stage::Uplink) || !pending.insert(&p.site.center) || self.telegraph.phones.stations.get(&p.site.center).is_some_and(|s|s.site!=p.site)
                 || &p.site.owner!=gov || p.signer.is_empty() || !(0..=now).contains(&p.signed) || now-p.signed>28
                 || !(1..=MAX_AMOUNT).contains(&p.limit) || p.site.pool.is_empty()
                 || self.administration().get(p.site.district).is_none()
                 || ORDER.get(self.telegraph.phones.stations.get(&p.site.center).map_or(0,|s|s.work.len()))!=Some(&p.step)
-                    && !self.studio_permit(p)
+                    && !self.studio_permit(p) && !self.relay_permit(p)
                     && !(p.step==Stage::Printer && !self.telegraph.phones.terminals.contains_key(&p.site.center)
                         && self.telegraph.phones.stations.get(&p.site.center).is_some_and(|s|s.work.len()==ORDER.len())
                         && self.technology_known_by(gov,"teleprinters",p.signed))
@@ -359,6 +369,7 @@ impl InitialWorld {
             return rows;
         }
         rows.extend(self.studio_menu(gov));
+        rows.extend(self.relay_menu(gov,day));
         if !self.technology_known_by(gov,TECH,day){return rows;}
         let Some(book)=self.administrative_market_book() else{return rows};
         let mut seen=BTreeSet::new();
@@ -370,7 +381,7 @@ impl InitialWorld {
             seen.insert(center);
             let key=format!("{}:{}:{day}:{limit}",s.reference(t),d.index());
             let label=format!("{center} · {} · {} 人各8小时 · 单班上限 {limit} 分，28日有效",t.label(),t.crew());
-            rows.push((key,label,Some(Permit{site:s,step:t,signed:day,signer:self.player.clone(),limit})));
+            rows.push((key,label,Some(Permit{link:None,site:s,step:t,signed:day,signer:self.player.clone(),limit})));
         }
         rows
     }

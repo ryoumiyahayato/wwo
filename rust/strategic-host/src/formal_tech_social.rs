@@ -3,7 +3,7 @@
 use super::InitialWorld;
 use crate::formal_population::skill_pipeline::TERM;
 
-enum Requirement { Radio, Coalition, Representation, Network, Clinic, Brief, Higher, Demand, Roads, Settlement, Appeals, Accounts, Arts, HomeRule, Institute, Planning, Protection, Primary, Apprenticeship, Prices, Housing, Civic(MemberUse) }
+enum Requirement { Relay, Radio, Coalition, Representation, Network, Clinic, Brief, Higher, Demand, Roads, Settlement, Appeals, Accounts, Arts, HomeRule, Institute, Planning, Protection, Primary, Apprenticeship, Prices, Housing, Civic(MemberUse) }
 #[derive(Clone,Copy)]
 enum MemberUse { Consumers, MineHours, Pool, Pension, Income, Injury, Sector, Secret, Relief, Enforcement, Arbitration, Works, Bargaining, Federation, Branch, Recall, Delegation, Poll, Members, Press, Postal, Illustrated, Daily, Agency, Reporting, Library, Exchange, Evening, Adult }
 
@@ -18,6 +18,8 @@ pub(super) struct Trial {
 // Simulation cycles follow the actual three-term literacy curriculum and
 // twelve-term trade certificate. A completed study confers neither credential.
 pub(super) const TRIALS: &[Trial] = &[
+    Trial {use_case:Requirement::Relay,id:"national_broadcast_network",direction:"broadcasting",
+        days:2*4*7,basis:"沿用两地各四期试播，核对双台占班、长途接通和同步听众"},
     Trial {use_case:Requirement::Radio,id:"radio_broadcasting",direction:"broadcasting",
         days:4*7,basis:"四个实付周刊周期，核对编辑时段、带电收发与会所共听"},
     Trial {use_case:Requirement::Network,id:"public_health_network",direction:"public_health",
@@ -187,6 +189,7 @@ impl InitialWorld {
         let clinic=self.clinic_site(owner);
         let network=self.network_site(owner);
         let radio=self.studio_study_site(owner);
+        let relay=self.relay_study_site(owner);
         let representation=self.budget_seat_site(owner);
         let coalition=self.coalition_site(owner);
         let roads=self.road_planning_site(owner);
@@ -206,6 +209,7 @@ impl InitialWorld {
                 Requirement::Clinic=>clinic,
                 Requirement::Network=>network,
                 Requirement::Radio=>radio,
+                Requirement::Relay=>relay,
                 Requirement::Representation=>representation,
                 Requirement::Coalition=>coalition,
                 Requirement::Civic(MemberUse::Delegation) if representation=>true,

@@ -5,6 +5,8 @@ use crate::formal_bootstrap::council::WageTalk;
 
 #[path="teleprinter.rs"]
 mod printer;
+#[path="radio_switch.rs"]
+mod radio_switch;
 const LONG:&str="long_distance_telephony";
 const CONNECT:i64=15;
 #[derive(Clone,Serialize,Deserialize,PartialEq,Eq)]

@@ -2,6 +2,10 @@
 //! The editor contributes one voluntary hour. A tuning session does not
 //! imply attendance, and knowledge of a vacancy confers no hiring right.
 use super::*;
+#[path="relay_room.rs"]
+mod relay_room;
+#[path="tuning.rs"]
+mod tuning;
 use std::collections::BTreeSet;
 
 #[derive(Clone,Serialize,Deserialize,PartialEq,Eq)]
@@ -13,41 +17,47 @@ pub(in crate::formal_bootstrap) struct Script{
 #[serde(deny_unknown_fields)]
 struct Audience{
     script:Script, day:i64, issue:Reading, listeners:BTreeSet<String>,
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    remote:Option<relay_room::Remote>,
 }
 #[derive(Default,Serialize,Deserialize)]
 #[serde(default,deny_unknown_fields)]
 pub(in crate::formal_bootstrap) struct Radio{
+    #[serde(skip_serializing_if="BTreeMap::is_empty")]
+    seats:BTreeMap<String,tuning::Ticket>,
+    #[serde(skip_serializing_if="BTreeSet::is_empty")]
+    simulcast:BTreeSet<u64>,
     permits:BTreeMap<u64,Script>,
     recent:BTreeMap<String,Audience>,
 }
 impl Radio{
-    pub(in crate::formal_bootstrap) fn empty(&self)->bool{self.permits.is_empty() && self.recent.is_empty()}
+    pub(in crate::formal_bootstrap) fn empty(&self)->bool{self.seats.is_empty() && self.permits.is_empty() && self.recent.is_empty()}
 }
 impl Script{
     fn key(&self)->String{format!("air:{}:{}:{}:{}:{}:{}",self.press,self.issue,self.room,self.job,self.editor,self.center)}
 }
 
 impl InitialWorld{
-    fn hearing_group(&self,s:&Script,place:&str,day:i64)->Vec<String>{
+    fn hearing_group(&self,s:&Script,room:&str,place:&str,day:i64)->Vec<String>{
         let Some(j)=self.work_opening.entry_job(&s.job) else{return vec![]};
         let Some(language)=self.character.system.language(&s.editor) else{return vec![]};
-        if self.work.vacancies(j)==0 || self.enterprises.stopped.contains(&j.employer) || j.place!=place
+        if self.work.vacancies(j)==0 || self.enterprises.stopped.contains(&j.employer)
             || !self.work.knows_job(&self.work_opening,&s.editor,j,day)
             || s.editor==self.player && !self.can_access_player_job(&j.id){return vec![];}
         // The portable receiver is open to local visitors within the paid seat limit.
         let mut people=self.work_opening.automatic().chain(self.referral_members())
-            .chain(self.organization_members(&s.room).into_iter().filter(|m|m.role==OrganizationRole::Member).map(|m|m.person))
+            .chain(std::iter::once(self.player.as_str())).chain(self.organization_members(room).into_iter().filter(|m|m.role==OrganizationRole::Member).map(|m|m.person))
             .filter_map(|p|{
-            if p==self.player || p==s.editor || self.current_place(p)!=Some(place)
+            if p==self.player && !self.opted_to_listen(room,day,p) || p==s.editor || self.current_place(p)!=Some(place)
                 || self.work.has_contract(p) || self.work.booking(p).is_some() || self.character_action_busy(p)
                 || !self.personal_signature_available(p) || !self.person_age_years(p).is_ok_and(|a|a>=18)
                 || !self.eligible_for_civil_work(p) || !self.can_take_organization_job(p,j)
                 || self.work.knows_job(&self.work_opening,p,j,day){return None;}
             let l=self.character.system.literacy(p).ok()?;
-            l.can_listen(language).then(||(l.can_read(language),p.to_owned()))
+            l.can_listen(language).then(||(!self.opted_to_listen(room,day,p),l.can_read(language),p.to_owned()))
         }).collect::<Vec<_>>();
         people.sort();people.dedup();
-        people.into_iter().map(|(_,p)|p).collect()
+        people.into_iter().map(|(_,_,p)|p).collect()
     }
     fn air_copy(&self,room:&str,at:i64,authorized:bool)->Option<Script>{
         let (r,p)=self.reading_at(room,at)?;
@@ -68,7 +78,7 @@ impl InitialWorld{
                 job:job.id.clone(),center:center.clone()};
             if authorized && (p.editor==self.player || self.player_directs(&p.organization))
                 && self.character_actions.radio.permits.get(&p.action_id)!=Some(&s){return None;}
-            (!self.hearing_group(&s,&p.place,day).is_empty()).then_some(s)
+            (!self.hearing_group(&s,room,&p.place,day).is_empty()).then_some(s)
         }).next()
     }
     pub(in crate::formal_bootstrap) fn local_air_copy(&self,center:&str,day:i64,authorized:bool)->bool{
@@ -88,6 +98,7 @@ impl InitialWorld{
             for room in self.character_actions.readings.keys(){
                 let Some(s)=self.air_copy(room,now,false).filter(|s|s.press==p.action_id) else{continue};
                 if self.local_transmitter(&s.center).is_none(){continue;}
+                rows.push((format!("air:network:{}",s.key()),format!("另允同一播稿沿本国已付专线同步转播 · {} · {} · 只播一次，未接通可照常本地播出",s.room,s.job)));
                 rows.push((s.key(),format!("签本期一小时自愿播报 · {} · {} · 有在场听众及已付班才播，不代签聘约",s.room,s.job)));
             }
         }
@@ -96,11 +107,14 @@ impl InitialWorld{
     pub(super) fn sign_microphone(&mut self,id:&str,key:&str)->io::Result<()>{
         if !self.microphone_choices(id).iter().any(|(k,_)|k==key){return Err(invalid("播报许可、稿件或接收地已变"));}
         if key.starts_with("air:cancel:"){
-            self.character_actions.radio.permits.retain(|_,s|format!("air:cancel:{}",s.key())!=key);
+            let radio=&mut self.character_actions.radio;
+            radio.permits.retain(|_,s|format!("air:cancel:{}",s.key())!=key);
+            radio.simulcast.retain(|k|radio.permits.contains_key(k));
         }else{
             let now=self.clock.snapshot().total_minutes;
             let s=self.character_actions.readings.keys().filter_map(|r|self.air_copy(r,now,false))
-                .find(|s|s.key()==key).ok_or_else(||invalid("本期无可用岗位稿"))?;
+                .find(|s|s.key()==key.strip_prefix("air:network:").unwrap_or(key)).ok_or_else(||invalid("本期无可用岗位稿"))?;
+            if key.starts_with("air:network:"){self.character_actions.radio.simulcast.insert(s.press);}
             self.character_actions.radio.permits.insert(s.press,s);
         }
         Ok(())
@@ -108,9 +122,12 @@ impl InitialWorld{
     pub(in crate::formal_bootstrap) fn close_local_air(&mut self,minute:i64,worked:&BTreeMap<String,String>,
         actions:&BTreeMap<String,i64>,occupied:&mut BTreeMap<String,i64>,lesson:bool){
         let day=minute/MINUTES_PER_DAY-1;
-        self.character_actions.radio.permits.retain(|_,s|minute<s.issue+ISSUE_INTERVAL);
+        let radio=&mut self.character_actions.radio;
+        radio.permits.retain(|_,s|minute<=s.issue+ISSUE_INTERVAL);
+        radio.simulcast.retain(|k|radio.permits.contains_key(k));
         self.character_actions.radio.recent.retain(|_,a|day-a.day<7);
-        if !self.has_air_shift(day){return;}
+        self.character_actions.radio.seats.retain(|_,t|t.day>=day);
+        if !self.has_air_shift(day){self.character_actions.radio.seats.retain(|_,t|t.day>day);return;}
         let mut centers=BTreeSet::new();
         let rooms=self.character_actions.readings.keys().cloned().collect::<Vec<_>>();
         for room in rooms{
@@ -120,28 +137,33 @@ impl InitialWorld{
                 || !self.free_press_shift(&s.editor,minute,worked,actions,occupied,lesson){continue;}
             let issue=self.character_actions.readings[&room].clone();
             let place=&self.character_actions.publications[&s.press].place;
-            let listeners=self.hearing_group(&s,place,day).into_iter()
+            let listeners=self.hearing_group(&s,&room,place,day).into_iter()
                 .filter(|p|self.free_press_shift(p,minute,worked,actions,occupied,lesson))
                 .take(issue.copies as usize).collect::<BTreeSet<_>>();
             if listeners.is_empty(){continue;}
             let Some(job)=self.work_opening.entry_job(&s.job) else{continue};
-            for who in &listeners{self.work.receive_job_notice(who,job);occupied.insert(who.clone(),60);}
+            let remote=self.relay_listeners(&s,minute,worked,actions,occupied,lesson);
+            for who in listeners.iter().chain(remote.iter().flat_map(|r|r.listeners.iter())){self.work.receive_job_notice(who,job);occupied.insert(who.clone(),60);}
             occupied.insert(s.editor.clone(),60);
             centers.insert(s.center.clone());
             self.character_actions.radio.permits.remove(&s.press);
-            self.character_actions.radio.recent.insert(s.center.clone(),Audience{day,script:s,issue,listeners});
+            self.character_actions.radio.simulcast.remove(&s.press);
+            self.character_actions.radio.recent.insert(s.center.clone(),Audience{day,script:s,issue,listeners,remote});
         }
+        self.character_actions.radio.seats.retain(|_,t|t.day>day);
     }
     pub(super) fn air_receipts(&self)->impl Iterator<Item=String>+'_{
-        self.character_actions.radio.recent.values().flat_map(|a|a.issue.tickets())
+        self.character_actions.radio.recent.values().flat_map(|a|a.issue.tickets().into_iter().chain(a.remote.iter().flat_map(|r|r.issue.tickets())))
     }
     pub(super) fn air_line(&self,id:&str)->Option<String>{
-        let a=self.character_actions.radio.recent.values().find(|a|a.script.room==id
+        let a=self.character_actions.radio.recent.values().find(|a|a.script.room==id || a.remote.as_ref().is_some_and(|r|r.room==id)
             || self.character_actions.publications.get(&a.script.press).is_some_and(|p|p.organization==id))?;
-        Some(format!("第{}日晚 · {} 本地广播 · {} 播报岗位 {} · 实到 {} 人",a.day,a.script.center,a.script.editor,a.script.job,a.listeners.len()))
+        let remote=a.remote.as_ref().map(|r|format!(" · 同步转播至 {}，实到 {} 人",r.center,r.listeners.len())).unwrap_or_default();
+        Some(format!("第{}日晚 · {} 本地广播 · {} 播报岗位 {} · 实到 {} 人{remote}",a.day,a.script.center,a.script.editor,a.script.job,a.listeners.len()))
     }
     pub(in crate::formal_bootstrap) fn validate_air_copy(&self)->io::Result<()>{
         let bad=||invalid("本地播报原稿、署名或实付接收记录不符");
+        if self.character_actions.radio.simulcast.iter().any(|k|!self.character_actions.radio.permits.contains_key(k)) || !self.valid_listening_seats(){return Err(bad());}
         for (&id,s) in &self.character_actions.radio.permits{
             if id!=s.press || self.character_actions.publications.get(&id).is_none_or(|p|p.editor!=s.editor)
                 || self.work_opening.entry_job(&s.job).is_none() || s.issue<0 || s.issue>self.clock.snapshot().total_minutes{return Err(bad());}
@@ -154,6 +176,7 @@ impl InitialWorld{
                 || !(0..self.clock.current_day()).contains(&a.day) || !a.issue.live((a.day+1)*MINUTES_PER_DAY-1)
                 || !self.recorded_air_shift(center,a.day) || self.work_opening.entry_job(&s.job).is_none_or(|j|j.place!=p.place)
                 || a.listeners.is_empty() || a.listeners.len() as i64>a.issue.copies || !present.insert((a.day,&s.editor))
+                || !self.valid_remote(a,&mut present)
                 || a.listeners.iter().any(|who|self.person(who).is_none() || !present.insert((a.day,who)))
             {return Err(bad());}
         }
