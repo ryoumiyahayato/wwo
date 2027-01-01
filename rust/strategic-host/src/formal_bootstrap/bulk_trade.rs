@@ -2157,12 +2157,29 @@ fn match_quotes(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
     for (good, row) in supply_rows.into_iter().flatten() {
         sellers.entry(good).or_default().push(row);
     }
+    if premiums_only {
+        // A premium is the difference of two independent maxima. Price order
+        // permits an exact upper bound on each remaining saving. Keep the
+        // center order untouched for any pass creating a bid or an offer.
+        for rows in sellers.values_mut() {
+            rows.sort_unstable_by(|a, b| a.3.total_cmp(&b.3).then(a.0.cmp(&b.0)));
+        }
+    }
     super::step::detail_since("match.supply", started);
     let started = std::time::Instant::now();
     let indices = if premiums_only { BTreeMap::new() } else { world.stock_indices() };
     let center_indices: Vec<_> = if premiums_only { Vec::new() } else {
         centers.iter().map(|(k, ..)| indices[*k]).collect()
     };
+    // Only uncooled fresh goods use radius, mode or transit-time cuts.
+    // A warehouse and its location are immutable for this entire quote pass.
+    let fresh_sites = sellers.keys().any(|good| fresh_terms(good).is_some()).then(|| {
+        let now = world.clock.snapshot().total_minutes;
+        centers.iter().map(|(key, place, ..)| (
+            world.place_coordinates(place),
+            world.macro_economy.cold_hold_available(key, now),
+        )).collect::<Vec<_>>()
+    });
     let origin_sensitive = net.has_naval_restrictions();
     let embargo_only = !pricing && orders.is_none() && bids.is_none() && !origin_sensitive && net.restrictions().next().is_none();
     // Intern each stock address once. Most quotations never become a shipment.
@@ -2366,7 +2383,13 @@ fn match_quotes(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
                 && std::env::var_os("WWO_B3_INDUSTRY_VERSION").is_some())
                 .then(|| BTreeMap::from(["place:rangoon", "place:new_york", "place:baku",
                     "hub:russian_empire:batumi"].map(|id| (id, ("not_offered", 0., 0., None::<u64>)))));
+            let perishable = fresh_terms(good);
+            let can_chill = perishable.is_some()
+                && crate::formal_macro::cold_chain::limits(good).is_some_and(|(a, b)| b > a);
             for &(index, from, route, ask, wholesale, supply, potential) in sources {
+                // Non-negative freight and volume / need <= 1. A later source
+                // cannot improve either maximum once both reach this bound.
+                if premiums_only && local_price - ask <= normal_saving.min(open_saving) { break; }
                 if let Some(seen) = supply_seen.as_mut().filter(|_| supply >= 0.001 && from != *to) {
                     let unit = &endpoints[index].pool.unit;
                     let stock = &endpoints[index].pool.stock;
@@ -2377,13 +2400,10 @@ fn match_quotes(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
                     if supply > entry.4 { entry.3 = stock.clone(); entry.4 = supply; }
                 }
                 if from == *to || supplement > 0. && route == *destination { continue; }
-                // Premiums compare only cheaper, physical offers, never forward bids.
-                if premiums_only && ask >= local_price { continue; }
-                let cooled=crate::formal_macro::cold_chain::limits(good).is_some_and(|(a,b)| b>a)
-                    && world.macro_economy.cold_hold_available(centers[index].0,world.clock.snapshot().total_minutes);
-                if let Some((radius, _, _)) = fresh_terms(good).filter(|_| !cooled) {
-                    let Some(a) = world.place_coordinates(from) else { continue };
-                    let Some(b) = world.place_coordinates(to) else { continue };
+                let cooled = can_chill && fresh_sites.as_ref().unwrap()[index].1;
+                if let Some((radius, _, _)) = perishable.filter(|_| !cooled) {
+                    let sites = fresh_sites.as_ref().unwrap();
+                    let (Some(a), Some(b)) = (sites[index].0, sites[target_index].0) else { continue };
                     if crate::transport::map_data::distance_km(a, b) > radius { continue; }
                 }
                 // Speculative exchange orders may not trade on a foreign ask
@@ -2412,7 +2432,7 @@ fn match_quotes(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
                 // the transport network's actual naval control closes sea routes.
                 // Cache local-only routes separately. A cheap ferry must not
                 // mask a viable railway, or leak into the next fresh booking.
-                let fresh = usize::from(fresh_terms(good).is_some() && !cooled);
+                let fresh = usize::from(perishable.is_some() && !cooled);
                 let modes = if fresh == 1 { FRESH_MODES } else { ModeSet::ALL };
                 let source_index = fresh * centers.len() + index;
                 let cost = |rate: u64| ask + mass.tonnes(1.) * rate as f64;
@@ -2440,7 +2460,7 @@ fn match_quotes(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
                     seen.routes += 1;
                     seen.floor = Some(seen.floor.map_or(rate.fare, |old| old.min(rate.fare)));
                 }
-                if !cooled && fresh_terms(good).is_some_and(|(_, horizon, _)| rate.minutes > horizon as u64) { continue; }
+                if !cooled && perishable.is_some_and(|(_, horizon, _)| rate.minutes > horizon as u64) { continue; }
                 #[cfg(test)]
                 if let Some(t) = &mut trace {
                     if supply >= 0.001 {
