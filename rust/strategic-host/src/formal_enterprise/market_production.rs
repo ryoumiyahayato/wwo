@@ -826,7 +826,7 @@ impl MacroEconomy {
         &mut self,
         plant: &IndustrialPlant,
         center: &str,
-        shift: ShiftCapacity,
+        mut shift: ShiftCapacity,
         wage_bp: u16,
         operating: bool,
         mandate: Option<&SupplyMandate>,
@@ -881,6 +881,18 @@ impl MacroEconomy {
                 if good == "machinery" { ordinary.max(machine_batches) } else { ordinary }
             }).max().unwrap_or_default()
         });
+        // The hub order remains funded. Once named_source holds the entire
+        // timber lot at origin, both funding and dispatch need a collection leg.
+        if mandate.is_none() && commission.is_some_and(|n| n > 0)
+            && plant.outputs.len() == 1 && plant.outputs.contains_key("timber")
+            && matches!(plant.resource_lot(), Some(("timber", _)))
+            && self.inputs.commodities[self.inputs.indexes["timber"]].unit_mass_kg > 0
+            && self.local[center].short_legs.started()
+            && suppliers.as_ref().is_some_and(|(input, _)| input.resources.short_legs_active()
+                && input.resources.collection_leg(plant.district_id, "timber").is_none())
+        {
+            shift.limit(0, StopReason::CapacityLimit);
+        }
         let sale_limit = if metered && mandate.is_none() && commission.is_some() {
             self.power_sale_batches(plant, center)
         } else { f64::INFINITY };
