@@ -2213,11 +2213,18 @@ mod tests {
         for (id, start) in [(first, 0), (second, 1)] {
             let receipt = &loaded.technology.research[government].appropriations[id];
             assert!(loaded.verify_appropriation(government, id, receipt, start));
+            if let Some(payment) = loaded.ledger.payment(&receipt.payment) {
+                let completed = loaded.technology.research[government].completed.get(id);
+                let status = completed.map_or_else(|| "active".to_owned(), |day| format!("completed=D{day}"));
+                eprintln!("WWOB research reload_ok D{} owner={government} topic={id} {status} paid_day=D{} paid={}",
+                    loaded.clock.current_day(), payment.minute / MINUTES_PER_DAY, payment.amount);
+            }
         }
         world.advance_migrated_domains(MINUTES_PER_DAY, &managed).unwrap();
         loaded.advance_migrated_domains(MINUTES_PER_DAY, &managed).unwrap();
         assert_eq!(loaded.snapshot()["technology"], world.snapshot()["technology"]);
         assert_eq!(loaded.technology_unlocked(owner, second), Some(true));
+        eprintln!("WWOB research resumed D{} owner={government} completed={second}", loaded.clock.current_day());
 
         let mut invalid = loaded.snapshot();
         invalid["technology"][government]["completed"]["mendelian_breeding"] = 2.into();
@@ -2245,6 +2252,9 @@ mod tests {
         assert!(migrated.verify_appropriation(government, paid.reference, receipt, receipt.start_day));
         assert!(migrated.research_progress(owner).is_some_and(|p| p.technology == paid.reference)
             || state.completed.contains_key(paid.reference) && migrated.technology_unlocked(owner, paid.reference) == Some(true));
+        let status = if state.completed.contains_key(paid.reference) { "completed" } else { "active" };
+        eprintln!("WWOB legacy research D{} owner={government} {status}={} paid_day=D{} paid={}",
+            migrated.clock.current_day(), paid.reference, paid.minute / MINUTES_PER_DAY, paid.amount);
     }
 }
 

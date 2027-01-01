@@ -3357,15 +3357,21 @@ mod tests {
         assert!(paid > 0);
         assert_eq!(w.retrofit_invoice(&order.key, &firm, 0), Some(paid));
         let mut in_transit = 0;
+        let mut last_eta = 0_i64;
         for lot in w.allocation_lots().filter(|l| l.pending_equipment_order() == Some(order.key.as_str())) {
             let (from, to, _, _, qty, _) = lot.test_equipment_terms(&w.ledger)?;
             assert_ne!(from, to);
             assert_eq!(to, center.as_str());
-            assert!((1..=15 * MINUTES_PER_DAY).contains(&w.kit_arrival_plan(lot).expect("booked carriage")));
+            let eta = w.kit_arrival_plan(lot).expect("booked carriage");
+            assert!((1..=15 * MINUTES_PER_DAY).contains(&eta));
+            last_eta = last_eta.max(eta);
             in_transit += qty;
         }
         assert_eq!(in_transit, order.machinery);
+        eprintln!("P492 in_transit D{} firm={firm} owner={org} method={} target={target} machinery_milli={in_transit} order_paid={paid} last_eta_minute={last_eta}",
+            w.clock.current_day(), plant.recipe);
         w.check_492_reload(&b)?;
+        eprintln!("P492 WWOB in_transit reload_ok D{} firm={firm}", w.clock.current_day());
         for _ in 0..15 {
             w.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new())?;
             if let Some(job) = w.production_method(&firm).unwrap().retrofit() {
@@ -3377,7 +3383,12 @@ mod tests {
                 let seller = Ledger::market_account_id(&w.macro_economy.markets()[&plant.polity].id);
                 assert!(w.ledger.has_payment(&job.receipt(&plant.site()), &plant.account(), &seller,
                     i64::from(method.retrofit_centimes), "capital_equipment", &format!("{}:{target}", plant.recipe)));
-                return w.check_492_reload(&b);
+                eprintln!("P492 retrofitting D{} firm={firm} owner={org} target={target} delivered_milli={} install_started=D{} install_paid={} remaining_days={}",
+                    w.clock.current_day(), job.machinery_milli, job.started_minute / MINUTES_PER_DAY,
+                    job.paid_centimes, job.remaining_days);
+                w.check_492_reload(&b)?;
+                eprintln!("P492 WWOB retrofitting reload_ok D{} firm={firm}", w.clock.current_day());
+                return Ok(());
             }
         }
         panic!("no active contract after delivery");
