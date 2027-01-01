@@ -12,6 +12,7 @@ mod universal;
 mod carrier;
 #[path="flatcar.rs"]
 mod flatcar;
+pub(super) use flatcar::{Fitting,Parts};
 pub(super) use variants::TankModel;
 const LIMIT:u64=6;
 const SUBJECT:&str="early_tanks";
@@ -19,6 +20,8 @@ const SUBJECT:&str="early_tanks";
 #[derive(Serialize,Deserialize,Clone,PartialEq,Eq)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Target {
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    pub(super) fitting:Option<Fitting>,
     #[serde(default)]
     pub(super) model:TankModel,
     #[serde(default,skip_serializing_if="Option::is_none")]
@@ -44,10 +47,12 @@ pub(super) struct Kit {
 
 impl Kit {
     pub(super) fn hours(&self)->i64 {
-        self.target.model.hours(self.target.service())+if !self.target.service() && self.target.refinery.is_some() {16}else{0}
+        self.target.model.hours(self.target.service())+self.target.fitting.as_ref().map_or(0,Fitting::hours)
+            +if !self.target.service() && self.target.refinery.is_some() {16}else{0}
     }
     pub(super) fn steel(&self)->i64 {
-        self.target.model.steel(self.target.service())+if !self.target.service() && self.target.refinery.is_some() {100}else{0}
+        self.target.model.steel(self.target.service())+self.target.fitting.as_ref().map_or(0,Fitting::steel)
+            +if !self.target.service() && self.target.refinery.is_some() {100}else{0}
     }
 }
 
@@ -168,7 +173,7 @@ impl InitialWorld {
         } else {(None,self.macro_economy.construction_input_quote(&node.unit,&o.center,fuel,model.fill()).ok()?)};
         let reference=if let Some(a)=&refinery {Some(self.petrol_reference(a,model.fill())?)} else {None};
         let exit=if model.medium_family() {Some(self.medium_order(o,&army,petrol,model)?)} else {None};
-        Some(Kit{target:Target{army,fuel:fuel.into(),refinery,repair,rebuild,model,convert,exit},oil,reference})
+        Some(Kit{target:Target{fitting:None,army,fuel:fuel.into(),refinery,repair,rebuild,model,convert,exit},oil,reference})
     }
 
     pub(super) fn tank_live(&self,o:&Order)->bool {
@@ -177,6 +182,7 @@ impl InitialWorld {
         let Some(base)=w.deliveries.get(&o.slot()) else {return false};
         let Some(p)=self.funded_site_base(&o.maker) else {return false};
         base.maker==o.maker && self.model_candidate(base,p.district_id,k.target.model).as_deref()==Some(o.army.as_str())
+            && k.target.fitting.as_ref().is_none_or(|f|self.fitting_quote(base,k,o.day).as_ref()==Some(f))
             && k.target.refinery.as_ref().is_none_or(|account|self.petrol_quote(&o.center,k.target.model.fill())
                 .is_some_and(|(seller,price)|seller==*account && price==k.oil && self.petrol_reference(account,k.target.model.fill())==k.reference))
             && !self.org_registry.allocation.stopped(&o.owner,&k.target.fuel)

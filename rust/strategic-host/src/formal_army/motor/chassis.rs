@@ -18,6 +18,8 @@ const STEEL:i64=500;
 #[derive(Default,Serialize,Deserialize)]
 #[serde(default,deny_unknown_fields)]
 pub(super) struct Works {
+    #[serde(skip_serializing_if="tank::Parts::empty")]
+    parts:tank::Parts,
     #[serde(skip_serializing_if="BTreeMap::is_empty")]
     cars:BTreeMap<String,Order>,
     #[serde(skip_serializing_if="scout::Desk::empty")]
@@ -55,7 +57,7 @@ struct Order {
 impl Works {
     pub(super) fn empty(&self)->bool {
         self.quotes.is_empty() && self.permits.is_empty() && self.deliveries.is_empty() && self.tanks.is_empty()
-            && self.cars.is_empty() && self.patrols.empty()
+            && self.cars.is_empty() && self.patrols.empty() && self.parts.empty()
     }
     fn paid(&self)->impl Iterator<Item=&Order> {
         self.deliveries.values().chain(self.tanks.values().flat_map(|v|&v.jobs)).chain(self.cars.values())
@@ -65,6 +67,7 @@ impl Works {
             .chain(self.quotes.values().chain(self.paid()).filter_map(|o|Some(o.plate.as_ref()?.shift.clone())))
             .chain(self.paid().map(Order::batch))
             .chain(self.patrols.receipts())
+            .chain(self.parts.receipts())
             .chain(self.tanks.values().flat_map(tank::Vehicle::trial_receipts))
             .chain(self.tanks.values().flat_map(tank::Vehicle::rail_receipts))
     }
@@ -79,7 +82,10 @@ impl Order {
     fn refinery(&self)->Option<&str> {self.kit.as_ref()?.target.refinery.as_deref()}
     fn quote_slot(&self)->String {
         if let Some(k)=&self.kit {
-            if k.target.model!=TankModel::Early {return format!("{}:{}:{}",k.target.model.subject(),k.target.fuel,self.slot());}
+            if k.target.model!=TankModel::Early {
+                let prefix=self.fitting().map(|f|format!("{f:?}:")).unwrap_or_default();
+                return format!("{prefix}{}:{}:{}",k.target.model.subject(),k.target.fuel,self.slot());
+            }
         }
         if self.car {format!("car:{}",self.slot())} else if self.refinery().is_some() {format!("petrol:{}",self.slot())} else {self.slot()}
     }
@@ -181,6 +187,7 @@ impl InitialWorld {
 
     fn uncontested_chassis(&self,o:&Order)->bool {
         !self.ledger.disputed(&o.output) && !self.ledger.disputed(&o.batch())
+            && self.spare_paid(o)
             && o.plate.as_ref().is_none_or(|p|!self.ledger.disputed(&p.shift) && !self.ledger.disputed(&format!("{}:plate",o.batch())))
             && ["set","steel","fit","order"].iter().all(|s|!self.ledger.disputed(&format!("{}:{s}",o.batch())))
     }
@@ -193,7 +200,8 @@ impl InitialWorld {
             && self.funded_site_base(&s.maker).is_some_and(|p|p.organization()==who))
     }
 
-    fn chassis_quote(&self,day:u32,center:&str,maker:&str,petrol:bool,model:TankModel)->Option<Order> {
+    fn chassis_quote(&self,day:u32,center:&str,maker:&str,petrol:bool,model:TankModel,standard:bool)->Option<Order> {
+        if standard && !model.medium_family(){return None;}
         let p=self.enterprises.lines.get(maker).map(|l|&l.plant).or_else(||self.funded_site_base(maker))?;
         let site=p.district_id;
         let owner=self.supply_controller(site)?;
@@ -207,7 +215,8 @@ impl InitialWorld {
         let output=self.truck_shift(p,day)?;
         let base=self.macro_economy.truck_set_price(center)?;
         let (army,kit)=if let Some(chassis)=delivered {
-            let k=self.tank_kit(day,chassis,maker,site,petrol,model)?;
+            let mut k=self.tank_kit(day,chassis,maker,site,petrol,model)?;
+            if standard{k.target.fitting=Some(self.fitting_quote(chassis,&k,day)?);}
             (k.target.army.clone(),Some(k))
         } else {(self.armies.units.keys().find(|id|self.chassis_unit(id,site,owner))?.clone(),None)};
         let steel=self.macro_economy.construction_input_quote(&node.unit,center,"steel",kit.as_ref().map_or(STEEL,tank::Kit::steel)).ok()?;
@@ -315,18 +324,25 @@ impl InitialWorld {
             let Some(input)=local.get_mut(center) else {continue};
             let mut options=firms.iter().filter(|f|!used.contains(*f))
                 .flat_map(|f|[TankModel::Early,TankModel::Light,TankModel::Infantry,TankModel::Medium,TankModel::Destroyer,TankModel::Howitzer,TankModel::Carrier,TankModel::Heavy,TankModel::Universal].into_iter().map(move |m|(f,m)))
-                .flat_map(|(f,m)|[self.chassis_quote(day,center,f,false,m),self.chassis_quote(day,center,f,true,m)])
+                .flat_map(|(f,m)|[self.chassis_quote(day,center,f,false,m,false),self.chassis_quote(day,center,f,true,m,false),
+                    self.chassis_quote(day,center,f,false,m,true),self.chassis_quote(day,center,f,true,m,true)])
                 .flatten().collect::<Vec<_>>();
             for o in &mut options {self.specify_plate(o,input.hours);}
             options.retain(|o|o.plate.is_some() || o.kit.as_ref().is_none_or(|k|!k.target.model.needs_plate()));
             options.sort_by_key(|o|{
                 let shop=self.funded_site_base(&o.maker).unwrap().organization();
                 (!self.chassis_permitted(o,&shop) || !self.chassis_permitted(o,&o.owner),
-                    !self.technology_known_by(&shop,ID,i64::from(day)-1),self.tank_preference(o),o.total())
+                    !self.technology_known_by(&shop,ID,i64::from(day)-1),o.fitting().is_none(),self.tank_preference(o),o.total())
             });
             let Some(o)=options.first() else {continue};
             if self.accept_chassis(o,input)? {used.insert(o.maker.clone());}
             else {
+                if o.fitting().is_some(){
+                    if let Some(ordinary)=options.iter().find(|q|q.maker==o.maker && q.fitting().is_none()
+                        && q.kit.as_ref().zip(o.kit.as_ref()).is_some_and(|(a,b)|a.target.model==b.target.model && a.target.fuel==b.target.fuel)){
+                        if self.accept_chassis(ordinary,input)?{used.insert(o.maker.clone());continue;}
+                    }
+                }
                 let maker=o.maker.clone();
                 for q in options.into_iter().filter(|q|q.maker==maker) {
                     self.armies.motors.chassis.quotes.insert(q.quote_slot(),q);
@@ -384,6 +400,7 @@ impl InitialWorld {
                     return Err(invalid("履带底盘付款或资格不符"));
                 }
         }
+        self.validate_parts()?;
         self.validate_plate_returns()
     }
 
@@ -410,6 +427,7 @@ impl InitialWorld {
                 continue;
             }
             if let Some(k)=&o.kit {
+                if let Some(f)=o.fitting(){action.push_str(&format!("（{}）",f.label()));}
                 if let Some(edge)=&k.target.exit {action.push_str(&format!("（出厂路 {edge}，装车后另签实付试车单，返站次日方可出战）"));}
                 out.push((if can_sign {o.key()} else {String::new()},format!(
                     "{action}{}{} · {} → {} · {}驻地 · 装甲兵6人 · 机械1组、钢{}千克、{}{}千克、{}工时 · 28日总限额{} · {}，每次耗油{}千克，6次后返厂",
@@ -424,10 +442,12 @@ impl InitialWorld {
         out.extend(self.scout_choices(owner));
         out.extend(self.medium_choices(owner));
         out.extend(self.flatcar_choices(owner));
+        out.extend(self.parts_choices(owner));
         out
     }
 
     pub(super) fn sign_chassis(&mut self,owner:&str,key:&str)->io::Result<()> {
+        if key.starts_with("motor:chassis:parts:"){return self.sign_parts(owner,key);}
         if key.starts_with("motor:chassis:rail:") {return self.sign_flatcar(owner,key);}
         if key.starts_with("motor:chassis:trial:") {return self.sign_medium(owner,key);}
         if key.starts_with("motor:chassis:patrol") {return self.sign_scout(owner,key);}
@@ -443,6 +463,7 @@ impl InitialWorld {
 
     pub(super) fn chassis_adoption(&self,owner:&str,out:&mut crate::formal_bootstrap::tech::Adoption<'_>) {
         self.tank_adoption(owner,out);
+        self.parts_adoption(owner,out);
         self.scout_adoption(owner,out);
         self.plate_adoption(owner,out);
         if !out.has(ID) {return;}

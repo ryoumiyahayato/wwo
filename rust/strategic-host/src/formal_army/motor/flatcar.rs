@@ -7,6 +7,9 @@ use crate::transport::{TransportMode,operations::{Plan,Traffic}};
 #[path="rail_armor.rs"]
 mod rail_armor;
 use rail_armor::Mission;
+#[path="standard.rs"]
+mod standard;
+pub(in crate::formal_bootstrap::army::motor::chassis) use standard::{Fitting,Parts};
 
 const STOCK:&str="railway_equipment";
 const FIT:i64=32;
@@ -406,10 +409,11 @@ impl InitialWorld {
         for v in self.armies.motors.chassis.tanks.values_mut(){
             if v.rail.order.as_ref().is_some_and(|t|t.day<=day){v.rail.order=None;}
         }
-        Ok(())
+        self.dispatch_parts(day,minute,local)
     }
     pub(super) fn rail_ids(&self)->impl Iterator<Item=u64>+'_ {
         self.armies.motors.chassis.tanks.values().filter_map(|v|v.rail.runs.last().filter(|r|r.landed.is_none()).map(|r|r.id))
+            .chain(self.parts_ids())
     }
     pub(super) fn settle_flatcars(&mut self){
         let now=self.clock.snapshot().total_minutes;
@@ -421,6 +425,7 @@ impl InitialWorld {
             self.transport.finish(r.id);
             r.landed=Some(now);
         }
+        self.settle_parts();
     }
 }
 
