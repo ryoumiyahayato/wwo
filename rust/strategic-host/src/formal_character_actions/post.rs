@@ -3,6 +3,8 @@
 use super::*;
 #[path="post_letter.rs"]
 pub(in crate::formal_bootstrap) mod letter;
+#[path="post/air.rs"]
+mod air;
 use crate::formal_ledger::{PaymentLeg,TRANSPORT_ACCOUNT};
 use crate::transport::{operations::{Plan,Traffic},TransportMode};
 use std::collections::BTreeSet;
@@ -93,6 +95,7 @@ impl InitialWorld {
 
     pub(super) fn postal_sold(&self,publication:u64,issue:i64)->i64 {
         self.character_actions.post.values().filter(|a|a.publication==publication && a.issue==issue).count() as i64
+            +self.active_air_copies().filter(|(a,_,_)|a.publication==publication && a.issue==issue).count() as i64
     }
 
     pub(super) fn send_public_copies(&mut self,p:&Publication,now:i64,run:i64,price:i64,mut sold:i64) {
@@ -101,7 +104,7 @@ impl InitialWorld {
         let buyers=self.postal_subscribers();
         for id in buyers {
             if sold>=run {break;}
-            if self.character_actions.post.contains_key(&id)
+            if self.character_actions.post.contains_key(&id) || self.current_air_copy(&id).is_some()
                 || !self.technology_known_by(&id,POST,now/MINUTES_PER_DAY-1) {continue;}
             let Some(limit)=self.approved_member_target(&id,BUDGET) else {continue};
             let Some((payer,_,net))=self.civic_research_surplus(&id) else {continue};
@@ -145,6 +148,9 @@ impl InitialWorld {
 
     pub(super) fn post_adoption(&self,owner:&str,out:&mut crate::formal_bootstrap::tech::Adoption<'_>) {
         self.letter_adoption(owner,out);
+        if let Some((a,_,_))=self.current_air_copy(owner).filter(|_|self.receive_air_copy(owner).is_some()){
+            out.used(POST,a.issue/MINUTES_PER_DAY,self.place_name(&a.address),1,"份周刊空运到站");
+        }
         let Some(a)=self.character_actions.post.get(owner) else {return};
         if a.tickets().iter().any(|k|self.ledger.disputed(k)) {return;}
         let day=a.issue/MINUTES_PER_DAY;
@@ -159,11 +165,13 @@ impl InitialWorld {
     pub(super) fn additional_postal_reader(&self,id:&str)->bool {
         if self.received_copy(id).is_none() {return false;}
         let Some((r,p))=self.current_reading(id) else {return true};
-        let who=&self.character_actions.post[id].reader;
+        let Some(who)=self.character_actions.post.get(id).map(|p|&p.reader)
+            .or_else(||self.current_air_copy(id).map(|v|&v.0.reader)) else{return false};
         self.seated_readers(id,r,p).is_some_and(|readers|!readers.contains(&who.as_str()))
     }
 
     pub(super) fn received_copy(&self,id:&str)->Option<&Publication> {
+        if !self.character_actions.post.contains_key(id){return self.receive_air_copy(id);}
         let parcel=self.character_actions.post.get(id)?;
         let now=self.clock.snapshot().total_minutes;
         let p=self.character_actions.publications.get(&parcel.publication)?;
@@ -175,6 +183,11 @@ impl InitialWorld {
     }
 
     pub(super) fn postal_lines(&self,id:&str)->Vec<String> {
+        if let Some((a,_,_))=self.current_air_copy(id){
+            let status=if self.receive_air_copy(id).is_some(){"已交读者"}else{"已到场，待核收件资格或票据"};
+            return vec![format!("周刊 #{} · 航邮至{} · {status} · 订费{} 运费{}",a.publication,
+                self.place_name(&a.address),self.organization_currency(id).amount(a.price),self.organization_currency(id).amount(a.fee))];
+        }
         let Some(a)=self.character_actions.post.get(id) else {return vec![]};
         let Some(plan)=self.transport.plan(a.booking) else {return vec![]};
         let status=if self.transport.held(a.booking).is_some() {"途中停运"}
@@ -199,6 +212,7 @@ impl InitialWorld {
 
     pub(super) fn validate_post(&self,batches:&mut BTreeMap<(u64,i64),Vec<(i64,i64)>>)->io::Result<()> {
         self.validate_letters()?;
+        self.validate_air_circulation(batches)?;
         let bad=||invalid("invalid postal dispatch or print allocation");
         let now=self.clock.snapshot().total_minutes;
         for (id,a) in &self.character_actions.post {

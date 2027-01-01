@@ -40,8 +40,7 @@ impl InitialWorld {
         }
         Ok(None)
     }
-    fn air_staff(&self,pool:&str,day:i64,t:Task)->bool{
-        let [a,b,c,_]=t.crew();
+    pub(super) fn air_headcount(&self,pool:&str,day:i64,[a,b,c,_]:[i64;4])->bool{
         let [skilled,engineers,_]=self.population.school_qualifications(pool);
         let away=self.migration_reserved_at(pool).saturating_add(self.population.industrial_school_claims(pool,day))
             .saturating_add(self.research_post(pool,day));
@@ -81,10 +80,10 @@ impl InitialWorld {
             if self.technology_v2.air.fields.values().any(|s|s.site.center==center)
                 || petrol && self.petrol_quote(&center,12).is_none(){return Ok(None);}
             let Some((pool,_))=book.pool_markets.iter().find(|(pool,m)|**m==center && book.fixed_residence_district(pool)==Some(d)
-                && book.portions(pool,&center,1).len()==1 && self.air_staff(pool,day,Frame(1))) else{return Ok(None)};
+                && book.portions(pool,&center,1).len()==1 && self.air_headcount(pool,day,Frame(1).crew())) else{return Ok(None)};
             let Some(strip)=self.air_strip(&center,d)? else{return Ok(None)};
-            if self.technology_v2.air.fields.values().any(|f|f.site.d==d ||
-                CellId::at(point(f.site.strip[0]))==CellId::at(point(strip[0]))){return Ok(None);}
+            if self.technology_v2.air.fields.values().flat_map(|f|std::iter::once(&f.site).chain(f.destination().map(|v|&v.ground)))
+                .any(|r|r.d==d || CellId::at(point(r.strip[0]))==CellId::at(point(strip[0]))){return Ok(None);}
             (pool.clone(),strip)
         };
         Ok(Some(Location{works:f.into(),owner:gov.into(),center,market,d,pool,strip,petrol}))
@@ -93,10 +92,16 @@ impl InitialWorld {
         let b=&self.technology_v2.air;
         let t=if let Some(f)=b.fields.get(&s.works){
             if f.site!=*s || !f.clear(&self.ledger){return None;}
+            if f.flew() && !self.org_registry.allocation.stopped(&s.owner,"machinery")
+                && (b.signed.get(&s.owner).is_some_and(|p|p.through>=5)
+                    || f.next(day).is_none_or(|t|f.restart_requires_order(day,t))
+                    || !self.technology_known_by(&s.owner,SCHOOL,day-1)){
+                if let Some((j,_))=self.civil_candidate(f,day){return Some(Civil(j));}
+            }
             f.next(day)?
         }else{Survey};
         let id=if t.group()<=2{AIR}else{SCHOOL};
-        if !self.technology_known_by(&s.owner,"internal_combustion",day-1) || !self.air_staff(&s.pool,day,t)
+        if !self.technology_known_by(&s.owner,"internal_combustion",day-1) || !self.air_headcount(&s.pool,day,t.crew())
             || t.group()>=2 && !self.technology_known_by(&s.owner,id,day-1)
             || t.group()>=3 && !self.technology_known_by(&s.owner,AIR,day-1)
             || self.org_registry.allocation.stopped(&s.owner,"machinery")
@@ -110,14 +115,20 @@ impl InitialWorld {
     pub(in crate::formal_bootstrap) fn flight_shifts(&self)->impl Iterator<Item=&String>{
         self.technology_v2.air.reserved.iter().flat_map(|(s,t)|{
             let [_,b,c,_]=t.crew();
-            std::iter::repeat(&s.pool).take((b+c) as usize)
+            std::iter::repeat(&s.pool).take((b+c) as usize).chain(self.technology_v2.air.ground.get(&s.works)
+                .into_iter().flat_map(move|v|std::iter::repeat(&v.dest.ground.pool).take((t.ground()[1]+t.ground()[2]) as usize)))
         })
     }
     pub(in crate::formal_bootstrap) fn flight_labor(&self)->impl Iterator<Item=&String>{
-        self.technology_v2.air.reserved.iter().flat_map(|(s,t)|std::iter::repeat(&s.pool).take(t.crew()[0] as usize))
+        self.technology_v2.air.reserved.iter().flat_map(|(s,t)|std::iter::repeat(&s.pool).take(t.crew()[0] as usize)
+            .chain(self.technology_v2.air.ground.get(&s.works).into_iter()
+                .flat_map(move|v|std::iter::repeat(&v.dest.ground.pool).take(t.ground()[0] as usize))))
     }
     pub(in crate::formal_bootstrap) fn flight_mentors(&self,pool:&str,day:i64)->u64{
-        self.technology_v2.air.fields.values().filter(|f|f.site.pool==pool)
-            .filter_map(|f|f.log.last().filter(|w|w.day==day)).map(|s|s.task.crew()[2] as u64).sum()
+        self.technology_v2.air.fields.values().filter_map(|f|{
+            let w=f.log.last().filter(|w|w.day==day)?;
+            if f.site.pool==pool{Some(w.task.crew()[2] as u64)}
+            else{w.civil.as_ref().filter(|q|q.dest.ground.pool==pool).map(|_|w.task.ground()[2] as u64)}
+        }).sum()
     }
 }

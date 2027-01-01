@@ -21,8 +21,23 @@ impl InitialWorld{
     pub(in crate::formal_bootstrap) fn flight_topic(&self,owner:&str)->Option<&'static str>{
         self.technology_v2.air.fields.values().filter(|f|f.site.owner==owner &&
             self.supply_controller(f.site.d)==Some(owner) && f.clear(&self.ledger)).find_map(|f|{
-                match f.log.last()?.task{Exam=>Some(AIR),Trial(2)=>Some(SCHOOL),_=>None}
+                match f.log.iter().rev().find(|w|w.task.group()<=4)?.task{Exam=>Some(AIR),Trial(2)=>Some(SCHOOL),_=>None}
             })
+    }
+    pub(in crate::formal_bootstrap) fn mail_topic(&self,owner:&str)->Option<&'static str>{
+        let day=self.clock.current_day();
+        if self.clock.current_date().year<1918{return None;}
+        for f in self.technology_v2.air.fields.values().filter(|f|f.site.owner==owner && f.flew()){
+            let Some((d,rows))=self.civil_demand(f,day+1) else{continue};
+            if rows.is_empty() || !f.clear(&self.ledger){continue;}
+            if !self.technology_known_by(owner,civil::MAIL,day){return Some(civil::MAIL);}
+            if f.has_job(Job::Build(1,18)) && (d.km>90 || rows.len()>2) && !self.technology_known_by(owner,civil::NAV,day){
+                return Some(civil::NAV);
+            }
+            if rows.len()>2 && f.has_job(Job::File) && f.log.iter().any(|w|w.civil.as_ref().is_some_and(|q|q.bags.len()>=2))
+                && self.local_utility_shift(&f.site.center,day){return Some(civil::CONTROL);}
+        }
+        None
     }
     pub(super) fn air_authorized(&self,s:&Location,t:Task,day:i64,cost:i64)->bool{
         let book=&self.technology_v2.air;
@@ -30,6 +45,12 @@ impl InitialWorld{
         let cash=self.discretionary_cash(&s.owner).saturating_sub(i64::try_from(self.wages.unpaid_for(&pay)).unwrap_or(i64::MAX));
         if cost<=0 || cost>cash || self.military_pay_overdue(&s.owner)
             || self.ledger.opening_cash_available(&pay).unwrap_or(0)<cost{return false;}
+        if let Civil(j)=t{
+            let Some((job,q))=book.fields.get(&s.works).and_then(|f|self.civil_candidate(f,day)) else{return false};
+            if j!=job || book.signed.get(&s.owner).is_some_and(|p|p.dest.as_ref()!=Some(&q.dest))
+                || t.engine() && book.suppliers.get(&s.works).is_some_and(|p|p.dest.as_ref()!=Some(&q.dest)
+                    || !t.lots(self,s.petrol).contains(&("machinery",p.limit))){return false;}
+        }
         if t.engine(){
             let maker=self.enterprises.lines[&s.works].plant.organization();
             if self.player_directs(&maker) && book.suppliers.get(&s.works).is_none_or(|p|
@@ -64,6 +85,13 @@ impl InitialWorld{
             let next=if !f.clear(&self.ledger){"原单争议"}else{f.next(now+1).map_or("训练完成",Task::name)};
             let level=if f.log.iter().any(|s|s.task==Instructor){4}else if f.log.iter().any(|s|s.task==Exam){2}else{0};
             let pause=if f.next(now+1).is_some_and(|t|f.restart_requires_order(now+1,t)){" · 两次中断，须另签"}else{""};
+            if let Some(d)=f.destination(){
+                let cargo=f.log.iter().rev().find_map(|w|w.civil.as_ref().filter(|v|!v.bags.is_empty()));
+                let service=cargo.map_or_else(||"尚未交邮".into(),|v|format!("第{}日交{}袋，收邮费{}分",v.land/DAY,v.bags.len(),v.bags.iter().map(|a|a.fee).sum::<i64>()));
+                let file=if f.has_job(Job::File){"已勘飞备案"}else{"未备案"};
+                rows.push((String::new(),format!("{} → {} · {}公里 · {file} · 邮机{}架 · {service}",f.site.center,d.place,d.km,
+                    [1,2].into_iter().filter(|n|f.has_job(Job::Build(*n,18))).count()),None));
+            }
             rows.push((String::new(),format!("{} · {} · 机修{level}级 · 实付{}班 · 返场试飞{}次 · 连续值勤{days}/30日 · 带飞{n}/3 · {next}{pause}",
                 f.site.center,f.site.fuel_label(),f.log.len(),f.log.iter().filter(|v|matches!(v.task,Trial(_))).count()),None));
         }
@@ -82,6 +110,8 @@ impl InitialWorld{
             for petrol in [false,true]{
                 let Some(s)=self.air_location(key,now+1,petrol)? else{continue};
                 let Some(t)=self.air_task(&s,now+1) else{continue};
+                let dest=if let Civil(_)=t{self.civil_candidate(&a.fields[key],now+1).map(|(_,v)|v.dest)}else{None};
+                let target=dest.as_ref().map_or("",|d|d.place.as_str());
                 let (cmd,limit,label)=if gov{
                     let Some(offer)=self.air_quote(&s,t,now+1,false) else{continue};
                     let limit=self.discretionary_cash(owner).min(offer.total().saturating_mul(TERM*5)).min(MAX_AMOUNT);
@@ -91,8 +121,8 @@ impl InitialWorld{
                     let Some((_,q))=t.lots(self,petrol).into_iter().find(|(g,_)|*g=="machinery") else{continue};
                     ("supply",q,format!("{} · 28日内供{}毫套机件给{} · 限当日未占用实班一次，市场交割",s.center,q,s.owner))
                 };
-                rows.push((format!("{cmd}:{key}:{now}:{t:?}:{petrol}:{limit}"),label,
-                    Some(Permit{site:s,signer:self.player.clone(),day:now,through:t.group(),limit})));
+                rows.push((format!("{cmd}:{key}:{now}:{t:?}:{petrol}:{limit}:{target}"),format!("{label} {target}"),
+                    Some(Permit{site:s,signer:self.player.clone(),day:now,through:t.group(),limit,dest})));
             }
         }
         Ok(rows)

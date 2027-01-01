@@ -13,6 +13,10 @@ mod ledger;
 mod history;
 #[path="aviation/flights.rs"]
 mod flights;
+#[path="aviation/civil.rs"]
+mod civil;
+pub(in crate::formal_bootstrap) use civil::MailBag;
+use civil::Job;
 
 const AIR:&str="powered_flight";
 const SCHOOL:&str="military_aviation";
@@ -27,6 +31,8 @@ pub(super) struct Hangars{
     suppliers:BTreeMap<String,Permit>,
     #[serde(skip)]
     reserved:Vec<(Location,Task)>,
+    #[serde(skip)]
+    ground:BTreeMap<String,civil::Detail>,
 }
 impl Hangars{
     pub(super) fn empty(&self)->bool{self.fields.is_empty() && self.signed.is_empty() && self.suppliers.is_empty()}
@@ -40,13 +46,15 @@ struct Location{
 }
 #[derive(Clone,Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Permit{site:Location,signer:String,day:i64,through:u8,limit:i64}
+struct Permit{site:Location,signer:String,day:i64,through:u8,limit:i64,
+    #[serde(default,skip_serializing_if="Option::is_none")]dest:Option<civil::Destination>}
 #[derive(Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Field{site:Location,log:Vec<Shift>}
 #[derive(Clone,Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Shift{
+    #[serde(default,skip_serializing_if="Option::is_none")]civil:Option<civil::Detail>,
     day:i64,task:Task,rate:i64,costs:Vec<i64>,
     permit:Option<Permit>,supply:Option<Permit>,
     source:Option<String>,oil:Option<(String,String,i64)>,
@@ -55,16 +63,20 @@ struct Shift{
 #[derive(Clone,Copy,Serialize,Deserialize,Debug,Eq,PartialEq)]
 #[serde(rename_all="snake_case")]
 enum Task{
+    Civil(Job),
     Survey,Clear,Workshop,Practice,Exam,Frame(u8),Trial(u8),
     Advanced,Instructor,Academy(u8),Duty,Training(u8),
 }
 use Task::*;
 impl Task{
+    fn ground(self)->[i64;4]{if let Civil(j)=self{j.ground()}else{[0;4]}}
     fn group(self)->u8{match self{
+        Civil(j)=>j.group(),
         Survey|Clear|Workshop|Practice|Exam=>1,Frame(_)|Trial(_)=>2,
         Advanced|Instructor|Academy(_)=>3,Duty|Training(_)=>4,
     }}
     fn name(self)->&'static str{match self{
+        Civil(j)=>j.name(),
         Survey=>"勘测",Clear=>"整地",Workshop=>"装设机身工坊",Practice=>"机修实训与地面操纵",
         Exam=>"发动机台试与滑行考核",Frame(_)=>"试飞机制造",Trial(_)=>"载人试飞",
         Advanced=>"航空机修进阶实训",Instructor=>"教员带飞考核",Academy(_)=>"军校建制",Duty=>"机务值勤",Training(_)=>"军校带飞",
@@ -73,14 +85,15 @@ impl Task{
     // [laborers, qualified workers, specialists, hours per person].
     // Pilot seats are in addition to the operating crew on the PM bill.
     fn crew(self)->[i64;4]{match self{
+        Civil(j)=>j.crew(),
         Survey=>[2,1,1,4],Clear=>[6,2,1,8],Workshop=>[2,3,1,8],
         Practice|Exam=>[1,3,1,8],Frame(n)=>[2,3,1,if n==13{4}else{8}],
         Trial(_)=>[1,2,1,2],Advanced=>[1,4,2,8],Instructor=>[1,3,2,4],
         Academy(_)=>[4,4,2,8],Duty=>[1,1,1,2],Training(_)=>[1,2,1,4],
     }}
     fn hours(self)->i64{let [a,b,c,h]=self.crew();(a+b+c)*h}
-    fn fuel(self)->i64{match self{Exam=>2,Trial(_)=>8,Instructor|Training(_)=>12,_=>0}}
-    fn engine(self)->bool{matches!(self,Workshop|Frame(1)|Academy(1))}
+    fn fuel(self)->i64{match self{Civil(j)=>j.fuel(),Exam=>2,Trial(_)=>8,Instructor|Training(_)=>12,_=>0}}
+    fn engine(self)->bool{matches!(self,Workshop|Frame(1)|Academy(1)|Civil(Job::Build(_,1)|Job::Tower(1)))}
     fn lots(self,w:&InitialWorld,petrol:bool)->Vec<(&'static str,i64)>{
         let bill=|id:&str,build:bool|{
             let e=w.technology_expansion(id).expect("registered aviation bills");
@@ -88,6 +101,7 @@ impl Task{
             goods.iter().map(|p|(p.good.as_str(),i64::from(p.milli))).collect::<Vec<_>>()
         };
         let mut lots=match self{
+            Civil(j)=>j.lots(w),
             Survey=>vec![("paper",2)],Clear=>vec![("lumber",120),("steel",5)],
             Workshop=>vec![("machinery",8),("lumber",60),("steel",8)],
             Practice|Advanced=>vec![("paper",2),("steel",1)],
@@ -113,9 +127,10 @@ impl Field {
         starts>=2
     }
     fn next(&self,day:i64)->Option<Task>{
-        let Some(last)=self.log.last() else{return Some(Survey)};
+        let Some(last)=self.log.iter().rev().find(|w|w.task.group()<=4) else{return Some(Survey)};
         if last.day>=day{return None;}
         Some(match last.task{
+            Civil(_)=>return None,
             Survey=>Clear,Clear=>Workshop,Workshop=>Practice,
             Practice if day-last.day>TERM=>Practice,Practice=>Exam,Exam=>Frame(1),
             Frame(n) if n<13=>Frame(n+1),Frame(_)=>Trial(1),
@@ -132,7 +147,7 @@ impl Field {
         let mut count=0;
         let mut tasks=0;
         let mut prev=None;
-        for w in self.log.iter().rev(){
+        for w in self.log.iter().rev().filter(|w|w.task.group()<=4){
             if w.task.group()!=4 || prev.is_some_and(|d|d!=w.day+1){break;}
             count+=1;
             tasks+=u32::from(matches!(w.task,Training(_)));

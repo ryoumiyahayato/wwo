@@ -391,6 +391,7 @@ impl InitialWorld {
         if self.rail_grinder_site(owner) {offer("precision_grinders",Some(Category::Military),true);}
         if let Some(id)=self.flight_topic(owner) {offer(id,Some(if id=="powered_flight"{Category::Transport}else{Category::Military}),true);}
         if self.engine_field_need(owner){offer("internal_combustion",Some(Category::Industry),true);}
+        if let Some(id)=self.mail_topic(owner){offer(id,Some(Category::Transport),true);}
         if self.yard_alloy_site(owner) {offer("supercharged_engines",Some(Category::Military),true);}
         if self.welding_site(owner) {offer("welded_hulls",Some(Category::Industry),true);}
         if self.section_site(owner) {offer("sectional_shipbuilding",Some(Category::Industry),true);}

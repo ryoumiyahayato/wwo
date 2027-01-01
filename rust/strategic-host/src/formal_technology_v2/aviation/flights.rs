@@ -49,7 +49,8 @@ impl InitialWorld{
     pub(in crate::formal_bootstrap) fn flight_adoption(&self,owner:&str,out:&mut crate::formal_bootstrap::tech::Adoption<'_>){
         let a=&self.technology_v2.air;
         if let Some(p)=a.signed.get(owner).filter(|p|p.through>1){
-            out.signed(if p.through==2{AIR}else{SCHOOL},p.day,&p.site.center,"飞行场分期令");
+            let id=match p.through{2=>AIR,3|4=>SCHOOL,8=>civil::NAV,9=>civil::CONTROL,_=>civil::MAIL};
+            out.signed(id,p.day,&p.site.center,"飞行场分期令");
         }
         for f in a.fields.values().filter(|f|f.site.owner==owner && f.clear(&self.ledger)){
             for w in &f.log{
@@ -59,6 +60,15 @@ impl InitialWorld{
                     Academy(15)=>out.installed(SCHOOL,w.day,name,"飞行训练队一处"),
                     Trial(_)=>out.used(AIR,w.day,name,1,"架次返场"),
                     Training(_)=>out.used(SCHOOL,w.day,name,1,"人次带飞返场"),
+                    Civil(Job::Build(n,18))=>out.installed(civil::MAIL,w.day,name,format!("第{n}架邮机")),
+                    Civil(Job::File)=>out.installed(civil::NAV,w.day,name,"航线实勘备案"),
+                    Civil(Job::Tower(10))=>out.installed(civil::CONTROL,w.day,name,"塔台完工"),
+                    Civil(Job::Run(n,km))=>if let Some(v)=&w.civil{
+                        let leg=format!("{name} → {}",v.dest.place);
+                        out.used(civil::MAIL,w.day,&leg,v.bags.len() as i64,"袋交付");
+                        if km>90{out.used(civil::NAV,w.day,&leg,i64::from(km)*2,"公里往返");}
+                        if n>1{out.used(civil::CONTROL,w.day,name,2*i64::from(n),"次起降");}
+                    },
                     _=>{}
                 }
             }

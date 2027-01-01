@@ -11,7 +11,15 @@ impl InitialWorld{
     pub(in crate::formal_bootstrap) fn flight_receipts(&self)->impl Iterator<Item=String>+'_{
         self.technology_v2.air.fields.values().flat_map(|f|f.log.iter().flat_map(move|w|{
             let b=f.site.batch(w.day);
+            let mut ids=Vec::new();
+            if let Some(v)=&w.civil{
+                if v.wage(w.task)>0{ids.push(format!("{b}:ground"));}
+                for (i,a) in v.bags.iter().enumerate(){
+                    ids.extend([a.print_receipt(),format!("{b}:copy:{i}"),format!("{b}:post:{i}")]);
+                }
+            }
             std::iter::once(format!("{b}:pay")).chain(w.source.clone()).chain(w.oil.as_ref().map(|_|format!("{b}:oil")))
+                .chain(ids)
                 .chain((0..w.costs.len()).map(move |i|format!("{b}:{i}")))
         }))
     }
@@ -24,6 +32,7 @@ impl InitialWorld{
         let mut cells=std::collections::HashSet::new();
         let mut centers=BTreeSet::new();
         let mut roster=BTreeSet::new();
+        let mut copies=BTreeSet::new();
         for (key,f) in &book.fields{
             let s=&f.site;
             if key!=&s.works || f.log.is_empty() || s.pool.is_empty() || !centers.insert(&s.center)
@@ -41,19 +50,33 @@ impl InitialWorld{
             for w in &f.log{
                 let t=w.task;
                 let day=w.day;
-                if !(1..=now).contains(&day) || prior.next(day)!=Some(t) || !roster.insert((&s.owner,day))
+                if !(1..=now).contains(&day) || !roster.insert((&s.owner,day))
                     || !(1..=1_000_000).contains(&w.rate) || crate::calendar::date_at_day(day-1).0<1903
                     || !self.technology_known_by(&s.owner,"internal_combustion",day-1)
                     || t.group()>=2 && !self.technology_known_by(&s.owner,AIR,day-1)
-                    || t.group()>=3 && !self.technology_known_by(&s.owner,SCHOOL,day-1)
+                    || matches!(t.group(),3|4) && !self.technology_known_by(&s.owner,SCHOOL,day-1)
                     || t.airborne() && !s.flyable(day) || w.flight!=s.sortie(day,t){
                     return Err(invalid("飞行场工序、专业考核或返场不符"));
                 }
                 let b=s.batch(day);
+                let mut reference=s.reference(t);
+                match (t,&w.civil){
+                    (Civil(j),Some(v))=>{
+                        let g=&v.dest.ground;
+                        if !v.valid(self,&prior,j,day,w.rate)? || j==Job::Select &&
+                            (!districts.insert(g.d) || !cells.insert(CellId::at(site::point(g.strip[0]))))
+                            || v.bags.iter().any(|a|!copies.insert((a.publication,a.issue,a.offset))){
+                            return Err(invalid("航邮机件、航程或收件不符"));
+                        }
+                        reference+=&v.reference(t);
+                    }
+                    (_,None) if prior.next(day)==Some(t)=>{},
+                    _=>return Err(invalid("飞行场工序失序")),
+                }
                 let pay=format!("{b}:pay");
                 let lots=t.lots(self,s.petrol);
                 if !self.ledger.has_payment_batch(&b) || self.ledger.payment_minute(&pay)!=Some(day*DAY)
-                    || !self.ledger.has_payment(&pay,&payer,&worker,t.hours()*w.rate,"wage",&s.reference(t))
+                    || !self.ledger.has_payment(&pay,&payer,&worker,t.hours()*w.rate,"wage",&reference)
                     || w.costs.len()!=lots.len() || lots.iter().zip(&w.costs).enumerate().any(|(i,((g,_),&n))|{
                         let id=format!("{b}:{i}");
                         !(1..=MAX_AMOUNT/16).contains(&n) || self.ledger.payment_minute(&id)!=Some(day*DAY)
@@ -70,7 +93,8 @@ impl InitialWorld{
                     || !self.valid_petrol_delivery(&s.center,t.fuel(),a,&oil,r)){
                     return Err(invalid("飞行场油种、油量或批号不符"));
                 }
-                if w.permit.as_ref().is_some_and(|o|!o.valid(s,t,day) ||
+                if [&w.permit,&w.supply].into_iter().flatten().any(|p|p.dest.as_ref()!=w.civil.as_ref().map(|v|&v.dest))
+                    || w.permit.as_ref().is_some_and(|o|!o.valid(s,t,day) ||
                     prior.log.iter().rev().take_while(|v|v.day>o.day).fold(w.total(),|v,r|v.saturating_add(r.total()))>o.limit)
                     || w.supply.as_ref().is_some_and(|o|!o.valid(s,t,day) || !lots.contains(&("machinery",o.limit))){
                     return Err(invalid("飞行场工单超过已签额度"));
@@ -78,14 +102,18 @@ impl InitialWorld{
                 prior.log.push(w.clone());
             }
         }
-        for (key,o) in book.signed.iter().chain(&book.suppliers){
+        for (supplier,key,o) in book.signed.iter().map(|(k,o)|(false,k,o)).chain(book.suppliers.iter().map(|(k,o)|(true,k,o))){
             let s=&o.site;
             let t=book.fields.get(&s.works).map_or(Some(Survey),|f|f.next(now+1));
-            if key!=&s.owner && key!=&s.works || o.signer.is_empty() || !(0..=now).contains(&o.day)
+            if key!=if supplier{&s.works}else{&s.owner} || o.signer.is_empty() || !(0..=now).contains(&o.day)
                 || now-o.day>TERM || !(1..=MAX_AMOUNT).contains(&o.limit) || self.air_strip(&s.center,s.d)?!=Some(s.strip)
                 || self.funded_site_base(&s.works).is_none_or(|p|p.district_id!=s.d || p.recipe!="machine_works")
                 || book.fields.get(&s.works).is_some_and(|f|f.site!=*s)
-                || t.is_none_or(|t|t.group()!=o.through || key==&s.works && !t.lots(self,s.petrol).contains(&("machinery",o.limit))){
+                || if let Some(d)=&o.dest{
+                    !(5..=9).contains(&o.through) || book.fields.get(&s.works).is_none_or(|f|!f.flew() || f.destination().is_some_and(|p|p!=d))
+                        || self.air_strip(&format!("market:center:{}",d.place),d.ground.d)?!=Some(d.ground.strip)
+                        || supplier && !matches!((o.through,o.limit),(6,80)|(9,60|80))
+                }else{t.is_none_or(|t|t.group()!=o.through || supplier && !t.lots(self,s.petrol).contains(&("machinery",o.limit)))}{
                 return Err(invalid("飞行场在途签令不符"));
             }
         }
