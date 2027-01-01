@@ -32,7 +32,7 @@ impl InitialWorld{
         }else{None};
         let leg=(j.fuel()>0).then_some(sortie::Leg::Booked);
         let q=Entry{job:j,rate,prices,oil,order:None,sight:None,plates:None,brief:None,leg,sent:false,request:None,
-            fire:None,recalled:None,engine:None,challenge:None,intercepted:None,alert:None};
+            fire:None,recalled:None,engine:None,challenge:None,intercepted:None,alert:None,patches:BTreeSet::new()};
         q.cost()?;
         Some(q)
     }
@@ -175,8 +175,9 @@ impl InitialWorld{
         self.battery_adoption(o,out);
         self.fighter_adoption(o,out);
         self.radar_adoption(o,out);
+        self.board_adoption(o,out);
         if !out.has(RECON){return;}
-        if let Some(p)=self.armies.air.orders.get(o).filter(|p|!matches!(p.job.mission,Mission::Survey(..)|Mission::Receiver|Mission::Battery(_)|Mission::Fighter(_)|Mission::Radar(_))
+        if let Some(p)=self.armies.air.orders.get(o).filter(|p|!matches!(p.job.mission,Mission::Survey(..)|Mission::Receiver|Mission::Battery(_)|Mission::Fighter(_)|Mission::Radar(_)|Mission::Board(_))
             && self.technology_known_by(o,RECON,p.job.day-1)){
             out.signed(RECON,p.job.day-1,&p.job.base.center,p.job.label());
         }
@@ -186,7 +187,7 @@ impl InitialWorld{
                 if j.owner!=o || !r.clear(self){break;}
                 match j.mission{
                     Mission::Convert if self.technology_known_by(o,RECON,j.day-1)=>out.installed(RECON,j.day,&j.base.center,j.label()),
-                    Mission::Watch{..}|Mission::Support(_) if !r.stopped() && r.returned() && self.clock.snapshot().total_minutes>=j.day*DAY+720=>
+                    Mission::Watch{..}|Mission::Support(_)|Mission::Board(circuit::Work::Relay(_)) if !r.stopped() && r.returned() && self.clock.snapshot().total_minutes>=j.day*DAY+720=>
                         out.used(RECON,j.day,&j.base.center,1,"次返航巡察"),
                     _=>{}
                 }
@@ -216,13 +217,15 @@ impl InitialWorld{
                     || !r.valid_battery(self,&log[..index],self.clock.snapshot().total_minutes)
                     || !r.valid_fighter(self,&log[..index],self.clock.snapshot().total_minutes)
                     || !r.valid_radar(self,&log[..index],self.clock.snapshot().total_minutes)
+                    || !r.valid_board(&log[..index])
                     || !r.valid_survey(self,&log[..index]){return Err(bad());}
                 match j.mission{
                     Mission::Battery(_)|Mission::Fighter(_)|Mission::RepairTrainer|Mission::Radar(_)=>{},
+                    Mission::Board(circuit::Work::Fit(_)|circuit::Work::Proof(_))=>{},
                     Mission::Convert if !battery::converted(&log[..index])=>{},
                     Mission::Overhaul if used==3=>used=0,
                     Mission::Receiver if battery::converted(&log[..index]) && !support::equipped(&log[..index])=>{},
-                    Mission::Watch{..}|Mission::Support(_) if battery::converted(&log[..index]) && used<3=>{
+                    Mission::Watch{..}|Mission::Support(_)|Mission::Board(circuit::Work::Relay(_)) if battery::converted(&log[..index]) && used<3=>{
                         if matches!(&j.mission,Mission::Support(q) if q.radio && !self.support_set_record(&q.army,&j.owner,j.day)){
                             return Err(bad());
                         }

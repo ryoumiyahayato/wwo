@@ -79,6 +79,14 @@ impl Station {
 }
 
 impl InitialWorld {
+    pub(in crate::formal_bootstrap) fn military_phone_bench(&self,o:&str,center:&str,d:AdminId,day:i64,live:bool)->bool{
+        self.telegraph.phones.stations.get(center).is_some_and(|station|{
+            let s=&station.site;
+            s.owner==o && d==s.district && station.work.iter().any(|w|w.step==Stage::Loop && w.day<day)
+                && (!live || station.clean(&self.ledger) && self.phone_staff(&s.pool,day,3)
+                    && !self.phone_shifts().any(|p|p==&s.pool) && self.phone_mentor(&s.pool)==0)
+        })
+    }
     fn phone_staff(&self,pool:&str,day:i64,count:u64)->bool {
         let [trade,engineers,_]=self.population.school_qualifications(pool);
         let absent=self.migration_reserved_at(pool)

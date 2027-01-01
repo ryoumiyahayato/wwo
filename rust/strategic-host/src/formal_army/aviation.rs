@@ -20,6 +20,8 @@ mod frame;
 mod fighter;
 #[path="aviation/radar.rs"]
 mod radar;
+#[path="aviation/circuit.rs"]
+mod circuit;
 
 const RECON:&str="aerial_reconnaissance";
 
@@ -52,6 +54,7 @@ enum Mission{
     Battery(battery::Battery),
     Fighter(fighter::Task),RepairTrainer,
     Radar(radar::Stage),
+    Board(circuit::Work),
 }
 #[derive(Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -79,6 +82,8 @@ struct Entry{
     intercepted:Option<fighter::Deflected>,
     #[serde(default,skip_serializing_if="Option::is_none")]
     alert:Option<radar::Alert>,
+    #[serde(default,skip_serializing_if="BTreeSet::is_empty")]
+    patches:BTreeSet<String>,
     #[serde(default,skip_serializing_if="Option::is_none")]
     leg:Option<sortie::Leg>,
 }
@@ -90,6 +95,7 @@ impl Job{
             Mission::Receiver=>[1,2,1,8],
             Mission::Battery(ref t)=>t.crew(),
             Mission::Radar(t)=>t.crew(),
+            Mission::Board(ref t)=>t.crew(),
             Mission::Fighter(ref t)=>t.crew(),Mission::RepairTrainer=>[2,3,1,8],
             Mission::Support(ref q)=>if q.radio{[2,3,2,4]}else{[3,2,2,4]},
             Mission::Watch{..}=>[2,2,2,4],Mission::Survey(p,_)=>p.crew()}
@@ -101,6 +107,7 @@ impl Job{
     // Training flights consume 12 kg per half-hour. Include a 15 minute
     // search at the destination and a 15 minute reserve for the circuit.
     fn fuel(&self)->i64{
+        if let Mission::Board(t)=&self.mission{return t.target().map_or(0,|q|((2*q.3+30)*12+29)/30);}
         if let Mission::Fighter(t)=&self.mission{return t.fuel();}
         if let Mission::Support(q)=&self.mission{return ((2*q.target().3+30)*12+29)/30;}
         match self.mission{Mission::Watch{km,..}=>((2*km+30)*12+29)/30,Mission::Survey(survey::Phase::Expose,_)=>12,_=>0}
@@ -113,6 +120,7 @@ impl Job{
             Mission::Receiver=>vec![("steel",2),("copper",8),("glass",3),("machinery",10)],
             Mission::Battery(ref t)=>t.lots(),
             Mission::Radar(t)=>t.lots(),
+            Mission::Board(ref t)=>t.lots(),
             Mission::Fighter(ref t)=>t.lots(),Mission::RepairTrainer=>fighter::repair_lots(),
             Mission::Support(ref q)=>{
                 let mut lots=vec![("paper",3)];
@@ -133,6 +141,9 @@ impl Job{
             Mission::Receiver=>"为试飞机值班室另装地面接收台与发电机".into(),
             Mission::Battery(t)=>t.label(),
             Mission::Radar(t)=>t.label().into(),
+            Mission::Board(t)=>if self.fuel()==0{t.label()}else{
+                format!("{} · {}{}公斤",t.label(),if self.base.petrol{"汽油"}else{"煤油"},self.fuel())
+            },
             Mission::Fighter(t)=>format!("{} · fighter:{}{}",t.label(),self.base.works,if t.fuel()>0{
                 format!(" · {}{}公斤",if self.base.petrol{"汽油"}else{"煤油"},t.fuel())
             }else{String::new()}),
@@ -218,6 +229,7 @@ impl InitialWorld{
         jobs.extend(self.battery_jobs(o,day,false));
         jobs.extend(self.fighter_jobs(o,day,false));
         jobs.extend(self.radar_jobs(o,day,false));
+        jobs.extend(self.board_jobs(o,day));
         if self.technology_known_by(o,RECON,day-1){
             for j in self.patrol_jobs(o,day){if !jobs.contains(&j){jobs.push(j);}}
         }
@@ -230,10 +242,12 @@ impl InitialWorld{
         let day=self.clock.current_day();
         if !self.player_directs(o) || !self.public_works_authorized(o,Some(&self.player))
             || !self.technology_known_by(o,"military_aviation",day){return rows;}
+        for r in self.armies.air.logs.values().filter_map(|l|l.last()).filter(|r|r.job.owner==o){
+            if let Some(note)=r.radar_display(self){rows.push((String::new(),note));}
+        }
         rows.extend(self.photo_rows(o));
         for log in self.armies.air.logs.values(){
             if let Some(r)=log.last().filter(|r|r.job.owner==o){
-                if let Some(note)=r.radar_display(self){rows.push((String::new(),note));}
                 let status=match r.leg{
                     Some(sortie::Leg::Grounded)=>" · 未起飞",
                     Some(sortie::Leg::Interrupted)=>" · 返场交接受阻，未交付",

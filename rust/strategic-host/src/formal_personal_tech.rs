@@ -399,7 +399,7 @@ impl InitialWorld {
                 (label,(!key.is_empty()).then(||quote(Directive::Alloy(key),0)))).collect()
         } else {Vec::new()};
         let flight=if authorized && matches!(category,Category::Transport|Category::Military|Category::Industry) {
-            self.flight_choices(owner).into_iter().chain((category==Category::Military).then(||self.air_watch_choices(owner)).into_iter().flatten())
+            (category==Category::Military).then(||self.air_watch_choices(owner)).into_iter().flatten().chain(self.flight_choices(owner))
                 .chain((category==Category::Industry).then(||self.air_engine_choices(owner)).into_iter().flatten()).map(|(key,label)|
                 (label,(!key.is_empty()).then(||quote(Directive::Flight(key),0)))).collect()
         } else {Vec::new()};

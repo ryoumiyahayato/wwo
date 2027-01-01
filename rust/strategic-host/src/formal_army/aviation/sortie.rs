@@ -22,12 +22,14 @@ impl Job {
     fn times(&self)->Option<(i64,i64)>{
         let (_,_,_,km)=self.target()?;
         let seen=self.wheels()?[0]+((km+14)/15)*15;
+        if matches!(self.mission,Mission::Board(_)){return Some((seen,self.wheels()?[1]+5));}
         // Include up to 1.5 km from the recruiting desk to the recipient.
         let courier=((km+3)/2)*15;
         Some((seen,seen+15+((km+14)/15)*15+courier))
     }
 }
 impl Entry{
+    pub(super) fn handed_report(&self)->bool{self.sight.as_ref().is_some_and(|s|s.handed)}
     fn current_sight(&self,w:&InitialWorld,o:&str)->Option<&Sight>{
         let s=self.sight.as_ref()?;
         let now=w.clock.snapshot().total_minutes;
@@ -38,13 +40,14 @@ impl Entry{
     pub(super) fn report(&self,w:&InitialWorld,o:&str)->Option<String>{
         let s=self.current_sight(w,o)?;
         let (army,station,_,_)=self.job.target()?;
-        let station=if matches!(self.job.mission,Mission::Support(_)){army}else{station};
+        let recipients=self.patches.iter().cloned().collect::<Vec<_>>().join("、");
+        let station=if !recipients.is_empty(){&recipients}else if matches!(self.job.mission,Mission::Support(_)){army}else{station};
         Some(format!("{}附近 · 第{}日 {:02}:{:02} 目视敌军调动，至少{}百人，返场递交 {:02}:{:02}，观察后24小时失效",
             station,self.job.day,s.seen%DAY/60,s.seen%60,s.hundreds,s.delivered%DAY/60,s.delivered%60))
     }
     pub(super) fn valid_sight(&self,w:&InitialWorld,now:i64)->bool{
         let Some((army,station,point,km))=self.job.target() else{return self.sight.is_none();};
-        w.armies.units.contains_key(army) && (matches!(self.job.mission,Mission::Support(_)) || w.place_coordinates(station)==Some(point))
+        w.armies.units.contains_key(army) && (matches!(self.job.mission,Mission::Support(_)|Mission::Board(_)) || w.place_coordinates(station)==Some(point))
             && range(&self.job.base,point)==Some(km) && dry(point,self.job.day) && w.air_dry(&self.job.base,self.job.day)
             && self.sight.as_ref().is_none_or(|s|s.enemy!=army && s.owner!=self.job.owner && !s.owner.is_empty()
                 && w.armies.units.contains_key(&s.enemy) && s.hundreds>0 && s.seen<=now && (!s.handed || s.delivered<=now)
@@ -89,13 +92,20 @@ impl InitialWorld{
             if self.jurisdiction_controller(r.job.base.d)!=Some(o.as_str()) || self.supply_controller(r.job.base.d)!=Some(o.as_str())
                 || self.administration().get(r.job.base.d).is_none_or(|d|d.contested){continue;}
             if minute==delivered{
+                if matches!(r.job.mission,Mission::Board(_)){
+                    let lines=self.live_patches(&r.job);
+                    if r.returned() && !r.stopped() && r.sight.is_some() && lines.len()>=2 && v.iter().all(|e|e.clear(self)){
+                        delivered_reports.push((trainer.clone(),lines));
+                    }
+                    continue;
+                }
                 let position=if matches!(r.job.mission,Mission::Support(_)){
                     self.armies.units.get(army).is_some_and(|a|a.point==*point && self.deployed_district(a)==Some(r.job.base.d))
                 }else{self.armies.units.get(army).is_some_and(|a|self.supply_controller(a.district)==Some(o.as_str()))};
                 if r.returned() && position && r.sight.is_some() && self.patrol_recipient(army,o)
                     && ground_distance_metres(*point,self.armies.units[army].point)<=1500.
                     && self.administrative_opening.land_segment(*point,self.armies.units[army].point).unwrap_or(false){
-                    delivered_reports.push(trainer.clone());
+                    delivered_reports.push((trainer.clone(),BTreeSet::new()));
                 }
                 continue;
             }
@@ -113,8 +123,10 @@ impl InitialWorld{
         for (id,s) in hits{
             self.armies.air.logs.get_mut(&id).unwrap().last_mut().unwrap().sight=Some(s);
         }
-        for id in delivered_reports{
-            self.armies.air.logs.get_mut(&id).unwrap().last_mut().unwrap().sight.as_mut().unwrap().handed=true;
+        for (id,patches) in delivered_reports{
+            let r=self.armies.air.logs.get_mut(&id).unwrap().last_mut().unwrap();
+            r.patches=patches;
+            r.sight.as_mut().unwrap().handed=true;
         }
     }
     pub(in crate::formal_bootstrap::army) fn air_notice(&self,id:&str)->u64{
@@ -126,7 +138,10 @@ impl InitialWorld{
             let s=r.current_sight(self,&a.government)?;
             let (army,station,point,_)=r.job.target()?;
             let e=self.armies.units.get(&s.enemy)?;
-            if army!=id || station!=a.recruiting_place.as_str() || !self.armies.contact.values().any(|c|
+            let addressed=if matches!(r.job.mission,Mission::Board(_)){
+                r.patches.contains(id) && self.live_patches(&r.job).contains(id) && ground_distance_metres(a.point,s.point)<=5000.
+            }else{army==id && station==a.recruiting_place.as_str()};
+            if !addressed || !self.armies.contact.values().any(|c|
                 c.defender.as_ref().is_some_and(|d|c.attacker.id==id && d.id==s.enemy || d.id==id && c.attacker.id==s.enemy))
                 || e.point!=s.point || e.government!=s.owner || !self.military_counter_public(e)
                 || ground_distance_metres(a.point,point)>5000. || self.supply_controller(r.job.base.d)!=Some(a.government.as_str()){
@@ -156,6 +171,7 @@ impl Job{
         let at=self.day*DAY;
         match self.mission{
             Mission::Watch{km,..}=>Some([at+540,at+555+30*((km+14)/15)]),
+            Mission::Board(circuit::Work::Relay(_))=>Some([at+540,at+585]),
             Mission::Fighter(ref t)=>t.wheels(self.day),
             Mission::Support(ref q)=>{
                 let up=q.takeoff(self.day);
@@ -201,6 +217,7 @@ impl InitialWorld{
             let leg=if minute==from && r.leg==Some(Leg::Booked){
                 let wanted=match &j.mission{
                     Mission::Support(_)=>r.assigned(minute) && self.support_ready(r),
+                    Mission::Board(_)=>self.live_patches(j).len()>=2 && self.declared_opponent(&j.owner).is_some(),
                     Mission::Fighter(_)=>j.fighter_launch(self),
                     Mission::Watch{army,..}=>self.patrol_recipient(army,&j.owner) && self.declared_opponent(&j.owner).is_some(),
                     _=>true,

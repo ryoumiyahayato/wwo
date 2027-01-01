@@ -58,6 +58,7 @@ impl Job{
         match &self.mission{
             Mission::Watch{army,station,point,km}=>Some((army,station,*point,*km)),
             Mission::Support(q)=>Some(q.target()),
+            Mission::Board(t)=>t.target(),
             _=>None,
         }
     }
