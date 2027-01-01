@@ -132,7 +132,7 @@ impl InitialWorld{
                 let j=make(work);
                 if matches!(work,Work::Watch{..}){
                     let Some(duty)=j.aboard_duty().filter(|d|d.live(self,o)) else{continue;};
-                    for screen in self.screen_options(&p.ship,o,day){
+                    for screen in self.screen_options(&p.ship,o,day,study){
                         let mut patrol=j.clone();
                         patrol.mission=Mission::Deck(Deck{task:Cover(duty.clone(),screen),..p.clone()});
                         if patrol.deck().is_some_and(|m|m.ready(self,&patrol)) && self.air_watch_quote(patrol.clone()).is_some(){

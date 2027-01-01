@@ -50,7 +50,8 @@ impl Entry{
 impl InitialWorld{
     pub(in crate::formal_bootstrap) fn vector_study(&self,o:&str)->bool{
         let day=self.clock.current_day()+1;
-        crate::calendar::date_at_day(day-1).0>=1944 && !self.vector_jobs(o,day,true).is_empty()
+        crate::calendar::date_at_day(day-1).0>=1944 && (!self.vector_jobs(o,day,true).is_empty()
+            || self.vector_record(o,day-1) && self.air_course(o,day,trials::Course::Direction))
     }
     pub(in crate::formal_bootstrap) fn vector_record(&self,o:&str,day:i64)->bool{
         self.armies.air.logs.values().any(|log|{

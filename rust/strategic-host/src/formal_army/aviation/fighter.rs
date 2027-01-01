@@ -132,7 +132,7 @@ impl InitialWorld{
             let ready=|j:&Job|self.air_headcount(&b.pool,day,j.crew()) && self.air_watch_quote(j.clone()).is_some();
             if let Some(t)=state.next(){
                 if matches!(t,Frame(1)){
-                    if self.declared_opponent(o).is_none() || !ready(&job(Arm)) || !ready(&job(Drill))
+                    if !ready(&job(Arm)) || !ready(&job(Drill))
                         || !self.frame_viable(&b) || !study && !self.engine_available(&job(Frame(1))){continue;}
                 }
                 if matches!(t,Drill) && !self.air_dry(&b,day){continue;}

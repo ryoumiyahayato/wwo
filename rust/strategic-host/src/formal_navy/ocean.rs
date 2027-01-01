@@ -59,7 +59,8 @@ impl InitialWorld {
         if ports.is_empty(){return false;}
         c.routes.keys().filter(|edge|self.transport.network().segment(edge).is_some_and(|s|
             i64::from(s.profile.travel_minutes)>2*DAY && self.transport.reserved_legs(edge).any(|l|
-                l.moving && self.transport.convoy_leg(l.id,edge).is_some() && self.hostile_sailing(owner,l.id))))
+                l.moving && self.transport.convoy_leg(l.id,edge).is_some() &&
+                    (self.hostile_sailing(owner,l.id) || port.is_none() && self.domestic_merchant(owner,l.id)))))
             .any(|edge|ports.iter().any(|&p|self.ocean_passage(owner,&c.ports[p].transport_node_id,edge,true)
                 .is_some_and(|e|(e.total()+1)*DAILY<=DEEP_TANK)))
     }

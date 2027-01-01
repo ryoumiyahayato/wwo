@@ -43,12 +43,27 @@ impl InitialWorld {
             }
     }
     pub(super) fn capital_need(&self,owner:&str,port:&str)->bool {
-        if !capital_berth(port) || !self.domestic_yard(owner,port) || self.declared_opponent(owner).is_none()
+        self.declared_opponent(owner).is_some() && self.capital_school(owner,port)
+    }
+    pub(super) fn capital_school(&self,owner:&str,port:&str)->bool {
+        if !capital_berth(port) || !self.domestic_yard(owner,port)
             || !self.naval_demand(owner,port) {return false;}
         catalogue().is_ok_and(|c|c.routes.values().any(|r|
             (r.from_port_id==port || r.to_port_id==port) && self.capital_lane(&r.id)
             && self.passage_open(owner,&r.id) && self.transport.network().segment(&r.id).is_some_and(|e|
                 !e.prototype_only && i64::from(e.profile.travel_minutes)<=28*MINUTES_PER_DAY)))
+    }
+    pub(in crate::formal_bootstrap::navy) fn capital_training_record(&self,owner:&str,day:i64,live:bool)->bool{
+        self.navy.dreadnoughts.iter().any(|(key,c)|{
+            let Some(o)=self.navy.shipyards.get(key) else{return false;};
+            o.completed && c.service.delivered.is_some_and(|d|d<=day)
+                && self.navy.fleets.get(&o.fleet).is_some_and(|f|f.government==owner)
+                && (!live || self.capital_school(owner,&o.port_id) && !self.ledger.disputed(key)
+                    && BB.materials.iter().all(|(g,_)|!self.ledger.disputed(&format!("{key}:{g}")))
+                    && self.navy.fleets.get(&format!("{}{key}",BB.prefix)).is_some_and(|f|
+                        f.government==owner && f.readiness_bp>=10000 && f.integrity_bp>0 && f.voyage.is_none()
+                        && !f.repairing && matches!(&f.station,NavalStation::Port(p) if *p==o.port_id)))
+        })
     }
 
     pub fn player_dreadnought_price(&self,id:&str)->io::Result<i64> {
@@ -143,11 +158,10 @@ impl InitialWorld {
 
 impl InitialWorld {
     pub(super) fn capital_study(&self,owner:&str)->bool {
-        if self.declared_opponent(owner).is_none()
-            || self.technology_known_by(owner,BB.subject,self.clock.current_day()) {return false;}
+        if self.technology_known_by(owner,BB.subject,self.clock.current_day()) {return false;}
         self.navy.fleets.values().filter(|f|f.government==owner && f.voyage.is_none()
             && !f.repairing && f.embarked_army.is_none() && !self.navy.convoys.contains_key(&f.id))
-            .any(|f|matches!(&f.station,NavalStation::Port(p) if self.capital_need(owner,p)))
+            .any(|f|matches!(&f.station,NavalStation::Port(p) if self.capital_school(owner,p)))
     }
     pub(in crate::formal_bootstrap::navy) fn review_capital_ships(&mut self,day:i64,ids:&[String])->io::Result<()> {
         let mut ordered=BTreeSet::new();

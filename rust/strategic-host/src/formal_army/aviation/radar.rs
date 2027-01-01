@@ -82,15 +82,16 @@ impl InitialWorld{
     }
     pub(super) fn radar_jobs(&self,o:&str,day:i64,study:bool)->Vec<Job>{
         let mut jobs=Vec::new();
-        if !study && !self.technology_known_by(o,RADAR,day-1) || self.declared_opponent(o).is_none(){return jobs;}
+        if !study && !self.technology_known_by(o,RADAR,day-1){return jobs;}
         for b in self.military_airfields(o,day){
             let log=self.armies.air.logs.get(&b.trainer).map(Vec::as_slice).unwrap_or_default();
             let p=origin(&b);
             if log.iter().any(|e|!e.clear(self)) || !self.radar_operator(o,b.d,day)
                 || !(self.local_utility_shift(&b.center,day-1) || self.local_utility_shift(&b.center,day))
+                || !study && aligned(log) && (self.declared_opponent(o).is_none()
                 || !self.player_directs(o) && !self.armies.units.iter().any(|(id,u)|u.government!=o && self.at_war(o,&u.government)
                     && self.military_counter_public(u) && !self.army_unavailable_for_land(id)
-                    && ground_distance_metres(p,u.point)<=70_000.){continue;}
+                    && ground_distance_metres(p,u.point)<=70_000.)){continue;}
             let job=|t|Job{day,owner:o.into(),base:b.clone(),mission:Mission::Radar(t)};
             let affordable=|t:Stage|self.air_headcount(&b.pool,day,t.crew()) && self.air_watch_quote(job(t)).is_some();
             let stage=next(log);

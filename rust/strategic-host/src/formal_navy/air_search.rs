@@ -55,6 +55,19 @@ impl SeaWatch{
     }
 }
 impl InitialWorld{
+    // Sea training uses a tested home vessel and a charted approach.
+    // It never creates a convoy contact or reserves a commercial ticket.
+    pub(in crate::formal_bootstrap) fn sea_school(&self,o:&str,origin:Point)->bool{
+        let Ok(c)=catalogue() else{return false;};
+        self.navy.fleets.iter().any(|(id,f)|{
+            let NavalStation::Port(port)=&f.station else{return false;};
+            f.government==o && f.voyage.is_none() && !f.repairing && !self.navy.convoys.contains_key(id)
+                && self.domestic_yard(o,port) && self.sonar_available(id,o,self.clock.current_day()+1)
+                && c.routes.values().any(|r|(r.from_port_id==*port || r.to_port_id==*port)
+                    && self.passage_open(o,&r.id) && Approach::site(self,&r.id,port).is_some_and(|a|
+                        distance_km(origin,a.point.map(|v|f64::from(v)/1e6))<=30.))
+        })
+    }
     pub(in crate::formal_bootstrap) fn sea_watches(&self,o:&str,day:i64)->Vec<SeaWatch>{
         let Ok(c)=catalogue() else{return vec![]};
         let mut out=Vec::new();

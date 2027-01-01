@@ -167,7 +167,15 @@ impl InitialWorld {
         })
     }
     pub(in crate::formal_bootstrap) fn series_record(&self,owner:&str,day:i64,live:bool)->bool {
-        self.series_basis(owner,day,None,live)
+        // A delivered, two-section reference hull supports a production
+        // study. Actual repeat orders still require the original escort log.
+        self.series_basis(owner,day,None,live) || self.navy.destroyers.iter().any(|(k,c)|{
+            let Some(o)=self.navy.shipyards.get(k) else{return false;};
+            o.completed && self.panel_count(c.section)==2 && c.service.delivered.is_some_and(|t|t<=day)
+                && self.navy.fleets.get(&o.fleet).is_some_and(|f|f.government==owner)
+                && (!live || self.domestic_yard(owner,&o.port_id) && self.escort_loads(owner,&o.port_id)
+                    && !self.ledger.disputed(k) && MATERIALS.iter().all(|(g,_)|!self.ledger.disputed(&format!("{k}:{g}"))))
+        })
     }
     fn series_quote(&self,id:&str,automatic:bool)->io::Result<Quote>{
         let q=self.surface_quote(id,automatic,SERIES)?;

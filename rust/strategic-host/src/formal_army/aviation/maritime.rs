@@ -41,7 +41,8 @@ impl Entry{
 impl InitialWorld{
     pub(in crate::formal_bootstrap) fn sea_air_study(&self,o:&str)->bool{
         let day=self.clock.current_day()+1;
-        crate::calendar::date_at_day(day-1).0>=1943 && !self.maritime_jobs(o,day,true).is_empty()
+        crate::calendar::date_at_day(day-1).0>=1943 && (!self.maritime_jobs(o,day,true).is_empty()
+            || self.air_course(o,day,trials::Course::Sea))
     }
     pub(super) fn maritime_jobs(&self,o:&str,day:i64,study:bool)->Vec<Job>{
         let mut jobs=Vec::new();

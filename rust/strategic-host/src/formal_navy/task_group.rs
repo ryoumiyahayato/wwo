@@ -80,8 +80,12 @@ impl Screen{
         Some(v)
     }
     pub(in crate::formal_bootstrap) fn orders(&self,w:&InitialWorld,cv:&str,o:&str,day:i64)->Option<[FleetVoyage;2]>{
+        w.declared_opponent(o)?;
+        self.preview(w,cv,o,day)
+    }
+    fn preview(&self,w:&InitialWorld,cv:&str,o:&str,day:i64)->Option<[FleetVoyage;2]>{
         if !self.record(w,cv,o,day) || !w.carrier_at_home(cv,o) || !self.destroyer_clear(w)
-            || !w.diplomatic_actor(o) || w.declared_opponent(o).is_none()
+            || !w.diplomatic_actor(o)
             || w.player_directs(o) && !w.player_commands_government(o)
             || self.hulls!=[w.navy.fleets.get(cv)?.integrity_bp,w.navy.fleets.get(&self.escort)?.integrity_bp]{return None;}
         Some([self.voyage(w,cv,o,day)?,self.voyage(w,&self.escort,o,day)?])
@@ -104,11 +108,11 @@ impl Screen{
     }
 }
 impl InitialWorld{
-    pub(in crate::formal_bootstrap) fn screen_options(&self,cv:&str,o:&str,day:i64)->Vec<Screen>{
+    pub(in crate::formal_bootstrap) fn screen_options(&self,cv:&str,o:&str,day:i64,study:bool)->Vec<Screen>{
         let mut out=Vec::new();
         let Some(port)=self.carrier_home(cv,o,day) else{return out;};
         let Ok(c)=catalogue() else{return out;};
-        if self.declared_opponent(o).is_none() || !self.carrier_at_home(cv,o){return out;}
+        if !study && self.declared_opponent(o).is_none() || !self.carrier_at_home(cv,o){return out;}
         for (id,f) in &self.navy.fleets{
             if f.government!=o || f.voyage.is_some() || f.home_port_id!=port
                 || !self.commissioned_destroyer(id) || self.navy.convoys.contains_key(id){continue;}
@@ -122,7 +126,7 @@ impl InitialWorld{
                 let (Ok(outward),Ok(homeward))=(u8::try_from(a.arrival_day-a.departure_day),u8::try_from(b.arrival_day-b.departure_day)) else{continue;};
                 let q=Screen{escort:id.clone(),port:port.into(),zone:zone.into(),edge:r.id.clone(),point,outward,homeward,
                     hulls:[self.navy.fleets[cv].integrity_bp,f.integrity_bp]};
-                if q.orders(self,cv,o,day).is_some(){out.push(q);}
+                if q.preview(self,cv,o,day).is_some(){out.push(q);}
             }
         }
         out

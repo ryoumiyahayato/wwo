@@ -96,8 +96,8 @@ impl InitialWorld {
             .chain(self.capital_study(owner).then_some("dreadnoughts"))
             .chain(self.carrier_study(owner,self.clock.current_day()).then_some(CV.subject))
             .chain(self.fast_study_record(owner,self.clock.current_day(),true).then_some("fast_battleships"))
-            .chain((yard && self.declared_opponent(owner).is_some()).then_some("coastal_submarines"))
-            .chain((self.declared_opponent(owner).is_some() && !self.technology_known_by(owner,"ocean_submarines",self.clock.current_day())
+            .chain(yard.then_some("coastal_submarines"))
+            .chain((!self.technology_known_by(owner,"ocean_submarines",self.clock.current_day())
                 && self.ocean_demand(owner,None)).then_some("ocean_submarines"))
             .chain((escort && self.technology_known_by(owner,"convoy_escort",self.clock.current_day())).then_some("active_sonar"))
     }

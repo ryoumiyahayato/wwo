@@ -129,7 +129,7 @@ impl InitialWorld {
     pub(in crate::formal_bootstrap) fn fast_study_record(&self,owner:&str,day:i64,live:bool)->bool{
         self.navy.fast.trials.iter().any(|(id,&d)|d<=day && self.navy.fleets.get(id)
             .is_some_and(|f|f.government==owner && (!live || f.integrity_bp>0)
-                && self.commissioned_dreadnought(id)))
+                && self.commissioned_dreadnought(id))) || self.capital_training_record(owner,day,live)
     }
     pub fn fast_at_sea(&self,id:&str)->Option<(&str,&str,&str,i64,i64,i64)>{
         self.player_fleet_owner(id).ok()?;

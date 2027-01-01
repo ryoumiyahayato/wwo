@@ -38,6 +38,8 @@ mod maritime;
 mod float;
 #[path="aviation/deck.rs"]
 mod deck;
+#[path="trials.rs"]
+mod trials;
 
 const RECON:&str="aerial_reconnaissance";
 
@@ -237,13 +239,16 @@ impl AirSection{
 }
 
 impl InitialWorld{
-    fn patrol_jobs(&self,o:&str,day:i64)->Vec<Job>{
+    fn patrol_jobs(&self,o:&str,day:i64,study:bool)->Vec<Job>{
         let mut out=Vec::new();
-        if self.declared_opponent(o).is_none(){return out;}
+        let mobilised=self.declared_opponent(o).is_some();
         for b in self.military_airfields(o,day){
             let log=self.armies.air.logs.get(&b.trainer).map(Vec::as_slice).unwrap_or_default();
             if log.iter().any(|r|!r.clear(self)){continue;}
             let flown=survey::wear(log);
+            // The school may convert one trainer in peace. Dispatch and
+            // replacement patrols still require an operational order.
+            if !study && !mobilised && battery::converted(log){continue;}
             for (id,a) in &self.armies.units{
                 if a.government!=o || !self.patrol_recipient(id,o) || self.armies.engaged(id){continue;}
                 let station=&a.recruiting_place;
@@ -277,7 +282,7 @@ impl InitialWorld{
     pub(in crate::formal_bootstrap) fn air_watch_site(&self,o:&str)->bool{
         let day=self.clock.current_day()+1;
         crate::calendar::date_at_day(day-1).0>=1911 && self.technology_known_by(o,"military_aviation",day-1)
-            && self.patrol_jobs(o,day).into_iter().any(|j|self.air_watch_quote(j).is_some())
+            && self.patrol_jobs(o,day,true).into_iter().any(|j|self.air_watch_quote(j).is_some())
     }
     fn air_jobs(&self,o:&str,day:i64)->Vec<Job>{
         let mut jobs=self.support_jobs(o,day,false);
@@ -293,7 +298,7 @@ impl InitialWorld{
         jobs.extend(self.float_jobs(o,day,false));
         jobs.extend(self.deck_jobs(o,day));
         if self.technology_known_by(o,RECON,day-1){
-            for j in self.patrol_jobs(o,day){if !jobs.contains(&j){jobs.push(j);}}
+            for j in self.patrol_jobs(o,day,false){if !jobs.contains(&j){jobs.push(j);}}
         }
         for j in self.photo_jobs(o,day){if !jobs.contains(&j){jobs.push(j);}}
         self.sequence_air_jobs(o,&mut jobs);

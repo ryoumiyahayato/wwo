@@ -118,8 +118,7 @@ impl InitialWorld {
     }
     fn board_opportunities(&self,o:&str,day:i64)->Vec<Job>{
         let mut out=Vec::new();
-        if !self.technology_known_by(o,RECON,day-1)
-            || self.declared_opponent(o).is_none(){return out;}
+        if !self.technology_known_by(o,RECON,day-1){return out;}
         for b in self.military_airfields(o,day){
             let Some(log)=self.armies.air.logs.get(&b.trainer) else{continue;};
             if !battery::converted(log) || log.iter().any(|r|!r.clear(self))
@@ -136,9 +135,10 @@ impl InitialWorld {
                     && v.first().is_none_or(|p|ground_distance_metres(p.point,u.point)<=5000.){v.push(r);}
                 if v.len()==16{break;}
             }
-            if v.len()<2 || !self.armies.units.iter().any(|(id,u)|self.at_war(o,&u.government)
+            if v.len()<2 || next(log,day).is_none() && (self.declared_opponent(o).is_none()
+                || !self.armies.units.iter().any(|(id,u)|self.at_war(o,&u.government)
                 && self.military_counter_public(u) && !self.army_unavailable_for_land(id)
-                && ground_distance_metres(v[0].point,u.point)<=15_000.){continue;}
+                && ground_distance_metres(v[0].point,u.point)<=15_000.)){continue;}
             let ready=|j:&Job|self.air_headcount(&b.pool,day,j.crew()) && self.air_watch_quote(j.clone()).is_some();
             let flight=loop{
                 let j=make(Relay(v.clone()));

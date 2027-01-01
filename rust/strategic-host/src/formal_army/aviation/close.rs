@@ -72,7 +72,8 @@ impl InitialWorld{
     }
     pub(in crate::formal_bootstrap) fn close_study(&self,o:&str)->bool{
         let day=self.clock.current_day()+1;
-        crate::calendar::date_at_day(day-1).0>=1939 && !self.close_jobs(o,day,true).is_empty()
+        crate::calendar::date_at_day(day-1).0>=1939 && (!self.close_jobs(o,day,true).is_empty()
+            || self.close_record(o,day-1) && self.air_course(o,day,trials::Course::Forward))
     }
     pub(in crate::formal_bootstrap) fn close_record(&self,o:&str,day:i64)->bool{
         self.radio_record(o,"air_ground_radio",day) && self.armies.air.logs.values().flatten().any(|e|

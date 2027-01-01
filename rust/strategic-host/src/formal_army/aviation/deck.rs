@@ -214,7 +214,7 @@ impl InitialWorld{
         for (ship,f) in self.naval_fleets(){
             if f.ships.carriers==0 || !self.carrier_at_home(ship,o){continue;}
             let Some((slot,assigned))=self.landing_slot(o,ship) else{continue;};
-            if !self.player_directs(o) && assigned.is_none() && (slot>1 || self.declared_opponent(o).is_none()){continue;}
+            if !self.player_directs(o) && assigned.is_none() && slot>1{continue;}
             let port=&f.home_port_id;
             for b in self.military_airfields(o,day){
                 if assigned.is_some_and(|key|key!=b.trainer) || self.water_lane_reserved(&b.center,day){continue;}

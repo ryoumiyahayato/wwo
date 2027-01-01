@@ -149,19 +149,17 @@ impl InitialWorld{
         if !study && !self.technology_known_by(o,TOPIC,day-1)
             || ![RECON,"flying_boat_service"].iter().all(|s|self.technology_known_by(o,s,day-1)){return out;}
         let fixes=self.fleet_fixes(o,day);
-        if study && fixes.is_empty(){return out;}
         for b in self.military_airfields(o,day){
             let log=self.armies.air.logs.get(&b.trainer).map(Vec::as_slice).unwrap_or_default();
             if !log.iter().all(|e|e.clear(self)) || self.water_lane_reserved(&b.center,day){continue;}
             let s=State::prior(log);
-            if s.lane.is_none() && fixes.is_empty(){continue;}
             let Some(lane)=s.lane.or_else(||self.military_seaplane_lane(&b)) else{continue;};
             let make=|task|Job{owner:o.into(),base:b.clone(),day,mission:Mission::Float(Patrol{lane,task})};
             let ready=|j:&Job|matches!(&j.mission,Mission::Float(p) if p.flight_ok(self,j))
                 && self.air_headcount(&b.pool,day,j.crew()) && self.air_watch_quote(j.clone()).is_some();
-            let mut flights=fixes.iter().map(|f|make(Scout(f.clone()))).filter(|j|ready(j));
+            let flights=fixes.iter().map(|f|make(Scout(f.clone()))).filter(|j|ready(j));
             if let Some(t)=s.next(){
-                if matches!(t,Survey) && (flights.next().is_none() || !self.frame_viable(&b)
+                if matches!(t,Survey) && (!self.frame_viable(&b)
                     || ![Slip,Frame(1),Floats,Drill].into_iter().all(|task|ready(&make(task)))){continue;}
                 let j=make(t);
                 if ready(&j) && (!j.engine() || self.engine_available(&j)){out.push(j);}

@@ -119,7 +119,7 @@ impl InitialWorld {
                 continue;
             }
             if day.rem_euclid(7)!=5 || reviewed.contains(owner) || self.player_directs(owner)
-                || self.declared_opponent(owner).is_none() || !self.technology_known_by(owner,"convoy_escort",day)
+                || !self.technology_known_by(owner,"convoy_escort",day)
                 || !self.naval_demand(owner,port) {continue;}
             let Ok(q)=self.sonar_offer(id,true) else {continue};
             reviewed.insert(owner.clone());

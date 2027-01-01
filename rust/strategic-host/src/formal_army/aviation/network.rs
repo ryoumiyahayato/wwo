@@ -103,10 +103,15 @@ impl InitialWorld{
     pub(super) fn network_jobs(&self,o:&str,day:i64,study:bool)->Vec<Job>{
         let mut out=Vec::new();
         if !study && !self.technology_known_by(o,NET,day-1){return out;}
-        for watch in self.radar_jobs(o,day,false){
+        if !self.technology_known_by(o,radar::RADAR,day-1){return out;}
+        // After commissioning one paid joint watch is enough to train
+        // the switchboard and ground controllers. No fictitious alert.
+        let training=study || self.declared_opponent(o).is_none();
+        for watch in self.radar_jobs(o,day,training){
             if !matches!(watch.mission,Mission::Radar(radar::Stage::Watch)){continue;}
             let b=&watch.base;
             let Some(log)=self.armies.air.logs.get(&b.trainer) else{continue;};
+            if training && !study && log.iter().any(|e|matches!(e.job.mission,Mission::Fighter(Standby(_)))){continue;}
             if !circuit::installed(log) || !fighter::ready(log) || !self.air_dry(b,day)
                 || !self.military_phone_bench(o,&b.center,b.d,day,true){continue;}
             let carry=stock(log);

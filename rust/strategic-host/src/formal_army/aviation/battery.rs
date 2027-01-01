@@ -112,7 +112,7 @@ impl Post{
 }
 
 impl InitialWorld{
-    fn battery_posts(&self,o:&str,b:&AirBase,day:i64)->Vec<Post>{
+    fn battery_posts(&self,o:&str,b:&AirBase,day:i64,training:bool)->Vec<Post>{
         let mut posts=Vec::new();
         let mut add=|kind:Site,name:&str,point:[f64;2]|{
             if ground_distance_metres(origin(b),point)>10_000. || self.administrative_opening.district_at(point)!=Some(b.d)
@@ -134,7 +134,7 @@ impl InitialWorld{
             && self.at_war(o,&u.government) && self.military_counter_public(u) && !self.army_unavailable_for_land(id))
             .map(|(_,u)|ground_distance_metres(p.point,u.point) as u64).min().unwrap_or(u64::MAX);
         posts.sort_by_cached_key(distance);
-        if !self.player_directs(o){posts.retain(|p|distance(p)<=35_000);}
+        if !training && !self.player_directs(o){posts.retain(|p|distance(p)<=35_000);}
         posts
     }
 }
@@ -147,21 +147,23 @@ impl InitialWorld{
     }
     pub(super) fn battery_jobs(&self,o:&str,day:i64,study:bool)->Vec<Job>{
         let mut out=Vec::new();
-        if !study && !self.technology_known_by(o,AA,day-1) || self.declared_opponent(o).is_none(){return out;}
+        if !study && !self.technology_known_by(o,AA,day-1){return out;}
         for b in self.military_airfields(o,day){
             let log=self.armies.air.logs.get(&b.trainer).map(Vec::as_slice).unwrap_or_default();
             if log.iter().any(|r|!r.clear(self)){continue;}
             let make=|t|Job{owner:o.into(),day,base:b.clone(),mission:Mission::Battery(t)};
             let ready=|t|self.air_headcount(&b.pool,day,make(t).crew());
-            let posts=self.battery_posts(o,&b,day);
+            let posts=self.battery_posts(o,&b,day,Fabricate.allowed(log) || Drill.allowed(log));
             if posts.is_empty(){continue;}
             if let Some(t)=[Fabricate,Drill,Stock].into_iter().find(|t|t.allowed(log)){
+                if t==Stock && self.declared_opponent(o).is_none(){continue;}
                 if t==Fabricate && (!ready(Drill) || self.air_watch_quote(make(Drill)).is_none()
                     || !self.armies.units.iter().any(|(id,a)|a.government==o && self.deployed_district(a)==Some(b.d)
                         && a.equipped_personnel().1>0 && self.field_trial_site(id,a).0)){continue;}
                 if ready(t.clone()) && self.air_watch_quote(make(t.clone())).is_some(){out.push(make(t));}
                 continue;
             }
+            if self.declared_opponent(o).is_none(){continue;}
             if !self.player_directs(o) && log.iter().rev().find(|r|matches!(r.job.mission,Mission::Battery(Duty(_))))
                 .is_some_and(|r|day-r.job.day<3){continue;}
             for p in posts{

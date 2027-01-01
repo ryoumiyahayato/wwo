@@ -52,7 +52,7 @@ impl InitialWorld{
         if crate::calendar::date_at_day(day).0<1922 || !self.completed_air_school(o,day){return false;}
         self.navy.fleets.values().any(|f|f.government==o && f.voyage.is_none() && !f.repairing
             && f.embarked_army.is_none() && !self.serial_escort(&f.id) && !self.navy.convoys.contains_key(&f.id)
-            && matches!(&f.station,NavalStation::Port(p) if self.capital_need(o,p) && self.carrier_field(o,p,day)))
+            && matches!(&f.station,NavalStation::Port(p) if self.capital_school(o,p) && self.carrier_field(o,p,day)))
     }
     pub fn player_carrier_price(&self,id:&str)->io::Result<i64>{
         self.player_fleet_owner(id)?;

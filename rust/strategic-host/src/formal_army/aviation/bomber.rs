@@ -122,7 +122,7 @@ impl InitialWorld{
     }
     pub(super) fn bomber_jobs(&self,o:&str,day:i64,study:bool)->Vec<Job>{
         let mut out=Vec::new();
-        if !study && !self.technology_known_by(o,TOPIC,day-1) || self.declared_opponent(o).is_none(){return out;}
+        if !study && !self.technology_known_by(o,TOPIC,day-1){return out;}
         for b in self.military_airfields(o,day){
             let log=self.armies.air.logs.get(&b.trainer).map(Vec::as_slice).unwrap_or_default();
             if log.iter().any(|e|!e.clear(self)){continue;}
@@ -139,7 +139,7 @@ impl InitialWorld{
                 if ready(&j){out.push(j);}
                 continue;
             }
-            if !self.air_dry(&b,day){continue;}
+            if self.declared_opponent(o).is_none() || !self.air_dry(&b,day){continue;}
             for c in self.armies.contact.values(){
                 let Some(d)=&c.defender else{continue;};
                 for (id,foe) in [(&c.attacker.id,&d.id),(&d.id,&c.attacker.id)]{

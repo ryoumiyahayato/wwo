@@ -33,7 +33,8 @@ impl InitialWorld{
     pub(in crate::formal_bootstrap) fn escort_study(&self,o:&str)->bool{
         let day=self.clock.current_day()+1;
         crate::calendar::date_at_day(day-1).0>=1917 && self.technology_known_by(o,fighter::TOPIC,day-1)
-            && self.bomber_jobs(o,day,false).iter().any(|j|self.escort_plan(j).is_some())
+            && (self.bomber_jobs(o,day,false).iter().any(|j|self.escort_plan(j).is_some())
+                || self.escort_record(o,day-1) && self.air_course(o,day,trials::Course::Pair))
     }
     pub(in crate::formal_bootstrap) fn escort_record(&self,o:&str,day:i64)->bool{
         self.armies.air.logs.values().any(|log|{

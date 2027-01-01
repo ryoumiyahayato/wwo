@@ -154,7 +154,8 @@ impl InitialWorld{
     pub(in crate::formal_bootstrap) fn support_study(&self,o:&str)->bool{
         let day=self.clock.current_day()+1;
         crate::calendar::date_at_day(day-1).0>=1941 && self.technology_known_by(o,"field_radio",day-1)
-            && !self.support_jobs(o,day,true).is_empty()
+            && (!self.support_jobs(o,day,true).is_empty()
+                || self.support_record(o,day-1) && self.air_course(o,day,trials::Course::Link))
     }
     pub(in crate::formal_bootstrap) fn support_record(&self,o:&str,day:i64)->bool{
         self.radio_record(o,SIGNAL,day) && self.armies.air.logs.values().any(|log|
