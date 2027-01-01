@@ -230,6 +230,13 @@ pub(super) fn factory_statement(w: &InitialWorld, firm: &str, op: &str) -> io::R
     let money = w.organization_currency(op);
     let site = w.industrial_plants().find(|(plant, _)| plant.firm() == firm)
         .map(|(plant, _)| org_name(w, &plant.organization())).unwrap_or_else(|| org_name(w, op));
+    if let Some(founded) = row.workshop_founded_minute.filter(|&minute| minute > row.minute) {
+        return Ok(format!("{site} · {} 开设\n尚未经历首次日结。请在下次零点结算后查看生产收付。",
+            super::super::pages::instant(founded)));
+    }
+    if row.minute == 0 {
+        return Ok(format!("{site} · 尚未经历首次日结。请在下次零点结算后查看生产收付。"));
+    }
     let mut lines = vec![
         format!("{site} · {} 结算", super::super::pages::instant(row.minute)),
         format!("收付方 · {}", org_name(w, op)),

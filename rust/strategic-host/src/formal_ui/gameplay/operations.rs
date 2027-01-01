@@ -297,9 +297,7 @@ pub(crate) fn apply(control: Control, desk: &mut Desk, w: &mut InitialWorld, red
         }
         Request::QuoteKit(firm, target) => {
             let operator = w.player_retrofit_operator(&firm).ok_or_else(|| io::Error::other("无权为该厂询价"))?;
-            let Some(quote) = w.player_retrofit_cash_quote(&firm, &target)? else {
-                return Err(io::Error::other("暂不可询价。请核对技术与年代、场址、在办订单、欠薪及停工状态。"));
-            };
+            let quote = w.inquire_player_retrofit(&firm, &target)?;
             let name = &wwo_map_lab::tech_pm::catalog().method(&target)?.name_zh;
             state.pending = Some(Offer {
                 title: format!("{name} · 询价未签购"), detail: String::new(), confirm: true,
