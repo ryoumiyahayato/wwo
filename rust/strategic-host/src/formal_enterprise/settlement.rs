@@ -1445,7 +1445,7 @@ impl InitialWorld {
                 *unclassified -= registered;
                 let recruited=assigned - classified - registered;
                 *recruitable -= recruited;
-                *eligible=eligible.saturating_sub(recruited);
+                *eligible=eligible.saturating_sub(recruited).max(0);
                 if let Some((origin,bp,turns,opened,cart,batch,revised)) = field_shift.filter(|&(_,_,_,_,_,_,v50)| (completed == 1 || v50 && completed > 0) && self.enterprises.still_cost.as_ref()
                     .is_some_and(|r| r.commission_batches.is_some_and(|n| n > 0))) {
                     let left = (plant.remaining_material_milli("crude_petroleum") - batch.saturating_mul(completed)).max(0);
