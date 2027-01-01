@@ -48,7 +48,7 @@ impl EnterpriseOpening {
 impl IndustrialPlant {
     // Keep the catalogue kerosene yield. The remaining 500 kg attributed
     // to reagents have no verified sale, fuel, collateral or stock account.
-    fn bind_unclassified_stills(&mut self, batches: i64) -> std::io::Result<()> {
+    pub(super) fn bind_unclassified_stills(&mut self, batches: i64) -> std::io::Result<()> {
         let method = crate::tech_pm::catalog().method("oil_refinery")?;
         if self.recipe != method.id || self.branobel_original
             || self.daily_capacity != batches || self.batch_scale() != 1 || method.batches_per_day != 1

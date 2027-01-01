@@ -181,6 +181,26 @@ impl WorldBootstrap {
         Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryBakuJoint1900V74)
     }
 
+    pub fn load_joint_industry_v135_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
+        Self::load_industrial_revision(data, water, EconomicOpening::JointIndustrySusuCoal1900V135)
+    }
+
+    pub fn load_joint_industry_v134_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
+        Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryStillCash1900V134)
+    }
+
+    pub fn load_joint_industry_v133_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
+        Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryKumazawa1900V133)
+    }
+
+    pub fn load_joint_industry_v132_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
+        Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryKashiwazaki1900V132)
+    }
+
+    pub fn load_joint_industry_v131_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
+        Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryMachineSales1900V131)
+    }
+
     pub fn load_joint_industry_v130_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
         Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryOreRail1900V130)
     }
@@ -767,7 +787,7 @@ impl WorldBootstrap {
             industrial_revision.railway_works_opening(), industrial_revision.chemnitz_opening(),
             industrial_revision.rangoon_opening(), industrial_revision.industry_works(),
             industrial_revision.industry_assam(), industrial_revision.industry_baku_works(),
-            industrial_revision.industry_newark_tools(), |polity, pool| {
+            industrial_revision.industry_newark_tools(), industrial_revision.industry_kashiwazaki(), |polity, pool| {
             world.polities.contains_key(polity) && (pool == polity || historical_population.partition_identities()
                 .any(|(id, parent, _)| id == pool && parent == polity))
         })?;

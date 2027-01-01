@@ -103,6 +103,19 @@ impl Inquiry {
                 else if landed-lot.value.min(limit.separate)>limit.budget
                     || lot.value.saturating_add(fee) as f64>limit.capital {"buyer_limit"} else {"margin"};
             let slots=lot.plan.load_units();
+            // At Singapore the cargo and this voyage's bunkers draw from
+            // the same shelf. Requote the remaining kg before dropping a
+            // whole slot. Previous calls were deducted in susu_spare.
+            if !ready && w.economic_opening.industry_susu_coal()
+                && call.center == SG_CENTER && o.good.as_str() == "coal" {
+                let mut kg = ((supply * 1000.).floor() as i64 - call.kg).max(0);
+                if kg > 0 && kg as f64 / 1000. + fuel > supply { kg -= 1; }
+                let net = kg as f64 / 1000.;
+                if kg > 0 && net < lot.units && net < limit.amount && limit.mass.slots(net)? == slots {
+                    limit.amount = net;
+                    continue;
+                }
+            }
             if slots<=1 {return Ok(None);}
             let next=limit.mass.units_fitting(slots-1);
             if next>=limit.amount {return Ok(None);}
@@ -327,7 +340,9 @@ impl InitialWorld {
             }
         }
         for row in self.macro_economy.shipment_rows().filter(|r|r.commodity=="coal"
-            && r.carriage.as_ref().and_then(|c|c.centers.as_ref()).is_some_and(|p|p[1]==SHORE)
+            && r.carriage.as_ref().is_some_and(|c|
+                (!self.economic_opening.industry_susu_coal() || !c.returning && !c.held)
+                && c.centers.as_ref().is_some_and(|p|p[1]==SHORE))
             && !port.furnace_ticket(&r.id)) {coal-=row.received_units();}
         if let Some(r)=record.as_deref_mut() {r.requested_bunker_t=Some(coal.max(0.));}
         if let Some(o)=self.susu_inquiry("coal",coal,node.goods["coal"].unit_price(),spare,0.,None) {

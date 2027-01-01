@@ -436,6 +436,7 @@ impl InitialWorld {
         let mut assam = self.assam_crew_limits(boundary);
         let mut digboi = None;
         let mut central = None;
+        let mut kumazawa = None;
         // None preserves the older market-wide rule. Zero is an explicit
         // refusal until the Margherita still has its own settled run or grant.
         let mut digboi_order = self.economic_opening.industry_digboi_order().then_some(0i64);
@@ -1030,6 +1031,19 @@ impl InitialWorld {
                 self.enterprises.stopped.remove(&firm);
             }
             let worked_posts = plant.assigned_posts(completed, crew);
+            if !measuring && self.economic_opening.industry_kumazawa() && plant.kashiwazaki_site()
+                && firm == crate::formal_macro::kumazawa::FIRM && operating_firm == firm
+                && operator == plant.organization() && private && mandate.is_none()
+                && government.is_some() && self.finance.auctions.last_sale(&firm).is_none()
+                && !self.finance.auctions.active.contains_key(&operator)
+                && credit.as_ref().is_none_or(|s| !s.original_equity_extinguished)
+                && self.ledger.default_account(&firm).is_some_and(|a| a.account_id == plant.account())
+            {
+                let authorized = !self.org_registry.allocation.stopped(&operator, "consumables")
+                    && !crisis.strikes(plant.district_id) && union_shift.is_none_or(|u| u.striking == 0)
+                    && grants.get(&firm).is_some_and(|g| g.batches > 0);
+                kumazawa = Some((plant.clone(), center.clone(), wage_bp, act.watches(8), authorized, completed));
+            }
             // Once a confirmed order has physically entered the chamber,
             // finish it (or clear cold residue) even if outside coke arrives.
             let under_charge = self.economic_opening.industry_yuzovka_coke()
@@ -1399,6 +1413,18 @@ impl InitialWorld {
                         }
                     }
                 }
+            }
+            if !measuring && self.economic_opening.industry_kumazawa() {
+                self.macro_economy.kumazawa_inquiry = kumazawa.and_then(|(plant, center, bp, watches, authorized, completed)| {
+                    let origin = self.administrative_market_book.as_ref()?.resource_centers.get(&plant.district_id)?;
+                    let due = inbound.as_ref()?.all.get(&(center.clone(), "crude_petroleum".into()))
+                        .copied().unwrap_or_default();
+                    let stop = self.enterprises.industry_daily_stops.get(&plant.firm()).filter(|s| s.day == day);
+                    let adults = labor.get(&plant.labor_pool)?.0;
+                    let available = hours.get(origin)?.min(*hours.get(&center)?);
+                    Some(self.macro_economy.kumazawa_request(&plant, day, origin, &center, stop, due,
+                        local.get(origin)?, bp, watches, adults, available, authorized, completed, &self.ledger))
+                });
             }
             if !measuring && self.enterprise_opening.black_town.is_some() {
                 let center = crate::formal_macro::balakhany::CENTER;

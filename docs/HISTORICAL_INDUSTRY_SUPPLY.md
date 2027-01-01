@@ -843,3 +843,13 @@ V21 首日清国汇总产出 398.139 吨，含上海 6.441 吨。荷印汇总 51
 - V128 买方旧机件单独分期无利、本柜排产失败且全部旧件可用时，补询同国异柜一厂。先扣周转、原单、维修和保护量。首批与余批分别核到货、整套期限、资金和运力。只列可排产意向。
 - V129 英法日德本周已足的纯远储票排在普通单和复询后。原余款、进口额度和舱位限制不变。同柜抵在途和已售，不能同轮反向转卖。
 - V130 仅尤佐夫卡有款首批缺铁矿、主路满载时重询境内铁路。按当日已卸 735 矿票、净缺、混柜可证发量和原报价限制。V105 第二日无生铁委托，3,520.900 吨在短驳结束后才入矿口，未装车不证明堵线。七版只核源码。
+
+### V131–V135 机械实售、日本石油原厂和苏苏船煤
+
+- V131 同一结算盘的连续实付设备票，可合记各厂可证售出下限。按净余实物扣该厂以外来源上界，与逐票之和取大。只在合计提高下限时附原票号，改签不另计。无法分给买家的部分只列厂账，不添收入。
+- [日本石油沿革](https://www.eneos.co.jp/binran/document/part01/chapter02/section01.html)与[《明治工業史》印 926–927 页](https://upload.wikimedia.org/wikipedia/commons/f/f4/NDL1226073_%E6%98%8E%E6%B2%BB%E5%B7%A5%E6%A5%AD%E5%8F%B2_%E9%89%B1%E6%A5%AD%E7%AF%87_part6.pdf#page=3)记 1899 年鵜川沿岸建厂，公司自产原油留作自炼。当地另有[1902 年归宝田的柏崎厂](https://upload.wikimedia.org/wikipedia/commons/4/41/NDL954616_%E6%9C%AC%E9%82%A6%E9%87%8D%E8%A6%81%E9%89%B1%E5%B1%B1%E8%A6%81%E8%A6%A7_%28%E6%AD%A3%E7%B7%A8%29_part5.pdf#page=46)。[浅野厂的五座 20 石釜](https://www.kisnet.or.jp/~hakushin/)和[日本石油后期扩建设备](https://upload.wikimedia.org/wikipedia/commons/4/41/NDL954616_%E6%9C%AC%E9%82%A6%E9%87%8D%E8%A6%81%E9%89%B1%E5%B1%B1%E8%A6%81%E8%A6%A7_%28%E6%AD%A3%E7%B7%A8%29_part5.pdf#page=53)不倒填。
+- V132 日本石油柏崎制油所占新潟 9546 实际劳池，区域公柜认缴、采购和售货。无专线、无开仓油。按原装一批的目录上限，日用原油 10 吨、煤 0.5 吨、900 岗，产煤油 5.2 吨。未分类余料不能代销化工品。人员和批量是模型约束，未取得本厂 1900 年工薪表。
+- [新津油田](https://www.city.niigata.lg.jp/akiha/about/kankou/oil/yuden.html)记日本石油 1899 年在熊泽用绳钻。[石油馆](https://www.city.niigata.lg.jp/info/bunka/sekiyu-sekaikan/theater-hall.html)记初产逾 21 千升、背桶到能代川、换油船下行。[熊泽隧道](https://www.city.niigata.lg.jp/akiha/about/kankou/oil/nietsubo.html)1900 年开，未证元旦通行。[新潟市文书馆](https://www.city.niigata.lg.jp/kanko/bunka/rekishi/niigatasibunshokan/kannkoubutu/bunshokan_minatomach.files/31.2714.pdf#page=1)载 1897 年通车后新津和矢代田设罐。[私有货车史](https://sts.kahaku.go.jp/albums/abm.php?d=5027&f=abm00010752.pdf&n=049.pdf#page=51)记浅野 1900 年 2 月获准运油。不能给日本石油借用这份许可。
+- V133 保留熊泽一口绳钻井附属询单。上限为柏崎首批原油净缺，扣预料、柜货和已排来货。试算读取共用新津矿簿余量、分工种余工、矿深、提升耗材、实款和属地码头。不把初产当持续日产。未核通井口至柏崎交接，不采、不发、不扣款。
+- V134 黑城改装首班整机询料已核可用厂存和原厂私罐，现金只再覆盖未付料和全班工资。留炉油不转裂化，安装和全额重置判断不变。
+- V135 新加坡船煤和货煤共柜，扣本航全额船煤后可在同一运力槽内按剩余公斤重询。票费、到岸收益、装卸、税保与承运人实款分别复核。扣押、返运、炼厂专用煤不能抵苏苏港口缺煤。五版只核源码。

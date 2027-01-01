@@ -164,6 +164,10 @@ pub(super) fn factory_statement(w: &InitialWorld, firm: &str, op: &str) -> io::R
     if row.machine_minimum_milli > 0 {
         lines.push(format!("本厂当班机组可证供货至少 {} 毫组，已扣货损。货票款由卖仓收取。", row.machine_minimum_milli));
     }
+    if row.machine_round_minimum_milli > row.machine_minimum_milli {
+        lines.push(format!("本厂售往设备订单 · 整轮至少 {} 毫组，已扣货损，含逐票可证 {} 毫组。合证余量不分配给买家，货款归卖仓。",
+            row.machine_round_minimum_milli, row.machine_minimum_milli));
+    }
     for (good, (needed, reserve, local, dispatched, status)) in row.input_gaps {
         let name = w.macro_economy().commodity_info(&good).map_or("物料", |g| g.0);
         let gap = (needed - reserve - local).max(0.);

@@ -10,10 +10,10 @@ pub(super) enum Inputs {
     Quote(i64),
 }
 
-// Cover a whole opening shift at replacement cost, including wages. Do
-// not use projected sales, a well discount or future credit for the test.
+// Cover the whole first watch and every unpaid input at replacement
+// prices. No discount for shelf stock, pipeline promises or future sales.
 pub(super) fn can_fund_start(target: &ProductionMethod, terms: &LocalTerms<'_>,
-    node: &LocalMarket, cash: i64) -> bool {
+    node: &LocalMarket, cash: i64, usable: Option<&crate::formal_enterprise::IndustrialPlant>) -> bool {
     let Ok(day) = target.daily_account(terms) else { return false };
     let batches = i128::from(target.batches_per_day);
     if batches <= 0 || day.payroll_milli <= 0 { return false; }
@@ -23,7 +23,8 @@ pub(super) fn can_fund_start(target: &ProductionMethod, terms: &LocalTerms<'_>,
         let Some(row) = node.goods.get(id) else { return false };
         let price = row.input_price();
         if !price.is_finite() || price <= 0. { return false; }
-        cost += f64::from(q) * price / 1000.;
+        let paid = usable.map_or(0, |plant| plant.remaining_material_milli(id)).clamp(0, i64::from(q));
+        cost += (i64::from(q) - paid) as f64 * price / 1000.;
     }
     i128::from(cash) >= wages + cost.ceil() as i128
 }

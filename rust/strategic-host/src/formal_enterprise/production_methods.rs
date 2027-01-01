@@ -339,6 +339,20 @@ impl InitialWorld {
             Ok(None) => {}
         }
         let day = self.clock.current_day();
+        if firm == crate::formal_macro::kumazawa::FIRM && self.economic_opening.industry_kumazawa() {
+            let Some(line) = self.enterprises.lines.get(firm) else { return Vec::new() };
+            let plant = &line.plant;
+            if !plant.kashiwazaki_site() || self.ensure_no_incomplete_day().is_err()
+                || self.player_factory_operator(firm).as_deref() != Some(plant.organization().as_str())
+                || self.player_production_method(firm).is_none() || self.finance.auctions.last_sale(firm).is_some()
+                || self.finance.auctions.state_owned(firm)
+                || !self.industrial_principal(plant).is_some_and(|(op, owner, account)|
+                    op == plant.organization() && owner == firm && account == plant.account()) {
+                return Vec::new();
+            }
+            return self.macro_economy.kumazawa_inquiry.as_ref().filter(|r| r.day == day)
+                .map_or_else(|| vec!["熊泽绳钻井一口，未保留当班询单。".into()], |r| r.notes.clone());
+        }
         if firm == crate::formal_macro::assam::lease::FIRM && self.economic_opening.industry_namdang() {
             use crate::formal_macro::assam::CENTER;
             let Some(line) = self.enterprises.lines.get(firm) else { return Vec::new() };
@@ -638,6 +652,7 @@ impl InitialWorld {
                 else if plant.namdang_site() { self.economic_opening.industry_namdang() }
                 else if plant.eisenschmidt_site() { self.economic_opening.industry_baku_works() }
                 else if plant.newark_tools_site() { self.economic_opening.industry_newark_tools() }
+                else if plant.kashiwazaki_site() { self.economic_opening.industry_kashiwazaki() }
                 else if salin { v4 } else if plant.kharkov_site() || plant.clichy_meter() {
                 self.economic_opening.railway_works_opening()
             } else { self.economic_opening.donbas_opening() };
@@ -1134,7 +1149,19 @@ impl InitialWorld {
             .and_then(|b| b.plant_market(plant, market)).unwrap_or(market);
         let Some(node) = self.macro_economy.local.get(center) else { return "待场址接入市场".into() };
         if fee > MAX_AMOUNT - node.receipts_due { return "待当地市场结清应收款".into(); }
-        let inputs = match self.still_start_gap(plant, operator, &order.key, target, center, None) {
+        // One balance for both the physical gap and the cash still due.
+        // An old still's next firing charge cannot start the replacement.
+        let usable = if inquiry.is_some() && self.economic_opening.industry_still_cash()
+            && self.field_owner(plant) && operator == org && owner == firm.as_str()
+            && site.is_none_or(|s| s.operator == operator && s.organization == org && s.firm == firm
+                && s.site == plant.site() && s.status == EnterpriseStatus::Operating
+                && s.settlement_account == payer)
+        {
+            let mut paid = plant.shift_stock(self.enterprises.material_stock(&firm), site);
+            self.include_field_stock(&mut paid);
+            Some(paid)
+        } else { None };
+        let inputs = match self.still_start_gap(plant, operator, &order.key, target, center, usable.as_ref()) {
             Some((_, q)) if inquiry.is_some() && q > 0 => stores::Inputs::Quote(q),
             Some((gap, _)) => return gap,
             None if inquiry.is_some() => return String::new(),
@@ -1151,7 +1178,7 @@ impl InitialWorld {
         };
         if inquiry.is_some() && (self.org_registry.allocation.kit_stored(&order.key)
             || self.verify_kit_payment(&order, &payer, plant).is_err()
-            || !stores::can_fund_start(target, &terms, node, cash - fee)) {
+            || !stores::can_fund_start(target, &terms, node, cash - fee, usable.as_ref())) {
             return String::new();
         }
         let Ok(decision) = self.conversion_decision(line, org, &options, &terms, known, node, cash, Some((&order.target, inputs)), None)
@@ -3315,6 +3342,16 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
             EconomicOpening::JointIndustryBakuWorks1900V37, "V37"),
         Ok("v38") => (WorldBootstrap::load_joint_industry_v38_candidate(&data, &water)?,
             EconomicOpening::JointIndustryAdenCoal1900V38, "V38"),
+        Ok("v135") => (WorldBootstrap::load_joint_industry_v135_candidate(&data, &water)?,
+            EconomicOpening::JointIndustrySusuCoal1900V135, "V135"),
+        Ok("v134") => (WorldBootstrap::load_joint_industry_v134_candidate(&data, &water)?,
+            EconomicOpening::JointIndustryStillCash1900V134, "V134"),
+        Ok("v133") => (WorldBootstrap::load_joint_industry_v133_candidate(&data, &water)?,
+            EconomicOpening::JointIndustryKumazawa1900V133, "V133"),
+        Ok("v132") => (WorldBootstrap::load_joint_industry_v132_candidate(&data, &water)?,
+            EconomicOpening::JointIndustryKashiwazaki1900V132, "V132"),
+        Ok("v131") => (WorldBootstrap::load_joint_industry_v131_candidate(&data, &water)?,
+            EconomicOpening::JointIndustryMachineSales1900V131, "V131"),
         Ok("v130") => (WorldBootstrap::load_joint_industry_v130_candidate(&data, &water)?,
             EconomicOpening::JointIndustryOreRail1900V130, "V130"),
         Ok("v129") => (WorldBootstrap::load_joint_industry_v129_candidate(&data, &water)?,
@@ -3543,7 +3580,7 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
             EconomicOpening::JointIndustryRailwayWorks1900V8, "V8"),
         Ok("v7") => (WorldBootstrap::load_joint_industry_v7_candidate(&data, &water)?,
             EconomicOpening::JointIndustryBlackSea1900V7, "V7"),
-        _ => return Err(invalid("expected WWO_B3_INDUSTRY_VERSION=v2 through v130")),
+        _ => return Err(invalid("expected WWO_B3_INDUSTRY_VERSION=v2 through v135")),
     };
     let isolated = std::env::var_os("WWO_ISOLATED_LOCAL_ROOT").filter(|root| !root.is_empty());
     let resume = std::env::var_os("WWO_B3_SUPPLY_RESUME");
@@ -3586,6 +3623,7 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
     if revision.chemnitz_opening() { observed.push("firm:hartmann_chemnitz"); }
     if revision.industry_baku_works() { observed.push("firm:baku_eisenschmidt"); }
     if revision.industry_newark_tools() { observed.push("firm:gould_eberhardt"); }
+    if revision.industry_kashiwazaki() { observed.push("firm:nippon_oil_kashiwazaki"); }
     if revision.railway_works_opening() {
         observed.extend(["firm:kharkov_locomotive", "firm:baldwin_locomotive"]);
     }
@@ -3971,7 +4009,8 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
                     _ => "kerosene",
                 };
                 let row = &economy.local[&market].goods[product];
-                if line.plant.rangoon_site() || line.plant.assam_site() || firm == "firm:langkat_telaga_said" {
+                if line.plant.rangoon_site() || line.plant.assam_site() || line.plant.kashiwazaki_site()
+                    || firm == "firm:langkat_telaga_said" {
                     let node = &economy.local[&market];
                     if let Some(field) = node.assam.as_deref() {
                         eprintln!("B3 D{day} market={market} digboi={} crude_ask={} coal_ask={}",

@@ -31,6 +31,7 @@ pub(crate) const AMAZON_MARKETS: [(u16, &str, &str); 2] = [
     (9595, "br_para", "market:center:hub:brazil_1900:belem"),
 ];
 pub(crate) mod balakhany;
+pub(crate) mod kumazawa;
 pub(crate) mod yuzovka_coal;
 pub(crate) mod susu_inquiry;
 mod machine_origin;
@@ -317,6 +318,7 @@ pub struct MacroEconomy {
     pub(crate) input_inquiries: BTreeMap<String, BTreeMap<String, InputInquiry>>,
     pub(crate) susu_inquiry: Option<Box<susu_inquiry::OilInquiry>>,
     pub(crate) machine_close: Option<machine_origin::MachineClose>,
+    pub(crate) kumazawa_inquiry: Option<kumazawa::Inquiry>,
     // Same-boundary quote ceilings only. The original cash is never moved
     // until the carrier and stock are committed, and never via a voucher.
     reorders: BTreeMap<String, crate::formal_ledger::producer_clearing::Reorder>,
@@ -627,6 +629,7 @@ impl MacroEconomy {
             input_inquiries: BTreeMap::new(),
             susu_inquiry: None,
             machine_close: None,
+            kumazawa_inquiry: None,
             trade_sequence: 0, inputs, markets, shipments: BTreeMap::new(), trade_positions: BTreeMap::new(), shipment_view: Default::default(), last_arrivals: Vec::new(), settled_cargo: Vec::new(), last_settlement_hour: 0, next_shipment: 1, stock_revision: 0, local: BTreeMap::new(), producer_receipts: BTreeMap::new(), industrial_orders:BTreeMap::new(),industrial_bids:BTreeMap::new(), reorders:BTreeMap::new(), service_requests:BTreeMap::new(), repairs:None, industrial_payroll:BTreeMap::new(), industrial_hours: BTreeMap::new(), industrial_output_milli: BTreeMap::new() }
     }
 

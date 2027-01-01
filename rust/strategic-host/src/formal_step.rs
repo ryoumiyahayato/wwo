@@ -850,7 +850,7 @@ impl InitialWorld {
         let reviewed_kits = phase!("settle_kit_landings", self.settle_kit_landings())?;
         timed_detail!("research_succession.production_methods", {
             let result = phase!("settle_production_methods", self.settle_production_methods());
-            self.macro_economy.machine_close = None;
+            self.finish_machine_sales();
             result?;
         });
         timed_detail!("research_succession.character_to_inheritance", {

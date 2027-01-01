@@ -88,6 +88,7 @@ pub struct FactoryStatement {
     pub wages: i64,
     pub counter_orders: BTreeMap<String, (i128, i128)>,
     pub machine_minimum_milli: i128,
+    pub machine_round_minimum_milli: i128,
     // Steel and rubber use kg. Market dispatches are shared warehouse cargo.
     pub input_gaps: BTreeMap<String, (f64, f64, f64, f64, &'static str)>,
     /// One source at the freight floor: required kg, offerable kg, demand days.
@@ -731,6 +732,19 @@ impl InitialWorld {
         (self.player_directs(&operator) && self.player_controls_research(&operator)).then_some(operator)
     }
 
+    pub(in crate::formal_bootstrap) fn finish_machine_sales(&mut self) {
+        let Some(close) = self.macro_economy.machine_close.take() else { return };
+        if !self.economic_opening.industry_machine_sales() { return; }
+        for (center, tickets, total, mut makers) in close.combined() {
+            makers.retain(|firm, _| self.enterprises.lines.get(firm).is_some_and(|line|
+                self.credit_center(&line.plant).ok().as_ref() == Some(&center)));
+            if makers.is_empty() { continue; }
+            let Some(last) = tickets.last().and_then(|id| self.freight.lots.get_mut(id))
+                .and_then(|lot| lot.equipment.as_mut()) else { continue };
+            last.machine_sales = Some(Box::new(super::equipment::MachineSales { tickets, total, makers }));
+        }
+    }
+
     pub fn player_factory_statement(&self, firm: &str) -> io::Result<FactoryStatement> {
         self.ensure_no_incomplete_day()?;
         let denied = || invalid("无权查看该厂结算账。");
@@ -815,7 +829,23 @@ impl InitialWorld {
             if let Some((_, qty)) = lot.machine_minima().find(|&(maker, _)| maker == firm) {
                 row.machine_minimum_milli += i128::from(qty);
             }
+            if let Some(group) = &e.machine_sales {
+                let Some(&made) = group.makers.get(firm) else { continue };
+                // Subtract every loss from the pooled bound. The individual
+                // proofs can be stronger if the losses fell on other tickets.
+                let mut net = 0_i128;
+                let mut individual = 0_i128;
+                for id in &group.tickets {
+                    let Some(part) = self.freight.lots.get(id) else { continue };
+                    net += i128::from(part.quantity_milli);
+                    if let Some((_, qty)) = part.machine_minima().find(|&(maker, _)| maker == firm) {
+                        individual += i128::from(qty);
+                    }
+                }
+                row.machine_round_minimum_milli += (net - i128::from(group.total - made) - individual).max(0);
+            }
         }
+        row.machine_round_minimum_milli += row.machine_minimum_milli;
         Ok(row)
     }
 
@@ -1716,6 +1746,7 @@ impl InitialWorld {
                             hold: key.clone(),
                             duties,
                             machine_sources: BTreeMap::new(),
+                            machine_sales: None,
                             supplement:None,
                             added_fares:BTreeMap::new(),
                             installed_minute: None,
@@ -2000,7 +2031,8 @@ impl InitialWorld {
                 |_| Ok(()),
             )?;
             if let Some(before) = before {
-                let mut marks = self.macro_economy.machine_issue(source, before, lot.quantity_milli);
+                let ticket = self.economic_opening.industry_machine_sales().then_some(lot.id);
+                let mut marks = self.macro_economy.machine_issue(source, before, lot.quantity_milli, ticket);
                 marks.retain(|firm, _| self.enterprises.lines.get(firm).is_some_and(|line|
                     self.credit_center(&line.plant).ok().as_ref() == Some(source)));
                 lot.equipment.as_mut().unwrap().machine_sources = marks;
@@ -2423,7 +2455,44 @@ impl InitialWorld {
         let mut kits = BTreeMap::<_, BTreeMap<_, i64>>::new();
         let mut invoices = BTreeMap::<&str, KitInvoice>::new();
         let mut sources = BTreeSet::new();
+        let mut grouped = BTreeSet::new();
         for lot in self.freight.lots.values() {
+            if let Some(e) = lot.equipment.as_ref().filter(|e| e.machine_sales.is_some()) {
+                let group = e.machine_sales.as_ref().unwrap();
+                if !self.economic_opening.industry_machine_sales() || group.total <= 0
+                    || group.makers.is_empty() || group.tickets.len() < 2
+                    || group.tickets.last() != Some(&lot.id)
+                    || group.tickets.windows(2).any(|w| w[0] >= w[1])
+                    || group.makers.values().map(|&n| i128::from(n)).sum::<i128>() > i128::from(group.total)
+                { return Err(bad()); }
+                let at = self.lot_signing_minute(lot).ok_or_else(bad)?;
+                if at % MINUTES_PER_DAY != 0 { return Err(bad()); }
+                let mut withdrawn = 0_i64;
+                for id in &group.tickets {
+                    let part = self.freight.lots.get(id).ok_or_else(bad)?;
+                    let origin = part.equipment.as_ref().ok_or_else(bad)?;
+                    if !grouped.insert(*id) || part.good != "machinery" || !origin.is_conversion()
+                        || origin.source_stock != e.source_stock || self.lot_signing_minute(part) != Some(at)
+                        || part.purchase_quantity() <= 0 { return Err(bad()); }
+                    withdrawn = withdrawn.checked_add(part.purchase_quantity()).ok_or_else(bad)?;
+                }
+                if withdrawn > group.total { return Err(bad()); }
+                for (maker, &made) in &group.makers {
+                    let plant = &self.enterprises.lines.get(maker).ok_or_else(bad)?.plant;
+                    if made <= 0 || made > group.total || plant.recipe != "machine_works"
+                        || plant.is_market_opening() || self.credit_center(plant)? != e.source_stock
+                    { return Err(bad()); }
+                    let other = group.total - made;
+                    let mut proven = 0;
+                    for id in &group.tickets {
+                        let part = &self.freight.lots[id];
+                        let mark = part.equipment.as_ref().unwrap().machine_sources.get(maker).copied().unwrap_or(0);
+                        if mark != (part.purchase_quantity() - other).max(0) { return Err(bad()); }
+                        proven += mark;
+                    }
+                    if withdrawn - other <= proven { return Err(bad()); }
+                }
+            }
             if let Some(e) = lot.equipment.as_ref().filter(|e| !e.machine_sources.is_empty()) {
                 if !self.economic_opening.industry_machine_origin() || !e.is_conversion()
                     || lot.good != "machinery" || e.machine_sources.values().map(|&n| i128::from(n)).sum::<i128>()

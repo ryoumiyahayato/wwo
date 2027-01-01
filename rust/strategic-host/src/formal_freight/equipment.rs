@@ -8,6 +8,14 @@ pub(super) use kit_coal::KitFuel;
 
 #[derive(Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
+pub(super) struct MachineSales {
+    pub(super) tickets: Vec<u64>,
+    pub(super) total: i64,
+    pub(super) makers: BTreeMap<String, i64>,
+}
+
+#[derive(Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
 pub(super) struct OwnedEquipment {
     pub(super) organization: String,
     pub(super) source_stock: String,
@@ -18,6 +26,9 @@ pub(super) struct OwnedEquipment {
     // This annotation never changes ownership, settlement or dispatch.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub(super) machine_sources: BTreeMap<String, i64>,
+    // Stored only on the final ticket, never a customer-specific origin.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(super) machine_sales: Option<Box<MachineSales>>,
     // Requested ceiling, current excess and quote day. A quote has no
     // spending authority until the registered allocation serial is active.
     #[serde(default,skip_serializing_if="Option::is_none")]
@@ -434,6 +445,7 @@ impl InitialWorld {
             arbitrage: None, equipment: Some(OwnedEquipment { organization: organization.into(),
                 source_stock: quote.source.clone(), destination_stock: quote.destination.clone(), hold: hold.into(), duties,
                 machine_sources: BTreeMap::new(),
+                machine_sales: None,
                 supplement:None,added_fares:BTreeMap::new(),installed_minute: None }),
         };
         let reference = lot.purchase_reference();
@@ -629,6 +641,7 @@ fn allocation_equipment_reuses_only_refunds_and_voted_fare() {
         dispatches:vec![leg(1,"factory",10,3,Some("station"))],arbitrage:None,
         equipment:Some(OwnedEquipment{organization:"org".into(),source_stock:"factory".into(),
             machine_sources:BTreeMap::new(),
+            machine_sales:None,
             destination_stock:"mill".into(),hold:"machine-order:1".into(),duties:vec![],
             installed_minute:None,supplement:Some((4,4,1)),added_fares:BTreeMap::new()}),
     };
