@@ -3572,6 +3572,8 @@ impl LocalMarket {
                 #[cfg(test)]
                 let mut lift_inputs = Vec::new();
                 let mut worked = hours * actual / batches;
+                #[cfg(feature = "cycle-observer")]
+                let mut cycle_collection = None;
                 if process.recipe == Some(SUGAR_REFINERY) {
                     // Apply after stock/payroll/shift gates, before either side
                     // of the warehouse transaction. No cane is cut for a lot
@@ -3613,7 +3615,19 @@ impl LocalMarket {
                             .filter(|_| goods[primary].commodity_id == "natural_rubber") {
                             (resources.extract_rubber_order(primary, actual * units, rate,
                                 (ordinary - *completed).max(0.) * units), 0.)
-                        } else { resources.local_primary_shift(primary, actual * units, rate) };
+                        } else {
+                            // Milk draws livestock capacity shared with slaughter.
+                            // Select by the single product sent to the cart book.
+                            let collection = match process.outputs.as_slice() {
+                                [(i, _)] if resources.short_legs_active() && goods[*i].unit_mass_kg > 0
+                                    && matches!(goods[*i].commodity_id.as_str(), "milk" | "fish" | "timber")
+                                    => Some(catalog),
+                                _ => None,
+                            };
+                            #[cfg(feature = "cycle-observer")]
+                            { cycle_collection = collection; }
+                            resources.local_primary_shift(primary, actual * units, rate, collection)
+                        };
                         actual = draw / units;
                         worked = (hours * actual / batches - saved).max(0.);
                     }
@@ -3714,7 +3728,7 @@ impl LocalMarket {
                             if !resources.is_mineral(primary) {
                                 let rate = hours / (batches * batch);
                                 let (no_leg, alternatives) = resources.cycle_sources(
-                                    primary, &goods[i].commodity_id, rate, q / batch, &missing);
+                                    primary, &goods[i].commodity_id, rate, q / batch, &missing, cycle_collection);
                                 eprintln!("CYCLE_SOURCE {}", serde_json::json!({
                                     "minute": minute, "day": *minute / MINUTES_PER_DAY,
                                     "center": center, "unit": self.unit, "retry": retry,
