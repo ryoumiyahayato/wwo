@@ -7,8 +7,8 @@ use crate::{
     formal_population::{development::{Course, SchoolTerm, SchoolInvoice, SocialSignal}, skill_pipeline::{LESSON_HOURS_PER_DAY, TERM}},
 };
 
-/// Verified placements in a specific residence pool. Engineering is a
-/// subset of the paid industrial mentor capacity, not a second roster.
+/// Engineering mentors are a subset of completed pairs. The additional
+/// engineering section needs a separate proof of direct employer pay.
 #[derive(Default)]
 struct Practice {
     industry: BTreeMap<String, [u64; 2]>,
@@ -98,16 +98,16 @@ impl InitialWorld {
             let Some(market) = self.macro_economy.markets().get(&plant.polity) else { continue; };
             let Some(center) = book.plant_market(plant, &market.id) else { continue; };
             if book.pool_markets.get(&plant.labor_pool).is_none_or(|c| c != center) { continue; }
-            // The mentor and learner must occupy distinct posts in a
-            // completed shift. No forecast batch, idle staffed position or
-            // isolated catalogue firm provides a practical seat.
-            let Some(([paired, engineers], _, paid_shift)) = self.paid_trade_posts(plant, day) else { continue };
+            // Ordinary practice follows the completed shift, including market
+            // payroll and a zero net invoice after material and wage rounding.
+            let Some(posts) = self.settled_industry_posts(&plant.firm(), day) else { continue };
+            let [paired, engineers] = crate::formal_enterprise::IndustrialPlant::training_pairs(posts);
             let share = practice.industry.entry(plant.labor_pool.clone()).or_default();
             share[0] = share[0].saturating_add(paired);
             share[1] = share[1].saturating_add(engineers);
             if paired>0 && (self.population.engineering_section(&plant.labor_pool)
                 || self.population.supplement_in(&plant.labor_pool))
-                && paid_shift {
+                && self.paid_commercial_shift_on(plant, day) {
                 let paid=practice.paid_engineering.entry(plant.labor_pool.clone()).or_default();
                 paid[0]+=paired;
                 paid[1]+=engineers;

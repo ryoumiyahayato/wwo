@@ -24,8 +24,7 @@ impl InitialWorld {
         let p=&line.plant;
         if p.organization()!=owner || p.labor_pool!=pool || p.shift_hours()<LESSON_HOURS_PER_DAY as i64
             || p.site()!=site {return None;}
-        let (available, skilled, paid) = self.paid_trade_posts(p,day)?;
-        (paid && available[0]>0).then_some((available,skilled))
+        self.paid_trade_posts(p, day).filter(|(available, _)| available[0] > 0)
     }
 
     // The ordinary population close follows the research review. Settle

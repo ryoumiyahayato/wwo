@@ -101,4 +101,3 @@ impl Charge {
         ((self.cost * fresh).ceil() <= self.cash).then_some((shelf, fresh))
     }
 }
-

@@ -229,20 +229,13 @@ impl InitialWorld {
         ordinary.checked_add(skilled)
     }
 
-    // A sale can establish a general practice shift. Sponsored classes
-    // additionally require the operating employer's own cleared payroll.
+    // Enterprise apprenticeships and higher engineering sections require
+    // the operating employer's own cleared payroll on this exact shift.
     pub(in crate::formal_bootstrap) fn paid_trade_posts(&self, plant:&IndustrialPlant, day:i64)
-        -> Option<([u64; 2], u64, bool)> {
-        let firm = plant.firm();
-        let posts = self.settled_industry_posts(&firm, day)?;
-        let minute = day.checked_mul(MINUTES_PER_DAY)?;
-        let paid = self.commercial_payroll(plant,day);
-        if !paid {
-            let receipt = plant.production_payment_reference(minute);
-            if day <= 0 || self.ledger.disputed(&receipt)
-                || !shift_present(&self.ledger,plant,u32::try_from(day).ok()?,&receipt) { return None; }
-        }
-        Some((IndustrialPlant::training_pairs(posts), posts[1] as u64, paid))
+        -> Option<([u64; 2], u64)> {
+        let posts = self.settled_industry_posts(&plant.firm(), day)?;
+        self.commercial_payroll(plant, day)
+            .then(|| (IndustrialPlant::training_pairs(posts), posts[1] as u64))
     }
 
     // Budget review runs after production but before the technology close.

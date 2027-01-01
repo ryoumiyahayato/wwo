@@ -189,7 +189,7 @@ impl InitialWorld {
         Ok(())
     }
 }
- 
+
 impl InitialWorld {
     // Only the live counter is eligible to supply today's proof. Archived
     // plates retain the ordinary poster, class subscription and session

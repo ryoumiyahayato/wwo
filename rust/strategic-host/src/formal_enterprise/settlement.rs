@@ -8,6 +8,15 @@ mod private_distribution;
 #[path = "still_fuel.rs"]
 mod still_fuel;
 
+// Keep actual staffing and completed lots together. A bid or an idle
+// roster cannot establish a shift for the education close.
+pub(super) fn record_completed_shift(batches: &mut BTreeMap<String, i64>, staffed: &mut BTreeMap<String, i64>,
+                                     firm: &str, completed: i64, worked_posts: i64) {
+    if completed <= 0 { return; }
+    batches.insert(firm.to_owned(), completed);
+    staffed.insert(firm.to_owned(), worked_posts);
+}
+
 /// A cancelled reservation can return only the post it actually occupied.
 pub(super) fn reserve_shift_post(available: &mut i64) -> bool {
     if *available <= 0 { return false; }
@@ -72,7 +81,7 @@ impl InitialWorld {
     }
 
     // Actual posts on the settled line, independent of player visibility.
-    // The caller checks the particular payroll or invoice required for study.
+    // Sponsored training checks direct employer payroll separately.
     pub(in crate::formal_bootstrap) fn settled_industry_posts(&self, firm: &str, day: i64) -> Option<[i64; 3]> {
         let line = self.enterprises.lines.get(firm)?;
         let plant = &line.plant;
@@ -1354,7 +1363,8 @@ impl InitialWorld {
                         self.enterprises.industry_restart_limits.remove(&firm);
                     }
                 }
-                self.enterprises.industry_daily_batches.insert(firm.clone(), completed);
+                record_completed_shift(&mut self.enterprises.industry_daily_batches,
+                    &mut self.enterprises.industry_staffed_positions, &firm, completed, worked_posts);
                 if let Some(charge) = charge.filter(|_| completed == 1) {
                     self.enterprises.still_fuel.insert(firm.clone(), charge.receipt(plant));
                 }
@@ -1362,7 +1372,6 @@ impl InitialWorld {
                     let retained = self.enterprises.still_fuel.get(&firm).map_or(0, |s| s.retained_kg);
                     self.enterprises.branobel_batch = crate::formal_enterprise::branobel::OriginalBatch::closed(completed, retained);
                 }
-                self.enterprises.industry_staffed_positions.insert(firm.clone(), worked_posts);
                 let named = &receipts[first_receipt..];
                 let watch_minutes = (shift_hours / watches) * 60;
                 if named.iter().any(|r| r.end_minute != minute || r.start_minute != minute - watch_minutes
