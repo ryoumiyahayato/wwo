@@ -2180,35 +2180,50 @@ mod tests {
     fn native_slot_restores_unlocks_and_active_research_and_migrates_legacy_slots() {
         let mut bootstrap = WorldBootstrap::load().unwrap();
         let catalog = Arc::get_mut(&mut bootstrap.technology_catalog).unwrap();
-        catalog.technologies.get_mut("field_trials").unwrap().research_days = 1;
-        catalog.technologies.get_mut("mendelian_breeding").unwrap().research_days = 2;
+        let first = "triangulation_mapping";
+        let second = "ac_distribution";
+        catalog.technologies.get_mut(first).unwrap().research_days = 1;
+        catalog.technologies.get_mut(second).unwrap().research_days = 2;
         let owner = "state:qing_empire";
+        let government = "organization:gov_qing_empire";
         let mut world = bootstrap.create("qing_empire").unwrap();
-        world.fund_research_fixture(owner, 1000);
-        world.start_research(owner, "field_trials").unwrap();
+        let opening = world.ledger.default_account(government).unwrap().cash;
+        assert!(!world.autonomous_research_has_effect(government, "field_trials"));
+        assert!(world.start_research(owner, "field_trials").is_err());
+        assert!(world.research_progress(owner).is_none());
+        assert_eq!(world.ledger.default_account(government).unwrap().cash, opening);
+        world.start_research(owner, first).unwrap();
+        assert_eq!(world.ledger.default_account(government).unwrap().cash, opening - 1);
         let managed = BTreeMap::new();
         world.advance_migrated_domains(MINUTES_PER_DAY, &managed).unwrap();
+        assert_eq!(world.technology_unlocked(owner, first), Some(true));
         // Save an active project independently of the government review date.
-        if world.research_progress(owner).is_none() { world.start_research(owner, "electric_tramway").unwrap(); }
-        assert_eq!(world.research_progress(owner).unwrap().technology, "electric_tramway");
+        if world.research_progress(owner).is_none() { world.start_research(owner, second).unwrap(); }
+        assert_eq!(world.research_progress(owner).unwrap().technology, second);
         world.advance_migrated_domains(MINUTES_PER_DAY + 7, &managed).unwrap();
+        assert_eq!(world.research_progress(owner).unwrap().elapsed_days, 1);
         let path = std::env::temp_dir().join(format!("wwo-tech-slot-{}.json", std::process::id()));
         write_native_slot(&path, &world).unwrap();
         let loaded = read_native_slot(&path, &bootstrap);
         std::fs::remove_file(path).unwrap();
         let mut loaded = loaded.unwrap();
         assert_eq!(loaded.research_progress(owner), world.research_progress(owner));
-        assert_eq!(loaded.technology_unlocked(owner, "field_trials"), Some(true));
+        assert_eq!(loaded.technology_unlocked(owner, first), Some(true));
+        assert_eq!(loaded.technology_unlocked(owner, second), Some(false));
+        for (id, start) in [(first, 0), (second, 1)] {
+            let receipt = &loaded.technology.research[government].appropriations[id];
+            assert!(loaded.verify_appropriation(government, id, receipt, start));
+        }
         world.advance_migrated_domains(MINUTES_PER_DAY, &managed).unwrap();
         loaded.advance_migrated_domains(MINUTES_PER_DAY, &managed).unwrap();
         assert_eq!(loaded.snapshot()["technology"], world.snapshot()["technology"]);
+        assert_eq!(loaded.technology_unlocked(owner, second), Some(true));
 
         let mut invalid = loaded.snapshot();
-        invalid["technology"]["organization:gov_qing_empire"]["completed"]["mendelian_breeding"] = 2.into();
+        invalid["technology"][government]["completed"]["mendelian_breeding"] = 2.into();
         assert!(bootstrap.restore_native(serde_json::from_value(invalid).unwrap()).is_err());
-        // A pre-research slot also predates research payments and treasury accounts.
+        // No research payments before the first scheduled government review.
         let mut legacy = bootstrap.create("qing_empire").unwrap();
-        legacy.fund_research_fixture(owner, 1000);
         legacy.advance_migrated_domains(7, &managed).unwrap();
         let mut old = legacy.snapshot();
         old.as_object_mut().unwrap().remove("technology");
@@ -2218,10 +2233,18 @@ mod tests {
         assert_eq!(migrated.production_method("firm:fried_krupp").unwrap().current_id(), "steelworks");
         assert_eq!(migrated.technology_unlocked(owner, "ironworks"), Some(true));
         assert_eq!(migrated.technology_unlocked(owner, "field_trials"), Some(false));
+        assert_eq!(migrated.technology_unlocked(owner, first), Some(false));
+        assert_eq!(migrated.technology_unlocked(owner, second), Some(false));
         assert!(migrated.research_progress(owner).is_none());
         migrated.advance_migrated_domains(super::super::ai::REVIEW_DAYS * MINUTES_PER_DAY - 7, &managed).unwrap();
-        assert!(migrated.ledger.personal_receipts("organization:gov_qing_empire").any(|r| r.kind == "research"));
-        assert!(migrated.research_progress(owner).is_some() || migrated.technology_unlocked(owner, "field_trials") == Some(true));
+        let paid = migrated.ledger.personal_receipts(government)
+            .find(|r| !r.incoming && r.kind == "research").expect("government research payment after migration");
+        let state = &migrated.technology.research[government];
+        let receipt = &state.appropriations[paid.reference];
+        assert_eq!(receipt.payment, paid.id);
+        assert!(migrated.verify_appropriation(government, paid.reference, receipt, receipt.start_day));
+        assert!(migrated.research_progress(owner).is_some_and(|p| p.technology == paid.reference)
+            || state.completed.contains_key(paid.reference) && migrated.technology_unlocked(owner, paid.reference) == Some(true));
     }
 }
 
