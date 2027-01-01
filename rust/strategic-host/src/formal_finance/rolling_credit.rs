@@ -131,6 +131,11 @@ impl InitialWorld {
         }
         // Prefer full lines with repeated orders, then the smaller week's surplus.
         proposals.sort_unstable_by(|a, b| b.cmp(a));
+        #[cfg(feature = "cycle-observer")]
+        let observed_candidates = proposals.iter().map(|p| serde_json::json!({
+            "firm": p.firm, "shift": p.shift, "expand": p.expand,
+            "min_weekly_income": p.income.to_string()
+        })).collect::<Vec<_>>();
         let subscribers: BTreeSet<_> = credit.flows.values().filter(|f| f.kind == "bank_capital")
             .map(|f| (f.to.clone(), f.from.clone())).collect();
         let mut branch = BranchBudget::default();
@@ -149,6 +154,25 @@ impl InitialWorld {
         }
         for proposal in proposals {
             self.fund_weekly_purchase(day, proposal, &lenders, &subscribers, &mut busy,&mut branch,false)?;
+        }
+        #[cfg(feature = "cycle-observer")]
+        {
+            let prior = self.finance.weekly_shortages.as_ref().filter(|s| s.day == day - WEEK);
+            let shortages = current.lines.iter().map(|line| serde_json::json!({
+                "firm": line.0, "center": line.1, "good": line.2,
+                "sustained": prior.map(|s| s.lines.contains(line))
+            })).collect::<Vec<_>>();
+            // A zero payment alone does not identify why the order was not funded.
+            let purposes = [LoanPurpose::Expansion, LoanPurpose::WorkingCapital];
+            let applications = branch.applicants.iter().map(|(borrower, a)| serde_json::json!({
+                "borrower": borrower, "lender": a.lender, "site": a.site, "good": a.good,
+                "purpose": purposes[a.portfolio],
+                "principal": a.principal, "paid": a.paid
+            })).collect::<Vec<_>>();
+            eprintln!("CYCLE_CREDIT_REVIEW {}", serde_json::json!({
+                "day": day, "previous_day": prior.map(|s| s.day), "shortages": shortages,
+                "candidates": observed_candidates, "applicants": applications
+            }));
         }
         let mut applications = BTreeMap::<_, BTreeMap<_,_>>::new();
         for (borrower, a) in branch.applicants {
