@@ -166,6 +166,7 @@ impl InitialWorld {
         voyage: FleetVoyage,
     ) -> io::Result<()> {
         self.check_fleet_voyage_fuel(id, &voyage)?;
+        if self.deck_locked(id){return Err(invalid("舰载机正在转场或吊运，暂不能离泊"));}
         self.navy.fleets.get_mut(id).unwrap().voyage = Some(voyage);
         Ok(())
     }
@@ -452,6 +453,7 @@ impl InitialWorld {
         Ok(())
     }
     pub fn repair_naval_fleet(&mut self, owner: &str, id: &str) -> io::Result<()> {
+        if self.deck_locked(id){return Err(invalid("舰载机转场尚未结束"));}
         if self.navy.convoys.contains_key(id) {return Err(invalid("舰队正在护航"));}
         let f = self
             .navy

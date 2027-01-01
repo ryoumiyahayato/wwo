@@ -49,15 +49,15 @@ impl Entry{
     }
     pub(super) fn can_stop(&self,w:&InitialWorld,o:&str)->Option<String>{
         let j=&self.job;
-        if !matches!(j.mission,Mission::Bomber(Raid(_)|Close(..)|Escort(_)))
+        if !(matches!(j.mission,Mission::Bomber(Raid(_)|Close(..)|Escort(_))) || self.transfer_time().is_some())
             || self.stand_down.is_some() || self.release.is_some() || self.stopped()
             || j.owner!=o || !matches!(self.leg,Some(sortie::Leg::Booked|sortie::Leg::Flying))
-            || w.clock.snapshot().total_minutes>=self.strike_minute()?{return None;}
+            || w.clock.snapshot().total_minutes>=self.strike_minute().or_else(||self.transfer_time())?{return None;}
         Some(format!("watch:stop:{}",j.batch()))
     }
     pub(super) fn valid_stop(&self,now:i64)->bool{
         let Some(s)=&self.stand_down else{return true;};
-        let Some(t)=self.strike_minute() else{return false;};
+        let Some(t)=self.strike_minute().or_else(||self.transfer_time()) else{return false;};
         !s.signer.is_empty() && s.at>=self.job.day*DAY && s.at<=now && s.at<t && self.release.is_none()
             && self.wheels().is_some_and(|[up,_]|if self.flew(){s.at>=up}else{s.at<up})
     }

@@ -181,6 +181,7 @@ impl Entry{
         if t<up || t>=down{return None;}
         let start=origin(&self.job.base);
         if let Mission::Float(p)=&self.job.mission{return p.position(up,down,t);}
+        if self.job.deck().is_some(){return self.deck_point(t);}
         if let Mission::Maritime(p)=&self.job.mission{
             let target=p.watch.point();
             let leg=(down-up-15)/2;

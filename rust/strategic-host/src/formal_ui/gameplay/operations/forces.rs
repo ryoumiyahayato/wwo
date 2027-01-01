@@ -99,8 +99,9 @@ fn navy(list: &mut List, state: &State, w: &InitialWorld, en: bool) {
     });
     let ships=&fleet.ships;
     if let Some((deck,wing))=w.carrier_capacity(id){
-        list.text(if en {format!("Aircraft carrier · {deck} deck spots · complement {wing}")}
-            else {format!("航母 · 甲板 {deck} 位 · 舰载编制上限 {wing} 架")});
+        let loaded=w.planes_aboard(id);
+        list.text(if en {format!("Aircraft carrier · {deck} deck spots · {loaded}/{wing} aboard")}
+            else {format!("航母 · 甲板 {deck} 位 · 实装 {loaded}/{wing} 架")});
         list.note(if en {"Aircraft purchased separately. No troop lift or surface fire. A documented battleship berth is required."}
             else {"舰载机另购。无运兵位和水面炮火。沿途须有开局战列舰泊位记录。"});
     }

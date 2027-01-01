@@ -79,6 +79,7 @@ impl InitialWorld{
         self.sweep_airfields(minute);
         self.engage_air_posts(minute);
         self.encounter_fighters(minute);
+        self.receive_deck_aircraft(minute);
         self.strike_posts(minute);
         self.take_air_plates(minute);
         if self.armies.air.marches.is_empty(){return;}
@@ -164,6 +165,7 @@ impl InitialWorld{
             .chain(self.armies.air.logs.values().filter_map(|v|v.last()?.strike_minute()))
             .chain(self.armies.air.logs.values().filter_map(|v|v.last()?.signal_at()))
             .chain(self.armies.air.logs.values().filter_map(|v|v.last()?.float_times()).flatten())
+            .chain(self.armies.air.logs.values().filter_map(|v|v.last()?.transfer_time()).flat_map(|m|[m,m+60]))
             .chain(self.next_plate_minute()).chain(self.next_request_event()).chain(self.next_flak_minute())
             .chain(self.next_fighter_minute()).chain(self.next_radar_minute()).filter(|&t|t>now).min()
     }
@@ -182,6 +184,7 @@ impl Job{
             Mission::Bomber(ref t)=>t.wheels(self.day),
             Mission::Maritime(ref p)=>Some(p.wheels()),
             Mission::Float(ref p)=>p.wheels(self.day),
+            Mission::Deck(ref p)=>p.wheels(self.day),
             Mission::Support(ref q)=>{
                 let up=q.takeoff(self.day);
                 Some([up,up+15+30*((q.target().3+14)/15)])
@@ -232,12 +235,13 @@ impl InitialWorld{
                     Mission::Bomber(_)=>r.bomber_launch(self),
                     Mission::Maritime(p)=>p.watch.live(self,&j.owner),
                     Mission::Float(p)=>p.launch(self,&j.owner),
+                    Mission::Deck(p)=>r.stand_down.is_none() && p.live(self,&j.owner),
                     Mission::Watch{army,..}=>self.patrol_recipient(army,&j.owner) && self.declared_opponent(&j.owner).is_some(),
                     _=>true,
                 };
                 if ok && wanted{Leg::Flying}else{Leg::Grounded}
             }else if minute==to && r.leg==Some(Leg::Flying){
-                if ok{Leg::Returned}else{Leg::Interrupted}
+                if ok || r.loaded{Leg::Returned}else{Leg::Interrupted}
             }else{continue;};
             changed.push((key.clone(),leg));
         }

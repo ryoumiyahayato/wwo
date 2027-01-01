@@ -36,6 +36,8 @@ mod guidance;
 mod maritime;
 #[path="aviation/float.rs"]
 mod float;
+#[path="aviation/deck.rs"]
+mod deck;
 
 const RECON:&str="aerial_reconnaissance";
 
@@ -72,6 +74,7 @@ enum Mission{
     Bomber(bomber::Task),
     Maritime(maritime::Patrol),
     Float(float::Patrol),
+    Deck(deck::Deck),
 }
 #[derive(Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -107,6 +110,8 @@ struct Entry{
     signal:Option<(String,u64)>,
     #[serde(default,skip_serializing_if="Option::is_none")]
     sea_report:Option<crate::formal_bootstrap::navy::WaterReport>,
+    #[serde(default)]
+    loaded:bool,
     #[serde(default,skip_serializing_if="Option::is_none")]
     alert:Option<radar::Alert>,
     #[serde(default,skip_serializing_if="BTreeSet::is_empty")]
@@ -127,6 +132,7 @@ impl Job{
             Mission::Board(ref t)=>t.crew(),
             Mission::Bomber(ref t)=>t.crew(),
             Mission::Float(ref p)=>p.crew(),
+            Mission::Deck(ref p)=>p.crew(),
             Mission::Fighter(ref t)=>t.crew(),Mission::RepairTrainer=>[2,3,1,8],
             Mission::Support(ref q)=>if q.radio{[2,3,2,4]}else{[3,2,2,4]},
             Mission::Watch{..}|Mission::Maritime(_)=>[2,2,2,4],Mission::Survey(p,_)=>p.crew()}
@@ -139,6 +145,7 @@ impl Job{
     // search at the destination and a 15 minute reserve for the circuit.
     fn fuel(&self)->i64{
         if let Mission::Float(p)=&self.mission{return p.fuel(self.day);}
+        if let Mission::Deck(p)=&self.mission{return p.fuel(self.day);}
         if let Mission::Maritime(p)=&self.mission{return ((2*p.km+30)*12+29)/30;}
         if let Mission::Board(t)=&self.mission{return t.target().map_or(0,|q|((2*q.3+30)*12+29)/30);}
         if let Mission::Fighter(t)=&self.mission{return t.fuel();}
@@ -158,6 +165,7 @@ impl Job{
             Mission::Board(ref t)=>t.lots(),
             Mission::Bomber(ref t)=>t.lots(),
             Mission::Float(ref p)=>p.lots(),
+            Mission::Deck(ref p)=>p.lots(),
             Mission::Fighter(ref t)=>t.lots(),Mission::RepairTrainer=>fighter::repair_lots(),
             Mission::Support(ref q)=>{
                 let mut lots=vec![("paper",3)];
@@ -180,6 +188,7 @@ impl Job{
             Mission::Receiver=>"为试飞机值班室另装地面接收台与发电机".into(),
             Mission::Maritime(p)=>format!("{} · {}{}公斤",p.label(),if self.base.petrol{"汽油"}else{"煤油"},self.fuel()),
             Mission::Float(p)=>p.label(self),
+            Mission::Deck(p)=>p.label(self),
             Mission::Battery(t)=>t.label(),
             Mission::Radar(t)=>t.label().into(),
             Mission::Board(t)=>if self.fuel()==0{t.label()}else{
@@ -280,6 +289,7 @@ impl InitialWorld{
         jobs.extend(self.vector_jobs(o,day,false));
         jobs.extend(self.maritime_jobs(o,day,false));
         jobs.extend(self.float_jobs(o,day,false));
+        jobs.extend(self.deck_jobs(o,day));
         if self.technology_known_by(o,RECON,day-1){
             for j in self.patrol_jobs(o,day){if !jobs.contains(&j){jobs.push(j);}}
         }
@@ -305,6 +315,7 @@ impl InitialWorld{
                     Some(sortie::Leg::Interrupted)=>" · 返场交接受阻，未交付",
                     Some(sortie::Leg::Booked)=>" · 待飞",
                     Some(sortie::Leg::Flying)=>" · 在空",
+                    Some(sortie::Leg::Returned) if r.loaded=>" · 到舰水面交接",
                     Some(sortie::Leg::Returned)=>" · 已返场",
                     None=>"",
                 };

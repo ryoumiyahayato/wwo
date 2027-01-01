@@ -18,16 +18,35 @@ impl InitialWorld{
     pub(in crate::formal_bootstrap::navy) fn large_hull(&self,id:&str)->bool{
         self.commissioned_dreadnought(id) || self.commissioned_carrier(id)
     }
-    pub(in crate::formal_bootstrap::navy) fn carrier_paid(&self,id:&str)->bool{
+    pub(in crate::formal_bootstrap) fn carrier_paid(&self,id:&str)->bool{
         id.strip_prefix(CV.prefix).is_some_and(|k|self.navy.carriers.contains_key(k)
             && !self.ledger.disputed(k) && CV.materials.iter().all(|(g,_)|!self.ledger.disputed(&format!("{k}:{g}"))))
+    }
+    pub(in crate::formal_bootstrap) fn carrier_home(&self,id:&str,o:&str,day:i64)->Option<&str>{
+        let f=self.navy.fleets.get(id)?;
+        let key=id.strip_prefix(CV.prefix)?;
+        (f.government==o && self.navy.carriers.get(key)?.service.delivered?<day).then_some(&f.home_port_id)
+    }
+    pub(in crate::formal_bootstrap) fn deck_access(&self,o:&str,edge:&str)->bool{
+        self.passage_open(o,edge) && self.transport.network().segment(edge).is_some_and(|s|!s.prototype_only)
+    }
+    pub(in crate::formal_bootstrap) fn carrier_at_home(&self,id:&str,o:&str)->bool{
+        let Some(f)=self.navy.fleets.get(id) else{return false;};
+        f.government==o && self.carrier_paid(id) && self.commissioned_carrier(id)
+            && f.voyage.is_none() && f.integrity_bp>=7000 && !f.repairing && !self.navy.convoys.contains_key(id)
+            && matches!(&f.station,NavalStation::Port(p) if p==&f.home_port_id && self.domestic_yard(o,p))
     }
     fn carrier_field(&self,o:&str,p:&str,day:i64)->bool{
         let Ok(c)=catalogue() else{return false;};
         let Some(port)=c.ports.get(p) else{return false;};
         let Some(end)=port.lon_lat.or_else(||self.transport.network().node_coordinates(&port.transport_node_id)) else{return false;};
-        self.military_airfields(o,day+1).iter().any(|b|
-            distance_km(b.strip[0].map(|v|f64::from(v)/1e6),end)<=90.)
+        self.military_airfields(o,day+1).iter().any(|b|{
+            if distance_km(b.strip[0].map(|v|f64::from(v)/1e6),end)>110.{return false;}
+            let Some(lane)=self.military_seaplane_lane(b) else{return false;};
+            c.routes.values().any(|r|(r.from_port_id==p || r.to_port_id==p) && self.deck_access(o,&r.id)
+                && self.water_strip(p,&r.id,day*MINUTES_PER_DAY).is_some_and(|(a,_,_)|
+                    distance_km(lane[0].map(|v|f64::from(v)/1e6),a)<=90.))
+        })
     }
     pub(in crate::formal_bootstrap) fn carrier_study(&self,o:&str,day:i64)->bool{
         if crate::calendar::date_at_day(day).0<1922 || !self.completed_air_school(o,day){return false;}
