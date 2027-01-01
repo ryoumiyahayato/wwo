@@ -91,7 +91,7 @@ impl InitialWorld {
         };
         if !legal {return;}
         let untouched=|key|self.org_registry.allocation.policy(id,key).is_none();
-        if !["civic_research_budget","reading_budget","rural_reading","foreign_reading","daily_reading","evening_classes","film_sessions","film_opening","film_exchange","film_series","research_dues"].into_iter().any(untouched) {return;}
+        if !["civic_research_budget","reading_budget","rural_reading","foreign_reading","daily_reading","evening_classes","film_sessions","film_opening","film_exchange","film_series","film_location","research_dues"].into_iter().any(untouched) {return;}
         let Some((_,_,net))=self.civic_research_surplus(id) else {return};
         if !self.recent_civic_dues(id) {return;}
         let mut propose=|key:&str,upper:i64,minimum:i64| {
@@ -123,6 +123,9 @@ impl InitialWorld {
         }
         if untouched("daily_reading") {
             if let Some(price)=self.daily_reading_quote(id) {propose("daily_reading",self.daily_room(id),price);}
+        }
+        if untouched("film_location") {
+            if let Some(price)=self.field_film_quote(id){propose("film_location",self.exchange_cap(id).unwrap_or(0),price);}
         }
         if untouched("film_series") {
             if let Some(price)=self.repeat_film_bid(id){propose("film_series",self.exchange_cap(id).unwrap_or(0),price);}
@@ -213,7 +216,7 @@ impl InitialWorld {
         if let AllocationChange::Kit(_, hold, revision, automatic) = change {
             return self.check_kit_change(org, change.item(), hold, *revision, *automatic);
         }
-        if matches!(project.key.as_str(),"civic_research_budget"|"reading_budget"|"rural_reading"|"foreign_reading"|"daily_reading"|"daily_publication"|"evening_classes"|"film_sessions"|"film_opening"|"film_exchange"|"film_series"|"research_dues") && !matches!(change,
+        if matches!(project.key.as_str(),"civic_research_budget"|"reading_budget"|"rural_reading"|"foreign_reading"|"daily_reading"|"daily_publication"|"evening_classes"|"film_sessions"|"film_opening"|"film_exchange"|"film_series"|"film_location"|"research_dues") && !matches!(change,
             AllocationChange::Target(..)|AllocationChange::Stop(_)|AllocationChange::Resume(_)) {
             return Err(invalid("专项经费须核准明确比例；经费授权本身不是项目"));
         }
@@ -589,7 +592,7 @@ impl InitialWorld {
                 // A dissolved or merged member body is absent from the live
                 // directory. Its genuine retired fund may retain its old vote;
                 // it can never pass the live payout check or impart a mandate.
-                let research_budget=matches!(key.as_str(),"civic_research_budget"|"reading_budget"|"rural_reading"|"foreign_reading"|"daily_reading"|"daily_publication"|"evening_classes"|"film_sessions"|"film_opening"|"film_exchange"|"film_series"|"research_dues")
+                let research_budget=matches!(key.as_str(),"civic_research_budget"|"reading_budget"|"rural_reading"|"foreign_reading"|"daily_reading"|"daily_publication"|"evening_classes"|"film_sessions"|"film_opening"|"film_exchange"|"film_series"|"film_location"|"research_dues")
                     && (self.organization(id).is_some_and(|o|o.kind.accepts_members())
                         || self.civic_retired(id) && self.organization_fund(id).is_some())
                     && p.priority.is_none() && p.share.is_none() && p.serial==0

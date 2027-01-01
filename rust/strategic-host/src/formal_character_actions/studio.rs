@@ -30,7 +30,7 @@ impl InitialWorld{
             let Some(x)=self.camera_ready(&id,minute-1) else{continue};
             let who=x.operator.clone();
             let Some(cap)=self.exchange_cap(&id) else{continue};
-            if cap<=0 || self.active_coordinator(&id)!=Some(&*who)
+            if cap<=0 || !self.scene_permitted(&id,x) || self.active_coordinator(&id)!=Some(&*who)
                 || !self.free_press_shift(&who,minute,worked,actions,&plan.occupied,lesson)
                 || x.news.as_ref().is_some_and(|n|!n.funded || n.request.is_some()){continue;}
             let i=x.news.as_ref().map_or(0,|n|n.lots.len());
@@ -43,7 +43,9 @@ impl InitialWorld{
             let home=x.home.clone();
             if i==1 && x.news.as_ref().is_some_and(|n|n.event.is_none()){
                 let at=minute-HOUR;
-                if let Some((receipt,caption))=self.road_opening_report(&home,at/MINUTES_PER_DAY,None,true).into_iter().next(){
+                if self.record_assigned_scene(&id,minute,cap){
+                    plan.occupied.insert(who,HOUR);
+                }else if let Some((receipt,caption))=self.road_opening_report(&home,at/MINUTES_PER_DAY,None,true).into_iter().next(){
                     self.character_actions.reels.get_mut(&id).unwrap().news.as_mut().unwrap().event=Some(Event::Road{minute:at,receipt,caption});
                     plan.occupied.insert(who,HOUR);
                 }else if let Some(req)=self.character_actions.reels.keys().find_map(|owner|{
@@ -54,7 +56,7 @@ impl InitialWorld{
                 }
                 continue;
             }
-            if i>0 && (!self.technology_known_by(&id,NEWS,minute/MINUTES_PER_DAY-1)
+            if i>0 && (!self.technology_known_by(&id,x.news.as_ref().unwrap().topic(),minute/MINUTES_PER_DAY-1)
                 || x.news.as_ref().and_then(|n|n.event.as_ref()).is_none_or(|e|!e.valid(self))){continue;}
             let (good,q,_)=SHOPS[i+2];
             let Some(c)=self.film_cost(&home,minute,good,q).filter(|c|c.price<=cap) else{continue};

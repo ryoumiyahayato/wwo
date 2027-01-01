@@ -64,7 +64,7 @@ impl InitialWorld{
     }
     pub(super) fn dispatch_allowed(&self,id:&str,x:&Reel,at:i64)->bool{
         let Some(d)=&x.dispatch else{return false};
-        !d.expired && d.arrival<=at && self.transport.completed(d.ticket)==Some(d.place.as_str())
+        !d.expired && self.scene_permitted(id,x) && d.arrival<=at && self.transport.completed(d.ticket)==Some(d.place.as_str())
             && !self.ledger.disputed(&d.receipt()) && self.travelling_story(id,x).is_some()
             && self.projection_partner(id,&d.host,at).is_some_and(|(a,p)|a==d.operator && p==d.place)
     }

@@ -58,7 +58,7 @@ impl Footage{
     }
     pub(super) fn work<'a>(&'a self,who:&'a str)->impl Iterator<Item=(&'a str,i64)>{
         self.lots.iter().filter(move |_|!self.funded).chain(self.editing()).map(move |c|(who,c.minute)).chain(self.event.iter().filter_map(move |e|
-            if let Event::Location(s)=e{Some((who,s.minute()))}else if let Event::Road{minute,..}=e{(!self.funded).then_some((who,*minute))}else{None}))
+            if let Event::Location(s)=e{(!self.funded).then_some((who,s.minute()))}else if let Event::Road{minute,..}=e{(!self.funded).then_some((who,*minute))}else{None}))
     }
 }
 impl InitialWorld{
@@ -223,9 +223,14 @@ impl InitialWorld{
                     work.push((actor,*minute));
                     after=*minute+HOUR;
                 }else if let Some(Event::Location(s))=&n.event{
-                    if n.funded || !(after..=now).contains(&s.minute()) || s.minute()%MINUTES_PER_DAY>MINUTES_PER_DAY-HOUR || !s.verified(self,id,x){return Err(bad());}
-                    work.push((actor,s.minute()));
-                    after=s.minute()+HOUR;
+                    let start=if n.funded{
+                        if s.minute()<HOUR || s.minute()%MINUTES_PER_DAY!=0{return Err(bad());}
+                        s.minute()-HOUR
+                    }else{s.minute()};
+                    if !(after..=now).contains(&start) || s.minute()>now || start%MINUTES_PER_DAY>MINUTES_PER_DAY-HOUR
+                        || !s.verified(self,id,x,n.funded){return Err(bad());}
+                    work.push((actor,start));
+                    after=start+HOUR;
                 }else if n.lots.len()>1{return Err(bad());}
             }
         }

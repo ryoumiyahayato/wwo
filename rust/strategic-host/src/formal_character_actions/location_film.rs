@@ -1,6 +1,7 @@
 //! The public cut names the site. Treasury accounts, household classes
 //! and individual employees are retained for reconciliation only.
 use super::*;
+#[path="film_assignment.rs"]mod assignment;
 use crate::formal_bootstrap::organization_diplomacy::{DiplomaticAction,DiplomaticOrder};
 const WORK:&str="documentary_film";
 const RENT:&str="neorealist_cinema";
@@ -64,12 +65,13 @@ impl Location{
                     sum.checked_add(*amount)
                 }).is_some_and(|total|u64::try_from(total/price).ok()==Some(*leased))
     }
-    pub(super) fn verified(&self,w:&InitialWorld,id:&str,x:&Reel)->bool{
+    pub(super) fn verified(&self,w:&InitialWorld,id:&str,x:&Reel,funded:bool)->bool{
         let key=format!("{}:goods",self.batch(id,&x.operator));
         let c=&self.stock;
-        let day=c.minute/MINUTES_PER_DAY;
+        let day=(c.minute-if funded{HOUR}else{0})/MINUTES_PER_DAY;
+        let wallet=if funded{w.organization_fund(id)}else{w.ledger.default_account(&x.operator)};
         if c.price<=0 || w.ledger.payment_minute(&key)!=Some(c.minute)
-            || w.ledger.default_account(&x.operator).is_none_or(|a|!w.ledger.has_payment(&key,a.account_id,
+            || wallet.is_none_or(|a|!w.ledger.has_payment(&key,a.account_id,
                 &Ledger::market_account_id(&c.market),c.price,"goods","paper")){return false;}
         match &self.subject{
             Subject::Construction{wage,caption}=>crate::calendar::date_at_day(day).0>=1935
