@@ -2,7 +2,7 @@
 //! dispatches the second airframe with a separate crew in the afternoon.
 //! An alternate is a paid standby. No diverted arrival is fabricated.
 use super::*;
-use super::super::civil::records::Posting;
+use super::super::civil::{records::Posting,Destination};
 pub(in super::super) const ATC:&str="international_air_traffic_control";
 const SLOT:[i64;4]=[1,1,0,4];
 

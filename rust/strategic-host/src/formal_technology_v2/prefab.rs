@@ -141,7 +141,7 @@ impl InitialWorld {
                 std::iter::once(p.batch()).chain(p.meter.map(|(day,_)|p.test(day)))))
     }
 
-    pub(in crate::formal_bootstrap) fn validate_panels(&self)->io::Result<()>{
+    pub(in crate::formal_bootstrap) fn validate_prefab_panels(&self)->io::Result<()>{
         let b=&self.technology_v2.prefab;
         let day=self.clock.current_day();
         let l=&self.ledger;

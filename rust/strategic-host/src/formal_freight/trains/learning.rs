@@ -127,12 +127,14 @@ impl InitialWorld{
         }
         let Some(e)=b.engines.get(owner) else{return};
         out.installed(SUBJECT,e.installed,e.home.clone(),format!("机车与给水棚实付 {} 分",e.cost()));
-        if let Some(t)=e.last && let Some(r)=b.runs.get(&t) && let Some(l)=self.freight.lots.get(&r.lot)
-            && let Some(leg)=l.dispatches.first().filter(|s|s.landed.as_ref()==Some(&s.to) && s.refund_centimes==0)
-            && let Some(at)=self.ledger.payment_minute(&format!("transport:carrier:{t}"))
-            && !self.ledger.disputed(&format!("transport:carrier:{t}")){
-            out.used(SUBJECT,at/DAY,format!("{} → {} · 货票 {} · 往返耗煤 {} 公斤，用水 {} 升",e.home,r.to,r.lot,r.coal,r.coal*6),
-                l.purchase_quantity()-leg.lost_milli,"毫单位实交");
-        }
+        let Some(t)=e.last else{return};
+        let Some(r)=b.runs.get(&t) else{return};
+        let Some(l)=self.freight.lots.get(&r.lot) else{return};
+        let Some(leg)=l.dispatches.first().filter(|s|s.landed.as_ref()==Some(&s.to) && s.refund_centimes==0) else{return};
+        let receipt=format!("transport:carrier:{t}");
+        let Some(at)=self.ledger.payment_minute(&receipt) else{return};
+        if self.ledger.disputed(&receipt){return}
+        out.used(SUBJECT,at/DAY,format!("{} → {} · 货票 {} · 往返耗煤 {} 公斤，用水 {} 升",e.home,r.to,r.lot,r.coal,r.coal*6),
+            l.purchase_quantity()-leg.lost_milli,"毫单位实交");
     }
 }

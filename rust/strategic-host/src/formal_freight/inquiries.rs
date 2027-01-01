@@ -208,8 +208,9 @@ impl InitialWorld{
         rows
     }
     pub(in crate::formal_bootstrap) fn sign_inquiry(&mut self,id:&str,key:&str)->io::Result<()>{
-        if key=="cancel" && self.org_can_manage_standing_route(id,&self.player)
-            && let Some(q)=self.freight.inquiries.0.get_mut(id).filter(|q|q.closed.is_none()){
+        if key=="cancel" && self.org_can_manage_standing_route(id,&self.player){
+            let q=self.freight.inquiries.0.get_mut(id).filter(|q|q.closed.is_none())
+                .ok_or_else(||invalid("电询已截止或不存在"))?;
             q.closed=Some(Reply{at:self.clock.snapshot().total_minutes,observed:None,lot:None});
             return Ok(())
         }
