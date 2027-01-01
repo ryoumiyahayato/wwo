@@ -168,7 +168,44 @@ pub(crate) fn require_writable_directory(path: &Path) -> io::Result<()> {
     use std::os::windows::fs::OpenOptionsExt;
     // FILE_ADD_FILE | FILE_DELETE_CHILD and FILE_FLAG_BACKUP_SEMANTICS.
     OpenOptions::new().access_mode(0x42).custom_flags(0x0200_0000).open(path)
-        .map(drop).map_err(|error| io::Error::other(format!("目录无法写入或替换文件 · {} · {error}", path.display())))
+        .map(drop).or_else(|error| match error.raw_os_error() {
+            Some(5) => check_child_replace_access(path),
+            _ => Err(error),
+        })
+        .map_err(|error| io::Error::other(format!("目录无法写入或替换文件 · {} · {error}", path.display())))
+}
+
+// Windows Modify can grant DELETE on inherited files without FILE_DELETE_CHILD
+// on the directory. Both preferences and saves replace files in the same folder.
+fn check_child_replace_access(path: &Path) -> io::Result<()> {
+    use std::os::windows::{fs::OpenOptionsExt, io::{AsRawHandle, FromRawHandle, RawHandle}};
+
+    const WRITE_AND_DELETE: u32 = 0x4000_0000 | 0x0001_0000; // GENERIC_WRITE | DELETE
+    const SHARE_WRITE_DELETE: u32 = 0x02 | 0x04;
+    const DELETE_ON_CLOSE: u32 = 0x0400_0000;
+    const OPEN_REPARSE_POINT: u32 = 0x0020_0000;
+    #[link(name = "kernel32")]
+    unsafe extern "system" {
+        fn ReOpenFile(file: RawHandle, access: u32, share: u32, flags: u32) -> RawHandle;
+    }
+
+    let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH)
+        .map_err(io::Error::other)?.as_nanos();
+    let child = path.join(format!(".wwo-{}-{stamp}.tmp", std::process::id()));
+    // CREATE_NEW refuses all existing names, including links. Cleanup is bound
+    // to the created object, even on failure. Never remove or replace by path.
+    let created = OpenOptions::new().write(true).create_new(true)
+        .access_mode(WRITE_AND_DELETE).share_mode(SHARE_WRITE_DELETE)
+        .custom_flags(DELETE_ON_CLOSE | OPEN_REPARSE_POINT).open(child)?;
+    // A creation handle alone may have rights not granted by the inherited ACL.
+    // Reopen that same object while the original handle still owns its cleanup.
+    let reopened = unsafe {
+        ReOpenFile(created.as_raw_handle(), WRITE_AND_DELETE, SHARE_WRITE_DELETE, 0)
+    };
+    if reopened as isize == -1 { return Err(io::Error::last_os_error()); }
+    // ReOpenFile returned a new owned handle, independent of the creation handle.
+    drop(unsafe { File::from_raw_handle(reopened) });
+    Ok(())
 }
 
 static PRE_LOCK: OnceLock<Mutex<Option<(PathBuf, File)>>> = OnceLock::new();
