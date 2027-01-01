@@ -4,6 +4,7 @@ version = "0.1.0"
 edition = "2021"
 
 [features]
+cycle-observer = []
 # Opt-in timing for the standalone baseline observer; ordinary play is unchanged.
 baseline-profile = []
 visual-audit = ["wgpu/dx12", "dep:env_logger"]
@@ -52,3 +53,8 @@ debug = 2
 
 [profile.release]
 strip = true
+
+[[bin]]
+name = "wwo-cycle-observer"
+path = "src/bin/wwo-cycle-observer.rs"
+required-features = ["cycle-observer"]
