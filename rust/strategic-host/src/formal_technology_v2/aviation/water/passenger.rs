@@ -38,7 +38,7 @@ impl InitialWorld{
         let q=self.water_quote(l,Passenger,day,false)?;
         self.water_right(l,&q).then(||q.total()+q.total()/10+1)
     }
-    pub(crate) fn boat_menu(&self)->Vec<(String,String)>{
+    pub fn boat_menu(&self)->Vec<(String,String)>{
         let mut rows=Vec::new();
         let b=&self.technology_v2.air.water;
         let d=self.clock.current_day();
@@ -76,7 +76,7 @@ impl InitialWorld{
         }
         rows
     }
-    pub(crate) fn book_boat(&mut self,key:&str)->io::Result<String>{
+    pub fn book_boat(&mut self,key:&str)->io::Result<String>{
         if !self.boat_menu().iter().any(|(_,k)|!k.is_empty() && k==key){return Err(invalid("飞行艇班次或报价已变"));}
         let (cmd,k)=key.strip_prefix("native:float:").and_then(|s|s.split_once(':')).ok_or_else(||invalid("无客运申请"))?;
         let day=self.clock.current_day();
