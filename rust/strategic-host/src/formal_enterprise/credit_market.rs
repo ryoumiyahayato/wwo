@@ -21,7 +21,7 @@ impl MacroEconomy {
         let mut revenue = 0.;
         let mut excess_demand = false;
         for (good, qty) in &plant.outputs {
-            let output = if plant.branobel_original {
+            let output = if plant.original_still_batches() > 0 {
                 if shift <= 0 { return None; }
                 plant.output_lots(good, *qty).total(shift) as f64 / shift as f64
             } else { *qty as f64 };
@@ -48,7 +48,7 @@ impl MacroEconomy {
         } else { cost * shift as f64 };
         let metered = self.inputs.separate_power_circuits && self.metered_output(plant);
         if (pay.shared || metered) && revenue * self.power_sale_batches(plant, center).min(shift as f64) <= daily { return None; }
-        let added_revenue = if plant.branobel_original {
+        let added_revenue = if plant.original_still_batches() > 0 {
             let mut sale = 0.;
             for (id, &qty) in &plant.method.as_ref()?.outputs_milli {
                 let units = plant.output_lots(id, i64::from(qty)).interval(shift, 1);

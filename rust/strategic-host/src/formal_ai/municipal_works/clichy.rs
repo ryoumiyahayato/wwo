@@ -67,6 +67,7 @@ impl InitialWorld {
             book.authorize(owner, day, grant);
         } else {
             node.avenue_carbons = Some(Box::new(CarbonBook {
+                halles: self.economic_opening.industry_halles().then(Default::default),
                 owner: owner.into(), opened: day, appropriation: grant, revoked: false,
                 lot: vec![], prior: vec![], square: None,
             }));

@@ -3,6 +3,8 @@
 use super::*;
 #[path = "municipal_works/clichy.rs"]
 mod clichy;
+#[path = "municipal_works/halles.rs"]
+mod halles;
 use crate::{
     formal_ledger::{Ledger, PaymentLeg, MAX_AMOUNT},
     formal_macro::{LocalInputs, civic_upkeep::TownWorks, paris_lighting as lamps, ParisLightingService},

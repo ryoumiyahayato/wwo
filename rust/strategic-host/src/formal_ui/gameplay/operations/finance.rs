@@ -250,6 +250,7 @@ pub(super) fn kit_payments(w: &InitialWorld, firm: &str, op: &str, lines: &mut V
     use super::super::pages::instant;
     let money = w.organization_currency(op);
     let rows = w.player_kit_payments(firm)?;
+    let budget = w.player_kit_budget(firm);
     for order in rows.chunk_by(|a, b| a.order == b.order) {
         let first = &order[0];
         let target = wwo_map_lab::tech_pm::catalog().method(first.target)?.name_zh.as_str();
@@ -263,11 +264,33 @@ pub(super) fn kit_payments(w: &InitialWorld, firm: &str, op: &str, lines: &mut V
             lines.push(format!("{} 首签 · {target} · {}", instant(start), org_name(w, op)));
             lines.push(format!("整套 {:.3} 组 · 已购 {:.3} · 已到 {:.3} · 待购 {:.3}",
                 need as f64 / 1000., signed as f64 / 1000., landed as f64 / 1000., (need - signed) as f64 / 1000.));
-            if signed < need { lines.push("按原工艺重新询价续购。未购部分没有预留，未齐不能安装。".into()); }
+            if signed < need { lines.push("未购部分没有预留，未齐不能安装。续购须按原工艺重新询价。".into()); }
         } else {
             lines.push(format!("{} 已签 · {target} · {}", instant(first.minute), org_name(w, op)));
         }
         lines.push(format!("货税及净运费合计 {}", money.ledger_amount(total)));
+        if let Some((_, cash, fee, week)) = budget.as_ref().filter(|b| b.0 == first.order) {
+            let (mut received, mut moving, mut waiting, mut other) = (0_i64, 0_i64, 0_i64, 0_i64);
+            for row in order.iter().filter(|r| r.lot.good == "machinery") {
+                let qty = row.lot.quantity_milli;
+                match &row.lot.state {
+                    FreightState::Delivered { .. } => received += qty,
+                    FreightState::InTransit { reservation_id, .. } if row.legs.iter().any(|l|
+                        l.ticket == *reservation_id && l.awaiting_release) => waiting += qty,
+                    FreightState::InTransit { .. } => moving += qty,
+                    _ => other += qty,
+                }
+            }
+            if received + moving + waiting + other > 0 {
+                lines.push(format!("已付机组 · 已交 {:.3} · 在途 {:.3} · 已抵待验 {:.3} · 其他未交 {:.3}",
+                    received as f64 / 1000., moving as f64 / 1000., waiting as f64 / 1000., other as f64 / 1000.));
+            }
+            lines.push(format!("扣除分红留款后可用 {} · 安装须留 {}（未冻结）", money.amount(*cash), money.amount(*fee)));
+            if let Some(week) = week {
+                let room = cash.saturating_sub(*fee).saturating_sub(*week).max(0);
+                lines.push(format!("另留七日周转 {} · 含税运续购上限 {} · 签购时重核", money.amount(*week), money.amount(room)));
+            }
+        }
         if let Some((at, paid)) = first.installed {
             lines.push(format!("{} 开工 · 整单另付安装费 {}", instant(at), money.amount(paid)));
             if let Some(days) = first.remaining_days {

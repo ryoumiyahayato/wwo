@@ -206,7 +206,7 @@ impl InitialWorld {
             working_cost += price * (existing * qty - prepaid).max(0.) / 1000.;
             expansion_margin -= price * qty / 1000.;
         }
-        if plant.branobel_original {
+        if plant.original_still_batches() > 0 {
             // Value only the additional equipment at catalogue yield. The
             // existing still cannot earn the added line's chemical sales.
             let method = plant.method.as_ref()?;
@@ -236,14 +236,17 @@ impl InitialWorld {
             }
         }
         let mut startup_batches = 1;
-        if plant.branobel_original && plant.shift_capacity() > 1 {
+        if plant.mixed_still() {
             let mut n = ordered_batches.min(plant.shift_capacity()).min(room);
             for (good, qty) in &plant.inputs {
                 let stock = plant.remaining_material_milli(good) + (local.goods[good].inventory * 1000.).floor() as i64;
                 n = n.min(stock / *qty);
             }
             let first = value;
-            let profit = |k: i64| first + (k - 1) as f64 * expansion_margin;
+            let profit = |k: i64| {
+                let original = k.min(plant.original_still_batches());
+                first * original as f64 + (k - original) as f64 * expansion_margin
+            };
             let minimum = (1..=n).find(|&k| profit(k) > 0.);
             can_restart &= minimum.is_some();
             startup_batches = minimum.unwrap_or(1);
@@ -579,6 +582,17 @@ impl InitialWorld {
             // can therefore show zero while its producer pool bears a current
             // operating loss; review that margin directly at this AI boundary.
             if signal.margin <= 0. || repeated_loss && !recovery {
+                // The public bus quote is not the Clichy household tariff.
+                // Preserve an operating shift backed by its own delivery,
+                // without granting a restart, expansion or credit signal.
+                if self.economic_opening.industry_clichy_review() && !repeated_loss
+                    && plant.clichy_meter() && !self.enterprises.stopped.contains(&firm)
+                    && self.enterprises.lines.get(&firm).is_some_and(|line| line.plant.shared_crew())
+                    && self.enterprises.industry_daily_batches.get(&firm).is_some_and(|&lots|
+                        self.macro_economy.local[&signal.center].clichy_watch_margin(day, &account, lots)
+                            .is_some_and(|margin| margin > 0.)) {
+                    continue;
+                }
                 self.enterprises.set_operating(&firm, false);
                 continue;
             }

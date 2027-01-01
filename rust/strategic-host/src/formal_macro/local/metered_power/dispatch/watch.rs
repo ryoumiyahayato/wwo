@@ -51,6 +51,37 @@ struct Cement {
     replacement_centimes: f64,
 }
 
+impl crate::formal_macro::LocalMarket {
+    // A live completed watch can explain the margin of this shift only.
+    // The rounded wholesale invoice is not another sale, and it can be
+    // outstanding. Never value the next shift or a new bay from this rate.
+    pub(crate) fn clichy_watch_margin(&self, day: i64, account: &str, lots: i64) -> Option<f64> {
+        let meter = self.power.as_deref().filter(|p| p.settled && p.day == day)?;
+        let circuits = meter.circuits.as_deref()?;
+        let station = circuits.generator_dispatch.get(super::FIRM)?;
+        let contract = circuits.contract.as_deref()?;
+        let receipt = contract.receipt.as_deref()?;
+        let watch = receipt.watch.as_deref()?;
+        let r = receipt.dispatch.as_deref()?;
+        if station.account != account || lots <= 0 || r.day != day || r.lots != lots
+            || r.home_sent_kwh == 0 || r.purchased_kwh.iter().sum::<u64>() != r.home_sent_kwh
+            || station.wholesale_invoice_centimes != r.wholesale_invoice_centimes {
+            return None;
+        }
+        // Match the station's unit and rounding order. The treasury paid
+        // maintenance to the workers, so only energy enters this invoice.
+        let public = watch.street_wholesale_centimes + watch.square_wholesale_centimes;
+        let sold = if public == 0 {
+            (r.signed_kwh.iter().sum::<u64>() as f64 / 1000. * 1000. / LOT as f64).min(lots as f64)
+        } else { r.home_sent_kwh as f64 / LOT as f64 };
+        let domestic = contract.wholesale_centimes_per_mwh * LOT as f64 / 1000. * sold;
+        let sale = domestic + public as f64;
+        if sale.round() as i64 != r.wholesale_invoice_centimes { return None; }
+        let cement = watch.added_cement.as_ref().map_or(0., |c| c.replacement_centimes);
+        Some(sale - watch.coal_replacement_centimes - cement - watch.wages_accrued_centimes)
+    }
+}
+
 impl Watch {
     fn previous_intervals(r: &ShiftMeter) -> io::Result<(Intervals, u64)> {
         let start = Evening::closing(r.day).ok_or_else(|| invalid("missing Clichy evening"))?.start;

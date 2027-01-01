@@ -823,6 +823,43 @@ impl InitialWorld {
         (at >= self.clock.snapshot().total_minutes).then_some(at)
     }
 
+    fn kit_tenure_intact(&self, firm: &str, org: &str, opened: i64) -> bool {
+        let day = opened / MINUTES_PER_DAY;
+        !self.auctions().last_sale(firm).and_then(|lot| lot.sale.as_ref())
+            .is_some_and(|sale| sale.day >= day)
+            && !self.private_credit().cases.get(org).is_some_and(|case|
+                case.acquirer.is_some() && case.resolved_day.is_none_or(|sold| sold >= day))
+    }
+
+    /// Active order, cash after dividends, installation and (for partial
+    /// orders) seven days' operating allowance. This never authorizes a bid.
+    pub fn player_kit_budget(&self, firm: &str) -> Option<(String, i64, i64, Option<i64>)> {
+        if !self.economic_opening.industry_kit_followup() { return None; }
+        self.ensure_no_incomplete_day().ok()?;
+        let operator = self.player_retrofit_operator(firm)?;
+        let plant = &self.enterprises.lines.get(firm)?.plant;
+        let org = plant.organization();
+        let (op, owner, payer) = self.industrial_principal(plant)?;
+        if op != operator || op != org || owner != firm || payer != plant.account()
+            || self.equipment_buyer(&org, &owner) != Some(op.as_str()) { return None; }
+        let order = self.pending_kit(&org)?;
+        let (opened, buyer, target, lines) = parse_key(&order.key)?;
+        if buyer != firm || !self.kit_tenure_intact(firm, &org, opened)
+            || self.org_registry.allocation.kit_terminated(&order.key)
+            || self.org_registry.allocation.kit_stored(&order.key)
+            || self.private_credit().sites.get(&org).map_or(plant.daily_capacity, |s| s.daily_capacity)
+                != i64::from(lines) { return None; }
+        self.verify_kit_payment(&order, &payer, plant).ok()?;
+        let options = catalog().site_options(&plant.recipe, lines, plant.batch_scale());
+        let method = options.method(target).ok()?;
+        let available = self.ledger.default_account(&owner)?.available - self.ledger.dividend_guard(&payer, firm);
+        let week = if order.part_paid(plant.method.as_ref()?, method) {
+            let active = options.method(&plant.method.as_ref()?.id).ok()?;
+            Some(self.installment_week(plant, &self.credit_center(plant).ok()?, active)?)
+        } else { None };
+        Some((order.key, available.max(0), i64::from(method.retrofit_centimes), week))
+    }
+
     pub fn player_kit_payments(&self, firm: &str) -> io::Result<Vec<KitPayment<'_>>> {
         self.ensure_no_incomplete_day()?;
         let denied = || invalid("无权查看该厂设备付款账。");

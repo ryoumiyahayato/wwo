@@ -158,6 +158,7 @@ impl InitialWorld {
         if let Some(order) = prior {
             let (opened, firm, id, count) = parse_key(&order.key)?;
             if firm != owner || id != target.id || count != lines || opened >= now || opened > observed
+                || self.economic_opening.industry_kit_followup() && !self.kit_tenure_intact(firm, &org, opened)
                 || !order.part_paid(plant.method.as_ref()?, target)
                 || self.org_registry.allocation.kit_terminated(&order.key)
                 || self.org_registry.allocation.kit_stored(&order.key)

@@ -10,8 +10,8 @@ pub(super) fn with_oil_room(world: &InitialWorld, center: &str,
     let mut blocked = 0.;
     for &(batches, oil, chemicals) in lines {
         if chemicals == 0. {
-            // Black Town has to run the original still before the added
-            // equipment. Its first batch produces only marketable kerosene.
+            // Original stills precede added equipment. Only the kerosene
+            // from these batches has a verified market category.
             held += oil * batches as f64;
             continue;
         }

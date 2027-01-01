@@ -38,13 +38,14 @@ pub(super) fn bid(economy: &MacroEconomy, plant: &IndustrialPlant, center: &str,
     let missing = if recruiting { requested } else { requested - labor };
     if missing <= 0 { return base_bp; }
     let bill = economy.shift_pay(plant, center, crew, base_bp);
-    let scale = if plant.branobel_original { requested }
+    let still = plant.original_still_batches() > 0;
+    let scale = if still { requested }
         else if bill.shared { requested.min(plant.salin_first_batches()).max(1) } else { 1 };
     let wage = bill.total(scale);
     let revenue = plant.outputs.iter().map(|(id, units)|
-        economy.local[center].goods[id].unit_price() * plant.output_lots(id, *units).total(if plant.branobel_original { scale } else { 1 }) as f64 / 1000.).sum::<f64>();
+        economy.local[center].goods[id].unit_price() * plant.output_lots(id, *units).total(if still { scale } else { 1 }) as f64 / 1000.).sum::<f64>();
     let inputs = input_cost(economy, plant, center);
-    let revenue = revenue * if plant.branobel_original { 1. }
+    let revenue = revenue * if still { 1. }
         else if economy.metered_output(plant) { economy.power_sale_batches(plant, center).min(scale as f64) }
         else { scale as f64 };
     let inputs = inputs * scale as f64;
@@ -55,8 +56,8 @@ pub(super) fn bid(economy: &MacroEconomy, plant: &IndustrialPlant, center: &str,
     // The firm's free Ledger balance must cover the largest promised
     // premium. Even a partial shift must actually pay an extra centime.
     // Production rechecks the buyer's remaining cash and realized surplus.
-    let extra = if plant.branobel_original { offered.total(1) - bill.total(1) } else { raised - wage };
-    let premium = if bill.added.is_some() || plant.branobel_original { offered.total(requested) - bill.total(requested) }
+    let extra = if still { offered.total(1) - bill.total(1) } else { raised - wage };
+    let premium = if bill.added.is_some() || still { offered.total(requested) - bill.total(requested) }
         else { extra * requested as f64 };
     if premium.ceil() > free_cash as f64
         || (1..=requested).take_while(|&n| extra * (n as f64) < 1.)
@@ -72,7 +73,7 @@ pub(super) fn bid(economy: &MacroEconomy, plant: &IndustrialPlant, center: &str,
 /// Price an actual return-to-work offer, not a production bonus. Both payroll
 /// and inputs must fit the firm's unreserved cash and a funded customer order.
 pub(super) fn return_offer(economy: &MacroEconomy, plant: &IndustrialPlant, center: &str,
-    crew: i64, base_bp: u16, daily_floor: i64, cash: i64) -> Option<u16> {
+    crew: i64, base_bp: u16, daily_floor: i64, cash: i64, capacity: i64) -> Option<u16> {
     let floor = daily_floor.checked_mul(crew)?;
     let base = economy.industrial_wage_bill(plant, center, crew, base_bp).round() as i64;
     let target = floor.max(base.checked_add(crew)?);
@@ -85,6 +86,25 @@ pub(super) fn return_offer(economy: &MacroEconomy, plant: &IndustrialPlant, cent
     while lo < hi {
         let mid = (lo + hi) / 2;
         if amount(mid as u16) < target { lo = mid + 1; } else { hi = mid; }
+    }
+    if plant.bayonne_original && plant.mixed_still() {
+        // A profitable added lot cannot be promised without paying for both
+        // original lots first. Dispatch still checks actual hires and cash.
+        let pay = economy.shift_pay(plant, center, crew, lo as u16);
+        let node = &economy.local[center];
+        let n = plant.outputs.iter().map(|(id, qty)| economy.plant_commission(plant, center, id, *qty))
+            .max()?.min(capacity).min(economy.joint_capacity(plant, center, pay.joint_wage(plant)));
+        let materials = input_cost(economy, plant, center);
+        return (1..=n).find(|&k| {
+            let sale = plant.outputs.iter().map(|(id, &qty)|
+                node.goods[id].unit_price() * plant.output_lots(id, qty).total(k) as f64 / 1000.).sum::<f64>();
+            let wage = pay.total(k);
+            let cost = wage.round() + (materials * k as f64).ceil();
+            cost <= cash as f64 && sale > wage + materials * k as f64
+                && sale.round() > cost && sale.round() <= node.producer_cash.floor()
+                && plant.inputs.iter().all(|(id, qty)| plant.remaining_material_milli(id)
+                    + (node.goods[id].inventory * 1000.).floor() as i64 >= k * *qty)
+        }).map(|_| lo as u16);
     }
     if plant.shared_crew() {
         let retained = economy.clichy_cement_offset(plant, center);

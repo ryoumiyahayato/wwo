@@ -1,0 +1,23 @@
+{
+  "date": "1900-01-01",
+  "calibration": "MIT Technique (1890, PDF 16) shows drills, shapers and gear cutters. The Technograph (1896–97, PDF 194) prints Potter Printing Press Company's letter of 15 October 1896 reporting a 36-inch automatic gear cutter in use at Plainfield. The New Jersey Industrial Directory (1901, p. 152) lists 355 employees. This figure establishes neither staffing on 1 January 1900 nor daily output. One installed workshop uses the model minimum of 0.010 machinery units per day. Capital subscriptions, recruitment, purchases, sales and carriage follow the existing market rules.",
+  "references": [
+    "https://web.mit.edu/technique/www/scans/1890_Technique.pdf#page=16",
+    "https://archive.org/download/newjerseyindustr1901newj/newjerseyindustr1901newj.pdf#page=160",
+    "https://archive.org/download/newjerseyindustr1901newj/newjerseyindustr1901newj.pdf#page=306"
+  ],
+  "sites": [
+    {
+      "key": "gould_eberhardt",
+      "name": "古尔德与埃伯哈特机床厂",
+      "site_name": "纽瓦克切齿机与刨床工场",
+      "polity": "united_states_1900",
+      "district": "administrative_region:newberry_us_nj_state",
+      "labor_pool": "us_city_new_jersey_newark",
+      "recipe": "machine_works",
+      "daily_capacity": 1,
+      "opening_stock_milli": {},
+      "source": "https://libsysdigi.library.uiuc.edu/OCA/Books2008-09/technograph/technograph111518961901cham/technograph111518961901cham.pdf#page=194"
+    }
+  ]
+}

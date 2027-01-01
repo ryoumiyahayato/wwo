@@ -607,6 +607,11 @@ impl MarketBook {
         let district = self.districts.get(&plant.district_id).map(|(id, _)| id)
             .filter(same_polity).or_else(|| self.resource_centers.get(&plant.district_id).filter(same_polity));
         let workforce = self.pool_markets.get(&plant.labor_pool).filter(same_polity);
+        // The statewide district also covers other centers. Use the existing
+        // Newark census market for both the subscription and the workshop.
+        if plant.newark_tools_site() {
+            return workforce.map(String::as_str);
+        }
         // A market-generated processor can have only a registered polity
         // fallback as its address. The atlas routes that entire polygon to a
         // nearby city, not necessarily the market that funds and staffs it.

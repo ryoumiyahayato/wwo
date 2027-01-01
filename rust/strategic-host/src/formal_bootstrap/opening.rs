@@ -181,6 +181,26 @@ impl WorldBootstrap {
         Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryBakuJoint1900V74)
     }
 
+    pub fn load_joint_industry_v96_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
+        Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryNewarkTools1900V96)
+    }
+
+    pub fn load_joint_industry_v95_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
+        Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryHalles1900V95)
+    }
+
+    pub fn load_joint_industry_v94_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
+        Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryBayonne1900V94)
+    }
+
+    pub fn load_joint_industry_v93_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
+        Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryClichyReview1900V93)
+    }
+
+    pub fn load_joint_industry_v92_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
+        Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryKitFollowup1900V92)
+    }
+
     pub fn load_joint_industry_v91_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
         Self::load_industrial_revision(data, water, EconomicOpening::JointIndustrySusuTank1900V91)
     }
@@ -604,11 +624,13 @@ impl WorldBootstrap {
         enterprise_opening.load_industry(&districts, &administrative_opening, &markets, paris_clichy_opening, nobel, salin, industrial_revision.donbas_opening(),
             industrial_revision.railway_works_opening(), industrial_revision.chemnitz_opening(),
             industrial_revision.rangoon_opening(), industrial_revision.industry_works(),
-            industrial_revision.industry_assam(), industrial_revision.industry_baku_works(), |polity, pool| {
+            industrial_revision.industry_assam(), industrial_revision.industry_baku_works(),
+            industrial_revision.industry_newark_tools(), |polity, pool| {
             world.polities.contains_key(polity) && (pool == polity || historical_population.partition_identities()
                 .any(|(id, parent, _)| id == pool && parent == polity))
         })?;
         if industrial_revision.industry_branobel() { enterprise_opening.bind_branobel()?; }
+        if industrial_revision.industry_bayonne() { enterprise_opening.bind_bayonne()?; }
         if industrial_revision.industry_black_town_crew() { enterprise_opening.bind_black_town_crew()?; }
         if industrial_revision.industry_black_town() { enterprise_opening.bind_black_town()?; }
         let organization_directory = OrganizationDirectory::load(&world, &map.cities, &populations, &markets, &network, &districts, &administrative_opening, &enterprise_opening)?;

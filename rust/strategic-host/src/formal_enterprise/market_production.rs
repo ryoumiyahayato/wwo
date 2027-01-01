@@ -651,7 +651,7 @@ impl MacroEconomy {
     }
 
     pub(crate) fn plant_commission(&self, plant: &IndustrialPlant, center: &str, good: &str, lot: i64) -> i64 {
-        if plant.branobel_original {
+        if plant.original_still_batches() > 0 {
             return plant.output_lots(good, lot).funded_batches(self.plant_shortfall(plant, center, good));
         }
         if !plant.clichy_meter() || good != "electricity_service" {
@@ -704,17 +704,18 @@ impl MacroEconomy {
     }
 
     pub(crate) fn joint_capacity(&self, plant: &IndustrialPlant, center: &str, wages: f64) -> i64 {
-        if plant.branobel_original && self.last_settlement_hour > 0 {
+        let original = plant.original_still_batches();
+        if original > 0 && self.last_settlement_hour > 0 {
             let Some(node) = self.local.get(center) else { return 0 };
-            let Some(method) = &plant.method else { return 1 };
+            let Some(method) = &plant.method else { return original };
             // The original batch has no chemical output. Price the expansion
             // against the room left after the original kerosene is received.
             let materials = plant.inputs.iter().map(|(id, q)| node.goods[id].input_price() * *q as f64 / 1000.).sum::<f64>();
-            return 1 + super::local::joint_limit(method.outputs_milli.iter().map(|(id, &qty)| {
+            return original + super::local::joint_limit(method.outputs_milli.iter().map(|(id, &qty)| {
                 let (stock, target) = self.joint_position(center, id);
                 let lots = plant.output_lots(id, i64::from(qty));
-                (lots.interval(1, 1) as f64 / 1000., node.goods[id].unit_price(),
-                    stock + lots.total(1) as f64 / 1000., target)
+                (lots.interval(original, 1) as f64 / 1000., node.goods[id].unit_price(),
+                    stock + lots.total(original) as f64 / 1000., target)
             }), wages + materials).floor() as i64;
         }
         if plant.outputs.len() < 2 || self.last_settlement_hour == 0 { return i64::MAX; }
@@ -837,7 +838,7 @@ impl MacroEconomy {
                     // Ordinary domestic and net export commissions count toward
                     // the same target. Prior plants' unposted output covers both.
                     let left = (oil_refill - self.committed_output(center, good)).max(0.);
-                    let refill = if plant.branobel_original { plant.output_lots(good, *qty).funded_batches(left) }
+                    let refill = if plant.original_still_batches() > 0 { plant.output_lots(good, *qty).funded_batches(left) }
                         else { Self::lots_for_shortfall(left, *qty) };
                     return ordinary.max(refill);
                 }
@@ -901,7 +902,7 @@ impl MacroEconomy {
         let budget = |n: i64| if n > 1 && plant.balakhany_cost.is_some() { unit_materials(n) }
             else if retained > 0 && n > retained { materials + added * (n - retained) as f64 / n as f64 }
             else { materials };
-        let mixed_still = plant.branobel_original && plant.shift_capacity() > 1;
+        let mixed_still = plant.mixed_still();
         let shared = (pay.shared || mixed_still) && mandate.is_none();
         let gross_sale = |n: i64| {
             if mixed_still {
@@ -1615,7 +1616,7 @@ mod tests {
                 let milli = (net - committed).max(0.) * 1000.;
                 let full = (milli / qty as f64).floor();
                 let tail = milli - full * qty as f64;
-                if plant.branobel_original {
+                if plant.original_still_batches() > 0 {
                     let refill = if good == "kerosene" && mandate.is_none() { oil_refill } else { 0. };
                     orders = orders.max(plant.output_lots(good, qty).funded_batches((net.max(refill) - committed).max(0.)));
                 } else {
@@ -1659,7 +1660,7 @@ mod tests {
             let unit_cost = plant.inputs.iter().filter(|(id, _)| retained == 0 || id.as_str() != "cement")
                 .map(|(id, qty)| node.goods[id].input_price() * *qty as f64 / 1000.).sum::<f64>();
             let shared = plant.shared_crew() && mandate.is_none();
-            let mixed = plant.branobel_original && plant.shift_capacity() > 1 && mandate.is_none();
+            let mixed = plant.mixed_still() && mandate.is_none();
             let public = if mandate.is_none() && plant.clichy_meter() {
                 self.avenue_terms(plant, &q.center)
             } else { None };
@@ -1743,7 +1744,7 @@ mod tests {
             }
             assert!(missing.next().is_none());
             let wage = if mixed { pay.total(priced) } else { wage };
-            sale = if plant.branobel_original { mixed_sale(priced) } else { sale_at(priced) };
+            sale = if plant.original_still_batches() > 0 { mixed_sale(priced) } else { sale_at(priced) };
             if plant.clichy_meter() {
                 let price = mandate.filter(|m| m.good == "electricity_service")
                     .map_or_else(|| self.metered_contract(plant, &q.center)

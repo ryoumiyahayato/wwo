@@ -121,8 +121,9 @@ impl InitialWorld {
             if self.named_restock_line(plant).is_none() { continue; }
             let domestic = &self.macro_economy.markets()[&plant.polity].id;
             let center = book.plant_market(plant, domestic).unwrap_or(domestic);
-            if plant.branobel_original && self.private_credit().sites.get(&plant.organization())
-                .is_some_and(|s| s.daily_capacity > 1)
+            let original = plant.original_still_batches();
+            if original > 0 && self.private_credit().sites.get(&plant.organization())
+                .is_some_and(|s| s.daily_capacity > original)
                 && self.macro_economy.local[center].export_bids.contains_key("industrial_chemicals") {
                 active.push((center.to_owned(), "industrial_chemicals".into()));
             }
@@ -421,16 +422,17 @@ impl InitialWorld {
             if let Some(book) = self.administrative_market_book() {
                 let crisis = self.dynamic_crises.industry_effects(day + 1);
                 for (plant, _) in self.industrial_plants().filter(|(p, _)| p.recipe == "oil_refinery") {
-                    if plant.branobel_original {
+                    let original = plant.original_still_batches();
+                    if original > 0 {
                         let batches = self.restock_batches(plant, &crisis);
                         if batches < 1 { continue; }
                         let domestic = &self.macro_economy.markets()[&plant.polity].id;
                         let center = book.plant_market(plant, domestic).unwrap_or(domestic);
                         let lines = refineries.entry(center.to_owned()).or_default();
                         let oil = plant.output_lots("kerosene", plant.outputs["kerosene"]);
-                        lines.push((1, oil.total(1) as f64 / 1000., 0.));
-                        if let Some(method) = plant.method.as_ref().filter(|_| batches > 1) {
-                            lines.push((batches - 1, oil.interval(1, 1) as f64 / 1000.,
+                        lines.push((batches.min(original), oil.total(1) as f64 / 1000., 0.));
+                        if let Some(method) = plant.method.as_ref().filter(|_| batches > original) {
+                            lines.push((batches - original, oil.interval(original, 1) as f64 / 1000.,
                                 f64::from(method.outputs_milli["industrial_chemicals"]) / 1000.));
                         }
                         continue;
@@ -1845,7 +1847,8 @@ fn match_quotes(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
                 machine_works.insert(center);
             }
             let batches = crisis.as_ref().map_or(0, |effects| world.restock_batches(plant, effects));
-            if plant.branobel_original && batches > 1 {
+            let original = plant.original_still_batches();
+            if original > 0 && batches > original {
                 if let Some(method) = &plant.method {
                     let good = "industrial_chemicals";
                     let lots = plant.output_lots(good, i64::from(method.outputs_milli[good]));

@@ -17,7 +17,9 @@ mod rangoon;
 mod langkat;
 mod assam;
 mod makum;
+mod bayonne;
 mod eisenschmidt;
+mod newark;
 
 #[derive(Deserialize)]
 struct SiteRecord {
@@ -46,6 +48,8 @@ pub struct IndustrialPlant {
     pub(super) clichy_original: Option<bool>,
     #[serde(skip)]
     pub(crate) branobel_original: bool,
+    #[serde(skip)]
+    pub(crate) bayonne_original: bool,
     // Keep the site identity for historical shift validation after conversion.
     #[serde(skip)]
     pub(crate) black_town_crew: bool,
@@ -105,6 +109,9 @@ impl Line {
         plant.branobel_original = base.branobel_original && method.id == "oil_refinery"
             && !state.contracts().any(|job| job.remaining_days == 0);
         if plant.branobel_original { plant.original_still_outputs(); }
+        plant.bayonne_original = base.bayonne_original && method.id == "oil_refinery"
+            && !state.contracts().any(|job| job.remaining_days == 0);
+        if plant.bayonne_original { plant.outputs.remove("industrial_chemicals"); }
         if base.clichy_meter() {
             plant.clichy_original = Some(method.id == "thermal_power"
                 && !state.contracts().any(|job| job.remaining_days == 0));
@@ -353,7 +360,7 @@ impl IndustrialPlant {
         }
         if let Some(site) = credit {
             line.daily_capacity = site.daily_capacity;
-            if line.branobel_original && line.daily_capacity > 1 {
+            if line.mixed_still() {
                 // Added equipment uses the catalogue, including its co-product.
                 if let Some(method) = &line.method {
                     line.outputs = method.outputs_milli.iter().map(|(k, &q)| (k.clone(), i64::from(q))).collect();
@@ -619,6 +626,7 @@ impl EnterpriseOpening {
         langkat: bool,
         assam: bool,
         baku_works: bool,
+        newark_tools: bool,
         valid_pool: impl Fn(&str, &str) -> bool,
     ) -> io::Result<()> {
         #[derive(Deserialize)]
@@ -755,6 +763,15 @@ impl EnterpriseOpening {
             }
             opening.sites.extend(sample.sites);
         }
+        if newark_tools {
+            let sample: Opening = serde_json::from_slice(include_bytes!(
+                "../../../../data/world_map/historical/industrial_newark_v96.json"
+            ))?;
+            if !baku_works || sample.date != START_DATE || !newark::valid_records(&sample.sites) {
+                return Err(invalid("invalid Newark machine tool works opening"));
+            }
+            opening.sites.extend(sample.sites);
+        }
         for row in opening.sites {
             let district_id = *districts
                 .get(&row.district)
@@ -798,6 +815,7 @@ impl EnterpriseOpening {
             let mut plant = IndustrialPlant {
                 method: None,
                 branobel_original: false,
+                bayonne_original: false,
                 black_town_crew: false,
                 balakhany_cost: None,
                 clichy_original: (railway_works && row.key == "paris_clichy_1890").then_some(true),
@@ -827,6 +845,9 @@ impl EnterpriseOpening {
             }
             if plant.key == eisenschmidt::KEY && (!baku_works || !plant.eisenschmidt_site()) {
                 return Err(invalid("unexpected Baku machine works or workforce"));
+            }
+            if plant.key == newark::KEY && (!newark_tools || !plant.newark_tools_site()) {
+                return Err(invalid("unexpected Newark works or workforce"));
             }
             if plant.key == "kharkov_locomotive" && (!railway_works || !plant.kharkov_site()) {
                 return Err(invalid("invalid Kharkov opening roster"));

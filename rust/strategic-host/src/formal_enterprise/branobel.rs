@@ -52,6 +52,9 @@ impl IndustrialPlant {
     }
 
     pub(crate) fn output_lots(&self, good: &str, qty: i64) -> Output {
+        if self.bayonne_original && good == "industrial_chemicals" {
+            return Output { first: 0, original: self.original_still_batches(), later: qty };
+        }
         let later = if self.branobel_original {
             self.method.as_ref().and_then(|m| m.outputs_milli.get(good)).copied().map(i64::from).unwrap_or(qty)
         } else { qty };
@@ -69,10 +72,11 @@ pub(crate) const RESIDUAL_KG: i64 = share(7128);
 const UNEXPLAINED_KG: i64 = CRUDE_KG - KEROSENE_KG - GASOLINE_KG - SOLAR_OIL_KG
     - LUBRICANTS_KG - RESIDUAL_KG;
 
-/// One original batch before the added lines. Uniform plants keep the same
+/// Original batches precede the added lines. Uniform plants keep the same
 /// positive catalogue quantity for both. Units are catalogue thousandths.
 #[derive(Clone, Copy)]
 pub(crate) struct Output {
+    original: i64,
     first: i64,
     later: i64,
 }
@@ -84,7 +88,7 @@ impl Output {
             (true, "industrial_chemicals") => 0,
             _ => catalogue_milli,
         };
-        Self { first, later: catalogue_milli }
+        Self { first, original: 1, later: catalogue_milli }
     }
 
     pub(crate) fn total(self, batches: i64) -> i64 {
@@ -95,11 +99,12 @@ impl Output {
     /// batch alone is interval(n - 1, 1), never total(n).
     pub(crate) fn interval(self, completed: i64, count: i64) -> i64 {
         if count <= 0 { return 0; }
-        if completed == 0 { self.first + self.later * (count - 1) } else { self.later * count }
+        let old = (self.original - completed).clamp(0, count);
+        self.first * old + self.later * (count - old)
     }
 
     // Apply the workshop's 2.5% remainder rule to the marginal lot.
-    // A chemical-only order needs both the original and an added batch.
+    // A chemical-only order must reach the first added batch.
     pub(crate) fn funded_batches(self, units: f64) -> i64 {
         let milli = units * 1000.;
         if milli <= self.first as f64 {
@@ -109,7 +114,7 @@ impl Output {
         let next = self.later as f64;
         let whole = (rest / next).floor();
         let tail = whole as i64 + i64::from(rest - whole * next >= (next * 0.025).max(1.));
-        tail + i64::from(self.first != 0 || tail > 0)
+        tail + if self.first != 0 || tail > 0 { self.original } else { 0 }
     }
 }
 

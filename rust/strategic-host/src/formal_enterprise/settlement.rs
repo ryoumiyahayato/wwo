@@ -110,7 +110,7 @@ impl InitialWorld {
             let gross = line.outputs.iter().map(|(good, qty)| {
                 let price = mandate.as_ref().filter(|m| m.good == *good)
                     .map_or_else(|| market.goods[good].unit_price(), |m| m.price);
-                if line.branobel_original {
+                if line.original_still_batches() > 0 {
                     return price * line.output_lots(good, *qty).total(signal.startup_batches) as f64 / 1000.;
                 }
                 let sold = if self.macro_economy.metered_output(&line) && mandate.is_none() {
@@ -766,7 +766,8 @@ impl InitialWorld {
                 .filter(|b| b.account_id == plant.account()).map_or(0, |b| b.available);
             let offer = if private && delegated && !stopped && resource.is_none() {
                 crisis.return_offer_floor(plant.district_id).and_then(|floor|
-                    private_distribution::return_offer(&self.macro_economy, plant, &center, crew, base_bp, floor, cash))
+                    private_distribution::return_offer(&self.macro_economy, plant, &center, crew, base_bp, floor, cash,
+                        self.enterprises.industry_restart_limits.get(&firm).copied().unwrap_or(capacity).min(capacity)))
             } else { None };
             let wage_bp = if let Some(offer) = offer { offer }
                 else if private && !stopped && !crisis.strikes(plant.district_id) {
@@ -1288,6 +1289,9 @@ impl InitialWorld {
                 let pool = crate::formal_enterprise::branobel::works::POOL;
                 self.enterprises.black_town_free = labor.get(pool).zip(hours.get(center))
                     .map(|(group,available)|(day,group.0.max(0),available.max(0.).floor() as i64));
+            }
+            if !measuring && self.economic_opening.industry_halles() {
+                self.halles_day_watch(day, local, &mut hours, &mut labor, &crisis)?;
             }
         }
         crate::formal_bootstrap::step::mark("industrial_shifts");

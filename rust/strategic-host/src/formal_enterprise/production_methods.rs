@@ -601,6 +601,7 @@ impl InitialWorld {
                 else if plant.assam_site() { self.economic_opening.industry_assam() }
                 else if plant.namdang_site() { self.economic_opening.industry_namdang() }
                 else if plant.eisenschmidt_site() { self.economic_opening.industry_baku_works() }
+                else if plant.newark_tools_site() { self.economic_opening.industry_newark_tools() }
                 else if salin { v4 } else if plant.kharkov_site() || plant.clichy_meter() {
                 self.economic_opening.railway_works_opening()
             } else { self.economic_opening.donbas_opening() };
@@ -891,8 +892,13 @@ impl InitialWorld {
         let sales = self.black_town_sales(plant);
         let measured = measured_still.filter(|s| (field || plant.branobel_original && s.branobel_original)
             && s.site() == plant.site() && s.firm() == plant.firm());
-        let reviewed = ((plant.branobel_original || field || sales.is_some()) && measured.is_none())
-            .then(|| self.branobel_review_stock(line));
+        let reviewed = if plant.bayonne_original {
+            Some(plant.shift_stock(self.enterprises.material_stock(&plant.firm()),
+                self.private_credit().sites.get(&plant.organization())))
+        } else {
+            ((plant.branobel_original || field || sales.is_some()) && measured.is_none())
+                .then(|| self.branobel_review_stock(line))
+        };
         let original_stock = measured.or(reviewed.as_ref());
         let field_quote = if !field { None } else if let Some(current) = measured {
             current.balakhany_cost
@@ -979,7 +985,7 @@ impl InitialWorld {
                     (per_batch * f64::from(m.batches_per_day) - saving).round() as i128
                 };
                 daily.inputs_milli = value(&m.inputs_milli, true);
-                daily.revenue_milli = if plant.branobel_original && m.id == line.state.current_id() {
+                daily.revenue_milli = if plant.original_still_batches() > 0 && m.id == line.state.current_id() {
                     m.outputs_milli.iter().map(|(good, &qty)| {
                         let sold = plant.output_lots(good, i64::from(qty)).total(i64::from(m.batches_per_day));
                         node.goods[good].unit_price() * sold as f64
@@ -1359,6 +1365,13 @@ impl InitialWorld {
             return Ok(());
         }
         if !residual { trace.count(|s| s.recommended += 1); }
+        // Only a verified payment on this exact unfinished project can
+        // replace the original reason to shop. Reprice the balance below.
+        let paid_followup = self.economic_opening.industry_kit_followup()
+            && continuation.as_ref().is_some_and(|b| b.paid > 0 && b.cost > 0)
+            && pending.as_ref().is_some_and(|order| order.target == target)
+            && decision.estimates.iter().any(|e| e.method_id == target
+                && e.horizon_gain_milli > 0 && e.daily_gain_milli > 0 && e.daily.margin_milli() > 0);
         let Some(mut order) = pending.filter(|_| continuation.is_none()) else {
             let active = options.method(line.state.current_id())?;
             let competitors = plant
@@ -1370,17 +1383,17 @@ impl InitialWorld {
                 .unwrap_or_default();
             // Compare the same physical day at today's and last week's prices.
             // This projection never changes a signed equipment or fuel bill.
-            let adjusted = if plant.branobel_original {
+            let adjusted = if plant.original_still_batches() > 0 {
                 let mut day = active.clone();
                 let n = i64::from(active.batches_per_day);
                 for (id, qty) in &mut day.outputs_milli {
                     *qty = u32::try_from(plant.output_lots(id, i64::from(*qty)).total(n))
-                        .map_err(|_| invalid("Black Town output exceeds quote limits"))?;
+                        .map_err(|_| invalid("original still output exceeds quote limits"))?;
                 }
                 day.outputs_milli.retain(|_, qty| *qty > 0);
                 for qty in day.inputs_milli.values_mut() {
                     *qty = qty.checked_mul(u32::from(active.batches_per_day))
-                        .ok_or_else(|| invalid("Black Town inputs exceed quote limits"))?;
+                        .ok_or_else(|| invalid("original still inputs exceed quote limits"))?;
                 }
                 day.batches_per_day = 1;
                 Some(day)
@@ -1400,7 +1413,7 @@ impl InitialWorld {
                 options.methods().filter(|m| propensity::energy_saving(comparison, m, price))
                     .map(|m| m.id.as_str()).collect()
             };
-            if !general_motive && energy_savers.is_empty() { return Ok(()); }
+            if !paid_followup && !general_motive && energy_savers.is_empty() { return Ok(()); }
             trace.phase(|s| &mut s.budget_select_time);
             let owner = owner.to_owned();
             let operator = operator.to_owned();
@@ -1416,7 +1429,8 @@ impl InitialWorld {
                 let supply = book.offers.saturating_add(book.protected_local.get(&center).copied().unwrap_or(0));
                 let mut proposals = Vec::new();
                 for estimate in decision.estimates.iter().filter(|e| e.horizon_gain_milli > 0
-                    && (general_motive || energy_savers.contains(e.method_id))) {
+                    && (general_motive || energy_savers.contains(e.method_id)
+                        || paid_followup && e.method_id == target)) {
                     let method = options.method(estimate.method_id)?;
                     if method.id == active.id { continue; }
                     let qty = i64::from(method.equipment_milli.get("machinery").copied().unwrap_or_default())
@@ -1688,7 +1702,7 @@ impl InitialWorld {
             if best.is_none() && staged_candidate && self.economic_opening.industry_installments()
                 && !self.player_directs(&operator) && !self.enterprises.stopped.contains(firm)
                 && self.union_shift(&operator).is_none_or(|s| s.striking == 0)
-                && (general_motive || energy_savers.contains(target))
+                && (paid_followup || general_motive || energy_savers.contains(target))
                 && crate::tech_pm::industrial::compatible_predecessor(&active.id, target)
             {
                 let Some(week) = cushion else { return Ok(()) };
@@ -3229,6 +3243,16 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
             EconomicOpening::JointIndustryBakuWorks1900V37, "V37"),
         Ok("v38") => (WorldBootstrap::load_joint_industry_v38_candidate(&data, &water)?,
             EconomicOpening::JointIndustryAdenCoal1900V38, "V38"),
+        Ok("v96") => (WorldBootstrap::load_joint_industry_v96_candidate(&data, &water)?,
+            EconomicOpening::JointIndustryNewarkTools1900V96, "V96"),
+        Ok("v95") => (WorldBootstrap::load_joint_industry_v95_candidate(&data, &water)?,
+            EconomicOpening::JointIndustryHalles1900V95, "V95"),
+        Ok("v94") => (WorldBootstrap::load_joint_industry_v94_candidate(&data, &water)?,
+            EconomicOpening::JointIndustryBayonne1900V94, "V94"),
+        Ok("v93") => (WorldBootstrap::load_joint_industry_v93_candidate(&data, &water)?,
+            EconomicOpening::JointIndustryClichyReview1900V93, "V93"),
+        Ok("v92") => (WorldBootstrap::load_joint_industry_v92_candidate(&data, &water)?,
+            EconomicOpening::JointIndustryKitFollowup1900V92, "V92"),
         Ok("v91") => (WorldBootstrap::load_joint_industry_v91_candidate(&data, &water)?,
             EconomicOpening::JointIndustrySusuTank1900V91, "V91"),
         Ok("v90") => (WorldBootstrap::load_joint_industry_v90_candidate(&data, &water)?,
@@ -3379,7 +3403,7 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
             EconomicOpening::JointIndustryRailwayWorks1900V8, "V8"),
         Ok("v7") => (WorldBootstrap::load_joint_industry_v7_candidate(&data, &water)?,
             EconomicOpening::JointIndustryBlackSea1900V7, "V7"),
-        _ => return Err(invalid("expected WWO_B3_INDUSTRY_VERSION=v2 through v91")),
+        _ => return Err(invalid("expected WWO_B3_INDUSTRY_VERSION=v2 through v96")),
     };
     let isolated = std::env::var_os("WWO_ISOLATED_LOCAL_ROOT").filter(|root| !root.is_empty());
     let resume = std::env::var_os("WWO_B3_SUPPLY_RESUME");
@@ -3421,6 +3445,7 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
     }
     if revision.chemnitz_opening() { observed.push("firm:hartmann_chemnitz"); }
     if revision.industry_baku_works() { observed.push("firm:baku_eisenschmidt"); }
+    if revision.industry_newark_tools() { observed.push("firm:gould_eberhardt"); }
     if revision.railway_works_opening() {
         observed.extend(["firm:kharkov_locomotive", "firm:baldwin_locomotive"]);
     }
@@ -3730,7 +3755,8 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
                 let market = w.credit_center(&line.plant)?;
                 let product = match firm {
                     "firm:paris_clichy_1890" => "electricity_service",
-                    "firm:ludvig_nobel" | "firm:bosse_gennefeld" | "firm:hartmann_chemnitz" | "firm:baku_eisenschmidt" => {
+                    "firm:ludvig_nobel" | "firm:bosse_gennefeld" | "firm:hartmann_chemnitz"
+                    | "firm:baku_eisenschmidt" | "firm:gould_eberhardt" => {
                         if revision.baku_rail() {
                             let rubber = "natural_rubber";
                             let node = &economy.local[&market];
