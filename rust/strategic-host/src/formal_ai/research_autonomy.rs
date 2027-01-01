@@ -198,6 +198,34 @@ mod tests {
         assert_eq!(surplus_cap(i64::MAX,u64::MAX,i64::MAX),0);
     }
 
+    impl InitialWorld {
+        // Research only. Use the fiscal owners of the scheduled jurisdictions
+        // without remitting tax or running the other economic reviews again.
+        pub(in crate::formal_bootstrap) fn review_native_research_calendar(
+            &mut self, renew: &[String], seek_first: bool, seek_firm: bool,
+        ) -> io::Result<Vec<String>> {
+            let day = self.clock.current_day();
+            let calendar = Arc::clone(&self.ai_calendar);
+            let batch = &calendar.days[((day - 1) % REVIEW_DAYS) as usize];
+            let mut reviewed = Vec::<String>::new();
+            for unit in &batch.taxes {
+                for owner in self.jurisdiction_shares(unit, None, true).into_keys().flatten() {
+                    if (!seek_first && !renew.contains(&owner)) || !self.diplomatic_actor(&owner)
+                        || reviewed.contains(&owner) { continue; }
+                    self.review_government_research(&owner, unit)?;
+                    reviewed.push(owner);
+                }
+            }
+            let due = batch.enterprises.iter().chain(&batch.plants)
+                .chain(&batch.civic_publishers).chain(&batch.mutual_aid_research);
+            if seek_firm || due.clone().any(|id| renew.contains(id)) {
+                self.review_institutional_research(batch, day)?;
+                reviewed.extend(due.cloned());
+            }
+            Ok(reviewed)
+        }
+    }
+
     #[test]
     fn tech_route_machine_prerequisites_and_dated_refinery_priority() -> io::Result<()> {
         let mut w = WorldBootstrap::load()?.create("german_empire")?;
