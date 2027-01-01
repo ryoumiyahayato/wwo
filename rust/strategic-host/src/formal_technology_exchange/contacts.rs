@@ -1,17 +1,32 @@
 //! One close only. A comparison may guide a paid local shift, never replace it.
-use super::{practice::subjects, InitialWorld, MINUTES_PER_DAY};
+use super::{practice::{subjects, working_method}, InitialWorld, MINUTES_PER_DAY};
 use crate::{formal_work::FactoryBooking, tech_pm::ProductionMethod};
-use std::collections::{BTreeMap, BTreeSet};
+use std::{borrow::Cow, collections::{BTreeMap, BTreeSet}};
 
 #[derive(Default)]
 pub(super) struct Contacts(BTreeMap<String, BTreeSet<&'static str>>, SpotSamples);
+
+// The goods posting dates release from stock. A replacement carriage can
+// have a later ticket, but the surviving fare must be paid by arrival.
+pub(super) fn named_dispatch(ledger:&crate::formal_ledger::Ledger, shipment:&str,
+                            ticket:u64, hour:i64, arrived:i64)->Option<i64> {
+    let goods=format!("goods:{shipment}");
+    let freight=format!("carriage:{ticket}");
+    let dispatch=ledger.payment_minute(&goods)?;
+    let fare=ledger.payment_minute(&freight)?;
+    (dispatch>=0 && dispatch/60==hour && (dispatch..=arrived).contains(&fare)
+        && !ledger.disputed(&goods) && !ledger.disputed(&freight)
+        && ledger.payment(&format!("return:{shipment}")).is_none()
+        && ledger.payment(&format!("held-refund:{ticket}")).is_none()).then_some(dispatch)
+}
 
 fn transfer(old: &FactoryBooking, current: &FactoryBooking) -> bool {
     old.end > 0 && old.end <= current.start && current.end - old.end < 7 * MINUTES_PER_DAY
         && old.site != current.site && old.operator != current.operator
 }
 
-fn paid_method(w: &InitialWorld, who: &str, b: &FactoryBooking, cutoff: i64) -> Option<&'static ProductionMethod> {
+fn paid_method<'a>(w: &'a InitialWorld, who: &str, b: &FactoryBooking, cutoff: i64, minute: i64)
+    -> Option<Cow<'a, ProductionMethod>> {
     let market = w.macro_economy.local.get(b.center.as_ref()?)?;
     let pay = market.factory_worker_pay(who, &b.site, b.end)?;
     if market.factory_operator(&b.site, b.end) != Some(b.operator.as_str())
@@ -23,7 +38,7 @@ fn paid_method(w: &InitialWorld, who: &str, b: &FactoryBooking, cutoff: i64) -> 
     let firm = w.organization(&b.operator)?.firm.as_deref()?;
     let line = w.enterprises.lines.get(firm)?;
     if line.plant.site() != b.site || line.plant.organization() != b.operator { return None; }
-    line.method_on(b.end / MINUTES_PER_DAY)
+    w.contact_method(firm, b.end / MINUTES_PER_DAY, minute / MINUTES_PER_DAY)
 }
 
 // A workshop comparison needs a fully paid, identified worker at
@@ -40,7 +55,7 @@ fn settled_introduction(w:&InitialWorld,who:&str,b:&FactoryBooking,cutoff:i64)->
             .is_ok_and(|d|super::exchange::shift_present(&w.ledger,&line.plant,d,&wage))
 }
 fn operating_shift<'a>(w:&'a InitialWorld,party:&crate::formal_bootstrap::market_party::MarketFirm,
-                       unit:&str,center:&str,minute:i64)->Option<&'a ProductionMethod> {
+                       unit:&str,center:&str,minute:i64)->Option<Cow<'a, ProductionMethod>> {
     let line=w.enterprises.lines.get(&party.firm)?;
     let plant=&line.plant;
     let method=plant.method.as_deref()?;
@@ -55,7 +70,8 @@ fn operating_shift<'a>(w:&'a InitialWorld,party:&crate::formal_bootstrap::market
         return None;
     }
     super::exchange::shift_receipts(plant, minute)
-        .iter().any(|r|!w.ledger.disputed(r) && super::exchange::shift_present(&w.ledger,plant,day,r)).then_some(method)
+        .iter().any(|r|!w.ledger.disputed(r) && super::exchange::shift_present(&w.ledger,plant,day,r))
+        .then(||working_method(plant, method, Some(batches)))
 }
 
 impl Contacts {
@@ -90,10 +106,9 @@ impl Contacts {
         }
     }
 
-    pub(super) fn delivered(&mut self, w: &InitialWorld, seller: &str, buyer: &str, hour: i64) {
-        if seller == buyer || hour < 0 { return; }
+    pub(super) fn delivered(&mut self, w: &InitialWorld, seller: &str, buyer: &str, day: i64) {
+        if seller == buyer || day < 0 { return; }
         let line = |org: &str| w.enterprises.lines.get(w.organization(org)?.firm.as_deref()?);
-        let day = hour / 24;
         let Some(source) = line(seller).and_then(|l| l.method_on(day + 1)) else { return };
         let Some(local) = line(buyer).and_then(|l| l.plant.method.as_deref()) else { return };
         self.compare(buyer, source, local, |id| w.technology_known_by(seller, id, day));
@@ -135,16 +150,9 @@ impl Contacts {
                 || good=="machinery" && !c.locally_made_equipment
                 || w.market_firm(&terms.buyer.org).ok().as_ref()!=Some(&terms.buyer)
                 || w.market_firm(&terms.seller.org).ok().as_ref()!=Some(&terms.seller) {continue;}
-            let goods=format!("goods:{}",shipment.id);
-            let freight=format!("carriage:{}",c.reservation);
-            let Some(dispatch)=w.ledger.payment_minute(&goods) else {continue};
-            if dispatch<0 || dispatch/60!=shipment.dispatch_hour || dispatch>c.arrival_minute
-                || w.ledger.payment_minute(&freight).is_none_or(|at|at<dispatch || at>c.arrival_minute)
-                || w.ledger.disputed(&goods) || w.ledger.disputed(&freight)
-                || !w.ledger.has_payment(&goods,&terms.buyer.account,&terms.seller.account,
-                    shipment.value_centimes,"goods",&shipment.id)
-                || !w.ledger.has_payment(&freight,&terms.buyer.account,crate::formal_ledger::TRANSPORT_ACCOUNT,
-                    c.fare_centimes,"freight",&shipment.id) {continue;}
+            let Some(dispatch)=named_dispatch(&w.ledger,&shipment.id,c.reservation,shipment.dispatch_hour,
+                c.arrival_minute) else {continue};
+            if !shipment.check_payments(c,&w.ledger,from,to) {continue;}
             // Dispatch is out of a stock market. It never proves provenance.
             // Require both actual paid plants at the two contracting centers
             // today, and the seller's relevant process already at dispatch.
@@ -154,9 +162,10 @@ impl Contacts {
             let received=shipment.received_units();
             let day=dispatch/MINUTES_PER_DAY;
             if !received.is_finite() || received * 1000.0 < f64::from(batch)
-                || w.enterprises.lines[&terms.seller.firm].method_on(day+1)
-                    .is_none_or(|m|m.id!=source.id) {continue;}
-            self.compare_operation(terms.buyer.org.as_str(),source,local,good,
+                || w.contact_method(&terms.seller.firm, day+1, minute/MINUTES_PER_DAY)
+                    .is_none_or(|m|m.id!=source.id || m.recipe=="oil_refinery"
+                        && m.outputs_milli.get(good).is_none_or(|&n|n==0)) {continue;}
+            self.compare_operation(terms.buyer.org.as_str(),&source,&local,good,
                 |id|w.technology_known_by(terms.seller.org.as_str(),id,day-1));
         }
     }
@@ -181,8 +190,8 @@ impl Contacts {
             if current.end != minute || w.population.unit_for_person(who).is_none() { continue; }
             let Some(history) = w.work.factory_history.get(who) else { continue };
             for old in history.iter().rev().filter(|b| transfer(b, current)) {
-                let Some(source) = paid_method(w, who, old, current.start) else { continue };
-                let Some(local) = paid_method(w, who, current, minute) else { break };
+                let Some(source) = paid_method(w, who, old, current.start, minute) else { continue };
+                let Some(local) = paid_method(w, who, current, minute, minute) else { break };
                 if source.recipe==local.recipe && matches!(source.recipe.as_str(),"machine_works"|"railway_works")
                     // A paid local comparison needs no public patent offer.
                     && w.technology_known_by(&old.operator,if source.recipe=="machine_works" {"machine_tools"}
@@ -192,11 +201,11 @@ impl Contacts {
                 }
                 if source.recipe!=local.recipe {
                     for good in source.outputs_milli.keys() {
-                        self.compare_operation(&current.operator,source,local,good,
+                        self.compare_operation(&current.operator,&source,&local,good,
                             |id|w.technology_known_by(&old.operator,id,old.end/MINUTES_PER_DAY-1));
                     }
                 }
-                self.compare(&current.operator, source, local, |id|
+                self.compare(&current.operator, &source, &local, |id|
                     w.technology_known_by(&old.operator, id, old.end / MINUTES_PER_DAY - 1));
             }
         }
@@ -327,6 +336,36 @@ mod tests {
     use super::*;
 
     #[test]
+    fn v164_named_dispatch_keeps_original_time_across_rebooking() -> std::io::Result<()> {
+        use crate::formal_ledger::{Exception, Ledger, TRANSPORT_ACCOUNT};
+        let mut ledger=Ledger::initialize_people(std::iter::empty())?;
+        let (buyer,seller)=("account:buyer","account:seller");
+        ledger.open_firm("firm:buyer",buyer,100)?;
+        ledger.open_firm("firm:seller",seller,0)?;
+        ledger.ensure_transport_account()?;
+        let lot="formal_shipment:1";
+        let sent=MINUTES_PER_DAY-2;
+        let arrival=MINUTES_PER_DAY+15;
+        ledger.checkout_cargo(lot,"port","machinery",buyer,seller,7,20,5,0,25,sent)?;
+        assert_eq!(named_dispatch(&ledger,lot,7,23,sent+1),Some(sent));
+        assert_eq!(named_dispatch(&ledger,lot,7,23,sent-1),None);
+        assert_eq!(named_dispatch(&ledger,lot,7,24,arrival),None);
+        ledger.transfer("held-refund:7",TRANSPORT_ACCOUNT,buyer,5,sent+1,"cargo_refund",lot)?;
+        assert_eq!(named_dispatch(&ledger,lot,7,23,arrival),None);
+        ledger.transfer("carriage:8",buyer,TRANSPORT_ACCOUNT,6,MINUTES_PER_DAY,"freight",lot)?;
+        assert_eq!(named_dispatch(&ledger,lot,8,23,MINUTES_PER_DAY-1),None);
+        assert_eq!(named_dispatch(&ledger,lot,8,23,arrival),Some(sent));
+        for receipt in ["goods:formal_shipment:1","carriage:8"] {
+            ledger.mark_exception(receipt,Exception::Dispute)?;
+            assert_eq!(named_dispatch(&ledger,lot,8,23,arrival),None);
+            ledger.resolve_exception(receipt,Exception::Dispute)?;
+        }
+        ledger.transfer("return:formal_shipment:1",seller,buyer,20,arrival,"cargo_refund",lot)?;
+        assert_eq!(named_dispatch(&ledger,lot,8,23,arrival),None);
+        Ok(())
+    }
+
+    #[test]
     fn tech_contact_match_requires_source_knowledge_and_local_process() -> std::io::Result<()> {
         let catalog = crate::tech_pm::catalog();
         let machine = catalog.method("machine_works")?;
@@ -342,6 +381,18 @@ mod tests {
         assert!(!c.supports("mill","seed_testing"));
         c.compare_operation("other",machine,rail,"steel",|_|true);
         assert!(!c.supports("other","metric_standards"));
+        let mixed = catalog.method("oil_refinery")?;
+        let mut original = mixed.clone();
+        original.outputs_milli.remove("industrial_chemicals");
+        c.compare("still", mixed, &original, |_| true);
+        c.compare("still", &original, mixed, |_| true);
+        assert!(c.supports("still", "petroleum_distillation"));
+        assert!(!c.supports("still", "chemical_processing"));
+        let paper = catalog.method("paper_mill")?;
+        c.compare_operation("paper", &original, paper, "industrial_chemicals", |_| true);
+        assert!(!c.supports("paper", "chemical_processing"));
+        c.compare_operation("paper", mixed, paper, "industrial_chemicals", |_| true);
+        assert!(c.supports("paper", "chemical_processing"));
         c.measured("b");
         assert!(c.supports("b", "metric_standards"));
         assert!(!c.supports("b", "abrasive_wheels"));

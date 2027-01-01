@@ -27,6 +27,26 @@ impl Contract {
 }
 
 impl OwnerResearch {
+    // A final accepted shift is also a discovery. Give that shift to the
+    // original contract only if it had priority before the queue ran.
+    fn record_shop_return(&mut self,day:i64,eligible:bool,last:Option<i64>,learned:bool)->bool {
+        let Some(c)=self.automatic_shop.as_mut().filter(|c|c.waiting() && c.learned.is_none()) else {return false};
+        if !eligible || last!=Some(day) {
+            if learned {c.learned=Some(day);}
+            return false;
+        }
+        c.gaps.last_mut().unwrap().accepted=Some(day);
+        self.active=Some(Project{technology:c.subject.clone(),start_day:self.appropriations[&c.subject].start_day,
+            workshop_required:true});
+        true
+    }
+
+    fn finish_accepted_shop(&mut self,day:i64) {
+        let p=self.active.as_ref().expect("accepted workshop");
+        self.workshop_starts.insert(p.technology.clone(),p.start_day);
+        self.finish_project(day);
+    }
+
     pub(super) fn scheduled_shop(&self,id:&str)->bool {
         self.automatic_shop.as_ref().is_some_and(|c|c.subject==id)
     }
@@ -70,6 +90,9 @@ impl InitialWorld {
         let c=s.automatic_shop.as_ref()?;
         if c.subject!=id || !c.waiting() || c.learned.is_some() || c.gaps.last()?.released>=day
             || s.autonomous_research_paused || s.pause_after_project || s.active.is_some()
+            // A returning shift occupies (day - 1, day]. The ordinary close
+            // may just have freed this slot at the end of that interval.
+            || s.completed.values().any(|&end|end>=day) || self.dated_holder_learning(owner,id,day)
             || self.patent_request(owner).is_some() || !self.research_slot_available(owner,false)
             || !self.organization_operating(owner) || self.org_registry.allocation.stopped(owner,"production")
             || self.ledger.disputed(&c.payment) {return None;}
@@ -104,25 +127,36 @@ impl InitialWorld {
         false
     }
 
-    pub(super) fn accept_returning_workshops(&mut self,day:i64) {
+    // Decide eligibility before the last acceptance can itself confer mastery.
+    pub(in crate::formal_bootstrap) fn pending_workshop_returns(&self,day:i64)->BTreeSet<String> {
+        self.technology.research.iter().filter_map(|(owner,s)| {
+            let c=s.automatic_shop.as_ref()?;
+            self.returning_workshop(owner,&c.subject,day).map(|_|owner.clone())
+        }).collect()
+    }
+
+    pub(in crate::formal_bootstrap) fn close_workshop_research(&mut self,day:i64,returns:&BTreeSet<String>) {
         let mut changes=Vec::new();
         for (owner,s) in &self.technology.research {
             let Some(c)=s.automatic_shop.as_ref().filter(|c|c.waiting() && c.learned.is_none()) else {continue;};
-            if self.dated_holder_learning(owner,&c.subject,day) {
-                changes.push((owner.clone(),true));
-            } else if self.workshop_days(owner,&c.subject).last()==Some(&day)
-                && self.returning_workshop(owner,&c.subject,day).is_some() {
-                changes.push((owner.clone(),false));
+            let last=self.workshop_days(owner,&c.subject).last().copied();
+            let learned=self.dated_holder_learning(owner,&c.subject,day);
+            if last==Some(day) || learned {changes.push((owner.clone(),last,learned));}
+        }
+        for (owner,last,learned) in changes {
+            let s=self.technology.research.get_mut(&owner).unwrap();
+            if s.record_shop_return(day,returns.contains(&owner),last,learned) {
+                self.withdraw_proposals(&owner);
             }
         }
-        for (owner,learned) in changes {
-            if !learned {self.withdraw_proposals(&owner);}
-            let s=self.technology.research.get_mut(&owner).unwrap();
-            let c=s.automatic_shop.as_mut().unwrap();
-            if learned {c.learned=Some(day);continue;}
-            c.gaps.last_mut().unwrap().accepted=Some(day);
-            s.active=Some(Project{technology:c.subject.clone(),start_day:s.appropriations[&c.subject].start_day,
-                workshop_required:true});
+        for (owner,s) in &mut self.technology.research {
+            let Some(p)=s.active.as_ref().filter(|p|p.workshop_required && day>p.start_day) else {continue};
+            let verified=if s.legacy_unreceipted.contains(&p.technology) {
+                self.technology_v2.workshop_verified(owner,&p.technology,day)
+            } else {
+                self.technology_v2.earned_workshop_on(owner,&p.technology,day)
+            };
+            if verified {s.finish_accepted_shop(day);}
         }
     }
 
@@ -175,5 +209,83 @@ impl InitialWorld {
             else {"等待下一班实际验收"};
         Some(format!("{} · 第{}日起暂缓 · {} · 已验收{}班。原厂授权、名额和导师齐备后，按原款优先续班。",
             row.name,c.gaps.last()?.released,reason,self.workshop_acceptances(owner,&c.subject).0))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::formal_bootstrap::WorldBootstrap;
+
+    #[test]
+    fn v164_paid_shop_keeps_its_shift_requirement_across_restore() -> io::Result<()> {
+        let mut w=WorldBootstrap::load()?.create("german_empire")?;
+        let id="machine_tools";
+        let fee=i64::from(w.technologies()[id].research_days);
+        let (owner,firm)=w.industrial_plants().find_map(|(p,_)| {
+            let owner=p.organization();
+            let eligible=w.shop_process_matches(&owner,id) && w.research_slot_available(&owner,false)
+                && w.research_funding(&owner).is_ok_and(|(_,_,cash)|cash>=fee)
+                && w.eligible_research(&owner).any(|(key,_,_)|key==id);
+            eligible.then(||(owner,p.firm()))
+        }).expect("operating machine works with a funded research slot");
+        let cash=|w:&InitialWorld| w.ledger.default_account(&firm).unwrap().available;
+        let before=cash(&w);
+        w.start_research(&owner,id)?;
+        let start=w.research_progress(&owner).unwrap().start_day;
+        let saved=serde_json::to_value(&w.technology.research)?;
+        let mut stripped=saved.clone();
+        stripped[&owner]["active"].as_object_mut().unwrap().remove("workshop_required");
+        assert!(w.restore_research(serde_json::from_value(stripped)?).is_err());
+        w.clock.advance_minutes(MINUTES_PER_DAY)?;
+        w.restore_research(serde_json::from_value(saved.clone())?)?;
+        let due=start+fee;
+        w.clock.advance_minutes((due-w.clock.current_day())*MINUTES_PER_DAY)?;
+        w.settle_research_day(w.clock);
+        w.close_workshop_research(due,&BTreeSet::new());
+        assert!(w.paid_workshop_priority(&owner,id,None).is_some());
+        assert!(!w.technology_known_by(&owner,id,due));
+        let mut forged:ResearchBook=serde_json::from_value(saved)?;
+        forged.get_mut(&owner).unwrap().finish_project(due);
+        assert!(w.restore_research(forged).is_err());
+        w.mark_automatic_workshop(&owner,id);
+        w.review_workshop_wait(&owner,due);
+        assert!(w.technology.research[&owner].shop_waiting_for(id));
+        let waiting=serde_json::to_value(&w.technology.research)?;
+        w.restore_research(serde_json::from_value(waiting)?)?;
+        assert_eq!(cash(&w),before-fee);
+        Ok(())
+    }
+
+    #[test]
+    fn v164_shop_returns_only_on_its_own_new_acceptance() {
+        // Contract transitions alone. No workshop evidence is written to a world.
+        let id="machine_tools";
+        let waiting=|| {
+            let mut s=OwnerResearch::default();
+            s.appropriations.insert(id.into(),Appropriation{payment:"original".into(),payer:"payer".into(),
+                market:"market".into(),start_day:1,joint:None,trial:None});
+            s.automatic_shop=Some(Contract{subject:id.into(),payment:"original".into(),
+                gaps:vec![Gap{released:60,accepted:None}],learned:None});
+            s
+        };
+        let mut s=waiting();
+        assert!(!s.record_shop_return(65,true,Some(59),false));
+        assert!(s.record_shop_return(65,true,Some(65),false));
+        assert_eq!(s.active.as_ref().unwrap().start_day,1);
+        assert_eq!(s.shop_idle_days(id),4);
+        assert!(!s.record_shop_return(65,true,Some(65),false));
+
+        let mut last=waiting();
+        assert!(last.record_shop_return(65,true,Some(65),true));
+        last.finish_accepted_shop(65);
+        assert_eq!((last.workshop_starts[id],last.completed[id]),(1,65));
+        assert_eq!(last.appropriations[id].payment,"original");
+        assert!(last.active.is_none() && last.automatic_shop.as_ref().unwrap().learned.is_none());
+
+        let mut independent=waiting();
+        assert!(!independent.record_shop_return(65,false,Some(65),true));
+        assert_eq!(independent.automatic_shop.unwrap().learned,Some(65));
+        assert!(independent.active.is_none() && independent.completed.is_empty());
     }
 }
