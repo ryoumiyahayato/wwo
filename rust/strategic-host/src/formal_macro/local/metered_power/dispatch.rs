@@ -1,6 +1,7 @@
 //! The closed direct-current shift is a receipt, never an entitlement.
 use super::*;
 pub(super) mod lighting;
+mod bridges;
 mod watch;
 pub(crate) use watch::Watch;
 use crate::formal_macro::paris_lighting::{arcs::{evening_window, KWH}, carbon::Job};
@@ -10,6 +11,11 @@ const HOURS: u64 = 8;
 const LOT: u64 = 60;
 const MAX_KWH: u64 = 600;
 const ARC_W: u64 = KWH * 60_000 / 50;
+
+pub(super) fn entry_fits(day: i64, homes: u64, avenue: bool, square: bool,
+    staffed: i64, retained: i64) -> bool {
+    bridges::Distribution::plan(day, homes, avenue, square, staffed, retained).is_some()
+}
 
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -94,7 +100,7 @@ impl LocalMarket {
     }
 
     pub(crate) fn valid_clichy_shift(&self, day: i64, ledger: &Ledger, market: &str, lighting: bool,
-        batignolles: bool) -> bool {
+        batignolles: bool, entry: bool) -> bool {
         let Some(r) = self.last_clichy.as_deref() else { return false };
         if r.square.as_ref().is_some_and(|s| !batignolles || s.kwh != KWH) { return false; }
         let public = r.avenue_kwh.saturating_add(r.square.as_ref().map_or(0, |s| s.kwh));
@@ -105,15 +111,17 @@ impl LocalMarket {
             || r.signed_kwh.iter().any(|&q| q > MAX_KWH)
             || !(1..=i32::MAX as u64 * PRICE_SCALE as u64).contains(&r.retail_ticks_per_mwh)
             || !matches!(r.avenue_kwh, 0 | KWH)
-            || lighting::shift_peak(day, r.home_sent_kwh, r.avenue_kwh > 0, lighting, r.square.is_some()) != Some(r.peak_w)
-            || r.generated_kwh != r.home_sent_kwh + public {
+            || !entry && lighting::shift_peak(day, r.home_sent_kwh, r.avenue_kwh > 0, lighting, r.square.is_some()) != Some(r.peak_w)
+            || r.home_sent_kwh.checked_add(public) != Some(r.generated_kwh) {
             return false;
         }
         let signed = r.signed_kwh.iter().sum::<u64>();
-        if signed > MAX_KWH || signed > lighting::home_limit(day, lighting)
+        if entry {
+            if bridges::Distribution::delivered(r).is_none() { return false; }
+        } else if signed > MAX_KWH || signed > lighting::home_limit(day, lighting)
             || r.home_sent_kwh != signed.min(r.lots as u64 * LOT)
-            || public > 0 && signed != r.home_sent_kwh { return false; }
-        if r.purchased_kwh != demand::allocate_stock(r.home_sent_kwh, r.signed_kwh) { return false; }
+            || public > 0 && signed != r.home_sent_kwh
+            || r.purchased_kwh != demand::allocate_stock(r.home_sent_kwh, r.signed_kwh) { return false; }
         let Some(balance) = self.clichy_meter_prepayment else { return false };
         let Some(classes) = self.class_checkout.as_ref().and_then(|c| c.get(POWER)) else { return false };
         let scale = u128::from(demand::METER_TICKS_PER_CENTIME);
@@ -169,7 +177,7 @@ impl LocalMarket {
             && self.goods.get(POWER).is_some_and(|row| row.produced * 1000. + 1e-6 >= r.generated_kwh as f64)
     }
 
-    pub(crate) fn close_clichy_shift(&mut self, lighting: bool, settlement: bool) -> io::Result<()> {
+    pub(crate) fn close_clichy_shift(&mut self, lighting: bool, settlement: bool, entry: bool) -> io::Result<()> {
         self.last_clichy = None;
         let Some(power) = self.power.as_mut() else { return Ok(()) };
         let Some(circuits) = power.circuits.as_mut() else { return Ok(()) };
@@ -202,7 +210,7 @@ impl LocalMarket {
             wire_loss_wh: None,
         });
         if settlement {
-            receipt.watch = Some(Box::new(Watch::settle(&reading, station)?));
+            receipt.watch = Some(Box::new(Watch::settle(&reading, station, entry)?));
         }
         receipt.dispatch = Some(reading.clone());
         self.last_clichy = Some(reading);

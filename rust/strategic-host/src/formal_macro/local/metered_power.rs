@@ -2,6 +2,7 @@
 //! invoice. A plant's net wholesale invoice still needs independent funding.
 use super::*;
 use crate::formal_enterprise::IndustrialPlant;
+use crate::formal_macro::paris_lighting::arcs::ArcService;
 use crate::formal_household::demand::{self, Account, Good, ServiceBudget, Tier};
 mod avenue;
 mod dispatch;
@@ -203,11 +204,16 @@ impl MacroEconomy {
         });
         let capacity = capacity.min(on_shelf.max(1));
         let direct = self.clichy_dispatch(plant, center);
-        let lighting = direct && self.inputs.industry_clichy_lighting;
+        // A replacement generator does not extend the residential feeder
+        // or acquire the original 440 V municipal service connections.
+        let entry = self.inputs.industry_clichy_entry;
+        let lighting = (direct || entry) && self.inputs.industry_clichy_lighting;
         let home_limit = dispatch::lighting::home_limit(meter.day, lighting);
         let mut best = MeterContract {
             minute, status: "no_profitable_bid", commission_rate: RETAIL_COMMISSION,
-            quote_source: if lighting {
+            quote_source: if lighting && !direct {
+                "clichy_evening_replacement_method_shift_pay_and_retail_commission"
+            } else if lighting {
                 "clichy_evening_coal_shift_pay_and_retail_commission"
             } else if direct {
                 "clichy_direct_coal_shift_pay_and_retail_commission"
@@ -277,7 +283,7 @@ impl MacroEconomy {
                     city, ledger, market, meter.day, limit, MAX_AMOUNT - node.receipts_due))
         } else { None };
         let mut earlier = 0;
-        let fit = paired && lighting && self.inputs.industry_clichy_tail
+        let fit = paired && lighting && direct && self.inputs.industry_clichy_tail
             && (avenue.is_some() || square.is_some());
         let offered = demand::allocate_stock(home_limit, best.affordable_kwh);
         let full = if fit { best.protected_homes(offered, lot) } else { Some(offered) };
@@ -291,7 +297,9 @@ impl MacroEconomy {
                 continue;
             };
             let homes = eligible.iter().sum::<u64>();
-            if self.inputs.industry_clichy_settlement && direct
+            if entry && !direct {
+                service.status = "missing_original_connection";
+            } else if self.inputs.industry_clichy_settlement && direct
                 && !avenue::ready(node, service, meter.day) {
                 service.status = "missing_lamp_ticket";
             } else if paired && room.is_none() {
@@ -310,7 +318,7 @@ impl MacroEconomy {
                 }
             }
         }
-        if paired && lighting && earlier == 0 {
+        if paired && lighting && direct && earlier == 0 {
             if let (Some(a), Some(b), Some(free), Some(eligible)) =
                 (avenue.as_deref_mut(), square.as_deref_mut(), room, full) {
                 best.joint_tail(a, b, eligible, ledger, market, capacity, lot, material,
@@ -319,6 +327,13 @@ impl MacroEconomy {
             if let Some(free) = room.filter(|_| fit) {
                 best.fit_public_tail(node, meter.day, &mut avenue, &mut square, ledger, market,
                     capacity, lot, material, |n| pay.total(n), &spot_cost, free, commit);
+            }
+        }
+        if entry && direct && best.batches > 0 {
+            let accepted = |s: &ArcService| matches!(s.status, "quoted" | "accepted");
+            if !dispatch::entry_fits(meter.day, best.units(), avenue.as_deref().is_some_and(accepted),
+                square.as_deref().is_some_and(accepted), best.batches, retained) {
+                return Err(invalid("Clichy contract exceeds the staffed feeder"));
             }
         }
         let circuits = self.local.get_mut(center).unwrap().power.as_mut().unwrap().circuits.as_mut()

@@ -281,6 +281,30 @@ impl InitialWorld {
 
     pub fn player_original_shift_notes(&self, firm: &str) -> Vec<String> {
         let day = self.clock.current_day();
+        if firm == "firm:assam_margherita" && self.economic_opening.industry_makum_survey() {
+            use crate::formal_macro::assam::CENTER;
+            let Some(line) = self.enterprises.lines.get(firm) else { return Vec::new() };
+            let plant = &line.plant;
+            if !plant.assam_site() || self.ensure_no_incomplete_day().is_err()
+                || self.player_factory_operator(firm).as_deref() != Some(plant.organization().as_str())
+                || self.player_production_method(firm).is_none()
+                || self.finance.auctions.last_sale(firm).is_some()
+                || self.finance.auctions.state_owned(firm)
+                || self.credit_center(plant).ok().as_deref() != Some(CENTER)
+                || !self.industrial_principal(plant).is_some_and(|(_, owner, account)|
+                    owner == firm && account == plant.account()) {
+                return Vec::new();
+            }
+            let Some(field) = self.macro_economy.local.get(CENTER).and_then(|n| n.assam.as_deref())
+                else { return Vec::new() };
+            let quote = self.player_quote_center().filter(|_| self.can_read_polity_record(&plant.polity))
+                .and_then(|observer| self.market_quote_snapshot(&observer, CENTER, "coal"))
+                .map(|q| (q.observed_minute, q.stock_milli(), q.unit_centimes));
+            let stock = plant.shift_stock(self.enterprises.material_stock(firm),
+                self.private_credit().sites.get(&plant.organization()));
+            return field.makum_notes(quote, stock.remaining_material_milli("coal"),
+                stock.inputs.get("coal").copied().unwrap_or_default());
+        }
         if firm == crate::formal_enterprise::yuzovka_hearth::FIRM && self.economic_opening.industry_yuzovka_hearth()
             && self.player_factory_operator(firm).is_some() && self.player_production_method(firm).is_some() {
             let line = &self.enterprises.lines[firm];
@@ -3129,6 +3153,10 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
             EconomicOpening::JointIndustryBakuWorks1900V37, "V37"),
         Ok("v38") => (WorldBootstrap::load_joint_industry_v38_candidate(&data, &water)?,
             EconomicOpening::JointIndustryAdenCoal1900V38, "V38"),
+        Ok("v64") => (WorldBootstrap::load_joint_industry_v64_candidate(&data, &water)?,
+            EconomicOpening::JointIndustryClichyEntry1900V64, "V64"),
+        Ok("v63") => (WorldBootstrap::load_joint_industry_v63_candidate(&data, &water)?,
+            EconomicOpening::JointIndustryMakumSurvey1900V63, "V63"),
         Ok("v62") => (WorldBootstrap::load_joint_industry_v62_candidate(&data, &water)?,
             EconomicOpening::JointIndustryKitRoute1900V62, "V62"),
         Ok("v61") => (WorldBootstrap::load_joint_industry_v61_candidate(&data, &water)?,
@@ -3221,7 +3249,7 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
             EconomicOpening::JointIndustryRailwayWorks1900V8, "V8"),
         Ok("v7") => (WorldBootstrap::load_joint_industry_v7_candidate(&data, &water)?,
             EconomicOpening::JointIndustryBlackSea1900V7, "V7"),
-        _ => return Err(invalid("expected WWO_B3_INDUSTRY_VERSION=v2 through v62")),
+        _ => return Err(invalid("expected WWO_B3_INDUSTRY_VERSION=v2 through v64")),
     };
     let isolated = std::env::var_os("WWO_ISOLATED_LOCAL_ROOT").filter(|root| !root.is_empty());
     let resume = std::env::var_os("WWO_B3_SUPPLY_RESUME");

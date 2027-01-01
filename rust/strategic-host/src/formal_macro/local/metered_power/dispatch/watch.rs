@@ -5,6 +5,14 @@ use crate::formal_macro::{local::GeneratorDispatch, paris_lighting::batignolles}
 use crate::formal_save::invalid;
 use serde::Serialize;
 use std::io;
+use super::bridges::{Distribution, SectionLoad};
+
+#[derive(Clone, Serialize)]
+#[serde(untagged)]
+enum Intervals {
+    Uniform(Vec<Interval>),
+    Sections(Vec<SectionLoad>),
+}
 
 #[derive(Clone, Serialize)]
 struct Interval {
@@ -18,7 +26,7 @@ struct Interval {
 
 #[derive(Clone, Serialize)]
 pub(crate) struct Watch {
-    intervals: Vec<Interval>,
+    intervals: Intervals,
     staffed_hours: u64,
     generated_wh: u64,
     coal_prepaid_kg: i64,
@@ -44,7 +52,7 @@ struct Cement {
 }
 
 impl Watch {
-    pub(super) fn settle(r: &ShiftMeter, station: &GeneratorDispatch) -> io::Result<Self> {
+    fn previous_intervals(r: &ShiftMeter) -> io::Result<(Intervals, u64)> {
         let start = Evening::closing(r.day).ok_or_else(|| invalid("missing Clichy evening"))?.start;
         let minutes = u64::from(1380_u32.saturating_sub(start));
         if minutes == 0 || r.home_sent_kwh == 0
@@ -77,6 +85,20 @@ impl Watch {
             generated_wh += home_wh + square_wh + avenue_wh;
             intervals.push(Interval { start: a, end: b, home_wh, avenue_wh, square_wh, peak_w });
         }
+        if generated_wh != r.generated_kwh * 1000 || peak != r.peak_w {
+            return Err(invalid("unbalanced Clichy watch"));
+        }
+        Ok((Intervals::Uniform(intervals), generated_wh))
+    }
+
+    pub(super) fn settle(r: &ShiftMeter, station: &GeneratorDispatch, entry: bool) -> io::Result<Self> {
+        let (intervals, generated_wh) = if entry {
+            let delivery = Distribution::settled(r, station)
+                .ok_or_else(|| invalid("unbalanced Clichy feeder delivery"))?;
+            (Intervals::Sections(delivery.intervals), delivery.sent_kwh * 1000)
+        } else {
+            Self::previous_intervals(r)?
+        };
         let coal = station.materials.get("coal").ok_or_else(|| invalid("missing Clichy coal"))?;
         let charged = r.lots * 50;
         let added_cement = if let Some(original) = r.original_batches {
@@ -92,7 +114,7 @@ impl Watch {
         } else { None };
         let municipal = r.square.as_ref().map_or(0, |s| s.paid_centimes);
         let domestic = station.wholesale_invoice_centimes - r.avenue_paid_centimes - municipal;
-        if generated_wh != r.generated_kwh * 1000 || peak != r.peak_w || domestic < 0
+        if domestic < 0
             || !(0..=charged).contains(&coal.spot_withdrawn_milli)
             || !(0..=coal.spot_withdrawn_milli).contains(&coal.direct_milli) {
             return Err(invalid("unbalanced Clichy watch"));

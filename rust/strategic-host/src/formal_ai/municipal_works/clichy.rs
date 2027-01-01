@@ -36,6 +36,8 @@ impl InitialWorld {
             || self.supply_mandate(&line.plant, &operator, lamps::CENTER).is_some() { return None; }
         let market = &self.macro_economy.markets().get(&node.unit)?.id;
         let plant = self.nanterre_plant(&line.plant)?;
+        if self.economic_opening.industry_clichy_entry()
+            && !self.macro_economy.clichy_dispatch(&plant, lamps::CENTER) { return None; }
         ticket.at_close(node, &plant, &self.ledger, market, day, self.discretionary_cash(owner))
     }
 
@@ -121,7 +123,8 @@ impl InitialWorld {
             current = stock;
             &current
         } else { &line.plant };
-        if square && !self.macro_economy.clichy_dispatch(plant, lamps::CENTER) { return Ok(()); }
+        let entry = self.economic_opening.industry_clichy_entry();
+        if (square || entry) && !self.macro_economy.clichy_dispatch(plant, lamps::CENTER) { return Ok(()); }
         let Some((operator, payer_firm)) = self.industrial_shift_principal(&line.plant)
             else { return Ok(()) };
         if self.credit_center(&line.plant).ok().as_deref() != Some(lamps::CENTER)
@@ -142,11 +145,20 @@ impl InitialWorld {
         let Some(hours) = input.resources.district_budget(district) else { return Ok(()) };
         let Some((adults,_,_)) = labor.get_mut(job.pool()) else { return Ok(()) };
         let work = f64::from(job.hours());
-        let posts = plant.assigned_posts(plant.shift_capacity(), plant.workers_per_batch);
-        if work > *hours || input.hours < work + (posts * plant.shift_hours()) as f64
+        // The original watch alone can light either street. Do not require
+        // unrelated extra bays to be staffed. Keep full residential protection
+        // for the separate workshop and its material purchases.
+        let light = entry && job == Job::Light;
+        let batches = if light { plant.shift_capacity().min(plant.salin_first_batches()) }
+            else { plant.shift_capacity() };
+        if light && batches <= 0 { return Ok(()); }
+        let posts = plant.assigned_posts(batches, plant.workers_per_batch);
+        let required = work + (posts * plant.shift_hours()) as f64;
+        if work > *hours || input.hours < required || light && *hours < required
             || *adults < job.staff() + if job == Job::Light { posts } else { 0 } { return Ok(()); }
         if job == Job::Light {
-            if !lamps::arcs::evening_window(day, plant.shift_hours()) || ceiling <= wage.paid_centimes {
+            if !lamps::arcs::evening_window(day, plant.shift_hours()) || ceiling <= wage.paid_centimes
+                || entry && square && !lamps::batignolles::dark_request(day) {
                 return Ok(());
             }
             let Some(circuits) = self.macro_economy.local.get_mut(lamps::CENTER)

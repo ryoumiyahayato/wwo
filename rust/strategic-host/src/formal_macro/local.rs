@@ -1552,7 +1552,8 @@ impl MacroEconomy {
             if node.has_clichy_shift() && (!self.inputs.industry_clichy_dispatch || !metered
                 || node.unit != "country_fra" || self.markets.get(&node.unit).is_none_or(|market|
                     !node.valid_clichy_shift(self.last_settlement_hour() / 24, ledger, &market.id,
-                        self.inputs.industry_clichy_lighting, self.inputs.industry_batignolles))) {
+                        self.inputs.industry_clichy_lighting, self.inputs.industry_batignolles,
+                        self.inputs.industry_clichy_entry))) {
                 return Err(invalid("invalid Clichy shift receipt"));
             }
             if node.clichy_meter_prepayment.is_some() != metered
@@ -2015,7 +2016,8 @@ impl MacroEconomy {
                     node.finish_meter_receipt(*minute, before);
                 }
                 if catalog.industry_clichy_dispatch && id == "market:center:place:paris" {
-                    node.close_clichy_shift(catalog.industry_clichy_lighting, catalog.industry_clichy_settlement)?;
+                    node.close_clichy_shift(catalog.industry_clichy_lighting, catalog.industry_clichy_settlement,
+                        catalog.industry_clichy_entry)?;
                 }
                 for a in node.class_accounts.as_mut().unwrap().iter_mut().take(4) {
                     a.living.surplus = a.living.surplus.saturating_add(a.income as i64 - a.spending as i64);
