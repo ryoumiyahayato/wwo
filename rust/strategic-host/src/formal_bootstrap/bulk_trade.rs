@@ -58,7 +58,7 @@ impl InitialWorld {
     }
 
     fn operating_restock_line(&self, plant: &crate::formal_enterprise::IndustrialPlant) -> Option<String> {
-        if plant.grozny_site() && self.credit_center(plant).is_err() { return None; }
+        if plant.requires_still_market() && self.credit_center(plant).is_err() { return None; }
         if plant.is_market_opening() { return None; }
         let firm = plant.firm();
         let (operator, payer) = self.industrial_shift_principal(plant)?;
@@ -2024,7 +2024,7 @@ fn match_quotes(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
             }) { continue; }
             let domestic = &world.macro_economy.markets()[&plant.polity].id;
             let market = book.plant_market(plant, domestic);
-            if plant.grozny_site() && market.is_none() { continue; }
+            if plant.requires_still_market() && market.is_none() { continue; }
             let center = market.unwrap_or(domestic);
             if plant.outputs.contains_key("machinery") {
                 machine_works.insert(center);

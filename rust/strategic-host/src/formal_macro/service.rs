@@ -39,7 +39,7 @@ pub(super) struct ServiceRequest {
     factory: Option<(String, i64)>,
     limit: i64,
     missing: Vec<(String, i64)>,
-    parts: Option<(String, i64, i64)>,
+    parts: Option<(String, i64, i64, Option<u16>)>,
 }
 
 impl MacroEconomy {
@@ -79,10 +79,11 @@ impl MacroEconomy {
         self.publish_service_orders(ledger, None, &mut BTreeMap::new());
     }
 
-    pub(crate) fn note_shop_parts(&mut self, reference: &str, org: &str, worked: i64, requested: i64) {
+    pub(crate) fn note_shop_parts(&mut self, reference: &str, org: &str, worked: i64, requested: i64,
+        prior_posts: Option<u16>) {
         if let Some(q) = self.service_requests.get_mut(reference).filter(|q| requested > 0
             && q.missing.iter().any(|(good, _)| good == "machinery")) {
-            q.parts = Some((org.into(), worked, requested));
+            q.parts = Some((org.into(), worked, requested, prior_posts));
         }
     }
 
@@ -108,7 +109,7 @@ impl MacroEconomy {
                 if room <= 0 { break; }
                 let shelf = node.goods[id];
                 if id == "machinery" && request.factory.is_some() && day.is_some() {
-                    let (Some(day), Some((firm, minute)), Some((org, worked, original))) =
+                    let (Some(day), Some((firm, minute)), Some((org, worked, original, prior_posts))) =
                         (day, &request.factory, &request.parts) else { continue };
                     if day.checked_mul(MINUTES_PER_DAY) != Some(*minute) { continue; }
                     let Some(b) = ledger.default_account(&request.owner) else { continue };
@@ -116,7 +117,7 @@ impl MacroEconomy {
                         MAX_AMOUNT - node.receipts_due - node.upkeep.as_deref().map_or(0, |u| u.total_bill()));
                     let prior = before_steel - room + node.upkeep.as_deref().map_or(0, |u| u.site_bill(firm));
                     let milli = parts::Parts::record(&mut node.repair_parts, day, firm, org,
-                        &request.owner, b.account_id, *worked, *original, *requested,
+                        &request.owner, b.account_id, *worked, *prior_posts, *original, *requested,
                         shelf.ask_ticks(), room.min(*seller), prior);
                     if milli > 0 {
                         *seller -= crate::formal_household::demand::precise_expense(

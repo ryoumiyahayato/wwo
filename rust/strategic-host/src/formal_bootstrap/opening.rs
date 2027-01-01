@@ -181,6 +181,30 @@ impl WorldBootstrap {
         Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryBakuJoint1900V74)
     }
 
+    pub fn load_joint_industry_v158_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
+        Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryRomanianLighting1900V158)
+    }
+
+    pub fn load_joint_industry_v157_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
+        Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryCampina1900V157)
+    }
+
+    pub fn load_joint_industry_v156_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
+        Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryHallesWatch1900V156)
+    }
+
+    pub fn load_joint_industry_v155_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
+        Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryTrancheCoal1900V155)
+    }
+
+    pub fn load_joint_industry_v154_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
+        Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryClichyRestock1900V154)
+    }
+
+    pub fn load_joint_industry_v153_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
+        Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryShopWear1900V153)
+    }
+
     pub fn load_joint_industry_v152_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
         Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryMetalLots1900V152)
     }
@@ -731,9 +755,11 @@ impl WorldBootstrap {
         markets.industry_american_lighting = industrial_revision.industry_american_lighting();
         markets.industry_german_lighting = industrial_revision.industry_german_lighting();
         markets.industry_lamp_imports = industrial_revision.industry_lamp_imports();
+        markets.industry_romanian_lighting = industrial_revision.industry_romanian_lighting();
         markets.industry_clichy_crew = industrial_revision.industry_clichy_crew();
         markets.industry_clichy_reserve = industrial_revision.industry_clichy_reserve();
         markets.industry_clichy_coal_cover = industrial_revision.industry_clichy_coal_cover();
+        markets.industry_clichy_restock = industrial_revision.industry_clichy_restock();
         markets.industry_clichy_entry = industrial_revision.industry_clichy_entry();
         markets.industry_clichy_spill = industrial_revision.industry_clichy_spill();
         markets.industry_clichy_settlement = industrial_revision.industry_clichy_settlement();
@@ -862,7 +888,7 @@ impl WorldBootstrap {
             industrial_revision.rangoon_opening(), industrial_revision.industry_works(),
             industrial_revision.industry_assam(), industrial_revision.industry_baku_works(),
             industrial_revision.industry_newark_tools(), industrial_revision.industry_kashiwazaki(),
-            industrial_revision.industry_grozny(), |polity, pool| {
+            industrial_revision.industry_grozny(), industrial_revision.industry_campina(), |polity, pool| {
             world.polities.contains_key(polity) && (pool == polity || historical_population.partition_identities()
                 .any(|(id, parent, _)| id == pool && parent == polity))
         })?;
@@ -1586,7 +1612,7 @@ impl InitialWorld {
         let mut plans = BTreeMap::<String, Vec<(String, i64)>>::new();
         for (plant, _) in self.industrial_plants() {
             let national = &self.macro_economy.markets()[&plant.polity].id;
-            if plant.grozny_site() && book.plant_market(plant, national).is_none() { continue; }
+            if plant.requires_still_market() && book.plant_market(plant, national).is_none() { continue; }
             let center = book.plant_market(plant, national).unwrap_or(national);
             let balance = self.ledger.default_account(&plant.firm())
                 .ok_or_else(|| invalid("opening plant lacks its working account"))?;
@@ -1676,7 +1702,7 @@ impl InitialWorld {
         let book = self.administrative_market_book.as_ref().ok_or_else(||invalid("missing opening market book"))?;
         for (plant,_) in self.industrial_plants() {
             let national = &self.macro_economy.markets()[&plant.polity].id;
-            if plant.grozny_site() && book.plant_market(plant, national).is_none() { continue; }
+            if plant.requires_still_market() && book.plant_market(plant, national).is_none() { continue; }
             let center = book.plant_market(plant,national).unwrap_or(national);
             let account = self.ledger.default_account(&plant.firm()).ok_or_else(|| invalid("missing opening plant owner"))?;
             let working = plant.opening_working_target(&self.macro_economy,center)?;

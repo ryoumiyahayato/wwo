@@ -71,14 +71,25 @@ impl InitialWorld {
 
     // Called ONLY from the normal urban grant loop, after existing municipal
     // work has had first claim on the district share. No new budget request.
-    pub(super) fn authorize_avenue(&mut self, owner: &str, d: AdminId, day: i64, grant: i64) -> i64 {
+    pub(super) fn authorize_avenue(&mut self, owner: &str, d: AdminId, day: i64, grant: i64,
+        cellar_only: bool) -> i64 {
         if grant <= 0 || Some(d) != AdminId::from_pixel(PARIS) { return 0; }
         let split = self.economic_opening.industry_halles_grant();
-        let (grant, scope) = if self.avenue_authority(owner) {
+        let (grant, scope) = if !cellar_only && self.avenue_authority(owner) {
             (grant, split.then_some(Grant::Both))
         } else if split && self.lighting_authority(owner, &[PARIS]) {
             let Some((cap, scope)) = self.halles_only_limit(d, day) else { return 0 };
-            (grant.min(cap), Some(scope))
+            let mut amount = grant.min(cap);
+            if cellar_only {
+                // The station can quote its own nine posts independently of
+                // paid sector averages. No Nanterre work or arc order here.
+                let Grant::Local { coal, wage } = scope else { return 0 };
+                let Some(treasury) = self.ledger.default_account(owner)
+                    .filter(|a| a.account_id == format!("account:treasury:{owner}")) else { return 0 };
+                amount = amount.min(treasury.available).min(self.discretionary_cash(owner));
+                if amount < coal.saturating_add(wage) { return 0; }
+            }
+            (amount, Some(scope))
         } else { return 0 };
         let Some(node) = self.macro_economy.local.get_mut(lamps::CENTER) else { return 0 };
         if let Some(book) = &mut node.avenue_carbons {

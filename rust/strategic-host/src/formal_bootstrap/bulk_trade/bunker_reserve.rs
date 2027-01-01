@@ -29,7 +29,7 @@ pub(super) struct Reserve {
     selected: BTreeMap<usize, usize>,
     supplied: BTreeMap<String, (usize, f64)>,
     // The last alternative is a stopped paid lot, never a wholesale index.
-    kit: Option<(usize, u64, u64, i64)>,
+    kit: Option<(usize, u64, u64, i64, Option<(i64, i64)>)>,
     pub(super) forecast: i64,
 }
 
@@ -346,7 +346,7 @@ impl Reserve {
                     book.all.get(&(center.to_owned(), "coal".into())).copied().unwrap_or_default()))
             });
             if let Some(n) = need {
-                self.kit = Some((offers.len(), n.lot, n.ticket, n.fare));
+                self.kit = Some((offers.len(), n.lot, n.ticket, n.fare, n.tranche));
                 book.quay_coal.insert(n.center.clone(), n.target);
                 self.alternatives.entry(n.center).or_default().push(Sailing {
                     offer: offers.len(), target: buyers.len(), cost: n.cost,
@@ -442,10 +442,15 @@ impl Reserve {
         let Some(sailing) = options.iter().find(|s| {
             let cap = if rail { s.first_shortage } else { s.shortage };
             if total > cap + 1e-9 || previous.is_some_and(|p| p.0 != s.offer) { return false; }
-            if let Some((key, lot, ticket, fare)) = self.kit {
+            if let Some((key, lot, ticket, fare, tranche)) = self.kit {
                 if key == s.offer {
                     let extra = if previous.is_some() { 0 } else { s.cost };
-                    if !world.kit_coal_current(lot, ticket, fare, plan.arrival_minute())
+                    let current = match tranche {
+                        Some((price, by)) => previous.is_none() && total + 1e-9 >= cap
+                            && world.tranche_coal_current(lot, ticket, price, plan.arrival_minute(), by),
+                        None => world.kit_coal_current(lot, ticket, fare, plan.arrival_minute()),
+                    };
+                    if !current
                         || !rail && self.forecast.saturating_add(extra) > left.saturating_sub(self.aden_forecast)
                     { return false; }
                 }

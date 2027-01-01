@@ -61,6 +61,7 @@ impl InitialWorld {
     pub(super) fn lamp_port(&self, unit: &str) -> bool {
         self.economic_opening.industry_lamp_ports()
             && matches!(unit, "german_empire" | "british_isles_1900" | "country_fra" | "empire_of_japan")
+            || self.economic_opening.industry_romanian_lighting() && unit == "kingdom_of_romania"
     }
 
     // Keep the full cargo book for space, title and future commitments.
@@ -121,6 +122,7 @@ impl InitialWorld {
             "cshapes_gw_750" => self.economic_opening.industry_raj_oil_trade(),
             "united_states_1900" => self.economic_opening.industry_american_oil_trade(),
             "german_empire" => self.economic_opening.industry_german_lighting(),
+            "kingdom_of_romania" => self.economic_opening.industry_romanian_lighting(),
             "british_isles_1900" | "country_fra" | "empire_of_japan" => self.economic_opening.industry_lamp_imports(),
             _ => false,
         };

@@ -109,6 +109,7 @@ pub(in crate::formal_bootstrap) struct KitCoalNeed {
     pub(in crate::formal_bootstrap) shortage: f64,
     pub(in crate::formal_bootstrap) cost: i64,
     pub(in crate::formal_bootstrap) fare: i64,
+    pub(in crate::formal_bootstrap) tranche: Option<(i64, i64)>,
 }
 
 impl InitialWorld {
@@ -144,7 +145,9 @@ impl InitialWorld {
                 || format!("reship:{id}:{ticket}:0"), |offer| offer.0);
             Some((book.priority(org, &key), id, ticket, place.to_owned(), last.to.clone()))
         }).collect();
-        if stops.is_empty() { return None; }
+        if stops.is_empty() && (!self.economic_opening.industry_tranche_coal()
+            || !self.freight.lots.values().any(|lot| !lot.dispatches.is_empty()
+                && lot.pending_equipment_order().is_some())) { return None; }
         stops.sort_by_key(|s| (s.0, s.1));
         let policy = self.trade_policy();
         let mut fuel = KitFuel::active(self);
@@ -170,10 +173,17 @@ impl InitialWorld {
             let Some((center, target, shortage, cost)) =
                 self.kit_coal_shortage(&plan, &fuel, &|center| port_room(self, center)) else { continue };
             if cost <= carrier_left {
-                return Some(KitCoalNeed { lot: id, ticket, center, target, shortage, cost, fare });
+                return Some(KitCoalNeed { lot: id, ticket, center, target, shortage, cost, fare, tranche: None });
             }
         }
-        None
+        if !self.economic_opening.industry_tranche_coal() { return None; }
+        self.tranche_coal(probe, |world, lot, ticket, plan, total, by| {
+            if !fuel.short_of_coal(world, plan) { return None; }
+            let (center, target, shortage, cost) =
+                world.kit_coal_shortage(plan, &fuel, &|center| port_room(world, center))?;
+            (cost <= carrier_left).then_some(KitCoalNeed { lot, ticket, center, target, shortage,
+                cost, fare: plan.fare_centimes(), tranche: Some((total, by)) })
+        })
     }
 
     pub(in crate::formal_bootstrap) fn kit_coal_current(&self, id: u64, ticket: u64,

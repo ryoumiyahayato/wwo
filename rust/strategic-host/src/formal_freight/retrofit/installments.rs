@@ -52,19 +52,24 @@ impl Installments {
     // and include another transit interval for each unfilled wave.
     pub(in crate::formal_bootstrap) fn projected_gain(&self, kit: &Kit, now: i64,
         need: i64, gain: i128, daily: i128) -> Option<i128> {
-        let q = kit.quantity();
+        self.projected_delivery(kit.quantity(), kit.total, kit.arrival, now, need, gain, daily)
+    }
+
+    // A conditional freight estimate must not construct a signable Kit.
+    pub(super) fn projected_delivery(&self, q:i64, total:i64, arrival:i64, now:i64,
+        need:i64, gain:i128, daily:i128) -> Option<i128> {
         let left = need.checked_sub(self.paid)?;
-        if daily <= 0 || q <= 0 || q > left || kit.total <= 0 { return None; }
+        if daily <= 0 || q <= 0 || q > left || total <= 0 { return None; }
         let waves = 1 + (left - 1) / q;
         let elapsed_days = |at: i64| {
             let m = at.checked_sub(now)?;
             (m >= 0).then_some(m / MINUTES_PER_DAY + i64::from(m % MINUTES_PER_DAY != 0))
         };
-        let days = elapsed_days(kit.arrival)?;
+        let days = elapsed_days(arrival)?;
         let transit = elapsed_days(self.arrival)?;
         let elapsed = transit.max(days.checked_add((waves - 1).checked_mul(days.max(1))?)?);
         let cost = i128::from(self.cost)
-            + (i128::from(kit.total) * i128::from(left) + i128::from(q - 1)) / i128::from(q);
+            + (i128::from(total) * i128::from(left) + i128::from(q - 1)) / i128::from(q);
         gain.checked_sub(cost.checked_mul(1000)?)?.checked_sub(daily.checked_mul(i128::from(elapsed))?)
     }
 }

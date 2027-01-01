@@ -501,6 +501,12 @@ pub(crate) enum EconomicOpening {
     JointIndustryGroznyPipe1900V150,
     JointIndustryStillCredit1900V151,
     JointIndustryMetalLots1900V152,
+    JointIndustryShopWear1900V153,
+    JointIndustryClichyRestock1900V154,
+    JointIndustryTrancheCoal1900V155,
+    JointIndustryHallesWatch1900V156,
+    JointIndustryCampina1900V157,
+    JointIndustryRomanianLighting1900V158,
 }
 
 impl EconomicOpening {
@@ -1101,7 +1107,31 @@ impl EconomicOpening {
     }
 
     pub(crate) fn industry_metal_lots(self) -> bool {
-        self == Self::JointIndustryMetalLots1900V152
+        self == Self::JointIndustryMetalLots1900V152 || self.industry_shop_wear()
+    }
+
+    pub(crate) fn industry_shop_wear(self) -> bool {
+        self == Self::JointIndustryShopWear1900V153 || self.industry_clichy_restock()
+    }
+
+    pub(crate) fn industry_clichy_restock(self) -> bool {
+        self == Self::JointIndustryClichyRestock1900V154 || self.industry_tranche_coal()
+    }
+
+    pub(crate) fn industry_tranche_coal(self) -> bool {
+        self == Self::JointIndustryTrancheCoal1900V155 || self.industry_halles_watch()
+    }
+
+    pub(crate) fn industry_halles_watch(self) -> bool {
+        self == Self::JointIndustryHallesWatch1900V156 || self.industry_campina()
+    }
+
+    pub(crate) fn industry_campina(self) -> bool {
+        self == Self::JointIndustryCampina1900V157 || self.industry_romanian_lighting()
+    }
+
+    pub(crate) fn industry_romanian_lighting(self) -> bool {
+        self == Self::JointIndustryRomanianLighting1900V158
     }
 
     pub(crate) fn kerosene_only_checkout(self, unit: &str) -> bool {
@@ -1109,6 +1139,7 @@ impl EconomicOpening {
             "russian_empire" => self.industry_russian_lighting(),
             "united_states_1900" => self.industry_american_lighting(),
             "german_empire" => self.industry_german_lighting(),
+            "kingdom_of_romania" => self.industry_romanian_lighting(),
             "british_isles_1900" | "country_fra" | "empire_of_japan" => self.industry_lamp_imports(),
             _ => false,
         }

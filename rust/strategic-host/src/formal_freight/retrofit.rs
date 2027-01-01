@@ -22,6 +22,8 @@ mod installments;
 mod timely;
 #[path = "retrofit/inquiry.rs"]
 mod inquiry;
+#[path = "retrofit/tranche_coal.rs"]
+mod tranche_coal;
 use installments::{batch_key, SUFFIX};
 
 // Only the original dispatch belongs to the purchase batch. Rerouting

@@ -22,6 +22,7 @@ mod eisenschmidt;
 mod newark;
 mod kashiwazaki;
 mod grozny;
+mod campina;
 
 #[derive(Deserialize)]
 struct SiteRecord {
@@ -691,6 +692,7 @@ impl EnterpriseOpening {
         newark_tools: bool,
         kashiwazaki: bool,
         grozny: bool,
+        campina: bool,
         valid_pool: impl Fn(&str, &str) -> bool,
     ) -> io::Result<()> {
         #[derive(Deserialize)]
@@ -838,6 +840,7 @@ impl EnterpriseOpening {
         }
         if kashiwazaki { opening.sites.push(kashiwazaki::opening()); }
         if grozny { opening.sites.push(grozny::opening()); }
+        if campina { opening.sites.push(campina::opening()); }
         for row in opening.sites {
             let district_id = *districts
                 .get(&row.district)
@@ -916,6 +919,13 @@ impl EnterpriseOpening {
             }
             if plant.key == newark::KEY && (!newark_tools || !plant.newark_tools_site()) {
                 return Err(invalid("unexpected Newark works or workforce"));
+            }
+            if plant.key == campina::KEY {
+                if !campina || !plant.campina_site() || !plant.opening_stock_milli.is_empty()
+                    || plant.crew_from_unclassified != 0 {
+                    return Err(invalid("unexpected Campina works or workforce"));
+                }
+                plant.bind_unclassified_stills(1)?;
             }
             if plant.key == grozny::KEY {
                 if !grozny || !plant.grozny_site() || !plant.opening_stock_milli.is_empty()

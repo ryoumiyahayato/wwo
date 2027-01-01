@@ -902,6 +902,9 @@ impl WorldBootstrap {
         let factory_sites = world.factory_roster().into_iter()
             .map(|(firm, operator, owner)| (firm, (operator, owner))).collect();
         world.ledger.validate_factory_sites(world.clock.current_day(), &factory_sites)?;
+        if !world.economic_opening.industry_shop_wear() && world.ledger.has_shop_wear() {
+            return Err(invalid("shop wear outside its economic opening"));
+        }
         world.validate_upkeep_sessions()?;
         world.validate_machine_orders()?;
         world.restore_personal_pledges()?;

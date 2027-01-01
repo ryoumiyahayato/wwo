@@ -215,13 +215,33 @@ impl InitialWorld {
         Some(self.administrative_market_book.as_ref()?.plant_market(plant, domestic).unwrap_or(domestic))
     }
 
+    // Only the original operating site's paid auxiliary equipment shifts.
+    // Loading, cartage and relief hands do not operate extra machinery.
+    pub(in crate::formal_bootstrap) fn paid_shop_posts(&self, plant: &IndustrialPlant,
+        center: &str, minute: i64) -> i64 {
+        use crate::formal_macro::{assam, balakhany, grozny_pipe, yuzovka_coal};
+        let paid = |site: &str| self.ledger.payment_minute(&format!("private-wage:site:{site}:{minute}")) == Some(minute);
+        let firm = plant.firm();
+        if center == assam::CENTER && plant.assam_site() && paid("assam_digboi") {
+            plant.assam_field().map_or(0, |m| m.crew())
+        } else if firm == grozny_pipe::OWNER && plant.grozny_site() && paid("akhverdov_field") {
+            self.macro_economy.local.get(center).and_then(|n| n.grozny_pipe.as_deref())
+                .map_or(0, |p| p.paid_posts(minute))
+        } else if center == balakhany::CENTER && firm == "firm:branobel" && paid("branobel_balakhany") {
+            18 // two watches of eight field hands and a pump attendant
+        } else if center == yuzovka_coal::CENTER && firm == yuzovka_coal::FIRM {
+            self.macro_economy.paid_yuzovka_posts(minute, &self.ledger)
+        } else { 0 }
+    }
+
     pub(in crate::formal_bootstrap) fn validate_upkeep_sessions(&self) -> io::Result<()> {
         let day = self.clock.current_day();
         let mut seen = std::collections::BTreeSet::new();
         let mut shops = std::collections::BTreeSet::new();
         for (center, node) in &self.macro_economy.local {
             if let Some(parts) = node.repair_parts.as_deref() {
-                if !self.economic_opening.industry_repair_parts() || !parts.valid(day, center, |firm, org, owner, account, worked| {
+                if !self.economic_opening.industry_repair_parts() || !parts.valid(day, center, |firm, org, owner, account, worked, prior| {
+                    if self.economic_opening.industry_shop_wear() != prior.is_some() { return false; }
                     let Some(plant) = self.funded_site_base(firm) else { return false };
                     let original = plant.organization();
                     let operator = self.private_credit().cases.get(&original)
@@ -239,7 +259,19 @@ impl InitialWorld {
                     } else { 0 };
                     let minute = self.clock.current_day() * crate::formal_clock::MINUTES_PER_DAY;
                     let paid = |site: &str| self.ledger.payment_minute(&format!("private-wage:site:{site}:{minute}")) == Some(minute);
-                    let extra = if plant.assam_site() {
+                    let extra = if let Some(prior) = prior {
+                        let matched = self.ledger.shop_work_matches(account, firm, org, day, worked, prior);
+                        if !matched.unwrap_or_else(|| self.industrial_principal(plant)
+                            .is_none_or(|(op, payer, _)| op != org || payer != owner)) { return false; }
+                        let other = if firm == owner && original == org {
+                            self.paid_shop_posts(plant, center, minute)
+                        } else { 0 };
+                        if plant.grozny_site() && other > 0 && posts > 0 { return false; }
+                        if (!self.enterprises.industry_daily_batches.contains_key(firm)
+                            || self.enterprises.industry_staffed_positions.contains_key(firm))
+                            && posts.checked_add(other) != Some(worked) { return false; }
+                        other
+                    } else if plant.assam_site() {
                         let well = if paid("assam_digboi") { plant.assam_field().map_or(0, |m| 8 * m.crew()) } else { 0 };
                         well + i64::from(paid("assam_digboi_loading") || paid("assam_margherita_receiving"))
                     } else if self.economic_opening.industry_grozny_pipe() && plant.grozny_site()

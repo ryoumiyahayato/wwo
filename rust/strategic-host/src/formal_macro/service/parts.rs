@@ -21,6 +21,8 @@ struct Claim {
     owner: String,
     account: String,
     worked: i64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    prior_posts: Option<u16>,
     requested: i64,
     delivered: i64,
     ticks: i64,
@@ -45,7 +47,8 @@ fn affordable(max: i64, ticks: i64, room: i64) -> i64 {
 
 impl Claim {
     fn valid(&self) -> bool {
-        self.worked > 0 && self.requested <= self.worked / 350
+        let prior = i64::from(self.prior_posts.unwrap_or(0));
+        self.worked > 0 && prior < 350 && self.requested <= self.worked.saturating_add(prior) / 350
             && (0..self.requested).contains(&self.delivered)
             && (1..=MAX_AMOUNT).contains(&self.room)
             && (0..=MAX_AMOUNT - self.room).contains(&self.prior)
@@ -58,12 +61,12 @@ impl Parts {
     // Called only for the unfilled physical item after the steel allocation.
     // A partial checkout has already withdrawn the delivered parts.
     pub(super) fn record(slot: &mut Option<Box<Self>>, day: i64, firm: &str,
-        operator: &str, owner: &str, account: &str, worked: i64, requested: i64,
+        operator: &str, owner: &str, account: &str, worked: i64, prior_posts: Option<u16>, requested: i64,
         missing: i64, ticks: i64, room: i64, prior: i64) -> i64 {
         if day <= 0 || !(1..=requested).contains(&missing) { return 0; }
         let milli = affordable(missing, ticks, room);
         let claim = Claim { operator: operator.into(), owner: owner.into(), account: account.into(),
-            worked, requested, delivered: requested - missing, ticks, room, prior, milli };
+            worked, prior_posts, requested, delivered: requested - missing, ticks, room, prior, milli };
         if !claim.valid() { return 0; }
         let book = slot.get_or_insert_with(|| Box::new(Self {
             day, sites: BTreeMap::new(), forwarded: None,
@@ -74,13 +77,13 @@ impl Parts {
     }
 
     pub(crate) fn valid(&self, day: i64, buyer: &str,
-        mut legal: impl FnMut(&str, &str, &str, &str, i64) -> bool,
+        mut legal: impl FnMut(&str, &str, &str, &str, i64, Option<u16>) -> bool,
         seller: impl FnOnce(&str) -> bool) -> bool {
         if day <= 0 || self.day != day || self.sites.is_empty() { return false; }
         let mut total = 0i64;
         let mut room = MAX_AMOUNT;
         for (firm, row) in &self.sites {
-            if !row.valid() || !legal(firm, &row.operator, &row.owner, &row.account, row.worked) {
+            if !row.valid() || !legal(firm, &row.operator, &row.owner, &row.account, row.worked, row.prior_posts) {
                 return false;
             }
             let bill = precise_expense(row.milli as u64, row.ticks as u64);

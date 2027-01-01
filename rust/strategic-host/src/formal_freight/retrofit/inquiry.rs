@@ -97,6 +97,15 @@ impl SourceLine {
 pub(super) struct Sources(BTreeMap<String, SourceLine>);
 
 impl Sources {
+    pub(super) fn coal_only(&self) -> impl Iterator<Item=(&str,&str,i64)> {
+        self.0.iter().filter_map(|(id,line)| {
+            let block = line.first_bunker_block.as_ref()?;
+            (line.quoted_milli.is_none() && block.reason == "coal_shortfall"
+                && line.limits.len() == 1 && line.limits.get("bunker")?.len() == 1)
+                .then_some((id.as_str(),block.shore.as_str(),block.attempted_kg))
+        })
+    }
+
     pub(super) fn at(&mut self, stock: &str) -> &mut SourceLine {
         if !self.0.contains_key(stock) { self.0.insert(stock.to_owned(), SourceLine::default()); }
         self.0.get_mut(stock).expect("inserted equipment inquiry")

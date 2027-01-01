@@ -179,6 +179,23 @@ fn pond(weather:Option<crate::l0_seasons::CropDay>,repeat:bool)->bool {
 }
 
 impl crate::formal_macro::MacroEconomy {
+    // Paid equipment posts only. Relief watches and the handling porter
+    // don't add a second shaft or chamber shift.
+    pub(crate) fn paid_yuzovka_posts(&self, minute: i64, ledger: &Ledger) -> i64 {
+        let Some(node) = self.local.get(CENTER) else { return 0 };
+        let paid = |site: &str| ledger.payment_minute(&format!("private-wage:{site}:{minute}")) == Some(minute);
+        let load = node.yuzovka.as_deref();
+        let shaft = load.into_iter().chain(load.and_then(|t| t.next.as_deref()))
+            .find(|t| t.minute == minute && paid(SITE))
+            .filter(|t| t.jobs.iter().all(|n| (0..=305).contains(n)))
+            .map_or(0, |t| t.jobs.iter().sum::<i64>() + 1);
+        let oven = if !paid(OVEN) { 0 }
+            else if let Some(y) = node.yuzovka_coke.as_deref().filter(|y| y.last.minute == minute) {
+                if y.last.water_l == WATER { 8 } else { 2 }
+            } else if load.and_then(Charge::last_watch) == Some(minute) { 6 } else { 0 };
+        shaft + oven
+    }
+
     fn oven_labor(&self,bp:u16,stage:Stage)->Option<(i64,i64)> {
         let pay=self.pm_wages(CENTER,"coke_works",bp);
         let skilled=i64::from(pay("skilled_worker",None)?);

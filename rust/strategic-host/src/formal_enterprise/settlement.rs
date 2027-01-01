@@ -71,7 +71,7 @@ impl InitialWorld {
         let line = self.enterprises.lines.get(&firm);
         if line.is_some_and(|l| l.state.retrofit().is_some()) { return None; }
         let plant = line.map_or(plant, |l| &l.plant);
-        if plant.grozny_site() && self.credit_center(plant).is_err() { return None; }
+        if plant.requires_still_market() && self.credit_center(plant).is_err() { return None; }
         let posts = plant.ordinary_posts();
         if posts == 0 || self.enterprises.construction.removed(&firm) { return None; }
         let (operator, payer) = self.industrial_shift_principal(plant)?;
@@ -404,6 +404,7 @@ impl InitialWorld {
         }
         let mut distributions = Vec::new();
         let mut service = Vec::new();
+        let shop_wear = self.economic_opening.industry_shop_wear();
         let mut shift_receipts=BTreeMap::<String,(i64,i64)>::new();
         let crisis = self.dynamic_crises.industry_effects(boundary.current_day());
         let still_charges = self.still_charges(boundary.current_day());
@@ -415,7 +416,7 @@ impl InitialWorld {
         // sales can settle. An acquired plant uses the operator's real wallet.
         let sites = self.factory_roster();
         let wage_arrears = self.wages.unpaid_by_account();
-        let opening = self.ledger.open_factory_day(day, sites, |a|
+        let mut opening = self.ledger.open_factory_day(day, sites, |a|
             wage_arrears.get(a).copied().unwrap_or_default())?;
         drop(wage_arrears);
         if self.economic_opening.industry_repair_parts() {
@@ -565,7 +566,7 @@ impl InitialWorld {
             let book = self.administrative_market_book.as_ref().expect("opening market catchments");
             let domestic = &self.macro_economy.markets()[&plant.polity].id;
             let market = book.plant_market(plant, domestic);
-            if plant.grozny_site() && market.is_none() {
+            if plant.requires_still_market() && market.is_none() {
                 if !measuring {
                     self.enterprises.industry_restart_limits.remove(&firm);
                     self.enterprises.industry_daily_stops.insert(firm, excluded(StopReason::MissingMarket));
@@ -1098,7 +1099,7 @@ impl InitialWorld {
                         inputs,wage_bp,act.watches(8),*remaining,*adults)?;
                     *remaining -= h;
                     *adults -= people;
-                    if posts >= 40 {
+                    if posts >= 40 || (shop_wear && posts > 0) {
                         service.push((center.clone(),operating_firm.to_owned(),firm.clone(),posts,operator.clone()));
                     }
                 }
@@ -1293,7 +1294,7 @@ impl InitialWorld {
                 // a shift of 40 workers wears 1 kg of steel fittings; 350
                 // worker-shifts wear 3.5 kg (one milli-unit) of machine parts.
                 // Quantize down, never charge for an unworked shift.
-                if assigned >= 40 {
+                if assigned >= 40 || (shop_wear && assigned > 0) {
                     let book = &self.org_registry.allocation;
                     if !book.stopped(&operator,"consumables") {
                         service.push((center.clone(), operating_firm.to_owned(),firm.clone(),assigned,operator.clone()));
@@ -1480,7 +1481,7 @@ impl InitialWorld {
                     if posts > 0 {
                         if let Some(item) = service.iter_mut().find(|item| item.2 == plant.firm()) {
                             item.3 += posts;
-                        } else if posts >= 40 {
+                        } else if posts >= 40 || shop_wear {
                             service.push((center.into(),plant.firm(),plant.firm(),posts,plant.organization()));
                         }
                     }
@@ -1518,11 +1519,33 @@ impl InitialWorld {
         crate::formal_bootstrap::step::mark("settle_producer_payouts");
         let minute = boundary.snapshot().total_minutes;
         let mut quotes = BTreeMap::new();
-        let service: Vec<_> = service.into_iter().map(|(center, operator, firm, worked, org)| {
-            let [steel, parts] = self.org_registry.allocation.shop_lots(&org, worked);
-            (center, operator, firm, worked, org, [("steel", steel), ("machinery", parts)])
+        let service: Vec<_> = service.into_iter().filter_map(|(center, operator, firm, worked, org)| {
+            let (worked, [steel, parts], prior) = if shop_wear {
+                if self.org_registry.allocation.stopped(&org, "consumables") { return None; }
+                // Rebuild the count from this day's completed line and paid
+                // ancillary shifts. The staffing table also holds idle sites.
+                let primary = if self.enterprises.industry_daily_batches.contains_key(&firm) {
+                    *self.enterprises.industry_staffed_positions.get(&firm)?
+                } else { 0 };
+                let extra = if operator == firm {
+                    self.funded_site_base(&firm).filter(|p| p.organization() == org)
+                        .map_or(0, |p| self.paid_shop_posts(p, &center, minute))
+                } else { 0 };
+                let total = primary.checked_add(extra)?;
+                let account = self.ledger.default_account(&operator)?.account_id.to_owned();
+                let (previous, fractions) = self.ledger.accrue_shop_work(&account, &firm, &org, day, total)?;
+                let (due, [s, m]) = self.org_registry.allocation.site_shop_lots(&org, total, previous, fractions);
+                if due == [0, 0] { return None; }
+                if let Some(week) = opening.get_mut(&account) {
+                    let base = self.macro_economy.factory_service_budget_quote(&center,
+                        &[("steel", s), ("machinery", m)]).unwrap_or(0);
+                    week.shop_base(&firm, base);
+                }
+                (total, due, Some(previous % 350))
+            } else { (worked, self.org_registry.allocation.shop_lots(&org, worked), None) };
+            Some((center, operator, firm, worked, org, [("steel", steel), ("machinery", parts)], prior))
         }).collect();
-        for (center, _, firm, _, _, lots) in &service {
+        for (center, _, firm, _, _, lots, _) in &service {
             let bill = self.macro_economy.factory_service_budget_quote(center,lots);
             if let Some(cost) = bill { quotes.insert(firm.clone(), cost); }
         }
@@ -1546,7 +1569,7 @@ impl InitialWorld {
         let trace = std::env::var_os("WWO_FACTORY_TRACE").is_some();
         let mut maintenance_grants = BTreeMap::new();
         let mut supply_receipts=BTreeMap::<String,(i64,i64)>::new();
-        for (center, operator, firm, _worked, org, mut lots) in service {
+        for (center, operator, firm, _worked, org, mut lots, prior) in service {
             #[cfg(test)]
             let before = trace.then(|| self.ledger.factory_trace(&operator, &firm, minute));
             let bill = quotes.get(&firm).copied().unwrap_or(0);
@@ -1562,7 +1585,7 @@ impl InitialWorld {
             let paid = self.macro_economy.allocated_factory_consumables(&mut self.ledger, &center, &operator,
                 &firm, &reference, minute, &lots,grants[0])?;
             if self.economic_opening.industry_repair_parts() {
-                self.macro_economy.note_shop_parts(&reference, &org, _worked, lots[1].1);
+                self.macro_economy.note_shop_parts(&reference, &org, _worked, lots[1].1, prior);
             }
             if bill>0 && (due>0 || self.org_registry.allocation.pending(&org,"consumables")) {
                 let receipts=supply_receipts.entry(org).or_default();

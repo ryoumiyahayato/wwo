@@ -607,9 +607,9 @@ impl MarketBook {
         let district = self.districts.get(&plant.district_id).map(|(id, _)| id)
             .filter(same_polity).or_else(|| self.resource_centers.get(&plant.district_id).filter(same_polity));
         let workforce = self.pool_markets.get(&plant.labor_pool).filter(same_polity);
-        if plant.grozny_site() {
+        if plant.requires_still_market() {
             // No separate rail terminal is registered here. Require the actual
-            // Terek labor catchment and Grozny resource counter to coincide.
+            // Terek or Prahova workforce and the district counter to coincide.
             let center = workforce?;
             if center == BAKU_MARKET || self.resource_centers.get(&plant.district_id) != Some(center)
                 || self.district_shares.get(&plant.labor_pool).is_some_and(|markets|

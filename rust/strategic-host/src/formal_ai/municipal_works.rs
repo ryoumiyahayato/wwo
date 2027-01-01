@@ -160,6 +160,7 @@ impl InitialWorld {
                 !self.macro_economy.local.get(center).and_then(|m|m.town_works.get(d))
                     .is_some_and(|works|(0..4).any(|i|works.stage[i]>0 && works.stage[i]<TownWorks::STAGES[i])));
             let mut weight = places.iter().map(|(_,_,u)|u128::from(*u)).sum::<u128>();
+            let mut cellar = None;
             for (district,center,urban) in places {
                 let share = (i128::from(budget.max(0)) * i128::from(urban) / weight as i128) as i64;
                 weight -= u128::from(urban);
@@ -175,9 +176,19 @@ impl InitialWorld {
                         share, rate, lighting, input,&mut slots)?;
                     budget -= paid;
                     if self.economic_opening.industry_clichy_arcs() && center == lamps::CENTER {
-                        budget -= self.authorize_avenue(&owner, district, day, share - paid);
+                        budget -= self.authorize_avenue(&owner, district, day, share - paid, false);
                     }
+                } else if share > 0 && self.economic_opening.industry_halles_watch()
+                    && center == lamps::CENTER && Some(district) == AdminId::from_pixel(lamps::carbon::PARIS) {
+                    // No cleared wage sample for ordinary projects. Keep only
+                    // the original share as a ceiling, not a cash reservation.
+                    cellar = Some((district, share));
                 }
+            }
+            // Preserve every district's existing works and their spending
+            // order. Only this owner's unspent services balance can qualify.
+            if let Some((district, share)) = cellar {
+                self.authorize_avenue(&owner, district, day, share.min(budget), true);
             }
         }
         Ok(())

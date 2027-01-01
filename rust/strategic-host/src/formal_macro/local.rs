@@ -659,6 +659,7 @@ impl LocalMarket {
     fn import_lamp_market(&self, catalog: &MarketInputs) -> bool {
         catalog.industry_lamp_imports
             && matches!(self.unit.as_str(), "british_isles_1900" | "country_fra" | "empire_of_japan")
+            || catalog.industry_romanian_lighting && self.unit == "kingdom_of_romania"
     }
 
     pub(crate) fn lamp_ticket(&self, day: i64) -> Option<[u64; 5]> {

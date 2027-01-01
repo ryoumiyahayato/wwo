@@ -3,6 +3,32 @@
 use super::*;
 
 const FIRM: &str = "firm:paris_clichy_1890";
+const LOT: u64 = 60;
+const BLOCK: u64 = crate::formal_macro::paris_lighting::arcs::KWH;
+
+// Keep every class's award on a curtailed run. A municipal block that
+// already fitted a shorter run must still fit that run after the refill.
+pub(super) fn fit(line: &MeterContract, day: i64, lots: i64, original: i64, prices: [i64; 2]) -> [u64; 5] {
+    let base = line.units();
+    let public = prices.map(|p| p > 0);
+    let mut room = lots as u64 * LOT;
+    let mut lamps = 0;
+    for _ in public.into_iter().filter(|&on| on) {
+        lamps += BLOCK;
+        if lots == line.batches {
+            room = room.min((base + lamps).div_ceil(LOT) * LOT - lamps);
+        }
+    }
+    let upper = room.min(lots as u64 * LOT - lamps)
+        .min(line.affordable_kwh.iter().sum()).min(dispatch::lighting::home_limit(day, true));
+    let spare = std::array::from_fn(|i| line.affordable_kwh[i].saturating_sub(line.signed_kwh[i]));
+    for homes in (base + 1..=upper).rev() {
+        if dispatch::entry_fits(day, homes, public[0], public[1], lots, original) {
+            if let Some(order) = tail::extend(line.signed_kwh, spare, homes - base, LOT) { return order; }
+        }
+    }
+    line.signed_kwh
+}
 
 #[derive(Clone, Serialize)]
 pub(crate) struct WatchOffer {
@@ -13,12 +39,21 @@ pub(crate) struct WatchOffer {
     home_limit_kwh: u64,
     next_lot: &'static str,
     landed_limit: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    public_prices: Option<[i64; 2]>,
 }
 
 impl WatchOffer {
     #[allow(clippy::too_many_arguments)]
     pub(super) fn quote(line: &MeterContract, day: i64, scheduled: i64, original: i64,
-        home_limit_kwh: u64, prepaid_kg: i64, shelf_kg: i64, coal: f64, wage: f64, public: bool) -> Self {
+        home_limit_kwh: u64, prepaid_kg: i64, shelf_kg: i64, coal: f64, wage: f64, public: bool,
+        public_prices: Option<[i64; 2]>) -> Self {
+        if let Some(prices) = public_prices {
+            let mut offer = Self { scheduled, original, prepaid_kg, shelf_kg, home_limit_kwh,
+                next_lot: "未报价", landed_limit: None, public_prices };
+            offer.reprice(line, day, prices, coal);
+            return offer;
+        }
         let n = line.batches + 1;
         let units = n as u64 * 60;
         let lots = n as f64;
@@ -49,7 +84,58 @@ impl WatchOffer {
         } else {
             "同价整批条件具备，未获签"
         };
-        Self { scheduled, original, prepaid_kg, shelf_kg, home_limit_kwh, next_lot, landed_limit }
+        Self { scheduled, original, prepaid_kg, shelf_kg, home_limit_kwh, next_lot, landed_limit,
+            public_prices: None }
+    }
+
+    fn reprice(&mut self, line: &MeterContract, day: i64, prices: [i64; 2], coal: f64) {
+        let n = line.batches + 1;
+        if n > self.original { self.next_lot = "原机已到上限"; return; }
+        if n > self.scheduled { self.next_lot = "排班额度不足"; return; }
+        let lamps = prices.iter().filter(|&&p| p > 0).count() as u64 * BLOCK;
+        let prior = line.batches as u64 * LOT;
+        if line.units() + lamps != prior {
+            self.next_lot = "现班仍有未配容量";
+            return;
+        }
+        let homes = fit(line, day, n, self.original, prices).iter().sum::<u64>();
+        let extra = homes - line.units();
+        if extra * 40 < LOT {
+            self.next_lot = if line.affordable_kwh.iter().sum::<u64>().saturating_sub(line.units()) < 2 {
+                "同价有款尾量不足"
+            } else { "时窗、线路或分层余量不足" };
+            return;
+        }
+        // The original crew is paid once. Neither municipal maintenance
+        // nor cash brought forward on the household meters earns a margin.
+        let rate = line.wholesale_centimes_per_mwh;
+        let invoice = |q: u64| {
+            let lots = if lamps == 0 { q as f64 / 1000. * 1000. / LOT as f64 }
+                else { q as f64 / LOT as f64 };
+            rate * LOT as f64 / 1000. * lots + prices.iter().sum::<i64>() as f64
+        };
+        let gross = invoice(homes);
+        let old = invoice(line.units());
+        let lots = n as f64;
+        let wage = line.payroll_centimes;
+        let full = gross - wage - lots * coal;
+        let marginal = extra as f64 * rate / 1000. - coal;
+        let headroom = (full / lots).min(marginal);
+        let rounded = (gross.round() - wage.round()).min(
+            gross.round() - old.round() + (line.batches as f64 * coal).round());
+        if headroom <= 0. || (lots * coal).round() > rounded {
+            self.next_lot = "同价未覆盖追加煤或整班成本";
+            return;
+        }
+        if self.prepaid_kg.saturating_add(self.shelf_kg) >= n * 50 {
+            self.next_lot = "同价追加条件具备，未获签";
+            return;
+        }
+        // Half the smaller margin, strictly below the next rounded bill.
+        let ceiling = ((coal + headroom * 0.5) / 0.05)
+            .min(((rounded + 0.5) / (lots * 0.05)).next_down());
+        if ceiling > coal / 0.05 { self.landed_limit = Some(ceiling); }
+        self.next_lot = "报价时可用煤不足";
     }
 
     pub(crate) fn notes(&self, base: f64, line: &MeterContract) -> [String; 2] {
@@ -73,8 +159,18 @@ impl LocalMarket {
         if meter.purchased_milli_mwh != sold || line.status != "delivered"
             || line.direct_batches != Some(line.batches)
             || actual.actual_payroll_centimes? != line.payroll_centimes
-            || actual.priced_batches != line.batches || circuits.municipal_kwh() != 0
+            || actual.priced_batches != line.batches
             || ledger.default_account(FIRM)?.account_id != actual.account { return None; }
+        if let Some(prices) = plan.public_prices {
+            for (price, order) in prices.into_iter().zip([circuits.avenue.as_deref(), circuits.square.as_deref()]) {
+                if price > 0 && !order.is_some_and(|s| s.closed && s.day == day && s.status == "delivered"
+                    && s.paid_centimes == price && s.delivered_kwh == BLOCK) { return None; }
+            }
+            if circuits.residential_purchase_milli_mwh_by_class != line.signed_kwh
+                || sold + circuits.municipal_kwh() as u64 != line.batches as u64 * LOT
+                || actual.wholesale_invoice_centimes != actual.quoted_sale_centimes.round() as i64
+                || actual.new_receivable_centimes != 0 { return None; }
+        } else if circuits.municipal_kwh() != 0 { return None; }
         let wanted = (line.batches + 1) * 50;
         let before = wanted - plan.prepaid_kg - plan.shelf_kg;
         let left = (plan.prepaid_kg - line.batches * 50).max(0);

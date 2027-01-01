@@ -52,10 +52,12 @@ impl IndustrialPlant {
     }
 
     pub(crate) fn output_lots(&self, good: &str, qty: i64) -> Output {
-        if self.unclassified_still_batches > 0 && self.grozny_site() && good == "kerosene" {
-            let later = self.method.as_ref().and_then(|m| m.outputs_milli.get(good))
-                .copied().map(i64::from).unwrap_or(qty);
-            return Output { first: Self::GROZNY_KEROSENE_KG, original: 1, later };
+        if self.unclassified_still_batches > 0 && good == "kerosene" {
+            if let Some(first) = self.regional_kerosene_kg() {
+                let later = self.method.as_ref().and_then(|m| m.outputs_milli.get(good))
+                    .copied().map(i64::from).unwrap_or(qty);
+                return Output { first, original: 1, later };
+            }
         }
         if self.unclassified_still_batches > 0 && good == "industrial_chemicals" {
             return Output { first: 0, original: self.original_still_batches(), later: qty };

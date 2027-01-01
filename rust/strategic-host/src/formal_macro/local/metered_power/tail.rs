@@ -21,7 +21,7 @@ fn loss(base: [u64; 5], order: [u64; 5], lot: u64) -> u64 {
     lost
 }
 
-fn extend(base: [u64; 5], spare: [u64; 5], extra: u64, lot: u64) -> Option<[u64; 5]> {
+pub(super) fn extend(base: [u64; 5], spare: [u64; 5], extra: u64, lot: u64) -> Option<[u64; 5]> {
     if extra == 0 { return Some(base); }
     let increment = demand::allocate_stock(extra, spare);
     let mut proposed = std::array::from_fn(|i| base[i] + increment[i]);

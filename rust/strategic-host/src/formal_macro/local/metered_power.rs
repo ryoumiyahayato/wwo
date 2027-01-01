@@ -413,6 +413,16 @@ impl MacroEconomy {
                 }
             }
         }
+        let restock = self.inputs.industry_clichy_restock && direct && best.batches > 0
+            && best.batches <= retained;
+        let public_prices = [avenue.as_deref(), square.as_deref()].map(|order| order
+            .filter(|s| matches!(s.status, "accepted" | "quoted")).map_or(0, |s| s.quoted_centimes));
+        if restock {
+            // Both passes fill the already priced watch before asking for any
+            // more coal. No public ticket or household award is displaced.
+            let homes = reserve::fit(&best, meter.day, best.batches, retained, public_prices);
+            best.signed_kwh = homes;
+        }
         if entry && direct && best.batches > 0 {
             let accepted = |s: &ArcService| matches!(s.status, "quoted" | "accepted");
             if !dispatch::entry_fits(meter.day, best.units(), avenue.as_deref().is_some_and(accepted),
@@ -422,10 +432,11 @@ impl MacroEconomy {
         }
         if commit && direct && self.inputs.industry_clichy_reserve {
             let public = avenue.iter().chain(&square).any(|s| matches!(s.status, "accepted" | "quoted"));
-            best.reserve = Some(Box::new(reserve::WatchOffer::quote(&best, meter.day,
+            let offer = reserve::WatchOffer::quote(&best, meter.day,
                 scheduled, retained, home_limit, plant.remaining_material_milli("coal"),
                 (node.goods["coal"].inventory.max(0.) * 1000.).floor() as i64,
-                material, pay.first, public)));
+                material, pay.first, public, restock.then_some(public_prices));
+            best.reserve = Some(Box::new(offer));
         }
         let circuits = self.local.get_mut(center).unwrap().power.as_mut().unwrap().circuits.as_mut()
             .ok_or_else(|| invalid("missing concession circuits"))?;

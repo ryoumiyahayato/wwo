@@ -76,23 +76,23 @@ impl IndustrialPlant {
     pub(crate) fn historical_operator_site(&self) -> bool {
         self.chemnitz_site() || self.salin_site() || self.donbas_site() || self.kharkov_site() || self.clichy_meter()
             || self.rangoon_site() || self.langkat_site() || self.assam_site() || self.eisenschmidt_site()
-            || self.namdang_site() || self.newark_tools_site() || self.kashiwazaki_site() || self.grozny_site()
+            || self.namdang_site() || self.newark_tools_site() || self.kashiwazaki_site() || self.requires_still_market()
     }
 
     pub(crate) fn historical_staff_site(&self) -> bool {
-        self.black_town_crew || self.bayonne_crew || self.grozny_site() || self.salin_site() || (self.key == FURNACE && self.donbas_site())
+        self.black_town_crew || self.bayonne_crew || self.requires_still_market() || self.salin_site() || (self.key == FURNACE && self.donbas_site())
             || (self.key == super::rangoon::FIELD && self.rangoon_site())
     }
 
     fn original_units(&self) -> i64 {
         if self.bayonne_crew { return 2; }
-        if self.black_town_crew || self.grozny_site() || self.key == super::rangoon::FIELD { return 1; }
+        if self.black_town_crew || self.requires_still_market() || self.key == super::rangoon::FIELD { return 1; }
         if self.key == FURNACE { FURNACE_BATCHES } else { UNITS }
     }
 
     fn original_crew(&self) -> i64 {
         if self.bayonne_crew { return 9; }
-        if self.black_town_crew { return 34; }
+        if self.black_town_crew || self.campina_site() { return 34; }
         if self.key == super::rangoon::FIELD { return 400; }
         if self.key == FURNACE { 30 } else { 25 }
     }
@@ -107,11 +107,11 @@ impl IndustrialPlant {
         let field = self.key == super::rangoon::FIELD;
         let bayonne = self.bayonne_crew;
         let grozny = self.grozny_site();
-        if grozny {
+        if let Some(kg) = self.regional_kerosene_kg() {
             self.outputs.remove("industrial_chemicals");
-            self.outputs.insert("kerosene".into(), Self::GROZNY_KEROSENE_KG);
+            self.outputs.insert("kerosene".into(), kg);
         }
-        let still = self.black_town_crew || bayonne || grozny;
+        let still = self.black_town_crew || bayonne || grozny || self.campina_site();
         let method = std::sync::Arc::make_mut(self.method.as_mut().expect("installed opening method"));
         debug_assert_eq!(method.id, if still { "oil_refinery" } else if furnace { "blast_furnace" } else if field { "oil_well" } else { METHOD });
         for job in &mut method.labor {
@@ -129,6 +129,7 @@ impl IndustrialPlant {
                 ("skilled_worker", Some("engineering")) if bayonne => 1,
                 // Black Town's 1879 kerosene works: 68 on the 1893 roll.
                 // Estimate one of two watches, apportioned by catalogue trade.
+                // Câmpina estimates ceil(100/3) posts, also 20:12:2 from 540:310:50.
                 // Keep eight effective hours and one batch across all stills.
                 ("laborer", None) if still => 20,
                 ("skilled_worker", None) if still => 12,
