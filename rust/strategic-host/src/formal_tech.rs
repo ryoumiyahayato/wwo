@@ -326,7 +326,9 @@ impl InitialWorld {
     }
     fn research_conversion(&self, plant: &crate::formal_enterprise::IndustrialPlant,
         current: &str, target: &crate::tech_pm::ProductionMethod) -> bool {
-        conversion_path(plant.registered_key(), &plant.recipe, current, target, self.clock.current_date().year)
+        // Match the permanent installation ban without requiring mastery before study.
+        !plant.namdang_site()
+            && conversion_path(plant.registered_key(), &plant.recipe, current, target, self.clock.current_date().year)
             && self.extension_market_ready(plant, target, false)
             && (target.id != "arms_factory.field_sets" || self.administration().get(plant.district_id)
                 .and_then(|r| r.controlling_government_org_id.as_deref())

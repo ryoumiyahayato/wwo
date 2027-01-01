@@ -105,6 +105,13 @@ fn v164_native_autonomous_research_continuity() -> io::Result<()> {
     let bootstrap = WorldBootstrap::load_current_game(&data, &water)?;
     let mut w = read_native_slot(&slot, &bootstrap)?;
     assert_eq!(w.clock.snapshot(), summary.clock);
+    let pump = crate::tech_pm::catalog().method("coal_mine.steam_drainage")?;
+    let original = w.enterprises.lines.values().find(|line| line.plant.namdang_site()).expect("Namdang working");
+    assert_eq!(original.state.operating_id(), Some("coal_mine"));
+    assert!(!w.research_conversion(&original.plant, "coal_mine", pump));
+    let ordinary = w.enterprises.lines.values().find(|line|
+        line.state.operating_id() == Some("coal_mine") && !line.plant.namdang_site()).expect("ordinary mine");
+    assert!(w.research_conversion(&ordinary.plant, "coal_mine", pump));
     let mut stills = 0;
     for (firm, &n) in &w.enterprises.industry_daily_batches {
         let Some(line) = w.enterprises.lines.get(firm) else { continue };
