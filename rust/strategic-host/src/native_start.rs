@@ -23,8 +23,11 @@ use wwo_map_lab::{
 
 // The worker owns a candidate only. Keep the current game, input, diagnostics
 // and graphics on the host until a fully validated world is available.
+type RestoredScene = Option<Box<crate::render::opening::RestoredMap>>;
 pub(crate) struct OpeningJob {
-    worker: std::thread::JoinHandle<io::Result<InitialWorld>>,
+    worker: std::thread::JoinHandle<io::Result<(InitialWorld, io::Result<RestoredScene>)>>,
+    progress: Option<std::sync::Arc<std::sync::atomic::AtomicU32>>,
+    displayed: std::cell::Cell<u32>,
     slot: Option<u8>,
     observer: bool,
 }
@@ -37,6 +40,14 @@ pub(crate) struct OpeningMap {
 
 impl OpeningJob {
     pub fn ready(&self) -> bool { self.worker.is_finished() }
+
+    pub fn progress(&self) -> Option<u32> {
+        self.progress.as_ref().map(|v| v.load(std::sync::atomic::Ordering::Relaxed))
+    }
+
+    pub fn progress_changed(&self) -> bool {
+        self.progress().is_some_and(|n| self.displayed.replace(n) != n)
+    }
 }
 
 pub struct NativeSession {
@@ -488,7 +499,9 @@ impl NativeSession {
         self.install(Ok(world))
     }
 
-    pub(crate) fn begin_opening(&self, request: &Request<'_>) -> io::Result<Option<OpeningJob>> {
+    pub(crate) fn begin_opening(&self, request: &Request<'_>,
+        build_map: impl FnOnce() -> Option<crate::render::opening::ColdBuild>,
+    ) -> io::Result<Option<OpeningJob>> {
         if self.observer || self.closing.is_some() { return Ok(None); }
         let slot=match request {
             Request::Lobby {verb:"load", slot, ..} if self.world.is_none() && *slot<=4 => Some(*slot),
@@ -520,23 +533,30 @@ impl NativeSession {
                 _=>return Ok(None),
             }
         } else { return Ok(None); };
+        let build = slot.and_then(|_| build_map());
+        let progress = build.as_ref().map(|_| std::sync::Arc::new(std::sync::atomic::AtomicU32::new(0)));
+        let reporter = progress.as_ref().map(std::sync::Arc::downgrade);
         let worker=std::thread::Builder::new().name("world-opening".into()).stack_size(16*1024*1024).spawn(move || {
             let mut world=prepare()?;
             if !world.administrative_markets_cached() {world.refresh_administrative_markets();}
-            Ok(world)
+            // Scene errors must not mark a correctly decoded slot as corrupt.
+            let scene = build.zip(reporter).map(|(b, p)| b.restore(&world, p)).transpose();
+            Ok((world, scene))
         })?;
-        Ok(Some(OpeningJob {worker,slot,observer}))
+        Ok(Some(OpeningJob {worker,slot,observer,progress,displayed:Default::default()}))
     }
 
-    pub(crate) fn complete_opening(&mut self, job: OpeningJob, state: &mut State) -> io::Result<()> {
+    pub(crate) fn complete_opening(&mut self, job: OpeningJob, state: &mut State) -> io::Result<RestoredScene> {
         let world=job.worker.join().map_err(|_|io::Error::other("开局读取任务中断"))?;
         // Report a bad slot on the live session. A valid read still has to
         // produce a full UI view before it can replace the running game.
+        let mut prepared = None;
         let result=(|| {
-            let world=match (job.slot,world) {
+            let (world,scene)=match (job.slot,world) {
                 (Some(slot),Err(error))=>return self.finish_load(slot,Err(error)),
                 (_,result)=>result?,
             };
+            prepared = scene?;
             let mut candidate=Self::from_bootstrap(self.bootstrap.clone(),self.save_dir.clone(),
                 self.preferences.clone(),self._lock.clone());
             candidate.world_events.clone_from(&self.world_events);
@@ -557,8 +577,9 @@ impl NativeSession {
             if self.world.is_none() {self.lobby_status=format!("无法进入世界：{error}");}
             else {self.slot_error=error.to_string();}
             self.update_view(state)?;
+            return Ok(None);
         }
-        Ok(())
+        Ok(prepared)
     }
 
     fn save(&mut self, slot: u8) -> io::Result<()> {

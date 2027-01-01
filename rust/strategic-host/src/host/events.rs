@@ -733,6 +733,7 @@ impl Host {
         if let Some(job)=&self.opening_job {
             // Build the world during the flight. A fast worker cannot cut the
             // outgoing zoom short, and a slow one stays under the same cloud.
+            if job.progress_changed() { self.dirty = true; }
             if !job.ready() || self.opening_nav.departure_cloud.is_some_and(|start|
                 now.saturating_duration_since(start).as_secs_f32() < lobby::CLOUD_DEPART_TIME) {return;}
             let job=self.opening_job.take().unwrap();
@@ -746,7 +747,12 @@ impl Host {
             self.hud.waiting_slot=false;
             if let Some(lobby)=&mut self.state.lobby { lobby.bind_map_areas(&self.world); }
             match result {
-                Ok(())=>self.world_view_changed(had_session,loaded,Instant::now()),
+                Ok(scene) => {
+                    self.world_view_changed(had_session,loaded,Instant::now());
+                    if let (Some(scene), Some(renderer)) = (scene, self.renderer.as_mut()) {
+                        self.transport_scene = Some(scene.install(renderer));
+                    }
+                }
                 Err(error)=>{
                     self.opening_nav.departure_cloud = None;
                     self.feedback=error.to_string();
