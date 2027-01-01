@@ -476,11 +476,21 @@ impl InitialWorld {
                 self.reserve_trains(boundary.current_day(),&mut inputs);
                 mark("place_restock_bids");
                 checkpoint()?;
-                phase!("settle_arbitrage_with", self.settle_arbitrage_with(inbound))?;
-                phase!("settle_standing_routes", self.settle_standing_routes())?;
-                self.close_train_shifts(&mut inputs)?;
-                self.settle_distillate(boundary.current_day(),&mut inputs)?;
-                self.send_inquiries(minute)?;
+                timed_detail!("arbitrage.spot", {
+                    phase!("settle_arbitrage_with", self.settle_arbitrage_with(inbound))?;
+                });
+                timed_detail!("arbitrage.standing", {
+                    phase!("settle_standing_routes", self.settle_standing_routes())?;
+                });
+                timed_detail!("arbitrage.trains", {
+                    self.close_train_shifts(&mut inputs)?;
+                });
+                timed_detail!("arbitrage.distillate", {
+                    self.settle_distillate(boundary.current_day(),&mut inputs)?;
+                });
+                timed_detail!("arbitrage.inquiries", {
+                    self.send_inquiries(minute)?;
+                });
                 mark("arbitrage");
                 checkpoint()?;
                 phase!("settle_customs", self.settle_customs())?;

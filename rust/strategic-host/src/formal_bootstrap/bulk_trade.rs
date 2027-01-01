@@ -834,9 +834,13 @@ impl InitialWorld {
     fn clear_offers(&mut self, offers: Vec<Offer>, book: &mut InboundBook) -> io::Result<()> {
         let mut reserve = bunker_reserve::Reserve::default();
         self.clear_round(offers, book, &mut reserve)?;
+        // End the first round before the coal round starts. The detailed
+        // dispatch timers are subsets of auction_orders.
+        super::step::mark("auction_reserve");
         if !book.quay_coal.is_empty() {
             let coal = reserve.offers(self, book);
             self.clear_round(coal, book, &mut reserve)?;
+            super::step::mark("auction_reserve");
             book.quay_coal.clear();
         }
         Ok(())
@@ -1333,6 +1337,7 @@ impl InitialWorld {
             }
             phases[3] += start.elapsed();
         }
+        super::step::mark("auction_orders");
         for entry in quay {self.susu_dispatch(entry,book,&mut buyers)?;}
         if !aden.is_empty() { self.aden_dispatch(aden, reserve, &mut buyers)?; }
         if gathering {
