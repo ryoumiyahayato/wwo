@@ -3,6 +3,10 @@ use super::*;
 // Never pay a coordinator from a member's wallet. Only disposable funds
 // under a separate session vote may purchase a workshop lot or a show.
 impl InitialWorld{
+    pub(in crate::formal_bootstrap) fn film_opening_candidate(&self,id:&str)->bool{
+        self.character_actions.reels.get(id).is_some_and(|x|x.funded && x.shows.is_empty()
+            && self.character_actions.reels.iter().any(|(other,y)|other!=id && y.home==x.home && y.shows.len()==1 && y.trip.is_none()))
+    }
     pub(super) fn film_cap(&self,id:&str)->Option<i64>{
         let (_,_,net)=self.civic_research_surplus(id)?;
         if !self.organization(id)?.kind.is_civic(){return None;}
@@ -51,7 +55,10 @@ impl InitialWorld{
             if i==SHOPS.len(){
                 if !self.technology_known_by(&id,TOPIC,minute/MINUTES_PER_DAY){continue;}
                 let order=self.character_actions.readings.keys().find_map(|h|self.screen_order(&id,h,minute));
-                if let Some(o)=order{self.character_actions.reels.get_mut(&id).unwrap().booked=Some(o);}
+                if let Some(mut o)=order{
+                    o.open=self.approved_member_target(&id,"film_opening").is_some_and(|t|t.scheduled(1,minute/MINUTES_PER_DAY)>0);
+                    self.character_actions.reels.get_mut(&id).unwrap().booked=Some(o);
+                }
                 continue;
             }
             let (good,n,_)=SHOPS[i];

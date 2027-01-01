@@ -5,6 +5,23 @@ impl InitialWorld {
         let [a,b]=s.ends.each_ref().map(|p|self.transport.network().node_label(p).unwrap_or(p));
         format!("{a}—{b} · {:.2}公里",f64::from(s.metres)/1000.)
     }
+    // A camera at the inspection endpoint can record the new work the
+    // following day. Keep settled grades separate even after resurfacing.
+    pub(in crate::formal_bootstrap) fn road_opening_report(&self,place:&str,day:i64,source:Option<&str>,clean:bool)->Vec<(String,String)> {
+        let mut rows=Vec::new();
+        for (key,works) in &self.finance.roads.contracts{
+            for w in works.iter().filter(|w|w.shifts.last().is_some_and(|s|s.day==day-1)){
+                let receipt=format!("{}:wage",invoice(key,w.grade,day-1));
+                if source.is_some_and(|s|s!=receipt){continue;}
+                let Some(site)=self.road_sites().get(key) else{continue};
+                if site.ends.get(w.at).is_none_or(|p|p!=place) || !w.finished(site)
+                    || clean && !w.clean(&self.ledger,key){continue;}
+                rows.push((receipt,format!("第{}日 · {} · {}验收，实付{}工时。第{}日摄于验收端。",
+                    day-1,self.road_name(site),LABEL[usize::from(w.grade-1)],w.hours,day)));
+            }
+        }
+        rows
+    }
     pub fn road_site_report(&self,district:AdminId)->Vec<String> {
         self.finance.roads.contracts.iter().filter_map(|(key,rows)|{
             let site=self.road_sites().get(key)?;

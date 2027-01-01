@@ -405,7 +405,7 @@ impl InitialWorld {
     pub(in crate::formal_bootstrap) fn reading_participation(&self,id:&str)->i32 {
         let (readers,late)=self.current_reading(id).map_or((0,false),|(r,_)|(r.readers as i32,self.late_brief(r)));
         let local=if late {readers.min(7)/2} else {readers};
-        (local+i32::from(self.additional_postal_reader(id))).min(7)
+        (local+i32::from(self.additional_postal_reader(id) || self.news_discussion(id).is_some())).min(7)
     }
 
     pub(in crate::formal_bootstrap) fn reading_research_sites(&self,id:&str)->[bool;2] {
@@ -428,6 +428,7 @@ impl InitialWorld {
             Some(OrganizationRole::Member|OrganizationRole::Coordinator)) {return Vec::new();}
         let mut rows=self.postal_lines(id);
         rows.extend(self.cinema_report(id));
+        if let Some(topic)=self.news_discussion(id){rows.push(format!("阅览会 · 同场观众带来异地实录，增一名未占读席的讨论者 · {topic}"));}
         rows.extend(self.letter_lines(id));
         rows.extend(self.gallery_result(id));
         rows.extend(self.air_line(id));

@@ -5,6 +5,7 @@ impl InitialWorld{
     pub(in crate::formal_bootstrap::character_actions::reading) fn reel_receipts(&self)->impl Iterator<Item=String>+'_{
         self.character_actions.reels.iter().flat_map(|(id,x)|{
             let mut receipts=x.steps.iter().enumerate().map(|(i,c)|format!("{}:goods",c.batch(id,&x.operator,i))).collect::<Vec<_>>();
+            if let Some(n)=&x.news{receipts.extend(n.receipts(id,&x.operator));}
             if let Some(t)=&x.trip{receipts.push(format!("transport:fare:{}",t.id));}
             for s in &x.shows{
                 let batch=s.order.key(id,&x.operator);
@@ -40,6 +41,7 @@ impl InitialWorld{
                 earliest=c.minute+if x.funded{0}else{HOUR};
                 work.push((actor,if x.funded{c.minute-HOUR}else{c.minute}));
             }
+            self.check_news(id,x,now,&mut work)?;
             if let Some(t)=&x.trip{
                 let key=format!("transport:fare:{}",t.id);
                 let paid=self.ledger.payment(&key).ok_or_else(bad)?;
@@ -50,7 +52,7 @@ impl InitialWorld{
             }
             for (i,(o,show)) in x.shows.iter().map(|s|(&s.order,Some(s))).chain(x.booked.iter().map(|o|(o,None))).enumerate(){
                 let day=o.signed/MINUTES_PER_DAY;
-                if !(earliest..=now).contains(&o.signed) || !x.ready(o.signed) || o.signed%MINUTES_PER_DAY>22*HOUR
+                if o.open && i>0 || !(earliest..=now).contains(&o.signed) || !x.ready(o.signed) || o.signed%MINUTES_PER_DAY>22*HOUR
                     || o.oil.minute!=o.close() || o.rent<=0 || o.oil.price<=0 || !o.issue.room || !o.issue.live(o.signed)
                     || !o.issue.live(o.close()-1) || !(1..=o.issue.copies).contains(&o.limit) || o.total(o.limit).is_none()
                     || !rooms.insert((&o.host,day)) || !people.insert((actor,day)) || self.person(&o.officer).is_none()
@@ -92,6 +94,7 @@ impl InitialWorld{
     pub(in crate::formal_bootstrap::character_actions::reading) fn cinema_report(&self,id:&str)->Vec<String>{
         let mut rows=vec![];
         if let Some(x)=self.character_actions.reels.get(id){
+            if let Some(n)=&x.news{rows.push(n.progress());}
             let state=if x.shows.len()==2{"两地放映已结清"}else if x.booked.is_some(){"已申请包场，未付款"}
                 else if x.trip.is_some(){"同卷已抵达次城"}else if !x.shows.is_empty(){"待原操作员持普通客票直达另一城"}
                 else if x.ready(self.clock.snapshot().total_minutes){"试映训练完成，须本会独立掌握电影放映"}else{"实训中"};
@@ -99,6 +102,11 @@ impl InitialWorld{
         }
         for (owner,x) in &self.character_actions.reels{
             for s in x.shows.iter().filter(|s|owner==id || s.order.host==id){
+                if s.order.place!=x.home{
+                    if let Some(story)=self.travelling_story(owner,x){
+                        rows.push(format!("异地加映 · 第{}晚 · {story}",s.order.signed/MINUTES_PER_DAY));
+                    }
+                }
                 rows.push(format!("第{}晚 · {} · {TITLE} · 到场{}人，场租{}分，包场入场款{}分，自购实收{}分",
                     s.order.signed/MINUTES_PER_DAY,s.order.place,s.audience.len(),s.order.rent,s.order.issue.price*(s.audience.len()-s.order.seats.len()) as i64,s.order.issue.price*s.order.seats.len() as i64));
             }
@@ -106,7 +114,7 @@ impl InitialWorld{
         rows
     }
     pub(in crate::formal_bootstrap::character_actions::reading) fn film_adoption(&self,id:&str,out:&mut Adoption<'_>){
-        if !out.has(TOPIC){return;}
+        if !out.has(TOPIC) && !out.has(newsreel::NEWS){return;}
         let Some(x)=self.character_actions.reels.get(id) else{return};
         if let Some(o)=&x.booked{out.signed(TOPIC,o.signed/MINUTES_PER_DAY,o.place.as_str(),"未结算包场");}
         for s in &x.shows{
@@ -114,6 +122,9 @@ impl InitialWorld{
             let batch=o.key(id,&x.operator);
             if o.seats.iter().all(|p|!self.ledger.disputed(&o.personal_gate(id,&x.operator,p)))
                 && ["oil","room","gate"].iter().all(|k|!self.ledger.disputed(&format!("{batch}:{k}"))){
+                if o.place!=x.home && self.travelling_story(id,x).is_some(){
+                    out.used(newsreel::NEWS,o.signed/MINUTES_PER_DAY,o.place.as_str(),s.audience.len() as i64,"实录观影人次");
+                }
                 out.used(TOPIC,o.signed/MINUTES_PER_DAY,o.place.as_str(),s.audience.len() as i64,"观影人次");
             }
         }

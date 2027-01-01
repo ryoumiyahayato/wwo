@@ -5,7 +5,7 @@ use crate::formal_population::skill_pipeline::TERM;
 
 enum Requirement { Bilingual, PublicRadio, Relay, Radio, Coalition, Representation, Network, Clinic, Brief, Higher, Demand, Roads, Settlement, Appeals, Accounts, Arts, HomeRule, Institute, Planning, Protection, Primary, Apprenticeship, Prices, Housing, Civic(MemberUse) }
 #[derive(Clone,Copy)]
-enum MemberUse { Film, Consumers, MineHours, Pool, Pension, Income, Injury, Sector, Secret, Relief, Enforcement, Arbitration, Works, Bargaining, Federation, Branch, Recall, Delegation, Poll, Members, Press, Postal, Illustrated, Daily, Agency, Reporting, Library, Exchange, Evening, Adult }
+enum MemberUse { Newsreel, Film, Consumers, MineHours, Pool, Pension, Income, Injury, Sector, Secret, Relief, Enforcement, Arbitration, Works, Bargaining, Federation, Branch, Recall, Delegation, Poll, Members, Press, Postal, Illustrated, Daily, Agency, Reporting, Library, Exchange, Evening, Adult }
 
 pub(super) struct Trial {
     use_case: Requirement,
@@ -18,6 +18,8 @@ pub(super) struct Trial {
 // Simulation cycles follow the actual three-term literacy curriculum and
 // twelve-term trade certificate. A completed study confers neither credential.
 pub(super) const TRIALS: &[Trial] = &[
+    Trial {use_case:Requirement::Civic(MemberUse::Newsreel),id:"newsreels",direction:"film",
+        days:4*7,basis:"沿用短片放映四个周刊周期，核对现场开拍、冲印和异地加映"},
     Trial {use_case:Requirement::Civic(MemberUse::Film),id:"film_projection",direction:"film",
         days:4*7,basis:"四个周刊场地周期，核对试映工单、场租和巡回入场结算"},
     Trial {use_case:Requirement::Bilingual,id:"mother_tongue_education",direction:"cultural_policy",
@@ -151,6 +153,7 @@ impl InitialWorld {
         TRIALS.iter().filter_map(|t|{
             let Requirement::Civic(use_case)=t.use_case else {return None};
             let eligible=match use_case {
+                MemberUse::Newsreel=>self.news_study_site(owner),
                 MemberUse::Film=>self.film_study_site(owner),
                 MemberUse::Consumers=>self.consumer_study_site(owner),
                 MemberUse::Pool=>self.pooled_study_site(owner),

@@ -6,6 +6,7 @@ use super::evening::Evening;
 #[path="cinema_record.rs"]mod record;
 #[path="cinema_seats.rs"]mod seats;
 use seats::Seat;
+#[path="newsreel.rs"]mod newsreel;
 #[path="cinema_fund.rs"]mod fund;
 fn private(p:&bool)->bool{!*p}
 const TOPIC:&str="film_projection";
@@ -25,6 +26,7 @@ const SHOPS:[(&str,i64,&str);6]=[
 #[serde(deny_unknown_fields)]
 pub(in crate::formal_bootstrap::character_actions) struct Reel{
     #[serde(default,skip_serializing_if="private")] funded:bool,
+    #[serde(default,skip_serializing_if="Option::is_none")] news:Option<newsreel::Footage>,
     operator:String, home:String, steps:Vec<Cost>,
     shows:Vec<Show>, trip:Option<Trip>, booked:Option<Order>,
 }
@@ -38,6 +40,7 @@ struct Trip{id:u64,arrival:i64,place:String}
 #[serde(deny_unknown_fields)]
 struct Order{
     signed:i64, host:String, officer:String, place:String, issue:Reading, oil:Cost,
+    #[serde(default,skip_serializing_if="private")] open:bool,
     rent:i64, limit:i64,
     #[serde(default,skip_serializing_if="Vec::is_empty")] seats:Vec<Seat>,
 }
@@ -58,7 +61,8 @@ impl Reel{
 impl Order{
     fn close(&self)->i64{(self.signed/MINUTES_PER_DAY+1)*MINUTES_PER_DAY}
     fn key(&self,id:&str,operator:&str)->String{
-        format!("cinema:show:{id}:{operator}:{}:{}:{}:{}:{}:{}:{}:{}:{}",
+        let prefix=if self.open{"public"}else{"show"};
+        format!("cinema:{prefix}:{id}:{operator}:{}:{}:{}:{}:{}:{}:{}:{}:{}",
             self.signed,self.host,self.officer,self.place,self.issue.minute,self.issue.publication,self.rent,self.oil.price,self.limit)
     }
     fn total(&self,n:i64)->Option<i64>{
@@ -67,7 +71,8 @@ impl Order{
 }
 impl InitialWorld{
     pub(in crate::formal_bootstrap) fn film_work(&self)->impl Iterator<Item=(&str,i64)>{
-        self.character_actions.reels.values().filter(|r|!r.funded).flat_map(|r|r.steps.iter().map(move |c|(r.operator.as_str(),c.minute)))
+        self.character_actions.reels.values().flat_map(|r|r.steps.iter().filter(move |_|!r.funded).map(move |c|(r.operator.as_str(),c.minute))
+            .chain(r.news.iter().flat_map(move |n|n.work(&r.operator))))
     }
     fn operator_here(&self,id:&str,who:&str,place:&str)->bool{
         self.require_coordinator(id,who).is_ok() && self.organization_operating(id)
@@ -110,16 +115,24 @@ impl InitialWorld{
     }
     pub(super) fn cinema_choices(&self,id:&str)->Vec<(String,String)>{
         let mut rows=self.cinema_seat(id).into_iter().collect::<Vec<_>>();
+        self.news_choices(id,&mut rows);
         if let Some((i,c))=self.reel_step(id){
             rows.push((c.batch(id,&self.player,i),format!("{TITLE} · 自愿签制巡回器械与一卷短片 {}/6 · {}，自付{}，本步一小时，逐步实付不退，未完工不可开映",i+1,SHOPS[i].2,self.local_currency().amount(c.price))));
         }
         let Some(x)=self.character_actions.reels.get(id).filter(|x|x.operator==self.player) else{return rows};
         if let Some(o)=&x.booked {
             rows.push((format!("cancel:{}",o.key(id,&x.operator)),format!("撤回今晚 {} 包场 · 尚未扣款",o.place)));
-        }else if !x.funded && self.technology_known_by(id,TOPIC,self.clock.current_day()) && x.shows.len()<2 {
+        }else if (!x.funded || x.trip.is_some()) && self.technology_known_by(id,TOPIC,self.clock.current_day()) && x.shows.len()<2 {
             for host in self.character_actions.readings.keys(){
-                if let Some(o)=self.screen_order(id,host,self.clock.snapshot().total_minutes){
+                if let Some(mut o)=self.screen_order(id,host,self.clock.snapshot().total_minutes){
                     rows.push((o.key(id,&x.operator),format!("{TITLE} · 今晚23时在 {} 包场一小时，自付场租{}分、照明油{}分，按实到每人{}分，至多{}席，总上限{}分。无人到场不付",o.host,o.rent,o.oil.price,o.issue.price,o.limit,o.total(o.limit).unwrap())));
+                    if x.funded{rows.last_mut().unwrap().1=rows.last().unwrap().1.replace("自付场租","从已批本会放映专款支付场租");}
+                    if x.shows.is_empty(){
+                        o.open=true;
+                        rows.push((o.key(id,&x.operator),format!("同场另选 · 许可拍摄开场片名及公布到场总数，包场至多{}分",o.total(o.limit).unwrap())));
+                    }else if let Some(story)=self.travelling_story(id,x){
+                        rows.last_mut().unwrap().1.push_str(&format!(" · 同票加映现场短片 {story}"));
+                    }
                 }
             }
         }
@@ -128,16 +141,17 @@ impl InitialWorld{
     pub(super) fn sign_cinema(&mut self,id:&str,key:&str)->io::Result<()>{
         let bad=||invalid("巡演授权、原卷、席位或价格有变");
         let now=self.clock.snapshot().total_minutes;
+        if ["roadshot:","filmwork:","shoot:","withdraw:shoot:"].iter().any(|p|key.starts_with(*p)){return self.sign_news(id,key);}
         if key.starts_with("seat:") || key.starts_with("withdraw:"){return self.sign_seat(id,key);}
         if key.starts_with("cancel:cinema:"){
             let x=self.character_actions.reels.get_mut(id).filter(|x|x.operator==self.player).ok_or_else(bad)?;
             if x.booked.as_ref().is_none_or(|o|format!("cancel:{}",o.key(id,&x.operator))!=key){return Err(bad());}
             x.booked=None;
-        }else if key.starts_with("cinema:show:"){
+        }else if key.starts_with("cinema:show:") || key.starts_with("cinema:public:"){
             if self.character_actions.reels.get(id).is_none_or(|x|x.operator!=self.player)
                 || !self.technology_known_by(id,TOPIC,self.clock.current_day()){return Err(bad());}
             let order=self.character_actions.readings.keys().filter_map(|h|self.screen_order(id,h,now))
-                .find(|o|o.key(id,&self.player)==key).ok_or_else(bad)?;
+                .map(|mut o|{o.open=key.starts_with("cinema:public:");o}).find(|o|o.key(id,&self.player)==key).ok_or_else(bad)?;
             self.character_actions.reels.get_mut(id).ok_or_else(bad)?.booked=Some(order);
         }else{
             let (i,c)=self.reel_step(id).filter(|(i,c)|c.batch(id,&self.player,*i)==key).ok_or_else(bad)?;
@@ -148,10 +162,16 @@ impl InitialWorld{
         Ok(())
     }
     fn buy_film_lot(&mut self,id:&str,actor:&str,place:String,i:usize,c:Cost,from:&str,funded:bool)->io::Result<()>{
+        let key=c.batch(id,actor,i);
+        self.pay_film_material(&place,&c,from,&key,i)?;
+            self.character_actions.reels.entry(id.into()).or_insert_with(||Reel{news:None,funded,operator:actor.into(),home:place,
+                steps:vec![],shows:vec![],trip:None,booked:None}).steps.push(c);
+        Ok(())
+    }
+    fn pay_film_material(&mut self,place:&str,c:&Cost,from:&str,key:&str,i:usize)->io::Result<()>{
         let bad=||invalid("巡演材料、票款或价格已变");
         let now=c.minute;
-        let key=c.batch(id,actor,i);
-            let unit=self.market_unit_at(&place).ok_or_else(bad)?.to_owned();
+            let unit=self.market_unit_at(place).ok_or_else(bad)?.to_owned();
             let (good,n,_)=SHOPS[i];
             let q=self.retail_quote_at(&unit,&c.center,good,n)?;
             if q.amount_centimes!=c.price{return Err(bad());}
@@ -161,9 +181,8 @@ impl InitialWorld{
             let leg=PaymentLeg{id:&ticket,from,to:&to,amount:c.price,kind:"goods",reference:good};
             let ledger=&mut self.ledger;
             self.macro_economy.sell_existing_stock(&unit,&c.market,q,price,|_|ledger.with_market_seller(&c.market,
-                |b|b.batch_payment(&key,&[leg],now,&BTreeMap::new())))?;
-            self.character_actions.reels.entry(id.into()).or_insert_with(||Reel{funded,operator:actor.into(),home:place,
-                steps:vec![],shows:vec![],trip:None,booked:None}).steps.push(c);
+                |b|b.batch_payment(key,&[leg],now,&BTreeMap::new())))?;
+
         Ok(())
     }
     fn film_wallet(&self,id:&str,x:&Reel)->Option<String>{
@@ -173,7 +192,7 @@ impl InitialWorld{
     fn film_authorized(&self,id:&str,x:&Reel,o:&Order)->bool{
         if x.funded{
             return self.film_cap(id).zip(o.total(o.limit)).is_some_and(|(cap,cost)|cap>=cost)
-                && x.operator!=self.player && self.active_coordinator(id)==Some(x.operator.as_str());
+                && (x.operator!=self.player || x.trip.is_some()) && self.active_coordinator(id)==Some(x.operator.as_str());
 
         }
         true
@@ -218,6 +237,7 @@ impl InitialWorld{
             let trip=x.trip.as_ref()?;
             if trip.place!=place || trip.arrival>now || self.ledger.disputed(&format!("transport:fare:{}",trip.id)){return None;}
         }
+        if x.funded && (id==host || officer==who){return None;}
         let available=if x.funded{self.organization_fund(id)?}else{self.ledger.default_account(who)?};
         let cap=if x.funded{self.film_cap(id)?}else{available.available};
         if self.organization_fund(host)?.denomination!=available.denomination{return None;}
@@ -225,7 +245,7 @@ impl InitialWorld{
         let oil=self.film_cost(place,close,"kerosene",1)?;
         let limit=r.copies.min((cap.checked_sub(rent)?.checked_sub(oil.price)?)/r.price.max(1));
         if limit<1 || self.audience_for(host,who,place).is_empty(){return None;}
-        Some(Order{signed:now,host:host.into(),officer:officer.into(),place:place.into(),issue:r.clone(),oil,rent,limit,seats:vec![]})
+        Some(Order{open:false,signed:now,host:host.into(),officer:officer.into(),place:place.into(),issue:r.clone(),oil,rent,limit,seats:vec![]})
     }
     pub(in crate::formal_bootstrap) fn carry_reel(&mut self,ticket:u64){
         if self.character_actions.reels.is_empty(){return;}
@@ -306,6 +326,7 @@ impl InitialWorld{
             for p in audience.iter().chain([&x.operator]){plan.occupied.insert(p.clone(),HOUR);}
             x.shows.push(Show{order,audience});
         }
+        self.finish_shoot(minute,worked,actions,plan,lesson);
         self.fund_cinema(minute,worked,actions,plan,lesson);
     }
 }
@@ -324,6 +345,8 @@ impl InitialWorld{
         let id=self.character_actions.readings.keys().chain(self.character_actions.reels.keys())
             .find(|id|self.cinema_choices(id).iter().any(|(k,_)|k==key)).cloned().ok_or_else(||invalid("放映条件已变"))?;
         self.sign_cinema(&id,key)?;
-        Ok(if key.starts_with("withdraw:"){"已撤销购票"}else if key.starts_with("seat:"){"已签购，实到才收费"}else if key.starts_with("cancel:"){"已撤回本人包场"}else if key.starts_with("cinema:show:"){"已预约，原班优先，按实到结算"}else{"个人工料款已付，本步实训一小时"}.into())
+        Ok(if key.starts_with("withdraw:shoot:"){"已撤销拍摄"}else if key.starts_with("shoot:"){"已约现场拍摄，开场与出勤收盘后核实"}
+            else if key.starts_with("roadshot:"){"已登记现场拍摄一小时"}else if key.starts_with("cinema:public:"){"已约公开首映，允许另行记录开场"}
+            else if key.starts_with("withdraw:"){"已撤销购票"}else if key.starts_with("seat:"){"已签购，实到才收费"}else if key.starts_with("cancel:"){"已撤回本人包场"}else if key.starts_with("cinema:show:"){"已预约，原班优先，按实到结算"}else{"个人工料款已付，本步实训一小时"}.into())
     }
 }
