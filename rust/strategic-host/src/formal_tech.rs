@@ -395,6 +395,7 @@ impl InitialWorld {
         if self.welding_site(owner) {offer("welded_hulls",Some(Category::Industry),true);}
         if self.section_site(owner) {offer("sectional_shipbuilding",Some(Category::Industry),true);}
         if self.arsenal_parts_site(owner) {offer("interchangeable_parts_standards",Some(Category::Industry),true);}
+        if self.teleprinter_site(owner) {offer("teleprinters",Some(Category::Transport),true);}
         if self.long_phone_site(owner) {offer("long_distance_telephony",Some(Category::Transport),true);}
         if self.rail_study_site(owner) {offer("heavy_haul_rail",Some(Category::Transport),true);}
         if self.bridge_study_site(owner,self.clock.current_day(),true) {offer("reinforced_concrete_bridges",Some(Category::Transport),true);}
@@ -1178,7 +1179,7 @@ impl InitialWorld {
                         self.political_organization(owner).is_none() || state.appropriations.get(id)
                             .and_then(|r|self.ledger.payment_minute(&r.payment))
                             .is_none_or(|minute|!self.rail_record(owner,minute/MINUTES_PER_DAY))
-                    } else if id=="long_distance_telephony" {
+                    } else if matches!(id.as_str(),"long_distance_telephony"|"teleprinters") {
                         // Circuit wage records load with the telegraph snapshot, after this book.
                         self.political_organization(owner).is_none() || !state.appropriations.contains_key(id)
                     } else if id=="intermodal_bills" {

@@ -11,11 +11,11 @@ const POWER:&str="electricity_service";
 const TECH:&str="telephone_repeaters";
 
 #[derive(Clone,Copy,Debug,PartialEq,Eq,Serialize,Deserialize)]
-enum Stage { Wind, Test, Exchange, Bench, Repeater, Loop, Duty }
+enum Stage { Wind, Test, Exchange, Bench, Repeater, Loop, Duty, Printer, PrintDuty }
 const ORDER:[Stage;6]=[Stage::Wind,Stage::Test,Stage::Exchange,Stage::Bench,Stage::Repeater,Stage::Loop];
 impl Stage {
     fn label(self)->&'static str {match self {
-        Self::Duty=>"长途接线值班",Self::Wind=>"工程员绕线实训",Self::Test=>"带电测阻考核",Self::Exchange=>"本地电话局及一对端机",
+        Self::Printer=>"安装自动接线电传机及试印（铜4 玻璃2 机械2 纸1 电3）",Self::PrintDuty=>"电传值班",Self::Duty=>"长途接线值班",Self::Wind=>"工程员绕线实训",Self::Test=>"带电测阻考核",Self::Exchange=>"本地电话局及一对端机",
         Self::Bench=>"安装专用测线台",Self::Repeater=>"装电子管中继",Self::Loop=>"本地回线带电接通试验",
     }}
     // Model costs. Two distinct 8h qualification shifts like the yard
@@ -27,9 +27,13 @@ impl Stage {
         Self::Test=>&[("copper",1),("glass",1),(POWER,3)],
         Self::Exchange=>&[("copper",18),("leather_goods",2),("machinery",8)],
         Self::Bench|Self::Repeater=>&[("copper",4),("glass",2),("machinery",2)],
+        // Bench kit plus one powered proof. Each service shift uses a fresh
+        // paper lot and one extra power unit to drive the printer.
+        Self::Printer=>&[("copper",4),("glass",2),("machinery",2),("paper",1),(POWER,3)],
+        Self::PrintDuty=>&[(POWER,4),("paper",1)],
         Self::Loop|Self::Duty=>&[(POWER,3)],
     }}
-    fn crew(self)->u64 {match self {Self::Wind|Self::Test|Self::Loop|Self::Duty=>2,_=>3}}
+    fn crew(self)->u64 {match self {Self::Wind|Self::Test|Self::Loop|Self::Duty|Self::PrintDuty=>2,_=>3}}
     fn hours(self)->i64 {self.crew() as i64*8}
 }
 
@@ -51,12 +55,14 @@ pub(super) struct Network {
     #[serde(default,skip_serializing_if="lines::Lines::empty")]
     trunks:lines::Lines,
     stations:BTreeMap<String,Station>,
+    #[serde(skip_serializing_if="BTreeMap::is_empty")]
+    terminals:BTreeMap<String,Shift>,
     permits:BTreeMap<String,Permit>,
     #[serde(skip)] reserved:Vec<(Site,Stage)>,
     #[serde(skip)] occupied:BTreeSet<String>,
 }
 impl Network {
-    pub(super) fn empty(&self)->bool {self.stations.is_empty() && self.permits.is_empty() && self.trunks.empty()}
+    pub(super) fn empty(&self)->bool {self.terminals.is_empty() && self.stations.is_empty() && self.permits.is_empty() && self.trunks.empty()}
 }
 impl Site {
     fn batch(&self,day:i64)->String {format!("phone-office:{}:{}:{day}",self.owner,self.center)}
@@ -98,7 +104,8 @@ impl InitialWorld {
         let market=&self.macro_economy.markets().get(&row.unit)?.id;
         if self.telegraph.phones.permits.values().any(|p|p.site.center==*center && p.site.owner!=owner) {return None;}
         let prior=self.telegraph.phones.stations.get(center);
-        let step=*ORDER.get(prior.map_or(0,|s|s.work.len()))?;
+        let step=ORDER.get(prior.map_or(0,|s|s.work.len())).copied()
+            .or_else(||self.printer_site(owner,center,day).then_some(Stage::Printer))?;
         if prior.is_some_and(|s|s.site.owner!=owner || s.site.district!=d || s.site.market!=*market
             || s.work.last().is_none_or(|w|w.day>=day || s.work.len()<=2 && day-w.day>28) || !s.clean(&self.ledger)){return None;}
         let pool=if let Some(s)=prior {&s.site.pool} else {
@@ -162,7 +169,8 @@ impl InitialWorld {
         });
         if crate::calendar::date_at_day(day-1).0<1914 {return Ok(());}
         let mut sites=network.permits.values().map(|p|(p.site.owner.clone(),p.site.district)).collect::<Vec<_>>();
-        for s in network.stations.values().filter(|s|s.work.len()<ORDER.len()) {
+        for s in network.stations.values().filter(|s|s.work.len()<ORDER.len() || !network.terminals.contains_key(&s.site.center)
+            && (day%28==0 || network.terminals.values().any(|t|t.day==day-1))) {
             sites.push((s.site.owner.clone(),s.site.district));
         }
         // Autonomous cabinets consider new installations only in powered
@@ -204,7 +212,7 @@ impl InitialWorld {
             self.telegraph.phones.occupied.remove(&s.pool);
             if !self.local_utility_shift(&s.center,day){continue;}
             let duty=self.phone_duty(&s,day);
-            let permit=if t==Stage::Duty {
+            let permit=if matches!(t,Stage::Duty|Stage::PrintDuty) {
                 if duty.is_none(){continue;}
                 None
             } else {
@@ -248,6 +256,10 @@ impl InitialWorld {
                 continue;
             }
             book.permits.remove(&s.owner);
+            if t==Stage::Printer {
+                book.terminals.insert(s.center,Shift{day,step:t,rate,prices,permit});
+                continue;
+            }
             book.stations.entry(s.center.clone()).or_insert_with(||Station{site:s,work:Vec::new()})
                 .work.push(Shift{day,step:t,rate,prices,permit});
         }
@@ -256,10 +268,12 @@ impl InitialWorld {
 
     pub(in crate::formal_bootstrap) fn phone_receipts(&self)->impl Iterator<Item=String>+'_ {
         self.telegraph.phones.stations.values().flat_map(|s|s.work.iter().map(move |w|format!("{}:pay",s.site.batch(w.day)))).chain(self.wire_receipts()).chain(self.duty_receipts())
+            .chain(self.telegraph.phones.terminals.iter().map(|(a,w)|format!("{}:pay",self.telegraph.phones.stations[a].site.batch(w.day))))
     }
     pub(in crate::formal_bootstrap) fn validate_phones(&self)->io::Result<()> {
         let now=self.clock.current_day();
         self.validate_poles()?;
+        self.validate_printers()?;
         self.validate_duties()?;
         let mut crews=BTreeSet::new();
         let mut payers=BTreeSet::new();
@@ -299,6 +313,9 @@ impl InitialWorld {
                 || !(1..=MAX_AMOUNT).contains(&p.limit) || p.site.pool.is_empty()
                 || self.administration().get(p.site.district).is_none()
                 || ORDER.get(self.telegraph.phones.stations.get(&p.site.center).map_or(0,|s|s.work.len()))!=Some(&p.step)
+                    && !(p.step==Stage::Printer && !self.telegraph.phones.terminals.contains_key(&p.site.center)
+                        && self.telegraph.phones.stations.get(&p.site.center).is_some_and(|s|s.work.len()==ORDER.len())
+                        && self.technology_known_by(gov,"teleprinters",p.signed))
                 {return Err(invalid("电话局单班授权无效"));}
         }
         Ok(())
@@ -309,7 +326,7 @@ impl InitialWorld {
         let day=self.clock.current_day();
         if !self.player_directs(gov) || !self.public_works_authorized(gov,Some(&self.player)) {return rows;}
         for r in self.telegraph.phones.stations.values().filter(|r|r.site.owner==gov) {
-            let state=if !r.clean(&self.ledger) {"票据争议"} else if r.work.len()==ORDER.len() {"本地试接完成，尚需专线"}
+            let state=if !r.clean(&self.ledger) {"票据争议"} else if self.telegraph.phones.terminals.contains_key(&r.site.center) {"自动接线电传机已装"} else if r.work.len()==ORDER.len() {"本地试接完成"}
                 else {ORDER[r.work.len()].label()};
             rows.push((String::new(),format!("{} 电话局 {}/6 班 · {state}",r.site.center,r.work.len()),None));
         }

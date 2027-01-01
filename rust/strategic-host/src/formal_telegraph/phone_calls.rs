@@ -3,6 +3,8 @@
 use super::*;
 use crate::formal_bootstrap::council::WageTalk;
 
+#[path="teleprinter.rs"]
+mod printer;
 const LONG:&str="long_distance_telephony";
 const CONNECT:i64=15;
 #[derive(Clone,Serialize,Deserialize,PartialEq,Eq)]
@@ -15,6 +17,7 @@ struct Meeting {
     good:String,lot:u64,destination:String,qty:i64,
     #[serde(default,skip_serializing_if="Option::is_none")]
     consult:Option<WageTalk>,
+    #[serde(default)] print:bool,
 }
 #[derive(Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -24,6 +27,7 @@ struct Session {meeting:Meeting,paid:BTreeMap<String,Shift>,result:Option<(i64,i
 pub(super) struct Desk {
     consent:BTreeMap<String,Meeting>,
     current:BTreeMap<String,Session>,
+    copies:BTreeMap<String,Session>,
     // A shipment can justify one reservation. Declines and interruption
     // consume the telephone opportunity, never the normal trade history.
     attempted:BTreeMap<u64,i64>,
@@ -34,7 +38,7 @@ impl Meeting {
         if let Some(t)=&self.consult {
             return format!("{}|{}|{}|{}|{}|{}",t.topic,t.orders[0],t.orders[1],self.fee[0],self.fee[1],t.floor);
         }
-        format!("{}|{}|{}|{}|{}|{}|{}|{}|{}|{}|{}|{}",self.edge,self.who[0].org,self.who[0].actor,
+        format!("{}{}|{}|{}|{}|{}|{}|{}|{}|{}|{}|{}|{}",if self.print {"printed|"}else{""},self.edge,self.who[0].org,self.who[0].actor,
             self.who[1].org,self.who[1].actor,self.from,self.lot,self.destination,self.good,self.qty,self.fee[0],self.fee[1])
     }
     fn matches_talk(&self,t:&WageTalk)->bool {
@@ -60,7 +64,7 @@ impl InitialWorld {
             if let Some(start)=self.work.booking(p) {
                 // A manager can answer at the counter during their own shift.
                 let now=self.clock.snapshot().total_minutes;
-                if self.work.merchant_manager(firm)!=Some(p) || start>now-CONNECT
+                if self.work.merchant_manager(firm)!=Some(p) || start>now-now.rem_euclid(DAY)
                     || start+self.work.contract(&self.work_opening,p)?.hours*60<now {return None;}
             } else if self.work.has_contract(p) {return None;}
         }
@@ -95,14 +99,27 @@ impl InitialWorld {
             .filter(|t|t.orders.iter().all(|n|!self.telegraph.phones.trunks.desk.labor_booked.contains_key(n))) {
             let who=[0,1].map(|i|Party{org:t.orgs[i].clone(),actor:t.agents[i].clone(),account:t.accounts[i].clone()});
             return Some(Meeting{edge:r.edge.clone(),day,who,fee,from:0,good:String::new(),lot:0,
-                destination:String::new(),qty:0,consult:Some(t)});
+                destination:String::new(),qty:0,consult:Some(t),print:false});
         }
+        let signed=self.telegraph.phones.trunks.desk.consent.values().find(|m|m.day==day && m.edge==r.edge);
+        if signed.is_none_or(|m|m.print) && self.dual_terminal(r,day,true) {
+            let price=|i:usize|self.phone_offer(&self.telegraph.phones.stations[&r.centers[i]].site,Stage::PrintDuty,day,false).map(|v|v.2);
+            if let (Some(x),Some(y))=(price(0),price(1)) {
+                if let Some(m)=self.merchant_session(c,day,[x,y],true){return Some(m);}
+            }
+        }
+        if signed.is_some_and(|m|m.print){return None;}
+        self.merchant_session(c,day,fee,false)
+    }
+    fn merchant_session(&self,c:&Circuit,day:i64,fee:[i64;2],print:bool)->Option<Meeting> {
+        let r=&c.route;
+        let wait=if print {5} else {CONNECT};
         let shops=&self.organization_directory.merchants_by_station;
         for from in [0,1] {
             let to=1-from;
             let a=&r.centers[from];
             let b=&r.centers[to];
-            if self.market_quote_delay_minutes(a,b).is_some_and(|v|v<=CONNECT) {continue;}
+            if self.market_quote_delay_minutes(a,b).is_some_and(|v|v<=wait) {continue;}
             for id in shops.get(&r.nodes[from])? {
                 let Some(caller)=self.merchant_party(id,a,fee[from],false) else {continue};
                 let Some((lot,destination,good,qty))=self.phone_sale(id,a,b,|lot|
@@ -113,7 +130,7 @@ impl InitialWorld {
                         || !self.organization(dest)?.goods.contains(&good)
                         || self.org_registry.allocation.stopped(dest,&format!("trade:{good}")) {continue;}
                     let who=if from==0 {[caller,peer]}else{[peer,caller]};
-                    return Some(Meeting{edge:r.edge.clone(),day,who,fee,from,good,lot,destination,qty,consult:None});
+                    return Some(Meeting{edge:r.edge.clone(),day,who,fee,from,good,lot,destination,qty,consult:None,print});
                 }
             }
         }
@@ -135,7 +152,7 @@ impl InitialWorld {
             && m.who.iter().all(|p|p.actor!=self.player || desk.consent.get(&p.org)==Some(m))
     }
     pub(in crate::formal_bootstrap) fn call_choices(&self,owner:&str)->Vec<(String,String)> {
-        let mut rows=Vec::new();
+        let mut rows=self.printer_copies(owner);
         let day=self.clock.current_day();
         let lines=&self.telegraph.phones.trunks;
         if let Some(m)=lines.desk.consent.get(owner) {
@@ -146,12 +163,12 @@ impl InitialWorld {
             if m.who.iter().any(|p|p.org==owner && p.actor==self.player) {
                 if let Some(t)=&m.consult {
                     let status=if s.result.is_some() {format!("已接通 · 互核班薪底线 {} 分，须另议",t.floor)}
-                        else if self.clock.snapshot().total_minutes<m.day*DAY+CONNECT {"待接线".into()}else{"未接通，未付话费".into()};
+                        else if self.clock.snapshot().total_minutes<m.day*DAY+m.wait() {"待接线".into()}else{"未接通，未付话费".into()};
                     rows.push((String::new(),format!("{} · 同业会谈 · {status}",m.edge)));
                     continue;
                 }
                 let msg=match s.result {Some((price,buy,ok))=>format!("两地互核 · 发地 {buy} 分 / 到地 {price} 分 · {}",if ok {"已按原条件登记常运"}else{"未达到常运条件"}),
-                    None if self.clock.snapshot().total_minutes<m.day*DAY+CONNECT=>"待复核双方在岗与两端供电".into(),None=>"未接通，未收话费".into()};
+                    None if self.clock.snapshot().total_minutes<m.day*DAY+m.wait()=>"待复核双方在岗与两端供电".into(),None=>"未接通，未收话费".into()};
                 rows.push((String::new(),format!("{} · {} · {msg}",m.edge,m.good)));
             }
         }
@@ -169,7 +186,7 @@ impl InitialWorld {
     }
     fn call_label(&self,m:&Meeting,r:&Route,owner:&str)->Option<String> {
         if owner==r.gov && self.player_directs(owner) && self.public_works_authorized(owner,Some(&self.player)) {
-            return Some(format!("{} · 明日两局值班上限 {} + {} 分，已出勤即付，未接通不收话费",m.edge,m.fee[0],m.fee[1]));
+            return Some(format!("{} · {} · 明日两局值班上限 {} + {} 分，已出勤即付，未接通不收话费",m.edge,m.terms(),m.fee[0],m.fee[1]));
         }
         let i=m.who.iter().position(|p|p.org==owner && p.actor==self.player)?;
         if let Some(t)=&m.consult {
@@ -177,7 +194,7 @@ impl InitialWorld {
         }
         let action=if i==m.from {format!("符合原条件即登记常运 {} 毫单位至 {}，最低利润1分",m.qty,m.destination)}
             else {"只互报收市价，不签货约".into()};
-        Some(format!("明日开市与 {} 互核 {} · 接通付 {} 分 · {action}",m.who[1-i].org,m.good,m.fee[i]))
+        Some(format!("明日开市与 {} 互核 {} · {} · 接通付 {} 分 · {action}",m.who[1-i].org,m.good,m.terms(),m.fee[i]))
     }
     pub(in crate::formal_bootstrap) fn sign_call(&mut self,owner:&str,key:&str)->io::Result<()> {
         if !self.call_choices(owner).iter().any(|(k,_)|k==key) {return Err(invalid("通话当事人、线路或费用已变"));}
@@ -194,7 +211,10 @@ impl InitialWorld {
 
     pub(in crate::formal_bootstrap) fn reserve_calls(&mut self,day:i64,local:&mut BTreeMap<String,LocalInputs>) {
         let desk=&mut self.telegraph.phones.trunks.desk;
-        desk.current.clear();
+        for (edge,s) in std::mem::take(&mut desk.current) {
+            if s.meeting.consult.is_none() && s.result.is_some(){desk.copies.insert(edge,s);}
+        }
+        desk.copies.retain(|_,s|day-s.meeting.day<=28);
         desk.labor_booked.retain(|_,d|day.saturating_sub(*d)<=30);
         desk.attempted.retain(|_,d|day.saturating_sub(*d)<=90);
         desk.consent.retain(|_,m|m.day==day);
@@ -205,7 +225,7 @@ impl InitialWorld {
             let Some(m)=self.connected_clients(c,day) else {continue};
             if !self.party_approves(&m,r) || m.who.iter().any(|p|busy.contains(&p.actor)) {continue;}
             let sites=r.centers.each_ref().map(|id|self.telegraph.phones.stations[id].site.clone());
-            let h=Stage::Duty.hours() as f64;
+            let h=m.stage().hours() as f64;
             if sites[0].pool==sites[1].pool || !sites.iter().all(|s| {
                 let Some(i)=local.get_mut(&s.center) else {return false};
                 self.phone_staff(&s.pool,day,2) && !self.yard_shifts().any(|p|p==&s.pool)
@@ -219,7 +239,7 @@ impl InitialWorld {
                 *i.resources.district_budget(s.district).unwrap()-=h;
                 i.hours-=h;
                 self.telegraph.phones.occupied.insert(s.pool.clone());
-                self.telegraph.phones.reserved.push((s,Stage::Duty));
+                self.telegraph.phones.reserved.push((s,m.stage()));
             }
             if let Some(t)=&m.consult {
                 for n in t.orders {self.telegraph.phones.trunks.desk.labor_booked.insert(n,m.day);}
@@ -238,8 +258,9 @@ impl InitialWorld {
         })
     }
     pub(in crate::formal_bootstrap) fn next_phone_call(&self)->Option<i64> {
-        let at=self.clock.current_day()*DAY+CONNECT;
-        (self.clock.snapshot().total_minutes<at && !self.telegraph.phones.trunks.desk.current.is_empty()).then_some(at)
+        let now=self.clock.snapshot().total_minutes;
+        self.telegraph.phones.trunks.desk.current.values().map(|s|s.meeting.day*DAY+s.meeting.wait())
+            .filter(|&at|at>now).min()
     }
     fn collect_connection(&mut self,m:&Meeting,treasury:&str,minute:i64,reference:&str)->io::Result<bool>{
         let batch=m.batch();
@@ -251,14 +272,14 @@ impl InitialWorld {
         Ok(true)
     }
     pub(in crate::formal_bootstrap) fn connect_calls(&mut self,minute:i64)->io::Result<()> {
-        if minute%DAY!=CONNECT {return Ok(());}
+        if !matches!(minute%DAY,5|CONNECT) {return Ok(());}
         let mut booked=std::mem::take(&mut self.telegraph.phones.trunks.desk.current);
         for (edge,s) in &mut booked {
             let m=&s.meeting;
-            if s.result.is_some() || m.day*DAY+CONNECT!=minute || s.paid.len()!=2 {continue;}
+            if s.result.is_some() || m.day*DAY+m.wait()!=minute || s.paid.len()!=2 {continue;}
             let c=&self.telegraph.phones.trunks.lines[edge];
             let r=&c.route;
-            if !self.party_approves(m,r) || !self.phone_route_live(r,m.day)
+            if m.print && !self.dual_terminal(r,m.day,true) || !self.party_approves(m,r) || !self.phone_route_live(r,m.day)
                 || c.paid.iter().any(|w|!r.clean(&self.ledger,w)) || !self.technology_known_by(&r.gov,LONG,m.day-1)
                 || !(0..2).all(|i| {
                     let p=&m.who[i];
@@ -266,6 +287,7 @@ impl InitialWorld {
                     let batch=station.site.batch(m.day);
                     !self.ledger.disputed(&batch) && !self.ledger.disputed(&format!("{batch}:pay"))
                         && !self.ledger.disputed(&format!("{batch}:{POWER}"))
+                        && (!m.print || !self.ledger.disputed(&format!("{batch}:paper")))
                         && (m.consult.is_some() || self.merchant_party(&p.org,&r.centers[i],m.fee[i],true).as_ref()==Some(p)
                         && !self.org_registry.allocation.stopped(&p.org,&format!("trade:{}",m.good))
                         && self.organization(&p.org).is_some_and(|o|o.goods.contains(&m.good)))
@@ -311,7 +333,7 @@ impl Lines {
 
 impl InitialWorld {
     pub(in super::super) fn duty_receipts(&self)->impl Iterator<Item=String>+'_ {
-        self.telegraph.phones.trunks.desk.current.values().flat_map(move |s|{
+        self.telegraph.phones.trunks.desk.current.values().chain(self.telegraph.phones.trunks.desk.copies.values()).flat_map(move |s|{
             s.paid.keys().map(move |a|format!("{}:pay",self.telegraph.phones.stations[a].site.batch(s.meeting.day)))
                 .chain(s.result.map(|_|s.meeting.ids()[0].clone()))
         })
@@ -321,6 +343,8 @@ impl InitialWorld {
         let net=&self.telegraph.phones;
         let desk=&net.trunks.desk;
         for id in self.technology.research.keys() {
+            if self.research_committed_from(id,"teleprinters").is_some_and(|day|!self.long_phone_record(id,day)
+                || !self.technology_known_by(id,LONG,day)){return Err(invalid("电传研究缺少通话业务基础"));}
             if self.research_committed_from(id,LONG).is_some_and(|day|!self.long_phone_record(id,day)) {
                 return Err(invalid("远程电话研究早于两端敷设"));
             }
@@ -329,6 +353,7 @@ impl InitialWorld {
         let valid=|m:&Meeting| net.trunks.lines.get(&m.edge).is_some_and(|c|
             c.remaining()==[0,0] && c.paid.last().is_some_and(|s|s.day<m.day)
             && self.technology_known_by(&c.route.gov,LONG,m.day-1)
+            && (!m.print || m.consult.is_none() && self.dual_terminal(&c.route,m.day,false))
             && m.from<2 && m.consult.as_ref().map_or(m.qty>0 && m.lot>0,|t|m.matches_talk(t) && t.floor>0 && m.lot==0 && m.qty==0) && m.who[0].actor!=m.who[1].actor
             && m.who[0].account!=m.who[1].account && m.who[0].org!=m.who[1].org
             && m.who.iter().all(|p|!p.actor.is_empty() && !p.org.is_empty() && !p.account.is_empty())
@@ -339,10 +364,14 @@ impl InitialWorld {
                 {return Err(invalid("电话授权对象或期限无效"));}
         }
         let mut busy=BTreeSet::new();
-        for (edge,s) in &desk.current {
+        for ((edge,s),archived) in desk.current.iter().map(|p|(p,false)).chain(desk.copies.iter().map(|p|(p,true))) {
             let m=&s.meeting;
-            if m.day!=now || m.consult.as_ref().is_some_and(|t|t.orders.iter().any(|n|desk.labor_booked.get(n)!=Some(&now)))
-                || m.consult.is_none() && desk.attempted.get(&m.lot)!=Some(&now) || &m.edge!=edge || !valid(m) || m.who.iter().any(|p|!busy.insert(&p.actor)) {
+            if !(0..=now).contains(&m.day) || (if archived {m.consult.is_some() || s.result.is_none() || !(1..=28).contains(&(now-m.day))}else{m.day!=now}) {
+                return Err(invalid("电传存联日期或接通状态不符"));
+            }
+            let now=m.day;
+            if m.consult.as_ref().is_some_and(|t|t.orders.iter().any(|n|desk.labor_booked.get(n)!=Some(&now)))
+                || m.consult.is_none() && desk.attempted.get(&m.lot)!=Some(&now) || &m.edge!=edge || !valid(m) || m.who.iter().any(|p|!busy.insert((now,&p.actor))) {
                 return Err(invalid("长途预约时段或双方不符"));
             }
             let r=&net.trunks.lines[edge].route;
@@ -350,23 +379,15 @@ impl InitialWorld {
             for (a,w) in &s.paid {
                 let i=r.centers.iter().position(|v|v==a).ok_or_else(||invalid("接线端错置"))?;
                 let site=&net.stations[a].site;
-                let b=site.batch(now);
-                let wage=format!("{b}:pay");
-                let power=format!("{b}:{POWER}");
-                let worker=self.ledger.opening_class_account(a,0)?;
-                let seller=Ledger::market_account_id(&site.market);
-                if w.step!=Stage::Duty || w.permit.is_some() || w.day!=now || w.prices.len()!=1
-                    || !(1..=1_000_000).contains(&w.rate) || !(1..=MAX_AMOUNT).contains(&w.prices[0])
-                    || w.rate*16+w.prices[0]>m.fee[i] || m.fee[i]>w.rate*16+w.prices[0]+(w.rate*16+w.prices[0])/4 || !self.ledger.has_payment_batch(&b)
-                    || self.ledger.payment_minute(&wage)!=Some(now*DAY) || self.ledger.payment_minute(&power)!=Some(now*DAY)
-                    || !self.ledger.has_payment(&wage,&treasury,&worker,w.rate*16,"wage",&format!("{}|{}",site.reference(w.step),m.reference()))
-                    || !self.ledger.has_payment(&power,&treasury,&seller,w.prices[0],"goods",POWER)
+                let reference=format!("{}|{}",site.reference(m.stage()),m.reference());
+                if w.permit.is_some() || w.day!=now || self.checked_phone_bill(site,w,m.stage(),&reference)
+                    .is_none_or(|cost|cost>m.fee[i] || m.fee[i]>cost+cost/4)
                     {return Err(invalid("电话值班票据不符"));}
             }
             if let Some((sale,buy,_))=s.result {
                 let reference=if m.consult.is_some(){m.reference()}else{format!("{}|{}|{sale}|{buy}",m.reference(),now*DAY)};
-                if self.clock.snapshot().total_minutes<now*DAY+CONNECT || s.paid.len()!=2 || !self.ledger.has_payment_batch(&m.batch())
-                    || m.ids().iter().enumerate().any(|(i,id)|self.ledger.payment_minute(id)!=Some(now*DAY+CONNECT)
+                if self.clock.snapshot().total_minutes<now*DAY+m.wait() || s.paid.len()!=2 || !self.ledger.has_payment_batch(&m.batch())
+                    || m.ids().iter().enumerate().any(|(i,id)|self.ledger.payment_minute(id)!=Some(now*DAY+m.wait())
                         || !self.ledger.has_payment(id,&m.who[i].account,&treasury,m.fee[i],"service_fee",&reference))
                     {return Err(invalid("长途话费、时间或双方确认不符"));}
             } else if self.ledger.has_payment_batch(&m.batch()){return Err(invalid("已接通电话缺收据"));}
@@ -375,7 +396,7 @@ impl InitialWorld {
     }
     pub(in super::super) fn duty_reference(&self,s:&Site)->Option<String> {
         let (_,m,_)=self.telegraph.phones.trunks.current_duty(&s.center)?;
-        Some(format!("{}|{}",s.reference(Stage::Duty),m.reference()))
+        Some(format!("{}|{}",s.reference(m.stage()),m.reference()))
     }
 }
 
@@ -387,13 +408,13 @@ impl InitialWorld {
             let m=&s.meeting;
             let c=network.trunks.lines.get(&m.edge)?;
             let r=&c.route;
-            if r.gov!=owner || s.paid.len()!=2 || self.ledger.disputed(&m.batch())
+            if r.gov!=owner || m.print && !self.dual_terminal(r,m.day,true) || s.paid.len()!=2 || self.ledger.disputed(&m.batch())
                 || m.ids().iter().any(|k|self.ledger.disputed(k))
                 || !self.phone_route_live(r,m.day) || c.paid.iter().any(|p|!r.clean(&self.ledger,p))
                 || r.centers.iter().any(|center|{
                     let batch=network.stations[center].site.batch(m.day);
                     self.ledger.disputed(&batch) || self.ledger.disputed(&format!("{batch}:pay"))
-                        || self.ledger.disputed(&format!("{batch}:{POWER}"))
+                        || self.ledger.disputed(&format!("{batch}:{POWER}")) || m.print && self.ledger.disputed(&format!("{batch}:paper"))
                 }) {return None;}
             Some(m.day)
         })
