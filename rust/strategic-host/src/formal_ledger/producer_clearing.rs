@@ -165,6 +165,10 @@ impl PlantInvoice {
     }
 }
 
+/// Single-use marker for a successful daily close. Never persisted across
+/// compaction or a reload; passing it consumes it.
+pub(crate) struct HouseholdIncomeCursor(usize);
+
 /// Temporary authorization, not a balance. Cash stays with this seller
 /// until an actual booking uses it. Nothing can be carried to the next auction.
 pub(crate) struct Reorder {
