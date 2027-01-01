@@ -94,7 +94,7 @@ pub(super) fn return_offer(economy: &MacroEconomy, plant: &IndustrialPlant, cent
         let pay = economy.shift_pay(plant, center, crew, lo as u16);
         let node = &economy.local[center];
         let n = plant.outputs.iter().map(|(id, qty)| economy.plant_commission(plant, center, id, *qty))
-            .max()?.min(capacity).min(economy.joint_capacity(plant, center, pay.joint_wage(plant)));
+            .max()?.max(refill_batches).min(capacity).min(economy.joint_capacity(plant, center, pay.joint_wage(plant)));
         let materials = input_cost(economy, plant, center);
         return (1..=n).find(|&k| {
             let sale = plant.outputs.iter().map(|(id, &qty)|

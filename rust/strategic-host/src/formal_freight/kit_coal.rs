@@ -49,15 +49,16 @@ impl KitFuel {
     // Returns the first port that cannot support the whole quoted prefix.
     // A failed quotation consumes nothing, including its earlier calls.
     fn calls<'a>(&self, world: &InitialWorld, plan: &'a Plan)
-        -> Result<BTreeMap<(&'a str, usize), i64>, &'a str> {
+        -> Result<BTreeMap<(&'a str, usize), i64>, (&'a str, i64)> {
         let mut additions = BTreeMap::<(&str, usize), i64>::new();
         if !plan.pooled_steam() { return Ok(additions); }
         for (port, call) in plan.bunker_stops() {
-            let shore = world.transport.bunker_shore(port).ok_or(port)?;
+            let shore = world.transport.bunker_shore(port).ok_or((port, 0))?;
             let total = additions.entry((&call.center, bin(shore))).or_default();
-            *total = total.checked_add(call.kg).ok_or(port)?;
-            if call.good != "coal" || call.kg <= 0 || !self.supplies(world, port, *total, None) {
-                return Err(port);
+            if call.good != "coal" || call.kg <= 0 { return Err((port, 0)); }
+            *total = total.checked_add(call.kg).ok_or((port, 0))?;
+            if !self.supplies(world, port, *total, None) {
+                return Err((port, *total));
             }
         }
         Ok(additions)
@@ -65,12 +66,31 @@ impl KitFuel {
 
     pub(in crate::formal_bootstrap::freight) fn verify<'a>(&self, world: &InitialWorld,
         plan: &'a Plan) -> Result<(), &'a str> {
-        self.calls(world, plan).map(|_| ())
+        self.calls(world, plan).map(|_| ()).map_err(|(port, _)| port)
+    }
+
+    // Only the failing prefix, including earlier visits to this same bin.
+    // A counter with enough stock but no receipt room cannot trigger a retry.
+    pub(in crate::formal_bootstrap::freight) fn short_of_coal(&self, world: &InitialWorld,
+        plan: &Plan) -> bool {
+        let Err((port, kg)) = self.calls(world, plan) else { return false };
+        if kg <= 0 { return false; }
+        let Some(shore) = world.transport.bunker_shore(port) else { return false };
+        let Some((_, center)) = world.macro_economy.pooled_bunker_market(&world.transport, shore)
+            else { return false };
+        let Some(node) = world.macro_economy.local.get(&center) else { return false };
+        let Some(total) = self.held(&center, shore).checked_add(kg) else { return false };
+        let stock = match shore {
+            crate::formal_macro::aden::SHORE => node.aden.as_ref().map(|yard| yard.stock()),
+            crate::formal_macro::susu::SHORE => node.susu.as_ref().map(|port| port.bunker()),
+            _ => node.goods.get("coal").map(|s| s.inventory),
+        };
+        stock.is_some_and(|q| q >= 0. && q < total as f64 / 1000.)
     }
 
     pub(in crate::formal_bootstrap::freight) fn check<'a>(&mut self, world: &InitialWorld,
         plan: &'a Plan, take: bool) -> Result<(), &'a str> {
-        let additions = self.calls(world, plan)?;
+        let additions = self.calls(world, plan).map_err(|(port, _)| port)?;
         if take {
             for ((center, store), amount) in additions {
                 let used = &mut self.kg.entry(center.into()).or_default()[store];

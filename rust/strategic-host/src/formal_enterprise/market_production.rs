@@ -1219,6 +1219,7 @@ impl MacroEconomy {
             materials.saturating_add(payroll)
         } else { 0 };
         let mut rail_bid = None;
+        let mut watch_coal = None;
         let orders = self.industrial_orders.entry(center.into()).or_default();
         for (good, per_batch) in &plant.inputs {
             let reserve = plant.paid_charges(good);
@@ -1242,9 +1243,14 @@ impl MacroEconomy {
                 }
                 let book = orders.entry(good.clone()).or_default();
                 book.ordered += order;
+                let mut protected = 0.;
                 if operating && reserve < input_lots(good, funded).saturating_mul(*per_batch)
                     && !(self.inputs.industrial_feeders && good == "electricity_service") {
-                    book.next_batch += order.min(plant.charge_milli(good, *per_batch) / 1000.);
+                    protected = order.min(plant.charge_milli(good, *per_batch) / 1000.);
+                    book.next_batch += protected;
+                }
+                if self.inputs.industry_clichy_coal_cover && limited_dispatch && good == "coal" {
+                    watch_coal = Some((order, protected));
                 }
             }
             if order > 0. && !(self.inputs.industrial_feeders && good == "electricity_service")
@@ -1498,12 +1504,20 @@ impl MacroEconomy {
             // Count the first market lot above once. A mixed watch can
             // protect only the original section, never an unsigned bid.
             if self.inputs.industry_clichy_reserve && limited_dispatch && operating
-                && good == "coal" && batches.min(retained) > 1
+                && good == "coal" && batches.min(retained) > 0
                 && funded == batches && commission == Some(batches) {
                 let remaining = (reserve - batches * per_batch).max(0);
                 let next = (batches.min(retained) * per_batch - remaining).max(0);
-                let protected = if withdrawal > 0 { *per_batch } else { 0 };
-                book.next_batch += (next - protected).max(0) as f64 / 1000.;
+                if self.inputs.industry_clichy_coal_cover {
+                    // Today's prepaid lot can run out without a shelf draw.
+                    // Protect only this watch's outstanding funded order.
+                    if let Some((order, protected)) = watch_coal {
+                        book.next_batch += (order.min(next as f64 / 1000.) - protected).max(0.);
+                    }
+                } else if batches.min(retained) > 1 {
+                    let protected = if withdrawal > 0 { *per_batch } else { 0 };
+                    book.next_batch += (next - protected).max(0) as f64 / 1000.;
+                }
             }
             let drawn = plant.charge_milli(good, withdrawal) / 1000.;
             book.taken += drawn;

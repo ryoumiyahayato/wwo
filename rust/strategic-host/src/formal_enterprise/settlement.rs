@@ -27,6 +27,17 @@ fn weekly_factory_split(book: &crate::formal_bootstrap::allocation::AllocationBo
 }
 
 impl InitialWorld {
+    // A sale can support the next shift only. The new day's stock, paid
+    // arrivals and other producers' commitments are netted at each quote.
+    fn still_refill_receipt(&self, plant: &IndustrialPlant, center: &str, day: i64) -> bool {
+        if !self.economic_opening.industry_still_refill() || plant.unclassified_still_batches <= 0
+            || plant.recipe != "oil_refinery" || !plant.outputs.contains_key("kerosene")
+            || day <= 1 || self.macro_economy.last_settlement_hour() / 24 != day - 1
+            || !self.enterprises.lines.contains_key(&plant.firm()) { return false; }
+        self.macro_economy.local.get(center).is_some_and(|node|
+            node.closed_volumes(day - 1).is_some() && node.lamp_ticket(day - 1).is_some())
+    }
+
     // Inbound includes near-term carts. Replace that subset with the
     // entire pit and cart balance, including coal still awaiting hire.
     pub(in crate::formal_bootstrap) fn namdang_cover(&self, inbound: &super::bulk_trade::InboundBook) -> f64 {
@@ -102,7 +113,9 @@ impl InitialWorld {
         let batches = self.finance.auctions.shift_limit(&firm, day, scheduled).min(limit);
         if batches <= 0 { return None; }
         let recent = self.enterprises.industry_daily_batches.get(&firm).copied().unwrap_or(0);
-        let signal = self.assess_industrial_line(&line, center, crisis)?;
+        let hiring_refill = self.still_refill_receipt(&line, &center, day)
+            && self.supply_mandate(plant, operator, &center).is_none();
+        let signal = self.assess_line_for_shift(&line, center, crisis, hiring_refill)?;
         let market = self.macro_economy.local.get(&signal.center)?;
         let orders = signal.ordered_batches;
         let ready = orders > 0 && batches >= signal.startup_batches && signal.can_restart && {
@@ -597,6 +610,8 @@ impl InitialWorld {
                 && plant.outputs.contains_key("kerosene") {
                 self.raj_lamps(&self.macro_economy.local[&center], "kerosene")
             } else { None };
+            let refill_receipt = raj_receipt.is_some() && mandate.is_none()
+                && self.still_refill_receipt(plant, &center, day);
             let field_owner = self.field_owner(plant);
             let mut credit = self.finance.private_credit.sites.get_mut(&plant.organization());
             if let Some(state) = credit.as_ref() {
@@ -788,9 +803,9 @@ impl InitialWorld {
             }
             let cash = self.ledger.default_account(operating_firm)
                 .filter(|b| b.account_id == plant.account()).map_or(0, |b| b.available);
-            let verified_refill = self.economic_opening.industry_baku_hiring()
-                && firm == "firm:branobel" && center == crate::formal_macro::balakhany::CENTER
-                && raj_receipt.is_some() && !stopped && mandate.is_none() && capacity > 0
+            let verified_refill = (refill_receipt || self.economic_opening.industry_baku_hiring()
+                && firm == "firm:branobel" && center == crate::formal_macro::balakhany::CENTER)
+                && raj_receipt.is_some() && mandate.is_none() && capacity > 0
                 && self.enterprises.industry_restart_limits.get(&firm).is_none_or(|&n| n > 0);
             // Morning deliveries are already on the shelf. Count outstanding
             // bookings once, and only replace verifiable local paid sales.
@@ -811,9 +826,13 @@ impl InitialWorld {
                     .copied().unwrap_or_default();
                 sold.min((protected - node.bulk_inventory(good) - due).max(0.))
             } else { 0. };
-            let hiring_refill = if verified_refill && oil_refill > 0. {
+            let hiring_refill = if verified_refill && (!stopped || refill_receipt) && oil_refill > 0. {
                 self.macro_economy.oil_refill_batches(plant, &center, oil_refill)
             } else { 0 };
+            // The existing stopped-site limit still caps the trial at one
+            // actual batch. No wage offer or reopening follows from a quote.
+            let trial = trial || stopped && refill_receipt && hiring_refill > 0
+                && !player_directs && !crisis.strikes(plant.district_id);
             let offer = if private && delegated && !stopped && resource.is_none() {
                 crisis.return_offer_floor(plant.district_id).and_then(|floor|
                     private_distribution::return_offer(&self.macro_economy, plant, &center, crew, base_bp, floor, cash,

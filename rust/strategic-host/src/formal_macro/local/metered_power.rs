@@ -201,6 +201,8 @@ impl MacroEconomy {
             reference_price: (g.base_price_centimes.max(1) * PRICE_SCALE) as u64,
         }).collect();
         let connected = meter.residential_shares().unwrap_or(pop.classes);
+        let split_oil = self.inputs.industry_clichy_basket && node.import_lamp_market(&self.inputs)
+            && node.lighting_oil.as_ref().is_some_and(|oil| oil.day == meter.day && oil.household_oil.is_some());
         let mut bid = |ticks: u64| {
             quotes[i].price = ticks;
             let mut budget = ServiceBudget::power(i, meter.residential_connection_limit, pop.people);
@@ -213,9 +215,16 @@ impl MacroEconomy {
                 let id = &goods[j].commodity_id;
                 let share = if j == i { connected[c] } else { pop.classes[c] };
                 let need = pop.basket.get(id.as_str()).copied().unwrap_or_default() * share;
-                let need = (need - node.seasonal.holding(id,c)).max(0.);
+                let held = node.seasonal.holding(id, c);
                 let mut carry = node.household_remainders.get(id).map_or(0, |r| r[c]);
-                let q = carryover::order(&mut carry, need, classes[c].living.scale(quotes[j].tier, factor));
+                let scale = classes[c].living.scale(quotes[j].tier, factor);
+                if split_oil && id == "kerosene" {
+                    let missing = (classes[c].lamp_need(c, need, quotes[j].tier) - held).max(0.);
+                    let (today, _) = split_lamp_need(need, scale, held, missing);
+                    // A tariff quote advances only its own copy of the oil carry.
+                    return carryover::order(&mut carry, today, demand::BP);
+                }
+                let q = carryover::order(&mut carry, (need - held).max(0.), scale);
                 if j == i { wanted[c] = q; residues[c] = carry; }
                 q
             });

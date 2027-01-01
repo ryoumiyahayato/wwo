@@ -619,6 +619,20 @@ pub(crate) struct ClassAccount {
     pub basic_cost_centimes: Option<u64>,
 }
 
+impl ClassAccount {
+    fn lamp_need(&self, class: usize, base: f64, tier: crate::formal_household::demand::Tier) -> f64 {
+        use crate::formal_household::demand::{parameters, BP};
+        base * self.living.scale(tier, parameters().profiles[class].preference_bp) as f64 / BP as f64
+    }
+}
+
+// Only the current burn competes for the ordinary basket. Pantry refills wait.
+fn split_lamp_need(base: f64, scale: u64, held: f64, missing: f64) -> (f64, f64) {
+    let net = (base * scale as f64 / crate::formal_household::demand::BP as f64 - held).max(0.);
+    let today = net.min(missing);
+    (today, net - today)
+}
+
 impl LocalMarket {
     fn split_lamp_market(&self, catalog: &MarketInputs) -> bool {
         matches!(self.unit.as_str(), "qing_empire" | "cshapes_gw_850" | "cshapes_gw_750"
@@ -776,8 +790,14 @@ impl LocalMarket {
         self.paid_orders.entry(good.to_owned()).or_default()[0] += quantity;
     }
 
+    fn visible_paid_rate(orders: &BTreeMap<String, [f64; 2]>, good: &str) -> f64 {
+        let rate = orders.get(good).map_or(0., |order| order[1]);
+        // Keep a fractional observation out of hiring, reserves and orders.
+        if good == "machinery" && rate < 0.001 { 0. } else { rate }
+    }
+
     pub(crate) fn paid_order_rate(&self, good: &str) -> f64 {
-        self.paid_orders.get(good).map_or(0., |order| order[1])
+        Self::visible_paid_rate(&self.paid_orders, good)
     }
 
     pub(crate) fn funded_household_orders(&self, good: &str) -> [f64; 2] {
@@ -831,12 +851,19 @@ impl LocalMarket {
         filled + pending + planned.max(withdrawn) + self.paid_order_rate(good)
     }
     pub(super) fn roll_paid_orders(&mut self) {
+        self.roll_paid_orders_with_machine_carry(false);
+    }
+
+    pub(super) fn roll_paid_orders_with_machine_carry(&mut self, carry: bool) {
         // Use the existing weekly wholesale horizon. A one-off purchase
         // supports replacement of the lot without becoming a permanent order.
-        self.paid_orders.retain(|_, order| {
+        self.paid_orders.retain(|good, order| {
+            // Consecutive small sales may reach a full milli-unit per day.
+            // Absent another payment, retain only the usual visible rate.
+            let observed = carry && good == "machinery" && order[0] > 0.;
             order[1] = (order[1] * 6. + order[0]) / 7.;
             order[0] = 0.;
-            order[1] >= 0.001
+            order[1] >= 0.001 || observed
         });
     }
 
@@ -2972,7 +2999,7 @@ impl LocalMarket {
                     let id = &g.commodity_id;
                     let [sold, pending] = self.funded_household.get(id).copied().unwrap_or_default();
                     let input = self.input_orders.get(id).copied().unwrap_or_default();
-                    let spot = self.paid_orders.get(id).map_or(0., |order| order[1]);
+                    let spot = Self::visible_paid_rate(&self.paid_orders, id);
                     let transit = incoming.and_then(|lots| lots.get(id)).copied().unwrap_or_default();
                     let available_stock = if id == "kerosene" { row.inventory + bulk_oil } else { row.inventory };
                     needed += reorder_value(sold + pending + input + spot, available_stock, transit, row.unit_price());
@@ -3732,10 +3759,7 @@ impl LocalMarket {
             Some(budget)
         });
         let contract = service.as_ref().and_then(|s| s.signed.map(|signed| (s.index, signed)));
-        let lamp_need = |c: usize, base: f64, tier| {
-            let preference = demand::parameters().profiles[c].preference_bp;
-            base * accounts[c].living.scale(tier, preference) as f64 / demand::BP as f64
-        };
+        let lamp_need = |c: usize, base: f64, tier| accounts[c].lamp_need(c, base, tier);
         let mut choice = lamp.as_ref().filter(|book| wallets.is_some()
             && (book.alternative.is_some() || defer_lamp_reserve)).and_then(|book| {
             let k = goods.iter().position(|g| g.commodity_id == "kerosene")?;
@@ -3778,10 +3802,9 @@ impl LocalMarket {
                     let held = book.opening_tonnes[c];
                     class_needs[c][i] = (need - held).max(0.);
                     if split_lamp_order {
-                        let net = (base * scale as f64 / demand::BP as f64 - held).max(0.);
-                        let today = net.min(class_needs[c][i]);
+                        let (today, later) = split_lamp_need(base, scale, held, class_needs[c][i]);
                         let due = carryover::order(&mut remainders[i][c], today, demand::BP);
-                        due.saturating_add(quantize((net - today) * 1000.))
+                        due.saturating_add(quantize(later * 1000.))
                     } else if held > 0. {
                         let net = (base * scale as f64 / demand::BP as f64 - held).max(0.);
                         carryover::order(&mut remainders[i][c], net, demand::BP)

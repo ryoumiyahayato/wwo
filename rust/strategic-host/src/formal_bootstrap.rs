@@ -488,6 +488,11 @@ pub(crate) enum EconomicOpening {
     JointIndustryLampWallet1900V137,
     JointIndustryRubberWindows1900V138,
     JointIndustrySusuProbe1900V139,
+    JointIndustryStillRefill1900V140,
+    JointIndustryClichyBasket1900V141,
+    JointIndustryKitBunkers1900V142,
+    JointIndustryMachineCarry1900V143,
+    JointIndustryClichyCoalCover1900V144,
 }
 
 impl EconomicOpening {
@@ -1036,7 +1041,27 @@ impl EconomicOpening {
     }
 
     pub(crate) fn industry_susu_probe(self) -> bool {
-        self == Self::JointIndustrySusuProbe1900V139
+        self == Self::JointIndustrySusuProbe1900V139 || self.industry_still_refill()
+    }
+
+    pub(crate) fn industry_still_refill(self) -> bool {
+        self == Self::JointIndustryStillRefill1900V140 || self.industry_clichy_basket()
+    }
+
+    pub(crate) fn industry_clichy_basket(self) -> bool {
+        self == Self::JointIndustryClichyBasket1900V141 || self.industry_kit_bunkers()
+    }
+
+    pub(crate) fn industry_kit_bunkers(self) -> bool {
+        self == Self::JointIndustryKitBunkers1900V142 || self.industry_machine_carry()
+    }
+
+    pub(crate) fn industry_machine_carry(self) -> bool {
+        self == Self::JointIndustryMachineCarry1900V143 || self.industry_clichy_coal_cover()
+    }
+
+    pub(crate) fn industry_clichy_coal_cover(self) -> bool {
+        self == Self::JointIndustryClichyCoalCover1900V144
     }
 
     pub(crate) fn kerosene_only_checkout(self, unit: &str) -> bool {

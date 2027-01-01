@@ -181,6 +181,26 @@ impl WorldBootstrap {
         Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryBakuJoint1900V74)
     }
 
+    pub fn load_joint_industry_v144_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
+        Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryClichyCoalCover1900V144)
+    }
+
+    pub fn load_joint_industry_v143_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
+        Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryMachineCarry1900V143)
+    }
+
+    pub fn load_joint_industry_v142_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
+        Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryKitBunkers1900V142)
+    }
+
+    pub fn load_joint_industry_v141_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
+        Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryClichyBasket1900V141)
+    }
+
+    pub fn load_joint_industry_v140_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
+        Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryStillRefill1900V140)
+    }
+
     pub fn load_joint_industry_v139_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
         Self::load_industrial_revision(data, water, EconomicOpening::JointIndustrySusuProbe1900V139)
     }
@@ -672,15 +692,18 @@ impl WorldBootstrap {
         markets.industry_lamp_priority = industrial_revision.industry_lamp_priority();
         markets.industry_lamp_room = industrial_revision.industry_lamp_room();
         markets.industry_lamp_wallet = industrial_revision.industry_lamp_wallet();
+        markets.industry_machine_carry = industrial_revision.industry_machine_carry();
         markets.industry_russian_lighting = industrial_revision.industry_russian_lighting();
         markets.industry_american_lighting = industrial_revision.industry_american_lighting();
         markets.industry_german_lighting = industrial_revision.industry_german_lighting();
         markets.industry_lamp_imports = industrial_revision.industry_lamp_imports();
         markets.industry_clichy_crew = industrial_revision.industry_clichy_crew();
         markets.industry_clichy_reserve = industrial_revision.industry_clichy_reserve();
+        markets.industry_clichy_coal_cover = industrial_revision.industry_clichy_coal_cover();
         markets.industry_clichy_entry = industrial_revision.industry_clichy_entry();
         markets.industry_clichy_spill = industrial_revision.industry_clichy_spill();
         markets.industry_clichy_settlement = industrial_revision.industry_clichy_settlement();
+        markets.industry_clichy_basket = industrial_revision.industry_clichy_basket();
         markets.industry_clichy_tail = industrial_revision.industry_clichy_tail();
         markets.industry_clichy_pair = industrial_revision.industry_clichy_pair();
         markets.industry_registered_stills = industrial_revision.industry_registered_stills();

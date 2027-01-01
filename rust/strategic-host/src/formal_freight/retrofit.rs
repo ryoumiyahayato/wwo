@@ -1625,6 +1625,39 @@ impl InitialWorld {
                     } else {
                         let mut plan = supplier.plans.remove(&mass.slots_milli(qty)?).unwrap();
                         let quoted_fare = plan.fare_centimes();
+                        // Different sea segments may draw from the same coal
+                        // shelf. The seller curves predate this wave's picks.
+                        // Shared segments already get a fresh quote below.
+                        let reprice_fuel = self.economic_opening.industry_kit_bunkers()
+                            && plan.pooled_steam() && fuel.staged.as_ref().is_some_and(|held|
+                                held.short_of_coal(self, &plan))
+                            && !kit.cargo.iter().filter_map(|(_, p, _)| p.as_ref()).any(|p|
+                                p.arrival_minute() > start && p.route().legs.iter().any(|a|
+                                    plan.route().legs.iter().any(|b| a.segment_id == b.segment_id)));
+                        if reprice_fuel {
+                            let Some(origin) = sources.iter().find(|o| o.market == source) else {
+                                return incomplete(report, "no_transport_route");
+                            };
+                            let slots = plan.load_units();
+                            let Some(route) = self.transport.bulk_route_for_load(
+                                &origin.terminal, &to, origin.modes, slots)
+                            else {
+                                note_limit(&mut item, source, "no_load_capacity");
+                                return incomplete(report, "no_load_capacity");
+                            };
+                            let latest = if good == "machinery" && slots == mass.slots_milli(1)? {
+                                i64::MAX
+                            } else { start + MINUTES_PER_DAY - 1 };
+                            plan = match self.quote_kit_freight(&route, origin.modes, &mut bunker_routes,
+                                slots, start, latest.min(deadline.unwrap_or(i64::MAX)),
+                                source_line(&mut item, source), &fuel) {
+                                Ok(next) => next,
+                                Err(reason) => {
+                                    note_limit(&mut item, source, reason);
+                                    return incomplete(report, reason);
+                                }
+                            };
+                        }
                         // Only the first machinery wave can keep independently
                         // quoted land tickets with provably separate occupations.
                         let mut parallel = self.economic_opening.industry_kit_windows()
@@ -1679,6 +1712,10 @@ impl InitialWorld {
                                 return incomplete(report, "no_transport_slot");
                             }
                             plan = later;
+                        }
+                        if reprice_fuel && (plan.fare_centimes() <= 0 || !plan.canal_dues_allowed(&self.ledger, true)) {
+                            note_limit(&mut item, source, "no_carrier_fare");
+                            return incomplete(report, "no_carrier_fare");
                         }
                         if deadline.is_some_and(|by| plan.arrival_minute() > by) {
                             note_limit(&mut item, source, "deadline");

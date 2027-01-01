@@ -105,9 +105,19 @@ impl InitialWorld {
     pub(in crate::formal_bootstrap) fn assess_industrial_line(
         &self, plant: &IndustrialPlant, center: String, crisis: &super::super::dynamic_crises::IndustryEffects,
     ) -> Option<Opportunity> {
+        self.assess_line_for_shift(plant, center, crisis, false)
+    }
+
+    pub(in crate::formal_bootstrap) fn assess_line_for_shift(
+        &self, plant: &IndustrialPlant, center: String, crisis: &super::super::dynamic_crises::IndustryEffects,
+        hiring_refill: bool,
+    ) -> Option<Opportunity> {
         let local = self.macro_economy.local.get(&center)?;
         let domestic = &self.macro_economy.markets().get(&plant.polity)?.commodities;
         let outlets = self.black_town_sales(plant);
+        let added_stills = self.economic_opening.industry_still_outlets()
+            && plant.unclassified_still_batches > 0;
+        let still_book = if added_stills { self.still_expansion_sales(plant, &center) } else { None };
         let mut ordered_batches = 0_i64;
         let mut batch_spot_cost = 0.;
         let mut gap = 0.0_f64;
@@ -132,7 +142,12 @@ impl InitialWorld {
         feasible &= room >= expanded;
         for (good, qty) in &plant.outputs {
             let row = local.goods.get(good)?;
-            let lots = outlets.as_ref().map_or_else(
+            // Only the next hiring round may use this shelf's one-off
+            // replacement. The book already nets arrivals and prior lots.
+            let orders_for_shift = if hiring_refill && good == "kerosene" {
+                still_book.as_ref()
+            } else { outlets.as_ref() };
+            let lots = orders_for_shift.map_or_else(
                 || self.macro_economy.plant_commission(plant, &center, good, *qty),
                 |book| plant.output_lots(good, *qty).funded_batches(book.orders(good)));
             ordered_batches = ordered_batches.max(lots);
@@ -140,7 +155,7 @@ impl InitialWorld {
             let (orders, missing) = circuit.unwrap_or_else(|| {
                 let (turnover, open) = self.macro_economy.commissioned_orders(&center, good);
                 let missing = if plant.clichy_meter() { lots as f64 * *qty as f64 / 1000. } else if lots > 0 {
-                    outlets.as_ref().map_or_else(|| self.macro_economy.commissioning_shortfall(&center, good),
+                    orders_for_shift.map_or_else(|| self.macro_economy.commissioning_shortfall(&center, good),
                         |book| book.orders(good))
                 } else { 0. };
                 (turnover + open, missing)
@@ -280,12 +295,9 @@ impl InitialWorld {
         let mut still_full_outlet = None;
         // Keep restart and existing shift decisions intact. Only the added
         // still has to find a recurring outlet for its reagent co-product.
-        let added_stills = self.economic_opening.industry_still_outlets()
-            && plant.unclassified_still_batches > 0;
         let outlets = if added_stills {
-            let sales = self.still_expansion_sales(plant, &center);
-            feasible &= sales.is_some();
-            sales
+            feasible &= still_book.is_some();
+            still_book
         } else { outlets };
         if let Some(book) = outlets {
             let method = plant.method.as_ref()?;

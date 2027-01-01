@@ -260,15 +260,18 @@ pub(crate) struct MarketInputs {
     pub(crate) industry_lamp_priority: bool,
     pub(crate) industry_lamp_room: bool,
     pub(crate) industry_lamp_wallet: bool,
+    pub(crate) industry_machine_carry: bool,
     pub(crate) industry_russian_lighting: bool,
     pub(crate) industry_american_lighting: bool,
     pub(crate) industry_german_lighting: bool,
     pub(crate) industry_lamp_imports: bool,
     pub(crate) industry_clichy_crew: bool,
     pub(crate) industry_clichy_reserve: bool,
+    pub(crate) industry_clichy_coal_cover: bool,
     pub(crate) industry_clichy_entry: bool,
     pub(crate) industry_clichy_spill: bool,
     pub(crate) industry_clichy_settlement: bool,
+    pub(crate) industry_clichy_basket: bool,
     pub(crate) industry_clichy_tail: bool,
     pub(crate) industry_clichy_pair: bool,
     pub(crate) industry_registered_stills: bool,
@@ -1432,7 +1435,11 @@ impl MacroEconomy {
             Self::update_producer_receipts(&mut self.producer_receipts, node, -paid);
             node.producer_cash += paid as f64;
             node.sales += paid as f64;
-            node.roll_paid_orders();
+            if self.inputs.industry_machine_carry {
+                node.roll_paid_orders_with_machine_carry(true);
+            } else {
+                node.roll_paid_orders();
+            }
         }
         Ok(first_arrival)
     }
@@ -2800,15 +2807,18 @@ impl MarketInputs {
             industry_lamp_priority: false,
             industry_lamp_room: false,
             industry_lamp_wallet: false,
+            industry_machine_carry: false,
             industry_russian_lighting: false,
             industry_american_lighting: false,
             industry_german_lighting: false,
             industry_lamp_imports: false,
             industry_clichy_crew: false,
             industry_clichy_reserve: false,
+            industry_clichy_coal_cover: false,
             industry_clichy_entry: false,
             industry_clichy_spill: false,
             industry_clichy_settlement: false,
+            industry_clichy_basket: false,
             industry_clichy_tail: false,
             industry_clichy_pair: false,
             industry_registered_stills: false,
