@@ -72,6 +72,7 @@ impl InitialWorld{
     pub(in crate::formal_bootstrap) fn observe_air_patrols(&mut self,minute:i64){
         self.receive_support(minute);
         self.move_watch_aircraft(minute);
+        self.engage_air_posts(minute);
         self.take_air_plates(minute);
         if self.armies.air.marches.is_empty(){return;}
         let mut hits=Vec::new();
@@ -96,7 +97,7 @@ impl InitialWorld{
                 }
                 continue;
             }
-            if !r.flew() || r.sight.is_some(){continue;}
+            if !r.flew() || r.sight.is_some() || r.recalled.is_some(){continue;}
             let Some((id,a))=self.armies.air.marches.iter().filter_map(|(id,from)|{
                 let a=self.armies.units.get(id)?;
                 (a.strength>=100 && self.at_war(o,&a.government) && self.military_counter_public(a)
@@ -140,7 +141,7 @@ impl InitialWorld{
         let now=self.clock.snapshot().total_minutes;
         self.armies.air.logs.values().filter_map(|v|v.last()?.job.times())
             .flat_map(|(a,b)|[a,b]).chain(self.armies.air.logs.values().filter_map(|v|v.last()?.job.wheels()).flatten())
-            .chain(self.next_plate_minute()).chain(self.next_request_event()).filter(|&t|t>now).min()
+            .chain(self.next_plate_minute()).chain(self.next_request_event()).chain(self.next_flak_minute()).filter(|&t|t>now).min()
     }
 }
 
@@ -148,7 +149,7 @@ impl InitialWorld{
 pub(super) enum Leg{Booked,Grounded,Flying,Returned,Interrupted}
 
 impl Job{
-    fn wheels(&self)->Option<[i64;2]>{
+    pub(super) fn wheels(&self)->Option<[i64;2]>{
         let at=self.day*DAY;
         match self.mission{
             Mission::Watch{km,..}=>Some([at+540,at+555+30*((km+14)/15)]),

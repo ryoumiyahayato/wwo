@@ -207,13 +207,13 @@ impl InitialWorld{
                 known && self.declared_opponent(o).is_none() && p==Expose && sheets(log).count()>=3){continue;}
             let Some(c)=Control::measure(self,&b).filter(Control::tie) else{continue;};
             let job=|mission|Job{day,owner:o.into(),base:b.clone(),mission};
-            if log.is_empty() || p==Office || p==Expose{
+            if !battery::converted(log) || p==Office || p==Expose{
                 if ![Expose,Develop,Draw,Check].into_iter().all(|task|{
                     let j=job(Mission::Survey(task,c.clone()));
                     self.air_headcount(&b.pool,day,j.crew()) && self.air_watch_quote(j).is_some()
                 }){continue;}
             }
-            let j=if log.is_empty(){job(Mission::Convert)}
+            let j=if !battery::converted(log){job(Mission::Convert)}
                 else if p==Expose && wear(log)>=3{job(Mission::Overhaul)}
                 else{job(Mission::Survey(p,c))};
             if self.air_headcount(&b.pool,day,j.crew()){out.push(j);}
@@ -278,7 +278,7 @@ impl InitialWorld{
             let Some(r)=log.last() else{continue;};
             let j=&r.job;
             let Mission::Survey(Expose,c)=&j.mission else{continue;};
-            if minute!=j.day*DAY+600 || !r.flew() || r.plates.is_some() || !r.clear(self)
+            if minute!=j.day*DAY+600 || !r.flew() || r.plates.is_some() || r.recalled.is_some() || !r.clear(self)
                 || self.jurisdiction_controller(j.base.d)!=Some(j.owner.as_str())
                 || self.supply_controller(j.base.d)!=Some(j.owner.as_str())
                 || self.administration().get(j.base.d).is_none_or(|d|d.contested){continue;}
@@ -294,7 +294,7 @@ impl Entry{
         if self.brief.as_ref().is_some_and(|brief|!matches!(j.mission,Mission::Survey(Interpret,_))
             || Brief::issue(prior).as_ref()!=Some(brief)){return false;}
         let Mission::Survey(p,c)=&j.mission else{return self.plates.is_none();};
-        if !eligible(w,&j.owner,j.day) || prior.is_empty() || Control::measure(w,&j.base).as_ref()!=Some(c) || !c.tie()
+        if !eligible(w,&j.owner,j.day) || !battery::converted(prior) || Control::measure(w,&j.base).as_ref()!=Some(c) || !c.tie()
             || next(prior,j.day,w.technology_known_by(&j.owner,MAP,j.day-1),
                 w.technology_known_by(&j.owner,READ,j.day-1))!=Some(*p){return false;}
         if *p!=Expose{return self.plates.is_none();}
@@ -309,6 +309,7 @@ impl Job{
         let recon=w.technology_known_by(&self.owner,RECON,self.day-1);
         match self.mission{
             Mission::Watch{..}=>recon,
+            Mission::Battery(_)=>w.technology_known_by(&self.owner,battery::AA,self.day-1),
             Mission::Receiver=>recon && w.technology_known_by(&self.owner,support::SIGNAL,self.day-1),
             Mission::Support(ref q)=>q.qualifying(self,w),
             Mission::Survey(..)=>eligible(w,&self.owner,self.day),

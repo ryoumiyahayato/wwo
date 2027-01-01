@@ -12,6 +12,8 @@ mod ledger;
 mod survey;
 #[path="aviation/support.rs"]
 mod support;
+#[path="aviation/battery.rs"]
+mod battery;
 
 const RECON:&str="aerial_reconnaissance";
 
@@ -39,6 +41,7 @@ enum Mission{
     Convert,Overhaul,Watch{army:String,station:String,point:[f64;2],km:i64},
     Survey(survey::Phase,survey::Control),
     Receiver,Support(support::Call),
+    Battery(battery::Battery),
 }
 #[derive(Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -55,6 +58,10 @@ struct Entry{
     #[serde(default,skip_serializing_if="Option::is_none")]
     request:Option<support::Receipt>,
     #[serde(default,skip_serializing_if="Option::is_none")]
+    fire:Option<battery::Fire>,
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    recalled:Option<String>,
+    #[serde(default,skip_serializing_if="Option::is_none")]
     leg:Option<sortie::Leg>,
 }
 impl Job{
@@ -63,6 +70,7 @@ impl Job{
     fn crew(&self)->[i64;4]{
         match self.mission{Mission::Convert=>[2,3,1,8],Mission::Overhaul=>[1,2,1,6],
             Mission::Receiver=>[1,2,1,8],
+            Mission::Battery(ref t)=>t.crew(),
             Mission::Support(ref q)=>if q.radio{[2,3,2,4]}else{[3,2,2,4]},
             Mission::Watch{..}=>[2,2,2,4],Mission::Survey(p,_)=>p.crew()}
     }
@@ -82,6 +90,7 @@ impl Job{
             Mission::Overhaul=>vec![("steel",4),("lumber",3),("copper",1)],
             Mission::Watch{..}=>vec![("paper",2)],
             Mission::Receiver=>vec![("steel",2),("copper",8),("glass",3),("machinery",10)],
+            Mission::Battery(ref t)=>t.lots(),
             Mission::Support(ref q)=>{
                 let mut lots=vec![("paper",3)];
                 if q.radio && self.base.petrol{lots.push(("kerosene",1));}
@@ -99,6 +108,7 @@ impl Job{
             Mission::Convert=>format!("军校试飞机 {} 专改观察席与加固件",self.base.trainer),
             Mission::Overhaul=>"已飞3架次，停场检修".into(),
             Mission::Receiver=>"为试飞机值班室另装地面接收台与发电机".into(),
+            Mission::Battery(t)=>t.label(),
             Mission::Support(q)=>format!("{} · {}{}公斤{}",q.label(),if self.base.petrol{"汽油"}else{"煤油"},
                 self.fuel(),if q.radio{"，另用接收台煤油1公斤"}else{""}),
             Mission::Survey(p,_)=>format!("航测 · {}{}",p.label(),if self.fuel()>0{
@@ -151,11 +161,11 @@ impl InitialWorld{
                 let flight=Job{day,base:b.clone(),owner:o.into(),
                     mission:Mission::Watch{army:id.clone(),station:station.clone(),point,km}};
                 if !self.air_headcount(&b.pool,day,flight.crew()){continue;}
-                let mission=if log.is_empty() || flown>=3{
+                let mission=if !battery::converted(log) || flown>=3{
                     // The overhaul or conversion consumes no sortie fuel.
                     // Require a viable future flight before committing it.
                     if self.air_watch_quote(flight).is_none(){continue;}
-                    if log.is_empty(){Mission::Convert}else{Mission::Overhaul}
+                    if !battery::converted(log){Mission::Convert}else{Mission::Overhaul}
                 }else{
                     if !self.air_dry(&b,day) || !sortie::dry(point,day){continue;}
                     flight.mission
@@ -176,6 +186,7 @@ impl InitialWorld{
     }
     fn air_jobs(&self,o:&str,day:i64)->Vec<Job>{
         let mut jobs=self.support_jobs(o,day,false);
+        jobs.extend(self.battery_jobs(o,day,false));
         if self.technology_known_by(o,RECON,day-1){
             for j in self.patrol_jobs(o,day){if !jobs.contains(&j){jobs.push(j);}}
         }
@@ -198,7 +209,7 @@ impl InitialWorld{
                     Some(sortie::Leg::Returned)=>" · 已返场",
                     None=>"",
                 };
-                rows.push((String::new(),format!("{} · 第{}日 · {}{}{}",r.job.base.center,r.job.day,r.job.label(),status,r.request_status())));
+                rows.push((String::new(),format!("{} · 第{}日 · {}{}{}{}",r.job.base.center,r.job.day,r.job.label(),status,r.request_status(),r.flak_note())));
             }
             if let Some(note)=log.iter().rev().find_map(|r|r.report(self,o)){rows.push((String::new(),note));}
         }

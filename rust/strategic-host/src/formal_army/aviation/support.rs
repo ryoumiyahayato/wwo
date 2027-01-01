@@ -112,7 +112,7 @@ impl InitialWorld{
         let known=self.technology_known_by(o,SIGNAL,day-1);
         for b in self.military_airfields(o,day){
             let Some(log)=self.armies.air.logs.get(&b.trainer) else{continue;};
-            if log.is_empty() || log.iter().any(|r|!r.clear(self)) || !self.air_dry(&b,day){continue;}
+            if !battery::converted(log) || log.iter().any(|r|!r.clear(self)) || !self.air_dry(&b,day){continue;}
             let origin=b.strip[0].map(|x|f64::from(x)/1_000_000.);
             for (id,a) in &self.armies.units{
                 if a.government!=o || !self.support_position(o,id,a.point,b.d)
@@ -150,7 +150,7 @@ impl InitialWorld{
     }
     pub(in crate::formal_bootstrap) fn support_record(&self,o:&str,day:i64)->bool{
         self.radio_record(o,SIGNAL,day) && self.armies.air.logs.values().any(|log|
-            log.first().is_some_and(|r|r.job.owner==o && r.job.day<=day && matches!(r.job.mission,Mission::Convert)))
+            log.iter().any(|r|r.job.owner==o && r.job.day<=day && matches!(r.job.mission,Mission::Convert)))
     }
     pub(in crate::formal_bootstrap::army) fn air_set_days(&self,id:&str,o:&str)->Vec<i64>{
         let mut days=self.armies.air.logs.values().flatten().filter_map(|e|{
