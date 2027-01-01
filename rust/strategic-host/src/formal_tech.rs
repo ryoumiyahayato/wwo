@@ -215,6 +215,14 @@ pub(super) struct OwnerResearch {
 
 pub(super) type ResearchBook = BTreeMap<String, OwnerResearch>;
 
+impl OwnerResearch {
+    fn finish_project(&mut self, day: i64) {
+        let project = self.active.take().expect("active research");
+        self.autonomous_research_paused = std::mem::take(&mut self.pause_after_project);
+        self.completed.insert(project.technology, day);
+    }
+}
+
 /// Only called when reading a genuine pre-receipt document (never on a new save).
 pub(super) fn mark_original_research_history(book:&mut ResearchBook) {
     for s in book.values_mut() {
@@ -1069,7 +1077,6 @@ impl InitialWorld {
 
     pub(super) fn settle_research_day(&mut self, boundary: GameClock) {
         let day = boundary.current_day();
-        self.accept_returning_workshops(day);
         self.close_partnerships(day);
         let retired: BTreeSet<_> = self.technology.research.keys()
             .filter(|owner| self.political_successor(owner).is_some()).cloned().collect();
@@ -1089,17 +1096,17 @@ impl InitialWorld {
                 continue;
             }
             if let Some(project) = &state.active {
+                // Workshop shifts are verified later in this same close.
+                if project.workshop_required {continue;}
                 let duration = i64::from(catalog.technologies[&project.technology].research_days);
-                if project.workshop_required || day - project.start_day < duration {
+                if day - project.start_day < duration {
                     let verified=if state.legacy_unreceipted.contains(&project.technology){
                         self.technology_v2.workshop_verified(owner,&project.technology,day)
                     }else{self.technology_v2.earned_workshop_on(owner,&project.technology,day)};
                     if day<=project.start_day || !verified { continue; }
                     state.workshop_starts.insert(project.technology.clone(),project.start_day);
                 }
-                let project = state.active.take().expect("active research");
-                state.autonomous_research_paused = std::mem::take(&mut state.pause_after_project);
-                state.completed.insert(project.technology, day);
+                state.finish_project(day);
             }
         }
     }
@@ -1471,6 +1478,11 @@ impl InitialWorld {
                         .is_some_and(|minute| minute/MINUTES_PER_DAY<=last)),
                 None=>state.legacy_unreceipted.contains(id), // pre-receipt legacy history is unknown
             };
+            // A paid local shop cannot discard its shift requirement on reload.
+            // Automatic contracts and joint teaching schedules were checked above.
+            let needs_shop=|id:&str| !state.scheduled_shop(id)
+                && state.appropriations.get(id).is_some_and(|r|r.joint.is_none())
+                && self.shop_process_matches(owner,id);
             let mut intervals = Vec::new();
             for (id, &end) in &state.completed {
                 let row = catalog.technologies.get(id).ok_or_else(|| invalid("unknown completed technology"))?;
@@ -1484,6 +1496,8 @@ impl InitialWorld {
                         return Err(invalid("invalid industrial research proof"));
                     }
                     start
+                } else if needs_shop(id) {
+                    return Err(invalid("missing industrial research proof"));
                 } else if let Some(a)=state.appropriations.get(id).filter(|r|r.joint.is_some()) {a.start_day} else { end - i64::from(row.research_days) };
                 if !paid(id,start){return Err(invalid("invalid completed research payment"));}
                 if !state.scheduled_shop(id) {intervals.push((start, end, row));}
@@ -1493,6 +1507,7 @@ impl InitialWorld {
                 let row = catalog.technologies.get(id).ok_or_else(|| invalid("unknown research project"))?;
                 if project.start_day > next_full_day(self.clock) || retirement.is_some_and(|last|project.start_day>last+1)
                     || project.workshop_required && !self.shop_process_matches(owner,id)
+                    || !project.workshop_required && needs_shop(id)
                     || !project.workshop_required && state.joint().is_none() && if let Some(last)=retirement {last.saturating_sub(project.start_day)>i64::from(row.research_days)}
                         else {day.saturating_sub(project.start_day)>=i64::from(row.research_days)}
                     || catalog.unlocked_on(owner, state, id).is_some() {

@@ -587,7 +587,12 @@ impl InitialWorld {
         let minute = boundary.snapshot().total_minutes;
         let catalog = catalogs()?;
         let introductions=contacts.employees(self,minute);
+        let previous_shift=self.technology_v2.last_workshop_shift_day;
+        let returns=self.pending_workshop_returns(i64::from(day));
         self.verify_exchange_shifts(day,&introductions);
+        if self.technology_v2.last_workshop_shift_day!=previous_shift {
+            self.close_workshop_research(i64::from(day),&returns);
+        }
         self.review_delivered_licenses(minute,introductions)?;
 
         contacts.named_materials(self,minute);
