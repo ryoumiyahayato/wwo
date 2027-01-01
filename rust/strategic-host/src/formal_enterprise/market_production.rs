@@ -584,7 +584,7 @@ impl MacroEconomy {
 
     pub(crate) fn domestic_supply_shortfall(&self, center: &str, good: &str) -> f64 {
         let node = &self.local[center];
-        (node.funded_daily_orders(good) - node.bulk_inventory(good) - self.committed_output(center, good)).max(0.)
+        (node.funded_daily_orders(good) + node.shift_shelf_credit(good) - node.bulk_inventory(good) - self.committed_output(center, good)).max(0.)
     }
 
     // Free counter balance before any hypothetical output. A negative
@@ -598,7 +598,7 @@ impl MacroEconomy {
         let reserve = if industrial_buffer(good) {
             6. * (turnover - node.goods[good].exports).max(0.)
         } else { 0. };
-        node.bulk_inventory(good) - reserve - turnover - open - pending
+        node.bulk_inventory(good) - reserve - turnover - open - pending - node.shift_shelf_credit(good)
     }
 
     pub(crate) fn commissioning_shortfall(&self, center: &str, good: &str) -> f64 {
@@ -620,6 +620,9 @@ impl MacroEconomy {
         // seven-day sales multiplier or compete a second time with cargo.
         let node = &self.local[center];
         let committed = self.committed_output(center, good);
+        // Open workshop bids are net of that shift's original shelf, whereas
+        // daily turnover, retail orders and equipment commitments are not.
+        let pending = pending + node.shift_shelf_credit(good);
         if node.net_restock.contains(good) {
             // The freight clearing already used all unprotected stock once
             // across buyers. Only domestic replacement still nets the shelf.
@@ -715,6 +718,7 @@ impl MacroEconomy {
         let days = self.target_stock_days(good).unwrap_or_default().max(1.);
         let stock = node.bulk_inventory(good);
         let committed = self.committed_output(center, good);
+        let credit = node.shift_shelf_credit(good);
         if self.inputs.industry_lamp_room && good == "kerosene" {
             if let Some(household) = node.joint_lamp_window(&self.inputs, self.last_settlement_hour / 24, days) {
                 let [sold, pending] = node.funded_household_orders(good);
@@ -723,7 +727,7 @@ impl MacroEconomy {
                 } else { 0. };
                 // Today's paid refill still releases the shelf once. Only
                 // the multi-day joint-output ceiling uses the burn window.
-                let domestic = household + (paid + open - sold - pending - export).max(0.) * days;
+                let domestic = household + (paid + open - sold - pending - export).max(0.) * days + credit;
                 let used = if node.net_restock.contains(good) { stock.min(domestic) } else { stock };
                 return (used + committed, domestic + export);
             }
@@ -732,10 +736,10 @@ impl MacroEconomy {
             // A net inquiry is a single lot, not a recurring daily order.
             // Existing stock cannot cover it again at the joint-output gate.
             let export = node.export_bids.get(good).copied().unwrap_or_default();
-            let domestic = (paid + open - export).max(0.) * days + self.paper_session(center, good);
+            let domestic = (paid + open - export).max(0.) * days + self.paper_session(center, good) + credit;
             return (stock.min(domestic) + committed, domestic + export);
         }
-        (stock + committed, (paid + open) * days + self.paper_session(center, good))
+        (stock + committed, (paid + open) * days + self.paper_session(center, good) + credit)
     }
 
     pub(crate) fn joint_capacity(&self, plant: &IndustrialPlant, center: &str, wages: f64) -> i64 {

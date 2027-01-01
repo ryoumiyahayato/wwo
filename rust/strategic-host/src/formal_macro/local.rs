@@ -485,6 +485,11 @@ pub(crate) struct LocalMarket {
     pub goods: BTreeMap<String, CommodityState>,
     #[serde(default)]
     pub input_orders: BTreeMap<String, f64>,
+    // For a partially supplied next-shift workshop order only: shelf already
+    // credited when publishing its net deficit. Not cash, cargo, daily
+    // turnover, additional orders, or a physical withdrawal.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    upstream_shelf_credit: BTreeMap<String, f64>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub export_bids: BTreeMap<String, f64>,
     // Rebuilt from installed V3 lines and the saved inquiries at shift open.
@@ -888,6 +893,10 @@ impl LocalMarket {
     pub(super) fn workshop_exports(&self, good: &str) -> f64 {
         if self.net_restock.contains(good) { 0. }
         else { self.export_bids.get(good).copied().unwrap_or_default() }
+    }
+
+    pub(super) fn shift_shelf_credit(&self, good: &str) -> f64 {
+        self.upstream_shelf_credit.get(good).copied().unwrap_or_default()
     }
 
     pub(crate) fn funded_daily_orders(&self, good: &str) -> f64 {
@@ -1498,7 +1507,7 @@ impl MacroEconomy {
                     avenue_carbons: None,
                     unit: unit.into(),
                     goods,
-                    input_orders: BTreeMap::new(),
+                    input_orders: BTreeMap::new(), upstream_shelf_credit: BTreeMap::new(),
                     export_bids: BTreeMap::new(), net_restock: Default::default(), workshop_runs: None,
                     paper_forwarded: None,
                     upkeep: None,
@@ -1825,6 +1834,10 @@ impl MacroEconomy {
                     .chain(&node.material_turnover)
                     .chain(&node.off_market_output)
                     .any(|(good, q)| !node.goods.contains_key(good) || !q.is_finite() || *q < 0.)
+                || node.upstream_shelf_credit.iter().any(|(good, credit)|
+                    !credit.is_finite() || *credit <= 0.
+                    || !node.input_orders.get(good).is_some_and(|gross|
+                        *gross > node.material_turnover.get(good).copied().unwrap_or_default()))
                 || node.paper_forwarded.is_some_and(|(day,q)|day!=self.last_settlement_hour()/24
                     || !node.goods.contains_key("paper") || !q.is_finite() || q<=0.)
                 || node.rubber_collection_bid.is_some_and(|(day, q)| !self.inputs.industry_susu
@@ -3174,6 +3187,7 @@ impl LocalMarket {
                 .collect();
             room.planned = Some((hours, (self.producer_cash - cash).max(0.), held));
         }
+        self.upstream_shelf_credit.clear();
         for ((good, stock), quantity) in goods.iter().zip(rows).zip(reserved) {
             // A reservation against our own remaining stock does not require a purchase.
             let shortage = quantity - stock.inventory;
@@ -3184,6 +3198,13 @@ impl LocalMarket {
             let taken = self.material_turnover.get(&good.commodity_id).copied().unwrap_or_default();
             let order = self.input_orders.entry(good.commodity_id.clone()).or_default();
             *order = order.max(taken + shortage);
+            // Existing gross orders may already represent some or all of the
+            // same plan. Restore only the missing distinction for a later
+            // quote that nets physical inventory; never annualize this part.
+            let credit = (taken + quantity - *order).min(stock.inventory);
+            if credit > 0. {
+                self.upstream_shelf_credit.insert(good.commodity_id.clone(), credit);
+            }
         }
     }
 
@@ -4341,7 +4362,7 @@ mod migration_cash_tests {
             yuzovka: None,
             yuzovka_coke: None,
             avenue_carbons: None,
-            unit: "fixture".into(), goods: BTreeMap::new(), input_orders: BTreeMap::new(), export_bids: BTreeMap::new(), net_restock: Default::default(), workshop_runs: None, paper_forwarded:None, upkeep: None, repair_parts: None, rubber_collection_bid:None, paid_orders: BTreeMap::new(),
+            unit: "fixture".into(), goods: BTreeMap::new(), input_orders: BTreeMap::new(), upstream_shelf_credit: BTreeMap::new(), export_bids: BTreeMap::new(), net_restock: Default::default(), workshop_runs: None, paper_forwarded:None, upkeep: None, repair_parts: None, rubber_collection_bid:None, paid_orders: BTreeMap::new(),
             funded_household: BTreeMap::new(), class_checkout: None, household_remainders: BTreeMap::new(),
             clichy_meter_prepayment: None,
             material_turnover: BTreeMap::new(), workshop_hourly_wages: BTreeMap::new(),
@@ -4358,6 +4379,80 @@ mod migration_cash_tests {
             international_liquidity_units: 0, trade_class: "bulk".into(), target_stock_days: 1.,
         };
         (market, coal)
+    }
+
+    #[test]
+    fn v164_partial_workshop_inputs_credit_the_shelf_once() {
+        // Actual catalog process and producer commission gate. This is a
+        // component fixture, not a claim about any particular natural factory.
+        let unit = "german_empire";
+        let center = "fixture";
+        let chemical = "industrial_chemicals";
+        let country = super::super::CountryInputs {
+            income: 2200, confidence: 10_000, agriculture: 100, industry: 100,
+            minerals: [70; 5],
+        };
+        let catalog = std::sync::Arc::new(MarketInputs::load(
+            BTreeMap::from([(unit.into(), country)])).unwrap());
+        let recipe = catalog.processes.iter().find(|p| p.recipe == Some("soap_works")).unwrap();
+        let output = recipe.outputs.iter().find(|(i,_)| *i == catalog.indexes["soap"]).unwrap().1;
+        let input = recipe.inputs.iter().find(|(i,_)| *i == catalog.indexes[chemical]).unwrap().1;
+        assert_eq!(input * 20., 10.);
+        let mut e = MacroEconomy::initialize(catalog.clone(), &BTreeMap::from([(unit.into(), 1000)]));
+        e.open_local([(center, unit, 1000)].into_iter());
+        let resources = resources::ResourceDay::new(0, &Default::default(), 0, 1., &BTreeMap::new(), |_| true);
+        // Audit each real quote. No ledger payment or physical movement intended.
+        let near = |a:f64,b:f64| assert!((a-b).abs() < 1e-8, "{a} != {b}");
+        let ample_cash = 1_000_000.;
+        let whole_shift = 20. * recipe.hours;
+        for (shelf, hours, cash, old_order, committed, expected, visible, credit) in [
+            (0., whole_shift, ample_cash, 0., 0, 10., 10., 0.),
+            (6., whole_shift, ample_cash, 0., 0, 4., 4., 6.),
+            (6., whole_shift, ample_cash, 0., 4000, 0., 4., 6.),
+            (10., whole_shift, ample_cash, 0., 0, 0., 0., 0.),
+            (12., whole_shift, ample_cash, 0., 0, 0., 0., 0.),
+            (6., 0., ample_cash, 0., 0, 0., 0., 0.),
+            (6., whole_shift, 0., 0., 0, 0., 0., 0.),
+            // A prior gross request may partly or wholly cover the same plan.
+            (6., whole_shift, ample_cash, 8., 0, 4., 8., 2.),
+            (6., whole_shift, ample_cash, 12., 0, 6., 12., 0.),
+        ] {
+            e.industrial_output_milli.clear();
+            e.industrial_output_milli.entry(center.into()).or_default().insert(chemical.into(), committed);
+            let n = e.local.get_mut(center).unwrap();
+            n.input_orders.clear(); n.material_turnover.clear(); n.export_bids.clear();
+            n.funded_household.clear(); n.paid_orders.clear();
+            n.funded_household.insert("soap".into(), [0., output * 20.]);
+            if old_order > 0. { n.input_orders.insert(chemical.into(), old_order); }
+            n.producer_cash = cash;
+            for state in n.goods.values_mut() {
+                state.inventory = 0.; state.exports = 0.; state.landed_unit_cost = None;
+                state.set_price(10.);
+            }
+            n.goods.get_mut("soap").unwrap().set_price(1000.);
+            n.goods.get_mut(chemical).unwrap().inventory = shelf;
+            let rows = catalog.commodities.iter().map(|g| n.goods[&g.commodity_id]).collect::<Vec<_>>();
+            n.reserve_upstream_orders(&catalog, std::slice::from_ref(recipe), &BTreeMap::new(), &rows,
+                &resources, hours);
+            near(n.shift_shelf_credit(chemical), credit);
+            near(n.funded_daily_orders(chemical), visible); // no new daily rate or freight budget
+            near(n.goods[chemical].inventory, shelf);
+            near(n.producer_cash, cash);
+            let saved = serde_json::to_value(&*n).unwrap();
+            let recovered: LocalMarket = serde_json::from_value(saved).unwrap();
+            *n = recovered;
+            near(e.commissioning_shortfall(center, chemical), expected);
+            near(e.domestic_supply_shortfall(center, chemical), expected);
+            let (on_hand, ceiling) = e.joint_position(center, chemical);
+            near(on_hand, shelf + committed as f64/1000.);
+            near(ceiling, visible * e.target_stock_days(chemical).unwrap() + credit);
+            // Actual additional stock acquired between the reservation and
+            // tomorrow's shift must still satisfy the outstanding quantity.
+            if credit == 6. && committed == 0 {
+                e.local.get_mut(center).unwrap().goods.get_mut(chemical).unwrap().inventory += 4.;
+                near(e.commissioning_shortfall(center, chemical), 0.);
+            }
+        }
     }
 
     #[test]
