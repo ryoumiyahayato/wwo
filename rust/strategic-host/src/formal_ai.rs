@@ -66,6 +66,8 @@ mod diplomacy;
 mod research_autonomy;
 #[path = "formal_ai/autonomy.rs"]
 mod autonomy;
+#[path = "formal_ai/clinic.rs"]
+pub(super) mod clinic;
 
 // A four-week policy cycle. The stable roster spreads reviews across midnights;
 // the saved world day determines the next batch even for a pre-AI slot.

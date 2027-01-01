@@ -245,6 +245,8 @@ struct ActionBase {
 #[derive(Default, Deserialize, Serialize)]
 #[serde(default, deny_unknown_fields)]
 pub(super) struct CharacterActions {
+    #[serde(default,skip_serializing_if="super::ai::clinic::Care::empty")]
+    pub(super) care:super::ai::clinic::Care,
     #[serde(skip_serializing_if = "Option::is_none")]
     base: Option<ActionBase>,
     pub(super) people: BTreeMap<String, CharacterResources>,
@@ -316,6 +318,7 @@ fn draw(actor: &str, id: u64, minute: i64) -> u16 {
 
 impl InitialWorld {
     pub(super) fn close_action_payments(&mut self, cutoff: i64, live: &mut crate::formal_ledger::Retention) {
+        self.character_actions.care.retain(live);
         for r in self.character_actions.records.values_mut() {
             if r.settled.is_some() { continue; }
             let fee = r.reference();

@@ -1433,6 +1433,11 @@ impl ViewInput {
                     names::entity_or("commodities", good, good, false)));
             }
             work.push(json!({"label":"每日生计", "details":details}));
+            let (care,choice)=world.community_care_status();
+            let actions=choice.into_iter().map(|withdraw|if withdraw {
+                work_action("撤回候位","native:care_withdraw",true)
+            } else {work_action("登记候位","native:care_request",true)}).collect::<Vec<_>>();
+            work.push(json!({"label":"社区照护","details":[care],"actions":actions}));
         }
 
         if let Some((_, household)) = world.household_of(&world.player().id) {
@@ -1499,6 +1504,8 @@ fn perform_work_action(world: &mut InitialWorld, action: &str) -> io::Result<Str
             world.consult_local_work(&world.player().id.clone())?;
             Ok("已查看当地入门岗位。".into())
         }
+        "native:care_request" => { world.request_community_care(false)?; Ok("已登记照护候位。".into()) }
+        "native:care_withdraw" => { world.request_community_care(true)?; Ok("已撤回照护申请。".into()) }
         "native:leave_household" => {
             if !world.leave_household(&world.player().id.clone()) {
                 return Err(io::Error::other("当前没有共同住户。"));

@@ -180,6 +180,19 @@ impl InitialWorld {
                 .filter(|q|q.cost<=character.instruction_budget(budget)
                     && ordinary.saturating_add(services.offered).saturating_add(q.cost)<=budget.min(shared));
             if let Some(q)=&class {housing.add(CivicQuote{gap:q.cost,offered:q.cost});}
+            // Request only the difference remaining after every earlier
+            // housing, sanitation, service and education offer.
+            let mut prior=ordinary.saturating_add(class.as_ref().map_or(0,|q|q.cost));
+            let mut clinics=Vec::new();
+            for (center, ..) in &loads {
+                let Some((who,v))=self.clinic_tender(&owner,center) else{continue};
+                let cost=v.total();
+                if limit("housing",cost)<cost || prior.saturating_add(services.offered)
+                    .saturating_add(cost)>budget.min(shared){continue;}
+                housing.add(CivicQuote{gap:cost,offered:cost});
+                clinics.push((who,v,prior));
+                prior+=cost;
+            }
             let civic = [housing.claim("housing"), services.claim("services")];
             let grants=if let Some((districts,limit))=stores.remove(&owner) {
                 self.settle_treasury_batch(&owner,Some((&area.unit,districts,limit,limit/4)),shared,budget,&civic,
@@ -244,6 +257,10 @@ impl InitialWorld {
                 let limit = housing_cap.saturating_sub(ordinary)
                     .min(character.instruction_budget(budget).saturating_sub(instruction_paid)).max(0);
                 paid[0]+=self.settle_engineering_class(&owner,q,limit)?;
+            }
+            for (who,v,earlier) in clinics {
+                let limit=housing_cap.saturating_sub(earlier);
+                paid[0]+=self.settle_clinic(who,v,limit)?;
             }
             self.record_civic_receipts(&owner, &civic, paid);
             self.observe_municipal_review(&owner, &area.unit, &paid_centers);
@@ -322,6 +339,7 @@ impl InitialWorld {
         let spent = self.macro_economy.local.values().filter_map(|market| market.civic_upkeep.get(owner))
             .filter(|review| review.day * MINUTES_PER_DAY > since)
             .map(|review| review.paid_centimes).fold(0_i64, i64::saturating_add)
+            .saturating_add(self.character_actions.care.spent(owner,since))
             .saturating_add(self.population.recent_instruction_spend(owner,
                 self.clock.current_day(), self.clock.current_day() - REVIEW_DAYS));
         for row in self.ledger.personal_receipts(owner).take_while(|r| r.minute > since) {

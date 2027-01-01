@@ -707,8 +707,10 @@ impl InitialWorld {
         }
         // Settle civilians' uncommitted time as rest from this day's actual
         // schedule. Travel and active service have no civilian rest allocation.
-        // The current host has no treatment action, so care is known to be zero,
-        // rather than missing (which would suppress even food/rest recovery).
+        // A paid visit completed after last night's health close is
+        // credited once. Waiting alone changes only the applicant's time.
+        let candidates=self.review_care_queue(i64::from(day));
+        let mut attendees=BTreeSet::new();
         self.writing_minutes(minute,&mut action_minutes);
         let mut evening = self.settle_evening_classes(minute, &work, &action_minutes);
         self.close_daily_press(minute,&work,&action_minutes,&mut evening.occupied,lesson.is_some());
@@ -728,11 +730,18 @@ impl InitialWorld {
                 } else { 0 };
                 let committed_action = action_minutes.get(person.as_str()).copied().unwrap_or(0);
                 let night = evening.occupied.get(person).copied().unwrap_or(0);
-                ((MINUTES_PER_DAY - work_minutes - lesson_minutes - committed_action - night).clamp(0, MINUTES_PER_DAY)
-                    * 1000 / MINUTES_PER_DAY) as u16
+                let mut left=(MINUTES_PER_DAY-work_minutes-lesson_minutes-committed_action-night).clamp(0,MINUTES_PER_DAY);
+                if left>=9*super::MINUTES_PER_HOUR && candidates.contains(person)
+                    && !self.work.dock.contains_key(person) && !self.work.industrial.contains_key(person)
+                    && (person!=&self.player || booking.is_none()) {
+                    attendees.insert(person.clone());
+                    left-=super::MINUTES_PER_HOUR;
+                }
+                (left*1000/MINUTES_PER_DAY) as u16
             };
             (person.as_str(), rest)
         }).collect();
+        self.character_actions.care.attending=attendees;
         let injury_shift=injury.and_then(|(damage,loss)|(damage>0 || loss>0)
             .then(||self.work.contract_booking(&self.player)).flatten());
         let player_worked = work.contains_key(&self.player);
@@ -742,6 +751,7 @@ impl InitialWorld {
             nutrition_by_person,
             rest_by_person,
             medical_care_known_zero: true,
+            attended_care:self.care_delivered(i64::from(day)),
             settled_meal_purchases,
         };
         let mut character = phase!("advance_opening_day", formal_character::advance_opening_day(
@@ -835,6 +845,7 @@ impl InitialWorld {
         self.character_actions.evening_sites = evening.sites;
         self.work.complete();
         self.character = character;
+        self.clinic_hours(&mut local,i64::from(day));
         if booking == Some(PersonalActivity::ReadNotice) && self.player_alive() {
             self.player_day.last_read_notice = Some(minute);
         }

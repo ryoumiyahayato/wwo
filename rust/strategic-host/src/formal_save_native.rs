@@ -826,6 +826,7 @@ impl WorldBootstrap {
         world.validate_equipment_books()?;
         world.validate_private_credit()?;
         world.validate_class_studies()?;
+        world.validate_community_care()?;
         world.validate_tariff_studies()?;
         world.validate_alloy_orders()?;
         world.validate_refining()?;

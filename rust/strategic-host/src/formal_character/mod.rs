@@ -106,6 +106,7 @@ pub(crate) struct CharacterOutput {
     pub development: Option<PlayerDevelopment>,
     pub deaths: Vec<DeathNotice>,
     pub work_eligible: BTreeSet<String>,
+    pub care_needs: BTreeSet<String>,
     // Restore-only provenance for narrowly migrating the old slot header.
     // Never serialized or consulted by runtime permission queries.
     pub migrated_legacy_literacy: bool,
@@ -170,7 +171,12 @@ impl CharacterOutput {
     fn from_system(system: CharacterSystem, player: &str, social: SocialFacts,
         assessment: Option<wwo_character_core::ActionAssessment>, deaths: Vec<DeathNotice>) -> Result<Self> {
         let mut work_eligible = BTreeSet::new();
+        let mut care_needs = BTreeSet::new();
         for person in system.records() {
+            let health=&person.health;
+            if health.death.is_none() && (health.disease.is_some() || health.current<health.recovery_ceiling) {
+                care_needs.insert(person.identity.id.clone());
+            }
             if system.can_do_physical_work(&person.identity.id)? {
                 work_eligible.insert(person.identity.id.clone());
             }
@@ -179,7 +185,7 @@ impl CharacterOutput {
         let development = system.player_development(player).cloned();
         Ok(Self {
             day: system.day(), able_to_work: work_eligible.contains(player),
-            system, profile, assessment, development, deaths, work_eligible, migrated_legacy_literacy: false,
+            system, profile, assessment, development, deaths, work_eligible, care_needs, migrated_legacy_literacy: false,
         })
     }
 }
@@ -254,6 +260,7 @@ pub(crate) struct DayActivity<'a> {
     pub evening_lessons: Vec<(String, String, Language, u16)>,
     pub rest_by_person: BTreeMap<&'a str, u16>,
     pub medical_care_known_zero: bool,
+    pub attended_care: BTreeSet<String>,
     pub nutrition: Option<u16>,
     pub nutrition_by_person: BTreeMap<String, u16>,
     pub settled_meal_purchases: BTreeSet<String>,
@@ -363,7 +370,12 @@ impl CharacterHost for RuntimeRequest<'_> {
                 })
             }).or_else(|| self.nutrition.and_then(|nutrition| nutrition.get(id).copied())),
             rest: self.activity.and_then(|activity| activity.rest_by_person.get(id).copied()),
-            medical_care: self.activity.and_then(|activity| activity.medical_care_known_zero.then_some(0)),
+            medical_care: self.activity.and_then(|activity| {
+                // Basic outpatient care gets the midpoint of the existing
+                // care scale for one health close, never inpatient coverage.
+                if activity.attended_care.contains(id) {Some(500)}
+                else {activity.medical_care_known_zero.then_some(0)}
+            }),
             ..ObservedConditions::default()
         })
     }

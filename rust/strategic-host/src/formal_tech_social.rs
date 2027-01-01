@@ -3,7 +3,7 @@
 use super::InitialWorld;
 use crate::formal_population::skill_pipeline::TERM;
 
-enum Requirement { Brief, Higher, Demand, Roads, Settlement, Appeals, Accounts, Arts, HomeRule, Institute, Planning, Protection, Primary, Apprenticeship, Prices, Housing, Civic(MemberUse) }
+enum Requirement { Clinic, Brief, Higher, Demand, Roads, Settlement, Appeals, Accounts, Arts, HomeRule, Institute, Planning, Protection, Primary, Apprenticeship, Prices, Housing, Civic(MemberUse) }
 #[derive(Clone,Copy)]
 enum MemberUse { MineHours, Pool, Pension, Income, Injury, Sector, Secret, Relief, Enforcement, Arbitration, Works, Bargaining, Federation, Branch, Recall, Delegation, Poll, Members, Press, Postal, Illustrated, Daily, Agency, Reporting, Library, Exchange, Evening, Adult }
 
@@ -18,6 +18,8 @@ pub(super) struct Trial {
 // Simulation cycles follow the actual three-term literacy curriculum and
 // twelve-term trade certificate. A completed study confers neither credential.
 pub(super) const TRIALS: &[Trial] = &[
+    Trial { use_case:Requirement::Clinic,id:"community_clinics",direction:"public_health",
+        days:2*crate::formal_bootstrap::ai::REVIEW_DAYS as u16,basis:"两轮四周市政评审，登记缺口并核对照护班、卫生用品和公费" },
     Trial { use_case:Requirement::Civic(MemberUse::Illustrated),id:"illustrated_weeklies",direction:"press",
         days:4*7,basis:"沿用通讯社四期周报试行，核对现场交图、校印与订户图文教学" },
     Trial { use_case:Requirement::Brief,id:"wartime_press_censorship",direction:"press",
@@ -171,6 +173,7 @@ impl InitialWorld {
         let members=self.autonomous_civic_research_funds(owner).map(|_|self.member_research_uses(owner)).unwrap_or_default();
         let institute=self.institute_site(owner);
         let higher=self.higher_education_site(owner);
+        let clinic=self.clinic_site(owner);
         let roads=self.road_planning_site(owner);
         let planning=self.planning_research_site(owner);
         let arts=self.arts_study_site(owner);
@@ -185,6 +188,7 @@ impl InitialWorld {
             let eligible = match trial.use_case {
                 Requirement::Institute => institute,
                 Requirement::Higher => higher,
+                Requirement::Clinic=>clinic,
                 Requirement::Roads=>roads,
                 Requirement::Planning => planning,
                 Requirement::Accounts=>accounts,
