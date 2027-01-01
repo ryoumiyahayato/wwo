@@ -113,6 +113,11 @@ fn accrue(count: u64, rate: u64, credit: &mut u16) -> u64 {
 }
 
 impl ArmyCondition {
+    pub(super) fn return_from_ward(&mut self,n:u64){
+        self.wounded-=n;
+        self.rear=self.rear.min(self.wounded);
+        if self.wounded==0{self.recovery_credit=0;}
+    }
     pub(super) fn return_from_rear(&mut self,n:u64){
         self.rear-=1;
         self.wounded-=n;

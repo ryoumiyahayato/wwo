@@ -4,16 +4,20 @@ use super::*;
 use crate::{formal_clock::MINUTES_PER_DAY as DAY, formal_ledger::{Ledger,PaymentLeg,MAX_AMOUNT},
     formal_macro::LocalInputs, formal_service::DutyCondition, org_core::parliament::{Bill,is_veto}};
 const STUDY:&str="echeloned_casualty_care";
+#[path="care/station.rs"]
+mod station;
 
 #[derive(Default,Deserialize,Serialize)]
 #[serde(default,deny_unknown_fields)]
 pub(super) struct Book{
+    #[serde(default,skip_serializing_if="station::Posts::empty")]
+    posts:station::Posts,
     signed:BTreeMap<String,Order>,
     shifts:BTreeMap<String,Shift>,
     #[serde(skip)] held:BTreeMap<String,Order>,
 }
 impl Book{
-    pub(super) fn empty(&self)->bool{self.signed.is_empty() && self.shifts.is_empty()}
+    pub(super) fn empty(&self)->bool{self.signed.is_empty() && self.shifts.is_empty() && self.posts.empty()}
 }
 #[derive(Clone,Debug,PartialEq,Deserialize,Serialize)]
 #[serde(deny_unknown_fields)]
@@ -143,7 +147,7 @@ impl InitialWorld{
             && self.technology_known_by(o,STUDY,q.day-1)
     }
     pub(super) fn rear_choices(&self,o:&str)->Vec<(String,String)>{
-        let mut rows=Vec::new();
+        let mut rows=self.ward_options(o);
         let day=self.clock.current_day()+1;
         for q in self.armies.care.signed.values().filter(|q|q.owner==o){
             rows.push((format!("motor:care:cancel:{}",q.batch()),format!("撤销 {} 后送至 {} 的班次",q.army,q.station)));
@@ -151,7 +155,8 @@ impl InitialWorld{
         for (id,a) in self.armies.units.iter().filter(|(_,a)|a.government==o && a.condition.rear>0){
             let Some(r)=self.rear_quote(id,day,Some(self.player.clone())) else{continue;};
             let q=&r.order;
-            if !self.rear_permit(q) || self.armies.care.signed.contains_key(&q.center){continue;}
+            if !self.rear_permit(q) || self.armies.care.signed.contains_key(&q.center)
+                || self.armies.care.posts.reserved(&q.center){continue;}
             rows.push((q.key(),format!("{} 伤员{} · 待后送{} · {} 单程{}米 · {} · 医护1人、担架2人各{}小时 · 次日后送1名、前线余员至多1名 · 总上限{}",
                 id,a.condition.wounded,r.priority,q.station,q.metres,if q.first{"新置一床及担架"}else{"沿用专床及担架"},
                 q.hours(),self.organization_currency(o).amount(q.limit))));
@@ -164,6 +169,7 @@ impl InitialWorld{
         rows
     }
     pub(super) fn sign_rear(&mut self,o:&str,key:&str)->io::Result<()>{
+        if key.starts_with("motor:ward:"){return self.sign_ward_duty(o,key);}
         if key.starts_with("motor:care:cancel:"){
             self.armies.care.signed.retain(|_,q|q.owner!=o || key!=format!("motor:care:cancel:{}",q.batch()));
             return Ok(());
@@ -182,12 +188,15 @@ impl InitialWorld{
         let day=self.clock.current_day();
         let mut work=std::mem::take(&mut self.armies.care.signed);
         self.armies.care.held.clear();
-        if work.is_empty() && !self.armies.units.values().any(|a|a.condition.rear>0){return reserved;}
+        if work.is_empty() && !self.armies.care.posts.ready()
+            && !self.armies.units.values().any(|a|a.condition.rear>0){return reserved;}
         if self.administrative_market_book().is_none(){self.refresh_administrative_markets();}
         for (id,a) in self.armies.units.iter().filter(|(_,a)|a.condition.rear>0){
             if self.player_directs(&a.government) || !self.technology_known_by(&a.government,STUDY,day-1){continue;}
             let Some(r)=self.rear_quote(id,day,None) else{continue;};
-            if self.rear_permit(&r.order){work.entry(r.order.center.clone()).or_insert(r.order);}
+            if self.rear_permit(&r.order) && !self.armies.care.posts.occupied(&r.order.center){
+                work.entry(r.order.center.clone()).or_insert(r.order);
+            }
         }
         for (center,q) in work{
             if q.day!=day || !self.rear_permit(&q) || self.character_actions.care.clinical_claim(&center,day){continue;}
@@ -204,19 +213,21 @@ impl InitialWorld{
             reserved.push((center,d,q.batch(),(3*hours) as f64));
             self.armies.care.held.insert(q.army.clone(),q);
         }
+        self.hold_post_hours(local,&mut reserved);
         reserved
     }
     pub(in crate::formal_bootstrap) fn close_rear(&mut self,local:&mut BTreeMap<String,LocalInputs>,reserved:Vec<(String,AdminId,String,f64)>){
+        self.close_post_hours();
         self.armies.care.held.clear();
         for (center,d,batch,h) in reserved{
-            if self.armies.care.shifts.contains_key(&batch){continue;}
+            if self.armies.care.shifts.contains_key(&batch) || self.armies.care.posts.ran(&center,&batch){continue;}
             let input=local.get_mut(&center).unwrap();
             *input.resources.district_budget(d).unwrap()+=h;
             input.hours+=h;
         }
     }
     pub(super) fn settle_rear(&mut self,id:&str)->io::Result<()>{
-        let Some(q)=self.armies.care.held.remove(id) else{return Ok(())};
+        let Some(q)=self.armies.care.held.remove(id) else{return self.settle_post_duty(id)};
         let Some(mut r)=self.rear_quote(id,q.day,q.signer.clone()) else{return Ok(())};
         if r.order.limit>q.limit || !self.rear_permit(&q){return Ok(());}
         r.order.limit=q.limit;
@@ -271,7 +282,7 @@ impl InitialWorld{
 }
 impl InitialWorld{
     pub(super) fn rear_receipts(&self)->impl Iterator<Item=String>+'_{
-        self.armies.care.shifts.keys().cloned()
+        self.armies.care.shifts.keys().cloned().chain(self.armies.care.posts.receipts())
     }
     fn settled_rear(&self,r:&Shift)->bool{
         let q=&r.order;
@@ -292,6 +303,7 @@ impl InitialWorld{
             && q.goods(r.front).into_iter().zip(&r.paid).all(|((g,_),&n)|paid(g,&seller,n,"goods",g))
     }
     pub(super) fn validate_rear(&self)->io::Result<()>{
+        self.validate_posts()?;
         let day=self.clock.current_day();
         let err=||invalid("分级救护班、后站床位或付款凭据不符");
         if self.armies.units.values().any(|a|a.condition.rear>a.condition.wounded){return Err(err());}
@@ -316,6 +328,7 @@ impl InitialWorld{
         Ok(())
     }
     pub(super) fn rear_adoption(&self,o:&str,out:&mut crate::formal_bootstrap::tech::Adoption<'_>){
+        self.post_adoption(o,out);
         if !out.has(STUDY){return;}
         for q in self.armies.care.signed.values().filter(|q|q.owner==o){
             out.signed(STUDY,q.day-1,&q.station,"后站转运与前线护理班");

@@ -396,6 +396,7 @@ impl InitialWorld {
         if self.deck_training_site(owner){offer("carrier_aircrew_training",Some(Category::Military),true);}
         if self.naval_group_site(owner){offer("carrier_task_groups",Some(Category::Military),true);}
         if self.rear_site(owner){offer("echeloned_casualty_care",Some(Category::Military),true);}
+        if let Some(id)=self.field_station_subject(owner){offer(id,Some(Category::Military),true);}
         if self.radar_study(owner){offer("air_warning_radar",Some(Category::Military),true);}
         if self.board_study(owner){offer("military_switchboards",Some(Category::Military),true);}
         if self.net_study(owner){offer("air_defence_network",Some(Category::Military),true);}

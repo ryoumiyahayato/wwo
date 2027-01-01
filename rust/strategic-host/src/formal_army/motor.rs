@@ -681,7 +681,7 @@ impl InitialWorld {
         if key.starts_with("motor:dispatch:") {return self.sign_dispatch(owner,key);}
         if key.starts_with("motor:radio:") {return self.sign_radio(owner,key);}
         if key.starts_with("motor:rifles:") {return self.sign_rifle_choice(owner,key);}
-        if key.starts_with("motor:care:"){return self.sign_rear(owner,key);}
+        if key.starts_with("motor:care:") || key.starts_with("motor:ward:"){return self.sign_rear(owner,key);}
         if key.starts_with("motor:recover:") || key.starts_with("motor:recover-cancel:") {return self.sign_recovery(owner,key);}
         if key.starts_with("motor:tow:") || key.starts_with("motor:tow-cancel:") {
             return self.sign_tow(owner,key);
