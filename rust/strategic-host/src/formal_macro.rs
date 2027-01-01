@@ -1746,6 +1746,9 @@ impl MacroEconomy {
         let node = self.local.get_mut(source).unwrap();
         if !shipment.settlement().public() {
             *node.private_exports.entry(shipment.commodity.clone()).or_default() += units;
+            if matches!(shipment.settlement(), SettlementMode::DirectAllocation) {
+                *node.allocated_exports.entry(shipment.commodity.clone()).or_default() += units;
+            }
         }
         // The warehouse is distinct from shelf stock claimed by private owners.
         let issued = if shipment.commodity == "kerosene" && matches!(shipment.settlement(), SettlementMode::OpenMarket)

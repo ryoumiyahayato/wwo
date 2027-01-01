@@ -465,6 +465,10 @@ pub(crate) struct LocalMarket {
     /// Subset of physical exports with no open-market counterparty.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub(super) private_exports: BTreeMap<String, f64>,
+    // Direct allocations are physical departures without a buyer/invoice.
+    // Paid relief and signed firm sales are private but are NOT in this subset.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub(super) allocated_exports: BTreeMap<String, f64>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub(super) cargo_losses: BTreeMap<String, super::detention::CargoLoss>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -917,6 +921,10 @@ impl LocalMarket {
     pub(super) fn workshop_exports(&self, good: &str) -> f64 {
         if self.net_restock.contains(good) { 0. }
         else { self.export_bids.get(good).copied().unwrap_or_default() }
+    }
+
+    pub(super) fn funded_export_turnover(&self, good: &str) -> f64 {
+        (self.goods[good].exports - self.allocated_exports.get(good).copied().unwrap_or_default()).max(0.)
     }
 
     pub(super) fn shift_shelf_credit(&self, good: &str) -> f64 {
@@ -1512,7 +1520,7 @@ impl MacroEconomy {
                         store
                     }),
                     internal_use: BTreeMap::new(),
-                    private_exports: BTreeMap::new(),
+                    private_exports: BTreeMap::new(), allocated_exports: BTreeMap::new(),
                     cargo_losses: BTreeMap::new(),
                     civic_upkeep: BTreeMap::new(),
             civic_health: Default::default(), town_works: Default::default(), housing: None, farm_fields: Default::default(), town_service: None,
@@ -1875,6 +1883,8 @@ impl MacroEconomy {
                 })
                 || node.cargo_losses.iter().any(|(id, loss)| !node.goods.contains_key(id)
                     || !loss.units.is_finite() || loss.units < 0. || loss.centimes < 0)
+                || node.allocated_exports.iter().any(|(id, q)| !q.is_finite() || *q <= 0.
+                    || !node.private_exports.get(id).is_some_and(|all| q <= all))
                 || node.private_exports.iter().any(|(id, q)| {
                     !q.is_finite() || *q < 0. || !node.goods.get(id).is_some_and(|row| *q <= row.exports)
                 })
@@ -3248,10 +3258,12 @@ impl LocalMarket {
     ) -> (f64, Vec<f64>, Vec<f64>, Vec<Option<f64>>, resources::MineLots, (Vec<Option<f64>>,f64)) {
         let goods = &catalog.commodities;
         let country = &catalog.countries[&self.unit];
-        let mut requirements: Vec<_> = household
-            .iter()
-            .zip(rows.iter_mut())
-            .map(|(q, row)| q + std::mem::take(&mut row.exports))
+        // A state transfer removes shelf stock but does not pay a workshop
+        // to replace it. Keep all paid export modes, including relief.
+        let allocated = std::mem::take(&mut self.allocated_exports);
+        let mut requirements: Vec<_> = household.iter().zip(rows.iter_mut()).zip(goods)
+            .map(|((q, row), good)| q + (std::mem::take(&mut row.exports)
+                - allocated.get(&good.commodity_id).copied().unwrap_or_default()).max(0.))
             .collect();
         // Merchants cannot quote mining output before a first lot exists.
         // Size a working lot from active district limits, not national GDP.
@@ -4371,7 +4383,7 @@ mod migration_cash_tests {
                     paid_workshop_hours: 0., plant_hours: 0.,
             warehouse: None,
             internal_use: BTreeMap::new(),
-            private_exports: BTreeMap::new(),
+            private_exports: BTreeMap::new(), allocated_exports: BTreeMap::new(),
             cargo_losses: BTreeMap::new(),
             civic_upkeep: BTreeMap::new(),
             civic_health: Default::default(), town_works: Default::default(), housing: None, farm_fields: Default::default(), town_service: None,

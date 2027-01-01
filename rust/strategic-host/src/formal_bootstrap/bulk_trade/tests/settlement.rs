@@ -333,7 +333,12 @@ fn direct_allocation_survives_detention_without_fare_or_refund() {
     assert!(w.dispatch_allocation(BERLIN, NEW_YORK, SUGAR, 1_000).is_err());
     assert!(w.dispatch_allocation(NEW_YORK, BERLIN, SUGAR, 0).is_err());
     assert!(w.transport.reservation_ids().next().is_none());
+    let paid_book = w.macro_economy.commodity_orders(&source, SUGAR);
+    let departures = w.macro_economy.local[&source].goods[SUGAR].exports;
     w.dispatch_allocation(NEW_YORK, BERLIN, SUGAR, 2_500).unwrap();
+    // A real physical departure is not another paid order at the origin.
+    assert_eq!(w.macro_economy.local[&source].goods[SUGAR].exports, departures + 2.5);
+    assert_eq!(w.macro_economy.commodity_orders(&source, SUGAR), paid_book);
     let row = &w.macro_economy.shipments()[0];
     let c = row.carriage.as_ref().unwrap();
     assert_eq!(c.settlement, SettlementMode::DirectAllocation);
@@ -343,6 +348,7 @@ fn direct_allocation_survives_detention_without_fare_or_refund() {
     assert!(plan.fare_centimes() > 0);
     assert!(plan.route().legs.iter().any(|l| l.mode == TransportMode::Shipping));
     let mut w = resume(&b, &w);
+    assert_eq!(w.macro_economy.commodity_orders(&source, SUGAR), paid_book);
     w.transport.stop(id).unwrap();
     let when = w.transport.next_event().unwrap_or(0);
     w.transport.advance(when);
@@ -384,7 +390,9 @@ fn internal_reference_uses_only_named_accounts_and_actual_fare() {
     let postings = w.ledger.posting_count();
     let cash = |w: &InitialWorld, firm: &str| w.ledger.default_account(firm).unwrap().cash;
     let opening = [cash(&w, &payer.firm), cash(&w, &payee.firm), cash(&w, "service:formal_transport")];
+    let paid_orders = w.macro_economy.commodity_orders(&source, SUGAR).0;
     w.dispatch_reference(&seller, &buyer, SUGAR, 1_250, 101).unwrap();
+    assert!((w.macro_economy.commodity_orders(&source, SUGAR).0 - paid_orders - 1.25).abs() < 1e-8);
     let row = &w.macro_economy.shipments()[0];
     let c = row.carriage.as_ref().unwrap();
     let plan = w.transport.plan(c.reservation).unwrap();
@@ -436,7 +444,9 @@ fn treasury_relief_lands_once_without_warehouse_capital() -> io::Result<()> {
     altered.fare -= 1;
     assert!(w.dispatch_relief_freight(altered).is_err());
     assert_eq!(w.ledger.default_account(&owner).unwrap().available, available);
+    let paid_orders = w.macro_economy.commodity_orders(&source, good).0;
     let id = w.dispatch_relief_freight(quote.clone())?;
+    assert!((w.macro_economy.commodity_orders(&source, good).0 - paid_orders - 2.).abs() < 1e-8);
     assert!(w.dispatch_relief_freight(quote.clone()).is_err());
     assert_eq!(w.ledger.default_account(&owner).unwrap().available, available - quote.total);
     assert_eq!(w.ledger.held_import_duty(&id, &payer)?, quote.duty);

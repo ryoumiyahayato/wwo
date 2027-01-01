@@ -532,7 +532,7 @@ impl MacroEconomy {
         let [retail, pending] = node.funded_household_orders(good);
         let materials = node.material_turnover.get(good).copied().unwrap_or_default();
         let requested = node.input_orders.get(good).copied().unwrap_or_default();
-        let turnover = retail + materials + node.paid_order_rate(good) + node.goods[good].exports;
+        let turnover = retail + materials + node.paid_order_rate(good) + node.funded_export_turnover(good);
         let open = pending + (requested - materials).max(0.)
             + node.export_bids.get(good).copied().unwrap_or_default();
         (turnover, open)
@@ -596,7 +596,7 @@ impl MacroEconomy {
         let pending = self.industrial_orders.get(center).and_then(|rows| rows.get(good))
             .map_or(0., |order| order.pending_assets);
         let reserve = if industrial_buffer(good) {
-            6. * (turnover - node.goods[good].exports).max(0.)
+            6. * (turnover - node.funded_export_turnover(good)).max(0.)
         } else { 0. };
         node.bulk_inventory(good) - reserve - turnover - open - pending - node.shift_shelf_credit(good)
     }
@@ -611,7 +611,7 @@ impl MacroEconomy {
         // more days of local consumption. Count exports only once. Refill
         // at most one day's sales plus the uncovered open book per shift.
         let reserve = if industrial_buffer(good) {
-            6. * (turnover - self.local[center].goods[good].exports).max(0.)
+            6. * (turnover - self.local[center].funded_export_turnover(good)).max(0.)
         } else { 0. };
         let available = (shelf - reserve).max(0.);
         let pending = self.industrial_orders.get(center).and_then(|orders| orders.get(good))
@@ -1677,14 +1677,14 @@ mod tests {
                 let [filled, pending] = node.funded_household_orders(good);
                 let taken = node.material_turnover.get(good).copied().unwrap_or_default();
                 let requested = node.input_orders.get(good).copied().unwrap_or_default();
-                let paid = filled + taken + node.paid_order_rate(good) + node.goods[good].exports
+                let paid = filled + taken + node.paid_order_rate(good) + node.funded_export_turnover(good)
                     + self.paid_carriage_units(&q.center, good);
                 let open = pending + (requested - taken).max(0.) + node.export_bids.get(good).copied().unwrap_or_default();
                 let committed = self.industrial_output_milli.get(&q.center).and_then(|rows| rows.get(good))
                     .copied().unwrap_or_default() as f64 / 1000.;
                 let shelf = if self.target_stock_days(good) == Some(0.) { 0. } else { node.bulk_inventory(good).max(0.) };
                 let horizon = if industrial_buffer(good) { 7. } else { 1. };
-                let exports = node.goods[good].exports;
+                let exports = node.funded_export_turnover(good);
                 // The workshop order already credited this shelf at close. The
                 // stock credit belongs to the next shift once, not the horizon.
                 let one_shift = node.shift_shelf_credit(good);
