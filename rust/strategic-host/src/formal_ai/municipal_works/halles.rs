@@ -4,6 +4,26 @@ use super::*;
 use lamps::{CENTER, carbon::{PARIS, PARIS_POOL, halles::{Outcome, Reading, Watch, HOURS, CREW, COAL_KG}}};
 
 impl InitialWorld {
+    // Six hands, two skilled posts and one engineer. The same wage schedule
+    // prices a proposed watch and the actual watch on its own work day.
+    fn halles_pay(&self, bp: u16) -> Option<i64> {
+        let rate = self.macro_economy.pm_wages(CENTER, "thermal_power", bp);
+        let hand = rate("laborer", None)?;
+        let skill = rate("skilled_worker", None)?;
+        let engineer = rate("skilled_worker", Some("engineering"))?;
+        let milli = (6*i64::from(hand) + 2*i64::from(skill) + i64::from(engineer)) * HOURS;
+        Some((milli + 999) / 1000)
+    }
+
+    pub(super) fn halles_only_limit(&self, d: AdminId, day: i64) -> Option<(i64, lamps::carbon::Grant)> {
+        let node = self.macro_economy.local.get(CENTER)?;
+        let coal = self.macro_economy.construction_input_quote(&node.unit, CENTER, "coal", COAL_KG).ok()?;
+        let wage = self.halles_pay(self.dynamic_crises.industry_effects(day).wage_bp(d))?;
+        let previous = node.avenue_carbons.as_deref().and_then(|b| b.halles.as_deref());
+        let ceiling = lamps::carbon::halles::local_limit(previous, day, coal, wage);
+        (coal > 0 && wage > 0 && ceiling > 0).then_some((ceiling, lamps::carbon::Grant::Local { coal, wage }))
+    }
+
     pub(in crate::formal_bootstrap) fn halles_day_watch(&mut self, day: i64,
         local: &mut BTreeMap<String, LocalInputs>, hours: &mut BTreeMap<String, f64>,
         labor: &mut BTreeMap<String,(i64,i64,i64)>,
@@ -36,6 +56,7 @@ impl InitialWorld {
         let Some(d) = AdminId::from_pixel(PARIS) else { return Ok(Outcome::Jurisdiction) };
         if self.org_registry.allocation.stopped(owner, "services") { return Ok(Outcome::Revoked); }
         if self.fiscal_district_owner(d) != Some(owner.as_str())
+            || self.economic_opening.industry_halles_grant() && self.jurisdiction_controller(d) != Some(owner.as_str())
             || self.administration().get(d).is_none_or(|s| s.contested)
             || self.administrative_market_book.as_ref().and_then(|b| b.districts.get(&d))
                 .is_none_or(|(center,_)| center != CENTER) { return Ok(Outcome::Jurisdiction); }
@@ -71,16 +92,7 @@ impl InitialWorld {
         if *adults < CREW * turns { return Ok(Outcome::Crew); }
         if *left < work || input.hours < work || *district < work { return Ok(Outcome::Hours); }
         if input.technology.industry_crisis < 0. { return Ok(Outcome::Stoppage); }
-        // Paris steam watch proxy, not a historical payroll. Six hands,
-        // two skilled posts and one engineer, rated before rounding once.
-        let wage = {
-            let rate = self.macro_economy.pm_wages(CENTER, "thermal_power", crisis.wage_bp(d));
-            let (Some(hand),Some(skill),Some(engineer)) = (rate("laborer", None),
-                rate("skilled_worker", None), rate("skilled_worker", Some("engineering")))
-                else { return Ok(Outcome::Settlement) };
-            let milli = (6*i64::from(hand) + 2*i64::from(skill) + i64::from(engineer)) * HOURS;
-            (milli + 999) / 1000
-        };
+        let Some(wage) = self.halles_pay(crisis.wage_bp(d)) else { return Ok(Outcome::Settlement) };
         let unit = node.unit.clone();
         let market = self.macro_economy.markets()[&unit].id.clone();
         let coal = match self.macro_economy.construction_input_quote(&unit, CENTER, "coal", COAL_KG) {

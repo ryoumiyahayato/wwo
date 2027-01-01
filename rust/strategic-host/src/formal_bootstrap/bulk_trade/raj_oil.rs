@@ -1,10 +1,11 @@
-//! V31 Raj and V89 Russian, Qing and Indies household receipts.
+//! Household lamp receipts for the Raj, Russia, Qing, Indies and US.
 //! Private lamp oil offsets only the owning wallet's next burns.
 //! The auction still subtracts public shelves and inbound cargo once.
 use super::{InitialWorld, SPOT_DAYS};
 use crate::formal_macro::LocalMarket;
 
 pub(in crate::formal_bootstrap) struct Lamps {
+    pub(super) arrival_replacement: bool,
     classes: [[f64; 2]; 5],
     held: [f64; 5],
     pending: f64,
@@ -96,7 +97,14 @@ impl InitialWorld {
         let other = (node.funded_daily_orders(good) - sold - pending).max(0.);
         let household = classes.iter().map(|q| q[0]).sum::<f64>();
         let protected_other = (node.public_flows(good).0 - household).max(other);
-        Some(Lamps { classes, held, pending, other, protected_other })
+        // A funded refinery inquiry can also cover the day of delivery.
+        // Eligibility is tied to this receiving shelf's settled wallets.
+        let arrival_replacement = match node.unit.as_str() {
+            "cshapes_gw_750" => self.economic_opening.industry_raj_oil_trade(),
+            "united_states_1900" => self.economic_opening.industry_american_oil_trade(),
+            _ => false,
+        };
+        Some(Lamps { classes, held, pending, other, protected_other, arrival_replacement })
     }
 }
 

@@ -16,7 +16,7 @@ pub(super) struct Window {
 // uses one loading shift and a distinct unloading shift after its journey.
 pub(super) fn windows(store: &Warehouse, now: i64, stock: f64, protected: f64,
     room: f64, shift: f64, delay: i64, cart: i64, haul: i64, mut dock: Vec<(f64, f64)>,
-    accumulate: bool) -> Vec<Window> {
+    accumulate: bool, after_gap: bool) -> Vec<Window> {
     let mut out = Vec::new();
     if delay < 1 || delay >= dock.len() as i64 { return out; }
     let bp = base_loss_bp("natural_rubber").expect("rubber storage");
@@ -28,22 +28,31 @@ pub(super) fn windows(store: &Warehouse, now: i64, stock: f64, protected: f64,
     let mut left = room;
     let mut first = 0.;
     let mut expense = 0_i64;
+    let mut gap = false;
     for i in 0..dock.len() {
         // The first harvest is tomorrow. Loading is on the following day.
         prior = prior * keep + dock[i].0;
         if i < travel { continue; }
         let k = i - travel;
-        if k >= 30 || (!accumulate && k > 0) || left < 0.001 { break; }
-        let Some(cost) = expense.checked_add(cart).filter(|&v| v <= haul) else { break };
+        if !accumulate && k > 0 { break; }
+        let cost = expense.checked_add(cart).filter(|&v| v <= haul);
         let qty = left.min(shift).min(dock[k + 1].1).min(dock[i].1);
-        if qty < 0.001 { break; }
-        dock[k + 1].1 -= qty;
-        dock[i].1 -= qty;
-        if k == 0 { first = qty; }
-        expense = cost;
-        left -= qty;
-        fresh = fresh * keep + qty * outside;
-        if accumulate && k == 0 { continue; }
+        fresh *= keep;
+        if let Some(cost) = cost.filter(|_| k < 30 && qty >= 0.001) {
+            dock[k + 1].1 -= qty;
+            dock[i].1 -= qty;
+            if k == 0 { first = qty; }
+            expense = cost;
+            left -= qty;
+            fresh += qty * outside;
+        } else {
+            // Never move the first requested shift. Later idle days age the
+            // shelf without spending another cart fee or extending collection.
+            if !after_gap || k == 0 { break; }
+            gap = true;
+            if dock[i].0 <= 0. { continue; }
+        }
+        if (accumulate && k == 0) || (after_gap && !gap) { continue; }
         let Some(next) = now.checked_add((i + 1) as i64 * MINUTES_PER_DAY) else { break };
         out.push(Window { amount: (prior + fresh - protected).clamp(0., 1.), next,
             haul_cost: expense, prior: prior - protected, first, yield_first: outside * keep.powi(k as i32) });

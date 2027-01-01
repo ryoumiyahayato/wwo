@@ -15,6 +15,8 @@ const ARC_KWH: u64 = LAMPS * 45 * 10 * MINUTES / 60_000;
 /// a completed delivery without reconstructing a quote that never cleared.
 #[derive(Serialize)]
 pub struct ClichyAvenueService {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) scope: Option<super::carbon::Grant>,
     pub owner: String,
     pub opened: i64,
     pub revoked: bool,
@@ -60,6 +62,7 @@ impl ClichyAvenueService {
             Some(Job::Carry | Job::Light) => "delivered",
         };
         Self {
+            scope: book.scope,
             owner: book.owner.clone(), opened: book.opened, revoked: book.revoked,
             appropriation: book.appropriation,
             available_centimes: if book.revoked { 0 } else { book.available(day) },

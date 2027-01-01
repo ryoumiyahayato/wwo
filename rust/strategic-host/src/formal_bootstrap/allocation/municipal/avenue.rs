@@ -1,7 +1,7 @@
 //! Read only the original payer's municipal carbon book. These lamps never
 //! enter a TownWorks block count or a residential meter receipt.
 use super::{InitialWorld, invalid, io};
-use crate::formal_macro::{LocalMarket, paris_lighting::{arcs::ClichyAvenueService, carbon::CarbonBook, CENTER}};
+use crate::formal_macro::{LocalMarket, paris_lighting::{arcs::ClichyAvenueService, carbon::{CarbonBook, Grant}, CENTER}};
 use crate::formal_bootstrap::council::meeting_date;
 use std::collections::BTreeMap;
 
@@ -15,7 +15,8 @@ impl InitialWorld {
             return Err(invalid("misplaced or missing Nanterre carbon lot"));
         }
         if let Some(book) = book {
-            if book.halles.is_some() != self.economic_opening.industry_halles() {
+            if book.halles.is_some() != self.economic_opening.industry_halles()
+                || book.scope.is_some() != self.economic_opening.industry_halles_grant() {
                 return Err(invalid("inconsistent municipal Halles lighting register"));
             }
             // Check the original payer, even if another authority now
@@ -69,9 +70,25 @@ impl InitialWorld {
             "spent" => "已到夹持余端",
             _ => "已送到",
         };
-        text.push_str(&format!(
-            "。巴黎克利希大道弧灯，3 路各 8 盏。{} 起 28 日授权 {} 生丁，额度余额 {} 生丁。楠泰尔灯炭{stage}",
-            meeting_date(row.opened), row.appropriation, row.available_centimes));
+        if let Some(scope) = row.scope {
+            text.push_str(&format!("。巴黎市政照明，{} 起 28 日授权 {} 生丁，额度余额 {} 生丁",
+                meeting_date(row.opened), row.appropriation, row.available_centimes));
+            match scope {
+                Grant::Both => text.push_str("。中央市场和两路弧灯共用一笔额度"),
+                Grant::Local { coal, wage } => text.push_str(&format!(
+                    "。仅批中央市场。核额时每班煤报价 {coal} 生丁、工资估计 {wage} 生丁，按开班日实付")),
+                Grant::Interrupted { day } => text.push_str(&format!(
+                    "。{} 起楠泰尔审批中断，仅保留中央市场原授权", meeting_date(day))),
+            }
+            if self.clock.current_day().saturating_sub(row.opened) >= 28 {
+                text.push_str("。本期已满");
+            }
+            text.push_str(&format!("。克利希大道弧灯，3 路各 8 盏。楠泰尔灯炭{stage}"));
+        } else {
+            text.push_str(&format!(
+                "。巴黎克利希大道弧灯，3 路各 8 盏。{} 起 28 日授权 {} 生丁，额度余额 {} 生丁。楠泰尔灯炭{stage}",
+                meeting_date(row.opened), row.appropriation, row.available_centimes));
+        }
         if row.revoked { text.push_str("，授权已停，原批归属保留"); }
         if let Some(day) = row.mix_day {
             text.push_str(&format!(
@@ -127,7 +144,8 @@ impl InitialWorld {
         let Some(city) = self.macro_economy.local.get(CENTER).and_then(|n| n.avenue_carbons.as_deref())
             .filter(|b| b.owner == owner) else { return };
         let Some(h) = city.halles.as_deref() else { return };
-        text.push_str(&format!("。巴黎中央市场肉亭地下市营电站，朗布托街与沃维利耶街口。与两路弧灯共用上述额度。低压自用按 {LAMPS} 盏白炽灯计，开局灯龄未知。累计运行 {} 小时，模型上限 700 小时",
+        let shared = if city.scope.is_none() { "与两路弧灯共用上述额度。" } else { "" };
+        text.push_str(&format!("。巴黎中央市场肉亭地下市营电站，朗布托街与沃维利耶街口。{shared}低压自用按 {LAMPS} 盏白炽灯计，开局灯龄未知。累计运行 {} 小时，模型上限 700 小时",
             h.rows.len() as i64 * HOURS));
         let split = self.economic_opening.industry_halles_load();
         if split { self.append_halles_outcome(text); }
@@ -154,7 +172,9 @@ impl InitialWorld {
         use crate::formal_macro::paris_lighting::{batignolles, carbon::Job};
         let Some(node) = self.macro_economy.local.get(CENTER) else { return };
         let Some(city) = node.avenue_carbons.as_deref().filter(|b| b.owner == owner) else { return };
-        text.push_str("。巴蒂尼奥勒广场与大街共用上述额度。10 盏弧灯，模型按 5 对接线，22–24 时须全程入夜");
+        text.push_str("。巴蒂尼奥勒广场");
+        if city.scope.is_none() { text.push_str("与大街共用上述额度"); }
+        text.push_str("。10 盏弧灯，模型按 5 对接线，22–24 时须全程入夜");
         let Some(square) = city.square.as_deref() else {
             text.push_str("。广场尚未领料");
             return;

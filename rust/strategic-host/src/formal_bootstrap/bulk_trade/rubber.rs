@@ -45,10 +45,16 @@ impl Requests {
         let carts = world.economic_opening.industry_rubber_carts();
         let mut calendars = BTreeMap::new();
         let mut retry = BTreeSet::new();
-        for accumulate in [false, true] {
-          if accumulate && retry.is_empty() { break; }
+        let mut delayed = BTreeSet::new();
+        let landing = world.economic_opening.industry_rubber_landing();
+        // Exhaust single and uninterrupted lots for all buyers first.
+        for (accumulate, after_gap) in [(false, false), (true, false), (true, true)] {
+          if after_gap && delayed.is_empty() { break; }
+          if accumulate && !after_gap && retry.is_empty() { continue; }
           for (index, bid) in self.extra.iter().enumerate() {
-            if accumulate && !retry.contains(&index) { continue; }
+            if after_gap {
+                if !delayed.contains(&index) { continue; }
+            } else if accumulate && !retry.contains(&index) { continue; }
             if self.targets.contains(&bid.target) { continue; }
             let from = &bid.origin.pool;
             let to = &bid.destination.pool;
@@ -91,7 +97,16 @@ impl Requests {
                     economy.rubber_cart_window(&from.stock, world.clock.current_day(), horizon as usize));
                 let Some(calendar) = calendar.as_ref() else { continue };
                 let mut options = accumulation::windows(store, now, seller.bulk_inventory(GOOD),
-                    protected, room, shift, delay, cart, haul, calendar.clone(), accumulate);
+                    protected, room, shift, delay, cart, haul, calendar.clone(), accumulate, after_gap);
+                // A loading day can also be an earlier cart's unloading day.
+                // The calendar already nets paid traffic of every commodity.
+                if landing && !accumulate && !options.is_empty()
+                    && calendar.iter().enumerate().any(|(i, &(paid, free))|
+                        (paid > 0. && i as i64 > delay + 1)
+                        || (i > 1 && i <= 30 && free < shift + 0.001)
+                        || (i as i64 > delay + 1 && i as i64 <= delay + 30 && free < 0.001)) {
+                    delayed.insert(index);
+                }
                 if !accumulate && options.first().is_some_and(|w| room - w.first >= 0.001) {
                     retry.insert(index);
                 }

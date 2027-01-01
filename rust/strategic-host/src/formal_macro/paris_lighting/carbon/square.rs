@@ -35,7 +35,7 @@ pub(crate) struct PublicRoom {
 impl PublicRoom {
     pub(crate) fn open(city: &CarbonBook, ledger: &Ledger, market: &str, day: i64,
         discretionary: i64, receipt_room: i64) -> Option<Self> {
-        if city.revoked { return None; }
+        if !city.permits_carbon() { return None; }
         let account = ledger.default_account(&city.owner)?;
         if account.account_id != format!("account:treasury:{}", city.owner) { return None; }
         let worker = ledger.opening_class_account(CENTER, 0).ok()?;
@@ -75,7 +75,7 @@ impl SquareLots {
     /// Call with the single remaining grant after all earlier definite
     /// purchases. A lighting request still needs its own paid roster.
     pub(crate) fn next(&self, city: &CarbonBook, day: i64) -> Option<Job> {
-        if city.revoked || city.available(day) <= 0 || self.lot.last().is_some_and(|p| p.day >= day) {
+        if !city.permits_carbon() || city.available(day) <= 0 || self.lot.last().is_some_and(|p| p.day >= day) {
             return None;
         }
         match self.lot.len() {

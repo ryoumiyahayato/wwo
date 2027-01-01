@@ -72,9 +72,19 @@ impl Posting {
     }
 }
 
+#[derive(Clone, Copy, Deserialize, Serialize)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub(crate) enum Grant {
+    Both,
+    Local { coal: i64, wage: i64 },
+    Interrupted { day: i64 },
+}
+
 #[derive(Clone, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct CarbonBook {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) scope: Option<Grant>,
     // Only the joint municipal grants opened from V95 onward.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) halles: Option<Box<halles::Register>>,
@@ -91,6 +101,10 @@ pub(crate) struct CarbonBook {
 }
 
 impl CarbonBook {
+    pub(crate) fn permits_carbon(&self) -> bool {
+        !self.revoked && matches!(self.scope, None | Some(Grant::Both))
+    }
+
     pub(crate) fn authorize(&mut self, owner: &str, day: i64, grant: i64) {
         if self.owner == owner && day.saturating_sub(self.opened) >= TERM {
             self.opened = day;
@@ -117,7 +131,7 @@ impl CarbonBook {
     }
 
     pub(crate) fn next(&self, day: i64) -> Option<Job> {
-        if self.revoked || self.available(day) <= 0 || self.lot.last().is_some_and(|p| day <= p.day) { return None; }
+        if !self.permits_carbon() || self.available(day) <= 0 || self.lot.last().is_some_and(|p| day <= p.day) { return None; }
         match self.lot.len() {
             n if !(4..4 + SERVICES).contains(&n)
                 && self.square.as_ref().is_some_and(|s| s.blocks_avenue(day)) => None,
@@ -176,6 +190,21 @@ impl CarbonBook {
             || ledger.default_account(&self.owner).is_none_or(|a| a.account_id != payer) { return false; }
         if self.square.as_ref().is_some_and(|s| !s.valid(self, ledger, market, day)) { return false; }
         if self.halles.as_ref().is_some_and(|h| !h.valid(self, ledger, market, day)) { return false; }
+        let suspended = match self.scope {
+            Some(Grant::Local { coal, wage }) => {
+                if !(1..=MAX_AMOUNT).contains(&coal) || !(1..=MAX_AMOUNT).contains(&wage)
+                    || self.appropriation > halles::local_limit(self.halles.as_deref(), self.opened, coal, wage)
+                    { return false; }
+                Some(self.opened)
+            }
+            Some(Grant::Interrupted { day: stop }) => {
+                if stop < self.opened || stop > day || stop - self.opened >= TERM { return false; }
+                Some(stop)
+            }
+            _ => None,
+        };
+        if suspended.is_some_and(|stop| self.prior.iter().chain(&self.lot).any(|p| p.day >= stop)
+            || self.square.as_ref().is_some_and(|s| s.spent_since(stop) > 0)) { return false; }
         if self.lot.is_empty() { return self.prior.is_empty() && self.square.is_none(); }
         let Ok(worker) = ledger.opening_class_account(super::CENTER, 0) else { return false };
         let seller = Ledger::market_account_id(market);

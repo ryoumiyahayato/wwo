@@ -1,7 +1,7 @@
 //! One Avenue de Clichy concession. Never modify TownWorks, its 32-lamp
 //! blocks, their service dates, or the population attributed to them.
 use super::*;
-use lamps::{arcs::ArcService, carbon::{CarbonBook, Job, Posting, NANTERRE, PARIS}};
+use lamps::{arcs::ArcService, carbon::{CarbonBook, Grant, Job, Posting, NANTERRE, PARIS}};
 use lamps::carbon::inquiry::{self, FuelNeed, Inquiry};
 use crate::formal_enterprise::IndustrialPlant;
 
@@ -25,6 +25,8 @@ impl InitialWorld {
         let ticket = node.power.as_ref().filter(|p| p.day == day)?
             .circuits.as_ref()?.carbon_inquiry.as_deref()?;
         let owner = &node.avenue_carbons.as_ref()?.owner;
+        if self.economic_opening.industry_halles_grant()
+            && !node.avenue_carbons.as_ref()?.permits_carbon() { return None; }
         if !self.avenue_authority(owner) { return None; }
         let line = self.enterprises.lines.get(STATION).filter(|l| l.plant.clichy_meter()
             && l.state.operating_id().is_some() && l.state.retrofit().is_none()
@@ -42,31 +44,43 @@ impl InitialWorld {
     }
 
     fn avenue_authority(&self, owner: &str) -> bool {
+        self.lighting_authority(owner, &[PARIS, NANTERRE])
+    }
+
+    fn lighting_authority(&self, owner: &str, districts: &[u16]) -> bool {
         if !self.economic_opening.industry_clichy_arcs()
             || self.org_registry.allocation.stopped(owner, "services") { return false; }
         let Some(book) = self.administrative_market_book.as_ref() else { return false };
         let Some(city) = book.nodes.get(lamps::CENTER).filter(|m| m.unit == "country_fra")
             else { return false };
-        [PARIS, NANTERRE].into_iter().all(|code| AdminId::from_pixel(code).is_some_and(|d| {
+        districts.iter().all(|&code| AdminId::from_pixel(code).is_some_and(|d| {
             book.districts.get(&d).is_some_and(|(center,_)| center == lamps::CENTER)
                 && city.population.district_hours.get(&d).is_some_and(|&hours| hours > 0)
                 && self.administration().get(d).is_some_and(|s| !s.contested)
                 && self.fiscal_district_owner(d) == Some(owner)
+                && (!self.economic_opening.industry_halles_grant() || self.jurisdiction_controller(d) == Some(owner))
         }))
     }
 
     // Called ONLY from the normal urban grant loop, after existing municipal
     // work has had first claim on the district share. No new budget request.
     pub(super) fn authorize_avenue(&mut self, owner: &str, d: AdminId, day: i64, grant: i64) -> i64 {
-        if grant <= 0 || Some(d) != AdminId::from_pixel(PARIS) || !self.avenue_authority(owner) {
-            return 0;
-        }
+        if grant <= 0 || Some(d) != AdminId::from_pixel(PARIS) { return 0; }
+        let split = self.economic_opening.industry_halles_grant();
+        let (grant, scope) = if self.avenue_authority(owner) {
+            (grant, split.then_some(Grant::Both))
+        } else if split && self.lighting_authority(owner, &[PARIS]) {
+            let Some((cap, scope)) = self.halles_only_limit(d, day) else { return 0 };
+            (grant.min(cap), Some(scope))
+        } else { return 0 };
         let Some(node) = self.macro_economy.local.get_mut(lamps::CENTER) else { return 0 };
         if let Some(book) = &mut node.avenue_carbons {
             if book.owner != owner || day - book.opened < REVIEW_DAYS { return 0; }
             book.authorize(owner, day, grant);
+            book.scope = scope;
         } else {
             node.avenue_carbons = Some(Box::new(CarbonBook {
+                scope,
                 halles: self.economic_opening.industry_halles().then(Default::default),
                 owner: owner.into(), opened: day, appropriation: grant, revoked: false,
                 lot: vec![], prior: vec![], square: None,
@@ -104,11 +118,19 @@ impl InitialWorld {
         let Some(book) = node.avenue_carbons.as_ref() else { return Ok(()) };
         let owner = book.owner.clone();
         if !self.avenue_authority(&owner) {
-            // Fiscal changes suspend the grant without transferring the lot.
-            self.macro_economy.local.get_mut(lamps::CENTER).unwrap()
-                .avenue_carbons.as_mut().unwrap().revoked = true;
+            // Losing Nanterre does not invalidate Paris's own lighting.
+            // Only a fresh municipal review may restore cross-district use.
+            let local_only = self.economic_opening.industry_halles_grant()
+                && self.lighting_authority(&owner, &[PARIS]);
+            let city = self.macro_economy.local.get_mut(lamps::CENTER).unwrap()
+                .avenue_carbons.as_mut().unwrap();
+            if !local_only { city.revoked = true; }
+            else if matches!(city.scope, Some(Grant::Both)) && day - city.opened < REVIEW_DAYS {
+                city.scope = Some(Grant::Interrupted { day });
+            }
             return Ok(());
         }
+        if !book.permits_carbon() { return Ok(()); }
         let next = if square {
             if book.square.is_none() && book.lot.len() < 4 { return Ok(()); }
             book.square.as_deref().map_or_else(||

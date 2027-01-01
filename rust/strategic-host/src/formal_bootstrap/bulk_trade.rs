@@ -539,8 +539,7 @@ impl InitialWorld {
                 // Quote a possible day's replacement first. Each route below
                 // must then qualify on its own timetable, including bunkering.
                 let normal = if let Some(oil) = lamps.as_ref()
-                    .filter(|_| buyer.unit == "cshapes_gw_750"
-                        && self.economic_opening.industry_raj_oil_trade() && industrial)
+                    .filter(|oil| oil.arrival_replacement && industrial)
                 {
                     let call = raj_oil::RefineryCall {
                         lamps: oil, days, produced: buyer.public_flows(&bid.good).1,

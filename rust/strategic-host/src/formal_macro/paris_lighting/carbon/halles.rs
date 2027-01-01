@@ -16,6 +16,14 @@ pub(crate) const COAL_KG: i64 = GROSS_KWH * 45 / 10;
 // Prior age unknown. No credit for new bulbs at opening or at renewal.
 const WATCHES: usize = (700 / HOURS) as usize;
 
+// No retroactive watch on the review day. Replaying a live term uses
+// the prior paid watches only, never today's price or current inventory.
+pub(crate) fn local_limit(book: Option<&Register>, opened: i64, coal: i64, wage: i64) -> i64 {
+    let used = book.map_or(0, |h| h.rows.iter().take_while(|p| p.day < opened).count());
+    let count = (WATCHES.saturating_sub(used) as i64).min(TERM - 1);
+    count.saturating_mul(coal.saturating_add(wage))
+}
+
 // Claude, p. 53: about 70 sixteen-candle lamps permanently draw over
 // 4 kW. The 120 kWh daily figure includes fans; no hourly fan curve.
 pub(crate) const STATION_FLOOR_KWH: i64 = 4 * HOURS;
