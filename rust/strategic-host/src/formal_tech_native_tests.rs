@@ -26,6 +26,26 @@ fn v164_native_autonomous_research_continuity() -> io::Result<()> {
         w.organization(owner).is_some_and(|o| o.kind == OrganizationKind::Enterprise)
     }
 
+    #[derive(Debug, PartialEq)]
+    struct PlantState {
+        operating: String,
+        delivered_milli: i64,
+        pending_kit: bool,
+        daily_batches: Option<i64>,
+        total_batches: Option<i64>,
+    }
+
+    fn plant_state(w: &InitialWorld, owner: &str, site: &str) -> PlantState {
+        PlantState {
+            operating: w.production_method(site).and_then(|m| m.operating_id())
+                .expect("operating D1 line").to_owned(),
+            delivered_milli: w.delivered_machinery(site),
+            pending_kit: w.pending_kit(owner).is_some(),
+            daily_batches: w.enterprises.industry_daily_batches.get(site).copied(),
+            total_batches: w.enterprises.industry_batches.as_ref().and_then(|rows| rows.get(site)).copied(),
+        }
+    }
+
     fn charges(w: &InitialWorld, owner: &str) -> usize {
         let account = if w.political_organization(owner).is_some() { w.ledger.default_account(owner) }
             else if firm(w, owner) { w.organization(owner).and_then(|o| o.firm.as_deref())
@@ -112,21 +132,45 @@ fn v164_native_autonomous_research_continuity() -> io::Result<()> {
     let ordinary = w.enterprises.lines.values().find(|line|
         line.state.operating_id() == Some("coal_mine") && !line.plant.namdang_site()).expect("ordinary mine");
     assert!(w.research_conversion(&ordinary.plant, "coal_mine", pump));
-    let (mut stills, mut chemicals) = (0, 0);
+    let (mut stills, mut chemicals, mut untrained_stills, mut opening_stills) = (0, 0, 0, 0);
     for (firm, &n) in &w.enterprises.industry_daily_batches {
         let Some(line) = w.enterprises.lines.get(firm) else { continue };
         let plant = &line.plant;
         if n <= 0 || !matches!(plant.recipe.as_str(), "oil_refinery" | "chemical_works") { continue; }
         let owner = plant.organization();
         let method = line.method_on(1).expect("D1 production method");
+        let expand = w.can_expand_industrial_line(plant);
+        let reinstall = w.can_commission_method(&owner, plant, &method.id);
         if method.id == "oil_refinery" && n <= plant.original_still_batches() {
             assert!(!w.industrial_observations_started(&owner, "chemical_processing"), "{firm}");
+            if !w.technology_known_by(&owner, "chemical_processing", 0) {
+                assert!(!w.technology_known_by(&owner, "chemical_processing", 1), "{firm}");
+                let (site, current) = w.research_line(&owner).expect("operating refinery");
+                assert_eq!(current, method.id.as_str());
+                let path = w.missing_research(&owner, method.required_technologies());
+                let topics = ["chemical_processing", "petroleum_distillation"];
+                // Opening distillation knowledge stops the prerequisite walk.
+                if w.technology_known_by(&owner, "petroleum_distillation", 0) {
+                    assert!(path.is_empty(), "{firm} {path:?}");
+                    assert!(expand && reinstall, "{firm}");
+                    opening_stills += 1;
+                } else {
+                    assert_eq!(path, std::collections::BTreeSet::from(topics), "{firm}");
+                    assert!(!expand && !reinstall, "{firm}");
+                    untrained_stills += 1;
+                }
+                // A paid D1 shift alone cannot sponsor a copy at either check.
+                assert!(!w.has_expansion_research_use(&owner, site), "{firm}");
+                let returns = w.local_research_returns(&owner, &w.dynamic_crises.industry_effects(1)).unwrap_or_default();
+                let ranked = w.ranked_effects(&owner, Some(&returns));
+                for id in topics {
+                    assert!(!ranked.contains_key(id) && !w.autonomous_research_has_effect(&owner, id), "{firm} {id}");
+                }
+            }
             stills += 1;
         } else if method.recipe == "chemical_works" { chemicals += 1; }
         else { continue; }
         assert_eq!(w.last_production_close(&owner), Some((1, n)), "{owner}");
-        let expand = w.can_expand_industrial_line(plant);
-        let reinstall = w.can_commission_method(&owner, plant, &method.id);
         for tech in method.required_technologies() {
             let opening = w.technology_known_by(&owner, tech, 0);
             let known = w.technology_known_by(&owner, tech, 1);
@@ -141,6 +185,8 @@ fn v164_native_autonomous_research_continuity() -> io::Result<()> {
         }
     }
     assert!(stills > 0, "no settled original refinery shift");
+    assert!(untrained_stills > 0, "no original refinery needing distillation and its prerequisite");
+    assert!(opening_stills > 0, "no original refinery holding distillation without chemical processing");
     let (mut classes, mut fees, mut taught, mut practice) = (0, 0_i128, 0_u64, 0_u64);
     for (pool, c) in w.population.invoiced_classes() {
         assert!(w.verified_invoice(pool, c, true).is_some(), "{} {pool}", c.government);
@@ -156,6 +202,8 @@ fn v164_native_autonomous_research_continuity() -> io::Result<()> {
     // Prefer an enterprise. If the native close only commissioned government
     // work, keep following it while seeking the first firm in this same cycle.
     let mut tracked = BTreeMap::<String, (String, i64, i64)>::new();
+    let mut ordinary_d1 = Vec::new();
+    let mut commissioning_d1 = BTreeMap::new();
     let mut found = false;
     let mut found_firm = false;
     let mut firm_reviews = 0;
@@ -208,6 +256,29 @@ fn v164_native_autonomous_research_continuity() -> io::Result<()> {
                 if found && !enterprise { continue; }
                 assert_eq!(charges(&w, owner), 1, "{owner}");
                 if check_start(&w, owner, source) {
+                    if day == 1 {
+                        let receipt = &state.appropriations[p.technology];
+                        ordinary_d1.push((owner.clone(), p.technology.to_owned(), p.start_day,
+                            p.required_days, receipt.payment.clone(), receipt.payer.clone()));
+                        // Operator knowledge is only queryable on the current day.
+                        if let Some((plant, current)) = w.research_line(owner).filter(|_| enterprise) {
+                            assert!(!w.operator_pm_known_on(owner, plant, p.technology, day));
+                            let mut rights = Vec::new();
+                            for method in crate::tech_pm::catalog().methods().filter(|m| {
+                                m.recipe == plant.recipe && m.required_technologies().any(|id| id == p.technology)
+                                    && (m.id == current || w.research_conversion(plant, current, m))
+                            }) {
+                                let allowed = w.can_commission_method(owner, plant, &method.id);
+                                assert!(!allowed, "{owner} {} before {}", method.id, p.technology);
+                                rights.push((method.id.clone(), allowed));
+                            }
+                            if !rights.is_empty() {
+                                let site = plant.firm();
+                                let before = plant_state(&w, owner, &site);
+                                commissioning_d1.insert(owner.clone(), (site, before, rights));
+                            }
+                        }
+                    }
                     candidates.push((!enterprise, owner.clone(), p.technology.to_owned(), i64::from(p.required_days)));
                 }
             }
@@ -229,6 +300,58 @@ fn v164_native_autonomous_research_continuity() -> io::Result<()> {
         if tracked.is_empty() && (found_firm || day >= REVIEW_DAYS) { break; }
         close(&mut w)?;
     }
+
+    // Only research advanced. Restore just that book into an empty map so
+    // restore_research's merge cannot hide an omitted project or receipt.
+    let day = w.clock.current_day();
+    let saved = serde_json::to_value(&w.technology.research)?;
+    let book = serde_json::from_value(saved.clone())?;
+    w.technology.research.clear();
+    w.restore_research(book)?;
+    assert_eq!(serde_json::to_value(&w.technology.research)?, saved);
+
+    let mut unlocked = 0;
+    for (owner, id, start, required, payment, payer) in &ordinary_d1 {
+        let state = &w.technology.research[owner];
+        let receipt = &state.appropriations[id];
+        assert_eq!((&receipt.payment, &receipt.payer), (payment, payer), "{owner} {id}");
+        assert!(w.verify_appropriation(owner, id, receipt, *start), "{owner} {id}");
+        let bill = w.ledger.payment(payment).unwrap();
+        let duration = i64::from(*required);
+        assert_eq!((bill.minute, bill.amount), (*start * MINUTES_PER_DAY, duration), "{owner} {id}");
+        // A scheduled renewal has its own appropriation. The initial order stays paid once.
+        assert_eq!(charges(&w, owner), state.appropriations.len(), "{owner} {id}");
+        let due = *start + duration;
+        let completed = state.completed.get(id).copied();
+        let elapsed = if day >= due {
+            assert_eq!(completed, Some(due), "{owner} {id}");
+            assert!(!w.technology_known_by(owner, id, due - 1) && w.technology_known_by(owner, id, due),
+                "{owner} {id}");
+            assert!(w.research_progress(owner).is_none_or(|p| p.technology != id.as_str()), "{owner} {id}");
+            due - *start
+        } else {
+            assert!(completed.is_none() && !w.technology_known_by(owner, id, day), "{owner} {id}");
+            let p = w.research_progress(owner).expect("unfinished D1 order missing");
+            assert_eq!((p.technology, p.start_day, p.elapsed_days, p.required_days),
+                (id.as_str(), *start, day - *start, *required), "{owner} {id}");
+            p.elapsed_days
+        };
+        eprintln!("V164 research-calendar D{day} owner={owner} topic={id} start=D{start} due=D{due} completed_day={completed:?} progress={elapsed}/{required} paid={} payer={payer} receipt={payment}", bill.amount);
+        let Some((site, before, rights)) = commissioning_d1.get(owner) else { continue };
+        assert_eq!(&plant_state(&w, owner, site), before, "{owner} {site} {id}");
+        let (plant, current) = w.research_line(owner).expect("D1 research line lost");
+        assert_eq!(&plant.firm(), site, "{owner}");
+        for (target, was_allowed) in rights {
+            let allowed = w.can_commission_method(owner, plant, target);
+            if *was_allowed || !allowed { continue; }
+            let end = completed.expect("commissioning unlocked before D1 study completed");
+            assert!(w.operator_pm_known_on(owner, plant, id, day), "{owner} {id}");
+            unlocked += 1;
+            eprintln!("V164 research-calendar D{day} owner={owner} topic={id} completed=D{end} firm={site} operating={current} target={target} commission={was_allowed}->{allowed} delivered_milli={} pending_kit={} daily_batches={:?} total_batches={:?}",
+                before.delivered_milli, before.pending_kit, before.daily_batches, before.total_batches);
+        }
+    }
+    assert!(unlocked > 0, "no D1 study unlocked commissioning on its original line");
     Ok(())
 }
 

@@ -24,6 +24,21 @@ impl Practice {
     }
 }
 
+// Quote a full term for one teacher. A sub-centime hourly rate can still
+// fund a term, but fractions left over between teachers cannot be pooled.
+fn school_term_pay(samples: [(i128, f64); 2]) -> Option<i64> {
+    let term_hours = i128::from(TERM) * i128::from(LESSON_HOURS_PER_DAY);
+    let mut best = 0;
+    for (paid, hours) in samples {
+        if paid <= 0 || !hours.is_finite() || hours <= 0. { continue; }
+        let worked = hours.ceil();
+        if worked >= u64::MAX as f64 { return None; }
+        let pay = paid.checked_mul(term_hours)? / i128::from(worked as u64);
+        best = best.max(pay);
+    }
+    i64::try_from(best).ok().filter(|pay| (1..=MAX_AMOUNT).contains(pay))
+}
+
 // General classes keep the prior quarter allocation. A participating shop
 // may take a second quarter for trade students after continuing pupils.
 fn allocate_seats(seats: u64, learning: u64, returning: u64, limits: [u64; 3],
@@ -201,11 +216,10 @@ impl InitialWorld {
         let minute=self.clock.snapshot().total_minutes;
         let Some(book)=&self.administrative_market_book else {return Ok(0)};
         let Some(node)=self.macro_economy.local.get(center).filter(|n|n.class_accounts.is_some()) else {return Ok(0)};
-        let Some(hourly)=node.paid_sector_work(minute).into_iter().filter_map(|(r,_)|r).max().filter(|n|*n>0) else {return Ok(0)};
+        let Some(teach_pay)=school_term_pay(node.sector_wage_samples(minute)) else {return Ok(0)};
         let class_income = node.class_accounts.expect("active class accounts")[2].closing_income.unwrap_or(0);
         let unit=node.unit.clone();
         let market=self.macro_economy.markets()[&unit].id.clone();
-        let teach_pay=hourly.saturating_mul(TERM * LESSON_HOURS_PER_DAY as i64);
         let available=budget.min(self.ledger.opening_cash_available(payer)?).max(0);
         if available<teach_pay {return Ok(0);}
         let mut remaining=available;
@@ -270,7 +284,7 @@ impl InitialWorld {
             let lots=[("paper",lo as i64*2),("coal",lo as i64*28)];
             let ledger=&mut self.ledger;
             self.macro_economy.purchase_construction_inputs(&unit,center,&lots,|prices|{
-                ledger.pay_school_invoice(payer,&market,center,&pool,minute,salary,prices)
+                ledger.pay_school_invoice(payer,&market,center,&pool,minute,lo,salary,prices)
             })?;
             self.macro_economy.local.get_mut(center).unwrap().post_public_instruction(salary)?;
             let mut term=SchoolTerm::booked(vocational,lo);
@@ -449,6 +463,29 @@ impl InitialWorld {
 #[cfg(test)]
 #[test]
 fn tech_school_continuity_uses_prior_local_terms_and_fixed_desks() {
+    // Manchester D15. Both hourly rates truncate to zero.
+    let farm = (903_078, 15_848_325.51294632);
+    let industry = (11_104_272, 31_283_731.11114484);
+    assert_eq!(school_term_pay([farm, industry]), Some(19));
+    assert_eq!(school_term_pay([farm, (0, 1.)]), Some(3));
+    assert_eq!(school_term_pay([(112, 56.), (56, 56.)]), Some(112));
+    assert_eq!(school_term_pay([(1, 56.), (0, 56.)]), Some(1));
+    assert_eq!(school_term_pay([(1, 56.01), (0, 1.)]), None);
+    assert_eq!(school_term_pay([(10, 0.), (10, f64::NAN)]), None);
+    assert_eq!(school_term_pay([(i128::MAX, 1.), farm]), None);
+
+    let wage = |reference: &str, amount: i64| {
+        InitialWorld::verified_school_wage("pool:local", 2, |expected| (reference == expected).then_some(amount))
+    };
+    assert_eq!(wage("school-term:2:pool:local", 38), Some(38));
+    assert_eq!(wage("school-term:2:pool:local", 37), None);
+    assert_eq!(wage("school-term:2:pool:local", 0), None);
+    assert_eq!(wage("school-term:1:pool:local", 112), None);
+    assert_eq!(wage("school-term:2:pool:other", 112), None);
+    assert_eq!(wage("pool:local", 112), Some(112));
+    assert_eq!(wage("pool:local", 56), None);
+    assert_eq!(wage("pool:local", 38), None);
+
     let ordinary = allocate_seats(24, 24, 0, [24, 0, 0], false);
     assert_eq!(ordinary, ([6, 0, 0], 0));
     assert_eq!(allocate_seats(24, 24, 20, [24, 0, 0], true), ([4, 0, 0], 0));
@@ -461,52 +498,114 @@ fn tech_school_continuity_uses_prior_local_terms_and_fixed_desks() {
 fn tech_school_paid_terms_and_sponsor_research() -> io::Result<()> {
     use crate::formal_bootstrap::WorldBootstrap;
     let mut w = WorldBootstrap::load()?.create("german_empire")?;
+    // Opening cash belongs to the fixture until a settled shift identifies the school sponsor.
+    let grant = 20_000_000;
+    let school_budget = 10_000_000;
+    let fund = "account:school_research_fixture";
+    w.ledger.open_firm("firm:school_research_fixture", fund, grant)?;
     w.clock.advance_minutes(MINUTES_PER_DAY)?;
-    let mut local = w.local_economic_inputs(&BTreeMap::new());
+    // Close the opening market once. Until this close ordinary mills still use
+    // opening production authority and cannot front payroll against an order.
+    w.transport.advance(w.clock.snapshot().total_minutes);
+    let mut managed = w.population.named_counts().clone();
+    managed.retain(|unit, _| w.population.totals().contains_key(unit));
+    w.macro_economy.begin_settlement(w.clock, w.population.totals(), &managed,
+        &mut w.transport, &mut w.ledger)?;
+    let mut local = w.local_economic_inputs(&managed);
     w.settle_industrial_plants(w.clock, &mut local)?;
+    w.macro_economy.finish_resident_settlement(w.clock, &local, &mut w.ledger)?;
+    w.macro_economy.close_trade_day(w.clock.current_day());
     let practice = w.school_practice(1);
     let book = w.administrative_market_book.as_ref().unwrap();
-    let (pool, center, owner) = practice.industry.iter().find_map(|(pool, &[pairs, _])| {
+    let (pool, center, owner, plant, batch_cost) = practice.industry.iter().find_map(|(pool, &[pairs, _])| {
         let center = book.pool_markets.get(pool)?;
         let node = w.macro_economy.local.get(center)?;
         let shares = w.customs_shares(&node.unit, center.strip_prefix("market:center:"));
         let owner = shares.keys().next()?.as_ref()?;
         let [learning, reading] = w.population.observed_literacy(pool);
         let classes = w.population.market_classes(pool, w.population.resident_pool(pool)?);
+        // The opening settlement has already posted its wage window. Pick
+        // a location that can quote a teacher and spare a daily lesson.
+        let pay = school_term_pay(node.sector_wage_samples(w.clock.snapshot().total_minutes))?;
+        let free = book.nodes.get(center)?.population.annual_civilian_labor_hours as f64 / 365. - node.worked_hours;
+        let district_hours = *local.get_mut(center)?.resources.school_budget(w.teaching_district(pool))?;
         (pairs > 0 && practice.at(pool, owner)[2] == 0 && learning > 0 && reading > 0 && classes[0] + classes[1] > 0 &&
+            pay < school_budget && free.min(district_hours) >= LESSON_HOURS_PER_DAY as f64 &&
             shares.len() == 1 && w.political_organization(owner).is_some()
+            && w.research_available(owner, "public_primary_schools")
             && w.research_slot_available(owner, false) && w.school_instructors_at(pool) > 0
             && book.portions(pool, center, 1).len() == 1 && node.class_accounts.is_some()
             && w.ledger.opening_class_account(center, 2).is_ok()
             && w.ledger.default_account(owner).is_some()
-            && w.migration_reserved_at(pool) == 0)
-            .then(|| (pool.clone(), center.clone(), owner.clone()))
+            && w.migration_reserved_at(pool) == 0).then_some(())?;
+        // Keep the actual D1 line and its local prices. Choose a process with
+        // ordinary purchasable inputs and enough margin for a paid shift.
+        w.industrial_plants().find_map(|(p, _)| {
+            if &p.labor_pool != pool || p.shift_hours() < LESSON_HOURS_PER_DAY as i64
+                || p.outputs.len() != 1 || p.inputs.is_empty() || p.inputs.contains_key("electricity_service")
+                || w.credit_center(p).ok()?.as_str() != center.as_str()
+                || w.industrial_shift_principal(p)? != (p.organization(), p.firm())
+            { return None; }
+            let (good, &lot) = p.outputs.first_key_value()?;
+            // School supply fixtures must not reset the mill's output stock.
+            if matches!(good.as_str(), "electricity_service" | "paper" | "coal") { return None; }
+            let [regular, skilled, _] = w.settled_industry_posts(&p.firm(), 1)?;
+            let wage = w.macro_economy.industrial_wage_bill(p, center, p.workers_per_batch, 10_000);
+            let inputs = p.inputs.iter().map(|(id, &n)| node.goods[id].input_price() * n as f64 / 1000.).sum::<f64>();
+            let batch_cost = inputs.ceil() + wage.ceil();
+            (regular.min(skilled) > 0 && wage.round() > 0.
+                && (node.goods[good].unit_price() * lot as f64 / 1000.).round() > batch_cost)
+                .then(|| (pool.clone(), center.clone(), owner.clone(), p.clone(), batch_cost as i64))
+        })
     }).expect("paid factory with an eligible local school sponsor");
-    w.fund_research_fixture(&owner, 20_000_000);
     let payer = w.ledger.treasury_account(&owner)?;
     let cash = |w: &InitialWorld| w.ledger.default_account(&owner).unwrap().cash;
-    let buy = |w: &mut InitialWorld| -> io::Result<()> {
+    let before = cash(&w);
+    w.ledger.transfer(&format!("research-fixture:{owner}"), fund, &payer, grant,
+        w.clock.snapshot().total_minutes, "service_fee", &owner)?;
+    assert_eq!(cash(&w), before + grant);
+    let buy = |w: &mut InitialWorld| -> io::Result<u64> {
         let minute = w.clock.snapshot().total_minutes;
         let node = w.macro_economy.local.get_mut(&center).unwrap();
-        if !node.paid_sector_work(minute).iter().any(|(r, _)| r.is_some_and(|n| n > 0)) {
+        // After the five-year jump there was no intervening resident close.
+        if w.clock.current_day() > 1 && school_term_pay(node.sector_wage_samples(minute)).is_none() {
             node.fixture_occupational_wages(minute)?;
         }
+        let pay = school_term_pay(node.sector_wage_samples(minute)).unwrap();
         for good in ["paper", "coal"] {
-            w.macro_economy.set_test_local_inventory(&center, good, 1000.);
+            if w.macro_economy.local[&center].goods[good].inventory < 1000. {
+                w.macro_economy.set_test_local_inventory(&center, good, 1000.);
+            }
         }
         let before = cash(w);
-        let spent = w.purchase_public_instruction(&center, &owner, 10_000_000)?;
+        let spent = w.purchase_public_instruction(&center, &owner, school_budget)?;
         assert!(spent > 0);
         assert_eq!(cash(w), before - spent);
         for part in ["pay", "paper", "coal"] {
             assert_eq!(w.ledger.payment_minute(&format!("school:{payer}:{pool}:{minute}:{part}")), Some(minute));
         }
-        Ok(())
+        let (_, course) = w.population.invoiced_classes().find(|(p, c)|
+            *p == pool.as_str() && c.government == owner && c.due == w.clock.current_day() + TERM).unwrap();
+        let instructors = course.term.as_ref().unwrap().instructors;
+        assert!(course.graduates > 0 && course.graduates <= instructors * 24);
+        let batch = format!("school:{payer}:{pool}:{minute}");
+        let teacher = w.ledger.opening_class_account(&center, 2)?;
+        assert_eq!(w.ledger.posted_amount(&format!("{batch}:pay"), &payer, &teacher, "wage",
+            &format!("school-term:{instructors}:{pool}")), Some(pay * instructors as i64));
+        for live in [true, false] {
+            assert_eq!(w.verified_invoice(&pool, course, live).as_deref(), Some(batch.as_str()));
+            let mut changed = course.clone();
+            changed.term.as_mut().unwrap().instructors = if instructors == 1 { 2 } else { 1 };
+            assert!(w.verified_invoice(&pool, &changed, live).is_none());
+        }
+        eprintln!("V164 school D{} owner={owner} pool={pool} paid={spent} instructors={instructors} per_term={pay}", w.clock.current_day());
+        Ok(course.graduates)
     };
     // Withhold placements for the first booking. Close just this pool's
     // paid theory lessons, without simulating five years of world activity.
     w.enterprises.industry_daily_batches.clear();
-    buy(&mut w)?;
+    let first = buy(&mut w)?;
+    assert_eq!(w.population.ordinary_school_load(&pool)[1..], [0, 0]);
     assert!(!w.school_research_conditions(&owner)[0]);
     for day in 2..=TERM + 1 {
         w.population.reserve_school_teaching(&pool, day, u64::MAX);
@@ -514,30 +613,82 @@ fn tech_school_paid_terms_and_sponsor_research() -> io::Result<()> {
         w.close_school_pool(&pool, day, &Practice::default());
     }
     assert!(!w.population.instruction_busy(&pool));
+    assert_eq!(w.population.school_continuing(&pool), first.div_ceil(3));
     assert_eq!(w.school_research_conditions(&owner), [true, false]);
     let before = cash(&w);
     w.start_research(&owner, "public_primary_schools")?;
-    assert_eq!(before - cash(&w), 84);
+    let primary_fee = before - cash(&w);
+    assert_eq!(primary_fee, 84);
     w.clock.advance_minutes(84 * MINUTES_PER_DAY)?;
     w.settle_research_day(w.clock);
     w.clock.advance_minutes(5 * 366 * MINUTES_PER_DAY)?;
     assert_eq!(w.school_research_conditions(&owner), [false; 2]);
     assert!(w.start_research(&owner, "vocational_education").is_err());
-    let mut local = w.local_economic_inputs(&BTreeMap::new());
+    // The calendar jump did not deliver goods. Cover the shelf and both
+    // shifts in one order, since the first shift stays pending until retail.
+    let firm = plant.firm();
+    let (good, &lot) = plant.outputs.first_key_value().unwrap();
+    let batches = 2 * plant.shift_capacity();
+    let stock = w.macro_economy.local[&center].goods[good];
+    let quantity = stock.inventory + (batches * lot) as f64 / 1000.;
+    let advance = (quantity * stock.unit_price()).ceil() as i64;
+    w.prepay_test_order(&firm, &center, good, advance);
+    w.macro_economy.local.get_mut(&center).unwrap().set_test_factory_order(good, quantity);
+    for (id, &milli) in &plant.inputs {
+        let needed = (batches * milli) as f64 / 1000.;
+        if w.macro_economy.local[&center].goods[id].inventory < needed {
+            w.macro_economy.set_test_local_inventory(&center, id, needed);
+        }
+    }
+    // The buyer's market deposit is not the employer's working capital.
+    let short = batch_cost * batches - w.ledger.operating_cash(&plant.account(), &firm);
+    if short > 0 {
+        let buyer = w.ledger.cash_accounts().filter(|(_, role, _)| *role == "r1_cohort")
+            .max_by_key(|(_, _, cash)| *cash).unwrap().0.to_owned();
+        w.ledger.transfer(&format!("fixture:payroll:{firm}"), &buyer, &plant.account(), short,
+            w.clock.snapshot().total_minutes, "goods", &firm)?;
+    }
+    let paid_pairs = |w: &InitialWorld| {
+        let day = w.clock.current_day();
+        let ([pairs, _], _) = w.paid_trade_posts(&plant, day).unwrap_or_else(|| panic!(
+            "D{day} {firm} missing settled posts or direct payroll: {:?}", w.stopped_plant_attributions().get(&firm)));
+        assert!(pairs > 0);
+        let wage = w.ledger.payment(&format!("private-wage:{}:{}", plant.site(), day * MINUTES_PER_DAY)).unwrap();
+        eprintln!("V164 school D{day} firm={firm} batches={} wage={} pairs={pairs}",
+            w.enterprises.industry_daily_batches[&firm], wage.amount);
+        pairs
+    };
+    let mut local = w.local_economic_inputs(&managed);
     w.settle_industrial_plants(w.clock, &mut local)?;
-    buy(&mut w)?;
+    let offered = paid_pairs(&w);
+    let returning = w.population.school_continuing(&pool);
+    let enrolled = buy(&mut w)?;
+    let booked = w.clock.current_day();
+    assert_eq!(w.population.school_booking(&pool), Some((owner.as_str(), booked)));
+    let [teachers, trades, _] = w.population.ordinary_school_load(&pool);
+    assert!(returning > 0 && trades > 0 && returning + trades <= teachers * 24,
+        "D{booked} {pool} returning={returning} teachers={teachers} trades={trades} offered={offered}");
+    assert!(returning + trades <= enrolled);
     assert!(!w.school_research_conditions(&owner)[1]);
-    let mut local = w.local_economic_inputs(&BTreeMap::new());
+    let mut local = w.local_economic_inputs(&managed);
     w.reserve_school_hours(&mut local);
+    assert!(w.population.industrial_school_claims(&pool, booked + 1) > 0);
     w.clock.advance_minutes(MINUTES_PER_DAY)?;
     w.settle_industrial_plants(w.clock, &mut local)?;
     let day = w.clock.current_day();
+    let worked = paid_pairs(&w);
     let placements = w.school_practice(day);
     w.close_school_pool(&pool, day, &placements);
+    let (_, course) = w.population.invoiced_classes().find(|(p, c)|
+        *p == pool.as_str() && c.government == owner && c.due == booked + TERM).unwrap();
+    let (theory, practical) = course.term.as_ref().unwrap().adoption_hours();
+    assert!(theory > 0 && practical >= worked.min(trades) * LESSON_HOURS_PER_DAY);
+    eprintln!("V164 school D{day} pool={pool} returning={returning} teachers={teachers} trades={trades} theory={theory} practical={practical}");
     assert!(w.school_research_conditions(&owner)[1]);
     let before = cash(&w);
     w.start_research(&owner, "vocational_education")?;
-    assert_eq!(before - cash(&w), 336);
+    let vocational_fee = before - cash(&w);
+    assert_eq!(vocational_fee, 336);
     w.clock.advance_minutes(336 * MINUTES_PER_DAY)?;
     w.settle_research_day(w.clock);
     assert_eq!(w.school_research_conditions(&owner), [false; 2]);
@@ -546,6 +697,8 @@ fn tech_school_paid_terms_and_sponsor_research() -> io::Result<()> {
     assert_eq!(w.school_methods(&owner, w.clock.current_day() + 1), (true, true));
     assert!(w.population.instruction_busy(&pool));
     assert_eq!(w.population.school_qualifications(&pool), [0; 3]);
+    eprintln!("V164 school D{} owner={owner} grant={grant} primary_fee={primary_fee} vocational_fee={vocational_fee} next_day={:?} qualifications={:?}",
+        w.clock.current_day(), w.school_methods(&owner, w.clock.current_day() + 1), w.population.school_qualifications(&pool));
     Ok(())
 }
 

@@ -3,6 +3,7 @@
 use super::*;
 use crate::{formal_clock::MINUTES_PER_DAY, formal_enterprise::IndustrialPlant};
 use crate::formal_bootstrap::organization_registration::Organization;
+use crate::formal_bootstrap::production_methods::CommissionStatus;
 
 #[path = "construction_materials.rs"]
 mod construction_materials;
@@ -142,14 +143,35 @@ impl InitialWorld {
 
     pub(in crate::formal_bootstrap) fn prepare_construction_economy(&self, project: &ConstructionStart,
         government: Option<&str>) -> io::Result<ConstructionEconomy> {
-        let economy = self.construction_terms(project, government, self.economic_opening.industry_registered_stills(),
-            self.economic_opening.industry_power_equipment())?;
+        let economy = self.current_construction_terms(project, government)?;
         // The investor commissions the new plant even when a treasury pays.
         // A former operator cannot sign using its buyer's knowledge or wallet.
         if !self.can_commission_method(&project.organization, &economy.plant, &economy.plant.recipe) {
             return Err(invalid("建设企业未获拟建生产工艺授权"));
         }
         Ok(economy)
+    }
+
+    fn current_construction_terms(&self, project: &ConstructionStart,
+        government: Option<&str>) -> io::Result<ConstructionEconomy> {
+        self.construction_terms(project, government, self.economic_opening.industry_registered_stills(),
+            self.economic_opening.industry_power_equipment())
+    }
+
+    // Read-only review of a specific capital bill. Never expose an unsigned contract.
+    pub(in crate::formal_bootstrap) fn private_factory_status(&self, project: &ConstructionStart,
+        place: &str) -> CommissionStatus {
+        if !valid_project_id(&project.id) || self.construction_enterprise(&project.organization).is_none()
+            || self.enterprises.construction.0.contains_key(&project.id) {
+            return CommissionStatus::Ineligible;
+        }
+        let Ok(economy) = self.current_construction_terms(project, None) else {
+            return CommissionStatus::Ineligible;
+        };
+        if economy.place != place || project.capital_recipe() != Some(economy.plant.recipe.as_str()) {
+            return CommissionStatus::Ineligible;
+        }
+        self.commission_status(&project.organization, &economy.plant, &economy.plant.recipe)
     }
 
     fn construction_terms(&self, project: &ConstructionStart,
