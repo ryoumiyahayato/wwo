@@ -6,6 +6,15 @@ use crate::formal_bootstrap::tech::Adoption;
 
 impl InitialWorld {
     pub(in crate::formal_bootstrap) fn civic_adoption(&self,owner:&str,out:&mut Adoption<'_>) {
+        let topic="mother_tongue_education";
+        if out.has(topic){
+            if let Some(day)=self.bilingual_since(owner,self.clock.current_day()){
+                out.signed(topic,day,owner,"准许新订刊物安排双文课");
+            }
+            for (site,(gov,day,text,_,_,_)) in &self.character_actions.local_classes{
+                if gov==owner{out.used(topic,*day,format!("{site} · {}",text.label()),1,"练读人时");}
+            }
+        }
         self.road_planning_adoption(owner,out);
         self.income_report(owner,out);
         self.settlement_adoption(owner,out);

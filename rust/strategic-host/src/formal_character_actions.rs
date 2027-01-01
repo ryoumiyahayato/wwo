@@ -274,6 +274,8 @@ pub(super) struct CharacterActions {
     print_studies: BTreeMap<String, BTreeMap<String, Vec<reading::practice::Sale>>>,
     // Fresh closing-day attendance only. Never infer a class from a saved issue.
     #[serde(skip)]
+    pub(in crate::formal_bootstrap) local_classes:BTreeMap<String,(String,i64,wwo_character_core::Language,i64,String,String)>,
+    #[serde(skip)]
     pub(in crate::formal_bootstrap) evening_sites: BTreeMap<String, (i64, i64, [bool;2], [usize;11], [usize;2])>,
     pub(super) leaders: BTreeMap<String, CivicLeadership>,
     pub(super) policies: BTreeMap<String, [u16; 5]>,

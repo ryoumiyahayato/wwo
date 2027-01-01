@@ -314,6 +314,7 @@ impl InitialWorld {
             Measure::Levy { axis, before, after } => format!("{}  {:.2}% → {:.2}%", axis.label(),
                 f64::from(*before) / 100., f64::from(*after) / 100.),
             Measure::ConsumerStore(g,q)=>format!("开办一期消费社 · {g} · 2至6人各购 {q} 公斤，协调人受托签单 · 涨价每人至多一分，分摊尾差按账户顺序 · 不动会费，过半可提前返还批购结余"),
+            Measure::Bilingual(on)=>if *on {"准许本级办学地以新购教学刊余本开双文对照课，须双文导师及自愿学员，不改变正课或拨款"}else{"停止以后新购教学刊的双文课，既已订妥的本期保留"}.to_owned(),
             Measure::PublicRadio(on)=>if *on {"通过公共广播章程 · 隔日保留地方晚间时段，编辑独立选稿，公开各台拨付班账；不改变此前已签令，不追加拨款"} else {"废止公共广播章程 · 此后恢复按需调度，已公开账不撤回"}.to_owned(),
             Measure::BudgetSeats(pr)=>format!("仅改选下届预算代表 · {} · 一区一席，同票留缺，按同票比较两制 · 不改旧案与居民、机构权重",if *pr{"总票最大余数分席"}else{"分区胜出"}),
             Measure::HomeAct{child,..}=>format!("授权{}议会按本级拨款提请市政新建案 · 不承诺上级拨款",self.organization_display_name(child,false)),

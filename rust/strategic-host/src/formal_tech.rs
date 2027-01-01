@@ -1288,7 +1288,7 @@ impl InitialWorld {
                             .is_none_or(|minute|!self.rail_record(owner,minute/MINUTES_PER_DAY))
                     } else if id=="diesel_electric_locomotives" {
                         self.organization(owner).is_none_or(|o|!o.is_merchant()) || !state.appropriations.contains_key(id)
-                    } else if matches!(id.as_str(),"long_distance_telephony"|"teleprinters"|"radio_broadcasting"|"national_broadcast_network"|"public_broadcasting_charters") {
+                    } else if matches!(id.as_str(),"long_distance_telephony"|"teleprinters"|"radio_broadcasting"|"national_broadcast_network"|"public_broadcasting_charters"|"mother_tongue_education") {
                         // Circuit wage records load with the telegraph snapshot, after this book.
                         self.political_organization(owner).is_none() || !state.appropriations.contains_key(id)
                     } else if id=="international_air_traffic_control" {

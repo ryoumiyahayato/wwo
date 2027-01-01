@@ -469,6 +469,11 @@ impl InitialWorld {
                 rows.push(format!("本地讨论材料 · {} · {subject}",work.name));
             }
         }
+        if let Some((_,day,text,issue,_,_))=self.character_actions.local_classes.get(id) {
+            if *day==self.clock.current_day() && *issue==r.minute {
+                rows.push(format!("双文教学 · {}教材一份，导师备课授课两小时，学员练读一小时",text.label()));
+            }
+        }
         if let Some(&(day,issue,_,counts,_))=self.character_actions.evening_sites.get(id) {
             if day==self.clock.current_day() && issue==r.minute {
                 if counts[10]>0 {rows.push("图片周刊 · 一名尚不能读正文的在岗学员与导师各用一小时，对照现场图和题注加练识字".into());}

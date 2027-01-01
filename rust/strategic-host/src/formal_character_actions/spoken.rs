@@ -1,14 +1,15 @@
 //! A spare evening classroom may run one oral group after the regular
 //! allocation. Listen first, then practise speaking; neither teaches reading.
 use super::*;
+#[path="bilingual.rs"]mod bilingual;
 use crate::formal_bootstrap::organization_registration::OrganizationKind;
 use std::collections::BTreeSet;
 use wwo_character_core::Language;
 #[derive(Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
-struct SignUp{signed:i64,room:String,press:u64,issue:i64,tutor:bool}
+struct SignUp{signed:i64,room:String,press:u64,issue:i64,tutor:bool,#[serde(default)]written:bool}
 impl SignUp{
-    fn key(&self)->String{format!("{}:{}:{}:{}",self.room,self.press,self.issue,self.tutor)}
+    fn key(&self)->String{format!("{}:{}:{}:{}:{}",self.room,self.press,self.issue,self.tutor,self.written)}
     fn matches(&self,id:&str,r:&Reading)->bool{self.room==id && self.press==r.publication && self.issue==r.minute}
 }
 #[derive(Default,Serialize,Deserialize)]
@@ -44,6 +45,7 @@ impl InitialWorld{
             || !self.person_age_years(&self.player).is_ok_and(|a|a>=18){return rows;}
         let Ok(lit)=self.character.system.literacy(&self.player) else{return rows};
         for id in self.character_actions.readings.keys(){
+            if let Some(row)=self.written_signup(id,now){rows.push(row);}
             let Some((r,p,l,_))=self.spoken_text(id,now) else{continue};
             if p.place!=place{continue;}
             let tutor=self.oral_tutor(&self.player,l);
@@ -53,13 +55,13 @@ impl InitialWorld{
                 else if lit.can_listen(l){format!("练说一小时 {b}/1000")}
                 else {format!("听讲一小时 {a}/1000")};
             rows.push((format!("{} · {} · {} · 仅余席，本期每天复核，至少两名学员，可退出",id,l.label(),label),
-                SignUp{signed:now,room:id.clone(),press:r.publication,issue:r.minute,tutor}));
+                SignUp{written:false,signed:now,room:id.clone(),press:r.publication,issue:r.minute,tutor}));
         }
         rows
     }
     pub fn spoken_choices(&self)->Vec<(String,String)>{
         if let Some(q)=self.character_actions.oral.signed.get(&self.player){
-            return vec![(format!("退出 {} 本期{}",q.room,if q.tutor{"领读"}else{"听说课"}),format!("cancel:{}",q.key()))];
+            return vec![(format!("退出 {} 本期{}",q.room,if q.written{"双文课"}else if q.tutor{"领读"}else{"听说课"}),format!("cancel:{}",q.key()))];
         }
         self.oral_signups().into_iter().map(|(s,q)|(s,q.key())).collect()
     }
@@ -86,13 +88,15 @@ impl InitialWorld{
     pub(in crate::formal_bootstrap) fn close_spoken_classes(&mut self,minute:i64,worked:&BTreeMap<String,String>,
         actions:&BTreeMap<String,i64>,plan:&mut super::evening::Evening,lesson:bool){
         let day=minute/MINUTES_PER_DAY;
+        self.written_groups(minute,worked,actions,plan,lesson);
         let effort=(i64::from(self.activities.lesson_effort)/self.activities.lesson_hours).max(1) as u16;
         for id in self.character_actions.readings.keys(){
             let Some((r,p,l,cap))=self.spoken_text(id,minute-1) else{continue};
             if r.minute>minute-120 || self.character_actions.panels.get(&p.place)
                 .is_some_and(|_|self.gallery_attended(id,r.minute,day)){continue;}
             let used=plan.sites.get(id).map_or(0,|(_,_,_,detail,n)|n[0]+n[1]+detail[5]+detail[10]);
-            let available=cap.saturating_sub(used).saturating_sub(self.room_listening(id,day-1));
+            let available=cap.saturating_sub(used).saturating_sub(self.room_listening(id,day-1))
+                .saturating_sub(usize::from(plan.local_classes.contains_key(id)));
             if available<2 {continue;}
             let mut volunteers=self.organization_members(id).into_iter()
                 .filter(|m|matches!(m.role,OrganizationRole::Member|OrganizationRole::Coordinator))
@@ -107,7 +111,7 @@ impl InitialWorld{
                 let Ok(lit)=self.character.system.literacy(who) else{continue};
                 let tutor=self.oral_tutor(who,l);
                 let q=self.character_actions.oral.signed.get(who);
-                if q.is_some_and(|v|!v.matches(id,r) || v.tutor!=tutor || v.signed>minute-(if tutor{120}else{60}))
+                if q.is_some_and(|v|v.written || !v.matches(id,r) || v.tutor!=tutor || v.signed>minute-(if tutor{120}else{60}))
                     || who==self.player && q.is_none(){continue;}
                 if tutor{
                     if q.is_some() || who==p.editor && !self.player_directs(&p.organization) || self.character_is_member(id,who){

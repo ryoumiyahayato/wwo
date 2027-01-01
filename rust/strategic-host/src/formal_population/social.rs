@@ -188,6 +188,34 @@ impl Population {
         }
     }
 
+    // Marginal counts constrain demand only. Unknown, language-family
+    // subtotals and dominant-language scenarios cannot identify a learner.
+    pub(crate) fn reported_mother_tongue(&self,pool:&str,l:wwo_character_core::Language)->u64{
+        use wwo_character_core::Language::*;
+        let opening;
+        let profile=if let Some(s)=self.history.mobile_social.get(pool){s}else{
+            opening=self.opening_mobile_social(pool);
+            &opening
+        };
+        let Some(rows)=profile.get("language") else{return 0};
+        let mut count=0_u64;
+        for (source,labels) in rows{
+            let label=match (source.as_str(),l){
+                ("swiss_1900_reported_mother_tongue",French)=>"French",
+                ("swiss_1900_reported_mother_tongue",Italian)=>"Italian",
+                ("swiss_1900_reported_mother_tongue",German)=>"German",
+                ("russia_1897_reported_mother_tongue",German)=>"Немецкий",
+                ("russia_1897_reported_mother_tongue",French)=>"Романские языки / Французский",
+                ("russia_1897_reported_mother_tongue",Italian)=>"Романские языки / Итальянский",
+                ("russia_1897_reported_mother_tongue",English)=>"Прочие германские языки / Английский",
+                ("russia_1897_reported_mother_tongue",Russian)=>"Русский / Великорусский",
+                _=>continue,
+            };
+            count=count.saturating_add(labels.get(label).copied().unwrap_or(0));
+        }
+        count.min(self.resident_pool(pool).unwrap_or(0))
+    }
+
     pub(crate) fn migration_community_counts(&self, pool: &str) -> Option<(u64, BTreeMap<&'static str, BTreeMap<String, u64>>)> {
         let count = self.resident_pool(pool).filter(|n| *n > 0)?;
         let opening;

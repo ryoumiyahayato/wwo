@@ -760,6 +760,7 @@ impl InitialWorld {
         let player_worked = work.contains_key(&self.player);
         let activity = DayActivity {
             work, lesson, injury, evening_lessons: evening.lessons, oral_lessons:evening.oral,
+            bilingual_lessons:evening.bilingual,
             nutrition: None,
             nutrition_by_person,
             rest_by_person,
@@ -858,6 +859,8 @@ impl InitialWorld {
         #[cfg(feature = "baseline-profile")]
         let mut tail_measure = day_measurement::start_extra();
         self.character_actions.evening_sites = evening.sites;
+        self.character_actions.local_classes=evening.local_classes.into_iter().filter(|(_,(_,_,_,_,t,p))|
+            self.character.system.death(t).is_none() && self.character.system.death(p).is_none()).collect();
         self.work.complete();
         self.character = character;
         self.clinic_hours(&mut local,i64::from(day));
