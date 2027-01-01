@@ -231,11 +231,11 @@ pub(super) fn factory_statement(w: &InitialWorld, firm: &str, op: &str) -> io::R
     let site = w.industrial_plants().find(|(plant, _)| plant.firm() == firm)
         .map(|(plant, _)| org_name(w, &plant.organization())).unwrap_or_else(|| org_name(w, op));
     if let Some(founded) = row.workshop_founded_minute.filter(|&minute| minute > row.minute) {
-        return Ok(format!("{site} · {} 开设\n尚未经历首次日结。请在下次零点结算后查看生产收付。",
+        return Ok(format!("{site} · {} 开设\n尚未经历首次日结。下次零点可查收付。",
             super::super::pages::instant(founded)));
     }
     if row.minute == 0 {
-        return Ok(format!("{site} · 尚未经历首次日结。请在下次零点结算后查看生产收付。"));
+        return Ok(format!("{site} · 尚未经历首次日结。下次零点可查收付。"));
     }
     let mut lines = vec![
         format!("{site} · {} 结算", super::super::pages::instant(row.minute)),
@@ -243,8 +243,12 @@ pub(super) fn factory_statement(w: &InitialWorld, firm: &str, op: &str) -> io::R
         format!("本班实收 {} · 旧款到账 {}", money.amount(row.current_cash), money.amount(row.prior_cash)),
         format!("企业实付材料 {} · 工资及加薪 {}", money.amount(row.materials), money.amount(row.wages)),
         format!("本班新增应收 {} · 前欠余额 {}", money.amount(row.current_due), money.amount(row.prior_due)),
-        "仅列本经营方的生产收付。已抵扣的料费和工资不重复列支。".into(),
+        "已抵扣的料费和工资不重复列支。".into(),
     ];
+    if let Some(stop) = w.stopped_plant_attributions().get(firm)
+        .filter(|stop| stop.day == w.clock().current_day()) {
+        lines.insert(2, format!("本日停工 · {}", crate::pop_debug_ui::stop_label(stop.reason).0));
+    }
     lines.extend(still::shift(w, firm));
     if row.machine_minimum_milli > 0 {
         lines.push(format!("本厂当班机组可证供货至少 {} 毫组，已扣货损。货票款由卖仓收取。", row.machine_minimum_milli));

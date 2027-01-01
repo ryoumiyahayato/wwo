@@ -850,9 +850,17 @@ impl Host {
                         native.update_after_tick(&mut self.state, need_full_view)?;
                         // A dated shift or personal order can settle overnight.
                         // Show its fresh ledger state without yesterday's receipt.
-                        if previous_date != self.state.date && matches!(self.hud.desk.drawer,
-                            formal_ui::gameplay::Drawer::Council | formal_ui::gameplay::Drawer::Actions) {
-                            self.hud.desk.message.clear();
+                        if previous_date != self.state.date {
+                            use formal_ui::gameplay::Drawer;
+                            let desk = &mut self.hud.desk;
+                            if matches!(desk.drawer, Drawer::Council | Drawer::Actions | Drawer::Finance) {
+                                desk.message.clear();
+                            }
+                            if desk.drawer == Drawer::Finance {
+                                if let Some(world) = native.active_world() {
+                                    desk.operations.refresh_open_record(world);
+                                }
+                            }
                         }
                         if let Some(start)=view_start { self.trial.session_view_time+=start.elapsed(); }
                     }

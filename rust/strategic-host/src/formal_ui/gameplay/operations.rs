@@ -59,6 +59,27 @@ impl Default for State {
     }
 }
 impl State {
+    // Only refresh read-only sheets. A signed or pending quote must keep its
+    // original terms and timestamp for the domain's validation on submission.
+    pub(crate) fn refresh_open_record(&mut self, w: &InitialWorld) {
+        let Some(sheet) = self.pending.as_mut() else { return };
+        let result = match &sheet.request {
+            Request::FactoryRecord(firm, op) if w.player_factory_operator(firm).as_ref() == Some(op) => {
+                finance::factory_statement(w, firm, op)
+            }
+            Request::KitRecord(firm, op, site) if w.player_retrofit_operator(firm).as_ref() == Some(op) => {
+                sheet.title = equipment_heading(w);
+                equipment_statement(w, firm, op, site)
+            }
+            Request::FactoryRecord(..) | Request::KitRecord(..) => {
+                sheet.detail = "经营权限已变，请重新查询。".into();
+                return;
+            }
+            _ => return,
+        };
+        sheet.detail = result.unwrap_or_else(|_| "本期记录读取失败，请返回后重新查询。".into());
+    }
+
     #[cfg(windows)]
     pub(crate) fn select_org(&mut self, id: String) {
         self.tabs[Panel::Actions.index()] = 1;
@@ -133,7 +154,20 @@ enum Request {
     KitStatus(String, String),
     FactoryStatus(String),
     FactoryRecord(String, String),
-    KitRecord(String, String),
+    KitRecord(String, String, String),
+}
+
+fn equipment_heading(w: &InitialWorld) -> String {
+    format!("设备进度 · {}", super::pages::instant(w.clock().snapshot().total_minutes))
+}
+
+fn equipment_statement(w: &InitialWorld, firm: &str, op: &str, site: &str) -> io::Result<String> {
+    let key = if op == site { "equipment".to_owned() } else { format!("equipment:{site}") };
+    let mut details = w.allocation_view(op)?.items.into_iter()
+        .filter(|item| item.id == key).map(|item| item.detail).collect::<Vec<_>>();
+    if details.is_empty() { details.push("未查到在办设备订单或改装工程。".into()); }
+    finance::kit_payments(w, firm, op, &mut details)?;
+    Ok(details.join("\n"))
 }
 
 fn button(list: &mut List, label: impl Into<String>, c: Control) {
@@ -185,7 +219,7 @@ pub(super) fn draw(display: &Display<'_>, list: &mut List, map: &World, w: &Init
     let state = &display.hud.desk.operations;
     state.offers.borrow_mut().clear();
     if let Some(pending) = &state.pending {
-        if let Request::KitRecord(firm, operator) | Request::FactoryRecord(firm, operator) = &pending.request {
+        if let Request::KitRecord(firm, operator, _) | Request::FactoryRecord(firm, operator) = &pending.request {
             let current = if matches!(&pending.request, Request::FactoryRecord(..)) {
                 w.player_factory_operator(firm)
             } else { w.player_retrofit_operator(firm) };
@@ -314,16 +348,10 @@ pub(crate) fn apply(control: Control, desk: &mut Desk, w: &mut InitialWorld, red
         }
         Request::KitStatus(firm, site) => {
             let op = w.player_retrofit_operator(&firm).ok_or_else(|| io::Error::other("设备经营权限已变"))?;
-            let key = if op == site { "equipment".to_owned() } else { format!("equipment:{site}") };
-            let mut details = w.allocation_view(&op)?.items.into_iter()
-                .filter(|item| item.id == key).map(|item| item.detail).collect::<Vec<_>>();
-            if details.is_empty() { details.push("未查到在办设备订单或改装工程。".into()); }
-            finance::kit_payments(w, &firm, &op, &mut details)?;
-            let time = super::pages::instant(w.clock().snapshot().total_minutes);
             state.pending = Some(Offer {
-                title: format!("设备进度 · {time}"),
-                detail: details.join("\n"),
-                request: Request::KitRecord(firm, op), confirm: false,
+                title: equipment_heading(w),
+                detail: equipment_statement(w, &firm, &op, &site)?,
+                request: Request::KitRecord(firm, op, site), confirm: false,
             });
         }
         Request::Army(action) => {
