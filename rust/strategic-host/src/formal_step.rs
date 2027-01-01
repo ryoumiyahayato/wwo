@@ -474,6 +474,7 @@ impl InitialWorld {
                 phase!("settle_arbitrage_with", self.settle_arbitrage_with(inbound))?;
                 phase!("settle_standing_routes", self.settle_standing_routes())?;
                 self.close_train_shifts(&mut inputs)?;
+                self.settle_distillate(boundary.current_day(),&mut inputs)?;
                 self.send_inquiries(minute)?;
                 mark("arbitrage");
                 checkpoint()?;

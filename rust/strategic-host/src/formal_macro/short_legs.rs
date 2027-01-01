@@ -9,6 +9,7 @@ const UNLOAD_HOURS_PER_TONNE: f64 = 0.25;
 mod trucks;
 mod truck_lots;
 mod freezing;
+mod diesel;
 
 #[derive(Clone,Copy)]
 pub(crate) struct Leg { pub effort_km: f64 }

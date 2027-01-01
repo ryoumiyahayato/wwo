@@ -7,6 +7,8 @@ use serde::{Serialize,Deserialize};
 use std::collections::BTreeSet;
 #[path="trains/learning.rs"]
 mod learning;
+#[path="trains/fuel.rs"]
+mod fuel;
 
 const BUILD:[(&str,i64);4]=[("railway_equipment",1000),("steel",1000),("cement",2000),("lumber",4000)];
 const FIT:i64=160;
@@ -17,6 +19,8 @@ const TANK:i64=50_000;
 #[derive(Default,Serialize,Deserialize)]
 #[serde(default,deny_unknown_fields)]
 pub(in crate::formal_bootstrap::freight) struct Trains{
+    #[serde(skip_serializing_if="fuel::Fuel::empty")]
+    fuel:fuel::Fuel,
     permits:BTreeMap<u64,Permit>,
     engines:BTreeMap<String,Engine>,
     #[serde(skip_serializing_if="BTreeMap::is_empty")]
@@ -106,17 +110,20 @@ impl Trains{
         l.dispatches.first().and_then(|leg|self.runs.get(&leg.reservation_id)).is_some_and(|r|r.lot==l.id
             && self.engines.get(&r.owner).is_some_and(|e|e.firm==l.owner && e.account==payer))
     }
-    pub(in crate::formal_bootstrap::freight) fn empty(&self)->bool{self.engines.is_empty() && self.permits.is_empty() && self.runs.is_empty() && self.arrivals.is_empty()}
+    pub(in crate::formal_bootstrap::freight) fn empty(&self)->bool{self.engines.is_empty() && self.permits.is_empty() && self.runs.is_empty() && self.arrivals.is_empty() && self.fuel.empty()}
     pub(in crate::formal_bootstrap::freight) fn returns(&self)->impl Iterator<Item=u64>+'_{
         self.runs.values().filter(|r|r.done.is_none()).filter_map(|r|Some(r.back.as_ref()?.ticket))
+            .chain(self.fuel.moving())
     }
     pub(in crate::formal_bootstrap::freight) fn kind(&self,t:u64)->&'static str{
         if self.runs.contains_key(&t){"transport_refund"}else{"freight"}
     }
     pub(in crate::formal_bootstrap::freight) fn pins(&self)->impl Iterator<Item=u64>+'_{
         self.engines.values().flat_map(|e|[Some(e.proof),e.last.and_then(|t|self.runs.get(&t)).map(|r|r.lot)].into_iter().flatten())
+            .chain(self.fuel.proofs().filter_map(|t|self.runs.get(&t).map(|r|r.lot)))
     }
     pub(in crate::formal_bootstrap::freight) fn retain(&mut self,lots:&BTreeMap<u64,FreightLot>,live:&mut crate::formal_ledger::Retention){
+        self.fuel.retain(live);
         for e in self.engines.values(){
             let id=e.id();
             live.ids.insert(format!("{id}:wage"));
@@ -203,6 +210,7 @@ impl InitialWorld{
     }
     pub(in crate::formal_bootstrap) fn validate_trains(&self)->io::Result<()>{
         self.validate_train_lessons()?;
+        self.validate_fuel()?;
         let b=&self.freight.trains;
         if b.empty(){return Ok(())}
         let day=self.clock.current_day();
@@ -370,7 +378,7 @@ impl InitialWorld{
         Ok(())
     }
     pub(in crate::formal_bootstrap) fn train_choices(&self,owner:&str)->Vec<(String,String)>{
-        let mut rows=Vec::new();
+        let mut rows=self.fuel_choices(owner);
         if !self.org_can_manage_standing_route(owner,&self.player){return rows}
         let b=&self.freight.trains;
         if let Some(e)=b.engines.get(owner){
@@ -396,6 +404,7 @@ impl InitialWorld{
     }
     pub(in crate::formal_bootstrap) fn sign_train(&mut self,o:&str,key:&str)->io::Result<()>{
         if !self.train_choices(o).iter().any(|(k,_)|k==key && !k.is_empty()){return Err(invalid("专班授权或定期委运已变"))}
+        if key.starts_with("fuel:"){return self.sign_fuel(o,key)}
         let (id,n)=key.split_once(':').unwrap();
         let id=id.parse().unwrap();let limit=n.parse().unwrap();
         let book=&mut self.freight.trains;

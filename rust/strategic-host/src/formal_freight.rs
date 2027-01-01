@@ -834,6 +834,7 @@ impl InitialWorld {
             }
         }
         self.settle_train_returns()?;
+        self.settle_fuel_arrivals()?;
         if self.freight.moving.is_empty() { return Ok(()); }
         self.fund_departed_consignment_bills()?;
         // Transit alone needs no customs lookup. Re-evaluate every completed
