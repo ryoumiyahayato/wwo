@@ -1,0 +1,27 @@
+diff --git a/rust/strategic-host/src/formal_enterprise/market_production.rs b/rust/v164observer/src/formal_enterprise/market_production.rs
+index e2f911d8..2c588311 100644
+--- a/rust/strategic-host/src/formal_enterprise/market_production.rs
++++ b/rust/v164observer/src/formal_enterprise/market_production.rs
+@@ -877,6 +877,14 @@ impl MacroEconomy {
+                 if good == "machinery" { ordinary.max(machine_batches) } else { ordinary }
+             }).max().unwrap_or_default()
+         });
++        if commission==Some(0) && !matches!(&funding, ShiftFunding::Measure(..)) {
++            for (good,lot) in &plant.outputs {
++                let node=&self.local[center];
++                let (turnover,open)=self.commissioned_orders(center,good);
++                let pending=self.industrial_orders.get(center).and_then(|q|q.get(good)).map_or(0.,|q|q.pending_assets);
++                eprintln!("CYCLE_DEMAND {}",serde_json::json!({"minute":minute,"firm":plant.firm(),"center":center,"good":good,"lot_milli":lot,"turnover":turnover,"open":open,"pending_assets":pending,"shelf":node.bulk_inventory(good),"committed":self.committed_output(center,good),"shortfall":self.plant_shortfall(plant,center,good)}));
++            }
++        }
+         let sale_limit = if metered && mandate.is_none() && commission.is_some() {
+             self.power_sale_batches(plant, center)
+         } else { f64::INFINITY };
+@@ -1563,6 +1571,7 @@ impl MacroEconomy {
+                 quantity = avenue.map_or_else(|| capacity.min(signed), |orders| orders.supply(capacity).0) as i64;
+             }
+             if quantity == 0 { continue; }
++            eprintln!("CYCLE_OUTPUT {}",serde_json::json!({"minute":minute,"center":center,"firm":plant.firm(),"site":plant.site(),"good":good,"quantity_milli":quantity,"batches":batches,"actual_posts":plant.assigned_posts(batches,crew),"plant_hours":plant_hours,"named_hours":named_hours,"supplier_hours":supplier_hours,"supplier_wages":supplier_wages,"unpaid_payroll":unpaid_payroll}));
+             #[cfg(test)]
+             if crate::formal_macro::l1_split_ledger::recording() {
+                 crate::formal_macro::l1_split_ledger::factory_output(center, &plant.firm(), good,
