@@ -211,6 +211,13 @@ enum EnterpriseOrder {
     Build { project: ConstructionStart, government: Option<String> },
 }
 
+struct EnterpriseAccounts {
+    cash: i64,
+    profit: i128,
+    loss: bool,
+    stopped: bool,
+}
+
 impl InitialWorld {
     fn government_at<'a>(&'a self, place: Option<&str>, opening: Option<&'a str>) -> Option<&'a str> {
         let district = place.and_then(|p| self.administrative_opening.places.get(p));
@@ -416,7 +423,7 @@ impl InitialWorld {
         self.enterprise_intent(org, signal, &ReservedParcels::current(self))
     }
 
-    fn enterprise_intent(&self, org: &Organization, signal: Signal, parcels: &ReservedParcels) -> Option<EnterpriseOrder> {
+    fn enterprise_accounts(&self, org: &Organization) -> Option<EnterpriseAccounts> {
         let firm = org.firm.as_deref()?;
         let account = org.account.as_deref()?;
         let cash = self.ledger.default_account(firm)?.available;
@@ -425,16 +432,25 @@ impl InitialWorld {
         let profit = self.ledger.operating_result(account, since);
         let margin = self.enterprise_opening.batch_margin(firm, wage);
         let stopped = self.enterprises.stopped.contains(firm);
-        if !stopped && (profit < 0 || margin.is_some_and(|m| m < 0)) {
+        Some(EnterpriseAccounts { cash, profit, loss: profit < 0 || margin.is_some_and(|m| m < 0), stopped })
+    }
+
+    fn enterprise_intent(&self, org: &Organization, signal: Signal, parcels: &ReservedParcels) -> Option<EnterpriseOrder> {
+        let EnterpriseAccounts { cash, profit, loss, stopped } = self.enterprise_accounts(org)?;
+        if !stopped && loss {
             return Some(EnterpriseOrder::Operate(false));
         }
         if stopped {
-            return (profit >= 0 && margin.is_none_or(|m| m >= 0) && signal.firm_price_supported)
-                .then_some(EnterpriseOrder::Operate(true));
+            return (!loss && signal.firm_price_supported).then_some(EnterpriseOrder::Operate(true));
         }
         if let Some(order) = self.private_factory(org, cash, parcels) {
             return Some(order);
         }
+        self.ordinary_construction(org, signal, parcels, cash, profit)
+    }
+
+    fn ordinary_construction(&self, org: &Organization, signal: Signal, parcels: &ReservedParcels,
+        cash: i64, profit: i128) -> Option<EnterpriseOrder> {
         let home_demand = signal.offered && (signal.shortage || profit > 0 && signal.firm_price_supported);
         if parcels.active.contains(&org.id) { return None; }
         let choices = self.ai_calendar.industrial_places.get(&org.unit).map_or(&[][..], Vec::as_slice);

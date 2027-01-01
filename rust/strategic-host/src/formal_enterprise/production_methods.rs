@@ -37,6 +37,12 @@ use propensity::HORIZON;
 use crate::runtime_perf::ProductionMethodsSummary;
 use std::time::{Duration, Instant};
 
+pub(super) enum CommissionStatus {
+    Authorized,
+    MissingKnowledge,
+    Ineligible,
+}
+
 // Select a monomorphized sink once at shift close. The () path neither builds
 // a summary nor evaluates the counter closures (including their observations).
 type Bucket = fn(&mut ProductionMethodsSummary) -> &mut Duration;
@@ -613,19 +619,43 @@ impl InitialWorld {
     pub(super) fn can_commission_method(&self, operator: &str,
         plant: &crate::formal_enterprise::IndustrialPlant, id: &str,
     ) -> bool {
-        if plant.namdang_site() { return false; }
+        matches!(self.commission_status(operator, plant, id), CommissionStatus::Authorized)
+    }
+
+    pub(super) fn commission_status(&self, operator: &str,
+        plant: &crate::formal_enterprise::IndustrialPlant, id: &str,
+    ) -> CommissionStatus {
+        use CommissionStatus::*;
+        if plant.namdang_site() { return Ineligible; }
         if self.funded_site_base(&plant.firm()).is_some()
             && self.verified_retrofit_operator(plant, self.private_credit(), None).as_deref() != Some(operator) {
-            return false;
+            return Ineligible;
         }
         let Ok(method) = catalog().method(id) else {
-            return id == plant.recipe && catalog().method(&plant.recipe).is_err();
+            return if id == plant.recipe && catalog().method(&plant.recipe).is_err() { Authorized } else { Ineligible };
         };
-        method.recipe == plant.recipe && self.organization_operating(operator)
-            && self.private_credit().active_operator(operator) == Some(operator)
-            && crate::tech_pm::industrial::site_allows(plant.registered_key(), id)
-            && method.unlocked(self.clock, |tech| self.operator_pm_known_on(
-                operator, plant, tech, self.clock.current_day()))
+        if method.recipe != plant.recipe || !self.organization_operating(operator)
+            || self.private_credit().active_operator(operator) != Some(operator)
+            || !crate::tech_pm::industrial::site_allows(plant.registered_key(), id) {
+            return Ineligible;
+        }
+        let day = self.clock.current_day();
+        if method.unlocked(self.clock, |tech| self.operator_pm_known_on(operator, plant, tech, day)) {
+            return Authorized;
+        }
+        // A dated restriction or a failed site-specific adoption is not a study topic.
+        if id != plant.recipe || self.clock.current_date().year < i64::from(method.available_from) {
+            return Ineligible;
+        }
+        let mut missing = false;
+        for tech in method.required_technologies() {
+            if self.operator_pm_known_on(operator, plant, tech, day) { continue; }
+            if self.technology_known_by(operator, tech, day) || crate::tech_pm::expansion::trial(tech).is_some() {
+                return Ineligible;
+            }
+            missing = true;
+        }
+        if missing { MissingKnowledge } else { Ineligible }
     }
 
     /// The last settled shift is reproducible from the paid batch count and
