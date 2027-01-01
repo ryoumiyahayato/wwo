@@ -1685,8 +1685,11 @@ mod tests {
                 let shelf = if self.target_stock_days(good) == Some(0.) { 0. } else { node.bulk_inventory(good).max(0.) };
                 let horizon = if industrial_buffer(good) { 7. } else { 1. };
                 let exports = node.goods[good].exports;
-                let net = ((paid - exports) * horizon + exports + open - shelf).min(paid + open)
-                    + self.paper_session(&q.center,good);
+                // The workshop order already credited this shelf at close. The
+                // stock credit belongs to the next shift once, not the horizon.
+                let one_shift = node.shift_shelf_credit(good);
+                let net = ((paid - exports) * horizon + exports + open + one_shift - shelf)
+                    .min(paid + open + one_shift) + self.paper_session(&q.center,good);
                 let net = if node.net_restock.contains(good) {
                     let export = node.export_bids[good];
                     net.max(export)
