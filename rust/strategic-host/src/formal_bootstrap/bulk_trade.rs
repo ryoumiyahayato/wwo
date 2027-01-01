@@ -15,6 +15,7 @@ mod equipment;
 mod bunker_reserve;
 mod aden;
 mod raj_oil;
+mod oil_route;
 mod susu;
 mod restart;
 mod restart_rail;
@@ -842,6 +843,8 @@ impl InitialWorld {
         let mut rail = Vec::new();
         let mut blocked = Vec::new();
         let mut detours = steel::Detours::default();
+        let mut oil_rail = oil_route::RailQuotes::default();
+        let oil_retry = self.economic_opening.industry_oil_route();
         while queue.peek().is_some() || !retries.is_empty() || !rail.is_empty()
             || !blocked.is_empty() || !economic.is_empty() {
             if queue.peek().is_none() {
@@ -874,7 +877,8 @@ impl InitialWorld {
                 if gathering && path.full && path.primary.is_none() {
                     reserve.failed(candidate.index, offer);
                 }
-                if !offer.can_cover_fare(amount) || (path.full && (!compare_routes(&candidate, offer) || path.wider_full)) {
+                if !offer.can_cover_fare(amount) || (path.full && (!compare_routes(&candidate, offer) || path.wider_full)
+                    && !oil_rail.available(oil_retry, offer, path)) {
                     if let Some(s) = &mut summary { s.early_exits += 1; }
                     continue;
                 }
@@ -940,6 +944,11 @@ impl InitialWorld {
                 let (mut full, mut wider_full) = (path.full, path.wider_full);
                 let window = bunkers.window(offer,targets[offer.target].unwrap().1,incoming[offer.target],cutoff,candidate.spot);
                 let lot = offer.quote_routes(self, limit, route, &mut full, wider, &mut wider_full, window);
+                // Only the serial auction may look up a new itinerary after
+                // the ordinary one-slot departure actually failed.
+                if full && matches!(&lot, Ok(None)) && oil_rail.available(oil_retry, offer, path) {
+                    return BatchQuote::Requote;
+                }
                 BatchQuote::Priced { lot, full, wider_full, compare }
             }).collect();
             phases[2] += start.elapsed();
@@ -993,7 +1002,8 @@ impl InitialWorld {
                 } else { prepared };
                 if offer.fallback.is_some_and(|open| offer.need - incoming[offer.target] < open) { continue; }
                 let path = &mut paths[offer.pair];
-                if path.full && (!compare_routes(&candidate, offer) || path.wider_full) {
+                if path.full && (!compare_routes(&candidate, offer) || path.wider_full)
+                    && !oil_rail.available(oil_retry, offer, path) {
                     if let Some(s) = &mut summary { s.early_exits += 1; }
                     continue;
                 }
@@ -1028,7 +1038,10 @@ impl InitialWorld {
                             s.quote_stock_calls += 1;
                             std::time::Instant::now()
                         });
-                        let result = offer.quote_stock(self, limit, compare_routes(&candidate, offer), path, window, &mut routes)?;
+                        let mut result = offer.quote_stock(self, limit, compare_routes(&candidate, offer), path, window, &mut routes)?;
+                        if result.is_none() && path.full && oil_rail.available(oil_retry, offer, path) {
+                            result = oil_rail.quote(self, offer, path, limit, window)?;
+                        }
                         if let (Some(started), Some(s)) = (started, &mut summary) {
                             s.quote_stock_time += started.elapsed();
                         }
@@ -1059,7 +1072,7 @@ impl InitialWorld {
                 sold[offer.source] = true;
                 touched[offer.origin.budget_index] = true;
                 touched[offer.destination.budget_index] = true;
-                for path in path.primary.iter().chain(path.wider.iter()) {
+                for path in path.primary.iter().chain(path.wider.iter()).chain(oil_rail.route(offer)) {
                     if std::ptr::eq(path.route.as_ref(), plan.route()) {
                         for &i in &path.lines { occupied[i] = true; }
                     }

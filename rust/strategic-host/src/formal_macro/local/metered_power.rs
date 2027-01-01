@@ -70,6 +70,16 @@ pub struct MeterContract {
 
 impl MeterContract {
     pub(super) fn units(&self) -> u64 { self.signed_kwh.iter().sum() }
+
+    // A refit keeps the residential service but not the original machine's
+    // partial-batch dispatch. Only the signed portion enters the feeder.
+    pub(super) fn replacement_entry(&self, day: i64, gross: i64) -> io::Result<(i64, u64)> {
+        let sent = gross.min(self.units() as i64);
+        if sent == 0 { return Ok((0, 0)); }
+        let peak = dispatch::lighting::shift_peak(day, sent as u64, false, true, false)
+            .ok_or_else(|| invalid("Clichy replacement exceeds residential window"))?;
+        Ok((sent, peak))
+    }
     fn hold(&self, center: &str, class: usize) -> String {
         format!("metered-power:{center}:{}:{class}", self.minute)
     }

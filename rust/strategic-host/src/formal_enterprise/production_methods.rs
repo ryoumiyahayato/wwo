@@ -3190,6 +3190,10 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
             EconomicOpening::JointIndustryBakuWorks1900V37, "V37"),
         Ok("v38") => (WorldBootstrap::load_joint_industry_v38_candidate(&data, &water)?,
             EconomicOpening::JointIndustryAdenCoal1900V38, "V38"),
+        Ok("v72") => (WorldBootstrap::load_joint_industry_v72_candidate(&data, &water)?,
+            EconomicOpening::JointIndustryClichySpill1900V72, "V72"),
+        Ok("v71") => (WorldBootstrap::load_joint_industry_v71_candidate(&data, &water)?,
+            EconomicOpening::JointIndustryOilRoute1900V71, "V71"),
         Ok("v70") => (WorldBootstrap::load_joint_industry_v70_candidate(&data, &water)?,
             EconomicOpening::JointIndustryClichyMinutes1900V70, "V70"),
         Ok("v69") => (WorldBootstrap::load_joint_industry_v69_candidate(&data, &water)?,
@@ -3298,7 +3302,7 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
             EconomicOpening::JointIndustryRailwayWorks1900V8, "V8"),
         Ok("v7") => (WorldBootstrap::load_joint_industry_v7_candidate(&data, &water)?,
             EconomicOpening::JointIndustryBlackSea1900V7, "V7"),
-        _ => return Err(invalid("expected WWO_B3_INDUSTRY_VERSION=v2 through v70")),
+        _ => return Err(invalid("expected WWO_B3_INDUSTRY_VERSION=v2 through v72")),
     };
     let isolated = std::env::var_os("WWO_ISOLATED_LOCAL_ROOT").filter(|root| !root.is_empty());
     let resume = std::env::var_os("WWO_B3_SUPPLY_RESUME");

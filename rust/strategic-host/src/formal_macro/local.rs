@@ -314,6 +314,11 @@ pub struct PowerCircuits {
     pub factory_use_milli_mwh: BTreeMap<String, i64>,
     pub workshop_use_mwh: f64,
     pub residential_supply_milli_mwh: i64,
+    /// Whole replacement batches left at the station, ahead of the household meter.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub replacement_spill_kwh: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub replacement_entry_peak_w: Option<u64>,
     pub basket_people: f64,
     pub connected_people: f64,
     pub residential_forecast_milli_mwh: u64,
@@ -2673,8 +2678,19 @@ impl LocalMarket {
             let station = power.generation_milli_mwh.get("firm:paris_clichy_1890")
                 .copied().unwrap_or_default();
             let municipal = power.circuits.as_ref().map_or(0, |c| c.municipal_kwh());
-            let residential = station - municipal;
+            let mut residential = station - municipal;
             if let Some(circuits) = &mut power.circuits {
+                if catalog.industry_clichy_spill && station > 0 {
+                    let line = circuits.contract.as_ref()
+                        .ok_or_else(|| invalid("Clichy generation without meter contract"))?;
+                    if line.direct_batches.is_none() {
+                        if municipal != 0 { return Err(invalid("unconnected Clichy municipal dispatch")); }
+                        let (sent, peak) = line.replacement_entry(power.day, station)?;
+                        circuits.replacement_spill_kwh = Some(station - sent);
+                        circuits.replacement_entry_peak_w = Some(peak);
+                        residential = sent;
+                    }
+                }
                 circuits.residential_supply_milli_mwh = residential;
                 circuits.basket_people = pop.people;
                 let [paid, open] = self.funded_household.get("electricity_service").copied().unwrap_or_default();
@@ -2811,7 +2827,7 @@ impl LocalMarket {
             quote.produced = self.net_hub_output(&g.commodity_id, row.produced);
             if feeder {
                 let generated = self.power.as_ref().and_then(|p| p.circuits.as_ref())
-                    .map_or(0., |c| (c.residential_supply_milli_mwh
+                    .map_or(0., |c| (c.residential_supply_milli_mwh + c.replacement_spill_kwh.unwrap_or(0)
                         + c.municipal_kwh()) as f64 / 1000.);
                 quote.produced = (quote.produced - generated).max(0.);
                 quote.inventory = 0.;
@@ -2842,6 +2858,9 @@ impl LocalMarket {
                     }
                     power.discarded_residential_mwh = row.inventory;
                     power.discarded_mwh = power.discarded_industrial_mwh + row.inventory;
+                    if let Some(spill) = power.circuits.as_ref().and_then(|c| c.replacement_spill_kwh) {
+                        power.discarded_mwh += spill as f64 / 1000.;
+                    }
                 }
                 row.inventory = 0.;
             }
