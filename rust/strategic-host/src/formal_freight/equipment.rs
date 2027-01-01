@@ -2,6 +2,9 @@
 //! the existing signed firm's own cash. It is not a public warehouse order.
 use super::*;
 use crate::formal_bootstrap::bulk_trade::EquipmentFreightQuote;
+#[path = "kit_coal.rs"]
+mod kit_coal;
+pub(super) use kit_coal::KitFuel;
 
 #[derive(Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -47,6 +50,8 @@ impl InitialWorld {
 
     pub(in crate::formal_bootstrap) fn kit_routes_available(&mut self, stops: &[(u64,u64)]) -> bool {
         let policy = self.trade_policy();
+        let mut fuel = (self.economic_opening.industry_kit_coal() && !stops.is_empty())
+            .then(|| KitFuel::active(self));
         for &(id,ticket) in stops {
             let Some(lot) = self.freight.lots.get(&id) else { return false };
             if lot.kit_stop_ticket() != Some(ticket) { return false; }
@@ -54,8 +59,10 @@ impl InitialWorld {
             let (place,to) = (place.clone(),lot.dispatches[0].to.clone());
             let Ok(units) = self.macro_economy.freight_mass(&lot.good)
                 .and_then(|mass| mass.slots_milli(lot.quantity_milli)) else {return false};
-            if !self.quote_remaining_freight(id,&place,&to,&policy,units)
-                .is_ok_and(|plan| plan.canal_dues_allowed(&self.ledger,true)) { return false; }
+            let Ok((plan, _)) = self.remaining_freight_route(id,&place,&to,&policy,units,fuel.as_mut())
+                else { return false };
+            if !plan.canal_dues_allowed(&self.ledger,true)
+                || fuel.as_mut().is_some_and(|f| f.check(self, &plan, true).is_err()) { return false; }
         }
         !stops.is_empty()
     }
@@ -174,7 +181,9 @@ impl InitialWorld {
 
     pub(super) fn quote_remaining_freight(&mut self, id: u64, place: &str, to: &str,
         policy: &TradePolicy, units: u32) -> io::Result<Plan> {
-        self.remaining_freight_route(id, place, to, policy, units).map(|(plan, _)| plan)
+        let mut fuel = (self.economic_opening.industry_kit_coal()
+            && self.freight.lots[&id].pending_equipment_site().is_some()).then(|| KitFuel::active(self));
+        self.remaining_freight_route(id, place, to, policy, units, fuel.as_mut()).map(|(plan, _)| plan)
     }
 
     fn detour_coal_available(&self, plan: &Plan) -> bool {
@@ -198,7 +207,7 @@ impl InitialWorld {
     }
 
     fn remaining_freight_route(&mut self, id: u64, place: &str, to: &str,
-        policy: &TradePolicy, units: u32) -> io::Result<(Plan, bool)> {
+        policy: &TradePolicy, units: u32, mut fuel: Option<&mut KitFuel>) -> io::Result<(Plan, bool)> {
         let lot = &self.freight.lots[&id];
         let modes = self.freight_trade_modes(lot, place, to, policy)
             .ok_or_else(|| invalid(self.equipment_stop_reason(lot,place,to,policy)))?;
@@ -216,18 +225,26 @@ impl InitialWorld {
             return self.macro_economy.quote_pooled_sea(&self.transport, plan, Traffic::PlayerFreight, i64::MAX)
                 .map(|plan| (plan, false));
         }
+        let mut blocked = None;
         let failure = match self.macro_economy.quote_pooled_sea(&self.transport, plan.clone(),
             Traffic::PlayerFreight, i64::MAX) {
-            Ok(primary) => return Ok((primary, false)),
+            Ok(primary) => {
+                let Some(port) = fuel.as_deref_mut().and_then(|f| f.check(self, &primary, false).err())
+                    else { return Ok((primary, false)) };
+                blocked = Some(port.to_owned());
+                io::Error::from(io::ErrorKind::WouldBlock)
+            }
             Err(err) => err,
         };
         let Some(org) = self.equipment_operator(lot) else { return Err(failure) };
         let Some(alternate) = self.transport.equipment_bunker_detour(&plan, modes,
-            |port, kg| self.can_supply_bulk_quay(port, kg)) else { return Err(failure) };
+            |port, kg| fuel.as_deref().map_or_else(|| self.can_supply_bulk_quay(port, kg),
+                |f| f.supplies(self, port, kg, blocked.as_deref()))) else { return Err(failure) };
         let alternate = self.macro_economy.quote_pooled_sea(&self.transport, alternate,
             Traffic::PlayerFreight, i64::MAX)?;
         let fare = alternate.fare_centimes();
-        if !alternate.canal_dues_allowed(&self.ledger, true) || !self.detour_coal_available(&alternate)
+        if !alternate.canal_dues_allowed(&self.ledger, true) || !fuel.map_or_else(
+            || self.detour_coal_available(&alternate), |f| f.check(self, &alternate, false).is_ok())
             || self.ledger.default_account(&lot.owner).is_none_or(|a| a.available < fare) {
             return Err(failure);
         }
@@ -298,13 +315,14 @@ impl InitialWorld {
             Some((id,place.clone(),first.to.clone(),operator.to_owned()))
         }).collect::<Vec<_>>();
         if stuck.is_empty() {return Ok(());}
+        let mut fuel = self.economic_opening.industry_kit_coal().then(|| KitFuel::active(self));
         let policy=self.trade_policy();
         let day=self.clock.current_day();
         let mut bids=Vec::new();
         for (id,place,to,org) in stuck {
             let lot=&self.freight.lots[&id];
             let units=self.macro_economy.freight_mass(&lot.good)?.slots_milli(lot.quantity_milli)?;
-            let Ok((plan,detour))=self.remaining_freight_route(id,&place,&to,&policy,units) else {continue;};
+            let Ok((plan,detour))=self.remaining_freight_route(id,&place,&to,&policy,units,fuel.as_mut()) else {continue;};
             let lot=&self.freight.lots[&id];
             let room=lot.freight_room();
             let extra=(plan.fare_centimes()-room).max(0);
@@ -337,7 +355,8 @@ impl InitialWorld {
         // after each signed departure, including earlier lots of this kit.
         bids.sort_by_key(|(priority,id,..)|(*priority,*id));
         for (_,id,org,key,serial,cap,room,plan,place,units,detour) in bids {
-            if detour && !self.detour_coal_available(&plan) { continue; }
+            if fuel.as_mut().map_or_else(|| detour && !self.detour_coal_available(&plan),
+                |f| f.check(self, &plan, false).is_err()) { continue; }
             let lot=&self.freight.lots[&id];
             if self.ledger.default_account(&lot.owner).is_none_or(|a|a.available<plan.fare_centimes()) {continue;}
             let reservation=match self.dispatch_authorized_lot(id,plan,&place,units) {
@@ -345,6 +364,11 @@ impl InitialWorld {
                 Err(e) if matches!(e.kind(),io::ErrorKind::InvalidInput|io::ErrorKind::InvalidData)=>continue,
                 Err(e)=>return Err(e),
             };
+            if let Some(f) = fuel.as_mut() {
+                if self.transport.plan(reservation).is_none_or(|p| f.check(self, p, true).is_err()) {
+                    *f = KitFuel::active(self);
+                }
+            }
             let lot=self.freight.lots.get_mut(&id).unwrap();
             let actual=(lot.dispatches.last().unwrap().fare_centimes-room).max(0);
             let equipment=lot.equipment.as_mut().unwrap();

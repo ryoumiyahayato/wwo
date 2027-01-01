@@ -1,6 +1,8 @@
 //! Site-owned capital orders use the freight book. One signed payment batch
 //! covers every cargo, carrier and duty. Only delivered lots can be installed.
 use super::*;
+use super::equipment::KitFuel;
+use std::cell::OnceCell;
 use std::time::{Duration, Instant};
 use crate::transport::operations::{BulkRoute, BunkerRoutes};
 use crate::formal_bootstrap::bulk_trade::export_reserve;
@@ -16,6 +18,8 @@ use crate::{
 const PREFIX: &str = "pm-order:";
 #[path = "retrofit/installments.rs"]
 mod installments;
+#[path = "retrofit/timely.rs"]
+mod timely;
 #[path = "retrofit/inquiry.rs"]
 mod inquiry;
 use installments::{batch_key, SUFFIX};
@@ -567,15 +571,39 @@ fn cheapest_counted<const OBSERVE: bool>(
     result
 }
 
+// Separate attempts share the immutable live ticket scan. Only the chosen
+// waves of a single attempt share provisional calls.
+struct FuelBasket<'a> {
+    live: &'a OnceCell<KitFuel>,
+    staged: Option<KitFuel>,
+}
+
+impl<'a> FuelBasket<'a> {
+    fn new(live: &'a OnceCell<KitFuel>) -> Self { Self { live, staged: None } }
+
+    fn available(&self, world: &InitialWorld) -> &KitFuel {
+        self.staged.as_ref().unwrap_or_else(|| self.live.get_or_init(|| KitFuel::active(world)))
+    }
+
+    fn take(&mut self, world: &InitialWorld, plan: &Plan) -> bool {
+        if !plan.pooled_steam() || !world.economic_opening.industry_kit_coal() { return true; }
+        let live = self.live;
+        self.staged.get_or_insert_with(|| live.get_or_init(|| KitFuel::active(world)).clone())
+            .check(world, plan, true).is_ok()
+    }
+}
+
 impl InitialWorld {
     fn quote_kit_freight(&self, primary: &std::sync::Arc<BulkRoute>, modes: ModeSet,
         routes: &mut BunkerRoutes, slots: u32, start: i64, latest: i64,
-        mut detail: Option<&mut inquiry::SourceLine>) -> Result<Plan, &'static str> {
+        mut detail: Option<&mut inquiry::SourceLine>, fuel: &FuelBasket<'_>) -> Result<Plan, &'static str> {
         // Each load checks its own fuel weight. Never reuse a fuel detour
         // as the primary path for the next, heavier lot.
         let supplied = if self.economic_opening.chemnitz_opening() {
             self.transport.bunker_route(primary.clone(), modes, slots, routes,
-                |port, kg| self.can_supply_bulk_quay(port, kg))
+                |port, kg| if self.economic_opening.industry_kit_coal() {
+                    fuel.available(self).supplies(self, port, kg, None)
+                } else { self.can_supply_bulk_quay(port, kg) })
         } else { Some(primary.clone()) };
         // When all paths fail, retain the original quote's diagnostic only.
         // Even a priced voyage cannot override a closed loading quay.
@@ -596,6 +624,21 @@ impl InitialWorld {
                     err
                 })
             }).map_err(|_| failure)?;
+            if self.economic_opening.industry_kit_coal() && supplied.is_some() {
+                let held = fuel.available(self);
+                if let Err(blocked) = held.verify(self, &priced) {
+                    let other = self.transport.bunker_route(primary.clone(), modes, slots,
+                        &mut BunkerRoutes::default(), |port, kg| held.supplies(self, port, kg, Some(blocked)))
+                        .ok_or("no_bunker_quote")?;
+                    let next = self.transport.quote_bulk(&other, slots, start, latest)
+                        .map_err(|_| "no_transport_slot")?;
+                    let next = self.macro_economy.quote_pooled_sea(&self.transport, next,
+                        Traffic::PlayerFreight, latest).map_err(|_| "no_bunker_quote")?;
+                    held.verify(self, &next).map_err(|_| "no_bunker_quote")?;
+                    if let Some(line) = detail { line.route(&other); }
+                    return Ok(next);
+                }
+            }
             return supplied.map(|_| priced).ok_or("no_steam_service");
         }
         supplied.map(|_| plan).ok_or("no_steam_service")
@@ -1109,12 +1152,22 @@ impl InitialWorld {
     fn quote_kit_inner<const OBSERVE: bool>(
         &mut self, plant: &IndustrialPlant, center: &str, target: &ProductionMethod,
         lines: u32, owner: &str, budget: i64, deadline: Option<i64>,
+        phases: &mut [Duration], work: &mut [u64], report: Option<&mut KitInquiry>,
+        inquiry: Option<&mut MachineInquiry<'_>>,
+    ) -> io::Result<Option<Kit>> {
+        self.quote_kit_attempt::<OBSERVE>(plant, center, target, lines, owner, budget, deadline,
+            phases, work, report, inquiry, &OnceCell::new())
+    }
+
+    fn quote_kit_attempt<const OBSERVE: bool>(
+        &mut self, plant: &IndustrialPlant, center: &str, target: &ProductionMethod,
+        lines: u32, owner: &str, budget: i64, deadline: Option<i64>,
         phases: &mut [Duration], work: &mut [u64], mut report: Option<&mut KitInquiry>,
-        mut inquiry: Option<&mut MachineInquiry<'_>>,
+        mut inquiry: Option<&mut MachineInquiry<'_>>, live: &OnceCell<KitFuel>,
     ) -> io::Result<Option<Kit>> {
         let mut waves = MachineWaves::default();
         let first = self.quote_kit_pass::<OBSERVE>(plant, center, target, lines, owner, budget,
-            deadline, phases, work, report.as_deref_mut(), inquiry.as_deref_mut(), &mut waves)?;
+            deadline, phases, work, report.as_deref_mut(), inquiry.as_deref_mut(), &mut waves, live)?;
         if first.is_some() || !waves.can_defer || !waves.over_budget { return Ok(first); }
 
         // Keep the original diagnosis unless one complete alternative succeeds.
@@ -1125,7 +1178,7 @@ impl InitialWorld {
         if let Some(m) = &mut forecast { m.shortfall = None; m.delivered = None; }
         waves.stagger = true;
         let second = self.quote_kit_pass::<OBSERVE>(plant, center, target, lines, owner, budget,
-            deadline, phases, work, alternate.as_mut(), forecast.as_mut(), &mut waves)?;
+            deadline, phases, work, alternate.as_mut(), forecast.as_mut(), &mut waves, live)?;
         if let (Some(r), Some(mut a)) = (report, alternate) {
             if second.is_some() { std::mem::swap(&mut r.items, &mut a.items); }
             r.merge_sources(a);
@@ -1139,6 +1192,7 @@ impl InitialWorld {
         lines: u32, owner: &str, budget: i64, deadline: Option<i64>,
         phases: &mut [Duration], work: &mut [u64], mut report: Option<&mut KitInquiry>,
         mut inquiry: Option<&mut MachineInquiry<'_>>, waves: &mut MachineWaves,
+        live: &OnceCell<KitFuel>,
     ) -> io::Result<Option<Kit>> {
         let Some(to) = terminal(self, center) else {
             return incomplete(report, "no_destination_terminal");
@@ -1156,6 +1210,7 @@ impl InitialWorld {
         let key = format!("{PREFIX}{now}|{}|{}|{lines}{suffix}", plant.firm(), target.id);
         let policy = self.trade_policy();
         let mut bunker_routes = BunkerRoutes::default();
+        let mut fuel = FuelBasket::new(live);
         let mut kit = Kit {
             issued_minute: now,
             cargo: Vec::new(),
@@ -1358,7 +1413,7 @@ impl InitialWorld {
                                 } else {
                                     start + MINUTES_PER_DAY - 1
                                 }.min(deadline.unwrap_or(i64::MAX)),
-                                source_line(&mut item, source),
+                                source_line(&mut item, source), &fuel,
                             ) {
                                 Ok(plan) => plan,
                                 Err(reason) => {
@@ -1526,7 +1581,7 @@ impl InitialWorld {
                                 return incomplete(report, "no_load_capacity");
                             };
                             let later = match self.quote_kit_freight(&route, modes, &mut bunker_routes,
-                                plan.load_units(), at, deadline.unwrap_or(i64::MAX), source_line(&mut item, source)) {
+                                plan.load_units(), at, deadline.unwrap_or(i64::MAX), source_line(&mut item, source), &fuel) {
                                 Ok(plan) => plan,
                                 Err(reason) => {
                                     note_limit(&mut item, source, reason);
@@ -1570,6 +1625,13 @@ impl InitialWorld {
                                 Ok((account, amt))
                             })
                             .collect::<io::Result<_>>()?;
+                        if !fuel.take(self, &plan) {
+                            note_limit(&mut item, source, "no_bunker_quote");
+                            return incomplete(report, "no_bunker_quote");
+                        }
+                        if plan.pooled_steam() && self.economic_opening.industry_kit_coal() {
+                            bunker_routes = BunkerRoutes::default();
+                        }
                         kit.arrival = kit.arrival.max(plan.arrival_minute());
                         let origin = plan.route().from.clone();
                         (Some(plan), origin, duties, cost)
@@ -1737,6 +1799,8 @@ impl InitialWorld {
             return Ok(());
         }
         let policy=self.trade_policy();
+        let live = OnceCell::new();
+        let mut fuel = FuelBasket::new(&live);
         for (lot,plan,_) in &kit.cargo {
             let e=lot.equipment.as_ref().unwrap();
             let Some(from)=terminal(self,&e.source_stock) else {return Ok(())};
@@ -1751,7 +1815,7 @@ impl InitialWorld {
                 { return Ok(()); }
                 continue;
             };
-            if self.equipment_trade_modes(&from,&to,&lot.good,&policy).is_none()
+            if !fuel.take(self, plan) || self.equipment_trade_modes(&from,&to,&lot.good,&policy).is_none()
                 || self.freight_trade_modes(lot,&plan.route().from,&plan.route().to,&policy).is_none() {
                 return Ok(());
             }
@@ -2053,7 +2117,8 @@ impl InitialWorld {
         let slots = self.macro_economy.freight_terms("machinery")?.0.slots_milli(qty).ok()?;
         let path = self.transport.bulk_route_for_load(&from, &to, modes, slots)?;
         if self.market_unit_at(&path.route.from)? != node.unit { return None; }
-        let plan = self.quote_kit_freight(&path, modes, &mut BunkerRoutes::default(), slots, ready, i64::MAX, None).ok()?;
+        let plan = self.quote_kit_freight(&path, modes, &mut BunkerRoutes::default(), slots, ready, i64::MAX,
+            None, &FuelBasket::new(&OnceCell::new())).ok()?;
         if plan.fare_centimes() <= 0 { return None; }
         let places = (source.starts_with("market:center:") && center.starts_with("market:center:"))
             .then_some((from.as_str(), to.as_str()));

@@ -56,8 +56,12 @@ impl Installments {
         let left = need.checked_sub(self.paid)?;
         if daily <= 0 || q <= 0 || q > left || kit.total <= 0 { return None; }
         let waves = 1 + (left - 1) / q;
-        let days = (kit.arrival - now + MINUTES_PER_DAY - 1) / MINUTES_PER_DAY;
-        let transit = (self.arrival - now + MINUTES_PER_DAY - 1) / MINUTES_PER_DAY;
+        let elapsed_days = |at: i64| {
+            let m = at.checked_sub(now)?;
+            (m >= 0).then_some(m / MINUTES_PER_DAY + i64::from(m % MINUTES_PER_DAY != 0))
+        };
+        let days = elapsed_days(kit.arrival)?;
+        let transit = elapsed_days(self.arrival)?;
         let elapsed = transit.max(days.checked_add((waves - 1).checked_mul(days.max(1))?)?);
         let cost = i128::from(self.cost)
             + (i128::from(kit.total) * i128::from(left) + i128::from(q - 1)) / i128::from(q);
@@ -203,6 +207,13 @@ impl InitialWorld {
             budget, complete_only, None)?;
         if first.as_ref().is_some_and(profitable)
             || (complete_only && !self.economic_opening.industry_local_tranches()) { return Ok(first); }
+        if complete_only && self.economic_opening.industry_timely_kit() && balance.paid > 0
+            && balance.preview.is_none() && now == self.clock.snapshot().total_minutes {
+            if let Some(whole) = first.as_ref() {
+                return self.timely_cash_kit(plant, center, target, lines, whole, Some(balance),
+                    budget, gain, daily);
+            }
+        }
         if !self.economic_opening.industry_local_tranches() || complete_only || budget <= 0 {
             return Ok(None);
         }
@@ -260,11 +271,12 @@ impl InitialWorld {
         };
         let mut quantity = details.as_deref().filter(|_| balance.paid == 0)
             .map_or(left, |info| smaller(info, left));
+        let live = OnceCell::new();
         while quantity > 0 {
             let mut report = KitInquiry { brief: details.is_none(), preview: balance.preview, ..Default::default() };
             trial.equipment_milli.insert("machinery".into(), quantity as u32);
-            let result = self.quote_kit_inner::<false>(plant, center, &trial, lines, &plant.firm(),
-                budget, None, &mut [], &mut [], Some(&mut report), None)?;
+            let result = self.quote_kit_attempt::<false>(plant, center, &trial, lines, &plant.firm(),
+                budget, None, &mut [], &mut [], Some(&mut report), None, &live)?;
             let next = smaller(&report, quantity);
             if let Some(info) = details.as_deref_mut() {
                 if balance.paid > 0 && quantity == left && result.is_none() {

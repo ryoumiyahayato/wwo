@@ -28,6 +28,8 @@ pub(super) struct Reserve {
     alternatives: BTreeMap<String, Vec<Sailing>>,
     selected: BTreeMap<usize, usize>,
     supplied: BTreeMap<String, (usize, f64)>,
+    // The last alternative is a stopped paid lot, never a wholesale index.
+    kit: Option<(usize, u64, u64, i64)>,
     pub(super) forecast: i64,
 }
 
@@ -41,8 +43,12 @@ fn carrier_cash(world: &InitialWorld) -> i64 {
 // Keep the same berth, slot, loaded displacement and timetable checks as
 // settlement. Replace only the missing stock test with the quay's live tariff.
 pub(super) fn probe_sea(world: &InitialWorld, plan: Plan, latest: i64) -> io::Result<Plan> {
+    probe_sea_as(world, plan, Traffic::Trade, latest)
+}
+
+fn probe_sea_as(world: &InitialWorld, plan: Plan, traffic: Traffic, latest: i64) -> io::Result<Plan> {
     let blocked = || io::Error::from(io::ErrorKind::WouldBlock);
-    world.transport.price_pooled_steam(plan, Traffic::Trade, latest, |shore, kg| {
+    world.transport.price_pooled_steam(plan, traffic, latest, |shore, kg| {
         if world.economic_opening.industry_quay_rail() && shore == crate::formal_macro::susu::SHORE {
             return world.macro_economy.quote_pooled_call(&world.transport, shore, kg);
         }
@@ -307,6 +313,31 @@ impl Reserve {
                 self.alternatives.entry(center).or_default().push(sailing);
             }
         }
+        if world.economic_opening.industry_kit_coal() && self.kit.is_none() {
+            let left = self.carrier.saturating_sub(self.aden_forecast);
+            let need = world.stopped_kit_coal(left, probe_sea_as, |w, center| {
+                let unit = &w.macro_economy.local.get(center)?.unit;
+                if book.quay_coal.keys().any(|key| {
+                    let stock = if key == crate::formal_macro::aden::SHORE {
+                        crate::formal_macro::aden::CENTER
+                    } else { key.as_str() };
+                    w.macro_economy.local.get(stock).is_some_and(|m| &m.unit == unit)
+                }) { return None; }
+                let (cash, capital) = self.room.1.get(center).copied().unwrap_or_default();
+                let common = self.room.0.get(unit).map_or(0, |r| r.0);
+                if capital <= 0 || cash.max(common) <= 0 { return None; }
+                Some((book.bunkers.target(center, "coal"),
+                    book.all.get(&(center.to_owned(), "coal".into())).copied().unwrap_or_default()))
+            });
+            if let Some(n) = need {
+                self.kit = Some((offers.len(), n.lot, n.ticket, n.fare));
+                book.quay_coal.insert(n.center.clone(), n.target);
+                self.alternatives.entry(n.center).or_default().push(Sailing {
+                    offer: offers.len(), target: buyers.len(), cost: n.cost,
+                    shortage: n.shortage, first_shortage: n.shortage,
+                });
+            }
+        }
         Ok(())
     }
 
@@ -354,7 +385,7 @@ impl Reserve {
             if node.goods["coal"].inventory < units + committed.max(reserve) { return false; }
             // The train pays the normal dispatch invoice. Only the failed
             // voyage draws on the hypothetical carrier allowance here.
-            return self.select_sailing(offer.destination.pool.stock.clone(), units,
+            return self.select_sailing(world, plan, offer.destination.pool.stock.clone(), units,
                 self.carrier.saturating_sub(self.aden_forecast), true);
         }
         let mut legs = plan.route().legs.iter().filter(|l| l.mode == TransportMode::Shipping);
@@ -378,13 +409,14 @@ impl Reserve {
         let domestic = available_reserve("coal", daily, produced, SPOT_DAYS).max(node.reserve_shelf("coal"));
         if node.goods["coal"].inventory < units + fuel + committed.max(domestic) { return false; }
         let left = self.carrier - call.estimate;
-        if !self.select_sailing(destination, units, left, false) { return false; }
+        if !self.select_sailing(world, plan, destination, units, left, false) { return false; }
         self.loading.insert(call.center.clone(), loading + fuel);
         self.carrier -= call.estimate;
         true
     }
 
-    fn select_sailing(&mut self, destination: String, units: f64, left: i64, rail: bool) -> bool {
+    fn select_sailing(&mut self, world: &InitialWorld, plan: &Plan, destination: String,
+        units: f64, left: i64, rail: bool) -> bool {
         let Some(options) = self.alternatives.get(&destination) else { return false };
         let previous = self.supplied.get(&destination);
         let total = units + previous.map_or(0., |p| p.1);
@@ -394,6 +426,14 @@ impl Reserve {
         let Some(sailing) = options.iter().find(|s| {
             let cap = if rail { s.first_shortage } else { s.shortage };
             if total > cap + 1e-9 || previous.is_some_and(|p| p.0 != s.offer) { return false; }
+            if let Some((key, lot, ticket, fare)) = self.kit {
+                if key == s.offer {
+                    let extra = if previous.is_some() { 0 } else { s.cost };
+                    if !world.kit_coal_current(lot, ticket, fare, plan.arrival_minute())
+                        || !rail && self.forecast.saturating_add(extra) > left.saturating_sub(self.aden_forecast)
+                    { return false; }
+                }
+            }
             match self.selected.get(&s.target) {
                 Some(&index) => s.offer == index && self.forecast <= left,
                 None => s.cost <= left - self.forecast,

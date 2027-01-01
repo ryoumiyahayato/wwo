@@ -413,6 +413,8 @@ pub(crate) enum EconomicOpening {
     JointIndustryKitRoute1900V62,
     JointIndustryMakumSurvey1900V63,
     JointIndustryClichyEntry1900V64,
+    JointIndustryKitCoal1900V65,
+    JointIndustryTimelyKit1900V66,
 }
 
 impl EconomicOpening {
@@ -661,7 +663,15 @@ impl EconomicOpening {
     }
 
     pub(crate) fn industry_clichy_entry(self) -> bool {
-        self == Self::JointIndustryClichyEntry1900V64
+        self == Self::JointIndustryClichyEntry1900V64 || self.industry_kit_coal()
+    }
+
+    pub(crate) fn industry_kit_coal(self) -> bool {
+        self == Self::JointIndustryKitCoal1900V65 || self.industry_timely_kit()
+    }
+
+    pub(crate) fn industry_timely_kit(self) -> bool {
+        self == Self::JointIndustryTimelyKit1900V66
     }
 
     fn from_industrial_options(paris: bool, equipment: bool) -> Self {

@@ -1538,7 +1538,10 @@ impl InitialWorld {
                             .round() as i128
                     })
                     .sum::<i128>();
-                let transit = |arrival| (arrival - now + MINUTES_PER_DAY - 1) / MINUTES_PER_DAY;
+                let transit = |arrival: i64| {
+                    let minutes = arrival.saturating_sub(now).max(0);
+                    minutes / MINUTES_PER_DAY + i64::from(minutes % MINUTES_PER_DAY != 0)
+                };
                 let loan = if kit.total > full {
                     let Some(o) = offer.as_ref() else { next_candidate!() };
                     let mut contract = o.contract(plant, kit.key(), clock.current_day(), kit.total, own);
@@ -1594,7 +1597,21 @@ impl InitialWorld {
                     - i128::from(kit.total) * 1000
                     - i128::from(transit(kit.arrival)) * estimate.daily_gain_milli;
                 let interest: i64 = loan.iter().flatten().map(|l| l.total_due - l.principal).sum();
-                let net = net - i128::from(interest) * 1000;
+                let mut net = net - i128::from(interest) * 1000;
+                if net <= 0 && self.economic_opening.industry_timely_kit() && loan.is_none()
+                    && margin_milli > 0 && owner == firm && payer == plant.account() && kit.total <= own {
+                    if let Some(faster) = self.timely_cash_kit(plant, &center, method, lines as u32,
+                        &kit, None, own, estimate.horizon_gain_milli, estimate.daily_gain_milli)? {
+                        let days = i128::from(transit(faster.arrival));
+                        if let Some(gain) = estimate.daily_gain_milli.checked_mul(days)
+                            .and_then(|delay| estimate.horizon_gain_milli.checked_sub(delay))
+                            .and_then(|v| v.checked_sub(i128::from(faster.total) * 1000))
+                            .filter(|v| *v > 0) {
+                            net = gain;
+                            kit = faster;
+                        }
+                    }
+                }
                 // A whole mixed shipment can fit the purse yet lose its
                 // advantage in transit. Only a counter remainder may then
                 // justify a new cash tranche, after all whole orders.
@@ -3153,6 +3170,10 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
             EconomicOpening::JointIndustryBakuWorks1900V37, "V37"),
         Ok("v38") => (WorldBootstrap::load_joint_industry_v38_candidate(&data, &water)?,
             EconomicOpening::JointIndustryAdenCoal1900V38, "V38"),
+        Ok("v66") => (WorldBootstrap::load_joint_industry_v66_candidate(&data, &water)?,
+            EconomicOpening::JointIndustryTimelyKit1900V66, "V66"),
+        Ok("v65") => (WorldBootstrap::load_joint_industry_v65_candidate(&data, &water)?,
+            EconomicOpening::JointIndustryKitCoal1900V65, "V65"),
         Ok("v64") => (WorldBootstrap::load_joint_industry_v64_candidate(&data, &water)?,
             EconomicOpening::JointIndustryClichyEntry1900V64, "V64"),
         Ok("v63") => (WorldBootstrap::load_joint_industry_v63_candidate(&data, &water)?,
@@ -3249,7 +3270,7 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
             EconomicOpening::JointIndustryRailwayWorks1900V8, "V8"),
         Ok("v7") => (WorldBootstrap::load_joint_industry_v7_candidate(&data, &water)?,
             EconomicOpening::JointIndustryBlackSea1900V7, "V7"),
-        _ => return Err(invalid("expected WWO_B3_INDUSTRY_VERSION=v2 through v64")),
+        _ => return Err(invalid("expected WWO_B3_INDUSTRY_VERSION=v2 through v66")),
     };
     let isolated = std::env::var_os("WWO_ISOLATED_LOCAL_ROOT").filter(|root| !root.is_empty());
     let resume = std::env::var_os("WWO_B3_SUPPLY_RESUME");
