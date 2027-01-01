@@ -1,12 +1,12 @@
 // One invoice covers three disjoint crews and one airfield. A missed
 // alarm consumes the duty shifts, not a sortie, ammunition or the fuel.
 use super::*;
-use fighter::Task::Standby;
+use fighter::Task::{Standby,Vector};
 pub(super) const NET:&str="air_defence_network";
 #[derive(Clone,Debug,PartialEq,Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Plan{
-    pub(super) post:String,pub(super) point:[f64;2],pub(super) km:i64,carry:i64,
+    pub(super) post:String,pub(super) point:[f64;2],pub(super) km:i64,pub(super) carry:i64,
 }
 impl Plan{
     fn required(&self)->i64{((45+2*self.km)*12+29)/30}
@@ -21,19 +21,19 @@ impl Plan{
             && w.technology_known_by(&j.owner,NET,j.day-1)
             && (if self.post==j.base.works{self.point==origin(&j.base)}else{w.armies.units.contains_key(&self.post)})
             && sortie::range(&j.base,self.point)==Some(self.km)
-            && w.air_dry(&j.base,j.day) && sortie::dry(self.point,j.day)
+            && w.air_dry(&j.base,j.day) && (j.vector() || sortie::dry(self.point,j.day))
     }
 }
 fn origin(b:&AirBase)->[f64;2]{b.strip[0].map(|x|f64::from(x)/1_000_000.)}
-fn stock(log:&[Entry])->i64{
+pub(super) fn stock(log:&[Entry])->i64{
     log.iter().rev().find_map(|r|r.plan().map(|p|p.carry+p.fill()-if r.flew(){p.required()}else{0})).unwrap_or(0)
 }
 impl Job{
-    pub(super) fn network(&self)->bool{matches!(self.mission,Mission::Fighter(Standby(_)))}
+    pub(super) fn network(&self)->bool{matches!(self.mission,Mission::Fighter(Standby(_)|Vector(_)))}
 }
 impl Entry{
     pub(super) fn plan(&self)->Option<&Plan>{
-        match &self.job.mission{Mission::Fighter(Standby(p))=>Some(p),_=>None}
+        match &self.job.mission{Mission::Fighter(Standby(p)|Vector(p))=>Some(p),_=>None}
     }
     // The paid offer contains the defence post but no prediction of the
     // enemy's time of arrival. Only the actual report starts the clock.

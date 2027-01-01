@@ -177,6 +177,7 @@ impl InitialWorld{
         self.radar_adoption(o,out);
         self.board_adoption(o,out);
         self.net_adoption(o,out);
+        self.vector_adoption(o,out);
         if !out.has(RECON){return;}
         if let Some(p)=self.armies.air.orders.get(o).filter(|p|!matches!(p.job.mission,Mission::Survey(..)|Mission::Receiver|Mission::Battery(_)|Mission::Fighter(_)|Mission::Radar(_)|Mission::Board(_))
             && self.technology_known_by(o,RECON,p.job.day-1)){
@@ -220,6 +221,7 @@ impl InitialWorld{
                     || !r.valid_radar(self,&log[..index],self.clock.snapshot().total_minutes)
                     || !r.valid_board(&log[..index])
                     || !r.valid_net(self,&log[..index],self.clock.snapshot().total_minutes)
+                    || !r.guide_valid(&log[..index])
                     || !r.valid_survey(self,&log[..index]){return Err(bad());}
                 match j.mission{
                     Mission::Battery(_)|Mission::Fighter(_)|Mission::RepairTrainer|Mission::Radar(_)=>{},

@@ -391,6 +391,7 @@ impl InitialWorld {
         if self.radar_study(owner){offer("air_warning_radar",Some(Category::Military),true);}
         if self.board_study(owner){offer("military_switchboards",Some(Category::Military),true);}
         if self.net_study(owner){offer("air_defence_network",Some(Category::Military),true);}
+        if self.vector_study(owner){offer("radar_directed_interception",Some(Category::Military),true);}
         let today=self.clock.current_day();
         if self.photo_study_record(owner,today,false,true){
             offer("aerial_survey_photography",Some(Category::Military),true);
@@ -667,6 +668,7 @@ impl InitialWorld {
         if id=="air_warning_radar" && !self.radar_study(owner){return false;}
         if id=="military_switchboards" && !self.board_study(owner){return false;}
         if id=="air_defence_network" && !self.net_study(owner){return false;}
+        if id=="radar_directed_interception" && !self.vector_study(owner){return false;}
         if matches!(id,"aerial_survey_photography"|"aerial_photo_interpretation")
             && !self.photo_study_record(owner,day,id=="aerial_photo_interpretation",true){return false;}
         if id=="guerrilla_organization" && (!self.liaison_site(owner) || !self.radio_record(owner,id,day)){return false;}
@@ -1198,6 +1200,10 @@ impl InitialWorld {
                         self.political_organization(owner).is_none() || state.appropriations.get(id)
                             .and_then(|r|self.ledger.payment_minute(&r.payment))
                             .is_none_or(|m|!self.support_record(owner,m/MINUTES_PER_DAY))
+                    } else if id=="radar_directed_interception" {
+                        self.political_organization(owner).is_none() || state.appropriations.get(id)
+                            .and_then(|r|self.ledger.payment_minute(&r.payment))
+                            .is_none_or(|m|!self.vector_record(owner,m/MINUTES_PER_DAY))
                     } else if id=="air_defence_network" {
                         self.political_organization(owner).is_none() || state.appropriations.get(id)
                             .and_then(|r|self.ledger.payment_minute(&r.payment))

@@ -220,7 +220,7 @@ impl InitialWorld{
                 let wanted=match &j.mission{
                     Mission::Support(_)=>r.assigned(minute) && self.support_ready(r),
                     Mission::Board(_)=>self.live_patches(j).len()>=2 && self.declared_opponent(&j.owner).is_some(),
-                    Mission::Fighter(fighter::Task::Standby(_))=>r.patched && r.net_live(self),
+                    Mission::Fighter(_) if j.network()=>r.patched && r.net_live(self),
                     Mission::Fighter(_)=>j.fighter_launch(self),
                     Mission::Watch{army,..}=>self.patrol_recipient(army,&j.owner) && self.declared_opponent(&j.owner).is_some(),
                     _=>true,

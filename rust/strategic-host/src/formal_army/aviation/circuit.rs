@@ -104,8 +104,7 @@ impl InitialWorld {
     }
     pub(in crate::formal_bootstrap) fn board_study(&self,o:&str)->bool{
         let day=self.clock.current_day()+1;
-        crate::calendar::date_at_day(day-1).0>=1918 && self.technology_known_by(o,"field_telephone",day-1)
-            && !self.board_opportunities(o,day).is_empty()
+        crate::calendar::date_at_day(day-1).0>=1918 && !self.board_opportunities(o,day).is_empty()
     }
     pub(in crate::formal_bootstrap) fn board_record(&self,o:&str,day:i64)->bool{
         self.armies.air.logs.values().flatten().any(|r|{

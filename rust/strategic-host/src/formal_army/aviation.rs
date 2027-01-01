@@ -24,6 +24,8 @@ mod radar;
 mod circuit;
 #[path="aviation/network.rs"]
 mod network;
+#[path="aviation/guidance.rs"]
+mod guidance;
 
 const RECON:&str="aerial_reconnaissance";
 
@@ -235,6 +237,7 @@ impl InitialWorld{
         jobs.extend(self.radar_jobs(o,day,false));
         jobs.extend(self.board_jobs(o,day));
         jobs.extend(self.network_jobs(o,day,false));
+        jobs.extend(self.vector_jobs(o,day,false));
         if self.technology_known_by(o,RECON,day-1){
             for j in self.patrol_jobs(o,day){if !jobs.contains(&j){jobs.push(j);}}
         }

@@ -314,6 +314,7 @@ impl Job{
             Mission::Board(ref t)=>t.eligible(w,self),
             Mission::Fighter(fighter::Task::Standby(ref p))=>p.valid(w,self)
                 && w.technology_known_by(&self.owner,fighter::TOPIC,self.day-1),
+            Mission::Fighter(fighter::Task::FitRadio|fighter::Task::Vector(_))=>self.guide_qualified(w),
             Mission::Fighter(_)=>w.technology_known_by(&self.owner,fighter::TOPIC,self.day-1),
             Mission::RepairTrainer=>recon || eligible(w,&self.owner,self.day),
             Mission::Receiver=>recon && w.technology_known_by(&self.owner,support::SIGNAL,self.day-1),
