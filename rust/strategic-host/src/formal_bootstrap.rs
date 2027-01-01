@@ -452,6 +452,8 @@ pub(crate) enum EconomicOpening {
     JointIndustryRubberLanding1900V101,
     JointIndustryHallesGrant1900V102,
     JointIndustryAmericanOilTrade1900V103,
+    JointIndustryKitBalance1900V104,
+    JointIndustryStillOutlets1900V105,
 }
 
 impl EconomicOpening {
@@ -856,7 +858,15 @@ impl EconomicOpening {
     }
 
     pub(crate) fn industry_american_oil_trade(self) -> bool {
-        self == Self::JointIndustryAmericanOilTrade1900V103
+        self == Self::JointIndustryAmericanOilTrade1900V103 || self.industry_kit_balance()
+    }
+
+    pub(crate) fn industry_kit_balance(self) -> bool {
+        self == Self::JointIndustryKitBalance1900V104 || self.industry_still_outlets()
+    }
+
+    pub(crate) fn industry_still_outlets(self) -> bool {
+        self == Self::JointIndustryStillOutlets1900V105
     }
 
     pub(crate) fn kerosene_only_checkout(self, unit: &str) -> bool {

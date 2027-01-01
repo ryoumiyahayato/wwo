@@ -9,7 +9,7 @@ pub(in crate::formal_bootstrap) struct Opportunity {
     pub gap: f64,
     pub margin: f64,
     pub expansion_margin: f64,
-    baku_full_outlet: Option<bool>,
+    still_full_outlet: Option<bool>,
     pub high_margin: bool,
     pub feasible: bool,
     pub can_restart: bool,
@@ -276,7 +276,16 @@ impl InitialWorld {
                     * self.macro_economy.industrial_input_price(&center, good) / 1000.
             }).sum();
         }
-        let mut baku_full_outlet = None;
+        let mut still_full_outlet = None;
+        // Keep restart and existing shift decisions intact. Only the added
+        // still has to find a recurring outlet for its reagent co-product.
+        let added_stills = self.economic_opening.industry_still_outlets()
+            && plant.unclassified_still_batches > 0;
+        let outlets = if added_stills {
+            let sales = self.still_expansion_sales(plant, &center);
+            feasible &= sales.is_some();
+            sales
+        } else { outlets };
         if let Some(book) = outlets {
             let method = plant.method.as_ref()?;
             let prior = plant.shift_capacity();
@@ -286,14 +295,14 @@ impl InitialWorld {
                 let spot = plant.inputs.iter().map(|(id, &kg)|
                     (kg * n - plant.remaining_material_milli(id)).max(0) as f64
                         * local.goods[id].input_price() / 1000.).sum();
-                book.run(method, plant.branobel_original, n, spot, pay.total(n))
+                book.run(method, plant.branobel_original, added_stills.then_some(plant), n, spot, pay.total(n))
             };
             let (extra, rate) = sale(prior).zip(sale(expanded))
                 .map_or((0., 0.), |((old, _), (new, rate))| (new - old, rate));
             let materials = plant.inputs.iter().map(|(id, &qty)|
                 local.goods[id].input_price() * qty as f64 / 1000.).sum::<f64>();
             revenue = extra * rate;
-            baku_full_outlet = Some(rate >= 1.);
+            still_full_outlet = Some(rate >= 1.);
             expansion_margin = rate * (extra - materials * (expanded - prior) as f64
                 - (pay.total(expanded) - pay.total(prior)));
             feasible &= revenue > 0. && expansion_margin > 0.;
@@ -301,7 +310,7 @@ impl InitialWorld {
         Some(Opportunity {
             startup_batches,
             expansion_margin,
-            baku_full_outlet,
+            still_full_outlet,
             center,
             ordered_batches,
             batch_wages,
@@ -550,7 +559,7 @@ impl InitialWorld {
                 && plant.outputs.iter().any(|(good, qty)| {
                     let price = self.macro_economy.local[&signal.center].goods[good].unit_price();
                     let next = plant.output_lots(good, *qty).interval(plant.shift_capacity(), 1);
-                    signal.baku_full_outlet.unwrap_or_else(||
+                    signal.still_full_outlet.unwrap_or_else(||
                         self.macro_economy.plant_shortfall(plant, &signal.center, good) >= next as f64 / 1000.)
                         && (self.sustained_gap(&signal.center, good) || signal.high_margin
                             && self.sustained_sales(&signal.center, good, price - signal.expansion_margin * 1000. / next as f64))

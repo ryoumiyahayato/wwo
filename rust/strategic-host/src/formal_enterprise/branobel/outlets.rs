@@ -1,4 +1,4 @@
-//! Black Town investment quotes. No reservation, inventory entry or sale.
+//! Refinery investment quotes. No reservation, inventory entry or sale.
 use super::InitialWorld;
 use crate::{
     formal_enterprise::{IndustrialPlant, branobel::{Output, feed::FeedQuote}},
@@ -29,27 +29,67 @@ impl InitialWorld {
             || economy.last_settlement_hour() == 0 || self.credit_center(plant).ok()?.as_str() != CENTER {
             return None;
         }
-        let node = economy.local.get(CENTER)?;
+        self.still_sales(plant, CENTER, false)
+    }
+
+    pub(in crate::formal_bootstrap) fn still_expansion_sales(&self, plant: &IndustrialPlant,
+        center: &str) -> Option<Sales> {
+        if plant.unclassified_still_batches <= 0 || plant.recipe != "oil_refinery"
+            || self.credit_center(plant).ok()?.as_str() != center
+            || self.macro_economy.last_settlement_hour() == 0 { return None; }
+        self.still_sales(plant, center, true)
+    }
+
+    fn still_sales(&self, plant: &IndustrialPlant, center: &str, added_stills: bool) -> Option<Sales> {
+        let economy = &self.macro_economy;
+        let node = economy.local.get(center)?;
         let inbound = self.inbound_book();
         let outlet = |good: &str| {
-            let (stock, target) = economy.joint_position(CENTER, good);
-            let arriving = inbound.all.get(&(CENTER.to_owned(), good.to_owned())).copied().unwrap_or(0.);
+            let (stock, target) = economy.joint_position(center, good);
+            let arriving = inbound.all.get(&(center.to_owned(), good.to_owned())).copied().unwrap_or(0.);
+            let ordinary = economy.commissioning_shortfall(center, good);
+            if added_stills && good == "industrial_chemicals" {
+                // Only other processors' actual draws support the added line.
+                // A price, unused stock or a single inquiry earns no turnover.
+                let draw = if plant.inputs.contains_key(good) { 0. } else {
+                    node.settled_factory_material_milli(good).max(0) as f64 / 1000.
+                };
+                let tape = economy.daily_trades(crate::formal_macro::MarketScope::Local(center), good);
+                let mut days = 0;
+                let mut volume = 0.;
+                for bar in tape.iter().rev().take(7).filter_map(|(_, row)| *row) {
+                    if !bar.turnover_centimes().is_some_and(|amount| amount > 0.) { continue; }
+                    days += 1;
+                    volume += bar.volume;
+                }
+                // Match the four trading days used for sustained sales. Carry
+                // the entire shelf, even if an export inquiry is net of stock.
+                let physical = node.bulk_inventory(good) + economy.committed_output(center, good) + arriving;
+                let repeat = if days >= 4 { draw.min(volume / 7.) } else { 0. };
+                let horizon = economy.target_stock_days(good).unwrap_or_default();
+                let room = (target.min(repeat * horizon) - physical).max(0.);
+                return Outlet { price: node.goods[good].unit_price(), stock: physical, target,
+                    current: (ordinary - arriving).max(0.), recurring: repeat.min(room) };
+            }
             let sold = node.funded_household_orders(good)[0]
                 + node.settled_factory_material_milli(good).max(0) as f64 / 1000.;
-            let ordinary = economy.commissioning_shortfall(CENTER, good);
+            let lamps = if added_stills { self.raj_lamps(node, good) } else { None };
+            let days = economy.target_stock_days(good).unwrap_or_default();
             // Same kerosene replenishment as dispatch. One household purchase
             // supports one replacement, even when it also appears in ordinary.
             let refill = if good == "kerosene" {
-                let protected = crate::formal_bootstrap::bulk_trade::available_reserve(good,
-                    node.funded_daily_orders(good), node.public_flows(good).1,
-                    economy.target_stock_days(good).unwrap_or_default()).max(node.reserve_shelf(good));
+                let produced = node.public_flows(good).1;
+                let protected = lamps.as_ref().map_or_else(||
+                    crate::formal_bootstrap::bulk_trade::available_reserve(good,
+                        node.funded_daily_orders(good), produced, days),
+                    |oil| oil.reserve(days, produced)).max(node.reserve_shelf(good));
                 (sold.min(protected - node.bulk_inventory(good) - arriving)
-                    - economy.committed_output(CENTER, good)).max(0.)
+                    - economy.committed_output(center, good)).max(0.)
             } else { 0. };
             let current = ordinary.max(refill);
             // A dry shelf may hide demand. Only a sustained local funded
             // gap can substitute for missing sales. Exclude foreign inquiries.
-            let sustained = self.enterprises.expansion_gaps.get(CENTER)
+            let sustained = self.enterprises.expansion_gaps.get(center)
                 .and_then(|gaps| gaps.get(good)) == Some(&7);
             let repeat = if sustained { sold.max(node.funded_daily_orders(good) - node.paid_order_rate(good)) }
                 else { sold };
@@ -59,6 +99,8 @@ impl InitialWorld {
                 sold.min((target - stock - arriving).max(0.))
             } else { 0. };
             let recurring = (ordinary - arriving).max(refill).max(release).min(repeat);
+            let recurring = lamps.as_ref().map_or(recurring, |oil|
+                recurring.min(oil.purchase(days) / days.max(1.)));
             Outlet { price: node.goods[good].unit_price(), stock: stock + arriving, target,
                 current, recurring }
         };
@@ -75,7 +117,8 @@ impl Sales {
 
     // The till and racks must fit the whole run. The slowest outlet limits
     // how often the last indivisible lot can run after earlier commitments.
-    pub(in crate::formal_bootstrap) fn run(&self, m: &ProductionMethod, original: bool, n: i64,
+    pub(in crate::formal_bootstrap) fn run(&self, m: &ProductionMethod, original: bool,
+        installed: Option<&IndustrialPlant>, n: i64,
         spot: f64, wages: f64) -> Option<(f64, f64)> {
         let mut invoice = 0.;
         let mut rate = 1_f64;
@@ -86,12 +129,14 @@ impl Sales {
                 "industrial_chemicals" => &self.chemicals,
                 _ => return None,
             };
-            let lots = Output::new(original, id, i64::from(q));
+            let lots = installed.map_or_else(|| Output::new(original, id, i64::from(q)),
+                |plant| plant.output_lots(id, i64::from(q)));
             let units = lots.total(n) as f64 / 1000.;
             if units <= 0. { continue; }
             ordered |= lots.funded_batches(outlet.current) >= n;
-            // The original single-output batch has no joint storage gate.
-            if (!original || n > 1) && outlet.stock + units > (2. * outlet.target).max(f64::from(q) / 1000.) {
+            // The original single-output batches have no joint storage gate.
+            let prefix = installed.map_or(i64::from(original), IndustrialPlant::original_still_batches);
+            if n > prefix && outlet.stock + units > (2. * outlet.target).max(f64::from(q) / 1000.) {
                 return None;
             }
             invoice += units * outlet.price;
@@ -158,7 +203,7 @@ impl Sales {
                 let kg = (i64::from(q) * n - stock.remaining_material_milli(id) - retained).max(0);
                 node.goods[id].input_price() * kg as f64 / 1000.
             }).sum();
-            let Some((sales, rate)) = self.run(m, original, n, spot, wages as f64 / 1000.) else { continue };
+            let Some((sales, rate)) = self.run(m, original, None, n, spot, wages as f64 / 1000.) else { continue };
             if rate <= 0. { break; }
             let saving = quote.zip(m.inputs_milli.get("crude_petroleum")).map_or(0., |(field, &kg)|
                 field.saving_milli(i64::from(kg) * n, node.goods["crude_petroleum"].input_price()));

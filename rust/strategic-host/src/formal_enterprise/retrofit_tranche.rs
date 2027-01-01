@@ -3,6 +3,67 @@
 use super::*;
 
 impl InitialWorld {
+    // The first quote exhausted this seller's counter. Only a repeat of
+    // the staffed increment can support a later lot. No later ticket is held.
+    fn machine_balance_estimate(&mut self, plant: &crate::formal_enterprise::IndustrialPlant,
+        center: &str, method: &ProductionMethod, lines: u32, source: &str,
+        increment: i64, mut tail: i64, budget: i64, first: i64, ready: i64,
+        mut arrival: i64, prior: i64, gain: i128, daily: i128) -> io::Result<Option<i128>> {
+        if increment <= 0 || tail <= 0 || first <= 0 || first >= budget || arrival < ready {
+            return Ok(None);
+        }
+        let day = |at: i64| {
+            let minutes = at.saturating_sub(ready).max(0);
+            minutes / MINUTES_PER_DAY + i64::from(minutes % MINUTES_PER_DAY != 0)
+        };
+        let mut remaining = budget - first;
+        let mut signed = 0_i64;
+        let horizon = i64::from(HORIZON);
+        let stock = &self.macro_economy.local[source].goods["machinery"];
+        let ticks = stock.ask_ticks_at(stock.price_centimes);
+        if ticks <= 0 { return Ok(None); }
+        // Each forecast uses the same spot ask. Splitting a shipment can
+        // only raise a rounded-up invoice. Each remote quote also needs
+        // at least one positive fare. Never extrapolate the first tariff.
+        let invoice = |qty: i64| i128::from(crate::formal_household::demand::precise_expense(
+            qty as u64, ticks as u64));
+        let full = invoice(increment);
+        let last = invoice(tail % increment);
+        while tail > 0 {
+            // Separate shifts. Even a counter pickup waits until the next
+            // checkout. A remote wave also waits for its predecessor's ETA.
+            let start = (signed + 1).max(day(arrival));
+            let waves = 1 + (tail - 1) / increment;
+            let earliest = start.saturating_add(waves - 1).max(day(prior));
+            let floor = full * i128::from(tail / increment) + last
+                + if source == center { 0 } else { i128::from(waves) };
+            if earliest >= horizon || floor > i128::from(remaining)
+                || gain <= ((i128::from(budget - remaining) + floor) * 1000)
+                    .saturating_add(daily.saturating_mul(i128::from(earliest + 1))) {
+                return Ok(None);
+            }
+            let Some(at) = ready.checked_add(start * MINUTES_PER_DAY) else { return Ok(None) };
+            let qty = tail.min(increment);
+            let shares = BTreeMap::from([(source.to_owned(), qty)]);
+            let Some((price, eta, _)) = self.machine_joint_forecast(plant, center, method, lines,
+                remaining, at, &shares)? else { return Ok(None) };
+            if price <= 0 || price > remaining || eta < at { return Ok(None); }
+            // Identical on-site pickups have no timetable or carrier. Count
+            // each rounded invoice; reprice any fractional last batch below.
+            let count = if source == center && eta == at { tail / qty } else { 1 };
+            if count > remaining / price { return Ok(None); }
+            remaining -= price * count;
+            tail -= qty * count;
+            signed = start + count - 1;
+            arrival = eta;
+        }
+        let elapsed = 1 + signed.max(day(arrival)).max(day(prior));
+        if elapsed > horizon { return Ok(None); }
+        let net = gain.saturating_sub(i128::from(budget - remaining) * 1000)
+            .saturating_sub(daily.saturating_mul(i128::from(elapsed)));
+        Ok((net > 0).then_some(net))
+    }
+
     pub(super) fn tranche_interest(&mut self, book: &mut MachineInterest,
         plant: &crate::formal_enterprise::IndustrialPlant, center: &str,
         method: &ProductionMethod, lines: u32, owner: &str, operator: &str, payer: &str,
@@ -44,6 +105,17 @@ impl InitialWorld {
                 let Some((cost, arrival, traffic)) = self.machine_kit_forecast(plant, center, &tranche,
                     lines, owner, budget, installation, &book.shelves, source, amount, ready, quantity)?
                     else { amount /= 2; continue };
+                if self.economic_opening.industry_kit_balance() {
+                    if let Some(surplus) = self.machine_balance_estimate(plant, center, method, lines,
+                        source, amount, left - quantity, budget, cost, ready, arrival,
+                        prior_arrival, gain, daily)? {
+                        book.chosen.insert(payer.to_owned(), MachineRequest {
+                            source: source.clone(), surplus, batches, traffic,
+                        });
+                        return Ok(());
+                    }
+                    break;
+                }
                 // The caller already deducted the paid lots from horizon gain.
                 // As in the cash sale, round the rest up at this delivered rate
                 // and charge one transit interval for each subsequent shipment.
