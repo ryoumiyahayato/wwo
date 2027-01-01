@@ -828,6 +828,7 @@ impl InitialWorld {
         self.settle_flights(boundary.current_day(),&mut local,&mut used)?;
         self.settle_air_watches(boundary.current_day(),&mut local,&mut used)?;
         self.settle_boats(boundary.current_day(),&mut local,&mut used)?;
+        self.settle_statistics(boundary.current_day(),&mut local)?;
         self.connect_panels(boundary.current_day())?;
         if boundary.current_date().year>=1910 {self.seal_farm_sets(boundary.current_day() as u32,&makers,&used);}
         let mut player_worked = player_worked;

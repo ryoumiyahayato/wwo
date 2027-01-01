@@ -733,6 +733,7 @@ impl InitialWorld {
             }
         }
             if measuring { grants = allocate_shift_funding(std::mem::take(&mut bids), market_budgets.clone(), room.clone()); }
+            else {self.reserve_statistics(day,local,&labor,&certified,&hours);}
         }
         crate::formal_bootstrap::step::mark("industrial_shifts");
         self.macro_economy.settle_producer_payouts(

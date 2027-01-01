@@ -42,6 +42,8 @@ mod prefab;
 mod reconstruction;
 #[path="formal_technology_v2/work_orders.rs"]
 mod work_orders;
+#[path="formal_technology_v2/statistics.rs"]
+mod statistics;
 pub(super) use aviation::{AirBase,MailBag};
 
 fn core_error(e: impl std::fmt::Debug) -> io::Error {
@@ -74,6 +76,8 @@ pub(super) struct HostTechnology {
     rebuilding:reconstruction::Book,
     #[serde(default,skip_serializing_if="work_orders::Orders::empty")]
     paid_works:work_orders::Orders,
+    #[serde(default,skip_serializing_if="statistics::Office::empty")]
+    statistics:statistics::Office,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     last_closed_day: Option<u32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -194,6 +198,7 @@ impl HostTechnology {
             prefab:Default::default(),
             rebuilding:Default::default(),
             paid_works:Default::default(),
+            statistics:Default::default(),
             train_lessons:Default::default(),
             dealings:Default::default(),
             sea_trials: Default::default(),

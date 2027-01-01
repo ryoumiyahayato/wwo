@@ -836,6 +836,7 @@ impl WorldBootstrap {
         world.validate_rebuilding()?;
         world.validate_trains()?;
         world.validate_paid_works()?;
+        world.validate_statistics()?;
         world.validate_inquiries()?;
         world.validate_grid()?;
         world.validate_trucks()?;

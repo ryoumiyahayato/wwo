@@ -205,6 +205,7 @@ impl InitialWorld {
                 .find(|w|limit("housing",w.total())==w.total()
                     && prior.saturating_add(services.offered).saturating_add(w.total())<=budget.min(shared));
             if let Some(w)=&ward {housing.add(CivicQuote{gap:w.total(),offered:w.total()});}
+            self.rank_statistical_return(&owner,&area.unit,&mut loads);
             let civic = [housing.claim("housing"), services.claim("services")];
             let grants=if let Some((districts,limit))=stores.remove(&owner) {
                 self.settle_treasury_batch(&owner,Some((&area.unit,districts,limit,limit/4)),shared,budget,&civic,
@@ -313,6 +314,7 @@ impl InitialWorld {
             if let Some(w)=ward {paid[0]+=self.build_ward(w,housing_cap.saturating_sub(prior))?;}
             self.record_civic_receipts(&owner, &civic, paid);
             self.observe_municipal_review(&owner, &area.unit, &paid_centers);
+            self.collect_schedules(&owner,&area.unit,&paid_centers);
         }
         Ok(())
     }

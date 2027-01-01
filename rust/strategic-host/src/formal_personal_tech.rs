@@ -80,6 +80,7 @@ enum Directive {
     Road(String),
     Prefab(String),
     Rebuild(String),
+    Statistics(String),
     Train(String),
     Inquiry(String),
     Telephone(String),
@@ -192,6 +193,7 @@ impl ResearchOrder {
             Directive::Road(_)=>"道路工令已更新。逐班复核全程路权、工料和预算，验收后才通车或提级。",
             Directive::Prefab(_)=>"住宅工令已更新。成批制件和吊装先付款，供水、道路、实购电力验线齐备后入册。",
             Directive::Rebuild(_)=>"战区工令已更新。原住宅维修和预制房验线先留款，后续实付班次占用新建住房预算。",
+            Directive::Statistics(_)=>"统计局委托已更新。收齐同档实付资料后才录入、核算，按班实付，未使用额度不扣款。",
             Directive::Train(key) if key.starts_with("fuel:loss:")=>"停运油票已报损，保留原票和未行运费退款，余油不入库。",
             Directive::Train(key) if key.starts_with("fuel:")=>"单批油料签令已更新。装车付油款和运费，到站后实付卸车才入罐。",
             Directive::Train(key) if key.starts_with("kit:")=>"柴电车组与检修棚签令已更新，等候余班与工料。原有专班不变。",
@@ -423,6 +425,8 @@ impl InitialWorld {
         let welding=if authorized && category==Category::Industry {
             self.welding_choices(owner).into_iter().map(|(key,label)|
                 (label,(!key.is_empty()).then(||quote(Directive::Weld(key),0))))
+                .chain(self.statistics_choices(owner).into_iter().map(|(key,label)|
+                    (label,(!key.is_empty()).then(||quote(Directive::Statistics(key),0)))))
                 .chain(self.phone_choices(owner).into_iter().map(|(key,label)|
                     (label,(!key.is_empty()).then(||quote(Directive::Telephone(key),0))))).collect()
         } else {Vec::new()};
@@ -632,6 +636,7 @@ impl InitialWorld {
             Directive::Road(key)=>self.sign_road(&order.owner,key),
             Directive::Prefab(key)=>self.sign_panels(&order.owner,key),
             Directive::Rebuild(key)=>self.sign_rebuilding(&order.owner,key),
+            Directive::Statistics(key)=>self.sign_statistics(&order.owner,key),
             Directive::Train(key)=>self.sign_train(&order.owner,key),
             Directive::Inquiry(key)=>self.sign_inquiry(&order.owner,key),
             Directive::Telephone(key)=>self.sign_phone(&order.owner,key),
