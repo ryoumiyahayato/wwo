@@ -3,6 +3,8 @@
 mod trade_arbitrage;
 #[path = "formal_freight/equipment.rs"]
 mod equipment;
+#[path = "formal_freight/industrial_supply.rs"]
+pub(crate) mod industrial_supply;
 #[path = "formal_freight/retrofit.rs"]
 mod retrofit;
 pub use retrofit::{FactoryStatement, KitFare, KitPayment, RetrofitCashQuote, RetrofitCashReceipt};
@@ -43,6 +45,8 @@ pub struct FreightSaleQuote {
 #[serde(deny_unknown_fields)]
 pub(crate) struct FreightBook {
     lots: BTreeMap<u64, FreightLot>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    industrial: BTreeMap<u64, industrial_supply::IndustrialSale>,
     // These lots transfer depot-owned stock rather than buying market stock.
     // Keep their invoices separate from commercial purchase/sale counts.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -395,6 +399,9 @@ impl InitialWorld {
             lot.dispatches.iter().map(|leg| format!("transport:{}",leg.reservation_id))));
         let ledger = &self.ledger;
         let pending_ocean_bills = self.pending_ocean_bills();
+        for (&id, sale) in &self.freight.industrial {
+            live.ids.extend(sale.invoice_ids(id));
+        }
         let retired = &mut self.freight.settled;
         self.freight.lots.retain(|id, lot| {
             let mut ids = vec![format!("purchase:{}", lot.purchase_reference()), format!("arbitrage-funding:{id}")];
@@ -471,11 +478,11 @@ impl InitialWorld {
     }
 
     pub(in crate::formal_bootstrap) fn allocation_lots(&self) -> impl Iterator<Item = &FreightLot> {
-        self.freight.lots.values()
+        self.freight.lots.values().filter(|lot| !self.freight.industrial.contains_key(&lot.id))
     }
 
     pub(in crate::formal_bootstrap) fn allocation_lot(&self, id: u64) -> Option<&FreightLot> {
-        self.freight.lots.get(&id)
+        self.freight.lots.get(&id).filter(|_| !self.freight.industrial.contains_key(&id))
     }
 
     pub fn freight_for_reservation(&self, reservation: u64) -> Option<&FreightLot> {
@@ -484,7 +491,8 @@ impl InitialWorld {
     }
 
     fn can_manage_lot(&self, lot: &FreightLot) -> bool {
-        lot.equipment.is_none() && self.player_alive() && (lot.owner == self.player || self.work_opening.organization(&lot.owner)
+        lot.equipment.is_none() && !self.freight.industrial.contains_key(&lot.id)
+            && self.player_alive() && (lot.owner == self.player || self.work_opening.organization(&lot.owner)
             .is_some_and(|org| self.org_can_operate(org, &self.player)))
     }
 
@@ -1219,6 +1227,7 @@ impl InitialWorld {
 
     pub(super) fn restore_freight_routes(&mut self) -> io::Result<()> {
         self.restore_standing_routes()?;
+        self.validate_industrial_sales()?;
         let mut used = BTreeSet::new();
         let mut moving = BTreeMap::new();
         let mut sales = 0;
@@ -1229,8 +1238,10 @@ impl InitialWorld {
         for (&id, lot) in &self.freight.lots {
             let account = self.ledger.default_account(&lot.owner).ok_or_else(|| invalid("货主账户缺失。"))?.account_id;
             let company = self.work_opening.organization(&lot.owner).and_then(|id| self.organization(id));
-            if company.is_some() && lot.equipment.is_none() { self.market_firm_by_alias(&lot.owner)?; }
-            let mass = self.macro_economy.freight_mass(&lot.good)?;
+            let industrial = self.freight.industrial.contains_key(&id);
+            let own_output = self.freight.industrial.get(&id).is_some_and(|s| s.internal());
+            if company.is_some() && lot.equipment.is_none() && !industrial { self.market_firm_by_alias(&lot.owner)?; }
+            let mass = if industrial { None } else { Some(self.macro_economy.freight_mass(&lot.good)?) };
             let wasted=lot.dispatches.iter().try_fold(0_i64,|sum,l|{
                 (l.lost_milli>=0 && (l.lost_milli==0 && l.ordinary_marine_loss.is_none() || l.landed.is_some() &&
                     (l.ordinary_marine_loss.is_some() || crate::formal_macro::cold_chain::limits(&lot.good).is_some()))).then_some(())?;
@@ -1249,8 +1260,10 @@ impl InitialWorld {
                 .ok_or_else(|| invalid("存档供货市场不存在。"))?;
             let reference = lot.purchase_reference();
             let receipt = format!("purchase:{reference}");
-            let purchaser = self.ledger.payment_party(&receipt, true)
-                .ok_or_else(|| invalid("freight lacks purchase payer"))?;
+            let purchaser = if own_output { lot.owner.as_str() } else {
+                self.ledger.payment_party(&receipt, true)
+                    .ok_or_else(|| invalid("freight lacks purchase payer"))?
+            };
             let purchase_account = self.ledger.default_account(purchaser).ok_or_else(|| invalid("unknown cargo purchaser"))?;
             let purchased_at = self.ledger.payment_minute(&receipt);
             let personal_owner = purchased_at
@@ -1299,6 +1312,7 @@ impl InitialWorld {
                     order.invoice(lot, account, &self.ledger)?
                 }
                 None if lot.equipment.is_some() => self.equipment_invoice(lot, account, &reference)?,
+                None if own_output => 0,
                 None => {
                     let quantity = lot.purchase_quantity();
                     let rounded = (i128::from(quantity) * i128::from(lot.purchase_unit_price) + 999) / 1000;
@@ -1323,13 +1337,13 @@ impl InitialWorld {
             };
             if !(1..next).contains(&id)
                 || lot.id != id
-                || (lot.equipment.is_none() && !personal_owner && !company.is_some_and(|org| org.is_merchant()
+                || (!industrial && lot.equipment.is_none() && !personal_owner && !company.is_some_and(|org| org.is_merchant()
                     && org.place == lot.origin && org.goods.contains(&lot.good)))
-                || !self.macro_economy.purchasable(&lot.good)
+                || !industrial && !self.macro_economy.purchasable(&lot.good)
                 || lot.purchase_unit_price <= 0
-                || !(1..=MAX_AMOUNT).contains(&lot.purchase_centimes)
+                || !own_output && !(1..=MAX_AMOUNT).contains(&lot.purchase_centimes)
                 || i128::from(lot.purchase_centimes) != expected_purchase
-                || !self.ledger.has_payment(
+                || !industrial && !self.ledger.has_payment(
                     &receipt,
                     purchase_account.account_id,
                     &Ledger::market_account_id(&market.id),
@@ -1412,7 +1426,11 @@ impl InitialWorld {
                         self.estates.entitled_at(purchaser, p, at)))
                     .and_then(|p| self.ledger.default_account(p)).ok_or_else(|| invalid("invalid dispatch payer"))?;
                 let paid = dispatch.posted_fare(&self.ledger, payer.account_id)?;
-                if dispatch.mass_slots.is_some_and(|slots| mass.slots_milli(load).ok() != Some(slots))
+                let expected_slots = match mass {
+                    Some(mass) => mass.slots_milli(load).ok(),
+                    None => industrial_supply::slots(load),
+                };
+                if dispatch.mass_slots.is_some_and(|slots| expected_slots != Some(slots))
                     || reservation == 0
                     || !used.insert(reservation)
                     || from.is_none() || to.is_none()
@@ -1504,7 +1522,8 @@ impl InitialWorld {
                 }
                 FreightState::Delivered { destination } => {
                     place == node(destination) && place.is_some()
-                        && (last.is_some_and(|d| node(&d.to) == place) || self.local_kit_delivery(lot))
+                        && (last.is_some_and(|d| node(&d.to) == place) || self.local_kit_delivery(lot)
+                            || industrial && last.is_none() && destination == &lot.origin)
                 }
                 FreightState::Sold {
                     destination,
@@ -1588,7 +1607,8 @@ impl InitialWorld {
         if self.ledger.all_import_duty_holds().any(|(id, _, _)| id.starts_with("freight-lot:") && !duty_holds.contains(id)) {
             return Err(invalid("orphaned consignment customs reserve"));
         }
-        if self.ledger.freight_transaction_counts() != (self.freight.lots.len(), sales, carrier_payments) {
+        let own_output = self.freight.industrial.values().filter(|s| s.internal()).count();
+        if self.ledger.freight_transaction_counts() != (self.freight.lots.len() - own_output, sales, carrier_payments) {
             return Err(invalid("账载购销或承运人结算笔数与货批不符。"));
         }
         // Old slots did not copy a forwarded lot's purchase origin into Plan.
