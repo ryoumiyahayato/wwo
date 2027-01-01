@@ -263,6 +263,17 @@ fn conversion_path(site: &str, recipe: &str, current: &str,
         && compatible_predecessor(current, &target.id)
 }
 
+fn rank_method_path<'a>(effects: &mut BTreeMap<&'a str, usize>, path: BTreeSet<&'a str>,
+    conversion_returns: Option<&BTreeMap<String, i128>>) {
+    let remaining = path.len();
+    for id in path {
+        // A losing conversion cannot erase another use of the same study.
+        if conversion_returns.and_then(|r| r.get(id)).is_some_and(|&n| n < 0) { continue; }
+        let rank = effects.entry(id).or_insert(remaining);
+        *rank = (*rank).min(remaining);
+    }
+}
+
 fn next_full_day(clock: GameClock) -> i64 {
     let time = clock.snapshot();
     clock.current_day() + i64::from(time.total_minutes % MINUTES_PER_DAY != 0 || time.subminute_millis != 0)
@@ -619,18 +630,20 @@ impl InitialWorld {
             for id in self.missing_research(owner,["rail_dispatch"]){effects.insert(id,1);}
         }
         if let Some((plant, current)) = self.research_line(owner) {
-            for method in crate::tech_pm::catalog().methods()
+            let catalog = crate::tech_pm::catalog();
+            // Copying the working line has its own capital review. Only a
+            // knowledge gap warrants it, both at selection and before payment.
+            if let Ok(installed) = catalog.method(current) {
+                let path = self.missing_research(owner, installed.required_technologies());
+                if !path.is_empty() && self.has_expansion_research_use(owner, plant) {
+                    rank_method_path(&mut effects, path, None);
+                }
+            }
+            for method in catalog.methods()
                 .filter(|m| self.research_conversion(plant, current, m))
             {
                 let path = self.missing_research(owner, method.required_technologies());
-                let remaining = path.len();
-                for id in path {
-                    // A losing conversion cannot confer priority or erase
-                    // a separate general use already recorded above.
-                    if returns.and_then(|r|r.get(id)).is_some_and(|&n|n<0) {continue;}
-                    let rank = effects.entry(id).or_insert(remaining);
-                    *rank = (*rank).min(remaining);
-                }
+                rank_method_path(&mut effects, path, returns);
             }
         }
         effects
@@ -1662,6 +1675,20 @@ mod tests {
             }
         }
         Ok(())
+    }
+
+    #[test]
+    fn tech_route_expansion_rank_preserves_distinct_uses() {
+        let mut ranks = BTreeMap::from([("chemical_processing", 1)]);
+        let copy = BTreeSet::from(["chemical_processing", "petroleum_distillation"]);
+        rank_method_path(&mut ranks, copy, None);
+        assert_eq!(ranks, BTreeMap::from([("chemical_processing", 1), ("petroleum_distillation", 2)]));
+        let conversion = BTreeSet::from(["petroleum_distillation", "refinery_cracking"]);
+        let losses = conversion.iter().map(|id| (id.to_string(), -1)).collect();
+        rank_method_path(&mut ranks, conversion, Some(&losses));
+        assert_eq!(ranks.len(), 2);
+        assert_eq!(ranks["petroleum_distillation"], 2);
+        assert!(!ranks.contains_key("refinery_cracking"));
     }
 
     #[test]

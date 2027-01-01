@@ -112,7 +112,7 @@ fn v164_native_autonomous_research_continuity() -> io::Result<()> {
     let ordinary = w.enterprises.lines.values().find(|line|
         line.state.operating_id() == Some("coal_mine") && !line.plant.namdang_site()).expect("ordinary mine");
     assert!(w.research_conversion(&ordinary.plant, "coal_mine", pump));
-    let (mut stills, mut chemicals) = (0, 0);
+    let (mut stills, mut chemicals, mut untrained_stills) = (0, 0, 0);
     for (firm, &n) in &w.enterprises.industry_daily_batches {
         let Some(line) = w.enterprises.lines.get(firm) else { continue };
         let plant = &line.plant;
@@ -121,6 +121,20 @@ fn v164_native_autonomous_research_continuity() -> io::Result<()> {
         let method = line.method_on(1).expect("D1 production method");
         if method.id == "oil_refinery" && n <= plant.original_still_batches() {
             assert!(!w.industrial_observations_started(&owner, "chemical_processing"), "{firm}");
+            if !w.technology_known_by(&owner, "chemical_processing", 1) {
+                let (site, current) = w.research_line(&owner).expect("operating refinery");
+                assert_eq!(current, method.id.as_str());
+                let path = w.missing_research(&owner, method.required_technologies());
+                assert_eq!(path, std::collections::BTreeSet::from(["chemical_processing", "petroleum_distillation"]));
+                // A paid D1 shift alone cannot sponsor a copy at either check.
+                assert!(!w.has_expansion_research_use(&owner, site));
+                let returns = w.local_research_returns(&owner, &w.dynamic_crises.industry_effects(1)).unwrap_or_default();
+                let ranked = w.ranked_effects(&owner, Some(&returns));
+                for id in path {
+                    assert!(!ranked.contains_key(id) && !w.autonomous_research_has_effect(&owner, id), "{firm} {id}");
+                }
+                untrained_stills += 1;
+            }
             stills += 1;
         } else if method.recipe == "chemical_works" { chemicals += 1; }
         else { continue; }
@@ -141,6 +155,7 @@ fn v164_native_autonomous_research_continuity() -> io::Result<()> {
         }
     }
     assert!(stills > 0, "no settled original refinery shift");
+    assert!(untrained_stills > 0, "no original refinery needing distillation and its prerequisite");
     let (mut classes, mut fees, mut taught, mut practice) = (0, 0_i128, 0_u64, 0_u64);
     for (pool, c) in w.population.invoiced_classes() {
         assert!(w.verified_invoice(pool, c, true).is_some(), "{} {pool}", c.government);
