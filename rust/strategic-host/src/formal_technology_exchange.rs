@@ -508,7 +508,7 @@ impl InitialWorld {
     fn workshop_capacity(&self,pool:&str,day:u32)->u64 {
         let school=self.population.industrial_school_claims(pool,i64::from(day));
         let away=self.migration_reserved_at(pool).saturating_add(school).saturating_add(self.research_post(pool,i64::from(day))).saturating_add(self.phone_mentor(pool));
-        self.population.school_qualifications(pool)[1].saturating_sub(away)
+        self.population.school_qualifications(pool)[1].saturating_sub(away).saturating_sub(self.flight_mentors(pool,i64::from(day)))
     }
 
     // Both the allocation and the next review use the same closed shift.

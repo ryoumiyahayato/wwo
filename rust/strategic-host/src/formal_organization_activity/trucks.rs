@@ -290,9 +290,9 @@ impl InitialWorld {
     }
 
     pub(in crate::formal_bootstrap) fn settle_factory_trucks(&mut self,boundary:GameClock,
-        local:&mut BTreeMap<String,LocalInputs>)->io::Result<()> {
+        local:&mut BTreeMap<String,LocalInputs>)->io::Result<(BTreeMap<String,Vec<String>>,BTreeSet<String>)> {
         let now=boundary.current_day();
-        if boundary.current_date().year<1904 {return Ok(());}
+        if boundary.current_date().year<1904 {return Ok(Default::default());}
         self.learn_from_landings(now);
         let day=now as u32;
         let orders=&mut self.activity.trucks;
@@ -314,8 +314,7 @@ impl InitialWorld {
         if boundary.current_date().year<1911 {
             if boundary.current_date().year>=1910 {self.finish_chassis(day,&makers,local,&mut used)?;}
             self.finish_scout_cars(day,&makers,local,&mut used)?;
-            if boundary.current_date().year>=1910 {self.seal_farm_sets(day,&makers,&used);}
-            return Ok(());
+            return Ok((makers,used));
         }
         for (center,firm) in buyers {
             let Some(inputs)=local.get_mut(&center) else {continue};
@@ -358,8 +357,7 @@ impl InitialWorld {
         self.settle_spares(now,local,&makers,&mut used)?;
         self.finish_chassis(day,&makers,local,&mut used)?;
         self.finish_scout_cars(day,&makers,local,&mut used)?;
-        self.seal_farm_sets(day,&makers,&used);
-        Ok(())
+        Ok((makers,used))
     }
 
     pub(in crate::formal_bootstrap) fn truck_receipts(&self)->impl Iterator<Item=String>+'_ {

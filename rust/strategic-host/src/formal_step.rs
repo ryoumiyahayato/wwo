@@ -779,6 +779,7 @@ impl InitialWorld {
         self.reserve_welding(boundary.current_day(),&mut local)?;
         self.reserve_radio(boundary.current_day(),&mut local);
         self.reserve_phones(boundary.current_day(),&mut local)?;
+        self.reserve_flights(boundary.current_day(),&mut local)?;
         self.dispatch_field_orders(boundary.current_day(),minute,&mut local)?;
         phase!("dispatch_factory_trucks", self.dispatch_factory_trucks(boundary, &mut local))?;
         phase!("collect_short_legs", self.settle_dock_workers(minute, &mut local, &mut character))?;
@@ -791,7 +792,9 @@ impl InitialWorld {
         self.settle_welding(boundary.current_day(),&mut local)?;
         self.settle_radio(boundary.current_day(),&mut local)?;
         self.settle_phones(boundary.current_day(),&mut local)?;
-        phase!("settle_factory_trucks", self.settle_factory_trucks(boundary, &mut local))?;
+        let (makers,mut used)=phase!("settle_factory_trucks", self.settle_factory_trucks(boundary, &mut local))?;
+        self.settle_flights(boundary.current_day(),&mut local,&mut used)?;
+        if boundary.current_date().year>=1910 {self.seal_farm_sets(boundary.current_day() as u32,&makers,&used);}
         let mut player_worked = player_worked;
         for (person, b) in &self.work.factory_staff {
             if b.end != minute { continue; }

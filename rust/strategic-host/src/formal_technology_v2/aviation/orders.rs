@@ -1,0 +1,106 @@
+use super::*;
+
+impl Location{
+    fn fuel_label(&self)->&'static str{if self.petrol{"炼厂汽油"}else{"通用动力油"}}
+}
+
+impl InitialWorld{
+    pub(in crate::formal_bootstrap) fn flight_topic(&self,owner:&str)->Option<&'static str>{
+        self.technology_v2.air.fields.values().filter(|f|f.site.owner==owner &&
+            self.supply_controller(f.site.d)==Some(owner) && f.clear(&self.ledger)).find_map(|f|{
+                match f.log.last()?.task{Exam=>Some(AIR),Trial(2)=>Some(SCHOOL),_=>None}
+            })
+    }
+    pub(super) fn air_authorized(&self,s:&Location,t:Task,day:i64,cost:i64)->bool{
+        let book=&self.technology_v2.air;
+        let pay=format!("account:treasury:{}",s.owner);
+        let cash=self.discretionary_cash(&s.owner).saturating_sub(i64::try_from(self.wages.unpaid_for(&pay)).unwrap_or(i64::MAX));
+        if cost<=0 || cost>cash || self.military_pay_overdue(&s.owner)
+            || self.ledger.opening_cash_available(&pay).unwrap_or(0)<cost{return false;}
+        if t.engine(){
+            let maker=self.enterprises.lines[&s.works].plant.organization();
+            if self.player_directs(&maker) && book.suppliers.get(&s.works).is_none_or(|p|
+                p.site!=*s || p.through!=t.group() || p.signer!=self.player || !(1..=TERM).contains(&(day-p.day))
+                || !self.org_can_borrow_or_transfer_asset(&maker,&p.signer)){return false;}
+        }
+        if let Some(p)=book.signed.get(&s.owner){
+            let mut left=p.limit;
+            if let Some(f)=book.fields.get(&s.works){
+                for w in f.log.iter().rev().take_while(|w|w.day>p.day){left=left.saturating_sub(w.total());}
+            }
+            return p.site==*s && p.through==t.group() && p.signer==self.player && self.player_directs(&s.owner)
+                && (1..=TERM).contains(&(day-p.day)) && self.public_works_authorized(&s.owner,Some(&p.signer))
+                && cost<=left;
+        }
+        // A failed first roster allows a single automatic restart. Never
+        // keep paying for partial terms after two disrupted starts.
+        if book.fields.get(&s.works).is_some_and(|f|f.restart_requires_order(day,t)){return false;}
+        !self.player_directs(&s.owner) && self.public_works_authorized(&s.owner,None)
+            && self.fiscal_standing(&s.owner).is_some_and(|r|!r.under_pressure) && cost<=cash/TERM
+    }
+
+    fn air_menu(&self,owner:&str)->io::Result<Vec<(String,String,Option<Permit>)>>{
+        let mut rows=Vec::new();
+        let a=&self.technology_v2.air;
+        let now=self.clock.current_day();
+        if !self.player_directs(owner) || self.clock.current_date().year<1903{return Ok(rows);}
+        let gov=self.public_works_authorized(owner,Some(&self.player));
+        let firm=self.organization(owner).and_then(|o|o.firm.as_deref());
+        for f in a.fields.values().filter(|f|f.site.owner==owner){
+            let (days,n)=f.service();
+            let next=if !f.clear(&self.ledger){"原单争议"}else{f.next(now+1).map_or("训练完成",Task::name)};
+            let level=if f.log.iter().any(|s|s.task==Instructor){4}else if f.log.iter().any(|s|s.task==Exam){2}else{0};
+            let pause=if f.next(now+1).is_some_and(|t|f.restart_requires_order(now+1,t)){" · 两次中断，须另签"}else{""};
+            rows.push((String::new(),format!("{} · {} · 机修{level}级 · 实付{}班 · 返场试飞{}次 · 连续值勤{days}/30日 · 带飞{n}/3 · {next}{pause}",
+                f.site.center,f.site.fuel_label(),f.log.len(),f.log.iter().filter(|v|matches!(v.task,Trial(_))).count()),None));
+        }
+        if let Some(p)=a.signed.get(owner).filter(|_|gov){
+            rows.push((format!("stop:{}:{}",p.site.works,p.day),format!("撤销 {} 第{}期 · 上限{}分 · 第{}日止",p.site.center,p.through,p.limit,p.day+TERM),None));
+            if now-p.day<TERM{return Ok(rows);}
+        }
+        if let Some(p)=firm.and_then(|f|a.suppliers.get(f)){
+            rows.push((format!("withdraw:{}:{}",p.site.works,p.day),format!("撤回 {} 机件供货令",p.site.center),None));
+            return Ok(rows);
+        }
+        for (key,line) in &self.enterprises.lines{
+            if line.plant.recipe!="machine_works" || if gov{self.jurisdiction_controller(line.plant.district_id)!=Some(owner)}
+                else{firm!=Some(key.as_str()) || line.plant.organization()!=owner || !a.fields.contains_key(key)
+                    || !self.org_can_borrow_or_transfer_asset(owner,&self.player)}{continue;}
+            for petrol in [false,true]{
+                let Some(s)=self.air_location(key,now+1,petrol)? else{continue};
+                let Some(t)=self.air_task(&s,now+1) else{continue};
+                let (cmd,limit,label)=if gov{
+                    let Some(offer)=self.air_quote(&s,t,now+1,false) else{continue};
+                    let limit=self.discretionary_cash(owner).min(offer.total().saturating_mul(TERM*5)).min(MAX_AMOUNT);
+                    if offer.total()>limit{continue;}
+                    ("order",limit,format!("签{}第{}期 · {} · {} · 下班估{}分 · 28日合计上限{}分",s.center,t.group(),t.name(),s.fuel_label(),offer.total(),limit))
+                }else{
+                    let Some((_,q))=t.lots(self,petrol).into_iter().find(|(g,_)|*g=="machinery") else{continue};
+                    ("supply",q,format!("{} · 28日内供{}毫套机件给{} · 限当日未占用实班一次，市场交割",s.center,q,s.owner))
+                };
+                rows.push((format!("{cmd}:{key}:{now}:{t:?}:{petrol}:{limit}"),label,
+                    Some(Permit{site:s,signer:self.player.clone(),day:now,through:t.group(),limit})));
+            }
+        }
+        Ok(rows)
+    }
+    pub(in crate::formal_bootstrap) fn flight_choices(&self,owner:&str)->Vec<(String,String)>{
+        match self.air_menu(owner){
+            Ok(rows)=>rows.into_iter().map(|(key,label,_)|(key,label)).collect(),
+            Err(e)=>vec![(String::new(),format!("飞行场资料不可用 · {e}"))],
+        }
+    }
+    pub(in crate::formal_bootstrap) fn sign_flight(&mut self,owner:&str,key:&str)->io::Result<()>{
+        let (_,_,p)=self.air_menu(owner)?.into_iter().find(|(k,_,_)|!key.is_empty() && key==k)
+            .ok_or_else(||invalid("飞行场授权或工料已变"))?;
+        let firm=self.organization(owner).and_then(|o|o.firm.clone());
+        let a=&mut self.technology_v2.air;
+        match p{
+            Some(p) if key.starts_with("supply:")=>{a.suppliers.insert(p.site.works.clone(),p);}
+            Some(p)=>{a.signed.insert(owner.into(),p);}
+            None if key.starts_with("withdraw:")=>{a.suppliers.remove(&firm.ok_or_else(||invalid("机件供方已变"))?);}
+            None=>{a.signed.remove(owner);}
+        }
+        Ok(())
+    }
+}

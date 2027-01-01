@@ -34,6 +34,8 @@ mod naval;
 mod contacts;
 #[path = "formal_technology_exchange/standards.rs"]
 mod standards;
+#[path = "formal_technology_v2/aviation.rs"]
+mod aviation;
 
 fn core_error(e: impl std::fmt::Debug) -> io::Error {
     invalid(format!("技术记录无法结算：{e:?}"))
@@ -57,6 +59,8 @@ fn catalogs() -> io::Result<&'static Catalogs> {
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct HostTechnology {
+    #[serde(default,skip_serializing_if="aviation::Hangars::empty")]
+    air:aviation::Hangars,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     last_closed_day: Option<u32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -165,6 +169,7 @@ impl HostTechnology {
         }
         Ok(Self { last_closed_day: None, last_workshop_shift_day: None, state, standards: Default::default(), workshops: BTreeMap::new(), practice: Default::default(), records: Default::default(), municipal: Default::default(), classes: Default::default(), tariffs: Default::default(), drills: Default::default(), comparisons: Default::default(), license_offers: BTreeSet::new(), licenses: Default::default(), rail_evidence: BTreeMap::new(),
             field_studies: Default::default(),
+            air:Default::default(),
             sea_trials: Default::default(),
             field_orders: Default::default(),
             varieties: Default::default(),
@@ -545,6 +550,7 @@ impl InitialWorld {
         self.observe_industrial_practice(day, &contacts);
         self.observe_field_work(i64::from(day));
         let mut milestone_facts = self.constitutional_technology_facts(minute);
+        milestone_facts.extend(self.flight_facts(minute));
         // The furnace's installed recipe, paid batch counter and issued
         // pig iron attest operational practice. Ordinary ore inventory alone
         // is not an assay or a specialized research crew.

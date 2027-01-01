@@ -389,6 +389,7 @@ impl InitialWorld {
         if self.armory_alloy_site(owner) || self.yard_alloy_site(owner) {offer("alloy_steel",Some(Category::Military),true);}
         if self.cutter_site(owner) {offer("carbide_cutting_tools",Some(Category::Military),true);}
         if self.rail_grinder_site(owner) {offer("precision_grinders",Some(Category::Military),true);}
+        if let Some(id)=self.flight_topic(owner) {offer(id,Some(if id=="powered_flight"{Category::Transport}else{Category::Military}),true);}
         if self.yard_alloy_site(owner) {offer("supercharged_engines",Some(Category::Military),true);}
         if self.welding_site(owner) {offer("welded_hulls",Some(Category::Industry),true);}
         if self.section_site(owner) {offer("sectional_shipbuilding",Some(Category::Industry),true);}
@@ -992,6 +993,7 @@ impl InitialWorld {
             .chain(self.institute_receipts())
             .chain(self.field_project_receipts())
             .chain(self.alloy_receipts())
+            .chain(self.flight_receipts())
             .chain(self.refining_receipts())
             .chain(self.freezing_receipts())
             .chain(self.rail_receipts())

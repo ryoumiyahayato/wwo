@@ -608,6 +608,17 @@ impl Display<'_> {
                     orders.push(order);
                 } else {list.note(&label);}
             }
+            if !record.flight.is_empty(){
+                list.note("飞行场 · 站外500×40米，HYDE 网格非耕牧余地估算。区均坡度≤3°用于初筛，不能代表地块实测。CRU 月湿期估计或洪灾停飞。");
+                list.note("一期修场并考机修2级，二期造机并两日试飞，三期考教员与机修4级并建军校，四期连续值勤30日、带飞3次。28日签令须续签。");
+                list.note("台试2公斤、试飞8公斤、教员考核和带飞各12公斤。通用动力油按游戏煤油货品折算，不代表历史航空煤油。另选汽油须有炼厂实货，定型后不可换油。");
+            }
+            for (label,action) in record.flight {
+                if let Some(order)=action {
+                    list.button(label,Control::Research(orders.len()));
+                    orders.push(order);
+                }else{list.note(&label);}
+            }
             if !record.alloy.is_empty() {
                 list.note("含铜检修件 · 同区同市场的两厂须当日开工，缺钢或积损时方可交割。钢厂另须掌握工艺、检样、实收钢款和余电。");
             }

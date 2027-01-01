@@ -68,6 +68,7 @@ impl InitialWorld {
             self.rail_adoption(owner,&mut out);
             self.road_adoption(owner,&mut out);
             self.army_adoption(owner,&mut out);
+            self.flight_adoption(owner,&mut out);
         } else if let Some(firm)=self.organization(owner).and_then(|o|o.firm.as_deref()) {
             self.shop_adoption(owner,firm,&mut out);
             self.spare_adoption(owner,&mut out);

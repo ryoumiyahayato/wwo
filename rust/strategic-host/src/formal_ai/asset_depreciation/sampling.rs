@@ -518,6 +518,7 @@ impl InitialWorld {
         }
         self.validate_grinding(trucks,&mut slots)?;
         self.validate_cutters(trucks,&mut slots)?;
+        self.validate_aircraft_issues(trucks,&mut slots)?;
         self.validate_arsenal_parts()?;
         self.validate_comparisons()
     }

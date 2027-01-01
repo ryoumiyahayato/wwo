@@ -29,6 +29,7 @@ pub struct OrganizationTechnology<'a> {
     pub partner:Option<String>,
     pub news:Vec<(String,Option<ResearchOrder>)>,
     pub alloy:Vec<(String,Option<ResearchOrder>)>,
+    pub flight:Vec<(String,Option<ResearchOrder>)>,
     pub spares:Vec<(String,Option<ResearchOrder>)>,
     pub grid:Vec<(String,Option<ResearchOrder>)>,
     pub refining:Vec<(String,Option<ResearchOrder>)>,
@@ -71,6 +72,7 @@ struct Attempt {
 #[derive(Clone)]
 enum Directive {
     Alloy(String),
+    Flight(String),
     Spares(String),
     Grid(String),
     Refine(String),
@@ -179,6 +181,7 @@ impl ResearchOrder {
             Directive::News(_)=>"已办理本期电稿指令，实际刊发仍须当地付印",
             Directive::Alloy(_)=>"含铜件或刀片授权已更新。刀片另签，按制备、运输和返修实付。船厂件按熔制、分段运输和试装实付。暂停后已订运段照结。",
             Directive::Spares(_)=>"备件委托已更新。封箱、检验各付工时，验收后付实收货款。",
+            Directive::Flight(_)=>"航空令已更新。分期签发，逐班核工料、出勤和余额。撤回保留已付工序。",
             Directive::Grid(_)=>"电网委托已更新。建线须复核两端工厂、区间和实付工料。",
             Directive::Refine(_)=>"催化炼油单已更新。到班复核工料、油罐和购油需求。",
             Directive::Track(_)=>"铁路改造令已更新。施工前复核工料、权限和预算。",
@@ -389,6 +392,10 @@ impl InitialWorld {
             self.alloy_choices(owner).into_iter().map(|(key,label)|
                 (label,(!key.is_empty()).then(||quote(Directive::Alloy(key),0)))).collect()
         } else {Vec::new()};
+        let flight=if authorized && matches!(category,Category::Transport|Category::Military|Category::Industry) {
+            self.flight_choices(owner).into_iter().map(|(key,label)|
+                (label,(!key.is_empty()).then(||quote(Directive::Flight(key),0)))).collect()
+        } else {Vec::new()};
         let spares=if authorized && category==Category::Industry {
             self.spare_choices(owner).into_iter().map(|(key,label)|
                 (label,(!key.is_empty()).then(||quote(Directive::Spares(key),0)))).collect()
@@ -516,7 +523,7 @@ impl InitialWorld {
             methods,
             factory_teaching: self.organization(owner).and_then(|o|o.firm.as_deref())
                 .is_some_and(|f|self.enterprises.lines.contains_key(f)),
-            observations, partnerships,proposal_note,partner,news,alloy,spares,grid,refining,freezing,intermodal,tracks,welding,trucks, order, autonomy, paused, named, after, pause_after, workshop,
+            observations, partnerships,proposal_note,partner,news,alloy,flight,spares,grid,refining,freezing,intermodal,tracks,welding,trucks, order, autonomy, paused, named, after, pause_after, workshop,
             live_listing:patent.is_some() && self.live_patent_listing(owner),
             automatic_listing:self.automatic_patent(owner),drawings,pending_license,licensed_shifts,patent,
         })
@@ -592,6 +599,7 @@ impl InitialWorld {
             Directive::Arts(key)=>self.sign_arts(&order.owner,key),
             Directive::News(key)=>self.sign_news_choice(&order.owner,key),
             Directive::Alloy(key)=>self.sign_alloy_choice(&order.owner,key),
+            Directive::Flight(key)=>self.sign_flight(&order.owner,key),
             Directive::Spares(key)=>self.sign_spares(&order.owner,key),
             Directive::Grid(key)=>self.sign_grid(&order.owner,key),
             Directive::Refine(key)=>self.sign_refining(&order.owner,key),
