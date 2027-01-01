@@ -199,6 +199,10 @@ mod tests {
     }
 
     impl InitialWorld {
+        pub(in crate::formal_bootstrap) fn record_test_expansion_gaps(&mut self) {
+            self.record_expansion_gaps();
+        }
+
         // Research only. Use the fiscal owners of the scheduled jurisdictions
         // without remitting tax or running the other economic reviews again.
         pub(in crate::formal_bootstrap) fn review_native_research_calendar(
