@@ -264,7 +264,7 @@ impl InitialWorld {
                     } else if paid > 0 {
                         format!("已结清 {}", money.amount(paid))
                     } else { "本班未分得整分".into() };
-                    let carry = if pay.fractional { " · 本班结算时有分摊余量" } else { "" };
+                    let carry = if pay.fractional { " · 结算有分摊余量" } else { "" };
                     format!("{label} · 实做 {} 小时 · {status}{carry}", pay.hours)
                 }
                 None => format!("{label} · 出勤已登记，工资凭证待核"),
