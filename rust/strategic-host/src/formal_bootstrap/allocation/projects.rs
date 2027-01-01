@@ -662,43 +662,52 @@ fn idle_shift_releases_only_its_slot_while_machine_order_stays_frozen() -> io::R
 fn research_replacement_requires_room_after_downgrade() -> io::Result<()> {
     use crate::org_core::{Amendment, Percent};
     let data = crate::formal_bootstrap::WorldBootstrap::load()?;
-    let mut w = data.create("german_empire")?;
-    let shop = "organization:opening_berlin_merchant";
-    w.accept_organization_partnership(shop)?;
+    // Opening merchants have no rail-mail receipt. Use a sovereign with
+    // competing public projects and a directly authorized signatory.
+    let mut w = data.create_sovereign("qing_empire")?;
+    let shop = "organization:gov_qing_empire";
+    let signer = w.player.clone();
+    assert!(w.player_commands_government(shop));
     w.fund_research_fixture(shop, 1_000);
     let id = OrgId::new(shop)?;
-    w.org_registry.amend(&id, Amendment::Openness(Percent::new(100)?))?;
+    for i in 0..w.org_registry.get(&id)?.factions().len() {
+        w.org_registry.set_discontent(&id, i, Percent::new(50)?)?;
+    }
+    // Select the first charter step which adds room for a paid project.
+    w.org_registry.amend(&id, Amendment::Openness(Percent::new(0)?))?;
+    let base = w.allocation_room(shop);
+    for openness in (10..=100).step_by(10) {
+        w.org_registry.amend(&id, Amendment::Openness(Percent::new(openness)?))?;
+        if w.allocation_room(shop) > base { break; }
+    }
+    assert!(w.allocation_room(shop) > base);
     let choices: Vec<_> = w.eligible_research(shop).filter(|(_, t, _)| t.research_days <= 400)
         .take(2).map(|(key, _, _)| key.to_owned()).collect();
     assert_eq!(choices.len(), 2);
     w.switch_research(shop, &choices[0])?;
-    // Fill the other slots with pending merchandise orders. A switch is
-    // allowed while exactly full because it replaces only its own project.
-    let room = w.allocation_room(shop);
-    for good in MILITARY_GOODS.into_iter().chain(["wheat", "rice"]).take(room) {
-        w.org_registry.allocation.start(shop, format!("trade:{good}"), w.clock.current_day());
+    for key in ["housing", "services", "paper", "ammunition", "small_arms", "rations"] {
+        if w.allocation_room(shop) == 0 { break; }
+        let proposal = AllocationChange::Start(key.into());
+        if w.check_allocation(shop, &proposal).is_ok() {
+            w.apply_player_allocation(shop, proposal)?;
+        }
     }
     assert_eq!(w.allocation_room(shop), 0);
     w.switch_research(shop, &choices[1])?;
     w.org_registry.amend(&id, Amendment::Openness(Percent::new(0)?))?;
-    // Total noncompliance removes signing authority as well as capacity.
-    // Keep the same authorized manager on both sides of this comparison.
-    for i in 0..w.org_registry.get(&id)?.factions().len() {
-        w.org_registry.set_discontent(&id, i, Percent::new(50)?)?;
-    }
-    assert!(w.org_can_operate(shop, &w.player));
+    assert_eq!(w.player, signer);
+    assert!(w.player_commands_government(shop));
     let view = w.allocation_view(shop)?;
     assert!(view.active > view.capacity);
-    let firm = w.organization(shop).unwrap().firm.clone().unwrap();
-    let cash = w.ledger.default_account(&firm).unwrap().available;
+    let cash = w.ledger.default_account(shop).unwrap().available;
     w.switch_research(shop, &choices[1])?;
     let rejected = w.switch_research(shop, &choices[0]).unwrap_err();
     assert!(rejected.to_string().contains("组织执行名额已满"));
-    assert_eq!(w.ledger.default_account(&firm).unwrap().available, cash);
+    assert_eq!(w.ledger.default_account(shop).unwrap().available, cash);
     assert_eq!(w.research_progress(shop).unwrap().technology, choices[1]);
     w.cancel_research(shop)?;
     assert!(w.start_research(shop, &choices[0]).is_err());
-    assert_eq!(w.ledger.default_account(&firm).unwrap().available, cash);
+    assert_eq!(w.ledger.default_account(shop).unwrap().available, cash);
     Ok(())
 }
 

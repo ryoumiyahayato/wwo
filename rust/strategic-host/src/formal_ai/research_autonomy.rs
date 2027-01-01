@@ -206,7 +206,9 @@ mod tests {
         let shop = "organization:foochoo_arsenal";
         let ranks: BTreeMap<_, _> = w.eligible_research(shop)
             .map(|(id, _, rank)| (id.to_owned(), rank)).collect();
-        assert!(ranks["electric_generators"] < ranks["steam_railway"]);
+        assert!(!ranks.contains_key("steam_railway")); // no delivered rail post
+        assert!(ranks["electric_generators"] < usize::MAX);
+        assert!(ranks["metric_standards"] <= ranks["electric_generators"]);
         assert!(!ranks.contains_key("abrasive_wheels"));
         assert!(!ranks.contains_key("machine_tools"));
         assert_eq!(w.choose_institutional_subject(shop, i64::MAX).as_deref(), Some("metric_standards"));
