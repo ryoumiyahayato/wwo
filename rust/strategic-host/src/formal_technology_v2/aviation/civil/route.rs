@@ -7,7 +7,10 @@ impl Field{
     pub(in super::super) fn has_job(&self,j:Job)->bool{self.log.iter().any(|w|w.task==Civil(j))}
     pub(in super::super) fn route_open(&self,day:i64)->bool{
         let Some(first)=self.log.iter().find(|w|w.task==Civil(Build(1,18))) else{return false};
-        day>first.day && (day-first.day)%7==1
+        // Wait for an uncommitted edition and a dry day. A delay shifts
+        // the next slot, never permitting two runs in the same seven days.
+        day>first.day && self.log.iter().rev().take_while(|w|day-w.day<7)
+            .all(|w|!matches!(w.task,Civil(Run(..))))
     }
     pub(in super::super) fn valid_step(&self,t:Job,d:&Destination,day:i64)->bool{
         if !self.flew() || self.destination().is_some_and(|r|r!=d)

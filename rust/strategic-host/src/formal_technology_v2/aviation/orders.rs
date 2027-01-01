@@ -53,8 +53,8 @@ impl InitialWorld{
         }
         if t.engine(){
             let maker=self.enterprises.lines[&s.works].plant.organization();
-            if self.player_directs(&maker) && book.suppliers.get(&s.works).is_none_or(|p|
-                p.site!=*s || p.through!=t.group() || p.signer!=self.player || !(1..=TERM).contains(&(day-p.day))
+            if (self.player_directs(&maker) || book.suppliers.contains_key(&s.works)) && book.suppliers.get(&s.works).is_none_or(|p|
+                !self.player_directs(&maker) || p.site!=*s || p.through!=t.group() || p.signer!=self.player || !(1..=TERM).contains(&(day-p.day))
                 || !self.org_can_borrow_or_transfer_asset(&maker,&p.signer)){return false;}
         }
         if let Some(p)=book.signed.get(&s.owner){
@@ -109,7 +109,10 @@ impl InitialWorld{
                     || !self.org_can_borrow_or_transfer_asset(owner,&self.player)}{continue;}
             for petrol in [false,true]{
                 let Some(s)=self.air_location(key,now+1,petrol)? else{continue};
-                let Some(t)=self.air_task(&s,now+1) else{continue};
+                let first=self.air_task(&s,now+1);
+                let mail=a.fields.get(key).filter(|f|gov && f.clear(&self.ledger) && !self.org_registry.allocation.stopped(owner,"machinery"))
+                    .and_then(|f|self.civil_candidate(f,now+1)).map(|(j,_)|Civil(j)).filter(|t|Some(*t)!=first);
+                for t in first.into_iter().chain(mail){
                 let dest=if let Civil(_)=t{self.civil_candidate(&a.fields[key],now+1).map(|(_,v)|v.dest)}else{None};
                 let target=dest.as_ref().map_or("",|d|d.place.as_str());
                 let (cmd,limit,label)=if gov{
@@ -122,7 +125,8 @@ impl InitialWorld{
                     ("supply",q,format!("{} · 28日内供{}毫套机件给{} · 限当日未占用实班一次，市场交割",s.center,q,s.owner))
                 };
                 rows.push((format!("{cmd}:{key}:{now}:{t:?}:{petrol}:{limit}:{target}"),format!("{label} {target}"),
-                    Some(Permit{site:s,signer:self.player.clone(),day:now,through:t.group(),limit,dest})));
+                    Some(Permit{site:s.clone(),signer:self.player.clone(),day:now,through:t.group(),limit,dest})));
+                }
             }
         }
         Ok(rows)
