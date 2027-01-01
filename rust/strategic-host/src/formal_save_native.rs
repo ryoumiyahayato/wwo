@@ -624,6 +624,7 @@ impl WorldBootstrap {
             return Err(invalid("invalid booked mineral labor"));
         }
         world.intraday.mineral_labor_spent = saved.mineral_labor_spent;
+        let no_v2=saved.technology_v2.is_none();
         if let Some(technology_v2) = saved.technology_v2 {
             technology_v2.validate_clock(clock, &world.sources)?;
             world.technology_v2 = technology_v2;
@@ -639,6 +640,7 @@ impl WorldBootstrap {
         world.restore_research(book)?;
         world.validate_industrial_practice()?;
         world.admit_legacy_paid_pm(saved.research_opening_basis.is_none())?;
+        world.validate_retrofit_signatures(&saved.finance.private_credit,no_v2)?;
         world.validate_method_technology()?;
         world.transport = if checkpointed_control {
             // Booked profile, window and paid cargo/ledger checks are independent

@@ -573,7 +573,12 @@ impl InitialWorld {
             .and_then(|firm| self.production_method(firm));
         let own_plant=self.organization(owner).and_then(|o|o.firm.as_deref())
             .and_then(|firm|self.funded_site_base(firm));
-        let upgrade = self.research_line(owner);
+        let upgrade = own_plant.and_then(|plant| {
+            let signer=self.retrofit_signer(plant)?;
+            if self.administration().get(plant.district_id).is_some_and(|r|r.contested)
+                || self.pending_kit(owner).is_some() {return None;}
+            Some((plant,line?.operating_id()?,signer))
+        });
         catalog()
             .methods()
             .filter_map(|m| {
@@ -591,12 +596,14 @@ impl InitialWorld {
                 {
                     MethodStatus::Converting
                 } else {
-                    if !upgrade.is_some_and(|(plant, from)| self.research_conversion(plant, from, m)) {
+                    let (plant,from,signer)=upgrade.as_ref()?;
+                    if !self.research_conversion(plant,from,m) {
                         return None;
                     }
-                    let researching = m.required_technologies().any(|id| current == Some(id));
+                    let researching = signer==owner && m.required_technologies().any(|id| current == Some(id));
                     if !m.unlocked(self.clock, |id| {
-                        current == Some(id) || self.technology_known_by(owner, id, self.clock.current_day())
+                        researching && current==Some(id)
+                            || self.operator_pm_known_on(signer,plant,id,self.clock.current_day())
                     }) {
                         return None;
                     }

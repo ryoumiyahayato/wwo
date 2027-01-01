@@ -170,6 +170,7 @@ impl InitialWorld {
         let id = format!("rolling_{}_{day}", target.trim_start_matches("organization:"));
         let machine = format!("machine:{id}");
         let machine_price = if expand && signal.feasible && signal.high_margin && site.is_none_or(|s| s.peak_capacity < 1000)
+            && self.can_expand_industrial_line(plant)
             && !self.has_owned_equipment(&target) && self.allocation_room(&borrower)>0
             && !self.ledger.machine_holds().any(|(_,a,_)|a==plant.account()) {
             self.macro_economy.credit_spot_quote(&plant.polity, &signal.center, "machinery", 1000)
@@ -278,7 +279,7 @@ impl InitialWorld {
         let granted = branch.granted.get(lender).map_or(0,|g|g[i]);
         let paid = &mut branch.issued.entry(lender.clone()).or_default()[i];
         if principal > granted - *paid { return Ok(()); }
-        self.request_enterprise_loan(order)?;
+        self.request_site_loan(order,Some(&target))?;
         *paid += principal;
         self.invest_at_operated_site(&purchase, &id, &target, &good, milli)?;
         branch.applicants.get_mut(&borrower).expect("weekly applicant").paid = principal;

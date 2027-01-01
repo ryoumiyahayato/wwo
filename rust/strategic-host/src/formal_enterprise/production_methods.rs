@@ -126,6 +126,29 @@ impl InitialWorld {
         self.enterprises.lines.get(firm).map(|line| &line.state)
     }
 
+    // An installed line grants no authority to duplicate its method.
+    pub(super) fn can_expand_industrial_line(&self, plant: &crate::formal_enterprise::IndustrialPlant) -> bool {
+        if catalog().method(&plant.recipe).is_err() { return true; }
+        let Some(id) = self.production_method(&plant.firm()).and_then(|m| m.operating_id()) else {
+            return false;
+        };
+        let Some(operator) = self.retrofit_signer(plant) else { return false };
+        self.can_commission_method(&operator, plant, id)
+    }
+
+    pub(super) fn can_commission_method(&self, operator: &str,
+        plant: &crate::formal_enterprise::IndustrialPlant, id: &str,
+    ) -> bool {
+        let Ok(method) = catalog().method(id) else {
+            return id == plant.recipe && catalog().method(&plant.recipe).is_err();
+        };
+        method.recipe == plant.recipe && self.organization_operating(operator)
+            && self.private_credit().active_operator(operator) == Some(operator)
+            && crate::tech_pm::industrial::site_allows(plant.registered_key(), id)
+            && method.unlocked(self.clock, |tech| self.operator_pm_known_on(
+                operator, plant, tech, self.clock.current_day()))
+    }
+
     /// The last settled shift is reproducible from the paid batch count and
     /// installed bill. Never book saleable co-products or spoilage a second time.
     pub fn production_shift(&self, firm: &str) -> Option<crate::tech_pm::ProductionShift<'_>> {
@@ -318,7 +341,7 @@ impl InitialWorld {
     // Both the end-of-day installer and the project view value the paid kit
     // at current local prices. Its purchase price has already been settled.
     fn conversion_decision<'a>(
-        &self, line: &Line, org: &str, options: &'a crate::tech_pm::ProductionMethodCatalog,
+        &self, line: &Line, _org: &str, options: &'a crate::tech_pm::ProductionMethodCatalog,
         terms: &LocalTerms<'_>, knows: impl Fn(&str) -> bool,
         node: &crate::formal_macro::LocalMarket, cash: i64, paid_target: Option<&str>,
     ) -> io::Result<crate::tech_pm::Decision<'a>> {
@@ -336,7 +359,7 @@ impl InitialWorld {
             HORIZON,
             |m| {
                 if m.id == "arms_factory.field_sets" && m.id != line.state.current_id()
-                    && (!self.arsenal_pattern_eligible(org,true)
+                    && (self.retrofit_signer(plant).is_none_or(|operator| !self.arsenal_pattern_eligible(&operator, true))
                         || self.administration().get(plant.district_id)
                             .and_then(|r|r.controlling_government_org_id.as_deref())
                             .and_then(|o|self.active_opponent(o)).is_none()) {return None}
@@ -421,6 +444,9 @@ impl InitialWorld {
             if site.is_some_and(|s| s.equipment_value > MAX_AMOUNT - amount) {
                 return "设备价值超出场址可登记上限".into();
             }
+            if !self.can_expand_industrial_line(plant) {
+                return "扩产设备已收，待取得工艺许可".into();
+            }
             return "待扩产设备入账".into();
         }
         let Some(order) = self.pending_kit(org) else { return "待核对改装合同".into() };
@@ -448,7 +474,10 @@ impl InitialWorld {
         let (Ok(active), Ok(target)) = (options.method(line.state.current_id()), options.method(&order.target))
             else { return "套件与当前生产线不匹配".into() };
         if !order.matches_bill(active, target) { return "到厂物料与改装清单不符".into(); }
-        let known = |id: &str| self.site_pm_known_on(org, &plant.polity, &plant.recipe, id, self.clock.current_day());
+        let Some(signer) = self.retrofit_signer(plant).filter(|s| s.as_str() == operator) else {
+            return "待核对签约经营方和付款账户".into();
+        };
+        let known = |id: &str| self.operator_pm_known_on(&signer, plant, id, self.clock.current_day());
         if !target.unlocked(self.clock, known) { return "待目标工艺技术与年代条件满足".into(); }
         if !crate::tech_pm::industrial::site_allows(plant.registered_key(), &target.id) {
             return "场址不允许目标工艺".into();
@@ -508,7 +537,6 @@ impl InitialWorld {
         let clock = self.clock;
         let now = clock.snapshot().total_minutes;
         let org = plant.organization();
-        let known = |id: &str| self.site_pm_known_on(&org, &plant.polity, &plant.recipe, id, clock.current_day());
         if line.state.retrofit().is_some() {
             trace.phase(|s| &mut s.active_retrofit_time);
             trace.count(|s| s.active_retrofits += 1);
@@ -593,6 +621,10 @@ impl InitialWorld {
         if !(1..=1000).contains(&lines) || cash <= 0 {
             return Ok(());
         }
+        let Some(signer) = self.retrofit_signer(plant).filter(|s| s.as_str() == operator) else {
+            return Ok(());
+        };
+        let known = |id: &str| self.operator_pm_known_on(&signer, plant, id, clock.current_day());
         let scale = plant.batch_scale();
         let mut family = catalog()
             .methods()

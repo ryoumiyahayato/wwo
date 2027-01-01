@@ -22,8 +22,9 @@ impl InitialWorld {
             "steelworks.continuous" => true,
             "steelworks.regulated" => {
                 let day=self.clock.current_day();
-                if !self.paid_rolling_pair(plant,day,true)
-                    || !self.technology_known_by(&plant.organization(),"continuous_rolling",day-2) {return false;}
+                let Some(operator)=self.retrofit_signer(plant) else {return false};
+                if !self.rolling_pair_for_operator(&operator,plant,day)
+                    || !self.technology_known_by(&operator,"continuous_rolling",day-2) {return false;}
                 true
             }
             "cotton_mill.blended" => false,

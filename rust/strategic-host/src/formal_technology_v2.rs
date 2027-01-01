@@ -44,6 +44,8 @@ mod reconstruction;
 mod work_orders;
 #[path="formal_technology_v2/statistics.rs"]
 mod statistics;
+#[path="formal_technology_v2/retrofit.rs"]
+mod retrofit;
 pub(super) use aviation::{AirBase,MailBag};
 
 fn core_error(e: impl std::fmt::Debug) -> io::Error {
@@ -68,6 +70,8 @@ fn catalogs() -> io::Result<&'static Catalogs> {
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct HostTechnology {
+    #[serde(default)]
+    signatures:Option<retrofit::Signatures>,
     #[serde(default,skip_serializing_if="aviation::Hangars::empty")]
     air:aviation::Hangars,
     #[serde(default,skip_serializing_if="prefab::Book::empty")]
@@ -213,6 +217,7 @@ impl HostTechnology {
             road_samples:Default::default(),
             spares: Default::default(),
             grid: Default::default(),
+            signatures:Some(Default::default()),
             furnace_remainder_kg: BTreeMap::new(), legacy_pm_cutoff:None,legacy_paid_pm:BTreeMap::new() })
     }
 
@@ -278,11 +283,13 @@ impl InitialWorld {
     /// workshop evidence. No new quote, study or construction learns from it.
     pub(super) fn contracted_pm_known_on(&self, plant:&crate::formal_enterprise::IndustrialPlant,
         job:&crate::tech_pm::Retrofit,tech:&str)->bool {
-        self.contracted_pm_known_by(&plant.organization(),plant,job,tech)
+        self.retrofit_authority(plant,job).is_some_and(|operator|
+            self.contracted_pm_known_by(&operator,plant,job,tech))
     }
 
     pub(super) fn contracted_pm_known_by(&self,operator:&str,plant:&crate::formal_enterprise::IndustrialPlant,
         job:&crate::tech_pm::Retrofit,tech:&str)->bool {
+        if self.retrofit_authority(plant,job).as_deref()!=Some(operator) {return false;}
         let day=job.started_minute/MINUTES_PER_DAY;
         self.technology_known_by(operator,tech,day) ||
             plant.organization()==operator &&

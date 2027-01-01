@@ -441,6 +441,10 @@ impl InitialWorld {
                 self.enterprises.industry_restart_limits.insert(firm.clone(), 1);
             }
             if !eligible || !signal.feasible || signal.gap <= 0. { continue; }
+            // A live earmark may still buy and ship the machine. Opening a
+            // new plan or installing a local purchase requires the method.
+            let can_install=self.can_expand_industrial_line(plant);
+            if held.is_none() && !can_install { continue; }
             if held.is_none() && self.allocation_room(&operator) == 0 { continue; }
             let Some(balance) = self.ledger.default_account(&payer).filter(|b| b.account_id == account) else { continue };
             let cash = balance.available + held.map_or(0, |r| r.cap);
@@ -482,7 +486,7 @@ impl InitialWorld {
                 }
                 continue;
             };
-            if held.is_some_and(|r| price > r.cap
+            if !can_install || held.is_some_and(|r| price > r.cap
                 || self.macro_economy.construction_input_quote(&plant.polity, &signal.center, "machinery", 1000).is_err()) {
                 continue;
             }
@@ -535,6 +539,7 @@ impl InitialWorld {
             };
             let Ok(plant) = self.credit_plant(&target) else { continue };
             let Some((borrower, payer, _)) = self.industrial_principal(plant) else { continue };
+            if !self.can_expand_industrial_line(plant) {continue;}
             let held_cash = pending.get(&target).map_or(0, |r| r.cap);
             let available = self.ledger.default_account(&payer).map_or(0, |b| b.available);
             // Ranked proposals are snapshots. A sibling plant may already
@@ -589,7 +594,7 @@ impl InitialWorld {
                     periods: 4,
                     purpose: LoanPurpose::Expansion,
                 };
-                if self.request_enterprise_loan(order).is_ok() {
+                if self.request_site_loan(order,Some(&target)).is_ok() {
                     self.invest_at_operated_site(&format!("machine:{key}"), &key, &target, "machinery", 1000)?;
                     unavailable.insert(borrower.clone());
                     break;
