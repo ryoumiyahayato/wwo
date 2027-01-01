@@ -14,7 +14,7 @@ impl Power {
 impl InitialWorld {
     // Resolve the registered address, including a formal seat or a dated
     // station not present in the static place table. Never use travel.place.
-    fn home_district(&self, person: &str) -> Option<AdminId> {
+    pub(super) fn home_district(&self, person: &str) -> Option<AdminId> {
         let home = self.person_home(person)?;
         self.character_location_at(home).admin_id.or_else(||
             self.administrative_opening.station_district(self.transport(), home))

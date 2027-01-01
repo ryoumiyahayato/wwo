@@ -1199,7 +1199,7 @@ impl InitialWorld {
                     } else if foundation::service_trial(id) || matches!(id.as_str(), "cost_of_living_surveys" | "housing_surveys" | "economic_planning" | "university_research_institutes" | "public_higher_education" | "effective_demand")
                         || foundation::FIELD_TRIALS.iter().any(|&(k, _)| k == id.as_str()) {
                         self.political_organization(owner).is_none()
-                    } else if id=="wartime_press_censorship" || id=="news_agencies" && self.political_organization(owner).is_some() {
+                    } else if id=="wartime_press_censorship" || matches!(id.as_str(),"news_agencies"|"delegate_mandates"|"proportional_representation") && self.political_organization(owner).is_some() {
                         self.political_organization(owner).is_none() || state.appropriations.get(id).is_none_or(|r|
                             self.ledger.registered_account_owner(&r.payer)!=Some(owner.as_str()))
                     } else if social::member_trial(id) {

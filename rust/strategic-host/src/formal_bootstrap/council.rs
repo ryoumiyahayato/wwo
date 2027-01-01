@@ -14,6 +14,7 @@ use serde::{Deserialize, Serialize};
 use std::{collections::{BTreeMap, BTreeSet}, io};
 
 mod franchise;
+mod budget_seats;
 mod business;
 mod meetings;
 mod peace;
@@ -157,6 +158,7 @@ pub enum Measure {
     HomePetition{child:String,parent:String,link:u64,publisher:String,tickets:[String;2]},
     PooledAid{limit:i64,extra:i64},
     Consult(Consult),
+    BudgetSeats(bool),
 }
 
 #[derive(Debug, Eq, PartialEq)]
@@ -164,7 +166,7 @@ enum Subject<'a> {
     Fund, Subscriptions, LayoffAid, Pension, InjuryAid, StrikeAid, Bargain, Conference, Recall(usize), Mandate(usize), PeacePetition, Programme, Position(PolicyAxis), Levy(Levy),
     Investment(&'a str), NewCapital,
     HomeAct(&'a str), LocalWorks, Secrecy, Disclosure, Franchise, Succession, Distribution, Office, Affiliation(&'a str),
-    Priority(&'a str), Share(&'a str), Target(&'a str), Project(&'a str), Revocation(u64), HomePetition, Consult,
+    Priority(&'a str), Share(&'a str), Target(&'a str), Project(&'a str), Revocation(u64), HomePetition, Consult, BudgetSeats,
 }
 
 impl Measure {
@@ -195,6 +197,7 @@ impl Measure {
             Self::Mandate{slot,..} => Subject::Mandate(*slot),
             Self::PeacePetition{..} => Subject::PeacePetition,
             Self::HomePetition{..} => Subject::HomePetition,
+            Self::BudgetSeats(_)=>Subject::BudgetSeats,
             Self::Position(axis, _) => Subject::Position(*axis),
             Self::Levy { axis, .. } => Subject::Levy(*axis),
             Self::HomeAct{child,..}=>Subject::HomeAct(child),
@@ -219,7 +222,7 @@ impl Measure {
     }
 
     fn protected(&self) -> bool {
-        matches!(self, Self::HomeAct{..} | Self::Secrecy(_) | Self::Disclosure(_) | Self::Franchise(_) | Self::Succession(_)
+        matches!(self, Self::BudgetSeats(_) | Self::HomeAct{..} | Self::Secrecy(_) | Self::Disclosure(_) | Self::Franchise(_) | Self::Succession(_)
             | Self::Distribution(_) | Self::Subscriptions(_) | Self::Allocate(AllocationChange::Share(..)))
     }
 
@@ -328,6 +331,10 @@ pub struct Participation {
 #[derive(Default, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Chamber {
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    poll:Option<budget_seats::Poll>,
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    term:Option<budget_seats::Term>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     agreements: Vec<pacts::Entry>,
     #[serde(default, skip_serializing_if = "Option::is_none")]

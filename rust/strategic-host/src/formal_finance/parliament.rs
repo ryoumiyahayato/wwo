@@ -120,7 +120,7 @@ impl InitialWorld {
             institutions.add(weight, organization_support(row, false) + leaning);
         }
         let treasury = self.ledger.default_account(government).map_or(0, |a| a.available);
-        let ruling = decide(cabinet.charter(), elected, bill, people, treasury, residents, institutions, cabinet);
+        let ruling = decide(cabinet.charter(), elected, bill, people, treasury, residents, institutions, cabinet, self.budget_delegation(cabinet.id()));
         self.report_budget_ruling(government, bill.title(), ruling);
         if ruling.outcome == Ordering::Greater { Ok(()) } else { Err(veto()) }
     }

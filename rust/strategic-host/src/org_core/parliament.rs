@@ -56,9 +56,12 @@ impl Votes {
 }
 
 pub(crate) fn organization_support(org: &Org, executive: bool) -> i32 {
+    weighted_support(org,executive,None)
+}
+fn weighted_support(org:&Org,executive:bool,seats:Option<[u32;4]>)->i32 {
     let mut tally = Votes::default();
     for (i, f) in org.factions().iter().enumerate() {
-        let weight = u128::from(f.control.get()) * if executive && i == org.ruling_faction() { 2 } else { 1 };
+        let weight = seats.map_or_else(||u128::from(f.control.get()),|s|u128::from(s.get(i).copied().unwrap_or(0))) * if executive && i == org.ruling_faction() { 2 } else { 1 };
         tally.add(weight, 6_000 - i32::from(f.discontent.get()) * 65
             + i32::from(f.traits.gratitude.get()) * 10 - i32::from(f.traits.greed.get()) * 10);
     }
@@ -81,14 +84,14 @@ pub(crate) fn uses_assembly(charter: Charter, elected_councils: bool) -> bool {
 }
 
 pub(crate) fn decide(charter: Charter, elected_councils: bool, bill: Bill, people: u64, cash: i64,
-    residents: Votes, institutions: Votes, government: &Org) -> Ruling
+    residents: Votes, institutions: Votes, government: &Org, seats:Option<[u32;4]>) -> Ruling
 {
     let assembly = uses_assembly(charter, elected_councils);
     let mut votes = Votes::default();
     let openness = u128::from(charter.openness.get());
     if let Some(s) = residents.support() { votes.add(if assembly { 45 + openness / 5 } else { 5 + openness / 20 }, s); }
     if let Some(s) = institutions.support() { votes.add(if assembly { 20 } else { 30 }, s); }
-    votes.add(if assembly { 20 } else { 65 }, organization_support(government, !assembly));
+    votes.add(if assembly { 20 } else { 65 }, weighted_support(government, !assembly, seats.filter(|_|assembly)));
     let score = votes.support().unwrap_or(0) - bill.burden(people, cash);
     Ruling { assembly, outcome: score.cmp(&5_000) }
 }

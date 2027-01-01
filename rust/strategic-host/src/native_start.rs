@@ -1441,6 +1441,9 @@ impl ViewInput {
             for status in world.public_hospital_status(){
                 work.push(json!({"label":"短住病房","details":[status]}));
             }
+            for (label,key) in world.budget_ballot_actions(){
+                work.push(json!({"label":"预算代表改选","actions":[work_action(&label,&format!("native:budget-seat:{key}"),true)]}));
+            }
             for (label,key) in world.public_hospital_actions(){
                 work.push(json!({"label":"公立短住病房","actions":[work_action(&label,&format!("native:hospital:{key}"),true)]}));
             }
@@ -1510,6 +1513,7 @@ fn perform_work_action(world: &mut InitialWorld, action: &str) -> io::Result<Str
             world.consult_local_work(&world.player().id.clone())?;
             Ok("已查看当地入门岗位。".into())
         }
+        s if s.starts_with("native:budget-seat:")=>world.cast_budget_ballot(&s["native:budget-seat:".len()..]),
         s if s.starts_with("native:hospital:")=>world.sign_hospital_order(&s["native:hospital:".len()..]),
         "native:care_request" => { world.request_community_care(false)?; Ok("已登记照护候位。".into()) }
         "native:care_withdraw" => { world.request_community_care(true)?; Ok("已撤回照护申请。".into()) }

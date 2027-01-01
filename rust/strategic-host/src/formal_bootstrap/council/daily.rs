@@ -91,6 +91,7 @@ impl InitialWorld {
         self.clear_offer(id,n)?;
         let day = self.clock.current_day();
         let body = self.chamber_mut(id);
+        if body.poll.as_ref().is_some_and(|p|p.motion==n){body.poll=None;}
         let m = body.motions.iter_mut().find(|m| m.number == n).unwrap();
         let slot = m.sponsor;
         let votes = m.faction_votes;
@@ -149,6 +150,7 @@ impl InitialWorld {
         if !self.same_mandate(id, m) {
             return self.close_motion(id, n, Stage::Failed, "原隶属关系已变更，决定不得用于后续关系");
         }
+        if let Measure::BudgetSeats(pr)=m.measure{return self.follow_poll(id,n,day,pr);}
         if matches!(m.measure,Measure::LocalWorks{..}) {return self.await_local_works(id,n,day);}
         if matches!(m.measure,Measure::LayoffAid{..}|Measure::PooledAid{..}) {return self.follow_income(id,n,day);}
         if matches!(m.measure,Measure::Pension{..}) {return self.follow_pension(id,n,day);}
@@ -240,6 +242,7 @@ impl InitialWorld {
         run.sort_unstable();
         for (_, n) in run { self.follow_decision(id, n, day)?; }
         let chamber = self.chamber_mut(id);
+        let term=chamber.term.as_ref().map(|t|t.motion);
         let receipt = chamber.subscriptions.as_ref().map(|r| r.adopted);
         let motions = &mut chamber.motions;
         let mut remove = motions.iter().filter(|m| m.stage.finished()).count().saturating_sub(HISTORY);
@@ -252,7 +255,7 @@ impl InitialWorld {
             if let Some(m)=secrecy::rule(motions,day){rules.insert(m.number);}
             motions.retain(|m| {
                 let authority = m.stage == Stage::Completed &&
-                    (matches!(m.measure,Measure::HomeAct{..}|Measure::Pension{..})
+                    (term==Some(m.number) || matches!(m.measure,Measure::HomeAct{..}|Measure::Pension{..})
                     || matches!(m.measure,Measure::Consult(_)) && m.closed.is_some_and(|d|day-d<=28) || m.seal.is_some_and(|s|live.contains(&s.target))
                     || matches!(m.measure, Measure::Subscriptions(_)) && m.closed == receipt
                     || matches!(m.measure, Measure::Allocate(AllocationChange::KitExecution { .. })));
@@ -330,7 +333,7 @@ impl InitialWorld {
             if let Some(draft) = schedule(lead, Measure::OpenFund) { return Some(draft); }
         }
         if !self.player_directs(raw) && (row.kind()==Kind::Department || row.kind().is_government()) {
-            for m in self.home_agenda(row){
+            for m in self.home_agenda(row).into_iter().chain(self.budget_agenda(id)){
                 if let Some(draft)=schedule(lead,m){return Some(draft);}
             }
         }
@@ -514,7 +517,7 @@ impl InitialWorld {
         for (id, chamber) in &book.sessions {
             let row = self.org_registry.get(id)?;
             let seats = row.factions().len();
-            if !chamber.valid_trust(seats) { return Err(bad()); }
+            if !self.valid_budget_elections(id,chamber,seats,today) || !chamber.valid_trust(seats) { return Err(bad()); }
             if seats > chamber.reputation.len() || chamber.reputation.iter().any(|v| !(-40..=40).contains(v)) {
                 return Err(bad());
             }
