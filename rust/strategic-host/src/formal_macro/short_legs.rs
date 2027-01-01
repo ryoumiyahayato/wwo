@@ -62,7 +62,8 @@ mod cycle {
 
     impl Shift {
         pub fn good(&mut self, good: &str) -> Option<&mut Good> {
-            matches!(good, "milk" | "fish" | "coal" | "raw_cotton" | "timber" | "oilseeds" | "iron_ore")
+            matches!(good, "milk" | "fish" | "coal" | "raw_cotton" | "timber" | "oilseeds" | "iron_ore"
+                | "livestock" | "hides" | "wool" | "coffee" | "tea")
                 .then(|| self.goods.entry(good.to_owned()).or_default())
         }
 
