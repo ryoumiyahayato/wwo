@@ -102,6 +102,7 @@ impl InitialWorld{
                 prior.log.push(w.clone());
             }
         }
+        self.validate_fighter_issues(trucks,slots)?;
         self.validate_air_exchange(&mut copies)?;
         for (supplier,key,o) in book.signed.iter().map(|(k,o)|(false,k,o)).chain(book.suppliers.iter().map(|(k,o)|(true,k,o))){
             let s=&o.site;

@@ -180,6 +180,11 @@ impl Job{
         let [up,down]=self.wheels()?;
         if t<up || t>=down{return None;}
         let start=origin(&self.base);
+        if let Mission::Fighter(task)=&self.mission{
+            let fighter::Task::Patrol{point,km,..}=task else{return Some(start);};
+            let flown=(t-up).min(down-t).min(*km);
+            return Some(march_leg(start,*point,ground_distance_metres(start,*point)*flown as f64/ *km as f64).0);
+        }
         if matches!(self.mission,Mission::Survey(survey::Phase::Expose,_)){return Some(start);}
         let (_,_,target,_)=self.target()?;
         let leg=(down-up-15)/2;
@@ -224,7 +229,7 @@ impl InitialWorld{
         let mut duty=false;
         for r in self.armies.air.logs.values().filter_map(|v|v.last()).filter(|e|e.job.day==today){
             if matches!(r.job.mission,Mission::Battery(Duty(_))) && r.fire.is_none(){duty=true;}
-            else if r.flew() && r.recalled.is_none(){if let Some([_,down])=r.job.wheels(){until=until.max(down);}}
+            else if r.flew() && !r.stopped(){if let Some([_,down])=r.job.wheels(){until=until.max(down);}}
         }
         let next=(now/5+1)*5;
         (duty && next<until).then_some(next)
@@ -241,7 +246,7 @@ impl InitialWorld{
             let target=self.armies.air.logs.iter().filter_map(|(serial,v)|{
                 let target=v.last()?;
                 let j=&target.job;
-                if target.leg!=Some(sortie::Leg::Flying) || target.recalled.is_some() || stopped.contains(serial)
+                if target.leg!=Some(sortie::Leg::Flying) || target.stopped() || stopped.contains(serial)
                     || !self.at_war(&r.job.owner,&j.owner) || !target.clear(self){return None;}
                 let point=j.air_position(t)?;
                 let d=ground_distance_metres(p.point,point);

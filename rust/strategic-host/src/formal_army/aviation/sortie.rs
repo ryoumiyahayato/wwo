@@ -73,6 +73,7 @@ impl InitialWorld{
         self.receive_support(minute);
         self.move_watch_aircraft(minute);
         self.engage_air_posts(minute);
+        self.encounter_fighters(minute);
         self.take_air_plates(minute);
         if self.armies.air.marches.is_empty(){return;}
         let mut hits=Vec::new();
@@ -97,7 +98,7 @@ impl InitialWorld{
                 }
                 continue;
             }
-            if !r.flew() || r.sight.is_some() || r.recalled.is_some(){continue;}
+            if !r.flew() || r.sight.is_some() || r.stopped(){continue;}
             let Some((id,a))=self.armies.air.marches.iter().filter_map(|(id,from)|{
                 let a=self.armies.units.get(id)?;
                 (a.strength>=100 && self.at_war(o,&a.government) && self.military_counter_public(a)
@@ -141,7 +142,8 @@ impl InitialWorld{
         let now=self.clock.snapshot().total_minutes;
         self.armies.air.logs.values().filter_map(|v|v.last()?.job.times())
             .flat_map(|(a,b)|[a,b]).chain(self.armies.air.logs.values().filter_map(|v|v.last()?.job.wheels()).flatten())
-            .chain(self.next_plate_minute()).chain(self.next_request_event()).chain(self.next_flak_minute()).filter(|&t|t>now).min()
+            .chain(self.next_plate_minute()).chain(self.next_request_event()).chain(self.next_flak_minute())
+            .chain(self.next_fighter_minute()).filter(|&t|t>now).min()
     }
 }
 
@@ -153,6 +155,7 @@ impl Job{
         let at=self.day*DAY;
         match self.mission{
             Mission::Watch{km,..}=>Some([at+540,at+555+30*((km+14)/15)]),
+            Mission::Fighter(ref t)=>t.wheels(self.day),
             Mission::Support(ref q)=>{
                 let up=q.takeoff(self.day);
                 Some([up,up+15+30*((q.target().3+14)/15)])
@@ -197,6 +200,7 @@ impl InitialWorld{
             let leg=if minute==from && r.leg==Some(Leg::Booked){
                 let wanted=match &j.mission{
                     Mission::Support(_)=>r.assigned(minute) && self.support_ready(r),
+                    Mission::Fighter(_)=>j.fighter_launch(self),
                     Mission::Watch{army,..}=>self.patrol_recipient(army,&j.owner) && self.declared_opponent(&j.owner).is_some(),
                     _=>true,
                 };

@@ -387,6 +387,7 @@ impl InitialWorld {
         if self.air_watch_site(owner){offer("aerial_reconnaissance",Some(Category::Military),true);}
         if self.support_study(owner){offer("air_ground_radio",Some(Category::Military),true);}
         if self.flak_candidate(owner){offer("anti_aircraft_guns",Some(Category::Military),true);}
+        if self.fighter_study(owner){offer("fighter_aircraft",Some(Category::Military),true);}
         let today=self.clock.current_day();
         if self.photo_study_record(owner,today,false,true){
             offer("aerial_survey_photography",Some(Category::Military),true);
@@ -659,6 +660,7 @@ impl InitialWorld {
         if id=="aerial_reconnaissance" && !self.air_watch_site(owner){return false;}
         if id=="air_ground_radio" && !self.support_study(owner){return false;}
         if id=="anti_aircraft_guns" && !self.flak_candidate(owner){return false;}
+        if id=="fighter_aircraft" && !self.fighter_study(owner){return false;}
         if matches!(id,"aerial_survey_photography"|"aerial_photo_interpretation")
             && !self.photo_study_record(owner,day,id=="aerial_photo_interpretation",true){return false;}
         if id=="guerrilla_organization" && (!self.liaison_site(owner) || !self.radio_record(owner,id,day)){return false;}
@@ -1174,7 +1176,7 @@ impl InitialWorld {
                         self.political_organization(owner).is_none() || state.appropriations.get(id)
                             .and_then(|r|self.ledger.payment_minute(&r.payment))
                             .is_none_or(|m|!self.support_record(owner,m/MINUTES_PER_DAY))
-                    } else if matches!(id.as_str(),"aerial_reconnaissance"|"anti_aircraft_guns") {
+                    } else if matches!(id.as_str(),"aerial_reconnaissance"|"anti_aircraft_guns"|"fighter_aircraft") {
                         self.political_organization(owner).is_none() || state.appropriations.get(id)
                             .and_then(|r|self.ledger.payment_minute(&r.payment))
                             .is_none_or(|m|!self.completed_air_school(owner,m/MINUTES_PER_DAY))

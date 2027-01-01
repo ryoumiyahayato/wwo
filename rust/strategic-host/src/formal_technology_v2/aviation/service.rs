@@ -12,6 +12,9 @@ pub(in crate::formal_bootstrap) struct AirBase {
 }
 
 impl InitialWorld {
+    pub(in crate::formal_bootstrap) fn civilian_engine_committed(&self,works:&str)->bool{
+        self.technology_v2.air.suppliers.contains_key(works)
+    }
     pub(in crate::formal_bootstrap) fn completed_air_school(&self,gov:&str,day:i64)->bool{
         self.technology_v2.air.fields.values().any(|f|f.site.owner==gov && f.service()==(30,3)
             && f.log.iter().rev().find(|w|w.task.group()==4).is_some_and(|w|w.day<=day))

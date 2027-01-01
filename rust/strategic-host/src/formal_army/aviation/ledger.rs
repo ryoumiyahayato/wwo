@@ -2,7 +2,9 @@ use super::*;
 
 impl Entry{
     fn reference(&self)->String{
-        format!("watch:{:?}:{:?}",self.job,self.order.as_ref().map(|p|(&p.signer,p.limit)))
+        let mut text=format!("watch:{:?}:{:?}",self.job,self.order.as_ref().map(|p|(&p.signer,p.limit)));
+        if let Some(e)=&self.engine{text+=&format!(":{}:{:?}",e.source,e.permit);}
+        text
     }
 }
 impl InitialWorld{
@@ -15,7 +17,8 @@ impl InitialWorld{
         let mut prices=Vec::new();
         for (g,n) in j.lots(){
             if self.org_registry.allocation.stopped(&j.owner,g){return None;}
-            prices.push(m.construction_input_quote(&row.unit,&b.center,g,n).ok()?);
+            prices.push(if j.engine() && g=="machinery"{m.factory_service_budget_quote(&b.center,&[(g,n)])?}
+                else{m.construction_input_quote(&row.unit,&b.center,g,n).ok()?});
         }
         let oil=if b.petrol && j.fuel()>0{
             if self.org_registry.allocation.stopped(&j.owner,"gasoline"){return None;}
@@ -25,7 +28,7 @@ impl InitialWorld{
         }else{None};
         let leg=(j.fuel()>0).then_some(sortie::Leg::Booked);
         let q=Entry{job:j,rate,prices,oil,order:None,sight:None,plates:None,brief:None,leg,sent:false,request:None,
-            fire:None,recalled:None};
+            fire:None,recalled:None,engine:None,challenge:None,intercepted:None};
         q.cost()?;
         Some(q)
     }
@@ -52,6 +55,7 @@ impl InitialWorld{
 
     pub(in crate::formal_bootstrap) fn reserve_air_watches(&mut self,day:i64,local:&mut BTreeMap<String,LocalInputs>){
         self.armies.air.marches.clear();
+        self.expire_engine_offers(day);
         let orders=std::mem::take(&mut self.armies.air.orders);
         if crate::calendar::date_at_day(day-1).0<1911{return;}
         let mut states=orders.keys().cloned().collect::<BTreeSet<_>>();
@@ -82,12 +86,16 @@ impl InitialWorld{
         }
     }
 
-    pub(in crate::formal_bootstrap) fn settle_air_watches(&mut self,day:i64,local:&mut BTreeMap<String,LocalInputs>)->io::Result<()>{
+    pub(in crate::formal_bootstrap) fn settle_air_watches(&mut self,day:i64,local:&mut BTreeMap<String,LocalInputs>,
+        used:&mut BTreeSet<String>)->io::Result<()>{
         for hold in std::mem::take(&mut self.armies.air.held){
             let b=&hold.job.base;
             let i=local.get_mut(&b.center).ok_or_else(||invalid("军航工班市场缺失"))?;
-            if !i.resources.combine_drivers.contains(&b.pool) && self.air_jobs(&hold.job.owner,day).contains(&hold.job)
-                && self.pay_air_watch(&hold)?{continue;}
+            if (!hold.job.engine() || !used.contains(&b.works)) && !i.resources.combine_drivers.contains(&b.pool)
+                && self.air_jobs(&hold.job.owner,day).contains(&hold.job) && self.pay_air_watch(&hold)?{
+                if hold.job.engine(){used.insert(b.works.clone());}
+                continue;
+            }
             let h=hold.job.hours() as f64;
             i.hours+=h;
             *i.resources.district_budget(b.d).ok_or_else(||invalid("军航工班辖区缺失"))?+=h;
@@ -98,6 +106,10 @@ impl InitialWorld{
     fn pay_air_watch(&mut self,hold:&Entry)->io::Result<bool>{
         let Some(mut r)=self.air_watch_quote(hold.job.clone()) else{return Ok(false);};
         r.order=hold.order.clone();
+        if r.job.engine(){
+            let Some(e)=self.engine_issue(&r.job) else{return Ok(false);};
+            r.engine=Some(e);
+        }
         if r.cost()>hold.cost() || !self.air_watch_authority(&r)
             || r.ids().any(|k|self.ledger.retired_order(&k) || self.ledger.has_payment_batch(&k)
                 || self.ledger.payment(&k).is_some()){return Ok(false);}
@@ -130,11 +142,16 @@ impl InitialWorld{
             return if is_veto(&e){Ok(false)}else{Err(e)};
         }
         let l=&mut self.ledger;
-        self.macro_economy.purchase_construction_inputs(&unit,&b.center,&lots,|invoice|{
-            if invoice!=r.prices.as_slice(){return Err(invalid("军机材料报价已变"));}
+        let spot=|g:&str|!j.engine() || g!="machinery";
+        let stock=lots.iter().copied().filter(|(g,_)|spot(g)).collect::<Vec<_>>();
+        self.macro_economy.purchase_construction_inputs(&unit,&b.center,&stock,|invoice|{
+            if !invoice.iter().eq(lots.iter().zip(&r.prices).filter(|((g,_),_)|spot(g)).map(|(_,v)|v)){
+                return Err(invalid("军机材料报价已变"));
+            }
             l.with_market_seller(&b.market,|l|l.batch_payment(&batch,&legs,j.day*DAY,&BTreeMap::new()))
         })?;
         if let Some((a,_,_))=&r.oil{self.collect_petrol(&b.center,j.fuel(),a,&oil);}
+        if r.engine.is_some(){self.deliver_engine(&r);}
         let log=self.armies.air.logs.entry(b.trainer.clone()).or_default();
         if matches!(j.mission,Mission::Survey(survey::Phase::Interpret,_)){
             r.brief=survey::Brief::issue(log);
@@ -152,8 +169,9 @@ impl InitialWorld{
         self.photo_adoption(o,out);
         self.support_adoption(o,out);
         self.battery_adoption(o,out);
+        self.fighter_adoption(o,out);
         if !out.has(RECON){return;}
-        if let Some(p)=self.armies.air.orders.get(o).filter(|p|!matches!(p.job.mission,Mission::Survey(..)|Mission::Receiver|Mission::Battery(_))
+        if let Some(p)=self.armies.air.orders.get(o).filter(|p|!matches!(p.job.mission,Mission::Survey(..)|Mission::Receiver|Mission::Battery(_)|Mission::Fighter(_))
             && self.technology_known_by(o,RECON,p.job.day-1)){
             out.signed(RECON,p.job.day-1,&p.job.base.center,p.job.label());
         }
@@ -163,7 +181,7 @@ impl InitialWorld{
                 if j.owner!=o || !r.clear(self){break;}
                 match j.mission{
                     Mission::Convert if self.technology_known_by(o,RECON,j.day-1)=>out.installed(RECON,j.day,&j.base.center,j.label()),
-                    Mission::Watch{..}|Mission::Support(_) if r.recalled.is_none() && r.returned() && self.clock.snapshot().total_minutes>=j.day*DAY+720=>
+                    Mission::Watch{..}|Mission::Support(_) if !r.stopped() && r.returned() && self.clock.snapshot().total_minutes>=j.day*DAY+720=>
                         out.used(RECON,j.day,&j.base.center,1,"次返航巡察"),
                     _=>{}
                 }
@@ -191,9 +209,10 @@ impl InitialWorld{
                     || !r.valid_leg(self.clock.snapshot().total_minutes)
                     || !r.valid_request(&log[..index],self.clock.snapshot().total_minutes)
                     || !r.valid_battery(self,&log[..index],self.clock.snapshot().total_minutes)
+                    || !r.valid_fighter(self,&log[..index],self.clock.snapshot().total_minutes)
                     || !r.valid_survey(self,&log[..index]){return Err(bad());}
                 match j.mission{
-                    Mission::Battery(_)=>{},
+                    Mission::Battery(_)|Mission::Fighter(_)|Mission::RepairTrainer=>{},
                     Mission::Convert if !battery::converted(&log[..index])=>{},
                     Mission::Overhaul if used==3=>used=0,
                     Mission::Receiver if battery::converted(&log[..index]) && !support::equipped(&log[..index])=>{},

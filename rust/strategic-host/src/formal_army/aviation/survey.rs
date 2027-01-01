@@ -158,7 +158,7 @@ impl Plates{
 // visual patrols. No second trainer is minted when a camera is fitted.
 pub(super) fn wear(log:&[Entry])->usize{
     log.iter().rev().take_while(|r|!matches!(r.job.mission,Mission::Overhaul))
-        .filter(|r|r.flew()).count()
+        .filter(|r|r.flew() && !matches!(r.job.mission,Mission::Fighter(_))).count()
 }
 
 fn strips(log:&[Entry])->impl DoubleEndedIterator<Item=(&Entry,Phase)>{
@@ -278,7 +278,7 @@ impl InitialWorld{
             let Some(r)=log.last() else{continue;};
             let j=&r.job;
             let Mission::Survey(Expose,c)=&j.mission else{continue;};
-            if minute!=j.day*DAY+600 || !r.flew() || r.plates.is_some() || r.recalled.is_some() || !r.clear(self)
+            if minute!=j.day*DAY+600 || !r.flew() || r.plates.is_some() || r.stopped() || !r.clear(self)
                 || self.jurisdiction_controller(j.base.d)!=Some(j.owner.as_str())
                 || self.supply_controller(j.base.d)!=Some(j.owner.as_str())
                 || self.administration().get(j.base.d).is_none_or(|d|d.contested){continue;}
@@ -310,6 +310,8 @@ impl Job{
         match self.mission{
             Mission::Watch{..}=>recon,
             Mission::Battery(_)=>w.technology_known_by(&self.owner,battery::AA,self.day-1),
+            Mission::Fighter(_)=>w.technology_known_by(&self.owner,fighter::TOPIC,self.day-1),
+            Mission::RepairTrainer=>recon || eligible(w,&self.owner,self.day),
             Mission::Receiver=>recon && w.technology_known_by(&self.owner,support::SIGNAL,self.day-1),
             Mission::Support(ref q)=>q.qualifying(self,w),
             Mission::Survey(..)=>eligible(w,&self.owner,self.day),

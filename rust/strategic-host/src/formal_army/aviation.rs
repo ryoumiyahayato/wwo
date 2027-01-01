@@ -14,6 +14,10 @@ mod survey;
 mod support;
 #[path="aviation/battery.rs"]
 mod battery;
+#[path="aviation/frame.rs"]
+mod frame;
+#[path="aviation/fighter.rs"]
+mod fighter;
 
 const RECON:&str="aerial_reconnaissance";
 
@@ -21,6 +25,8 @@ const RECON:&str="aerial_reconnaissance";
 #[serde(default,deny_unknown_fields)]
 pub(super) struct AirSection{
     orders:BTreeMap<String,Permit>,
+    #[serde(skip_serializing_if="BTreeMap::is_empty")]
+    offers:BTreeMap<String,frame::Offer>,
     logs:BTreeMap<String,Vec<Entry>>,
     #[serde(skip_serializing_if="BTreeMap::is_empty")]
     marches:BTreeMap<String,[f64;2]>,
@@ -42,6 +48,7 @@ enum Mission{
     Survey(survey::Phase,survey::Control),
     Receiver,Support(support::Call),
     Battery(battery::Battery),
+    Fighter(fighter::Task),RepairTrainer,
 }
 #[derive(Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -62,6 +69,12 @@ struct Entry{
     #[serde(default,skip_serializing_if="Option::is_none")]
     recalled:Option<String>,
     #[serde(default,skip_serializing_if="Option::is_none")]
+    engine:Option<frame::Engine>,
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    challenge:Option<fighter::Challenge>,
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    intercepted:Option<fighter::Deflected>,
+    #[serde(default,skip_serializing_if="Option::is_none")]
     leg:Option<sortie::Leg>,
 }
 impl Job{
@@ -71,6 +84,7 @@ impl Job{
         match self.mission{Mission::Convert=>[2,3,1,8],Mission::Overhaul=>[1,2,1,6],
             Mission::Receiver=>[1,2,1,8],
             Mission::Battery(ref t)=>t.crew(),
+            Mission::Fighter(ref t)=>t.crew(),Mission::RepairTrainer=>[2,3,1,8],
             Mission::Support(ref q)=>if q.radio{[2,3,2,4]}else{[3,2,2,4]},
             Mission::Watch{..}=>[2,2,2,4],Mission::Survey(p,_)=>p.crew()}
     }
@@ -81,6 +95,7 @@ impl Job{
     // Training flights consume 12 kg per half-hour. Include a 15 minute
     // search at the destination and a 15 minute reserve for the circuit.
     fn fuel(&self)->i64{
+        if let Mission::Fighter(t)=&self.mission{return t.fuel();}
         if let Mission::Support(q)=&self.mission{return ((2*q.target().3+30)*12+29)/30;}
         match self.mission{Mission::Watch{km,..}=>((2*km+30)*12+29)/30,Mission::Survey(survey::Phase::Expose,_)=>12,_=>0}
     }
@@ -91,6 +106,7 @@ impl Job{
             Mission::Watch{..}=>vec![("paper",2)],
             Mission::Receiver=>vec![("steel",2),("copper",8),("glass",3),("machinery",10)],
             Mission::Battery(ref t)=>t.lots(),
+            Mission::Fighter(ref t)=>t.lots(),Mission::RepairTrainer=>fighter::repair_lots(),
             Mission::Support(ref q)=>{
                 let mut lots=vec![("paper",3)];
                 if q.radio && self.base.petrol{lots.push(("kerosene",1));}
@@ -109,6 +125,10 @@ impl Job{
             Mission::Overhaul=>"已飞3架次，停场检修".into(),
             Mission::Receiver=>"为试飞机值班室另装地面接收台与发电机".into(),
             Mission::Battery(t)=>t.label(),
+            Mission::Fighter(t)=>format!("{} · fighter:{}{}",t.label(),self.base.works,if t.fuel()>0{
+                format!(" · {}{}公斤",if self.base.petrol{"汽油"}else{"煤油"},t.fuel())
+            }else{String::new()}),
+            Mission::RepairTrainer=>"侦察机战损另修".into(),
             Mission::Support(q)=>format!("{} · {}{}公斤{}",q.label(),if self.base.petrol{"汽油"}else{"煤油"},
                 self.fuel(),if q.radio{"，另用接收台煤油1公斤"}else{""}),
             Mission::Survey(p,_)=>format!("航测 · {}{}",p.label(),if self.fuel()>0{
@@ -132,12 +152,13 @@ impl Entry{
         [b.clone(),format!("{b}:pay")].into_iter().chain(oil)
             .chain((0..self.prices.len()).map(move|i|format!("{b}:{i}")))
     }
-    fn clear(&self,w:&InitialWorld)->bool{self.ids().all(|k|!w.ledger.disputed(&k))}
+    fn clear(&self,w:&InitialWorld)->bool{self.ids().all(|k|!w.ledger.disputed(&k))
+        && self.engine.as_ref().is_none_or(|e|!w.ledger.disputed(&e.source))}
 }
 impl AirSection{
-    pub(super) fn empty(&self)->bool{self.orders.is_empty() && self.logs.is_empty()}
+    pub(super) fn empty(&self)->bool{self.orders.is_empty() && self.logs.is_empty() && self.offers.is_empty()}
     pub(in crate::formal_bootstrap) fn receipts(&self)->impl Iterator<Item=String>+'_{
-        self.logs.values().flatten().flat_map(Entry::ids)
+        self.logs.values().flatten().flat_map(|e|e.ids().chain(e.engine.as_ref().map(|v|v.source.clone())))
     }
 }
 
@@ -187,10 +208,12 @@ impl InitialWorld{
     fn air_jobs(&self,o:&str,day:i64)->Vec<Job>{
         let mut jobs=self.support_jobs(o,day,false);
         jobs.extend(self.battery_jobs(o,day,false));
+        jobs.extend(self.fighter_jobs(o,day,false));
         if self.technology_known_by(o,RECON,day-1){
             for j in self.patrol_jobs(o,day){if !jobs.contains(&j){jobs.push(j);}}
         }
         for j in self.photo_jobs(o,day){if !jobs.contains(&j){jobs.push(j);}}
+        self.sequence_air_jobs(o,&mut jobs);
         jobs
     }
     pub(in crate::formal_bootstrap) fn air_watch_choices(&self,o:&str)->Vec<(String,String)>{
@@ -209,7 +232,7 @@ impl InitialWorld{
                     Some(sortie::Leg::Returned)=>" · 已返场",
                     None=>"",
                 };
-                rows.push((String::new(),format!("{} · 第{}日 · {}{}{}{}",r.job.base.center,r.job.day,r.job.label(),status,r.request_status(),r.flak_note())));
+                rows.push((String::new(),format!("{} · 第{}日 · {}{}{}{}{}",r.job.base.center,r.job.day,r.job.label(),status,r.request_status(),r.flak_note(),r.fighter_note())));
             }
             if let Some(note)=log.iter().rev().find_map(|r|r.report(self,o)){rows.push((String::new(),note));}
         }
@@ -227,6 +250,7 @@ impl InitialWorld{
     }
     pub(in crate::formal_bootstrap) fn sign_air_watch(&mut self,o:&str,key:&str)->io::Result<()>{
         self.ensure_no_incomplete_day()?;
+        if key.starts_with("watch:engine:") || key.starts_with("watch:withdraw:"){return self.sign_engine(o,key);}
         if key.is_empty() || !self.air_watch_choices(o).iter().any(|(k,_)|k==key){return Err(invalid("军机班次或报价已变"));}
         if key.starts_with("watch:cancel:"){self.armies.air.orders.remove(o);return Ok(());}
         for j in self.air_jobs(o,self.clock.current_day()+1){
