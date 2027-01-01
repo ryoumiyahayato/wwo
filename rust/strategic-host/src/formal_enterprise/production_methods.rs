@@ -3307,14 +3307,76 @@ mod tests {
         let (b, mut w) = funded()?;
         w.trade_player_specie(Metal::Gold, 100)?;
         w.trade_player_notes("organization:gov_british_isles_1900", Metal::Gold, 20)?;
+        let mine = w.enterprises.lines[MINE].plant.organization();
+        assert!(!w.technology_known_by(&mine, "machine_tools", 0));
+
+        // The opening chemical works can adopt Leblanc with its own knowledge.
+        let target = "chemical_works.leblanc";
+        let plant = w.enterprises.lines.values().find(|line| {
+            line.state.operating_id() == Some("chemical_works")
+                && w.can_commission_method(&line.plant.organization(), &line.plant, target)
+        }).expect("opening holder of chemical processing").plant.clone();
+        let (firm, org) = (plant.firm(), plant.organization());
+        let center = w.credit_center(&plant)
+            .unwrap_or_else(|_| w.macro_economy.markets()[&plant.polity].id.clone());
+        let options = catalog().site_options(&plant.recipe, plant.daily_capacity as u32, plant.batch_scale());
+        let method = options.method(target)?;
+        // Keep the funded fixture's outside sellers. No local counter purchase.
+        w.macro_economy.set_test_local_inventory(&center, "machinery", 0.);
+        for id in method.inputs_milli.keys() {
+            w.macro_economy.set_test_local_inventory(&center, id, 100.);
+            w.macro_economy.local.get_mut(&center).unwrap().goods.get_mut(id).unwrap().set_price(1.);
+        }
         squeeze(&mut w, MINE)?;
+        // Nitrates are exclusive to the old bill. Price the smaller output
+        // against the new bill and local crew, without creating a sale.
+        let node = &w.macro_economy.local[&center];
+        let daily = method.daily_account(&LocalTerms {
+            unit_centimes: &|id| node.goods.get(id).map(|g| g.input_price().ceil() as i64),
+            hourly_wage_milli: &w.macro_economy.pm_wages(&center, &plant.recipe, 10_000),
+            available_electricity_milli: 0,
+        })?;
+        let output = f64::from(method.outputs_milli[&method.primary_output]) * f64::from(method.batches_per_day);
+        let sale = (2. * (daily.inputs_milli + daily.payroll_milli) as f64 / output).max(1_000.);
+        let goods = &mut w.macro_economy.local.get_mut(&center).unwrap().goods;
+        goods.get_mut(&method.primary_output).unwrap().set_price(sale);
+        goods.get_mut("nitrates").unwrap().set_price(4. * sale);
+        let gap = 200_000 - w.ledger.default_account(&firm).unwrap().available;
+        if gap > 0 {
+            let source = w.ledger.default_account(INVESTOR).unwrap().account_id.to_owned();
+            w.ledger.transfer(&format!("test:{firm}"), &source, &plant.account(), gap, 0, "capital_equipment", &firm)?;
+        }
+        let before = w.ledger.default_account(&firm).unwrap().available;
         w.settle_production_methods()?;
-        assert!(w.pending_kit(&w.enterprises.lines[MINE].plant.organization()).is_some());
+        assert!(w.pending_kit(&mine).is_none());
+        let order = w.pending_kit(&org).expect("paid external machinery order");
+        assert_eq!(order.target, target);
+        assert!(!order.ready);
+        assert_eq!(order.machinery, i64::from(method.equipment_milli["machinery"]));
+        let paid = before - w.ledger.default_account(&firm).unwrap().available;
+        assert!(paid > 0);
+        assert_eq!(w.retrofit_invoice(&order.key, &firm, 0), Some(paid));
+        let mut in_transit = 0;
+        for lot in w.allocation_lots().filter(|l| l.pending_equipment_order() == Some(order.key.as_str())) {
+            let (from, to, _, _, qty, _) = lot.test_equipment_terms(&w.ledger)?;
+            assert_ne!(from, to);
+            assert_eq!(to, center.as_str());
+            assert!((1..=15 * MINUTES_PER_DAY).contains(&w.kit_arrival_plan(lot).expect("booked carriage")));
+            in_transit += qty;
+        }
+        assert_eq!(in_transit, order.machinery);
         w.check_492_reload(&b)?;
         for _ in 0..15 {
             w.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new())?;
-            deliver_power_to_mine(&mut w)?;
-            if w.production_method(MINE).unwrap().retrofit().is_some() {
+            if let Some(job) = w.production_method(&firm).unwrap().retrofit() {
+                assert_eq!(job.target_id, target);
+                assert!(job.uses_freight() && job.remaining_days > 0);
+                assert_eq!(i64::from(job.machinery_milli), order.machinery);
+                assert_eq!(w.delivered_machinery(&firm), order.machinery);
+                assert!(w.pending_kit(&org).is_none());
+                let seller = Ledger::market_account_id(&w.macro_economy.markets()[&plant.polity].id);
+                assert!(w.ledger.has_payment(&job.receipt(&plant.site()), &plant.account(), &seller,
+                    i64::from(method.retrofit_centimes), "capital_equipment", &format!("{}:{target}", plant.recipe)));
                 return w.check_492_reload(&b);
             }
         }
