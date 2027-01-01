@@ -1713,14 +1713,14 @@ impl Host {
         let transport_route = None;
         if let Some(world)=transport_world {
             if self.transport_scene.is_none() {
-                let scene_span = crate::runtime_perf::span("scene.transport");
+                let scene_span = wwo_map_lab::runtime_perf::span("scene.transport");
                 let mut scene=transport_scene::TransportScene::new(world.transport())?;
                 drop(scene_span);
                 let renderer = self.renderer.as_mut().unwrap();
                 if renderer.has_cold_scene() {
                     renderer.reuse_cold_rails(&mut scene);
                 } else {
-                    let _span = crate::runtime_perf::span("scene.cold_upload");
+                    let _span = wwo_map_lab::runtime_perf::span("scene.cold_upload");
                     let districts=world.district_plant_counts();
                     renderer.startup_cold_upload(
                         world.transport(),&districts,&self.world.places,self.base.as_ref().unwrap(),
