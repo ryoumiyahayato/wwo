@@ -472,6 +472,13 @@ pub(crate) enum EconomicOpening {
     JointIndustrySteelLot1900V121,
     JointIndustryLampRoom1900V122,
     JointIndustryMachineOrigin1900V123,
+    JointIndustryClichyRefit1900V124,
+    JointIndustryGermanLighting1900V125,
+    JointIndustryYuzovkaHeat1900V126,
+    JointIndustryLampImports1900V127,
+    JointIndustryMachineInquiry1900V128,
+    JointIndustryLampPorts1900V129,
+    JointIndustryOreRail1900V130,
 }
 
 impl EconomicOpening {
@@ -956,13 +963,43 @@ impl EconomicOpening {
     }
 
     pub(crate) fn industry_machine_origin(self) -> bool {
-        self == Self::JointIndustryMachineOrigin1900V123
+        self == Self::JointIndustryMachineOrigin1900V123 || self.industry_clichy_refit()
+    }
+
+    pub(crate) fn industry_clichy_refit(self) -> bool {
+        self == Self::JointIndustryClichyRefit1900V124 || self.industry_german_lighting()
+    }
+
+    pub(crate) fn industry_german_lighting(self) -> bool {
+        self == Self::JointIndustryGermanLighting1900V125 || self.industry_yuzovka_heat()
+    }
+
+    pub(crate) fn industry_yuzovka_heat(self) -> bool {
+        self == Self::JointIndustryYuzovkaHeat1900V126 || self.industry_lamp_imports()
+    }
+
+    pub(crate) fn industry_lamp_imports(self) -> bool {
+        self == Self::JointIndustryLampImports1900V127 || self.industry_machine_inquiry()
+    }
+
+    pub(crate) fn industry_machine_inquiry(self) -> bool {
+        self == Self::JointIndustryMachineInquiry1900V128 || self.industry_lamp_ports()
+    }
+
+    pub(crate) fn industry_lamp_ports(self) -> bool {
+        self == Self::JointIndustryLampPorts1900V129 || self.industry_ore_rail()
+    }
+
+    pub(crate) fn industry_ore_rail(self) -> bool {
+        self == Self::JointIndustryOreRail1900V130
     }
 
     pub(crate) fn kerosene_only_checkout(self, unit: &str) -> bool {
         match unit {
             "russian_empire" => self.industry_russian_lighting(),
             "united_states_1900" => self.industry_american_lighting(),
+            "german_empire" => self.industry_german_lighting(),
+            "british_isles_1900" | "country_fra" | "empire_of_japan" => self.industry_lamp_imports(),
             _ => false,
         }
     }

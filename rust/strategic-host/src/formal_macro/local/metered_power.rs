@@ -68,6 +68,8 @@ pub struct MeterContract {
     #[serde(skip)]
     pub(crate) direct_batches: Option<i64>,
     #[serde(skip)]
+    pub(crate) refit_batches: Option<(i64, u64)>,
+    #[serde(skip)]
     pub(crate) original_batches: Option<i64>,
 }
 

@@ -489,7 +489,7 @@ impl MacroEconomy {
                     let good = &input.commodity_id;
                     if quantity <= 0. || bids.contains_key(good) { continue; }
                     let limit = node.goods[good].input_price() + allowance / input.units;
-                    bids.insert(good.clone(), vec![IndustrialBid { units_per_day: quantity, landed_limit: limit, cover: None, salin_milli: None }]);
+                    bids.insert(good.clone(), vec![IndustrialBid { units_per_day: quantity, landed_limit: limit, cover: None, rail_milli: None }]);
                     cash -= quantity * limit;
                 }
             }
@@ -585,6 +585,20 @@ impl MacroEconomy {
     pub(crate) fn domestic_supply_shortfall(&self, center: &str, good: &str) -> f64 {
         let node = &self.local[center];
         (node.funded_daily_orders(good) - node.bulk_inventory(good) - self.committed_output(center, good)).max(0.)
+    }
+
+    // Free counter balance before any hypothetical output. A negative
+    // balance must be covered by the workshop before it can offer a lot.
+    pub(crate) fn unclaimed_machine_stock(&self, center: &str) -> f64 {
+        let good = "machinery";
+        let node = &self.local[center];
+        let (turnover, open) = self.commissioned_orders(center, good);
+        let pending = self.industrial_orders.get(center).and_then(|rows| rows.get(good))
+            .map_or(0., |order| order.pending_assets);
+        let reserve = if industrial_buffer(good) {
+            6. * (turnover - node.goods[good].exports).max(0.)
+        } else { 0. };
+        node.bulk_inventory(good) - reserve - turnover - open - pending
     }
 
     pub(crate) fn commissioning_shortfall(&self, center: &str, good: &str) -> f64 {
@@ -702,7 +716,7 @@ impl MacroEconomy {
         let stock = node.bulk_inventory(good);
         let committed = self.committed_output(center, good);
         if self.inputs.industry_lamp_room && good == "kerosene" {
-            if let Some(household) = node.joint_lamp_window(self.last_settlement_hour / 24, days) {
+            if let Some(household) = node.joint_lamp_window(&self.inputs, self.last_settlement_hour / 24, days) {
                 let [sold, pending] = node.funded_household_orders(good);
                 let export = if node.net_restock.contains(good) {
                     node.export_bids.get(good).copied().unwrap_or_default()
@@ -1204,7 +1218,7 @@ impl MacroEconomy {
             let (materials, payroll) = outlay(funded);
             materials.saturating_add(payroll)
         } else { 0 };
-        let mut salin_bid = None;
+        let mut rail_bid = None;
         let orders = self.industrial_orders.entry(center.into()).or_default();
         for (good, per_batch) in &plant.inputs {
             let reserve = plant.paid_charges(good);
@@ -1251,13 +1265,17 @@ impl MacroEconomy {
                         }), prior, fallback: fallback && weekly });
                 if weekly || cover.is_some() {
                     let bids = self.industrial_bids.entry(center.to_owned()).or_default().entry(good.clone()).or_default();
-                    bids.push(IndustrialBid { units_per_day: order, landed_limit, cover, salin_milli: None });
+                    bids.push(IndustrialBid { units_per_day: order, landed_limit, cover, rail_milli: None });
                     if weekly && operating && mandate.is_none() && grant.is_some_and(|g| g.batches > 0)
                         && commission.is_some_and(|n| n > 0) && replacement_margin > 0. && minimum == 1
                         && reserve.saturating_add(market_milli) < *per_batch
-                        && matches!(good.as_str(), "coal" | "salt" | "limestone")
-                        && plant.salin_site() && plant.salin_original_staff() && plant.salin_first_batches() > 0 {
-                        salin_bid = Some((good, bids.len() - 1));
+                        && (matches!(good.as_str(), "coal" | "salt" | "limestone")
+                            && plant.salin_site() && plant.salin_original_staff() && plant.salin_first_batches() > 0
+                            || good == "iron_ore" && center == super::yuzovka_coal::CENTER
+                            && plant.firm() == super::yuzovka_coal::FIRM && plant.recipe == "blast_furnace"
+                            && plant.donbas_site() && plant.district_id.index() == 867
+                            && plant.outputs.contains_key("pig_iron")) {
+                        rail_bid = Some((good, bids.len() - 1));
                     }
                 }
             }
@@ -1333,13 +1351,19 @@ impl MacroEconomy {
             let run = stopped(reason);
             // Only the final failed run signs this week's existing bid. A
             // successful local direct delivery above needs no rail retry.
-            if let (Some((good, i)), IndustrialRun::Stopped(StopReason::MissingMaterials, Some(a))) = (salin_bid, &run) {
-                if let [m] = a.missing_materials.as_slice() {
-                    if &m.good == good && a.available_cash.is_some_and(|cash| cash >= a.required_cash) {
+            if let (Some((good, i)), IndustrialRun::Stopped(StopReason::MissingMaterials, Some(a))) = (rail_bid, &run) {
+                // The Central shaft itself requires ore or a paid ore shipment.
+                // Coke may therefore still be missing when ore is ordered.
+                if let Some(m) = a.missing_materials.iter().find(|m| &m.good == good) {
+                    let eligible = if good == "iron_ore" {
+                        a.labor_batches > 0 && a.rounded_surplus >= 0
+                            && a.missing_materials.iter().all(|r| matches!(r.good.as_str(), "iron_ore" | "coke"))
+                    } else { a.missing_materials.len() == 1 };
+                    if eligible && a.available_cash.is_some_and(|cash| cash >= a.required_cash) {
                         let net = m.required_milli - m.reserve_milli;
                         if let Some(bid) = self.industrial_bids.get_mut(center).and_then(|b| b.get_mut(good))
                             .and_then(|rows| rows.get_mut(i)) {
-                            bid.salin_milli = Some((net, net - m.local_milli));
+                            bid.rail_milli = Some((net, net - m.local_milli));
                         }
                     }
                 }

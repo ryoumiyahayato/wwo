@@ -76,7 +76,7 @@ impl InitialWorld {
             let treaty_duties = policy.treaty_duty_schedule(&origin.customs,&destination.customs,domestic,Some("coal")).map(Arc::new);
             let duty_bp = if treaty_duties.is_some() { None } else { destination.customs.uniform_rate(&origin.customs,domestic) };
             Some(Order(Offer { baseline:need, fallback:None, steel_request:None, shift_supply:None, meal_ticks:None,
-                raj_storage:false, weekly_limit:None, salin_gap:None,
+                raj_storage:false, weekly_limit:None, rail_gap:None,
                 source:offset+indices[key.as_str()], target:offset+indices[CENTER], pair:0, aggregate:false,
                 origin,destination:destination.clone(), good:Arc::new("coal".into()), mass,modes,ask,bid,margin:bid-ask,
                 supply,need,duty_bp,treaty_duties,fare_floor:0,minutes:0,route_units:need }))

@@ -5,7 +5,7 @@ use super::*;
 impl InitialWorld {
     // The first quote exhausted this seller's counter. Only a repeat of
     // the staffed increment can support a later lot. No later ticket is held.
-    fn machine_balance_estimate(&mut self, plant: &crate::formal_enterprise::IndustrialPlant,
+    pub(super) fn machine_balance_estimate(&mut self, plant: &crate::formal_enterprise::IndustrialPlant,
         center: &str, method: &ProductionMethod, lines: u32, source: &str,
         increment: i64, mut tail: i64, budget: i64, first: i64, ready: i64,
         mut arrival: i64, prior: i64, gain: i128, daily: i128) -> io::Result<Option<i128>> {

@@ -145,6 +145,22 @@ impl Cart {
 }
 
 impl MacroEconomy {
+    // Read the same closing lot as ore_issue, without reserving it. A mixed
+    // shelf can prove only the kilograms that cannot stay behind.
+    pub(crate) fn kryvyi_rail_kg(&self, center: &str, day: i64, shipment: Option<f64>) -> u64 {
+        let Some(node) = self.local.get(center) else { return 0 };
+        let book = &node.short_legs;
+        if book.last_day != Some(day) { return 0; }
+        let Some(cart) = book.kryvyi.as_ref().and_then(|m| m.unloaded.as_ref()) else { return 0 };
+        let stock = node.goods[ORE].inventory;
+        let mut known = cart.kg.min(floor_kg(stock));
+        match shipment {
+            Some(q) if q > 0. && q <= stock => split(&mut known, stock - q, q),
+            Some(_) => 0,
+            None => known,
+        }
+    }
+
     /// Arrival evidence only. The consignee is the market, not a furnace.
     /// Do not count a booking, a returned load or a lost kilogram as received.
     pub(crate) fn kryvyi_receipts(&self, center: &str, through: i64) -> u64 {

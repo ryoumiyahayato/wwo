@@ -34,6 +34,9 @@ pub(crate) struct Charge {
     loss_kg: f64,
     #[serde(default, skip_serializing_if="Option::is_none")]
     firing: Option<Box<oven::Firing>>,
+    // Only one paid train may follow a physically loaded cold oven.
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    next: Option<Box<Charge>>,
 }
 
 fn source(d: &crate::mineral_lifecycle::Deposit) -> bool {
@@ -63,7 +66,8 @@ impl Charge {
     }
 
     pub(super) fn stock(&self, good: &str) -> f64 {
-        if good == "coal" { (self.picked_kg as f64 - self.loss_kg) / 1000. } else { 0. }
+        if good == "coal" { (self.picked_kg as f64 - self.loss_kg) / 1000.
+            + self.next.as_ref().map_or(0.,|n| n.stock(good)) } else { 0. }
     }
 
     pub(super) fn storage_loss(&mut self, rate: f64) -> f64 {
@@ -74,6 +78,7 @@ impl Charge {
 
     pub(super) fn retain(&self, cutoff: i64, live: &mut crate::formal_ledger::Retention) {
         if let Some(firing) = &self.firing { firing.retain(cutoff,live); }
+        if let Some(next)=&self.next { next.retain(cutoff,live); }
         if self.minute < cutoff {
             live.ids.insert(format!("private-wage:{SITE}:{}",self.minute));
             live.ids.insert(format!("factory-spot-inputs:{SITE}:{}",self.minute));
@@ -103,22 +108,31 @@ impl Charge {
 }
 
 impl super::MacroEconomy {
-    pub(crate) fn validate_yuzovka_charge(&self, enabled:bool, chamber:bool, batches:i64,
+    pub(crate) fn validate_yuzovka_charge(&self, enabled:bool, chamber:bool, repeat:bool, batches:i64,
         ledger:&Ledger, now:i64) -> std::io::Result<()> {
-        let mut booked = false;
+        let mut booked = 0u64;
         for (id,node) in &self.local {
             if let Some(ticket) = &node.yuzovka {
                 if !enabled || id != CENTER || node.unit != "russian_empire"
-                    || ticket.firing.as_ref().is_some_and(|f| !chamber || !f.valid(ledger,now,ticket.minute))
+                    || ticket.firing.as_ref().is_some_and(|f| !chamber || !f.valid(ledger,now,ticket.minute,repeat))
+                    || !ticket.continuity(repeat,node.yuzovka_coke.as_deref())
                     || !self.minerals.get(FIELD,"coal").is_some_and(|d|ticket.backed(ledger,now,d)) {
                     return Err(super::invalid("invalid Yuzovka Central shaft delivery"));
                 }
-                booked = true;
+                booked = 1;
+                if let Some(next)=&ticket.next {
+                    if !repeat || !ticket.can_follow(next.minute) || next.next.is_some() || next.firing.is_some()
+                        || !self.minerals.get(FIELD,"coal").is_some_and(|d|
+                            d.extracted_milli()>=2*RAW && next.backed(ledger,now,d)) {
+                        return Err(super::invalid("invalid second Yuzovka pit train"));
+                    }
+                    booked+=1;
+                }
             }
             if let Some(yard) = &node.yuzovka_coke {
                 if !enabled || !chamber || id!=CENTER || node.unit!="russian_empire"
                     || !self.minerals.get(FIELD,"coal").is_some_and(|d|
-                        yard.valid(ledger,now,d,node.yuzovka.as_deref(),batches)) {
+                        yard.valid(ledger,now,d,node.yuzovka.as_deref(),batches,repeat)) {
                     return Err(super::invalid("invalid captive coke balance"));
                 }
             }
@@ -132,8 +146,8 @@ impl super::MacroEconomy {
                 if r.reference==SITE {receipts+=1;}
                 if r.reference==oven::OVEN {last=last.max(Some(r.minute));}
             }
-            if receipts<u64::from(booked)+u64::from(archive.is_some())
-                || receipts>u64::from(booked)+archive.map_or(0,Yard::cycles)
+            if receipts<booked+u64::from(archive.is_some())
+                || receipts>booked+archive.map_or(0,Yard::cycles)
                 || last!=active.and_then(Charge::last_watch).or_else(||archive.map(Yard::last_watch)) {
                 return Err(super::invalid("missing Yuzovka captive charge or wage"));
             }
@@ -180,20 +194,40 @@ impl super::MacroEconomy {
             if ticket.minute.checked_add(MINUTES_PER_DAY) == Some(minute) {
                 ticket.delivered = Some(minute);
             }
+            if let Some(next)=ticket.next.as_mut().filter(|n|n.minute.checked_add(MINUTES_PER_DAY)==Some(minute)) {
+                next.delivered=Some(minute);
+            }
         }
+    }
+
+    pub(crate) fn chamber_need(&self,plant:&crate::formal_enterprise::IndustrialPlant,
+        a:&super::PlantAssessment,due:f64)->(i64,f64) {
+        // The shift copy already includes the real captive balance plus
+        // prepaid goods. Keep newly arrived stock and open commitments separate.
+        let shelf=(self.local[CENTER].goods["coke"].inventory.max(0.)*1000.).floor() as i64;
+        let net=plant.inputs["coke"].saturating_sub(plant.remaining_material_milli("coke"))
+            .saturating_sub(shelf).saturating_sub((due*1000.).ceil() as i64);
+        (net,a.replacement_margin.min(a.rounded_surplus as f64))
+    }
+
+    pub(crate) fn follow_order(&self,t:i64,(kg,margin):(i64,f64))->Option<(i64,f64)> {
+        let load=self.local[CENTER].yuzovka.as_ref()?;
+        let after=kg-oven::COKE as i64;
+        (after>0 && load.can_follow(t) && load.next.is_none()).then_some((after,margin))
     }
 
     // A dedicated pit tram, one driver plus both handling ends. The shared
     // warehouse takes custody at dispatch but the charge is sealed in transit.
     fn central_quote(&self, input:&super::LocalInputs, other:bool, minute:i64, ledger:&Ledger,
-        bp:u16, watches:i64, hours:f64, adults:i64, protected:i64)
+        bp:u16, watches:i64, hours:f64, adults:i64, protected:i64, queue:bool)
         -> Option<(Charge,super::resources::ResourceDay,i64,f64)> {
         let node = self.local.get(CENTER)?;
         let field = AdminId::from_pixel(FIELD)?;
         let deposit = self.minerals.get(FIELD,"coal")?;
         let tonnes = RAW as f64 / 1000.;
         let index = self.commodity_index("coal")?;
-        if node.unit != "russian_empire" || node.yuzovka.is_some() || !source(deposit)
+        if node.unit != "russian_empire" || node.yuzovka.is_some()!=queue || !source(deposit)
+            || node.yuzovka.as_ref().is_some_and(|c| c.next.is_some() || !c.can_follow(minute))
             || !input.resources.is_mineral(index) || deposit.shaft_closed(minute / MINUTES_PER_DAY)
             || minute <= 0 || minute % MINUTES_PER_DAY != 0 || !(1..=2).contains(&watches)
             || !node.short_legs.started() || node.short_legs.remaining_dock < tonnes
@@ -254,14 +288,18 @@ impl super::MacroEconomy {
         else if *left >= used-h { *left -= used-h; } else { return None; }
         draw.last_draw.clear();
         Some((Charge {minute,delivered:None,raw_kg:RAW,picked_kg:NET,cars:CARS,jobs,watches,
-            haul_minutes:HANDLING,inputs_milli,materials,wages,loss_kg:0.,firing:None},draw,people,used))
+            haul_minutes:HANDLING,inputs_milli,materials,wages,loss_kg:0.,firing:None,next:None},draw,people,used))
     }
 
     pub(crate) fn work_central_shaft(&mut self, input:&mut super::LocalInputs, other:bool,
         minute:i64, ledger:&mut Ledger, bp:u16, watches:i64, hours:&mut f64, adults:&mut i64,
-        protected:i64) -> std::io::Result<i64> {
+        protected:i64, plan:Option<(i64,f64)>) -> std::io::Result<i64> {
+        let queue=plan.is_some() && self.local[CENTER].yuzovka.is_some();
         let Some((ticket,draw,posts,used)) = self.central_quote(input,other,minute,ledger,bp,watches,
-            *hours,*adults,protected) else { return Ok(0) };
+            *hours,*adults,protected,queue) else { return Ok(0) };
+        if let Some(order)=plan {
+            if !self.viable_train(ledger,bp,protected,order,&ticket,queue) { return Ok(0); }
+        }
         let node = self.local.get_mut(CENTER).unwrap();
         node.fund_owner_wages(ledger,CENTER,minute,ACCOUNT,FIRM,SITE,ticket.materials,ticket.wages)?;
         for (id,milli) in GOODS.into_iter().zip(ticket.inputs_milli) {
@@ -282,7 +320,8 @@ impl super::MacroEconomy {
             mutation(Some(CENTER),"coal",Kind::Loss,(RAW-NET) as f64/1000.,RAW as f64/1000.);
         }
         node.short_legs.remaining_dock -= RAW as f64/1000.;
-        node.yuzovka = Some(Box::new(ticket));
+        if queue {node.yuzovka.as_mut().unwrap().next=Some(Box::new(ticket));}
+        else {node.yuzovka = Some(Box::new(ticket));}
         input.resources = draw;
         *hours -= used;
         *adults -= posts;

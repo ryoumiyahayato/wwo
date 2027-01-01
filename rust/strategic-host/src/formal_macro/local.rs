@@ -620,19 +620,28 @@ pub(crate) struct ClassAccount {
 }
 
 impl LocalMarket {
-    fn split_lamp_market(&self) -> bool {
+    fn split_lamp_market(&self, catalog: &MarketInputs) -> bool {
         matches!(self.unit.as_str(), "qing_empire" | "cshapes_gw_850" | "cshapes_gw_750"
             | "russian_empire" | "united_states_1900")
+            || catalog.industry_german_lighting && self.unit == "german_empire"
+            || self.import_lamp_market(catalog)
+    }
+
+    fn import_lamp_market(&self, catalog: &MarketInputs) -> bool {
+        catalog.industry_lamp_imports
+            && matches!(self.unit.as_str(), "british_isles_1900" | "country_fra" | "empire_of_japan")
     }
 
     pub(crate) fn lamp_ticket(&self, day: i64) -> Option<[u64; 5]> {
-        if day <= 0 || !self.split_lamp_market() { return None; }
+        // The caller checks the applicable market and opening revision.
+        if day <= 0 { return None; }
         let receipt = self.class_checkout.as_ref()?.get("kerosene")?;
         if !receipt.valid_lamp_ticket(day, self.funded_household_orders("kerosene")[1]) { return None; }
         Some(receipt.lamp_pending_kg.map_or([0; 5], |(_, kg)| kg))
     }
 
-    pub(super) fn joint_lamp_window(&self, day: i64, days: f64) -> Option<f64> {
+    pub(super) fn joint_lamp_window(&self, catalog: &MarketInputs, day: i64, days: f64) -> Option<f64> {
+        if !self.split_lamp_market(catalog) { return None; }
         let bids = self.lamp_ticket(day)?;
         let receipt = self.class_checkout.as_ref()?.get("kerosene")?;
         let held = self.seasonal.pantry.get("kerosene").copied().unwrap_or_default();
@@ -1628,7 +1637,7 @@ impl MacroEconomy {
                 return Err(invalid("invalid Pangkalan Susu stock or pipe receipt"));
             }
             let metered = self.inputs.industry_supply && id == "market:center:place:paris";
-            if node.has_clichy_shift() && (!self.inputs.industry_clichy_dispatch || !metered
+            if node.last_clichy.is_some() && (!self.inputs.industry_clichy_dispatch || !metered
                 || node.unit != "country_fra" || self.markets.get(&node.unit).is_none_or(|market|
                     !node.valid_clichy_shift(self.last_settlement_hour() / 24, ledger, &market.id,
                         self.inputs.industry_clichy_lighting, self.inputs.industry_batignolles,
@@ -1738,13 +1747,13 @@ impl MacroEconomy {
                 || node.private_exports.iter().any(|(id, q)| {
                     !q.is_finite() || *q < 0. || !node.goods.get(id).is_some_and(|row| *q <= row.exports)
                 })
-                || self.inputs.industry_lamp_room && node.split_lamp_market()
+                || self.inputs.industry_lamp_room && node.split_lamp_market(&self.inputs)
                     && node.funded_household_orders("kerosene")[1] > 0.
                     && node.lamp_ticket(self.last_settlement_hour() / 24).is_none()
                 || node.class_checkout.as_ref().is_some_and(|book| book.iter().any(|(good, classes)| {
                     let Some(row) = node.goods.get(good) else { return true; };
                     if classes.lamp_pending_kg.is_some() && (!self.inputs.industry_lamp_room
-                        || good != "kerosene" || !node.split_lamp_market()
+                        || good != "kerosene" || !node.split_lamp_market(&self.inputs)
                         || node.funded_household_orders(good)[1] <= 0.) { return true; }
                     let totals = classes.amounts.iter().fold([0.; 2], |[d, u], [x, y]| [d + x, u + y]);
                     !classes.valid_food_sources(row.consumed) || classes.amounts.iter().any(|[ordered, used]|
@@ -2804,7 +2813,9 @@ impl LocalMarket {
         let lamp_priority = catalog.industry_lamp_priority
             && matches!(self.unit.as_str(), "qing_empire" | "cshapes_gw_850")
             || catalog.industry_russian_lighting && self.unit == "russian_empire"
-            || catalog.industry_american_lighting && self.unit == "united_states_1900";
+            || catalog.industry_american_lighting && self.unit == "united_states_1900"
+            || catalog.industry_german_lighting && self.unit == "german_empire"
+            || self.import_lamp_market(catalog);
         let (effective, consumed, spending, stock_sales) = self.checkout_with_reserves(
             goods,
             rows,
@@ -2817,7 +2828,7 @@ impl LocalMarket {
             checkout,
             lamp_priority || catalog.industry_raj_lamp_budget && self.unit == "cshapes_gw_750",
             lamp_priority || catalog.industry_raj_lamp_use && self.unit == "cshapes_gw_750",
-            catalog.industry_lamp_room && self.split_lamp_market(),
+            catalog.industry_lamp_room && self.split_lamp_market(catalog),
         )?;
         if let Some(receipt) = &mut self.class_checkout {
             for (id, issued) in public_rations {

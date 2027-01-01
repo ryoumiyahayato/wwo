@@ -260,6 +260,8 @@ pub(crate) struct MarketInputs {
     pub(crate) industry_lamp_room: bool,
     pub(crate) industry_russian_lighting: bool,
     pub(crate) industry_american_lighting: bool,
+    pub(crate) industry_german_lighting: bool,
+    pub(crate) industry_lamp_imports: bool,
     pub(crate) industry_clichy_crew: bool,
     pub(crate) industry_clichy_reserve: bool,
     pub(crate) industry_clichy_entry: bool,
@@ -330,7 +332,7 @@ struct IndustrialBid {
     landed_limit: f64,
     cover: Option<InputCover>,
     // Factory net requirement and its uncovered part at the failed shift (kg).
-    salin_milli: Option<(i64, i64)>,
+    rail_milli: Option<(i64, i64)>,
 }
 
 #[derive(Default, Debug)]
@@ -863,10 +865,10 @@ impl MacroEconomy {
         }
     }
 
-    pub(crate) fn salin_rail_gap(&self, center: &str, good: &str, shelf: f64) -> Option<(f64, f64)> {
+    pub(crate) fn shift_rail_gap(&self, center: &str, good: &str, shelf: f64) -> Option<(f64, f64)> {
         let bids = self.industrial_bids.get(center)?.get(good)?;
         bids.iter().find_map(|bid| {
-            let (net, missing) = bid.salin_milli?;
+            let (net, missing) = bid.rail_milli?;
             let gap = missing.min(net - (shelf.max(0.) * 1000.).floor() as i64);
             (gap > 0).then_some((bid.landed_limit, gap as f64 / 1000.))
         })
@@ -2795,6 +2797,8 @@ impl MarketInputs {
             industry_lamp_room: false,
             industry_russian_lighting: false,
             industry_american_lighting: false,
+            industry_german_lighting: false,
+            industry_lamp_imports: false,
             industry_clichy_crew: false,
             industry_clichy_reserve: false,
             industry_clichy_entry: false,

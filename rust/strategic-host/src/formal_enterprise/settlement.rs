@@ -1103,6 +1103,16 @@ impl InitialWorld {
                 if worked_posts != 9 * runs || completed > line.batches || line.direct_batches.replace(completed).is_some() {
                     return Err(crate::formal_save::invalid("invalid Clichy shift allocation"));
                 }
+            } else if completed > 0 && self.economic_opening.industry_clichy_refit()
+                && plant.clichy_meter() && !plant.shared_crew() {
+                let line = self.macro_economy.local.get_mut(&center)
+                    .and_then(|node| node.power.as_mut()).and_then(|p| p.circuits.as_mut())
+                    .and_then(|c| c.contract.as_mut())
+                    .ok_or_else(|| crate::formal_save::invalid("missing Clichy replacement meter"))?;
+                let lot = plant.outputs["electricity_service"] as u64;
+                if line.refit_batches.replace((completed, lot)).is_some() {
+                    return Err(crate::formal_save::invalid("duplicate Clichy replacement shift"));
+                }
             }
             let prepaid_used = if completed > 0 {
                 let mut empty = BTreeMap::new();
@@ -1362,16 +1372,24 @@ impl InitialWorld {
                         self.macro_economy.central_order(&plant,a,&self.ledger,due)));
                 if let Some(resource) = local.get_mut(&origin).filter(|_|order.is_some() || under_charge) {
                     let protected = order.map_or(0,|a|a.required_cash.ceil().max(0.) as i64);
+                    let repeat=self.economic_opening.industry_yuzovka_heat();
+                    let plan=order.filter(|_|repeat).map(|a|
+                        self.macro_economy.chamber_need(&plant,a,coke.unwrap()));
                     let posts = if self.economic_opening.industry_yuzovka_coke()
                         && self.macro_economy.local[center].yuzovka.is_some() {
                         let weather = self.district_crop_day(plant.district_id,boundary.current_day());
-                        self.macro_economy.work_chamber(minute,&mut self.ledger,bp,watches,
+                        let tending=self.macro_economy.work_chamber(minute,&mut self.ledger,bp,watches,
                             hours.get_mut(center).unwrap(),&mut labor.get_mut(&plant.labor_pool).unwrap().0,
-                            protected,weather)?
+                            protected,weather,repeat,plan)?;
+                        if let Some(next)=plan.and_then(|p|self.macro_economy.follow_order(minute,p)) {
+                            tending+self.macro_economy.work_central_shaft(resource,origin!=center,minute,
+                                &mut self.ledger,bp,watches,hours.get_mut(center).unwrap(),
+                                &mut labor.get_mut(&plant.labor_pool).unwrap().0,protected,Some(next))?
+                        } else {tending}
                     } else {
                         self.macro_economy.work_central_shaft(resource,origin != center,minute,
                             &mut self.ledger,bp,watches,hours.get_mut(center).unwrap(),
-                            &mut labor.get_mut(&plant.labor_pool).unwrap().0,protected)?
+                            &mut labor.get_mut(&plant.labor_pool).unwrap().0,protected,plan)?
                     };
                     if posts > 0 {
                         if let Some(item) = service.iter_mut().find(|item| item.2 == plant.firm()) {

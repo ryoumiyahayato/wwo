@@ -195,7 +195,7 @@ impl InitialWorld {
         let duty_bp=if treaty_duties.is_some(){None}else{destination.customs.uniform_rate(&origin.customs,false)};
         let offset=self.macro_economy.commodity_index(good)?*indices.len();
         let offer=Offer {baseline:need,fallback:None,steel_request:None,shift_supply:None,meal_ticks:None,
-            raj_storage:false, weekly_limit:None, salin_gap:None,
+            raj_storage:false, weekly_limit:None, rail_gap:None,
             source:offset+indices[a],target:offset+indices[b],pair:0,aggregate:false,
             origin,destination,good:Arc::new(good.into()),mass,modes,ask,bid,margin:bid-ask,supply,need,
             duty_bp,treaty_duties,fare_floor:route.route.cost_units,minutes:0,route_units:mass.units_fitting(route.ceiling)};

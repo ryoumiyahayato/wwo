@@ -258,7 +258,18 @@ impl InitialWorld {
         let original = self.enterprises.lines.get(FIRM).filter(|line|
             line.plant.clichy_meter() && line.method_on(day).is_some_and(|m| m.id == "thermal_power")
             && !line.state.contracts().any(|job| job.started_minute / MINUTES_PER_DAY < day));
-        if node.has_clichy_shift() {
+        if let Some(lot) = node.clichy_refit_lot() {
+            let line = self.enterprises.lines.get(FIRM).filter(|l| l.plant.clichy_meter())
+                .ok_or_else(|| invalid("missing Clichy replacement line"))?;
+            let method = line.method_on(day).ok_or_else(|| invalid("Clichy replacement during installation"))?;
+            let batch = method.batch(line.plant.batch_scale());
+            if !self.economic_opening.industry_clichy_refit() || original.is_some()
+                || !line.state.contracts().any(|j| j.remaining_days == 0 && j.started_minute / MINUTES_PER_DAY < day)
+                || batch.outputs_milli.get("electricity_service").copied().map(u64::from) != Some(lot)
+                || node.clichy_generation(day, lots).is_none() {
+                return Err(invalid("Clichy reading differs from installed replacement"));
+            }
+        } else if node.has_clichy_shift() {
             let line = original.ok_or_else(|| invalid("Clichy reading on another machine"))?;
             if !(1..=10).contains(&lots) {
                 return Err(invalid("invalid Clichy watch length"));
@@ -282,6 +293,8 @@ impl InitialWorld {
         } else if lots > 0 && original.is_some_and(|l| self.economic_opening.industry_clichy_crew()
             || self.private_credit().sites.get(&l.plant.organization()).is_none_or(|s| s.peak_capacity <= 10)) {
             return Err(invalid("missing original Clichy shift reading"));
+        } else if lots > 0 && self.economic_opening.industry_clichy_refit() {
+            return Err(invalid("missing Clichy replacement shift reading"));
         }
         Ok(())
     }
@@ -3302,6 +3315,20 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
             EconomicOpening::JointIndustryBakuWorks1900V37, "V37"),
         Ok("v38") => (WorldBootstrap::load_joint_industry_v38_candidate(&data, &water)?,
             EconomicOpening::JointIndustryAdenCoal1900V38, "V38"),
+        Ok("v130") => (WorldBootstrap::load_joint_industry_v130_candidate(&data, &water)?,
+            EconomicOpening::JointIndustryOreRail1900V130, "V130"),
+        Ok("v129") => (WorldBootstrap::load_joint_industry_v129_candidate(&data, &water)?,
+            EconomicOpening::JointIndustryLampPorts1900V129, "V129"),
+        Ok("v128") => (WorldBootstrap::load_joint_industry_v128_candidate(&data, &water)?,
+            EconomicOpening::JointIndustryMachineInquiry1900V128, "V128"),
+        Ok("v127") => (WorldBootstrap::load_joint_industry_v127_candidate(&data, &water)?,
+            EconomicOpening::JointIndustryLampImports1900V127, "V127"),
+        Ok("v126") => (WorldBootstrap::load_joint_industry_v126_candidate(&data, &water)?,
+            EconomicOpening::JointIndustryYuzovkaHeat1900V126, "V126"),
+        Ok("v125") => (WorldBootstrap::load_joint_industry_v125_candidate(&data, &water)?,
+            EconomicOpening::JointIndustryGermanLighting1900V125, "V125"),
+        Ok("v124") => (WorldBootstrap::load_joint_industry_v124_candidate(&data, &water)?,
+            EconomicOpening::JointIndustryClichyRefit1900V124, "V124"),
         Ok("v123") => (WorldBootstrap::load_joint_industry_v123_candidate(&data, &water)?,
             EconomicOpening::JointIndustryMachineOrigin1900V123, "V123"),
         Ok("v122") => (WorldBootstrap::load_joint_industry_v122_candidate(&data, &water)?,
@@ -3516,7 +3543,7 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
             EconomicOpening::JointIndustryRailwayWorks1900V8, "V8"),
         Ok("v7") => (WorldBootstrap::load_joint_industry_v7_candidate(&data, &water)?,
             EconomicOpening::JointIndustryBlackSea1900V7, "V7"),
-        _ => return Err(invalid("expected WWO_B3_INDUSTRY_VERSION=v2 through v123")),
+        _ => return Err(invalid("expected WWO_B3_INDUSTRY_VERSION=v2 through v130")),
     };
     let isolated = std::env::var_os("WWO_ISOLATED_LOCAL_ROOT").filter(|root| !root.is_empty());
     let resume = std::env::var_os("WWO_B3_SUPPLY_RESUME");
@@ -3765,11 +3792,16 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
             } else {
                 eprintln!("B3 D{day} repairs unavailable");
             }
-            for unit in ["qing_empire", "cshapes_gw_850", "cshapes_gw_750", "russian_empire", "united_states_1900"] {
+            for unit in ["qing_empire", "cshapes_gw_850", "cshapes_gw_750", "russian_empire", "united_states_1900",
+                "german_empire", "british_isles_1900", "country_fra", "empire_of_japan"] {
+                let imported = matches!(unit, "british_isles_1900" | "country_fra" | "empire_of_japan");
+                if imported && !revision.industry_lamp_imports() { continue; }
                 let indies = unit == "cshapes_gw_850";
                 let raj = unit == "cshapes_gw_750";
                 let russian = unit == "russian_empire";
                 let american = unit == "united_states_1900";
+                let german = unit == "german_empire";
+                if german && !revision.industry_german_lighting() { continue; }
                 if american && !revision.industry_american_lighting() { continue; }
                 if russian && !revision.industry_russian_lighting() { continue; }
                 if raj && !revision.industry_raj_lighting() { continue; }
@@ -3791,8 +3823,12 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
                         matches!(id.as_str(), "market:center:place:baku" | "market:center:place:st_petersburg")
                     } else if american {
                         id == "market:center:place:new_york"
+                    } else if german {
+                        id == "market:center:place:berlin"
+                    } else if imported {
+                        matches!(id.as_str(), "market:center:place:london" | "market:center:place:paris" | "market:center:place:tokyo")
                     } else { id == "market:center:place:shanghai" };
-                    if indies || raj || russian || american {
+                    if indies || raj || russian || american || german || imported {
                         let wallets = w.ledger.household_wallets(id, w.clock.snapshot().total_minutes)?;
                         for (sum, wallet) in available.iter_mut().zip(wallets) { *sum += i128::from(wallet.available); }
                         if sample {
@@ -3828,7 +3864,7 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
                     total.dispatches_after_checkout_tonnes += oil.dispatches_after_checkout_tonnes;
                     total.observed_stock_tonnes += oil.observed_stock_tonnes;
                 }
-                if indies || raj || russian || american { eprintln!("B3 D{day} {unit} available_centimes={available:?}"); }
+                if indies || raj || russian || american || german || imported { eprintln!("B3 D{day} {unit} available_centimes={available:?}"); }
                 if markets > 0 {
                     eprintln!("B3 D{day} {unit} markets={markets} lighting_oil_local_sum_including_internal_trade={}",
                         serde_json::to_string(&total)?);

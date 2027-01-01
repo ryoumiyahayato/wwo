@@ -157,6 +157,12 @@ pub(super) struct First {
 }
 
 impl First {
+    fn counter_viable(&self, old: i64, old_cost: i64) -> bool {
+        let need = i64::from(self.method.equipment_milli["machinery"]);
+        let full = (i128::from(old_cost) * i128::from(need) + i128::from(old - 1)) / i128::from(old);
+        self.gain > full * 1000 + self.daily.saturating_mul(i128::from((need - 1) / old))
+    }
+
     // The counter remainder can be sold only once. Subsequent shifts
     // can at most repeat their own increment, at a separately rounded rate.
     fn local_increment(&self, old: i64, old_cost: i64, new: i64,
@@ -167,8 +173,7 @@ impl First {
         let projected = |price: i64, amount: i64, quantity: i64|
             (i128::from(price) * i128::from(amount) + i128::from(quantity - 1)) / i128::from(quantity);
         // Immediate old-only pickup has no travel or production delay.
-        if self.gain > projected(old_cost, need, old) * 1000
-            + self.daily.saturating_mul(i128::from((need - 1) / old)) { return false; }
+        if self.counter_viable(old, old_cost) { return false; }
         let tail = need - old - new;
         let days = 2 + (tail - 1) / new;
         let full = i128::from(first_cost) + projected(repeat_cost, tail, new);
@@ -232,7 +237,7 @@ impl InitialWorld {
             let old = need - gap;
             if old != 0 {
                 if !self.economic_opening.industry_local_tranches() || old <= 0
-                    || !book.sources.contains_key(&buyer.center)
+                    || (!self.economic_opening.industry_machine_inquiry() && !book.sources.contains_key(&buyer.center))
                     || self.macro_economy.local[&buyer.center].goods.get("machinery")
                         .is_none_or(|s| self.machine_shelf_milli(s.inventory) != old) { continue; }
             }
@@ -289,6 +294,56 @@ impl InitialWorld {
                     break;
                 }
                 offers.push((source, seller, qty, reserve, account, pool, cost, arrival));
+            }
+            // Preserve the counter-only proposal first. A failed local
+            // shift need not disqualify a domestic workshop at another stop.
+            if !single && old > 0 && gap > 1 && self.economic_opening.industry_machine_inquiry()
+                && !used.traffic.sources.contains(&buyer.center)
+                && book.shelves.get(&buyer.center).is_some_and(|&s| self.machine_shelf_milli(
+                    s.min(self.macro_economy.unclaimed_machine_stock(&buyer.center))) == old)
+            {
+                let Ok(prior) = self.macro_economy.construction_input_quote(&plant.polity, &buyer.center,
+                    "machinery", old) else { continue };
+                if prior <= 0 || prior >= buyer.budget || buyer.daily <= 0 || buyer.counter_viable(old, prior)
+                { continue; }
+                for (source, seller) in &book.sources {
+                    if source == &buyer.center || !source.starts_with("market:center:")
+                        || self.macro_economy.local[source].unit != plant.polity
+                        || !seller.tranche_ready || seller.scheduled != 0 || seller.firm == buyer.firm
+                        || seller.operator == plant.organization() || used.firms.contains(&seller.firm)
+                        || used.traffic.sources.contains(source) { continue; }
+                    let Some(account) = Used::account(self, seller) else { continue };
+                    let line = &self.enterprises.lines[&seller.firm].plant;
+                    if account == buyer.payer || used.accounts.contains(&account)
+                        || used.pools.contains(&line.labor_pool) { continue; }
+                    let Some(&shelf) = book.shelves.get(source) else { continue };
+                    if self.machine_shelf_milli(shelf) > 0 { continue; }
+                    let balance = shelf.min(self.macro_economy.unclaimed_machine_stock(source));
+                    let reserve = (-balance.min(0.) * 1000.).ceil() as i64;
+                    let qty = seller.free_batches.saturating_mul(seller.lot).saturating_sub(reserve);
+                    if qty <= 0 || qty >= gap { continue; }
+                    let mut trial = buyer.method.clone();
+                    trial.equipment_milli.insert("machinery".into(), (old + qty) as u32);
+                    // Only this counter and the new increment can be used.
+                    // No old machine enters the later waves.
+                    let shelves = BTreeMap::from([(source.clone(), 0.)]);
+                    let Some((cost, arrival, mut traffic)) = self.machine_kit_forecast(&plant, &buyer.center,
+                        &trial, buyer.lines, &buyer.firm, buyer.budget, fee, &shelves, source, qty, now, qty)?
+                        else { continue };
+                    let target = (1 + (qty + reserve - 1) / seller.lot) * seller.lot;
+                    traffic.inputs(self, source, seller, target);
+                    if !traffic.sources.contains(&buyer.center) || !traffic.sources.contains(source)
+                        || !traffic.clear(self, &used.traffic, &booked, &buyer.center, fee)
+                        || !buyer.feasible(old + qty, now, cost, arrival)
+                        || self.machine_balance_estimate(&plant, &buyer.center, &buyer.method, buyer.lines,
+                            source, qty, gap - qty, buyer.budget, cost, now, arrival, now, buyer.gain,
+                            buyer.daily)?.is_none() { continue; }
+                    used.accounts.insert(buyer.payer.clone());
+                    used.merge(&traffic);
+                    used.take(self, seller, account);
+                    result.insert(seller.firm.clone(), target);
+                    break;
+                }
             }
             if single || offers.len() < 2 { continue; }
             offers.sort_by_key(|(_, _, qty, _, _, _, cost, arrival)|

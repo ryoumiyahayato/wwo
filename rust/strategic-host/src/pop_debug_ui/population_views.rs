@@ -467,7 +467,8 @@ fn quantity(value: Option<f64>, unit: &str, period: NeedPeriod, per_person: bool
 
 impl Need {
     fn gap(&self) -> Option<f64> {
-        self.checkout.map(|c| (c.daily_demand - c.actual_consumption).max(0.))
+        self.checkout.filter(|c| !matches!(c.lamp_basis, Some("mixed" | "purchase")))
+            .map(|c| (c.daily_demand - c.actual_consumption).max(0.))
     }
 
     fn summary(&self, ui: &Surface<'_>, quote_minute: Option<i64>, checkout_hour: Option<i64>) -> Vec<String> {
@@ -482,12 +483,27 @@ impl Need {
         }
         lines.push(format!("{}  {}",ui.word(("理论篮子总量","Basket total")),
             quantity(Some(self.quantity),&self.unit,self.period,false,ui.skin,3)));
-        if let (Some(c), Some(gap)) = (self.checkout, self.gap()) {
+        if let Some(c) = self.checkout {
             if let Some(hour) = checkout_hour {
                 lines.push(format!("{}  {}",ui.word(("居民日结","Household checkout")),sample_time(hour*MINUTES_PER_HOUR)));
             }
+            if let Some(q) = c.lamp_purchased_tonnes {
+                lines.push(format!("{}  {} {}",ui.word(("家庭实购","Purchased")),need_amount(q,3,true),self.unit));
+            }
+            if let Some(q) = c.lamp_held_tonnes {
+                lines.push(format!("{}  {} {}",ui.word(("当前家存","Home stock")),need_amount(q,3,true),self.unit));
+            }
+            let Some(gap) = self.gap() else {
+                lines.push(if c.lamp_basis == Some("mixed") {
+                    ui.word(("范围含未分账市场，无法合计实燃","Mixed records. Total burn unavailable."))
+                } else {
+                    ui.word(("购买与燃用未分账","Burn not tracked separately from purchases."))
+                }.into());
+                return lines;
+            };
             lines.push(format!("{}  {} {}",ui.word(("日结需求","Daily demand")),need_amount(c.daily_demand,3,true),self.unit));
-            lines.push(format!("{}  {} {}",ui.word(("实际消费","Consumed")),need_amount(c.actual_consumption,3,true),self.unit));
+            let used = if c.lamp_basis == Some("burn") { ("实际燃用","Burned") } else { ("实际消费","Consumed") };
+            lines.push(format!("{}  {} {}",ui.word(used),need_amount(c.actual_consumption,3,true),self.unit));
             lines.push(format!("{}  {} {}   ·   {}  {}",ui.word(("日结缺口","Unmet daily demand")),need_amount(gap,3,true),self.unit,
                 ui.word(("实耗 / 日结需求","Used / checkout demand")),self.rate()));
         } else {
@@ -504,6 +520,7 @@ impl Need {
 
     fn daily(&self, skin: &Skin, used: bool, decimals: usize, show_unit: bool) -> String {
         let Some(row) = self.checkout else { return "—".into(); };
+        if matches!(row.lamp_basis, Some("mixed" | "purchase")) { return "—".into(); }
         let value = if used { row.actual_consumption } else { row.daily_demand };
         let amount = need_amount(value,decimals,false);
         if !show_unit { return amount; }

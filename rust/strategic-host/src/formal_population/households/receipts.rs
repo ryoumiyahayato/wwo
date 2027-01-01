@@ -8,7 +8,15 @@ use std::collections::BTreeMap;
 #[derive(Clone, Copy, Serialize)]
 pub struct DailyHouseholdUse {
     pub daily_demand: f64,
+    /// For a mixed or purchase-only lamp scope this legacy sum is not a burn measurement.
     pub actual_consumption: f64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub lamp_basis: Option<&'static str>,
+    /// Whole-scope records only. No paid quantity is imputed to a wallet.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub lamp_purchased_tonnes: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub lamp_held_tonnes: Option<f64>,
     /// No denominator means no satisfaction observation, rather than full satisfaction.
     pub fulfillment_bp: Option<u16>,
     /// Only for the whole observed market scope; never a per-person attribution.
@@ -46,6 +54,7 @@ pub struct SettledHouseholdGoods {
 fn usage([demand, used]: [f64; 2]) -> DailyHouseholdUse {
     DailyHouseholdUse {
         daily_demand: demand, actual_consumption: used, food_receipt: None,
+        lamp_basis: None, lamp_purchased_tonnes: None, lamp_held_tonnes: None,
         fulfillment_bp: (demand > 0.).then(|| ((used / demand).clamp(0., 1.) * 10_000.).round() as u16),
     }
 }
@@ -100,6 +109,9 @@ impl InitialWorld {
         let mut food = BTreeMap::<&str, FoodReceipt>::new();
         let mut missing_food = std::collections::BTreeSet::<&str>::new();
         let (mut water, mut tram) = (0_u64, 0_u64);
+        let mut split = 0;
+        let mut purchased = 0.;
+        let mut held = 0.;
         for center in centers {
             let node = macro_book.local.get(center)?;
             // Historical-opening numbers on an unvisited/newly migrated market
@@ -108,6 +120,16 @@ impl InitialWorld {
                 return None;
             }
             let [litres, _, seats, _, _] = node.active_town_service(hour / 24);
+            if self.economic_opening.industry_lamp_imports() {
+                purchased += node.funded_household_orders("kerosene")[0];
+                if self.economic_opening.kerosene_only_checkout(&node.unit)
+                    || matches!(node.unit.as_str(), "qing_empire" | "cshapes_gw_750" | "cshapes_gw_850") {
+                    split += 1;
+                    if let Some(stock) = node.seasonal.pantry.get("kerosene") {
+                        held += stock.iter().sum::<f64>();
+                    }
+                }
+            }
             water += litres;
             tram += seats;
             for (id, row) in &node.goods {
@@ -143,12 +165,25 @@ impl InitialWorld {
         }
         let mut out = SettledHouseholdGoods { hour, markets, municipal_water_litres: water, municipal_tram_places: tram, all: BTreeMap::new(), wallets: Default::default() };
         for (id, (total, by_wallet)) in totals {
-            let mut whole = usage(total);
+            let read = |values| {
+                let mut row = usage(values);
+                if id == "kerosene" && self.economic_opening.industry_lamp_imports() {
+                    row.lamp_basis = Some(if split == markets { "burn" }
+                        else if split == 0 { "purchase" } else { "mixed" });
+                    if split != markets { row.fulfillment_bp = None; }
+                }
+                row
+            };
+            let mut whole = read(total);
+            if whole.lamp_basis.is_some() {
+                whole.lamp_purchased_tonnes = Some(purchased);
+                if split == markets { whole.lamp_held_tonnes = Some(held); }
+            }
             if !missing_food.contains(id) { whole.food_receipt = food.remove(id); }
             out.all.insert(id.to_owned(), whole);
             if let Some(rows) = by_wallet {
                 for (wallet, values) in out.wallets.iter_mut().zip(rows) {
-                    wallet.insert(id.to_owned(), usage(values));
+                    wallet.insert(id.to_owned(), read(values));
                 }
             }
         }

@@ -1,4 +1,4 @@
-//! Household lamp receipts for the Raj, Russia, Qing, Indies and US.
+//! Household lamp receipts for markets with separate purchase and burn records.
 //! Private lamp oil offsets only the owning wallet's next burns.
 //! The auction still subtracts public shelves and inbound cargo once.
 use super::{InitialWorld, SPOT_DAYS};
@@ -46,6 +46,11 @@ impl RefineryCall<'_> {
 }
 
 impl InitialWorld {
+    pub(super) fn lamp_port(&self, unit: &str) -> bool {
+        self.economic_opening.industry_lamp_ports()
+            && matches!(unit, "german_empire" | "british_isles_1900" | "country_fra" | "empire_of_japan")
+    }
+
     // Keep the full cargo book for space, title and future commitments.
     // Only the cap on a short replacement can disregard an unusable lot.
     pub(in crate::formal_bootstrap) fn raj_outside_cover(&self, unit: &str, good: &str,
@@ -103,6 +108,8 @@ impl InitialWorld {
         let arrival_replacement = match node.unit.as_str() {
             "cshapes_gw_750" => self.economic_opening.industry_raj_oil_trade(),
             "united_states_1900" => self.economic_opening.industry_american_oil_trade(),
+            "german_empire" => self.economic_opening.industry_german_lighting(),
+            "british_isles_1900" | "country_fra" | "empire_of_japan" => self.economic_opening.industry_lamp_imports(),
             _ => false,
         };
         let wallet_bids = if self.economic_opening.industry_lamp_room() { node.lamp_ticket(day) } else { None };

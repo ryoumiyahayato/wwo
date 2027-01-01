@@ -181,6 +181,34 @@ impl WorldBootstrap {
         Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryBakuJoint1900V74)
     }
 
+    pub fn load_joint_industry_v130_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
+        Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryOreRail1900V130)
+    }
+
+    pub fn load_joint_industry_v129_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
+        Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryLampPorts1900V129)
+    }
+
+    pub fn load_joint_industry_v128_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
+        Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryMachineInquiry1900V128)
+    }
+
+    pub fn load_joint_industry_v127_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
+        Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryLampImports1900V127)
+    }
+
+    pub fn load_joint_industry_v126_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
+        Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryYuzovkaHeat1900V126)
+    }
+
+    pub fn load_joint_industry_v125_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
+        Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryGermanLighting1900V125)
+    }
+
+    pub fn load_joint_industry_v124_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
+        Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryClichyRefit1900V124)
+    }
+
     pub fn load_joint_industry_v123_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
         Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryMachineOrigin1900V123)
     }
@@ -609,6 +637,8 @@ impl WorldBootstrap {
         markets.industry_lamp_room = industrial_revision.industry_lamp_room();
         markets.industry_russian_lighting = industrial_revision.industry_russian_lighting();
         markets.industry_american_lighting = industrial_revision.industry_american_lighting();
+        markets.industry_german_lighting = industrial_revision.industry_german_lighting();
+        markets.industry_lamp_imports = industrial_revision.industry_lamp_imports();
         markets.industry_clichy_crew = industrial_revision.industry_clichy_crew();
         markets.industry_clichy_reserve = industrial_revision.industry_clichy_reserve();
         markets.industry_clichy_entry = industrial_revision.industry_clichy_entry();
