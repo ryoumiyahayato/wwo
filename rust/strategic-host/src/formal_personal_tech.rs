@@ -395,7 +395,7 @@ impl InitialWorld {
                 (label,(!key.is_empty()).then(||quote(Directive::Alloy(key),0)))).collect()
         } else {Vec::new()};
         let flight=if authorized && matches!(category,Category::Transport|Category::Military|Category::Industry) {
-            self.flight_choices(owner).into_iter().map(|(key,label)|
+            self.flight_choices(owner).into_iter().chain((category==Category::Military).then(||self.air_watch_choices(owner)).into_iter().flatten()).map(|(key,label)|
                 (label,(!key.is_empty()).then(||quote(Directive::Flight(key),0)))).collect()
         } else {Vec::new()};
         let spares=if authorized && category==Category::Industry {
@@ -601,6 +601,7 @@ impl InitialWorld {
             Directive::Arts(key)=>self.sign_arts(&order.owner,key),
             Directive::News(key)=>self.sign_news_choice(&order.owner,key),
             Directive::Alloy(key)=>self.sign_alloy_choice(&order.owner,key),
+            Directive::Flight(key) if key.starts_with("watch:")=>self.sign_air_watch(&order.owner,key),
             Directive::Flight(key)=>self.sign_flight(&order.owner,key),
             Directive::Spares(key)=>self.sign_spares(&order.owner,key),
             Directive::Grid(key)=>self.sign_grid(&order.owner,key),

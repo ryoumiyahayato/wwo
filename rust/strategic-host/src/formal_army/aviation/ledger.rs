@@ -1,0 +1,221 @@
+use super::*;
+
+impl Entry{
+    fn reference(&self)->String{
+        format!("watch:{:?}:{:?}",self.job,self.order.as_ref().map(|p|(&p.signer,p.limit)))
+    }
+}
+impl InitialWorld{
+    pub(super) fn air_watch_quote(&self,j:Job)->Option<Entry>{
+        let m=&self.macro_economy;
+        let b=&j.base;
+        let row=m.local.get(&b.center)?;
+        if m.markets().get(&row.unit)?.id!=b.market{return None;}
+        let rate=row.paid_sector_work(j.day*DAY)[1].0.filter(|n|(1..=1_000_000).contains(n))?;
+        let mut prices=Vec::new();
+        for (g,n) in j.lots(){
+            if self.org_registry.allocation.stopped(&j.owner,g){return None;}
+            prices.push(m.construction_input_quote(&row.unit,&b.center,g,n).ok()?);
+        }
+        let oil=if b.petrol && j.fuel()>0{
+            if self.org_registry.allocation.stopped(&j.owner,"gasoline"){return None;}
+            let (a,n)=self.petrol_quote(&b.center,j.fuel())?;
+            let r=self.petrol_reference(&a,j.fuel())?;
+            Some((a,r,n))
+        }else{None};
+        let q=Entry{job:j,rate,prices,oil,order:None,sight:None};
+        q.cost()?;
+        Some(q)
+    }
+    fn air_watch_authority(&self,r:&Entry)->bool{
+        let Some(cost)=r.cost() else{return false;};
+        let j=&r.job;
+        let o=&j.owner;
+        let manual=self.player_directs(o);
+        let Some(a)=self.ledger.default_account(o) else{return false;};
+        let cash=i128::from(self.discretionary_cash(o))-i128::from(self.wages.unpaid_for(a.account_id));
+        if a.available<cost || i128::from(cost)>cash/if manual{1}else{28}
+            || self.military_pay_overdue(o) || !self.technology_known_by(o,RECON,j.day-1)
+            || !self.public_works_authorized(o,manual.then_some(self.player.as_str())){return false;}
+        if let Some(p)=&r.order{
+            return manual && p.signer==self.player && p.limit>=cost && p.job==*j;
+        }
+        if manual || self.government_cabinet(o).is_some_and(|g|g.leader.as_ref()==Some(&self.player))
+            || !self.fiscal_standing(o).is_some_and(|f|!f.under_pressure){return false;}
+        // One patrol per week while mobilised. A quiet sector does not
+        // generate a daily bill. Do not inspect hidden enemy movements.
+        !self.armies.air.logs.get(&j.base.trainer).is_some_and(|log|log.iter().rev()
+            .find(|v|matches!(v.job.mission,Mission::Watch{..})).is_some_and(|v|j.day-v.job.day<7))
+    }
+
+    pub(in crate::formal_bootstrap) fn reserve_air_watches(&mut self,day:i64,local:&mut BTreeMap<String,LocalInputs>){
+        self.armies.air.marches.clear();
+        let orders=std::mem::take(&mut self.armies.air.orders);
+        if crate::calendar::date_at_day(day-1).0<1911{return;}
+        let mut states=orders.keys().cloned().collect::<BTreeSet<_>>();
+        for a in self.armies.units.values(){
+            if !self.player_directs(&a.government) && self.technology_known_by(&a.government,RECON,day-1){
+                states.insert(a.government.clone());
+            }
+        }
+        for o in states{
+            for j in self.patrol_jobs(&o,day){
+                let Some(mut r)=self.air_watch_quote(j) else{continue;};
+                r.order=orders.get(&o).cloned();
+                let b=&r.job.base;
+                if !self.air_watch_authority(&r) || self.radio_shifts().any(|p|p==&b.pool)
+                    || self.armies.air.held.iter().any(|s|s.job.base.pool==b.pool || s.job.base.center==b.center){continue;}
+                let Some(i)=local.get_mut(&b.center) else{continue;};
+                let [a,g,c,_]=r.job.crew();
+                let h=r.job.hours() as f64;
+                if i.resources.combine_drivers.contains(&b.pool) || !(i.people*i.classes[0]>=(a+g+c) as f64)
+                    || !i.hours.is_finite() || i.hours<h{continue;}
+                let Some(left)=i.resources.district_budget(b.d).filter(|v|v.is_finite() && **v>=h) else{continue;};
+                *left-=h;
+                i.hours-=h;
+                self.armies.air.held.push(r);
+                break;
+            }
+        }
+    }
+
+    pub(in crate::formal_bootstrap) fn settle_air_watches(&mut self,day:i64,local:&mut BTreeMap<String,LocalInputs>)->io::Result<()>{
+        for hold in std::mem::take(&mut self.armies.air.held){
+            let b=&hold.job.base;
+            let i=local.get_mut(&b.center).ok_or_else(||invalid("军航工班市场缺失"))?;
+            if !i.resources.combine_drivers.contains(&b.pool) && self.patrol_jobs(&hold.job.owner,day).contains(&hold.job)
+                && self.pay_air_watch(&hold)?{continue;}
+            let h=hold.job.hours() as f64;
+            i.hours+=h;
+            *i.resources.district_budget(b.d).ok_or_else(||invalid("军航工班辖区缺失"))?+=h;
+        }
+        Ok(())
+    }
+
+    fn pay_air_watch(&mut self,hold:&Entry)->io::Result<bool>{
+        let Some(mut r)=self.air_watch_quote(hold.job.clone()) else{return Ok(false);};
+        r.order=hold.order.clone();
+        if r.cost()>hold.cost() || !self.air_watch_authority(&r)
+            || r.ids().any(|k|self.ledger.retired_order(&k) || self.ledger.has_payment_batch(&k)
+                || self.ledger.payment(&k).is_some()){return Ok(false);}
+        let j=&r.job;
+        let b=&j.base;
+        let payer=self.ledger.treasury_account(&j.owner)?;
+        let Ok(worker)=self.ledger.opening_class_account(&b.center,0) else{return Ok(false);};
+        let seller=Ledger::market_account_id(&b.market);
+        let wage=r.rate*j.hours();
+        let gross=r.prices.iter().sum::<i64>();
+        let node=&self.macro_economy.local[&b.center];
+        let unit=node.unit.clone();
+        if node.receipts_due>MAX_AMOUNT-gross || self.ledger.room_for_receipt(&worker).unwrap_or(0)<wage
+            || self.ledger.room_for_receipt(&seller).unwrap_or(MAX_AMOUNT)<gross
+            || r.oil.as_ref().is_some_and(|(a,_,v)|self.ledger.room_for_receipt(a).unwrap_or(0)<*v){return Ok(false);}
+        let lots=j.lots();
+        let batch=j.batch();
+        let ids=(0..lots.len()).map(|i|format!("{batch}:{i}")).collect::<Vec<_>>();
+        let pay=format!("{batch}:pay");
+        let oil=format!("{batch}:oil");
+        let reference=r.reference();
+        let mut legs=vec![PaymentLeg{id:&pay,from:&payer,to:&worker,amount:wage,kind:"wage",reference:&reference}];
+        for (i,(g,_)) in lots.iter().enumerate(){
+            legs.push(PaymentLeg{id:&ids[i],from:&payer,to:&seller,amount:r.prices[i],kind:"goods",reference:g});
+        }
+        if let Some((a,s,n))=&r.oil{
+            legs.push(PaymentLeg{id:&oil,from:&payer,to:a,amount:*n,kind:"goods",reference:s});
+        }
+        if let Err(e)=self.review_budget_bill(&j.owner,Bill::Army((j.hours() as u64).div_ceil(8))){
+            return if is_veto(&e){Ok(false)}else{Err(e)};
+        }
+        let l=&mut self.ledger;
+        self.macro_economy.purchase_construction_inputs(&unit,&b.center,&lots,|invoice|{
+            if invoice!=r.prices.as_slice(){return Err(invalid("军机材料报价已变"));}
+            l.with_market_seller(&b.market,|l|l.batch_payment(&batch,&legs,j.day*DAY,&BTreeMap::new()))
+        })?;
+        if let Some((a,_,_))=&r.oil{self.collect_petrol(&b.center,j.fuel(),a,&oil);}
+        self.armies.air.logs.entry(b.trainer.clone()).or_default().push(r);
+        Ok(true)
+    }
+}
+
+impl InitialWorld{
+    pub(in crate::formal_bootstrap) fn watch_receipts(&self)->impl Iterator<Item=String>+'_{
+        self.armies.air.receipts()
+    }
+    pub(in crate::formal_bootstrap) fn watch_adoption(&self,o:&str,out:&mut crate::formal_bootstrap::tech::Adoption<'_>){
+        if !out.has(RECON){return;}
+        if let Some(p)=self.armies.air.orders.get(o){
+            out.signed(RECON,p.job.day-1,&p.job.base.center,p.job.label());
+        }
+        for log in self.armies.air.logs.values(){
+            for r in log{
+                let j=&r.job;
+                if j.owner!=o || !r.clear(self){break;}
+                match j.mission{
+                    Mission::Convert=>out.installed(RECON,j.day,&j.base.center,j.label()),
+                    Mission::Watch{..} if self.clock.snapshot().total_minutes>=j.day*DAY+720=>
+                        out.used(RECON,j.day,&j.base.center,1,"次返航巡察"),
+                    _=>{}
+                }
+            }
+        }
+    }
+    pub(in crate::formal_bootstrap) fn validate_air_watches(&self)->io::Result<()>{
+        let now=self.clock.current_day();
+        let bad=||invalid("军校试飞机改装、值勤、检修或交接票不符");
+        let valid=|j:&Job|self.paid_air_base(&j.owner,&j.base.works,j.day).as_ref()==Some(&j.base)
+            && self.technology_known_by(&j.owner,RECON,j.day-1);
+        let mut shifts=BTreeSet::new();
+        let mut sites=BTreeSet::new();
+        let mut active=false;
+        for (trainer,log) in &self.armies.air.logs{
+            if log.is_empty(){return Err(bad());}
+            let mut previous=0;
+            let mut used=0;
+            for r in log{
+                let j=&r.job;
+                let b=&j.base;
+                if j.day<=previous || j.day>now || &b.trainer!=trainer || !valid(j)
+                    || !shifts.insert((&j.owner,j.day)) || !sites.insert((&b.center,j.day))
+                    || !r.valid_sight(self,self.clock.snapshot().total_minutes){return Err(bad());}
+                match j.mission{
+                    Mission::Convert if previous==0=>{},
+                    Mission::Overhaul if used==3=>used=0,
+                    Mission::Watch{..} if previous>0 && used<3=>{
+                        used+=1;
+                        active|=j.day==now;
+                    },
+                    _=>return Err(bad()),
+                }
+                previous=j.day;
+                let cost=r.cost().ok_or_else(bad)?;
+                if r.order.as_ref().is_some_and(|p|p.signer.is_empty() || p.job!=*j || !(cost..=MAX_AMOUNT).contains(&p.limit)){
+                    return Err(bad());
+                }
+                let payer=format!("account:treasury:{}",j.owner);
+                let worker=self.ledger.opening_class_account(&b.center,0)?;
+                let seller=Ledger::market_account_id(&b.market);
+                let batch=j.batch();
+                let pay=format!("{batch}:pay");
+                if !self.ledger.has_payment_batch(&batch) || self.ledger.payment_minute(&pay)!=Some(j.day*DAY)
+                    || !self.ledger.has_payment(&pay,&payer,&worker,j.hours()*r.rate,"wage",&r.reference())
+                    || j.lots().iter().zip(&r.prices).enumerate().any(|(i,((g,_),&n))|{
+                        let key=format!("{batch}:{i}");
+                        self.ledger.payment_minute(&key)!=Some(j.day*DAY) || !self.ledger.has_payment(&key,&payer,&seller,n,"goods",g)
+                    }){return Err(bad());}
+                let oil=format!("{batch}:oil");
+                if r.oil.as_ref().is_some_and(|(a,s,n)|self.ledger.payment_minute(&oil)!=Some(j.day*DAY)
+                    || !self.ledger.has_payment(&oil,&payer,a,*n,"goods",s)
+                    || !self.valid_petrol_delivery(&b.center,j.fuel(),a,&oil,s)){return Err(bad());}
+            }
+        }
+        for (o,p) in &self.armies.air.orders{
+            let j=&p.job;
+            if j.day!=now+1 || &j.owner!=o || p.signer.is_empty() || !valid(j) || !(1..=MAX_AMOUNT).contains(&p.limit)
+                || matches!(&j.mission,Mission::Watch{army,station,point,km} if !self.armies.units.contains_key(army)
+                    || self.place_coordinates(station)!=Some(*point) || sortie::range(&j.base,*point)!=Some(*km)){return Err(bad());}
+        }
+        if self.armies.air.marches.iter().any(|(id,p)|!active || !self.armies.units.contains_key(id)
+            || !(-180. ..=180.).contains(&p[0]) || !(-90. ..=90.).contains(&p[1])){return Err(bad());}
+        Ok(())
+    }
+}

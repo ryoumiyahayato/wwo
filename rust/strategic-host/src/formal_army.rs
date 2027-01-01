@@ -15,6 +15,8 @@ use std::{
     io,
 };
 
+#[path = "formal_army/aviation.rs"]
+mod aviation;
 #[path = "formal_army/board.rs"]
 mod board;
 pub use board::StaffSiteIndex;
@@ -133,6 +135,8 @@ pub(super) struct Contact {
 #[derive(Default, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct ArmyBook {
+    #[serde(default,skip_serializing_if="aviation::AirSection::empty")]
+    air:aviation::AirSection,
     #[serde(default,skip_serializing_if="BTreeMap::is_empty")]
     formations:BTreeMap<String,formation_orders::Order>,
     #[serde(default,skip_serializing_if="motor::Book::empty")]
@@ -1029,6 +1033,7 @@ impl InitialWorld {
                 self.finish_tow(id,end,base_metres,&sites)?;
             }
             self.observe_motor_march(id,goal,march_start);
+            self.mark_air_march(id,march_start);
             let unit=&self.armies.units[id];
             if self.assigned_tank(id) && unit.point!=march_start && (unit.point==end
                 || budget_metres==0 && unit.destination==Some(goal)) && self.army_enemy(id).is_none()

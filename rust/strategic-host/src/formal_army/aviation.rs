@@ -1,0 +1,174 @@
+// The paid school trainer is converted once, after the final flying lesson.
+// The strip and local crews are shared with civilian services.
+use super::*;
+use crate::{formal_bootstrap::technology_v2::AirBase,formal_clock::MINUTES_PER_DAY as DAY,
+    formal_ledger::{Ledger,MAX_AMOUNT,PaymentLeg},formal_macro::LocalInputs,
+    org_core::parliament::{Bill,is_veto}};
+#[path="aviation/sortie.rs"]
+mod sortie;
+#[path="aviation/ledger.rs"]
+mod ledger;
+
+const RECON:&str="aerial_reconnaissance";
+
+#[derive(Default,Serialize,Deserialize)]
+#[serde(default,deny_unknown_fields)]
+pub(super) struct AirSection{
+    orders:BTreeMap<String,Permit>,
+    logs:BTreeMap<String,Vec<Entry>>,
+    #[serde(skip_serializing_if="BTreeMap::is_empty")]
+    marches:BTreeMap<String,[f64;2]>,
+    #[serde(skip)]
+    held:Vec<Entry>,
+}
+#[derive(Clone,PartialEq,Debug,Serialize,Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Permit{job:Job,limit:i64,signer:String}
+
+#[derive(Clone,PartialEq,Debug,Serialize,Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Job{
+    day:i64,owner:String,base:AirBase,mission:Mission,
+}
+#[derive(Clone,PartialEq,Debug,Serialize,Deserialize)]
+enum Mission{
+    Convert,Overhaul,Watch{army:String,station:String,point:[f64;2],km:i64},
+}
+#[derive(Serialize,Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Entry{
+    job:Job,rate:i64,prices:Vec<i64>,oil:Option<(String,String,i64)>,order:Option<Permit>,
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    sight:Option<sortie::Sight>,
+}
+impl Job{
+    fn batch(&self)->String{format!("air-watch:{}:{}",self.base.trainer,self.day)}
+    fn key(&self,cap:i64)->String{format!("watch:{self:?}:{cap}")}
+    fn crew(&self)->[i64;4]{
+        match self.mission{Mission::Convert=>[2,3,1,8],Mission::Overhaul=>[1,2,1,6],Mission::Watch{..}=>[2,2,2,4]}
+    }
+    // Ground runner stays for eight hours including the return leg.
+    fn hours(&self)->i64{let [a,b,c,h]=self.crew();(a+b+c)*h+if matches!(self.mission,Mission::Watch{..}){4}else{0}}
+    // Training flights consume 12 kg per half-hour. Include a 15 minute
+    // search at the destination and a 15 minute reserve for the circuit.
+    fn fuel(&self)->i64{
+        match self.mission{Mission::Watch{km,..}=>(2*km+30)*12/30+ i64::from((2*km+30)*12%30!=0),_=>0}
+    }
+    fn lots(&self)->Vec<(&'static str,i64)>{
+        let mut v=match self.mission{
+            Mission::Convert=>vec![("steel",12),("lumber",10),("glass",3),("copper",2)],
+            Mission::Overhaul=>vec![("steel",4),("lumber",3),("copper",1)],
+            Mission::Watch{..}=>vec![("paper",2)],
+        };
+        if !self.base.petrol && self.fuel()>0{v.push(("kerosene",self.fuel()));}
+        v
+    }
+    fn label(&self)->String{
+        match &self.mission{
+            Mission::Convert=>format!("军校试飞机 {} 专改观察席与加固件",self.base.trainer),
+            Mission::Overhaul=>"已飞3架次，停场检修".into(),
+            Mission::Watch{army,station,km,..}=>format!("为{}巡察{}，单程{}公里，{}{}公斤，空返照付",
+                army,station,km,if self.base.petrol{"汽油"}else{"煤油"},self.fuel())
+        }
+    }
+}
+impl Entry{
+    fn cost(&self)->Option<i64>{
+        if !(1..=1_000_000).contains(&self.rate) || self.prices.len()!=self.job.lots().len()
+            || self.oil.is_some()!=(self.job.base.petrol && self.job.fuel()>0){return None;}
+        self.prices.iter().copied().chain(self.oil.as_ref().map(|o|o.2))
+            .try_fold(self.rate*self.job.hours(),|v,n|v.checked_add(n).filter(|k|n>0 && *k<=MAX_AMOUNT))
+    }
+    fn ids(&self)->impl Iterator<Item=String>+'_{
+        let b=self.job.batch();
+        let oil=self.oil.as_ref().map(|_|format!("{b}:oil"));
+        [b.clone(),format!("{b}:pay")].into_iter().chain(oil)
+            .chain((0..self.prices.len()).map(move|i|format!("{b}:{i}")))
+    }
+    fn clear(&self,w:&InitialWorld)->bool{self.ids().all(|k|!w.ledger.disputed(&k))}
+}
+impl AirSection{
+    pub(super) fn empty(&self)->bool{self.orders.is_empty() && self.logs.is_empty()}
+    pub(in crate::formal_bootstrap) fn receipts(&self)->impl Iterator<Item=String>+'_{
+        self.logs.values().flatten().flat_map(Entry::ids)
+    }
+}
+
+impl InitialWorld{
+    fn patrol_jobs(&self,o:&str,day:i64)->Vec<Job>{
+        let mut out=Vec::new();
+        if self.declared_opponent(o).is_none(){return out;}
+        for b in self.military_airfields(o,day){
+            let log=self.armies.air.logs.get(&b.trainer).map(Vec::as_slice).unwrap_or_default();
+            if log.iter().any(|r|!r.clear(self)){continue;}
+            let flown=log.iter().rev().take_while(|r|matches!(r.job.mission,Mission::Watch{..})).count();
+            for (id,a) in &self.armies.units{
+                if a.government!=o || !self.patrol_recipient(id,o) || self.armies.engaged(id){continue;}
+                let station=&a.recruiting_place;
+                let Some(point)=self.place_coordinates(station) else{continue;};
+                let Some(km)=sortie::range(&b,point) else{continue;};
+                let start=b.strip[0].map(|v|f64::from(v)/1_000_000.);
+                if ground_distance_metres(point,a.point)>1500. || self.supply_controller(a.district)!=Some(o)
+                    || !self.administrative_opening.land_segment(start,point).unwrap_or(false)
+                    || self.validate_concession_entry(o,point).is_err(){continue;}
+                let flight=Job{day,base:b.clone(),owner:o.into(),
+                    mission:Mission::Watch{army:id.clone(),station:station.clone(),point,km}};
+                if !self.air_headcount(&b.pool,day,flight.crew()){continue;}
+                let mission=if log.is_empty() || flown>=3{
+                    // The overhaul or conversion consumes no sortie fuel.
+                    // Require a viable future flight before committing it.
+                    if self.air_watch_quote(flight).is_none(){continue;}
+                    if log.is_empty(){Mission::Convert}else{Mission::Overhaul}
+                }else{
+                    if !self.air_dry(&b,day) || !sortie::dry(point,day){continue;}
+                    flight.mission
+                };
+                let shop=!matches!(mission,Mission::Watch{..});
+                let job=Job{day,base:b.clone(),owner:o.into(),mission};
+                if self.air_headcount(&b.pool,day,job.crew()){out.push(job);}
+                if shop{break;}
+            }
+        }
+        out
+    }
+    pub(in crate::formal_bootstrap) fn air_watch_site(&self,o:&str)->bool{
+        let day=self.clock.current_day()+1;
+        crate::calendar::date_at_day(day-1).0>=1911 && self.technology_known_by(o,"military_aviation",day-1)
+            && self.patrol_jobs(o,day).into_iter().any(|j|self.air_watch_quote(j).is_some())
+    }
+    pub(in crate::formal_bootstrap) fn air_watch_choices(&self,o:&str)->Vec<(String,String)>{
+        let mut rows=Vec::new();
+        let day=self.clock.current_day();
+        if !self.player_directs(o) || !self.public_works_authorized(o,Some(&self.player))
+            || !self.technology_known_by(o,RECON,day){return rows;}
+        for log in self.armies.air.logs.values(){
+            if let Some(r)=log.last().filter(|r|r.job.owner==o){
+                rows.push((String::new(),format!("{} · 第{}日 · {}",r.job.base.center,r.job.day,r.job.label())));
+            }
+            if let Some(note)=log.iter().rev().find_map(|r|r.report(self,o)){rows.push((String::new(),note));}
+        }
+        if let Some(p)=self.armies.air.orders.get(o){
+            rows.push((format!("watch:cancel:{}",p.job.batch()),format!("撤回{}",p.job.label())));
+        }else{
+            for job in self.patrol_jobs(o,day+1){
+                let Some(q)=self.air_watch_quote(job) else{continue;};
+                let Some(cost)=q.cost() else{continue;};
+                rows.push((q.job.key(cost),format!("{} · {} · {}人时，次日限付{}，民航先排",q.job.base.center,q.job.label(),
+                    q.job.hours(),self.organization_currency(o).amount(cost))));
+            }
+        }
+        rows
+    }
+    pub(in crate::formal_bootstrap) fn sign_air_watch(&mut self,o:&str,key:&str)->io::Result<()>{
+        self.ensure_no_incomplete_day()?;
+        if key.is_empty() || !self.air_watch_choices(o).iter().any(|(k,_)|k==key){return Err(invalid("军机班次或报价已变"));}
+        if key.starts_with("watch:cancel:"){self.armies.air.orders.remove(o);return Ok(());}
+        for j in self.patrol_jobs(o,self.clock.current_day()+1){
+            let Some(q)=self.air_watch_quote(j) else{continue;};
+            let Some(limit)=q.cost().filter(|n|q.job.key(*n)==key) else{continue;};
+            self.armies.air.orders.insert(o.into(),Permit{job:q.job,limit,signer:self.player.clone()});
+            return Ok(());
+        }
+        Err(invalid("军机班次已失效"))
+    }
+}

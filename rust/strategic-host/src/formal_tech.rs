@@ -383,6 +383,7 @@ impl InitialWorld {
         if self.gun_study_site(owner) {offer("anti_tank_guns",Some(Category::Military),true);}
         if self.rocket_study_site(owner) {offer("rocket_artillery",Some(Category::Military),true);}
         if self.mobile_fuel_site(owner) {offer("mobile_fuel_depots",Some(Category::Military),true);}
+        if self.air_watch_site(owner){offer("aerial_reconnaissance",Some(Category::Military),true);}
         if self.liaison_site(owner){offer("guerrilla_organization",Some(Category::Military),true);}
         if let Some(id)=self.radio_topic(owner) {offer(id,Some(Category::Military),true);}
         if self.group_site(owner,false){offer("armoured_formations",Some(Category::Military),true);}
@@ -642,6 +643,7 @@ impl InitialWorld {
         if id=="anti_tank_guns" && !self.gun_study_site(owner) {return false;}
         if id=="rocket_artillery" && !self.rocket_study_site(owner) {return false;}
         if id=="mobile_fuel_depots" && !self.mobile_fuel_site(owner) {return false;}
+        if id=="aerial_reconnaissance" && !self.air_watch_site(owner){return false;}
         if id=="guerrilla_organization" && (!self.liaison_site(owner) || !self.radio_record(owner,id,day)){return false;}
         if matches!(id,"field_radio"|"vehicle_radio") && (self.radio_topic(owner)!=Some(id) || !self.radio_record(owner,id,day)){return false;}
         if id=="mechanized_engineers" && !self.engineer_study_site(owner) {return false;}
@@ -1023,6 +1025,7 @@ impl InitialWorld {
             .chain(self.field_project_receipts())
             .chain(self.alloy_receipts())
             .chain(self.flight_receipts())
+            .chain(self.watch_receipts())
             .chain(self.refining_receipts())
             .chain(self.freezing_receipts())
             .chain(self.rail_receipts())
@@ -1145,6 +1148,10 @@ impl InitialWorld {
                         self.political_organization(owner).is_none() || state.appropriations.get(id)
                             .and_then(|r|self.ledger.payment_minute(&r.payment))
                             .is_none_or(|minute|!self.group_record(owner,minute/MINUTES_PER_DAY,id=="mechanized_combined_arms"))
+                    } else if id=="aerial_reconnaissance" {
+                        self.political_organization(owner).is_none() || state.appropriations.get(id)
+                            .and_then(|r|self.ledger.payment_minute(&r.payment))
+                            .is_none_or(|m|!self.completed_air_school(owner,m/MINUTES_PER_DAY))
                     } else if matches!(id.as_str(),"field_radio"|"vehicle_radio"|"guerrilla_organization") {
                         self.political_organization(owner).is_none() || state.appropriations.get(id)
                             .and_then(|r|self.ledger.payment_minute(&r.payment))

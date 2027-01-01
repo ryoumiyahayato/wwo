@@ -395,6 +395,7 @@ impl InitialWorld {
                 .chain(self.next_telegraph_minute())
                 .chain(self.next_phone_call())
                 .chain(self.next_runner_minute())
+                .chain(self.next_air_watch_minute())
                 .chain(self.next_historical_boundary())
                 .min().map_or(through, |event| event.min(through));
             // Visit every hour in [start, end), including fast-forward and
@@ -448,6 +449,7 @@ impl InitialWorld {
             // treaty restrictions) must be visible to new freight quotes.
             phase!("settle_due_negotiations", self.settle_due_negotiations())?;
             self.deliver_field_orders(minute);
+            self.observe_air_patrols(minute);
             self.connect_calls(minute)?;
             mark("settle_due_negotiations");
             if Some(minute) == dock_start { self.run_dock_selection(); }
@@ -780,6 +782,7 @@ impl InitialWorld {
         self.reserve_radio(boundary.current_day(),&mut local);
         self.reserve_phones(boundary.current_day(),&mut local)?;
         self.reserve_flights(boundary.current_day(),&mut local)?;
+        self.reserve_air_watches(boundary.current_day(),&mut local);
         self.dispatch_field_orders(boundary.current_day(),minute,&mut local)?;
         phase!("dispatch_factory_trucks", self.dispatch_factory_trucks(boundary, &mut local))?;
         phase!("collect_short_legs", self.settle_dock_workers(minute, &mut local, &mut character))?;
@@ -794,6 +797,7 @@ impl InitialWorld {
         self.settle_phones(boundary.current_day(),&mut local)?;
         let (makers,mut used)=phase!("settle_factory_trucks", self.settle_factory_trucks(boundary, &mut local))?;
         self.settle_flights(boundary.current_day(),&mut local,&mut used)?;
+        self.settle_air_watches(boundary.current_day(),&mut local)?;
         if boundary.current_date().year>=1910 {self.seal_farm_sets(boundary.current_day() as u32,&makers,&used);}
         let mut player_worked = player_worked;
         for (person, b) in &self.work.factory_staff {
