@@ -48,6 +48,6 @@ impl Operations {
         let lines: Vec<_> = steps.iter().map(|&(_, i, _)| i).collect();
         let departures: Vec<_> = steps.iter().map(|&(node, _, _)| node).collect();
         let ceiling = Self::bulk_ceiling(net, &self.freight_technology, &lines, &departures);
-        Some(Arc::new(BulkRoute { route: Arc::new(route), lines, departures, ceiling }))
+        Some(Arc::new(BulkRoute { heavy: BTreeMap::new(), route: Arc::new(route), lines, departures, ceiling }))
     }
 }

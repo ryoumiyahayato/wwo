@@ -45,7 +45,7 @@ impl Operations {
             from:from.into(), to:to.into(), allowed_modes:modes, capacity_units:1,
         }, &path);
         self.nominal_profiles(&mut route);
-        Some(Arc::new(BulkRoute { route: Arc::new(route), lines, departures, ceiling }))
+        Some(Arc::new(BulkRoute { heavy: BTreeMap::new(), route: Arc::new(route), lines, departures, ceiling }))
     }
 
     pub(super) fn susu_held(&self, id:u64, from:&str, to:&str, modes:ModeSet, load:u32, departure:i64) -> io::Result<Plan> {
