@@ -13,6 +13,8 @@ use crate::{
 };
 use std::{collections::BTreeMap, io};
 use crate::transport::operations::BunkerRoutes;
+#[path="formal_freight/trains.rs"]
+pub(super) mod trains;
 
 const CLEARING: &str = "scenario:livelihood_r1";
 
@@ -315,7 +317,7 @@ impl Consignment {
         })
     }
 
-    pub(super) fn invoice(&self, lot: &FreightLot, payer: &str, ledger: &Ledger) -> io::Result<i128> {
+    pub(super) fn invoice(&self, lot: &FreightLot, payer: &str, ledger: &Ledger, trains:&trains::Trains) -> io::Result<i128> {
         self.duty_total()?;
         let ticks = self.ticks;
         if !(1..=super::MAX_AMOUNT).contains(&self.bid)
@@ -327,7 +329,7 @@ impl Consignment {
                 .dispatches
                 .first()
                 .and_then(|leg| leg.carrier_account_id.as_deref())
-                .map_or_else(|| !lot.spot_contract(ledger), |id| id == payer)
+                .map_or_else(|| !lot.spot_contract(ledger), |id| id == payer && !trains.owned(lot,payer))
         {
             return Err(invalid("自动采购的成交价、付款批次或承运人无效。"));
         }
@@ -418,6 +420,7 @@ impl InitialWorld {
         let lot = &self.freight.lots[&id];
         if lot.dispatches.len() != 1 || !lot.fills().is_empty() || !lot.spot_contract(&self.ledger) { return 0; }
         let dispatch = &lot.dispatches[0];
+        if self.freight.trains.kind(dispatch.reservation_id)=="transport_refund"{return 0;}
         let Some(slots) = dispatch.mass_slots else { return 0 };
         let Some(modes) = policy.modes_for_good(&dispatch.from, &dispatch.to, None, &lot.good) else { return 0 };
         self.transport.quote_service_from_origin(&lot.origin, &dispatch.to, &lot.origin,
@@ -721,6 +724,7 @@ impl InitialWorld {
                     (key.as_str(),*bill,desk.is_none())).collect::<Vec<_>>();
                 grants = merchant_grants(&self.org_registry.allocation,org,cash,&quotes);
             }
+            self.freight.trains.fund(&self.org_registry.allocation,org,cash,&lines,&grants,true,&self.freight.standing);
             for (((desk, mut order, key, _, bill), grant),reduced) in lines.into_iter().zip(grants).zip(resized) {
                 let Some(desk)=desk else {
                     if let Some(route)=order.terms.standing_route {
@@ -1635,6 +1639,7 @@ impl InitialWorld {
             let Some(cash) = self.organization(&org).and_then(|o|o.firm.as_deref())
                 .and_then(|firm|self.ledger.default_account(firm)).map(|a|a.available) else {continue};
             let amounts = self.allocate_merchant_offers(&org,self.allocation_room(&org),cash,&mut lines);
+            self.freight.trains.fund(&self.org_registry.allocation,&org,cash,&lines,&amounts,false,&self.freight.standing);
             for ((_,order,key,_,bill),grant) in lines.into_iter().zip(amounts) {
                 self.org_registry.allocation.observe_routes(&org,&key,self.clock.current_day(),bill);
                 if let Some(route) = order.terms.standing_route { grants.insert(route,grant); }
@@ -1762,7 +1767,7 @@ impl InitialWorld {
         self.book_consignment(owner, order).map(|lot| lot.is_some())
     }
 
-    fn book_consignment(&mut self, owner: &Merchant, order: Order) -> io::Result<Option<u64>> {
+    fn book_consignment(&mut self, owner: &Merchant, mut order: Order) -> io::Result<Option<u64>> {
         let target = self.market_unit_at(&order.plan.route().to).ok_or_else(|| invalid("missing bid market"))?.to_owned();
         if order.merchant != owner.party.org || order.funding.customer.unit != target
             || self.market_unit_at(&owner.place) != Some(order.funding.supplier.unit.as_str()) {
@@ -1772,6 +1777,7 @@ impl InitialWorld {
             &order.funding.supplier.unit, &order.funding.supplier.stock, order.ask.amount_centimes) {
             return Ok(None);
         }
+        let train=self.prepare_train(owner,&mut order);
         let buyer_market = &self.macro_economy.markets()[&target].id;
         let buyer = Ledger::market_account_id(buyer_market);
         self.ledger.ensure_market_seller(buyer_market)?;
@@ -1884,6 +1890,10 @@ impl InitialWorld {
                         reference: &fare_ref,
                     },
                 ];
+                let train_ids=train.as_ref().map(|(run,_)|run.ids(reservation));
+                if let (Some((run,worker)),Some(tx))=(&train,&train_ids){
+                    legs.extend(run.bills(tx,&owner.party.account,&seller_id,worker,&supplier.stock));
+                }
                 if let Some((ref fuel, ref bills)) = bunker {
                     legs.extend(bills.iter().zip(&fuel_ids).map(|(b,id)|PaymentLeg { id, from:&fuel.carrier,
                         to:&b.seller, amount:b.cost,kind:"goods",reference:fuel.good }));
@@ -1910,6 +1920,7 @@ impl InitialWorld {
         if let Some((fuel,bills)) = bunker {
             for b in bills { self.macro_economy.withdraw_paid_bunker(&b.unit,&b.center,fuel.good,b.kg,b.cost); }
         }
+        if let Some((run,_))=train { self.depart_train(reservation,run,&unit,&supplier.stock)?; }
         self.org_registry.allocation.bind_cargo(owner.party.org.as_str(),&lot.good,id);
         self.freight.lots.insert(id, lot);
         self.record_dispatch(id, reservation);

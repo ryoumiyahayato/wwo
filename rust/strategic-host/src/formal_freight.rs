@@ -55,6 +55,8 @@ pub(crate) struct FreightBook {
     quay:BTreeMap<u64,quay_cooling::Booking>,
     #[serde(default,skip_serializing_if="intermodal::Bills::empty")]
     bills:intermodal::Bills,
+    #[serde(default,skip_serializing_if="trade_arbitrage::trains::Trains::empty")]
+    trains:trade_arbitrage::trains::Trains,
     // These lots transfer depot-owned stock rather than buying market stock.
     // Keep their invoices separate from commercial purchase/sale counts.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -378,6 +380,7 @@ impl InitialWorld {
         let ledger = &self.ledger;
         let pending_ocean_bills = self.pending_ocean_bills();
         let mut comparison_lots=self.technology_v2.comparisons.pins();
+        comparison_lots.extend(self.freight.trains.pins());
         comparison_lots.extend(self.technology_v2.measured.values().map(|r|r.0));
         let through_lots=self.freight.bills.pins();
         let retired = &mut self.freight.settled;
@@ -429,6 +432,7 @@ impl InitialWorld {
         self.armies.retain_farm_sets(|id|lots.contains_key(id));
         self.freight.quay.retain(|id,_|lots.contains_key(id));
         self.freight.bills.retain(lots);
+        self.freight.trains.retain(lots,&mut live);
         for b in self.freight.quay.values() {live.ids.extend(b.receipts());}
         // A retained conversion leg keeps the equipment invoice in the same atomic batch.
         for line in self.enterprises.lines.values() {
@@ -823,6 +827,7 @@ impl InitialWorld {
                 }
             }
         }
+        self.settle_train_returns()?;
         if self.freight.moving.is_empty() { return Ok(()); }
         self.fund_departed_consignment_bills()?;
         // Transit alone needs no customs lookup. Re-evaluate every completed
@@ -910,9 +915,10 @@ impl InitialWorld {
                     let reference = format!("transport:{reservation_id}");
                     // If a subsequent customs ledger write fails, retry only
                     // that write; do not pay the successful carrier again.
-                    if !self.ledger.has_payment(&payment_id, TRANSPORT_ACCOUNT, carrier, paid, "freight", &reference) {
+                    let kind=self.freight.trains.kind(reservation_id);
+                    if !self.ledger.has_payment(&payment_id, TRANSPORT_ACCOUNT, carrier, paid, kind, &reference) {
                         self.finance.trade_ledger(&mut self.ledger)?.transfer(&payment_id, TRANSPORT_ACCOUNT, carrier, paid,
-                            self.clock.snapshot().total_minutes, "freight", &reference)?;
+                            self.clock.snapshot().total_minutes, kind, &reference)?;
                     }
                 }
                 let plan=self.transport.plan(reservation_id).expect("arrived freight");
@@ -1168,6 +1174,7 @@ impl InitialWorld {
 
     pub(crate) fn freight_reservation_ids(&self) -> impl Iterator<Item = u64> + '_ {
         self.freight.moving.keys().copied().chain(self.troop_reservation_ids()).chain(self.arms_reservation_ids())
+            .chain(self.freight.trains.returns())
             .chain(self.freight.depot_lots.values().filter_map(|lot| match lot.state {
                 FreightState::InTransit { reservation_id, .. } => Some(reservation_id),
                 _ => None,
@@ -1259,7 +1266,7 @@ impl InitialWorld {
                             }
                         }
                     }
-                    order.invoice(lot, account, &self.ledger)?
+                    order.invoice(lot, account, &self.ledger,&self.freight.trains)?
                 }
                 None if lot.equipment.is_some() => self.equipment_invoice(lot, account, &reference)?,
                 None => {
@@ -1410,7 +1417,7 @@ impl InitialWorld {
                     if delivered {
                         if !self.ledger.has_payment(
                             &format!("transport:carrier:{reservation}"), TRANSPORT_ACCOUNT,
-                            carrier, paid, "freight", &payment_ref,
+                            carrier, paid, self.freight.trains.kind(reservation), &payment_ref,
                         ) {
                             return Err(invalid("承运人结算与实收运费不符。"));
                         }

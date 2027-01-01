@@ -41,6 +41,9 @@ pub(super) struct DisplacedWork {
 }
 
 impl super::Finance {
+    pub(in crate::formal_bootstrap) fn freight_track_open(&self,edge:&str)->bool{
+        self.works.get(edge).is_none_or(|w|w.concession.is_none() && w.subscribed.is_empty())
+    }
     fn next_corridor_serial(&self) -> u64 {
         (self.works.len() + self.displaced_works.len()) as u64 + 1
     }

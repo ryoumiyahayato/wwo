@@ -455,7 +455,7 @@ impl InitialWorld {
             if Some(minute) == dock_start { self.run_dock_selection(); }
             #[cfg(feature = "baseline-profile")]
             day_measurement::mark_extra(&mut boundary_measure, 6);
-            if let Some((inputs, shift_offers)) = productive_inputs {
+            if let Some((mut inputs, shift_offers)) = productive_inputs {
                 // A landing can start a battle before the army settlement.
                 // Stop at that exact boundary, including its subminute clock.
                 let already_fighting = self.land_battle_in_progress();
@@ -464,10 +464,12 @@ impl InitialWorld {
                 phase!("advance_navy_day", self.advance_navy_day())?;
                 mark("navy");
                 let inbound = phase!("settle_market_orders", self.settle_market_orders())?;
+                self.reserve_trains(boundary.current_day(),&mut inputs);
                 mark("place_restock_bids");
                 checkpoint()?;
                 phase!("settle_arbitrage_with", self.settle_arbitrage_with(inbound))?;
                 phase!("settle_standing_routes", self.settle_standing_routes())?;
+                self.close_train_shifts(&mut inputs)?;
                 mark("arbitrage");
                 checkpoint()?;
                 phase!("settle_customs", self.settle_customs())?;
