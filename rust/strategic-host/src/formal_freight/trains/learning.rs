@@ -11,6 +11,8 @@ impl InitialWorld{
     }
     fn rail_sample(&self,lot:u64,edge:&str)->Option<&str>{
         let l=self.freight.lots.get(&lot)?;
+        // Only the lesson is restricted. The freight contract and sale remain valid.
+        if crate::formal_macro::cold_chain::limits(&l.good).is_some(){return None}
         let terms=l.arbitrage.as_ref()?;
         terms.standing_route?;
         let owner=terms.standing_owner.as_ref()?.as_str();
@@ -28,7 +30,8 @@ impl InitialWorld{
             && !self.freight.trains.runs.contains_key(&leg.reservation_id)
             && leg.posted_fare(&self.ledger,account.account_id).ok()?>0 && l.spot_contract(&self.ledger)).then_some(owner)
     }
-    fn rail_settled(&self,lot:u64,clear:bool)->Option<i64>{
+    fn rail_settled(&self,lot:u64,edge:&str,owner:&str,clear:bool)->Option<i64>{
+        if self.rail_sample(lot,edge)!=Some(owner){return None}
         let l=self.freight.lots.get(&lot)?;
         let FreightState::Sold{destination,revenue_centimes,..}=&l.state else{return None};
         let leg=l.dispatches.first()?;
@@ -45,8 +48,7 @@ impl InitialWorld{
     }
     pub(in crate::formal_bootstrap::freight) fn receive_train_sample(&mut self,lot:u64,ticket:u64){
         let Some(l)=self.freight.lots.get(&lot) else{return};
-        if !matches!(l.state,FreightState::Delivered{..}) || l.arbitrage.as_ref().is_none_or(|r|r.standing_route.is_none())
-            || crate::formal_macro::cold_chain::limits(&l.good).is_some(){return}
+        if !matches!(l.state,FreightState::Delivered{..}){return}
         let Some(edge)=self.transport.plan(ticket).and_then(direct) else{return};
         let Some(owner)=self.rail_sample(lot,edge) else{return};
         if self.research_committed_from(owner,SUBJECT).is_some()
@@ -59,13 +61,13 @@ impl InitialWorld{
     pub(in crate::formal_bootstrap::freight) fn settle_train_sample(&mut self,lot:u64){
         let Some(edge)=self.freight.trains.arrivals.remove(&lot) else{return};
         let Some(owner)=self.rail_sample(lot,&edge).map(str::to_owned) else{return};
-        let Some(day)=self.rail_settled(lot,true) else{return};
+        let Some(day)=self.rail_settled(lot,&edge,&owner,true) else{return};
         if self.technology_known_by(&owner,SUBJECT,day) || self.research_committed_from(&owner,SUBJECT).is_some()
             || self.clock.current_date().year<i64::from(self.technologies()[SUBJECT].available_from)
             || !self.retained_prerequisites(&owner,&self.technologies()[SUBJECT],day-1){return}
         if self.technology_v2.train_lessons.get(&owner).and_then(|b|b.get(&edge)).is_some_and(|v|
             v.len()>=COUNT || v.last().is_some_and(|&(_,d)|day-d<self.rail_sample_gap())
-            || v.iter().any(|&(n,d)|self.rail_settled(n,true)!=Some(d))){return}
+            || v.iter().any(|&(n,d)|self.rail_settled(n,&edge,&owner,true)!=Some(d))){return}
         self.technology_v2.train_lessons.entry(owner).or_default().entry(edge).or_default().push((lot,day));
     }
     pub(in crate::formal_bootstrap) fn train_mastered(&self,owner:&str,id:&str,day:i64)->bool{
@@ -87,7 +89,7 @@ impl InitialWorld{
             if near && (rows.len()+1!=COUNT || !(0..=self.rail_sample_gap()+TERM).contains(&(self.clock.current_day()-d))){return false}
             let Some(l)=self.freight.lots.get(&last) else{return false};
             let Some(leg)=l.dispatches.first() else{return false};
-            l.origin==o.place && rows.iter().all(|&(lot,day)|self.rail_settled(lot,true)==Some(day))
+            l.origin==o.place && rows.iter().all(|&(lot,day)|self.rail_settled(lot,edge,owner,true)==Some(day))
                 && self.train_line(edge,&l.origin,&leg.to).is_some_and(|(district,_)|litres(district).is_some_and(|n|n>0))
                 && self.freight.standing.values().any(|r|r.owner.as_str()==owner && !r.manually_paused
                     && r.request.destination==leg.to && crate::formal_macro::cold_chain::limits(&r.request.good).is_none())
@@ -110,7 +112,7 @@ impl InitialWorld{
                 for &(lot,day) in rows{
                     if !(0..=self.clock.current_day()).contains(&day) || !seen.insert(lot)
                         || previous.is_some_and(|d:i64|day-d<self.rail_sample_gap())
-                        || self.rail_sample(lot,edge)!=Some(owner.as_str()) || self.rail_settled(lot,false)!=Some(day)
+                        || self.rail_settled(lot,edge,owner,false)!=Some(day)
                         || start.is_some_and(|d|d<day) || self.technology_known_by(owner,SUBJECT,day-1)
                         || !self.retained_prerequisites(owner,&self.technologies()[SUBJECT],day-1){return Err(bad())}
                     previous=Some(day);
