@@ -1,6 +1,8 @@
 // A protected patrol employs a station crew. They bring back a written
 // report. No radio, combat slot or borrowed field specialist is implied.
 use super::*;
+#[path="scout_radio.rs"]
+mod scout_radio;
 use crate::formal_ledger::TRANSPORT_ACCOUNT;
 use crate::transport::{TransportMode,operations::{Plan,Traffic}};
 
@@ -70,17 +72,21 @@ impl InitialWorld {
             self.transport.network().area_node(&self.macro_economy.local.get(&o.center)?.unit))
     }
     fn scout_staff(&self,o:&Order,d:AdminId)->bool {
+        self.scout_staff_after(o,d,None)
+    }
+    fn scout_staff_after(&self,o:&Order,d:AdminId,electrician:Option<&str>)->bool {
         let Some(markets)=self.administrative_market_book() else {return false};
         markets.pool_markets.iter().filter(|(_,c)|**c==o.center).any(|(pool,c)|{
             let Some(n)=self.population.resident_pool(pool).filter(|&n|n>0) else {return false};
             let local=markets.district_resident_portions(pool,c,n,self.population.named_in_pool(pool)).get(&d).copied().unwrap_or(0);
-            if local<3 {return false;}
+            let required=if electrician==Some(pool.as_str()){4u64}else{3};
+            if local<required {return false;}
             let serving=self.armies.units.values().filter(|a|a.pool==*pool).map(|a|{
                 let roster=a.effective_composition();
                 roster.artillery.saturating_add(roster.armor)
             }).fold(0u64,u64::saturating_add);
             self.population.service_skills(pool,self.clock).is_some_and(|s|
-                u128::from(s.maximum(n,serving))*u128::from(local)>=3*u128::from(n))
+                u128::from(s.maximum(n,serving))*u128::from(local)>=u128::from(required)*u128::from(n))
         })
     }
     fn scout_post(&self,o:&Order,d:AdminId)->bool {
@@ -140,6 +146,7 @@ impl InitialWorld {
         let node=self.macro_economy.local.get(&o.center)?;
         let rate=node.paid_sector_work(at)[1].0?;
         let net=self.transport.network();
+        let radio=self.scout_set_kg(&o.army,&o.batch(),day)?;
         net.segments().filter(|e|e.mode==TransportMode::Road && !e.prototype_only && e.bidirectional
             && (e.from==from || e.to==from) && held.is_none_or(|r|r.task.edge==e.id))
             .filter_map(|e|{
@@ -156,13 +163,13 @@ impl InitialWorld {
                 let out=if held.is_none() {
                     let near=self.armies.units.iter().any(|(id,a)|self.scout_target(o,id,a,end));
                     if !near {return None;}
-                    let p=self.transport.recovery_road(&e.id,from,to,5,at,task.gross(false))?;
+                    let p=self.transport.recovery_road(&e.id,from,to,5,at,task.gross(false)+radio)?;
                     task.oil=self.macro_economy.construction_input_quote(&node.unit,&o.center,"kerosene",task.fuel()).ok()?;
                     task.outbound=p.fare_centimes();
                     ready=p.arrival_minute().max(at+(metres+249)/250)+60;
                     Some(p)
                 } else {None};
-                let back=self.transport.recovery_road(&e.id,to,from,5,ready,task.gross(true))?;
+                let back=self.transport.recovery_road(&e.id,to,from,5,ready,task.gross(true)+radio)?;
                 if back.arrival_minute().max(ready+(metres+249)/250)>at+480 {return None;}
                 task.inbound=back.fare_centimes();
                 task.total()?;
@@ -251,8 +258,12 @@ impl InitialWorld {
                 desk.history.push(old);
             }
         }
+        let watched=self.scout_watches();
+        let cars=&self.armies.motors.chassis.cars;
         let desk=&mut self.armies.motors.chassis.patrols;
-        desk.history.retain(|r|r.manual || r.held || r.task.held.is_some() || !self.ledger.before_window((r.task.day+1)*MINUTES_PER_DAY-1)
+        desk.history.retain(|r|r.manual || r.held || r.task.held.is_some()
+            || watched.contains(&(r.task.day,cars[&r.task.slot].batch()))
+            || !self.ledger.before_window((r.task.day+1)*MINUTES_PER_DAY-1)
             || self.ledger.disputed(&r.task.batch()) || ["crew","oil","out","back"].iter()
                 .any(|k|self.ledger.disputed(&format!("{}:{k}",r.task.batch()))));
         desk.orders.retain(|_,t|t.day>day);
@@ -299,10 +310,12 @@ impl InitialWorld {
                 }
             }
             let r=self.armies.motors.chassis.patrols.latest.get_mut(&slot).unwrap();
-            if sight.is_some() {r.observed=sight;}
+            let transmit=sight.is_some();
+            if transmit {r.observed=sight;}
             if (returned && !handed) || held {r.observed=None;}
             if returned {r.returned=Some(now);}
             r.held=held;
+            if transmit {self.scout_signal(&slot);}
         }
         Ok(())
     }
@@ -353,7 +366,7 @@ impl InitialWorld {
                 {return Err(bad());}
             if r.held {held.insert(r.back,(&t.slot,&t.edge));}
             for id in r.out.into_iter().chain([r.back]) {
-                let gross=t.gross(id==r.back);
+                let gross=t.gross(id==r.back)+self.scout_set_kg(&o.army,&o.batch(),t.day).ok_or_else(bad)?;
                 if !self.transport.vehicle_fits(&t.edge,gross) {return Err(bad());}
                 let plan=self.transport.plan(id);
                 if !r.underway() {
@@ -442,7 +455,8 @@ impl InitialWorld {
                 || ["crew","oil","out","back"].iter().any(|k|self.ledger.disputed(&format!("{}:{k}",t.batch()))) {return None;}
             // A protected approach to the road position permits a close fix.
             // Off-road observers work from the verge and cover fewer files.
-            Some(if ground_distance_metres(self.place_coordinates(&t.to)?,s.point)<=250. {24}else{6})
+            let base=if ground_distance_metres(self.place_coordinates(&t.to)?,s.point)<=250. {24}else{6};
+            Some(base+self.scout_extra(o,r,s).unwrap_or(0))
         }).max().unwrap_or(0)
     }
 }
