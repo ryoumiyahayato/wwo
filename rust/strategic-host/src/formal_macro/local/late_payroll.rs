@@ -21,7 +21,7 @@ impl LocalMarket {
 
     pub(super) fn accept_late_earnings(&mut self, amounts: [i64; 5]) -> io::Result<()> {
         let accounts = self.class_accounts.as_mut().ok_or_else(|| invalid("missing late household purses"))?;
-        for (a, amount) in accounts.iter_mut().zip(amounts) {
+        for (class, (a, amount)) in accounts.iter_mut().zip(amounts).enumerate() {
             if amount == 0 { continue; }
             let seen = a.mirrored_after_retail;
             if !(0..=amount).contains(&seen) { return Err(invalid("late wage exceeds posted earnings")); }
@@ -35,6 +35,9 @@ impl LocalMarket {
             self.household_cash += extra as f64;
             a.income += amount as f64;
             self.income += amount as f64;
+            // Normal retail already closed its income-less-spending roll.
+            // Preserve that roll for the same four classified groups.
+            if class < 4 { a.living.surplus = a.living.surplus.saturating_add(amount); }
             a.mirrored_after_retail = 0;
         }
         Ok(())

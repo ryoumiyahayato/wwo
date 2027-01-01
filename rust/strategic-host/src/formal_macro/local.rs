@@ -4789,6 +4789,27 @@ mod migration_cash_tests {
         assert_eq!(a.map(|r|r.closing_income.unwrap_or(0)),[160,0,50,30,0]);
         assert_eq!(a.map(|r|r.income as i64),[160,0,50,30,0]);
         assert_eq!(a[2].cash,60.); // no double school payment or credit.
+        assert_eq!(a[0].living.surplus,160);
+        // Controlled before/after: same cash, prices, basic need and shelf. Only
+        // classification of the verified wage changes the next real basket.
+        use crate::formal_household::demand::{self,Account,Good};
+        let goods=[("bread",100),("soap",100)].map(|(id,price)| Good {
+            tier:demand::tier(id).unwrap(),staple:id=="bread",price,reference_price:price,
+        });
+        let baskets=std::array::from_fn(|i|if i==0 {vec![1000,20000]}else{vec![0,0]});
+        let real=ledger.household_wallets(center,2880).unwrap()[0];
+        let buy=|income:u64| {
+            let mut budgets=[Account::default();5];
+            budgets[0]=Account{cash:real.available as u64,income,spending:0};
+            let mut stock=[1000,20000];
+            let purchases=demand::settle(&goods,&baskets,&mut stock,&mut budgets);
+            assert_eq!(budgets[0].cash+budgets[0].spending,real.available as u64);
+            (purchases.by_class[0][0],purchases.by_class[1][0],budgets[0].spending)
+        };
+        let baseline=buy(real.income as u64);
+        let fixed=buy((real.income+a[0].closing_income.unwrap()) as u64);
+        assert_eq!((baseline.0,fixed.0),(1000,1000));
+        assert!(fixed.1>baseline.1 && fixed.2>baseline.2);
         assert!(ledger.later_household_earnings(ledger.household_income_cursor(),1440).unwrap().is_empty());
         let mut restored=Ledger::restore(&ledger.snapshot(),true).unwrap();
         let restored_classes=serde_json::from_value(serde_json::to_value(a).unwrap()).unwrap();
