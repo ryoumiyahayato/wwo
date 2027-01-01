@@ -106,7 +106,7 @@ impl InitialWorld {
         let routes=self.local_research_returns(id,crisis).unwrap_or_default();
         self.ranked_research(id,Some(&routes))
             // Rank once per institutional review. Manual orders use the full graph.
-            .filter(|(key,t,_)| i64::from(t.research_days)<=cap && !self.defer_automatic_study(id,key))
+            .filter(|(key,t,_)| self.study_cost(id,key,t.research_days)<=cap && !self.defer_automatic_study(id,key))
             .min_by_key(|(tech,t,rank)| {
                 let gain=routes.get(*tech).copied().unwrap_or_default().max(0);
                 (std::cmp::Reverse(gain),*rank,t.research_days,*tech)

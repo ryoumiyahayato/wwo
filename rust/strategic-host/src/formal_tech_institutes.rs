@@ -224,7 +224,7 @@ impl InitialWorld {
             let state=self.technology.research.entry(owner.into()).or_default();
             state.active=Some(Project{technology:id.into(),start_day,workshop_required:false});
             state.appropriations.insert(id.into(),Appropriation{payment:tickets[i].clone(),payer:payers[i].clone(),
-                market:market.clone(),start_day,joint:Some(a.clone())});
+                market:market.clone(),start_day,joint:Some(a.clone()),trial:None});
         }
         // This specific paid placement can authorize one agreement only.
         self.technology.research.get_mut(gov).unwrap().affiliated.remove(firm);

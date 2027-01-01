@@ -716,7 +716,8 @@ impl Display<'_> {
                     "取消研究、放弃进度并暂停自主研究".to_string()
                 } else {
                     if record.paused { list.note("签署新委托会恢复自主研究。"); }
-                    format!("委托{field}研究 · {} 天 · {}", order.days, w.organization_currency(record.owner).amount(i64::from(order.days)))
+                    if let Some(note)=order.sample_note(){list.note(&note);}
+                    format!("委托{field}研究 · {} 天 · 合计上限 {}", order.days, w.organization_currency(record.owner).amount(order.maximum_fee()))
                 };
                 list.button(label, Control::Research(orders.len()));
                 orders.push(order);
@@ -742,8 +743,9 @@ impl Display<'_> {
                         if record.paused { list.note("签署新委托会恢复自主研究。"); }
                         "委托"
                     };
-                    let fee = w.organization_currency(record.owner).amount(i64::from(order.days));
-                    list.button(format!("{action}{name} · 计划 {} 天 · {fee}",order.days),Control::Research(orders.len()));
+                    if let Some(note)=order.sample_note(){list.note(&note);}
+                    let fee = w.organization_currency(record.owner).amount(order.maximum_fee());
+                    list.button(format!("{action}{name} · 计划 {} 天 · 合计上限 {fee}",order.days),Control::Research(orders.len()));
                     orders.push(order);
                 }
             }

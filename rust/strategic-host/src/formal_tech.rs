@@ -17,6 +17,7 @@ mod social;
 mod institutes;
 #[path = "formal_tech_workshop_wait.rs"]
 mod workshop_wait;
+#[path="formal_tech/preliminary.rs"]mod preliminary;
 #[path = "formal_tech_routes.rs"]
 mod routes;
 #[cfg(test)]
@@ -179,6 +180,8 @@ struct Appropriation {
     payment:String, payer:String, market:String, start_day:i64,
     #[serde(default,skip_serializing_if="Option::is_none")]
     joint:Option<institutes::Agreement>,
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    trial:Option<preliminary::Trial>,
 }
 #[derive(Default, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -530,6 +533,15 @@ impl InitialWorld {
         let mut effects: BTreeMap<_, _> = self.missing_research(owner, general).into_iter()
             .map(|id| (id, usize::MAX)).collect();
         // A paid local classroom competes ahead of generic subjects.
+        for id in preliminary::TOPICS{
+            let Some(row)=self.technologies().get(id) else{continue};
+            if i64::from(row.available_from)<=self.clock.current_date().year
+                && !self.technology_known_by(owner,id,self.clock.current_day()) && self.production_trial_quote(owner,id).is_some(){
+                for missing in self.missing_research(owner,[id]){
+                    effects.entry(missing).and_modify(|r|*r=(*r).min(2)).or_insert(2);
+                }
+            }
+        }
         // Government crisis priorities and explicit orders remain external.
         for id in self.social_research_subjects(owner) {
             for missing in self.missing_research(owner, [id]) {
@@ -647,18 +659,14 @@ impl InitialWorld {
         if id=="intermodal_bills" && (!self.intermodal_site(owner) || !self.intermodal_record(owner,day)) {return false;}
         if id=="international_postal_agreements" && !self.postal_trial_record(owner,day,true){return false;}
         if id=="international_air_traffic_control" && !self.aviation_control_record(owner,day,true){return false;}
-        if id=="alloy_steel" && !self.alloy_study_site(owner) && !self.armory_alloy_site(owner) && !self.yard_alloy_site(owner) {return false;}
+        if preliminary::TOPICS.contains(&id) && !self.prior_route(owner,id,day)
+            && self.production_trial_quote(owner,id).is_none(){return false;}
         if id=="supercharged_engines" && (!self.yard_alloy_site(owner) || !self.yard_alloy_record(owner,day)){return false;}
         if id=="welded_hulls" && (!self.welding_site(owner) || !self.welding_record(owner,day)) {return false;}
         if id=="sectional_shipbuilding" && (!self.section_site(owner) || !self.section_record(owner,day)) {return false;}
         if id=="standardized_escort_ships" && !self.series_record(owner,day,true) {return false;}
         if id=="fast_battleships" && !self.fast_study_record(owner,day,true){return false;}
         if id=="aircraft_carriers" && !self.carrier_study(owner,day){return false;}
-        if id=="synthetic_rubber" && !self.rubber_study_site(owner,day){return false;}
-        if id=="catalytic_refining" && (!self.refining_site(owner) || !self.refining_record(owner,day)) {return false;}
-        if id=="quick_freezing" && (!self.freezing_site(owner) || !self.freezing_record(owner,day)) {return false;}
-        if id=="acceptance_sampling" && !self.spare_site(owner) {return false;}
-        if id=="precision_grinders" && (!self.grinder_site(owner) || !self.grinder_record(owner,day)) {return false;}
         if id=="carbide_cutting_tools" && (!self.cutter_site(owner) || !self.cutter_record(owner,day)) {return false;}
         if id=="copying_machine_tools" && (!self.copying_site(owner) || !self.copying_record(owner,day)) {return false;}
         if id=="interchangeable_parts_standards"
@@ -833,6 +841,7 @@ impl InitialWorld {
     pub(super) fn validate_rubber_payments(&self)->io::Result<()>{
         for (owner,state) in &self.technology.research{
             let Some(r)=state.appropriations.get("synthetic_rubber") else{continue};
+            if r.trial.is_some(){continue;}
             if self.ledger.payment_minute(&r.payment).is_none_or(|m|!self.rubber_record(owner,m/MINUTES_PER_DAY)){
                 return Err(invalid("合成胶研究缺实付高压班和重车积压原单"));
             }
@@ -1022,10 +1031,12 @@ impl InitialWorld {
         // Simulation appropriation: one centime per project-day. Existing reservations,
         // near-term debt and military spending are not available research funding.
         let fee = i64::from(self.technologies()[id].research_days);
-        if fee > budget { return Err(invalid("insufficient available research budget")); }
+        let trial=self.production_trial_quote(&owner,id);
+        if fee+trial.as_ref().map_or(0,|t|t.total()) > budget { return Err(invalid("insufficient available research budget")); }
         let minute = self.clock.snapshot().total_minutes;
         let mut prefix = format!("research:{owner}:{id}:{minute}");
         if id=="military_switchboards"{prefix.push_str(":board");}
+        if trial.is_some(){prefix.push_str(":trial");}
         let mut attempt = 0_u64;
         let mut payment = format!("{prefix}:{attempt}");
         // Cancel/restart and A -> B -> A in one minute are new paid attempts, never
@@ -1034,9 +1045,13 @@ impl InitialWorld {
             attempt = attempt.checked_add(1).ok_or_else(|| invalid("research payment sequence exhausted"))?;
             payment = format!("{prefix}:{attempt}");
         }
-        self.ledger.ensure_market_seller(&market)?;
-        self.ledger.transfer(&payment, &account, &format!("account:market_receipts:{market}"),
-            fee, minute, "research", id)?;
+        if let Some(t)=&trial{
+            self.pay_trial(t,id,&payment,&account,&market,minute,fee)?;
+        }else{
+            self.ledger.ensure_market_seller(&market)?;
+            self.ledger.transfer(&payment, &account, &format!("account:market_receipts:{market}"),
+                fee, minute, "research", id)?;
+        }
         if id=="electronic_computers"{self.pin_computer_study(&owner);}
         self.withdraw_proposals(&owner);
         let project = Project { technology: id.to_owned(), start_day: next_full_day(self.clock),
@@ -1046,7 +1061,7 @@ impl InitialWorld {
             state.clear_automatic_shop(&old.technology);
             state.appropriations.remove(&old.technology);state.legacy_unreceipted.remove(&old.technology);
         }
-        state.appropriations.insert(id.into(),Appropriation{payment,payer:account,market,start_day:project.start_day,joint:None});
+        state.appropriations.insert(id.into(),Appropriation{payment,payer:account,market,start_day:project.start_day,joint:None,trial});
         state.pause_after_project=false;
         state.active=Some(project);
         Ok(())
@@ -1115,6 +1130,7 @@ impl InitialWorld {
     pub(super) fn retained_research_payments(&self)->impl Iterator<Item=String> + '_ {
         self.technology.research.values().flat_map(|s|s.appropriations.values().map(|r|r.payment.clone()))
             .chain(self.institute_receipts())
+            .chain(self.trial_receipts())
             .chain(self.field_project_receipts())
             .chain(self.alloy_receipts())
             .chain(self.flight_receipts())
@@ -1144,14 +1160,16 @@ impl InitialWorld {
     fn verify_appropriation(&self,owner:&str,id:&str,r:&Appropriation,start:i64)->bool {
         let Some(row)=self.technologies().get(id) else {return false};
         let Some(minute)=self.ledger.payment_minute(&r.payment) else {return false;};
-        if let Some(a)=&r.joint {return self.verify_joint_leg(owner,id,r,start,a);}
+        if let Some(a)=&r.joint {return r.trial.is_none() && self.verify_joint_leg(owner,id,r,start,a);}
+        if r.trial.is_some() && !self.validate_trial(owner,id,r,minute){return false;}
         let prefix=format!("research:{owner}:{id}:{minute}:");
         let payer_owner=self.ledger.registered_account_owner(&r.payer);
         minute>=0 && minute<=self.clock.snapshot().total_minutes && r.start_day==start
             && (start==minute/MINUTES_PER_DAY+i64::from(minute%MINUTES_PER_DAY!=0) ||
                 minute%MINUTES_PER_DAY==0 && start==minute/MINUTES_PER_DAY+1)
             && r.payment.strip_prefix(&prefix).is_some_and(|a|{
-                let suffix=if id=="military_switchboards"{a.strip_prefix("board:").unwrap_or(a)}else{a};
+                let suffix=if r.trial.is_some(){a.strip_prefix("trial:").unwrap_or("")}
+                    else if id=="military_switchboards"{a.strip_prefix("board:").unwrap_or(a)}else{a};
                 suffix.parse::<u64>().is_ok_and(|n|n.to_string()==suffix)
             })
             && (payer_owner==Some(owner) || payer_owner.is_some() && payer_owner==self.organization(owner).and_then(|o|o.firm.as_deref()))
@@ -1250,7 +1268,9 @@ impl InitialWorld {
             // Losses or demobilization after acceptance do not invalidate a paid study.
             if state.completed.keys().chain(state.active.iter().chain(&state.retired_project).map(|p| &p.technology))
                 .any(|id| {
-                    let invalid_owner = if id=="disease_resistant_crops" {
+                    let invalid_owner = if state.appropriations.get(id).is_some_and(|r|r.trial.is_some()){
+                        !preliminary::TOPICS.contains(&id.as_str())
+                    } else if id=="disease_resistant_crops" {
                         self.political_organization(owner).is_none()
                             || state.appropriations.get(id).and_then(|r|self.ledger.payment_minute(&r.payment))
                                 .is_none_or(|m|!self.resistance_record(owner,m/MINUTES_PER_DAY))
