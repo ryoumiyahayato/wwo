@@ -4,6 +4,8 @@ use super::*;
 use crate::formal_ledger::{Ledger,PaymentLeg,TRANSPORT_ACCOUNT};
 use super::evening::Evening;
 #[path="cinema_record.rs"]mod record;
+#[path="cinema_seats.rs"]mod seats;
+use seats::Seat;
 const TOPIC:&str="film_projection";
 const HOUR:i64=60;
 const TITLE:&str="《末班车前》· 原创默片，学徒赶车途中送还失物";
@@ -34,6 +36,7 @@ struct Trip{id:u64,arrival:i64,place:String}
 struct Order{
     signed:i64, host:String, officer:String, place:String, issue:Reading, oil:Cost,
     rent:i64, limit:i64,
+    #[serde(default,skip_serializing_if="Vec::is_empty")] seats:Vec<Seat>,
 }
 #[derive(Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -103,7 +106,7 @@ impl InitialWorld{
             && self.screen_order(id,id,now).is_some()
     }
     pub(super) fn cinema_choices(&self,id:&str)->Vec<(String,String)>{
-        let mut rows=vec![];
+        let mut rows=self.cinema_seat(id).into_iter().collect::<Vec<_>>();
         if let Some((i,c))=self.reel_step(id){
             rows.push((c.batch(id,&self.player,i),format!("{TITLE} · 自愿签制巡回器械与一卷短片 {}/6 · {}，自付{}，本步一小时，逐步实付不退，未完工不可开映",i+1,SHOPS[i].2,self.local_currency().amount(c.price))));
         }
@@ -122,6 +125,7 @@ impl InitialWorld{
     pub(super) fn sign_cinema(&mut self,id:&str,key:&str)->io::Result<()>{
         let bad=||invalid("巡演授权、原卷、席位或价格有变");
         let now=self.clock.snapshot().total_minutes;
+        if key.starts_with("seat:") || key.starts_with("withdraw:"){return self.sign_seat(id,key);}
         if key.starts_with("cancel:cinema:"){
             let x=self.character_actions.reels.get_mut(id).filter(|x|x.operator==self.player).ok_or_else(bad)?;
             if x.booked.as_ref().is_none_or(|o|format!("cancel:{}",o.key(id,&x.operator))!=key){return Err(bad());}
@@ -197,7 +201,7 @@ impl InitialWorld{
         let oil=self.film_cost(place,close,"kerosene",1)?;
         let limit=r.copies.min((available.available.checked_sub(rent)?.checked_sub(oil.price)?)/r.price.max(1));
         if limit<1 || self.audience_for(host,who,place).is_empty(){return None;}
-        Some(Order{signed:now,host:host.into(),officer:officer.into(),place:place.into(),issue:r.clone(),oil,rent,limit})
+        Some(Order{signed:now,host:host.into(),officer:officer.into(),place:place.into(),issue:r.clone(),oil,rent,limit,seats:vec![]})
     }
     pub(in crate::formal_bootstrap) fn carry_reel(&mut self,ticket:u64){
         if self.character_actions.reels.is_empty(){return;}
@@ -234,7 +238,9 @@ impl InitialWorld{
         guests.retain(|p|!self.character_actions.reels.values().any(|r|r.operator==*p && r.booked.is_some()));
         guests.retain(|p|self.free_press_shift(p,minute,worked,actions,&plan.occupied,lesson)
             && !self.ledger.personal_receipts(p).take_while(|a|a.minute>=o.signed).any(|a|!a.incoming && a.kind=="transport_fare"));
-        guests.sort();guests.dedup();guests.truncate(o.limit as usize);
+        guests.retain(|p|!o.seats.iter().any(|s|s.person==*p));
+        guests.sort();guests.dedup();guests.truncate(o.limit.min(o.issue.copies-o.seats.len() as i64) as usize);
+        guests.extend(o.seats.iter().map(|s|s.person.clone()));
         (!guests.is_empty()).then_some(guests)
     }
     fn pay_screen(&mut self,id:&str,o:&Order,n:i64)->io::Result<()>{
@@ -249,12 +255,15 @@ impl InitialWorld{
         let seller=Ledger::market_account_id(&o.oil.market);
         let batch=o.key(id,actor);
         let keys=["oil","room","gate"].map(|k|format!("{batch}:{k}"));
-        let gate=o.issue.price.checked_mul(n).ok_or_else(bad)?;
-        let legs=[
+        let gate=o.issue.price.checked_mul(n-o.seats.len() as i64).ok_or_else(bad)?;
+        let paid=o.seats.iter().map(|s|Some((o.personal_gate(id,actor,s),
+            self.ledger.default_account(&s.person)?.account_id.to_owned()))).collect::<Option<Vec<_>>>().ok_or_else(bad)?;
+        let mut legs=vec![
             PaymentLeg{id:&keys[0],from:&from,to:&seller,amount:o.oil.price,kind:"goods",reference:&o.oil.center},
             PaymentLeg{id:&keys[1],from:&from,to:&room,amount:o.rent,kind:"lease_rent",reference:&o.host},
-            PaymentLeg{id:&keys[2],from:&from,to:&room,amount:gate,kind:"service_fee",reference:TOPIC},
         ];
+        if gate>0{legs.push(PaymentLeg{id:&keys[2],from:&from,to:&room,amount:gate,kind:"service_fee",reference:TOPIC});}
+        for (key,payer) in &paid{legs.push(PaymentLeg{id:key,from:payer,to:&room,amount:o.issue.price,kind:"service_fee",reference:TOPIC});}
         let ledger=&mut self.ledger;
         self.macro_economy.sell_existing_stock(&unit,&o.oil.market,q,price,|_|ledger.with_market_seller(&o.oil.market,
             |b|b.batch_payment(&batch,&legs,o.close(),&BTreeMap::new())))?;
@@ -264,7 +273,8 @@ impl InitialWorld{
         actions:&BTreeMap<String,i64>,plan:&mut Evening,lesson:bool){
         let due=self.character_actions.reels.iter().filter(|(_,x)|x.booked.is_some()).map(|(id,_)|id.clone()).collect::<Vec<_>>();
         for id in due{
-            let order=self.character_actions.reels.get_mut(&id).unwrap().booked.take().unwrap();
+            let mut order=self.character_actions.reels.get_mut(&id).unwrap().booked.take().unwrap();
+            self.admit_buyers(&mut order,minute,worked,actions,plan,lesson);
             let Some(audience)=self.audience_now(&id,&order,minute,worked,actions,plan,lesson) else{continue};
             if self.pay_screen(&id,&order,audience.len() as i64).is_err(){continue;}
             let x=self.character_actions.reels.get_mut(&id).unwrap();
@@ -279,15 +289,15 @@ impl InitialWorld{
         let ids=self.character_actions.readings.keys().chain(self.character_actions.reels.keys())
             .collect::<std::collections::BTreeSet<_>>();
         ids.into_iter().filter(|id|self.require_coordinator(id,&self.player).is_ok()
-            || self.character_actions.reels.get(*id).is_some_and(|r|r.operator==self.player && r.booked.is_some()))
+            || self.character_actions.reels.get(*id).is_some_and(|r|r.booked.is_some()))
             .flat_map(|id|self.cinema_choices(id).into_iter().map(move |(k,label)|(format!("{id} · {label}"),k))).collect()
     }
     pub fn sign_personal_cinema(&mut self,key:&str)->io::Result<String>{
         self.ensure_no_incomplete_day()?;
-        if !key.starts_with("cancel:cinema:"){self.check_leisure()?;}
+        if !key.starts_with("cancel:cinema:") && !key.starts_with("withdraw:"){self.check_leisure()?;}
         let id=self.character_actions.readings.keys().chain(self.character_actions.reels.keys())
             .find(|id|self.cinema_choices(id).iter().any(|(k,_)|k==key)).cloned().ok_or_else(||invalid("放映条件已变"))?;
         self.sign_cinema(&id,key)?;
-        Ok(if key.starts_with("cancel:"){"已撤回本人包场"}else if key.starts_with("cinema:show:"){"已预约，原班优先，按实到结算"}else{"个人工料款已付，本步实训一小时"}.into())
+        Ok(if key.starts_with("withdraw:"){"已撤销购票"}else if key.starts_with("seat:"){"已签购，实到才收费"}else if key.starts_with("cancel:"){"已撤回本人包场"}else if key.starts_with("cinema:show:"){"已预约，原班优先，按实到结算"}else{"个人工料款已付，本步实训一小时"}.into())
     }
 }

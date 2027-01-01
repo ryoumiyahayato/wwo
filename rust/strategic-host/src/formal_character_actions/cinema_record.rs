@@ -8,7 +8,9 @@ impl InitialWorld{
             if let Some(t)=&x.trip{receipts.push(format!("transport:fare:{}",t.id));}
             for s in &x.shows{
                 let batch=s.order.key(id,&x.operator);
-                receipts.extend(["oil","room","gate"].map(|k|format!("{batch}:{k}")));
+                receipts.extend(["oil","room"].map(|k|format!("{batch}:{k}")));
+                if s.audience.len()>s.order.seats.len(){receipts.push(format!("{batch}:gate"));}
+                receipts.extend(s.order.seats.iter().map(|p|s.order.personal_gate(id,&x.operator,p)));
             }
             for o in x.shows.iter().map(|s|&s.order).chain(x.booked.iter()){receipts.extend(o.issue.tickets());}
             receipts
@@ -21,6 +23,7 @@ impl InitialWorld{
         let mut rooms=BTreeSet::new();
         let mut people=BTreeSet::new();
         let mut work=Vec::new();
+        let mut signed=BTreeSet::new();
         for (id,x) in &self.character_actions.reels{
             let actor=&x.operator;
             let a=self.ledger.default_account(actor).ok_or_else(bad)?;
@@ -55,17 +58,27 @@ impl InitialWorld{
                     || if i==0 {o.host!=*id || o.place!=x.home || o.officer!=*actor}
                         else{x.trip.as_ref().is_none_or(|t|t.arrival>o.signed || t.place!=o.place)}
                     {return Err(bad());}
+                if o.seats.len() as i64>o.issue.copies || o.seats.iter().any(|p|p.person==*actor
+                    || !(o.signed..=now.min(o.close()-HOUR)).contains(&p.signed) || self.person(&p.person).is_none()
+                    || !signed.insert((&p.person,day))){return Err(bad());}
                 earliest=o.close();
                 let Some(s)=show else{if o.close()<=now{return Err(bad());}continue;};
-                if o.close()>now || s.audience.is_empty() || s.audience.len() as i64>o.limit
+                if o.close()>now || s.audience.is_empty() || s.audience.len() as i64>o.issue.copies || s.audience.len() as i64>o.limit.saturating_add(o.seats.len() as i64)
                     || s.audience.iter().any(|p|self.person(p).is_none() || !people.insert((p,day))){return Err(bad());}
                 let room=self.organization_fund(&o.host).ok_or_else(bad)?;
                 let seller=Ledger::market_account_id(&o.oil.market);
                 let batch=o.key(id,actor);
+                for p in &o.seats{
+                    let k=o.personal_gate(id,actor,p);
+                    if !s.audience.contains(&p.person) || self.ledger.payment_minute(&k)!=Some(o.close())
+                        || !self.ledger.has_payment(&k,self.ledger.default_account(&p.person).ok_or_else(bad)?.account_id,
+                            room.account_id,o.issue.price,"service_fee",TOPIC){return Err(bad());}
+                }
                 for (suffix,to,value,kind,reference) in [
                     ("oil",seller.as_str(),o.oil.price,"goods",o.oil.center.as_str()),
                     ("room",room.account_id,o.rent,"lease_rent",o.host.as_str()),
-                    ("gate",room.account_id,o.issue.price*s.audience.len() as i64,"service_fee",TOPIC)]{
+                    ("gate",room.account_id,o.issue.price*(s.audience.len()-o.seats.len()) as i64,"service_fee",TOPIC)]{
+                    if suffix=="gate" && value==0{continue;}
                     let key=format!("{batch}:{suffix}");
                     if self.ledger.payment_minute(&key)!=Some(o.close()) || !self.ledger.has_payment(&key,a.account_id,to,value,kind,reference){return Err(bad());}
                 }
@@ -85,8 +98,8 @@ impl InitialWorld{
         }
         for (owner,x) in &self.character_actions.reels{
             for s in x.shows.iter().filter(|s|owner==id || s.order.host==id){
-                rows.push(format!("第{}晚 · {} · {TITLE} · 到场{}人，场租{}分，包场入场款{}分",
-                    s.order.signed/MINUTES_PER_DAY,s.order.place,s.audience.len(),s.order.rent,s.order.issue.price*s.audience.len() as i64));
+                rows.push(format!("第{}晚 · {} · {TITLE} · 到场{}人，场租{}分，包场入场款{}分，自购实收{}分",
+                    s.order.signed/MINUTES_PER_DAY,s.order.place,s.audience.len(),s.order.rent,s.order.issue.price*(s.audience.len()-s.order.seats.len()) as i64,s.order.issue.price*s.order.seats.len() as i64));
             }
         }
         rows
@@ -98,7 +111,8 @@ impl InitialWorld{
         for s in &x.shows{
             let o=&s.order;
             let batch=o.key(id,&x.operator);
-            if ["oil","room","gate"].iter().all(|k|!self.ledger.disputed(&format!("{batch}:{k}"))){
+            if o.seats.iter().all(|p|!self.ledger.disputed(&o.personal_gate(id,&x.operator,p)))
+                && ["oil","room","gate"].iter().all(|k|!self.ledger.disputed(&format!("{batch}:{k}"))){
                 out.used(TOPIC,o.signed/MINUTES_PER_DAY,o.place.as_str(),s.audience.len() as i64,"观影人次");
             }
         }
