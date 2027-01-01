@@ -1441,6 +1441,9 @@ impl ViewInput {
             for status in world.public_hospital_status(){
                 work.push(json!({"label":"短住病房","details":[status]}));
             }
+            for (label,key) in world.spoken_choices(){
+                work.push(json!({"label":"听讲与练说","actions":[work_action(&label,&format!("native:spoken:{key}"),true)]}));
+            }
             for line in world.published_radio_accounts(){
                 work.push(json!({"label":"当地公共广播账","details":[line]}));
             }
@@ -1519,6 +1522,7 @@ fn perform_work_action(world: &mut InitialWorld, action: &str) -> io::Result<Str
             world.consult_local_work(&world.player().id.clone())?;
             Ok("已查看当地入门岗位。".into())
         }
+        s if s.starts_with("native:spoken:")=>world.sign_spoken_course(&s["native:spoken:".len()..]),
         s if s.starts_with("native:listen:")=>world.reserve_listening(&s["native:listen:".len()..]),
         s if s.starts_with("native:budget-seat:")=>world.cast_budget_ballot(&s["native:budget-seat:".len()..]),
         s if s.starts_with("native:hospital:")=>world.sign_hospital_order(&s["native:hospital:".len()..]),

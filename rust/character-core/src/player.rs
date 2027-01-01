@@ -274,6 +274,12 @@ pub struct Literacy {
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     listening: BTreeSet<Language>,
     sources: BTreeSet<String>,
+    // Oral instruction is separately witnessed. Reading a script never
+    // fills either course, including on migration from a previous save.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    oral: BTreeMap<Language, [u16; 2]>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    last_oral_day: Option<u32>,
 }
 
 impl Literacy {
@@ -307,6 +313,25 @@ impl Literacy {
         self.reading.iter().filter_map(|(&language, &level)| (level == SCALE).then_some(language))
     }
     pub fn can_write(&self, language: Language) -> bool { self.writing.contains(&language) }
+    pub fn oral_progress(&self, language: Language) -> [u16; 2] {
+        self.oral.get(&language).copied().unwrap_or_default()
+    }
+
+    pub(crate) fn oral_lesson(&mut self, language: Language, day: u32, effort: u16, source: &str) -> Result<()> {
+        require(self.last_oral_day.is_none_or(|d|d<day) && day>0 && !self.can_speak(language)
+            && valid_text(source) && self.sources.insert(source.into()), "invalid or duplicate oral class")?;
+        let speaking=self.can_listen(language);
+        let v=&mut self.oral.entry(language).or_default()[usize::from(speaking)];
+        *v=v.saturating_add(effort).min(SCALE);
+        if *v==SCALE {
+            if speaking {self.speaking.insert(language);} else {self.listening.insert(language);}
+        }
+        self.last_oral_day=Some(day);
+        Ok(())
+    }
+
+    pub(crate) fn oral_day(&self) -> Option<u32> {self.last_oral_day}
+
     pub fn can_speak(&self, language: Language) -> bool { self.speaking.contains(&language) }
     pub fn can_listen(&self, language: Language) -> bool { self.listening.contains(&language) }
 
@@ -322,6 +347,10 @@ impl Literacy {
         require(
             self.writing.iter().all(|&language| self.can_read(language))
                 && self.reading.values().all(|&progress| progress <= SCALE)
+                && self.oral.is_empty()==self.last_oral_day.is_none()
+                && self.oral.iter().all(|(&l,&[listen,speak])|listen<=SCALE && speak<=SCALE && (listen>0 || speak>0)
+                    && (listen==0 || (listen==SCALE)==self.can_listen(l))
+                    && (speak==0 || self.can_listen(l) && (speak==SCALE)==self.can_speak(l)))
                 && self.sources.iter().all(|source| valid_text(source)),
             "invalid literacy record",
         )

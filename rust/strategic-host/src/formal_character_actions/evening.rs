@@ -14,6 +14,7 @@ pub(in crate::formal_bootstrap) struct Evening {
     pub(in crate::formal_bootstrap) gallery_guides:BTreeMap<String,String>,
     pub(in crate::formal_bootstrap) occupied:BTreeMap<String,i64>,
     pub(in crate::formal_bootstrap) studies:Vec<super::practice::classroom::Planned>,
+    pub(in crate::formal_bootstrap) oral:Vec<(String,Vec<String>,Language,u16,u64,i64)>,
     pub(in crate::formal_bootstrap) lessons:Vec<(String,String,Language,u16)>,
     pub(in crate::formal_bootstrap) sites:BTreeMap<String,(i64,i64,[bool;2],[usize;11],[usize;2])>,
 }

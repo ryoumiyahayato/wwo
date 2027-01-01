@@ -262,6 +262,8 @@ pub(super) struct CharacterActions {
     daily: BTreeMap<u64,reading::daily::Daily>,
     #[serde(default,skip_serializing_if="reading::air::Radio::empty")]
     radio:reading::air::Radio,
+    #[serde(default,skip_serializing_if="reading::spoken::Oral::empty")]
+    oral:reading::spoken::Oral,
     #[serde(default,skip_serializing_if="BTreeMap::is_empty")]
     post: BTreeMap<String,reading::post::Parcel>,
     #[serde(default,skip_serializing_if="BTreeMap::is_empty")]

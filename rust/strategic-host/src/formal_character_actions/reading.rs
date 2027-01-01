@@ -16,6 +16,8 @@ pub(super) mod daily;
 pub(super) mod post;
 #[path = "evening.rs"]
 mod evening;
+#[path="spoken.rs"]
+pub(super) mod spoken;
 #[path="guest_author.rs"]
 pub(super) mod guest;
 #[path = "agency.rs"]
@@ -490,6 +492,7 @@ impl InitialWorld {
         self.validate_visits()?;
         self.validate_print_studies()?;
         self.validate_daily()?;
+        self.validate_oral()?;
 
         self.validate_wire_news()?;
         let bad=||invalid("invalid paid local reading or print run");

@@ -182,6 +182,12 @@ impl InitialWorld{
         }
         Ok(())
     }
+    pub(super) fn room_listening(&self,id:&str,day:i64)->usize{
+        self.character_actions.radio.recent.values().filter(|a|a.day==day).map(|a|{
+            if a.script.room==id {a.listeners.len()+1}
+            else {a.remote.as_ref().filter(|r|r.room==id).map_or(0,|r|r.listeners.len())}
+        }).sum()
+    }
     pub(in crate::formal_bootstrap) fn heard_local_air(&self,center:&str)->Option<(i64,i64)>{
         let a=self.character_actions.radio.recent.get(center)?;
         Some((a.day,a.listeners.len() as i64))
