@@ -122,6 +122,27 @@ impl MacroEconomy {
             && plant.workers_per_batch == 9 && plant.shift_hours() == 8
     }
 
+    // Before the tariff auction, protect every physically possible lighting
+    // load, even if it will be unfunded. Only the original bays serve arcs.
+    pub(crate) fn nanterre_watch_batches(&self, plant: &IndustrialPlant, day: i64) -> i64 {
+        use crate::formal_macro::paris_lighting::{arcs, batignolles, CENTER};
+        let capacity = plant.shift_capacity();
+        if !self.clichy_dispatch(plant, CENTER) || day <= 0 { return capacity; }
+        let lot = plant.outputs[POWER] as u64;
+        let original = plant.salin_first_batches();
+        let domestic = capacity.min(dispatch::lighting::home_limit(day, true).div_ceil(lot) as i64);
+        // At fixed lamp settings the least home load reaching a batch has
+        // the lowest peak. Test both streets and each separately.
+        for n in (domestic + 1..=capacity.min(original)).rev() {
+            for (avenue, square) in [(true, true), (true, false), (false, true)] {
+                let public = u64::from(avenue) * arcs::KWH + u64::from(square) * batignolles::KWH;
+                let homes = ((n - 1) as u64 * lot).saturating_sub(public) + 1;
+                if dispatch::entry_fits(day, homes, avenue, square, n, original) { return n; }
+            }
+        }
+        domestic
+    }
+
     // Only the retained installation used river water without a catalogue
     // construction input. An additional bay keeps its own full recipe.
     pub(crate) fn clichy_cement_offset(&self, plant: &IndustrialPlant, center: &str) -> i64 {

@@ -181,6 +181,22 @@ impl WorldBootstrap {
         Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryBakuJoint1900V74)
     }
 
+    pub fn load_joint_industry_v139_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
+        Self::load_industrial_revision(data, water, EconomicOpening::JointIndustrySusuProbe1900V139)
+    }
+
+    pub fn load_joint_industry_v138_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
+        Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryRubberWindows1900V138)
+    }
+
+    pub fn load_joint_industry_v137_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
+        Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryLampWallet1900V137)
+    }
+
+    pub fn load_joint_industry_v136_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
+        Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryNanterreWatch1900V136)
+    }
+
     pub fn load_joint_industry_v135_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
         Self::load_industrial_revision(data, water, EconomicOpening::JointIndustrySusuCoal1900V135)
     }
@@ -655,6 +671,7 @@ impl WorldBootstrap {
         markets.industry_raj_lamp_use = industrial_revision.industry_raj_lamp_use();
         markets.industry_lamp_priority = industrial_revision.industry_lamp_priority();
         markets.industry_lamp_room = industrial_revision.industry_lamp_room();
+        markets.industry_lamp_wallet = industrial_revision.industry_lamp_wallet();
         markets.industry_russian_lighting = industrial_revision.industry_russian_lighting();
         markets.industry_american_lighting = industrial_revision.industry_american_lighting();
         markets.industry_german_lighting = industrial_revision.industry_german_lighting();

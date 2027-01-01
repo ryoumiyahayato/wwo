@@ -484,6 +484,10 @@ pub(crate) enum EconomicOpening {
     JointIndustryKumazawa1900V133,
     JointIndustryStillCash1900V134,
     JointIndustrySusuCoal1900V135,
+    JointIndustryNanterreWatch1900V136,
+    JointIndustryLampWallet1900V137,
+    JointIndustryRubberWindows1900V138,
+    JointIndustrySusuProbe1900V139,
 }
 
 impl EconomicOpening {
@@ -1016,7 +1020,23 @@ impl EconomicOpening {
     }
 
     pub(crate) fn industry_susu_coal(self) -> bool {
-        self == Self::JointIndustrySusuCoal1900V135
+        self == Self::JointIndustrySusuCoal1900V135 || self.industry_nanterre_watch()
+    }
+
+    pub(crate) fn industry_nanterre_watch(self) -> bool {
+        self == Self::JointIndustryNanterreWatch1900V136 || self.industry_lamp_wallet()
+    }
+
+    pub(crate) fn industry_lamp_wallet(self) -> bool {
+        self == Self::JointIndustryLampWallet1900V137 || self.industry_rubber_windows()
+    }
+
+    pub(crate) fn industry_rubber_windows(self) -> bool {
+        self == Self::JointIndustryRubberWindows1900V138 || self.industry_susu_probe()
+    }
+
+    pub(crate) fn industry_susu_probe(self) -> bool {
+        self == Self::JointIndustrySusuProbe1900V139
     }
 
     pub(crate) fn kerosene_only_checkout(self, unit: &str) -> bool {

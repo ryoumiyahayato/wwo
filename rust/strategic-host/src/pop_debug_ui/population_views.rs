@@ -493,6 +493,19 @@ impl Need {
             if let Some(q) = c.lamp_held_tonnes {
                 lines.push(format!("{}  {} {}",ui.word(("当前家存","Home stock")),need_amount(q,3,true),self.unit));
             }
+            if let (Some(open), Some(close)) = (c.lamp_opening_tonnes, c.lamp_closing_tonnes) {
+                lines.push(format!("{}  {} → {} {}",ui.word(("家存期初 → 期末","Home stock, open → close")),
+                    need_amount(open,3,true),need_amount(close,3,true),self.unit));
+            }
+            if let Some(q) = c.lamp_drawn_tonnes {
+                lines.push(format!("{}  {} {}",ui.word(("提用旧存","Drawn from stock")),need_amount(q,3,true),self.unit));
+            }
+            if let Some(q) = c.lamp_pending_tonnes {
+                lines.push(format!("{}  {} {}",ui.word(("有款未交","Funded, unfilled")),need_amount(q,3,true),self.unit));
+            }
+            if c.lamp_receipt_missing == Some(true) {
+                lines.push(ui.word(("当日分层票不全，缺项未列","Incomplete wallet receipts. Missing items omitted.")).into());
+            }
             let Some(gap) = self.gap() else {
                 lines.push(if c.lamp_basis == Some("mixed") {
                     ui.word(("范围含未分账市场，无法合计实燃","Mixed records. Total burn unavailable."))

@@ -5,11 +5,11 @@ use crate::formal_enterprise::IndustrialPlant;
 use crate::formal_household::demand::precise_expense;
 use crate::formal_macro::{LocalMarket, paris_lighting::CENTER};
 
-/// Keep the full installed shift possible. Paid material inside the power
+/// Keep the full deliverable shift possible. Paid material inside the power
 /// station can offset only its own need, never the carbon workshop's bill.
-pub(crate) fn shelf_reserve(plant: &IndustrialPlant, good: &str) -> i64 {
+pub(crate) fn shelf_reserve(plant: &IndustrialPlant, good: &str, batches: i64) -> i64 {
     let gross = plant.inputs.get(good).copied().unwrap_or_default()
-        .saturating_mul(plant.shift_capacity());
+        .saturating_mul(batches);
     gross.saturating_sub(plant.remaining_material_milli(good).max(0)).max(0)
 }
 
@@ -25,13 +25,13 @@ pub(crate) struct Inquiry {
 
 const FUELS: [&str; 2] = ["coal", "coke"];
 
-fn missing(node: &LocalMarket, plant: &IndustrialPlant, job: Job) -> Option<[i64; 2]> {
+fn missing(node: &LocalMarket, plant: &IndustrialPlant, job: Job, batches: i64) -> Option<[i64; 2]> {
     let mut short = [0; 2];
     for &(good, kg) in job.inputs() {
         let i = FUELS.iter().position(|&id| id == good)?;
         let stock = node.goods.get(good)?.inventory;
         if !stock.is_finite() || stock < 0. { return None; }
-        let free = ((stock * 1000.).floor() as i64 - shelf_reserve(plant, good)).max(0);
+        let free = ((stock * 1000.).floor() as i64 - shelf_reserve(plant, good, batches)).max(0);
         short[i] = (kg - free).max(0);
     }
     short.iter().any(|&kg| kg > 0).then_some(short)
@@ -41,10 +41,10 @@ impl Inquiry {
     /// Called only after checking the actual district roster and work hours.
     /// The unpaid job still needs the whole input set at the current ask.
     pub(crate) fn missed(node: &LocalMarket, plant: &IndustrialPlant, ledger: &Ledger,
-        market: &str, day: i64, square: bool, job: Job, wage: i64, room: i64) -> Option<Self> {
+        market: &str, day: i64, square: bool, job: Job, wage: i64, room: i64, batches: i64) -> Option<Self> {
         let row = Self {
             owner: node.avenue_carbons.as_ref()?.owner.clone(), day, square, job, wage,
-            missing: missing(node, plant, job)?,
+            missing: missing(node, plant, job, batches)?,
         };
         row.authorized(node, ledger, market, day, room)?;
         Some(row)
@@ -82,9 +82,9 @@ impl Inquiry {
     /// other local use. Neither later stock losses nor station reserves can
     /// enlarge the original request. The auction deducts inbound cargo.
     pub(crate) fn at_close(&self, node: &LocalMarket, plant: &IndustrialPlant,
-        ledger: &Ledger, market: &str, day: i64, discretionary: i64) -> Option<FuelNeed> {
+        ledger: &Ledger, market: &str, day: i64, discretionary: i64, batches: i64) -> Option<FuelNeed> {
         self.authorized(node, ledger, market, day, discretionary)?;
-        let now = missing(node, plant, self.job)?;
+        let now = missing(node, plant, self.job, batches)?;
         let mut kg = [0; 2];
         for i in 0..2 { kg[i] = now[i].min(self.missing[i]); }
         kg.iter().any(|&q| q > 0).then_some(FuelNeed(kg))

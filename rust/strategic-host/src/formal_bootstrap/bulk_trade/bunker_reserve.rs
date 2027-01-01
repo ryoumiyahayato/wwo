@@ -43,6 +43,22 @@ fn carrier_cash(world: &InitialWorld) -> i64 {
 // Keep the same berth, slot, loaded displacement and timetable checks as
 // settlement. Replace only the missing stock test with the quay's live tariff.
 pub(super) fn probe_sea(world: &InitialWorld, plan: Plan, latest: i64) -> io::Result<Plan> {
+    use crate::formal_macro::susu::{CENTER, SHORE, SG};
+    // Only the dedicated outward oil leg can start the bunker inquiry.
+    // Actual offers, kit forecasts and the inbound coal carrier still need
+    // their own physical fuel. Never price another port on this exception.
+    if world.economic_opening.industry_susu_probe() && plan.route().from == SHORE
+        && plan.route().to == SG && plan.route().legs.iter().any(|l| l.segment_id == crate::transport::SUSU_SEA) {
+        return world.transport.price_pooled_steam(plan, Traffic::Trade, latest, |shore, kg| {
+            let economy = &world.macro_economy;
+            if shore != SHORE { return economy.quote_pooled_call(&world.transport, shore, kg); }
+            let (unit, center) = economy.pooled_bunker_market(&world.transport, shore)
+                .filter(|(_, center)| center == CENTER)
+                .ok_or_else(|| io::Error::from(io::ErrorKind::WouldBlock))?;
+            let estimate = economy.susu_probe_cost(kg)?;
+            Ok(BunkerCall { unit: unit.into(), center, good: "coal".into(), kg, estimate })
+        });
+    }
     probe_sea_as(world, plan, Traffic::Trade, latest)
 }
 

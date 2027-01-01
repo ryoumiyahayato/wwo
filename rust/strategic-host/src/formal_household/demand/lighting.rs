@@ -54,6 +54,8 @@ pub(crate) struct LampBid {
     pub burn_limit: [u64; 5],
     pub daily_limit: Option<[u64; 5]>,
     pub receipt: LampReceipt,
+    // Checkout scratch only. No hold or additional debit is posted.
+    pub pending_wallet_centimes: Option<[u64; 5]>,
 }
 
 impl LampBid {
@@ -63,6 +65,16 @@ impl LampBid {
     pub(super) fn restock(&mut self, stock: &mut [u64], accounts: &mut [Account; 5],
         result: &mut Purchases, cash: [u64; 5], discretionary: [u64; 5], basic: [u64; 5]) {
         let Some(wanted) = self.receipt.reserve_requested_kg else { return };
+        if let Some(pending) = self.pending_wallet_centimes.as_mut() {
+            for c in 0..5 {
+                // The last lamp bid is affordable only after the earlier
+                // claims on this purse. Capture the full unfilled book once,
+                // before purchases for future days change the cash balance.
+                if self.receipt.pending_kerosene_kg[c] > 0 {
+                    pending[c] = accounts[c].cash - cash[c];
+                }
+            }
+        }
         let k = self.kerosene;
         let p = self.receipt.kerosene_ticks_per_tonne;
         let bids = std::array::from_fn(|c| {

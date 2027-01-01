@@ -48,13 +48,20 @@ impl Requests {
         let mut delayed = BTreeSet::new();
         let landing = world.economic_opening.industry_rubber_landing();
         let balance = world.economic_opening.industry_rubber_balance();
+        let windows_enabled = world.economic_opening.industry_rubber_windows();
+        let mut skipped = BTreeMap::<usize, Vec<accumulation::Window>>::new();
         let minimum_draw = world.macro_economy.rubber_draw_minimum();
         // Exhaust single and uninterrupted lots for all buyers first.
-        for (accumulate, after_gap) in [(false, false), (true, false), (true, true)] {
-          if after_gap && delayed.is_empty() { break; }
-          if accumulate && !after_gap && retry.is_empty() { continue; }
+        for (accumulate, after_gap, revisit) in [
+            (false, false, false), (true, false, false), (true, true, false), (true, false, true)
+        ] {
+          if revisit && skipped.is_empty() { break; }
+          if after_gap && delayed.is_empty() { continue; }
+          if accumulate && !after_gap && !revisit && retry.is_empty() { continue; }
           for (index, bid) in self.extra.iter().enumerate() {
-            if after_gap {
+            if revisit {
+                if !skipped.contains_key(&index) { continue; }
+            } else if after_gap {
                 if !delayed.contains(&index) { continue; }
             } else if accumulate && !retry.contains(&index) { continue; }
             if self.targets.contains(&bid.target) { continue; }
@@ -92,7 +99,15 @@ impl Requests {
             let now = world.clock.snapshot().total_minutes;
             let horizon = cover.min(days).min(120.).floor() as i64;
             let deadline = now.saturating_add(horizon.saturating_mul(MINUTES_PER_DAY));
-            let windows = if carts {
+            let windows = if revisit {
+                // Each candidate retained its original day, paid unloads and
+                // handling costs. Other inquiries can only reduce shared cash.
+                let mut options = skipped.remove(&index).unwrap_or_default();
+                options.retain(|w| w.haul_cost <= haul && w.first <= shift);
+                options.sort_by_key(|w| w.next);
+                options.dedup_by_key(|w| w.next);
+                options
+            } else if carts {
                 if horizon < 1 { continue; }
                 let Some(store) = seller.warehouse.as_ref() else { continue };
                 let calendar = calendars.entry((from.stock.clone(), horizon)).or_insert_with(||
@@ -123,8 +138,11 @@ impl Requests {
                 if options.len() > 3 {
                     let middle = options.len() / 2;
                     let last = options.len() - 1;
-                    options = options.into_iter().enumerate().filter_map(|(i,w)|
-                        (i == 0 || i == middle || i == last).then_some(w)).collect();
+                    options = options.into_iter().enumerate().filter_map(|(i,w)| {
+                        if i == 0 || i == middle || i == last { return Some(w); }
+                        if windows_enabled { skipped.entry(index).or_default().push(w); }
+                        None
+                    }).collect();
                 }
                 options
             } else {
@@ -152,6 +170,8 @@ impl Requests {
             // the following day and must still complete the cart journey.
             let window = DeliveryWindow { cutoff: world.spot_cutoff(), ordinary: open };
             let mut selected = None;
+            let mut probes = 0;
+            let mut route_terms = None;
             for w in windows {
                 let fees = available - if foreign { 0 } else { w.haul_cost };
                 let budget = fees.saturating_add(reorder).min(MAX_AMOUNT);
@@ -165,6 +185,21 @@ impl Requests {
                 let Some(path) = route.as_ref() else { break };
                 let limit = LotLimit { mass: bid.mass, amount: w.amount, ask: bid.ask, capital: cash,
                     budget, separate, whole_units: false };
+                if revisit {
+                    // At most four further dispatch checks across both cart
+                    // patterns. A later load never revives a sampled day.
+                    if probes >= 4 { break; }
+                    let (last, bp) = *route_terms.get_or_insert_with(|| {
+                        let minutes = i64::try_from(path.route.travel_minutes).unwrap_or(i64::MAX);
+                        let last = deadline.saturating_sub(minutes)
+                            .saturating_sub(world.rail_interchange_wait(&path.route));
+                        let bp = if foreign { world.transport.marine_cover_bp(&path.route) } else { 0 };
+                        (last, bp)
+                    });
+                    if w.next > last || path.ceiling == 0 { break; }
+                    if !w.worth_repricing(bid, path.route.cost_units, &limit, bp) { continue; }
+                    probes += 1;
+                }
                 let Some(lot) = bid.quote_path_at(world, &limit, path, &mut false, window, w.next)? else {
                     if later { retry.insert(index); }
                     continue;

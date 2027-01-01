@@ -12,6 +12,31 @@ pub(super) struct Window {
     pub yield_first: f64,
 }
 
+impl Window {
+    // Necessary only. No waiting, congestion or voyage loss in this bound.
+    // Skip to the next whole kg that can beat the current rounded invoice.
+    pub(super) fn worth_repricing(&self, bid: &super::Offer, base: u64,
+        limit: &super::LotLimit, bp: i64) -> bool {
+        let cap = limit.amount.min(limit.capital / limit.ask).min(limit.mass.units_fitting(1));
+        let fare = base as f64;
+        let spread = bid.bid - limit.ask;
+        if spread <= 0. || spread * cap <= fare || cap <= self.prior { return false; }
+        let mut kg = ((fare * 1000. / spread).floor() as i64)
+            .max((self.prior * 1000.).floor() as i64).max(1);
+        while kg as f64 / 1000. <= cap {
+            let qty = kg as f64 / 1000.;
+            let invoice = (qty * limit.ask).ceil() as i64;
+            let cost = fare + invoice as f64 + bid.duties(invoice) as f64
+                + crate::formal_macro::marine_premium(bp, invoice) as f64;
+            if invoice as f64 > limit.capital
+                || cost - invoice.min(limit.separate) as f64 > limit.budget as f64 { return false; }
+            if qty > self.prior && cost < bid.bid * qty { return true; }
+            kg = (kg + 1).max((cost * 1000. / bid.bid).floor() as i64);
+        }
+        false
+    }
+}
+
 // Project paid arrivals before allocating the residual dock. Every load
 // uses one loading shift and a distinct unloading shift after its journey.
 pub(super) fn windows(store: &Warehouse, now: i64, stock: f64, protected: f64,

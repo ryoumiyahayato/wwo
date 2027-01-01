@@ -2829,6 +2829,7 @@ impl LocalMarket {
             lamp_priority || catalog.industry_raj_lamp_budget && self.unit == "cshapes_gw_750",
             lamp_priority || catalog.industry_raj_lamp_use && self.unit == "cshapes_gw_750",
             catalog.industry_lamp_room && self.split_lamp_market(catalog),
+            catalog.industry_lamp_wallet,
         )?;
         if let Some(receipt) = &mut self.class_checkout {
             for (id, issued) in public_rations {
@@ -3567,7 +3568,7 @@ impl LocalMarket {
     ) -> io::Result<(Vec<f64>, Vec<f64>, f64)> {
         let old = self.seasonal.clone();
         match self.checkout_with_reserves(goods, rows, needs, smallholder_needs, shares,
-            reserved, wages, proprietor_income, checkout, false, false, false) {
+            reserved, wages, proprietor_income, checkout, false, false, false, false) {
             Ok((demand,eaten,spent,_)) => Ok((demand,eaten,spent)),
             Err(error) => { self.seasonal = old; Err(error) }
         }
@@ -3587,6 +3588,7 @@ impl LocalMarket {
         defer_lamp_reserve: bool,
         score_lamp_use: bool,
         retain_lamp_ticket: bool,
+        protect_lamp_wallet: bool,
     ) -> io::Result<(Vec<f64>, Vec<f64>, f64, Vec<u64>)> {
         let wallets = match &checkout {
             Some(Checkout::Planned { ledger, center, minute, .. }) =>
@@ -3755,7 +3757,8 @@ impl LocalMarket {
                 let need = lamp_need(c, class_needs[c][k], fixed_goods[k].tier);
                 carryover::order(&mut prior, (need - book.opening_tonnes[c]).max(0.), demand::BP)
             }));
-            Some(demand::LampBid { kerosene: k, vegetable: v, burn_limit, receipt, daily_limit })
+            Some(demand::LampBid { kerosene: k, vegetable: v, burn_limit, receipt, daily_limit,
+                pending_wallet_centimes: (protect_lamp_wallet && retain_lamp_ticket).then_some([0; 5]) })
         });
         let split_lamp_order = choice.as_ref().is_some_and(|bid| bid.daily_limit.is_some());
         let (purchases, basic) = demand::settle_with_lamps(&fixed_goods, &mut stock, &mut fixed_accounts, &retail, day as u64, service.as_mut(), choice.as_mut(),
@@ -3807,6 +3810,7 @@ impl LocalMarket {
         }
         // Today's survival and ordinary checkout is complete. Buy reserve lots
         // only with spare cash; keep a normal week of necessities liquid.
+        let pending = choice.as_ref().and_then(|bid| bid.pending_wallet_centimes).unwrap_or_default();
         let mut stored = vec![0u64; goods.len()];
         for (i,g) in goods.iter().enumerate() {
             let Some(&(h,daily)) = self.seasonal.windows.get(&g.commodity_id) else { continue; };
@@ -3816,7 +3820,10 @@ impl LocalMarket {
             let available_stock = stock[i].saturating_sub(quantize(daily * 1000.));
             let mut bids = [0;5];
             for c in 0..5 {
-                let liquid = fixed_accounts[c].cash.saturating_sub(basic[c].saturating_mul(demand::SAVINGS_DAYS));
+                // Both ceilings apply to the same purse. An unpaid meal can
+                // already be part of the week of necessities.
+                let keep = basic[c].saturating_mul(demand::SAVINGS_DAYS).max(pending[c]);
+                let liquid = fixed_accounts[c].cash.saturating_sub(keep);
                 // The household may reserve only its own realized food basket,
                 // never a mill's industrial input budget at the family's expense.
                 let need = class_needs[c][i].min(daily * shares[c]);

@@ -26,11 +26,11 @@ impl Inquiry {
         buyers.entry(o.target).or_insert_with(||DailyBuyer::request(day,&d.unit,&d.stock,&o.good))
             .consider((o.need.min(o.supply)*o.bid).ceil() as i64,true);
     }
-    fn preview(&self,w:&InitialWorld,probe:bool)->io::Result<Option<Lot>> {
-        self.preview_stage(w,probe,&mut "unknown",None)
+    fn preview(&self,w:&InitialWorld)->io::Result<Option<Passage>> {
+        self.preview_stage(w,false,&mut "unknown",None)
     }
     fn preview_stage(&self,w:&InitialWorld,probe:bool,stage:&mut &'static str,
-        receipt:Option<&mut OilInquiry>)->io::Result<Option<Lot>> {
+        receipt:Option<&mut OilInquiry>)->io::Result<Option<Passage>> {
         let mut grants=BTreeMap::new();
         let day=self.delivery.map_or(w.clock.current_day(), |d| d.day);
         self.request(day,&mut grants);
@@ -39,7 +39,10 @@ impl Inquiry {
         if let Some(terms)=receipt.and_then(|r| r.delivery.as_mut()) {
             terms.probe_room=Some(self.buyer_room(w,buyer,self.offer.need,self.offer.supply)?);
         }
-        self.price(w,buyer,self.offer.need,self.offer.supply,self.covered,probe,stage)
+        // Discard the itinerary even if the forecast had enough fuel.
+        // Only susu_dispatch may request a fresh, stock-backed booking.
+        let lot=self.price(w,buyer,self.offer.need,self.offer.supply,self.covered,probe,stage)?;
+        Ok(lot.as_ref().and_then(Passage::from_lot))
     }
     fn price(&self,w:&InitialWorld,buyer:&DailyBuyer,need:f64,supply:f64,covered:f64,probe:bool,
         stage:&mut &'static str)->io::Result<Option<Lot>> {
@@ -247,15 +250,15 @@ impl InitialWorld {
             // tank parcel cannot pay for itself or cannot sail with real fuel.
             let ready=if self.economic_opening.industry_susu_tank() {
                 match self.susu_oil(&book,false,Some(minute)) {
-                    Some(tank)=>tank.preview(self,false)?.is_some(),
+                    Some(tank)=>tank.preview(self)?.is_some(),
                     None=>false,
                 }
             } else {false};
             if let Some(o)=(!ready).then(||self.susu_oil(&book,true,Some(minute))).flatten() {
-                if let Some(lot)=o.preview(self,false)? {
-                    let qty=(lot.units-self.macro_economy.local[CENTER].susu.as_ref().unwrap().stock("kerosene")).max(0.);
+                if let Some(lot)=o.preview(self)? {
+                    let qty=(lot.tonnes-self.macro_economy.local[CENTER].susu.as_ref().unwrap().stock("kerosene")).max(0.);
                     let hourly_milli=self.macro_economy.pm_wages(CENTER,"oil_refinery",10_000)("laborer",None).unwrap_or(0);
-                    order=Some(PipeOrder {target_tonnes:lot.units,free_shelf_tonnes:self.susu_spare(CENTER,"kerosene"),
+                    order=Some(PipeOrder {target_tonnes:lot.tonnes,free_shelf_tonnes:self.susu_spare(CENTER,"kerosene"),
                         shift_kg:SHIFT_KG,hourly_milli,free_centimes:self.macro_economy.trade_budget(&o.offer.origin.pool.unit,&self.ledger),
                         margin_centimes:(qty*2.).ceil() as i64});
                 }
@@ -295,33 +298,41 @@ impl InitialWorld {
             }
         }
         if let Some(lot)=tank_probe {
+            coal+=lot.fuel_kg as f64/1000.;
             if let Some(r)=record.as_deref_mut() {
                 r.probe_stage="quoted";
-                r.probe=Passage::from_lot(&lot);
+                r.probe=Some(lot);
             }
-            if let Some((_,call))=lot.plan.bunker_stops().next() {coal+=call.kg as f64/1000.;}
         } else if let Some(o)=self.susu_oil(book,true,None) {
             let mut stage="unknown";
             let probe=o.preview_stage(self,true,&mut stage,record.as_deref_mut())?;
+            if let Some(lot)=&probe {coal+=lot.fuel_kg as f64/1000.;}
             if let Some(r)=record.as_deref_mut() {
                 r.probe_stage=stage;
-                r.probe=probe.as_ref().and_then(Passage::from_lot);
-            }
-            if let Some(lot)=probe {
-                if let Some((_,call))=lot.plan.bunker_stops().next() {coal+=call.kg as f64/1000.;}
+                r.probe=probe;
             }
         }
         if let Some(o)=self.susu_oil(book,false,None) {
             let mut stage="unknown";
             let offer=o.preview_stage(self,false,&mut stage,None)?;
+            if offer.is_some() {rows.push(o);}
             if let Some(r)=record.as_deref_mut() {
                 r.offer_stage=stage;
-                r.offer=offer.as_ref().and_then(Passage::from_lot);
+                r.offer=offer;
             }
-            if offer.is_some() {rows.push(o);}
         }
         let spare=self.susu_spare(SG_CENTER,"coal");
         if let Some(r)=record.as_deref_mut() {r.singapore_coal_spare_t=Some(spare);}
+        // An affordable inquiry may still find no Singapore surplus, or
+        // lose the sailing to a furnace order. Report its net need separately.
+        let early=self.economic_opening.industry_susu_probe() && coal>0.;
+        if !early && spare<0.001 {return Ok(rows);}
+        for row in self.macro_economy.shipment_rows().filter(|r|r.commodity=="coal"
+            && r.carriage.as_ref().is_some_and(|c|
+                (!self.economic_opening.industry_susu_coal() || !c.returning && !c.held)
+                && c.centers.as_ref().is_some_and(|p|p[1]==SHORE))
+            && !port.furnace_ticket(&r.id)) {coal-=row.received_units();}
+        if let Some(r)=record.as_deref_mut().filter(|_|early) {r.requested_bunker_t=Some(coal.max(0.));}
         if spare<0.001 {return Ok(rows);}
         let covered=book.all.get(&(CENTER.into(),"coal".into())).copied().unwrap_or_default();
         if !port.furnace_pending() {
@@ -333,21 +344,16 @@ impl InitialWorld {
                 if let Some(cart)=Haul::survey(&self.administrative_opening,rate) {
                     for (need,bid) in curve.regular {
                         if let Some(o)=self.susu_inquiry("coal",need,bid,spare,covered,Some(cart)) {
-                            if o.preview(self,false)?.is_some() {rows.push(o);return Ok(rows);}
+                            if o.preview(self)?.is_some() {rows.push(o);return Ok(rows);}
                         }
                     }
                 }
             }
         }
-        for row in self.macro_economy.shipment_rows().filter(|r|r.commodity=="coal"
-            && r.carriage.as_ref().is_some_and(|c|
-                (!self.economic_opening.industry_susu_coal() || !c.returning && !c.held)
-                && c.centers.as_ref().is_some_and(|p|p[1]==SHORE))
-            && !port.furnace_ticket(&r.id)) {coal-=row.received_units();}
-        if let Some(r)=record.as_deref_mut() {r.requested_bunker_t=Some(coal.max(0.));}
+        if let Some(r)=record.as_deref_mut().filter(|_|!early) {r.requested_bunker_t=Some(coal.max(0.));}
         if let Some(o)=self.susu_inquiry("coal",coal,node.goods["coal"].unit_price(),spare,0.,None) {
-            if let Some(lot)=o.preview(self,false)? {
-                if let Some(r)=record {r.bunker_offer=Passage::from_lot(&lot);}
+            if let Some(lot)=o.preview(self)? {
+                if let Some(r)=record {r.bunker_offer=Some(lot);}
                 rows.push(o);
             }
         }

@@ -299,6 +299,25 @@ impl Susu {
 }
 
 impl super::MacroEconomy {
+    // Only the outward oil inquiry may price a missing bunker. No inventory
+    // or title passes here. Existing landed coal retains its full unit cost.
+    pub(crate) fn susu_probe_cost(&self, kg: i64) -> io::Result<i64> {
+        let blocked = || io::Error::from(io::ErrorKind::WouldBlock);
+        let node = self.local.get(CENTER).ok_or_else(blocked)?;
+        let port = node.susu.as_ref().ok_or_else(blocked)?;
+        let stock = node.goods.get("coal").ok_or_else(blocked)?;
+        let ticks = stock.ask_ticks();
+        if !(1..=1_000_000_000).contains(&kg) || stock.price_centimes <= 0 || ticks <= 0 { return Err(blocked()); }
+        let quoted = crate::formal_household::demand::precise_expense(kg as u64, ticks as u64);
+        let local = i64::try_from(quoted).map_err(|_| blocked())?;
+        let landed = if port.coal > 0. {
+            (port.bunker_cost * (kg as f64 / 1000.) / port.coal).ceil() as i64
+        } else { 0 };
+        let cost = local.max(landed);
+        if !(1..=super::MAX_AMOUNT - node.receipts_due).contains(&cost) { return Err(blocked()); }
+        Ok(cost)
+    }
+
     pub(super) fn susu_quote(&self, kg: i64) -> io::Result<i64> {
         let node = &self.local[CENTER];
         let mut stock = node.goods["coal"];

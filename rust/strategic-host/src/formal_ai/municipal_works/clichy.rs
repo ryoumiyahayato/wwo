@@ -8,6 +8,12 @@ use crate::formal_enterprise::IndustrialPlant;
 const STATION: &str = "firm:paris_clichy_1890";
 
 impl InitialWorld {
+    fn nanterre_batches(&self, plant: &IndustrialPlant, day: i64) -> i64 {
+        if self.economic_opening.industry_nanterre_watch() {
+            self.macro_economy.nanterre_watch_batches(plant, day)
+        } else { plant.shift_capacity() }
+    }
+
     fn nanterre_plant(&self, plant: &IndustrialPlant) -> Option<IndustrialPlant> {
         use crate::formal_bootstrap::finance::private_credit::EnterpriseStatus;
         let site = self.private_credit().sites.get(&plant.organization());
@@ -40,7 +46,8 @@ impl InitialWorld {
         let plant = self.nanterre_plant(&line.plant)?;
         if self.economic_opening.industry_clichy_entry()
             && !self.macro_economy.clichy_dispatch(&plant, lamps::CENTER) { return None; }
-        ticket.at_close(node, &plant, &self.ledger, market, day, self.discretionary_cash(owner))
+        ticket.at_close(node, &plant, &self.ledger, market, day, self.discretionary_cash(owner),
+            self.nanterre_batches(&plant, day))
     }
 
     fn avenue_authority(&self, owner: &str) -> bool {
@@ -191,7 +198,7 @@ impl InitialWorld {
         // for the separate workshop and its material purchases.
         let light = entry && job == Job::Light;
         let batches = if light { plant.shift_capacity().min(plant.salin_first_batches()) }
-            else { plant.shift_capacity() };
+            else { self.nanterre_batches(plant, day) };
         if light && batches <= 0 { return Ok(()); }
         let posts = plant.assigned_posts(batches, plant.workers_per_batch);
         // Hold room for the station's actual roster. The factory pass
@@ -231,17 +238,17 @@ impl InitialWorld {
             let market = self.macro_economy.markets()[&unit].id.clone();
             let seller = Ledger::market_account_id(&market);
             // A production job cannot remove the last coal of a residential
-            // shift. Reserve the installed line's full potential need here.
+            // shift. Reserve its entire possible load before taking fuel.
             let lots = job.inputs();
             for &(good, qty) in lots {
                 let protected = if self.economic_opening.industry_nanterre() {
-                    inquiry::shelf_reserve(plant, good)
+                    inquiry::shelf_reserve(plant, good, batches)
                 } else { plant.inputs.get(good).copied().unwrap_or(0) * plant.shift_capacity() };
                 if self.macro_economy.construction_input_quote(&unit, lamps::CENTER, good,
                     protected + qty).is_err() {
                     if self.economic_opening.industry_nanterre() {
                         if let Some(ticket) = Inquiry::missed(node, plant, &self.ledger,
-                            &market, day, square, job, wage.paid_centimes, ceiling) {
+                            &market, day, square, job, wage.paid_centimes, ceiling, batches) {
                             if let Some(c) = self.macro_economy.local.get_mut(lamps::CENTER)
                                 .and_then(|n| n.power.as_mut()).filter(|p| p.day == day)
                                 .and_then(|p| p.circuits.as_mut()) {
