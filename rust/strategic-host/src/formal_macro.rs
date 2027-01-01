@@ -1147,7 +1147,7 @@ impl MacroEconomy {
     }
 
     pub fn commodity_info(&self, good: &str) -> Option<(&str, &str, &str)> {
-        let info = self.inputs.commodities.iter().find(|item| item.commodity_id == good)?;
+        let info = &self.inputs.commodities[*self.inputs.indexes.get(good)?];
         Some((&info.name_zh, &info.category, &info.unit_name_zh))
     }
 

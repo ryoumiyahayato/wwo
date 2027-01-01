@@ -1981,11 +1981,32 @@ fn match_quotes(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
     let premiums_only = premiums.is_some() && orders.is_none() && bids.is_none();
     let pricing = orders.is_none() && premiums.is_none() && bids.is_none();
     let net = world.transport.network();
-    let current = current_goods.map(|goods| world.macro_economy.district_commodities()
-        .filter(|good| goods.contains(good.id)).collect::<Vec<_>>());
+    let current = current_goods.map(|goods| {
+        if goods.len() == 1 {
+            return world.macro_economy.district_commodity(goods.first().unwrap()).into_iter().collect::<Vec<_>>();
+        }
+        world.macro_economy.district_commodities().filter(|good| goods.contains(good.id)).collect()
+    });
+    // Single-retailer probes require only potential savings. A seller cannot
+    // offer more than its entire physical shelf, or improve upon its own ask
+    // before nonnegative freight. Opening prices still need population flows.
+    let retail = only_target.filter(|_| premiums_only).and_then(|target| {
+        let [item] = current.as_deref()? else { return None };
+        let row = world.macro_economy.local.get(target)?.goods.get(item.id)?;
+        let ceiling = (world.macro_economy.last_settlement_hour() > 0)
+            .then(|| row.price_ticks_at(row.price_centimes));
+        Some((target, item.id, ceiling))
+    });
     // Keep the BTreeMap order through parallel filtering. Single-product
     // retail reads are small, so group adjacent centers into one job.
-    let nodes: Vec<_> = book.nodes.iter().collect();
+    let nodes: Vec<_> = book.nodes.iter().filter(|(key, _)| {
+        let Some((target, good, ceiling)) = retail else { return true };
+        if key.as_str() == target { return true; }
+        let Some(market) = world.macro_economy.local.get(*key) else { return false };
+        let Some(row) = market.goods.get(good) else { return false };
+        row.inventory + market.opening_oil_tonnes(good) >= 0.001
+            && ceiling.is_none_or(|price| row.price_ticks_at(row.price_centimes) < price)
+    }).collect();
     let chunk = if only_target.is_some() { 64 } else { 8 };
     let centers: Vec<_> = nodes.into_par_iter().with_min_len(chunk).filter_map(|(key, node)| {
         // Residents without a finer census binding keep their existing domestic
