@@ -11,16 +11,18 @@ impl Bid{
 
 impl Fuel{
     pub(in crate::formal_bootstrap) fn proofs(&self)->impl Iterator<Item=u64>+'_{
-        self.bids.values().chain(self.lots.values().map(|l|&l.bid)).map(|q|q.run)
+        self.bids.values().chain(self.studies.values()).chain(self.lots.values().map(|l|&l.bid)).map(|q|q.run)
     }
-    pub(in crate::formal_bootstrap) fn retain(&self,live:&mut crate::formal_ledger::Retention){
-        for q in self.bids.values(){live.ids.insert(q.shift.clone());}
+    pub(in crate::formal_bootstrap) fn retain(&self,engines:&BTreeMap<String,Engine>,live:&mut crate::formal_ledger::Retention){
+        self.equipment.retain(engines,live);
+        for q in self.bids.values().chain(self.studies.values()){live.ids.insert(q.shift.clone());}
         for (&t,l) in &self.lots{
             let q=&l.bid;
             live.ids.insert(q.shift.clone());
             live.ids.extend(q.bills(t,"","","").into_iter().map(|r|r.0));
             live.ids.insert(format!("transport:refund:{t}"));
             live.ids.insert(format!("oil-unload:{t}:wage"));
+            live.ids.extend(l.draws.iter().map(|r|r.2.clone()));
         }
     }
 }

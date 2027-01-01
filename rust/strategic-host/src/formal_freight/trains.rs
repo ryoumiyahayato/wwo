@@ -32,7 +32,8 @@ pub(in crate::formal_bootstrap::freight) struct Trains{
 }
 #[derive(Clone,Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Permit{owner:String,day:i64,limit:i64}
+struct Permit{owner:String,day:i64,limit:i64,
+    #[serde(default,skip_serializing_if="std::ops::Not::not")] diesel:bool}
 #[derive(Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Engine{
@@ -45,6 +46,7 @@ struct Engine{
 #[derive(Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Run{
+    #[serde(default,skip_serializing_if="Option::is_none")] diesel:Option<fuel::Draw>,
     owner:String,route:u64,lot:u64,day:i64,authorization:Option<Permit>,
     edge:String,to:String,metres:i64,coal:i64,rate:i64,goods:[i64;2],
     water_before:i64,pub(super) back_limit:i64,back:Option<Empty>,done:Option<i64>,
@@ -78,15 +80,18 @@ impl Engine{
 }
 impl Run{
     fn cost(&self)->i64{self.rate*HOURS+self.goods.iter().sum::<i64>()}
-    fn items(&self)->[(&'static str,i64);2]{[("coal",self.coal),("machinery",1)]}
+    fn items(&self)->[(&'static str,i64);2]{if self.diesel.is_some(){[("industrial_chemicals",1),("machinery",2)]}else{[("coal",self.coal),("machinery",1)]}}
+    fn water(&self)->i64{if self.diesel.is_some(){0}else{self.coal.saturating_mul(6)}}
+    fn oil_cost(&self)->i64{self.diesel.as_ref().map_or(0,|d|d.price)}
     pub(super) fn bills<'a>(&self,tx:&'a [String;3],payer:&'a str,seller:&'a str,worker:&'a str,center:&'a str)->[PaymentLeg<'a>;3]{
-        [PaymentLeg{id:&tx[0],from:payer,to:seller,amount:self.goods[0],kind:"goods",reference:"coal"},
+        [PaymentLeg{id:&tx[0],from:payer,to:seller,amount:self.goods[0],kind:"goods",reference:self.items()[0].0},
          PaymentLeg{id:&tx[1],from:payer,to:seller,amount:self.goods[1],kind:"goods",reference:"machinery"},
          PaymentLeg{id:&tx[2],from:payer,to:worker,amount:HOURS*self.rate,kind:"wage",reference:center}]
     }
     pub(super) fn ids(&self,t:u64)->[String;3]{
         let a=self.authorization.as_ref().map_or_else(||"auto".into(),|p|format!("{}:{}",p.day,p.limit));
-        ["coal","machinery","wage"].map(|g|format!("express:{t}:{}:{}:{}:{}:{}:{}:{a}:{g}",
+        let a=self.diesel.as_ref().map_or_else(||a.clone(),|d|format!("{a}:{}",d.stamp()));
+        [self.items()[0].0,"machinery","wage"].map(|g|format!("express:{t}:{}:{}:{}:{}:{}:{}:{a}:{g}",
             self.route,self.edge,self.metres,self.coal,self.water_before,self.back_limit))
     }
 }
@@ -123,7 +128,7 @@ impl Trains{
             .chain(self.fuel.proofs().filter_map(|t|self.runs.get(&t).map(|r|r.lot)))
     }
     pub(in crate::formal_bootstrap::freight) fn retain(&mut self,lots:&BTreeMap<u64,FreightLot>,live:&mut crate::formal_ledger::Retention){
-        self.fuel.retain(live);
+        self.fuel.retain(&self.engines,live);
         for e in self.engines.values(){
             let id=e.id();
             live.ids.insert(format!("{id}:wage"));
@@ -149,7 +154,8 @@ impl InitialWorld{
         let credit=format!("transport:carrier:{t}");
         if r.ids(t).iter().any(|id|ledger.disputed(id)) || ledger.disputed(&credit)
             || ledger.disputed(&format!("transport:fare:{t}")){return None}
-        let mut result=base.checked_sub(r.cost())?;
+        if r.diesel.as_ref().is_some_and(|d|!self.freight.trains.fuel.clean_draw(d,ledger)){return None}
+        let mut result=base.checked_sub(r.cost())?.checked_sub(r.oil_cost())?;
         if leg.landed.as_deref().and_then(|p|self.transport.network().routing_node(p))==self.transport.network().routing_node(&r.to){
             if leg.refund_centimes!=0 || !ledger.has_payment(&credit,TRANSPORT_ACCOUNT,&e.account,leg.fare_centimes,
                 "transport_refund",&format!("transport:{t}")){return None}
@@ -210,7 +216,7 @@ impl InitialWorld{
     }
     pub(in crate::formal_bootstrap) fn validate_trains(&self)->io::Result<()>{
         self.validate_train_lessons()?;
-        self.validate_fuel()?;
+        self.validate_diesel_origins()?;
         let b=&self.freight.trains;
         if b.empty(){return Ok(())}
         let day=self.clock.current_day();
@@ -222,6 +228,7 @@ impl InitialWorld{
         for (&id,p) in &b.permits{
             if id==0 || id>self.freight.standing_sequence || p.day<0 || p.day>day || day-p.day>TERM
                 || !matches!(p.limit,5000|50000) || self.organization(&p.owner).is_none()
+                || p.diesel && !self.installed_diesel_before(&p.owner,p.day+1)
                 || self.freight.standing.get(&id).is_some_and(|r|r.owner.as_str()!=p.owner || r.merchant_misses.is_some()){
                 return Err(invalid("机车专班签令无效"))
             }
@@ -236,6 +243,7 @@ impl InitialWorld{
                 || e.steam && !self.technology_known_by(owner,"steam_railway",e.installed)
                 || !(0..=TANK).contains(&e.litres) || !(1..=1_000_000).contains(&e.rate)
                 || e.cost.iter().any(|&n|!(1..=MAX_AMOUNT).contains(&n))
+                || e.authorization.as_ref().is_some_and(|p|p.diesel)
                 || !permit(&e.authorization,owner,e.installed,e.cost()) || proof.owner!=e.firm || proof.origin!=e.home
                 || proof.arbitrage.as_ref().and_then(|o|o.standing_owner.as_ref()).is_none_or(|o|o.as_str()!=owner)
                 || proof.dispatches.len()!=1 || !matches!(&proof.state,FreightState::Sold{destination,net_centimes,..}
@@ -249,7 +257,7 @@ impl InitialWorld{
             }
             let d=self.administrative_opening.station_district(net,&e.home).ok_or_else(||invalid("车棚站址缺失"))?;
             let rain=litres(d).ok_or_else(||invalid("车棚降水资料缺失"))?;
-            let (start,left)=e.last.map_or((e.installed,0),|t|{let r=&b.runs[&t];(r.day,r.water_before.saturating_sub(r.coal.saturating_mul(6)))});
+            let (start,left)=e.last.map_or((e.installed,0),|t|{let r=&b.runs[&t];(r.day,r.water_before.saturating_sub(r.water()))});
             if start<e.installed || start>e.water_day || e.litres!=left.saturating_add((e.water_day-start).min(TANK)*rain).min(TANK){
                 return Err(invalid("车棚储水与给水凭证不符"))
             }
@@ -281,7 +289,7 @@ impl InitialWorld{
                 || a==z || !segment.bidirectional || segment.prototype_only || segment.mode!=TransportMode::Rail
                 || ![a,z].iter().all(|&p|p==Some(segment.from.as_str()) || p==Some(segment.to.as_str()))
                 || !(1..=50_000_000).contains(&r.metres) || coal(r.metres,g)!=Some(r.coal)
-                || !(6*r.coal..=TANK).contains(&r.water_before) || !(1..=1_000_000).contains(&r.rate)
+                || !(r.water()..=TANK).contains(&r.water_before) || !(1..=1_000_000).contains(&r.rate)
                 || !(1..=MAX_AMOUNT).contains(&r.back_limit) || r.goods.iter().any(|&n|!(1..=MAX_AMOUNT).contains(&n))
                 || !permit(&r.authorization,&r.owner,r.day,r.cost()+r.back_limit)
                 || r.bills(&tx,&e.account,&seller,&worker,&e.center).iter().any(|p|
@@ -305,7 +313,9 @@ impl InitialWorld{
                     }{return Err(invalid("专班返空票或付款不符"))}
             }
         }
-        Ok(())
+        self.validate_fuel()?;
+        self.valid_diesel_equipment()?;
+        self.validate_metered_oil()
     }
     pub(super) fn depart_train(&mut self,t:u64,r:Run,unit:&str,center:&str)->io::Result<()>{
         self.charge_train_shift(r.route,center,HOURS,r.cost(),r.back_limit)?;
@@ -314,7 +324,8 @@ impl InitialWorld{
         }
         let b=&mut self.freight.trains;
         let e=b.engines.get_mut(&r.owner).expect("paid locomotive");
-        e.litres-=6*r.coal;
+        e.litres-=r.water();
+        if let Some(d)=&r.diesel{b.fuel.consume(t,d,&r.ids(t)[2]);}
         e.last=Some(t);
         b.crews.remove(&r.route);
         b.permits.remove(&r.route);
@@ -380,6 +391,7 @@ impl InitialWorld{
     pub(in crate::formal_bootstrap) fn train_choices(&self,owner:&str)->Vec<(String,String)>{
         let mut rows=self.fuel_choices(owner);
         if !self.org_can_manage_standing_route(owner,&self.player){return rows}
+        self.kit_choices(owner,&mut rows);
         let b=&self.freight.trains;
         if let Some(e)=b.engines.get(owner){
             rows.push((String::new(),format!("{} 车棚 · 已付 {} 分 · 存水 {} 升（年均雨量折算）",e.home,e.cost(),e.litres)));
@@ -387,8 +399,10 @@ impl InitialWorld{
                 let r=&b.runs[&t];
                 let state=if r.done.is_some(){"已回库"}else if r.back.is_some(){"返空在途"}
                     else if self.freight.lots[&r.lot].dispatches[0].landed.is_none(){"重车在途"}else{"待返空"};
-                rows.push((String::new(),format!("货单 {} → {} · {} 米 · 往返煤 {} 公斤、水 {} 升，修料与工煤 {} 分，返空 {} · {state}",
-                    r.lot,r.to,r.metres,r.coal,r.coal*6,r.cost(),r.back.as_ref().map_or_else(||format!("限 {} 分",r.back_limit),|x|format!("实付 {} 分",x.fare)))));
+                let burn=r.diesel.as_ref().map_or_else(||format!("煤 {} 公斤、水 {} 升",r.coal,r.water()),|d|
+                    format!("油 {} 公斤（已购 {} 分），加油 {} 分钟，预计较蒸汽早到 {} 分钟",d.kg(),d.price,d.minutes(),d.earlier));
+                rows.push((String::new(),format!("货单 {} → {} · {} 米 · 往返{burn}，另付班费及耗材 {} 分，返空 {} · {state}",
+                    r.lot,r.to,r.metres,r.cost(),r.back.as_ref().map_or_else(||format!("限 {} 分",r.back_limit),|x|format!("实付 {} 分",x.fare)))));
             }
         }
         for (&id,r) in &self.freight.standing{
@@ -398,6 +412,9 @@ impl InitialWorld{
             if r.manually_paused || self.train_proof(id).is_none() || crate::formal_macro::cold_chain::limits(&r.request.good).is_some(){continue}
             let label=if b.engines.contains_key(owner){"开一往返班"}else{"购一车组及给水棚，原班照行，积水后开一往返班"};
             let limit=if b.engines.contains_key(owner){5000}else{50000};
+            if self.diesel_ready(owner,self.clock.current_day()+1){
+                rows.push((format!("oil:{id}:{limit}"),format!("路线 {id} · 柴电往返一次 · 领已购油，修料2毫套、清洗料1公斤，16工时及返空 · 28日限新增 {limit} 分，须同线更早到达")));
+            }
             rows.push((format!("{id}:{limit}"),format!("路线 {id} · {} → {} · {label} · 28日，各笔上限 {limit} 分 · 仅双向直达铁路，完运冲回原票，返空另付一槽",r.request.good,r.request.destination)));
         }
         rows
@@ -405,11 +422,14 @@ impl InitialWorld{
     pub(in crate::formal_bootstrap) fn sign_train(&mut self,o:&str,key:&str)->io::Result<()>{
         if !self.train_choices(o).iter().any(|(k,_)|k==key && !k.is_empty()){return Err(invalid("专班授权或定期委运已变"))}
         if key.starts_with("fuel:"){return self.sign_fuel(o,key)}
+        if let Some(cap)=key.strip_prefix("kit:"){return self.sign_kit(o,cap)}
+        let diesel=key.starts_with("oil:");
+        let key=key.strip_prefix("oil:").unwrap_or(key);
         let (id,n)=key.split_once(':').unwrap();
         let id=id.parse().unwrap();let limit=n.parse().unwrap();
         let book=&mut self.freight.trains;
         if limit==0{book.permits.remove(&id);}
-        else{book.permits.insert(id,Permit{owner:o.into(),day:self.clock.current_day(),limit});}
+        else{book.permits.insert(id,Permit{owner:o.into(),day:self.clock.current_day(),limit,diesel});}
         Ok(())
     }
     // Observe residual labour only after normal production and resident
@@ -485,19 +505,40 @@ impl InitialWorld{
             || self.freight.lots[&proof].owner!=m.party.firm || o.premium!=0{return None}
         let grams=self.macro_economy.freight_mass(&o.good).ok()?.grams_milli(o.quantity).ok()?;
         let kg=coal(metres,grams)?;
-        let water=kg*6;
+        let mut water=kg*6;
         // Baldwin (1934 p. 8) evaporation estimate: 6 L/kg. Haggas (1880
         // p. 10) 450 gallons/min rounded down to 1,700 L/min in game.
         // A separate coal chute is modelled at 100 kg/min, sequentially.
         let delay=(water+1699)/1700+(kg+99)/100;
         let modes=ModeSet::only(TransportMode::Rail);
         let now=self.clock.snapshot().total_minutes;
-        let out=self.transport.quote_service_from_origin(&m.place,&to,&m.place,modes,o.plan.load_units(),now+delay,Traffic::PlayerFreight).ok()?;
+        let mut out=self.transport.quote_service_from_origin(&m.place,&to,&m.place,modes,o.plan.load_units(),now+delay,Traffic::PlayerFreight).ok()?;
+        let mut diesel=None;
+        if authorization.as_ref().is_none_or(|p|p.diesel) && self.diesel_ready(owner,day){
+            if let Some(mut d)=self.freight.trains.fuel.draw(owner,kg,day,&self.ledger){
+                if let Ok(fast)=self.transport.quote_service_from_origin(&m.place,&to,&m.place,modes,o.plan.load_units(),now+d.minutes(),Traffic::PlayerFreight){
+                    let saved=out.arrival_minute()-fast.arrival_minute();
+                    let e=&self.freight.trains.engines[owner];
+                    let saving=self.macro_economy.construction_input_quote(unit,center,"coal",kg).ok()
+                        .zip(self.macro_economy.construction_input_quote(unit,center,"machinery",1).ok())
+                        .zip(self.macro_economy.construction_input_quote(unit,center,"industrial_chemicals",1).ok())
+                        .is_some_and(|((coal,service),wash)|coal>d.price+service+wash);
+                    if direct(&out)==Some(&edge) && direct(&fast)==Some(&edge) && fast.fare_centimes()==out.fare_centimes()
+                        && (1..=480).contains(&saved) && (e.litres<water || saving || authorization.is_some()){
+                        d.earlier=saved;
+                        diesel=Some(d);
+                        water=0;
+                        out=fast;
+                    }
+                }
+            }
+        }
+        if authorization.as_ref().is_some_and(|a|a.diesel!=diesel.is_some()){return None}
         if direct(&out)!=Some(&edge) || out.fare_centimes()!=o.plan.fare_centimes()
             || (out.arrival_minute()<=self.spot_cutoff())!=(o.plan.arrival_minute()<=self.spot_cutoff()){return None}
         let back=self.transport.quote_service_from_origin(&to,&m.place,&to,modes,1,out.arrival_minute(),Traffic::PlayerFreight).ok()?;
         if direct(&back)!=Some(&edge) || back.fare_centimes()<=0 || back.arrival_minute()-now>8*60{return None}
-        let mut r=Run{owner:owner.into(),route:id,lot:self.freight.next_id().ok()?,day,authorization,
+        let mut r=Run{owner:owner.into(),route:id,lot:self.freight.next_id().ok()?,day,authorization,diesel,
             edge,to,metres,coal:kg,rate,goods:[0;2],water_before:0,back_limit:back.fare_centimes(),back:None,done:None};
         let worker=self.ledger.opening_class_account(center,0).ok()?;
         let seller=Ledger::market_account_id(&market);
@@ -512,7 +553,7 @@ impl InitialWorld{
         }
         let extra=r.cost()+r.back_limit;
         let limit=r.authorization.as_ref().map_or(free,|p|p.limit.min(free));
-        let benefit=out.fare_centimes()-extra;
+        let benefit=out.fare_centimes()-extra-r.oil_cost();
         if extra>limit || due>MAX_AMOUNT || room<o.ask.amount_centimes+r.goods.iter().sum::<i64>()
             || o.profit+benefit<self.freight.standing[&id].request.minimum_margin_centimes.max(1)
             || r.authorization.is_none() && benefit<=0{return None}

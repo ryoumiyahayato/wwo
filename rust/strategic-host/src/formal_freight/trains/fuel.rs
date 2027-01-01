@@ -12,6 +12,11 @@ mod delivery;
 mod orders;
 #[path="fuel/restore.rs"]
 mod restore;
+#[path="fuel/draw.rs"]
+mod draw;
+#[path="fuel/engine.rs"]
+mod engine;
+pub(super) use draw::Draw;
 // Baldwin (1934), 0.50 lb/hp-hour at 80% load, rounded to 227 g.
 // Relative to the existing coal model, assume 6% shaft efficiency.
 fn diesel_kg(coal:i64)->Option<i64>{
@@ -35,13 +40,17 @@ const INPUTS:[(&str,i64);3]=[("crude_petroleum",1000),("coal",50),("machinery",2
 #[derive(Default,Serialize,Deserialize)]
 #[serde(default,deny_unknown_fields)]
 pub(super) struct Fuel{
+    #[serde(skip_serializing_if="engine::Equipment::empty")]
+    equipment:engine::Equipment,
+    #[serde(skip_serializing_if="BTreeMap::is_empty")]
+    studies:BTreeMap<String,Bid>,
     bids:BTreeMap<String,Bid>,
     permits:BTreeMap<String,Approval>,
     lots:BTreeMap<u64,Lot>,
 }
 #[derive(Clone,Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Approval{customer:String,day:i64,ceiling:i64,firm:String}
+struct Approval{customer:String,day:i64,ceiling:i64,firm:String,#[serde(default)] signer:Option<String>}
 #[derive(Clone,Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Bid{
@@ -52,6 +61,10 @@ struct Bid{
 #[derive(Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Lot{
+    #[serde(default,skip_serializing_if="Vec::is_empty")]
+    draws:Vec<(u64,i64,String)>,
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    loss:Option<(String,i64)>,
     bid:Bid, permit:[Option<Approval>;2],arrived:Option<(String,i64,i64)>,
     unloaded:Option<(i64,i64)>,spent:i64,
 }
@@ -78,11 +91,11 @@ impl Bid{
         rows
     }
     fn approval(&self,buyer:bool)->Approval{
-        Approval{customer:self.customer.clone(),day:self.day,ceiling:if buyer{self.invoice()}else{self.outlay()},firm:self.firm.clone()}
+        Approval{customer:self.customer.clone(),day:self.day,ceiling:if buyer{self.invoice()}else{self.outlay()},firm:self.firm.clone(),signer:None}
     }
 }
 impl Fuel{
-    pub(super) fn empty(&self)->bool{self.bids.is_empty() && self.permits.is_empty() && self.lots.is_empty()}
+    pub(super) fn empty(&self)->bool{self.bids.is_empty() && self.permits.is_empty() && self.lots.is_empty() && self.equipment.empty() && self.studies.is_empty()}
     pub(super) fn moving(&self)->impl Iterator<Item=u64>+'_{
         self.lots.iter().filter(|(_,l)|l.arrived.is_none()).map(|(&t,_)|t)
     }
@@ -92,7 +105,7 @@ impl Fuel{
     }
     fn room(&self,owner:&str)->bool{
         self.stored(owner)<=STORE-OUTPUT && !self.lots.values().any(|l|
-            l.bid.customer==owner && l.unloaded.is_none())
+            l.bid.customer==owner && l.unloaded.is_none() && l.loss.is_none())
     }
     fn ready(&self,owner:&str,q:&Bid,buyer:bool)->Option<Approval>{
         self.permits.get(owner).filter(|a|a.customer==q.customer && a.firm==q.firm && a.day<q.day
@@ -178,10 +191,16 @@ impl InitialWorld{
     }
     fn place_fuel_bid(&mut self,q:Bid,p:Plan,d:AdminId,input:&mut LocalInputs)->io::Result<bool>{
         let b=&self.freight.trains;
-        let e=&b.engines[&q.customer];
         let permit=[b.fuel.ready(&q.seller,&q,false),b.fuel.ready(&q.customer,&q,true)];
+        if permit.iter().enumerate().any(|(i,p)|p.as_ref().is_some_and(|a|
+            a.signer.as_ref().is_some_and(|s|s!=&self.player) ||
+            if i==0{!self.player_directs(&q.seller)}else{!self.org_can_manage_standing_route(&q.customer,&self.player)})){
+            return Ok(false)
+        }
         let auto_buyer=!self.player_directs(&q.customer) && !self.org_can_manage_standing_route(&q.customer,&self.player)
             && self.freight.standing.get(&b.runs[&q.run].route).is_some_and(|r|r.merchant_misses.is_some());
+        self.freight.trains.fuel.studies.entry(q.customer.clone()).or_insert_with(||q.clone());
+        let e=&self.freight.trains.engines[&q.customer];
         if !self.technologies().contains_key(SUBJECT) || !self.technology_known_by(&q.customer,SUBJECT,q.day)
             || permit[0].is_none() && self.player_directs(&q.seller)
             || permit[1].is_none() && (!auto_buyer || !self.diesel_saves_money(&q.customer,q.invoice())){
@@ -217,12 +236,13 @@ impl InitialWorld{
         for (who,taken) in [&q.seller,&q.customer].into_iter().zip(&permit){
             if taken.is_some(){b.permits.remove(who);}
         }
-        b.lots.insert(ticket,Lot{bid:q,permit,arrived:None,unloaded:None,spent:0});
+        b.lots.insert(ticket,Lot{bid:q,permit,arrived:None,unloaded:None,spent:0,loss:None,draws:Vec::new()});
         Ok(true)
     }
     pub(in crate::formal_bootstrap) fn settle_distillate(&mut self,day:i64,local:&mut BTreeMap<String,LocalInputs>)->io::Result<()>{
         if self.clock.current_date().year<1935{return Ok(())}
         self.unload_distillate(day,local)?;
+        self.fit_diesel(day,local)?;
         let b=&mut self.freight.trains;
         b.fuel.bids.retain(|_,q|day-q.day<=TERM);
         b.fuel.permits.retain(|_,a|day-a.day<=TERM);

@@ -508,6 +508,7 @@ impl InitialWorld {
         }
         if self.merchant_wire_site(owner){general.push("civil_telegraph");}
         if self.merchant_rail_site(owner){general.push("steam_railway");}
+        if self.diesel_study_site(owner){general.push("diesel_electric_locomotives");}
         if self.received_rail_post(owner).is_some() {general.push("railway_post");}
         general
     }
@@ -625,6 +626,7 @@ impl InitialWorld {
         if id=="prefabricated_housing" && !self.panel_study(owner,day,true){return false;}
         if id=="reinforced_concrete_bridges" && !self.bridge_study_site(owner,day,true) {return false;}
         if id=="heavy_haul_rail" && (!self.rail_study_site(owner) || !self.rail_record(owner,day)) {return false;}
+        if id=="diesel_electric_locomotives" && (!self.diesel_study_site(owner) || !self.diesel_record(owner,day)){return false}
         if id=="centralized_traffic_control" && (!self.control_site(owner) || !self.control_record(owner,day)) {return false;}
         if id=="intermodal_bills" && (!self.intermodal_site(owner) || !self.intermodal_record(owner,day)) {return false;}
         if id=="international_postal_agreements" && !self.postal_trial_record(owner,day,true){return false;}
@@ -807,6 +809,16 @@ impl InitialWorld {
     pub(super) fn seed_study_payment_day(&self,owner:&str)->Option<i64> {
         let bill=self.technology.research.get(owner)?.appropriations.get("regional_variety_trials")?;
         Some(self.ledger.payment_minute(&bill.payment)?/MINUTES_PER_DAY)
+    }
+    // Original waybills are restored after research and transport.
+    pub(super) fn validate_diesel_origins(&self)->io::Result<()>{
+        for (owner,state) in &self.technology.research{
+            let Some(r)=state.appropriations.get("diesel_electric_locomotives") else{continue};
+            if self.ledger.payment_minute(&r.payment).is_none_or(|m|!self.diesel_record(owner,m/MINUTES_PER_DAY)){
+                return Err(invalid("柴电研究缺少实付专班及供油报价"))
+            }
+        }
+        Ok(())
     }
 
     pub(super) fn research_progress(&self, owner: &str) -> Option<ResearchProgress<'_>> {
@@ -1274,6 +1286,8 @@ impl InitialWorld {
                         self.political_organization(owner).is_none() || state.appropriations.get(id)
                             .and_then(|r|self.ledger.payment_minute(&r.payment))
                             .is_none_or(|minute|!self.rail_record(owner,minute/MINUTES_PER_DAY))
+                    } else if id=="diesel_electric_locomotives" {
+                        self.organization(owner).is_none_or(|o|!o.is_merchant()) || !state.appropriations.contains_key(id)
                     } else if matches!(id.as_str(),"long_distance_telephony"|"teleprinters"|"radio_broadcasting"|"national_broadcast_network"|"public_broadcasting_charters") {
                         // Circuit wage records load with the telegraph snapshot, after this book.
                         self.political_organization(owner).is_none() || !state.appropriations.contains_key(id)

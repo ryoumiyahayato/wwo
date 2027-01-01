@@ -128,7 +128,7 @@ impl InitialWorld{
         let Some(e)=b.engines.get(owner) else{return};
         out.installed(SUBJECT,e.installed,e.home.clone(),format!("机车与给水棚实付 {} 分",e.cost()));
         let Some(t)=e.last else{return};
-        let Some(r)=b.runs.get(&t) else{return};
+        let Some(r)=b.runs.get(&t).filter(|r|r.diesel.is_none()) else{return};
         let Some(l)=self.freight.lots.get(&r.lot) else{return};
         let Some(leg)=l.dispatches.first().filter(|s|s.landed.as_ref()==Some(&s.to) && s.refund_centimes==0) else{return};
         let receipt=format!("transport:carrier:{t}");

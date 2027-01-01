@@ -30,9 +30,11 @@ impl InitialWorld{
         let day=self.clock.current_day();
         let now=self.clock.snapshot().total_minutes;
         let l=&self.ledger;
-        if f.bids.iter().any(|(id,q)|id!=&q.customer || !self.valid_fuel_bid(q) || day-q.day>TERM)
+        if f.studies.iter().any(|(id,q)|id!=&q.customer || !self.valid_fuel_bid(q))
+            || f.bids.iter().any(|(id,q)|id!=&q.customer || !self.valid_fuel_bid(q) || day-q.day>TERM)
             || f.permits.iter().any(|(id,p)|!(0..=day).contains(&p.day) || day-p.day>TERM
                 || !(1..=MAX_AMOUNT).contains(&p.ceiling) || !b.engines.contains_key(&p.customer)
+                || p.signer.as_ref().is_some_and(|s|self.person(s).is_none())
                 || self.enterprises.lines.get(&p.firm).is_none_or(|x|x.plant.recipe!="oil_refinery"
                     || id!=&p.customer && *id!=x.plant.organization())){
             return Err(invalid("运油报价或签令不符"))
@@ -46,10 +48,13 @@ impl InitialWorld{
             let q=&lot.bid;
             if !self.valid_fuel_bid(q) || !self.technology_known_by(&q.customer,SUBJECT,q.day)
                 || !shifts.insert((&q.center,q.day)) || t<=q.run || self.freight.moving.contains_key(&t)
-                || !l.has_payment_batch(&q.batch(t)) || lot.spent!=0
-                || lot.unloaded.is_none() && (lot.spent!=0 || !pending.insert(&q.customer))
+                || !l.has_payment_batch(&q.batch(t)) || !(0..=OUTPUT).contains(&lot.spent)
+                || lot.loss.as_ref().is_some_and(|(who,at)|self.person(who).is_none() || *at>now
+                    || lot.arrived.as_ref().is_none_or(|(z,m,_)|z==&q.to || m>at))
+                || lot.unloaded.is_none() && (lot.spent!=0 || lot.loss.is_none() && !pending.insert(&q.customer))
                 || lot.permit.iter().enumerate().any(|(i,p)|p.as_ref().is_some_and(|a|a.customer!=q.customer
                     || a.firm!=q.firm || !(0..q.day).contains(&a.day) || q.day-a.day>TERM
+                    || a.signer.as_ref().is_some_and(|s|self.person(s).is_none())
                     || !(q.approval(i==1).ceiling..=MAX_AMOUNT).contains(&a.ceiling))){
                 return Err(invalid("专批原料、车棚订单或班次无效"))
             }
