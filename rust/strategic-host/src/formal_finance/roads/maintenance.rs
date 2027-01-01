@@ -40,9 +40,12 @@ impl InitialWorld {
         Some((grade,quantities(grade,8,false)))
     }
     pub(in crate::formal_bootstrap) fn road_crew_authorized(&self,edge:&str,gov:&str)->bool {
+        self.transport.road_work_open(edge) && self.road_drill_authorized(edge,gov)
+    }
+    pub(in crate::formal_bootstrap) fn road_drill_authorized(&self,edge:&str,gov:&str)->bool {
         let Some(source)=edge.strip_prefix("paid-road:") else{return false};
         let Some(site)=self.road_sites().get(source) else{return false};
-        self.transport.road_work_open(edge) && self.road_owner(site)==Some(gov)
+        self.road_owner(site)==Some(gov)
             && site.crosses.iter().all(|&d|self.administration().get(d).is_some_and(|row|
                 row.occupation==crate::administrative::Occupation::Unoccupied))
             && self.public_works_authorized(gov,self.player_directs(gov).then_some(self.player.as_str()))

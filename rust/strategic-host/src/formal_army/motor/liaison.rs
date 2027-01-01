@@ -48,14 +48,14 @@ impl InitialWorld {
         (q.place==j.station && self.organization_fund(&c.body)?.available>=q.amount_centimes).then_some(q)
     }
 
-    fn liaison_count(&self,id:&str,a:&StrategicArmy,day:i64)->u64{
+    fn liaison_count(&self,id:&str,a:&StrategicArmy,day:i64,study:bool)->u64{
         if !a.supplied_infantry(day) || !self.army_supplied_by_home(a)
             || self.deployed_district(a)!=Some(a.district) || self.supply_controller(a.district)!=Some(a.government.as_str())
             || self.fiscal_district_owner(a.district)!=Some(a.government.as_str())
             || self.administration().get(a.district).is_none_or(|d|d.contested)
             || self.place_coordinates(&a.recruiting_place).is_none_or(|p|ground_distance_metres(p,a.point)>40_000.)
             || self.armies.directives.contains_key(id) && self.army_directive(id).posture!=ArmyPosture::Guerrilla
-            || !self.armies.directives.contains_key(id) && self.declared_opponent(&a.government).is_none(){return 0;}
+            || !study && !self.armies.directives.contains_key(id) && self.declared_opponent(&a.government).is_none(){return 0;}
         // Equipped personnel already excludes the specialist sections.
         self.skirmishers(id,a,day).saturating_sub(6*a.support_capacity())
             .saturating_sub(6*a.prepared_teams(day)).min(LIMIT)
@@ -71,14 +71,17 @@ impl InitialWorld {
             })
             || !self.dispatch_office(&c.body,&j.station) || !self.dispatch_paper(j,true)
             || self.radios().kit(self,&j.owner,id).is_none(){return 0;}
-        self.liaison_count(id,a,day).min(c.people)
+        self.liaison_count(id,a,day,false).min(c.people)
     }
     pub(super) fn contact_job(&self,id:&str,body:&str,day:i64)->Option<Job>{
+        self.contact_probe(id,body,day,false)
+    }
+    fn contact_probe(&self,id:&str,body:&str,day:i64,study:bool)->Option<Job>{
         let a=self.armies.units.get(id)?;
         let owner=&a.government;
         let station=&a.recruiting_place;
         let close=a.ordnance.last_day?;
-        if self.player_directs(owner) && self.army_directive(id).posture!=ArmyPosture::Guerrilla
+        if !study && self.player_directs(owner) && self.army_directive(id).posture!=ArmyPosture::Guerrilla
             || !self.player_directs(owner) && (self.armies.directives.contains_key(id) || self.player_commands_army(id)){return None;}
         if !(day-1==close || day-2==close && self.clock.current_day()==day-1)
             || !self.receiver_crew(id,owner) || !self.dispatch_office(body,station)
@@ -88,7 +91,7 @@ impl InitialWorld {
             || self.validate_concession_entry(owner,self.place_coordinates(station)?).is_err()
             || self.administrative_opening.station_district(self.transport.network(),station)!=Some(a.district)
             || self.radios().kit(self,owner,id)?.fuel==0{return None;}
-        let people=self.liaison_count(id,a,close);
+        let people=self.liaison_count(id,a,close,study);
         if people==0{return None;}
         let direct=format!("market:center:{station}");
         let center=if self.macro_economy.local.contains_key(&direct){direct}
@@ -98,19 +101,22 @@ impl InitialWorld {
         (self.dispatch_paper(&j,true) || day>self.clock.current_day() && self.dispatch_offer(&j).is_some()).then_some(j)
     }
     pub(super) fn contact_bids(&self,o:&str,day:i64)->Vec<Quote>{
+        self.contact_options(o,day,false)
+    }
+    fn contact_options(&self,o:&str,day:i64,study:bool)->Vec<Quote>{
         let mut out=Vec::new();
         if crate::calendar::date_at_day(day-1).0<1944{return out;}
         for (id,v) in &self.radios().log{
             if !v.iter().any(|s|s.job.owner==o && s.job.task==Task::Pack){continue;}
             let Some(a)=self.armies.units.get(id).filter(|a|a.government==o) else{continue;};
             for body in self.organizations().filter(|b|b.place==a.recruiting_place && b.kind.accepts_members()){
-                if let Some(q)=self.contact_job(id,&body.id,day).and_then(|j|self.radio_quote(j,false)){out.push(q);}
+                if let Some(q)=self.contact_probe(id,&body.id,day,study).and_then(|j|self.radio_quote(j,false)){out.push(q);}
             }
         }
         out
     }
     pub(in crate::formal_bootstrap) fn liaison_site(&self,o:&str)->bool{
-        !self.contact_bids(o,self.clock.current_day()+1).is_empty()
+        !self.contact_options(o,self.clock.current_day()+1,true).is_empty()
     }
     fn local_bids(&self,id:&str)->Vec<(String,String,OrganizationPurchaseQuote,String)>{
         let mut out=Vec::new();

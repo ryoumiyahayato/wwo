@@ -98,8 +98,8 @@ impl InitialWorld {
             && self.scout_staff(o,d)
     }
     pub(super) fn scout_site(&self,o:&Order,d:AdminId)->bool {
-        self.active_opponent(&o.owner).is_some() && self.scout_post(o,d)
-            && self.scout_leg(o,None,i64::from(o.day).max(self.clock.current_day()+1)).is_some()
+        self.scout_post(o,d)
+            && self.scout_leg(o,None,i64::from(o.day).max(self.clock.current_day()+1),true).is_some()
     }
     pub(in crate::formal_bootstrap) fn scout_study_site(&self,owner:&str)->bool {
         self.armies.motors.chassis.quotes.values().any(|o|o.car && o.owner==owner && self.chassis_live(o))
@@ -117,7 +117,7 @@ impl InitialWorld {
                 let p=self.funded_site_base(maker)?;
                 let d=p.district_id;
                 let owner=self.supply_controller(d)?;
-                if self.active_opponent(owner).is_none() || self.armies.motors.chassis.cars.contains_key(&depot(owner,center))
+                if self.armies.motors.chassis.cars.contains_key(&depot(owner,center))
                     || p.outputs.get("machinery")?.checked_mul(*self.enterprises.industry_daily_batches.get(maker)?)?<1000
                     || !self.technology_known_by(owner,"open_order_tactics",i64::from(day)-1) {return None;}
                 let node=self.macro_economy.local.get(center)?;
@@ -140,7 +140,7 @@ impl InitialWorld {
         Ok(())
     }
 
-    fn scout_leg(&self,o:&Order,held:Option<&Run>,day:i64)->Option<(Patrol,Option<Plan>,Plan)> {
+    fn scout_leg(&self,o:&Order,held:Option<&Run>,day:i64,study:bool)->Option<(Patrol,Option<Plan>,Plan)> {
         let from=self.scout_station(o)?;
         let at=day*MINUTES_PER_DAY;
         let node=self.macro_economy.local.get(&o.center)?;
@@ -161,7 +161,7 @@ impl InitialWorld {
                     rate,oil:0,outbound:0,inbound:0,held:held.map(|r|r.back)};
                 let mut ready=at;
                 let out=if held.is_none() {
-                    let near=self.armies.units.iter().any(|(id,a)|self.scout_target(o,id,a,end));
+                    let near=study || self.armies.units.iter().any(|(id,a)|self.scout_target(o,id,a,end));
                     if !near {return None;}
                     let p=self.transport.recovery_road(&e.id,from,to,5,at,task.gross(false)+radio)?;
                     task.oil=self.macro_economy.construction_input_quote(&node.unit,&o.center,"kerosene",task.fuel()).ok()?;
@@ -200,7 +200,7 @@ impl InitialWorld {
             || ["kerosene","consumables","machinery"].iter().any(|g|self.org_registry.allocation.stopped(owner,g))
             || self.supply_controller(d)!=Some(owner) || !self.scout_staff(o,d)
             || !prior.is_some_and(|r|r.held) && !self.scout_post(o,d) {return None;}
-        let plans=self.scout_leg(o,prior.filter(|r|r.held),day)?;
+        let plans=self.scout_leg(o,prior.filter(|r|r.held),day,false)?;
         let t=&plans.0;
         let total=t.total()?;
         let account=self.ledger.default_account(owner)?;

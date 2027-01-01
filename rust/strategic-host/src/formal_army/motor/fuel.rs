@@ -53,8 +53,26 @@ impl InitialWorld {
             && !self.technology_known_by(owner,MOBILE,day)
             && b.fleet.iter().any(|(slot,v)|v.purchase.load.owner==owner && !b.towing.ordered(slot)
                 && b.permit(owner,&v.purchase.load.station).is_none()
-                && self.armies.units.iter().any(|(id,a)|a.government==owner && a.destination.is_some()
-                    && self.tow_forecast(slot,id,day+1,true).is_some_and(|t|t.relay.is_some())))
+                && (self.armies.units.iter().any(|(id,a)|a.government==owner && a.destination.is_some()
+                    && self.tow_forecast(slot,id,day+1,true).is_some_and(|t|t.relay.is_some()))
+                    || self.fuel_course(owner,slot)))
+    }
+
+    fn fuel_course(&self,o:&str,slot:&str)->bool{
+        let Some(l)=self.drill_truck(o,slot) else{return false;};
+        let Some(p)=self.place_coordinates(&l.station) else{return false;};
+        self.armies.motors.fleet.keys().any(|s|{
+            if s==slot{return false;}
+            let Some(r)=self.drill_truck(o,s) else{return false;};
+            if l.center==r.center{return false;}
+            let Some(q)=self.place_coordinates(&r.station) else{return false;};
+            let Some(d)=self.tow_path(o,p,q).filter(|&d|d>0) else{return false;};
+            if self.tow_path(o,q,p).is_none(){return false;}
+            let hours=(2*d+29_999)/15_000;
+            let fuel=(3*d+9999)/10000;
+            hours<=8 && self.drill_budget(o,&l.center,&[(OIL,fuel)],hours)
+                && self.drill_budget(o,&r.center,&[(OIL,fuel*3)],hours)
+        })
     }
 
     pub(super) fn relay_quote(&self,t:&mut Ticket,study:bool)->Option<()> {

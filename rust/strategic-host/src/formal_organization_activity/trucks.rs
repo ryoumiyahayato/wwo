@@ -469,6 +469,16 @@ impl InitialWorld {
         self.validate_spares(&used)
     }
 
+    pub(in crate::formal_bootstrap) fn local_truck_example(&self,center:&str,day:i64)->bool{
+        self.activity.trucks.fleet.values().any(|v|{
+            let r=&v.purchase;
+            if r.center!=center || i64::from(r.day)>=day || !self.valid_truck_run(r,true)
+                || self.ledger.disputed(&format!("{}:set",r.batch())) {return false;}
+            r.works().and_then(|id|self.funded_site_base(id)).is_some_and(|p|
+                self.truck_site(p) && self.credit_center(p).ok().as_deref()==Some(center)
+                && self.technology_known_by(&p.organization(),SUBJECT,day-1))
+        })
+    }
     pub(in crate::formal_bootstrap) fn truck_adoption(&self,owner:&str,out:&mut crate::formal_bootstrap::tech::Adoption<'_>) {
         self.motor_adoption(owner,out);
         self.tyre_adoption(owner,out);

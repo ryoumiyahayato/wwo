@@ -322,6 +322,40 @@ impl InitialWorld {
             .is_some_and(|p|p.organization()==owner) && self.current_motor_offer(r))
     }
 
+    // Review existing paid vehicles and priced coursework only. A proposal
+    // never reserves a truck, starts a journey or generates a training log.
+    fn drill_truck(&self,owner:&str,slot:&str)->Option<&Load>{
+        let b=&self.armies.motors;
+        let v=b.fleet.get(slot)?;
+        let l=&v.purchase.load;
+        let day=self.clock.current_day()+1;
+        (l.owner==owner && self.supply_controller(l.site)==Some(owner)
+            && self.fiscal_district_owner(l.site)==Some(owner) && !self.administration().get(l.site)?.contested
+            && !self.ledger.disputed(&v.purchase.batch()) && !self.ledger.disputed(&format!("{}:set",v.purchase.batch()))
+            && self.motor_valid_run(&v.purchase,true,false) && b.permit(owner,&l.station).is_none()
+            && !b.held.contains_key(slot) && !b.duty.contains_key(slot) && !b.towing.ordered(slot)
+            && !b.towing.ran(slot,day) && !b.engineers.ordered(slot) && !b.engineers.busy(slot,day)
+            && !b.rescue.occupied(slot,day)).then_some(l)
+    }
+
+    pub(in crate::formal_bootstrap::army) fn drill_budget(&self,o:&str,center:&str,lots:&[(&str,i64)],hours:i64)->bool{
+        let Some(node)=self.macro_economy.local.get(center) else{return false;};
+        let Some(c)=self.ledger.default_account(o) else{return false;};
+        if self.military_pay_overdue(o) || self.org_registry.allocation.stopped(o,"consumables")
+            || !self.public_works_authorized(o,self.player_directs(o).then_some(self.player.as_str())) {return false;}
+        let rate=if hours>0 {node.paid_sector_work((self.clock.current_day()+1)*MINUTES_PER_DAY)[1].0}else{Some(0)};
+        let Some(mut total)=rate.and_then(|n|n.checked_mul(hours)) else{return false;};
+        for &(g,n) in lots{
+            if self.org_registry.allocation.stopped(o,g){return false;}
+            let Ok(p)=self.macro_economy.construction_input_quote(&node.unit,center,g,n) else{return false;};
+            if p<=0{return false;}
+            let Some(sum)=total.checked_add(p) else{return false;};
+            total=sum;
+        }
+        total>0 && i128::from(total)+i128::from(self.wages.unpaid_for(c.account_id))
+            <=i128::from(c.available.min(self.discretionary_cash(o)))
+    }
+
     pub(in crate::formal_bootstrap) fn motor_study_site(&self,owner:&str)->bool {
         self.armies.motors.fleet.values().any(|v|{
             let p=&v.purchase;
@@ -330,6 +364,17 @@ impl InitialWorld {
         }) || self.armies.motors.offers.values().any(|r|r.load.owner==owner && self.current_motor_offer(r)
             && r.maker().and_then(|f|self.funded_site_base(f))
                 .is_some_and(|p|self.technology_known_by(&p.organization(),TRUCK,self.clock.current_day())))
+            || self.armies.units.iter().any(|(id,a)|{
+                if a.government!=owner || !self.field_trial_site(id,a).0 || a.condition.arrears_centimes!=0
+                    || !a.condition.payroll_posting_day().is_some_and(|d|(self.clock.current_day()-1..=self.clock.current_day()).contains(&d))
+                    || !a.ordnance.last_allocated_milli.values().any(|&n|n>0){return false;}
+                let Some(d)=self.deployed_district(a) else{return false;};
+                let Some(s)=self.controlled_logistics_station(owner,d,a.point) else{return false;};
+                let Some(unit)=self.market_unit_at(s) else{return false;};
+                let center=self.stock_center(unit,s);
+                self.local_truck_example(&center,self.clock.current_day()+1)
+                    && self.drill_budget(owner,&center,&[("kerosene",1)],1)
+            })
     }
 
     fn motor_consent(&self,party:&str,r:&Run)->bool {

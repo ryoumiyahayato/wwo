@@ -192,6 +192,18 @@ impl InitialWorld {
                 || !self.can_order_army_march(owner,id) || self.armies.troop_transits.values().any(|r|r.army==*id)
             {return false;}
             let Some(d)=self.deployed_district(a) else{return false};
+            if d==a.district && self.field_trial_site(id,a).0 && a.condition.arrears_centimes==0
+                && a.condition.payroll_posting_day().is_some_and(|t|(self.clock.current_day()-1..=self.clock.current_day()).contains(&t)){
+                let Some(from)=self.reinforcement_station(owner,d,a.point) else{return false;};
+                return net.segments().any(|e|{
+                    if e.prototype_only || e.mode!=crate::transport::TransportMode::Rail
+                        || !(e.from==from || e.bidirectional && e.to==from){return false;}
+                    let to=if e.from==from{&e.to}else{&e.from};
+                    self.administrative_opening.station_district(net,to).is_some_and(|target|
+                        target!=d && self.reinforcement_authorized(owner,a,target))
+                        && self.transport.rail_passenger_link(from,to)
+                });
+            }
             if d==a.district || !self.reinforcement_authorized(owner,a,d)
                 || !self.army_volunteers(owner,a.district,&a.pool,1).is_ok_and(|(n,_)|n==1)
                 || self.reinforce_issue(id,d,1).is_err() {return false;}

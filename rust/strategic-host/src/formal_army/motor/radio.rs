@@ -384,7 +384,9 @@ impl InitialWorld {
             && (manual && self.player_commands_army(&j.army) || !manual && !self.player_commands_army(&j.army)
                 && !self.government_cabinet(&j.owner).is_some_and(|g|g.leader.as_ref()==Some(&self.player))
                 && !self.fiscal_standing(&j.owner).is_some_and(|s|s.under_pressure)
-                && !self.armies.directives.contains_key(&j.army) && self.declared_opponent(&j.owner).is_some())
+                && !self.armies.directives.contains_key(&j.army)
+                && (matches!(j.task,Task::Bench|Task::Gain|Task::Pack|Task::Mount)
+                    || self.declared_opponent(&j.owner).is_some()))
     }
     fn radio_options(&self,o:&str,day:i64)->Vec<Quote>{
         let mut out=Vec::new();
@@ -434,7 +436,7 @@ impl InitialWorld {
         if crate::calendar::date_at_day(day-1).0<1917{return;}
         let mut states=permits.keys().cloned().collect::<BTreeSet<_>>();
         for a in self.armies.units.values(){
-            if !self.player_directs(&a.government) && self.declared_opponent(&a.government).is_some(){
+            if !self.player_directs(&a.government){
                 states.insert(a.government.clone());
             }
         }

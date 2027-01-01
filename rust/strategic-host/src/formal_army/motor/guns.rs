@@ -79,7 +79,17 @@ impl InitialWorld {
             || a.ordnance.field_stores_milli.get("ammunition").copied().unwrap_or(0)<2 {return None;}
         let sets=a.gun_capacity().min(if rocket {1}else{2});
         if sets==0 {return None;}
-        let (mut to,mut distance)=self.forward_position(a,rocket)?;
+        // A quotation can use a short dry run in the garrison's own cell.
+        // Deployment still needs a real observed target.
+        let (mut to,mut distance)=if study {
+            let district=self.deployed_district(a)?;
+            [0.001,-0.001].into_iter().find_map(|offset|{
+                let end=[a.point[0],a.point[1]+offset];
+                if self.world_military_cell_at(end,a.cell.size_km)!=Some(a.cell)
+                    || self.administrative_opening.district_at(end)!=Some(district){return None;}
+                self.tow_path(owner,a.point,end).filter(|&d|d>0).map(|d|(end,d))
+            })?
+        } else {self.forward_position(a,rocket)?};
         if let Some(key)=&a.condition.launcher {
             let prior=self.armies.motors.towing.trips.get(key)?;
             to=prior.to;

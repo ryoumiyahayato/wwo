@@ -63,7 +63,7 @@ impl InitialWorld {
 
     pub(in crate::formal_bootstrap) fn carrier_site(&self,owner:&str)->bool {
         self.armies.motors.chassis.deliveries.values().any(|o|o.owner==owner
-            && self.funded_site_base(&o.maker).is_some_and(|p|self.model_candidate(o,p.district_id,TankModel::Carrier).is_some()))
+            && self.funded_site_base(&o.maker).is_some_and(|p|self.model_course(o,p.district_id,TankModel::Carrier,true).is_some()))
     }
 
     fn lift_ready(&self,id:&str,day:i64)->bool {

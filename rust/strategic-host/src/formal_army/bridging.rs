@@ -152,6 +152,17 @@ impl InitialWorld {
     pub(in crate::formal_bootstrap::army) fn bridge_muster_site(&self,owner:&str)->bool {
         if self.technology_known_by(owner,"bridging_engineers",self.clock.current_day()) {return false;}
         let network=self.transport.network();
+        // A staffed depot can price the same kit used by the smallest party
+        // without creating a casualty, damaged span or replacement order.
+        if self.armies.units.iter().any(|(id,a)|{
+            if a.government!=owner || !self.can_order_army_march(owner,id){return false;}
+            let Some(from)=self.engineer_site(id,a) else{return false;};
+            let Some((center,_))=self.administrative_market_book().and_then(|b|b.districts.get(&a.district)) else{return false;};
+            let n=i64::from(CREW);
+            network.segments().any(|e|!e.prototype_only && matches!(e.mode,TransportMode::Road|TransportMode::Rail)
+                && (e.from==from || e.to==from))
+                && self.drill_budget(owner,center,&[("steel",500*n),("lumber",650*n),("machinery",1000)],0)
+        }) {return true;}
         self.armies.units.iter().any(|(id,a)|{
             if a.government!=owner || a.destination.is_some() || !self.can_order_army_march(owner,id)
                 || self.armies.troop_transits.values().any(|t|t.army==*id) {return false;}

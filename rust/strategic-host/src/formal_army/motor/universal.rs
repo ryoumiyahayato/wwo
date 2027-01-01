@@ -28,7 +28,7 @@ impl InitialWorld {
         let w=&self.armies.motors.chassis;
         w.tanks.iter().any(|(slot,v)|{
             let Some(o)=w.deliveries.get(slot) else{return false;};
-            if o.owner!=owner || v.model()!=TankModel::Medium || v.available()==LIMIT
+            if o.owner!=owner || v.model()!=TankModel::Medium
                 || self.armies.units.get(v.crew()).is_none_or(|a|a.ordnance.maintenance_bp!=10_000)
                 || !v.proven_model(owner,TankModel::Medium,day)
                 || !self.uncontested_chassis(o) || !self.tank_paid(v)

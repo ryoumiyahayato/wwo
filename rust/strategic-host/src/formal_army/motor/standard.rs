@@ -111,8 +111,8 @@ impl InitialWorld {
         self.technology_known_by(o,"universal_tanks",day)
             && self.technology_known_by(o,"interchangeable_parts_standards",day)
             && self.armour_parts_record(o,day)
-            && self.armies.motors.chassis.tanks.values().any(|v|v.available()<LIMIT
-                && self.at_parts_shop(v,o) && self.parts_partner(v,o,self.transport.migration_clock()))
+            && self.armies.motors.chassis.tanks.values().any(|v|
+                self.at_parts_shop(v,o) && self.parts_partner(v,o,self.transport.migration_clock()))
     }
     fn part_used(&self,id:u64)->bool{
         self.armies.motors.chassis.paid().any(|o|o.fitting()==Some(&Fitting::Install(id)))

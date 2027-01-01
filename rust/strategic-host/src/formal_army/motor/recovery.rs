@@ -162,8 +162,29 @@ impl InitialWorld {
     pub(in crate::formal_bootstrap) fn recovery_study_site(&self,owner:&str)->bool {
         let day=self.clock.current_day()+1;
         self.armies.motors.fleet.iter().any(|(slot,v)|v.purchase.load.owner==owner
-            && self.recovery_quote(slot,day).is_some_and(|(t,out,_)|t.original.is_none() && out.is_some()))
+            && (self.recovery_quote(slot,day).is_some_and(|(t,out,_)|t.original.is_none() && out.is_some())
+                || self.recovery_course(owner,slot,day)))
             || self.rail_recovery_study(owner)
+    }
+    fn recovery_course(&self,o:&str,slot:&str,day:i64)->bool {
+        let Some(l)=self.drill_truck(o,slot) else{return false;};
+        if !self.heavy_vehicle_at(o,&l.station){return false;}
+        let minute=day*MINUTES_PER_DAY;
+        let net=self.transport.network();
+        net.segments().any(|e|{
+            if e.mode!=TransportMode::Road || e.prototype_only || !e.bidirectional
+                || !(e.from==l.station || e.to==l.station) || !self.road_drill_authorized(&e.id,o){return false;}
+            let end=if e.from==l.station{&e.to}else{&e.from};
+            let Some(d)=self.transport.road_metres(&e.id).filter(|&m|(1..=56_250).contains(&m)) else{return false;};
+            let fuel=(6*d+9999)/10000;
+            // Price a tools run and one loaded return slot, never mark the tank wrecked.
+            let Some(out)=self.transport.recovery_road(&e.id,&l.station,end,1,minute,(3740+KIT_KG+fuel) as u32) else{return false;};
+            let travel=(d+249)/250;
+            let at=out.arrival_minute().max(minute+travel)+120;
+            let Some(back)=self.transport.recovery_road(&e.id,end,&l.station,1,at,4740) else{return false;};
+            let hours=(back.arrival_minute().max(at+travel)-minute+59)/60;
+            hours<=8 && self.drill_budget(o,&l.center,&[("steel",STEEL),("machinery",TOOLS),("kerosene",fuel)],hours+4)
+        })
     }
     fn recovery_trip(&self,slot:&str,day:i64)->Option<(Trip,Option<Plan>,Plan)> {
         if !self.technology_known_by(&self.recovery_load(slot)?.owner,TECH,day-1) {return None;}

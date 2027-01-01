@@ -125,6 +125,9 @@ impl InitialWorld {
     }
 
     fn model_candidate(&self,o:&Order,site:AdminId,model:TankModel)->Option<String> {
+        self.model_course(o,site,model,false)
+    }
+    fn model_course(&self,o:&Order,site:AdminId,model:TankModel,study:bool)->Option<String> {
         let w=&self.armies.motors.chassis;
         if !self.uncontested_chassis(o) || self.supply_controller(site)!=Some(o.owner.as_str()) {return None;}
         let present=|id:&str|self.chassis_unit(id,site,&o.owner) && self.tank_crew(id,&o.owner) && self.mount_ready(id,model)
@@ -141,7 +144,8 @@ impl InitialWorld {
                     if !self.recovery_delivered(&o.owner,station,serial,kg) && !self.rail_delivered(v,serial) {return None;}
                 }
             }
-            return (v.available()==0 && present(v.crew()) && self.tank_paid(v)).then(||v.crew().into());
+            return ((v.available()==0 || study && self.medium_released(v))
+                && present(v.crew()) && self.tank_paid(v)).then(||v.crew().into());
         }
         self.armies.units.keys().find(|id|present(id) && !w.tanks.values().any(|v|v.crew()==id.as_str())).cloned()
     }

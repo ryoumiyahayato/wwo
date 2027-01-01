@@ -81,6 +81,22 @@ impl InitialWorld {
         let b=&self.armies.motors;
         if b.fleet.is_empty() || !self.technology_known_by(owner,"bridging_engineers",self.clock.current_day()) {return false;}
         let mut missing=None;
+        if self.armies.units.iter().any(|(id,a)|{
+            if a.government!=owner{return false;}
+            let Some(from)=self.engineer_site(id,a) else{return false;};
+            let Some(l)=self.drill_truck(owner,&b.slot(owner,from)) else{return false;};
+            let net=self.transport.network();
+            net.segments().any(|e|{
+                if e.mode!=TransportMode::Road || e.prototype_only || !(e.from==from || e.to==from)
+                    || !self.road_drill_authorized(&e.id,owner) || !net.availability(&e.id).is_some_and(|r|r.open){return false;}
+                let Some((_,kit))=self.road_shift_materials(&e.id,self.clock.current_day()) else{return false;};
+                let Some(road)=self.transport.road_metres(&e.id) else{return false;};
+                let fuel=(6*((road+1)/2).min(5000)+9999)/10000;
+                let mass=kit.into_iter().try_fold(fuel*1000,|m,(g,n)|m.checked_add(self.macro_economy.truck_payload_grams(g,n)?));
+                mass.is_some_and(|n|n<=2_000_000)
+                    && self.drill_budget(owner,&l.center,&[kit[0],kit[1],kit[2],("kerosene",fuel)],10)
+            })
+        }) {return true;}
         self.armies.units.iter().any(|(id,a)|a.government==owner && a.condition.engineers.is_some()
             && self.engineer_quote(id,self.clock.current_day()+1,
                 missing.get_or_insert_with(||self.transport.outstanding_land_repairs())).is_some())

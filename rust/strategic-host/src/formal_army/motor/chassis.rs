@@ -246,7 +246,9 @@ impl InitialWorld {
             || !self.plate_permitted(o,input.hours)
             || !self.public_works_authorized(owner,manual.then_some(self.player.as_str()))
             || self.military_pay_overdue(owner) || self.org_registry.allocation.stopped(owner,"consumables")
-            || !manual && (self.active_opponent(owner).is_none() || self.fiscal_standing(owner).is_some_and(|s|s.under_pressure)
+            || !manual && (self.fiscal_standing(owner).is_some_and(|s|s.under_pressure)
+                || self.active_opponent(owner).is_none() && self.armies.motors.chassis.paid().any(|old|
+                    old.owner==*owner && old.car==o.car && old.kit.as_ref().map(|k|k.target.model)==o.kit.as_ref().map(|k|k.target.model))
                 || self.armies.motors.chassis.paid().any(|old|old.owner==*owner && old.day==o.day))
             || self.ledger.has_payment_batch(&o.batch()) || self.ledger.retired_order(&o.batch()) {return Ok(false);}
         let Some(t)=self.ledger.default_account(owner) else {return Ok(false)};

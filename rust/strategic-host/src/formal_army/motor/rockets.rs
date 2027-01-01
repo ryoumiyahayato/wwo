@@ -103,7 +103,6 @@ impl InitialWorld {
 
 impl InitialWorld {
     pub(in crate::formal_bootstrap) fn rocket_study_site(&self,owner:&str)->bool {
-        if self.active_opponent(owner).is_none() {return false;}
         let day=self.clock.current_day()+1;
         self.armies.motors.fleet.iter().any(|(slot,v)|{
             let l=&v.purchase.load;
