@@ -224,19 +224,25 @@ impl InitialWorld {
                 && u32::try_from(d).is_ok_and(|n|shift_present(&self.ledger,p,n,&key))
         })
     }
-    // Compare the operating site's actual staffing, never catalogue totals.
-    // At the industrial merge replace only checked_mul below with
-    // plant.assigned_posts(batches,plant.workers_per_batch).
     pub(super) fn staffed_technology_shift(&self,firm:&str)->Option<i64> {
-        let line=self.enterprises.lines.get(firm)?;
-        let plant=&line.plant;
-        let method=plant.method.as_deref()?;
-        let batches=*self.enterprises.industry_daily_batches.get(firm)?;
-        let actual=*self.enterprises.industry_staffed_positions.get(firm)?;
-        if batches<=0 || actual<=0 || plant.workers_per_batch<=0
-            || line.state.operating_id()!=Some(method.id.as_str()) || method.recipe!=plant.recipe {return None;}
-        let assigned=plant.workers_per_batch.checked_mul(batches)?;
-        (assigned==actual).then_some(actual)
+        let [ordinary, skilled, _] = self.settled_industry_posts(firm, self.clock.current_day())?;
+        ordinary.checked_add(skilled)
+    }
+
+    // A sale can establish a general practice shift. Sponsored classes
+    // additionally require the operating employer's own cleared payroll.
+    pub(in crate::formal_bootstrap) fn paid_trade_posts(&self, plant:&IndustrialPlant, day:i64)
+        -> Option<([u64; 2], u64, bool)> {
+        let firm = plant.firm();
+        let posts = self.settled_industry_posts(&firm, day)?;
+        let minute = day.checked_mul(MINUTES_PER_DAY)?;
+        let paid = self.commercial_payroll(plant,day);
+        if !paid {
+            let receipt = plant.production_payment_reference(minute);
+            if day <= 0 || self.ledger.disputed(&receipt)
+                || !shift_present(&self.ledger,plant,u32::try_from(day).ok()?,&receipt) { return None; }
+        }
+        Some((IndustrialPlant::training_pairs(posts), posts[1] as u64, paid))
     }
 
     // Budget review runs after production but before the technology close.
@@ -246,9 +252,13 @@ impl InitialWorld {
     }
 
     pub(in crate::formal_bootstrap) fn paid_commercial_shift_on(&self,p:&IndustrialPlant,day:i64)->bool {
+        self.settled_industry_posts(&p.firm(),day).is_some() && self.commercial_payroll(p,day)
+    }
+
+    fn commercial_payroll(&self,p:&IndustrialPlant,day:i64)->bool {
         let firm=p.firm();
         let wage=format!("private-wage:{}:{}",p.site(),day*MINUTES_PER_DAY);
-        day>0 && self.staffed_technology_shift(&firm).is_some()
+        day>0
             && self.industrial_shift_principal(p).is_some_and(|(owner,payer)|owner==p.organization() && payer==firm)
             && !self.ledger.disputed(&wage) && u32::try_from(day).is_ok_and(|d|shift_present(&self.ledger,p,d,&wage))
     }
@@ -260,11 +270,8 @@ impl InitialWorld {
         let minute = i64::from(day) * MINUTES_PER_DAY;
         let plant = self.operating_workshop(owner)?;
         let firm = plant.firm();
-        let shift = self.production_shift(&firm)?;
-        let batches = shift.batches;
-        if batches <= 0 || self.production_method(&firm)?.operating_id() != Some(shift.method.id.as_str())
-            || self.staffed_technology_shift(&firm).is_none()
-        { return None; }
+        let batches = *self.enterprises.industry_daily_batches.get(&firm)?;
+        self.settled_industry_posts(&firm, i64::from(day))?;
         let (operator,_,account)=self.industrial_principal(plant)?;
         let wage=format!("private-wage:{}:{minute}",plant.site());
         if operator!=owner {

@@ -20,6 +20,28 @@ pub(super) mod inquiries;
 
 const CLEARING: &str = "scenario:livelihood_r1";
 
+fn consignment_eta(state: &FreightState, ticket: u64, pending: bool, now: i64, cutoff: i64,
+    inbound: impl FnOnce(u64) -> Option<i64>) -> Option<i64> {
+    match state {
+        FreightState::InTransit { reservation_id, .. } if *reservation_id == ticket =>
+            inbound(ticket).filter(|&at| at <= cutoff),
+        FreightState::Delivered { .. } if pending => Some(now),
+        _ => None,
+    }
+}
+
+#[test]
+fn returning_consignment_exits_both_windows_but_unsold_delivery_remains() {
+    let leg = FreightState::InTransit { reservation_id: 7, destination: "B".into() };
+    let landed = FreightState::Delivered { destination: "B".into() };
+    for cutoff in [90, i64::MAX] {
+        assert_eq!(consignment_eta(&leg, 7, true, 30, cutoff, |_| None), None);
+        assert_eq!(consignment_eta(&leg, 7, true, 30, cutoff, |_| Some(91)), (cutoff >= 91).then_some(91));
+        assert_eq!(consignment_eta(&landed, 7, true, 30, cutoff, |_| unreachable!()), Some(30));
+        assert_eq!(consignment_eta(&landed, 7, false, 30, cutoff, |_| unreachable!()), None);
+    }
+}
+
 struct Merchant {
     party: MarketFirm,
     place: String,
@@ -450,20 +472,31 @@ impl InitialWorld {
         Ok(())
     }
 
-    pub(in crate::formal_bootstrap) fn add_arbitrage_inbound(&self, incoming: &mut BTreeMap<(String, String), f64>, cutoff: i64) {
+    pub(in crate::formal_bootstrap) fn add_arbitrage_inbound(&self, incoming: &mut BTreeMap<(String, String), f64>,
+        cutoff: i64, raj_outside: &mut BTreeMap<String, f64>) {
         for &id in self.freight.moving.values().chain(&self.freight.awaiting_bid) {
             let lot = &self.freight.lots[&id];
             if lot.arbitrage.is_none() {
                 continue;
             }
             let dispatch = lot.dispatches.last().expect("consigned lot");
-            if self.transport.plan(dispatch.reservation_id).is_some_and(|p| p.arrival_minute() > cutoff) { continue; }
+            // A live interception reverses the leg before the merchant's
+            // dispatch changes. Omit it from both cover and its late subset.
+            let Some(eta) = consignment_eta(&lot.state, dispatch.reservation_id, lot.auto_sale_pending(),
+                self.clock.snapshot().total_minutes, cutoff, |ticket| self.transport.inbound_eta(ticket))
+                else { continue };
             let to = &dispatch.to;
             if let Some(unit) = self.market_unit_at(to) {
-                *incoming.entry((self.stock_center(unit, to), lot.good.clone())).or_default() +=
-                    (lot.quantity_milli as f64 / 1000.).min(lot.purchase_quantity() as f64 / 1000.
-                        * self.named_cargo_yield(lot,self.transport.plan(dispatch.reservation_id)
-                            .map_or(self.clock.snapshot().total_minutes,|p|p.arrival_minute())));
+                let center = self.stock_center(unit, to);
+                let units = (lot.quantity_milli as f64 / 1000.).min(lot.purchase_quantity() as f64 / 1000.
+                    * self.named_cargo_yield(lot, eta));
+                // An unsold lot already at the receiving quay has no live
+                // reservation. It still offsets a new purchase at that quay.
+                if lot.good == "kerosene" && !self.freight.awaiting_bid.contains(&id)
+                    && self.raj_outside_cover(unit, &lot.good, eta, Some(dispatch.reservation_id)) {
+                    *raj_outside.entry(center.clone()).or_default() += units;
+                }
+                *incoming.entry((center, lot.good.clone())).or_default() += units;
             }
         }
     }
@@ -862,10 +895,8 @@ impl InitialWorld {
 
     fn include_manual_lot(&self, stock: &mut ManualStock, lot: &FreightLot) {
         let addressed = match &lot.state {
-            FreightState::InTransit { reservation_id, destination } => {
-                let soon = self.transport.plan(*reservation_id).is_some_and(|p| p.arrival_minute() <= self.spot_cutoff());
-                Some((destination, soon))
-            }
+            FreightState::InTransit { reservation_id, destination } => self.transport.inbound_eta(*reservation_id)
+                .map(|eta| (destination, eta <= self.spot_cutoff())),
             FreightState::Delivered { destination } => Some((destination, true)),
             _ => None,
         };
@@ -941,14 +972,20 @@ impl InitialWorld {
         let local = &self.macro_economy.local[&customer.stock];
         let daily = if self.macro_economy.last_settlement_hour() == 0 { opening_daily }
             else { local.funded_daily_orders(good) };
-        let on_hand = local.goods[good].inventory;
+        let on_hand = if good == "kerosene" && self.economic_opening.industry_lamp_orders() {
+            local.bulk_inventory(good)
+        } else { local.goods[good].inventory };
         let financing = if source == customer.unit { 1. } else { 1. + import_credit_bp as f64 / 10_000. };
-        let target = (days * financing * daily).max(local.reserve_bid(good, daily)) * target_ratio - on_hand;
+        let lamps = self.raj_lamps(local, good);
+        let horizon = lamps.as_ref().map_or(days * financing * daily, |oil| oil.purchase(days * financing));
+        let spot = lamps.as_ref().map_or(crate::formal_macro::SPOT_DAYS * daily,
+            |oil| oil.purchase(crate::formal_macro::SPOT_DAYS));
+        let target = horizon.max(local.reserve_bid(good, daily)) * target_ratio - on_hand;
         let key = (customer.stock.clone(), good.into());
         let (held, timely) = manual.cover(&customer.stock);
         let total = incoming.get(&key).copied().unwrap_or_default() + held;
         let near = soon.get(&key).copied().unwrap_or_default() + timely;
-        (uncovered(target, crate::formal_macro::SPOT_DAYS * daily * target_ratio - on_hand, total, near), target - total)
+        (uncovered(target, spot * target_ratio - on_hand, total, near), target - total)
     }
 
     fn arbitrage_offer_with_room(
@@ -1183,7 +1220,10 @@ impl InitialWorld {
         let settled = self.macro_economy.last_settlement_hour() > 0;
         let daily = if settled { self.macro_economy.local[from_stock].funded_daily_orders(good) }
             else { buy.demand_units_per_day };
-        let (spot, discount_reserve) = merchant_export_reserves(good, settled, daily, buy.production_units_per_day, days);
+        let (spot, discount_reserve) = if let Some(oil) = self.raj_lamps(&self.macro_economy.local[from_stock], good) {
+            (oil.reserve(crate::formal_macro::SPOT_DAYS, buy.production_units_per_day),
+                oil.reserve(days, buy.production_units_per_day))
+        } else { merchant_export_reserves(good, settled, daily, buy.production_units_per_day, days) };
         let stock = self.macro_economy.local[from_stock].goods[good];
         let winter = self.macro_economy.local[from_stock].reserve_shelf(good);
         let mut supply = buy.allocated_stock_units - spot.max(winter);

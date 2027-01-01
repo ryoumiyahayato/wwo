@@ -1,0 +1,6 @@
+
+running 1 test
+test formal_macro::local::registered_equipment_tests::equipment_gate_preserves_opening_stock_estimate_and_prepaid_subscriptions ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 1730 filtered out; finished in 0.26s
+

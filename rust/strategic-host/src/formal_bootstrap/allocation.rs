@@ -256,6 +256,23 @@ impl AllocationBook {
         lots
     }
 
+    // Quantize physical work before applying the operator's spending target.
+    // Only base lots independently due today may repeat in the week's forecast.
+    pub(in crate::formal_bootstrap) fn site_shop_lots(&self, org: &str, worked: i64,
+        prior: u16, fractions: &mut [u8; 2]) -> ([i64; 2], [i64; 2]) {
+        let rate = i128::from(self.target(org, "consumables").percent());
+        let mut due = [0; 2];
+        let mut base = [0; 2];
+        for (i, step) in [40i128, 350].into_iter().enumerate() {
+            let count = (i128::from(worked) + i128::from(prior) % step) / step;
+            let amount = count * rate + i128::from(fractions[i]);
+            due[i] = (amount / 100) as i64;
+            base[i] = (i128::from(worked) / step * rate / 100) as i64;
+            fractions[i] = (amount % 100) as u8;
+        }
+        (due, base)
+    }
+
     pub(in crate::formal_bootstrap) fn priority(&self, org: &str, item: &str) -> Priority {
         self.policy(org, item).and_then(|p| p.priority).unwrap_or_default()
     }

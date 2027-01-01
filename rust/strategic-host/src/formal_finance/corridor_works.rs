@@ -327,6 +327,56 @@ impl InitialWorld {
             && !w.canal && w.arrears==0 && w.concession.is_none() && !self.corridor_paused(w))
     }
 
+    /// Unpaid, already due maintenance only. Quote a complete kit at the
+    /// checkout ticks without requiring stock. Settlement still buys it locally.
+    pub(in crate::formal_bootstrap) fn rail_upkeep_inquiries(&self, day: i64)
+        -> BTreeMap<String, BTreeMap<String, f64>> {
+        let mut requests = BTreeMap::<String, BTreeMap<String, f64>>::new();
+        let mut spending = BTreeMap::<String, i64>::new();
+        let mut receipts = BTreeMap::<String, i64>::new();
+        let mut counter = BTreeMap::<String, i64>::new();
+        for (edge, row) in &self.finance.works {
+            if row.canal || !row.completed() || row.last_day != day || row.arrears <= 0
+                || self.corridor_paused(row)
+                || self.transport.network().segment(edge).is_none_or(|s| s.prototype_only
+                    || s.mode != TransportMode::Rail
+                    || s.profile.capacity_units < row.installed_before.saturating_add(row.slots)) {
+                continue;
+            }
+            let Some(node) = self.macro_economy.local.get(&row.center).filter(|m| m.unit == row.unit)
+                else { continue };
+            let mut lots = row.lots(true);
+            for (_, q) in &mut lots { *q *= row.arrears.min(30); }
+            let Some(total) = self.macro_economy.factory_service_budget_quote(&row.center, &lots)
+                .filter(|&v| v > 0) else { continue };
+            let (payer, budget) = if let Some(g) = row.concession.as_ref().filter(|g| g.foreign_operation()) {
+                if g.unrecovered > MAX_AMOUNT - total { continue; }
+                let Ok(room) = self.concession_funding(g) else { continue };
+                (g.investor_account.clone(), room)
+            } else {
+                let payer = format!("account:treasury:{}", row.government);
+                let Ok(room) = self.ledger.opening_cash_available(&payer) else { continue };
+                (payer, room.min(self.discretionary_cash(&row.government)))
+            };
+            let seller = Ledger::market_account_id(&self.macro_economy.markets()[&row.unit].id);
+            let used = spending.entry(payer).or_default();
+            let received = receipts.entry(seller.clone()).or_default();
+            let local = counter.entry(row.center.clone()).or_default();
+            if budget - *used < total || self.ledger.room_for_receipt(&seller).unwrap_or(0) - *received < total
+                || MAX_AMOUNT - node.receipts_due - *local < total { continue; }
+            *used += total;
+            *received += total;
+            *local += total;
+            // The market combines these once with other one-off needs before
+            // deducting shelf and inbound stock shared by multiple corridors.
+            let cart = requests.entry(row.center.clone()).or_default();
+            for (good, milli) in lots {
+                *cart.entry(good.into()).or_default() += milli as f64 / 1000.;
+            }
+        }
+        requests
+    }
+
     pub(in crate::formal_bootstrap) fn settle_corridor_works(&mut self,day:i64,minute:i64,local:&mut BTreeMap<String,LocalInputs>)->io::Result<()>{
         self.settle_municipal_works(day, minute, local)?;
         self.close_rebuilding_shift(day);

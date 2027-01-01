@@ -3,6 +3,9 @@
 use serde::{Deserialize, Serialize};
 use std::{collections::BTreeMap, sync::OnceLock};
 
+mod lighting;
+pub(crate) use lighting::{LampBid, LampReceipt};
+
 pub const BP: u64 = 10_000;
 pub const SAVINGS_DAYS: u64 = 7;
 #[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq, Eq)]
@@ -103,25 +106,153 @@ pub(crate) fn allocate_stock(stock: u64, requested: [u64; 5]) -> [u64; 5] {
     for &(_, c) in remainders.iter().take(leftover as usize) { allocated[c] += 1; }
     allocated
 }
+pub(crate) const METER_TICKS_PER_CENTIME: u32 = 1000 * crate::formal_macro::PRICE_SCALE as u32;
+
+/// Non-transferable fractions on a single residential meter per class.
+/// The same meter survives a change of operator at the concession.
+#[derive(Clone, Copy, Default, Serialize)]
+pub struct MeterPrepayment {
+    pub opening_ticks: [u32; 5],
+    pub applied_ticks: [u32; 5],
+    pub added_ticks: [u32; 5],
+    pub closing_ticks: [u32; 5],
+}
+
+impl MeterPrepayment {
+    fn charge(&mut self, c: usize, delivered: u64, price: u64) -> u64 {
+        let scale = u128::from(METER_TICKS_PER_CENTIME);
+        let value = u128::from(delivered) * u128::from(price);
+        let applied = value.min(u128::from(self.opening_ticks[c]));
+        let due = value - applied;
+        self.applied_ticks[c] = applied as u32;
+        self.added_ticks[c] = ((scale - due % scale) % scale) as u32;
+        self.closing_ticks[c] = self.opening_ticks[c] - self.applied_ticks[c] + self.added_ticks[c];
+        // The full signed quantity was funded at this price before offsets.
+        due.div_ceil(scale).min(u128::from(u64::MAX)) as u64
+    }
+}
+
+/// Connected homes are sampled in the same proportions as the five classes.
+/// This ceiling is part of each existing discretionary purse, never extra cash.
+#[derive(Default)]
+pub(crate) struct ServiceBudget {
+    pub index: usize,
+    pub connected: f64,
+    coverage: Option<[(f64, f64); 5]>,
+    pub people: f64,
+    pub available: [u64; 5],
+    pub limits: [u64; 5],
+    pub pending: [u64; 5],
+    /// Already reserved in the ledger, excluded from Account.cash.
+    pub signed: Option<[u64; 5]>,
+    pub prepayment: Option<MeterPrepayment>,
+    pub billed: [u64; 5],
+}
+
+impl ServiceBudget {
+    pub(crate) fn power(index: usize, homes: u64, people: f64) -> Self {
+        let served = homes as f64 * crate::formal_population::households::URBAN_HOUSEHOLD_SIZE;
+        Self { index, connected: served.min(people), people, ..Default::default() }
+    }
+
+    pub(crate) fn restrict_to(&mut self, served: [f64; 5], shares: [f64; 5]) {
+        self.coverage = Some(std::array::from_fn(|c| {
+            // Keep the original micro-person rounding where the local cap
+            // does not bind. A tighter share can only reduce that ceiling.
+            if shares[c] > 0. && served[c] >= self.connected * shares[c] {
+                (self.connected, self.people)
+            } else { (served[c], self.people * shares[c]) }
+        }));
+        self.connected = served.into_iter().sum::<f64>().min(self.connected);
+    }
+
+    fn allocate(&mut self, available: [u64; 5]) {
+        self.available = available;
+        if let Some(coverage) = self.coverage {
+            self.limits = std::array::from_fn(|i| {
+                let (served, basket) = coverage[i];
+                if served <= 0. || basket <= 0. { return 0; }
+                if served >= basket { return available[i]; }
+                mul_div(available[i], (served * 1_000_000.).floor() as u64,
+                    (basket * 1_000_000.).ceil() as u64)
+            });
+            return;
+        }
+        if self.connected == self.people && self.people > 0. {
+            self.limits = available;
+            return;
+        }
+        // Basket population includes fractional participation. Round the
+        // numerator down and denominator up before allocating whole centimes.
+        let served = (self.connected * 1_000_000.).floor() as u64;
+        let total = (self.people * 1_000_000.).ceil() as u64;
+        self.limits = available.map(|cash| mul_div(cash, served, total));
+    }
+}
+
 /// One stock, five purses. Every purchase is funded; scarce goods are allocated
 /// proportionately, with whole milli-unit remainders assigned by largest remainder.
 pub fn settle(goods: &[Good], baskets: &[Vec<u64>; 5], stock: &mut [u64], accounts: &mut [Account; 5]) -> Purchases {
     assert!(baskets.iter().all(|b| b.len() == goods.len()));
-    clear(goods, stock, accounts, 1, &[], 0, |i, c, factor| mul_div(baskets[c][i], factor, BP)).0
+    clear(goods, stock, accounts, 1, &[], 0, None, |i, c, factor| mul_div(baskets[c][i], factor, BP)).0
 }
 pub(crate) fn settle_precise(goods: &[Good], stock: &mut [u64], accounts: &mut [Account; 5],
+    service: Option<&mut ServiceBudget>,
     order: impl FnMut(usize, usize, u64) -> u64) -> (Purchases, [u64; 5]) {
-    settle_with_retail(goods, stock, accounts, &[], 0, order)
+    settle_with_retail(goods, stock, accounts, &[], 0, service, order)
+}
+
+/// Price a candidate against the same ordinary basket without publishing a
+/// purchase, consuming stock, or advancing a household's fractional carry.
+pub(crate) fn preview_service(goods: &[Good], mut accounts: [Account; 5], service: &mut ServiceBudget,
+    order: impl FnMut(usize, usize, u64) -> u64) -> Purchases {
+    let mut room = vec![crate::formal_ledger::MAX_AMOUNT as u64; goods.len()];
+    clear(goods, &mut room, &mut accounts, crate::formal_macro::PRICE_SCALE as u64,
+        &[], 0, Some(service), order).0
 }
 
 pub(crate) fn settle_with_retail(goods: &[Good], stock: &mut [u64], accounts: &mut [Account; 5],
-    retail: &[u64], day: u64, order: impl FnMut(usize, usize, u64) -> u64) -> (Purchases, [u64; 5]) {
-    let (purchases, basic) = clear(goods, stock, accounts, crate::formal_macro::PRICE_SCALE as u64, retail, day, order);
+    retail: &[u64], day: u64, service: Option<&mut ServiceBudget>,
+    order: impl FnMut(usize, usize, u64) -> u64) -> (Purchases, [u64; 5]) {
+    settle_with_lamps(goods, stock, accounts, retail, day, service, None, order)
+}
+
+pub(crate) fn settle_with_lamps(goods: &[Good], stock: &mut [u64], accounts: &mut [Account; 5],
+    retail: &[u64], day: u64, service: Option<&mut ServiceBudget>, lamps: Option<&mut LampBid>,
+    order: impl FnMut(usize, usize, u64) -> u64) -> (Purchases, [u64; 5]) {
+    let mut service = service;
+    let (mut purchases, basic) = clear_orders(goods, stock, accounts, crate::formal_macro::PRICE_SCALE as u64,
+        retail, day, service.as_deref_mut(), lamps, order);
+    if let Some(line) = service.filter(|s| s.signed.is_some()) {
+        let i = line.index;
+        let subscribed = line.signed.unwrap();
+        let delivered = allocate_stock(stock[i], subscribed);
+        for c in 0..5 {
+            let bill = match &mut line.prepayment {
+                Some(balance) => balance.charge(c, delivered[c], goods[i].price),
+                None => precise_expense(delivered[c], goods[i].price),
+            };
+            line.billed[c] = bill;
+            accounts[c].spending += bill;
+            stock[i] -= delivered[c];
+            line.pending[c] = subscribed[c] - delivered[c];
+        }
+        purchases.demand[i] = subscribed.iter().sum();
+        purchases.bought[i] = delivered.iter().sum();
+        purchases.by_class[i] = delivered;
+        purchases.unfilled_funded[i] = line.pending.iter().sum();
+    }
     #[cfg(test)]
     tests::record_paid(goods, &purchases);
     (purchases, basic)
 }
 fn clear(goods: &[Good], stock: &mut [u64], accounts: &mut [Account; 5], scale: u64, retail: &[u64], day: u64,
+    service: Option<&mut ServiceBudget>,
+    order: impl FnMut(usize, usize, u64) -> u64) -> (Purchases, [u64; 5]) {
+    clear_orders(goods, stock, accounts, scale, retail, day, service, None, order)
+}
+fn clear_orders(goods: &[Good], stock: &mut [u64], accounts: &mut [Account; 5], scale: u64, retail: &[u64], day: u64,
+    mut service: Option<&mut ServiceBudget>, mut lamps: Option<&mut LampBid>,
     mut order: impl FnMut(usize, usize, u64) -> u64) -> (Purchases, [u64; 5]) {
     let denominator = 1000 * scale;
     let expense = |q,p| invoice(q,p,denominator);
@@ -140,6 +271,10 @@ fn clear(goods: &[Good], stock: &mut [u64], accounts: &mut [Account; 5], scale: 
     let mut discretionary_cash = [0; 5];
     for stage in 0..4 {
         if stage == 2 {
+            if let Some(bid) = lamps.as_deref_mut() {
+                bid.quote(goods, stock, &unfilled);
+                bid.receipt.kitchen_kg = result.by_class[bid.vegetable];
+            }
             for c in 0..5 {
                 // Reserve at most one daily replacement basket on empty shelves.
                 // A scarcity quote on an item nobody can buy is not an
@@ -161,6 +296,13 @@ fn clear(goods: &[Good], stock: &mut [u64], accounts: &mut [Account; 5], scale: 
                 let factor = scale_bp(&parameters().profiles[c], g.tier, initial[c].cash, initial[c].income,
                                       if discretionary { spending_basis[c] } else { basic[c] }, g.price, g.reference_price);
                 orders[i][c] = order(i, c, factor);
+                if let Some(bid) = lamps.as_deref_mut().filter(|bid| bid.kerosene == i && stage == 2) {
+                    if let Some(limit) = bid.daily_limit {
+                        let later = bid.receipt.reserve_requested_kg.get_or_insert([0; 5]);
+                        later[c] = orders[i][c].saturating_sub(limit[c]);
+                        orders[i][c] -= later[c];
+                    }
+                }
                 if !discretionary {
                     basic[c] = basic[c].saturating_add(expense(orders[i][c], g.price));
                 }
@@ -177,24 +319,40 @@ fn clear(goods: &[Good], stock: &mut [u64], accounts: &mut [Account; 5], scale: 
                 for q in row { *q = (*q).min(stock[i]); }
             }
         }
-        let costs: [u64; 5] = std::array::from_fn(|c| goods.iter().enumerate()
-            .fold(0u64, |sum, (i, g)| sum.saturating_add(expense(offered[i][c], g.price))));
         let mut remaining: [u64; 5] = std::array::from_fn(|c| {
             if !discretionary { return accounts[c].cash; }
             accounts[c].cash.saturating_sub(next_meal[c]).min(discretionary_cash[c])
         });
+        if let Some(line) = service.as_deref_mut().filter(|s| stage == 2 && s.signed.is_none()) {
+            line.allocate(remaining);
+            let i = line.index;
+            for (c, q) in offered[i].iter_mut().enumerate() {
+                *q = (*q).min(mul_div(line.limits[c], denominator, goods[i].price));
+            }
+        }
+        let costs: [u64; 5] = std::array::from_fn(|c| goods.iter().enumerate()
+            .fold(0u64, |sum, (i, g)| sum.saturating_add(expense(offered[i][c], g.price))));
         let budgets: [u64; 5] = std::array::from_fn(|c| remaining[c].min(costs[c]));
         // One proportional pass, then one pass to spend money released by
         // scarcity/rounding. Both share a stage budget; neither loops over units.
         for refill in [false, true] {
             for (i, g) in goods.iter().enumerate() {
                 let priority = match g.tier { Tier::Survival => usize::from(!g.staple), Tier::Ordinary => 2, Tier::Affluent => 3 };
-                if priority != stage || g.price == 0 || refill && stock[i] == 0 { continue; }
+                let lamp = lamps.as_deref_mut().filter(|bid| bid.kerosene == i && stage == 2);
+                if priority != stage || g.price == 0 || refill && stock[i] == 0 && lamp.is_none() { continue; }
                 let wanted: [u64; 5] = std::array::from_fn(|c| if refill {
-                    orders[i][c] - result.by_class[i][c]
+                    let target = if service.as_ref().is_some_and(|line| line.index == i) {
+                        offered[i][c]
+                    } else { orders[i][c] };
+                    target - result.by_class[i][c]
                 } else {
                     mul_div(offered[i][c], budgets[c], costs[c].max(1))
                 });
+                if let Some(bid) = lamp {
+                    bid.fill(wanted, &mut orders[i], stock, accounts, &mut result,
+                        &mut remaining, &mut discretionary_cash);
+                    continue;
+                }
                 let funded = std::array::from_fn(|c| {
                     let bought = result.by_class[i][c];
                     let paid = expense(bought, g.price);
@@ -244,13 +402,27 @@ fn clear(goods: &[Good], stock: &mut [u64], accounts: &mut [Account; 5], scale: 
             if priority != stage || g.price == 0 { continue; }
             for (c, &missing) in unfilled[i].iter().enumerate() {
                 let budget = if stage < 2 { cash[c] } else { cash[c].min(discretionary_cash[c]) };
-                let funded = missing.min(mul_div(budget, denominator, g.price));
+                let mut funded = missing.min(mul_div(budget, denominator, g.price));
+                if let Some(bid) = lamps.as_deref_mut().filter(|bid| bid.kerosene == i) {
+                    funded = bid.pending(c, result.by_class[i][c], funded);
+                }
+                if let Some(line) = service.as_deref_mut().filter(|line| line.index == i) {
+                    // A future bid must fund a fresh invoice out of what
+                    // remains after both passes of today's single invoice.
+                    let paid = expense(result.by_class[i][c], g.price);
+                    let left = line.limits[c].saturating_sub(paid);
+                    funded = funded.min(mul_div(left, denominator, g.price));
+                    line.pending[c] = funded;
+                }
                 let cost = expense(funded, g.price);
                 cash[c] -= cost;
                 if stage >= 2 { discretionary_cash[c] -= cost; }
                 result.unfilled_funded[i] = result.unfilled_funded[i].saturating_add(funded);
             }
         }
+    }
+    if let Some(bid) = lamps {
+        bid.restock(stock, accounts, &mut result, cash, discretionary_cash, basic);
     }
     (result, basic)
 }
@@ -397,7 +569,7 @@ mod tests {
         for day in 1..=2 {
             let mut accounts = [Account::default(); 5];
             accounts[0].cash = 1;
-            let (orders, _) = clear(&[good], &mut [1], &mut accounts, 1, &[1], day,
+            let (orders, _) = clear(&[good], &mut [1], &mut accounts, 1, &[1], day, None,
                 |_, c, _| u64::from(c == 0));
             sold += orders.bought[0];
             assert_eq!(orders.bought[0], accounts[0].spending);
@@ -428,7 +600,7 @@ mod tests {
         let goods = [Good { tier: Tier::Ordinary, staple: false, price: 100, reference_price: 100 }; 2];
         let mut accounts = [Account::default(); 5];
         accounts[0] = Account { cash: 100, income: 100, spending: 0 };
-        let (p, _) = clear(&goods, &mut [250, 0], &mut accounts, 1, &[], 0,
+        let (p, _) = clear(&goods, &mut [250, 0], &mut accounts, 1, &[], 0, None,
             |_, c, _| if c == 0 { 1000 } else { 0 });
         assert_eq!(p.demand, [1000, 1000]);
         assert_eq!(p.bought, [250, 0]);

@@ -1,0 +1,44 @@
+{
+  "date": "1900-01-01",
+  "calibration": "Yuzovka had six blast furnaces. The model uses 18 eight-tonne batches per furnace-day. The 108 daily batches represent 864 tonnes. At 24 laborers and 6 skilled workers per eight-hour batch, 3240 posts are below half the works' workforce of over 7000. Section staffing and the occupational split are unknown. Bosse & Gennefeld had two steam engines of 14 hp each and two boilers of 240 square feet each. The equipment records span multiple years. The exact shift schedule in 1900 is unknown. Two 1/100 catalogue batches per day are a model limit. No historical output or placement of the 210 workers is assumed.",
+  "furnace_output_source": "https://ru.djvu.online/file/lVvtFIVvwfvot",
+  "yuzovka_sources": [
+    {
+      "year": 1899,
+      "pig_iron_poods": 17700000,
+      "works_workforce": "over 7000",
+      "source": "https://vgo-kraina.org/catalog/award/istoriya-ta-suchastnistdoneck"
+    },
+    {
+      "year": 1900,
+      "pig_iron_poods": 16600000,
+      "source": "https://djvu.online/file/3TAHTLU2LxqSB"
+    }
+  ],
+  "sites": [
+    {
+      "key": "new_russia_yuzovka",
+      "name": "新俄罗斯公司",
+      "site_name": "新俄罗斯公司尤佐夫卡高炉",
+      "polity": "russian_empire",
+      "district": "administrative_region:ristat_district_504",
+      "labor_pool": "administrative_region:ristat_province_54",
+      "recipe": "blast_furnace",
+      "daily_capacity": 108,
+      "opening_stock_milli": {},
+      "source": "https://glamarchives.gov.uk/hughesovka-an-industrial-city-with-welsh-roots/the-works-from-iron-to-steel-1870s-1900/"
+    },
+    {
+      "key": "bosse_gennefeld",
+      "name": "博塞与根内费尔德矿机厂",
+      "site_name": "尤佐夫卡博塞与根内费尔德矿机厂",
+      "polity": "russian_empire",
+      "district": "administrative_region:ristat_district_504",
+      "labor_pool": "administrative_region:ristat_province_54",
+      "recipe": "machine_works",
+      "daily_capacity": 2,
+      "opening_stock_milli": {},
+      "source": "https://dn.archives.gov.ua/articles/%D0%A1%D1%82%D0%B0%D1%82%D1%82%D1%8F_%D0%9C%D0%B0%D1%88%D0%B8%D0%BD%D0%BE%D0%B1%D1%83%D0%B4%D1%83%D0%B2%D0%B0%D0%BD%D0%BD%D1%8F.pdf#page=1"
+    }
+  ]
+}

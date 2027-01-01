@@ -37,7 +37,7 @@ impl MacroEconomy {
         if book.last_day? > day {return None;}
         input.resources.short_leg_station()?;
         let (dock,free)=if book.last_day==Some(day) {
-            (book.free_dock,input.hours-self.industrial_hours.get(center).copied().unwrap_or_default())
+            (book.remaining_dock,input.hours-self.industrial_hours.get(center).copied().unwrap_or_default())
         } else {
             // Protect the entire manifest, including anonymous unloading
             // hours. Named workers can replace hours only at settlement.
@@ -91,10 +91,14 @@ impl MacroEconomy {
         let stock=goods.get_mut(good).unwrap();
         let quantity=stock.units.min(milli as f64/1000.);
         stock.units-=quantity;
+        if good == "iron_ore" {
+            // A factory truck consumes pit stock without earning a paid cart receipt.
+            if let Some(mark) = &mut book.kryvyi { mark.pit_draw(id, stock.units, quantity); }
+        }
         stock.since=day;
         if stock.units<=0. {goods.remove(good);}
         if goods.is_empty() {book.origin.remove(&id);}
-        if book.last_day==Some(day) {book.free_dock=(book.free_dock-tonnes).max(0.);}
+        if book.last_day==Some(day) {book.remaining_dock=(book.remaining_dock-tonnes).max(0.);}
         else {book.early_load+=tonnes;}
         input.hours-=hours as f64;
         *input.resources.district_budget(id).unwrap()-=hours as f64;

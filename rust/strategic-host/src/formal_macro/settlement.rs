@@ -322,6 +322,16 @@ impl MacroEconomy {
         let row = &self.last_arrivals[index];
         if matches!(row.settlement(), SettlementMode::Relief(_)) { return; }
         let key = self.receiving_market(row);
+        if aden::bound(row) {
+            if row.received_units() > 0. {
+                self.local.get_mut(&key).unwrap().aden.as_mut().unwrap().capitalize(duty as f64);
+            }
+            return;
+        }
+        if key == susu::CENTER && row.carriage.as_ref().is_some_and(|c|susu::dedicated(c.centers.as_ref())) {
+            self.local.get_mut(&key).unwrap().susu.as_mut().unwrap().landed_cost(&row.id,duty as f64);
+            return;
+        }
         let stock = self.local.get_mut(&key).unwrap().goods.get_mut(&row.commodity).unwrap();
         if row.received_units()>0. && stock.inventory > 0. {
             *stock.landed_unit_cost.as_mut().expect("costed import") += duty as f64 / stock.inventory;
@@ -335,12 +345,16 @@ impl MacroEconomy {
             self.markets.get_mut(&shipment.origin).unwrap().trade_balance_centimes += shipment.value_centimes;
             return;
         }
-        let stock = self.local.get_mut(key).unwrap().goods.get_mut(&shipment.commodity).unwrap();
         let fare = shipment.carriage.as_ref().map_or(0, |carriage| carriage.fare_centimes);
         let premium = shipment.carriage.as_ref().and_then(|c| c.marine_premium_centimes).unwrap_or(0);
         let value = shipment.value_centimes as f64 + fare as f64 + premium as f64;
         let net=shipment.received_units();
-        if net>0. {
+        if key == aden::CENTER && aden::bound(shipment) {
+            if net > 0. { self.local.get_mut(key).unwrap().aden.as_mut().unwrap().capitalize(value); }
+        } else if key==susu::CENTER && shipment.carriage.as_ref().is_some_and(|c|susu::dedicated(c.centers.as_ref())) {
+            self.local.get_mut(key).unwrap().susu.as_mut().unwrap().landed_cost(&shipment.id,value);
+        } else if net>0. {
+            let stock = self.local.get_mut(key).unwrap().goods.get_mut(&shipment.commodity).unwrap();
             stock.landed_unit_cost=Some((stock.inventory*stock.landed_unit_cost.unwrap_or_else(||stock.unit_price())+value)
                 /(stock.inventory+net));
         }

@@ -1,0 +1,78 @@
+{
+  "date": "1900-01-01",
+  "scope": "Explicit sourced samples, not a complete world census. Existing game rows, no new output or capacity except the separately versioned Clichy observation sample.",
+  "rows": [
+    {
+      "site": "standard_oil_nj",
+      "location": "Bayonne, New Jersey, United States",
+      "activity": "oil_refinery",
+      "scope": "The city records acquisition of a preexisting refinery in 1877; proves oil refining, not Burton cracking or a daily tonnage.",
+      "source_url": "https://www.bayonnenj.org/pages/history-of-bayonne",
+      "observed_historical_daily_output": null
+    },
+    {
+      "site": "branobel",
+      "location": "Baku, Russian Empire",
+      "activity": "oil_refinery",
+      "scope": "Branobel archive traces acquisition and modernization of a Baku refinery before 1900; distillation site, not permission to commission advanced cracking.",
+      "source_url": "https://www.branobelhistory.com/the-branobel-company/how-everything-started/",
+      "observed_historical_daily_output": null
+    },
+    {
+      "site": "basf",
+      "location": "Ludwigshafen, German Empire",
+      "activity": "chemical_works",
+      "scope": "Company chronology documents commercial synthetic indigo in 1897; dye manufacturing does not prove ammonia synthesis, fertilizers, or a universal chemical output.",
+      "source_url": "https://www.basf.com/global/en/who-we-are/history/chronology/1865-1901/1897",
+      "observed_historical_daily_output": null
+    },
+    {
+      "site": "carnegie_steel",
+      "location": "Homestead, Pennsylvania, United States",
+      "activity": "steelworks",
+      "scope": "Historic American Engineering Record surveys the steel works. Operating historical steelworks does not lend iron-making credentials to unrelated sawmills.",
+      "source_url": "https://tile.loc.gov/storage-services/master/pnp/habshaer/pa/pa2200/pa2223/data/pa2223data.pdf",
+      "observed_historical_daily_output": null
+    },
+    {
+      "site": "sulzer",
+      "location": "Winterthur, Switzerland",
+      "activity": "machine_works",
+      "scope": "Company chronology specifies 19th century steam engine manufacturing and 1898 early diesel work; not interchangeable with every machine or a license for other firms.",
+      "source_url": "https://www.sulzer.com/en/about-us/our-company/history/19th-century",
+      "observed_historical_daily_output": null
+    },
+    {
+      "site": "baldwin_locomotive",
+      "location": "Philadelphia, United States",
+      "activity": "railway_works",
+      "scope": "Manufacturer construction register for nos. 10000–14999 (1889–96), not a railway operator register, source of game-wide replacement tonnage, or proof other organizations may build locomotives.",
+      "source_url": "https://digitalcollections.smu.edu/digital/api/collection/rwy/id/2438/download",
+      "observed_historical_daily_output": null
+    },
+    {
+      "site": "paris_clichy_1890",
+      "location": "Paris Batignolles, French Republic",
+      "activity": "thermal_power",
+      "scope": "Physically evidenced private generating station. See separate facility file for contemporary maps/capability facts and metering limits.",
+      "source_url": "https://cnum.cnam.fr/pgi/redir.php?ident=4XAE68.6&onglet=c",
+      "observed_historical_daily_output": null
+    },
+    {
+      "site": null,
+      "location": "Les Halles, Paris",
+      "activity": "public_station_evidence_only",
+      "scope": "Municipal generating station documented in 1894. Excluded: private subscriber capitalization and shareholder payout are not a substitute for a municipal financial model.",
+      "source_url": "https://cnum.cnam.fr/pgi/redir.php?ident=P84.53&onglet=c",
+      "observed_historical_daily_output": null
+    },
+    {
+      "site": null,
+      "location": "Whiting, Indiana, United States",
+      "activity": "thermal_cracking_context_only",
+      "scope": "Industrial commercial Burton process belongs to the later era. The 1913 research date is a game gate, not proof every refinery adopted then, and not a ban on 1900 distillation.",
+      "source_url": "https://www.acs.org/education/whatischemistry/landmarks/houdry.html",
+      "observed_historical_daily_output": null
+    }
+  ]
+}

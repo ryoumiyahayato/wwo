@@ -18,7 +18,7 @@ const TERM:i64=28;
 const INSPECTED:[&str;3]=["steelworks.inspected","steelworks.continuous","steelworks.regulated"];
 
 pub(super) struct Repair {
-    pub firm:String, pub center:String, pub lines:i64, pub due:i64, pub loss:i64,
+    pub firm:String, pub center:String, pub lines:i64, pub due:i64, pub loss:i64, pub grant:i64,
 }
 
 #[derive(Serialize,Deserialize)]
@@ -119,8 +119,8 @@ impl InitialWorld {
         let worker=self.ledger.opening_class_account(center,0).ok()?;
         let materials=total-rate*(HOURS+1);
         let free=balance.available-self.ledger.dividend_guard(balance.account_id,&job.firm);
-        if free<total || self.ledger.factory_limit(balance.account_id,&job.firm,minute)
-                <maintenance_bill(market,center,job.lines)
+        if free<total || total>job.grant || self.ledger.factory_limit(balance.account_id,&job.firm,minute)
+                <maintenance_bill(market,center,job.lines).max(total)
             || MAX_AMOUNT-node.receipts_due<materials
             || self.ledger.room_for_receipt(&market_id).unwrap_or(MAX_AMOUNT)<materials
             || self.ledger.room_for_receipt(&m.account())?<rate
@@ -194,9 +194,21 @@ impl InitialWorld {
                 }
             }
             let b=&self.enterprises.lines[&job.firm].plant;
-            let lines=job.lines-special;
+            let spent=if special>0 { self.technology_v2.alloy.delivered[&job.firm].total().unwrap() } else { 0 };
+            let grant=job.grant-spent;
+            let org=b.organization();
+            let session=self.economic_opening.industry_upkeep().then_some((org.as_str(),grant));
+            if session.is_some() && special>0 {
+                self.macro_economy.apply_alloy_repair(&job.firm,spent);
+            }
+            let credit=self.technology_v2.spares.bearing_credit(&self.ledger,&job.firm,&job.center,now);
+            let lines=affordable_repairs(&self.macro_economy,&job.center,job.lines-special,grant,credit);
             let regular=service_with_bearing(&mut self.technology_v2.spares,&mut self.ledger,&mut self.macro_economy,b,&job.firm,
-                &job.center,lines,boundary.snapshot().total_minutes)?;
+                &job.center,lines,boundary.snapshot().total_minutes,session)?;
+            if session.is_some() && lines==0 {
+                self.macro_economy.record_upkeep_cart(&self.ledger,boundary.snapshot().total_minutes,&job.center,
+                    &org,&job.firm,&job.firm,0,0,0,0);
+            }
             let done=special+regular;
             let wear=self.enterprises.industry_wear.get_mut(&job.firm).unwrap();
             wear.finish_day(true,done);

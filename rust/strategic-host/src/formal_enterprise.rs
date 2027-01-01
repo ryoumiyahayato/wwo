@@ -4,6 +4,10 @@ use serde::{Deserialize, Serialize};
 use std::{collections::BTreeMap, io, path::PathBuf};
 mod material;
 mod industry;
+pub(crate) mod branobel;
+pub(crate) mod still_cost;
+pub(crate) mod yuzovka_hearth;
+pub(crate) mod baku_rail_fuel;
 mod ventures;
 pub use ventures::{Workshop, EnterpriseEquity};
 pub use industry::IndustrialPlant;
@@ -36,12 +40,29 @@ pub(crate) struct IndustryRoster<'a> {
 pub(crate) use industry::Line;
 pub(crate) use material::MaterialOrder;
 
+/// Actual shift readings. The next furnace charge depends on dated production
+/// and attendance records, never on this transient display.
+#[derive(Clone, Copy, Debug, Serialize)]
+pub struct StillFuelShift {
+    pub day: i64,
+    pub source_day: Option<i64>,
+    pub residue_limit_kg: i64,
+    pub residue_used_kg: i64,
+    pub coal_used_kg: i64,
+    pub coal_prepaid_kg: i64,
+    pub coal_spot_kg: i64,
+    pub crude_kg: i64,
+    pub retained_kg: i64,
+}
+
 #[derive(Default, Deserialize)]
 pub(crate) struct EnterpriseOpening {
     #[serde(skip)]
     pub(crate) city_models: PathBuf,
     #[serde(skip)]
     pub(crate) industry: BTreeMap<String, IndustrialPlant>,
+    #[serde(skip)]
+    pub(crate) black_town: Option<branobel::works::BlackTown>,
     production_enabled: bool,
     firms: Vec<Firm>,
     retail_sites: Vec<Retail>,
@@ -118,6 +139,15 @@ pub(crate) struct Enterprises {
     /// Actual batches in the latest daily settlement, not nominal capacity.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub(crate) industry_daily_batches: BTreeMap<String, i64>,
+    #[serde(skip)]
+    pub(crate) still_fuel: BTreeMap<String, StillFuelShift>,
+    #[serde(skip)]
+    pub(crate) branobel_batch: Option<branobel::OriginalBatch>,
+    #[serde(skip)]
+    pub(crate) still_cost: Option<still_cost::StillCost>,
+    // Closing observation only. Never use this snapshot for recruitment.
+    #[serde(skip)]
+    pub(crate) black_town_free: Option<(i64,i64,i64)>,
     /// Zero-output counterpart of industry_daily_batches, keyed by the original plant firm.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub(crate) industry_daily_stops: BTreeMap<String, crate::formal_macro::StoppedPlantAttribution>,

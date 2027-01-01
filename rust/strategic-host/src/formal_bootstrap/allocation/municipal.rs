@@ -5,6 +5,7 @@ use serde::{Deserialize,Serialize};
 use crate::{administrative::AdminId, formal_macro::civic_upkeep::TownWorks};
 
 const SERVICE: [&str;4]=["供水","排污","有轨电车","街灯"];
+mod avenue;
 
 #[derive(Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -35,10 +36,48 @@ impl InitialWorld {
 
     pub(super) fn service_history(&self,owner:&str)->String {
         let mut closed=self.org_registry.allocation.cancelled_works.iter().rev().filter(|w|w.owner==owner);
-        let Some(last)=closed.next() else {return String::new();};
-        format!("。已终止 {} 项。最近一次于 {} 终止区 {} {}工程，{} 组已建 {} 期，实付 {}，未退款",
+        let mut text=closed.next().map_or_else(String::new, |last| format!(
+            "。已终止 {} 项。最近一次于 {} 终止区 {} {}工程，{} 组已建 {} 期，实付 {}，未退款",
             1+closed.count(),super::super::council::meeting_date(last.day),last.district.index(),
-            SERVICE[last.service],last.blocks,last.stage,self.organization_currency(owner).amount(last.paid))
+            SERVICE[last.service],last.blocks,last.stage,self.organization_currency(owner).amount(last.paid)));
+        if !self.economic_opening.industry_service() {return text;}
+        let Some(market)=self.macro_economy.local.get(crate::formal_macro::paris_lighting::CENTER)
+            else {return text;};
+        for &district in market.town_works.keys() {
+            if self.fiscal_district_owner(district)!=Some(owner) {continue;}
+            let Some(lights)=self.paris_lighting_service(district) else {continue;};
+            let kind=if lights.electric {"自备电灯"} else {"煤气灯"};
+            text.push_str(&format!("。巴黎市场区 {} · {kind} · 已装 {} 盏，本期供灯 {} 盏",
+                district.index(),lights.installed_lamps,lights.served_lamps));
+            if let Some(start)=lights.service_day {
+                let date=super::super::council::meeting_date;
+                text.push_str(&format!("。已付供应期 {} 至 {}，今夜暗时 {} 分钟",
+                    date(start),date(start+super::super::ai::REVIEW_DAYS-1),lights.dark_minutes));
+                match lights.gas_minutes_per_lamp {
+                    Some(n)=>text.push_str(&format!("，按均分燃料估计每灯最多 {n} 分钟，实耗未知")),
+                    None=>text.push_str("，点灯时长未知"),
+                }
+                if lights.electric {text.push_str("，无对外售电");}
+            } else if lights.installed_lamps>0 {
+                text.push_str("，无当期供灯合约");
+            }
+            if let Some(wage)=lights.wage_centimes {
+                let phase=if lights.service_day.is_some() {"运行"} else {"建设"};
+                text.push_str(&format!("。{phase}工资实付 {wage} 生丁"));
+                if let (Some(hours),Some(exact),Some(extra))=
+                    (lights.work_hours,lights.exact_wage_centimes,lights.rounding_centimes) {
+                    text.push_str(&format!("，{hours} 工时，计薪 {exact:.4} 生丁，整单进位 {extra:.4} 生丁"));
+                }
+            }
+            for (fuel,kg,paid) in [("煤",lights.coal_kg,lights.coal_centimes),("焦炭",lights.coke_kg,lights.coke_centimes)] {
+                if let Some(cost)=paid {
+                    let weight=kg.map_or_else(||"数量未知".into(),|n|format!("{n} 千克"));
+                    text.push_str(&format!("。{fuel} {weight}，实付 {cost} 生丁"));
+                }
+            }
+        }
+        self.append_avenue_history(owner, &mut text);
+        text
     }
     pub(in crate::formal_bootstrap) fn municipal_sponsor<'a>(&'a self,w:&'a TownWorks,d:AdminId,i:usize)->Option<&'a str>{
         if let Some(p)=w.sponsor[i].as_deref() {return Some(p);}

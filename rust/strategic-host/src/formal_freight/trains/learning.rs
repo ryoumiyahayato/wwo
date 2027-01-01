@@ -5,18 +5,34 @@ use super::*;
 const SUBJECT:&str="steam_railway";
 const COUNT:usize=5;
 
+// A paid sale can still be ineligible as evidence of ordinary rail service.
+fn ordinary_rail_service(good: &str, refund: i64, own_engine: bool) -> bool {
+    crate::formal_macro::cold_chain::limits(good).is_none() && refund == 0 && !own_engine
+}
+
+#[test]
+fn chilled_sale_refunds_and_own_engine_cannot_complete_rail_study() {
+    assert!(crate::formal_macro::cold_chain::retention("fish", 48 * 60, 48 * 60) > 0.);
+    assert_eq!(crate::formal_macro::cold_chain::retention("fish", 48 * 60, 0), 0.);
+    assert!(!ordinary_rail_service("fish", 0, false));
+    assert!(!ordinary_rail_service("bread", 0, false));
+    assert!(!ordinary_rail_service("coal", 1, false));
+    assert!(!ordinary_rail_service("coal", 0, true));
+    assert!(ordinary_rail_service("coal", 0, false));
+}
+
 impl InitialWorld{
     fn rail_sample_gap(&self)->i64{
         i64::from(self.technologies()[SUBJECT].research_days.div_ceil((COUNT-1) as u16))
     }
     fn rail_sample(&self,lot:u64,edge:&str)->Option<&str>{
         let l=self.freight.lots.get(&lot)?;
-        // Only the lesson is restricted. The freight contract and sale remain valid.
-        if crate::formal_macro::cold_chain::limits(&l.good).is_some(){return None}
+        let [leg]=l.dispatches.as_slice() else{return None};
+        if !ordinary_rail_service(&l.good, leg.refund_centimes,
+            self.freight.trains.runs.contains_key(&leg.reservation_id)) { return None; }
         let terms=l.arbitrage.as_ref()?;
         terms.standing_route?;
         let owner=terms.standing_owner.as_ref()?.as_str();
-        let [leg]=l.dispatches.as_slice() else{return None};
         let n=self.transport.network();
         let s=n.segment(edge)?;
         let a=n.routing_node(&leg.from)?;
@@ -26,8 +42,7 @@ impl InitialWorld{
         (s.bidirectional && !s.prototype_only && s.mode==TransportMode::Rail
             && ((s.from==a && s.to==b)||(s.from==b && s.to==a))
             && firm==l.owner && n.routing_node(&l.origin)==Some(a) && leg.landed.as_ref()==Some(&leg.to)
-            && leg.refund_centimes==0 && leg.lost_milli<l.purchase_quantity()
-            && !self.freight.trains.runs.contains_key(&leg.reservation_id)
+            && leg.lost_milli<l.purchase_quantity()
             && leg.posted_fare(&self.ledger,account.account_id).ok()?>0 && l.spot_contract(&self.ledger)).then_some(owner)
     }
     fn rail_settled(&self,lot:u64,edge:&str,owner:&str,clear:bool)->Option<i64>{

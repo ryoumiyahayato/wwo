@@ -41,16 +41,21 @@ impl Living {
         basket: &[f64],
         bought: &[[u64; 5]],
         class: usize,
+        lighting: Option<(usize, f64, f64)>,
     ) {
         // Use fixed basket prices. A collapsed bid cannot make an empty
         // pantry count as prosperity. Own meals already reduced the basket.
         let mut need = [0.; 3];
         let mut met = [0.; 3];
-        for ((good, units), paid) in goods.iter().zip(basket).zip(bought) {
+        for (index, ((good, units), paid)) in goods.iter().zip(basket).zip(bought).enumerate() {
             let i = good.tier as usize;
             let value = good.reference_price as f64;
+            // Lamp demand is in tonnes and realized use in kg, including
+            // fractional pantry draws. Kitchen oil stays on its food line.
+            let (units, used) = lighting.filter(|(k, _, _)| *k == index)
+                .map_or((*units, paid[class] as f64), |(_, tonnes, kg)| (tonnes, kg));
             need[i] += units * 1000. * value;
-            met[i] += (paid[class] as f64).min(units * 1000.) * value;
+            met[i] += used.min(units * 1000.) * value;
         }
         let fill = |i: usize| if need[i] > 0. { met[i] / need[i] } else { 0. };
         self.observe(fill(0) * (0.65 * fill(1) + 0.35 * fill(2)));

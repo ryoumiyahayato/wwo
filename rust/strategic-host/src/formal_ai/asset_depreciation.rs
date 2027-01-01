@@ -23,7 +23,7 @@ pub(in crate::formal_bootstrap) mod sampling;
 // Simulation parameters. A line is one installed batch/day. Service consumes
 // these milli-units per line every 28 days with actual output, regardless of profit.
 const SERVICE_DAYS: i64 = 28;
-pub(super) const UPKEEP: [(&str, i64); 4] = [("coal", 50), ("pig_iron", 10), ("lumber", 20), ("steel", 10)];
+pub(in crate::formal_bootstrap) const UPKEEP: [(&str, i64); 4] = [("coal", 50), ("pig_iron", 10), ("lumber", 20), ("steel", 10)];
 const FULL_BP: i64 = 10_000;
 const MAX_LOSS_BP: i64 = 4_500;
 const OVERDUE_WEAR_BP: i64 = 25;
@@ -70,7 +70,7 @@ impl AssetWear {
 
     // Whole batches only. Carry fractional downtime so even a single-line
     // workshop loses shifts in proportion to wear without permanently closing.
-    fn shift_limit(&mut self, installed: i64) -> i64 {
+    pub(in crate::formal_bootstrap) fn shift_limit(&mut self, installed: i64) -> i64 {
         let lost = self.lost_batch_remainder + installed * self.loss_bp;
         self.lost_batch_remainder = lost % FULL_BP;
         installed - lost / FULL_BP
@@ -224,8 +224,149 @@ impl InitialWorld {
         if need(full_lines)>split[1]{full_lines-=1;}
         *steel=(*steel).min(available-need(full_lines));
         if full_lines<lines {
+            if self.economic_opening.industry_upkeep() {
+                self.macro_economy.mark_upkeep_split(firm,lines,grants[1]);
+            } else {
+                self.macro_economy.request_upkeep(center,vec![("steel",(need(lines)-(available-can_buy.min(*steel))).max(0))]);
+            }
             grants[1]=maintenance_quote(&self.macro_economy,center,full_lines,credit);
-            self.macro_economy.request_upkeep(center,vec![("steel",(need(lines)-(available-can_buy.min(*steel))).max(0))]);
+        }
+    }
+
+    pub(in crate::formal_bootstrap) fn upkeep_center<'a>(&'a self, plant: &IndustrialPlant) -> Option<&'a str> {
+        let domestic = &self.macro_economy.markets().get(&plant.polity)?.id;
+        Some(self.administrative_market_book.as_ref()?.plant_market(plant, domestic).unwrap_or(domestic))
+    }
+
+    // Only the original operating site's paid auxiliary equipment shifts.
+    // Loading, cartage and relief hands do not operate extra machinery.
+    pub(in crate::formal_bootstrap) fn paid_shop_posts(&self, plant: &IndustrialPlant,
+        center: &str, minute: i64) -> i64 {
+        use crate::formal_macro::{assam, balakhany, grozny_pipe, yuzovka_coal};
+        let paid = |site: &str| self.ledger.payment_minute(&format!("private-wage:site:{site}:{minute}")) == Some(minute);
+        let firm = plant.firm();
+        if center == assam::CENTER && plant.assam_site() && paid("assam_digboi") {
+            plant.assam_field().map_or(0, |m| m.crew())
+        } else if firm == grozny_pipe::OWNER && plant.grozny_site() && paid("akhverdov_field") {
+            self.macro_economy.local.get(center).and_then(|n| n.grozny_pipe.as_deref())
+                .map_or(0, |p| p.paid_posts(minute))
+        } else if self.economic_opening.industry_campina_pipe() && firm == grozny_pipe::STEAUA
+            && plant.campina_site() && paid("steaua_field") {
+            self.macro_economy.local.get(center).and_then(|n| n.campina_pipe.as_deref())
+                .map_or(0, |p| p.paid_posts(minute))
+        } else if center == balakhany::CENTER && firm == "firm:branobel" && paid("branobel_balakhany") {
+            18 // two watches of eight field hands and a pump attendant
+        } else if center == yuzovka_coal::CENTER && firm == yuzovka_coal::FIRM {
+            self.macro_economy.paid_yuzovka_posts(minute, &self.ledger)
+        } else { 0 }
+    }
+
+    pub(in crate::formal_bootstrap) fn validate_upkeep_sessions(&self) -> io::Result<()> {
+        let day = self.clock.current_day();
+        let mut seen = std::collections::BTreeSet::new();
+        let mut shops = std::collections::BTreeSet::new();
+        for (center, node) in &self.macro_economy.local {
+            if let Some(parts) = node.repair_parts.as_deref() {
+                if !self.economic_opening.industry_repair_parts() || !parts.valid(day, center, |firm, org, owner, account, worked, prior| {
+                    if self.economic_opening.industry_shop_wear() != prior.is_some() { return false; }
+                    let Some(plant) = self.funded_site_base(firm) else { return false };
+                    let original = plant.organization();
+                    let operator = self.private_credit().cases.get(&original)
+                        .filter(|case| case.resolved_day.is_some_and(|d| d < day))
+                        .and_then(|case| case.acquirer.as_deref()).unwrap_or(&original);
+                    // Liquidation can retire the staffing row before save.
+                    // Auxiliary well and handling watches have their own wage legs.
+                    let posts = if self.enterprises.industry_daily_batches.contains_key(firm) {
+                        self.enterprises.industry_staffed_positions.get(firm).copied().unwrap_or_else(|| {
+                            let capacity = self.private_credit().sites.get(&original)
+                                .map_or(plant.daily_capacity, |s| s.peak_capacity);
+                            self.enterprises.lines.get(firm).map_or_else(||
+                                capacity.saturating_mul(plant.workers_per_batch), |l| l.staff_ceiling(capacity))
+                        })
+                    } else { 0 };
+                    let minute = self.clock.current_day() * crate::formal_clock::MINUTES_PER_DAY;
+                    let paid = |site: &str| self.ledger.payment_minute(&format!("private-wage:site:{site}:{minute}")) == Some(minute);
+                    let extra = if let Some(prior) = prior {
+                        let matched = self.ledger.shop_work_matches(account, firm, org, day, worked, prior);
+                        if !matched.unwrap_or_else(|| self.industrial_principal(plant)
+                            .is_none_or(|(op, payer, _)| op != org || payer != owner)) { return false; }
+                        let other = if firm == owner && original == org {
+                            self.paid_shop_posts(plant, center, minute)
+                        } else { 0 };
+                        if (plant.grozny_site() || (self.economic_opening.industry_campina_pipe() && plant.campina_site()))
+                            && other > 0 && posts > 0 { return false; }
+                        if (!self.enterprises.industry_daily_batches.contains_key(firm)
+                            || self.enterprises.industry_staffed_positions.contains_key(firm))
+                            && posts.checked_add(other) != Some(worked) { return false; }
+                        other
+                    } else if plant.assam_site() {
+                        let well = if paid("assam_digboi") { plant.assam_field().map_or(0, |m| 8 * m.crew()) } else { 0 };
+                        well + i64::from(paid("assam_digboi_loading") || paid("assam_margherita_receiving"))
+                    } else if self.economic_opening.industry_grozny_pipe() && plant.grozny_site()
+                        && firm == crate::formal_macro::grozny_pipe::OWNER && paid("akhverdov_field") {
+                        let positions = node.grozny_pipe.as_ref().map_or(0,|p|p.paid_posts(minute));
+                        // The field only runs on a stopped first charge. Its
+                        // shift cannot be added to a simultaneous still crew.
+                        if posts != 0 || worked != positions { return false; }
+                        positions
+                    } else if firm == "firm:branobel" {
+                        // Two eight-hand watches and their pump attendants.
+                        if paid("branobel_balakhany") { 18 * 8 } else { i64::from(paid("branobel_starting_oil")) }
+                    } else { 0 };
+                    shops.insert(firm.to_owned()) && operator == org
+                        && worked <= posts.saturating_add(extra)
+                        && self.upkeep_center(plant) == Some(center.as_str())
+                        && self.organization(org).is_some_and(|o| o.firm.as_deref() == Some(owner)
+                            && o.account.as_deref() == Some(account))
+                        && self.ledger.default_account(owner).is_some_and(|b| b.account_id == account)
+                }, |seller| self.macro_economy.local.contains_key(seller)) {
+                    return Err(invalid("invalid machine parts inquiry"));
+                }
+            }
+            let Some(row) = node.upkeep.as_deref() else { continue };
+            if !self.economic_opening.industry_upkeep() || !row.valid(day, UPKEEP, |firm, org, owner, account, lines| {
+                let Some(plant) = self.funded_site_base(firm) else { return false };
+                let original = plant.organization();
+                let site = self.private_credit().sites.get(&original);
+                let transfer = self.private_credit().cases.get(&original);
+                let valid_operator = if original == org {
+                    !transfer.is_some_and(|case| case.acquirer.is_some() && case.resolved_day.is_some_and(|d| d < day))
+                } else {
+                    transfer.is_some_and(|case| case.acquirer.as_deref() == Some(org)
+                        && case.resolved_day.is_some_and(|d| d < day))
+                };
+                valid_operator && seen.insert(firm.to_owned())
+                    && self.upkeep_center(plant) == Some(center.as_str())
+                    && lines <= site.map_or(plant.daily_capacity, |s| s.peak_capacity)
+                    && self.enterprises.industry_wear.get(firm).is_some_and(|w| w.overdue_lines >= lines)
+                    && self.organization(org).is_some_and(|o| o.firm.as_deref() == Some(owner)
+                        && o.account.as_deref() == Some(account))
+                    && self.ledger.default_account(owner).is_some_and(|b| b.account_id == account)
+            }) {
+                return Err(invalid("invalid funded overhaul session"));
+            }
+        }
+        Ok(())
+    }
+
+    pub(in crate::formal_bootstrap) fn offer_upkeep_work(&mut self, day: i64,
+        inbound: &BTreeMap<(String, String), f64>) {
+        // Check the last site's wallet before the new grants replace it.
+        let book = &self.org_registry.allocation;
+        let requests: Vec<_> = self.macro_economy.local.iter().filter_map(|(center, node)| {
+            let row = node.upkeep.as_deref()?;
+            let lines = row.eligible_lines(day, &self.ledger, |firm, org, owner, _, lines| {
+                let Some(plant) = self.funded_site_base(firm) else { return false };
+                self.upkeep_center(plant) == Some(center.as_str())
+                    && self.maintenance_principal(plant).is_some_and(|(operator, payer)| operator == org && payer == owner)
+                    && !book.stopped(org, "upkeep")
+                    && self.enterprises.industry_wear.get(firm).is_some_and(|w|
+                        w.outstanding(book.target(org, "upkeep")) >= lines)
+            });
+            Some((center.clone(), lines))
+        }).collect();
+        for (center, lines) in requests {
+            self.macro_economy.offer_upkeep_work(&center, lines, UPKEEP, inbound);
         }
     }
 
@@ -349,14 +490,18 @@ impl InitialWorld {
             }else{0};
             let lines=grants.get(firm).map_or(due,|&grant|
                 affordable_repairs(&self.macro_economy,&center,due,grant,credit));
+            let minute = boundary.snapshot().total_minutes;
+            let session = self.economic_opening.industry_upkeep()
+                .then(|| (org, grants.get(firm).copied().unwrap_or(MAX_AMOUNT)));
             if ran && lines>0 && self.enterprises.lines.contains_key(firm)
                 && org==plant.organization() && payer==*firm
                 && matches!(plant.recipe.as_str(),"arms_factory"|"railway_works")
                 && self.macro_economy.local.get(&center).is_some_and(|n|
                     n.goods["steel"].inventory.min(self.macro_economy.markets()[&plant.polity]
-                        .commodities["steel"].inventory)*1000.<(10*lines) as f64
+                        .commodities["steel"].inventory)*1000.<(10*lines-credit.min(lines*3)) as f64
                     || wear.loss_bp>REPAIR_BP && wear.overdue_lines==lines) {
-                repairs.push(alloy::Repair{firm:firm.clone(),center,lines,due,loss:wear.loss_bp});
+                repairs.push(alloy::Repair{firm:firm.clone(),center,lines,due,loss:wear.loss_bp,
+                    grant:grants.get(firm).copied().unwrap_or(MAX_AMOUNT)});
                 continue;
             }
             let done = service_with_bearing(
@@ -367,8 +512,12 @@ impl InitialWorld {
                 &payer,
                 &center,
                 lines,
-                boundary.snapshot().total_minutes,
+                minute, session,
             )?;
+            if session.is_some() && lines == 0 {
+                self.macro_economy.record_upkeep_cart(&self.ledger, minute, &center,
+                    org, &payer, firm, 0, 0, 0, 0);
+            }
             wear.finish_day(ran,done);
             if due>0 {
                 let receipt=receipts.entry(org.to_owned()).or_default();
@@ -411,6 +560,7 @@ fn maintenance_quote(market:&MacroEconomy,center:&str,lines:i64,credit:i64) -> i
 fn service_with_bearing(
     parts:&mut sampling::Book, ledger:&mut Ledger, market:&mut MacroEconomy,
     plant:&IndustrialPlant, payer:&str, center:&str, lines:i64, minute:i64,
+    session:Option<(&str,i64)>,
 ) -> io::Result<i64> {
     let day=minute/MINUTES_PER_DAY;
     let credit=parts.bearing_credit(ledger,payer,center,day);
@@ -421,21 +571,20 @@ fn service_with_bearing(
         let available=(steel*1000.).floor() as i64;
         let mut n=lines.min((available+credit)/10).max(1);
         if n>1 && n*10-credit.min(n*3)>available{n-=1;}
-        if checkout_upkeep(ledger,market,plant,payer,center,n,minute,credit.min(n*3))?{
+        if checkout_upkeep(ledger,market,plant,payer,center,n,minute,credit.min(n*3),session)?{
             let id=format!("upkeep:{payer}:{day}:steel");
             parts.fit_bearing(payer,day,n,ledger.payment(&id).unwrap().amount);
             return Ok(n);
         }
         return Ok(0);
     }
-    Ok(if purchase_upkeep(ledger,market,plant,payer,center,lines,minute)?{lines}else{0})
+    Ok(if checkout_upkeep(ledger,market,plant,payer,center,lines,minute,0,session)?{lines}else{0})
 }
 
-fn purchase_upkeep(
-    ledger:&mut Ledger, market:&mut MacroEconomy, plant:&IndustrialPlant,
-    payer:&str, center:&str, lines:i64, minute:i64,
-) -> io::Result<bool> {
-    checkout_upkeep(ledger,market,plant,payer,center,lines,minute,0)
+#[cfg(test)]
+fn purchase_upkeep(ledger: &mut Ledger, market: &mut MacroEconomy, plant: &IndustrialPlant,
+    payer: &str, center: &str, lines: i64, minute: i64) -> io::Result<bool> {
+    checkout_upkeep(ledger, market, plant, payer, center, lines, minute, 0, None)
 }
 
 fn checkout_upkeep(
@@ -447,11 +596,13 @@ fn checkout_upkeep(
     lines: i64,
     minute: i64,
     fitted_steel:i64,
+    session: Option<(&str, i64)>,
 ) -> io::Result<bool> {
     let Some(balance) = ledger.default_account(payer) else { return Ok(false) };
     let Some(node) = market.local.get(center) else { return Ok(false) };
     let mut budget = ledger.factory_limit(balance.account_id, &plant.firm(), minute)
-        .min(MAX_AMOUNT - node.receipts_due);
+        .min(MAX_AMOUNT - node.receipts_due)
+        .min(session.map_or(MAX_AMOUNT, |(_, grant)| grant));
     if lines <= 0 || budget <= 0 {
         return Ok(false);
     }
@@ -475,7 +626,12 @@ fn checkout_upkeep(
         if short > 0 { missing.push((good, short)); }
     }
     if !missing.is_empty() {
-        market.request_upkeep(center, missing);
+        if let Some((org, grant)) = session {
+            market.record_upkeep_cart(ledger, minute, center, org, payer, &plant.firm(),
+                lines, grant.min(budget), 0, 0);
+        } else {
+            market.request_upkeep(center, missing);
+        }
         return Ok(false);
     }
     let mut lots = Vec::with_capacity(UPKEEP.len());
@@ -508,6 +664,7 @@ fn checkout_upkeep(
         .collect();
     ledger.with_market_seller(&domestic.id,
         |l| l.factory_payment(&plant.firm(), &prefix, &legs, minute))?;
+    let spent = lots.iter().map(|row| row.3).sum::<i64>();
     for (id, good, milli, _) in lots {
         market.credit_purchase(&plant.polity, center, good, milli, |amount| {
             if !ledger.has_payment(&id, &from, &to, amount, "goods", good) {
@@ -515,6 +672,10 @@ fn checkout_upkeep(
             }
             Ok(())
         })?;
+    }
+    if let Some((org, _)) = session {
+        market.record_upkeep_cart(ledger, minute, center, org, payer, &plant.firm(),
+            0, 0, lines, spent);
     }
     Ok(true)
 }

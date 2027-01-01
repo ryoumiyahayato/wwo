@@ -2,6 +2,40 @@ use super::*;
 const HOURS:i64=16;
 const PAPER:&str="paper";
 
+fn statistical_roster(adults: i64, certified: i64, hours: f64) -> bool {
+    adults >= 2 && certified >= 2 && hours.is_finite() && hours >= HOURS as f64
+}
+
+// At industrial close, convert the remaining hours to hours used. After the
+// other settlements, deduct that same amount from the updated civil budget.
+fn shift_difference(hours: &mut BTreeMap<String, f64>, budget: impl Fn(&str) -> f64) {
+    for (center, h) in hours { *h = budget(center) - *h; }
+}
+
+#[cfg(test)]
+#[test]
+fn joint_reservations_and_tail_hours() {
+    use crate::formal_bootstrap::industrial_settlement::reserve_shift_post;
+    for (mut adults, municipal) in [(1, false), (2, true)] {
+        assert!(reserve_shift_post(&mut adults));
+        assert_eq!(reserve_shift_post(&mut adults), municipal);
+        assert_eq!(adults, 0);
+    }
+    // Eight hours already used by industry. Halles takes another eight
+    // from both budgets. Releasing a later reservation returns eight.
+    let mut hours = BTreeMap::from([(String::from("Paris"), 16.0 - 8.0)]);
+    shift_difference(&mut hours, |_| 24.0 - 8.0);
+    assert_eq!(hours["Paris"], 8.0);
+    let mut unchanged = hours.clone();
+    shift_difference(&mut unchanged, |_| 16.0);
+    assert!(!statistical_roster(2, 2, unchanged["Paris"]));
+    shift_difference(&mut hours, |_| 16.0 + 8.0);
+    assert_eq!(hours["Paris"], 16.0);
+    assert!(statistical_roster(2, 2, hours["Paris"]));
+    assert!(!statistical_roster(1, 2, hours["Paris"]));
+    assert!(!statistical_roster(2, 1, hours["Paris"]));
+}
+
 impl Bureau {
     pub(super) fn front(&self,day:i64)->Option<&File>{
         self.queue.iter().find(|f|!f.finished() && (1..=KEEP).contains(&(day-f.filed)))
@@ -132,12 +166,12 @@ impl InitialWorld{
         labor:BTreeMap<String,(i64,i64,i64)>,certified:BTreeMap<String,i64>,mut hours:BTreeMap<String,f64>,
         phones:BTreeMap<String,(Vec<String>,i64)>){
         // 仅带走工业实耗。电话、运输等预排班在实结后才有最终余额。
-        for (center,h) in &mut hours{*h=local[center].hours-*h;}
+        shift_difference(&mut hours, |center| local[center].hours);
         self.technology_v2.statistics.remaining=Some((labor,certified,hours,phones));
     }
     pub(in crate::formal_bootstrap) fn settle_statistics(&mut self,day:i64,local:&mut BTreeMap<String,LocalInputs>)->io::Result<()>{
         let Some((mut labor,mut certified,mut hours,phones))=self.technology_v2.statistics.remaining.take() else{return Ok(())};
-        for (center,h) in &mut hours{*h=local[center].hours-*h;}
+        shift_difference(&mut hours, |center| local[center].hours);
         for (pool,(scopes,posts)) in phones{
             if self.phone_mentor(&pool)>0{continue;}
             for scope in scopes{labor.get_mut(&scope).unwrap().0+=1;}
@@ -152,10 +186,9 @@ impl InitialWorld{
         for o in owners{
             let b=&self.technology_v2.statistics.bureaus[&o];
             let s=&b.site;
-            if certified.get(&s.pool).copied().unwrap_or(0)<2
-                || labor.get(&s.pool).is_none_or(|r|r.0<2)
-                || labor.iter().any(|(scope,r)|r.0<2 && self.population.pool_in_scope(&s.pool,scope))
-                || hours.get(&s.center).is_none_or(|h|!h.is_finite() || *h<HOURS as f64){continue;}
+            if !statistical_roster(labor.get(&s.pool).map_or(0, |r| r.0),
+                certified.get(&s.pool).copied().unwrap_or(0), hours.get(&s.center).copied().unwrap_or(0.0))
+                || labor.iter().any(|(scope,r)|r.0<2 && self.population.pool_in_scope(&s.pool,scope)) { continue; }
             if self.statistical_shift(&o,b,day).is_none() && self.machine_shift(&o,b,day).is_none() || self.military_pool_booked(&s.pool)
                 || self.yard_shifts().chain(self.radio_shifts()).chain(self.phone_shifts())
                     .chain(self.flight_shifts()).chain(self.flight_labor()).any(|p|p==&s.pool){continue;}

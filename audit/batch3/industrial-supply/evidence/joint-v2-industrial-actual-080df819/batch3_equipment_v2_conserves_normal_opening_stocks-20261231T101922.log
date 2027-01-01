@@ -1,0 +1,13 @@
+
+running 1 test
+test formal_bootstrap::opening::batch3_equipment_v2_conserves_normal_opening_stocks ... P73 CROSSWALK district=4438 pool=raj_agra_benares old=market:center:place:allahabad new=market:center:place:benares
+P73 CROSSWALK district=4438 pool=raj_agra_benares old=market:center:place:allahabad new=market:center:place:benares
+B3 V2 original/new stock units (machine, rubber, rail): [4.6753552356659505, 0.2974078810868857, 7.792258726109918] / [4.6753552356659505, 0.2974078810868857, 7.792258726109918]
+P73 CROSSWALK district=4438 pool=raj_agra_benares old=market:center:place:allahabad new=market:center:place:benares
+P73 CROSSWALK district=4438 pool=raj_agra_benares old=market:center:place:allahabad new=market:center:place:benares
+P73 CROSSWALK district=4438 pool=raj_agra_benares old=market:center:place:allahabad new=market:center:place:benares
+B3 V2 exact opening and restore: 23048 local rows, 10117 national rows, 625 paid sites
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 1730 filtered out; finished in 349.57s
+

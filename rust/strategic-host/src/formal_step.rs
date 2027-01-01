@@ -257,6 +257,8 @@ impl Drop for DaySettlement {
 pub(super) struct Intraday {
     // Exact attempted minute even for non-midnight arrivals. Never serialized.
     pub(super) boundary_target_minute: Option<i64>,
+    // Midnight customs refusals also bind policy re-entry during this close.
+    pub(super) blocked_kits: BTreeSet<u64>,
     // One terminal failure; never serialize transient diagnostics.
     pub(super) failure: Option<crate::diagnostics::DiagnosticReport>,
     // Immutable terminal-to-edge incidence; availability and ownership are read live.
@@ -435,7 +437,7 @@ impl InitialWorld {
                 mark("boundary");
                 self.advance_paid_transport(minute);
                 mark("transport.advance");
-                phase!("settle_transport_arrivals", self.settle_transport_arrivals(minute))?;
+                phase!("settle_transport_arrivals", self.settle_transport_arrivals(minute, &BTreeSet::new()))?;
                 mark("settle_background_migrations");
                 phase!("advance_commute", self.advance_commute(minute));
                 None
@@ -469,7 +471,8 @@ impl InitialWorld {
                 let mut daily_measure = day_measurement::start_extra();
                 phase!("advance_navy_day", self.advance_navy_day())?;
                 mark("navy");
-                let inbound = phase!("settle_market_orders", self.settle_market_orders())?;
+                self.review_baku_lot();
+                let inbound = phase!("settle_market_orders", self.settle_market_orders(&inputs))?;
                 self.reserve_trains(boundary.current_day(),&mut inputs);
                 mark("place_restock_bids");
                 checkpoint()?;
@@ -523,6 +526,7 @@ impl InitialWorld {
                 phase!("settle_organization_employment", self.settle_organization_employment())?;
                 mark("settle_organization_employment");
                 phase!("settle_factory_insurance", self.settle_factory_insurance())?;
+                self.review_baku_lot();
                 phase!("settle_family_remittances", self.settle_family_remittances())?;
                 phase!("settle_civic_closes", self.settle_civic_closes())?;
                 mark("settle_civic_closes");
@@ -580,6 +584,7 @@ impl InitialWorld {
                 }
                 phase!("file_world_events", self.file_world_event_close(minute));
                 phase!("deliver_telegraph", self.deliver_telegraph(minute));
+                self.review_baku_lot();
                 self.factory_roll_close(minute);
                 if let Some(start) = close {
                     crate::runtime_perf::stage(minute - 15, "settle_day", start.elapsed());
@@ -595,6 +600,7 @@ impl InitialWorld {
                 // receipts, and transport tails already succeeded. No disk journal,
                 // full-world clone, second census pass, or replay on this instance.
                 self.p114_committed_day = boundary.current_day();
+                self.intraday.blocked_kits.clear();
                 self.pending_day_start = None;
                 self.intraday.boundary_target_minute = None;
                 if !already_fighting && self.land_battle_in_progress() {
@@ -603,6 +609,7 @@ impl InitialWorld {
                 }
             } else {
                 phase!("deliver_telegraph", self.deliver_telegraph(minute));
+                self.review_baku_lot();
                 self.pending_day_start = None;
                 self.intraday.boundary_target_minute = None;
             }
@@ -818,40 +825,66 @@ impl InitialWorld {
         self.dispatch_field_orders(boundary.current_day(),minute,&mut local)?;
         phase!("dispatch_factory_trucks", self.dispatch_factory_trucks(boundary, &mut local))?;
         phase!("collect_short_legs", self.settle_dock_workers(minute, &mut local, &mut character))?;
+        if self.economic_opening.industry_susu() {
+            if let Some(input)=local.get_mut(crate::formal_macro::susu::CENTER) {
+                self.settle_susu_shift(minute,input)?;
+            }
+        }
         mark("local_economic_inputs");
         self.observe_replacement_costs();
         mark("observe_replacement_costs");
         checkpoint()?;
         self.work.industrial.retain(|who,_| character.work_eligible.contains(who));
-        phase!("settle_factory_shifts", self.settle_factory_shifts(boundary, &mut local))?;
-        self.settle_welding(boundary.current_day(),&mut local)?;
-        self.settle_radio(boundary.current_day(),&mut local)?;
-        self.settle_phones(boundary.current_day(),&mut local)?;
-        let (makers,mut used)=phase!("settle_factory_trucks", self.settle_factory_trucks(boundary, &mut local))?;
-        self.settle_flights(boundary.current_day(),&mut local,&mut used)?;
-        self.settle_air_watches(boundary.current_day(),&mut local,&mut used)?;
-        self.settle_boats(boundary.current_day(),&mut local,&mut used)?;
-        self.settle_statistics(boundary.current_day(),&mut local)?;
-        self.connect_panels(boundary.current_day())?;
-        if boundary.current_date().year>=1910 {self.seal_farm_sets(boundary.current_day() as u32,&makers,&used);}
-        let mut player_worked = player_worked;
-        for (person, b) in &self.work.factory_staff {
-            if b.end != minute { continue; }
-            character.completed_factory_work(&self.player, person, &b.site).map_err(io::Error::other)?;
-            player_worked |= person == &self.player;
-        }
-        mark("service_factory_assets");
-        checkpoint()?;
-        let arsenal_offers=self.arsenal_shift_offers();
-        for (center, people) in self.public_meal_requests(day) {
-            if let Some(inputs) = local.get(&center) {
-                self.macro_economy.share_public_meals(&center, day, inputs, people);
+        let retail = (|| -> io::Result<_> {
+            self.macro_economy.machine_close = self.economic_opening.industry_machine_origin().then(Default::default);
+            phase!("settle_factory_shifts", self.settle_factory_shifts(boundary, &mut local))?;
+            if self.economic_opening.industry_clichy_arcs() {
+                self.macro_economy.close_avenue(&mut self.ledger, minute, &mut local)?;
             }
-        }
-        for (center, orders) in self.unfilled_meal_bids(day) {
-            if let Some(node) = self.macro_economy.local.get_mut(&center) { node.meal_bids = orders; }
-        }
-        phase!("finish_resident_settlement", self.macro_economy.close_resident_shifts(boundary, &mut local, &mut self.ledger))?;
+            self.settle_welding(boundary.current_day(), &mut local)?;
+            self.settle_radio(boundary.current_day(), &mut local)?;
+            self.settle_phones(boundary.current_day(), &mut local)?;
+            let (makers, mut used) = phase!("settle_factory_trucks", self.settle_factory_trucks(boundary, &mut local))?;
+            self.settle_flights(boundary.current_day(), &mut local, &mut used)?;
+            self.settle_air_watches(boundary.current_day(), &mut local, &mut used)?;
+            self.settle_boats(boundary.current_day(), &mut local, &mut used)?;
+            self.settle_statistics(boundary.current_day(), &mut local)?;
+            self.connect_panels(boundary.current_day())?;
+            if boundary.current_date().year >= 1910 {
+                self.seal_farm_sets(boundary.current_day() as u32, &makers, &used);
+            }
+            let mut player_worked = player_worked;
+            for (person, b) in &self.work.factory_staff {
+                if b.end != minute { continue; }
+                character.completed_factory_work(&self.player, person, &b.site).map_err(io::Error::other)?;
+                player_worked |= person == &self.player;
+            }
+            mark("service_factory_assets");
+            checkpoint()?;
+            let arsenal_offers = self.arsenal_shift_offers();
+            for (center, people) in self.public_meal_requests(day) {
+                if let Some(inputs) = local.get(&center) {
+                    self.macro_economy.share_public_meals(&center, day, inputs, people);
+                }
+            }
+            for (center, orders) in self.unfilled_meal_bids(day) {
+                if let Some(node) = self.macro_economy.local.get_mut(&center) { node.meal_bids = orders; }
+            }
+            self.macro_economy.machine_opening();
+            phase!("finish_resident_settlement", self.macro_economy.close_resident_shifts(
+                boundary, &mut local, &mut self.ledger, Some(&self.transport)))?;
+            self.macro_economy.machine_counter();
+            Ok((player_worked, arsenal_offers))
+        })();
+        let (player_worked, arsenal_offers) = match retail {
+            Ok(done) => done,
+            Err(error) => {
+                if let Err(release) = self.macro_economy.release_metered_power(&mut self.ledger) {
+                    return Err(io::Error::new(error.kind(), format!("{error}; meter release failed: {release}")));
+                }
+                return Err(error);
+            }
+        };
         // The market posted retail and input-sale money under the current
         // authority. Scheduled territorial orders below cannot reassign it.
         phase!("accrue_domestic_sales_tax", self.accrue_domestic_sales_tax(minute))?;
@@ -891,8 +924,11 @@ impl InitialWorld {
         });
         // Conversion remains a shift-close decision: use the actual completed
         // shift's inputs, wages, and outputs rather than rewriting them.
+        let reviewed_kits = phase!("settle_kit_landings", self.settle_kit_landings())?;
         timed_detail!("research_succession.production_methods", {
-            phase!("settle_production_methods", self.settle_production_methods())?;
+            let result = phase!("settle_production_methods", self.settle_production_methods());
+            self.finish_machine_sales();
+            result?;
             self.release_farm_sets();
         });
         timed_detail!("research_succession.character_to_inheritance", {
@@ -906,7 +942,8 @@ impl InitialWorld {
             phase!("expire_diplomacy_day", self.expire_diplomacy_day());
         });
         mark("research_succession");
-        phase!("settle_transport_arrivals", self.settle_transport_arrivals(minute))?;
+        self.publish_baku_lot();
+        phase!("settle_transport_arrivals", self.settle_transport_arrivals(minute, &reviewed_kits))?;
         phase!("advance_commute", self.advance_commute(minute));
         #[cfg(feature = "baseline-profile")]
         day_measurement::mark_extra(&mut tail_measure, 0);
@@ -940,12 +977,12 @@ impl InitialWorld {
         self.settle_estate(person, title)
     }
 
-    fn settle_transport_arrivals(&mut self, minute: i64) -> io::Result<()> {
+    fn settle_transport_arrivals(&mut self, minute: i64, reviewed_kits: &BTreeSet<u64>) -> io::Result<()> {
         phase!("settle_passenger", self.settle_passenger())?;
         phase!("settle_named_passengers", self.settle_named_passengers())?;
         self.deliver_letters(minute);
         mark("passengers");
-        phase!("settle_freight", self.settle_freight())?;
+        phase!("settle_freight", self.settle_freight_after_kits(reviewed_kits))?;
         let first_arrival = self.macro_economy.last_arrivals().len();
         let trade_event=self.transport.trade_event_pending();
         if trade_event { phase!("settle_specie_arrivals", self.settle_specie_arrivals(minute))?; }

@@ -21,6 +21,41 @@ pub(super) struct Signatures {
     payers:BTreeMap<String,String>,
 }
 
+fn acquisition_allows_signing(opened: i64, settled: i64, day: i64, legacy_receipt: bool) -> bool {
+    opened <= settled && (day > settled || legacy_receipt && day == settled)
+}
+
+impl Prior {
+    fn authority<'a>(&self, original: &'a str, payer: &str, until: Option<i64>, job: &Retrofit) -> Option<&'a str> {
+        (self.buyer == payer && self.target == job.target_id && until.is_some_and(|end| job.started_minute < end)
+            && self.fee == job.paid_centimes && self.machinery_milli == job.machinery_milli
+            && self.lines == job.lines && self.scale == job.scale && job.payer_is(&self.account))
+            .then_some(original)
+    }
+}
+
+#[test]
+fn joint_acquisition_day_and_legacy_payer() {
+    assert!(!acquisition_allows_signing(2, 4, 3, true));
+    assert!(!acquisition_allows_signing(2, 4, 4, false));
+    assert!(acquisition_allows_signing(2, 4, 5, false));
+    assert!(acquisition_allows_signing(2, 4, 4, true));
+    let minute = 4 * MINUTES_PER_DAY;
+    let prior = Prior { target: "target".into(), previous: "previous".into(), buyer: "B".into(),
+        account: "account:B".into(), acquisition_minute: minute, price: 100, resolved: 4, fee: 10,
+        machinery_milli: 1000, lines: 1, scale: 1 };
+    let mut job: Retrofit = serde_json::from_value(serde_json::json!({
+        "target_id":"target","paid_centimes":10,"machinery_milli":1000,"remaining_days":1,
+        "started_minute":minute,"lines":1,"scale":1,"equipment_cost":0,
+        "payer":"account:B","contractor":"seller"
+    })).unwrap();
+    assert_eq!(prior.authority("A", "B", Some(minute + 1), &job), Some("A"));
+    assert_eq!(prior.authority("A", "B", Some(minute), &job), None);
+    assert_eq!(prior.authority("A", "C", Some(minute + 1), &job), None);
+    job.machinery_milli += 1;
+    assert_eq!(prior.authority("A", "B", Some(minute + 1), &job), None);
+}
+
 impl InitialWorld {
     pub(in crate::formal_bootstrap) fn rolling_pair_for_operator(&self,operator:&str,p:&IndustrialPlant,day:i64)->bool {
         if operator==p.organization() {return self.paid_rolling_pair(p,day,true);}
@@ -39,7 +74,7 @@ impl InitialWorld {
         })
     }
 
-    fn acquisition_at(&self,c:&PrivateCredit,p:&IndustrialPlant,minute:i64,
+    pub(in crate::formal_bootstrap) fn acquisition_at(&self,c:&PrivateCredit,p:&IndustrialPlant,minute:i64,
         old:bool)->Option<(String,String,i64,i64,i64)> {
         let org=p.organization();
         let site=c.sites.get(&org)?;
@@ -49,12 +84,13 @@ impl InitialWorld {
         let day=minute/MINUTES_PER_DAY;
         if buyer==org || case.organization!=org || site.organization!=org || site.site!=p.site()
             || site.firm!=p.firm() || site.operator!=buyer || !site.original_equity_extinguished
-            || settled<case.opened_day || day<settled || (!old && day==settled)
+            || !acquisition_allows_signing(case.opened_day, settled, day, old)
             || c.cases.get(buyer).is_some_and(|b| b.opened_day<day) {return None;}
         let owner=self.organization(buyer)?;
         let account=owner.account.as_deref()?;
         let firm=owner.firm.as_deref()?;
         if account==p.account() || site.settlement_account!=account
+            || self.ledger.default_account(firm)?.account_id != account
             || self.ledger.registered_account_owner(account)!=Some(firm) {return None;}
         let verify=|id:&str,from:&str,to:&str| {
             let flow=c.flows.get(id)?;
@@ -76,13 +112,7 @@ impl InitialWorld {
     }
 
     pub(in crate::formal_bootstrap) fn retrofit_signer(&self,p:&IndustrialPlant)->Option<String> {
-        let (operator,_,payer)=self.industrial_principal(p)?;
-        if !self.organization_operating(&operator) {return None;}
-        if operator==p.organization() {
-            return (payer==p.account() && !self.private_credit().cases.contains_key(&operator)).then_some(operator);
-        }
-        let (buyer,account,..)=self.acquisition_at(self.private_credit(),p,self.clock.snapshot().total_minutes,false)?;
-        (operator==buyer && payer==account).then_some(operator)
+        self.verified_retrofit_operator(p, self.private_credit(), None)
     }
 
     pub(in crate::formal_bootstrap) fn operator_pm_known_on(&self,operator:&str,p:&IndustrialPlant,tech:&str,day:i64)->bool {
@@ -102,14 +132,16 @@ impl InitialWorld {
                 m.recipe==p.recipe && self.extension_market_ready(p,m,true)))
     }
 
-    pub(super) fn retrofit_authority(&self,p:&IndustrialPlant,j:&Retrofit)->Option<String> {
+    pub(in crate::formal_bootstrap) fn retrofit_authority(&self,p:&IndustrialPlant,j:&Retrofit)->Option<String> {
         let key=j.receipt(&p.site());
         let firm=self.ledger.payment_party(&key,true)?;
         if firm==p.firm() {return Some(p.organization());}
         let book=self.technology_v2.signatures.as_ref()?;
         if let Some(prior)=book.prior.get(&key) {
-            return (prior.target==j.target_id && book.until.is_some_and(|end|j.started_minute<end)
-                && self.ledger.registered_account_owner(&prior.account)==Some(firm)).then(||p.organization());
+            let buyer = self.organization(&prior.buyer)?;
+            if buyer.firm.as_deref() != Some(firm)
+                || self.ledger.registered_account_owner(&prior.account) != Some(firm) { return None; }
+            return prior.authority(&p.organization(), &buyer.id, book.until, j).map(str::to_owned);
         }
         let buyer=match book.payers.get(&key) {
             Some(buyer)=>buyer.clone(),
@@ -129,7 +161,7 @@ impl InitialWorld {
         for line in self.enterprises.lines.values() {
             let p=&line.plant;
             let org=p.organization();
-            let mut previous=p.recipe.as_str();
+            let mut previous = p.opening_method_id();
             for j in line.state.contracts() {
                 let key=j.receipt(&p.site());
                 let day=j.started_minute/MINUTES_PER_DAY;
@@ -140,11 +172,19 @@ impl InitialWorld {
                     }
                     p.account()
                 } else {
-                    let old=until.is_some_and(|end|j.started_minute<end)
-                        && saved.is_none_or(|b|b.prior.contains_key(&key));
-                    let (buyer,account,acquisition_minute,price,resolved)=self.acquisition_at(c,p,j.started_minute,old)
-                        .ok_or_else(||invalid("missing original conversion acquisition"))?;
-                    if old {
+                    // A versionless industrial save can contain contracts signed under
+                    // either rule. Prefer the paying buyer's complete dated authority.
+                    // Only an original ordinary-site receipt can import the older rule.
+                    let eligible = !p.historical_operator_site() && !self.economic_opening.rangoon_opening()
+                        && until.is_some_and(|end| j.started_minute < end)
+                        && saved.is_none_or(|b| b.prior.contains_key(&key));
+                    let (buyer,account,acquisition_minute,price,resolved) =
+                        self.acquisition_at(c,p,j.started_minute,eligible)
+                            .ok_or_else(||invalid("missing original conversion acquisition"))?;
+                    let prior = eligible && (saved.is_some() || resolved == day
+                        || !crate::tech_pm::catalog().method(&j.target_id)?.required_technologies()
+                            .all(|id| self.technology_known_by(&buyer, id, day)));
+                    if prior {
                         result.prior.insert(key.clone(),Prior{target:j.target_id.clone(),previous:previous.into(),
                             buyer,account:account.clone(),acquisition_minute,price,resolved,
                             fee:j.paid_centimes,machinery_milli:j.machinery_milli,lines:j.lines,scale:j.scale});
@@ -155,7 +195,8 @@ impl InitialWorld {
                 };
                 let market=self.macro_economy.markets().get(&p.polity).ok_or_else(||invalid("unknown PM market"))?;
                 let seller=crate::formal_ledger::Ledger::market_account_id(&market.id);
-                if !self.ledger.has_payment(&key,&payer,&seller,i64::from(j.paid_centimes),
+                if !j.payer_is(&payer) || self.ledger.payment_minute(&key) != Some(j.started_minute)
+                    || !self.ledger.has_payment(&key,&payer,&seller,i64::from(j.paid_centimes),
                     "capital_equipment",&format!("{previous}:{}",j.target_id)) {
                     return Err(invalid("wrong conversion payer or target"));
                 }

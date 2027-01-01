@@ -4,6 +4,10 @@ use crate::{formal_bootstrap::InitialWorld, formal_clock::GameClock};
 use serde::Serialize;
 use std::collections::BTreeMap;
 
+pub(crate) const URBAN_HOUSEHOLD_SIZE: f64 = 4.7;
+pub(crate) const ANNUAL_POWER_MWH_PER_PERSON: f64 = 0.002;
+pub(crate) const DEMAND_YEAR_DAYS: f64 = 365.;
+
 mod receipts;
 pub use receipts::{DailyHouseholdUse, SettledHouseholdGoods};
 
@@ -90,6 +94,10 @@ impl Residents {
 }
 
 impl Population {
+    fn qing_lighting_pool(&self, pool: &str) -> bool {
+        self.qing_lighting_basket && self.parent_unit(pool) == Some("qing_empire")
+    }
+
     pub(crate) fn urban_household_pool(&self, pool: &str) -> bool {
         self.household_profile(pool).1
     }
@@ -131,7 +139,7 @@ impl Population {
         civilian_adults += 0.55 * (unknown - unknown_reserved as f64).max(0.);
         let (region, urban) = self.household_profile(pool);
         let (_, labor_hours) = super::workforce::potential_labor(region, urban, civilian_adults);
-        let mut basket = regional_basket(region, urban, &people, (1., 0.), &catalogue);
+        let mut basket = regional_basket(region, urban, &people, (1., 0.), self.qing_lighting_pool(pool), &catalogue);
         let weights = self.habit_weights(pool, residents);
         for row in &mut basket {
             if let Some(i) = ["tea", "coffee", "fine_wine_spirits", "meat", "sugar"]
@@ -155,15 +163,17 @@ impl Population {
         social: Option<&SocialDistribution<'_>>,
         catalog_rate: impl Fn(&str) -> Option<HouseholdCommodity<'a>>,
     ) -> HouseholdNeeds {
+        // A world report may combine Qing and non-Qing pools of the same profile.
+        let segment = |pool: &str| (self.household_profile(pool), self.qing_lighting_pool(pool));
         let mut segments = BTreeMap::<_, Residents>::new();
         for (pool, &people) in &self.pools {
             if people > 0 && unit.is_none_or(|scope| self.pool_in_scope(pool, scope)) {
-                segments.entry(self.household_profile(pool)).or_default().total += people;
+                segments.entry(segment(pool)).or_default().total += people;
             }
         }
         for cohort in &structure.cohorts {
             let Some(age) = cohort.age_years else { continue; };
-            let Some(segment) = segments.get_mut(&self.household_profile(cohort.unit_id)) else { continue; };
+            let Some(segment) = segments.get_mut(&segment(cohort.unit_id)) else { continue; };
             for ((first, last), members) in [(0, 4), (5, 12), (13, 17), (18, 34), (35, 64), (65, 150)]
                 .into_iter().zip(&mut segment.age_dist)
             {
@@ -184,8 +194,8 @@ impl Population {
         // A marginal affiliation permits a sensitivity adjustment, with partial observance.
         let food_adjustments = (1. + 0.16 * heavy_work, 0.65 * restrictive_share);
         let mut base = BTreeMap::<_, HouseholdNeed>::new();
-        for ((region, urban), people) in &segments {
-            for row in regional_basket(*region, *urban, people, food_adjustments, &catalog_rate) {
+        for (((region, urban), qing_lighting), people) in &segments {
+            for row in regional_basket(*region, *urban, people, food_adjustments, *qing_lighting, &catalog_rate) {
                 base.entry(row.id).and_modify(|total| {
                     total.quantity += row.quantity;
                     total.eligible_people += row.eligible_people;
@@ -264,7 +274,7 @@ fn household_class_factor(class: &str, tier: NeedTier) -> f64 {
 
 fn regional_basket<'a>(
     region: Region, urban: bool, people: &Residents, (work, restricted): (f64, f64),
-    catalogue: &impl Fn(&str) -> Option<HouseholdCommodity<'a>>,
+    qing_lighting: bool, catalogue: &impl Fn(&str) -> Option<HouseholdCommodity<'a>>,
 ) -> Vec<HouseholdNeed<&'a str>> {
     use NeedPeriod::*;
     use NeedTier::*;
@@ -333,7 +343,12 @@ fn regional_basket<'a>(
         ("candles_matches", 0.0025, Ordinary),
         ("soap", 0.0085 * urban_factor, Ordinary), ("paper", 0.0066 * urban_factor, Ordinary),
     ] {
-        commodity(id, Day, tier, kg * food, true);
+        // Yu & Nederveen, table 3 (Allen basket). All lamp oils together:
+        // 1.3 kg per resident-year, not a petroleum sale or an import quota.
+        let quantity = if qing_lighting && id == "kerosene" {
+            1.3 * total / DEMAND_YEAR_DAYS
+        } else { kg * food };
+        commodity(id, Day, tier, quantity, true);
     }
     for (id, rate, items_per_unit, tier) in [
         ("clothing", 1.55 + cold * 0.55, 1000., Survival), ("leather_goods", 0.55 + cold * 0.10, 1000., Ordinary),
@@ -344,11 +359,11 @@ fn regional_basket<'a>(
         commodity(id, Year, tier, rate * total / items_per_unit, false);
     }
     if urban && matches!(region, Region::Atlantic | Region::Continental | Region::NorthAmerica) {
-        commodity("electricity_service", Year, Improvement, 0.002 * total, false);
+        commodity("electricity_service", Year, Improvement, ANNUAL_POWER_MWH_PER_PERSON * total, false);
     }
     let school_age = people.age_dist[1];
     let adults = people.age_dist[3] + people.age_dist[4];
-    let household_size = if urban { 4.7 } else { 5.6 };
+    let household_size = if urban { URBAN_HOUSEHOLD_SIZE } else { 5.6 };
     let mut service = |id, unit: &'static str, period, tier, quantity, eligible| {
         rows.push(HouseholdNeed { id, commodity_id: None, unit, period, tier, quantity,
             eligible_people: eligible, last_checkout: None });

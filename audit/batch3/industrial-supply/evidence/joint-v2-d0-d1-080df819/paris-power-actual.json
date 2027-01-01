@@ -1,0 +1,730 @@
+{
+  "D0": {
+    "center": "market:center:place:paris",
+    "consumed": 0.0,
+    "demanded": 0.0,
+    "funded_household_purchase_and_pending": [
+      0.0,
+      0.0
+    ],
+    "inventory": 0.0,
+    "price_centimes": 75,
+    "produced": 0.0,
+    "unmet": 0.0
+  },
+  "D1": {
+    "center": "market:center:place:paris",
+    "consumed": 0.0,
+    "demanded": 53.917,
+    "funded_household_purchase_and_pending": [
+      0.0,
+      53.917
+    ],
+    "inventory": 0.0,
+    "price_centimes": 80,
+    "produced": 0.0,
+    "unmet": 53.917
+  },
+  "plant": {
+    "cash": 5400,
+    "center": "market:center:place:paris",
+    "daily_batches": 0,
+    "firm": "firm:paris_clichy_1890",
+    "hours_per_shift": 8,
+    "identity": "organization:paris_clichy_1890",
+    "input_bill_milli": {
+      "cement": 1,
+      "coal": 50
+    },
+    "installed": true,
+    "lifetime_batches": 0,
+    "method": "thermal_power",
+    "operating_principal": [
+      "organization:paris_clichy_1890",
+      "firm:paris_clichy_1890"
+    ],
+    "output_bill_milli": {
+      "electricity_service": 60
+    },
+    "owns_cracking_knowledge": false,
+    "owns_generator_knowledge": false,
+    "polity": "country_fra",
+    "recipe": "thermal_power",
+    "reserve_milli": {
+      "cement": 0,
+      "coal": 0
+    },
+    "site": "site:paris_clichy_1890",
+    "stop": {
+      "assessment": {
+        "available_cash": 10883858.035828564,
+        "center": "market:center:place:paris",
+        "commissioned_batches": null,
+        "crew": 9,
+        "labor_batches": 157972,
+        "missing_materials": [],
+        "replacement_margin": -3.6489999999999996,
+        "required_cash": 5.0,
+        "rounded_surplus": -3
+      },
+      "day": 1,
+      "reason": "NegativeMargin"
+    },
+    "workers_per_lot": 9
+  },
+  "household_checkout": [
+    {
+      "all_goods_spent_centimes_by_class": [
+        3877307,
+        3167426,
+        1265584,
+        256204,
+        0
+      ],
+      "center": "market:center:place:paris",
+      "event": "household_power_checkout_plan",
+      "expense_centimes_by_class": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "minute": 1440,
+      "price_ticks": 75000000,
+      "status": "allocated; verify subsequent actual ledger posting",
+      "units_milli_by_class": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    }
+  ],
+  "all_French_center_actual_receipts": [
+    {
+      "all_goods_spent_centimes_by_class": [
+        250743,
+        344141,
+        75358,
+        12458,
+        0
+      ],
+      "center": "market:center:place:amiens",
+      "closing_inventory": 0.0,
+      "consumed": 0.0,
+      "demanded": 0.0,
+      "electric_funded_pending": 0.0,
+      "electric_household_purchase": 0.0,
+      "electric_material_turnover": 0.0,
+      "event": "household_center_settlement_posted",
+      "ledger_batch": "household-retail:market:center:place:amiens:1440",
+      "minute": 1440,
+      "posted": true,
+      "produced": 0.0,
+      "street_address": null,
+      "unmet": 0.0
+    },
+    {
+      "all_goods_spent_centimes_by_class": [
+        72821,
+        99946,
+        21885,
+        3621,
+        0
+      ],
+      "center": "market:center:place:arras",
+      "closing_inventory": 0.0,
+      "consumed": 0.0,
+      "demanded": 0.0,
+      "electric_funded_pending": 0.0,
+      "electric_household_purchase": 0.0,
+      "electric_material_turnover": 0.0,
+      "event": "household_center_settlement_posted",
+      "ledger_batch": "household-retail:market:center:place:arras:1440",
+      "minute": 1440,
+      "posted": true,
+      "produced": 0.0,
+      "street_address": null,
+      "unmet": 0.0
+    },
+    {
+      "all_goods_spent_centimes_by_class": [
+        330273,
+        453318,
+        99272,
+        16411,
+        0
+      ],
+      "center": "market:center:place:bordeaux",
+      "closing_inventory": 0.0,
+      "consumed": 0.0,
+      "demanded": 0.0,
+      "electric_funded_pending": 0.0,
+      "electric_household_purchase": 0.0,
+      "electric_material_turnover": 0.0,
+      "event": "household_center_settlement_posted",
+      "ledger_batch": "household-retail:market:center:place:bordeaux:1440",
+      "minute": 1440,
+      "posted": true,
+      "produced": 0.0,
+      "street_address": null,
+      "unmet": 0.0
+    },
+    {
+      "all_goods_spent_centimes_by_class": [
+        126908,
+        174188,
+        38143,
+        6303,
+        0
+      ],
+      "center": "market:center:place:bourges",
+      "closing_inventory": 0.0,
+      "consumed": 0.0,
+      "demanded": 0.0,
+      "electric_funded_pending": 0.0,
+      "electric_household_purchase": 0.0,
+      "electric_material_turnover": 0.0,
+      "event": "household_center_settlement_posted",
+      "ledger_batch": "household-retail:market:center:place:bourges:1440",
+      "minute": 1440,
+      "posted": true,
+      "produced": 0.0,
+      "street_address": null,
+      "unmet": 0.0
+    },
+    {
+      "all_goods_spent_centimes_by_class": [
+        233537,
+        320543,
+        70192,
+        11604,
+        0
+      ],
+      "center": "market:center:place:brest",
+      "closing_inventory": 0.0,
+      "consumed": 0.0,
+      "demanded": 0.0,
+      "electric_funded_pending": 0.0,
+      "electric_household_purchase": 0.0,
+      "electric_material_turnover": 0.0,
+      "event": "household_center_settlement_posted",
+      "ledger_batch": "household-retail:market:center:place:brest:1440",
+      "minute": 1440,
+      "posted": true,
+      "produced": 0.0,
+      "street_address": null,
+      "unmet": 0.0
+    },
+    {
+      "all_goods_spent_centimes_by_class": [
+        117985,
+        161945,
+        35459,
+        5861,
+        0
+      ],
+      "center": "market:center:place:caen",
+      "closing_inventory": 0.0,
+      "consumed": 0.0,
+      "demanded": 0.0,
+      "electric_funded_pending": 0.0,
+      "electric_household_purchase": 0.0,
+      "electric_material_turnover": 0.0,
+      "event": "household_center_settlement_posted",
+      "ledger_batch": "household-retail:market:center:place:caen:1440",
+      "minute": 1440,
+      "posted": true,
+      "produced": 0.0,
+      "street_address": null,
+      "unmet": 0.0
+    },
+    {
+      "all_goods_spent_centimes_by_class": [
+        77356,
+        106165,
+        23252,
+        3840,
+        0
+      ],
+      "center": "market:center:place:calais",
+      "closing_inventory": 0.0,
+      "consumed": 0.0,
+      "demanded": 0.0,
+      "electric_funded_pending": 0.0,
+      "electric_household_purchase": 0.0,
+      "electric_material_turnover": 0.0,
+      "event": "household_center_settlement_posted",
+      "ledger_batch": "household-retail:market:center:place:calais:1440",
+      "minute": 1440,
+      "posted": true,
+      "produced": 0.0,
+      "street_address": null,
+      "unmet": 0.0
+    },
+    {
+      "all_goods_spent_centimes_by_class": [
+        44994,
+        61747,
+        13523,
+        2226,
+        0
+      ],
+      "center": "market:center:place:chartres",
+      "closing_inventory": 0.0,
+      "consumed": 0.0,
+      "demanded": 0.0,
+      "electric_funded_pending": 0.0,
+      "electric_household_purchase": 0.0,
+      "electric_material_turnover": 0.0,
+      "event": "household_center_settlement_posted",
+      "ledger_batch": "household-retail:market:center:place:chartres:1440",
+      "minute": 1440,
+      "posted": true,
+      "produced": 0.0,
+      "street_address": null,
+      "unmet": 0.0
+    },
+    {
+      "all_goods_spent_centimes_by_class": [
+        42761,
+        58693,
+        12850,
+        2125,
+        0
+      ],
+      "center": "market:center:place:dieppe",
+      "closing_inventory": 0.0,
+      "consumed": 0.0,
+      "demanded": 0.0,
+      "electric_funded_pending": 0.0,
+      "electric_household_purchase": 0.0,
+      "electric_material_turnover": 0.0,
+      "event": "household_center_settlement_posted",
+      "ledger_batch": "household-retail:market:center:place:dieppe:1440",
+      "minute": 1440,
+      "posted": true,
+      "produced": 0.0,
+      "street_address": null,
+      "unmet": 0.0
+    },
+    {
+      "all_goods_spent_centimes_by_class": [
+        63531,
+        87205,
+        19098,
+        3149,
+        0
+      ],
+      "center": "market:center:place:douai",
+      "closing_inventory": 0.0,
+      "consumed": 0.0,
+      "demanded": 0.0,
+      "electric_funded_pending": 0.0,
+      "electric_household_purchase": 0.0,
+      "electric_material_turnover": 0.0,
+      "event": "household_center_settlement_posted",
+      "ledger_batch": "household-retail:market:center:place:douai:1440",
+      "minute": 1440,
+      "posted": true,
+      "produced": 0.0,
+      "street_address": null,
+      "unmet": 0.0
+    },
+    {
+      "all_goods_spent_centimes_by_class": [
+        83052,
+        113990,
+        24962,
+        4120,
+        0
+      ],
+      "center": "market:center:place:dunkerque",
+      "closing_inventory": 0.0,
+      "consumed": 0.0,
+      "demanded": 0.0,
+      "electric_funded_pending": 0.0,
+      "electric_household_purchase": 0.0,
+      "electric_material_turnover": 0.0,
+      "event": "household_center_settlement_posted",
+      "ledger_batch": "household-retail:market:center:place:dunkerque:1440",
+      "minute": 1440,
+      "posted": true,
+      "produced": 0.0,
+      "street_address": null,
+      "unmet": 0.0
+    },
+    {
+      "all_goods_spent_centimes_by_class": [
+        130755,
+        179475,
+        39297,
+        6498,
+        0
+      ],
+      "center": "market:center:place:le_havre",
+      "closing_inventory": 0.0,
+      "consumed": 0.0,
+      "demanded": 0.0,
+      "electric_funded_pending": 0.0,
+      "electric_household_purchase": 0.0,
+      "electric_material_turnover": 0.0,
+      "event": "household_center_settlement_posted",
+      "ledger_batch": "household-retail:market:center:place:le_havre:1440",
+      "minute": 1440,
+      "posted": true,
+      "produced": 0.0,
+      "street_address": null,
+      "unmet": 0.0
+    },
+    {
+      "all_goods_spent_centimes_by_class": [
+        224213,
+        307755,
+        67387,
+        11140,
+        0
+      ],
+      "center": "market:center:place:le_mans",
+      "closing_inventory": 0.0,
+      "consumed": 0.0,
+      "demanded": 0.0,
+      "electric_funded_pending": 0.0,
+      "electric_household_purchase": 0.0,
+      "electric_material_turnover": 0.0,
+      "event": "household_center_settlement_posted",
+      "ledger_batch": "household-retail:market:center:place:le_mans:1440",
+      "minute": 1440,
+      "posted": true,
+      "produced": 0.0,
+      "street_address": null,
+      "unmet": 0.0
+    },
+    {
+      "all_goods_spent_centimes_by_class": [
+        986830,
+        1354045,
+        297351,
+        49551,
+        0
+      ],
+      "center": "market:center:place:lille",
+      "closing_inventory": 0.0,
+      "consumed": 0.0,
+      "demanded": 0.0,
+      "electric_funded_pending": 0.0,
+      "electric_household_purchase": 0.0,
+      "electric_material_turnover": 0.0,
+      "event": "household_center_settlement_posted",
+      "ledger_batch": "household-retail:market:center:place:lille:1440",
+      "minute": 1440,
+      "posted": true,
+      "produced": 0.0,
+      "street_address": null,
+      "unmet": 0.0
+    },
+    {
+      "all_goods_spent_centimes_by_class": [
+        2822588,
+        3870478,
+        855306,
+        141639,
+        0
+      ],
+      "center": "market:center:place:lyon",
+      "closing_inventory": 0.0,
+      "consumed": 0.0,
+      "demanded": 0.0,
+      "electric_funded_pending": 0.0,
+      "electric_household_purchase": 0.0,
+      "electric_material_turnover": 0.0,
+      "event": "household_center_settlement_posted",
+      "ledger_batch": "household-retail:market:center:place:lyon:1440",
+      "minute": 1440,
+      "posted": true,
+      "produced": 0.0,
+      "street_address": null,
+      "unmet": 0.0
+    },
+    {
+      "all_goods_spent_centimes_by_class": [
+        1243240,
+        1706286,
+        374155,
+        62346,
+        0
+      ],
+      "center": "market:center:place:marseille",
+      "closing_inventory": 0.0,
+      "consumed": 0.0,
+      "demanded": 0.0,
+      "electric_funded_pending": 0.0,
+      "electric_household_purchase": 0.0,
+      "electric_material_turnover": 0.0,
+      "event": "household_center_settlement_posted",
+      "ledger_batch": "household-retail:market:center:place:marseille:1440",
+      "minute": 1440,
+      "posted": true,
+      "produced": 0.0,
+      "street_address": null,
+      "unmet": 0.0
+    },
+    {
+      "all_goods_spent_centimes_by_class": [
+        314518,
+        431680,
+        94522,
+        15623,
+        0
+      ],
+      "center": "market:center:place:nantes",
+      "closing_inventory": 0.0,
+      "consumed": 0.0,
+      "demanded": 0.0,
+      "electric_funded_pending": 0.0,
+      "electric_household_purchase": 0.0,
+      "electric_material_turnover": 0.0,
+      "event": "household_center_settlement_posted",
+      "ledger_batch": "household-retail:market:center:place:nantes:1440",
+      "minute": 1440,
+      "posted": true,
+      "produced": 0.0,
+      "street_address": null,
+      "unmet": 0.0
+    },
+    {
+      "all_goods_spent_centimes_by_class": [
+        142746,
+        195927,
+        42901,
+        7096,
+        0
+      ],
+      "center": "market:center:place:orleans",
+      "closing_inventory": 0.0,
+      "consumed": 0.0,
+      "demanded": 0.0,
+      "electric_funded_pending": 0.0,
+      "electric_household_purchase": 0.0,
+      "electric_material_turnover": 0.0,
+      "event": "household_center_settlement_posted",
+      "ledger_batch": "household-retail:market:center:place:orleans:1440",
+      "minute": 1440,
+      "posted": true,
+      "produced": 0.0,
+      "street_address": null,
+      "unmet": 0.0
+    },
+    {
+      "all_goods_spent_centimes_by_class": [
+        3877307,
+        3167426,
+        1265584,
+        256204,
+        0
+      ],
+      "center": "market:center:place:paris",
+      "closing_inventory": 0.0,
+      "consumed": 0.0,
+      "demanded": 53.917,
+      "electric_funded_pending": 53.917,
+      "electric_household_purchase": 0.0,
+      "electric_material_turnover": 0.0,
+      "event": "household_center_settlement_posted",
+      "ledger_batch": "household-retail:market:center:place:paris:1440",
+      "minute": 1440,
+      "posted": true,
+      "produced": 0.0,
+      "street_address": null,
+      "unmet": 53.917
+    },
+    {
+      "all_goods_spent_centimes_by_class": [
+        162993,
+        223722,
+        48988,
+        8095,
+        0
+      ],
+      "center": "market:center:place:reims",
+      "closing_inventory": 0.0,
+      "consumed": 0.0,
+      "demanded": 0.0,
+      "electric_funded_pending": 0.0,
+      "electric_household_purchase": 0.0,
+      "electric_material_turnover": 0.0,
+      "event": "household_center_settlement_posted",
+      "ledger_batch": "household-retail:market:center:place:reims:1440",
+      "minute": 1440,
+      "posted": true,
+      "produced": 0.0,
+      "street_address": null,
+      "unmet": 0.0
+    },
+    {
+      "all_goods_spent_centimes_by_class": [
+        238519,
+        327391,
+        71691,
+        11852,
+        0
+      ],
+      "center": "market:center:place:rouen",
+      "closing_inventory": 0.0,
+      "consumed": 0.0,
+      "demanded": 0.0,
+      "electric_funded_pending": 0.0,
+      "electric_household_purchase": 0.0,
+      "electric_material_turnover": 0.0,
+      "event": "household_center_settlement_posted",
+      "ledger_batch": "household-retail:market:center:place:rouen:1440",
+      "minute": 1440,
+      "posted": true,
+      "produced": 0.0,
+      "street_address": null,
+      "unmet": 0.0
+    },
+    {
+      "all_goods_spent_centimes_by_class": [
+        35690,
+        48986,
+        10727,
+        1774,
+        0
+      ],
+      "center": "market:center:place:saint_quentin",
+      "closing_inventory": 0.0,
+      "consumed": 0.0,
+      "demanded": 0.0,
+      "electric_funded_pending": 0.0,
+      "electric_household_purchase": 0.0,
+      "electric_material_turnover": 0.0,
+      "event": "household_center_settlement_posted",
+      "ledger_batch": "household-retail:market:center:place:saint_quentin:1440",
+      "minute": 1440,
+      "posted": true,
+      "produced": 0.0,
+      "street_address": null,
+      "unmet": 0.0
+    },
+    {
+      "all_goods_spent_centimes_by_class": [
+        217362,
+        298349,
+        65324,
+        10808,
+        0
+      ],
+      "center": "market:center:place:toulouse",
+      "closing_inventory": 0.0,
+      "consumed": 0.0,
+      "demanded": 0.0,
+      "electric_funded_pending": 0.0,
+      "electric_household_purchase": 0.0,
+      "electric_material_turnover": 0.0,
+      "event": "household_center_settlement_posted",
+      "ledger_batch": "household-retail:market:center:place:toulouse:1440",
+      "minute": 1440,
+      "posted": true,
+      "produced": 0.0,
+      "street_address": null,
+      "unmet": 0.0
+    },
+    {
+      "all_goods_spent_centimes_by_class": [
+        190857,
+        261973,
+        57364,
+        9488,
+        0
+      ],
+      "center": "market:center:place:tours",
+      "closing_inventory": 0.0,
+      "consumed": 0.0,
+      "demanded": 0.0,
+      "electric_funded_pending": 0.0,
+      "electric_household_purchase": 0.0,
+      "electric_material_turnover": 0.0,
+      "event": "household_center_settlement_posted",
+      "ledger_batch": "household-retail:market:center:place:tours:1440",
+      "minute": 1440,
+      "posted": true,
+      "produced": 0.0,
+      "street_address": null,
+      "unmet": 0.0
+    },
+    {
+      "all_goods_spent_centimes_by_class": [
+        55831,
+        76632,
+        16776,
+        2767,
+        0
+      ],
+      "center": "market:center:place:troyes",
+      "closing_inventory": 0.0,
+      "consumed": 0.0,
+      "demanded": 0.0,
+      "electric_funded_pending": 0.0,
+      "electric_household_purchase": 0.0,
+      "electric_material_turnover": 0.0,
+      "event": "household_center_settlement_posted",
+      "ledger_batch": "household-retail:market:center:place:troyes:1440",
+      "minute": 1440,
+      "posted": true,
+      "produced": 0.0,
+      "street_address": null,
+      "unmet": 0.0
+    },
+    {
+      "all_goods_spent_centimes_by_class": [
+        84377,
+        115812,
+        25360,
+        4193,
+        0
+      ],
+      "center": "market:center:place:valenciennes",
+      "closing_inventory": 0.0,
+      "consumed": 0.0,
+      "demanded": 0.0,
+      "electric_funded_pending": 0.0,
+      "electric_household_purchase": 0.0,
+      "electric_material_turnover": 0.0,
+      "event": "household_center_settlement_posted",
+      "ledger_batch": "household-retail:market:center:place:valenciennes:1440",
+      "minute": 1440,
+      "posted": true,
+      "produced": 0.0,
+      "street_address": null,
+      "unmet": 0.0
+    },
+    {
+      "all_goods_spent_centimes_by_class": [
+        4524562,
+        6210426,
+        1360101,
+        224944,
+        0
+      ],
+      "center": "market:legacy_aggregate:country_fra",
+      "closing_inventory": 0.0,
+      "consumed": 0.0,
+      "demanded": 0.0,
+      "electric_funded_pending": 0.0,
+      "electric_household_purchase": 0.0,
+      "electric_material_turnover": 0.0,
+      "event": "household_center_settlement_posted",
+      "ledger_batch": "household-retail:market:legacy_aggregate:country_fra:1440",
+      "minute": 1440,
+      "posted": true,
+      "produced": 0.0,
+      "street_address": null,
+      "unmet": 0.0
+    }
+  ],
+  "named_electricity_inputs": [],
+  "street_connection_verified": false
+}

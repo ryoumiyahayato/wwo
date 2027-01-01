@@ -331,6 +331,7 @@ impl InitialWorld {
                 if let Some(r) = book.results.get_mut(&serial).filter(|r| r.phase.active()) {
                     r.phase = AllocationPhase::Terminated;
                 }
+                if item == "services" { self.revoke_avenue_grant(org); }
             }
         }
         Ok(())

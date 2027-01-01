@@ -2,6 +2,8 @@ use super::{GameClock, InitialWorld};
 mod mobility;
 mod development;
 mod sanitation;
+mod indies_lighting;
+mod raj_lighting;
 use rayon::prelude::*;
 use std::{collections::BTreeMap, io};
 
@@ -240,7 +242,122 @@ impl InitialWorld {
         Exposure { groups, mothers, available }
     }
 
-    pub(super) fn local_economic_inputs(
+    // MEGE, Info MEGE 20, p. 2: 1,641 supplied dwellings in 1896.
+    // Neither wired buildings nor non-residential subscribers are households.
+    pub(super) fn clichy_connections(&self, book: &super::administration::MarketBook) -> u64 {
+        let firm = "firm:paris_clichy_1890";
+        if self.enterprise_opening.industry.get(firm).is_some_and(|p|
+            !self.enterprises.construction.removed(firm)
+                && book.plant_market(p, "") == Some("market:center:place:paris")) {
+            1_641
+        } else { 0 }
+    }
+
+    pub(super) fn apply_clichy_minutes(&self,
+        inputs: &mut BTreeMap<String, crate::formal_macro::LocalInputs>) {
+        use crate::formal_macro::paris_lighting::{CENTER, residential};
+        if !self.economic_opening.industry_clichy_minutes() { return; }
+        if let Some(mwh) = inputs.get_mut(CENTER)
+            .and_then(|input| input.basket.get_mut("electricity_service")) {
+            // The world clock still points to the outgoing day during close.
+            // Scale only the already connected household basket, never the
+            // public arcs, a factory order, or the opening capital allocation.
+            *mwh *= residential::daily_factor(self.clock.current_day());
+        }
+    }
+
+    pub(super) fn open_local_meters(&mut self, day: i64,
+        inputs: &BTreeMap<String, crate::formal_macro::LocalInputs>) -> io::Result<()> {
+        if !self.economic_opening.joint_industry_rules() {
+            return Ok(());
+        }
+        let book = self.administrative_market_book.as_ref().expect("opening market book");
+        for (id, input) in inputs {
+            let pop = &book.nodes[id].population;
+            let mut demand = pop.household_demand.get("electricity_service").copied().unwrap_or_default();
+            if self.economic_opening.industry_clichy_minutes() && id == crate::formal_macro::paris_lighting::CENTER {
+                demand *= crate::formal_macro::paris_lighting::residential::daily_factor(day - 1);
+            }
+            let node = self.macro_economy.local.get_mut(id).expect("local power center");
+            if node.power.as_ref().is_some_and(|power| power.day == day && power.released) {
+                return Err(io::Error::other("power already released for this settlement day"));
+            }
+            // Keep the production book independent of household basket coverage.
+            // Imports have already landed. Do not add them to production again.
+            if self.economic_opening.industry_registered_stills() {
+                node.open_refinery_output(day);
+            }
+            // Keep the existing three edible-oil baskets and all freight lists.
+            // An emptied shelf can still serve a paid pantry. A vacated market
+            // retains that pantry, with zero burn until residents return.
+            let retail = self.economic_opening.industry_retail_lamps()
+                && !matches!(node.unit.as_str(), "qing_empire" | "cshapes_gw_850" | "cshapes_gw_750")
+                && node.retail_lamp_register()
+                && (input.people > 0. && input.basket.get("kerosene").is_some_and(|q| *q > 0.)
+                    || node.seasonal.pantry.contains_key("kerosene"));
+            let kerosene_only = self.economic_opening.kerosene_only_checkout(&node.unit) || retail;
+            if node.unit == "qing_empire" || (node.unit == "cshapes_gw_850"
+                && self.economic_opening.industry_indies_lighting())
+                || node.unit == raj_lighting::RAJ && self.economic_opening.industry_raj_lighting()
+                || kerosene_only {
+                // begin_settlement has already posted intraday and boundary
+                // arrivals net of losses. In-transit lots have no stock credit.
+                let stock = &node.goods["kerosene"];
+                node.lighting_oil = Some(Box::new(crate::formal_macro::LightingOilSettlement {
+                    day,
+                    residents_in_basket: input.people,
+                    base_tonnes: input.basket.get("kerosene").copied().unwrap_or_default(),
+                    household_oil: self.economic_opening.donbas_rail().then(Default::default),
+                    pre_shift_stock_tonnes: node.bulk_inventory("kerosene"),
+                    arrivals_through_boundary_tonnes: stock.imports,
+                    ..Default::default()
+                }));
+                // These markets retain their original kerosene preferences.
+                // No edible-oil substitution or credit for non-market light.
+                if self.economic_opening.industry_lighting() && !kerosene_only {
+                    if let Some(book) = node.lighting_oil.as_mut().and_then(|s| s.household_oil.as_mut()) {
+                        book.alternative = Some(Default::default());
+                    }
+                }
+            } else if self.economic_opening.industry_retail_lamps() {
+                node.lighting_oil = None;
+            }
+            node.power = Some(Box::new(crate::formal_macro::LocalPowerSettlement {
+                day,
+                residential_connection_limit: pop.connected_dwellings.unwrap_or_default(),
+                residential_people_by_class: pop.clichy_class_coverage(input.people),
+                circuits: self.economic_opening.donbas_rail().then(Default::default),
+                potential_mwh: demand * input.people / pop.residents.max(1) as f64,
+                connected_mwh: input.basket.get("electricity_service").copied().unwrap_or_default(),
+                ..Default::default()
+            }));
+        }
+        Ok(())
+    }
+
+    /// None before a successful live V3 checkout or after loading a native save.
+    pub fn local_power_settlement(&self, center: &str) -> Option<&crate::formal_macro::LocalPowerSettlement> {
+        self.ensure_no_incomplete_day().ok()?;
+        self.macro_economy.local.get(center)?.power.as_deref().filter(|p| p.settled)
+    }
+
+    /// The checkout is fixed at day close. Outgoing shipments are released
+    /// after that checkout and are shown only through the observation minute.
+    pub fn local_lighting_oil_settlement(&self, center: &str) -> Option<crate::formal_macro::LightingOilSettlement> {
+        self.ensure_no_incomplete_day().ok()?;
+        let node = self.macro_economy.local.get(center)?;
+        let mut oil = node.lighting_oil.as_deref().filter(|o| o.settled)?.clone();
+        let stock = &node.goods["kerosene"];
+        oil.observed_minute = self.clock.snapshot().total_minutes;
+        oil.dispatches_after_checkout_tonnes = stock.exports;
+        oil.observed_stock_tonnes = node.bulk_inventory("kerosene");
+        if let Some(households) = &mut oil.household_oil {
+            households.observed_tonnes = node.seasonal.pantry.get("kerosene").copied().unwrap_or_default();
+        }
+        Some(oil)
+    }
+
+    pub(super) fn opening_economic_inputs(
         &mut self,
         managed: &BTreeMap<String, u64>,
     ) -> BTreeMap<String, crate::formal_macro::LocalInputs> {
@@ -305,10 +422,11 @@ impl InitialWorld {
                             .household_demand
                             .iter()
                             .map(|(&g, &q)| {
-                                (
-                                    g,
-                                    q * free * pop.background as f64 / pop.residents.max(1) as f64,
-                                )
+                                let potential = q * free * pop.background as f64 / pop.residents.max(1) as f64;
+                                let quantity = if g == "electricity_service" {
+                                    pop.connected_power(potential, pop.background as f64 * free)
+                                } else { potential };
+                                (g, quantity)
                             })
                             .collect(),
                         technology: tech,

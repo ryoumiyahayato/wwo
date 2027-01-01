@@ -15,7 +15,7 @@ impl MacroEconomy {
         let node=self.local.get(center)?;
         let book=&node.short_legs;
         input.resources.short_leg_station()?;
-        if plots[0]==plots[1] || book.last_day!=Some(day) || book.free_dock<TONNES
+        if plots[0]==plots[1] || book.last_day!=Some(day) || book.remaining_dock<TONNES
             || self.inputs.commodities[*self.inputs.indexes.get(good)?].unit_mass_kg!=1000
             || book.origin.get(&origin)?.get(good)?.units<TONNES {return None;}
         let src=input.resources.short_leg(origin)?;
@@ -46,7 +46,7 @@ impl MacroEconomy {
         if stock.units<=0. {goods.remove(good);}
         if goods.is_empty() {book.origin.remove(&origin);}
         let work=PREP+TONNES*input.resources.short_leg(origin).unwrap().cart_hours();
-        book.free_dock-=TONNES;
+        book.remaining_dock-=TONNES;
         *input.resources.district_budget(origin).unwrap()-=work;
         input.hours-=work;
         // named_source already excluded the whole harvest from hub release.
@@ -60,7 +60,7 @@ impl MacroEconomy {
         plots:[AdminId;2],days:[i64;3]) -> bool {
         let Some(node)=self.local.get_mut(center) else {return false};
         let book=&mut node.short_legs;
-        if book.last_day!=Some(day) || book.free_dock<2.*TONNES
+        if book.last_day!=Some(day) || book.remaining_dock<2.*TONNES
             || input.resources.short_leg_station().is_none() {return false;}
         let mut shifts=[0.;2];
         for (i,&d) in plots.iter().enumerate() {
@@ -83,7 +83,7 @@ impl MacroEconomy {
             return false;
         }
         input.hours-=work;
-        book.free_dock-=2.*TONNES;
+        book.remaining_dock-=2.*TONNES;
         true
     }
 }

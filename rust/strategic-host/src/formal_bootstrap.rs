@@ -342,13 +342,864 @@ pub(crate) enum EconomicOpening {
     #[default]
     Legacy,
     BatchX,
+    /// Standalone evidence-bound historical industry scenario; never a default for old slots.
+    ParisClichy1900V1,
+    // Retired experimental anchors kept decodable. V1's filtered operation
+    // graph also changed which opening stocks were recalibrated. Do not hydrate
+    // its omitted values from the V2 neutral opening.
+    EquipmentWorks1900V1,
+    ParisClichyEquipment1900V1,
+    EquipmentWorks1900V2,
+    ParisClichyEquipment1900V2,
+    ParisClichyEquipmentNobel1900V3,
+    ParisClichyEquipmentNobelSalin1900V4,
+    ParisClichyEquipmentNobelSalinBaku1900V5,
+    JointIndustryDonbas1900V6,
+    JointIndustryBlackSea1900V7,
+    JointIndustryRailwayWorks1900V8,
+    JointIndustryChemnitz1900V9,
+    JointIndustryDonbasRail1900V10,
+    JointIndustryClichyMeter1900V11,
+    JointIndustryRangoon1900V12,
+    JointIndustryFeeders1900V13,
+    JointIndustrySupply1900V14,
+    JointIndustryWorks1900V15,
+    JointIndustryLighting1900V16,
+    JointIndustryService1900V17,
+    JointIndustrySusu1900V18,
+    JointIndustryStillFuel1900V19,
+    JointIndustryInstallments1900V20,
+    JointIndustryIndiesLighting1900V21,
+    JointIndustryClichyArcs1900V22,
+    JointIndustrySteel1900V23,
+    JointIndustryBranobel1900V24,
+    JointIndustryBakuRailFuel1900V25,
+    JointIndustryRegisteredStills1900V26,
+    JointIndustryRetrofitQueue1900V27,
+    JointIndustryClichyDispatch1900V28,
+    JointIndustryRajLighting1900V29,
+    JointIndustryMachineTranches1900V30,
+    JointIndustryRajDistribution1900V31,
+    JointIndustryClichyLighting1900V32,
+    JointIndustryYuzovkaHearth1900V33,
+    JointIndustryAssam1900V34,
+    JointIndustryUpkeep1900V35,
+    JointIndustryBatignolles1900V36,
+    JointIndustryBakuWorks1900V37,
+    JointIndustryAdenCoal1900V38,
+    JointIndustryShiftOrders1900V39,
+    JointIndustryAssamRail1900V40,
+    JointIndustryMachineCooperation1900V41,
+    JointIndustryRajLampBudget1900V42,
+    JointIndustryStillCost1900V43,
+    JointIndustryBalakhany1900V44,
+    JointIndustryClichySettlement1900V45,
+    JointIndustryShiftFuel1900V46,
+    JointIndustryRajOilTrade1900V47,
+    JointIndustryLocalTranches1900V48,
+    JointIndustryRubberHaul1900V49,
+    JointIndustryFieldSupply1900V50,
+    JointIndustryClichyTail1900V51,
+    JointIndustryCokeLoad1900V52,
+    JointIndustryNanterre1900V53,
+    JointIndustryBlackTown1900V54,
+    JointIndustryOreOrigin1900V55,
+    JointIndustrySusuDelivery1900V56,
+    JointIndustryRajLampUse1900V57,
+    JointIndustryQuayRail1900V58,
+    JointIndustryBakuSales1900V59,
+    JointIndustryClichyCrew1900V60,
+    JointIndustryRubberReserve1900V61,
+    JointIndustryKitRoute1900V62,
+    JointIndustryMakumSurvey1900V63,
+    JointIndustryClichyEntry1900V64,
+    JointIndustryKitCoal1900V65,
+    JointIndustryTimelyKit1900V66,
+    JointIndustryNamdang1900V67,
+    JointIndustryClichyAccess1900V68,
+    JointIndustryAmazon1900V69,
+    JointIndustryClichyMinutes1900V70,
+    JointIndustryOilRoute1900V71,
+    JointIndustryClichySpill1900V72,
+    JointIndustryLampPriority1900V73,
+    JointIndustryBakuJoint1900V74,
+    JointIndustryRubberLots1900V75,
+    JointIndustryChemicalLots1900V76,
+    JointIndustryBalakhanyWatches1900V77,
+    JointIndustrySalinRail1900V78,
+    JointIndustryKitWindows1900V79,
+    JointIndustryRussianLighting1900V80,
+    JointIndustryRailParts1900V81,
+    JointIndustryClichyStatement1900V82,
+    JointIndustryBalakhanyOrder1900V83,
+    JointIndustryRubberCarts1900V84,
+    JointIndustryClichyRelief1900V85,
+    JointIndustryDigboiOrder1900V86,
+    JointIndustryClichyAbsence1900V87,
+    JointIndustryBlackTownCrew1900V88,
+    JointIndustryLampOrders1900V89,
+    JointIndustryClichyPair1900V90,
+    JointIndustrySusuTank1900V91,
+    JointIndustryKitFollowup1900V92,
+    JointIndustryClichyReview1900V93,
+    JointIndustryBayonne1900V94,
+    JointIndustryHalles1900V95,
+    JointIndustryNewarkTools1900V96,
+    JointIndustryEasternStills1900V97,
+    JointIndustryKitLanding1900V98,
+    JointIndustryHallesLoad1900V99,
+    JointIndustryAmericanLighting1900V100,
+    JointIndustryRubberLanding1900V101,
+    JointIndustryHallesGrant1900V102,
+    JointIndustryAmericanOilTrade1900V103,
+    JointIndustryKitBalance1900V104,
+    JointIndustryStillOutlets1900V105,
+    JointIndustryRepairParts1900V106,
+    JointIndustryLampWatches1900V107,
+    JointIndustryOilInquiry1900V108,
+    JointIndustryMachineSupply1900V109,
+    JointIndustryClichyReserve1900V110,
+    JointIndustryStillInputs1900V111,
+    JointIndustryStillStores1900V112,
+    JointIndustryYuzovkaCoal1900V113,
+    JointIndustryRubberCharge1900V114,
+    JointIndustryBakuTurnover1900V115,
+    JointIndustryColdDraw1900V116,
+    JointIndustryBayonneCrew1900V117,
+    JointIndustryRubberBalance1900V118,
+    JointIndustryYuzovkaCoke1900V119,
+    JointIndustryBakuHiring1900V120,
+    JointIndustrySteelLot1900V121,
+    JointIndustryLampRoom1900V122,
+    JointIndustryMachineOrigin1900V123,
+    JointIndustryClichyRefit1900V124,
+    JointIndustryGermanLighting1900V125,
+    JointIndustryYuzovkaHeat1900V126,
+    JointIndustryLampImports1900V127,
+    JointIndustryMachineInquiry1900V128,
+    JointIndustryLampPorts1900V129,
+    JointIndustryOreRail1900V130,
+    JointIndustryMachineSales1900V131,
+    JointIndustryKashiwazaki1900V132,
+    JointIndustryKumazawa1900V133,
+    JointIndustryStillCash1900V134,
+    JointIndustrySusuCoal1900V135,
+    JointIndustryNanterreWatch1900V136,
+    JointIndustryLampWallet1900V137,
+    JointIndustryRubberWindows1900V138,
+    JointIndustrySusuProbe1900V139,
+    JointIndustryStillRefill1900V140,
+    JointIndustryClichyBasket1900V141,
+    JointIndustryKitBunkers1900V142,
+    JointIndustryMachineCarry1900V143,
+    JointIndustryClichyCoalCover1900V144,
+    JointIndustryGrozny1900V145,
+    JointIndustryRubberTransit1900V146,
+    JointIndustryRussianDelivery1900V147,
+    JointIndustryLampTransit1900V148,
+    JointIndustryRailUpkeep1900V149,
+    JointIndustryGroznyPipe1900V150,
+    JointIndustryStillCredit1900V151,
+    JointIndustryMetalLots1900V152,
+    JointIndustryShopWear1900V153,
+    JointIndustryClichyRestock1900V154,
+    JointIndustryTrancheCoal1900V155,
+    JointIndustryHallesWatch1900V156,
+    JointIndustryCampina1900V157,
+    JointIndustryRomanianLighting1900V158,
+    JointIndustryInstalledFuel1900V159,
+    JointIndustryCampinaPipe1900V160,
+    JointIndustryPowerEquipment1900V161,
+    JointIndustryProcessEquipment1900V162,
+    JointIndustryStillArrivals1900V163,
+    JointIndustryRetailLamps1900V164,
 }
 
 impl EconomicOpening {
+    pub(crate) fn joint_industry_rules(self) -> bool {
+        self == Self::ParisClichyEquipmentNobel1900V3 || self.salin_opening()
+    }
+
+    pub(crate) fn salin_opening(self) -> bool {
+        self == Self::ParisClichyEquipmentNobelSalin1900V4 || self.baku_rail()
+    }
+
+    pub(crate) fn baku_rail(self) -> bool {
+        self == Self::ParisClichyEquipmentNobelSalinBaku1900V5 || self.donbas_opening()
+    }
+
+    pub(crate) fn donbas_opening(self) -> bool {
+        self == Self::JointIndustryDonbas1900V6 || self.black_sea_opening()
+    }
+
+    pub(crate) fn black_sea_opening(self) -> bool {
+        self == Self::JointIndustryBlackSea1900V7 || self.railway_works_opening()
+    }
+
+    pub(crate) fn railway_works_opening(self) -> bool {
+        self == Self::JointIndustryRailwayWorks1900V8 || self.chemnitz_opening()
+    }
+
+    pub(crate) fn chemnitz_opening(self) -> bool {
+        self == Self::JointIndustryChemnitz1900V9 || self.donbas_rail()
+    }
+
+    pub(crate) fn donbas_rail(self) -> bool {
+        self == Self::JointIndustryDonbasRail1900V10 || self.metered_power()
+    }
+
+    pub(crate) fn metered_power(self) -> bool {
+        self == Self::JointIndustryClichyMeter1900V11 || self.rangoon_opening()
+    }
+
+    pub(crate) fn rangoon_opening(self) -> bool {
+        self == Self::JointIndustryRangoon1900V12 || self.industrial_feeders()
+    }
+
+    pub(crate) fn industrial_feeders(self) -> bool {
+        self == Self::JointIndustryFeeders1900V13 || self.industry_supply()
+    }
+
+    pub(crate) fn industry_supply(self) -> bool {
+        self == Self::JointIndustrySupply1900V14 || self.industry_works()
+    }
+
+    pub(crate) fn industry_works(self) -> bool {
+        self == Self::JointIndustryWorks1900V15 || self.industry_lighting()
+    }
+
+    pub(crate) fn industry_lighting(self) -> bool {
+        self == Self::JointIndustryLighting1900V16 || self.industry_service()
+    }
+
+    pub(crate) fn industry_service(self) -> bool {
+        self == Self::JointIndustryService1900V17 || self.industry_susu()
+    }
+
+    pub(crate) fn industry_susu(self) -> bool {
+        self == Self::JointIndustrySusu1900V18 || self.industry_still_fuel()
+    }
+
+    pub(crate) fn industry_still_fuel(self) -> bool {
+        self == Self::JointIndustryStillFuel1900V19 || self.industry_installments()
+    }
+
+    pub(crate) fn industry_installments(self) -> bool {
+        self == Self::JointIndustryInstallments1900V20 || self.industry_indies_lighting()
+    }
+
+    pub(crate) fn industry_indies_lighting(self) -> bool {
+        self == Self::JointIndustryIndiesLighting1900V21 || self.industry_clichy_arcs()
+    }
+
+    pub(crate) fn industry_clichy_arcs(self) -> bool {
+        self == Self::JointIndustryClichyArcs1900V22 || self.industry_steel()
+    }
+
+    pub(crate) fn industry_steel(self) -> bool {
+        self == Self::JointIndustrySteel1900V23 || self.industry_branobel()
+    }
+
+    pub(crate) fn industry_branobel(self) -> bool {
+        self == Self::JointIndustryBranobel1900V24 || self.industry_baku_rail_fuel()
+    }
+
+    pub(crate) fn industry_baku_rail_fuel(self) -> bool {
+        self == Self::JointIndustryBakuRailFuel1900V25 || self.industry_registered_stills()
+    }
+
+    pub(crate) fn industry_registered_stills(self) -> bool {
+        self == Self::JointIndustryRegisteredStills1900V26 || self.industry_retrofit_queue()
+    }
+
+    pub(crate) fn industry_retrofit_queue(self) -> bool {
+        self == Self::JointIndustryRetrofitQueue1900V27 || self.industry_clichy_dispatch()
+    }
+
+    pub(crate) fn industry_clichy_dispatch(self) -> bool {
+        self == Self::JointIndustryClichyDispatch1900V28 || self.industry_raj_lighting()
+    }
+
+    pub(crate) fn industry_raj_lighting(self) -> bool {
+        self == Self::JointIndustryRajLighting1900V29 || self.industry_machine_tranches()
+    }
+
+    pub(crate) fn industry_machine_tranches(self) -> bool {
+        self == Self::JointIndustryMachineTranches1900V30 || self.industry_raj_distribution()
+    }
+
+    pub(crate) fn industry_raj_distribution(self) -> bool {
+        self == Self::JointIndustryRajDistribution1900V31 || self.industry_clichy_lighting()
+    }
+
+    pub(crate) fn industry_clichy_lighting(self) -> bool {
+        self == Self::JointIndustryClichyLighting1900V32 || self.industry_yuzovka_hearth()
+    }
+
+    pub(crate) fn industry_yuzovka_hearth(self) -> bool {
+        self == Self::JointIndustryYuzovkaHearth1900V33 || self.industry_assam()
+    }
+
+    pub(crate) fn industry_assam(self) -> bool {
+        self == Self::JointIndustryAssam1900V34 || self.industry_upkeep()
+    }
+
+    pub(crate) fn industry_upkeep(self) -> bool {
+        self == Self::JointIndustryUpkeep1900V35 || self.industry_batignolles()
+    }
+
+    pub(crate) fn industry_batignolles(self) -> bool {
+        self == Self::JointIndustryBatignolles1900V36 || self.industry_baku_works()
+    }
+
+    pub(crate) fn industry_baku_works(self) -> bool {
+        self == Self::JointIndustryBakuWorks1900V37 || self.industry_aden_coal()
+    }
+
+    pub(crate) fn industry_aden_coal(self) -> bool {
+        self == Self::JointIndustryAdenCoal1900V38 || self.industry_shift_orders()
+    }
+
+    pub(crate) fn industry_shift_orders(self) -> bool {
+        self == Self::JointIndustryShiftOrders1900V39 || self.industry_assam_rail()
+    }
+
+    pub(crate) fn industry_assam_rail(self) -> bool {
+        self == Self::JointIndustryAssamRail1900V40 || self.industry_machine_cooperation()
+    }
+
+    pub(crate) fn industry_machine_cooperation(self) -> bool {
+        self == Self::JointIndustryMachineCooperation1900V41 || self.industry_raj_lamp_budget()
+    }
+
+    pub(crate) fn industry_raj_lamp_budget(self) -> bool {
+        self == Self::JointIndustryRajLampBudget1900V42 || self.industry_still_cost()
+    }
+
+    pub(crate) fn industry_still_cost(self) -> bool {
+        self == Self::JointIndustryStillCost1900V43 || self.industry_balakhany()
+    }
+
+    pub(crate) fn industry_balakhany(self) -> bool {
+        self == Self::JointIndustryBalakhany1900V44 || self.industry_clichy_settlement()
+    }
+
+    pub(crate) fn industry_clichy_settlement(self) -> bool {
+        self == Self::JointIndustryClichySettlement1900V45 || self.industry_shift_fuel()
+    }
+
+    pub(crate) fn industry_shift_fuel(self) -> bool {
+        self == Self::JointIndustryShiftFuel1900V46 || self.industry_raj_oil_trade()
+    }
+
+    pub(crate) fn industry_raj_oil_trade(self) -> bool {
+        self == Self::JointIndustryRajOilTrade1900V47 || self.industry_local_tranches()
+    }
+
+    pub(crate) fn industry_local_tranches(self) -> bool {
+        self == Self::JointIndustryLocalTranches1900V48 || self.industry_rubber_haul()
+    }
+
+    pub(crate) fn industry_rubber_haul(self) -> bool {
+        self == Self::JointIndustryRubberHaul1900V49 || self.industry_field_supply()
+    }
+
+    pub(crate) fn industry_field_supply(self) -> bool {
+        self == Self::JointIndustryFieldSupply1900V50 || self.industry_clichy_tail()
+    }
+
+    pub(crate) fn industry_clichy_tail(self) -> bool {
+        self == Self::JointIndustryClichyTail1900V51 || self.industry_coke_load()
+    }
+
+    pub(crate) fn industry_coke_load(self) -> bool {
+        self == Self::JointIndustryCokeLoad1900V52 || self.industry_nanterre()
+    }
+
+    pub(crate) fn industry_nanterre(self) -> bool {
+        self == Self::JointIndustryNanterre1900V53 || self.industry_black_town()
+    }
+
+    pub(crate) fn industry_black_town(self) -> bool {
+        self == Self::JointIndustryBlackTown1900V54 || self.industry_ore_origin()
+    }
+
+    pub(crate) fn industry_ore_origin(self) -> bool {
+        self == Self::JointIndustryOreOrigin1900V55 || self.industry_susu_delivery()
+    }
+
+    pub(crate) fn industry_susu_delivery(self) -> bool {
+        self == Self::JointIndustrySusuDelivery1900V56 || self.industry_raj_lamp_use()
+    }
+
+    pub(crate) fn industry_raj_lamp_use(self) -> bool {
+        self == Self::JointIndustryRajLampUse1900V57 || self.industry_quay_rail()
+    }
+
+    pub(crate) fn industry_quay_rail(self) -> bool {
+        self == Self::JointIndustryQuayRail1900V58 || self.industry_baku_sales()
+    }
+
+    pub(crate) fn industry_baku_sales(self) -> bool {
+        self == Self::JointIndustryBakuSales1900V59 || self.industry_clichy_crew()
+    }
+
+    pub(crate) fn industry_clichy_crew(self) -> bool {
+        self == Self::JointIndustryClichyCrew1900V60 || self.industry_rubber_reserve()
+    }
+
+    pub(crate) fn industry_rubber_reserve(self) -> bool {
+        self == Self::JointIndustryRubberReserve1900V61 || self.industry_kit_route()
+    }
+
+    pub(crate) fn industry_kit_route(self) -> bool {
+        self == Self::JointIndustryKitRoute1900V62 || self.industry_makum_survey()
+    }
+
+    pub(crate) fn industry_makum_survey(self) -> bool {
+        self == Self::JointIndustryMakumSurvey1900V63 || self.industry_clichy_entry()
+    }
+
+    pub(crate) fn industry_clichy_entry(self) -> bool {
+        self == Self::JointIndustryClichyEntry1900V64 || self.industry_kit_coal()
+    }
+
+    pub(crate) fn industry_kit_coal(self) -> bool {
+        self == Self::JointIndustryKitCoal1900V65 || self.industry_timely_kit()
+    }
+
+    pub(crate) fn industry_timely_kit(self) -> bool {
+        self == Self::JointIndustryTimelyKit1900V66 || self.industry_namdang()
+    }
+
+    pub(crate) fn industry_namdang(self) -> bool {
+        self == Self::JointIndustryNamdang1900V67 || self.industry_clichy_access()
+    }
+
+    pub(crate) fn industry_clichy_access(self) -> bool {
+        self == Self::JointIndustryClichyAccess1900V68 || self.industry_amazon()
+    }
+
+    pub(crate) fn industry_amazon(self) -> bool {
+        self == Self::JointIndustryAmazon1900V69 || self.industry_clichy_minutes()
+    }
+
+    pub(crate) fn industry_clichy_minutes(self) -> bool {
+        self == Self::JointIndustryClichyMinutes1900V70 || self.industry_oil_route()
+    }
+
+    pub(crate) fn industry_oil_route(self) -> bool {
+        self == Self::JointIndustryOilRoute1900V71 || self.industry_clichy_spill()
+    }
+
+    pub(crate) fn industry_clichy_spill(self) -> bool {
+        self == Self::JointIndustryClichySpill1900V72 || self.industry_lamp_priority()
+    }
+
+    pub(crate) fn industry_lamp_priority(self) -> bool {
+        self == Self::JointIndustryLampPriority1900V73 || self.industry_baku_joint()
+    }
+
+    pub(crate) fn industry_baku_joint(self) -> bool {
+        self == Self::JointIndustryBakuJoint1900V74 || self.industry_rubber_lots()
+    }
+
+    pub(crate) fn industry_rubber_lots(self) -> bool {
+        self == Self::JointIndustryRubberLots1900V75 || self.industry_chemical_lots()
+    }
+
+    pub(crate) fn industry_chemical_lots(self) -> bool {
+        self == Self::JointIndustryChemicalLots1900V76 || self.industry_balakhany_watches()
+    }
+
+    pub(crate) fn industry_balakhany_watches(self) -> bool {
+        self == Self::JointIndustryBalakhanyWatches1900V77 || self.industry_salin_rail()
+    }
+
+    pub(crate) fn industry_salin_rail(self) -> bool {
+        self == Self::JointIndustrySalinRail1900V78 || self.industry_kit_windows()
+    }
+
+    pub(crate) fn industry_kit_windows(self) -> bool {
+        self == Self::JointIndustryKitWindows1900V79 || self.industry_russian_lighting()
+    }
+
+    pub(crate) fn industry_russian_lighting(self) -> bool {
+        self == Self::JointIndustryRussianLighting1900V80 || self.industry_rail_parts()
+    }
+
+    pub(crate) fn industry_rail_parts(self) -> bool {
+        self == Self::JointIndustryRailParts1900V81 || self.industry_clichy_statement()
+    }
+
+    pub(crate) fn industry_clichy_statement(self) -> bool {
+        self == Self::JointIndustryClichyStatement1900V82 || self.industry_balakhany_order()
+    }
+
+    pub(crate) fn industry_balakhany_order(self) -> bool {
+        self == Self::JointIndustryBalakhanyOrder1900V83 || self.industry_rubber_carts()
+    }
+
+    pub(crate) fn industry_rubber_carts(self) -> bool {
+        self == Self::JointIndustryRubberCarts1900V84 || self.industry_clichy_relief()
+    }
+
+    pub(crate) fn industry_clichy_relief(self) -> bool {
+        self == Self::JointIndustryClichyRelief1900V85 || self.industry_digboi_order()
+    }
+
+    pub(crate) fn industry_digboi_order(self) -> bool {
+        self == Self::JointIndustryDigboiOrder1900V86 || self.industry_clichy_absence()
+    }
+
+    pub(crate) fn industry_clichy_absence(self) -> bool {
+        self == Self::JointIndustryClichyAbsence1900V87 || self.industry_black_town_crew()
+    }
+
+    pub(crate) fn industry_black_town_crew(self) -> bool {
+        self == Self::JointIndustryBlackTownCrew1900V88 || self.industry_lamp_orders()
+    }
+
+    pub(crate) fn industry_lamp_orders(self) -> bool {
+        self == Self::JointIndustryLampOrders1900V89 || self.industry_clichy_pair()
+    }
+
+    pub(crate) fn industry_clichy_pair(self) -> bool {
+        self == Self::JointIndustryClichyPair1900V90 || self.industry_susu_tank()
+    }
+
+    pub(crate) fn industry_susu_tank(self) -> bool {
+        self == Self::JointIndustrySusuTank1900V91 || self.industry_kit_followup()
+    }
+
+    pub(crate) fn industry_kit_followup(self) -> bool {
+        self == Self::JointIndustryKitFollowup1900V92 || self.industry_clichy_review()
+    }
+
+    pub(crate) fn industry_clichy_review(self) -> bool {
+        self == Self::JointIndustryClichyReview1900V93 || self.industry_bayonne()
+    }
+
+    pub(crate) fn industry_bayonne(self) -> bool {
+        self == Self::JointIndustryBayonne1900V94 || self.industry_halles()
+    }
+
+    pub(crate) fn industry_halles(self) -> bool {
+        self == Self::JointIndustryHalles1900V95 || self.industry_newark_tools()
+    }
+
+    pub(crate) fn industry_newark_tools(self) -> bool {
+        self == Self::JointIndustryNewarkTools1900V96 || self.industry_eastern_stills()
+    }
+
+    pub(crate) fn industry_eastern_stills(self) -> bool {
+        self == Self::JointIndustryEasternStills1900V97 || self.industry_kit_landing()
+    }
+
+    pub(crate) fn industry_kit_landing(self) -> bool {
+        self == Self::JointIndustryKitLanding1900V98 || self.industry_halles_load()
+    }
+
+    pub(crate) fn industry_halles_load(self) -> bool {
+        self == Self::JointIndustryHallesLoad1900V99 || self.industry_american_lighting()
+    }
+
+    pub(crate) fn industry_american_lighting(self) -> bool {
+        self == Self::JointIndustryAmericanLighting1900V100 || self.industry_rubber_landing()
+    }
+
+    pub(crate) fn industry_rubber_landing(self) -> bool {
+        self == Self::JointIndustryRubberLanding1900V101 || self.industry_halles_grant()
+    }
+
+    pub(crate) fn industry_halles_grant(self) -> bool {
+        self == Self::JointIndustryHallesGrant1900V102 || self.industry_american_oil_trade()
+    }
+
+    pub(crate) fn industry_american_oil_trade(self) -> bool {
+        self == Self::JointIndustryAmericanOilTrade1900V103 || self.industry_kit_balance()
+    }
+
+    pub(crate) fn industry_kit_balance(self) -> bool {
+        self == Self::JointIndustryKitBalance1900V104 || self.industry_still_outlets()
+    }
+
+    pub(crate) fn industry_still_outlets(self) -> bool {
+        self == Self::JointIndustryStillOutlets1900V105 || self.industry_repair_parts()
+    }
+
+    pub(crate) fn industry_repair_parts(self) -> bool {
+        self == Self::JointIndustryRepairParts1900V106 || self.industry_lamp_watches()
+    }
+
+    pub(crate) fn industry_lamp_watches(self) -> bool {
+        self == Self::JointIndustryLampWatches1900V107 || self.industry_oil_inquiry()
+    }
+
+    pub(crate) fn industry_oil_inquiry(self) -> bool {
+        self == Self::JointIndustryOilInquiry1900V108 || self.industry_machine_supply()
+    }
+
+    pub(crate) fn industry_machine_supply(self) -> bool {
+        self == Self::JointIndustryMachineSupply1900V109 || self.industry_clichy_reserve()
+    }
+
+    pub(crate) fn industry_clichy_reserve(self) -> bool {
+        self == Self::JointIndustryClichyReserve1900V110 || self.industry_still_inputs()
+    }
+
+    pub(crate) fn industry_still_inputs(self) -> bool {
+        self == Self::JointIndustryStillInputs1900V111 || self.industry_still_stores()
+    }
+
+    pub(crate) fn industry_still_stores(self) -> bool {
+        self == Self::JointIndustryStillStores1900V112 || self.industry_yuzovka_coal()
+    }
+
+    pub(crate) fn industry_yuzovka_coal(self) -> bool {
+        self == Self::JointIndustryYuzovkaCoal1900V113 || self.industry_rubber_charge()
+    }
+
+    pub(crate) fn industry_rubber_charge(self) -> bool {
+        self == Self::JointIndustryRubberCharge1900V114 || self.industry_baku_turnover()
+    }
+
+    pub(crate) fn industry_baku_turnover(self) -> bool {
+        self == Self::JointIndustryBakuTurnover1900V115 || self.industry_cold_draw()
+    }
+
+    pub(crate) fn industry_cold_draw(self) -> bool {
+        self == Self::JointIndustryColdDraw1900V116 || self.industry_bayonne_crew()
+    }
+
+    pub(crate) fn industry_bayonne_crew(self) -> bool {
+        self == Self::JointIndustryBayonneCrew1900V117 || self.industry_rubber_balance()
+    }
+
+    pub(crate) fn industry_rubber_balance(self) -> bool {
+        self == Self::JointIndustryRubberBalance1900V118 || self.industry_yuzovka_coke()
+    }
+
+    pub(crate) fn industry_yuzovka_coke(self) -> bool {
+        self == Self::JointIndustryYuzovkaCoke1900V119 || self.industry_baku_hiring()
+    }
+
+    pub(crate) fn industry_baku_hiring(self) -> bool {
+        self == Self::JointIndustryBakuHiring1900V120 || self.industry_steel_lot()
+    }
+
+    pub(crate) fn industry_steel_lot(self) -> bool {
+        self == Self::JointIndustrySteelLot1900V121 || self.industry_lamp_room()
+    }
+
+    pub(crate) fn industry_lamp_room(self) -> bool {
+        self == Self::JointIndustryLampRoom1900V122 || self.industry_machine_origin()
+    }
+
+    pub(crate) fn industry_machine_origin(self) -> bool {
+        self == Self::JointIndustryMachineOrigin1900V123 || self.industry_clichy_refit()
+    }
+
+    pub(crate) fn industry_clichy_refit(self) -> bool {
+        self == Self::JointIndustryClichyRefit1900V124 || self.industry_german_lighting()
+    }
+
+    pub(crate) fn industry_german_lighting(self) -> bool {
+        self == Self::JointIndustryGermanLighting1900V125 || self.industry_yuzovka_heat()
+    }
+
+    pub(crate) fn industry_yuzovka_heat(self) -> bool {
+        self == Self::JointIndustryYuzovkaHeat1900V126 || self.industry_lamp_imports()
+    }
+
+    pub(crate) fn industry_lamp_imports(self) -> bool {
+        self == Self::JointIndustryLampImports1900V127 || self.industry_machine_inquiry()
+    }
+
+    pub(crate) fn industry_machine_inquiry(self) -> bool {
+        self == Self::JointIndustryMachineInquiry1900V128 || self.industry_lamp_ports()
+    }
+
+    pub(crate) fn industry_lamp_ports(self) -> bool {
+        self == Self::JointIndustryLampPorts1900V129 || self.industry_ore_rail()
+    }
+
+    pub(crate) fn industry_ore_rail(self) -> bool {
+        self == Self::JointIndustryOreRail1900V130 || self.industry_machine_sales()
+    }
+
+    pub(crate) fn industry_machine_sales(self) -> bool {
+        self == Self::JointIndustryMachineSales1900V131 || self.industry_kashiwazaki()
+    }
+
+    pub(crate) fn industry_kashiwazaki(self) -> bool {
+        self == Self::JointIndustryKashiwazaki1900V132 || self.industry_kumazawa()
+    }
+
+    pub(crate) fn industry_kumazawa(self) -> bool {
+        self == Self::JointIndustryKumazawa1900V133 || self.industry_still_cash()
+    }
+
+    pub(crate) fn industry_still_cash(self) -> bool {
+        self == Self::JointIndustryStillCash1900V134 || self.industry_susu_coal()
+    }
+
+    pub(crate) fn industry_susu_coal(self) -> bool {
+        self == Self::JointIndustrySusuCoal1900V135 || self.industry_nanterre_watch()
+    }
+
+    pub(crate) fn industry_nanterre_watch(self) -> bool {
+        self == Self::JointIndustryNanterreWatch1900V136 || self.industry_lamp_wallet()
+    }
+
+    pub(crate) fn industry_lamp_wallet(self) -> bool {
+        self == Self::JointIndustryLampWallet1900V137 || self.industry_rubber_windows()
+    }
+
+    pub(crate) fn industry_rubber_windows(self) -> bool {
+        self == Self::JointIndustryRubberWindows1900V138 || self.industry_susu_probe()
+    }
+
+    pub(crate) fn industry_susu_probe(self) -> bool {
+        self == Self::JointIndustrySusuProbe1900V139 || self.industry_still_refill()
+    }
+
+    pub(crate) fn industry_still_refill(self) -> bool {
+        self == Self::JointIndustryStillRefill1900V140 || self.industry_clichy_basket()
+    }
+
+    pub(crate) fn industry_clichy_basket(self) -> bool {
+        self == Self::JointIndustryClichyBasket1900V141 || self.industry_kit_bunkers()
+    }
+
+    pub(crate) fn industry_kit_bunkers(self) -> bool {
+        self == Self::JointIndustryKitBunkers1900V142 || self.industry_machine_carry()
+    }
+
+    pub(crate) fn industry_machine_carry(self) -> bool {
+        self == Self::JointIndustryMachineCarry1900V143 || self.industry_clichy_coal_cover()
+    }
+
+    pub(crate) fn industry_clichy_coal_cover(self) -> bool {
+        self == Self::JointIndustryClichyCoalCover1900V144 || self.industry_grozny()
+    }
+
+    pub(crate) fn industry_grozny(self) -> bool {
+        self == Self::JointIndustryGrozny1900V145 || self.industry_rubber_transit()
+    }
+
+    pub(crate) fn industry_rubber_transit(self) -> bool {
+        self == Self::JointIndustryRubberTransit1900V146 || self.industry_russian_delivery()
+    }
+
+    pub(crate) fn industry_russian_delivery(self) -> bool {
+        self == Self::JointIndustryRussianDelivery1900V147 || self.industry_lamp_transit()
+    }
+
+    pub(crate) fn industry_lamp_transit(self) -> bool {
+        self == Self::JointIndustryLampTransit1900V148 || self.industry_rail_upkeep()
+    }
+
+    pub(crate) fn industry_rail_upkeep(self) -> bool {
+        self == Self::JointIndustryRailUpkeep1900V149 || self.industry_grozny_pipe()
+    }
+
+    pub(crate) fn industry_grozny_pipe(self) -> bool {
+        self == Self::JointIndustryGroznyPipe1900V150 || self.industry_still_credit()
+    }
+
+    pub(crate) fn industry_still_credit(self) -> bool {
+        self == Self::JointIndustryStillCredit1900V151 || self.industry_metal_lots()
+    }
+
+    pub(crate) fn industry_metal_lots(self) -> bool {
+        self == Self::JointIndustryMetalLots1900V152 || self.industry_shop_wear()
+    }
+
+    pub(crate) fn industry_shop_wear(self) -> bool {
+        self == Self::JointIndustryShopWear1900V153 || self.industry_clichy_restock()
+    }
+
+    pub(crate) fn industry_clichy_restock(self) -> bool {
+        self == Self::JointIndustryClichyRestock1900V154 || self.industry_tranche_coal()
+    }
+
+    pub(crate) fn industry_tranche_coal(self) -> bool {
+        self == Self::JointIndustryTrancheCoal1900V155 || self.industry_halles_watch()
+    }
+
+    pub(crate) fn industry_halles_watch(self) -> bool {
+        self == Self::JointIndustryHallesWatch1900V156 || self.industry_campina()
+    }
+
+    pub(crate) fn industry_campina(self) -> bool {
+        self == Self::JointIndustryCampina1900V157 || self.industry_romanian_lighting()
+    }
+
+    pub(crate) fn industry_romanian_lighting(self) -> bool {
+        self == Self::JointIndustryRomanianLighting1900V158 || self.industry_installed_fuel()
+    }
+
+    pub(crate) fn industry_installed_fuel(self) -> bool {
+        self == Self::JointIndustryInstalledFuel1900V159 || self.industry_campina_pipe()
+    }
+
+    pub(crate) fn industry_campina_pipe(self) -> bool {
+        self == Self::JointIndustryCampinaPipe1900V160 || self.industry_power_equipment()
+    }
+
+    pub(crate) fn industry_power_equipment(self) -> bool {
+        self == Self::JointIndustryPowerEquipment1900V161 || self.industry_process_equipment()
+    }
+
+    pub(crate) fn industry_process_equipment(self) -> bool {
+        self == Self::JointIndustryProcessEquipment1900V162 || self.industry_still_arrivals()
+    }
+
+    pub(crate) fn industry_still_arrivals(self) -> bool {
+        self == Self::JointIndustryStillArrivals1900V163 || self.industry_retail_lamps()
+    }
+
+    pub(crate) fn industry_retail_lamps(self) -> bool {
+        self == Self::JointIndustryRetailLamps1900V164
+    }
+
+    pub(crate) fn requires_process_equipment(self, recipe: &str) -> bool {
+        self.industry_process_equipment() && matches!(recipe,
+            "machine_works" | "railway_works" | "steelworks" | "blast_furnace" | "chemical_works" | "coke_works")
+    }
+
+    pub(crate) fn kerosene_only_checkout(self, unit: &str) -> bool {
+        match unit {
+            "russian_empire" => self.industry_russian_lighting(),
+            "united_states_1900" => self.industry_american_lighting(),
+            "german_empire" => self.industry_german_lighting(),
+            "kingdom_of_romania" => self.industry_romanian_lighting(),
+            "british_isles_1900" | "country_fra" | "empire_of_japan" => self.industry_lamp_imports(),
+            _ => false,
+        }
+    }
+
+    fn from_industrial_options(paris: bool, equipment: bool) -> Self {
+        match (paris, equipment) {
+            (false, false) => Self::BatchX,
+            (true, false) => Self::ParisClichy1900V1,
+            (false, true) => Self::EquipmentWorks1900V2,
+            (true, true) => Self::ParisClichyEquipment1900V2,
+        }
+    }
+    #[cfg(test)]
+    fn matches_industrial_options(self, paris: bool, equipment: bool) -> bool {
+        self.matches_revision(Self::from_industrial_options(paris, equipment))
+    }
+    fn matches_revision(self, selected: Self) -> bool {
+        self == selected || (self == Self::Legacy && selected == Self::BatchX)
+    }
     pub(crate) fn is_legacy(&self) -> bool { *self == Self::Legacy }
 }
 
 pub struct WorldBootstrap {
+    industrial_revision: EconomicOpening,
     district_resources: Arc<crate::formal_macro::resources::ResourceOpening>,
     legacy_district_resources: Arc<crate::formal_macro::resources::ResourceOpening>,
     ai_calendar: Arc<ai::Calendar>,
@@ -375,6 +1226,12 @@ pub struct WorldBootstrap {
 
 #[derive(Clone)]
 pub struct WorldSources {
+    pub(crate) baku_rail: bool,
+    pub(crate) black_sea: bool,
+    pub(crate) donbas_rail: bool,
+    pub(crate) rangoon: bool,
+    pub(crate) susu: bool,
+    pub(crate) assam_rail: bool,
     pub(crate) historical_population: Option<Arc<HistoricalOpening>>,
     polities: BTreeMap<String, Polity>,
     places: Arc<BTreeMap<String, Place>>,

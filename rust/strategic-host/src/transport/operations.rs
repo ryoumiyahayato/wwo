@@ -11,6 +11,8 @@ mod wear;
 mod bridge_damage;
 mod meeting;
 pub(crate) use meeting::Meeting;
+mod susu;
+mod steel;
 #[cfg(test)]
 mod waterway_tests;
 use serde::{Deserialize, Serialize};
@@ -74,6 +76,14 @@ mod shared_route {
     pub fn deserialize<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Arc<Route>, D::Error> {
         Route::deserialize(d).map(Arc::new)
     }
+}
+
+// The 1892 postal calls on January 16 and 22 supply a phase difference
+// only. Anchor the model at day zero, without backdating a 1900 sailing.
+fn black_sea_departure(leg: &RouteLeg, minute: i64) -> Option<i64> {
+    let repeat = 14 * MINUTES_PER_DAY;
+    let phase = if leg.from == super::historical::BATUM_PORT { 6 * MINUTES_PER_DAY } else { 0 };
+    minute.checked_add((phase - minute.rem_euclid(repeat)).rem_euclid(repeat))
 }
 
 fn next_liner_sailing(route: &Route, minute: i64) -> Option<i64> {
@@ -153,7 +163,9 @@ impl Plan {
         let first_liner_leg = self.liner_fuel_fare.is_some() && leg.mode == TransportMode::Shipping
             && !self.route.legs[..index].iter().any(|l| l.mode == TransportMode::Shipping);
         // A future timetabled departure on an empty berth is not congestion.
-        let ready = if first_liner_leg { next_liner_sailing(&self.route, ready).unwrap_or(ready) }
+        let ready = if leg.segment_id == super::BLACK_SEA {
+            black_sea_departure(leg, ready).unwrap_or(ready)
+        } else if first_liner_leg { next_liner_sailing(&self.route, ready).unwrap_or(ready) }
             else { ready };
         let duration = i64::from(leg.profile.travel_minutes);
         let wait = (self.windows[index].starts - ready).clamp(0, duration);
@@ -182,6 +194,14 @@ enum Status { Scheduled, Moving, Returning, Held, Arrived }
 
 impl Status {
     fn aboard(self) -> bool { matches!(self, Self::Moving | Self::Returning) }
+
+    // An interception reverses a voyage before custody changes at the safe stop.
+    fn inbound_eta(self, arrival: i64) -> Option<i64> {
+        match self {
+            Self::Scheduled | Self::Moving | Self::Arrived => Some(arrival),
+            Self::Returning | Self::Held => None,
+        }
+    }
 }
 
 pub(crate) struct ReservedLeg<'a> {
@@ -913,6 +933,8 @@ impl Operations {
             if !reservation.plan.heavy.is_empty() && reservation.traffic!=Traffic::Trade {
                 return Err(invalid("重载矿车必须持有货运预约。"));
             }
+            operations.validate_susu(&reservation.plan, reservation.traffic)?;
+            operations.validate_assam(&reservation.plan, reservation.traffic)?;
             let count = reservation.plan.windows.len();
             let interception_valid = if let Some(intercepted) = reservation.intercepted_at {
                 reservation.plan.windows.get(reservation.leg).is_some_and(|w|
@@ -1054,6 +1076,8 @@ impl Operations {
     }
 
     fn expandable(edge: &super::TransportSegment) -> bool {
+        if edge.id == crate::formal_macro::assam::RAIL { return false; }
+        if super::historical::susu::restricted(&edge.id) { return false; }
         matches!(edge.mode, TransportMode::Rail | TransportMode::PortTransfer | TransportMode::InlandWaterway)
     }
 
@@ -1273,9 +1297,23 @@ impl Operations {
 
     /// Retain the original contracting origin through neutral transshipment ports.
     pub(crate) fn quote_held_trade(&mut self, reservation:u64, from:&str, to:&str, modes:ModeSet, load:u32, departure:i64)->io::Result<Plan> {
+        self.quote_held_trade_weighed(reservation, from, to, modes, load, departure, None)
+    }
+
+    pub(crate) fn quote_held_trade_weighed(&mut self, reservation:u64, from:&str, to:&str, modes:ModeSet,
+        load:u32, departure:i64, grams:Option<u64>)->io::Result<Plan> {
         let previous=self.plan(reservation).ok_or_else(||invalid("missing held cargo"))?;
+        if previous.route.legs.iter().any(|leg| leg.segment_id == crate::formal_macro::assam::RAIL) {
+            return Err(invalid("阿萨姆罐车不得改道。"));
+        }
+        if previous.route.legs.iter().any(|leg| super::historical::susu::restricted(&leg.segment_id)) {
+            let plan = self.susu_held(reservation, from, to, modes, load, departure)?;
+            let plan = if let Some(weight) = grams { plan.with_goods(weight) } else { plan };
+            if !self.deck_ok(&plan, Traffic::Trade) { return Err(invalid("苏苏港续运或退运货物超出桥梁核载。")); }
+            return Ok(plan);
+        }
         let origin=previous.naval_origin().to_owned();
-        self.quote_service_from_origin(from, to, &origin, modes, load, departure, Traffic::Trade)
+        self.quote_weighed(from, to, Some(&origin), modes, load, departure, Traffic::Trade, grams)
     }
 
     // Only the one-slot graph is stable across fleet and technology changes.
@@ -1322,6 +1360,18 @@ impl Operations {
     // merchant resize, price and book the actual load as for the primary.
     pub(crate) fn merchant_bunker_sample(&self, failed: &Plan, modes: ModeSet,
         cache: &mut BunkerRoutes, can_supply: impl Fn(&str, i64)->bool) -> Option<Plan> {
+        self.supplied_freight_route(failed, modes, 1, cache, can_supply)
+    }
+
+    /// Interrupted equipment stays in one paid lot. Search the current
+    /// station once at its full load, retaining the original naval origin.
+    pub(crate) fn equipment_bunker_detour(&self, failed: &Plan, modes: ModeSet,
+        can_supply: impl Fn(&str, i64)->bool) -> Option<Plan> {
+        self.supplied_freight_route(failed, modes, failed.load, &mut BunkerRoutes::default(), can_supply)
+    }
+
+    fn supplied_freight_route(&self, failed: &Plan, modes: ModeSet, load: u32,
+        cache: &mut BunkerRoutes, can_supply: impl Fn(&str, i64)->bool) -> Option<Plan> {
         let net = &self.network;
         let route = failed.route();
         let start = *net.node_ids.get(&route.from)?;
@@ -1338,17 +1388,17 @@ impl Operations {
         }
         if !missing { return None; }
         let blocked = net.blocked_for_trip(failed.naval_origin(), &route.to);
-        let tree = trees.entry((start, modes.0, 1, blocked.clone())).or_insert_with(|| {
-            BulkTree::filtered(net, start, &self.freight_technology, 1, Traffic::PlayerFreight, |from, line| {
+        let tree = trees.entry((start, modes.0, load, blocked.clone())).or_insert_with(|| {
+            BulkTree::filtered(net, start, &self.freight_technology, load, Traffic::PlayerFreight, |from, line| {
                 let edge = &net.segments[line];
                 modes.contains(edge.mode) && !blocked.contains(&edge.id)
-                    && self.supplied_edge(from, line, 1, calls, &can_supply)
+                    && self.supplied_edge(from, line, load, calls, &can_supply)
             })
         });
         let path = tree.path(net, start, end)?;
         let alternate = net.describe(&TransportRequest { from: route.from.clone(), to: route.to.clone(),
-            allowed_modes: modes, capacity_units: 1 }, &path);
-        self.schedule(alternate, 1, failed.departure, Traffic::PlayerFreight, i64::MAX, Some(failed.naval_origin())).ok()
+            allowed_modes: modes, capacity_units: load }, &path);
+        self.schedule(alternate, load, failed.departure, Traffic::PlayerFreight, i64::MAX, Some(failed.naval_origin())).ok()
     }
 
     // A lot is sized to this path's physical bottleneck. Increasing its load up to the
@@ -1531,6 +1581,30 @@ impl Operations {
         }).min().unwrap_or_default()
     }
 
+    // Only compare the calendars of ordinary domestic land freight. A
+    // shipping gate, a shared berth or an unknown intermediate jurisdiction
+    // still requires a separate sequential quote. This creates no booking.
+    pub(crate) fn disjoint_land_windows(&self, a: &Plan, b: &Plan, unit: &str) -> bool {
+        let local = |p: &Plan| {
+            !p.windows.is_empty() && p.windows.len() == p.route.legs.len()
+                && p.steam_vessel.is_none() && p.liner_fuel_fare.is_none()
+                && !p.pooled_steam && p.bunker_calls.is_empty()
+                && p.route.legs.iter().zip(&p.windows).all(|(leg, w)| {
+                    w.starts < w.ends && matches!(leg.mode,
+                        TransportMode::Rail | TransportMode::Road | TransportMode::Domestic)
+                        && self.network.segment_ids.get(&leg.segment_id)
+                            .is_some_and(|i| !self.berth_edges.contains_key(i))
+                        && self.network.unit_at(&leg.from) == Some(unit)
+                        && self.network.unit_at(&leg.to) == Some(unit)
+                })
+        };
+        local(a) && local(b) && a.route.legs.iter().zip(&a.windows).all(|(x, u)| {
+            b.route.legs.iter().zip(&b.windows).all(|(y, v)| {
+                x.segment_id != y.segment_id || u.ends <= v.starts || v.ends <= u.starts
+            })
+        })
+    }
+
     pub(crate) fn quote_bulk(&self, path: &BulkRoute, load: u32, now: i64, latest: i64) -> io::Result<Plan> {
         if load == 0 || load > path.ceiling || now < self.now { return Err(invalid("无有效货运载荷或发车时间。")); }
         self.schedule_nominal(Arc::clone(&path.route), load, now, Traffic::Trade, latest, None, Some(path))
@@ -1538,6 +1612,8 @@ impl Operations {
 
     fn direct_route(&self, segment_id: &str, from: &str, to: &str) -> io::Result<Route> {
         let segment = self.network.segment(segment_id).ok_or_else(|| invalid("线路不存在。"))?;
+        if segment.id == crate::formal_macro::assam::RAIL { return Err(invalid("阿萨姆罐车限井厂专票。")); }
+        if super::historical::susu::restricted(&segment.id) { return Err(invalid("苏苏港仅承运专线货票。")); }
         let profile = segment.profile;
         let route = Route {
             from: from.into(), to: to.into(),
@@ -1587,6 +1663,37 @@ impl Operations {
             capacity = capacity.min(leg.profile.capacity_units);
         }
         route.capacity_units = Some(capacity);
+    }
+
+    // No public arcs. A loaded or empty movement buys the original line's slots now.
+    pub(crate) fn assam_train(&self, loaded: bool, now: i64) -> Option<Plan> {
+        use crate::formal_macro::assam::{FIELD, STILL, RAIL};
+        let (from,to) = if loaded { (FIELD, STILL) } else { (STILL, FIELD) };
+        let net = &self.network;
+        let line = *net.segment_ids.get(RAIL)?;
+        if now != self.now || net.blocked_for_trip(from,to).contains(RAIL) { return None; }
+        let path = vec![(net.node_ids[from], line, net.node_ids[to])];
+        // One tank working. Reserve the same 7 t envelope for the empty movement.
+        let mut route = net.describe(&TransportRequest {
+            from:from.into(), to:to.into(), allowed_modes:ModeSet::ALL, capacity_units:7,
+        }, &path);
+        self.nominal_profiles(&mut route);
+        self.schedule_nominal(Arc::new(route),7,now,Traffic::Trade,now,None,None).ok()
+    }
+
+    fn validate_assam(&self, plan: &Plan, traffic: Traffic) -> io::Result<()> {
+        use crate::formal_macro::assam::{FIELD, STILL, RAIL};
+        let route = plan.route();
+        if !route.legs.iter().any(|leg| leg.segment_id == RAIL) { return Ok(()); }
+        if traffic != Traffic::Trade || !plan.freight_gates || !plan.service_limits || !plan.tier_berths
+            || !plan.congestion_tariff || plan.naval_origin.is_some() || route.carrier_account_id.is_some()
+            || plan.load != 7 || plan.fare_centimes() <= 0 || plan.first_departure_minute() != plan.departure
+            || !matches!(route.legs.as_slice(), [leg] if leg.segment_id == RAIL && !leg.prototype_only
+                && leg.mode == TransportMode::Rail
+                && matches!((leg.from.as_str(),leg.to.as_str()),(FIELD,STILL)|(STILL,FIELD))) {
+            return Err(invalid("invalid Digboi tank train"));
+        }
+        Ok(())
     }
 
     // A failed slot search needs no owned copy of the stations and legs.
@@ -1686,14 +1793,21 @@ impl Operations {
             let mut ready=if public_call { at.max(self.now.saturating_add(1)) } else { at };
             if liner_fuel.is_some() && leg.mode == TransportMode::Shipping && first_sea {
                 first_sea=false;
-                ready = next_liner_sailing(&route, at).ok_or_else(||invalid("班轮时刻超限。"))?;
+                if leg.segment_id != super::BLACK_SEA {
+                    ready = next_liner_sailing(&route, at).ok_or_else(||invalid("班轮时刻超限。"))?;
+                }
             }
             // A quay delay changes the candidate time, not this leg's transfer
             // edge or loading duration. Never reuse the old availability window.
             let mut retry_pier = None;
             let starts=loop {
+                if leg.segment_id == super::BLACK_SEA {
+                    ready = black_sea_departure(leg, ready).ok_or_else(|| invalid("黑海班轮时刻超限。"))?;
+                }
                 let sail=self.first_slot(line,&leg.from,traffic,load,limits,true,ready,duration,latest_start,true)
                     .ok_or_else(||invalid("线路容量不足。"))?;
+                // A free berth between two sailings cannot create a departure.
+                if leg.segment_id == super::BLACK_SEA && sail != ready { ready = sail; continue; }
                 if !traffic.seats(){
                     let next=self.gate_window(leg,sail,load).ok_or_else(||invalid("货载超出运河日限额。"))?;
                     if next!=sail {ready=next;continue}
@@ -1754,6 +1868,8 @@ impl Operations {
     fn prepare(&mut self, plan: Plan, traffic: Traffic) -> io::Result<PendingBooking<'_>> {
         self.validate_plan(&plan)?;
         if !self.deck_ok(&plan,traffic) {return Err(invalid("公路桥缺少称重或超出核载。"));}
+        self.validate_susu(&plan, traffic)?;
+        self.validate_assam(&plan, traffic)?;
         if plan.merchant_cover() && traffic != Traffic::PlayerFreight {
             return Err(invalid("海运保单与托运种类不符。"));
         }
@@ -1996,6 +2112,10 @@ impl Operations {
     pub(crate) fn return_arrival_minute(&self, id: u64) -> Option<i64> {
         let r = self.state.reservations.get(&id)?;
         (r.status == Status::Returning).then(|| r.return_minute()).flatten()
+    }
+    pub(crate) fn inbound_eta(&self, id: u64) -> Option<i64> {
+        let r = self.state.reservations.get(&id)?;
+        r.status.inbound_eta(r.plan.arrival_minute())
     }
     pub fn completed(&self, id: u64) -> Option<&str> { self.station_with_status(id, Status::Arrived) }
     pub fn held(&self, id: u64) -> Option<&str> { self.station_with_status(id, Status::Held) }
@@ -2253,11 +2373,12 @@ impl Operations {
     }
 
     pub fn advance(&mut self, now: i64) {
-        self.advance_with_bunkering(now, |_, _, _, _, _, _, _| None);
+        self.advance_with_bunkering(now, &mut (), |_, _, _, _, _, _, _, _| None, |_, _, _, _| {});
     }
 
-    pub(crate) fn advance_with_bunkering(&mut self, now: i64,
-        mut load_bunker: impl FnMut(&Self, u64, usize, &Plan, &BunkerCall, i64, Traffic) -> Option<i64>) {
+    pub(crate) fn advance_with_bunkering<C>(&mut self, now: i64, context: &mut C,
+        mut load_bunker: impl FnMut(&Self, u64, usize, &Plan, &BunkerCall, i64, Traffic, &mut C) -> Option<i64>,
+        mut train: impl FnMut(&mut Self, u64, i64, &mut C)) {
         while let Some(at) = self.next_event().filter(|&at| at <= now) {
             self.advance_access(at);
             let mut ready = Vec::new();
@@ -2320,7 +2441,7 @@ impl Operations {
                 let paid = self.can_start(id).then(|| {
                     let r = &self.state.reservations[&id];
                     match r.plan.bunker_calls.get(&r.leg) {
-                        Some(call) => load_bunker(self, id, r.leg, &r.plan, call, at, r.traffic),
+                        Some(call) => load_bunker(self, id, r.leg, &r.plan, call, at, r.traffic, context),
                         None => Some(0),
                     }
                 }).flatten();
@@ -2333,6 +2454,10 @@ impl Operations {
                     Self::adjust_aboard(&self.network, &mut self.aboard, r, true);
                     if r.freight { self.freight_movement_revision = self.freight_movement_revision.wrapping_add(1); }
                     self.events.insert((r.next_event().expect("arrival event"), id));
+                    if r.traffic == Traffic::Trade && r.plan.route.legs[r.leg].segment_id
+                        == crate::formal_enterprise::baku_rail_fuel::SEGMENT {
+                        train(self, id, at, context);
+                    }
                 } else {
                     let r = self.state.reservations.get_mut(&id).unwrap();
                     r.status = Status::Held;
@@ -2366,6 +2491,11 @@ impl Operations {
         let mut cities = BTreeMap::<_, Vec<_>>::new();
         for (i, node) in net.nodes.iter().enumerate() {
             if node.kind != super::NodeKind::City || net.outgoing[i].is_empty() { continue; }
+            if sources.baku_rail && matches!(node.id.as_str(), "place:baku" | "hub:russian_empire:tiflis")
+                || sources.donbas_rail && matches!(node.id.as_str(), "hub:russian_empire:kharkov"
+                    | "hub:russian_empire:yuzovo" | "hub:russian_empire:yuzovka") {
+                continue; // No inferred access legs for neighboring market addresses.
+            }
             let Some(unit) = net.unit_at(&node.id) else { continue; };
             let Some(point) = net.node_coordinates(&node.id)
                 .or_else(|| sources.places().get(&node.id)?.lon_lat) else { continue; };
@@ -2556,6 +2686,10 @@ impl Operations {
         if segment.from != from && !(segment.bidirectional && segment.to == from) { return None; }
         let access = self.network.availability(&segment.id)?;
         let mut limits = self.directional_limits(&segment.id, from, segment.profile.capacity_units);
+        if super::historical::susu::restricted(&segment.id) {
+            limits.seat_limit = 0;
+            limits.service_limit = limits.cargo_limit;
+        }
         limits.line_limit = if access.open { access.capacity_units } else { 0 };
         let loads = self.aboard[self.network.segment_ids[&segment.id]];
         let direction = 2 * usize::from(segment.from != from);
@@ -2935,6 +3069,7 @@ impl Operations {
             let former = restoring && (self.accepts_installed_profile(segment, leg) || self.network.catalogue
                 .has_historical_profile(&segment.id, leg.profile, leg.prototype_only));
             if !direction || leg.from != from || leg.mode != segment.mode || !(current || former) || window.starts < at
+                || (segment.id == super::BLACK_SEA && black_sea_departure(leg, window.starts) != Some(window.starts))
                 || window.ends.checked_sub(window.starts) != Some(i64::from(leg.profile.travel_minutes))
                 || plan.load > leg.profile.capacity_units
             {
@@ -3258,6 +3393,15 @@ mod tests {
         assert_eq!(sea.profile.travel_minutes, 10 * 1440);
         ops.schedule(ops.direct_route(&sea.id, &sea.from, &sea.to).unwrap(), load, departure,
             traffic, i64::MAX, origin).unwrap()
+    }
+
+    #[test]
+    fn returning_voyage_drops_the_outbound_eta_before_docking() {
+        assert_eq!(Status::Scheduled.inbound_eta(90), Some(90));
+        assert_eq!(Status::Moving.inbound_eta(90), Some(90));
+        assert_eq!(Status::Returning.inbound_eta(90), None);
+        assert_eq!(Status::Held.inbound_eta(90), None);
+        assert_eq!(Status::Arrived.inbound_eta(90), Some(90));
     }
 
     #[test]

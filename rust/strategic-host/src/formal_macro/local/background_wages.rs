@@ -142,6 +142,35 @@ impl BackgroundWages {
         (industrial>0 && industrial<=total).then_some((industrial,total))
     }
 
+    pub(super) fn factory_fraction(&self, site: &str) -> [f64; GROUPS] {
+        self.fractional.iter().find(|(s, _)| s.kind == WorkKind::Factory && s.operation == site)
+            .map_or([0.; GROUPS], |(_, amounts)| *amounts)
+    }
+
+    /// Only market remittances posted at this boundary. A direct firm
+    /// advance or a mixed-source cent is never attributed to this site.
+    pub(super) fn factory_remittance(&self, minute: i64, site: &str) -> (Shares, Shares, Shares) {
+        let mut paid = [0; GROUPS];
+        let mut named = [0; GROUPS];
+        let mut later = BTreeMap::new();
+        for payment in self.remittances.iter().rev().take_while(|p| p.minute == minute) {
+            for a in &payment.allocations {
+                let Some(row) = self.claim(a.work_minute, a.row) else { continue };
+                if row.source.kind != WorkKind::Factory || row.source.operation != site { continue; }
+                let cohort = self.anonymous_allocation(a, &mut later, None);
+                for c in 0..GROUPS {
+                    paid[c] += a.amount[c];
+                    named[c] += a.amount[c] - cohort[c];
+                }
+            }
+        }
+        let unpaid = std::array::from_fn(|c| self.outstanding[c].iter()
+            .filter_map(|&(_, when, index)| self.claim(when, index))
+            .filter(|row| row.source.kind == WorkKind::Factory && row.source.operation == site)
+            .map(|row| row.unpaid[c]).sum());
+        (paid, named, unpaid)
+    }
+
     /// Settled cents per worked hour in the recent observed farm/industry
     /// books. Income draws, proposed job offers and unpaid claims are not wages.
     pub(super) fn paid_class_work_since(&self, since: i64) -> [i128; GROUPS] {
@@ -176,7 +205,7 @@ impl BackgroundWages {
         sites
     }
 
-    pub(super) fn paid_sector_work(&self, minute: i64) -> [(Option<i64>, u64); 2] {
+    pub(super) fn sector_sample(&self, minute: i64) -> [(i128, f64); 2] {
         let since = minute - 7 * crate::formal_clock::MINUTES_PER_DAY;
         let sector = |kind| match kind {
             WorkKind::Farm => Some(0),
@@ -204,10 +233,14 @@ impl BackgroundWages {
             hours[1]=(hours[1]-worked).max(0.);
             cents[1]-=paid;
         }
-        std::array::from_fn(|i| {
-            let worked = hours[i].ceil() as u64;
-            if worked == 0 || cents[i] <= 0 { return (None, 0); }
-            let rate = (cents[i] / i128::from(worked)).min(i128::from(i64::MAX)) as i64;
+        std::array::from_fn(|i| (cents[i], hours[i]))
+    }
+
+    pub(super) fn paid_sector_work(&self, minute: i64) -> [(Option<i64>, u64); 2] {
+        self.sector_sample(minute).map(|(paid,hours)| {
+            let worked = hours.ceil() as u64;
+            if worked == 0 || paid <= 0 { return (None, 0); }
+            let rate = (paid / i128::from(worked)).min(i128::from(i64::MAX)) as i64;
             ((rate > 0).then_some(rate), worked)
         })
     }

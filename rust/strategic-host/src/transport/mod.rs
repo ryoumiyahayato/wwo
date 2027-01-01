@@ -8,7 +8,8 @@ pub mod map_data;
 mod historical;
 pub use historical::geometry;
 mod profile_history;
-pub(crate) use historical::opening_place_jurisdictions;
+pub(crate) use historical::{opening_place_jurisdictions, BLACK_SEA};
+pub(crate) use historical::susu::SEA as SUSU_SEA;
 pub use historical::{DomesticStatistics, MapIdentity, MapIdentityKind, NetworkLayer, NodeCoverage, SegmentEvidence};
 pub mod models;
 pub mod operations;
@@ -257,7 +258,10 @@ impl TransportNetwork {
                 TransportMode::PortTransfer => matches!(
                     kinds,
                     (NodeKind::City, NodeKind::Port) | (NodeKind::Port, NodeKind::City)
-                ),
+                ) || (kinds == (NodeKind::Junction, NodeKind::Port)
+                    && segment.id == historical::susu::LINES[2]
+                    && segment.from == historical::susu::STOPS[3]
+                    && segment.to == historical::susu::STOPS[2]),
                 TransportMode::Shipping | TransportMode::InlandWaterway =>
                     [kinds.0, kinds.1].iter().all(|k| matches!(k, NodeKind::Port | NodeKind::Junction)),
                 TransportMode::Domestic => matches!(kinds,

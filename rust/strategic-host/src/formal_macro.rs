@@ -1,5 +1,7 @@
 #[path = "formal_enterprise/market_production.rs"]
 mod market_production;
+mod industrial_feeders;
+pub(crate) use industrial_feeders::FeederPlan;
 pub(crate) mod fuel_energy;
 pub use market_production::{MaterialShortfall, PlantAssessment, StopReason, StoppedPlantAttribution};
 pub(crate) use market_production::{IndustrialRun, ShiftCapacity, CARRIAGE};
@@ -14,9 +16,28 @@ pub mod warehouse;
 pub(crate) mod cold_chain;
 mod settlement;
 mod purchase_budget;
+pub(crate) mod steel_request;
+mod rubber_request;
 pub(crate) use purchase_budget::DailyBuyer;
 mod service;
+pub use service::{RepairBuyer, RepairPurchase};
 pub(crate) mod civic_upkeep;
+pub(crate) mod susu;
+pub(crate) mod aden;
+pub(crate) mod assam;
+// Regional accounts for the two original census districts, not city counts.
+pub(crate) const AMAZON_MARKETS: [(u16, &str, &str); 2] = [
+    (9586, "br_amazonas", "market:center:hub:brazil_1900:manaus"),
+    (9595, "br_para", "market:center:hub:brazil_1900:belem"),
+];
+pub(crate) mod balakhany;
+pub(crate) mod grozny_pipe;
+pub(crate) mod kumazawa;
+pub(crate) mod yuzovka_coal;
+pub(crate) mod susu_inquiry;
+mod machine_origin;
+pub(crate) mod paris_lighting;
+pub use paris_lighting::ParisLightingService;
 pub(crate) mod housing;
 pub(crate) mod ag_modernization;
 pub use civic_upkeep::CivicUpkeep;
@@ -32,11 +53,11 @@ mod local;
 mod short_legs;
 mod history;
 pub use history::{MarketScope, TradeBar};
-pub use local::WholesaleReserveAudit;
+pub use local::{LightingOilSettlement, LocalPowerSettlement, WholesaleReserveAudit};
 mod crises;
 pub(crate) mod resources;
 pub(crate) use catalog::CatalogMigration;
-pub(crate) use local::{LocalMarket, LocalInputs, Productivity};
+pub(crate) use local::{LocalMarket, LocalInputs, Productivity, joint_limit};
 pub(crate) use local::{IndustryAttendance,IndustryWorker};
 pub(crate) fn staple_good(good: &str) -> bool { local::staple(good) }
 use crate::{
@@ -226,6 +247,59 @@ pub(crate) struct MarketInputs {
     commodities: Vec<Commodity>,
     routes: Vec<TradeRoute>,
     processes: Vec<local::Process>,
+    registered_equipment_only: bool,
+    pub(crate) separate_power_circuits: bool,
+    pub(crate) metered_power: bool,
+    pub(crate) industrial_feeders: bool,
+    pub(crate) industry_supply: bool,
+    pub(crate) industry_service: bool,
+    pub(crate) industry_susu: bool,
+    pub(crate) industry_rubber_haul: bool,
+    pub(crate) industry_rubber_balance: bool,
+    pub(crate) industry_rubber_transit: bool,
+    pub(crate) industry_ore_origin: bool,
+    pub(crate) industry_aden_coal: bool,
+    pub(crate) industry_assam: bool,
+    pub(crate) industry_amazon: bool,
+    pub(crate) industry_assam_rail: bool,
+    pub(crate) industry_namdang: bool,
+    pub(crate) industry_balakhany: bool,
+    pub(crate) industry_grozny_pipe: bool,
+    pub(crate) industry_campina_pipe: bool,
+    pub(crate) industry_field_supply: bool,
+    pub(crate) industry_balakhany_watches: bool,
+    pub(crate) industry_indies_lighting: bool,
+    pub(crate) industry_raj_lighting: bool,
+    pub(crate) industry_raj_lamp_budget: bool,
+    pub(crate) industry_raj_lamp_use: bool,
+    pub(crate) industry_lamp_priority: bool,
+    pub(crate) industry_lamp_room: bool,
+    pub(crate) industry_lamp_wallet: bool,
+    pub(crate) industry_machine_carry: bool,
+    pub(crate) industry_russian_lighting: bool,
+    pub(crate) industry_american_lighting: bool,
+    pub(crate) industry_german_lighting: bool,
+    pub(crate) industry_lamp_imports: bool,
+    pub(crate) industry_romanian_lighting: bool,
+    pub(crate) industry_retail_lamps: bool,
+    pub(crate) industry_clichy_crew: bool,
+    pub(crate) industry_clichy_reserve: bool,
+    pub(crate) industry_clichy_coal_cover: bool,
+    pub(crate) industry_clichy_restock: bool,
+    pub(crate) industry_clichy_entry: bool,
+    pub(crate) industry_clichy_spill: bool,
+    pub(crate) industry_clichy_settlement: bool,
+    pub(crate) industry_clichy_basket: bool,
+    pub(crate) industry_clichy_tail: bool,
+    pub(crate) industry_clichy_pair: bool,
+    pub(crate) industry_registered_stills: bool,
+    pub(crate) industry_clichy_dispatch: bool,
+    pub(crate) industry_clichy_lighting: bool,
+    pub(crate) industry_batignolles: bool,
+    // Inventory estimates describe the opening state, not current permission
+    // to operate an anonymous industrial line. Populated only for the
+    // explicitly selected equipment restriction; no per-world/save state.
+    opening_stock_processes: Option<Vec<local::Process>>,
     indexes: BTreeMap<String, usize>,
 }
 
@@ -264,18 +338,77 @@ pub struct MacroEconomy {
     industrial_output_milli: BTreeMap<String, BTreeMap<String, i64>>,
     industrial_orders: BTreeMap<String, BTreeMap<String, MaterialOrder>>,
     industrial_bids: BTreeMap<String, BTreeMap<String, Vec<IndustrialBid>>>,
+    // One boundary only. A pooled market booking confers no title on a mill.
+    pub(crate) input_inquiries: BTreeMap<String, BTreeMap<String, InputInquiry>>,
+    pub(crate) susu_inquiry: Option<Box<susu_inquiry::OilInquiry>>,
+    pub(crate) machine_close: Option<machine_origin::MachineClose>,
+    pub(crate) kumazawa_inquiry: Option<kumazawa::Inquiry>,
     // Same-boundary quote ceilings only. The original cash is never moved
     // until the carrier and stock are committed, and never via a voucher.
     reorders: BTreeMap<String, crate::formal_ledger::producer_clearing::Reorder>,
     service_requests: BTreeMap<String, service::ServiceRequest>,
+    // Boundary-only operating receipts. Never reconstructed from aggregate spending.
+    repairs: Option<service::RepairDay>,
     industrial_payroll: BTreeMap<String,f64>,
     industrial_hours: BTreeMap<String,f64>,
 }
 
-#[derive(Clone, Copy)]
 struct IndustrialBid {
     units_per_day: f64,
     landed_limit: f64,
+    cover: Option<InputCover>,
+    // Factory net requirement and its uncovered part at the failed shift (kg).
+    rail_milli: Option<(i64, i64)>,
+}
+
+#[derive(Default, Debug)]
+pub(crate) struct InputInquiry {
+    #[cfg(test)]
+    pub restart_routes: Vec<String>,
+    pub buyers: BTreeMap<String, String>,
+    pub supply: std::sync::OnceLock<InputSupply>,
+    pub cash_checked: usize,
+    pub route_checked: usize,
+    pub departures: usize,
+    pub minimum: Option<(f64, i64)>,
+    pub dispatched: f64,
+}
+
+#[cfg(test)]
+impl MacroEconomy {
+    pub(crate) fn machine_input_bids(&self, center: &str, good: &str) -> Vec<(f64, f64)> {
+        self.industrial_bids.get(center).and_then(|m| m.get(good)).into_iter().flatten()
+            .map(|b| (b.units_per_day, b.landed_limit)).collect()
+    }
+}
+
+#[derive(Default, Debug)]
+pub(crate) struct InputSupply {
+    pub rubber: BTreeMap<String, rubber_request::RubberBounds>,
+    // Quoted physical shelves, saleable after protection, largest saleable origin.
+    pub origins: BTreeMap<String, (usize, f64, f64, String, f64)>,
+    pub inbound: f64,
+    pub routes: usize,
+    pub floor: Option<u64>,
+    pub retries: usize,
+}
+
+// One shift's indication. No reservation, receivable or future cash flow.
+struct InputCover {
+    steel: Option<steel_request::SteelShift>,
+    account: String,
+    firm: String,
+    days: f64,
+    cash: i64,
+    prior: i64,
+    fallback: bool,
+}
+
+#[derive(Default)]
+pub(crate) struct IndustrialCurve {
+    pub regular: Vec<(f64, f64)>,
+    // Weekly shortage, maximum quantity, delivered price. Physical stock only.
+    pub fallback: Vec<(f64, f64, f64)>,
 }
 
 /// A current offer for one physical stock center. The host supplies its posted
@@ -459,6 +592,8 @@ pub struct TradeCarriage {
     /// reselling a mixed consignment cannot re-create this fact at its port.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub locally_made_equipment: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    kryvyi: Option<Box<short_legs::OreCart>>,
 }
 
 /// Physical consignment. The timetable and commercial terms are supplied separately.
@@ -472,6 +607,8 @@ pub(crate) struct Cargo<'a> {
 }
 
 impl MacroEconomy {
+    pub(crate) fn rubber_draw_minimum(&self) -> f64 { self.inputs.rubber_draw_minimum() }
+
     pub(crate) fn initialize(inputs: Arc<MarketInputs>, population: &BTreeMap<String, u64>) -> Self {
         let ceilings = opening_money::metal_ceilings(&inputs, population);
         let mut markets = BTreeMap::new();
@@ -513,7 +650,11 @@ impl MacroEconomy {
             });
         }
         Self { minerals: crate::mineral_lifecycle::opening().clone(),
-            trade_sequence: 0, inputs, markets, shipments: BTreeMap::new(), trade_positions: BTreeMap::new(), shipment_view: Default::default(), customs_index: Default::default(), last_arrivals: Vec::new(), settled_cargo: Vec::new(), last_settlement_hour: 0, next_shipment: 1, stock_revision: 0, local: BTreeMap::new(), producer_receipts: BTreeMap::new(), industrial_orders:BTreeMap::new(),industrial_bids:BTreeMap::new(), reorders:BTreeMap::new(), service_requests:BTreeMap::new(), industrial_payroll:BTreeMap::new(), industrial_hours: BTreeMap::new(), industrial_output_milli: BTreeMap::new() }
+            input_inquiries: BTreeMap::new(),
+            susu_inquiry: None,
+            machine_close: None,
+            kumazawa_inquiry: None,
+            trade_sequence: 0, inputs, markets, shipments: BTreeMap::new(), trade_positions: BTreeMap::new(), shipment_view: Default::default(), customs_index: Default::default(), last_arrivals: Vec::new(), settled_cargo: Vec::new(), last_settlement_hour: 0, next_shipment: 1, stock_revision: 0, local: BTreeMap::new(), producer_receipts: BTreeMap::new(), industrial_orders:BTreeMap::new(),industrial_bids:BTreeMap::new(), reorders:BTreeMap::new(), service_requests:BTreeMap::new(), repairs:None, industrial_payroll:BTreeMap::new(), industrial_hours: BTreeMap::new(), industrial_output_milli: BTreeMap::new() }
     }
 
     // Only existing domestic specie can fund the currency counter.
@@ -751,23 +892,55 @@ impl MacroEconomy {
         }
     }
 
+    pub(crate) fn shift_rail_gap(&self, center: &str, good: &str, shelf: f64) -> Option<(f64, f64)> {
+        let bids = self.industrial_bids.get(center)?.get(good)?;
+        bids.iter().find_map(|bid| {
+            let (net, missing) = bid.rail_milli?;
+            let gap = missing.min(net - (shelf.max(0.) * 1000.).floor() as i64);
+            (gap > 0).then_some((bid.landed_limit, gap as f64 / 1000.))
+        })
+    }
+
     /// Descending delivered-price ceilings; each volume is cumulative, not a
     /// second independent order. All tranches share one auction destination.
     pub(crate) fn industrial_freight_curve(&self, center: &str, good: &str,
-        minimum: f64, days: f64, shelf: f64, need: f64) -> Vec<(f64, f64)> {
+        minimum: f64, days: f64, shelf: f64, need: f64, ledger: &Ledger) -> IndustrialCurve {
+        let mut curve = IndustrialCurve::default();
         let Some(bids) = self.industrial_bids.get(center).and_then(|m| m.get(good)) else {
-            return Vec::new();
+            return curve;
         };
         let mut tiers: Vec<_> = bids.iter().filter(|b| b.landed_limit >= minimum).collect();
         tiers.sort_by(|a,b| b.landed_limit.total_cmp(&a.landed_limit));
-        let mut curve = Vec::new();
         let mut volume = 0.;
+        let mut extra = 0.;
+        let (mut eligible, mut extension) = (0., 0.);
         for (i,b) in tiers.iter().enumerate() {
             volume += b.units_per_day * days;
+            if let Some(cover) = &b.cover {
+                // Recheck after payroll, maintenance and any earlier commitments.
+                // The daily rate already nets the factory's prepaid materials.
+                let cash = cover.cash.min(ledger.operating_cash(&cover.account, &cover.firm))
+                    .saturating_sub(cover.prior).max(0);
+                let affordable = (cash as f64 * 1000. / b.landed_limit).floor() / 1000.;
+                let increment = (b.units_per_day * (cover.days - days).max(0.)).min(affordable);
+                if good == "natural_rubber" { extra += increment; }
+                if cover.fallback && increment >= 0.001 {
+                    eligible += b.units_per_day * days;
+                    extension += increment;
+                }
+            }
             if tiers.get(i+1).is_some_and(|next| next.landed_limit == b.landed_limit) { continue; }
             let quantity = (volume - shelf).min(need);
-            if quantity >= 0.001 { curve.push((quantity, b.landed_limit)); }
+            if quantity >= 0.001 { curve.regular.push((quantity, b.landed_limit)); }
             if quantity >= need { break; }
+            // Keep the original weekly tier executable if a larger lot fails.
+            let extended = (volume + extra - shelf).min(need);
+            if extended > quantity && extended >= 0.001 { curve.regular.push((extended, b.landed_limit)); }
+            let weekly = eligible - shelf;
+            let maximum = (weekly + extension).min(need);
+            if weekly > 0. && maximum > quantity && maximum >= 0.001 {
+                curve.fallback.push((weekly, maximum, b.landed_limit));
+            }
         }
         curve
     }
@@ -778,7 +951,8 @@ impl MacroEconomy {
     pub(crate) fn surplus_input_ask(&self, center: &str, good: &str, posted: f64, surplus: f64) -> f64 {
         let node = &self.local[center];
         let stock = node.goods[good];
-        if surplus < 1. || stock.inventory < 1. { return posted; }
+        let physical = stock.inventory + node.opening_oil_tonnes(good);
+        if surplus < 1. || physical < 1. { return posted; }
         let recipes = crate::formal_population::workforce::production_recipes();
         let mut costs = recipes.iter().filter_map(|recipe| {
             let [out] = recipe.outputs.as_slice() else { return None };
@@ -797,7 +971,7 @@ impl MacroEconomy {
         // A mixed output or an ambiguous recipe has no unique replacement cost.
         if costs.next().is_some() || inputs >= posted { return posted; }
         let floor = (inputs + 0.72 * (posted - inputs)).max(stock.landed_unit_cost.unwrap_or_default());
-        let share = (surplus / stock.inventory).min(1.);
+        let share = (surplus / physical).min(1.);
         (posted - (posted - floor).max(0.) * share).max(1.)
     }
 
@@ -1053,6 +1227,7 @@ impl MacroEconomy {
         l1_split_ledger::mutation(Some(&stock_center), &commodity_id, l1_split_ledger::Kind::SpotOut,
             quantity, node.goods[&commodity_id].inventory);
         node.goods.get_mut(&commodity_id).unwrap().inventory -= quantity;
+        if commodity_id == "iron_ore" { node.short_legs.ore_draw(quantity); }
         #[cfg(test)]
         soak::spot(&commodity_id, quantity, ticks, amount_centimes);
         node.record_paid_order(&commodity_id, quantity);
@@ -1285,8 +1460,11 @@ impl MacroEconomy {
         // Close yesterday's stock before deliveries at the midnight boundary.
         self.settle_warehouses(clock.snapshot().total_minutes, ledger)?;
         self.industrial_bids.clear();
+        self.input_inquiries.clear();
+        self.susu_inquiry = None;
         self.reorders.clear();
         self.service_requests.clear();
+        self.repairs = None;
         let hour = clock.current_hour();
         for market in self.markets.values_mut() {
             for state in market.commodities.values_mut() {
@@ -1327,7 +1505,11 @@ impl MacroEconomy {
             Self::update_producer_receipts(&mut self.producer_receipts, node, -paid);
             node.producer_cash += paid as f64;
             node.sales += paid as f64;
-            node.roll_paid_orders();
+            if self.inputs.industry_machine_carry {
+                node.roll_paid_orders_with_machine_carry(true);
+            } else {
+                node.roll_paid_orders();
+            }
         }
         Ok(first_arrival)
     }
@@ -1360,6 +1542,14 @@ impl MacroEconomy {
         -> Option<(&'a str, String)> {
         let network = transport.network();
         let (unit, market) = self.markets.get_key_value(network.unit_at(shore)?)?;
+        if shore == aden::SHORE && self.inputs.industry_aden_coal {
+            return (unit == aden::UNIT && self.local.get(aden::CENTER)
+                .is_some_and(|m| &m.unit == unit && m.aden.is_some())).then(|| (unit.as_str(), aden::CENTER.into()));
+        }
+        if shore == susu::SHORE {
+            return (self.inputs.industry_susu && self.local.get(susu::CENTER)
+                .is_some_and(|n| &n.unit == unit && n.susu.is_some())).then(|| (unit.as_str(), susu::CENTER.into()));
+        }
         let center = format!("market:center:{shore}");
         if self.local.get(&center).is_some_and(|m| &m.unit == unit) { return Some((unit, center)); }
         // The national warehouse is physically at its established capital.
@@ -1384,7 +1574,9 @@ impl MacroEconomy {
         -> io::Result<crate::transport::operations::BunkerCall> {
         let (unit, center) = self.pooled_bunker_market(transport, shore)
             .ok_or_else(|| invalid(format!("装料码头 {shore} 没有相连的本地燃料货架。")))?;
-        let estimate = self.construction_input_quote(unit, &center, "coal", kg)?;
+        let estimate = if shore == susu::SHORE { self.susu_quote(kg)? }
+            else if shore == aden::SHORE && self.inputs.industry_aden_coal { self.aden_rate(kg, false)? }
+            else { self.construction_input_quote(unit, &center, "coal", kg)? };
         Ok(crate::transport::operations::BunkerCall { unit: unit.to_owned(),
             center, good: "coal".into(), kg, estimate })
     }
@@ -1481,9 +1673,27 @@ impl MacroEconomy {
         let source = stock_markets.as_ref().map_or(&self.markets[origin].id, |ids| &ids[0]).clone();
         let destination = stock_markets.as_ref().map_or(&self.markets[receiver].id, |ids| &ids[1]).clone();
         let slots = self.freight_mass(commodity)?.slots(units)?;
+        let bulk = matches!(&settlement, SettlementMode::OpenMarket) && stock_markets.is_some();
+        let dedicated = susu::dedicated(centers.as_ref());
+        if destination == aden::CENTER && centers.as_ref().is_some_and(|p| p[1] == aden::SHORE)
+            && !(self.inputs.industry_aden_coal && bulk && plan.pooled_steam() && import_duties.is_some()
+                && centers.as_ref().is_some_and(|p| aden::endpoints(commodity,origin,receiver,p,stock_markets.as_ref())
+                    && transport.freight_terminal(&p[0]) == Some(plan.route().from.as_str())
+                    && plan.route().to == p[1]
+                    && plan.route().legs.last().is_some_and(|l| transport.bunker_shore(&l.from) == Some(aden::SHORE)))) {
+            return Err(invalid("invalid Aden coal consignment"));
+        }
+        if dedicated != susu::uses_quay(&plan) { return Err(invalid("Susu route and stock ticket disagree")); }
+        if dedicated && !(self.inputs.industry_susu && bulk && plan.pooled_steam()
+            && import_duties.is_some() && susu::endpoints(commodity, centers.as_ref(), stock_markets.as_ref())
+            && centers.as_ref().is_some_and(|p| plan.route().from == p[0] && plan.route().to == p[1])) {
+            return Err(invalid("invalid Susu invoice or endpoint"));
+        }
         if !plan.heavy.is_empty() && (commodity!="iron_ore" || !matches!(&settlement,SettlementMode::OpenMarket))
             || slots != plan.load_units() || source == destination
-            || !self.local.get(&source).is_some_and(|s| s.unit == origin && s.goods.get(commodity).is_some_and(|g| g.inventory >= units))
+            || !self.local.get(&source).is_some_and(|s| s.unit == origin && s.goods.get(commodity).is_some_and(|g|
+                if dedicated && source == susu::CENTER { s.susu.as_ref().is_some_and(|p| p.stock(commodity) >= units) }
+                else { g.inventory >= units || (bulk && s.bulk_inventory(commodity) >= units) }))
             || !self.local.get(&destination).is_some_and(|s| s.unit == receiver && s.goods.contains_key(commodity)) {
             return Err(invalid("invalid freight load, stock or destination"));
         }
@@ -1513,6 +1723,7 @@ impl MacroEconomy {
             arrival_hour: (arrival + 59) / 60, route_id: carriage_corridor(plan).into(),
             carriage: Some(TradeCarriage {
                 refrigerated_hold:cooled,
+                kryvyi: None,
                 marine_premium_centimes: (premium > 0).then_some(premium),
                 locally_made_equipment: matches!(commodity,"machinery"|"railway_equipment")
                     && self.local[&source].goods[commodity].manufactured_here,
@@ -1522,29 +1733,51 @@ impl MacroEconomy {
         };
         if !shipment.valid_invoice() { return Err(invalid("invalid dispatch invoice")); }
         self.settle_dispatch(&shipment, &source, &destination, ledger, now, budget)?;
-        booking.commit();
+        let ticket = booking.commit();
         if cooled {self.local.get_mut(&source).unwrap().warehouse.as_mut().unwrap().cold.bunkered=false;}
-        self.release_stock(&source, shipment);
+        self.release_stock(&source, shipment, now);
+        transport.burn_baku_lot(ticket, now, self, ledger);
         Ok(())
     }
 
     // All fallible work is complete. A single withdrawal creates a single in-transit lot.
-    fn release_stock(&mut self, source: &str, shipment: Shipment) {
+    fn release_stock(&mut self, source: &str, mut shipment: Shipment, now: i64) {
         let units = shipment.units;
         let node = self.local.get_mut(source).unwrap();
         if !shipment.settlement().public() {
             *node.private_exports.entry(shipment.commodity.clone()).or_default() += units;
         }
+        // The warehouse is distinct from shelf stock claimed by private owners.
+        let issued = if shipment.commodity == "kerosene" && matches!(shipment.settlement(), SettlementMode::OpenMarket)
+            && shipment.carriage.as_ref().is_some_and(|c| c.stock_markets.is_some()) {
+            if shipment.carriage.as_ref().is_some_and(|c| susu::dedicated(c.centers.as_ref())) {
+                node.susu.as_mut().unwrap().issue(units)
+            } else { node.shanghai_oil.as_mut().map_or(0., |lot| lot.dispatch(units)) }
+        } else { 0. };
         let stock = node.goods.get_mut(&shipment.commodity).unwrap();
+        if shipment.commodity == "iron_ore" && self.inputs.industry_ore_origin {
+            // A restored intraday warehouse never inherits a closing lot.
+            let cart = if now % MINUTES_PER_DAY == 0 {
+                node.short_legs.ore_issue(now / MINUTES_PER_DAY, stock.inventory, units)
+            } else {
+                node.short_legs.ore_draw(units);
+                None
+            };
+            if let Some(c) = shipment.carriage.as_mut().filter(|c|
+                matches!(c.settlement, SettlementMode::OpenMarket) && c.stock_markets.is_some()) {
+                c.kryvyi = cart.map(Box::new);
+            }
+        }
         #[cfg(test)]
         soak::stock_transfer(&shipment.commodity, -units);
         #[cfg(test)]
         l1_split_ledger::mutation(Some(source), &shipment.commodity, l1_split_ledger::Kind::Dispatch,
-            units, stock.inventory);
-        stock.inventory -= units;
+            units, stock.inventory + issued);
+        let shelf = units - issued;
+        stock.inventory = (stock.inventory - shelf).max(0.);
         stock.exports += units;
         let good = self.markets.get_mut(&shipment.origin).unwrap().commodities.get_mut(&shipment.commodity).unwrap();
-        good.inventory = (good.inventory - units).max(0.);
+        good.inventory = (good.inventory - shelf).max(0.);
         good.exports += units;
         #[cfg(test)]
         {
@@ -1583,11 +1816,38 @@ impl MacroEconomy {
                 *self.local.get_mut(&key).unwrap().relief_food.entry(shipment.commodity.clone()).or_default() += net;
             }
         } else {
-            self.receive_stock(&key, &shipment.commodity, &shipment.destination, net);
+            self.land_cargo(&key, &shipment, &shipment.destination, net);
         }
         self.customs_index.take();
         self.last_arrivals.push(shipment);
         self.stock_revision += 1;
+    }
+
+    fn land_cargo(&mut self, key: &str, row: &Shipment, destination: &str, units: f64) {
+        if key == aden::CENTER && aden::bound(row) {
+            let node = self.local.get_mut(key).unwrap();
+            let port = node.aden.as_mut().unwrap();
+            #[cfg(test)]
+            soak::stock_transfer("coal", units);
+            #[cfg(test)]
+            l1_split_ledger::mutation(Some(key), "coal", l1_split_ledger::Kind::Arrival, units, port.stock());
+            port.land(units);
+            node.goods.get_mut("coal").unwrap().imports += units;
+            self.markets.get_mut(destination).unwrap().commodities.get_mut("coal").unwrap().imports += units;
+            return;
+        }
+        if key == susu::CENTER && row.carriage.as_ref().is_some_and(|c| susu::dedicated(c.centers.as_ref())) {
+            let node = self.local.get_mut(key).unwrap();
+            let port = node.susu.as_mut().unwrap();
+            #[cfg(test)]
+            soak::stock_transfer(&row.commodity, units);
+            #[cfg(test)]
+            l1_split_ledger::mutation(Some(key), &row.commodity, l1_split_ledger::Kind::Arrival,
+                units, port.stock(&row.commodity));
+            port.land(&row.commodity, units, &row.id);
+            node.goods.get_mut(&row.commodity).unwrap().imports += units;
+            self.markets.get_mut(destination).unwrap().commodities.get_mut(&row.commodity).unwrap().imports += units;
+        } else { self.receive_stock(key, &row.commodity, destination, units); }
     }
 
     fn receive_stock(&mut self, key: &str, commodity: &str, destination: &str, units: f64) {
@@ -1607,6 +1867,7 @@ impl MacroEconomy {
 
     pub(crate) fn reservation_ids(&self) -> impl Iterator<Item = u64> + '_ {
         self.shipments.values().filter_map(|s| s.carriage.as_ref().map(|c| c.reservation))
+            .chain(self.local.get(assam::CENTER).and_then(|n| n.assam.as_ref()?.reservation()))
     }
 
     // Equipment is sourced at an actual freight terminal. Scenario assumption:
@@ -1703,9 +1964,17 @@ impl MacroEconomy {
         }
         if !open.is_empty() { return Err(invalid("orphan macro customs reserve")); }
         self.check_relief_tickets(ledger)?;
+        self.validate_susu_road_ticket(ledger)?;
         for shipment in self.shipments.values().chain(&self.last_arrivals).chain(&self.settled_cargo) {
             let Some(c) = &shipment.carriage else { continue };
             if !shipment.check_payments(c, ledger, &self.markets[&shipment.origin].id, &self.markets[&shipment.destination].id)
+                || aden::bound(shipment) && !(self.inputs.industry_aden_coal
+                    && matches!(c.settlement, SettlementMode::OpenMarket) && c.import_duties.is_some() != c.returning
+                    && c.centers.as_ref().is_some_and(|p| aden::endpoints(&shipment.commodity,
+                        &shipment.origin,&shipment.destination,p,c.stock_markets.as_ref())))
+                || susu::dedicated(c.centers.as_ref()) && !(self.inputs.industry_susu
+                    && matches!(c.settlement, SettlementMode::OpenMarket)
+                    && susu::endpoints(&shipment.commodity, c.centers.as_ref(), c.stock_markets.as_ref()))
                 || !c.settlement.public() && (c.centers.is_none() || c.stock_markets.is_none() || c.mass_slots.is_none())
                 || c.centers.as_ref().is_some_and(|[from, to]| from == to
                     || transport.freight_unit(from) != Some(&shipment.origin)
@@ -1723,6 +1992,18 @@ impl MacroEconomy {
             }
             if !plan.heavy.is_empty() && (shipment.commodity!="iron_ore" || !matches!(&c.settlement,SettlementMode::OpenMarket)) {
                 return Err(invalid("重载车次与矿石现货单不符。"));
+            }
+            let via = susu::dedicated(c.centers.as_ref());
+            if aden::bound(shipment) && (c.centers.as_ref().is_none_or(|p|
+                    transport.freight_terminal(&p[0]) != Some(plan.naval_origin()))
+                || plan.route().legs.iter().any(|leg| leg.mode == crate::transport::TransportMode::Domestic)
+                || !c.returning && plan.route().legs.last().is_none_or(|leg|
+                    transport.bunker_shore(&leg.from) != Some(aden::SHORE))) {
+                return Err(invalid("Aden coal booking differs from original bill"));
+            }
+            if !via && susu::uses_quay(plan)
+                || via && c.centers.as_ref().is_none_or(|p| plan.naval_origin() != p[0]) {
+                return Err(invalid("Susu booking differs from original bill"));
             }
             let buyer = c.settlement.payer(&self.markets[&shipment.destination].id);
             self.validate_pooled_bunkers(ledger, transport, c.reservation)?;
@@ -1801,6 +2082,7 @@ impl MacroEconomy {
                     }
                     c.cancel_duty_hold(&row.id, destination, ledger)?;
                     transport.apply_merchant_casualty(edge, slots);
+                    self.cancel_susu_cart(&row, ledger)?;
                     self.write_off(&row, 0, true);
                     #[cfg(test)]
                     Self::observe_relief_exit(&row, "marine", 0.);
@@ -1823,13 +2105,18 @@ impl MacroEconomy {
                 }
                 let row = row.clone();
                 self.return_goods(&row, ledger, now)?;
+                self.cancel_susu_cart(&row, ledger)?;
                 self.close_detention(position, transport);
                 continue;
             }
+            let prior = aden::prior_freight(ledger, row, &self.markets[&row.destination].id)?;
             transport.finish(c.reservation);
             self.trade_positions.remove(&c.reservation);
             self.shipment_view.take();
             let shipment = self.shipments.remove(&position).unwrap();
+            if prior > 0. && shipment.received_units() > 0. {
+                self.local.get_mut(aden::CENTER).unwrap().aden.as_mut().unwrap().capitalize(prior);
+            }
             self.deliver(shipment);
         }
         transport.clear_trade_event();
@@ -1896,13 +2183,18 @@ impl MacroEconomy {
             let market = &self.markets[&row.destination];
             let receipts_due = Self::producer_receipts_due(&self.producer_receipts, &row.destination);
             let mut quote = |target: &str, returning: bool| {
-                let modes = if returning { policy.modes_for_good(&from, target, None, &row.commodity) }
+                let modes = if returning && (susu::dedicated(c.centers.as_ref()) || aden::bound(row)) {
+                    let [a,b] = c.centers.as_ref()?;
+                    policy.modes_for_good(&row.destination,&row.origin,Some(&[b.clone(),a.clone()]),&row.commodity)
+                } else if returning { policy.modes_for_good(&from, target, None, &row.commodity) }
                     else { policy.modes_for_good(&row.origin, &row.destination, c.centers.as_ref(), &row.commodity) }?;
                 let modes = if !c.refrigerated_hold && c.settlement.insured() && fresh_terms(&row.commodity).is_some() {
                     modes.intersection(FRESH_MODES)
                 } else { modes };
-                let origin=transport.plan(c.reservation)?.naval_origin().to_owned();
-                let plan = transport.quote_weighed(&from,target,Some(&origin),modes,slots,now,Traffic::Trade,Some(grams)).ok()?;
+                let modes = if aden::bound(row) { modes.without(crate::transport::TransportMode::Domestic) } else { modes };
+                let plan = transport.quote_held_trade_weighed(c.reservation, &from, target, modes, slots, now, Some(grams)).ok()?;
+                if aden::bound(row) && !returning && plan.route().legs.last()
+                    .is_none_or(|leg| transport.bunker_shore(&leg.from) != Some(aden::SHORE)) { return None; }
                 let plan = self.quote_pooled_sea(transport, plan, Traffic::Trade, i64::MAX).ok()?;
                 if plan.pooled_steam() && matches!(c.settlement, SettlementMode::DirectAllocation) { return None; }
                 if let SettlementMode::Relief(t) = &c.settlement {
@@ -1968,6 +2260,7 @@ impl MacroEconomy {
             c.mass_slots = Some(slots);
             row.route_id = route_id;
             row.arrival_hour = (arrival + 59) / 60;
+            transport.burn_baku_lot(id, now, self, ledger);
         }
         for (position, at_home, station) in expired {
             let row = self.shipments[&position].clone();
@@ -1980,14 +2273,28 @@ impl MacroEconomy {
             } else if !self.salvage_goods(&row, &station, transport, ledger, now)? {
                 continue;
             }
+            self.cancel_susu_cart(&row, ledger)?;
             self.close_detention(position, transport);
         }
         Ok(())
     }
 
+    pub(crate) fn baku_train_cargo(&self, ticket: u64, at: i64, ledger: &Ledger) -> Option<(i64, i64)> {
+        let row = self.shipments.get(self.trade_positions.get(&ticket)?)?;
+        let c = row.carriage.as_ref()?;
+        let payer = c.settlement.payer(&self.markets.get(&row.destination)?.id)?;
+        if c.reservation != ticket || c.returning || !ledger.has_payment(&format!("carriage:{ticket}"),
+            &payer, crate::formal_ledger::TRANSPORT_ACCOUNT, c.fare_centimes, "freight", &row.id) { return None; }
+        // A subsequent hold must not invalidate the weight at an earlier
+        // departure. Use the cargo still sound at that minute, not its slots.
+        let grams = row.net_at(at) * f64::from(self.freight_mass(&row.commodity).ok()?.0) * 1000.;
+        (grams.is_finite() && grams > 0.).then_some((grams.floor() as i64, c.fare_centimes))
+    }
+
     /// The aggregate fallback buys for two settlements out of its own warehouse.
     /// Count only orders backed by wallets once the first clearing is available.
-    pub(crate) fn aggregate_shortages(&self, receiver: &str, inbound: &BTreeMap<(String, String), f64>, machines: f64, paper: f64)
+    pub(crate) fn aggregate_shortages(&self, receiver: &str, inbound: &BTreeMap<(String, String), f64>, machines: f64, paper: f64,
+        upkeep: Option<&BTreeMap<String, f64>>)
         -> Vec<(String, f64, FreightMass)>
     {
         let market = &self.markets[receiver].id;
@@ -2002,7 +2309,8 @@ impl MacroEconomy {
             } else {
                 (node.funded_daily_orders(id), node.funded_household_orders(id)[1])
             };
-            let assets = if id == "machinery" { machines } else if id == "paper" { paper } else { 0. };
+            let assets = if id == "machinery" { machines } else if id == "paper" { paper }
+                else { upkeep.and_then(|m| m.get(id)).copied().unwrap_or_default() };
             let target = pending + (SPOT_DAYS * (daily - node.public_flows(id).1).max(0.) + assets - stock.inventory).max(0.);
             if target <= QUANTITY_EPSILON { return None; }
             let due = inbound.get(&(market.clone(), id.clone())).copied().unwrap_or_default();
@@ -2015,6 +2323,16 @@ impl MacroEconomy {
 }
 
 impl Shipment {
+    pub(crate) fn deliverable_with(&self, transport: &Operations) -> bool {
+        self.delivery_eta(transport).is_some()
+    }
+
+    pub(crate) fn delivery_eta(&self, transport: &Operations) -> Option<i64> {
+        let Some(c) = &self.carriage else { return Some(self.arrival_hour.saturating_mul(MINUTES_PER_HOUR)); };
+        if c.held || c.returning { return None; }
+        transport.inbound_eta(c.reservation).filter(|&eta| eta == c.arrival_minute)
+    }
+
     // Wholesale clears on the hour. Waits and rebookings extend the
     // original exposure. Preserve the gross load for invoices and bookings.
     pub(crate) fn received_units(&self) -> f64 {
@@ -2380,6 +2698,7 @@ impl Shipment {
             carriage: lookup(row, "carriage").map(|value| -> io::Result<_> {
                 let fields = map(value)?;
                 Ok(TradeCarriage {
+                    kryvyi: lookup(fields,"kryvyi").map(|v| serde_json::from_value(v.clone())).transpose()?,
                     refrigerated_hold:lookup(fields,"refrigerated_hold").map(|v|v.as_bool().ok_or_else(||invalid("invalid cold carriage"))).transpose()?.unwrap_or(false),
                     settlement: lookup(fields, "settlement").map(|v| serde_json::from_value(v.clone())).transpose()?.unwrap_or_default(),
                     locally_made_equipment: lookup(fields,"locally_made_equipment").map(|v|v.as_bool()
@@ -2427,6 +2746,7 @@ impl Shipment {
             if !c.settlement.public() { carriage.push(("settlement", json!(c.settlement))); }
             if c.refrigerated_hold {carriage.push(("refrigerated_hold",json!(true)));}
             if c.locally_made_equipment {carriage.push(("locally_made_equipment", json!(true)));}
+            if let Some(cart) = &c.kryvyi { carriage.push(("kryvyi", json!(cart))); }
             if let Some(premium) = c.marine_premium_centimes { carriage.push(("marine_premium", typed_int(premium))); }
             if let Some(dues) = &c.import_duties { carriage.push(("import_duties", json!(dues))); }
             if let Some(since) = c.held_since { carriage.push(("held_since", typed_int(since))); }
@@ -2498,6 +2818,12 @@ impl Commodity {
 }
 
 impl MarketInputs {
+    // District and cart books measure tonnes continuously. Exclude numerical
+    // dust from the top-up. Only long-distance freight requires a whole kg.
+    fn rubber_draw_minimum(&self) -> f64 {
+        if self.industry_rubber_balance { 16. * f64::EPSILON } else { 0.001 }
+    }
+
     pub(crate) fn opening_demand_value(&self, unit: &str, good: &str, population: u64) -> Option<f64> {
         let item = self.commodities.iter().find(|item| item.commodity_id == good && item.category != "local_service")?;
         Some(item.daily_demand(population, self.countries.get(unit)?.income) * item.base_price_centimes as f64)
@@ -2548,7 +2874,54 @@ impl MarketInputs {
             }
         }
         Ok(Self { countries, commodities: goods.commodities, routes, indexes, processes,
-            heating, milling_grains: goods.milling_grains })
+            registered_equipment_only: false, separate_power_circuits: false, metered_power: false,
+            industrial_feeders: false,
+            industry_supply: false,
+            industry_service: false,
+            industry_susu: false,
+            industry_rubber_haul: false,
+            industry_rubber_balance: false,
+            industry_rubber_transit: false,
+            industry_ore_origin: false,
+            industry_aden_coal: false,
+            industry_assam: false,
+            industry_amazon: false,
+            industry_assam_rail: false,
+            industry_namdang: false,
+            industry_balakhany: false,
+            industry_grozny_pipe: false,
+            industry_campina_pipe: false,
+            industry_field_supply: false,
+            industry_balakhany_watches: false,
+            industry_indies_lighting: false,
+            industry_raj_lighting: false,
+            industry_raj_lamp_budget: false,
+            industry_raj_lamp_use: false,
+            industry_lamp_priority: false,
+            industry_lamp_room: false,
+            industry_lamp_wallet: false,
+            industry_machine_carry: false,
+            industry_russian_lighting: false,
+            industry_american_lighting: false,
+            industry_german_lighting: false,
+            industry_lamp_imports: false,
+            industry_romanian_lighting: false,
+            industry_retail_lamps: false,
+            industry_clichy_crew: false,
+            industry_clichy_reserve: false,
+            industry_clichy_coal_cover: false,
+            industry_clichy_restock: false,
+            industry_clichy_entry: false,
+            industry_clichy_spill: false,
+            industry_clichy_settlement: false,
+            industry_clichy_basket: false,
+            industry_clichy_tail: false,
+            industry_clichy_pair: false,
+            industry_registered_stills: false,
+            industry_clichy_dispatch: false,
+            industry_clichy_lighting: false,
+            industry_batignolles: false,
+            opening_stock_processes: None, heating, milling_grains: goods.milling_grains })
     }
 }
 

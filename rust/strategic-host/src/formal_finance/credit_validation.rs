@@ -302,7 +302,40 @@ impl InitialWorld {
             let investments: Vec<_> = credit.investments.values().filter(|i| i.organization == *id).collect();
             let prior = credit.site_carry.get(id);
             let line = self.enterprises.lines.get(&site.firm);
-            let workers = line.map_or(plant.workers_per_batch, |l| l.max_staff());
+            let mut offcut = prior.is_some_and(|c| c.rubber_offcut);
+            if offcut && (!plant.half_rubber || prior.is_none_or(|c|
+                c.batches <= 0 || c.used.get("natural_rubber").copied().unwrap_or(0) <= 0)) {
+                return Err(invalid("unbacked archived rubber offcut"));
+            }
+            if plant.half_rubber || site.rubber_offcut || offcut {
+                let mut last = site.enrolled_day;
+                for p in credit.production.iter().filter(|p| p.organization == *id) {
+                    if !plant.half_rubber || p.day <= last { return Err(invalid("invalid rubber issue order")); }
+                    last = p.day;
+                    let original = line.is_some_and(|l| !l.state.contracts()
+                        .any(|job| job.started_minute / MINUTES_PER_DAY < p.day));
+                    if original {
+                        let issued = p.prepaid_used.get("natural_rubber").copied().unwrap_or(0);
+                        let left = i128::from(issued) * 2 + i128::from(offcut) - i128::from(p.batches);
+                        if left > 1 || p.rubber_offcut != (left == 1) {
+                            return Err(invalid("rubber issue exceeds paid shift"));
+                        }
+                    } else if offcut != p.rubber_offcut {
+                        return Err(invalid("retired machine rubber changed"));
+                    }
+                    offcut = p.rubber_offcut;
+                }
+                if offcut != site.rubber_offcut { return Err(invalid("unmatched rubber balance")); }
+            }
+            if plant.namdang_site() && site.peak_capacity > 1 {
+                return Err(invalid("credit exceeds the Namdang working"));
+            }
+            if plant.assam_site() && site.peak_capacity > 1
+                && line.is_none_or(|l| l.plant.assam_original()) {
+                return Err(invalid("expanded Margherita still lacks replacement equipment"));
+            }
+            let workers = |capacity: i64| line.map_or_else(|| capacity * plant.workers_per_batch,
+                |l| l.staff_ceiling(capacity));
             let mut materials: BTreeSet<_> = plant.inputs.keys().collect();
             if let Some(line) = line {
                 materials.extend(line.installed().flat_map(|m| m.inputs_milli.keys()));
@@ -313,8 +346,8 @@ impl InitialWorld {
                 || !(0..=1_000).contains(&site.daily_capacity) || site.daily_capacity > site.peak_capacity
                 || !(0..=day).contains(&site.enrolled_day) || site.baseline_batches < 0 || site.retained_workers_bp > 10_000
                 || operator.account.as_deref() != Some(site.settlement_account.as_str())
-                || site.employed < 0 || site.employed > site.daily_capacity * workers
-                || site.staffed_positions < 0 || site.staffed_positions > site.peak_capacity * workers
+                || site.employed < 0 || site.employed > workers(site.daily_capacity)
+                || site.staffed_positions < 0 || site.staffed_positions > workers(site.peak_capacity)
                 || site.purchased_materials_milli.keys().chain(site.prepaid_materials_milli.keys()).chain(site.disposed_materials_milli.keys()).any(|g| !materials.contains(g)) {
                 return Err(invalid("invalid financed site identity, assets, operator or workers"));
             }
@@ -359,11 +392,27 @@ impl InitialWorld {
             let method = self.enterprises.lines.get(&site.firm).map(|line|
                 line.method_on(p.day).ok_or_else(|| invalid("production during retrofit"))).transpose()?;
             let shifts = method.map_or(1, |m| i64::from(m.batches_per_day));
-            let crew = method.map_or(plant.workers_per_batch, |m| m.crew());
+            let posts = || match (self.enterprises.lines.get(&site.firm), method) {
+                (Some(line), Some(m)) if plant.historical_staff_site() || plant.clichy_meter() => {
+                    // A controlled resale resets takeover_peak. The original transfer
+                    // and latest restart are dated, but the intermediate split is lost.
+                    let after_transfer = credit.cases.get(&p.organization).and_then(|c| c.resolved_day)
+                        .is_some_and(|day| p.day > day);
+                    let before_resale = self.auctions().last_sale(&site.firm)
+                        .and_then(|lot| lot.sale.as_ref()).is_some_and(|sale| p.day <= sale.day);
+                    if after_transfer && before_resale {
+                        p.batches * m.batch(plant.batch_scale()).crew()
+                    } else {
+                        line.salin_credit_posts(p.day, p.batches, m)
+                    }
+                },
+                _ => p.batches * method.map_or(plant.workers_per_batch, |m| m.crew()),
+            };
             let input = |g: &String| method.map_or_else(|| plant.inputs.get(g).copied(),
                 |m| m.inputs_milli.get(g).copied().map(i64::from));
-            if !produced_days.insert((&p.organization, p.day)) || !(site.enrolled_day + 1..=day).contains(&p.day)
-                || !(1..=site.peak_capacity * shifts).contains(&p.batches) || p.workers <= 0 || p.workers > p.batches * crew
+            if p.rubber_offcut && !plant.half_rubber
+                || !produced_days.insert((&p.organization, p.day)) || !(site.enrolled_day + 1..=day).contains(&p.day)
+                || !(1..=site.peak_capacity * shifts).contains(&p.batches) || p.workers <= 0 || p.workers > posts()
                 || p.prepaid_used.iter().any(|(g, n)| *n <= 0 || input(g).is_none_or(|q| *n > p.batches * q)) {
                 return Err(invalid("invalid credited production record"));
             }

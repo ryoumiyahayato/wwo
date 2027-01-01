@@ -23,19 +23,9 @@ impl InitialWorld {
         let line=self.enterprises.lines.get(firm)?;
         let p=&line.plant;
         if p.organization()!=owner || p.labor_pool!=pool || p.shift_hours()<LESSON_HOURS_PER_DAY as i64
-            || p.site()!=site || !self.paid_commercial_shift_on(p,day) {return None;}
-        let batches=*self.enterprises.industry_daily_batches.get(firm)?;
-        let occupied=*self.enterprises.industry_staffed_positions.get(firm)?;
-        let m=p.method.as_deref()?;
-        let mut skilled=0_i64;
-        let mut engineers=0_i64;
-        for l in m.labor.iter().filter(|l|l.occupation_id=="skilled_worker") {
-            let seats=i64::from(l.workers).checked_mul(batches)?;
-            skilled=skilled.checked_add(seats)?;
-            if l.skill_id.as_deref()==Some("engineering") {engineers=engineers.checked_add(seats)?;}
-        }
-        let pairs=skilled.min(occupied.checked_sub(skilled)?);
-        (pairs>0).then_some(([pairs as u64,engineers.min(pairs) as u64],skilled as u64))
+            || p.site()!=site {return None;}
+        let (available, skilled, paid) = self.paid_trade_posts(p,day)?;
+        (paid && available[0]>0).then_some((available,skilled))
     }
 
     // The ordinary population close follows the research review. Settle

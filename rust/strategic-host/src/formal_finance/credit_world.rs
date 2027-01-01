@@ -6,6 +6,20 @@ use std::{collections::BTreeMap, io};
 // Scenario book value per installed daily batch, shared by quotes and enrollment.
 pub(super) const EQUIPMENT_PER_BATCH: i64 = 10_000;
 
+fn can_install_delivery(site: Option<&FinancedSite>, buyer: &str, destination: &str, center: &str,
+    amount: i64, authorized: bool) -> bool {
+    authorized && center == destination && (1..=crate::formal_ledger::MAX_AMOUNT).contains(&amount)
+        && site.is_none_or(|s| s.operator == buyer && s.status == EnterpriseStatus::Operating
+            && s.peak_capacity < 1000 && s.equipment_value <= crate::formal_ledger::MAX_AMOUNT - amount)
+}
+
+#[test]
+fn joint_delivered_machine_waits_for_authority() {
+    assert!(!can_install_delivery(None, "buyer", "port", "port", 100, false));
+    assert!(!can_install_delivery(None, "buyer", "port", "other", 100, true));
+    assert!(can_install_delivery(None, "buyer", "port", "port", 100, true));
+}
+
 impl LoanPurpose {
     pub(super) fn portfolio(self) -> &'static str {
         match self { Self::Expansion=>"investment_credit", Self::WorkingCapital=>"working_credit" }
@@ -210,6 +224,7 @@ impl InitialWorld {
                 settlement_account: plant.account(), daily_capacity: plant.daily_capacity, peak_capacity: plant.daily_capacity,
                 equipment_value: plant.daily_capacity * EQUIPMENT_PER_BATCH, equipment_disposals: BTreeMap::new(), purchased_materials_milli: BTreeMap::new(),
                 prepaid_materials_milli: BTreeMap::new(), disposed_materials_milli: BTreeMap::new(),
+                rubber_offcut: false,
                 retained_workers_bp: 10_000, employed: 0,
                 staffed_positions: self.enterprises.industry_staffed_positions.get(&plant.firm()).copied().unwrap_or(0),
                 original_equity_extinguished: false, liquidation_estate: None,
@@ -234,15 +249,20 @@ impl InitialWorld {
     }
 
     pub fn request_enterprise_loan(&mut self, order: LoanOrder) -> io::Result<()> {
-        self.request_site_loan(order,None)
+        self.request_site_loan(order, None)
     }
 
-    pub(in crate::formal_bootstrap) fn request_site_loan(&mut self, order: LoanOrder,target:Option<&str>) -> io::Result<()> {
+    // Automated borrowers can be financing an acquired plant. Its operating
+    // method, not the method at the borrower's original site, is being copied.
+    pub(in crate::formal_bootstrap) fn request_site_loan(
+        &mut self, order: LoanOrder, target: Option<&str>,
+    ) -> io::Result<()> {
         let fresh = !self.finance.private_credit.loans.contains_key(&order.id);
-        if fresh && order.purpose==LoanPurpose::Expansion {
-            let site=self.credit_plant(target.unwrap_or(&order.borrower))?;
-            if self.industrial_principal(site).is_none_or(|(buyer,_,_)|buyer!=order.borrower)
-                || !self.can_expand_industrial_line(site) {
+        if fresh && order.purpose == LoanPurpose::Expansion {
+            let site = self.credit_plant(target.unwrap_or(&order.borrower))?;
+            if self.industrial_principal(site).is_none_or(|(operator, _, _)| operator != order.borrower)
+                || !self.can_expand_industrial_line(site)
+            {
                 return Err(invalid("借款企业未获目标生产线的扩建授权"));
             }
         }
@@ -323,17 +343,15 @@ impl InitialWorld {
         let id = format!("equipment-import:{lot}");
         if self.finance.private_credit.investments.contains_key(&id) { return Ok(false); }
         let plant = self.credit_plant(org)?.clone();
-        if !self.can_expand_industrial_line(&plant) || self.credit_center(&plant)? != destination
-            || !(1..=crate::formal_ledger::MAX_AMOUNT).contains(&amount)
+        if !can_install_delivery(self.private_credit().sites.get(org), org, destination,
+            &self.credit_center(&plant)?, amount, self.can_expand_industrial_line(&plant))
             || self.enterprises.stopped.contains(&plant.firm())
             || self.administration().get(plant.district_id).is_some_and(|row| row.contested)
-            || self.private_credit().sites.get(org).is_some_and(|site|
-                site.operator != org || site.status != EnterpriseStatus::Operating)
         { return Ok(false); }
         self.enroll_plant(org,&plant)?;
         let c = &mut self.finance.private_credit;
         let site = c.sites.get_mut(org).expect("enrolled equipment owner");
-        if site.daily_capacity >= 1000 || site.equipment_value > crate::formal_ledger::MAX_AMOUNT - amount {
+        if site.peak_capacity >= 1000 || site.equipment_value > crate::formal_ledger::MAX_AMOUNT - amount {
             return Ok(false);
         }
         site.daily_capacity += 1;
@@ -356,8 +374,9 @@ impl InitialWorld {
         let plant = self.credit_plant(&org)?.clone();
         let (operator,_,_)=self.industrial_principal(&plant)
             .ok_or_else(||invalid("investment has no current operating authority"))?;
-        if expansion && !self.can_expand_industrial_line(&plant) {
-            return Err(invalid("经营方尚未具备本厂现行工艺的扩产资格"));
+        if expansion && (self.enterprises.lines.get(&plant.firm()).is_some_and(|l| l.plant.assam_original())
+            || !self.can_expand_industrial_line(&plant)) {
+            return Err(invalid("经营企业未获当前工艺的扩建授权"));
         }
         // The operator commits its staff to a new project. The physical
         // destination, not other sites it runs, determines duplicate orders.
@@ -379,7 +398,8 @@ impl InitialWorld {
         let center = self.credit_center(&plant)?;
         if let Some(key) = hold {
             if !expansion || commodity != "machinery" || quantity_milli != 1000
-                || !self.machine_order_matches(&org, &center, key, id)? {
+                || operator != org || site.settlement_account != plant.account()
+                || self.has_owned_equipment(&org) || !self.machine_order_matches(&org, &center, key, id)? {
                 return Err(invalid("equipment reservation no longer matches the investment"));
             }
             // Both the local shelf and its parent stock ledger must cover the lot.
@@ -532,6 +552,9 @@ impl InitialWorld {
         credit.sites.get_mut(borrower).unwrap().staffed_positions = case.workers_retained;
         self.enterprises.stopped.remove(&plant.firm());
         credit.rebuild_operator_assets();
+        if let Some(line) = self.enterprises.lines.get_mut(&plant.firm()) {
+            line.project_salin_transfer(credit, self.economic_opening.industry_still_credit());
+        }
         self.retire_estate_mandate(borrower, day);
         self.publish_liquidity_notices();
         self.report_firm(format!("acquire:{borrower}"), borrower, Some(acquirer), "易主",

@@ -37,7 +37,7 @@ impl InitialWorld {
     }
 
     pub(super) fn resolve_private_distress(
-        &mut self, plant: &IndustrialPlant, shortfall: i64, recovery: bool,
+        &mut self, plant: &IndustrialPlant, shortfall: i64, recovery: Option<i64>,
     ) -> io::Result<()> {
         let id = plant.organization();
         let firm = plant.firm();
@@ -74,8 +74,8 @@ impl InitialWorld {
                 };
                 if self.request_enterprise_loan(order).is_ok()
                     && self.ledger.default_account(&firm).is_some_and(|a| a.available >= shortfall) {
-                    if recovery && self.enterprises.stopped.remove(&firm) {
-                        self.enterprises.industry_restart_limits.insert(firm, 1);
+                    if let Some(batches) = recovery.filter(|&n| n > 0 && self.enterprises.stopped.remove(&firm)) {
+                        self.enterprises.industry_restart_limits.insert(firm, batches);
                     }
                     return Ok(());
                 }

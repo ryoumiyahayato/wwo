@@ -116,7 +116,7 @@ impl Warehouse {
         self.slots_per_tonne = 1. - 0.5 * farms - 0.25 * shops;
     }
 
-    fn loss_rate(&self, bp: u16, outdoor_share: f64) -> f64 {
+    pub(crate) fn loss_rate(&self, bp: u16, outdoor_share: f64) -> f64 {
         let penalty = self.site_penalty.max(0.);
         let indoor = 1. + penalty * (1. - self.protection.clamp(0., 1.));
         let outdoor = 2. + 3. * penalty;
@@ -157,7 +157,15 @@ fn occupancy(node: &LocalMarket, catalog: &MarketInputs, store: &Warehouse) -> f
         .iter()
         .map(|g| {
             let id = &g.commodity_id;
-            let units = node.goods[id].inventory + node.seasonal.private(id) + node.relief_food.get(id).copied().unwrap_or(0.);
+            let units = node.bulk_inventory(id) + node.seasonal.private(id) + node.relief_food.get(id).copied().unwrap_or(0.)
+                + node.assam.as_ref().map_or(0., |book| book.stock(id))
+                + node.balakhany.as_ref().map_or(0., |book| book.stock(id))
+                + node.grozny_pipe.as_ref().map_or(0., |book| book.stock(id))
+                + node.campina_pipe.as_ref().map_or(0., |book| book.stock(id))
+                + node.yuzovka.as_ref().map_or(0., |lot| lot.stock(id))
+                + node.yuzovka_coke.as_ref().map_or(0., |yard| yard.stock(id))
+                + node.aden.as_ref().filter(|_| id == "coal").map_or(0., |yard| yard.stock())
+                + node.susu.as_ref().map_or(0., |port| port.stock(id));
             FreightMass(g.unit_mass_kg).tonnes(units)
         })
         .sum::<f64>()
@@ -173,6 +181,11 @@ impl MacroEconomy {
     pub fn occupied_slots(&self, center: &str) -> Option<f64> {
         let node = self.local.get(center)?;
         Some(occupancy(node, &self.inputs, node.warehouse.as_ref()?))
+    }
+
+    pub(super) fn free_indoor_tonnes(&self, center: &str) -> Option<f64> {
+        let store = self.warehouse(center)?;
+        Some(((store.capacity_slots - self.occupied_slots(center)?) / store.slots_per_tonne).max(0.))
     }
 
     pub(super) fn settle_warehouses(&mut self, minute: i64, ledger: &mut Ledger) -> io::Result<()> {
@@ -242,6 +255,62 @@ impl MacroEconomy {
                 let total = market.commodities.get_mut(good).unwrap();
                 total.inventory = (total.inventory - shelf_loss).max(0.);
                 let mut lost = shelf_loss;
+                if let Some(lot) = node.yuzovka.as_mut().filter(|_| good == "coal") {
+                    #[cfg(test)]
+                    let before = lot.stock(good);
+                    let loss = lot.storage_loss(rate);
+                    #[cfg(test)]
+                    l1_split_ledger::mutation(Some(id), good, l1_split_ledger::Kind::Loss, loss, before);
+                    lost += loss;
+                }
+                if let Some(yard) = node.aden.as_mut().filter(|_| good == "coal") {
+                    #[cfg(test)]
+                    let before = yard.stock();
+                    let loss = yard.lose(rate);
+                    #[cfg(test)]
+                    l1_split_ledger::mutation(Some(id), good, l1_split_ledger::Kind::Loss, loss, before);
+                    lost += loss;
+                }
+                if let Some(pipe) = node.grozny_pipe.as_mut().or(node.campina_pipe.as_mut()).filter(|_| good == "crude_petroleum") {
+                    #[cfg(test)]
+                    let before = pipe.stock(good);
+                    let loss = pipe.storage_loss(rate);
+                    #[cfg(test)]
+                    l1_split_ledger::mutation(Some(id), good, l1_split_ledger::Kind::Loss, loss, before);
+                    lost += loss;
+                }
+                if let Some(pipe) = node.balakhany.as_mut().filter(|_| good == "crude_petroleum") {
+                    #[cfg(test)]
+                    let before = pipe.stock(good);
+                    let loss = pipe.storage_loss(rate);
+                    #[cfg(test)]
+                    l1_split_ledger::mutation(Some(id), good, l1_split_ledger::Kind::Loss, loss, before);
+                    lost += loss;
+                }
+                if let Some(book) = node.assam.as_mut().filter(|_| good == "crude_petroleum") {
+                    #[cfg(test)]
+                    let before = book.stock(good);
+                    let loss = book.storage_loss(rate);
+                    #[cfg(test)]
+                    l1_split_ledger::mutation(Some(id), good, l1_split_ledger::Kind::Loss, loss, before);
+                    lost += loss;
+                }
+                if let Some(lot) = node.shanghai_oil.as_mut().filter(|_| good == "kerosene") {
+                    #[cfg(test)]
+                    let before = lot.kg() / 1000.;
+                    let loss = lot.storage_loss(rate);
+                    #[cfg(test)]
+                    l1_split_ledger::mutation(Some(id), good, l1_split_ledger::Kind::Loss, loss, before);
+                    lost += loss;
+                }
+                if let Some(port) = node.susu.as_mut().filter(|_| good == "kerosene") {
+                    #[cfg(test)]
+                    let before = port.pending() + port.stock(good);
+                    let loss = port.storage_loss(rate);
+                    #[cfg(test)]
+                    l1_split_ledger::mutation(Some(id), good, l1_split_ledger::Kind::Loss, loss, before);
+                    lost += loss;
+                }
                 if let Some(relief) = node.relief_food.get_mut(good) {
                     let loss = *relief * rate;
                     #[cfg(test)]

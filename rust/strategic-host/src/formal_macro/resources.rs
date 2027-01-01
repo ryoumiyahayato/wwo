@@ -4,6 +4,7 @@ use crate::administrative::AdminId;
 use crate::l0_seasons::{crop_day, CropDay};
 use serde::Deserialize;
 use std::{collections::{BTreeMap, BTreeSet}, io, sync::{Arc, OnceLock}};
+mod rubber;
 
 #[derive(Deserialize)]
 struct Opening {
@@ -373,13 +374,24 @@ pub(super) struct PreviousLot<const N: usize> {
 #[derive(Clone, Default)]
 pub(crate) struct Catchment {
     pub districts: Vec<Arc<DistrictSlots>>,
+    pub(crate) named_oil_only: bool,
     by_resource: BTreeMap<ResourceKey, Vec<(usize, DailyLimit)>>,
     collection: Option<BTreeMap<AdminId, super::short_legs::Leg>>,
+    namdang: Option<super::short_legs::Leg>,
     station: Option<String>,
 }
 pub(crate) type CatchmentSlots = Arc<Catchment>;
 
 impl Catchment {
+    pub(crate) fn namdang_connected(&self) -> bool { self.namdang.is_some() }
+
+    pub(crate) fn bind_namdang(&mut self, hub: [f64; 2]) {
+        if self.named_oil_only && self.collection.is_some() && self.districts.len() == 1
+            && self.districts[0].id.index() == 4429 {
+            self.namdang = Some(super::short_legs::Leg::from_site(
+                self.districts[0].id, super::assam::lease::COLLIERY, hub));
+        }
+    }
     pub(crate) fn short_leg_station(&self)->Option<&str>{self.station.as_deref()}
 
     pub(crate) fn locate_hub(&mut self, point:Option<[f64;2]>, station:Option<&str>, can_collect:impl Fn([f64;2],[f64;2])->bool) {
@@ -389,6 +401,16 @@ impl Catchment {
     }
     pub fn produces(&self, good: usize) -> bool {
         self.by_resource.contains_key(&ResourceKey::Commodity(good))
+    }
+
+    // Rubber has a steady daily limit. Restoration can check the physical
+    // ceiling without reconstructing yesterday's workforce or cash.
+    pub(crate) fn connected_rubber_limit(&self, good: usize, mature: impl Fn(AdminId) -> u64) -> f64 {
+        let Some(legs) = &self.collection else { return 0. };
+        self.districts.iter().filter(|site| legs.contains_key(&site.id)).map(|site| {
+            let wild = site.limits.iter().find(|(i, _)| *i == good).map_or(0., |(_, q)| q.base);
+            wild + mature(site.id) as f64 / 1000.
+        }).sum()
     }
 }
 
@@ -412,7 +434,7 @@ impl From<Vec<Arc<DistrictSlots>>> for Catchment {
         for sites in by_resource.values_mut() {
             sites.sort_by_key(|&(i, _)| std::cmp::Reverse(fewest_sources[i]));
         }
-        Self { districts, by_resource, collection:None, station:None }
+        Self { districts, by_resource, collection:None, namdang:None, station:None, named_oil_only: false }
     }
 }
 
@@ -443,6 +465,7 @@ pub(crate) struct ResourceDay {
     cropland_remaining_m2: Vec<u64>,
     // Clones used for quotes and failed deliveries never reach the book.
     mines: BTreeMap<usize, Vec<MineShift>>,
+    private_coal: Option<usize>,
 }
 
 #[derive(Clone)]
@@ -566,6 +589,7 @@ impl ResourceDay {
             used: BTreeMap::new(),
             cropland_remaining_m2: slots.districts.iter().map(|slot| slot.cropland_m2).collect(),
             mines: BTreeMap::new(),
+            private_coal: None,
         }
     }
 
@@ -656,8 +680,31 @@ impl ResourceDay {
         (self.slots.districts.len(),self.slots.collection.as_ref().map_or(0,BTreeMap::len))
     }
     pub(crate) fn short_legs_active(&self)->bool {self.slots.collection.is_some()}
+    pub(crate) fn named_oil_only(&self) -> bool { self.slots.named_oil_only }
     pub(super) fn short_leg(&self,id:AdminId)->Option<super::short_legs::Leg> {
         self.slots.collection.as_ref()?.get(&id).copied()
+    }
+    pub(super) fn collection_leg(&self, id: AdminId, good: &str) -> Option<super::short_legs::Leg> {
+        if id.index() == 4429 && good == "coal" && self.slots.namdang.is_some() {
+            return self.slots.namdang;
+        }
+        // Telaga Said to Brandan. No public routing edge. The dedicated
+        // crude line pays terminal handling and takes at least one day.
+        if self.langkat_pipe(id, good) {
+            return Some(super::short_legs::Leg { effort_km: 0. });
+        }
+        // V12's well landing is at the calibrated field, 153 km north of
+        // the district centroid. Keep loading, unloading, cost and transit.
+        if id.index() == 6033 && good == "crude_petroleum" && self.named_oil_only() && self.short_legs_active()
+            && self.short_leg_station() == Some("hub:cshapes_gw_750:yenangyaung") {
+            let well = [94.880, 20.460];
+            return Some(super::short_legs::Leg::from_site(id, well, well));
+        }
+        self.short_leg(id)
+    }
+    pub(super) fn langkat_pipe(&self, id: AdminId, good: &str) -> bool {
+        id.index() == 4381 && good == "crude_petroleum" && self.named_oil_only()
+            && self.short_legs_active() && self.slots.districts.len() == 1 && self.slots.districts[0].id == id
     }
     pub(super) fn short_leg_station(&self)->Option<&str>{self.slots.short_leg_station()}
     /// Paid mature stands increase only the daily physical ceiling on suitable
@@ -695,6 +742,21 @@ impl ResourceDay {
     pub(crate) fn district_budget(&mut self, id: AdminId) -> Option<&mut f64> {
         let slot = self.slots.districts.iter().position(|s| s.id == id)?;
         Some(self.district_hours[slot].as_mut().unwrap_or(&mut self.unlocated_hours))
+    }
+
+    // This daily allocation is never a public deposit. Only the original
+    // operator's funded shift can bind it; the persistent lease closes on draw.
+    pub(crate) fn bind_namdang_shift(&mut self, good: usize) -> bool {
+        if self.slots.namdang.is_none() { return false; }
+        if self.private_coal == Some(good) {
+            return self.mines[&good][0].mined == 0;
+        }
+        if self.mines.contains_key(&good) { return false; }
+        let lot = super::assam::lease::LOT_KG as u64;
+        self.mines.insert(good, vec![MineShift { slot: 0, sea_salt: 0, available: lot,
+            shallow: lot, mined: 0, factor: 1., lift: 0. }]);
+        self.private_coal = Some(good);
+        true
     }
 
     pub(crate) fn bind_mine(&mut self, id: AdminId, good: usize, name: &str, deposit: &crate::mineral_lifecycle::Deposit) {
@@ -902,7 +964,44 @@ impl ResourceDay {
     }
 
     pub fn capacity(&self, good: usize, hours_per_unit: f64, district: Option<AdminId>) -> f64 {
+        if self.private_coal == Some(good) { return 0.; }
         self.shift_capacity(good, hours_per_unit, district, false)
+    }
+
+    // A connected inquiry uses the same filter as its incremental draw.
+    pub(super) fn rubber_collection(&self, good: usize, rate: f64, mut room: f64,
+        connected_only: bool, mut spare_hours: Option<f64>) -> (f64, i64, i64) {
+        let key = ResourceKey::Commodity(good);
+        let mut shared = self.unlocated_hours;
+        let mut total = 0.;
+        let mut delay = 0;
+        let mut fee = 0;
+        for &(i, limit) in self.slots.by_resource.get(&key).into_iter().flatten() {
+            let hours = self.district_hours[i].unwrap_or(shared);
+            let units = self.remaining_limit(i, key, limit).min(hours / rate).min(room);
+            if units <= 0. { continue; }
+            let id = self.slots.districts[i].id;
+            let Some(leg) = self.collection_leg(id, "natural_rubber") else {
+                if connected_only { continue; }
+                break;
+            };
+            let mut field_rate = rate;
+            let mut units = units;
+            if let Some(free) = &mut spare_hours {
+                field_rate += leg.cart_hours();
+                let all_hours = field_rate + super::short_legs::UNLOAD_HOURS_PER_TONNE;
+                units = units.min(hours / field_rate).min(*free / all_hours);
+                if units <= 0. { continue; }
+                *free = (*free - units * all_hours).max(0.);
+            }
+            delay = delay.max(leg.days());
+            fee += (units * leg.fee_per_tonne()).ceil() as i64;
+            if self.district_hours[i].is_none() { shared = (shared - units * field_rate).max(0.); }
+            total += units;
+            room -= units;
+            if room <= 0. { break; }
+        }
+        (total, delay, fee)
     }
 
     pub(crate) fn shift_capacity(&self, good: usize, hours_per_unit: f64, district: Option<AdminId>, pumped: bool) -> f64 {
@@ -1019,6 +1118,10 @@ impl ResourceDay {
         &mut self, good: usize, requested: f64, hours_per_unit: f64,
         district: Option<AdminId>, budget: f64, supplies: [f64; 2],
     ) -> (f64, f64, [f64; 2]) {
+        if self.private_coal == Some(good) {
+            self.last_draw.clear();
+            return (0., 0., [0.; 2]);
+        }
         self.extract_mine_shift(good, requested, hours_per_unit, district, budget, false, supplies)
     }
 
@@ -1070,16 +1173,21 @@ impl ResourceDay {
     }
 
     fn extract_for(&mut self, good: ResourceKey, requested: f64, hours_per_unit: f64, district: Option<AdminId>) -> f64 {
-        self.draw_crop_or_resource(good, requested, hours_per_unit, district, false).0
+        self.extract_matching(good, requested, hours_per_unit, |id| district.is_none_or(|wanted| wanted == id))
     }
 
-    pub(super) fn local_primary_shift(&mut self, good:usize, requested:f64, rate:f64) -> (f64,f64) {
+    fn extract_matching(&mut self, good: ResourceKey, requested: f64, hours_per_unit: f64,
+        accepts: impl Fn(AdminId) -> bool) -> f64 {
+        self.draw_crop_or_resource(good, requested, hours_per_unit, accepts, false).0
+    }
+
+    pub(super) fn local_primary_shift(&mut self, good: usize, requested: f64, rate: f64) -> (f64, f64) {
         self.last_draw.clear();
-        self.draw_crop_or_resource(ResourceKey::Commodity(good),requested,rate,None,true)
+        self.draw_crop_or_resource(ResourceKey::Commodity(good), requested, rate, |_| true, true)
     }
 
-    fn draw_crop_or_resource(&mut self, good:ResourceKey, requested:f64, hours_per_unit:f64,
-        district:Option<AdminId>, local:bool) -> (f64,f64) {
+    fn draw_crop_or_resource(&mut self, good: ResourceKey, requested: f64, hours_per_unit: f64,
+        accepts: impl Fn(AdminId) -> bool, local: bool) -> (f64, f64) {
         if !requested.is_finite() || requested <= 0. || !hours_per_unit.is_finite() || hours_per_unit <= 0. {
             return (0.,0.);
         }
@@ -1090,7 +1198,7 @@ impl ResourceDay {
         };
         for &(i, cap) in entries {
             let id = self.slots.districts[i].id;
-            if district.is_some_and(|wanted| wanted != id) {
+            if !accepts(id) {
                 continue;
             }
             let limit = self.remaining_limit(i, good, cap);

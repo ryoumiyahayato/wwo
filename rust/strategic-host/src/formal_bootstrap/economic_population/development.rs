@@ -94,10 +94,6 @@ impl InitialWorld {
         let Some(book) = &self.administrative_market_book else { return Practice::default(); };
         let mut practice = Practice::default();
         for (plant, _) in self.industrial_plants() {
-            let firm = plant.firm();
-            let Some(&batches) = self.enterprises.industry_daily_batches.get(&firm).filter(|&&n| n > 0) else { continue; };
-            let Some(&occupied) = self.enterprises.industry_staffed_positions.get(&firm).filter(|&&n| n > 0) else { continue; };
-            let Some(method) = &plant.method else { continue; };
             if plant.shift_hours() < LESSON_HOURS_PER_DAY as i64 { continue; }
             let Some(market) = self.macro_economy.markets().get(&plant.polity) else { continue; };
             let Some(center) = book.plant_market(plant, &market.id) else { continue; };
@@ -105,23 +101,16 @@ impl InitialWorld {
             // The mentor and learner must occupy distinct posts in a
             // completed shift. No forecast batch, idle staffed position or
             // isolated catalogue firm provides a practical seat.
-            let skilled = method.labor.iter().filter(|l| l.occupation_id == "skilled_worker")
-                .map(|l| i64::from(l.workers)).sum::<i64>()
-                .saturating_mul(batches).clamp(0, occupied);
-            let engineers = method.labor.iter()
-                .filter(|l| l.occupation_id == "skilled_worker" && l.skill_id.as_deref() == Some("engineering"))
-                .map(|l| i64::from(l.workers)).sum::<i64>()
-                .saturating_mul(batches).clamp(0, skilled);
-            let paired = skilled.min(occupied - skilled) as u64;
+            let Some(([paired, engineers], _, paid_shift)) = self.paid_trade_posts(plant, day) else { continue };
             let share = practice.industry.entry(plant.labor_pool.clone()).or_default();
             share[0] = share[0].saturating_add(paired);
-            share[1] = share[1].saturating_add((engineers as u64).min(paired));
+            share[1] = share[1].saturating_add(engineers);
             if paired>0 && (self.population.engineering_section(&plant.labor_pool)
                 || self.population.supplement_in(&plant.labor_pool))
-                && self.paid_commercial_shift_on(plant,day) {
+                && paid_shift {
                 let paid=practice.paid_engineering.entry(plant.labor_pool.clone()).or_default();
                 paid[0]+=paired;
-                paid[1]+=(engineers as u64).min(paired);
+                paid[1]+=engineers;
             }
         }
         for (id, army) in self.armies() {

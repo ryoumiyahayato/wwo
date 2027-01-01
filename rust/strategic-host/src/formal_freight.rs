@@ -17,6 +17,7 @@ mod equipment;
 mod retrofit;
 #[path = "formal_freight/commissioning.rs"]
 mod commissioning;
+pub use retrofit::{FactoryStatement, KitFare, KitPayment, RetrofitCashQuote, RetrofitCashReceipt};
 #[path = "formal_freight/logistics.rs"]
 pub mod logistics;
 use equipment::OwnedEquipment;
@@ -287,11 +288,41 @@ impl FreightLot {
     #[cfg(test)]
     pub(crate) fn test_purchase_reference(&self) -> String { self.purchase_reference() }
 
+    #[cfg(test)]
+    pub(in crate::formal_bootstrap) fn test_equipment_terms(
+        &self, ledger: &Ledger,
+    ) -> io::Result<(&str, &str, Option<i64>, i64, i64, i64)> {
+        let e = self.equipment.as_ref().ok_or_else(|| invalid("missing equipment terms"))?;
+        let payer = ledger.default_account(&self.owner).ok_or_else(|| invalid("missing equipment payer"))?;
+        let mut fare = 0;
+        for dispatch in &self.dispatches {
+            fare += dispatch.posted_fare(ledger, payer.account_id)? - dispatch.refund_centimes;
+        }
+        assert_eq!(fare, self.freight_centimes);
+        let receipt = format!("purchase:{}", self.purchase_reference());
+        let payment = ledger.payment(&receipt).ok_or_else(|| invalid("missing equipment purchase"))?;
+        assert_eq!(payment.amount, self.purchase_centimes);
+        assert_eq!(ledger.payment_party(&receipt, true), Some(self.owner()));
+        assert!(ledger.has_payment_batch(&e.hold));
+        if e.source_stock == e.destination_stock {
+            assert!(self.dispatches.is_empty() && e.duties.is_empty() && fare == 0);
+            assert!(matches!(&self.state, FreightState::Delivered { destination } if destination == &self.origin));
+        }
+        Ok((&e.source_stock, &e.destination_stock, e.installed_minute, payment.minute,
+            self.purchase_quantity(), e.duties.iter().map(|(_, amount)| amount).sum()))
+    }
+
     fn purchase_reference(&self) -> String {
         let reference = format!(
             "freight-lot:{}:{}:{}:{}:{}",
             self.id, self.origin, self.good, self.purchase_quantity(), self.purchase_unit_price
         );
+        // A routed invoice cannot be replayed as a same-center handover.
+        if let Some(e) = self.equipment.as_ref()
+            .filter(|e| e.is_conversion() && e.source_stock == e.destination_stock)
+        {
+            return format!("{reference}:local:{}:{}", e.source_stock, e.hold);
+        }
         match &self.arbitrage {
             Some(order) => format!("{reference}:arbitrage:{}:{}", order.ticks, order.bid),
             None => match self.retail_ticks {
@@ -303,6 +334,14 @@ impl FreightLot {
 }
 
 fn freight_count_is_zero(id: &u64) -> bool { *id == 0 }
+
+// Called only for a completed, uninstalled conversion ticket. Mark the
+// review before testing access, including a refusal at the final leg.
+fn review_kit(ticket: u64, now: i64, paid: Option<i64>, reviewed: &mut BTreeSet<u64>,
+    allowed: impl FnOnce() -> bool) -> bool {
+    now % MINUTES_PER_DAY == 0 && paid.is_some_and(|at| at < now)
+        && reviewed.insert(ticket) && allowed()
+}
 
 // Intersect the integer ticks displaying this price with those invoicing this
 // amount. Old receipts record neither the fractional ask nor any lower cap.
@@ -369,6 +408,10 @@ impl InitialWorld {
         live.references.extend(self.holdings.values().flat_map(|goods| goods.values())
             .flat_map(|holding| holding.live_records()).chain(self.livelihood.live_records()).chain(self.enterprises.contested_records()).map(str::to_owned));
         live.ids.extend(self.final_fares());
+        if let Some(book) = self.macro_economy.local.get(crate::formal_macro::paris_lighting::CENTER)
+            .and_then(|node| node.avenue_carbons.as_deref()) {
+            book.retain(&mut live);
+        }
         live.ids.extend(self.transport.fleet_receipts());
         self.transport.retain_population_fare_books(self.open_population_contract_ids(),&mut live);
         live.references.extend(self.active_population_ticket_references());
@@ -775,6 +818,7 @@ impl InitialWorld {
     pub(super) fn hold_restricted_freight(&mut self, policy: &TradePolicy) -> io::Result<()> {
         self.hold_restricted_arms(policy)?;
         for (&reservation, &id) in &self.freight.moving {
+            if self.intraday.blocked_kits.contains(&reservation) { continue; }
             let lot = &self.freight.lots[&id];
             let dispatch = lot.dispatches.last().expect("dispatched freight lot");
             let allowed = self.freight_trade_modes(lot, &dispatch.from, &dispatch.to, policy);
@@ -826,6 +870,46 @@ impl InitialWorld {
     }
 
     pub(crate) fn settle_freight(&mut self) -> io::Result<()> {
+        self.settle_freight_after_kits(&BTreeSet::new())
+    }
+
+    // Midnight transport has advanced. Release only prior paid conversion
+    // lots through the ordinary customs and carrier settlement before PM.
+    // Remember even a blocked ticket for the rest of this boundary.
+    pub(super) fn settle_kit_landings(&mut self) -> io::Result<BTreeSet<u64>> {
+        let now = self.clock.snapshot().total_minutes;
+        let mut reviewed = BTreeSet::new();
+        if now % MINUTES_PER_DAY != 0 || !self.economic_opening.industry_kit_landing() {
+            return Ok(reviewed);
+        }
+        let policy = std::cell::OnceCell::new();
+        let mut landed = Vec::new();
+        for (&ticket, &id) in &self.freight.moving {
+            if self.intraday.blocked_kits.contains(&ticket) { continue; }
+            let Some(place) = self.transport.completed(ticket) else { continue };
+            let lot = &self.freight.lots[&id];
+            if !lot.equipment.as_ref().is_some_and(|e| e.is_conversion() && e.installed_minute.is_none()) { continue; }
+            let paid = self.ledger.payment_minute(&format!("purchase:{}", lot.purchase_reference()));
+            if review_kit(ticket, now, paid, &mut reviewed, ||
+                self.freight_can_land(ticket, lot, policy.get_or_init(|| self.kit_landing_trade_rules()))) {
+                landed.push((ticket, id, place.to_owned(), None));
+            } else if reviewed.contains(&ticket) {
+                self.intraday.blocked_kits.insert(ticket);
+            }
+        }
+        self.post_freight_stops(landed, &policy)?;
+        Ok(reviewed)
+    }
+
+    fn freight_can_land(&self, ticket: u64, lot: &FreightLot, policy: &TradePolicy) -> bool {
+        let plan = self.transport.plan(ticket).expect("completed freight reservation");
+        // Keep custody until the final leg is allowed. An earlier completed
+        // sea leg is not retroactively blocked by a later blockade.
+        self.freight_trade_modes(lot, &plan.route().from, &plan.route().to, policy)
+            .is_some_and(|modes| plan.route().legs.last().is_some_and(|leg| modes.contains(leg.mode)))
+    }
+
+    pub(super) fn settle_freight_after_kits(&mut self, reviewed: &BTreeSet<u64>) -> io::Result<()> {
         if !self.freight.army_orders.is_empty() { self.settle_army_allocations()?; }
         if !self.freight.depot_lots.is_empty() { self.settle_depot_freight()?; }
         self.settle_foreign_arms()?;
@@ -843,7 +927,7 @@ impl InitialWorld {
         }
         self.settle_train_returns()?;
         self.settle_fuel_arrivals()?;
-        if self.freight.moving.is_empty() { return Ok(()); }
+        if self.freight.moving.is_empty() && reviewed.is_empty() { return Ok(()); }
         self.fund_departed_consignment_bills()?;
         // Transit alone needs no customs lookup. Re-evaluate every completed
         // delivery (including previously blocked ones) against this instant.
@@ -852,18 +936,11 @@ impl InitialWorld {
             .moving
             .iter()
             .filter_map(|(&reservation, &lot)| {
+                if reviewed.contains(&reservation) || self.intraday.blocked_kits.contains(&reservation) { return None; }
                 self.transport
                     .completed(reservation)
-                    .filter(|_| {
-                        let lot = &self.freight.lots[&lot];
-                        let plan = self.transport.plan(reservation).expect("completed freight reservation");
-                        // stop() takes effect at the next station. On the final leg
-                        // that is the destination: keep custody until delivery is allowed.
-                        // A blockade does not retroactively restrict a sea leg already
-                        // completed before it took effect, when only inland travel remained.
-                        self.freight_trade_modes(lot, &plan.route().from, &plan.route().to, policy.get_or_init(|| self.trade_policy()))
-                            .is_some_and(|modes| plan.route().legs.last().is_some_and(|leg| modes.contains(leg.mode)))
-                    })
+                    .filter(|_| self.freight_can_land(reservation, &self.freight.lots[&lot],
+                        policy.get_or_init(|| self.trade_policy())))
                     .map(|place| (reservation, lot, place.to_owned(), None))
                     .or_else(|| {
                         self.transport.held(reservation).map(|place| {
@@ -877,6 +954,12 @@ impl InitialWorld {
                     })
             })
             .collect();
+        self.post_freight_stops(stopped, &policy)?;
+        self.settle_equipment_arrivals()
+    }
+
+    fn post_freight_stops(&mut self, stopped: Vec<(u64, u64, String, Option<i64>)>,
+        policy: &std::cell::OnceCell<TradePolicy>) -> io::Result<()> {
         for (reservation_id, id, place, refund) in stopped {
             let lot = &self.freight.lots[&id];
             let hold = lot.arbitrage_hold();
@@ -1013,7 +1096,6 @@ impl InitialWorld {
             }
             if lost_all { self.end_merchant_instruction(id); }
         }
-        self.settle_equipment_arrivals()?;
         Ok(())
     }
 
@@ -1496,7 +1578,7 @@ impl InitialWorld {
                 }
                 FreightState::Delivered { destination } => {
                     place == node(destination) && place.is_some()
-                        && last.is_some_and(|d| node(&d.to) == place)
+                        && (last.is_some_and(|d| node(&d.to) == place) || self.local_kit_delivery(lot))
                 }
                 FreightState::Sold {
                     destination,
@@ -1610,6 +1692,19 @@ mod tests {
 
     const GOOD: &str = "potatoes";
     const FRANCE: &str = "country_fra";
+
+    #[test]
+    fn midnight_kit_records_denial_once_and_excludes_new_payments() {
+        let mut reviewed = BTreeSet::new();
+        let now = MINUTES_PER_DAY;
+        assert!(review_kit(1, now, Some(now - 1), &mut reviewed, || true));
+        assert!(!review_kit(2, now, Some(now - 1), &mut reviewed, || false));
+        assert!(!review_kit(2, now, Some(now - 1), &mut reviewed, || panic!("second review")));
+        assert!(!review_kit(3, now, Some(now), &mut reviewed, || true));
+        assert!(!review_kit(4, now + 1, Some(now - 1), &mut reviewed, || true));
+        assert!(!review_kit(5, now, None, &mut reviewed, || true));
+        assert_eq!(reviewed, BTreeSet::from([1, 2]));
+    }
 
     fn restore(bootstrap: &WorldBootstrap, world: &InitialWorld) -> InitialWorld {
         bootstrap

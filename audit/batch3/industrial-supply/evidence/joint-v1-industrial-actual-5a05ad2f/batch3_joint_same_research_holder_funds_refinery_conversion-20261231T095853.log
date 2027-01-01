@@ -1,0 +1,9 @@
+
+running 1 test
+test formal_bootstrap::production_methods::batch3_joint_same_research_holder_funds_refinery_conversion ... P73 CROSSWALK district=4438 pool=raj_agra_benares old=market:center:place:allahabad new=market:center:place:benares
+B3 directed actual posted shift: kerosene 6100 milli, coproduct 820 milli; machinery draw 12 milli
+B3 directed site:branobel: 5000 milli machinery actually purchased for 17750, installed for 39000; 38 downtime days
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 1728 filtered out; finished in 92.65s
+

@@ -3,6 +3,7 @@
 use super::*;
 #[path="recovery.rs"]
 mod recovery;
+use crate::formal_enterprise::baku_rail_fuel::{Lot, Prices, PREFIX, SEGMENT, SELLER};
 use crate::{
     formal_clock::MINUTES_PER_DAY,
     formal_ledger::{Ledger, CURRENCY, MAX_AMOUNT, TRANSPORT_ACCOUNT},
@@ -14,6 +15,10 @@ const PUBLIC_TRANSPORT_SERVICE: &str = "service:formal_transport";
 
 #[derive(Default, Serialize, Deserialize)]
 pub(super) struct Fleet {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    baku: Option<Lot>,
+    #[serde(skip)]
+    baku_departures: [u64; 3],
     through: i64,
     lines: BTreeMap<String, Line>,
 }
@@ -82,7 +87,7 @@ fn p73b_maintenance_depends_on_carriage_not_nameplate_capacity() {
 
 impl Fleet {
     pub(super) fn empty(&self) -> bool {
-        self.lines.is_empty() && self.through == 0
+        self.lines.is_empty() && self.through == 0 && self.baku.is_none()
     }
 
     fn record(&mut self, plan: &Plan, i: usize, until: i64, freight: bool) {
@@ -112,7 +117,9 @@ impl TransportNetwork {
         nominal: u32,
         bonus: u64,
     ) -> ServiceCapacity {
-        let mut limits = ServiceCapacity::with_freight_technology(nominal, bonus);
+        let assam = self.segments[index].id == crate::formal_macro::assam::RAIL;
+        let mut limits = ServiceCapacity::with_freight_technology(nominal, if assam { 0 } else { bonus });
+        if assam { limits.seat_limit = 0; }
         limits.cargo_limit = limits
             .cargo_limit
             .saturating_add_signed(self.freight_slots[index])
@@ -241,6 +248,7 @@ impl Operations {
                 || line.casualty_slots != 0 && edge.mode != TransportMode::Shipping
                 || delta < -i128::from(base / 2)
                 || delta > i128::from(n - base)
+                || id == crate::formal_macro::assam::RAIL && delta > 0
                 || !(0..=MAX_AMOUNT).contains(&line.retained)
                 || line.busy > 7
                 || line.busy_directions.is_some_and(|[a, b]| {
@@ -438,7 +446,104 @@ impl Operations {
     pub(crate) fn fleet_receipts(&self) -> impl Iterator<Item = String> + '_ {
         self.state.fleet.lines.iter().flat_map(|(id, line)| {
             line.purchases.iter().map(move |p| format!("fleet:{}:{id}", p.day))
-        })
+        }).chain(self.state.fleet.baku.iter().flat_map(|lot|
+            lot.issues.keys().flat_map(|id| [format!("{PREFIX}{id}"), format!("carriage:{id}")])))
+    }
+
+    pub(crate) fn close_baku_lot(&mut self, lot: Option<Lot>) {
+        if let (Some(old), Some(next)) = (&self.state.fleet.baku, &lot) {
+            if old.day >= next.day { return; }
+        }
+        self.state.fleet.baku = lot;
+        self.state.fleet.baku_departures = [0; 3];
+    }
+
+    pub(crate) fn withdraw_baku_lot(&mut self) {
+        if let Some(lot) = &mut self.state.fleet.baku { lot.withdrawn = true; }
+    }
+
+    pub(crate) fn validate_baku_supply(&self, ledger: &Ledger, economy: &MacroEconomy, enabled: bool,
+        entitled: bool, produced: bool, now: i64) -> io::Result<()> {
+        let lot = self.state.fleet.baku.as_ref();
+        if !enabled && lot.is_none() { return Ok(()); }
+        let fail = || invalid("invalid Baku rail fuel source, boarding or receipt");
+        let day = now / MINUTES_PER_DAY;
+        let seller = ledger.default_account("firm:branobel").ok_or_else(fail)?;
+        let receipts = ledger.account_receipts(&seller).filter(|p|
+            p.id.starts_with(PREFIX) && p.minute / MINUTES_PER_DAY == day).count();
+        let Some(lot) = lot else {
+            return if !entitled && receipts == 0 { Ok(()) } else { Err(fail()) };
+        };
+        if !enabled || !produced || (!lot.withdrawn && !entitled) || seller.account_id != SELLER
+            || receipts != lot.issues.len() || !lot.valid_at(now, |id, issue| {
+                let key = format!("{PREFIX}{id}");
+                let carriage = format!("carriage:{id}");
+                if id >= self.state.next_id || ledger.payment_minute(&key) != Some(issue.minute)
+                    || ledger.payment_party(&carriage, false) != Some(PUBLIC_TRANSPORT_SERVICE)
+                    || !ledger.payment(&carriage).is_some_and(|p| p.minute <= issue.minute
+                        && p.denomination == CURRENCY && p.amount >= issue.fare)
+                    || !ledger.has_payment(&key, TRANSPORT_ACCOUNT, SELLER, issue.paid, "goods", &issue.reference()) {
+                    return false;
+                }
+                // Finished and rebooked tickets have left the active map.
+                // Their dated payment still binds the exact original issue.
+                let Some(r) = self.state.reservations.get(&id) else { return true };
+                let i = issue.leg;
+                r.traffic == Traffic::Trade && r.plan.route.carrier_account_id.is_none()
+                    && (r.leg > i || r.leg == i && r.status == Status::Moving)
+                    && r.plan.route.legs.get(i).is_some_and(|l| l.segment_id == SEGMENT
+                        && l.from == "place:baku" && l.to == "hub:russian_empire:tiflis")
+                    && r.plan.windows[i].starts == issue.minute && r.plan.leg_fare(i) - r.plan.gate_due(i) == issue.fare
+                    && economy.baku_train_cargo(id, issue.minute, ledger).is_some_and(|(grams, _)| grams == issue.net_grams)
+            }) { return Err(fail()); }
+        Ok(())
+    }
+
+    // Counters are transient: public departures, price-compatible, actually paid.
+    pub(crate) fn baku_supply(&self) -> (Option<&Lot>, i64, [u64; 3]) {
+        let book = &self.state.fleet;
+        (book.baku.as_ref(), book.lines.get(SEGMENT).map_or(0, |l| l.retained), book.baku_departures)
+    }
+
+    pub(crate) fn burn_baku_lot(&mut self, id: u64, at: i64, economy: &MacroEconomy, ledger: &mut Ledger) {
+        let Some(lot) = self.state.fleet.baku.as_ref() else { return };
+        if lot.withdrawn || lot.day != at / MINUTES_PER_DAY || lot.issues.contains_key(&id) { return; }
+        let Some(trip) = self.state.reservations.get(&id) else { return };
+        let i = trip.leg;
+        if trip.traffic != Traffic::Trade || trip.status != Status::Moving || trip.public_fare_earned
+            || trip.plan.route.carrier_account_id.is_some() || trip.plan.windows[i].starts != at { return; }
+        let leg = &trip.plan.route.legs[i];
+        if leg.segment_id != SEGMENT || leg.from != "place:baku" || leg.to != "hub:russian_empire:tiflis" { return; }
+        let Some((grams, gross)) = economy.baku_train_cargo(id, at, ledger) else { return };
+        let receipt = format!("carriage:{id}");
+        if gross <= 0 || gross != trip.plan.fare_centimes()
+            || !ledger.payment(&receipt).is_some_and(|p| p.amount == gross && p.minute <= at && p.denomination == CURRENCY)
+            || ledger.payment_party(&receipt, false) != Some(PUBLIC_TRANSPORT_SERVICE)
+            || ledger.payment(&format!("held-refund:{id}")).is_some() { return; }
+        let fare = trip.plan.leg_fare(i) - trip.plan.gate_due(i);
+        let Some(node) = economy.local.get("market:center:place:baku") else { return };
+        let (Some(oil), Some(coal)) = (node.goods.get("kerosene"), node.goods.get("coal")) else { return };
+        let prices = Prices { kerosene_ticks: oil.ask_ticks_at(oil.price_centimes),
+            coal_ticks: coal.ask_ticks_at(coal.price_centimes) };
+        self.state.fleet.baku_departures[0] += 1;
+        if prices.invoice(1).is_none() { return; }
+        self.state.fleet.baku_departures[1] += 1;
+        if fare <= 0 || !self.state.fleet.lines.get(SEGMENT).is_some_and(|l| l.retained > 0) { return; }
+        // The current ticket is still outstanding. Reserve it in full, along
+        // with every other unearned payment and every existing ledger hold.
+        let Ok(commitments) = self.state.reservations.iter().map(|(&key, trip)|
+            self.public_fare_commitment(key, trip, ledger)).sum::<io::Result<i128>>() else { return };
+        let free = (i128::from(ledger.opening_cash_available(TRANSPORT_ACCOUNT).unwrap_or(0)) - commitments).max(0) as i64;
+        let fleet = &mut self.state.fleet;
+        let line = fleet.lines.get_mut(SEGMENT).unwrap();
+        let key = format!("{PREFIX}{id}");
+        if let Some(cost) = fleet.baku.as_mut().unwrap().board(id, i, at, grams, prices, fare, line.retained, free, |issue| {
+            ledger.payment(&key).is_none() && ledger.transfer(&key, TRANSPORT_ACCOUNT, SELLER, issue.paid,
+                at, "goods", &issue.reference()).is_ok()
+        }) {
+            line.retained -= cost;
+            fleet.baku_departures[2] += 1;
+        }
     }
 
     pub(crate) fn validate_fleet(&self, ledger: &Ledger) -> io::Result<()> {
@@ -611,13 +716,14 @@ impl Operations {
             if used > 0. && line.retained > 0 && free > 0 && !line.supplier.is_empty() {
                 let reference = format!("line-service:{day}:{id}");
                 let parts = running_parts(edge.mode, used);
-                let cost = economy.service_consumables(ledger, &line.supplier,
-                    PUBLIC_TRANSPORT_SERVICE, line.retained.min(free), &reference, now, &parts)?;
+                let cost = economy.line_consumables(ledger, &line.supplier,
+                    PUBLIC_TRANSPORT_SERVICE, line.retained.min(free), &reference, now, &parts, id)?;
                 line.retained -= cost;
                 free -= cost;
                 repair_requests.push((id.clone(), reference));
             }
-            if line.busy < 7 || room == 0 || line.retained == 0 || free == 0 {
+            if (id == crate::formal_macro::assam::RAIL && delta >= 0)
+                || line.busy < 7 || room == 0 || line.retained == 0 || free == 0 {
                 continue;
             }
             let slots = room.min(n.div_ceil(20));

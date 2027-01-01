@@ -1,4 +1,5 @@
 use super::*;
+mod susu;
 use wwo_map_lab::display_names as names;
 use wwo_map_lab::formal_bootstrap::{
     organization_diplomacy::Conflict,
@@ -506,6 +507,7 @@ impl Display<'_> {
             format!("{sign}{}", money.localized(m.trade_balance_centimes, en))));
         list.entries.push(summary(self.skin.choose("关税收入", "Tariff revenue"),
             money.localized(m.tariff_revenue_centimes, en)));
+        susu::show(list, w, en);
         list.entries.push(Entry::LedgerTitle(self.skin.choose("国内市场报价", "Domestic market quotes").into()));
         for id in m.commodities.keys() {
             let Some(q) = w.player_market_quote(market_unit, id) else { continue; };

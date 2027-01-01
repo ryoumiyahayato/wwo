@@ -43,6 +43,7 @@ fn fixture() -> (PrivateCredit, Ledger) {
         site: "site:carnegie_steel".into(), operator: BORROWER.into(), settlement_account: "account:carnegie_steel".into(),
         daily_capacity: 2, peak_capacity: 2, equipment_value: 20_000, equipment_disposals: BTreeMap::new(), purchased_materials_milli: BTreeMap::new(),
         prepaid_materials_milli: BTreeMap::new(), disposed_materials_milli: BTreeMap::new(), retained_workers_bp: 10_000,
+        rubber_offcut: false,
         employed: 0, staffed_positions: 0, original_equity_extinguished: false, liquidation_estate: None,
         status: EnterpriseStatus::Operating, illiquid_days: 0,
         enrolled_day: 0, baseline_batches: 0 });

@@ -16,9 +16,14 @@ mod spares;
 mod grid;
 mod trucks;
 mod opening_orders;
+mod metered_power;
+mod works_lighting;
+const RETAIL_COMMISSION: f64 = 0.02;
 mod living;
 mod farming;
 mod seasonal;
+pub(crate) mod shanghai_oil;
+pub(crate) mod refinery_output;
 mod background_wages;
 pub(crate) use background_wages::{IndustryAttendance,IndustryWorker};
 use background_wages::{BackgroundWages, Shift as BackgroundShift, Source as WorkSource, Window as WageWindow, WorkKind};
@@ -98,7 +103,7 @@ fn accrue_retail_draw(accounts: &mut [ClassAccount; 5], shares: [f64; 5],
 
 // A fixed recipe cannot discard its slowest output. Allow one indivisible
 // startup lot, then value excess stock down to zero at twice the target.
-pub(super) fn joint_limit(outputs: impl Iterator<Item = (f64, f64, f64, f64)>, cost: f64) -> f64 {
+pub(crate) fn joint_limit(outputs: impl Iterator<Item = (f64, f64, f64, f64)>, cost: f64) -> f64 {
     let mut room = f64::INFINITY;
     let mut receipts = 0.;
     for (units, price, stock, target) in outputs {
@@ -193,14 +198,233 @@ pub(crate) struct LocalInputs {
     pub technology: Productivity,
 }
 
+/// Household lamp-oil basket, measured in catalogue tonnes. Checkout
+/// quantities are integer thousandths of a tonne (kg). Public stock includes
+/// the V14 Shanghai warehouse, but excludes paid household reserves.
+#[derive(Clone, Default, Serialize)]
+pub struct LightingOilSettlement {
+    pub day: i64,
+    pub observed_minute: i64,
+    pub residents_in_basket: f64,
+    pub base_tonnes: f64,
+    pub effective_order_kg: u64,
+    pub funded_unfilled_kg: u64,
+    /// Includes spending priorities and integer rounding after checkout.
+    pub unsupported_by_budget_kg: u64,
+    /// Manual, smallholder, salaried, proprietor, unclassified.
+    pub bought_kg_by_class: [u64; 5],
+    pub paid_centimes_by_class: [u64; 5],
+    /// Net cargo receipts already included in the pre-shift stock.
+    pub arrivals_through_boundary_tonnes: f64,
+    pub pre_shift_stock_tonnes: f64,
+    pub produced_tonnes: f64,
+    pub stock_at_checkout_close_tonnes: f64,
+    /// Gross physical withdrawals since checkout, through observed_minute.
+    pub dispatches_after_checkout_tonnes: f64,
+    pub observed_stock_tonnes: f64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub household_oil: Option<Box<HouseholdOil>>,
+    #[serde(skip)]
+    pub(crate) settled: bool,
+}
+
+/// V10 Qing, V21 Indies, V29 Raj and V80 Russian lamp fuel. Five retail wallets, in tonnes.
+/// Only the pantry quantity survives a save. Purchases are measured in kg.
+#[derive(Clone, Default, Serialize)]
+pub struct HouseholdOil {
+    pub opening_tonnes: [f64; 5],
+    pub lighting_need_tonnes: [f64; 5],
+    pub burned_tonnes: [f64; 5],
+    pub after_checkout_tonnes: [f64; 5],
+    pub observed_tonnes: [f64; 5],
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) alternative: Option<crate::formal_household::demand::LampReceipt>,
+}
+
+impl HouseholdOil {
+    fn kerosene_need(&self, c: usize) -> f64 {
+        let substituted = self.alternative.as_ref().map_or(0, |r| r.substituted_kg[c]);
+        (self.lighting_need_tonnes[c] - substituted as f64 / 1000.).max(0.)
+    }
+}
+
+impl LightingOilSettlement {
+    pub(crate) fn add_household_oil(&mut self, market: &Self) {
+        let Some(local) = &market.household_oil else { return; };
+        let total = self.household_oil.get_or_insert_with(Default::default);
+        if let Some(line) = &local.alternative {
+            total.alternative.get_or_insert_with(Default::default).include(line);
+        }
+        for c in 0..5 {
+            total.opening_tonnes[c] += local.opening_tonnes[c];
+            total.lighting_need_tonnes[c] += local.lighting_need_tonnes[c];
+            total.burned_tonnes[c] += local.burned_tonnes[c];
+            total.after_checkout_tonnes[c] += local.after_checkout_tonnes[c];
+            total.observed_tonnes[c] += local.observed_tonnes[c];
+        }
+    }
+}
+
+/// Wholesale terms at dispatch. Invoices and advances are distinct from
+/// household checkout receipts.
+#[derive(Clone, Default, Serialize)]
+pub struct GeneratorDispatch {
+    pub account: String,
+    pub priced_batches: i64,
+    pub quoted_sale_centimes: f64,
+    pub quoted_payroll_centimes: f64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub actual_payroll_centimes: Option<f64>,
+    pub replacement_centimes: f64,
+    pub quoted_spot_centimes: f64,
+    pub materials: BTreeMap<String, GeneratorMaterial>,
+    pub wholesale_invoice_centimes: i64,
+    pub netted_material_centimes: i64,
+    pub advanced_material_centimes: i64,
+    pub advanced_payroll_centimes: i64,
+    pub new_receivable_centimes: i64,
+}
+
+#[derive(Clone, Default, Serialize)]
+pub struct GeneratorMaterial {
+    pub shelf_centimes_per_unit: f64,
+    pub landed_centimes_per_unit: Option<f64>,
+    pub replacement_centimes_per_unit: f64,
+    pub quoted_milli: i64,
+    pub spot_withdrawn_milli: i64,
+    #[serde(skip)]
+    pub(crate) direct_milli: i64,
+}
+
+/// Two independent delivery circuits in V10. Factory withdrawals are components
+/// of industrial_use_mwh. Household payments remain part of the basket debit.
+#[derive(Clone, Default, Serialize)]
+pub struct PowerCircuits {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) halles: Option<Box<super::paris_lighting::carbon::halles::Reading>>,
+    #[serde(skip)]
+    pub(crate) carbon_inquiry: Option<Box<super::paris_lighting::carbon::inquiry::Inquiry>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) avenue: Option<Box<super::paris_lighting::arcs::ArcService>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) square: Option<Box<super::paris_lighting::arcs::ArcService>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub basf_lighting: Option<Box<works_lighting::WorksLighting>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub feeders: Option<Box<super::industrial_feeders::FeederReadings>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub contract: Option<Box<metered_power::MeterContract>>,
+    pub generator_dispatch: BTreeMap<String, GeneratorDispatch>,
+    pub industrial_forecast_mwh: f64,
+    pub industrial_order_mwh: f64,
+    pub industrial_unfilled_mwh: f64,
+    pub next_industrial_order_mwh: f64,
+    pub factory_use_milli_mwh: BTreeMap<String, i64>,
+    pub workshop_use_mwh: f64,
+    pub residential_supply_milli_mwh: i64,
+    /// Whole replacement batches left at the station, ahead of the household meter.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub replacement_spill_kwh: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub replacement_entry_peak_w: Option<u64>,
+    pub basket_people: f64,
+    pub connected_people: f64,
+    pub residential_forecast_milli_mwh: u64,
+    pub discretionary_centimes_by_class: [u64; 5],
+    pub residential_budget_centimes_by_class: [u64; 5],
+    pub residential_funded_unfilled_milli_mwh_by_class: [u64; 5],
+    pub residential_purchase_milli_mwh_by_class: [u64; 5],
+    pub residential_budget_gap_milli_mwh: u64,
+    pub checkout_centimes_per_mwh: f64,
+}
+
+/// Last live V3 checkout only. A native restore has no itemized payment record.
+/// Quantities are MWh except for the explicitly marked milli-MWh readings.
+#[derive(Clone, Default, Serialize)]
+pub struct LocalPowerSettlement {
+    pub day: i64,
+    pub residential_connection_limit: u64,
+    #[serde(skip)]
+    pub(crate) residential_people_by_class: Option<[f64; 5]>,
+    pub potential_mwh: f64,
+    pub connected_mwh: f64,
+    pub generation_milli_mwh: BTreeMap<String, i64>,
+    pub industrial_use_mwh: f64,
+    pub ordered_milli_mwh: u64,
+    pub purchased_milli_mwh: u64,
+    pub funded_shortfall_milli_mwh: u64,
+    /// Included in each class's combined retail payment. No separate transfer.
+    pub paid_centimes_by_class: [u64; 5],
+    pub discarded_industrial_mwh: f64,
+    pub discarded_residential_mwh: f64,
+    pub discarded_mwh: f64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub circuits: Option<Box<PowerCircuits>>,
+    #[serde(skip)]
+    pub(crate) released: bool,
+    #[serde(skip)]
+    pub(crate) settled: bool,
+}
+
+impl LocalPowerSettlement {
+    fn residential_shares(&self) -> Option<[f64; 5]> {
+        let covered = self.residential_people_by_class?;
+        let total = covered.iter().sum::<f64>();
+        Some(covered.map(|people| if total > 0. { people / total } else { 0. }))
+    }
+}
+
+#[derive(Clone, Default)]
+pub(crate) struct WorkshopRuns {
+    pub(crate) products: std::collections::BTreeSet<(&'static str, usize)>,
+    pub(crate) metals: bool,
+    pub(crate) room: Option<Box<MetalRoom>>,
+}
+
+#[derive(Clone, Default)]
+pub(crate) struct MetalRoom {
+    pub(crate) rates: BTreeMap<usize, (f64, f64)>,
+    pub(crate) planned: Option<(f64, f64, BTreeMap<usize, f64>)>,
+}
+
 #[derive(Clone, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct LocalMarket {
+    #[serde(skip)]
+    pub(crate) power: Option<Box<LocalPowerSettlement>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    last_clichy: Option<Box<metered_power::ShiftMeter>>,
+    #[serde(skip)]
+    pub(crate) lighting_oil: Option<Box<LightingOilSettlement>>,
+    #[serde(skip)]
+    pub(crate) refinery_output: Option<Box<refinery_output::RefineryOutput>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) shanghai_oil: Option<Box<shanghai_oil::ShanghaiOil>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) susu: Option<Box<susu::Susu>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) aden: Option<Box<aden::Yard>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) assam: Option<Box<super::assam::FieldBook>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) namdang: Option<Box<super::assam::lease::MakumLease>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) balakhany: Option<Box<super::balakhany::Pipe>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) grozny_pipe: Option<Box<super::grozny_pipe::Pipe>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) campina_pipe: Option<Box<super::grozny_pipe::Pipe>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) yuzovka: Option<Box<super::yuzovka_coal::Charge>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) yuzovka_coke: Option<Box<super::yuzovka_coal::Yard>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) avenue_carbons: Option<Box<super::paris_lighting::carbon::CarbonBook>>,
     #[serde(default)]
     pub(crate) short_legs:short_legs::Book,
     #[serde(default,skip_serializing_if="Option::is_none")]
     frozen:Option<freezing::Parcel>,
-    #[serde(skip)] named_origin_milli:BTreeMap<String,i64>,
+    #[serde(skip)] pub(super) named_origin_milli:BTreeMap<String,i64>,
     // Current unfilled counter demand, in kilograms and spendable centimes.
     // Not a reservation, payment or carry-over entitlement.
     #[serde(skip)] pub(crate) meal_bids: Vec<(u64, u64)>,
@@ -263,9 +487,22 @@ pub(crate) struct LocalMarket {
     pub input_orders: BTreeMap<String, f64>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub export_bids: BTreeMap<String, f64>,
+    // Rebuilt from installed V3 lines and the saved inquiries at shift open.
+    #[serde(skip)]
+    pub(crate) net_restock: std::collections::BTreeSet<String>,
+    // Same-clearing evidence only. A named plant's output is not a workshop run.
+    #[serde(skip)]
+    pub(crate) workshop_runs: Option<WorkshopRuns>,
     // Destination side of accepted paper export bids, before any dispatch.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub paper_forwarded: Option<(i64,f64)>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) upkeep: Option<Box<super::service::upkeep::UpkeepSession>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) repair_parts: Option<Box<super::service::parts::Parts>>,
+    // The net collection request is one shift, never a recurring daily sale.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) rubber_collection_bid: Option<(i64, f64)>,
     /// Actual non-household spot sales outside the market's daily settlement.
     /// The two values are unobserved volume and its trailing daily rate.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -279,6 +516,9 @@ pub(crate) struct LocalMarket {
     pub(crate) class_checkout: Option<BTreeMap<String, ClassCheckout>>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     household_remainders: BTreeMap<String, [u32; 5]>,
+    // Billed fractions only, never an addition to an available wallet.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    clichy_meter_prepayment: Option<[u32; 5]>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub(super) material_turnover: BTreeMap<String, f64>,
     /// Actual local wages paid by comparable production processes.
@@ -335,6 +575,9 @@ pub(super) struct FactoryPayable {
 pub(crate) struct ClassCheckout {
     #[serde(default)]
     pub(crate) amounts: [[f64; 2]; 5],
+    // The outstanding part of this shelf's last checkout, never a second order.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) lamp_pending_kg: Option<(i64, [u64; 5])>,
     // Last completed food checkout only. None means this older receipt did
     // not retain source detail, not that its households ate nothing.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -356,6 +599,15 @@ pub(crate) struct FoodSources {
 }
 
 impl ClassCheckout {
+    fn valid_lamp_ticket(&self, day: i64, pending: f64) -> bool {
+        match self.lamp_pending_kg {
+            None => pending == 0.,
+            Some((date, kg)) => date == day && day > 0 && pending > 0.
+                && kg.into_iter().try_fold(0u64, u64::checked_add)
+                    .is_some_and(|sum| sum as f64 / 1000. == pending),
+        }
+    }
+
     fn valid_food_sources(&self, consumed: f64) -> bool {
         let Some(s) = &self.food_sources else { return true; };
         let tolerance = 16. * f64::EPSILON * consumed.max(1.);
@@ -396,12 +648,89 @@ pub(crate) struct ClassAccount {
     pub basic_cost_centimes: Option<u64>,
 }
 
+impl ClassAccount {
+    fn lamp_need(&self, class: usize, base: f64, tier: crate::formal_household::demand::Tier) -> f64 {
+        use crate::formal_household::demand::{parameters, BP};
+        base * self.living.scale(tier, parameters().profiles[class].preference_bp) as f64 / BP as f64
+    }
+}
+
+// Only the current burn competes for the ordinary basket. Pantry refills wait.
+fn split_lamp_need(base: f64, scale: u64, held: f64, missing: f64) -> (f64, f64) {
+    let net = (base * scale as f64 / crate::formal_household::demand::BP as f64 - held).max(0.);
+    let today = net.min(missing);
+    (today, net - today)
+}
+
 impl LocalMarket {
     pub(crate) fn settled_household_earnings(&self,now:i64)->Option<(i128,i128)>{
         self.background_wages.settled_household_earnings(now)
     }
+    // Retail only. This must not change the named markets' freight rights.
+    // Opening cash is posted to all five accounts, even for an empty class.
+    pub(crate) fn retail_lamp_register(&self) -> bool {
+        self.warehouse.is_some() && self.goods.contains_key("kerosene") && self.class_accounts.as_ref()
+            .is_some_and(|accounts| accounts.iter().all(|a| a.unpaid_income.is_some()))
+    }
+
+    pub(crate) fn settled_retail_lamps(&self) -> bool {
+        self.retail_lamp_register() && self.class_accounts.as_ref()
+            .is_some_and(|accounts| accounts.iter().all(|a| a.basic_cost_centimes.is_some()))
+            && self.class_checkout.is_some()
+    }
+
+    fn split_lamp_market(&self, catalog: &MarketInputs) -> bool {
+        matches!(self.unit.as_str(), "qing_empire" | "cshapes_gw_850" | "cshapes_gw_750"
+            | "russian_empire" | "united_states_1900")
+            || catalog.industry_german_lighting && self.unit == "german_empire"
+            || self.import_lamp_market(catalog)
+    }
+
+    fn import_lamp_market(&self, catalog: &MarketInputs) -> bool {
+        catalog.industry_lamp_imports
+            && matches!(self.unit.as_str(), "british_isles_1900" | "country_fra" | "empire_of_japan")
+            || catalog.industry_romanian_lighting && self.unit == "kingdom_of_romania"
+    }
+
+    pub(crate) fn lamp_ticket(&self, day: i64) -> Option<[u64; 5]> {
+        // The caller checks the applicable market and opening revision.
+        if day <= 0 { return None; }
+        let receipt = self.class_checkout.as_ref()?.get("kerosene")?;
+        if !receipt.valid_lamp_ticket(day, self.funded_household_orders("kerosene")[1]) { return None; }
+        Some(receipt.lamp_pending_kg.map_or([0; 5], |(_, kg)| kg))
+    }
+
+    pub(super) fn joint_lamp_window(&self, catalog: &MarketInputs, day: i64, days: f64) -> Option<f64> {
+        if !self.split_lamp_market(catalog) { return None; }
+        let bids = self.lamp_ticket(day)?;
+        let receipt = self.class_checkout.as_ref()?.get("kerosene")?;
+        let held = self.seasonal.pantry.get("kerosene").copied().unwrap_or_default();
+        Some(Self::lamp_window(&receipt.amounts, held, bids, days, false))
+    }
+
+    // A funded but unfilled bid overlaps only its own wallet's next burns.
+    pub(crate) fn lamp_window(classes: &[[f64; 2]; 5], held: [f64; 5], pending: [u64; 5],
+        days: f64, protect: bool) -> f64 {
+        let index = if protect { 0 } else { 1 };
+        (0..5).map(|c| (days * classes[c][index] - held[c]).max(pending[c] as f64 / 1000.)).sum()
+    }
+
     pub(crate) fn factory_payroll_since(&self, since: i64, starts: &BTreeMap<String,i64>) -> FactoryPayroll {
-        self.background_wages.factory_payroll_since(since, starts)
+        use works_lighting::{SITE, WATCH};
+        // A site-only insurance review includes its own paid work order.
+        // An explicit breakdown keeps the two disjoint rows.
+        let Some(&start) = starts.get(SITE).filter(|_| !starts.contains_key(WATCH)) else {
+            return self.background_wages.factory_payroll_since(since, starts);
+        };
+        let mut included = starts.clone();
+        included.insert(WATCH.into(), start);
+        let mut payroll = self.background_wages.factory_payroll_since(since, &included);
+        if let Some((extra, workers)) = payroll.remove(WATCH) {
+            let (totals, people) = payroll.entry(SITE.into()).or_default();
+            for (total, paid) in totals.iter_mut().zip(extra) { *total += paid; }
+            for (person, paid) in workers { *people.entry(person).or_default() += paid; }
+        }
+        payroll
     }
     pub(crate) fn paid_class_work_since(&self, since: i64) -> [i128; 5] {
         self.background_wages.paid_class_work_since(since)
@@ -453,11 +782,20 @@ impl LocalMarket {
 
     pub(crate) fn paid_industrial_shift(&self, minute: i64, sites: &std::collections::BTreeSet<String>,
         minerals: &std::collections::BTreeSet<String>) -> Option<i64> {
+        if sites.contains(works_lighting::SITE) && !sites.contains(works_lighting::WATCH) {
+            let mut included = sites.clone();
+            included.insert(works_lighting::WATCH.into());
+            return self.background_wages.paid_industrial_shift(minute, &included, minerals);
+        }
         self.background_wages.paid_industrial_shift(minute, sites, minerals)
     }
 
     pub(crate) fn paid_sector_work(&self, minute: i64) -> [(Option<i64>, u64); 2] {
         self.background_wages.paid_sector_work(minute)
+    }
+
+    pub(crate) fn industry_wage_sample(&self, minute: i64) -> (i128, f64) {
+        self.background_wages.sector_sample(minute)[1]
     }
 
     #[cfg(test)]
@@ -498,12 +836,30 @@ impl LocalMarket {
         self.paid_orders.entry(good.to_owned()).or_default()[0] += quantity;
     }
 
+    fn visible_paid_rate(orders: &BTreeMap<String, [f64; 2]>, good: &str) -> f64 {
+        let rate = orders.get(good).map_or(0., |order| order[1]);
+        // Keep a fractional observation out of hiring, reserves and orders.
+        if good == "machinery" && rate < 0.001 { 0. } else { rate }
+    }
+
     pub(crate) fn paid_order_rate(&self, good: &str) -> f64 {
-        self.paid_orders.get(good).map_or(0., |order| order[1])
+        Self::visible_paid_rate(&self.paid_orders, good)
     }
 
     pub(crate) fn funded_household_orders(&self, good: &str) -> [f64; 2] {
         self.funded_household.get(good).copied().unwrap_or_default()
+    }
+
+    fn kitchen_purchase_milli(&self, id: &str, paid: f64, indies: bool, raj: bool) -> u64 {
+        let sold = (paid * 1000.).round() as u64;
+        if id != "vegetable_oil" || !(self.unit == "qing_empire"
+            || indies && self.unit == "cshapes_gw_850"
+            || raj && self.unit == "cshapes_gw_750") { return sold; }
+        // Only the food receipt can identify a meal after a reload. An
+        // attributed checkout with no kitchen line can be a lamp-only sale.
+        let Some(receipts) = &self.class_checkout else { return sold; };
+        let Some(row) = receipts.get(id) else { return 0; };
+        row.food_sources.as_ref().map_or(sold, |s| s.paid_milli.iter().sum::<u64>().min(sold))
     }
     fn net_hub_output(&self, good: &str, gross: f64) -> f64 {
         let [meals, workshop] = self.internal_use.get(good).copied().unwrap_or_default();
@@ -518,7 +874,6 @@ impl LocalMarket {
             + self.paid_order_rate(good);
         (demand, self.net_hub_output(good, row.produced))
     }
-    #[cfg(test)]
     pub(crate) fn settled_factory_material_milli(&self, good: &str) -> i64 {
         let all = self.material_turnover.get(good).copied().unwrap_or_default();
         let workshop = self.internal_use.get(good).map_or(0., |q| q[1]);
@@ -529,6 +884,12 @@ impl LocalMarket {
         let available = self.producer_cash / self.goods[good].unit_price();
         self.export_bids.insert(good.into(), quantity.min(available));
     }
+    // An inquiry to a named line must not also start an anonymous workshop.
+    pub(super) fn workshop_exports(&self, good: &str) -> f64 {
+        if self.net_restock.contains(good) { 0. }
+        else { self.export_bids.get(good).copied().unwrap_or_default() }
+    }
+
     pub(crate) fn funded_daily_orders(&self, good: &str) -> f64 {
         let [filled, pending] = self.funded_household_orders(good);
         let planned = self.input_orders.get(good).copied().unwrap_or_default();
@@ -536,12 +897,19 @@ impl LocalMarket {
         filled + pending + planned.max(withdrawn) + self.paid_order_rate(good)
     }
     pub(super) fn roll_paid_orders(&mut self) {
+        self.roll_paid_orders_with_machine_carry(false);
+    }
+
+    pub(super) fn roll_paid_orders_with_machine_carry(&mut self, carry: bool) {
         // Use the existing weekly wholesale horizon. A one-off purchase
         // supports replacement of the lot without becoming a permanent order.
-        self.paid_orders.retain(|_, order| {
+        self.paid_orders.retain(|good, order| {
+            // Consecutive small sales may reach a full milli-unit per day.
+            // Absent another payment, retain only the usual visible rate.
+            let observed = carry && good == "machinery" && order[0] > 0.;
             order[1] = (order[1] * 6. + order[0]) / 7.;
             order[0] = 0.;
-            order[1] >= 0.001
+            order[1] >= 0.001 || observed
         });
     }
 
@@ -557,6 +925,10 @@ impl LocalMarket {
     }
 
     pub(crate) fn open_household_cash(&mut self, ledger: &mut Ledger, center: &str, pop: &LocalInputs) -> io::Result<()> {
+        self.post_opening_cash(ledger, center, self.opening_cash(pop)?)
+    }
+
+    pub(crate) fn opening_cash(&self, pop: &LocalInputs) -> io::Result<[i64; 5]> {
         use crate::formal_household::demand::{tier, Tier};
         // Scenario assumption in ClassAccount order. Give unidentified households
         // the same one-week buffer as manual workers. Round once per endowment.
@@ -573,6 +945,10 @@ impl LocalMarket {
             }
             cash[c] = amount as i64;
         }
+        Ok(cash)
+    }
+
+    pub(crate) fn post_opening_cash(&mut self, ledger: &mut Ledger, center: &str, cash: [i64;5]) -> io::Result<()> {
         ledger.open_household_accounts(center, cash)?;
         // Mirror posted balances for reports and migration, with no accrued income.
         self.class_accounts = Some(cash.map(|amount| ClassAccount {
@@ -651,6 +1027,136 @@ impl Process {
     pub(super) fn primary_hours(&self, index: usize) -> Option<f64> {
         let [(product, units)] = self.outputs.as_slice() else { return None };
         (self.inputs.is_empty() && *product == index).then(|| self.hours / units)
+    }
+}
+
+/// Only this candidate's new opening uses the reduced anonymous-process view.
+/// Old WWOBs hydrate their own complete historical opening catalog, including
+/// its trade and stock anchors. The named plant catalog itself is never edited.
+impl MarketInputs {
+    pub(crate) fn with_registered_equipment_only(mut self) -> Self {
+        // Selecting a restriction for production AFTER opening must not
+        // silently replace the existing stock estimate with a larger seed
+        // minimum. Freeze the same pre-restriction graph for opening stock
+        // estimation, never for an order, shift or real supplier quote.
+        if self.opening_stock_processes.is_none() {
+            self.opening_stock_processes = Some(self.processes.clone());
+        }
+        self.registered_equipment_only = true;
+        // Filter after the full graph is linked: removing an output before then
+        // could synthesize a fallback "primary" source or reject lawful users of
+        // imported machinery. Importing, operating and making it are distinct.
+        let mut processes = std::mem::take(&mut self.processes);
+        processes.retain(|p| p.recipe.is_none_or(|id| self.anonymous_quote_permitted(id)));
+        self.processes = processes;
+        self
+    }
+
+    fn opening_stock_processes(&self) -> &[Process] {
+        self.opening_stock_processes.as_deref().unwrap_or(&self.processes)
+    }
+
+    pub(super) fn anonymous_quote_permitted(&self, recipe: &str) -> bool {
+        !self.registered_equipment_only || !(registered_equipment_recipe(recipe)
+            // A registered still already runs through its own plant invoice.
+            // No district has a second, independently equipped anonymous line.
+            || self.industry_registered_stills && recipe == "oil_refinery"
+            || self.separate_power_circuits && recipe == "thermal_power")
+    }
+}
+
+fn registered_equipment_recipe(recipe: &str) -> bool {
+    matches!(recipe, "machine_works" | "railway_works")
+}
+
+#[cfg(test)]
+mod registered_equipment_tests {
+    use super::*;
+
+    #[test]
+    fn equipment_gate_excludes_only_two_anonymous_lines_not_goods_or_users() {
+        let original = MarketInputs::load(BTreeMap::new()).unwrap();
+        let goods = original.indexes.clone();
+        let before: Vec<_> = original.processes.iter().map(|p| p.recipe).collect();
+        for id in ["machine_works", "railway_works"] {
+            assert!(original.anonymous_quote_permitted(id));
+            assert!(before.contains(&Some(id)));
+        }
+        let named: Vec<_> = opening_recipes().iter().map(|r| r.recipe_id.as_str()).collect();
+        let candidate = original.with_registered_equipment_only();
+        let after: Vec<_> = candidate.processes.iter().map(|p| p.recipe).collect();
+        assert_eq!(before.len(), after.len() + 2);
+        assert_eq!(after, before.into_iter().filter(|r| !r.is_some_and(registered_equipment_recipe)).collect::<Vec<_>>());
+        assert_eq!(goods, candidate.indexes);
+        for (id, good) in [("machine_works", "machinery"), ("railway_works", "railway_equipment")] {
+            assert!(named.contains(&id));
+            assert!(!candidate.anonymous_quote_permitted(id));
+            let index = candidate.indexes[good];
+            assert!(!candidate.processes.iter().any(|p| p.outputs.iter().any(|&(j, _)| j == index)));
+            // At least one retained process may still take the real equipment.
+            assert!(candidate.processes.iter().any(|p| p.inputs.iter().any(|&(j, _)| j == index)));
+        }
+        for id in ["oil_refinery", "chemical_works", "blast_furnace", "steelworks", "sawmill", "oil_press"] {
+            assert!(candidate.anonymous_quote_permitted(id));
+            assert!(after.contains(&Some(id)), "unrelated background method {id} was lost");
+        }
+    }
+
+    #[test]
+    fn equipment_gate_preserves_opening_stock_estimate_and_prepaid_subscriptions() {
+        // This is a component opening-estimation fixture, not historical
+        // evidence. The no-reservation node must not acquire the national
+        // generic minimum merely because a workshop line loses permission.
+        const COUNTRY: &str = "german_empire";
+        let mut results = Vec::new();
+        for gate in [false, true] {
+            let country = super::super::CountryInputs {
+                income: 2200, confidence: 10_000, agriculture: 100, industry: 100,
+                minerals: [70; 5],
+            };
+            let catalog = MarketInputs::load(BTreeMap::from([(COUNTRY.to_owned(), country)])).unwrap();
+            let catalog = if gate {
+                // A repeated selection must not overwrite the full historical graph.
+                catalog.with_registered_equipment_only().with_registered_equipment_only()
+            } else { catalog };
+            assert_eq!(gate, !catalog.anonymous_quote_permitted("machine_works"));
+            assert_eq!(gate, !catalog.anonymous_quote_permitted("railway_works"));
+            if gate {
+                assert!(catalog.processes.iter().all(|p| !p.recipe.is_some_and(registered_equipment_recipe)));
+                assert_eq!(catalog.opening_stock_processes().len(), catalog.processes.len() + 2);
+            }
+            let mut economy = MacroEconomy::initialize(std::sync::Arc::new(catalog),
+                &BTreeMap::from([(COUNTRY.to_owned(), 2000)]));
+            economy.open_local([("unsubscribed", COUNTRY, 1000), ("subscribed", COUNTRY, 1000)].into_iter());
+            let goods = ["machinery", "natural_rubber", "railway_equipment"];
+            let seed = goods.map(|g| economy.local["unsubscribed"].goods[g].inventory);
+            assert_eq!(seed, [20.;3]);
+            let pop = LocalInputs {
+                resources: resources::ResourceDay::new(0, &Default::default(), 0, 1., &BTreeMap::new(), |_| true),
+                people: 1000., classes: [1.,0.,0.,0.,0.],
+                reserved_household_cash: [0.;5], hours: 0., basket: BTreeMap::new(),
+                technology: Default::default(),
+            };
+            let local = BTreeMap::from([("unsubscribed".to_owned(), pop.clone()), ("subscribed".to_owned(), pop)]);
+            // This map represents the pre-existing formal subscription protection
+            // accepted by open_workshop_stocks, not a fabricated new purchase.
+            let subscriptions = BTreeMap::from([("subscribed".to_owned(),
+                goods.map(str::to_owned).into_iter().collect::<BTreeSet<_>>())]);
+            economy.open_workshop_stocks(&local, &subscriptions);
+            for (i,g) in goods.into_iter().enumerate() {
+                let a = economy.local["unsubscribed"].goods[g];
+                let b = economy.local["subscribed"].goods[g];
+                assert!(a.inventory.is_finite() && a.inventory > 0. && a.inventory < seed[i], "{g}: {a:?}");
+                assert_eq!(b.inventory, seed[i], "already protected {g} stock was recalibrated");
+                assert_eq!(economy.markets[COUNTRY].commodities[g].inventory, a.inventory + b.inventory);
+                assert_eq!(a.produced + b.produced + a.imports + b.imports, 0.);
+            }
+            // Whole catalogue check: pruning one route does not modify any
+            // historical valuation, including co-products or upstream inputs.
+            results.push(economy.local.iter().map(|(center, node)|
+                (center.clone(), node.goods.clone())).collect::<BTreeMap<_,_>>());
+        }
+        assert_eq!(results[0], results[1]);
     }
 }
 
@@ -771,6 +1277,48 @@ pub(super) fn processes(
 }
 
 impl MacroEconomy {
+    // Only a real machine-works extension with money left after the shift.
+    // Do not pool unrelated factories' prices, volumes or cash positions.
+    pub(crate) fn rubber_buyer(&self, center: &str, price: f64, incoming: f64, paid: f64, ledger: &Ledger)
+        -> Option<(&str, f64)> {
+        self.rubber_buyer_window(center, price, incoming, paid, ledger).map(|(a, q, _)| (a, q))
+    }
+
+    pub(crate) fn rubber_buyer_window(&self, center: &str, price: f64, incoming: f64, paid: f64, ledger: &Ledger)
+        -> Option<(&str, f64, f64)> {
+        let bids = self.industrial_bids.get(center)?.get("natural_rubber")?;
+        let shelf = self.local[center].bulk_inventory("natural_rubber");
+        bids.iter().filter_map(|bid| {
+            let c = bid.cover.as_ref()?;
+            if !c.fallback || bid.landed_limit != price
+                || bid.units_per_day * c.days.min(7.) <= shelf + incoming { return None; }
+            let cash = c.cash.min(ledger.operating_cash(&c.account, &c.firm)).saturating_sub(c.prior);
+            // Callers subtract all incoming stock from this cumulative limit.
+            // Cash only has to cover the next purchase, not the paid cargo.
+            let prepaid = if self.inputs.industry_rubber_transit { paid.min(incoming).max(0.) } else { 0. };
+            let volume = (bid.units_per_day * c.days - shelf).min(prepaid + cash as f64 / price);
+            (volume >= 0.001).then_some((c.account.as_str(), volume, c.days))
+        }).max_by(|a,b| a.1.total_cmp(&b.1))
+    }
+
+    pub(crate) fn pending_rubber(&self, center: &str, input: &LocalInputs) -> f64 {
+        let legs = &self.local[center].short_legs;
+        if self.inputs.industry_rubber_haul {
+            legs.pending_replenishment(&self.inputs, &input.resources)[self.inputs.indexes["natural_rubber"]]
+        } else { legs.off_shelf("natural_rubber") }
+    }
+
+    pub(crate) fn rubber_shift(&self, center: &str, input: &LocalInputs, room: f64)
+        -> (f64, i64, i64) {
+        let seller = &self.local[center];
+        let i = self.inputs.indexes["natural_rubber"];
+        let rate = WORKSHOPS.iter().find(|w| w.0 == "natural_rubber").unwrap().3
+            / self.inputs.countries[&seller.unit].production_factor(&self.inputs.commodities[i]);
+        let dock = seller.warehouse.as_ref().map_or(0., |w| w.transfer_tonnes());
+        input.resources.rubber_collection(i, rate, room.min(input.hours / rate).min(dock),
+            self.inputs.industry_rubber_haul, None)
+    }
+
     /// Called once per market after the last household/relief delivery and
     /// before distributing its rates across census pools. Do not add wallet
     /// or pantry totals to row.consumed: they are already in that receipt.
@@ -824,7 +1372,9 @@ impl MacroEconomy {
             let id = &good.commodity_id;
             let [paid, _] = node.funded_household_orders(id);
             // One milli-unit weighs unit_mass_kg grams. Consumed also includes relief.
-            cash.food_grams += (paid * 1000.).round() as u64 * u64::from(good.unit_mass_kg);
+            cash.food_grams += node.kitchen_purchase_milli(id, paid,
+                self.inputs.industry_indies_lighting, self.inputs.industry_raj_lighting)
+                * u64::from(good.unit_mass_kg);
             if good.category != "agricultural_food" || !staple(id) { continue; }
             let row = node.goods.get(id)?;
             let kg = f64::from(good.unit_mass_kg);
@@ -916,10 +1466,18 @@ impl MacroEconomy {
             self.local.insert(
                 id.into(),
                 LocalMarket {
-                    farm: Default::default(), staffed_jobs: None, disappointment: 0.,
+                    power: None, last_clichy: None, lighting_oil: None, refinery_output: None, farm: Default::default(), staffed_jobs: None, disappointment: 0.,
                     frozen:None, short_legs:Default::default(), named_origin_milli:Default::default(), off_market_output:Default::default(), meal_bids:Vec::new(),
                     paid_workshop_hours: 0., plant_hours: 0.,
-                    warehouse: Some(warehouse::Warehouse::open(n, self.inputs.countries[unit].industry)),
+                    warehouse: Some({
+                        let mut store = warehouse::Warehouse::open(n, self.inputs.countries[unit].industry);
+                        if self.inputs.industry_assam && id == super::assam::CENTER
+                            || self.inputs.industry_amazon && super::AMAZON_MARKETS.iter().any(|row| row.2 == id) {
+                            // Reassign only the population-linked share of the existing depot.
+                            store.capacity_slots -= warehouse::Warehouse::open(0, self.inputs.countries[unit].industry).capacity_slots;
+                        }
+                        store
+                    }),
                     internal_use: BTreeMap::new(),
                     private_exports: BTreeMap::new(),
                     cargo_losses: BTreeMap::new(),
@@ -927,15 +1485,30 @@ impl MacroEconomy {
             civic_health: Default::default(), town_works: Default::default(), housing: None, farm_fields: Default::default(), town_service: None,
                     history: history::TradeHistory::new(&self.inputs),
                     relief_food: BTreeMap::new(), public_meals: None,
-                    seasonal: Default::default(), opening_float_share: None,
+                    seasonal: Default::default(), opening_float_share: None, shanghai_oil: None,
+                    susu: (self.inputs.industry_service && id == susu::CENTER).then(Box::default),
+                    aden: (self.inputs.industry_aden_coal && id == aden::CENTER).then(Box::default),
+                    assam: (self.inputs.industry_assam && id == super::assam::CENTER).then(Box::default),
+                    namdang: (self.inputs.industry_namdang && id == super::assam::CENTER).then(Box::default),
+                    balakhany: None,
+                    grozny_pipe: None,
+                    campina_pipe: None,
+                    yuzovka: None,
+                    yuzovka_coke: None,
+                    avenue_carbons: None,
                     unit: unit.into(),
                     goods,
                     input_orders: BTreeMap::new(),
-                    export_bids: BTreeMap::new(),
+                    export_bids: BTreeMap::new(), net_restock: Default::default(), workshop_runs: None,
                     paper_forwarded: None,
+                    upkeep: None,
+                    repair_parts: None,
+                    rubber_collection_bid: None,
                     paid_orders: BTreeMap::new(),
                     funded_household: BTreeMap::new(), class_checkout: None,
                     household_remainders: BTreeMap::new(),
+                    clichy_meter_prepayment: (self.inputs.industry_supply && id == "market:center:place:paris")
+                        .then_some([0; 5]),
                     material_turnover: BTreeMap::new(),
                     workshop_hourly_wages: BTreeMap::new(),
                     background_wages: Default::default(), background_shifts: Default::default(),
@@ -1015,16 +1588,20 @@ impl MacroEconomy {
         subscriptions: &BTreeMap<String, BTreeSet<String>>) {
         use crate::formal_household::demand::{tier, Tier};
         let catalog = &self.inputs;
+        // This is a historical opening inventory *estimate*. It creates no
+        // production, signed purchase or supplier quote. Keep the same
+        // estimates across future operating-permission changes.
+        let stock_graph = catalog.opening_stock_processes();
         // A missing local outlet means zero demand for a linked input.
         // Preserve the separate endowments of goods outside this chain.
         let mut linked: Vec<_> = catalog.commodities.iter().map(|g|
             tier(&g.commodity_id).is_some() || g.category == "local_service").collect();
-        for process in catalog.processes.iter().rev() {
+        for process in stock_graph.iter().rev() {
             if process.outputs.iter().any(|&(i, _)| linked[i]) {
                 for &(i, _) in &process.inputs { linked[i] = true; }
             }
         }
-        let main_products: BTreeSet<_> = catalog.processes.iter().map(|p| p.outputs[0].0).collect();
+        let main_products: BTreeSet<_> = stock_graph.iter().map(|p| p.outputs[0].0).collect();
         for (center, node) in &mut self.local {
             let pop = &local[center];
             if pop.people == 0. { continue; }
@@ -1044,7 +1621,7 @@ impl MacroEconomy {
             // An opening throughput estimate is not a booked purchase. A joint batch
             // supplies every co-product, so a subsequent supplier covers only the residual.
             let mut supplied = vec![0.; daily.len()];
-            for process in catalog.processes.iter().rev().filter(|p| !p.inputs.is_empty()) {
+            for process in stock_graph.iter().rev().filter(|p| !p.inputs.is_empty()) {
                 let primary = process.outputs[0].0;
                 let batches = process.outputs.iter().filter(|&&(i, _)| i == primary || !main_products.contains(&i))
                     .map(|&(i, q)| (daily[i] - supplied[i]).max(0.) / q).fold(0., f64::max);
@@ -1065,6 +1642,10 @@ impl MacroEconomy {
                     basket_weight: good.base_daily_units_per_million, demand_per_resident: good.base_daily_units_per_million / 1_000_000.,
                     target_stock_days: good.target_stock_days };
                 stock.price_centimes = quote.price(pop.basket.get(id.as_str()).copied().unwrap_or_default(), 0., stock.inventory).0;
+                if catalog.industry_supply && id == "kerosene" && center == "market:center:place:shanghai"
+                    && node.unit == "qing_empire" {
+                    node.shanghai_oil = shanghai_oil::ShanghaiOil::split(&mut stock.inventory, rate);
+                }
             }
         }
         // Rebuild domestic totals from their physical warehouses once.
@@ -1076,6 +1657,17 @@ impl MacroEconomy {
             for (id, row) in &node.goods { market.commodities.get_mut(id).unwrap().inventory += row.inventory; }
         }
         self.stock_revision += 1;
+    }
+
+    // Price and restore passes have no ResourceDay. Only the registered
+    // oil opening has a well warehouse, and the address set is immutable.
+    pub(super) fn named_oil_center(&self, center: &str) -> bool {
+        if self.inputs.industry_assam && center == super::assam::CENTER { return true; }
+        const FIELD: &str = "market:center:hub:cshapes_gw_750:yenangyaung";
+        if center == "market:center:hub:cshapes_gw_850:pangkalan_brandan" {
+            return self.local.contains_key(center);
+        }
+        matches!(center, FIELD | "market:center:place:rangoon") && self.local.contains_key(FIELD)
     }
 
     pub(crate) fn restore_local(&mut self, mut local: BTreeMap<String, LocalMarket>, migration: CatalogMigration,
@@ -1094,6 +1686,60 @@ impl MacroEconomy {
         let mut stocks = BTreeMap::<(&str, &str), f64>::new();
         let mut factory_workers=BTreeSet::new();
         for (id, node) in &mut local {
+            if node.grozny_pipe.as_ref().is_some_and(|pipe| !self.inputs.industry_grozny_pipe
+                || node.unit != "russian_empire" || id == super::balakhany::CENTER
+                || !pipe.valid(super::grozny_pipe::GROZNY, id, minute, ledger, self.minerals.get(982, "crude_petroleum"),
+                    &self.markets[&node.unit].id)) {
+                return Err(invalid("invalid Grozny field custody"));
+            }
+            if node.campina_pipe.as_ref().is_some_and(|pipe| !self.inputs.industry_campina_pipe
+                || node.unit != "kingdom_of_romania"
+                || !pipe.valid(super::grozny_pipe::CAMPINA, id, minute, ledger, self.minerals.get(7282, "crude_petroleum"),
+                    &self.markets[&node.unit].id)) {
+                return Err(invalid("invalid Campina field custody"));
+            }
+            if node.balakhany.as_ref().is_some_and(|book| !self.inputs.industry_balakhany
+                || id != super::balakhany::CENTER || node.unit != "russian_empire"
+                || !book.valid(minute,ledger,self.minerals.get(super::balakhany::FIELD,"crude_petroleum"),
+                    self.inputs.industry_field_supply, self.inputs.industry_balakhany_watches)) {
+                return Err(invalid("invalid Balakhany pipeline custody"));
+            }
+            if node.namdang.is_some() != (self.inputs.industry_namdang && id == super::assam::CENTER)
+                || node.namdang.as_ref().is_some_and(|book| node.unit != "cshapes_gw_750"
+                    || !book.valid(minute / crate::formal_clock::MINUTES_PER_DAY, node.short_legs.off_shelf("coal"))) {
+                return Err(invalid("invalid Namdang working account"));
+            }
+            if node.assam.is_some() != (self.inputs.industry_assam && id == super::assam::CENTER)
+                || node.assam.as_ref().is_some_and(|book| node.unit != "cshapes_gw_750"
+                    || !book.valid(minute, ledger, self.inputs.industry_assam_rail, self.minerals.get(4429, "crude_petroleum")
+                        .map_or(0, |deposit| deposit.extracted_milli()))) {
+                return Err(invalid("invalid Digboi oil custody"));
+            }
+            if node.aden.is_some() != (self.inputs.industry_aden_coal && id == aden::CENTER)
+                || node.aden.as_ref().is_some_and(|yard| node.unit != aden::UNIT || !yard.valid()) {
+                return Err(invalid("invalid Aden coal custody"));
+            }
+            // V17 registers an empty terminal only. A route and real freight
+            // contracts must exist before a later opening can move inventory.
+            if node.susu.is_some() != (self.inputs.industry_service && id == susu::CENTER)
+                || node.susu.as_ref().is_some_and(|port| node.unit != "cshapes_gw_850"
+                    || !port.valid(self.inputs.industry_susu, minute, susu::SHIFT_KG, &self.markets["cshapes_gw_850"].id, ledger)) {
+                return Err(invalid("invalid Pangkalan Susu stock or pipe receipt"));
+            }
+            let metered = self.inputs.industry_supply && id == "market:center:place:paris";
+            if node.last_clichy.is_some() && (!self.inputs.industry_clichy_dispatch || !metered
+                || node.unit != "country_fra" || self.markets.get(&node.unit).is_none_or(|market|
+                    !node.valid_clichy_shift(self.last_settlement_hour() / 24, ledger, &market.id,
+                        self.inputs.industry_clichy_lighting, self.inputs.industry_batignolles,
+                        self.inputs.industry_clichy_entry))) {
+                return Err(invalid("invalid Clichy shift receipt"));
+            }
+            if node.clichy_meter_prepayment.is_some() != metered
+                || node.clichy_meter_prepayment.is_some_and(|amounts| amounts.into_iter()
+                    .any(|n| n >= crate::formal_household::demand::METER_TICKS_PER_CENTIME
+                        || (self.last_settlement_hour() < 24 && n != 0))) {
+                return Err(invalid("invalid Clichy residential meter prepayment"));
+            }
             node.background_wages.restore(ledger, id, minute)?;
             node.background_wages.index_workers(&mut factory_workers)?;
             let as_of = minute / MINUTES_PER_DAY;
@@ -1119,6 +1765,10 @@ impl MacroEconomy {
             }
             let mut restored = None;
             for work in node.town_works.values() {
+                if self.inputs.industry_service && work.served[3] >
+                    u32::from(work.blocks[3]) * super::paris_lighting::LAMPS_PER_BLOCK {
+                    return Err(invalid("municipal lamp service exceeds installed lights"));
+                }
                 if !work.valid(as_of) { return Err(invalid("invalid municipal work")); }
                 if let Some(stamp) = work.service_day.filter(|d| (0..28).contains(&(as_of-d))) {
                     let (day, totals) = restored.get_or_insert((stamp, [0_u64;5]));
@@ -1177,6 +1827,11 @@ impl MacroEconomy {
                     .any(|(good, q)| !node.goods.contains_key(good) || !q.is_finite() || *q < 0.)
                 || node.paper_forwarded.is_some_and(|(day,q)|day!=self.last_settlement_hour()/24
                     || !node.goods.contains_key("paper") || !q.is_finite() || q<=0.)
+                || node.rubber_collection_bid.is_some_and(|(day, q)| !self.inputs.industry_susu
+                    || day <= 0 || day != self.last_settlement_hour()/24 || !q.is_finite()
+                    || q < self.inputs.rubber_draw_minimum()
+                    || !node.goods.contains_key("natural_rubber") || node.export_bids.contains_key("natural_rubber")
+                    || q > self.center_terms("natural_rubber").map_or(0., |terms| terms.2))
                 || node.paid_orders.iter().chain(&node.funded_household).chain(&node.internal_use).any(|(good, q)| {
                     !node.goods.contains_key(good) || q.iter().any(|n| !n.is_finite() || *n < 0.)
                 })
@@ -1185,8 +1840,16 @@ impl MacroEconomy {
                 || node.private_exports.iter().any(|(id, q)| {
                     !q.is_finite() || *q < 0. || !node.goods.get(id).is_some_and(|row| *q <= row.exports)
                 })
+                || self.inputs.industry_lamp_room && (node.split_lamp_market(&self.inputs)
+                    || self.inputs.industry_retail_lamps && node.settled_retail_lamps())
+                    && node.funded_household_orders("kerosene")[1] > 0.
+                    && node.lamp_ticket(self.last_settlement_hour() / 24).is_none()
                 || node.class_checkout.as_ref().is_some_and(|book| book.iter().any(|(good, classes)| {
                     let Some(row) = node.goods.get(good) else { return true; };
+                    if classes.lamp_pending_kg.is_some() && (!self.inputs.industry_lamp_room
+                        || good != "kerosene" || !(node.split_lamp_market(&self.inputs)
+                            || self.inputs.industry_retail_lamps && node.settled_retail_lamps())
+                        || node.funded_household_orders(good)[1] <= 0.) { return true; }
                     let totals = classes.amounts.iter().fold([0.; 2], |[d, u], [x, y]| [d + x, u + y]);
                     !classes.valid_food_sources(row.consumed) || classes.amounts.iter().any(|[ordered, used]|
                         !ordered.is_finite() || !used.is_finite() || *used < 0. || used > ordered)
@@ -1201,6 +1864,7 @@ impl MacroEconomy {
                 })
                 || node.workshop_hourly_wages.iter().any(|(recipe, wage)| {
                     !wage.is_finite() || *wage <= 0.
+                        || matches!(recipe.as_str(), "oil_well" | "oil_refinery") && self.named_oil_center(id)
                         || !self.inputs.processes.iter().any(|process| process.recipe == Some(recipe.as_str()))
                 })
                 || expected.unit != node.unit
@@ -1290,6 +1954,11 @@ impl MacroEconomy {
         inputs: &BTreeMap<String, LocalInputs>,
     ) -> io::Result<()> {
         let mut budgets = ledger.producer_budgets(minute);
+        if self.inputs.industrial_feeders {
+            if let Some(node) = self.local.get_mut("market:center:place:paris") {
+                node.open_meter_receipt();
+            }
+        }
         for center in invoices.keys() {
             budgets.entry(center.clone()).or_default();
         }
@@ -1380,26 +2049,26 @@ impl MacroEconomy {
     #[cfg(test)]
     pub(super) fn settle_local_markets(&mut self, inputs: &BTreeMap<String, LocalInputs>) -> io::Result<()> {
         // Standalone price and resource calculations have no world ledger.
-        self.clear_local_markets(&mut inputs.clone(), None)
+        self.clear_local_markets(&mut inputs.clone(), None, None)
     }
 
     #[cfg(test)]
     pub(crate) fn finish_resident_settlement(&mut self, clock: GameClock, inputs: &BTreeMap<String, LocalInputs>,
         ledger: &mut Ledger) -> io::Result<()> {
-        self.close_resident_shifts(clock,&mut inputs.clone(),ledger)
+        self.close_resident_shifts(clock, &mut inputs.clone(), ledger, None)
     }
 
     pub(crate) fn close_resident_shifts(&mut self, clock: GameClock, inputs: &mut BTreeMap<String, LocalInputs>,
-        ledger: &mut Ledger) -> io::Result<()> {
+        ledger: &mut Ledger, transport: Option<&crate::transport::operations::Operations>) -> io::Result<()> {
         if self.last_settlement_hour == 0 { ledger.release_opening_retail_bids()?; }
-        self.clear_local_markets(inputs, Some((ledger, clock.snapshot().total_minutes)))?;
+        self.clear_local_markets(inputs, Some((ledger, clock.snapshot().total_minutes)), transport)?;
         self.last_settlement_hour = clock.current_hour();
         self.stock_revision += 1;
         Ok(())
     }
 
     fn clear_local_markets(&mut self, inputs: &mut BTreeMap<String, LocalInputs>,
-        mut payment: Option<(&mut Ledger, i64)>) -> io::Result<()> {
+        mut payment: Option<(&mut Ledger, i64)>, transport: Option<&crate::transport::operations::Operations>) -> io::Result<()> {
         let catalog = &self.inputs;
         let fares = self.carriage_fares();
         let mut weighted = BTreeMap::<String, f64>::new();
@@ -1420,7 +2089,8 @@ impl MacroEconomy {
                 .push((catalog.indexes[&shipment.commodity], shipment.units));
         }
         let mut inbound: BTreeMap<String, BTreeMap<String, f64>> = BTreeMap::new();
-        for shipment in self.fulfillable_shipments().filter(|s| s.settlement().public()) {
+        for shipment in self.fulfillable_shipments().filter(|s| s.settlement().public()
+            && transport.is_none_or(|t| s.deliverable_with(t))) {
             *inbound.entry(self.receiving_market(shipment)).or_default()
                 .entry(shipment.commodity.clone()).or_default() += shipment.received_units();
         }
@@ -1457,6 +2127,7 @@ impl MacroEconomy {
                 markets[&node.unit].available_cash(ledger, Self::producer_receipts_due(claims, &node.unit))
             });
             let previous_reserves = node.seasonal.clone();
+            let previous_oil = node.shanghai_oil.clone();
             let result = node.settle(
                 catalog, &mut fills, &inputs[id], &mut rows, &plant, crew, wages, orders,
                 fares.get(id).copied().unwrap_or_default(),
@@ -1476,12 +2147,13 @@ impl MacroEconomy {
             // No new physical claim exists before the cash receipt succeeds.
             // If any center's payment fails, unposted centers retain their own opening stores.
             let staged_reserves = std::mem::replace(&mut node.seasonal, previous_reserves);
-            (id, node, rows, fills, spent, result, staged_reserves)
+            let staged_oil = std::mem::replace(&mut node.shanghai_oil, previous_oil);
+            (id, node, rows, fills, spent, result, staged_reserves, staged_oil)
         }).collect();
         // Indexed collection preserves BTreeMap center order, including the
         // original floating point sum, rebate and working capital order.
         let mut staple_needs = BTreeMap::<String, i64>::new();
-        for (id, node, rows, fills, spent, result, staged_reserves) in results {
+        for (id, node, rows, fills, spent, result, staged_reserves, staged_oil) in results {
             #[cfg(test)]
             let result = {
                 let (result, audit, split) = result;
@@ -1496,12 +2168,36 @@ impl MacroEconomy {
             if let Some((_, minute)) = &payment {
                 let day = minute / crate::formal_clock::MINUTES_PER_DAY;
                 for (district, i, quantity) in lots {
+                    if catalog.industry_namdang && district.index() == 4429 && catalog.commodities[i].commodity_id == "coal" {
+                        node.namdang.as_mut().ok_or_else(|| invalid("coal outside Namdang lease"))?
+                            .settle(day, quantity)?;
+                        continue;
+                    }
                     self.minerals.extract(district.index() as u16, &catalog.commodities[i].commodity_id, day, quantity)?;
+                    if catalog.industry_ore_origin && catalog.commodities[i].commodity_id == "iron_ore" {
+                        node.short_legs.confirm_extraction(district, quantity);
+                    }
                 }
             }
             let mut wholesale = commission + withholding;
             if let Some((ledger, minute)) = &mut payment {
+                // The parallel checkout priced every other item with the
+                // subscription withheld. Release here, immediately before
+                // the one basket debit. Only delivered units enter spent.
+                if let Some(line) = node.power.as_mut().and_then(|p| p.circuits.as_mut())
+                    .and_then(|c| c.contract.as_mut()) {
+                    line.release(ledger, id)?;
+                }
                 ledger.pay_household_orders(LocalPopulation { center: id }, &market.id, *minute, spent)?;
+                if let Some(power) = &mut node.power {
+                    power.settled = power.day == *minute / crate::formal_clock::MINUTES_PER_DAY;
+                }
+                if let Some(oil) = &mut node.lighting_oil {
+                    oil.settled = oil.day == *minute / crate::formal_clock::MINUTES_PER_DAY;
+                }
+                if let Some(output) = &mut node.refinery_output {
+                    output.settled = output.day == *minute / crate::formal_clock::MINUTES_PER_DAY;
+                }
                 let near = inbound.get(id);
                 let gap = catalog.commodities.iter().zip(&rows).filter(|(g, _)| staple(&g.commodity_id)
                     && g.unit_mass_kg > 0 && g.international_liquidity_units > 0).map(|(g, row)| {
@@ -1514,7 +2210,18 @@ impl MacroEconomy {
                     *asked = asked.saturating_add(gap).min(MAX_AMOUNT);
 
                 }
+                let before_retail = node.power.as_ref().and_then(|p| p.circuits.as_ref())
+                    .and_then(|c| c.contract.as_ref()).and_then(|line| line.receipt.as_ref())
+                    .map(|_| node.background_wages.factory_fraction(metered_power::SITE));
                 node.close_retail_income(ledger, id, &market.id, *minute)?;
+                node.finish_basf_wages(*minute);
+                if let Some(before) = before_retail {
+                    node.finish_meter_receipt(*minute, before);
+                }
+                if catalog.industry_clichy_dispatch && id == "market:center:place:paris" {
+                    node.close_clichy_shift(catalog.industry_clichy_lighting, catalog.industry_clichy_settlement,
+                        catalog.industry_clichy_entry)?;
+                }
                 // Same balance as regional mobility. classes is a resident
                 // share, not a headcount. Limit the comparison to class 0.
                 let left=population.hours-node.worked_hours;
@@ -1552,6 +2259,7 @@ impl MacroEconomy {
                 }
             }
             node.seasonal = staged_reserves;
+            node.shanghai_oil = staged_oil;
             for (i, price, units) in fills {
                 node.history.fill(&mut self.trade_sequence, i, price, units);
             }
@@ -1892,6 +2600,20 @@ impl LocalMarket {
             }
         }
         let mut processes = catalog.processes.clone();
+        if catalog.industrial_feeders {
+            // A workshop without an identified connection cannot withdraw
+            // from a private industrial line or order power for tomorrow.
+            let power = catalog.indexes["electricity_service"];
+            processes.retain(|p| !p.inputs.iter().chain(&p.outputs).any(|&(i, _)| i == power));
+        }
+        if self.namdang.is_some() {
+            processes.retain(|p| p.recipe != Some("coal_mine"));
+        }
+        if pop.resources.named_oil_only() {
+            // One list drives reservations, planned hours, actual shifts,
+            // workshop wages and next-day replenishment in both oil markets.
+            processes.retain(|p| !matches!(p.recipe, Some("oil_well" | "oil_refinery")));
+        }
         // Bulk cement stays local; it does not need export sacks.
         for process in processes.iter_mut().filter(|p| p.recipe == Some("cement_works")) {
             process.inputs.retain(|&(j, _)| goods[j].commodity_id != "jute");
@@ -2004,16 +2726,22 @@ impl LocalMarket {
                 // Only funded needs enter the wholesale order book.
                 // Unsold local services expire before the next checkout. Schedule
                 // against today's local needs, without posting a sale or a funded bid.
-                let households = if essential(&good.commodity_id) { q }
+                let households = if catalog.separate_power_circuits && good.commodity_id == "electricity_service" { 0. }
+                    else if good.commodity_id == "vegetable_oil"
+                        && self.lighting_oil.as_ref().and_then(|s| s.household_oil.as_ref())
+                            .is_some_and(|s| s.alternative.is_some()) {
+                        // Food is already represented by q. Only realized
+                        // non-food turnover is additional replacement work.
+                        let food = self.kitchen_purchase_milli(&good.commodity_id, filled,
+                            catalog.industry_indies_lighting, catalog.industry_raj_lighting);
+                        q + (filled - food as f64 / 1000.).max(0.)
+                    }
+                    else if essential(&good.commodity_id) { q }
                     else if good.category == "local_service" { q.max(filled + pending) }
                     else { filled + pending };
                 households
                     + self.paid_order_rate(&good.commodity_id)
-                    + self
-                        .export_bids
-                        .get(&good.commodity_id)
-                        .copied()
-                        .unwrap_or(0.)
+                    + self.workshop_exports(&good.commodity_id)
                     + material_orders.get(&good.commodity_id).map_or(0., |q| q.ordered)
             })
             .collect();
@@ -2036,6 +2764,10 @@ impl LocalMarket {
             other_sales[i] = (other_sales[i] - units).max(0.);
         }
         let equipment = material_orders.get("machinery").map_or(0., |q| q.pending_assets);
+        if self.rubber_collection_bid.is_some_and(|(day, _)|
+            work_minute.map(|m| m / MINUTES_PER_DAY) != day.checked_add(1)) {
+            self.rubber_collection_bid = None;
+        }
         let (smallholder_wages, mut input_orders, mut inputs_used, material_gap, lots, remaining_labor) =
             self.produce(catalog, &processes, pop, rows, &orders, plant_hours, plant_wages, &mut rations, equipment);
         #[cfg(test)]
@@ -2079,6 +2811,15 @@ impl LocalMarket {
         self.producer_cash -= gross;
         let shifts = std::mem::take(&mut self.background_shifts);
         if let Some(minute) = work_minute {
+            // The producer window has already paid yesterday's claims.
+            // Measure fractions retired there before adding today's wages.
+            let mut meter = self.power.as_mut().and_then(|p| p.circuits.as_mut())
+                .and_then(|c| c.contract.as_mut()).and_then(|line| line.receipt.as_deref_mut());
+            if let Some(receipt) = meter.as_deref_mut() {
+                let carried = self.background_wages.factory_fraction(metered_power::SITE);
+                receipt.mixed_retired_centimes = std::array::from_fn(|c|
+                    (receipt.opening_fraction_centimes[c] - carried[c]).max(0.));
+            }
             // The class shares and withholding below are the same as the
             // checkout's aggregate. Decompose, rather than fund, that accrual.
             let crop = self.farm.earnings.min(wages);
@@ -2098,11 +2839,57 @@ impl LocalMarket {
                 let smallholder = (shift.crop_payroll * crop_share).min(shift.payroll);
                 let mut pay = earned_shares(pop.classes, shift.payroll - smallholder, 0.);
                 pay[SMALLHOLDER] += smallholder;
-                self.background_wages.accrue(minute, source, shift.hours, pay.map(|n| n * rate))?;
+                let net_pay = pay.map(|n| n * rate);
+                if source.kind == WorkKind::Factory && source.operation == metered_power::SITE {
+                    if let Some(receipt) = meter.as_deref_mut() {
+                        receipt.net_wage_claim_centimes = net_pay;
+                    }
+                }
+                self.background_wages.accrue(minute, source, shift.hours, net_pay)?;
             }
             self.background_wages.accrue(minute, operating_income("market_sales"), 0., net.map(|n| n * rate))?;
         }
-        let shelf: Vec<_> = rows.iter().zip(goods).map(|(r,g)| r.inventory + self.seasonal.private(&g.commodity_id)).collect();
+        // Close the industrial bus before any household shelf calculation.
+        // Another station's unsold power cannot substitute for this feeder.
+        if let Some(power) = &mut self.power {
+            if power.released { return Err(invalid("residential power already released this shift")); }
+            let row = &mut rows[catalog.indexes["electricity_service"]];
+            power.discarded_industrial_mwh = row.inventory;
+            let station = power.generation_milli_mwh.get("firm:paris_clichy_1890")
+                .copied().unwrap_or_default();
+            let municipal = power.circuits.as_ref().map_or(0, |c| c.municipal_kwh());
+            let mut residential = station - municipal;
+            if let Some(circuits) = &mut power.circuits {
+                if catalog.industry_clichy_spill && station > 0 {
+                    let line = circuits.contract.as_ref()
+                        .ok_or_else(|| invalid("Clichy generation without meter contract"))?;
+                    if line.direct_batches.is_none() {
+                        if municipal != 0 { return Err(invalid("unconnected Clichy municipal dispatch")); }
+                        let (sent, peak) = line.replacement_entry(power.day, station)?;
+                        circuits.replacement_spill_kwh = Some(station - sent);
+                        circuits.replacement_entry_peak_w = Some(peak);
+                        residential = sent;
+                    }
+                }
+                circuits.residential_supply_milli_mwh = residential;
+                circuits.basket_people = pop.people;
+                let [paid, open] = self.funded_household.get("electricity_service").copied().unwrap_or_default();
+                if catalog.metered_power && power.residential_connection_limit > 0 {
+                    let line = circuits.contract.get_or_insert_with(|| Box::new(metered_power::MeterContract {
+                        status: "not_dispatched", ..Default::default()
+                    }));
+                    circuits.residential_forecast_milli_mwh = line.units();
+                } else {
+                    circuits.residential_forecast_milli_mwh = ((paid + open) * 1000.).round() as u64;
+                }
+                circuits.industrial_forecast_mwh = self.input_orders.get("electricity_service").copied().unwrap_or_default()
+                    .max(self.material_turnover.get("electricity_service").copied().unwrap_or_default());
+            }
+            row.inventory = residential as f64 / 1000.;
+            power.released = true;
+        }
+        let shelf: Vec<_> = rows.iter().zip(goods).map(|(r,g)| r.inventory + self.seasonal.private(&g.commodity_id)
+            + self.opening_oil_tonnes(&g.commodity_id)).collect();
         substitute(catalog, rows, &mut household, &shelf);
         let own_shelf: Vec<_> = shelf.iter().map(|q| q * pop.classes[SMALLHOLDER]).collect();
         for (need, buy) in rations.needs.iter_mut().zip(&rations.buy) { *need += buy; }
@@ -2114,12 +2901,32 @@ impl LocalMarket {
                 let [paid, pending] = self.funded_household_orders(id);
                 let inputs = self.input_orders.get(id).copied().unwrap_or_default();
                 let used = self.material_turnover.get(id).copied().unwrap_or_default();
-                paid + pending + (inputs - used).max(0.) + self.paid_order_rate(id)
+                let retail = if catalog.metered_power && id == "electricity_service" { 0. } else { paid + pending };
+                retail + (inputs - used).max(0.) + self.paid_order_rate(id)
             })
             .collect();
         // Yesterday's closing receipts fund this checkout. They were already
         // reported as income yesterday and must not enter today's report twice.
         let carried = self.class_accounts.unwrap_or_default().map(|a| a.closing_income.unwrap_or(0));
+        if let Some(line) = self.lighting_oil.as_mut().and_then(|oil| oil.household_oil.as_mut())
+            .and_then(|book| book.alternative.as_mut()) {
+            // Next-batch reserves already left the working shelf. Protect
+            // the balance of today's material orders from lamp purchases.
+            let i = catalog.indexes["vegetable_oil"];
+            let protected = held.iter().find_map(|&(j, q)| (i == j).then_some(q)).unwrap_or(0.);
+            line.outstanding_industrial_kg = ((input_orders[i] - inputs_used[i] - protected)
+                .max(0.) * 1000.).ceil() as u64;
+        }
+        // Clear tonight's lamp bids before optional pantry refills. The
+        // living basket includes paid oil drawn even on a cashless day.
+        let retail_lamps = catalog.industry_retail_lamps && !self.split_lamp_market(catalog)
+            && self.lighting_oil.as_ref().is_some_and(|o| o.household_oil.is_some());
+        let lamp_priority = retail_lamps || catalog.industry_lamp_priority
+            && matches!(self.unit.as_str(), "qing_empire" | "cshapes_gw_850")
+            || catalog.industry_russian_lighting && self.unit == "russian_empire"
+            || catalog.industry_american_lighting && self.unit == "united_states_1900"
+            || catalog.industry_german_lighting && self.unit == "german_empire"
+            || self.import_lamp_market(catalog);
         let (effective, consumed, spending, stock_sales) = self.checkout_with_reserves(
             goods,
             rows,
@@ -2130,6 +2937,10 @@ impl LocalMarket {
             wages,
             proprietor_income,
             checkout,
+            lamp_priority || catalog.industry_raj_lamp_budget && self.unit == "cshapes_gw_750",
+            lamp_priority || catalog.industry_raj_lamp_use && self.unit == "cshapes_gw_750",
+            catalog.industry_lamp_room && (retail_lamps || self.split_lamp_market(catalog)),
+            catalog.industry_lamp_wallet,
         )?;
         if let Some(receipt) = &mut self.class_checkout {
             for (id, issued) in public_rations {
@@ -2143,6 +2954,13 @@ impl LocalMarket {
             self.income -= credit as f64;
         }
         for (i, units) in held {
+            // Energy set aside for a replacement batch also expires today.
+            if goods[i].commodity_id == "electricity_service" {
+                if let Some(power) = &mut self.power {
+                    power.discarded_industrial_mwh += units;
+                    continue;
+                }
+            }
             #[cfg(test)]
             split::rounding(None, &goods[i].commodity_id, rows[i].inventory, units, 0.);
             rows[i].inventory += units;
@@ -2157,6 +2975,11 @@ impl LocalMarket {
             let eaten=consumed[i]+free_meals[i];
             row.demanded = q;
             row.consumed = eaten;
+            if catalog.industry_ore_origin && g.commodity_id == "iron_ore" {
+                // All local uses retire origin before a later export can
+                // claim it. Direct mine inputs may reduce this lower bound.
+                self.short_legs.ore_draw(inputs_used[i] + eaten + stock_sales[i] as f64 / 1000.);
+            }
             if staple(&g.commodity_id) {
                 let kcal = f64::from(g.unit_mass_kg) * energy(&g.commodity_id);
                 food[0] += eaten * kcal;
@@ -2173,7 +2996,10 @@ impl LocalMarket {
             if inputs_used[i] > 0. {
                 self.material_turnover.insert(g.commodity_id.clone(), inputs_used[i]);
             }
-            let [paid, open] = self.funded_household_orders(&g.commodity_id);
+            // Private feeder receipts stay on the concession meter. Neither
+            // those sales nor the isolated generation quote the public bus.
+            let feeder = catalog.metered_power && g.commodity_id == "electricity_service";
+            let [paid, open] = if feeder { [0.; 2] } else { self.funded_household_orders(&g.commodity_id) };
             // Checkout used these exact ticks. clear_price posts tomorrow's quote.
             let sold = paid + stock_sales[i] as f64 / 1000.;
             if sold > 0. { fills.push((i, row.ask_ticks() as f64 / PRICE_SCALE as f64, sold)); }
@@ -2189,14 +3015,47 @@ impl LocalMarket {
                 gap = gap.max(1. - row.unit_price() / import_quotes[i]);
             }
             let mut quote = *row;
+            quote.inventory += self.opening_oil_tonnes(&g.commodity_id);
             quote.produced = self.net_hub_output(&g.commodity_id, row.produced);
+            if feeder {
+                let generated = self.power.as_ref().and_then(|p| p.circuits.as_ref())
+                    .map_or(0., |c| (c.residential_supply_milli_mwh + c.replacement_spill_kwh.unwrap_or(0)
+                        + c.municipal_kwh()) as f64 / 1000.);
+                quote.produced = (quote.produced - generated).max(0.);
+                quote.inventory = 0.;
+            }
             let coverage = self.seasonal.windows.get(&g.commodity_id)
                 .map_or(g.target_stock_days, |(h,_)| g.target_stock_days.max(seasonal::grain_days(&g.commodity_id,*h)));
             quote.clear_price_for(g, traded, open_bids, previous[i], gap, coverage, open);
             row.price_centimes = quote.price_centimes;
             row.precise_price = quote.precise_price;
+            if g.commodity_id == "kerosene" {
+                if let Some(output) = &mut self.refinery_output {
+                    output.close(row.produced);
+                }
+                if let Some(oil) = &mut self.lighting_oil {
+                    oil.produced_tonnes = row.produced;
+                    oil.stock_at_checkout_close_tonnes = quote.inventory;
+                }
+            }
             // Metered output/consumption and the price survive. Energy does not.
-            if g.commodity_id == "electricity_service" { row.inventory = 0.; }
+            if g.commodity_id == "electricity_service" {
+                if let Some(power) = &mut self.power {
+                    power.industrial_use_mwh = inputs_used[i];
+                    if let Some(circuits) = &mut power.circuits {
+                        circuits.industrial_order_mwh = input_orders[i].max(inputs_used[i]);
+                        circuits.industrial_unfilled_mwh = (input_orders[i] - inputs_used[i]).max(0.);
+                        circuits.workshop_use_mwh = self.internal_use.get(&g.commodity_id)
+                            .map_or(0., |amounts| amounts[1]);
+                    }
+                    power.discarded_residential_mwh = row.inventory;
+                    power.discarded_mwh = power.discarded_industrial_mwh + row.inventory;
+                    if let Some(spill) = power.circuits.as_ref().and_then(|c| c.replacement_spill_kwh) {
+                        power.discarded_mwh += spill as f64 / 1000.;
+                    }
+                }
+                row.inventory = 0.;
+            }
         }
         let fulfillment = |[bought, needed]: [f64; 2]| {
             if needed > 0. {
@@ -2208,9 +3067,10 @@ impl LocalMarket {
         self.nutrition += (fulfillment(food) - self.nutrition) / 10.;
         self.satisfaction += (fulfillment(basic) - self.satisfaction) / 10.;
         // The distributor retains its retail commission to finance freight and replenishment.
-        let commission = spending * 0.02;
+        let commission = spending * RETAIL_COMMISSION;
         self.sales = spending - commission;
         let mut reorder = 0;
+        let bulk_oil = self.opening_oil_tonnes("kerosene");
         if let Some(accounts) = self.class_accounts.as_mut().filter(|a| a[0].unpaid_income.is_some()) {
             if let Some((incoming, available)) = replacement {
                 // A gross sale is not profit. Protect one day of actually
@@ -2223,9 +3083,10 @@ impl LocalMarket {
                     let id = &g.commodity_id;
                     let [sold, pending] = self.funded_household.get(id).copied().unwrap_or_default();
                     let input = self.input_orders.get(id).copied().unwrap_or_default();
-                    let spot = self.paid_orders.get(id).map_or(0., |order| order[1]);
+                    let spot = Self::visible_paid_rate(&self.paid_orders, id);
                     let transit = incoming.and_then(|lots| lots.get(id)).copied().unwrap_or_default();
-                    needed += reorder_value(sold + pending + input + spot, row.inventory, transit, row.unit_price());
+                    let available_stock = if id == "kerosene" { row.inventory + bulk_oil } else { row.inventory };
+                    needed += reorder_value(sold + pending + input + spot, available_stock, transit, row.unit_price());
                 }
                 let prior = accounts.iter().map(|a| a.unpaid_income.unwrap_or_default()).sum::<f64>();
                 reorder = reorder_room(needed, available, self.sales, prior, wages);
@@ -2240,6 +3101,12 @@ impl LocalMarket {
         }
         self.producer_cash += self.sales;
         self.reserve_upstream_orders(catalog, &processes, &material_orders, rows, &pop.resources, (pop.hours - plant_hours).max(0.));
+        if let Some(circuits) = self.power.as_mut().and_then(|p| p.circuits.as_mut()) {
+            // Reservations made after checkout are prospective, not failed
+            // deliveries on the shift that just closed.
+            circuits.next_industrial_order_mwh = self.input_orders.get("electricity_service").copied().unwrap_or_default()
+                .max(self.material_turnover.get("electricity_service").copied().unwrap_or_default());
+        }
         Ok((commission, withholding, reorder, lots, remaining_labor))
     }
 
@@ -2252,9 +3119,11 @@ impl LocalMarket {
             let [sold, pending] = self.funded_household_orders(&good.commodity_id);
             // Named plants have their own funded input orders. Do not feed yesterday's
             // aggregate workshop reservations back through the chain.
-            sold + pending + self.paid_order_rate(&good.commodity_id)
+            let household = if catalog.separate_power_circuits && good.commodity_id == "electricity_service" { 0. }
+                else { sold + pending };
+            household + self.paid_order_rate(&good.commodity_id)
                 + named.get(&good.commodity_id).map_or(0., |b| (b.ordered - b.taken).max(0.))
-                + self.export_bids.get(&good.commodity_id).copied().unwrap_or_default()
+                + self.workshop_exports(&good.commodity_id)
         }).collect();
         let mut supplied = vec![0.; goods.len()];
         let mut reserved = vec![0.; goods.len()];
@@ -2296,6 +3165,14 @@ impl LocalMarket {
                 requirements[input] += order;
                 reserved[input] += order;
             }
+        }
+        // Plans covered by inventory do not enter input_orders. Keep them
+        // available to the same clearing before it solicits additional work.
+        if let Some(room) = self.workshop_runs.as_mut().and_then(|r| r.room.as_deref_mut()) {
+            let held = reserved.iter().copied().enumerate().filter(|&(i, q)| q > 0.
+                && matches!(goods[i].commodity_id.as_str(), "iron_ore" | "pig_iron" | "coke" | "limestone"))
+                .collect();
+            room.planned = Some((hours, (self.producer_cash - cash).max(0.), held));
         }
         for ((good, stock), quantity) in goods.iter().zip(rows).zip(reserved) {
             // A reservation against our own remaining stock does not require a purchase.
@@ -2382,6 +3259,10 @@ impl LocalMarket {
         // recipe, but they already count towards its stock replenishment goal.
         let pending = self.short_legs.pending_replenishment(catalog, &pop.resources);
         let mut resources = pop.resources.clone();
+        // Consume once. Existing household, workshop and independent
+        // district plans go through their original buffer calculation.
+        let collection = self.rubber_collection_bid.take().map_or(0., |(_, units)| units);
+        let mut ordinary_rubber = None;
         let mut plans = vec![(0., 0.); processes.len()];
         let mut material_gap = vec![None::<f64>; goods.len()];
         let mut labor = 0.;
@@ -2451,7 +3332,7 @@ impl LocalMarket {
                 .map(|&(j, qty)| {
                     let buffer = (goods[j].target_stock_days.max(1.) * requirements[j]).max(self.reserve_shelf(&goods[j].commodity_id));
                     let coverage = if buffer > 0. {
-                        rows[j].inventory / buffer
+                        (rows[j].inventory + self.opening_oil_tonnes(&goods[j].commodity_id)) / buffer
                     } else {
                         1.
                     };
@@ -2485,8 +3366,9 @@ impl LocalMarket {
                     // a second copy of yesterday's order is not added.
                     let downstream = (requirements[i] - household[i]).max(0.);
                     let demand = requirements[i].min(self.funded_daily_orders(&good.commodity_id)
-                        .max(downstream) + self.export_bids.get(&good.commodity_id).copied().unwrap_or_default());
-                    (units, rows[i].unit_price(), rows[i].inventory, good.target_stock_days.max(1.) * demand)
+                        .max(downstream) + self.workshop_exports(&good.commodity_id));
+                    (units, rows[i].unit_price(), rows[i].inventory + self.opening_oil_tonnes(&good.commodity_id),
+                        good.target_stock_days.max(1.) * demand)
                 }), replacement + payroll));
             }
             if g.category != "local_service" {
@@ -2507,9 +3389,15 @@ impl LocalMarket {
                     // Caloric crops also supply on-farm meals before the cart
                     // arrives. Do not close those harvest shifts on a haulage quote.
                     let inbound = if staple(id) { 0. } else { pending[j] };
-                    ((days * requirements[j]).max(self.reserve_shelf(id)) - rows[j].inventory - inbound).max(0.) / qty
+                    ((days * requirements[j]).max(self.reserve_shelf(id)) - rows[j].inventory
+                        - self.opening_oil_tonnes(id) - inbound).max(0.) / qty
                 }).fold(0., f64::max);
                 batches = batches.min(remaining.max(machines));
+            }
+            if catalog.industry_susu && collection > 0. && margin > 0.
+                && process.inputs.is_empty() && g.commodity_id == "natural_rubber" {
+                if catalog.industry_rubber_haul { ordinary_rubber = Some(batches); }
+                batches += collection / process.outputs[0].1;
             }
             if process.recipe == Some(SUGAR_REFINERY) {
                 batches = batches.min(resources.sugar_crop_capacity(
@@ -2627,7 +3515,11 @@ impl LocalMarket {
                         actual = extracted / units;
                         worked = used;
                     } else {
-                        let (draw, saved) = resources.local_primary_shift(primary, actual * units, rate);
+                        let (draw, saved) = if let Some(ordinary) = ordinary_rubber
+                            .filter(|_| goods[primary].commodity_id == "natural_rubber") {
+                            (resources.extract_rubber_order(primary, actual * units, rate,
+                                (ordinary - *completed).max(0.) * units), 0.)
+                        } else { resources.local_primary_shift(primary, actual * units, rate) };
                         actual = draw / units;
                         worked = (hours * actual / batches - saved).max(0.);
                     }
@@ -2663,7 +3555,7 @@ impl LocalMarket {
                         // Only the unincorporated farm's own surplus goes into its
                         // pantry. Keep today's other meals and contracted lots on sale.
                         let leave = (domestic - farmer_meal).max(0.)
-                            + self.export_bids.get(id).copied().unwrap_or_default();
+                            + self.workshop_exports(id);
                         let kept = self.seasonal.keep_harvest(id,remaining,rows[i].inventory,
                             leave,pop.classes[SMALLHOLDER],farmer_meal);
                         let reserves = &mut self.seasonal;
@@ -2682,6 +3574,19 @@ impl LocalMarket {
                         split::post(None, good, Kind::Household, retained);
                         split::rounding(None, good, output, -retained, 0.);
                     }
+                    if saleable > 0. && !process.inputs.is_empty() {
+                        if let (Some(runs), Some(recipe)) = (&mut self.workshop_runs, process.recipe) {
+                            runs.products.insert((recipe, i));
+                            if runs.metals && matches!(recipe, "steelworks" | "blast_furnace")
+                                && process.outputs.len() == 1 && worked > 0.
+                                && catalog.processes.iter().any(|p| p.recipe == Some(recipe)
+                                    && p.inputs == process.inputs && p.outputs == process.outputs) {
+                                let payroll = 0.72 * (saleable * rows[i].unit_price() - materials).max(0.);
+                                let room = runs.room.get_or_insert_with(Default::default);
+                                room.rates.insert(i, (worked / saleable, payroll / saleable));
+                            }
+                        }
+                    }
                     if process.inputs.is_empty() && resources.short_legs_active()
                         && goods[i].unit_mass_kg>0 && saleable>0. && !resources.last_draw.is_empty() {
                         #[cfg(test)]
@@ -2692,6 +3597,10 @@ impl LocalMarket {
                         for (n,&(id,draw)) in resources.last_draw.iter().enumerate() {
                             let units=if n+1==resources.last_draw.len() {left} else {(saleable*(draw/total)).min(left)};
                             self.short_legs.add(id,&goods[i].commodity_id,units);
+                            if catalog.industry_ore_origin && goods[i].commodity_id == "iron_ore"
+                                && resources.is_mineral(i) {
+                                self.short_legs.record_extraction(id, units.min(draw));
+                            }
                             left-=units;
                         }
                     } else {
@@ -2704,6 +3613,11 @@ impl LocalMarket {
                         rows[i].add_local_output(saleable);
                     }
                     rows[i].produced += output;
+                    if process.recipe == Some("oil_refinery") && goods[i].commodity_id == "kerosene" {
+                        if let Some(book) = &mut self.refinery_output {
+                            book.anonymous_tonnes += output;
+                        }
+                    }
                     added_value += saleable * rows[i].unit_price();
                 }
                 self.worked_hours += worked;
@@ -2732,6 +3646,20 @@ impl LocalMarket {
         // against the warehouse once across all recipes, after withdrawals.
         for ((order, &used), stock) in input_orders.iter_mut().zip(&inputs_used).zip(rows.iter()) {
             *order = used + (*order - used - stock.inventory).max(0.);
+        }
+        // Use the depleted district ledger, not the opening headcount. Both
+        // loading and unloading draw from the same observed handling capacity.
+        self.short_legs.rubber_room = None;
+        if catalog.industry_rubber_haul && pop.hours > self.worked_hours
+            && self.short_legs.remaining_dock > 0. {
+            if let Some(&i) = catalog.indexes.get("natural_rubber") {
+                let rate = WORKSHOPS.iter().find(|w| w.0 == "natural_rubber").unwrap().3
+                    / country.production_factor(&goods[i]);
+                let room = (self.short_legs.remaining_dock / 2.).min(1.);
+                let spare = resources.rubber_collection(i, rate, room, true,
+                    Some(pop.hours - self.worked_hours));
+                if spare.0 >= catalog.rubber_draw_minimum() { self.short_legs.rubber_room = Some(spare); }
+            }
         }
         (wages, input_orders, inputs_used, material_gap, resources.mine_lots(), resources.take_labor())
     }
@@ -2771,7 +3699,7 @@ impl LocalMarket {
     ) -> io::Result<(Vec<f64>, Vec<f64>, f64)> {
         let old = self.seasonal.clone();
         match self.checkout_with_reserves(goods, rows, needs, smallholder_needs, shares,
-            reserved, wages, proprietor_income, checkout) {
+            reserved, wages, proprietor_income, checkout, false, false, false, false) {
             Ok((demand,eaten,spent,_)) => Ok((demand,eaten,spent)),
             Err(error) => { self.seasonal = old; Err(error) }
         }
@@ -2788,6 +3716,10 @@ impl LocalMarket {
         wages: f64,
         proprietor_income: f64,
         checkout: Option<Checkout<'_>>,
+        defer_lamp_reserve: bool,
+        score_lamp_use: bool,
+        retain_lamp_ticket: bool,
+        protect_lamp_wallet: bool,
     ) -> io::Result<(Vec<f64>, Vec<f64>, f64, Vec<u64>)> {
         let wallets = match &checkout {
             Some(Checkout::Planned { ledger, center, minute, .. }) =>
@@ -2833,12 +3765,22 @@ impl LocalMarket {
         };
         let mut pantry_meals = vec![0.; goods.len()];
         let mut class_use = vec![[[0.; 2]; 5]; goods.len()];
-        let class_needs = std::array::from_fn::<_, 5, _>(|c| {
+        let mut lamp = self.lighting_oil.as_mut().and_then(|oil| oil.household_oil.as_deref_mut());
+        if let Some(book) = lamp.as_mut() {
+            book.opening_tonnes = self.seasonal.pantry.get("kerosene").copied().unwrap_or_default();
+        }
+        let connected = self.power.as_deref().and_then(LocalPowerSettlement::residential_shares);
+        let mut class_needs = std::array::from_fn::<_, 5, _>(|c| {
             let mut basket: Vec<_> = match smallholder_needs {
                 Some(residual) if c == SMALLHOLDER => residual.to_vec(),
                 _ => needs.iter().map(|q| q * shares[c]).collect(),
             };
             for (i,g) in goods.iter().enumerate() {
+                if g.commodity_id == "electricity_service" {
+                    if let Some(served) = connected { basket[i] = needs[i] * served[c]; }
+                }
+                // Lamp stocks offset the scaled target below, not the base basket.
+                if g.commodity_id == "kerosene" { continue; }
                 let eaten = self.seasonal.draw(&g.commodity_id, c, basket[i], rows[i].inventory * shares[c], available(c), rows[i].unit_price());
                 basket[i] -= eaten;
                 pantry_meals[i] += eaten;
@@ -2853,7 +3795,7 @@ impl LocalMarket {
         // Keep existing sub-centime / sub-milli residues in their original owner.
         use crate::formal_household::demand::{self, Account, Good, Tier};
         let quantize = |value: f64| value.floor().clamp(0., MAX_AMOUNT as f64) as u64;
-        let fixed_goods: Vec<_> = goods.iter().zip(rows.iter()).map(|(g, r)| Good {
+        let mut fixed_goods: Vec<_> = goods.iter().zip(rows.iter()).map(|(g, r)| Good {
             // A non-storable household utility competes for the ordinary
             // discretionary wallet. Only a listed local need can place an order.
             tier: if g.category == "local_service" { Tier::Ordinary }
@@ -2866,6 +3808,13 @@ impl LocalMarket {
             self.household_remainders.get(&g.commodity_id).copied().unwrap_or_default()
         ).collect();
         let mut stock: Vec<_> = rows.iter().map(|r| quantize(r.inventory * 1000.)).collect();
+        // Quote available oil once. A budget alone cannot draw a case.
+        let oil_offer = self.shanghai_oil.as_ref().filter(|_| wallets.is_some()).and_then(|lot| {
+            let i = goods.iter().position(|g| g.commodity_id == "kerosene")?;
+            let shelf = stock[i];
+            stock[i] = shelf.saturating_add(quantize(lot.kg()));
+            Some((i, shelf))
+        });
         let mut fixed_accounts = std::array::from_fn(|c| Account {
             cash: quantize(available(c)),
             income: quantize(accounts[c].income),
@@ -2898,10 +3847,82 @@ impl LocalMarket {
         let counter=self.frozen.as_ref().map(|p|p.available(day)).filter(|&q|q>0)
             .and_then(|q|goods.iter().position(|g|g.commodity_id=="meat").map(|i|(i,q)));
         if let Some((i,q))=counter {stock[i]+=q;}
-        let (purchases, basic) = demand::settle_with_retail(&fixed_goods, &mut stock, &mut fixed_accounts, &retail, day as u64,
+        let mut service = self.power.as_ref().and_then(|power| {
+            let circuits = power.circuits.as_ref()?;
+            let i = goods.iter().position(|g| g.commodity_id == "electricity_service")?;
+            let mut budget = demand::ServiceBudget::power(i, power.residential_connection_limit, circuits.basket_people);
+            if let Some(served) = power.residential_people_by_class {
+                budget.restrict_to(served, shares);
+            }
+            if let Some(line) = &circuits.contract {
+                if let Some(carry) = line.carry { remainders[i] = carry; }
+                budget.signed = Some(line.signed_kwh);
+                budget.prepayment = line.receipt.as_ref().and_then(|r| r.prepayment);
+                budget.limits = circuits.residential_budget_centimes_by_class;
+                budget.available = circuits.discretionary_centimes_by_class;
+                if line.retail_ticks_per_mwh > 0 { fixed_goods[i].price = line.retail_ticks_per_mwh; }
+                // The signed amount is already integral kWh. Do not lose
+                // the last kWh to a binary MWh round trip.
+                stock[i] = circuits.residential_supply_milli_mwh.max(0) as u64;
+            }
+            Some(budget)
+        });
+        let contract = service.as_ref().and_then(|s| s.signed.map(|signed| (s.index, signed)));
+        let lamp_need = |c: usize, base: f64, tier| accounts[c].lamp_need(c, base, tier);
+        let mut choice = lamp.as_ref().filter(|book| wallets.is_some()
+            && (book.alternative.is_some() || defer_lamp_reserve)).and_then(|book| {
+            let k = goods.iter().position(|g| g.commodity_id == "kerosene")?;
+            let v = goods.iter().position(|g| g.commodity_id == "vegetable_oil")?;
+            // A split order can be for kerosene alone. Zero substitute
+            // entitlement leaves all edible oil with its original buyers.
+            let burn_limit = if book.alternative.is_none() { [0; 5] } else { std::array::from_fn(|c| {
+                let need = lamp_need(c, class_needs[c][k], fixed_goods[k].tier);
+                quantize((need - book.opening_tonnes[c]).max(0.) * 1000.)
+            }) };
+            let receipt = demand::LampReceipt {
+                outstanding_industrial_kg: book.alternative.as_ref().map_or(0, |r| r.outstanding_industrial_kg),
+                ..Default::default()
+            };
+            // Preview only. The actual wallet quote below advances carry once.
+            // An indivisible kg can outlast today's burn; vegetable oil cannot.
+            let daily_limit = defer_lamp_reserve.then(|| std::array::from_fn(|c| {
+                let mut prior = remainders[k][c];
+                let need = lamp_need(c, class_needs[c][k], fixed_goods[k].tier);
+                carryover::order(&mut prior, (need - book.opening_tonnes[c]).max(0.), demand::BP)
+            }));
+            Some(demand::LampBid { kerosene: k, vegetable: v, burn_limit, receipt, daily_limit,
+                pending_wallet_centimes: (protect_lamp_wallet && retain_lamp_ticket).then_some([0; 5]) })
+        });
+        let split_lamp_order = choice.as_ref().is_some_and(|bid| bid.daily_limit.is_some());
+        let (purchases, basic) = demand::settle_with_lamps(&fixed_goods, &mut stock, &mut fixed_accounts, &retail, day as u64, service.as_mut(), choice.as_mut(),
             |i, c, factor| {
-                let q = carryover::order(&mut remainders[i][c], class_needs[c][i],
-                    accounts[c].living.scale(fixed_goods[i].tier, factor));
+                if let Some((_, signed)) = contract.filter(|(index, _)| *index == i) {
+                    class_use[i][c][0] += signed[c] as f64 / 1000.;
+                    return 0;
+                }
+                let tier = fixed_goods[i].tier;
+                let scale = accounts[c].living.scale(tier, factor);
+                let base = class_needs[c][i];
+                let q = if let Some(book) = lamp.as_mut().filter(|_| goods[i].commodity_id == "kerosene") {
+                    // Preference and habits affect lamp use. Cash and prices
+                    // affect the purchase target, including multi-day lots.
+                    let need = lamp_need(c, base, tier);
+                    book.lighting_need_tonnes[c] = need;
+                    let held = book.opening_tonnes[c];
+                    class_needs[c][i] = (need - held).max(0.);
+                    if split_lamp_order {
+                        let (today, later) = split_lamp_need(base, scale, held, class_needs[c][i]);
+                        let due = carryover::order(&mut remainders[i][c], today, demand::BP);
+                        due.saturating_add(quantize(later * 1000.))
+                    } else if held > 0. {
+                        let net = (base * scale as f64 / demand::BP as f64 - held).max(0.);
+                        carryover::order(&mut remainders[i][c], net, demand::BP)
+                    } else {
+                        carryover::order(&mut remainders[i][c], base, scale)
+                    }
+                } else {
+                    carryover::order(&mut remainders[i][c], base, scale)
+                };
                 class_use[i][c][0] += q as f64 / 1000.;
                 q
             });
@@ -2910,8 +3931,23 @@ impl LocalMarket {
             frozen_sale=q.saturating_sub(stock[i]).min(purchases.bought[i]);
             stock[i]=stock[i].saturating_sub(q-frozen_sale);
         }
+        if let (Some(line), Some(bid)) = (lamp.as_mut().and_then(|book| book.alternative.as_mut()), &choice) {
+            *line = bid.receipt.clone();
+        }
+        if let Some((i, shelf)) = oil_offer {
+            let draw = purchases.bought[i].saturating_sub(shelf);
+            stock[i] = shelf.saturating_sub(purchases.bought[i]);
+            if draw > 0 {
+                self.shanghai_oil.as_mut().unwrap().counter(draw);
+                if let Some(output) = &mut self.refinery_output {
+                    output.shanghai_counter_kg += draw;
+                }
+                rows[i].inventory += draw as f64 / 1000.;
+            }
+        }
         // Today's survival and ordinary checkout is complete. Buy reserve lots
         // only with spare cash; keep a normal week of necessities liquid.
+        let pending = choice.as_ref().and_then(|bid| bid.pending_wallet_centimes).unwrap_or_default();
         let mut stored = vec![0u64; goods.len()];
         for (i,g) in goods.iter().enumerate() {
             let Some(&(h,daily)) = self.seasonal.windows.get(&g.commodity_id) else { continue; };
@@ -2921,7 +3957,10 @@ impl LocalMarket {
             let available_stock = stock[i].saturating_sub(quantize(daily * 1000.));
             let mut bids = [0;5];
             for c in 0..5 {
-                let liquid = fixed_accounts[c].cash.saturating_sub(basic[c].saturating_mul(demand::SAVINGS_DAYS));
+                // Both ceilings apply to the same purse. An unpaid meal can
+                // already be part of the week of necessities.
+                let keep = basic[c].saturating_mul(demand::SAVINGS_DAYS).max(pending[c]);
+                let liquid = fixed_accounts[c].cash.saturating_sub(keep);
                 // The household may reserve only its own realized food basket,
                 // never a mill's industrial input budget at the family's expense.
                 let need = class_needs[c][i].min(daily * shares[c]);
@@ -2931,7 +3970,7 @@ impl LocalMarket {
             }
             let allocated = demand::allocate_stock(available_stock,bids);
             #[cfg(test)]
-            soak::checkout(&g.commodity_id, allocated, price);
+            soak::checkout(&g.commodity_id, allocated, price, None);
             for (c,quantity) in allocated.into_iter().enumerate() {
                 if quantity == 0 {continue;}
                 let bill = demand::precise_expense(quantity, price);
@@ -2945,14 +3984,6 @@ impl LocalMarket {
             }
             stock[i] -= stored[i];
         }
-        self.disappointment = 0.;
-        for c in 0..4 {
-            if shares[c] <= 0. { continue; }
-            let level = &mut accounts[c].living;
-            level.checkout(&fixed_goods, &class_needs[c], &purchases.by_class, c);
-            self.disappointment += shares[c] * level.disappointment;
-        }
-        self.disappointment = self.disappointment.min(1.);
         let spending = fixed_accounts.map(|a| a.spending as i64);
         match checkout {
             Some(Checkout::Planned { spent, .. }) => *spent = spending,
@@ -2965,7 +3996,11 @@ impl LocalMarket {
         for (i, row) in rows.iter_mut().enumerate() {
             // Carry and spending belong to the same local checkout.
             let id = &goods[i].commodity_id;
-            let next = carryover::settle(remainders[i], purchases.by_class[i]);
+            let mut settled = purchases.by_class[i];
+            if let Some(bid) = choice.as_ref().filter(|bid| bid.kerosene == i) {
+                for c in 0..5 { settled[c] += bid.receipt.substituted_kg[c]; }
+            }
+            let next = carryover::settle(remainders[i], settled);
             if next == [0; 5] {
                 self.household_remainders.remove(id);
             } else if let Some(saved) = self.household_remainders.get_mut(id) {
@@ -2973,13 +4008,95 @@ impl LocalMarket {
             } else {
                 self.household_remainders.insert(id.clone(), next);
             }
+            // One shelf withdrawal, paid invoice and replenishment signal.
+            // FoodSources and meal coverage retain only the kitchen line.
+            let mut sold = purchases.by_class[i];
+            if let Some(bid) = choice.as_ref().filter(|bid| bid.vegetable == i) {
+                for c in 0..5 { sold[c] += bid.receipt.substituted_kg[c]; }
+            }
             #[cfg(test)]
-            soak::checkout(id, purchases.by_class[i], fixed_goods[i].price);
+            soak::checkout(id, sold, fixed_goods[i].price,
+                service.as_ref().filter(|s| s.index == i && s.prepayment.is_some()).map(|s| s.billed));
             #[cfg(test)]
             if row.produced > 0. && purchases.by_class[i][SMALLHOLDER] > 0 {
                 soak::smallholder_purchase(id);
             }
-            let filled = purchases.bought[i] as f64 / 1000.;
+            if id == "kerosene" {
+                if let Some(oil) = &mut self.lighting_oil {
+                    oil.effective_order_kg = purchases.demand[i];
+                    oil.funded_unfilled_kg = purchases.unfilled_funded[i];
+                    oil.unsupported_by_budget_kg = purchases.demand[i] - purchases.bought[i]
+                        - purchases.unfilled_funded[i];
+                    oil.bought_kg_by_class = purchases.by_class[i];
+                    if let Some(book) = &mut oil.household_oil {
+                        for (c, kg) in purchases.by_class[i].into_iter().enumerate() {
+                            let need = book.kerosene_need(c);
+                            let drawn = self.seasonal.draw(id, c, need, 0., 0., 0.);
+                            let paid = kg as f64 / 1000.;
+                            let used = paid.min(need - drawn);
+                            let extra = paid - used;
+                            if extra > 0. {
+                                let held = &mut self.seasonal.pantry.entry(id.clone()).or_default()[c];
+                                #[cfg(test)]
+                                split::rounding(None, id, *held, extra, 0.);
+                                *held += extra;
+                            }
+                            #[cfg(test)]
+                            split::post(None, id, Kind::Household, used);
+                            book.burned_tonnes[c] = (drawn + used).min(need);
+                            book.after_checkout_tonnes[c] = self.seasonal.holding(id, c);
+                        }
+                    }
+                    // Components of the combined debit, at the original checkout
+                    // ticks. A partial refill shares the same rounded invoice.
+                    oil.paid_centimes_by_class = purchases.by_class[i]
+                        .map(|q| demand::precise_expense(q, fixed_goods[i].price));
+                }
+            }
+            if id == "electricity_service" {
+                if let Some(power) = &mut self.power {
+                    power.ordered_milli_mwh = purchases.demand[i];
+                    power.purchased_milli_mwh = purchases.bought[i];
+                    power.funded_shortfall_milli_mwh = purchases.unfilled_funded[i];
+                    power.paid_centimes_by_class = service.as_ref().filter(|s| s.signed.is_some())
+                        .map_or_else(|| purchases.by_class[i].map(|q| demand::precise_expense(q, fixed_goods[i].price)),
+                            |s| s.billed);
+                    if let Some(circuits) = &mut power.circuits {
+                        circuits.residential_purchase_milli_mwh_by_class = purchases.by_class[i];
+                        if let Some(service) = &service {
+                            circuits.connected_people = service.connected;
+                            circuits.discretionary_centimes_by_class = service.available;
+                            circuits.residential_budget_centimes_by_class = service.limits;
+                            circuits.residential_funded_unfilled_milli_mwh_by_class = service.pending;
+                        }
+                        circuits.residential_budget_gap_milli_mwh = purchases.demand[i]
+                            - purchases.bought[i] - purchases.unfilled_funded[i];
+                        circuits.checkout_centimes_per_mwh = fixed_goods[i].price as f64 / PRICE_SCALE as f64;
+                        if let Some(line) = &mut circuits.contract {
+                            circuits.checkout_centimes_per_mwh = line.retail_ticks_per_mwh as f64 / PRICE_SCALE as f64;
+                            circuits.residential_budget_gap_milli_mwh = (0..5)
+                                .map(|c| line.wanted_kwh[c].saturating_sub(line.affordable_kwh[c])).sum();
+                            if line.units() > 0 {
+                                line.status = if purchases.bought[i] == 0 { "unserved" }
+                                    else if purchases.bought[i] < line.units() { "partially_delivered" }
+                                    else { "delivered" };
+                            }
+                            if let Some(receipt) = &mut line.receipt {
+                                receipt.prepayment = service.as_ref().and_then(|s| s.prepayment);
+                            }
+                            for c in 0..5 {
+                                let paid = power.paid_centimes_by_class[c];
+                                if paid > line.held[c] as u64 {
+                                    return Err(invalid("unbacked residential meter charge"));
+                                }
+                                line.released_centimes[c] = line.reserved_centimes[c] - paid;
+                            }
+                        }
+                    }
+                }
+            }
+            let sold_milli = sold.iter().sum::<u64>();
+            let filled = sold_milli as f64 / 1000.;
             let pending = purchases.unfilled_funded[i] as f64 / 1000.;
             // In-kind meals satisfy equal quantities of demand and consumption.
             // Subtract once in integer units, before adding either float.
@@ -2992,11 +4109,13 @@ impl LocalMarket {
                 self.frozen.as_mut().unwrap().sell(day,frozen_sale);
                 frozen_sale
             } else {0};
-            let withdrawn = (purchases.bought[i]-delivered) as f64/1000. + saved;
+            let withdrawn = (sold_milli - delivered) as f64 / 1000. + saved;
             #[cfg(test)]
             {
                 if delivered>0 {split::post(None,id,Kind::TransferIn,delivered as f64/1000.);}
-                split::post(None, id, Kind::Household, filled);
+                if id != "kerosene" || self.lighting_oil.as_ref().is_none_or(|o| o.household_oil.is_none()) {
+                    split::post(None, id, Kind::Household, filled);
+                }
                 split::rounding(None, id, row.inventory, -withdrawn, 0.);
                 split::rounding(None, id, -filled, -saved, 0.);
             }
@@ -3024,20 +4143,59 @@ impl LocalMarket {
             for (amount, bought) in classes.iter_mut().zip(purchases.by_class[i]) {
                 amount[1] += bought as f64 / 1000.;
             }
+            if id == "kerosene" {
+                if let Some(book) = self.lighting_oil.as_ref().and_then(|o| o.household_oil.as_ref()) {
+                    // Commodity consumption and class totals record burning.
+                    // funded_household and the checkout debit retain gross purchases.
+                    classes = std::array::from_fn(|c| [book.kerosene_need(c), book.burned_tonnes[c]]);
+                }
+            }
             // Internal use [0] is grain actually eaten by the producing smallholders;
             // public relief has no household wallet receipt and stays in the total.
             let retained = self.internal_use.get(id).map_or(0., |q| q[0]);
             classes[SMALLHOLDER][0] += retained;
             classes[SMALLHOLDER][1] += retained;
-            if classes.iter().any(|q| q[0] > 0. || q[1] > 0.) {
+            let lamp_pending_kg = choice.as_ref().filter(|bid| retain_lamp_ticket
+                && bid.kerosene == i && purchases.unfilled_funded[i] > 0)
+                .map(|bid| (day, bid.receipt.pending_kerosene_kg));
+            if lamp_pending_kg.is_some() || classes.iter().any(|q| q[0] > 0. || q[1] > 0.) {
                 let food_sources = (staple(id) || matches!(goods[i].category.as_str(), "agricultural_food" | "processed_food"))
                     .then_some(FoodSources { paid_milli: purchases.by_class[i], pantry, own_harvest: retained, public_issue: 0. });
-                receipt.insert(id.clone(), ClassCheckout { amounts: classes, food_sources, public_rations: false });
+                receipt.insert(id.clone(), ClassCheckout { amounts: classes, food_sources,
+                    lamp_pending_kg, public_rations: false });
             }
         }
         self.class_checkout = Some(receipt);
-        let bought = purchases.bought.into_iter().zip(&pantry_meals).map(|(q,m)| q as f64 / 1000. + m).collect();
-        let demand = purchases.demand.into_iter().zip(pantry_meals).map(|(q,m)| q as f64 / 1000. + m).collect();
+        // Only the completed draw can distinguish fuel burned tonight
+        // from paid oil that is still in this household's pantry.
+        let lamp_use = self.lighting_oil.as_ref().and_then(|oil| oil.household_oil.as_deref())
+            .filter(|_| score_lamp_use && split_lamp_order);
+        self.disappointment = 0.;
+        for c in 0..4 {
+            if shares[c] <= 0. { continue; }
+            let lighting = choice.as_ref().map(|bid| {
+                let k = bid.kerosene;
+                let vegetable = bid.receipt.substituted_kg[c];
+                if let Some(book) = lamp_use {
+                    (k, book.lighting_need_tonnes[c], book.burned_tonnes[c] * 1000. + vegetable as f64)
+                } else {
+                    (k, class_needs[c][k], (purchases.by_class[k][c] + vegetable) as f64)
+                }
+            });
+            let level = &mut accounts[c].living;
+            level.checkout(&fixed_goods, &class_needs[c], &purchases.by_class, c, lighting);
+            self.disappointment += shares[c] * level.disappointment;
+        }
+        self.disappointment = self.disappointment.min(1.);
+        let mut bought: Vec<_> = purchases.bought.into_iter().zip(&pantry_meals).map(|(q,m)| q as f64 / 1000. + m).collect();
+        let mut demand: Vec<_> = purchases.demand.into_iter().zip(pantry_meals).map(|(q,m)| q as f64 / 1000. + m).collect();
+        if let Some(book) = self.lighting_oil.as_ref().and_then(|o| o.household_oil.as_ref()) {
+            if let Some(i) = goods.iter().position(|g| g.commodity_id == "kerosene") {
+                demand[i] = (0..5).map(|c| book.kerosene_need(c)).sum();
+                bought[i] = book.burned_tonnes.iter().sum();
+                rows[i].unmet = (demand[i] - bought[i]).max(0.);
+            }
+        }
         self.household_cash = accounts.iter().map(|a| a.cash).sum();
         if wallets.is_some() { self.income = accounts.iter().map(|a| a.income).sum(); }
         self.class_accounts = Some(accounts);
@@ -3161,7 +4319,7 @@ mod migration_cash_tests {
 
     fn household_fixture() -> (LocalMarket, Commodity) {
         let market = LocalMarket {
-            farm: Default::default(), staffed_jobs: None, disappointment: 0.,
+            power: None, last_clichy: None, lighting_oil: None, refinery_output: None, farm: Default::default(), staffed_jobs: None, disappointment: 0.,
             frozen:None, short_legs:Default::default(), named_origin_milli:Default::default(), off_market_output:Default::default(), meal_bids:Vec::new(),
                     paid_workshop_hours: 0., plant_hours: 0.,
             warehouse: None,
@@ -3172,9 +4330,20 @@ mod migration_cash_tests {
             civic_health: Default::default(), town_works: Default::default(), housing: None, farm_fields: Default::default(), town_service: None,
             history: history::TradeHistory::default(),
             relief_food: BTreeMap::new(), public_meals: None,
-            seasonal: Default::default(), opening_float_share: None,
-            unit: "fixture".into(), goods: BTreeMap::new(), input_orders: BTreeMap::new(), export_bids: BTreeMap::new(), paper_forwarded:None, paid_orders: BTreeMap::new(),
+            seasonal: Default::default(), opening_float_share: None, shanghai_oil: None,
+            susu: None,
+            aden: None,
+            assam: None,
+            namdang: None,
+            balakhany: None,
+            grozny_pipe: None,
+            campina_pipe: None,
+            yuzovka: None,
+            yuzovka_coke: None,
+            avenue_carbons: None,
+            unit: "fixture".into(), goods: BTreeMap::new(), input_orders: BTreeMap::new(), export_bids: BTreeMap::new(), net_restock: Default::default(), workshop_runs: None, paper_forwarded:None, upkeep: None, repair_parts: None, rubber_collection_bid:None, paid_orders: BTreeMap::new(),
             funded_household: BTreeMap::new(), class_checkout: None, household_remainders: BTreeMap::new(),
+            clichy_meter_prepayment: None,
             material_turnover: BTreeMap::new(), workshop_hourly_wages: BTreeMap::new(),
             background_wages: Default::default(), background_shifts: Default::default(),
             producer_cash: 0., receipts_due: 0, factory_payables: Default::default(), household_cash: 100., class_accounts: None,
@@ -3620,9 +4789,8 @@ impl MacroEconomy {
         (total, origin)
     }
 
-    #[cfg(test)]
     pub(crate) fn factory_credit(&self, center: &str, site: &str) -> Option<(&str, i64, i64, i64)> {
-        self.local[center].factory_payables.get(site)
+        self.local.get(center)?.factory_payables.get(site)
             .map(|bill| (bill.account.as_str(), bill.minute, bill.prior, bill.remaining))
     }
 

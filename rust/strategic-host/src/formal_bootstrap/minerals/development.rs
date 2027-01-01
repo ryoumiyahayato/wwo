@@ -55,7 +55,7 @@ impl Work {
 fn unavailable()->io::Error {io::Error::new(io::ErrorKind::WouldBlock,"当期工料、工钱或支付额度不足。")}
 
 impl InitialWorld {
-    pub(super) fn mature_tract_capacity(&self,d:AdminId)->u64 {
+    pub(in crate::formal_bootstrap) fn mature_tract_capacity(&self,d:AdminId)->u64 {
         self.finance.resource_works.stands.get(&(d.index() as u16)).copied().unwrap_or(0).min(self.tract_ceiling(d))
     }
     fn tract_ceiling(&self,d:AdminId)->u64 {

@@ -34,12 +34,17 @@ struct SettledConstruction {
 
 // None is the original hand-built contract and retains its wire representation.
 #[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq, Eq)]
-enum WorkMethod { PoweredHoist }
+enum WorkMethod { PoweredHoist, EquippedBay, EquippedHoist }
+
+impl WorkMethod {
+    fn hoisted(self) -> bool { matches!(self, Self::PoweredHoist | Self::EquippedHoist) }
+    fn equipped(self) -> bool { matches!(self, Self::EquippedBay | Self::EquippedHoist) }
+}
 
 fn build_minutes(area: u32, method: Option<WorkMethod>) -> i64 {
     let shifts = match method {
-        None => area.div_ceil(36),
-        Some(WorkMethod::PoweredHoist) => 1 + area.div_ceil(72), // erect the rig, then raise two bays per shift
+        None | Some(WorkMethod::EquippedBay) => area.div_ceil(36),
+        Some(WorkMethod::PoweredHoist | WorkMethod::EquippedHoist) => 1 + area.div_ceil(72),
     };
     i64::from(shifts) * MINUTES_PER_DAY
 }
@@ -94,7 +99,8 @@ impl ConstructionBook {
 }
 
 impl InitialWorld {
-    fn construction_plant(&self, project: &ConstructionStart) -> io::Result<(String, IndustrialPlant)> {
+    fn construction_plant(&self, project: &ConstructionStart, require_still: bool,
+        require_generator: bool) -> io::Result<(String, IndustrialPlant)> {
         let org = self.organization(&project.organization).ok_or_else(|| invalid("unknown construction sponsor"))?;
         let mut places = self.ai_calendar.sites.places.iter().filter(|(_, city)| **city == project.parcel.city_id);
         let place = places.next().filter(|_| places.next().is_none())
@@ -116,6 +122,9 @@ impl InitialWorld {
             _ => &org.goods[..],
         };
         let recipe = crate::formal_population::workforce::production_recipes().iter()
+            // Stills and generators still require a specified capital project.
+            .filter(|r| !require_still || selected.is_some() || r.recipe_id != "oil_refinery")
+            .filter(|r| !require_generator || selected.is_some() || r.recipe_id != "thermal_power")
             .filter(|r| selected.is_none_or(|id| r.recipe_id == id && org.is_merchant()
                 && crate::tech_pm::catalog().method(id).is_ok()))
             .filter(|r| !r.inputs.is_empty() && r.outputs.iter().any(|g| goods.contains(&g.commodity_id)))
@@ -133,14 +142,28 @@ impl InitialWorld {
 
     pub(in crate::formal_bootstrap) fn prepare_construction_economy(&self, project: &ConstructionStart,
         government: Option<&str>) -> io::Result<ConstructionEconomy> {
-        let (place, plant) = self.construction_plant(project)?;
+        let economy = self.construction_terms(project, government, self.economic_opening.industry_registered_stills(),
+            self.economic_opening.industry_power_equipment())?;
+        // The investor commissions the new plant even when a treasury pays.
+        // A former operator cannot sign using its buyer's knowledge or wallet.
+        if !self.can_commission_method(&project.organization, &economy.plant, &economy.plant.recipe) {
+            return Err(invalid("建设企业未获拟建生产工艺授权"));
+        }
+        Ok(economy)
+    }
+
+    fn construction_terms(&self, project: &ConstructionStart,
+        government: Option<&str>, require_still: bool, require_generator: bool) -> io::Result<ConstructionEconomy> {
+        let (place, plant) = self.construction_plant(project, require_still, require_generator)?;
         let market = &self.macro_economy.markets()[&plant.polity].id;
         let payer = match government {
             Some(owner) => self.ledger.default_account(owner)
                 .filter(|a| a.account_id == format!("account:treasury:{owner}")).map(|a| a.account_id),
             None => self.organization(&project.organization).and_then(|o| o.account.as_deref()),
         }.ok_or_else(|| invalid("construction requires a registered payer"))?;
-        let work_method = self.construction_work_method(project, &place);
+        let equipped = project.capital_recipe().is_none()
+            && self.economic_opening.requires_process_equipment(&plant.recipe);
+        let work_method = self.construction_work_method(project, &place, equipped);
         Ok(ConstructionEconomy {
             settled: None, work_method, place, plant, payment_id: project.id.clone(), payer: payer.into(),
             contractor: format!("account:market_receipts:{market}"),
@@ -194,7 +217,8 @@ impl InitialWorld {
             let economy = match &self.enterprises.construction.0[&project.id].economy {
                 Some(e) => e.clone(),
                 None => {
-                    let Ok(mut e) = self.prepare_construction_economy(&project, None) else { continue };
+                    // A prior signed contract needs its original terms, not a new application.
+                    let Ok(mut e) = self.construction_terms(&project, None, false, false) else { continue };
                     // The original contract predates the hoist option.
                     e.work_method = None;
                     e.building_minutes = build_minutes(project.footprint_m2, None);
@@ -254,9 +278,21 @@ impl InitialWorld {
     pub(in crate::formal_bootstrap) fn validate_construction_method_technology(&self) -> io::Result<()> {
         // Called after organization research is restored, not before.
         for record in self.construction_records() {
-            if let Some(e) = record.economy.as_ref().filter(|e| e.work_method.is_some()) {
-                if !self.technology_known_by(&record.project.organization, "machine_tools", e.contract_minute / MINUTES_PER_DAY) {
-                    return Err(invalid("hoisted construction lacks the sponsor's process knowledge"));
+            let Some(e) = &record.economy else { continue };
+            let sponsor = &record.project.organization;
+            if e.work_method.is_some_and(WorkMethod::hoisted)
+                && !self.technology_known_by(sponsor, "machine_tools", e.contract_minute / MINUTES_PER_DAY) {
+                return Err(invalid("hoisted construction lacks the sponsor's process knowledge"));
+            }
+            if self.economic_opening.requires_process_equipment(&e.plant.recipe) {
+                // The original sponsor signed even when the treasury paid.
+                // A later transfer of the plant does not transfer that signature.
+                let mut start = crate::formal_clock::GameClock::default();
+                start.advance_minutes(e.contract_minute)?;
+                let method = crate::tech_pm::catalog().method(&e.plant.recipe)?;
+                if !method.unlocked(start, |tech| self.site_pm_known_on(sponsor,
+                    &e.plant.polity, &e.plant.recipe, tech, start.current_day())) {
+                    return Err(invalid("construction sponsor lacked process authority at signing"));
                 }
             }
         }
@@ -267,10 +303,16 @@ impl InitialWorld {
         for record in self.enterprises.construction.0.values() {
             self.validate_construction_delivery(record)?;
             let Some(e) = &record.economy else { continue };
-            let (place, expected) = self.construction_plant(&record.project)?;
+            // Keep the signed line eligible when replaying a legacy selection.
+            // Filtering out other recipes cannot displace the original minimum.
+            let require_still = self.economic_opening.industry_registered_stills()
+                && e.plant.recipe != "oil_refinery";
+            let require_generator = self.economic_opening.industry_power_equipment()
+                && !matches!(e.plant.recipe.as_str(), "thermal_power" | "oil_refinery");
+            let (place, expected) = self.construction_plant(&record.project, require_still, require_generator)?;
             if place != e.place || expected != e.plant || e.cost != i64::from(record.project.footprint_m2)
                 || e.building_minutes != build_minutes(record.project.footprint_m2, e.work_method)
-                || e.work_method.is_some() && record.project.footprint_m2 < 144
+                || e.work_method.is_some_and(WorkMethod::hoisted) && record.project.footprint_m2 < 144
                 || e.contract_minute < record.transitions.first().map_or(i64::MAX, |t| t.minute)
                 || e.contract_minute > self.clock.snapshot().total_minutes || !self.construction_paid(record)
                 || !matches!(e.kind.as_str(), "capital_equipment" | "public_construction")
