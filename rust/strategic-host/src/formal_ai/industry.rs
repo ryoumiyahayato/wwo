@@ -144,19 +144,19 @@ impl InitialWorld {
             let row = local.goods.get(good)?;
             // Only the next hiring round may use this shelf's one-off
             // replacement. The book already nets arrivals and prior lots.
-            let orders_for_shift = if hiring_refill && good == "kerosene" {
+            let orders_for_shift = if hiring_refill && good == "kerosene" && added_stills {
                 still_book.as_ref()
             } else { outlets.as_ref() };
             let lots = orders_for_shift.map_or_else(
                 || self.macro_economy.plant_commission(plant, &center, good, *qty),
-                |book| plant.output_lots(good, *qty).funded_batches(book.orders(good)));
+                |book| plant.output_lots(good, *qty).funded_batches(book.orders(good, hiring_refill)));
             ordered_batches = ordered_batches.max(lots);
             let circuit = self.macro_economy.circuit_orders(Some(plant), &center, good);
             let (orders, missing) = circuit.unwrap_or_else(|| {
                 let (turnover, open) = self.macro_economy.commissioned_orders(&center, good);
                 let missing = if plant.clichy_meter() { lots as f64 * *qty as f64 / 1000. } else if lots > 0 {
                     orders_for_shift.map_or_else(|| self.macro_economy.commissioning_shortfall(&center, good),
-                        |book| book.orders(good))
+                        |book| book.orders(good, hiring_refill))
                 } else { 0. };
                 (turnover + open, missing)
             });

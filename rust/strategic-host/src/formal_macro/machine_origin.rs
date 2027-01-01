@@ -10,7 +10,7 @@ struct Pool {
     tickets: Vec<u64>,
     withdrawn: i64,
     delivered: BTreeMap<String, i64>,
-    truck_holds: BTreeMap<String, i64>,
+    machine_holds: BTreeMap<String, i64>,
     off_counter: i64,
     gross: i64,
     invalid: bool,
@@ -50,13 +50,14 @@ impl MachineClose {
 }
 
 impl MacroEconomy {
-    // Called once per actual 1-set diversion, never at payment. A returned
-    // earlier set is already included in anonymous opening inventory.
-    pub(crate) fn record_truck_set_hold(&mut self, center: &str, maker: Option<&str>) {
+    // Attribute a diversion already included in named_origin_milli. Payments
+    // and returns of earlier lots do not change this shift's attributed holds.
+    pub(crate) fn record_machine_hold(&mut self, center: &str, maker: Option<&str>, milli: i64) {
+        if milli <= 0 { return; }
         let Some(firm) = maker else { return };
         let Some(pool) = self.machine_close.as_mut().and_then(|book| book.0.get_mut(center)) else { return };
-        let held = pool.truck_holds.entry(firm.to_owned()).or_default();
-        match held.checked_add(1000) {
+        let held = pool.machine_holds.entry(firm.to_owned()).or_default();
+        match held.checked_add(milli) {
             Some(n) => *held = n,
             None => pool.invalid = true,
         }
@@ -75,11 +76,11 @@ impl MacroEconomy {
             { continue; }
             // Only a hold backed by this maker's own shift can be attributed.
             // Every unknown diversion could have come from any one maker.
-            let Some(recorded) = pool.truck_holds.values().try_fold(0_i64, |a, &n| a.checked_add(n))
+            let Some(recorded) = pool.machine_holds.values().try_fold(0_i64, |a, &n| a.checked_add(n))
                 .filter(|&n| n <= held) else { continue };
             if held > 0 {
                 let mut unknown = held - recorded;
-                for (firm, &n) in &pool.truck_holds {
+                for (firm, &n) in &pool.machine_holds {
                     if let Some(made) = pool.delivered.get_mut(firm).filter(|made| **made >= n) {
                         *made -= n;
                     } else {

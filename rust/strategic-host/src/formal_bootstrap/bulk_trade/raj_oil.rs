@@ -5,6 +5,7 @@ use super::{InitialWorld, SPOT_DAYS};
 use crate::formal_macro::LocalMarket;
 
 pub(in crate::formal_bootstrap) struct Lamps {
+    first_checkout: Option<i64>,
     pub(super) arrival_replacement: bool,
     classes: [[f64; 2]; 5],
     held: [f64; 5],
@@ -127,11 +128,54 @@ impl InitialWorld {
             _ => false,
         };
         let wallet_bids = if self.economic_opening.industry_lamp_room() { node.lamp_ticket(day) } else { None };
-        Some(Lamps { classes, held, pending, wallet_bids, other, protected_other, arrival_replacement })
+        let first_checkout = (self.economic_opening.industry_still_arrivals() && wallet_bids.is_some())
+            .then(|| (day + 1) * super::MINUTES_PER_DAY);
+        Some(Lamps { first_checkout, classes, held, pending, wallet_bids, other, protected_other, arrival_replacement })
     }
 }
 
 impl Lamps {
+    // Hiring after close and production at the next midnight use the same
+    // receipt date. A shipment unloading at that midnight precedes checkout.
+    // Return the gross shelf target: the caller nets earlier shifts once.
+    pub(in crate::formal_bootstrap) fn timely_refill(&self, book: &super::InboundBook,
+        center: &str, node: &LocalMarket, plant: &crate::formal_enterprise::IndustrialPlant,
+        days: f64, sold: f64, incoming: f64, committed: f64) -> f64 {
+        let Some(first) = self.first_checkout else { return 0. };
+        let Some(timed) = book.paid_lamps.get(center) else { return 0. };
+        let good = "kerosene";
+        let Some(&qty) = plant.outputs.get(good) else { return 0. };
+        if qty <= 0 || sold <= committed || incoming <= 0. || days <= 0. { return 0.; }
+        let stock = node.bulk_inventory(good);
+        let produced = node.public_flows(good).1;
+        // Even late ships consume room over the full purchasing horizon.
+        let room = self.target(days, produced) - stock - incoming;
+        if room <= committed { return 0.; }
+        let mut peak = 0_f64;
+        for d in 1..=days.min(7.).ceil() as i64 {
+            let close = first + (d - 1) * super::MINUTES_PER_DAY;
+            // Unknown dates, merchant lots and unverified tickets stay
+            // covered. Do not release a second order for the same deficit.
+            let late = timed.iter().filter(|(eta, _)| *eta > close)
+                .map(|(_, q)| *q).sum::<f64>().min(incoming);
+            if late <= 0. { break; }
+            let horizon = days.min(d as f64);
+            let need = self.reserve(horizon, produced).min(self.target(horizon, produced));
+            peak = peak.max(need - stock - (incoming - late));
+        }
+        let request = peak.min(sold).min(room);
+        if request <= committed { return 0.; }
+        // The normal remainder rule may round a small deficit to a whole
+        // charge. Never let that charge overflow the full-period ceiling.
+        let lots = plant.output_lots(good, qty);
+        let n = lots.funded_batches(request - committed);
+        if n <= 0 { return 0.; }
+        if lots.total(n) as f64 / 1000. > room - committed {
+            return committed + lots.total(n - 1) as f64 / 1000.;
+        }
+        request
+    }
+
     pub(super) fn russian_replacement(&self, world: &InitialWorld, bid: &super::Offer) -> bool {
         world.economic_opening.industry_russian_delivery()
             && self.wallet_bids.is_some()

@@ -11,6 +11,7 @@ struct Outlet {
     stock: f64,
     target: f64,
     current: f64,
+    shift_only: f64,
     recurring: f64,
 }
 
@@ -161,7 +162,7 @@ impl InitialWorld {
                 let horizon = economy.target_stock_days(good).unwrap_or_default();
                 let room = (target.min(repeat * horizon) - physical).max(0.);
                 return Outlet { price: node.goods[good].unit_price(), stock: physical, target,
-                    current: (ordinary - arriving).max(0.), recurring: repeat.min(room) };
+                    current: (ordinary - arriving).max(0.), shift_only: 0., recurring: repeat.min(room) };
             }
             let mut sold = node.funded_household_orders(good)[0]
                 + if cold && plant.inputs.contains_key(good) { 0. }
@@ -188,6 +189,11 @@ impl InitialWorld {
                     - economy.committed_output(center, good)).max(0.)
             } else { 0. };
             let current = ordinary.max(refill);
+            let shift_only = lamps.as_ref().map_or(0., |oil| {
+                let committed = economy.committed_output(center, good);
+                (oil.timely_refill(&inbound, center, node, plant, days, sold, arriving, committed)
+                    - committed).max(0.)
+            });
             // A dry shelf may hide demand. Only a sustained local funded
             // gap can substitute for missing sales. Exclude foreign inquiries.
             let sustained = self.enterprises.expansion_gaps.get(center)
@@ -203,7 +209,7 @@ impl InitialWorld {
             let recurring = lamps.as_ref().map_or(recurring, |oil|
                 recurring.min(oil.purchase(days) / days.max(1.)));
             Outlet { price: node.goods[good].unit_price(), stock: stock + arriving, target,
-                current, recurring }
+                current, shift_only, recurring }
         };
         Some(Sales { oil: outlet("kerosene"), chemicals: outlet("industrial_chemicals"),
             check_joint: self.economic_opening.industry_baku_joint(),
@@ -212,7 +218,8 @@ impl InitialWorld {
 }
 
 impl Sales {
-    pub(in crate::formal_bootstrap) fn orders(&self, good: &str) -> f64 {
+    pub(in crate::formal_bootstrap) fn orders(&self, good: &str, hiring_refill: bool) -> f64 {
+        if hiring_refill && good == "kerosene" { return self.oil.current.max(self.oil.shift_only); }
         match good { "kerosene" => self.oil.current, "industrial_chemicals" => self.chemicals.current, _ => 0. }
     }
 

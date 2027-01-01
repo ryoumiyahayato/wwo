@@ -114,7 +114,10 @@ impl InitialWorld {
         let batches = self.finance.auctions.shift_limit(&firm, day, scheduled).min(limit);
         if batches <= 0 { return None; }
         let recent = self.enterprises.industry_daily_batches.get(&firm).copied().unwrap_or(0);
-        let hiring_refill = self.still_refill_receipt(&line, &center, day)
+        let baku_arrivals = self.economic_opening.industry_still_arrivals()
+            && firm == "firm:branobel" && center == crate::formal_macro::balakhany::CENTER
+            && day > 1 && self.macro_economy.last_settlement_hour() / 24 == day - 1;
+        let hiring_refill = (self.still_refill_receipt(&line, &center, day) || baku_arrivals)
             && self.supply_mandate(plant, operator, &center).is_none();
         let signal = self.assess_line_for_shift(&line, center, crisis, hiring_refill)?;
         let market = self.macro_economy.local.get(&signal.center)?;
@@ -855,12 +858,17 @@ impl InitialWorld {
                     + node.settled_factory_material_milli(good).max(0) as f64 / 1000.;
                 let days = self.macro_economy.target_stock_days(good).unwrap_or_default();
                 let produced = node.public_flows(good).1;
-                let protected = raj_receipt.map_or_else(||
+                let protected = raj_receipt.as_ref().map_or_else(||
                     super::bulk_trade::available_reserve(good, node.funded_daily_orders(good), produced, days),
                     |oil| oil.reserve(days, produced)).max(node.reserve_shelf(good));
-                let due = inbound.as_ref().unwrap().all.get(&(center.clone(), good.into()))
+                let book = inbound.as_ref().unwrap();
+                let due = book.all.get(&(center.clone(), good.into()))
                     .copied().unwrap_or_default();
-                sold.min((protected - node.bulk_inventory(good) - due).max(0.))
+                let refill = sold.min((protected - node.bulk_inventory(good) - due).max(0.));
+                if verified_refill && self.macro_economy.last_settlement_hour() / 24 == day - 1 {
+                    refill.max(raj_receipt.as_ref().map_or(0., |oil| oil.timely_refill(
+                        book, &center, node, &line, days, sold, due, self.macro_economy.committed_output(&center, good))))
+                } else { refill }
             } else { 0. };
             let hiring_refill = if verified_refill && (!stopped || refill_receipt) && oil_refill > 0. {
                 self.macro_economy.oil_refill_batches(plant, &center, oil_refill)
