@@ -145,7 +145,12 @@ impl Reserve {
         let started = std::time::Instant::now();
         let now = world.clock.snapshot().total_minutes;
         let mut seen = vec![false; offers.len()];
-        let mut inbound = vec![None; buyers.len()];
+        // This probe sees the post-auction ledger, before any reserve sale.
+        // Source and target include the commodity offset. Only the import
+        // allowance differs between domestic and foreign offers to a buyer.
+        let mut targets = vec![None; buyers.len()];
+        let mut inventory = vec![None; used.len()];
+        let cutoff = world.spot_cutoff();
         let mut forecasts = Vec::new();
         let mut restarts = Vec::new();
         for &index in &self.failed {
@@ -156,13 +161,15 @@ impl Reserve {
             if restart && (!world.economic_opening.industry_rubber_reserve() || o.aggregate
                 || o.good.as_str() != "natural_rubber" || o.fallback.is_none()) { continue; }
             let d = &o.destination.pool;
-            let incoming = *inbound[o.target].get_or_insert_with(|| {
-                book.all.get(&(d.stock.clone(), o.good.as_ref().clone())).copied().unwrap_or_default()
+            let (incoming, capital, budget, allowances) = targets[o.target].get_or_insert_with(|| {
+                let inbound = book.all.get(&(d.stock.clone(), o.good.as_ref().clone())).copied().unwrap_or_default();
+                (inbound, world.macro_economy.local[&d.stock].producer_cash.floor(),
+                    world.macro_economy.trade_budget(&d.unit, &world.ledger), [None; 2])
             });
+            let (incoming, capital, budget) = (*incoming, *capital, *budget);
             let amount = (o.need - incoming).min(o.supply - used[o.source]);
-            let source = &world.macro_economy.local[&o.origin.pool.stock];
-            let capital = world.macro_economy.local[&d.stock].producer_cash.floor();
-            let budget = world.macro_economy.trade_budget(&d.unit, &world.ledger);
+            let stock = *inventory[o.source].get_or_insert_with(||
+                world.macro_economy.local[&o.origin.pool.stock].bulk_inventory(&o.good));
             let mut account = None;
             let limit = if restart {
                 if o.fallback != Some(o.need - incoming) { continue; }
@@ -173,7 +180,7 @@ impl Reserve {
                     incoming, o.need, o.bid, &world.ledger).into_iter().find(|r| r.bid == o.bid
                         && world.macro_economy.input_inquiries[&d.stock]["natural_rubber"]
                             .buyers.get(&r.firm).is_some_and(|p| p == payer)) else { continue };
-                let amount = amount.min(source.bulk_inventory(&o.good)).min(cap - incoming).min(request.maximum);
+                let amount = amount.min(stock).min(cap - incoming).min(request.maximum);
                 if !o.can_cover_fare(amount) { continue; }
                 let (budget, separate, capital) = buyer.restart_limits(&self.room,
                     o.origin.pool.unit == d.unit, budget, world.macro_economy.reorder_cash(&d.stock),
@@ -182,13 +189,15 @@ impl Reserve {
                 account = Some(payer.to_owned());
                 LotLimit { mass: o.mass, amount, ask: o.ask, capital, budget, separate, whole_units: false }
             } else {
-                let Some(limit) = o.limit(world, source.bulk_inventory(&o.good),
-                    capital, amount, budget, buyer) else { continue };
+                let domestic = usize::from(o.origin.pool.unit == d.unit);
+                let Some(limit) = o.limit_from(world, stock, capital, amount, buyer, ||
+                    *allowances[domestic].get_or_insert_with(|| o.buyer_limits(world, buyer, budget)))
+                    else { continue };
                 limit
             };
             let Some(path) = world.transport.station_route(o.origin.station, o.destination.station, o.modes, 1) else { continue };
             if !path.route.legs.iter().any(|leg| leg.mode == TransportMode::Shipping) { continue; }
-            let window = DeliveryWindow { cutoff: world.spot_cutoff(), ordinary: o.baseline - incoming };
+            let window = DeliveryWindow { cutoff, ordinary: o.baseline - incoming };
             forecasts.push((index, account, limit, path, window));
         }
         crate::runtime_perf::stage(now - 15, "reserve.routes", started.elapsed());

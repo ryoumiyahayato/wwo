@@ -1764,6 +1764,19 @@ impl Offer {
 
     fn limit(&self, world: &InitialWorld, inventory: f64, capital: f64, amount: f64, budget: i64,
         buyer: &DailyBuyer) -> Option<LotLimit> {
+        self.limit_from(world, inventory, capital, amount, buyer, || self.buyer_limits(world, buyer, budget))
+    }
+
+    fn buyer_limits(&self, world: &InitialWorld, buyer: &DailyBuyer, budget: i64) -> (i64, i64) {
+        let d = &self.destination.pool;
+        buyer.limits(self.origin.pool.unit == d.unit, budget,
+            world.macro_economy.staple_trade_budget(&d.unit, &self.good, &world.ledger),
+            world.macro_economy.reorder_cash(&d.stock),
+            world.macro_economy.discretionary_import_budget(&d.unit))
+    }
+
+    fn limit_from(&self, world: &InitialWorld, inventory: f64, capital: f64, amount: f64,
+        buyer: &DailyBuyer, room: impl FnOnce() -> (i64, i64)) -> Option<LotLimit> {
         // These caps can only fall during this clearing. A new receipt
         // cannot rescue an exhausted grant, even on a serial re-quote.
         if !buyer.has_room() { return None; }
@@ -1772,11 +1785,7 @@ impl Offer {
             { amount.min(self.mass.units_fitting(130)) } else { amount };
         let amount = amount.min(inventory);
         if !self.can_cover_fare(amount) { return None; }
-        let d = &self.destination.pool;
-        let (budget, separate) = buyer.limits(self.origin.pool.unit == d.unit, budget,
-            world.macro_economy.staple_trade_budget(&d.unit, &self.good, &world.ledger),
-            world.macro_economy.reorder_cash(&d.stock),
-            world.macro_economy.discretionary_import_budget(&d.unit));
+        let (budget, separate) = room();
         let capital = buyer.receiving_cap(capital);
         if capital < 1. || budget <= 0 { return None; }
         Some(LotLimit { mass: self.mass, amount, ask: self.ask, capital, budget, separate, whole_units: false })
