@@ -13,6 +13,70 @@ mod truck_lots;
 mod freezing;
 mod diesel;
 
+// The observation belongs to a single tentative shift, never to the book.
+#[cfg(feature = "cycle-observer")]
+mod cycle {
+    use super::{AdminId, BTreeMap, Leg, Serialize, Stock};
+
+    #[derive(Default, Serialize)]
+    pub(super) struct Shift {
+        pub after_unload_dock_tonnes: f64,
+        pub after_unload_hours: f64,
+        pub dispatch_dock_tonnes: f64,
+        pub dispatch_hours: f64,
+        pub goods: BTreeMap<String, Good>,
+    }
+
+    #[derive(Default, Serialize)]
+    pub(super) struct Good {
+        pub tonnes_per_unit: Option<f64>,
+        pub due_units: f64,
+        pub unloaded_units: f64,
+        routed_units: f64,
+        no_leg_units: f64,
+        pub loaded_units: f64,
+        pub fee_centimes: i64,
+        pub origins: BTreeMap<AdminId, Origin>,
+    }
+
+    #[derive(Serialize)]
+    pub(super) struct Origin {
+        units: f64,
+        since: i64,
+        effort_km: Option<f64>,
+        pub attempt: Option<Attempt>,
+    }
+
+    // No attempt for a missing leg or when the shift stopped before this lot.
+    #[derive(Default, Serialize)]
+    pub(super) struct Attempt {
+        pub cash_centimes: i64,
+        pub dock_share_tonnes: f64,
+        pub hours: f64,
+        pub site_hours: Option<f64>,
+        pub hours_per_tonne: f64,
+        pub centimes_per_tonne: f64,
+        pub quote_centimes: Option<i64>,
+        pub loaded_units: f64,
+    }
+
+    impl Shift {
+        pub fn good(&mut self, good: &str) -> Option<&mut Good> {
+            matches!(good, "milk" | "fish" | "coal" | "raw_cotton" | "timber" | "oilseeds" | "iron_ore")
+                .then(|| self.goods.entry(good.to_owned()).or_default())
+        }
+
+        pub fn origin(&mut self, id: AdminId, good: &str, stock: &Stock, leg: Option<Leg>) {
+            let Some(row) = self.good(good) else { return };
+            if leg.is_some() { row.routed_units += stock.units; }
+            else { row.no_leg_units += stock.units; }
+            row.origins.insert(id, Origin {
+                units: stock.units, since: stock.since, effort_km: leg.map(|l| l.effort_km), attempt: None,
+            });
+        }
+    }
+}
+
 #[derive(Clone,Copy)]
 pub(crate) struct Leg { pub effort_km: f64 }
 impl Leg {
@@ -315,12 +379,15 @@ impl Book {
     #[cfg(test)]
     pub(super) fn step(&mut self,day:i64,dock:f64,cash:i64,input:&mut LocalInputs,catalog:&MarketInputs)
         ->io::Result<(i64,BTreeMap<String,f64>)> {
-        self.step_with_workers(day,dock,cash,input,catalog,None,None,None).map(|(fee,goods,_)|(fee,goods))
+        self.step_with_workers(day,dock,cash,input,catalog,None,None,None,
+            #[cfg(feature = "cycle-observer")] &mut cycle::Shift::default(),
+        ).map(|(fee,goods,_)|(fee,goods))
     }
 
     fn step_with_workers(&mut self,day:i64,mut dock:f64,mut cash:i64,input:&mut LocalInputs,
         catalog:&MarketInputs, carrier:Option<(i64,&str)>, mut shift:Option<(Shift<'_>,u32,i64)>,
-        payment:Option<(i64,&str)>)
+        payment:Option<(i64,&str)>,
+        #[cfg(feature = "cycle-observer")] observed: &mut cycle::Shift)
         ->io::Result<(i64,BTreeMap<String,f64>,u32)> {
         if self.last_day.is_some_and(|d|d>day) {return Err(invalid("short haul day reversed"))}
         if self.last_day==Some(day) {return Ok((0,BTreeMap::new(),0))}
@@ -336,6 +403,8 @@ impl Book {
         let mut received=BTreeMap::<String,f64>::new();
         for (&due,goods) in self.arrivals.range_mut(..=day) {
             for (id,q) in goods.iter_mut() {
+                #[cfg(feature = "cycle-observer")]
+                if let Some(row) = observed.good(id) { row.due_units += *q; }
                 let mass=f64::from(catalog.commodities[catalog.indexes[id]].unit_mass_kg)/1000.;
                 let qty=q.min(dock/mass).min(input.hours/(UNLOAD_HOURS_PER_TONNE*mass));
                 if qty>0. {
@@ -355,6 +424,11 @@ impl Book {
             goods.retain(|_,q|*q>0.);
         }
         self.arrivals.retain(|_,items|!items.is_empty());
+        #[cfg(feature = "cycle-observer")]
+        {
+            observed.after_unload_dock_tonnes = dock;
+            observed.after_unload_hours = input.hours;
+        }
         // Replace only whole hours on the realised unloading shift. No extra
         // dock turns, district drivers, or service charges come with a hire.
         let worked = shift.map_or(0,|(s,offered,wage)| {
@@ -366,6 +440,11 @@ impl Book {
         }
         // Motor loads already reserved room behind all due unloads.
         dock=(dock-std::mem::take(&mut self.early_load)).max(0.);
+        #[cfg(feature = "cycle-observer")]
+        {
+            observed.dispatch_dock_tonnes = dock;
+            observed.dispatch_hours = input.hours;
+        }
         // Keep FIFO across days. Within one vintage dispatch the short-lived
         // goods first, then short hauls: a graph/commodity ID isn't a priority.
         // Split a vintage's dock shift between eligible lots. Unused capacity
@@ -373,7 +452,13 @@ impl Book {
         let mut order = Vec::new();
         for (&origin, goods) in &self.origin {
             for (good, s) in goods {
-                let Some(leg) = input.resources.collection_leg(origin, good) else { continue };
+                let Some(leg) = input.resources.collection_leg(origin, good) else {
+                    #[cfg(feature = "cycle-observer")]
+                    observed.origin(origin, good, s, None);
+                    continue
+                };
+                #[cfg(feature = "cycle-observer")]
+                observed.origin(origin, good, s, Some(leg));
                 order.push((s.since, std::cmp::Reverse(super::warehouse::base_loss_bp(good)
                     .unwrap_or(0)), leg.days(), origin, good.clone()));
             }
@@ -390,7 +475,16 @@ impl Book {
             // No backlog can send more than the single installed well's
             // daily batch through the private crude connection.
             let dock_share = if input.resources.langkat_pipe(origin, &good) { dock_share.min(20.) } else { dock_share };
+            #[cfg(feature = "cycle-observer")]
+            let mut attempt = observed.goods.get_mut(&good).and_then(|row| row.origins.get_mut(&origin))
+                .map(|lot| lot.attempt.insert(cycle::Attempt {
+                    cash_centimes: cash, dock_share_tonnes: dock_share, hours: input.hours,
+                    hours_per_tonne: leg.cart_hours(), centimes_per_tonne: leg.fee_per_tonne(),
+                    ..Default::default()
+                }));
             let Some(site_hours)=input.resources.district_budget(origin) else {continue};
+            #[cfg(feature = "cycle-observer")]
+            if let Some(a) = attempt.as_deref_mut() { a.site_hours = Some(*site_hours); }
             let stock=self.origin.get_mut(&origin).unwrap().get_mut(&good).unwrap();
             let mass=f64::from(catalog.commodities[catalog.indexes[&good]].unit_mass_kg)/1000.;
             let tonnes=dock_share.min(input.hours.min(*site_hours)/leg.cart_hours())
@@ -399,10 +493,20 @@ impl Book {
             if qty<=0. {continue}
             let tonnes=qty*mass;
             let charge=(tonnes*leg.fee_per_tonne()).ceil().max(1.) as i64;
+            #[cfg(feature = "cycle-observer")]
+            if let Some(a) = attempt.as_deref_mut() { a.quote_centimes = Some(charge); }
             if charge>cash {continue}
             let worked=tonnes*leg.cart_hours();
             *site_hours=(*site_hours-worked).max(0.); input.hours=(input.hours-worked).max(0.);
             cash-=charge; stock.units-=qty; dock=(dock-tonnes).max(0.);
+            #[cfg(feature = "cycle-observer")]
+            if let Some(a) = attempt {
+                a.loaded_units = qty;
+                if let Some(row) = observed.goods.get_mut(&good) {
+                    row.loaded_units += qty;
+                    row.fee_centimes += charge;
+                }
+            }
             // The residual lot rejoins the service queue behind origins that
             // have not had a cart yet. New output is folded into the same lot;
             // without rotation, a replenished first commodity can own every dock shift.
@@ -606,8 +710,12 @@ impl MacroEconomy {
             let shift=named.get(center).filter(|(account,hours,wage)|named_carrier.is_some()
                 && account==carrier && *hours>0 && *wage>0)
                 .map(|(_,hours,wage)|(Shift::new(ledger,&market.id,center,carrier),*hours,*wage));
+            #[cfg(feature = "cycle-observer")]
+            let mut observed = cycle::Shift::default();
             let (fee,received,worked)=plan.step_with_workers(day,dock,cash,&mut crews,&self.inputs,
-                named_carrier,shift,Some((minute,carrier)))?;
+                named_carrier,shift,Some((minute,carrier)),
+                #[cfg(feature = "cycle-observer")] &mut observed,
+            )?;
             if received.keys().any(|good|!node.goods.contains_key(good)||!market.commodities.contains_key(good)) {
                 return Err(invalid("missing local delivery inventory"));
             }
@@ -615,6 +723,24 @@ impl MacroEconomy {
                 if carrier==TRANSPORT_ACCOUNT {ledger.ensure_transport_account()?}
                 ledger.transfer(&receipt(minute,center),
                     &Ledger::market_account_id(&market.id),carrier,fee,minute,"service_fee",center)?;
+            }
+            #[cfg(feature = "cycle-observer")]
+            if !observed.goods.is_empty() {
+                for (good, row) in &mut observed.goods {
+                    row.tonnes_per_unit = self.inputs.indexes.get(good)
+                        .and_then(|&i| self.inputs.commodities.get(i))
+                        .map(|item| f64::from(item.unit_mass_kg) / 1000.);
+                    row.unloaded_units = received.get(good).copied().unwrap_or_default();
+                }
+                eprintln!("CYCLE_HAUL {}", serde_json::json!({
+                    "minute": minute, "day": day, "center": center, "market": market.id,
+                    "unit": node.unit, "carrier": carrier, "available_centimes": cash,
+                    "paid_centimes": fee, "remaining_centimes": cash - fee,
+                    "dock_tonnes": dock, "hours": input.hours,
+                    "early_load_tonnes": node.short_legs.early_load, "named_unload_hours": worked,
+                    "remaining_dock_tonnes": plan.remaining_dock, "remaining_hours": crews.hours,
+                    "shift": observed
+                }));
             }
             node.short_legs=plan;
             input.resources=crews.resources;

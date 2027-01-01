@@ -33,9 +33,9 @@ fn run() -> io::Result<()> {
         .to_string_lossy()
         .parse()
         .map_err(io::Error::other)?;
-    if !(0..=7).contains(&last) || fs::read_dir(out)?.next().is_some() {
+    if !(0..=14).contains(&last) || fs::read_dir(out)?.next().is_some() {
         return Err(io::Error::other(
-            "expected day 0..7 and a new, empty output directory",
+            "expected day 0..14 and a new, empty output directory",
         ));
     }
     let config = serde_json::from_slice(&fs::read(&args[4])?).map_err(io::Error::other)?;
