@@ -16,8 +16,11 @@ impl MacroEconomy {
         i64::try_from(cost).ok().filter(|n|(1..=MAX_AMOUNT).contains(n))
     }
 
-    pub(crate) fn hold_truck_set(&mut self,center:&str) {
+    pub(crate) fn hold_truck_set(&mut self,center:&str,maker:&str) {
         *self.local.get_mut(center).unwrap().named_origin_milli.entry("machinery".into()).or_default()+=1000;
+        // The industrial branch adds self.record_truck_set_hold(center,Some(maker))
+        // here once for provenance. It does not replace or repeat the debit above.
+        let _=maker;
     }
 
     pub(crate) fn release_truck_set(&mut self,center:&str) {

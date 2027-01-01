@@ -354,7 +354,7 @@ impl InitialWorld {
             || self.ledger.has_payment_batch(&r.batch()) || self.ledger.retired_order(&r.batch()) {return false;}
         if let Some(b)=&r.build {
             let Some(p)=self.funded_site_base(&b.maker) else {return false};
-            if !self.technology_known_by(&p.organization(),TRUCK,day-2)
+            if p.firm()!=b.maker || !self.technology_known_by(&p.organization(),TRUCK,day-2)
                 || self.maintenance_principal(p)!=Some((p.organization(),p.firm()))
                 || self.org_registry.allocation.stopped(&p.organization(),"production")
                 || self.org_registry.allocation.stopped(&p.organization(),"consumables")
@@ -404,7 +404,7 @@ impl InitialWorld {
             *reserved+=amount;
             if let Some(m)=r.maker() {
                 used.insert(m.to_owned());
-                self.macro_economy.hold_truck_set(&r.load.center);
+                self.macro_economy.hold_truck_set(&r.load.center,m);
             }
             self.armies.motors.offers.remove(&key);
             self.armies.motors.held.insert(key,r);

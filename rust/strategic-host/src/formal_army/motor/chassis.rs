@@ -241,7 +241,7 @@ impl InitialWorld {
         let owner=&o.owner;
         let manual=self.player_directs(owner);
         let day=i64::from(o.day);
-        if !(if o.car {self.technology_known_by(owner,CAR,day-1)} else {self.technology_known_by(&who,ID,day-1)})
+        if p.firm()!=o.maker || !(if o.car {self.technology_known_by(owner,CAR,day-1)} else {self.technology_known_by(&who,ID,day-1)})
             || !self.chassis_permitted(o,owner) || !self.chassis_permitted(o,&who)
             || !self.plate_permitted(o,input.hours)
             || !self.public_works_authorized(owner,manual.then_some(self.player.as_str()))
@@ -290,7 +290,7 @@ impl InitialWorld {
         if let Some(account)=o.refinery() {
             self.collect_petrol(&o.center,o.kit.as_ref().unwrap().target.model.fill(),account,&format!("{}:oil",o.batch()));
         }
-        self.macro_economy.hold_truck_set(&o.center);
+        self.macro_economy.hold_truck_set(&o.center,&o.maker);
         self.macro_economy.collect_truck_set(&o.center,o.base);
         if let Some(plate)=&o.plate {self.macro_economy.take_mill_steel(&o.center,o.steel_kg()-o.shelf(),plate.price);}
         let mill=o.mill().and_then(|key|self.funded_site_base(key)).map(|p|p.organization());

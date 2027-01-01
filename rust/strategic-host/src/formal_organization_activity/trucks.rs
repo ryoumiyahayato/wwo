@@ -308,7 +308,7 @@ impl InitialWorld {
             self.collect_petrol(&r.center,r.kilograms(),&fuel.seller,&format!("{}:oil",r.batch()));
         }
         if let Some(build)=&r.build {
-            if !r.morning {self.macro_economy.hold_truck_set(&r.center);}
+            if !r.morning {self.macro_economy.hold_truck_set(&r.center,&build.works);}
             self.macro_economy.collect_truck_set(&r.center,build.set);
         }
         if r.axle.is_some(){
@@ -335,7 +335,7 @@ impl InitialWorld {
             let Some(p)=self.enterprises.lines.get(firm).map(|l|&l.plant)
                 .or_else(||self.funded_site_base(firm)) else {continue};
             let Ok(center)=self.credit_center(p) else {continue};
-            if p.recipe=="machine_works" {
+            if p.recipe=="machine_works" && p.firm()==*firm {
                 makers.entry(center.clone()).or_default().push(firm.clone());
             }
             buyers.push((center,firm.clone()));
@@ -376,7 +376,8 @@ impl InitialWorld {
                 }
                 if let Some(works)=run.works() {used.insert(works.to_owned());}
                 if reserve {
-                    self.macro_economy.hold_truck_set(&center);
+                    let Some(works)=run.works() else{continue;};
+                    self.macro_economy.hold_truck_set(&center,works);
                     self.activity.trucks.offers.remove(&firm);
                     self.activity.trucks.held.insert(firm.clone(),run);
                 } else {self.accept_truck(run,inputs)?;}
