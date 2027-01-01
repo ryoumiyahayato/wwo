@@ -63,7 +63,7 @@ impl InitialWorld {
         let Some(gov)=self.jurisdiction_controller(d) else{return Ok(None)};
         if p.recipe!="machine_works" || self.supply_controller(d)!=Some(gov)
             || self.administration().get(d).is_none_or(|s|s.contested)
-            || !self.technology_known_by(gov,"internal_combustion",day-1) || crate::calendar::date_at_day(day-1).0<1903
+            || crate::calendar::date_at_day(day-1).0<1903
             || self.maintenance_principal(p)!=Some((p.organization(),f.into()))
             || self.org_registry.allocation.stopped(&p.organization(),"production"){return Ok(None);}
         let Ok(center)=self.credit_center(p) else{return Ok(None)};
@@ -96,7 +96,8 @@ impl InitialWorld {
             f.next(day)?
         }else{Survey};
         let id=if t.group()<=2{AIR}else{SCHOOL};
-        if !self.air_staff(&s.pool,day,t) || t.group()>=2 && !self.technology_known_by(&s.owner,id,day-1)
+        if !self.technology_known_by(&s.owner,"internal_combustion",day-1) || !self.air_staff(&s.pool,day,t)
+            || t.group()>=2 && !self.technology_known_by(&s.owner,id,day-1)
             || t.group()>=3 && !self.technology_known_by(&s.owner,AIR,day-1)
             || self.org_registry.allocation.stopped(&s.owner,"machinery")
             || t.airborne() && !s.flyable(day){return None;}

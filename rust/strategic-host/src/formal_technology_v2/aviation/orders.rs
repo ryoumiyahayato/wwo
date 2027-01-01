@@ -5,6 +5,19 @@ impl Location{
 }
 
 impl InitialWorld{
+    pub(in crate::formal_bootstrap) fn engine_field_need(&self,owner:&str)->bool{
+        let day=self.clock.current_day();
+        if self.clock.current_date().year<1903 || self.technology_known_by(owner,"internal_combustion",day){return false;}
+        self.enterprises.industry_daily_batches.iter().any(|(f,n)|{
+            if *n<=0{return false;}
+            let Some(line)=self.enterprises.lines.get(f) else{return false};
+            let p=&line.plant;
+            if p.recipe!="machine_works" || self.supply_controller(p.district_id)!=Some(owner)
+                || self.truck_shift(p,day as u32).is_none_or(|id|self.ledger.disputed(&id)){return false;}
+            let Ok(Some(s))=self.air_location(f,day+1,false) else{return false};
+            s.owner==owner && self.air_quote(&s,Survey,day+1,false).is_some() && self.air_quote(&s,Exam,day+1,false).is_some()
+        })
+    }
     pub(in crate::formal_bootstrap) fn flight_topic(&self,owner:&str)->Option<&'static str>{
         self.technology_v2.air.fields.values().filter(|f|f.site.owner==owner &&
             self.supply_controller(f.site.d)==Some(owner) && f.clear(&self.ledger)).find_map(|f|{
