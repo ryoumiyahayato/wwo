@@ -23,7 +23,8 @@ impl InitialWorld{
             let r=self.petrol_reference(&a,j.fuel())?;
             Some((a,r,n))
         }else{None};
-        let q=Entry{job:j,rate,prices,oil,order:None,sight:None};
+        let leg=(j.fuel()>0).then_some(sortie::Leg::Booked);
+        let q=Entry{job:j,rate,prices,oil,order:None,sight:None,plates:None,leg};
         q.cost()?;
         Some(q)
     }
@@ -35,7 +36,7 @@ impl InitialWorld{
         let Some(a)=self.ledger.default_account(o) else{return false;};
         let cash=i128::from(self.discretionary_cash(o))-i128::from(self.wages.unpaid_for(a.account_id));
         if a.available<cost || i128::from(cost)>cash/if manual{1}else{28}
-            || self.military_pay_overdue(o) || !self.technology_known_by(o,RECON,j.day-1)
+            || self.military_pay_overdue(o) || !j.qualified(self)
             || !self.public_works_authorized(o,manual.then_some(self.player.as_str())){return false;}
         if let Some(p)=&r.order{
             return manual && p.signer==self.player && p.limit>=cost && p.job==*j;
@@ -44,7 +45,7 @@ impl InitialWorld{
             || !self.fiscal_standing(o).is_some_and(|f|!f.under_pressure){return false;}
         // One patrol per week while mobilised. A quiet sector does not
         // generate a daily bill. Do not inspect hidden enemy movements.
-        !self.armies.air.logs.get(&j.base.trainer).is_some_and(|log|log.iter().rev()
+        !matches!(j.mission,Mission::Watch{..}) || !self.armies.air.logs.get(&j.base.trainer).is_some_and(|log|log.iter().rev()
             .find(|v|matches!(v.job.mission,Mission::Watch{..})).is_some_and(|v|j.day-v.job.day<7))
     }
 
@@ -53,13 +54,14 @@ impl InitialWorld{
         let orders=std::mem::take(&mut self.armies.air.orders);
         if crate::calendar::date_at_day(day-1).0<1911{return;}
         let mut states=orders.keys().cloned().collect::<BTreeSet<_>>();
-        for a in self.armies.units.values(){
-            if !self.player_directs(&a.government) && self.technology_known_by(&a.government,RECON,day-1){
-                states.insert(a.government.clone());
+        for g in self.government_roster(){
+            let o=&g.identity.id;
+            if !self.player_directs(o) && self.technology_known_by(o,"military_aviation",day-1){
+                states.insert(o.clone());
             }
         }
         for o in states{
-            for j in self.patrol_jobs(&o,day){
+            for j in self.air_jobs(&o,day){
                 let Some(mut r)=self.air_watch_quote(j) else{continue;};
                 r.order=orders.get(&o).cloned();
                 let b=&r.job.base;
@@ -83,7 +85,7 @@ impl InitialWorld{
         for hold in std::mem::take(&mut self.armies.air.held){
             let b=&hold.job.base;
             let i=local.get_mut(&b.center).ok_or_else(||invalid("军航工班市场缺失"))?;
-            if !i.resources.combine_drivers.contains(&b.pool) && self.patrol_jobs(&hold.job.owner,day).contains(&hold.job)
+            if !i.resources.combine_drivers.contains(&b.pool) && self.air_jobs(&hold.job.owner,day).contains(&hold.job)
                 && self.pay_air_watch(&hold)?{continue;}
             let h=hold.job.hours() as f64;
             i.hours+=h;
@@ -142,8 +144,10 @@ impl InitialWorld{
         self.armies.air.receipts()
     }
     pub(in crate::formal_bootstrap) fn watch_adoption(&self,o:&str,out:&mut crate::formal_bootstrap::tech::Adoption<'_>){
+        self.photo_adoption(o,out);
         if !out.has(RECON){return;}
-        if let Some(p)=self.armies.air.orders.get(o){
+        if let Some(p)=self.armies.air.orders.get(o).filter(|p|!matches!(p.job.mission,Mission::Survey(..))
+            && self.technology_known_by(o,RECON,p.job.day-1)){
             out.signed(RECON,p.job.day-1,&p.job.base.center,p.job.label());
         }
         for log in self.armies.air.logs.values(){
@@ -151,8 +155,8 @@ impl InitialWorld{
                 let j=&r.job;
                 if j.owner!=o || !r.clear(self){break;}
                 match j.mission{
-                    Mission::Convert=>out.installed(RECON,j.day,&j.base.center,j.label()),
-                    Mission::Watch{..} if self.clock.snapshot().total_minutes>=j.day*DAY+720=>
+                    Mission::Convert if self.technology_known_by(o,RECON,j.day-1)=>out.installed(RECON,j.day,&j.base.center,j.label()),
+                    Mission::Watch{..} if r.returned() && self.clock.snapshot().total_minutes>=j.day*DAY+720=>
                         out.used(RECON,j.day,&j.base.center,1,"次返航巡察"),
                     _=>{}
                 }
@@ -163,7 +167,7 @@ impl InitialWorld{
         let now=self.clock.current_day();
         let bad=||invalid("军校试飞机改装、值勤、检修或交接票不符");
         let valid=|j:&Job|self.paid_air_base(&j.owner,&j.base.works,j.day).as_ref()==Some(&j.base)
-            && self.technology_known_by(&j.owner,RECON,j.day-1);
+            && j.qualified(self);
         let mut shifts=BTreeSet::new();
         let mut sites=BTreeSet::new();
         let mut active=false;
@@ -171,19 +175,23 @@ impl InitialWorld{
             if log.is_empty(){return Err(bad());}
             let mut previous=0;
             let mut used=0;
-            for r in log{
+            for (index,r) in log.iter().enumerate(){
                 let j=&r.job;
                 let b=&j.base;
                 if j.day<=previous || j.day>now || &b.trainer!=trainer || !valid(j)
                     || !shifts.insert((&j.owner,j.day)) || !sites.insert((&b.center,j.day))
-                    || !r.valid_sight(self,self.clock.snapshot().total_minutes){return Err(bad());}
+                    || !r.valid_sight(self,self.clock.snapshot().total_minutes)
+                    || !r.valid_leg(self.clock.snapshot().total_minutes)
+                    || !r.valid_survey(self,&log[..index]){return Err(bad());}
                 match j.mission{
                     Mission::Convert if previous==0=>{},
                     Mission::Overhaul if used==3=>used=0,
                     Mission::Watch{..} if previous>0 && used<3=>{
-                        used+=1;
+                        if r.flew(){used+=1;}
                         active|=j.day==now;
                     },
+                    Mission::Survey(survey::Phase::Expose,_) if used<3=>{if r.flew(){used+=1;}},
+                    Mission::Survey(p,_) if p!=survey::Phase::Expose=>{},
                     _=>return Err(bad()),
                 }
                 previous=j.day;

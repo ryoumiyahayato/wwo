@@ -69,6 +69,8 @@ impl InitialWorld{
         }
     }
     pub(in crate::formal_bootstrap) fn observe_air_patrols(&mut self,minute:i64){
+        self.move_watch_aircraft(minute);
+        self.take_air_plates(minute);
         if self.armies.air.marches.is_empty(){return;}
         let mut hits=Vec::new();
         let mut delivered_reports=Vec::new();
@@ -81,7 +83,7 @@ impl InitialWorld{
             if self.jurisdiction_controller(r.job.base.d)!=Some(o.as_str()) || self.supply_controller(r.job.base.d)!=Some(o.as_str())
                 || self.administration().get(r.job.base.d).is_none_or(|d|d.contested){continue;}
             if minute==delivered{
-                if r.sight.is_some() && self.patrol_recipient(army,o)
+                if r.returned() && r.sight.is_some() && self.patrol_recipient(army,o)
                     && self.supply_controller(self.armies.units[army].district)==Some(o.as_str())
                     && ground_distance_metres(*point,self.armies.units[army].point)<=1500.
                     && self.administrative_opening.land_segment(*point,self.armies.units[army].point).unwrap_or(false){
@@ -89,7 +91,7 @@ impl InitialWorld{
                 }
                 continue;
             }
-            if r.sight.is_some(){continue;}
+            if !r.flew() || r.sight.is_some(){continue;}
             let Some((id,a))=self.armies.air.marches.iter().filter_map(|(id,from)|{
                 let a=self.armies.units.get(id)?;
                 (a.strength>=100 && self.at_war(o,&a.government) && self.military_counter_public(a)
@@ -130,9 +132,73 @@ impl InitialWorld{
 
 impl InitialWorld{
     pub(in crate::formal_bootstrap) fn next_air_watch_minute(&self)->Option<i64>{
-        if self.armies.air.marches.is_empty(){return None;}
         let now=self.clock.snapshot().total_minutes;
         self.armies.air.logs.values().filter_map(|v|v.last()?.job.times())
-            .flat_map(|(a,b)|[a,b]).filter(|&t|t>now).min()
+            .flat_map(|(a,b)|[a,b]).chain(self.armies.air.logs.values().filter_map(|v|v.last()?.job.wheels()).flatten())
+            .chain(self.next_plate_minute()).filter(|&t|t>now).min()
+    }
+}
+
+#[derive(Clone,Copy,Serialize,Deserialize,PartialEq,Eq)]
+pub(super) enum Leg{Booked,Grounded,Flying,Returned,Interrupted}
+
+impl Job{
+    fn wheels(&self)->Option<[i64;2]>{
+        let at=self.day*DAY;
+        match self.mission{
+            Mission::Watch{km,..}=>Some([at+540,at+555+30*((km+14)/15)]),
+            Mission::Survey(survey::Phase::Expose,_)=>Some([at+585,at+615]),
+            _=>None
+        }
+    }
+}
+impl Entry{
+    pub(super) fn flew(&self)->bool{
+        self.job.wheels().is_some() && !matches!(self.leg,Some(Leg::Booked|Leg::Grounded))
+    }
+    pub(super) fn returned(&self)->bool{
+        self.flew() && matches!(self.leg,None|Some(Leg::Returned))
+    }
+    pub(super) fn valid_leg(&self,now:i64)->bool{
+        let Some([start,end])=self.job.wheels() else{return self.leg.is_none();};
+        if self.sight.as_ref().is_some_and(|s|s.handed) && !self.returned(){return false;}
+        if !self.flew() && (self.sight.is_some() || self.plates.is_some()){return false;}
+        match self.leg{
+            None=>matches!(self.job.mission,Mission::Watch{..}),
+            Some(Leg::Booked)=>now<start,
+            Some(Leg::Grounded)=>now>=start,
+            Some(Leg::Flying)=>now>=start && now<end,
+            Some(Leg::Returned|Leg::Interrupted)=>now>=end,
+        }
+    }
+}
+impl InitialWorld{
+    fn move_watch_aircraft(&mut self,minute:i64){
+        let mut changed=Vec::new();
+        for (key,log) in &self.armies.air.logs{
+            let Some(r)=log.last() else{continue;};
+            let j=&r.job;
+            let Some([from,to])=j.wheels() else{continue;};
+            if minute!=from && minute!=to{continue;}
+            let d=j.base.d;
+            let ok=self.jurisdiction_controller(d)==Some(j.owner.as_str()) && self.supply_controller(d)==Some(j.owner.as_str())
+                && self.administration().get(d).is_some_and(|a|!a.contested) && self.air_dry(&j.base,j.day)
+                && log.iter().all(|e|e.clear(self));
+            let leg=if minute==from && r.leg==Some(Leg::Booked){
+                let wanted=match &j.mission{
+                    Mission::Watch{army,..}=>self.patrol_recipient(army,&j.owner) && self.declared_opponent(&j.owner).is_some(),
+                    _=>true,
+                };
+                if ok && wanted{Leg::Flying}else{Leg::Grounded}
+            }else if minute==to && r.leg==Some(Leg::Flying){
+                if ok{Leg::Returned}else{Leg::Interrupted}
+            }else{continue;};
+            changed.push((key.clone(),leg));
+        }
+        for (key,leg) in changed{
+            let r=self.armies.air.logs.get_mut(&key).unwrap().last_mut().unwrap();
+            r.leg=Some(leg);
+            if leg==Leg::Interrupted{r.plates=None;r.sight=None;}
+        }
     }
 }

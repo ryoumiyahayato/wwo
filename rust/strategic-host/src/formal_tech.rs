@@ -384,6 +384,13 @@ impl InitialWorld {
         if self.rocket_study_site(owner) {offer("rocket_artillery",Some(Category::Military),true);}
         if self.mobile_fuel_site(owner) {offer("mobile_fuel_depots",Some(Category::Military),true);}
         if self.air_watch_site(owner){offer("aerial_reconnaissance",Some(Category::Military),true);}
+        let today=self.clock.current_day();
+        if self.photo_study_record(owner,today,false,true){
+            offer("aerial_survey_photography",Some(Category::Military),true);
+            if self.technology_known_by(owner,"aerial_survey_photography",today){
+                offer("aerial_photo_interpretation",Some(Category::Military),true);
+            }
+        }
         if self.liaison_site(owner){offer("guerrilla_organization",Some(Category::Military),true);}
         if let Some(id)=self.radio_topic(owner) {offer(id,Some(Category::Military),true);}
         if self.group_site(owner,false){offer("armoured_formations",Some(Category::Military),true);}
@@ -645,6 +652,8 @@ impl InitialWorld {
         if id=="rocket_artillery" && !self.rocket_study_site(owner) {return false;}
         if id=="mobile_fuel_depots" && !self.mobile_fuel_site(owner) {return false;}
         if id=="aerial_reconnaissance" && !self.air_watch_site(owner){return false;}
+        if matches!(id,"aerial_survey_photography"|"aerial_photo_interpretation")
+            && !self.photo_study_record(owner,day,id=="aerial_photo_interpretation",true){return false;}
         if id=="guerrilla_organization" && (!self.liaison_site(owner) || !self.radio_record(owner,id,day)){return false;}
         if matches!(id,"field_radio"|"vehicle_radio") && (self.radio_topic(owner)!=Some(id) || !self.radio_record(owner,id,day)){return false;}
         if id=="mechanized_engineers" && !self.engineer_study_site(owner) {return false;}
@@ -1149,6 +1158,10 @@ impl InitialWorld {
                         self.political_organization(owner).is_none() || state.appropriations.get(id)
                             .and_then(|r|self.ledger.payment_minute(&r.payment))
                             .is_none_or(|minute|!self.group_record(owner,minute/MINUTES_PER_DAY,id=="mechanized_combined_arms"))
+                    } else if id=="aerial_photo_interpretation" || id=="aerial_survey_photography" && state.appropriations.contains_key(id) {
+                        self.political_organization(owner).is_none() || state.appropriations.get(id)
+                            .and_then(|r|self.ledger.payment_minute(&r.payment))
+                            .is_none_or(|m|!self.photo_study_record(owner,m/MINUTES_PER_DAY,id=="aerial_photo_interpretation",false))
                     } else if id=="aerial_reconnaissance" {
                         self.political_organization(owner).is_none() || state.appropriations.get(id)
                             .and_then(|r|self.ledger.payment_minute(&r.payment))
