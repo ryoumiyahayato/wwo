@@ -178,6 +178,18 @@ impl InitialWorld {
     pub fn convoy_ticket(&self,id:&str)->Option<u64> {
         self.navy.convoys.get(id).map(|m|m.ticket)
     }
+    pub(super) fn air_escort_edge(&self,id:&str,o:&str,day:i64)->Option<&str>{
+        let m=self.navy.convoys.get(id)?;
+        let f=self.navy.fleets.get(id)?;
+        (f.government==o && m.follow && !m.assembling && m.rendezvous/DAY<=day && m.ends>day*DAY
+            && self.live_merchant(m) && self.domestic_merchant(o,m.ticket)
+            && self.naval_war(o,&m.opponent) && self.passage_open(o,&m.edge)).then_some(m.edge.as_str())
+    }
+    pub(super) fn air_escort_available(&self,id:&str,o:&str,edge:&str,ticket:u64,at:i64)->bool{
+        self.air_escort_edge(id,o,at/DAY)==Some(edge)
+            && self.navy.convoys.get(id).is_some_and(|m|m.ticket==ticket && m.rendezvous<=at
+                && m.last_search!=Some(at/DAY))
+    }
 
     pub(super) fn escort_on_station(&self,enemy:&str,ticket:u64,edge:&str,zone:&str)->Option<String> {
         let now=self.transport.migration_clock();

@@ -5,6 +5,7 @@ use super::*;
 mod ocean;
 #[path="track.rs"]
 mod track;
+pub(in crate::formal_bootstrap) use track::SeaWatch;
 use ocean::{DEEP,DEEP_TANK,deep_slip};
 use crate::{formal_clock::MINUTES_PER_DAY as DAY, formal_ledger::{Ledger,PaymentLeg,MAX_AMOUNT},
     org_core::parliament::{Bill,is_veto}};
@@ -447,7 +448,7 @@ impl InitialWorld {
                 || b.patrol.as_ref().is_some_and(|p|p.departed<o.completes_day || p.departed>day
                     || p.returning && (p.departed>=day || b.fuel<BURN || b.readiness<4000)
                     || !p.returning && (p.departed!=day || b.fuel<3*BURN || b.readiness<5000)
-                    || p.wake.as_ref().is_some_and(|w|!w.valid(self,p,&o.port_id))
+                    || p.wake.as_ref().is_some_and(|w|!w.valid(self,key,p,&o.port_id))
                     || !self.recorded_zone(&o.port_id,p))
             {return Err(invalid("潜艇订单、补油凭证、战备或巡逻记录无效"));}
         }

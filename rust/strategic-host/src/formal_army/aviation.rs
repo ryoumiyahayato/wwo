@@ -32,6 +32,8 @@ mod circuit;
 mod network;
 #[path="aviation/guidance.rs"]
 mod guidance;
+#[path="aviation/maritime.rs"]
+mod maritime;
 
 const RECON:&str="aerial_reconnaissance";
 
@@ -66,6 +68,7 @@ enum Mission{
     Radar(radar::Stage),
     Board(circuit::Work),
     Bomber(bomber::Task),
+    Maritime(maritime::Patrol),
 }
 #[derive(Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -98,6 +101,8 @@ struct Entry{
     #[serde(default,skip_serializing_if="Option::is_none")]
     screened:Option<fighter::Deflected>,
     #[serde(default,skip_serializing_if="Option::is_none")]
+    signal:Option<(String,u64)>,
+    #[serde(default,skip_serializing_if="Option::is_none")]
     alert:Option<radar::Alert>,
     #[serde(default,skip_serializing_if="BTreeSet::is_empty")]
     patches:BTreeSet<String>,
@@ -118,7 +123,7 @@ impl Job{
             Mission::Bomber(ref t)=>t.crew(),
             Mission::Fighter(ref t)=>t.crew(),Mission::RepairTrainer=>[2,3,1,8],
             Mission::Support(ref q)=>if q.radio{[2,3,2,4]}else{[3,2,2,4]},
-            Mission::Watch{..}=>[2,2,2,4],Mission::Survey(p,_)=>p.crew()}
+            Mission::Watch{..}|Mission::Maritime(_)=>[2,2,2,4],Mission::Survey(p,_)=>p.crew()}
     }
     // Ground runner stays for eight hours including the return leg.
     fn hours(&self)->i64{let [a,b,c,h]=self.crew();(a+b+c)*h+match self.mission{
@@ -127,6 +132,7 @@ impl Job{
     // Training flights consume 12 kg per half-hour. Include a 15 minute
     // search at the destination and a 15 minute reserve for the circuit.
     fn fuel(&self)->i64{
+        if let Mission::Maritime(p)=&self.mission{return ((2*p.km+30)*12+29)/30;}
         if let Mission::Board(t)=&self.mission{return t.target().map_or(0,|q|((2*q.3+30)*12+29)/30);}
         if let Mission::Fighter(t)=&self.mission{return t.fuel();}
         if let Mission::Bomber(t)=&self.mission{return t.fuel();}
@@ -138,6 +144,7 @@ impl Job{
             Mission::Convert=>vec![("steel",12),("lumber",10),("glass",3),("copper",2)],
             Mission::Overhaul=>vec![("steel",4),("lumber",3),("copper",1)],
             Mission::Watch{..}=>vec![("paper",2)],
+            Mission::Maritime(_)=>vec![("paper",2),("cotton_cloth",1)],
             Mission::Receiver=>vec![("steel",2),("copper",8),("glass",3),("machinery",10)],
             Mission::Battery(ref t)=>t.lots(),
             Mission::Radar(t)=>t.lots(),
@@ -163,6 +170,7 @@ impl Job{
             Mission::Convert=>format!("军校试飞机 {} 专改观察席与加固件",self.base.trainer),
             Mission::Overhaul=>"已飞3架次，停场检修".into(),
             Mission::Receiver=>"为试飞机值班室另装地面接收台与发电机".into(),
+            Mission::Maritime(p)=>format!("{} · {}{}公斤",p.label(),if self.base.petrol{"汽油"}else{"煤油"},self.fuel()),
             Mission::Battery(t)=>t.label(),
             Mission::Radar(t)=>t.label().into(),
             Mission::Board(t)=>if self.fuel()==0{t.label()}else{
@@ -261,6 +269,7 @@ impl InitialWorld{
         jobs.extend(self.board_jobs(o,day));
         jobs.extend(self.network_jobs(o,day,false));
         jobs.extend(self.vector_jobs(o,day,false));
+        jobs.extend(self.maritime_jobs(o,day,false));
         if self.technology_known_by(o,RECON,day-1){
             for j in self.patrol_jobs(o,day){if !jobs.contains(&j){jobs.push(j);}}
         }
@@ -288,7 +297,7 @@ impl InitialWorld{
                     Some(sortie::Leg::Returned)=>" · 已返场",
                     None=>"",
                 };
-                rows.push((String::new(),format!("{} · 第{}日 · {}{}{}{}{}{}",r.job.base.center,r.job.day,r.job.label(),status,r.request_status(),r.flak_note(),r.fighter_note(),r.strike_note())));
+                rows.push((String::new(),format!("{} · 第{}日 · {}{}{}{}{}{}{}",r.job.base.center,r.job.day,r.job.label(),status,r.request_status(),r.flak_note(),r.fighter_note(),r.strike_note(),r.sea_note())));
             }
             if let Some(note)=log.iter().rev().find_map(|r|r.report(self,o)){rows.push((String::new(),note));}
         }

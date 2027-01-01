@@ -319,12 +319,12 @@ impl InitialWorld{
         if self.player_directs(o) || jobs.len()<2{return;}
         let family=|m:&Mission|match m{
             Mission::Fighter(Vector(_)|FitRadio)=>7,Mission::Fighter(Standby(_))=>6,Mission::Battery(_)=>0, Mission::Fighter(_)=>1, Mission::Survey(..)=>2,
-            Mission::Support(_)|Mission::Receiver=>3,Mission::Radar(_)=>5,Mission::Bomber(_)=>8,_=>4,
+            Mission::Support(_)|Mission::Receiver=>3,Mission::Radar(_)=>5,Mission::Bomber(_)=>8,Mission::Maritime(_)=>9,_=>4,
         };
-        let mut latest=[0i64;9];
+        let mut latest=[0i64;10];
         for log in self.armies.air.logs.values(){
             if log.first().is_none_or(|e|e.job.owner!=o){continue;}
-            let mut seen=[false;9];
+            let mut seen=[false;10];
             for e in log.iter().rev(){
                 let i=family(&e.job.mission);
                 if !seen[i]{latest[i]=latest[i].max(e.job.day);seen[i]=true;}

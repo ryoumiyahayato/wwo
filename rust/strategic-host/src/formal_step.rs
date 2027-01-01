@@ -453,6 +453,7 @@ impl InitialWorld {
             self.deliver_field_orders(minute);
             self.observe_air_patrols(minute);
             self.advance_coastal_clock(minute);
+            self.deliver_sea_signals(minute);
             self.connect_calls(minute)?;
             self.close_inquiries(minute)?;
             mark("settle_due_negotiations");

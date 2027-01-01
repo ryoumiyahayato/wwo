@@ -309,6 +309,7 @@ impl Job{
         let recon=w.technology_known_by(&self.owner,RECON,self.day-1);
         match self.mission{
             Mission::Watch{..}=>recon,
+            Mission::Maritime(ref p)=>p.qualified(w,self),
             Mission::Battery(_)=>w.technology_known_by(&self.owner,battery::AA,self.day-1),
             Mission::Radar(_)=>w.technology_known_by(&self.owner,radar::RADAR,self.day-1),
             Mission::Board(ref t)=>t.eligible(w,self),

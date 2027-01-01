@@ -15,7 +15,37 @@ pub(super) struct Set {
     contact:Option<(i64,u64,String)>,
 }
 
+impl Set{
+    pub(super) fn air_contact(&self)->Option<(i64,u64,&str)>{
+        self.contact.as_ref().map(|(d,t,e)|(*d,*t,e.as_str()))
+    }
+}
 impl InitialWorld {
+    pub(super) fn sonar_fit_at(&self,id:&str,o:&str,day:i64)->bool{
+        self.navy.fleets.get(id).is_some_and(|f|f.government==o)
+            && self.navy.sonar.get(id).is_some_and(|s|s.tested.is_some_and(|d|d<day)
+                && self.paid_yard(o,&s.purchase,&format!("sonar:{id}"),&ARRAY))
+    }
+    pub(super) fn sonar_available(&self,id:&str,o:&str,day:i64)->bool{
+        self.sonar_fit_at(id,o,day) && self.navy.sonar.get(id).is_some_and(|s|
+            ARRAY.iter().all(|(g,_)|!self.ledger.disputed(&format!("{}:{g}",s.purchase.batch))))
+            && self.navy.fleets.get(id).is_some_and(|f|f.fuel_milli>=f.daily_coal_milli()+f.daily_coal_milli().div_ceil(4))
+    }
+    pub(super) fn sound_air_report(&mut self,id:&str,ticket:u64,edge:&str,day:i64)->Option<u64>{
+        let f=self.navy.fleets.get(id)?;
+        let home=NavalStation::Port(f.home_port_id.clone());
+        let back=self.fleet_voyage_from(id,&f.station,home).ok()?;
+        let reserve=Self::voyage_coal(f,&back).ok()?;
+        let s=self.navy.sonar.get_mut(id)?;
+        if s.contact.as_ref().is_some_and(|c|c.0==day){return None;}
+        let f=self.navy.fleets.get_mut(id)?;
+        let coal=f.daily_coal_milli().div_ceil(4);
+        if f.fuel_milli<reserve.checked_add(coal)?{return None;}
+        f.fuel_milli-=coal;
+        s.contact=Some((day,ticket,edge.into()));
+        self.log_submarine_contact(id,ticket,edge);
+        Some(coal)
+    }
     pub(super) fn sonar_adoption(&self,owner:&str,id:&str,out:&mut crate::formal_bootstrap::tech::Adoption<'_>) {
         let Some(s)=self.navy.sonar.get(id) else {return};
         if !self.paid_yard(owner,&s.purchase,&format!("sonar:{id}"),&ARRAY)

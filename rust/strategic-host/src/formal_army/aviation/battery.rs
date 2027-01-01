@@ -180,6 +180,13 @@ impl Entry{
         let [up,down]=self.wheels()?;
         if t<up || t>=down{return None;}
         let start=origin(&self.job.base);
+        if let Mission::Maritime(p)=&self.job.mission{
+            let target=p.watch.point();
+            let leg=(down-up-15)/2;
+            let elapsed=(t-up).min(down-t).min(leg);
+            if elapsed==leg{return Some(target);}
+            return Some(march_leg(start,target,ground_distance_metres(start,target)*elapsed as f64/leg as f64).0);
+        }
         if let Mission::Bomber(task)=&self.job.mission{
             return Some(task.position(start,up,down,t));
         }

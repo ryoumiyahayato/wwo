@@ -3,6 +3,9 @@
 use super::*;
 use crate::transport::map_data::distance_km;
 type Point=[f64;2];
+#[path="air_search.rs"]
+mod air_search;
+pub(in crate::formal_bootstrap) use air_search::SeaWatch;
 
 struct Course{
     way:Vec<(u64,Point)>,
@@ -117,7 +120,7 @@ impl Approach{
         elapsed==offset && elapsed<=DAY && m.abs_diff(self.station)<=500
     }
 }
-#[derive(Clone,PartialEq,Serialize,Deserialize)]
+#[derive(Clone,Debug,PartialEq,Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Pass{
     pub(super) ticket:u64,pub(super) start:i64,pub(super) end:i64,pub(super) minute:i64,outward:bool,
@@ -144,11 +147,13 @@ pub(super) struct Wake{
     through:i64,
     underway:i64,
     met:Option<Pass>,
+    #[serde(default)]
+    early:bool,
 }
 
 impl Wake{
     fn new(route:Approach,off:i64)->Self{
-        Self{route,off,through:off,underway:0,met:None}
+        Self{route,off,through:off,underway:0,met:None,early:false}
     }
     pub(super) fn posted(&self)->bool{self.underway==self.route.travel()}
     // Search ends at the original day boundary even if delayed. A blocked
@@ -164,14 +169,17 @@ impl Wake{
                 && w.hostile_sailing(o,p.ticket)).then_some(p)
         }).min_by_key(|p|(p.minute,p.ticket))
     }
-    pub(super) fn valid(&self,w:&InitialWorld,p:&Patrol,port:&str)->bool{
+    pub(super) fn valid(&self,w:&InitialWorld,key:&str,p:&Patrol,port:&str)->bool{
         let now=w.clock.snapshot().total_minutes;
+        let lead=if self.early{5}else{0};
         self.off>=0 && self.off/DAY==p.departed && self.off<=now && self.through==now
             && Approach::site(w,&p.edge,port).as_ref()==Some(&self.route)
             && self.off+self.route.travel()<self.last()
             && (0..=self.route.travel()).contains(&self.underway) && self.underway<=now-self.off
-            && self.met.as_ref().is_none_or(|t|self.route.valid_pass(t) && t.minute<=now
-                && t.minute>=self.off+self.route.travel() && t.minute<self.last() && (self.posted() || p.returning))
+            && (!self.early || self.met.is_some())
+            && self.met.as_ref().is_none_or(|t|self.route.valid_pass(t) && t.minute-lead<=now
+                && t.minute-lead>=self.off+self.route.travel() && t.minute<self.last() && (self.posted() || p.returning)
+                && (!self.early || w.paid_air_signal(key,&p.edge,t.ticket,t.minute-lead)))
     }
     pub(super) fn contact(&self)->Option<u64>{self.met.as_ref().map(|p|p.ticket)}
     pub(super) fn back(&self)->bool{self.underway==0}
@@ -258,7 +266,7 @@ impl InitialWorld{
         let p=self.navy.submarines.get(key)?.patrol.as_ref()?;
         let wake=p.wake.as_ref()?;
         let point=wake.route.along(self,&p.edge,wake.underway)?;
-        Some((point,sea_state(point,wake.through),wake.met.as_ref().map(|p|(p.minute,p.ticket))))
+        Some((point,sea_state(point,wake.through),wake.met.as_ref().map(|p|(p.minute-if wake.early{5}else{0},p.ticket))))
     }
 }
 
