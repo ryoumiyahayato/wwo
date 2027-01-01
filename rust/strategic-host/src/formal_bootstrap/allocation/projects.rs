@@ -319,6 +319,10 @@ impl InitialWorld {
                 add("evening_classes","工会夜校教材授权",
                     "默认不开。按核准比例将下期实付公刊供教员读后授课，每份每晚一对一。降额或停止当期生效，不另付费。",None);
             }
+            if self.organization(id).is_some_and(|o|o.kind.is_civic()){
+                add("film_sessions","巡回放映专款",
+                    "默认关闭。授权在任协调人每晚一小时、六批工料制作一卷，另订异会阅览室。每晚支出限于扣除欠薪、纸款、冻结款及争议后的可用半数乘授权比例。包场只付实到未自购席位、场租和照明。停项中止未付单，不退既付。",None);
+            }
             add("daily_publication","本市行情日报发行",
                 "直属组织须另批增印，比例按每四日排期。编辑须单独同意个人纸款与投递工资。停项不影响原周刊或已投递日报。",None);
             add("rural_reading","乡邮异地周刊订阅",

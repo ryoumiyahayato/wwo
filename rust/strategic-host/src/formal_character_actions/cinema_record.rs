@@ -26,7 +26,7 @@ impl InitialWorld{
         let mut signed=BTreeSet::new();
         for (id,x) in &self.character_actions.reels{
             let actor=&x.operator;
-            let a=self.ledger.default_account(actor).ok_or_else(bad)?;
+            let payer=self.film_wallet(id,x).ok_or_else(bad)?;
             if x.steps.is_empty() || x.steps.len()>SHOPS.len() || x.shows.len()+usize::from(x.booked.is_some())>2
                 || self.organization_fund(id).is_none() || self.person(actor).is_none()
                 || self.organization(id).is_some_and(|o|o.place!=x.home){return Err(bad());}
@@ -35,9 +35,10 @@ impl InitialWorld{
                 let key=format!("{}:goods",c.batch(id,actor,i));
                 if !(earliest..=now).contains(&c.minute) || c.price<=0 || c.minute%MINUTES_PER_DAY>MINUTES_PER_DAY-HOUR
                     || self.ledger.payment_minute(&key)!=Some(c.minute)
-                    || !self.ledger.has_payment(&key,a.account_id,&Ledger::market_account_id(&c.market),c.price,"goods",SHOPS[i].0){return Err(bad());}
-                earliest=c.minute+HOUR;
-                work.push((actor,c.minute));
+                    || !self.ledger.has_payment(&key,&payer,&Ledger::market_account_id(&c.market),c.price,"goods",SHOPS[i].0){return Err(bad());}
+                if x.funded && (c.minute<MINUTES_PER_DAY || c.minute%MINUTES_PER_DAY!=0){return Err(bad());}
+                earliest=c.minute+if x.funded{0}else{HOUR};
+                work.push((actor,if x.funded{c.minute-HOUR}else{c.minute}));
             }
             if let Some(t)=&x.trip{
                 let key=format!("transport:fare:{}",t.id);
@@ -45,7 +46,7 @@ impl InitialWorld{
                 if !fares.insert(t.id) || x.shows.first().is_none_or(|s|s.order.close()>paid.minute)
                     || t.arrival<=paid.minute || t.arrival>now || paid.amount<=0 || t.place==x.home
                     || self.ledger.payment(&format!("transport:refund:{}",t.id)).is_some()
-                    || !self.ledger.has_payment(&key,a.account_id,TRANSPORT_ACCOUNT,paid.amount,"transport_fare",&format!("transport:{}",t.id)){return Err(bad());}
+                    || !self.ledger.has_payment(&key,self.ledger.default_account(actor).ok_or_else(bad)?.account_id,TRANSPORT_ACCOUNT,paid.amount,"transport_fare",&format!("transport:{}",t.id)){return Err(bad());}
             }
             for (i,(o,show)) in x.shows.iter().map(|s|(&s.order,Some(s))).chain(x.booked.iter().map(|o|(o,None))).enumerate(){
                 let day=o.signed/MINUTES_PER_DAY;
@@ -55,7 +56,7 @@ impl InitialWorld{
                     || !rooms.insert((&o.host,day)) || !people.insert((actor,day)) || self.person(&o.officer).is_none()
                     || !self.held_before_retirement(id,TOPIC,day)
                     || self.historical_sale(&o.host,&o.issue).is_none_or(|p|p.place!=o.place)
-                    || if i==0 {o.host!=*id || o.place!=x.home || o.officer!=*actor}
+                    || if i==0 {o.place!=x.home || if x.funded{o.host==*id || o.officer==*actor}else{o.host!=*id || o.officer!=*actor}}
                         else{x.trip.as_ref().is_none_or(|t|t.arrival>o.signed || t.place!=o.place)}
                     {return Err(bad());}
                 if o.seats.len() as i64>o.issue.copies || o.seats.iter().any(|p|p.person==*actor
@@ -80,7 +81,7 @@ impl InitialWorld{
                     ("gate",room.account_id,o.issue.price*(s.audience.len()-o.seats.len()) as i64,"service_fee",TOPIC)]{
                     if suffix=="gate" && value==0{continue;}
                     let key=format!("{batch}:{suffix}");
-                    if self.ledger.payment_minute(&key)!=Some(o.close()) || !self.ledger.has_payment(&key,a.account_id,to,value,kind,reference){return Err(bad());}
+                    if self.ledger.payment_minute(&key)!=Some(o.close()) || !self.ledger.has_payment(&key,&payer,to,value,kind,reference){return Err(bad());}
                 }
             }
         }
@@ -94,7 +95,7 @@ impl InitialWorld{
             let state=if x.shows.len()==2{"两地放映已结清"}else if x.booked.is_some(){"已申请包场，未付款"}
                 else if x.trip.is_some(){"同卷已抵达次城"}else if !x.shows.is_empty(){"待原操作员持普通客票直达另一城"}
                 else if x.ready(self.clock.snapshot().total_minutes){"试映训练完成，须本会独立掌握电影放映"}else{"实训中"};
-            rows.push(format!("{TITLE} · {} / 6 · {state}",x.steps.len()));
+            rows.push(format!("{TITLE} · {} / 6 · {state} · {}",x.steps.len(),if x.funded{"本会放映专款"}else{"本人自付"}));
         }
         for (owner,x) in &self.character_actions.reels{
             for s in x.shows.iter().filter(|s|owner==id || s.order.host==id){
