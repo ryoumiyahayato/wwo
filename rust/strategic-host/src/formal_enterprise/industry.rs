@@ -21,6 +21,7 @@ mod bayonne;
 mod eisenschmidt;
 mod newark;
 mod kashiwazaki;
+mod grozny;
 
 #[derive(Deserialize)]
 struct SiteRecord {
@@ -294,7 +295,7 @@ impl IndustrialPlant {
         // Historical overlays use hundredth batches. The site record caps the
         // count per shift. Actual output still requires funded inputs and labor.
         if self.historical_staff_site() || self.kharkov_site() || self.rangoon_site() || self.langkat_site()
-            || self.assam_site() || self.namdang_site() || self.kashiwazaki_site() { 1 }
+            || self.assam_site() || self.namdang_site() || self.kashiwazaki_site() || self.grozny_site() { 1 }
         else if self.is_historical_operation_only() { 100 }
         else if self.source.contains("1/100 catalogue batch") { 100 } else { 1 }
     }
@@ -689,6 +690,7 @@ impl EnterpriseOpening {
         baku_works: bool,
         newark_tools: bool,
         kashiwazaki: bool,
+        grozny: bool,
         valid_pool: impl Fn(&str, &str) -> bool,
     ) -> io::Result<()> {
         #[derive(Deserialize)]
@@ -835,6 +837,7 @@ impl EnterpriseOpening {
             opening.sites.extend(sample.sites);
         }
         if kashiwazaki { opening.sites.push(kashiwazaki::opening()); }
+        if grozny { opening.sites.push(grozny::opening()); }
         for row in opening.sites {
             let district_id = *districts
                 .get(&row.district)
@@ -913,6 +916,13 @@ impl EnterpriseOpening {
             }
             if plant.key == newark::KEY && (!newark_tools || !plant.newark_tools_site()) {
                 return Err(invalid("unexpected Newark works or workforce"));
+            }
+            if plant.key == grozny::KEY {
+                if !grozny || !plant.grozny_site() || !plant.opening_stock_milli.is_empty()
+                    || plant.crew_from_unclassified != 0 {
+                    return Err(invalid("unexpected Grozny works or workforce"));
+                }
+                plant.bind_unclassified_stills(1)?;
             }
             if plant.key == kashiwazaki::KEY {
                 if !kashiwazaki || !plant.kashiwazaki_site() || !plant.opening_stock_milli.is_empty()

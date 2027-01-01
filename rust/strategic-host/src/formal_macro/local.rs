@@ -368,6 +368,19 @@ impl LocalPowerSettlement {
     }
 }
 
+#[derive(Clone, Default)]
+pub(crate) struct WorkshopRuns {
+    pub(crate) products: std::collections::BTreeSet<(&'static str, usize)>,
+    pub(crate) metals: bool,
+    pub(crate) room: Option<Box<MetalRoom>>,
+}
+
+#[derive(Clone, Default)]
+pub(crate) struct MetalRoom {
+    pub(crate) rates: BTreeMap<usize, (f64, f64)>,
+    pub(crate) planned: Option<(f64, f64, BTreeMap<usize, f64>)>,
+}
+
 #[derive(Clone, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct LocalMarket {
@@ -391,6 +404,8 @@ pub(crate) struct LocalMarket {
     pub(crate) namdang: Option<Box<super::assam::lease::MakumLease>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) balakhany: Option<Box<super::balakhany::Pipe>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) grozny_pipe: Option<Box<super::grozny_pipe::Pipe>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) yuzovka: Option<Box<super::yuzovka_coal::Charge>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -467,7 +482,7 @@ pub(crate) struct LocalMarket {
     pub(crate) net_restock: std::collections::BTreeSet<String>,
     // Same-clearing evidence only. A named plant's output is not a workshop run.
     #[serde(skip)]
-    pub(crate) workshop_runs: Option<std::collections::BTreeSet<(&'static str, usize)>>,
+    pub(crate) workshop_runs: Option<WorkshopRuns>,
     // Destination side of accepted paper export bids, before any dispatch.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub paper_forwarded: Option<(i64,f64)>,
@@ -1233,12 +1248,12 @@ pub(super) fn processes(
 impl MacroEconomy {
     // Only a real machine-works extension with money left after the shift.
     // Do not pool unrelated factories' prices, volumes or cash positions.
-    pub(crate) fn rubber_buyer(&self, center: &str, price: f64, incoming: f64, ledger: &Ledger)
+    pub(crate) fn rubber_buyer(&self, center: &str, price: f64, incoming: f64, paid: f64, ledger: &Ledger)
         -> Option<(&str, f64)> {
-        self.rubber_buyer_window(center, price, incoming, ledger).map(|(a, q, _)| (a, q))
+        self.rubber_buyer_window(center, price, incoming, paid, ledger).map(|(a, q, _)| (a, q))
     }
 
-    pub(crate) fn rubber_buyer_window(&self, center: &str, price: f64, incoming: f64, ledger: &Ledger)
+    pub(crate) fn rubber_buyer_window(&self, center: &str, price: f64, incoming: f64, paid: f64, ledger: &Ledger)
         -> Option<(&str, f64, f64)> {
         let bids = self.industrial_bids.get(center)?.get("natural_rubber")?;
         let shelf = self.local[center].bulk_inventory("natural_rubber");
@@ -1247,7 +1262,10 @@ impl MacroEconomy {
             if !c.fallback || bid.landed_limit != price
                 || bid.units_per_day * c.days.min(7.) <= shelf + incoming { return None; }
             let cash = c.cash.min(ledger.operating_cash(&c.account, &c.firm)).saturating_sub(c.prior);
-            let volume = (bid.units_per_day * c.days - shelf).min(cash as f64 / price);
+            // Callers subtract all incoming stock from this cumulative limit.
+            // Cash only has to cover the next purchase, not the paid cargo.
+            let prepaid = if self.inputs.industry_rubber_transit { paid.min(incoming).max(0.) } else { 0. };
+            let volume = (bid.units_per_day * c.days - shelf).min(prepaid + cash as f64 / price);
             (volume >= 0.001).then_some((c.account.as_str(), volume, c.days))
         }).max_by(|a,b| a.1.total_cmp(&b.1))
     }
@@ -1442,6 +1460,7 @@ impl MacroEconomy {
                     assam: (self.inputs.industry_assam && id == super::assam::CENTER).then(Box::default),
                     namdang: (self.inputs.industry_namdang && id == super::assam::CENTER).then(Box::default),
                     balakhany: None,
+                    grozny_pipe: None,
                     yuzovka: None,
                     yuzovka_coke: None,
                     avenue_carbons: None,
@@ -1635,6 +1654,12 @@ impl MacroEconomy {
         let mut stocks = BTreeMap::<(&str, &str), f64>::new();
         let mut factory_workers=BTreeSet::new();
         for (id, node) in &mut local {
+            if node.grozny_pipe.as_ref().is_some_and(|pipe| !self.inputs.industry_grozny_pipe
+                || node.unit != "russian_empire" || id == super::balakhany::CENTER
+                || !pipe.valid(id, minute, ledger, self.minerals.get(982, "crude_petroleum"),
+                    &self.markets[&node.unit].id)) {
+                return Err(invalid("invalid Grozny field custody"));
+            }
             if node.balakhany.as_ref().is_some_and(|book| !self.inputs.industry_balakhany
                 || id != super::balakhany::CENTER || node.unit != "russian_empire"
                 || !book.valid(minute,ledger,self.minerals.get(super::balakhany::FIELD,"crude_petroleum"),
@@ -3082,6 +3107,14 @@ impl LocalMarket {
                 reserved[input] += order;
             }
         }
+        // Plans covered by inventory do not enter input_orders. Keep them
+        // available to the same clearing before it solicits additional work.
+        if let Some(room) = self.workshop_runs.as_mut().and_then(|r| r.room.as_deref_mut()) {
+            let held = reserved.iter().copied().enumerate().filter(|&(i, q)| q > 0.
+                && matches!(goods[i].commodity_id.as_str(), "iron_ore" | "pig_iron" | "coke" | "limestone"))
+                .collect();
+            room.planned = Some((hours, (self.producer_cash - cash).max(0.), held));
+        }
         for ((good, stock), quantity) in goods.iter().zip(rows).zip(reserved) {
             // A reservation against our own remaining stock does not require a purchase.
             let shortage = quantity - stock.inventory;
@@ -3480,7 +3513,15 @@ impl LocalMarket {
                     }
                     if saleable > 0. && !process.inputs.is_empty() {
                         if let (Some(runs), Some(recipe)) = (&mut self.workshop_runs, process.recipe) {
-                            runs.insert((recipe, i));
+                            runs.products.insert((recipe, i));
+                            if runs.metals && matches!(recipe, "steelworks" | "blast_furnace")
+                                && process.outputs.len() == 1 && worked > 0.
+                                && catalog.processes.iter().any(|p| p.recipe == Some(recipe)
+                                    && p.inputs == process.inputs && p.outputs == process.outputs) {
+                                let payroll = 0.72 * (saleable * rows[i].unit_price() - materials).max(0.);
+                                let room = runs.room.get_or_insert_with(Default::default);
+                                room.rates.insert(i, (worked / saleable, payroll / saleable));
+                            }
                         }
                     }
                     if process.inputs.is_empty() && resources.short_legs_active()
@@ -4216,6 +4257,7 @@ mod migration_cash_tests {
             assam: None,
             namdang: None,
             balakhany: None,
+            grozny_pipe: None,
             yuzovka: None,
             yuzovka_coke: None,
             avenue_carbons: None,

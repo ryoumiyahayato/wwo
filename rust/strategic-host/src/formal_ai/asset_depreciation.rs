@@ -242,6 +242,13 @@ impl InitialWorld {
                     let extra = if plant.assam_site() {
                         let well = if paid("assam_digboi") { plant.assam_field().map_or(0, |m| 8 * m.crew()) } else { 0 };
                         well + i64::from(paid("assam_digboi_loading") || paid("assam_margherita_receiving"))
+                    } else if self.economic_opening.industry_grozny_pipe() && plant.grozny_site()
+                        && firm == crate::formal_macro::grozny_pipe::OWNER && paid("akhverdov_field") {
+                        let positions = node.grozny_pipe.as_ref().map_or(0,|p|p.paid_posts(minute));
+                        // The field only runs on a stopped first charge. Its
+                        // shift cannot be added to a simultaneous still crew.
+                        if posts != 0 || worked != positions { return false; }
+                        positions
                     } else if firm == "firm:branobel" {
                         // Two eight-hand watches and their pump attendants.
                         if paid("branobel_balakhany") { 18 * 8 } else { i64::from(paid("branobel_starting_oil")) }

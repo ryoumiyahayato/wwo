@@ -843,7 +843,7 @@ impl InitialWorld {
             self.enterprises.stopped.remove(&asset.firm);
             book.owners.insert(asset.firm.clone(), book.sold.len());
             if let Some(line) = self.enterprises.lines.get_mut(&asset.firm) {
-                line.project_salin_transfer(credit);
+                line.project_salin_transfer(credit, self.economic_opening.industry_still_credit());
             }
         }
         book.owners.insert(firm, book.sold.len());

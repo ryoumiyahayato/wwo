@@ -493,6 +493,14 @@ pub(crate) enum EconomicOpening {
     JointIndustryKitBunkers1900V142,
     JointIndustryMachineCarry1900V143,
     JointIndustryClichyCoalCover1900V144,
+    JointIndustryGrozny1900V145,
+    JointIndustryRubberTransit1900V146,
+    JointIndustryRussianDelivery1900V147,
+    JointIndustryLampTransit1900V148,
+    JointIndustryRailUpkeep1900V149,
+    JointIndustryGroznyPipe1900V150,
+    JointIndustryStillCredit1900V151,
+    JointIndustryMetalLots1900V152,
 }
 
 impl EconomicOpening {
@@ -1061,7 +1069,39 @@ impl EconomicOpening {
     }
 
     pub(crate) fn industry_clichy_coal_cover(self) -> bool {
-        self == Self::JointIndustryClichyCoalCover1900V144
+        self == Self::JointIndustryClichyCoalCover1900V144 || self.industry_grozny()
+    }
+
+    pub(crate) fn industry_grozny(self) -> bool {
+        self == Self::JointIndustryGrozny1900V145 || self.industry_rubber_transit()
+    }
+
+    pub(crate) fn industry_rubber_transit(self) -> bool {
+        self == Self::JointIndustryRubberTransit1900V146 || self.industry_russian_delivery()
+    }
+
+    pub(crate) fn industry_russian_delivery(self) -> bool {
+        self == Self::JointIndustryRussianDelivery1900V147 || self.industry_lamp_transit()
+    }
+
+    pub(crate) fn industry_lamp_transit(self) -> bool {
+        self == Self::JointIndustryLampTransit1900V148 || self.industry_rail_upkeep()
+    }
+
+    pub(crate) fn industry_rail_upkeep(self) -> bool {
+        self == Self::JointIndustryRailUpkeep1900V149 || self.industry_grozny_pipe()
+    }
+
+    pub(crate) fn industry_grozny_pipe(self) -> bool {
+        self == Self::JointIndustryGroznyPipe1900V150 || self.industry_still_credit()
+    }
+
+    pub(crate) fn industry_still_credit(self) -> bool {
+        self == Self::JointIndustryStillCredit1900V151 || self.industry_metal_lots()
+    }
+
+    pub(crate) fn industry_metal_lots(self) -> bool {
+        self == Self::JointIndustryMetalLots1900V152
     }
 
     pub(crate) fn kerosene_only_checkout(self, unit: &str) -> bool {

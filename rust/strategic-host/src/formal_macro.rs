@@ -31,6 +31,7 @@ pub(crate) const AMAZON_MARKETS: [(u16, &str, &str); 2] = [
     (9595, "br_para", "market:center:hub:brazil_1900:belem"),
 ];
 pub(crate) mod balakhany;
+pub(crate) mod grozny_pipe;
 pub(crate) mod kumazawa;
 pub(crate) mod yuzovka_coal;
 pub(crate) mod susu_inquiry;
@@ -244,6 +245,7 @@ pub(crate) struct MarketInputs {
     pub(crate) industry_susu: bool,
     pub(crate) industry_rubber_haul: bool,
     pub(crate) industry_rubber_balance: bool,
+    pub(crate) industry_rubber_transit: bool,
     pub(crate) industry_ore_origin: bool,
     pub(crate) industry_aden_coal: bool,
     pub(crate) industry_assam: bool,
@@ -251,6 +253,7 @@ pub(crate) struct MarketInputs {
     pub(crate) industry_assam_rail: bool,
     pub(crate) industry_namdang: bool,
     pub(crate) industry_balakhany: bool,
+    pub(crate) industry_grozny_pipe: bool,
     pub(crate) industry_field_supply: bool,
     pub(crate) industry_balakhany_watches: bool,
     pub(crate) industry_indies_lighting: bool,
@@ -2791,6 +2794,7 @@ impl MarketInputs {
             industry_susu: false,
             industry_rubber_haul: false,
             industry_rubber_balance: false,
+            industry_rubber_transit: false,
             industry_ore_origin: false,
             industry_aden_coal: false,
             industry_assam: false,
@@ -2798,6 +2802,7 @@ impl MarketInputs {
             industry_assam_rail: false,
             industry_namdang: false,
             industry_balakhany: false,
+            industry_grozny_pipe: false,
             industry_field_supply: false,
             industry_balakhany_watches: false,
             industry_indies_lighting: false,

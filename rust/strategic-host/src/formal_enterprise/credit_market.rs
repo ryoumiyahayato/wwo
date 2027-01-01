@@ -15,6 +15,13 @@ impl MacroEconomy {
         &self, plant: &IndustrialPlant, center: &str, shift: i64,
         wage_bp: u16, cash: i64, expansion_limit: i64, working_limit: i64,
     ) -> Option<(LoanPurpose, String, i64, i64)> {
+        self.first_credit_purchase_with_outlet(plant, center, shift, wage_bp, cash, expansion_limit, working_limit, None)
+    }
+
+    pub(crate) fn first_credit_purchase_with_outlet(
+        &self, plant: &IndustrialPlant, center: &str, shift: i64,
+        wage_bp: u16, cash: i64, expansion_limit: i64, working_limit: i64, still_margin: Option<f64>,
+    ) -> Option<(LoanPurpose, String, i64, i64)> {
         let local = self.local.get(center)?;
         let pay = self.shift_pay(plant, center, plant.workers_per_batch, wage_bp);
         let mut cost = pay.first;
@@ -41,11 +48,13 @@ impl MacroEconomy {
                 .saturating_add((local.goods.get(good)?.inventory * 1000. * plant.charges_per_milli(good) as f64).floor() as i64);
             can_expand &= stock >= *qty * lots(good, shift + plant.shifts_per_line());
         }
-        if !pay.shared && revenue <= cost { return None; }
+        if still_margin.is_none() && !pay.shared && revenue <= cost { return None; }
         let added_cost = pay.added.map_or(cost, |(_, wage)| cost - pay.first + wage) + extra_input;
         let daily = if pay.added.is_some() {
             (cost - pay.first) * shift as f64 + pay.total(shift) + extra_input * lots("cement", shift) as f64
         } else { cost * shift as f64 };
+        // Match the output of the last run with the crews of that same run.
+        if still_margin.is_some() && revenue * shift as f64 <= daily { return None; }
         let metered = self.inputs.separate_power_circuits && self.metered_output(plant);
         if (pay.shared || metered) && revenue * self.power_sale_batches(plant, center).min(shift as f64) <= daily { return None; }
         let added_revenue = if plant.original_still_batches() > 0 {
@@ -64,7 +73,11 @@ impl MacroEconomy {
             if let Ok((_, price)) = self.credit_spot_quote(&plant.polity, center, "machinery", 1000) {
                 let principal = price - contribution;
                 // The extra batch must cover the first weekly installment with headroom.
-                if (1..=expansion_limit).contains(&principal) && (added_revenue - added_cost) * 7. >= principal as f64 * 0.4 {
+                let margin = added_revenue - added_cost;
+                let margin = still_margin.map_or(margin, |backed| {
+                    if backed.is_finite() { margin.min(backed) } else { 0. }
+                });
+                if (1..=expansion_limit).contains(&principal) && margin * 7. >= principal as f64 * 0.4 {
                     return Some((LoanPurpose::Expansion, "machinery".into(), 1000, principal));
                 }
             }

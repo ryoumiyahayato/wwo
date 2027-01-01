@@ -21,6 +21,7 @@ mod susu;
 mod restart;
 mod restart_rail;
 mod steel;
+mod metals;
 mod rubber;
 mod coke;
 mod rail_parts;
@@ -57,6 +58,7 @@ impl InitialWorld {
     }
 
     fn operating_restock_line(&self, plant: &crate::formal_enterprise::IndustrialPlant) -> Option<String> {
+        if plant.grozny_site() && self.credit_center(plant).is_err() { return None; }
         if plant.is_market_opening() { return None; }
         let firm = plant.firm();
         let (operator, payer) = self.industrial_shift_principal(plant)?;
@@ -137,7 +139,10 @@ impl InitialWorld {
         }
         for node in self.macro_economy.local.values_mut() {
             node.net_restock.clear();
-            node.workshop_runs.get_or_insert_with(BTreeSet::new).clear();
+            let runs = node.workshop_runs.get_or_insert_with(Default::default);
+            runs.products.clear();
+            runs.metals = self.economic_opening.industry_metal_lots();
+            runs.room = None;
         }
         for (center, good) in active {
             self.macro_economy.local.get_mut(&center).unwrap().net_restock.insert(good);
@@ -152,11 +157,14 @@ pub(super) struct InboundBook {
     pub all: Inbound,
     pub soon: Inbound,
     // Subsets of the original book, never extra cargo.
+    paid_rubber: BTreeMap<String, f64>,
+    paid_lamps: BTreeMap<String, Vec<(i64, f64)>>,
     raj_outside: BTreeMap<String, f64>,
     raj_unavailable_soon: BTreeMap<String, f64>,
     // One session or edition per buyer. Never included in daily consumption.
     paper: BTreeMap<String,f64>,
     upkeep: BTreeMap<String, BTreeMap<String, f64>>,
+    rail_due: BTreeMap<String, BTreeMap<String, f64>>,
     carbon: crate::formal_macro::paris_lighting::carbon::inquiry::FuelNeed,
     // One outstanding basket per buyer. Never multiply this by stock days.
     meals: BTreeMap<String, Vec<(u64, u64)>>,
@@ -222,6 +230,10 @@ fn meal_request(wallets: &[(u64, u64)], ticks: i64, covered: f64, same_good: f64
 impl InboundBook {
     fn upkeep_lot(&self, center: &str, good: &str) -> f64 {
         self.upkeep.get(center).and_then(|m| m.get(good)).copied().unwrap_or_default()
+    }
+
+    fn rail_lot(&self, center: &str, good: &str) -> f64 {
+        self.rail_due.get(center).and_then(|m| m.get(good)).copied().unwrap_or_default()
     }
 
     fn staple_coverage(&self, center: &str) -> f64 {
@@ -364,6 +376,9 @@ impl InitialWorld {
         let mut center_units = BTreeSet::new();
         let mut ordered = self.inbound_book();
         ordered.upkeep = upkeep;
+        if self.economic_opening.industry_rail_upkeep() {
+            ordered.rail_due = self.rail_upkeep_inquiries(self.clock.current_day());
+        }
         ordered.carbon = self.nanterre_fuel(self.clock.current_day()).unwrap_or_default();
         ordered.bunkers = BunkerOrders::funded(self);
         ordered.paper = self.paper_orders()?;
@@ -415,6 +430,8 @@ impl InitialWorld {
         // of one destination order, not a new order for each origin.
         let mut assigned = BTreeSet::new();
         let mut offered_stock = BTreeMap::<usize, f64>::new();
+        let metal_lots = self.economic_opening.industry_metal_lots();
+        let mut metal_calls = metals::Calls::default();
         let v3 = self.economic_opening.joint_industry_rules();
         // Quotes preceded physical dispatch. Refresh joint-output headroom
         // from the remaining stock, after expiry of the previous inquiries.
@@ -478,6 +495,7 @@ impl InitialWorld {
             let chemical = chemical_lots && bid.good.as_str() == "industrial_chemicals";
             let compare_loads = chemical || bid.good.as_str() == "kerosene" && self.economic_opening.donbas_rail();
             let mut upkeep = inbound.upkeep_lot(&bid.destination.pool.stock, &bid.good);
+            let rail_due = inbound.rail_lot(&bid.destination.pool.stock, &bid.good);
             if machinery && upkeep > 0. && self.economic_opening.industry_machine_supply() {
                 // Save all quoted routes before the ordinary assignment drops
                 // alternatives. Do not spend repair money on a capital order.
@@ -486,7 +504,8 @@ impl InitialWorld {
                 upkeep = 0.;
             }
             let carbon = inbound.carbon.tonnes(&bid.destination.pool.stock, &bid.good);
-            let alternatives = machinery || bid.good.as_str() == "coke" || industrial || upkeep > 0. || carbon > 0.;
+            let alternatives = machinery || bid.good.as_str() == "coke" || industrial || upkeep > 0.
+                || rail_due > 0. || carbon > 0.;
             if alternatives && assigned.contains(&bid.target) { continue; }
             let key = (bid.destination.pool.stock.clone(), bid.good.as_ref().clone());
             let incoming = inbound.all.get(&key).copied().unwrap_or_default();
@@ -498,7 +517,8 @@ impl InitialWorld {
             let keep = self.raj_lamps(seller, &bid.good).map_or_else(||
                 available_reserve(&bid.good, seller.funded_daily_orders(&bid.good), produced, days),
                 |oil| oil.reserve(days, produced));
-            let spare = (seller.bulk_inventory(&bid.good) - inbound.upkeep_lot(&bid.origin.pool.stock, &bid.good) - keep
+            let spare = (seller.bulk_inventory(&bid.good) - inbound.upkeep_lot(&bid.origin.pool.stock, &bid.good)
+                - inbound.rail_lot(&bid.origin.pool.stock, &bid.good) - keep
                 .max(seller.reserve_shelf(&bid.good)).max(inbound.bunkers.target(&bid.origin.pool.stock,&bid.good))).max(0.);
             // The warehouse target can span months. Commission only the
             // uncovered spot window or one shift's net replacement today.
@@ -506,12 +526,14 @@ impl InitialWorld {
             // This excludes onward export inquiries and export turnover.
             let lamps = self.raj_lamps(buyer, &bid.good);
             let daily = lamps.as_ref().map_or_else(|| buyer.funded_daily_orders(&bid.good), |oil| oil.purchase(1.));
+            let spare = if metal_lots { (spare - metal_calls.held(bid.source)).max(0.) } else { spare };
             let spare = if industrial {
                 (spare - offered_stock.get(&bid.source).copied().unwrap_or_default()).max(0.)
             } else { spare };
             // Both the industrial tier and its ordinary fallback draw from
             // this same source. Only a funded shortfall can request coke.
             let mut coke_charge = None;
+            let mut metal_charge = None;
             let stock = &buyer.goods[bid.good.as_str()];
             let near = inbound.soon.get(&key).copied().unwrap_or_default();
             let physical = stock.inventory + buyer.opening_oil_tonnes(&bid.good);
@@ -539,7 +561,7 @@ impl InitialWorld {
                     // substitute staples. It is never a daily rate.
                     inbound.forward_meal(&key.0, ticks, incoming,
                         commissioned_meals.get(&key.0).copied().unwrap_or_default())
-                } else { upkeep };
+                } else { upkeep + rail_due };
                 let replenish = restock_limit(daily - buyer.public_flows(&bid.good).1, urgent, near, incoming, session);
                 // A missed Nanterre job is already net of the local shelf.
                 // A prior dispatch covers it, even outside the spot window.
@@ -552,11 +574,12 @@ impl InitialWorld {
                 // Quote a possible day's replacement first. Each route below
                 // must then qualify on its own timetable, including bunkering.
                 let normal = if let Some(oil) = lamps.as_ref()
-                    .filter(|oil| oil.arrival_replacement && industrial)
+                    .filter(|oil| industrial && (oil.arrival_replacement || oil.russian_replacement(self, &bid)))
                 {
                     let call = raj_oil::RefineryCall {
                         lamps: oil, days, produced: buyer.public_flows(&bid.good).1,
                         covered, ordinary: normal, outstanding: bid.baseline.min(bid.need) - incoming,
+                        incoming, timed: inbound.paid_lamps.get(&key.0).map_or(&[][..], Vec::as_slice),
                     };
                     let ceiling = call.limit(days);
                     refinery_call = Some(call);
@@ -582,7 +605,7 @@ impl InitialWorld {
                         let Some(&room) = rail_room.get(&bid.origin.pool.stock) else { continue };
                         // A maintenance shortfall supports one current order, never
                         // a recurring 180-day commitment. Include all paid transit.
-                        gross = gross.min(daily - covered).min(bid.need - incoming);
+                        gross = gross.min(daily + rail_due - covered).min(bid.need - incoming);
                         limit = limit.min(room);
                     }
                     if chemical {
@@ -625,6 +648,13 @@ impl InitialWorld {
                     let Some(amount) = charge.limit(gross.min(bid.need - incoming)) else { continue };
                     coke_charge = Some(charge);
                     amount
+                } else if metal_lots && bid.shift_supply.is_none() && metals::recipe(&bid.good).is_some() {
+                    let Some(pop) = inputs.get(&bid.origin.pool.stock) else { continue };
+                    let Some(charge) = metal_calls.quote(self, inbound, &bid, spare, pop, &capital, &offered_stock)
+                        else { continue };
+                    let Some(amount) = charge.load.limit(gross.min(bid.need - incoming)) else { continue };
+                    metal_charge = Some(charge);
+                    amount
                 } else if industrial {
                     if gross - spare < 0.001 { continue; }
                     gross
@@ -656,6 +686,12 @@ impl InitialWorld {
                 let window = DeliveryWindow { cutoff: self.spot_cutoff(), ordinary: bid.need - incoming };
                 let quote_load = |world: &InitialWorld, path: &BulkRoute, full: &mut bool| -> io::Result<Option<Lot>> {
                     let mut sized = limit;
+                    if let Some(call) = refinery_call.as_ref().filter(|call|
+                        !call.lamps.arrival_replacement && !raj_oil::Lamps::domestic_path(world, path))
+                    {
+                        sized.amount = sized.amount.min(call.ordinary);
+                        if sized.amount - spare < 0.001 { return Ok(None); }
+                    }
                     loop {
                         let Some(lot) = bid.quote_path_at(world, &sized, path, full, window, next)?
                             else { return Ok(None) };
@@ -700,7 +736,11 @@ impl InitialWorld {
             }
             if lot.plan.arrival_minute() > self.spot_cutoff() && lot.units > bid.need - incoming { continue; }
             if lot.landed as f64 >= bid.bid * lot.units * saleable_at(self,&bid.origin.pool.stock,&bid.good, &lot.plan, next) { continue; }
-            let commission = if let Some(charge) = coke_charge {
+            let commission = if let Some(charge) = &metal_charge {
+                let Some((stock, fresh)) = charge.split(lot.units) else { continue };
+                *offered_stock.entry(bid.source).or_default() += stock;
+                fresh
+            } else if let Some(charge) = coke_charge {
                 let Some((stock, fresh)) = charge.split(lot.units) else { continue };
                 *offered_stock.entry(bid.source).or_default() += stock;
                 fresh
@@ -708,7 +748,12 @@ impl InitialWorld {
                 if lot.units - spare < 0.001 { continue; }
                 *offered_stock.entry(bid.source).or_default() += spare;
                 lot.units - spare
-            } else { lot.units };
+            } else {
+                if metal_lots && matches!(bid.good.as_str(), "iron_ore" | "limestone") {
+                    *offered_stock.entry(bid.source).or_default() += spare;
+                }
+                lot.units
+            };
             if alternatives { assigned.insert(bid.target); }
             if self.economic_opening.industry_susu() && bid.good.as_str() == "natural_rubber" {
                 rubber.prior(self, &bid);
@@ -717,6 +762,11 @@ impl InitialWorld {
                 *commissioned_meals.entry(key.0.clone()).or_default() += lot.units;
             }
             *cash -= lot.value as f64;
+            if let Some(charge) = metal_charge {
+                let origin = &bid.origin.pool.stock;
+                let room = capital.entry(origin.clone()).or_insert_with(|| self.macro_economy.local[origin].producer_cash.floor());
+                metal_calls.accept(charge, origin, commission, room);
+            }
             let dedicated = lot.value.min(separate);
             if foreign { *drawer -= dedicated; }
             let preferred = (*staple).min(lot.landed - dedicated);
@@ -783,7 +833,7 @@ impl InitialWorld {
             self.susu_offers(book)?
         } else { Vec::new() };
         let aden = self.aden_offers(book);
-        let InboundBook { all: ordered, soon, paper, upkeep, bunkers, .. } = book;
+        let InboundBook { all: ordered, soon, paper, upkeep, rail_due, bunkers, paid_rubber, paid_lamps, .. } = book;
         let (stocks, mut pairs) = offers.iter().fold((0, 0), |(stocks, pairs), o|
             (stocks.max(o.source.max(o.target) + 1), pairs.max(o.pair + 1)));
         // A closed departure window cannot be reused across different
@@ -853,6 +903,7 @@ impl InitialWorld {
             // neither a wider route nor a shorter lot can beat this floor.
             let timely = near[offer.target];
             let planned_paper = offer.good.as_str()=="paper" && paper.contains_key(&offer.destination.pool.stock)
+                || rail_due.get(&offer.destination.pool.stock).is_some_and(|m| m.contains_key(offer.good.as_str()))
                 || upkeep.get(&offer.destination.pool.stock).is_some_and(|m| m.contains_key(offer.good.as_str()));
             let baseline = offer.baseline.min(offer.need);
             let immediate = if !book.quay_coal.is_empty() || offer.fallback.is_some() { 0. }
@@ -1183,7 +1234,8 @@ impl InitialWorld {
                     !r.accepts(offer.need - incoming[offer.target], units, landed, &self.ledger)) { continue; }
                 // DeliveryWindow already capped the quote. A stale prepared
                 // lot must never silently disappear after a clearing change.
-                let timely = plan.arrival_minute() <= cutoff;
+                let eta = plan.arrival_minute();
+                let timely = eta <= cutoff;
                 if !timely && units > offer.need - incoming[offer.target] {
                     return Err(crate::formal_save::invalid("stale delivery window at dispatch"));
                 }
@@ -1237,6 +1289,14 @@ impl InitialWorld {
                 if raj_oil { raj_routes.insert((offer.source, offer.target)); }
                 if offer.raj_storage { raj_storage_bought.insert(offer.target); }
                 let expected = units * yield_ratio;
+                if self.economic_opening.industry_lamp_transit() && !offer.aggregate
+                    && offer.good.as_str() == "kerosene" && value > 0 {
+                    paid_lamps.entry(offer.destination.pool.stock.clone()).or_default().push((eta, expected));
+                }
+                if self.economic_opening.industry_rubber_transit() && !offer.aggregate
+                    && offer.good.as_str() == "natural_rubber" && value > 0 {
+                    *paid_rubber.entry(offer.destination.pool.stock.clone()).or_default() += expected;
+                }
                 if matches!(offer.good.as_str(), "steel" | "natural_rubber") {
                     if let Some(row) = self.macro_economy.input_inquiries.get_mut(&offer.destination.pool.stock)
                         .and_then(|rows| rows.get_mut(offer.good.as_str())) {
@@ -1311,6 +1371,7 @@ impl InitialWorld {
                 let mut supply = self.distribution_surplus(unit, id);
                 if id=="paper" { supply-=book.paper.get(&origin.pool.stock).copied().unwrap_or_default(); }
                 supply -= book.upkeep_lot(&origin.pool.stock, id);
+                supply -= book.rail_lot(&origin.pool.stock, id);
                 supply = supply.min(stock.inventory - book.bunkers.target(&origin.pool.stock,id));
                 if supply < 0.001 { continue; }
                 let posted = stock.unit_price();
@@ -1338,7 +1399,17 @@ impl InitialWorld {
                 lots = (lots - (total - inbound.get(&key).copied().unwrap_or_default()).max(0.)).max(0.);
             }
             let paper=book.paper.get(target).copied().unwrap_or_default();
-            let mut shortages = self.macro_economy.aggregate_shortages(unit, inbound, lots, paper, book.upkeep.get(target));
+            let mut combined;
+            let sessions = if let Some(rail) = book.rail_due.get(target) {
+                combined = book.upkeep.get(target).cloned().unwrap_or_default();
+                // Keep the full kit in the baseline. clear_offers deducts
+                // distant arrivals once, outside the immediate daily window.
+                for (good, &amount) in rail {
+                    *combined.entry(good.clone()).or_default() += amount;
+                }
+                Some(&combined)
+            } else { book.upkeep.get(target) };
+            let mut shortages = self.macro_economy.aggregate_shortages(unit, inbound, lots, paper, sessions);
             let buyer = &self.macro_economy.local[target];
             if let Some(oil) = self.raj_lamps(buyer, "kerosene") {
                 let good = "kerosene";
@@ -1429,6 +1500,24 @@ impl InitialWorld {
                 continue;
             }
             let expected = row.received_units();
+            if self.economic_opening.industry_lamp_transit() && row.commodity == "kerosene"
+                && row.value_centimes > 0 && matches!(row.settlement(), SettlementMode::OpenMarket)
+                && row.carriage.as_ref().is_some_and(|c| {
+                    c.stock_markets.as_ref().is_some_and(|s| s[1] == key.0)
+                        && self.transport.held(c.reservation).is_none()
+                        && self.transport.return_arrival_minute(c.reservation).is_none()
+                        && self.transport.plan(c.reservation).is_some_and(|plan| plan.arrival_minute() == eta)
+                }) {
+                orders.paid_lamps.entry(key.0.clone()).or_default().push((eta, expected));
+            }
+            // Only the receiving counter's paid, deliverable commercial tickets.
+            // A cart, a merchant's unsold cargo or a private allocation cannot
+            // release cash room for a second purchase.
+            if self.economic_opening.industry_rubber_transit() && row.commodity == "natural_rubber"
+                && row.value_centimes > 0 && matches!(row.settlement(), SettlementMode::OpenMarket)
+                && row.carriage.as_ref().and_then(|c| c.stock_markets.as_ref()).is_some_and(|s| s[1] == key.0) {
+                *orders.paid_rubber.entry(key.0.clone()).or_default() += expected;
+            }
             if self.raj_outside_cover(&row.destination, &row.commodity, eta, row.carriage.as_ref().map(|c| c.reservation)) {
                 *orders.raj_outside.entry(key.0.clone()).or_default() += expected;
                 if eta <= cutoff { *orders.raj_unavailable_soon.entry(key.0.clone()).or_default() += expected; }
@@ -1868,6 +1957,8 @@ fn match_quotes(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
     let v3 = world.economic_opening.joint_industry_rules();
     let mut named_outputs = BTreeMap::<(&str, &str), f64>::new();
     let mut operating_workshops = BTreeSet::new();
+    let metal_lots = world.economic_opening.industry_metal_lots();
+    let mut registered_metals = BTreeSet::new();
     if bids.is_some() {
         // An idle workshop can receive a forward order if its own inputs
         // can cover a profitable start. It still has to produce before dispatch.
@@ -1886,13 +1977,16 @@ fn match_quotes(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
                     }
                     if v3 && restock_product(&out.commodity_id)
                         && !world.macro_economy.commodity_index(&out.commodity_id).is_some_and(|i|
-                            seller.workshop_runs.as_ref().is_some_and(|runs| runs.contains(&(recipe.recipe_id.as_str(), i)))) {
+                            seller.workshop_runs.as_ref().is_some_and(|runs| runs.products.contains(&(recipe.recipe_id.as_str(), i)))) {
                         continue;
                     }
                     let price = seller.goods[&out.commodity_id].unit_price();
+                    let fractional = metal_lots && metals::recipe(&out.commodity_id) == Some(recipe.recipe_id.as_str());
+                    if fractional && !seller.workshop_runs.as_ref().and_then(|runs| runs.room.as_ref())
+                        .is_some_and(|room| room.planned.is_some()) { continue; }
                     let inputs = recipe.inputs.iter().map(|item| {
                         let stock = seller.goods[&item.commodity_id];
-                        if stock.inventory < item.units / out.units { return f64::INFINITY; }
+                        if !fractional && stock.inventory < item.units / out.units { return f64::INFINITY; }
                         stock.input_price() * item.units
                     }).sum::<f64>();
                     let other = recipe.outputs.iter().filter(|p| p.commodity_id != out.commodity_id)
@@ -1901,7 +1995,7 @@ fn match_quotes(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
                             let need = (seller.funded_daily_orders(&p.commodity_id) - seller.bulk_inventory(&p.commodity_id)).max(0.);
                             row.unit_price() * p.units.min(need * out.units)
                         }).sum::<f64>();
-                    if inputs < price * out.units + other && seller.producer_cash >= price {
+                    if inputs < price * out.units + other && (fractional || seller.producer_cash >= price) {
                         outputs.push((center, out.commodity_id.as_str()));
                     }
                 }
@@ -1929,7 +2023,9 @@ fn match_quotes(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
                 !world.supports_extraction(plant.district_id, good, (units * 1000.).ceil() as u64)
             }) { continue; }
             let domestic = &world.macro_economy.markets()[&plant.polity].id;
-            let center = book.plant_market(plant, domestic).unwrap_or(domestic);
+            let market = book.plant_market(plant, domestic);
+            if plant.grozny_site() && market.is_none() { continue; }
+            let center = market.unwrap_or(domestic);
             if plant.outputs.contains_key("machinery") {
                 machine_works.insert(center);
             }
@@ -1944,6 +2040,9 @@ fn match_quotes(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
                 }
             }
             for good in plant.outputs.keys() {
+                if metal_lots && !plant.is_market_opening() && metals::recipe(good).is_some() {
+                    registered_metals.insert((center, good.as_str()));
+                }
                 if batches > 0 && world.named_restock_good(good) && plant.outputs[good] > 0 {
                     *named_outputs.entry((center, good.as_str())).or_default() +=
                         plant.output_lots(good, plant.outputs[good]).total(batches) as f64 / 1000.;
@@ -1954,7 +2053,7 @@ fn match_quotes(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
     }
     let one_off = |center:&str, good:&str| if good=="paper" {
         existing_inbound.and_then(|book|book.paper.get(center)).copied().unwrap_or_default()
-    } else { existing_inbound.map_or(0., |book| book.upkeep_lot(center, good)) };
+    } else { existing_inbound.map_or(0., |book| book.upkeep_lot(center, good) + book.rail_lot(center, good)) };
     let bunker = |center:&str, good:&str| existing_inbound.map_or(0.,|book|book.bunkers.target(center,good));
     let quay_coal = existing_inbound.map(|book| &book.quay_coal).filter(|q| !q.is_empty());
     let funded_only = world.macro_economy.last_settlement_hour() > 0 && (pricing || bids.is_some() || quay_coal.is_some());
@@ -2390,7 +2489,8 @@ fn match_quotes(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
                 if rubber && potential && from != *to {
                     for &(weekly, maximum, bid) in &curve.fallback {
                         if weekly <= incoming || landed >= bid { continue; }
-                        let Some((_, cap)) = world.macro_economy.rubber_buyer(key, bid, incoming, &world.ledger) else { continue };
+                        let paid = inbound.as_ref().and_then(|b| b.paid_rubber.get(*key)).copied().unwrap_or_default();
+                        let Some((_, cap)) = world.macro_economy.rubber_buyer(key, bid, incoming, paid, &world.ledger) else { continue };
                         let volume = maximum.min(cap);
                         let open = (volume - incoming).min(route_units);
                         if !can_pay_freight(open, ask, bid, mass, rate.fare, duty_bp) { continue; }
@@ -2447,7 +2547,10 @@ fn match_quotes(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
                     if ranked_industry {
                         let source = (centers[index].0, *good);
                         let capacity = named_outputs.get(&source).copied();
-                        if potential && (capacity.is_some() || operating_workshops.contains(&source)) && landed < bid {
+                        // A shared shelf cannot identify an anonymous order after reload.
+                        // Leave any registered line to its own capacity and crew checks.
+                        let shop = !registered_metals.contains(&source) && operating_workshops.contains(&source);
+                        if potential && (capacity.is_some() || shop) && landed < bid {
                             let units = quantity.min(route_units).min(capacity.map_or(f64::INFINITY, |q| supply + q));
                             if units >= 0.001 {
                                 let mut candidate = offer(ask, bid, quantity);
@@ -2455,7 +2558,7 @@ fn match_quotes(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
                                 let value = (units * ask).ceil() as i64;
                                 let cost = (value as f64 + candidate.duties(value) as f64
                                     + mass.tonnes(units).ceil() * rate.fare as f64) / units;
-                                if capacity.is_some() {
+                                if capacity.is_some() || metal_lots && metals::recipe(good).is_some() {
                                     alternatives.push((cost, candidate));
                                 } else if best.as_ref().is_none_or(|(old, _)| cost < *old) {
                                     best = Some((cost, candidate));

@@ -24,16 +24,22 @@ pub(super) struct RefineryCall<'a> {
     pub(super) covered: f64,
     pub(super) ordinary: f64,
     pub(super) outstanding: f64,
+    pub(super) incoming: f64,
+    pub(super) timed: &'a [(i64, f64)],
 }
 
 impl RefineryCall<'_> {
     pub(super) fn limit(&self, horizon: f64) -> f64 {
+        self.with_cover(horizon, self.covered)
+    }
+
+    fn with_cover(&self, horizon: f64, covered: f64) -> f64 {
         let end = horizon.min(self.days).max(0.);
         // Differences of cumulative purchases use each class's private
         // stock once. An unpaid balance cannot become a recurring burn.
         let marginal = self.lamps.purchase(end) - self.lamps.purchase((end - 1.).max(0.))
             - self.produced;
-        let deficit = self.lamps.target(end, self.produced) - self.covered;
+        let deficit = self.lamps.target(end, self.produced) - covered;
         self.ordinary.max(marginal.min(deficit)).min(self.outstanding).max(0.)
     }
 
@@ -41,7 +47,13 @@ impl RefineryCall<'_> {
         let elapsed = arrival.saturating_sub(now).max(0);
         let horizon = elapsed as f64 / super::MINUTES_PER_DAY as f64;
         if horizon > self.days { return self.ordinary.min(self.outstanding).max(0.); }
-        self.limit(horizon.ceil())
+        // Midnight unloading precedes checkout. A later paid lot still
+        // reduces outstanding for the full horizon, but cannot light this day.
+        let day = horizon.ceil();
+        let close = now.saturating_add((day as i64).saturating_mul(super::MINUTES_PER_DAY));
+        let later = self.timed.iter().filter(|(eta, _)| *eta > close)
+            .map(|(_, units)| *units).sum::<f64>().min(self.incoming);
+        self.with_cover(day, self.covered - later)
     }
 }
 
@@ -118,6 +130,24 @@ impl InitialWorld {
 }
 
 impl Lamps {
+    pub(super) fn russian_replacement(&self, world: &InitialWorld, bid: &super::Offer) -> bool {
+        world.economic_opening.industry_russian_delivery()
+            && self.wallet_bids.is_some()
+            && bid.destination.pool.unit == "russian_empire"
+            && bid.origin.pool.unit == bid.destination.pool.unit
+            && bid.origin.pool.stock != bid.destination.pool.stock
+            && bid.shift_supply.is_some()
+    }
+
+    // A domestic shelf pair can still be routed through a foreign port.
+    // Only the extra delivery-day call requires a wholly domestic path.
+    pub(super) fn domestic_path(world: &InitialWorld, path: &super::BulkRoute) -> bool {
+        let net = world.transport.network();
+        !path.route.legs.is_empty() && path.route.legs.iter().all(|leg|
+            net.unit_at(&leg.from) == Some("russian_empire")
+                && net.unit_at(&leg.to) == Some("russian_empire"))
+    }
+
     fn total(&self, days: f64, protect: bool) -> f64 {
         // Checkout records [need after vegetable substitution, actual burn].
         // A funded shortfall is one outstanding lot, never a daily rate.

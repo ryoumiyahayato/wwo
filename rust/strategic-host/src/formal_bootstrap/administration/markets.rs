@@ -607,6 +607,17 @@ impl MarketBook {
         let district = self.districts.get(&plant.district_id).map(|(id, _)| id)
             .filter(same_polity).or_else(|| self.resource_centers.get(&plant.district_id).filter(same_polity));
         let workforce = self.pool_markets.get(&plant.labor_pool).filter(same_polity);
+        if plant.grozny_site() {
+            // No separate rail terminal is registered here. Require the actual
+            // Terek labor catchment and Grozny resource counter to coincide.
+            let center = workforce?;
+            if center == BAKU_MARKET || self.resource_centers.get(&plant.district_id) != Some(center)
+                || self.district_shares.get(&plant.labor_pool).is_some_and(|markets|
+                    !markets.get(center).is_some_and(|rows| rows.iter().any(|&(id, n)| id == plant.district_id && n > 0))) {
+                return None;
+            }
+            return Some(center.as_str());
+        }
         // Use the same census market for the subscription and workshop.
         // Niigata's public counter does not include a private well's stock.
         if plant.newark_tools_site() || plant.kashiwazaki_site() {

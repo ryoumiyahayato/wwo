@@ -181,6 +181,38 @@ impl WorldBootstrap {
         Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryBakuJoint1900V74)
     }
 
+    pub fn load_joint_industry_v152_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
+        Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryMetalLots1900V152)
+    }
+
+    pub fn load_joint_industry_v151_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
+        Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryStillCredit1900V151)
+    }
+
+    pub fn load_joint_industry_v150_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
+        Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryGroznyPipe1900V150)
+    }
+
+    pub fn load_joint_industry_v149_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
+        Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryRailUpkeep1900V149)
+    }
+
+    pub fn load_joint_industry_v148_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
+        Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryLampTransit1900V148)
+    }
+
+    pub fn load_joint_industry_v147_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
+        Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryRussianDelivery1900V147)
+    }
+
+    pub fn load_joint_industry_v146_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
+        Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryRubberTransit1900V146)
+    }
+
+    pub fn load_joint_industry_v145_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
+        Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryGrozny1900V145)
+    }
+
     pub fn load_joint_industry_v144_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
         Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryClichyCoalCover1900V144)
     }
@@ -677,12 +709,14 @@ impl WorldBootstrap {
         markets.industry_susu = industrial_revision.industry_susu();
         markets.industry_rubber_haul = industrial_revision.industry_rubber_haul();
         markets.industry_rubber_balance = industrial_revision.industry_rubber_balance();
+        markets.industry_rubber_transit = industrial_revision.industry_rubber_transit();
         markets.industry_ore_origin = industrial_revision.industry_ore_origin();
         markets.industry_assam = industrial_revision.industry_assam();
         markets.industry_amazon = industrial_revision.industry_amazon();
         markets.industry_assam_rail = industrial_revision.industry_assam_rail();
         markets.industry_namdang = industrial_revision.industry_namdang();
         markets.industry_balakhany = industrial_revision.industry_balakhany();
+        markets.industry_grozny_pipe = industrial_revision.industry_grozny_pipe();
         markets.industry_field_supply = industrial_revision.industry_field_supply();
         markets.industry_balakhany_watches = industrial_revision.industry_balakhany_watches();
         markets.industry_indies_lighting = industrial_revision.industry_indies_lighting();
@@ -827,7 +861,8 @@ impl WorldBootstrap {
             industrial_revision.railway_works_opening(), industrial_revision.chemnitz_opening(),
             industrial_revision.rangoon_opening(), industrial_revision.industry_works(),
             industrial_revision.industry_assam(), industrial_revision.industry_baku_works(),
-            industrial_revision.industry_newark_tools(), industrial_revision.industry_kashiwazaki(), |polity, pool| {
+            industrial_revision.industry_newark_tools(), industrial_revision.industry_kashiwazaki(),
+            industrial_revision.industry_grozny(), |polity, pool| {
             world.polities.contains_key(polity) && (pool == polity || historical_population.partition_identities()
                 .any(|(id, parent, _)| id == pool && parent == polity))
         })?;
@@ -1551,6 +1586,7 @@ impl InitialWorld {
         let mut plans = BTreeMap::<String, Vec<(String, i64)>>::new();
         for (plant, _) in self.industrial_plants() {
             let national = &self.macro_economy.markets()[&plant.polity].id;
+            if plant.grozny_site() && book.plant_market(plant, national).is_none() { continue; }
             let center = book.plant_market(plant, national).unwrap_or(national);
             let balance = self.ledger.default_account(&plant.firm())
                 .ok_or_else(|| invalid("opening plant lacks its working account"))?;
@@ -1640,6 +1676,7 @@ impl InitialWorld {
         let book = self.administrative_market_book.as_ref().ok_or_else(||invalid("missing opening market book"))?;
         for (plant,_) in self.industrial_plants() {
             let national = &self.macro_economy.markets()[&plant.polity].id;
+            if plant.grozny_site() && book.plant_market(plant, national).is_none() { continue; }
             let center = book.plant_market(plant,national).unwrap_or(national);
             let account = self.ledger.default_account(&plant.firm()).ok_or_else(|| invalid("missing opening plant owner"))?;
             let working = plant.opening_working_target(&self.macro_economy,center)?;

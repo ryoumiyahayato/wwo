@@ -76,17 +76,17 @@ impl IndustrialPlant {
     pub(crate) fn historical_operator_site(&self) -> bool {
         self.chemnitz_site() || self.salin_site() || self.donbas_site() || self.kharkov_site() || self.clichy_meter()
             || self.rangoon_site() || self.langkat_site() || self.assam_site() || self.eisenschmidt_site()
-            || self.namdang_site() || self.newark_tools_site() || self.kashiwazaki_site()
+            || self.namdang_site() || self.newark_tools_site() || self.kashiwazaki_site() || self.grozny_site()
     }
 
     pub(crate) fn historical_staff_site(&self) -> bool {
-        self.black_town_crew || self.bayonne_crew || self.salin_site() || (self.key == FURNACE && self.donbas_site())
+        self.black_town_crew || self.bayonne_crew || self.grozny_site() || self.salin_site() || (self.key == FURNACE && self.donbas_site())
             || (self.key == super::rangoon::FIELD && self.rangoon_site())
     }
 
     fn original_units(&self) -> i64 {
         if self.bayonne_crew { return 2; }
-        if self.black_town_crew || self.key == super::rangoon::FIELD { return 1; }
+        if self.black_town_crew || self.grozny_site() || self.key == super::rangoon::FIELD { return 1; }
         if self.key == FURNACE { FURNACE_BATCHES } else { UNITS }
     }
 
@@ -106,11 +106,21 @@ impl IndustrialPlant {
         let furnace = self.key == FURNACE;
         let field = self.key == super::rangoon::FIELD;
         let bayonne = self.bayonne_crew;
-        let still = self.black_town_crew || bayonne;
+        let grozny = self.grozny_site();
+        if grozny {
+            self.outputs.remove("industrial_chemicals");
+            self.outputs.insert("kerosene".into(), Self::GROZNY_KEROSENE_KG);
+        }
+        let still = self.black_town_crew || bayonne || grozny;
         let method = std::sync::Arc::make_mut(self.method.as_mut().expect("installed opening method"));
         debug_assert_eq!(method.id, if still { "oil_refinery" } else if furnace { "blast_furnace" } else if field { "oil_well" } else { METHOD });
         for job in &mut method.labor {
             job.workers = match (job.occupation_id.as_str(), job.skill_id.as_deref()) {
+                // Baku oil report for 1895 pp. 213–214: 25 workers in year one.
+                // Estimate one watch in catalogue proportions, no opening hires.
+                ("laborer", None) if grozny => 15,
+                ("skilled_worker", None) if grozny => 9,
+                ("skilled_worker", Some("engineering")) if grozny => 1,
                 // NJ 1899 throughput proxy, not the Bayonne plant roll.
                 // 2,951 workers × 365 × 10 h / 1,599,794 t × 10 t / 8 h
                 // gives 8.416 posts per original lot. Keep all three trades.
@@ -295,7 +305,8 @@ impl MacroEconomy {
 }
 
 impl Line {
-    pub(crate) fn project_salin_transfer(&mut self, credit: &crate::formal_bootstrap::finance::private_credit::PrivateCredit) {
+    pub(crate) fn project_salin_transfer(&mut self, credit: &crate::formal_bootstrap::finance::private_credit::PrivateCredit,
+        still_credit: bool) {
         if !self.plant.historical_staff_site() && !self.plant.clichy_meter() { return; }
         let id = self.plant.organization();
         self.plant.salin_transfer = credit.cases.get(&id).and_then(|case| {
@@ -312,6 +323,12 @@ impl Line {
             };
             Some((case.resolved_day?, units.clamp(1, self.plant.original_units())))
         });
+        // Apply the same resolved transfer to the installed bill used outside
+        // dispatch. A later purchase adds a catalogue line, never an old still.
+        if still_credit && self.plant.bayonne_crew && self.plant.unclassified_still_batches == 2
+            && matches!(self.plant.salin_transfer, Some((_, 1))) {
+            self.plant.unclassified_still_batches = 1;
+        }
     }
 
     /// A job signed at day close follows that day's production.

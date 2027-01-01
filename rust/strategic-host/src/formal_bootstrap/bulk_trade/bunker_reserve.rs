@@ -162,7 +162,7 @@ impl Reserve {
                 if o.fallback != Some(o.need - incoming) { continue; }
                 let market = &world.macro_economy.local[&d.stock];
                 let Some((payer, cap)) = world.macro_economy.rubber_buyer(&d.stock, o.bid,
-                    incoming, &world.ledger) else { continue };
+                    incoming, book.paid_rubber.get(&d.stock).copied().unwrap_or_default(), &world.ledger) else { continue };
                 let Some(request) = world.macro_economy.rubber_requests(&d.stock, market.bulk_inventory(&o.good),
                     incoming, o.need, o.bid, &world.ledger).into_iter().find(|r| r.bid == o.bid
                         && world.macro_economy.input_inquiries[&d.stock]["natural_rubber"]

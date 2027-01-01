@@ -69,7 +69,8 @@ impl Requests {
             let to = &bid.destination.pool;
             let economy = &world.macro_economy;
             let incoming = inbound.all.get(&(to.stock.clone(), GOOD.into())).copied().unwrap_or_default();
-            let Some((payer, cap, cover)) = economy.rubber_buyer_window(&to.stock, bid.bid, incoming, &world.ledger) else { continue };
+            let paid = inbound.paid_rubber.get(&to.stock).copied().unwrap_or_default();
+            let Some((payer, cap, cover)) = economy.rubber_buyer_window(&to.stock, bid.bid, incoming, paid, &world.ledger) else { continue };
             if self.accounts.contains(payer) { continue; }
             let open = bid.need.min(cap) - incoming;
             // Any actual sale since matching retires this extra request.

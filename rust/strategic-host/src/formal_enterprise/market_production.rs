@@ -1318,7 +1318,7 @@ impl MacroEconomy {
                     let missing = (input_lots(id, 1) * qty - plant.paid_charges(id)).max(0) - market_stock_milli(id);
                     if missing <= 0 { return true; }
                     if self.inputs.industrial_feeders && id == "electricity_service" { return false; }
-                    if id == "crude_petroleum" && resources.named_oil_only() { return false; }
+                    if id == "crude_petroleum" && (plant.grozny_site() || resources.named_oil_only()) { return false; }
                     let Some((index, hours)) = self.inputs.primary_labor(country, id)
                     else { return false };
                     let units = plant.charge_milli(id, missing) / 1000.;

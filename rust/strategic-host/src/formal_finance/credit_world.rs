@@ -543,7 +543,7 @@ impl InitialWorld {
         self.enterprises.stopped.remove(&plant.firm());
         credit.rebuild_operator_assets();
         if let Some(line) = self.enterprises.lines.get_mut(&plant.firm()) {
-            line.project_salin_transfer(credit);
+            line.project_salin_transfer(credit, self.economic_opening.industry_still_credit());
         }
         self.retire_estate_mandate(borrower, day);
         self.publish_liquidity_notices();

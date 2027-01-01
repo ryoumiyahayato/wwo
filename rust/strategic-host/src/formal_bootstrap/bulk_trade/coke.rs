@@ -14,6 +14,11 @@ fn kg(tonnes: f64) -> u64 {
 }
 
 impl Charge {
+    pub(super) fn from_tonnes(shelf: f64, fresh: f64) -> Option<Self> {
+        let new_kg = kg(fresh);
+        (new_kg > 0).then_some(Self { shelf_kg: kg(shelf), new_kg })
+    }
+
     pub(super) fn at_source(world: &InitialWorld, inbound: &InboundBook, bid: &Offer,
         spare: f64, already_offered: f64) -> Option<Self> {
         let center = &bid.origin.pool.stock;

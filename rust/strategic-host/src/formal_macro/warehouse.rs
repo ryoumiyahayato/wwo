@@ -160,6 +160,7 @@ fn occupancy(node: &LocalMarket, catalog: &MarketInputs, store: &Warehouse) -> f
             let units = node.bulk_inventory(id) + node.seasonal.private(id) + node.relief_food.get(id).copied().unwrap_or(0.)
                 + node.assam.as_ref().map_or(0., |book| book.stock(id))
                 + node.balakhany.as_ref().map_or(0., |book| book.stock(id))
+                + node.grozny_pipe.as_ref().map_or(0., |book| book.stock(id))
                 + node.yuzovka.as_ref().map_or(0., |lot| lot.stock(id))
                 + node.yuzovka_coke.as_ref().map_or(0., |yard| yard.stock(id))
                 + node.aden.as_ref().filter(|_| id == "coal").map_or(0., |yard| yard.stock())
@@ -265,6 +266,14 @@ impl MacroEconomy {
                     #[cfg(test)]
                     let before = yard.stock();
                     let loss = yard.lose(rate);
+                    #[cfg(test)]
+                    l1_split_ledger::mutation(Some(id), good, l1_split_ledger::Kind::Loss, loss, before);
+                    lost += loss;
+                }
+                if let Some(pipe) = node.grozny_pipe.as_mut().filter(|_| good == "crude_petroleum") {
+                    #[cfg(test)]
+                    let before = pipe.stock(good);
+                    let loss = pipe.storage_loss(rate);
                     #[cfg(test)]
                     l1_split_ledger::mutation(Some(id), good, l1_split_ledger::Kind::Loss, loss, before);
                     lost += loss;

@@ -564,9 +564,11 @@ impl WorldBootstrap {
             return Err(invalid("missing historical production methods"));
         }
         world.restore_production_methods(saved.production_methods)?;
-        for firm in ["firm:salin_solvay", "firm:new_russia_yuzovka"] {
+        let still_credit = world.economic_opening.industry_still_credit();
+        for firm in ["firm:salin_solvay", "firm:new_russia_yuzovka"].into_iter()
+            .chain(still_credit.then_some("firm:standard_oil_nj")) {
             if let Some(line) = world.enterprises.lines.get_mut(firm) {
-                line.project_salin_transfer(&saved.finance.private_credit);
+                line.project_salin_transfer(&saved.finance.private_credit, still_credit);
             }
         }
         world.restore_character_enterprises(&saved.finance.private_credit)?;
@@ -867,6 +869,16 @@ impl WorldBootstrap {
                 }
             }
             world.refresh_administrative_markets();
+        }
+        for (center,node) in &world.macro_economy.local {
+            let Some(pipe) = node.grozny_pipe.as_deref() else {continue};
+            let Some((plant,batches)) = world.industrial_plants().find(|(p,_)|p.grozny_site()) else {
+                return Err(invalid("missing Grozny refinery"));
+            };
+            if world.credit_center(plant)?.as_str() != center.as_str()
+                || pipe.issued() > (batches.max(0) as u64).saturating_mul(10_000) {
+                return Err(invalid("unbacked Grozny tank issue"));
+            }
         }
         let ore_center = world.administrative_market_book().and_then(|book|
             book.resource_centers.get(&AdminId::from_pixel(735).unwrap())).map(String::as_str);
