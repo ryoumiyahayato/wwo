@@ -11,6 +11,15 @@ fn main() -> Result<(), Box<dyn Error>> {
         Some("baseline") => {
             wwo_map_lab::formal_bootstrap::baseline_runner::run_cli(args)?;
         }
+        Some("inspect-industry") => {
+            let data = std::path::PathBuf::from(args.next().ok_or_else(usage)?);
+            let input = args.next().ok_or_else(usage)?;
+            if args.next().is_some() { return Err(usage().into()); }
+            let water = data.join("worldcrs84quad-15s-v2-hydrology").join("water-geometry.qwg");
+            let bootstrap = WorldBootstrap::load_current_game(&data, &water)?;
+            let world = read_native_slot(Path::new(&input), &bootstrap)?;
+            serde_json::to_writer(io::stdout().lock(), &world.inspect_industry_close()?)?;
+        }
         Some("inspect-credit") => {
             let input = args.next().ok_or_else(usage)?;
             if args.next().is_some() { return Err(usage().into()); }
@@ -370,5 +379,5 @@ fn show(saved: &SavedWorld) {
 
 fn usage() -> io::Error {
     io::Error::new(io::ErrorKind::InvalidInput,
-        "use inspect-credit <native-save>, credit-order <input> <order.json> <output>, credit-run <input> <days:1..365> <output>, export-city-transport-nodes, new-france, buy-rouen-grain <input> <quantity> <request-id> <output>, inspect, inspect-markets, inspect-character, inspect-pop <id> [<native-save>], inspect-population <world|unit-id|city:city-key|history:unit-id> [<native-save>], inspect-population-structure <world|region:Asia|unit-id>, inspect-age-range <world|unit-id> <youngest> <oldest> [<native-save>], inspect-market-livelihood <unit-id> [<native-save>], inspect-intake <native-save> <person-id>, inspect-food-history [<case-id>], inspect-wages, inspect-firm-work <native-save> <firm-id> <day>, copy, clock, clock-control, or military-terrain <region-root> [<x-m> <z-m> ...]")
+        "use inspect-industry <data-directory> <native-save>, inspect-credit <native-save>, credit-order <input> <order.json> <output>, credit-run <input> <days:1..365> <output>, export-city-transport-nodes, new-france, buy-rouen-grain <input> <quantity> <request-id> <output>, inspect, inspect-markets, inspect-character, inspect-pop <id> [<native-save>], inspect-population <world|unit-id|city:city-key|history:unit-id> [<native-save>], inspect-population-structure <world|region:Asia|unit-id>, inspect-age-range <world|unit-id> <youngest> <oldest> [<native-save>], inspect-market-livelihood <unit-id> [<native-save>], inspect-intake <native-save> <person-id>, inspect-food-history [<case-id>], inspect-wages, inspect-firm-work <native-save> <firm-id> <day>, copy, clock, clock-control, or military-terrain <region-root> [<x-m> <z-m> ...]")
 }
