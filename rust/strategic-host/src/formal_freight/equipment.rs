@@ -14,6 +14,10 @@ pub(super) struct OwnedEquipment {
     pub(super) destination_stock: String,
     pub(super) hold: String,
     pub(super) duties: Vec<(String, i64)>,
+    // Minimum attributable to each original works at the paid withdrawal.
+    // This annotation never changes ownership, settlement or dispatch.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub(super) machine_sources: BTreeMap<String, i64>,
     // Requested ceiling, current excess and quote day. A quote has no
     // spending authority until the registered allocation serial is active.
     #[serde(default,skip_serializing_if="Option::is_none")]
@@ -429,6 +433,7 @@ impl InitialWorld {
             freight_centimes: 0, carrier_account_id: None, consignee_army: None, state: FreightState::Purchased, dispatches: Vec::new(),
             arbitrage: None, equipment: Some(OwnedEquipment { organization: organization.into(),
                 source_stock: quote.source.clone(), destination_stock: quote.destination.clone(), hold: hold.into(), duties,
+                machine_sources: BTreeMap::new(),
                 supplement:None,added_fares:BTreeMap::new(),installed_minute: None }),
         };
         let reference = lot.purchase_reference();
@@ -550,6 +555,12 @@ impl FreightLot {
         (!e.is_conversion() && e.installed_minute.is_none()).then_some(e.destination_stock.as_str())
     }
 
+    pub(in crate::formal_bootstrap) fn machine_minima(&self) -> impl Iterator<Item = (&str, i64)> {
+        let lost = self.purchase_quantity().saturating_sub(self.quantity_milli).max(0);
+        self.equipment.iter().flat_map(|e| e.machine_sources.iter())
+            .filter_map(move |(firm, &n)| (n > lost).then(|| (firm.as_str(), n - lost)))
+    }
+
     pub(in crate::formal_bootstrap) fn equipment_order(&self) -> Option<&str> {
         Some(self.equipment.as_ref()?.hold.as_str())
     }
@@ -617,6 +628,7 @@ fn allocation_equipment_reuses_only_refunds_and_voted_fare() {
         carrier_account_id:None,consignee_army:None,state:FreightState::Interrupted{place:"station".into()},
         dispatches:vec![leg(1,"factory",10,3,Some("station"))],arbitrage:None,
         equipment:Some(OwnedEquipment{organization:"org".into(),source_stock:"factory".into(),
+            machine_sources:BTreeMap::new(),
             destination_stock:"mill".into(),hold:"machine-order:1".into(),duties:vec![],
             installed_minute:None,supplement:Some((4,4,1)),added_fares:BTreeMap::new()}),
     };

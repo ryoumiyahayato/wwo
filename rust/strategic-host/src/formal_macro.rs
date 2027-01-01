@@ -33,6 +33,7 @@ pub(crate) const AMAZON_MARKETS: [(u16, &str, &str); 2] = [
 pub(crate) mod balakhany;
 pub(crate) mod yuzovka_coal;
 pub(crate) mod susu_inquiry;
+mod machine_origin;
 pub(crate) mod paris_lighting;
 pub use paris_lighting::ParisLightingService;
 pub(crate) mod housing;
@@ -241,6 +242,7 @@ pub(crate) struct MarketInputs {
     pub(crate) industry_service: bool,
     pub(crate) industry_susu: bool,
     pub(crate) industry_rubber_haul: bool,
+    pub(crate) industry_rubber_balance: bool,
     pub(crate) industry_ore_origin: bool,
     pub(crate) industry_aden_coal: bool,
     pub(crate) industry_assam: bool,
@@ -255,6 +257,7 @@ pub(crate) struct MarketInputs {
     pub(crate) industry_raj_lamp_budget: bool,
     pub(crate) industry_raj_lamp_use: bool,
     pub(crate) industry_lamp_priority: bool,
+    pub(crate) industry_lamp_room: bool,
     pub(crate) industry_russian_lighting: bool,
     pub(crate) industry_american_lighting: bool,
     pub(crate) industry_clichy_crew: bool,
@@ -311,6 +314,7 @@ pub struct MacroEconomy {
     // One boundary only. A pooled market booking confers no title on a mill.
     pub(crate) input_inquiries: BTreeMap<String, BTreeMap<String, InputInquiry>>,
     pub(crate) susu_inquiry: Option<Box<susu_inquiry::OilInquiry>>,
+    pub(crate) machine_close: Option<machine_origin::MachineClose>,
     // Same-boundary quote ceilings only. The original cash is never moved
     // until the carrier and stock are committed, and never via a voucher.
     reorders: BTreeMap<String, crate::formal_ledger::producer_clearing::Reorder>,
@@ -575,6 +579,8 @@ pub(crate) struct Cargo<'a> {
 }
 
 impl MacroEconomy {
+    pub(crate) fn rubber_draw_minimum(&self) -> f64 { self.inputs.rubber_draw_minimum() }
+
     pub(crate) fn initialize(inputs: Arc<MarketInputs>, population: &BTreeMap<String, u64>) -> Self {
         let ceilings = opening_money::metal_ceilings(&inputs, population);
         let mut markets = BTreeMap::new();
@@ -618,6 +624,7 @@ impl MacroEconomy {
         Self { minerals: crate::mineral_lifecycle::opening().clone(),
             input_inquiries: BTreeMap::new(),
             susu_inquiry: None,
+            machine_close: None,
             trade_sequence: 0, inputs, markets, shipments: BTreeMap::new(), trade_positions: BTreeMap::new(), shipment_view: Default::default(), last_arrivals: Vec::new(), settled_cargo: Vec::new(), last_settlement_hour: 0, next_shipment: 1, stock_revision: 0, local: BTreeMap::new(), producer_receipts: BTreeMap::new(), industrial_orders:BTreeMap::new(),industrial_bids:BTreeMap::new(), reorders:BTreeMap::new(), service_requests:BTreeMap::new(), repairs:None, industrial_payroll:BTreeMap::new(), industrial_hours: BTreeMap::new(), industrial_output_milli: BTreeMap::new() }
     }
 
@@ -2708,6 +2715,12 @@ impl Commodity {
 }
 
 impl MarketInputs {
+    // District and cart books measure tonnes continuously. Exclude numerical
+    // dust from the top-up. Only long-distance freight requires a whole kg.
+    fn rubber_draw_minimum(&self) -> f64 {
+        if self.industry_rubber_balance { 16. * f64::EPSILON } else { 0.001 }
+    }
+
     pub(crate) fn opening_demand_value(&self, unit: &str, good: &str, population: u64) -> Option<f64> {
         let item = self.commodities.iter().find(|item| item.commodity_id == good && item.category != "local_service")?;
         Some(item.daily_demand(population, self.countries.get(unit)?.income) * item.base_price_centimes as f64)
@@ -2764,6 +2777,7 @@ impl MarketInputs {
             industry_service: false,
             industry_susu: false,
             industry_rubber_haul: false,
+            industry_rubber_balance: false,
             industry_ore_origin: false,
             industry_aden_coal: false,
             industry_assam: false,
@@ -2778,6 +2792,7 @@ impl MarketInputs {
             industry_raj_lamp_budget: false,
             industry_raj_lamp_use: false,
             industry_lamp_priority: false,
+            industry_lamp_room: false,
             industry_russian_lighting: false,
             industry_american_lighting: false,
             industry_clichy_crew: false,

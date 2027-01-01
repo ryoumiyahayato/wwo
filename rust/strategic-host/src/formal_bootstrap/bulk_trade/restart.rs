@@ -102,6 +102,16 @@ impl Offer {
         if cap < 0.001 || limit.ask + limit.mass.tonnes(1.) * route.route.cost_units as f64 >= self.bid {
             return Ok(None);
         }
+        // The ordinary auction and its alternate routes have already run.
+        // A profitable smaller load cannot satisfy the extra steel request.
+        let first_kg = if let Some(request) = self.steel_request.as_ref()
+            .filter(|_| world.economic_opening.industry_steel_lot()) {
+            let Some(kg) = request.first_extra_kg(self.fallback.unwrap_or_default()) else {
+                return Ok(None);
+            };
+            if kg as f64 / 1000. > cap { return Ok(None); }
+            kg
+        } else { 1 };
         let last = limit.mass.slots(cap)?.min(route.ceiling);
         for load in 1..=last {
             let amount = cap.min(limit.mass.units_fitting(load));
@@ -122,7 +132,7 @@ impl Offer {
             // within a slot. Skip straight to the quantity covering both
             // the current bill and freight plus tax at the unrounded spread.
             let lower = |cost: i64, rate: f64| (cost as f64 * 1000. / rate).floor() as i64;
-            milli = milli.max(lower(fare, spread));
+            milli = milli.max(first_kg).max(lower(fare, spread));
             while milli as f64 / 1000. <= high {
                 let units = milli as f64 / 1000.;
                 let value = (units * limit.ask).ceil() as i64;

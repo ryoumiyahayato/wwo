@@ -391,6 +391,11 @@ impl InitialWorld {
                 if let Some(charge) = self.macro_economy.local.get(crate::formal_macro::yuzovka_coal::CENTER)
                     .and_then(|node|node.yuzovka.as_deref()) {
                     notes.extend(charge.notes());
+                    notes.extend(charge.oven_note(self.clock.snapshot().total_minutes));
+                }
+                if let Some(yard) = self.macro_economy.local.get(crate::formal_macro::yuzovka_coal::CENTER)
+                    .and_then(|node|node.yuzovka_coke.as_deref()) {
+                    notes.extend(yard.notes());
                 }
             }
             if self.economic_opening.industry_ore_origin() {
@@ -3297,6 +3302,18 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
             EconomicOpening::JointIndustryBakuWorks1900V37, "V37"),
         Ok("v38") => (WorldBootstrap::load_joint_industry_v38_candidate(&data, &water)?,
             EconomicOpening::JointIndustryAdenCoal1900V38, "V38"),
+        Ok("v123") => (WorldBootstrap::load_joint_industry_v123_candidate(&data, &water)?,
+            EconomicOpening::JointIndustryMachineOrigin1900V123, "V123"),
+        Ok("v122") => (WorldBootstrap::load_joint_industry_v122_candidate(&data, &water)?,
+            EconomicOpening::JointIndustryLampRoom1900V122, "V122"),
+        Ok("v121") => (WorldBootstrap::load_joint_industry_v121_candidate(&data, &water)?,
+            EconomicOpening::JointIndustrySteelLot1900V121, "V121"),
+        Ok("v120") => (WorldBootstrap::load_joint_industry_v120_candidate(&data, &water)?,
+            EconomicOpening::JointIndustryBakuHiring1900V120, "V120"),
+        Ok("v119") => (WorldBootstrap::load_joint_industry_v119_candidate(&data, &water)?,
+            EconomicOpening::JointIndustryYuzovkaCoke1900V119, "V119"),
+        Ok("v118") => (WorldBootstrap::load_joint_industry_v118_candidate(&data, &water)?,
+            EconomicOpening::JointIndustryRubberBalance1900V118, "V118"),
         Ok("v117") => (WorldBootstrap::load_joint_industry_v117_candidate(&data, &water)?,
             EconomicOpening::JointIndustryBayonneCrew1900V117, "V117"),
         Ok("v116") => (WorldBootstrap::load_joint_industry_v116_candidate(&data, &water)?,
@@ -3499,7 +3516,7 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
             EconomicOpening::JointIndustryRailwayWorks1900V8, "V8"),
         Ok("v7") => (WorldBootstrap::load_joint_industry_v7_candidate(&data, &water)?,
             EconomicOpening::JointIndustryBlackSea1900V7, "V7"),
-        _ => return Err(invalid("expected WWO_B3_INDUSTRY_VERSION=v2 through v117")),
+        _ => return Err(invalid("expected WWO_B3_INDUSTRY_VERSION=v2 through v123")),
     };
     let isolated = std::env::var_os("WWO_ISOLATED_LOCAL_ROOT").filter(|root| !root.is_empty());
     let resume = std::env::var_os("WWO_B3_SUPPLY_RESUME");
@@ -3665,6 +3682,9 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
             *mask |= if source == dest { 1 } else { 2 };
             for (v, q) in total.iter_mut().zip(row) { *v += q; }
             if !seen.insert(lot.id) { continue; }
+            for (firm, minimum) in lot.machine_minima() {
+                eprintln!("B3 D{day} {stage} lot={} minute={minute} contract={contract} source={source} maker={firm} surviving_min_milli={minimum}", lot.id);
+            }
             let group = rows.entry((minute, contract, lot.owner(), source, dest)).or_insert([0_i64; 8]);
             for (v, q) in group.iter_mut().zip(row) { *v += q; }
         }

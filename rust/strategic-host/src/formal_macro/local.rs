@@ -394,10 +394,12 @@ pub(crate) struct LocalMarket {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) yuzovka: Option<Box<super::yuzovka_coal::Charge>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) yuzovka_coke: Option<Box<super::yuzovka_coal::Yard>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) avenue_carbons: Option<Box<super::paris_lighting::carbon::CarbonBook>>,
     #[serde(default)]
     pub(crate) short_legs:short_legs::Book,
-    #[serde(skip)] named_origin_milli:BTreeMap<String,i64>,
+    #[serde(skip)] pub(super) named_origin_milli:BTreeMap<String,i64>,
     // Current unfilled counter demand, in kilograms and spendable centimes.
     // Not a reservation, payment or carry-over entitlement.
     #[serde(skip)] pub(crate) meal_bids: Vec<(u64, u64)>,
@@ -544,6 +546,9 @@ pub(super) struct FactoryPayable {
 pub(crate) struct ClassCheckout {
     #[serde(default)]
     pub(crate) amounts: [[f64; 2]; 5],
+    // The outstanding part of this shelf's last checkout, never a second order.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) lamp_pending_kg: Option<(i64, [u64; 5])>,
     // Last completed food checkout only. None means this older receipt did
     // not retain source detail, not that its households ate nothing.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -565,6 +570,15 @@ pub(crate) struct FoodSources {
 }
 
 impl ClassCheckout {
+    fn valid_lamp_ticket(&self, day: i64, pending: f64) -> bool {
+        match self.lamp_pending_kg {
+            None => pending == 0.,
+            Some((date, kg)) => date == day && day > 0 && pending > 0.
+                && kg.into_iter().try_fold(0u64, u64::checked_add)
+                    .is_some_and(|sum| sum as f64 / 1000. == pending),
+        }
+    }
+
     fn valid_food_sources(&self, consumed: f64) -> bool {
         let Some(s) = &self.food_sources else { return true; };
         let tolerance = 16. * f64::EPSILON * consumed.max(1.);
@@ -606,6 +620,32 @@ pub(crate) struct ClassAccount {
 }
 
 impl LocalMarket {
+    fn split_lamp_market(&self) -> bool {
+        matches!(self.unit.as_str(), "qing_empire" | "cshapes_gw_850" | "cshapes_gw_750"
+            | "russian_empire" | "united_states_1900")
+    }
+
+    pub(crate) fn lamp_ticket(&self, day: i64) -> Option<[u64; 5]> {
+        if day <= 0 || !self.split_lamp_market() { return None; }
+        let receipt = self.class_checkout.as_ref()?.get("kerosene")?;
+        if !receipt.valid_lamp_ticket(day, self.funded_household_orders("kerosene")[1]) { return None; }
+        Some(receipt.lamp_pending_kg.map_or([0; 5], |(_, kg)| kg))
+    }
+
+    pub(super) fn joint_lamp_window(&self, day: i64, days: f64) -> Option<f64> {
+        let bids = self.lamp_ticket(day)?;
+        let receipt = self.class_checkout.as_ref()?.get("kerosene")?;
+        let held = self.seasonal.pantry.get("kerosene").copied().unwrap_or_default();
+        Some(Self::lamp_window(&receipt.amounts, held, bids, days, false))
+    }
+
+    // A funded but unfilled bid overlaps only its own wallet's next burns.
+    pub(crate) fn lamp_window(classes: &[[f64; 2]; 5], held: [f64; 5], pending: [u64; 5],
+        days: f64, protect: bool) -> f64 {
+        let index = if protect { 0 } else { 1 };
+        (0..5).map(|c| (days * classes[c][index] - held[c]).max(pending[c] as f64 / 1000.)).sum()
+    }
+
     pub(crate) fn factory_payroll_since(&self, since: i64, starts: &BTreeMap<String,i64>) -> FactoryPayroll {
         use works_lighting::{SITE, WATCH};
         // A site-only insurance review includes its own paid work order.
@@ -1367,6 +1407,7 @@ impl MacroEconomy {
                     namdang: (self.inputs.industry_namdang && id == super::assam::CENTER).then(Box::default),
                     balakhany: None,
                     yuzovka: None,
+                    yuzovka_coke: None,
                     avenue_carbons: None,
                     unit: unit.into(),
                     goods,
@@ -1685,7 +1726,8 @@ impl MacroEconomy {
                 || node.paper_forwarded.is_some_and(|(day,q)|day!=self.last_settlement_hour()/24
                     || !node.goods.contains_key("paper") || !q.is_finite() || q<=0.)
                 || node.rubber_collection_bid.is_some_and(|(day, q)| !self.inputs.industry_susu
-                    || day <= 0 || day != self.last_settlement_hour()/24 || !q.is_finite() || q < 0.001
+                    || day <= 0 || day != self.last_settlement_hour()/24 || !q.is_finite()
+                    || q < self.inputs.rubber_draw_minimum()
                     || !node.goods.contains_key("natural_rubber") || node.export_bids.contains_key("natural_rubber")
                     || q > self.center_terms("natural_rubber").map_or(0., |terms| terms.2))
                 || node.paid_orders.iter().chain(&node.funded_household).chain(&node.internal_use).any(|(good, q)| {
@@ -1696,8 +1738,14 @@ impl MacroEconomy {
                 || node.private_exports.iter().any(|(id, q)| {
                     !q.is_finite() || *q < 0. || !node.goods.get(id).is_some_and(|row| *q <= row.exports)
                 })
+                || self.inputs.industry_lamp_room && node.split_lamp_market()
+                    && node.funded_household_orders("kerosene")[1] > 0.
+                    && node.lamp_ticket(self.last_settlement_hour() / 24).is_none()
                 || node.class_checkout.as_ref().is_some_and(|book| book.iter().any(|(good, classes)| {
                     let Some(row) = node.goods.get(good) else { return true; };
+                    if classes.lamp_pending_kg.is_some() && (!self.inputs.industry_lamp_room
+                        || good != "kerosene" || !node.split_lamp_market()
+                        || node.funded_household_orders(good)[1] <= 0.) { return true; }
                     let totals = classes.amounts.iter().fold([0.; 2], |[d, u], [x, y]| [d + x, u + y]);
                     !classes.valid_food_sources(row.consumed) || classes.amounts.iter().any(|[ordered, used]|
                         !ordered.is_finite() || !used.is_finite() || *used < 0. || used > ordered)
@@ -2769,6 +2817,7 @@ impl LocalMarket {
             checkout,
             lamp_priority || catalog.industry_raj_lamp_budget && self.unit == "cshapes_gw_750",
             lamp_priority || catalog.industry_raj_lamp_use && self.unit == "cshapes_gw_750",
+            catalog.industry_lamp_room && self.split_lamp_market(),
         )?;
         if let Some(receipt) = &mut self.class_checkout {
             for (id, issued) in public_rations {
@@ -3466,7 +3515,7 @@ impl LocalMarket {
                 let room = (self.short_legs.remaining_dock / 2.).min(1.);
                 let spare = resources.rubber_collection(i, rate, room, true,
                     Some(pop.hours - self.worked_hours));
-                if spare.0 >= 0.001 { self.short_legs.rubber_room = Some(spare); }
+                if spare.0 >= catalog.rubber_draw_minimum() { self.short_legs.rubber_room = Some(spare); }
             }
         }
         (wages, input_orders, inputs_used, material_gap, resources.mine_lots())
@@ -3507,7 +3556,7 @@ impl LocalMarket {
     ) -> io::Result<(Vec<f64>, Vec<f64>, f64)> {
         let old = self.seasonal.clone();
         match self.checkout_with_reserves(goods, rows, needs, smallholder_needs, shares,
-            reserved, wages, proprietor_income, checkout, false, false) {
+            reserved, wages, proprietor_income, checkout, false, false, false) {
             Ok((demand,eaten,spent,_)) => Ok((demand,eaten,spent)),
             Err(error) => { self.seasonal = old; Err(error) }
         }
@@ -3526,6 +3575,7 @@ impl LocalMarket {
         checkout: Option<Checkout<'_>>,
         defer_lamp_reserve: bool,
         score_lamp_use: bool,
+        retain_lamp_ticket: bool,
     ) -> io::Result<(Vec<f64>, Vec<f64>, f64, Vec<u64>)> {
         let wallets = match &checkout {
             Some(Checkout::Planned { ledger, center, minute, .. }) =>
@@ -3944,10 +3994,14 @@ impl LocalMarket {
             let retained = self.internal_use.get(id).map_or(0., |q| q[0]);
             classes[SMALLHOLDER][0] += retained;
             classes[SMALLHOLDER][1] += retained;
-            if classes.iter().any(|q| q[0] > 0. || q[1] > 0.) {
+            let lamp_pending_kg = choice.as_ref().filter(|bid| retain_lamp_ticket
+                && bid.kerosene == i && purchases.unfilled_funded[i] > 0)
+                .map(|bid| (day, bid.receipt.pending_kerosene_kg));
+            if lamp_pending_kg.is_some() || classes.iter().any(|q| q[0] > 0. || q[1] > 0.) {
                 let food_sources = (staple(id) || matches!(goods[i].category.as_str(), "agricultural_food" | "processed_food"))
                     .then_some(FoodSources { paid_milli: purchases.by_class[i], pantry, own_harvest: retained, public_issue: 0. });
-                receipt.insert(id.clone(), ClassCheckout { amounts: classes, food_sources, public_rations: false });
+                receipt.insert(id.clone(), ClassCheckout { amounts: classes, food_sources,
+                    lamp_pending_kg, public_rations: false });
             }
         }
         self.class_checkout = Some(receipt);
@@ -4122,6 +4176,7 @@ mod migration_cash_tests {
             namdang: None,
             balakhany: None,
             yuzovka: None,
+            yuzovka_coke: None,
             avenue_carbons: None,
             unit: "fixture".into(), goods: BTreeMap::new(), input_orders: BTreeMap::new(), export_bids: BTreeMap::new(), net_restock: Default::default(), workshop_runs: None, paper_forwarded:None, upkeep: None, repair_parts: None, rubber_collection_bid:None, paid_orders: BTreeMap::new(),
             funded_household: BTreeMap::new(), class_checkout: None, household_remainders: BTreeMap::new(),

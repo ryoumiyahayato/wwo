@@ -87,6 +87,7 @@ pub struct FactoryStatement {
     pub materials: i64,
     pub wages: i64,
     pub counter_orders: BTreeMap<String, (i128, i128)>,
+    pub machine_minimum_milli: i128,
     // Steel and rubber use kg. Market dispatches are shared warehouse cargo.
     pub input_gaps: BTreeMap<String, (f64, f64, f64, f64, &'static str)>,
     /// One source at the freight floor: required kg, offerable kg, demand days.
@@ -96,6 +97,7 @@ pub struct FactoryStatement {
 }
 
 pub struct KitPayment<'a> {
+    pub machine_minima: Vec<(String, i64)>,
     pub staged_required_milli: Option<i64>,
     pub lot: &'a FreightLot,
     pub order: &'a str,
@@ -810,6 +812,9 @@ impl InitialWorld {
             let order = row.counter_orders.entry(lot.good.clone()).or_default();
             order.0 += i128::from(lot.purchase_quantity());
             order.1 += i128::from(lot.purchase_centimes);
+            if let Some((_, qty)) = lot.machine_minima().find(|&(maker, _)| maker == firm) {
+                row.machine_minimum_milli += i128::from(qty);
+            }
         }
         Ok(row)
     }
@@ -953,6 +958,9 @@ impl InitialWorld {
             } else { None };
             let minute = if staged_required_milli.is_some() { self.lot_signing_minute(lot).ok_or_else(bad)? } else { minute };
             rows.push(KitPayment { lot, order: &e.hold, minute, target, installed, staged_required_milli,
+                machine_minima: lot.machine_minima().filter_map(|(firm, qty)| {
+                    Some((self.enterprises.lines.get(firm)?.plant.organization(), qty))
+                }).collect(),
                 remaining_days, completed_minute, latest_shift,
                 duty: e.duties.iter().map(|(_, n)| i128::from(*n)).sum(), legs });
         }
@@ -1707,6 +1715,7 @@ impl InitialWorld {
                             destination_stock: center.into(),
                             hold: key.clone(),
                             duties,
+                            machine_sources: BTreeMap::new(),
                             supplement:None,
                             added_fares:BTreeMap::new(),
                             installed_minute: None,
@@ -1978,9 +1987,11 @@ impl InitialWorld {
         }
         // All withdrawals were checked under this exclusive world borrow.
         let mut reservations = booked.into_iter();
-        for (lot, plan, _) in kit.cargo {
+        for (mut lot, plan, _) in kit.cargo {
             let source = &lot.equipment.as_ref().unwrap().source_stock;
             let unit = self.macro_economy.local[source].unit.clone();
+            let before = (lot.good == "machinery" && self.macro_economy.machine_close.is_some())
+                .then(|| self.macro_economy.local[source].goods["machinery"].inventory);
             self.macro_economy.credit_purchase(
                 &unit,
                 source,
@@ -1988,6 +1999,12 @@ impl InitialWorld {
                 lot.quantity_milli,
                 |_| Ok(()),
             )?;
+            if let Some(before) = before {
+                let mut marks = self.macro_economy.machine_issue(source, before, lot.quantity_milli);
+                marks.retain(|firm, _| self.enterprises.lines.get(firm).is_some_and(|line|
+                    self.credit_center(&line.plant).ok().as_ref() == Some(source)));
+                lot.equipment.as_mut().unwrap().machine_sources = marks;
+            }
             let id = lot.id;
             self.freight.lots.insert(id, lot);
             if plan.is_some() {
@@ -2407,6 +2424,16 @@ impl InitialWorld {
         let mut invoices = BTreeMap::<&str, KitInvoice>::new();
         let mut sources = BTreeSet::new();
         for lot in self.freight.lots.values() {
+            if let Some(e) = lot.equipment.as_ref().filter(|e| !e.machine_sources.is_empty()) {
+                if !self.economic_opening.industry_machine_origin() || !e.is_conversion()
+                    || lot.good != "machinery" || e.machine_sources.values().map(|&n| i128::from(n)).sum::<i128>()
+                        > i128::from(lot.purchase_quantity()) { return Err(bad()); }
+                for (maker, &n) in &e.machine_sources {
+                    let plant = &self.enterprises.lines.get(maker).ok_or_else(bad)?.plant;
+                    if n <= 0 || plant.recipe != "machine_works" || plant.is_market_opening()
+                        || self.credit_center(plant)? != e.source_stock { return Err(bad()); }
+                }
+            }
             let Some(e) = lot.equipment.as_ref().filter(|e| e.is_conversion()) else {
                 continue;
             };

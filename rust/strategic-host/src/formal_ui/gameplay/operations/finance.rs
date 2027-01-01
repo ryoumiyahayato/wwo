@@ -161,6 +161,9 @@ pub(super) fn factory_statement(w: &InitialWorld, firm: &str, op: &str) -> io::R
         "仅列本经营方的生产收付。已抵扣的料费和工资不重复列支。".into(),
     ];
     lines.extend(still::shift(w, firm));
+    if row.machine_minimum_milli > 0 {
+        lines.push(format!("本厂当班机组可证供货至少 {} 毫组，已扣货损。货票款由卖仓收取。", row.machine_minimum_milli));
+    }
     for (good, (needed, reserve, local, dispatched, status)) in row.input_gaps {
         let name = w.macro_economy().commodity_info(&good).map_or("物料", |g| g.0);
         let gap = (needed - reserve - local).max(0.);
@@ -333,6 +336,9 @@ pub(super) fn kit_payments(w: &InitialWorld, firm: &str, op: &str, lines: &mut V
                 lot.id, place_name(w, &lot.origin), lot.quantity_milli as f64 / 1000.));
             lines.push(format!("货款 {} · 关税 {} · 净运费 {}", money.amount(lot.purchase_centimes),
                 money.ledger_amount(row.duty), money.amount(lot.freight_centimes)));
+            for (maker, qty) in &row.machine_minima {
+                lines.push(format!("{} 原厂可证供货至少 {qty} 毫组，已扣货损。货款付给卖仓。", org_name(w, maker)));
+            }
             for leg in &row.legs {
                 let landed = leg.landed.map(|p| format!(" · 卸于 {}", place_name(w, p))).unwrap_or_default();
                 lines.push(format!("运单 {} · {} → {}{landed} · 付 {} · 退 {}", leg.ticket,

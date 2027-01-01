@@ -47,6 +47,8 @@ impl Requests {
         let mut retry = BTreeSet::new();
         let mut delayed = BTreeSet::new();
         let landing = world.economic_opening.industry_rubber_landing();
+        let balance = world.economic_opening.industry_rubber_balance();
+        let minimum_draw = world.macro_economy.rubber_draw_minimum();
         // Exhaust single and uninterrupted lots for all buyers first.
         for (accumulate, after_gap) in [(false, false), (true, false), (true, true)] {
           if after_gap && delayed.is_empty() { break; }
@@ -73,7 +75,7 @@ impl Requests {
                 seller.public_flows(GOOD).1, days).max(seller.reserve_shelf(GOOD));
             let shelf = (seller.bulk_inventory(GOOD) - protected).max(0.);
             let held = shelf + economy.pending_rubber(&from.stock, input);
-            if open - held < 0.001 { continue; }
+            if open - held < minimum_draw { continue; }
 
             // Keep the collecting district's own wage and haulage pools
             // separate from the machine buyer's freight and invoice limits.
@@ -84,7 +86,7 @@ impl Requests {
                 let Some((q, days, fee)) = seller.short_legs.rubber_room_today(world.clock.current_day()) else { continue };
                 (room.min(q), days, fee)
             } else { economy.rubber_shift(&from.stock, input, room) };
-            if shift < 0.001 || delay < 1 { continue; }
+            if shift < minimum_draw || delay < 1 { continue; }
             let haul = *budgets.entry(from.unit.clone()).or_insert_with(|| economy.trade_budget(&from.unit, &world.ledger));
             if haul < cart { continue; }
             let now = world.clock.snapshot().total_minutes;
@@ -97,7 +99,7 @@ impl Requests {
                     economy.rubber_cart_window(&from.stock, world.clock.current_day(), horizon as usize));
                 let Some(calendar) = calendar.as_ref() else { continue };
                 let mut options = accumulation::windows(store, now, seller.bulk_inventory(GOOD),
-                    protected, room, shift, delay, cart, haul, calendar.clone(), accumulate, after_gap);
+                    protected, room, shift, delay, cart, haul, calendar.clone(), accumulate, after_gap, minimum_draw);
                 // A loading day can also be an earlier cart's unloading day.
                 // The calendar already nets paid traffic of every commodity.
                 if landing && !accumulate && !options.is_empty()
@@ -107,8 +109,12 @@ impl Requests {
                         || (i as i64 > delay + 1 && i as i64 <= delay + 30 && free < 0.001)) {
                     delayed.insert(index);
                 }
-                if !accumulate && options.first().is_some_and(|w| room - w.first >= 0.001) {
+                if !accumulate && options.first().is_some_and(|w| room - w.first >= minimum_draw) {
                     retry.insert(index);
+                }
+                if balance {
+                    // An anticipated arrival cannot raise the buyer's net ceiling.
+                    for w in &mut options { w.amount = w.amount.min(open); }
                 }
                 options.retain(|w| w.next < deadline && w.amount > w.prior
                     && w.yield_first > 0. && bid.can_cover_fare(w.amount));
@@ -168,7 +174,9 @@ impl Requests {
                 } else if accumulate && (lot.units <= held + shift || lot.plan.arrival_minute() >
                     now.saturating_add((cover.min(days) * MINUTES_PER_DAY as f64).floor() as i64)) { continue; }
                 let net = ((lot.units - w.prior) / w.yield_first).min(w.first);
-                if net < 0.001 { continue; }
+                // minimum_restart still prices a whole-kg ticket. Request only
+                // its uncovered collection after losses, never the full ticket.
+                if net < minimum_draw || !net.is_finite() { continue; }
                 selected = Some((lot, fees, net));
                 break;
             }

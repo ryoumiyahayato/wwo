@@ -778,6 +778,7 @@ impl InitialWorld {
         checkpoint()?;
         self.work.industrial.retain(|who,_| character.work_eligible.contains(who));
         let retail = (|| -> io::Result<_> {
+            self.macro_economy.machine_close = self.economic_opening.industry_machine_origin().then(Default::default);
             phase!("settle_factory_shifts", self.settle_factory_shifts(boundary, &mut local))?;
             if self.economic_opening.industry_clichy_arcs() {
                 self.macro_economy.close_avenue(&mut self.ledger, minute, &mut local)?;
@@ -799,7 +800,9 @@ impl InitialWorld {
             for (center, orders) in self.unfilled_meal_bids(day) {
                 if let Some(node) = self.macro_economy.local.get_mut(&center) { node.meal_bids = orders; }
             }
+            self.macro_economy.machine_opening();
             phase!("finish_resident_settlement", self.macro_economy.finish_resident_settlement(boundary, &local, &mut self.ledger))?;
+            self.macro_economy.machine_counter();
             Ok((player_worked, arsenal_offers))
         })();
         let (player_worked, arsenal_offers) = match retail {
@@ -846,7 +849,9 @@ impl InitialWorld {
         // shift's inputs, wages, and outputs rather than rewriting them.
         let reviewed_kits = phase!("settle_kit_landings", self.settle_kit_landings())?;
         timed_detail!("research_succession.production_methods", {
-            phase!("settle_production_methods", self.settle_production_methods())?;
+            let result = phase!("settle_production_methods", self.settle_production_methods());
+            self.macro_economy.machine_close = None;
+            result?;
         });
         timed_detail!("research_succession.character_to_inheritance", {
             phase!("recover_character_exposure", self.recover_character_exposure());

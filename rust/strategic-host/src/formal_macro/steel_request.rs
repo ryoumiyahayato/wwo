@@ -21,11 +21,26 @@ pub(crate) struct SteelRequest {
 }
 
 impl SteelRequest {
+    fn weekly_gap(&self, open: f64) -> f64 {
+        self.weekly - (self.maximum - open)
+    }
+
+    // Start the extra quotation strictly above the ordinary book. Compare
+    // in tonnes as at dispatch, including a gap just below an integer kg.
+    pub(crate) fn first_extra_kg(&self, open: f64) -> Option<i64> {
+        let gap = self.weekly_gap(open);
+        let threshold = gap + QUANTITY_EPSILON;
+        if !(gap > 0. && threshold < open) { return None; }
+        let mut kg = (threshold * 1000.).floor() as i64;
+        if kg as f64 / 1000. <= threshold { kg = kg.checked_add(1)?; }
+        (kg as f64 / 1000. <= open).then_some(kg)
+    }
+
     // minimum_restart quotes in ascending quantities within this one slot.
     // A lot no larger than the uncovered weekly need belongs to the
     // original book. A larger one cannot borrow tomorrow's wages.
     pub(crate) fn accepts(&self, open: f64, units: f64, landed: i64, ledger: &Ledger) -> bool {
-        let weekly = self.weekly - (self.maximum - open);
+        let weekly = self.weekly_gap(open);
         weekly > 0. && units > weekly + QUANTITY_EPSILON && units <= open
             && landed > 0 && landed <= self.available(ledger)
     }

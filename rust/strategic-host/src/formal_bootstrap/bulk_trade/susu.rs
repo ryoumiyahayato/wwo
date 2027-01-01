@@ -138,6 +138,9 @@ impl InitialWorld {
         let good = "kerosene";
         let classes = &node.class_checkout.as_ref()?.get(good)?.amounts;
         let held = node.seasonal.pantry.get(good)?;
+        if self.economic_opening.industry_lamp_room() && node.lamp_ticket(day).is_some() {
+            return Some(self.raj_lamps(node, good)?.reserve(days, node.public_flows(good).1));
+        }
         let need = classes.iter().map(|r| r[0]).sum::<f64>();
         let (orders, produced) = node.public_flows(good);
         let [paid, pending] = node.funded_household_orders(good);

@@ -383,6 +383,16 @@ impl IndustrialPlant {
         self.offer_private_tank(kg)
     }
 
+    // Working copy only. Paid opening and credit material is drawn first.
+    pub(crate) fn offer_works_coke(&mut self, kg:i64) -> Option<(i64,i64)> {
+        if kg <= 0 || !self.donbas_site() || !self.salin_original_staff()
+            || self.recipe != "blast_furnace" || self.inputs.get("coke") != Some(&6000) { return None; }
+        let stock = self.opening_stock_milli.entry("coke".into()).or_default();
+        let prior = *stock;
+        *stock = prior.checked_add(kg)?;
+        Some((prior,kg))
+    }
+
     pub(crate) fn offer_private_tank(&mut self, kg: i64) -> Option<(i64,i64)> {
         if kg <= 0 || !self.inputs.contains_key("crude_petroleum") { return None; }
         let stock = self.opening_stock_milli.entry("crude_petroleum".into()).or_default();

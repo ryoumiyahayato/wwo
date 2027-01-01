@@ -2,6 +2,8 @@
 //! coke credit, reuse of oven gas or right to install another steam pump.
 use crate::{administrative::AdminId, formal_clock::MINUTES_PER_DAY, formal_ledger::{Ledger, SOURCE}};
 use serde::{Deserialize, Serialize};
+mod oven;
+pub(crate) use oven::Yard;
 
 pub(crate) const CENTER: &str = "market:center:hub:russian_empire:yuzovka";
 pub(crate) const FIRM: &str = "firm:new_russia_yuzovka";
@@ -30,6 +32,8 @@ pub(crate) struct Charge {
     materials: i64,
     wages: i64,
     loss_kg: f64,
+    #[serde(default, skip_serializing_if="Option::is_none")]
+    firing: Option<Box<oven::Firing>>,
 }
 
 fn source(d: &crate::mineral_lifecycle::Deposit) -> bool {
@@ -48,8 +52,9 @@ impl Charge {
         let delivery = self.delivered.map_or_else(|| "厂内在途".to_owned(), |minute|
             format!("第 {minute} 分钟交厂封存"));
         [
-            format!("中央井第 {} 分钟采出 {} 千克，拣矸 {} 千克，净煤 {} 千克，{} 车。{}，尚未炼焦。",
-                self.minute,self.raw_kg,self.raw_kg-self.picked_kg,self.picked_kg,self.cars,delivery),
+            format!("中央井第 {} 分钟采出 {} 千克，拣矸 {} 千克，净煤 {} 千克，{} 车。{}{}。",
+                self.minute,self.raw_kg,self.raw_kg-self.picked_kg,self.picked_kg,self.cars,delivery,
+                if self.firing.is_none() {"，尚未炼焦"} else {""}),
             format!("实领煤 {coal} 千克、原木 {timber} 千克、机械 {parts} 毫标准机组（{:.1} 千克），已付料款 {} 生丁。",
                 parts as f64 * 3.5,self.materials),
             format!("普通工 {hands} 岗、技工 {skilled} 岗、工程技工 {engineers} 岗、井车工 1 岗，各 8 小时分 {} 班。另计装卸 {} 分钟。合付工资 {} 生丁。",
@@ -68,6 +73,7 @@ impl Charge {
     }
 
     pub(super) fn retain(&self, cutoff: i64, live: &mut crate::formal_ledger::Retention) {
+        if let Some(firing) = &self.firing { firing.retain(cutoff,live); }
         if self.minute < cutoff {
             live.ids.insert(format!("private-wage:{SITE}:{}",self.minute));
             live.ids.insert(format!("factory-spot-inputs:{SITE}:{}",self.minute));
@@ -97,20 +103,40 @@ impl Charge {
 }
 
 impl super::MacroEconomy {
-    pub(crate) fn validate_yuzovka_charge(&self, enabled:bool, ledger:&Ledger, now:i64) -> std::io::Result<()> {
+    pub(crate) fn validate_yuzovka_charge(&self, enabled:bool, chamber:bool, batches:i64,
+        ledger:&Ledger, now:i64) -> std::io::Result<()> {
         let mut booked = false;
         for (id,node) in &self.local {
             if let Some(ticket) = &node.yuzovka {
                 if !enabled || id != CENTER || node.unit != "russian_empire"
+                    || ticket.firing.as_ref().is_some_and(|f| !chamber || !f.valid(ledger,now,ticket.minute))
                     || !self.minerals.get(FIELD,"coal").is_some_and(|d|ticket.backed(ledger,now,d)) {
                     return Err(super::invalid("invalid Yuzovka Central shaft delivery"));
                 }
                 booked = true;
             }
+            if let Some(yard) = &node.yuzovka_coke {
+                if !enabled || !chamber || id!=CENTER || node.unit!="russian_empire"
+                    || !self.minerals.get(FIELD,"coal").is_some_and(|d|
+                        yard.valid(ledger,now,d,node.yuzovka.as_deref(),batches)) {
+                    return Err(super::invalid("invalid captive coke balance"));
+                }
+            }
         }
-        if enabled && ledger.personal_receipts(FIRM).filter(|r| !r.incoming && r.reference == SITE && r.kind == "wage")
-            .count() != usize::from(booked) {
-            return Err(super::invalid("missing Yuzovka captive charge or wage"));
+        if enabled {
+            let archive = self.local.get(CENTER).and_then(|n|n.yuzovka_coke.as_deref());
+            let active = self.local.get(CENTER).and_then(|n|n.yuzovka.as_deref());
+            let mut receipts=0u64;
+            let mut last=None;
+            for r in ledger.personal_receipts(FIRM).filter(|r|!r.incoming && r.kind=="wage") {
+                if r.reference==SITE {receipts+=1;}
+                if r.reference==oven::OVEN {last=last.max(Some(r.minute));}
+            }
+            if receipts<u64::from(booked)+u64::from(archive.is_some())
+                || receipts>u64::from(booked)+archive.map_or(0,Yard::cycles)
+                || last!=active.and_then(Charge::last_watch).or_else(||archive.map(Yard::last_watch)) {
+                return Err(super::invalid("missing Yuzovka captive charge or wage"));
+            }
         }
         Ok(())
     }
@@ -228,7 +254,7 @@ impl super::MacroEconomy {
         else if *left >= used-h { *left -= used-h; } else { return None; }
         draw.last_draw.clear();
         Some((Charge {minute,delivered:None,raw_kg:RAW,picked_kg:NET,cars:CARS,jobs,watches,
-            haul_minutes:HANDLING,inputs_milli,materials,wages,loss_kg:0.},draw,people,used))
+            haul_minutes:HANDLING,inputs_milli,materials,wages,loss_kg:0.,firing:None},draw,people,used))
     }
 
     pub(crate) fn work_central_shaft(&mut self, input:&mut super::LocalInputs, other:bool,

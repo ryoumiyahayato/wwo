@@ -9,6 +9,7 @@ pub(in crate::formal_bootstrap) struct Lamps {
     classes: [[f64; 2]; 5],
     held: [f64; 5],
     pending: f64,
+    wallet_bids: Option<[u64; 5]>,
     other: f64,
     protected_other: f64,
 }
@@ -104,7 +105,8 @@ impl InitialWorld {
             "united_states_1900" => self.economic_opening.industry_american_oil_trade(),
             _ => false,
         };
-        Some(Lamps { classes, held, pending, other, protected_other, arrival_replacement })
+        let wallet_bids = if self.economic_opening.industry_lamp_room() { node.lamp_ticket(day) } else { None };
+        Some(Lamps { classes, held, pending, wallet_bids, other, protected_other, arrival_replacement })
     }
 }
 
@@ -114,6 +116,9 @@ impl Lamps {
         // A funded shortfall is one outstanding lot, never a daily rate.
         let index = if protect { 0 } else { 1 };
         let non_household = if protect { self.protected_other } else { self.other };
+        if let Some(bids) = self.wallet_bids {
+            return days * non_household + LocalMarket::lamp_window(&self.classes, self.held, bids, days, protect);
+        }
         let net = self.classes.iter().zip(self.held).map(|(row, held)|
             (days * row[index] - held).max(0.)).sum::<f64>();
         days * non_household + net.max(self.pending)

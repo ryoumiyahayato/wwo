@@ -181,6 +181,30 @@ impl WorldBootstrap {
         Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryBakuJoint1900V74)
     }
 
+    pub fn load_joint_industry_v123_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
+        Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryMachineOrigin1900V123)
+    }
+
+    pub fn load_joint_industry_v122_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
+        Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryLampRoom1900V122)
+    }
+
+    pub fn load_joint_industry_v121_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
+        Self::load_industrial_revision(data, water, EconomicOpening::JointIndustrySteelLot1900V121)
+    }
+
+    pub fn load_joint_industry_v120_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
+        Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryBakuHiring1900V120)
+    }
+
+    pub fn load_joint_industry_v119_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
+        Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryYuzovkaCoke1900V119)
+    }
+
+    pub fn load_joint_industry_v118_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
+        Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryRubberBalance1900V118)
+    }
+
     pub fn load_joint_industry_v117_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
         Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryBayonneCrew1900V117)
     }
@@ -568,6 +592,7 @@ impl WorldBootstrap {
         markets.industry_service = industrial_revision.industry_service();
         markets.industry_susu = industrial_revision.industry_susu();
         markets.industry_rubber_haul = industrial_revision.industry_rubber_haul();
+        markets.industry_rubber_balance = industrial_revision.industry_rubber_balance();
         markets.industry_ore_origin = industrial_revision.industry_ore_origin();
         markets.industry_assam = industrial_revision.industry_assam();
         markets.industry_amazon = industrial_revision.industry_amazon();
@@ -581,6 +606,7 @@ impl WorldBootstrap {
         markets.industry_raj_lamp_budget = industrial_revision.industry_raj_lamp_budget();
         markets.industry_raj_lamp_use = industrial_revision.industry_raj_lamp_use();
         markets.industry_lamp_priority = industrial_revision.industry_lamp_priority();
+        markets.industry_lamp_room = industrial_revision.industry_lamp_room();
         markets.industry_russian_lighting = industrial_revision.industry_russian_lighting();
         markets.industry_american_lighting = industrial_revision.industry_american_lighting();
         markets.industry_clichy_crew = industrial_revision.industry_clichy_crew();

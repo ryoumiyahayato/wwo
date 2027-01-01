@@ -466,6 +466,12 @@ pub(crate) enum EconomicOpening {
     JointIndustryBakuTurnover1900V115,
     JointIndustryColdDraw1900V116,
     JointIndustryBayonneCrew1900V117,
+    JointIndustryRubberBalance1900V118,
+    JointIndustryYuzovkaCoke1900V119,
+    JointIndustryBakuHiring1900V120,
+    JointIndustrySteelLot1900V121,
+    JointIndustryLampRoom1900V122,
+    JointIndustryMachineOrigin1900V123,
 }
 
 impl EconomicOpening {
@@ -926,7 +932,31 @@ impl EconomicOpening {
     }
 
     pub(crate) fn industry_bayonne_crew(self) -> bool {
-        self == Self::JointIndustryBayonneCrew1900V117
+        self == Self::JointIndustryBayonneCrew1900V117 || self.industry_rubber_balance()
+    }
+
+    pub(crate) fn industry_rubber_balance(self) -> bool {
+        self == Self::JointIndustryRubberBalance1900V118 || self.industry_yuzovka_coke()
+    }
+
+    pub(crate) fn industry_yuzovka_coke(self) -> bool {
+        self == Self::JointIndustryYuzovkaCoke1900V119 || self.industry_baku_hiring()
+    }
+
+    pub(crate) fn industry_baku_hiring(self) -> bool {
+        self == Self::JointIndustryBakuHiring1900V120 || self.industry_steel_lot()
+    }
+
+    pub(crate) fn industry_steel_lot(self) -> bool {
+        self == Self::JointIndustrySteelLot1900V121 || self.industry_lamp_room()
+    }
+
+    pub(crate) fn industry_lamp_room(self) -> bool {
+        self == Self::JointIndustryLampRoom1900V122 || self.industry_machine_origin()
+    }
+
+    pub(crate) fn industry_machine_origin(self) -> bool {
+        self == Self::JointIndustryMachineOrigin1900V123
     }
 
     pub(crate) fn kerosene_only_checkout(self, unit: &str) -> bool {

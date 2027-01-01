@@ -16,7 +16,7 @@ pub(super) struct Window {
 // uses one loading shift and a distinct unloading shift after its journey.
 pub(super) fn windows(store: &Warehouse, now: i64, stock: f64, protected: f64,
     room: f64, shift: f64, delay: i64, cart: i64, haul: i64, mut dock: Vec<(f64, f64)>,
-    accumulate: bool, after_gap: bool) -> Vec<Window> {
+    accumulate: bool, after_gap: bool, minimum_draw: f64) -> Vec<Window> {
     let mut out = Vec::new();
     if delay < 1 || delay >= dock.len() as i64 { return out; }
     let bp = base_loss_bp("natural_rubber").expect("rubber storage");
@@ -38,7 +38,7 @@ pub(super) fn windows(store: &Warehouse, now: i64, stock: f64, protected: f64,
         let cost = expense.checked_add(cart).filter(|&v| v <= haul);
         let qty = left.min(shift).min(dock[k + 1].1).min(dock[i].1);
         fresh *= keep;
-        if let Some(cost) = cost.filter(|_| k < 30 && qty >= 0.001) {
+        if let Some(cost) = cost.filter(|_| k < 30 && qty >= minimum_draw) {
             dock[k + 1].1 -= qty;
             dock[i].1 -= qty;
             if k == 0 { first = qty; }

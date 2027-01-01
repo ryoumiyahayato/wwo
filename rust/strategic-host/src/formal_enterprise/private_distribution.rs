@@ -28,13 +28,14 @@ fn wage_offer(base_bp: u16, wage: f64, margin: f64, missing: i64, requested: i64
 }
 
 pub(super) fn bid(economy: &MacroEconomy, plant: &IndustrialPlant, center: &str,
-    crew: i64, base_bp: u16, labor: i64, capacity: i64, recruiting: bool, free_cash: i64) -> u16 {
+    crew: i64, base_bp: u16, labor: i64, capacity: i64, recruiting: bool, free_cash: i64,
+    refill_batches: i64) -> u16 {
     if free_cash <= 0 || (!recruiting && labor >= capacity) { return base_bp; }
     let orders = plant.outputs.iter().map(|(id, units)| {
         economy.plant_commission(plant, center, id, *units)
     }).max().unwrap_or_default();
     // An opening capacity allowance by itself is not a funded job.
-    let requested = orders.min(capacity);
+    let requested = orders.max(refill_batches).min(capacity);
     let missing = if recruiting { requested } else { requested - labor };
     if missing <= 0 { return base_bp; }
     let bill = economy.shift_pay(plant, center, crew, base_bp);
@@ -73,12 +74,12 @@ pub(super) fn bid(economy: &MacroEconomy, plant: &IndustrialPlant, center: &str,
 /// Price an actual return-to-work offer, not a production bonus. Both payroll
 /// and inputs must fit the firm's unreserved cash and a funded customer order.
 pub(super) fn return_offer(economy: &MacroEconomy, plant: &IndustrialPlant, center: &str,
-    crew: i64, base_bp: u16, daily_floor: i64, cash: i64, capacity: i64) -> Option<u16> {
+    crew: i64, base_bp: u16, daily_floor: i64, cash: i64, capacity: i64, refill_batches: i64) -> Option<u16> {
     let floor = daily_floor.checked_mul(crew)?;
     let base = economy.industrial_wage_bill(plant, center, crew, base_bp).round() as i64;
     let target = floor.max(base.checked_add(crew)?);
-    if crew <= 0 || daily_floor <= 0 || cash < target || !plant.outputs.iter()
-        .any(|(id, qty)| economy.plant_commission(plant, center, id, *qty) > 0) { return None; }
+    if crew <= 0 || daily_floor <= 0 || cash < target || (refill_batches <= 0 && !plant.outputs.iter()
+        .any(|(id, qty)| economy.plant_commission(plant, center, id, *qty) > 0)) { return None; }
     let amount = |bp| economy.industrial_wage_bill(plant, center, crew, bp).round() as i64;
     if amount(u16::MAX) < target { return None; }
     // PM job wages round independently; find the first offer actually clearing the floor.

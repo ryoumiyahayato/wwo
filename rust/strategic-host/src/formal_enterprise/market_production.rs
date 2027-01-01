@@ -650,6 +650,14 @@ impl MacroEconomy {
             .map_or_else(|| self.commissioning_shortfall(center, good), |(_, missing)| missing)
     }
 
+    pub(crate) fn oil_refill_batches(&self, plant: &IndustrialPlant, center: &str, oil_refill: f64) -> i64 {
+        let good = "kerosene";
+        let Some(&qty) = plant.outputs.get(good) else { return 0 };
+        let left = (oil_refill - self.committed_output(center, good)).max(0.);
+        if plant.original_still_batches() > 0 { plant.output_lots(good, qty).funded_batches(left) }
+        else { Self::lots_for_shortfall(left, qty) }
+    }
+
     pub(crate) fn plant_commission(&self, plant: &IndustrialPlant, center: &str, good: &str, lot: i64) -> i64 {
         if plant.original_still_batches() > 0 {
             return plant.output_lots(good, lot).funded_batches(self.plant_shortfall(plant, center, good));
@@ -693,6 +701,19 @@ impl MacroEconomy {
         let days = self.target_stock_days(good).unwrap_or_default().max(1.);
         let stock = node.bulk_inventory(good);
         let committed = self.committed_output(center, good);
+        if self.inputs.industry_lamp_room && good == "kerosene" {
+            if let Some(household) = node.joint_lamp_window(self.last_settlement_hour / 24, days) {
+                let [sold, pending] = node.funded_household_orders(good);
+                let export = if node.net_restock.contains(good) {
+                    node.export_bids.get(good).copied().unwrap_or_default()
+                } else { 0. };
+                // Today's paid refill still releases the shelf once. Only
+                // the multi-day joint-output ceiling uses the burn window.
+                let domestic = household + (paid + open - sold - pending - export).max(0.) * days;
+                let used = if node.net_restock.contains(good) { stock.min(domestic) } else { stock };
+                return (used + committed, domestic + export);
+            }
+        }
         if node.net_restock.contains(good) {
             // A net inquiry is a single lot, not a recurring daily order.
             // Existing stock cannot cover it again at the joint-output gate.
@@ -837,10 +858,7 @@ impl MacroEconomy {
                 if oil_refill > 0. && good == "kerosene" && operating && mandate.is_none() {
                     // Ordinary domestic and net export commissions count toward
                     // the same target. Prior plants' unposted output covers both.
-                    let left = (oil_refill - self.committed_output(center, good)).max(0.);
-                    let refill = if plant.original_still_batches() > 0 { plant.output_lots(good, *qty).funded_batches(left) }
-                        else { Self::lots_for_shortfall(left, *qty) };
-                    return ordinary.max(refill);
+                    return ordinary.max(self.oil_refill_batches(plant, center, oil_refill));
                 }
                 if good == "machinery" { ordinary.max(machine_batches) } else { ordinary }
             }).max().unwrap_or_default()
@@ -1544,6 +1562,11 @@ impl MacroEconomy {
                         crate::formal_macro::l1_split_ledger::post(Some(center),good,crate::formal_macro::l1_split_ledger::Kind::TransferOut,quantity as f64/1000.);
                     }
                     node.named_source(plant.district_id,good,quantity);}
+            }
+            if good == "machinery" && plant.recipe == "machine_works" && !plant.is_market_opening() {
+                if let Some(book) = &mut self.machine_close {
+                    book.output(center, plant.firm(), quantity);
+                }
             }
             *outputs.entry(good.clone()).or_default() += quantity;
         }
