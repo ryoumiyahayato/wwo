@@ -393,6 +393,7 @@ impl InitialWorld {
         if self.escort_study(owner){offer("formation_escort",Some(Category::Military),true);}
         if self.sea_air_study(owner){offer("maritime_anti_submarine_patrol",Some(Category::Military),true);}
         if self.float_study(owner){offer("floatplane_reconnaissance",Some(Category::Military),true);}
+        if self.deck_training_site(owner){offer("carrier_aircrew_training",Some(Category::Military),true);}
         if self.radar_study(owner){offer("air_warning_radar",Some(Category::Military),true);}
         if self.board_study(owner){offer("military_switchboards",Some(Category::Military),true);}
         if self.net_study(owner){offer("air_defence_network",Some(Category::Military),true);}
@@ -687,6 +688,7 @@ impl InitialWorld {
         if id=="formation_escort" && !self.escort_study(owner){return false;}
         if id=="maritime_anti_submarine_patrol" && !self.sea_air_study(owner){return false;}
         if id=="floatplane_reconnaissance" && !self.float_study(owner){return false;}
+        if id=="carrier_aircrew_training" && !self.deck_training_site(owner){return false;}
         if id=="air_warning_radar" && !self.radar_study(owner){return false;}
         if id=="military_switchboards" && !self.board_study(owner){return false;}
         if id=="air_defence_network" && !self.net_study(owner){return false;}
@@ -1274,6 +1276,10 @@ impl InitialWorld {
                             .and_then(|r|self.ledger.payment_minute(&r.payment)).is_none_or(|m|if id=="close_air_support"{
                                 !self.close_record(owner,m/MINUTES_PER_DAY)
                             }else{!self.escort_record(owner,m/MINUTES_PER_DAY)})
+                    } else if id=="carrier_aircrew_training" {
+                        self.political_organization(owner).is_none() || state.appropriations.get(id)
+                            .and_then(|r|self.ledger.payment_minute(&r.payment))
+                            .is_none_or(|m|!self.deck_training_record(owner,m/MINUTES_PER_DAY))
                     } else if matches!(id.as_str(),"aerial_reconnaissance"|"anti_aircraft_guns"|"fighter_aircraft"|"tactical_bombers"|"maritime_anti_submarine_patrol"|"floatplane_reconnaissance"|"aircraft_carriers") {
                         self.political_organization(owner).is_none() || state.appropriations.get(id)
                             .and_then(|r|self.ledger.payment_minute(&r.payment))

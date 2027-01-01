@@ -319,7 +319,7 @@ impl InitialWorld{
                     Some(sortie::Leg::Returned)=>" · 已返场",
                     None=>"",
                 };
-                rows.push((String::new(),format!("{} · 第{}日 · {}{}{}{}{}{}{}",r.job.base.center,r.job.day,r.job.label(),status,r.request_status(),r.flak_note(),r.fighter_note(),r.strike_note(),r.sea_note())));
+                rows.push((String::new(),format!("{} · 第{}日 · {}{}{}{}{}{}{}",r.job.workplace().center,r.job.day,r.job.label(),status,r.request_status(),r.flak_note(),r.fighter_note(),r.strike_note(),r.sea_note())));
             }
             if let Some(note)=log.iter().rev().find_map(|r|r.report(self,o)){rows.push((String::new(),note));}
         }
@@ -329,7 +329,7 @@ impl InitialWorld{
             for job in self.air_jobs(o,day+1){
                 let Some(q)=self.air_watch_quote(job) else{continue;};
                 let Some(cost)=q.cost() else{continue;};
-                rows.push((q.job.key(cost),format!("{} · {} · {}人时，次日限付{}，民航先排",q.job.base.center,q.job.label(),
+                rows.push((q.job.key(cost),format!("{} · {} · {}人时，次日限付{}，民航先排",q.job.workplace().center,q.job.label(),
                     q.job.hours(),self.organization_currency(o).amount(cost))));
             }
         }

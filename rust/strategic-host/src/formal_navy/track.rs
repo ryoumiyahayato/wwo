@@ -277,6 +277,18 @@ impl InitialWorld{
     // Shared geography and simulated surface state only. A service must
     // check its own access, moorage, machinery and crews at both ends.
     pub(in crate::formal_bootstrap) fn water_surface(&self,point:[f64;2],minute:i64)->u8{sea_state(point,minute)}
+    pub(in crate::formal_bootstrap) fn deck_circuit(&self,port:&str,edge:&str)->Option<[[f64;2];2]>{
+        let site=Approach::site(self,edge,port)?;
+        let c=Course::load(self,edge,&site.node)?;
+        let a=site.berth(self,edge)?;
+        let mut m=(site.first+5000).min(site.station);
+        while m>=site.first+1000{
+            let b=c.at(m)?;
+            if distance_km(a,b)>=1. && self.administrative_opening.crossing_water(a,b).ok()?{return Some([a,b]);}
+            m-=250;
+        }
+        None
+    }
     pub(in crate::formal_bootstrap) fn water_strip(&self,port:&str,edge:&str,minute:i64)->Option<([f64;2],[f64;2],u8)>{
         if minute<0{return None;}
         let site=Approach::site(self,edge,port)?;

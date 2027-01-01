@@ -222,9 +222,9 @@ impl InitialWorld{
             let j=&r.job;
             let Some([from,to])=r.wheels() else{continue;};
             if minute!=from && minute!=to{continue;}
-            let d=j.base.d;
+            let d=j.workplace().d;
             let ok=self.jurisdiction_controller(d)==Some(j.owner.as_str()) && self.supply_controller(d)==Some(j.owner.as_str())
-                && self.administration().get(d).is_some_and(|a|!a.contested) && self.air_dry(&j.base,j.day)
+                && self.administration().get(d).is_some_and(|a|!a.contested) && j.field_open(self)
                 && log.iter().all(|e|e.clear(self));
             let leg=if minute==from && r.leg==Some(Leg::Booked){
                 let wanted=match &j.mission{

@@ -13,7 +13,7 @@ impl InitialWorld{
     }
     fn watch_materials(&self,j:Job,live:bool)->Option<Entry>{
         let m=&self.macro_economy;
-        let b=&j.base;
+        let b=j.workplace();
         let row=m.local.get(&b.center)?;
         if m.markets().get(&row.unit)?.id!=b.market{return None;}
         let rate=row.paid_sector_work(j.day*DAY)[1].0.filter(|n|(1..=1_000_000).contains(n))?;
@@ -30,6 +30,7 @@ impl InitialWorld{
             let r=self.petrol_reference(&a,j.fuel())?;
             Some((a,r,n))
         }else{None};
+        drop(b);
         let leg=(j.fuel()>0 && !j.network()).then_some(sortie::Leg::Booked);
         let q=Entry{job:j,rate,prices,oil,order:None,sight:None,plates:None,brief:None,leg,sent:false,request:None,
             fire:None,recalled:None,engine:None,challenge:None,intercepted:None,release:None,stand_down:None,screened:None,
@@ -59,7 +60,13 @@ impl InitialWorld{
     }
 
     pub(in crate::formal_bootstrap) fn military_pool_booked(&self,pool:&str)->bool{
-        self.armies.air.held.iter().any(|e|e.job.base.pool==pool)
+        self.armies.air.held.iter().any(|e|e.job.crew_pool()==pool)
+    }
+    pub(in crate::formal_bootstrap) fn air_watch_workers(&self,certified:bool)->impl Iterator<Item=&String>{
+        self.armies.air.held.iter().flat_map(move|e|{
+            let [a,b,c,_]=e.job.crew();
+            std::iter::repeat(e.job.crew_pool()).take((if certified{b+c}else{a}) as usize)
+        })
     }
     pub(in crate::formal_bootstrap) fn reserve_air_watches(&mut self,day:i64,local:&mut BTreeMap<String,LocalInputs>){
         self.armies.air.marches.clear();
@@ -77,9 +84,9 @@ impl InitialWorld{
             for j in self.air_jobs(&o,day){
                 let Some(mut r)=self.air_watch_quote(j) else{continue;};
                 r.order=orders.get(&o).cloned();
-                let b=&r.job.base;
+                let b=r.job.workplace();
                 if !self.air_watch_authority(&r) || self.radio_shifts().any(|p|p==&b.pool)
-                    || self.armies.air.held.iter().any(|s|s.job.base.pool==b.pool || s.job.base.center==b.center){continue;}
+                    || self.armies.air.held.iter().any(|s|s.job.workplace().pool==b.pool || s.job.workplace().center==b.center){continue;}
                 let Some(i)=local.get_mut(&b.center) else{continue;};
                 let [a,g,c,_]=r.job.crew();
                 let h=r.job.hours() as f64;
@@ -88,6 +95,7 @@ impl InitialWorld{
                 let Some(left)=i.resources.district_budget(b.d).filter(|v|v.is_finite() && **v>=h) else{continue;};
                 *left-=h;
                 i.hours-=h;
+                drop(b);
                 self.armies.air.held.push(r);
                 break;
             }
@@ -97,7 +105,7 @@ impl InitialWorld{
     pub(in crate::formal_bootstrap) fn settle_air_watches(&mut self,day:i64,local:&mut BTreeMap<String,LocalInputs>,
         used:&mut BTreeSet<String>)->io::Result<()>{
         for hold in std::mem::take(&mut self.armies.air.held){
-            let b=&hold.job.base;
+            let b=hold.job.workplace();
             let i=local.get_mut(&b.center).ok_or_else(||invalid("军航工班市场缺失"))?;
             if (!hold.job.engine() || !used.contains(&b.works)) && !i.resources.combine_drivers.contains(&b.pool)
                 && self.air_jobs(&hold.job.owner,day).contains(&hold.job) && self.pay_air_watch(&hold)?{
@@ -122,7 +130,7 @@ impl InitialWorld{
             || r.ids().any(|k|self.ledger.retired_order(&k) || self.ledger.has_payment_batch(&k)
                 || self.ledger.payment(&k).is_some()){return Ok(false);}
         let j=&r.job;
-        let b=&j.base;
+        let b=j.workplace();
         let payer=self.ledger.treasury_account(&j.owner)?;
         let Ok(worker)=self.ledger.opening_class_account(&b.center,0) else{return Ok(false);};
         let seller=Ledger::market_account_id(&b.market);
@@ -161,6 +169,7 @@ impl InitialWorld{
         if let Some((a,_,_))=&r.oil{self.collect_petrol(&b.center,j.fuel(),a,&oil);}
         if r.engine.is_some(){self.deliver_engine(&r);}
         let log=self.armies.air.logs.entry(b.trainer.clone()).or_default();
+        drop(b);
         if matches!(j.mission,Mission::Survey(survey::Phase::Interpret,_)){
             r.brief=survey::Brief::issue(log);
         }
@@ -221,9 +230,9 @@ impl InitialWorld{
             let mut used=0;
             for (index,r) in log.iter().enumerate(){
                 let j=&r.job;
-                let b=&j.base;
+                let b=j.workplace();
                 if j.day<=previous || j.day>now || &b.trainer!=trainer || !valid(j)
-                    || !shifts.insert((&j.owner,j.day)) || !sites.insert((&b.center,j.day))
+                    || !shifts.insert((&j.owner,j.day)) || !sites.insert((b.center.clone(),j.day))
                     || !r.valid_sight(self,self.clock.snapshot().total_minutes)
                     || !r.valid_stop(self.clock.snapshot().total_minutes) || !r.valid_leg(self.clock.snapshot().total_minutes)
                     || !r.valid_request(&log[..index],self.clock.snapshot().total_minutes)

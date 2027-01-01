@@ -291,7 +291,8 @@ impl InitialWorld {
             let workers=self.population.school_qualifications(pool)[0];
             (workers>0).then(||(pool.clone(),workers.saturating_sub(self.migration_reserved_at(pool)) as i64))
         }).collect();
-        for pool in local.values().flat_map(|row| &row.resources.combine_drivers).chain(self.yard_shifts()).chain(self.phone_shifts()).chain(self.flight_shifts()) {
+        for pool in local.values().flat_map(|row| &row.resources.combine_drivers).chain(self.yard_shifts()).chain(self.phone_shifts())
+            .chain(self.flight_shifts()).chain(self.air_watch_workers(true)) {
             if let Some(available) = certified.get_mut(pool) {
                 *available = (*available - 1).max(0);
             }
@@ -299,7 +300,7 @@ impl InitialWorld {
                 if self.population.pool_in_scope(pool,scope) { *adults = (*adults - 1).max(0); }
             }
         }
-        for pool in self.flight_labor() {
+        for pool in self.flight_labor().chain(self.air_watch_workers(false)) {
             for (scope,(adults,_,_)) in &mut labor {
                 if self.population.pool_in_scope(pool,scope) { *adults=(*adults-1).max(0); }
             }
