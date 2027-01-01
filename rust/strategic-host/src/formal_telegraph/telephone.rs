@@ -5,6 +5,8 @@ use crate::{formal_ledger::{Ledger,PaymentLeg,MAX_AMOUNT},formal_macro::LocalInp
 use serde::{Deserialize,Serialize};
 use std::{collections::{BTreeMap,BTreeSet},io};
 
+#[path="phone_lines.rs"]
+mod lines;
 const POWER:&str="electricity_service";
 const TECH:&str="telephone_repeaters";
 
@@ -46,13 +48,15 @@ struct Station { site:Site, work:Vec<Shift> }
 #[derive(Default,Serialize,Deserialize)]
 #[serde(default,deny_unknown_fields)]
 pub(super) struct Network {
+    #[serde(default,skip_serializing_if="lines::Lines::empty")]
+    trunks:lines::Lines,
     stations:BTreeMap<String,Station>,
     permits:BTreeMap<String,Permit>,
     #[serde(skip)] reserved:Vec<(Site,Stage)>,
     #[serde(skip)] occupied:BTreeSet<String>,
 }
 impl Network {
-    pub(super) fn empty(&self)->bool {self.stations.is_empty() && self.permits.is_empty()}
+    pub(super) fn empty(&self)->bool {self.stations.is_empty() && self.permits.is_empty() && self.trunks.empty()}
 }
 impl Site {
     fn batch(&self,day:i64)->String {format!("phone-office:{}:{}:{day}",self.owner,self.center)}
@@ -138,12 +142,12 @@ impl InitialWorld {
         }
     }
     pub(in crate::formal_bootstrap) fn phone_shifts(&self)->impl Iterator<Item=&String> {
-        self.telegraph.phones.reserved.iter().flat_map(|(s,t)|std::iter::repeat(&s.pool).take(t.crew() as usize))
+        self.telegraph.phones.reserved.iter().flat_map(|(s,t)|std::iter::repeat(&s.pool).take(t.crew() as usize)).chain(self.telegraph.phones.trunks.posts())
     }
     pub(in crate::formal_bootstrap) fn phone_mentor(&self,pool:&str)->u64 {
         u64::from(self.telegraph.phones.occupied.contains(pool))
     }
-    pub(in crate::formal_bootstrap) fn reserve_phones(&mut self,day:i64,local:&mut BTreeMap<String,LocalInputs>) {
+    pub(in crate::formal_bootstrap) fn reserve_phones(&mut self,day:i64,local:&mut BTreeMap<String,LocalInputs>)->io::Result<()> {
         let network=&mut self.telegraph.phones;
         network.occupied.clear();
         network.reserved.clear();
@@ -156,24 +160,14 @@ impl InitialWorld {
             if !keep {permits.retain(|_,p|p.site.center!=*center);}
             keep
         });
-        if crate::calendar::date_at_day(day-1).0<1914 {return;}
+        if crate::calendar::date_at_day(day-1).0<1914 {return Ok(());}
         let mut sites=network.permits.values().map(|p|(p.site.owner.clone(),p.site.district)).collect::<Vec<_>>();
         for s in network.stations.values().filter(|s|s.work.len()<ORDER.len()) {
             sites.push((s.site.owner.clone(),s.site.district));
         }
         // Autonomous cabinets consider new installations only in powered
         // centers, once a term. At most two local exchanges for a first link.
-        if day%28==0 {
-            if let Some(book)=self.administrative_market_book() {
-                for (&d,(center,_)) in &book.districts {
-                    if self.telegraph.phones.stations.contains_key(center) {continue;}
-                    let Some(gov)=self.administration().get(d).and_then(|a|a.controlling_government_org_id.as_ref()) else {continue};
-                    if !self.player_directs(gov) && self.technology_known_by(gov,TECH,day-1)
-                        && self.telegraph.phones.stations.values().filter(|s|s.site.owner==*gov).count()<2
-                        && self.local_utility_shift(center,day-1) {sites.push((gov.clone(),d));}
-                }
-            }
-        }
+        if day%28==0 {sites.extend(self.paired_phone_sites(day));}
         let mut busy=BTreeSet::new();
         for (gov,d) in sites {
             if busy.contains(&gov) {continue;}
@@ -195,6 +189,7 @@ impl InitialWorld {
             self.telegraph.phones.occupied.insert(s.pool.clone());
             self.telegraph.phones.reserved.push((s,t));
         }
+        self.lay_poles(day,local)
     }
 
     pub(in crate::formal_bootstrap) fn settle_phones(&mut self,day:i64,local:&mut BTreeMap<String,LocalInputs>)->io::Result<()> {
@@ -245,10 +240,11 @@ impl InitialWorld {
     }
 
     pub(in crate::formal_bootstrap) fn phone_receipts(&self)->impl Iterator<Item=String>+'_ {
-        self.telegraph.phones.stations.values().flat_map(|s|s.work.iter().map(move |w|format!("{}:pay",s.site.batch(w.day))))
+        self.telegraph.phones.stations.values().flat_map(|s|s.work.iter().map(move |w|format!("{}:pay",s.site.batch(w.day)))).chain(self.wire_receipts())
     }
     pub(in crate::formal_bootstrap) fn validate_phones(&self)->io::Result<()> {
         let now=self.clock.current_day();
+        self.validate_poles()?;
         let mut crews=BTreeSet::new();
         let mut payers=BTreeSet::new();
         for (center,r) in &self.telegraph.phones.stations {
@@ -322,9 +318,10 @@ impl InitialWorld {
         rows
     }
     pub(in crate::formal_bootstrap) fn phone_choices(&self,gov:&str)->Vec<(String,String)> {
-        self.phone_menu(gov).into_iter().map(|(k,label,_)|(k,label)).collect()
+        self.phone_menu(gov).into_iter().map(|(k,label,_)|(k,label)).chain(self.wire_choices(gov)).collect()
     }
     pub(in crate::formal_bootstrap) fn sign_phone(&mut self,gov:&str,key:&str)->io::Result<()> {
+        if key.starts_with("line:") || key.starts_with("line-stop:"){return self.sign_wire(gov,key);}
         let (_,_,p)=self.phone_menu(gov).into_iter().find(|(k,_,_)|!key.is_empty() && k==key)
             .ok_or_else(||invalid("电话局单班报价或权限已变"))?;
         if let Some(p)=p {self.telegraph.phones.permits.insert(gov.into(),p);}

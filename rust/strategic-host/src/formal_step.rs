@@ -776,7 +776,7 @@ impl InitialWorld {
         phase!("settle_corridor_works", self.settle_corridor_works(boundary.current_day(), minute, &mut local))?;
         self.reserve_welding(boundary.current_day(),&mut local)?;
         self.reserve_radio(boundary.current_day(),&mut local);
-        self.reserve_phones(boundary.current_day(),&mut local);
+        self.reserve_phones(boundary.current_day(),&mut local)?;
         self.dispatch_field_orders(boundary.current_day(),minute,&mut local)?;
         phase!("dispatch_factory_trucks", self.dispatch_factory_trucks(boundary, &mut local))?;
         phase!("collect_short_legs", self.settle_dock_workers(minute, &mut local, &mut character))?;
