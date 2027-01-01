@@ -152,7 +152,9 @@ impl InitialWorld {
             || self.administrative_markets.is_none()
         {
             book.quote_view = view;
+            let start = std::time::Instant::now();
             self.publish_market_rows(selected, &book);
+            super::step::detail_since("markets.rows", start);
         }
         self.administrative_market_book = Some(book);
     }

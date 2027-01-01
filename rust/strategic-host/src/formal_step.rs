@@ -90,6 +90,16 @@ pub(super) fn checkpoint() -> io::Result<()> {
     })
 }
 
+/// An interval within a parent stage, without moving the settlement cursor.
+pub(super) fn detail_since(stage: &'static str, start: std::time::Instant) {
+    if let Some((minute, _)) = TIMING.get() {
+        let elapsed = start.elapsed();
+        if elapsed >= std::time::Duration::from_millis(1) {
+            crate::runtime_perf::stage(minute, stage, elapsed);
+        }
+    }
+}
+
 pub(super) fn mark(stage: &'static str) {
     #[cfg(test)] settlement_tests::mark(stage);
     if let Some((minute, start)) = TIMING.get() {
@@ -695,7 +705,9 @@ impl InitialWorld {
         day_measurement::mark(&mut measure, 1);
         // Succession can materialize a deputy; include that person in all of
         // the day's livelihood and recovery facts before advancing characters.
-        phase!("prepare_will_circle", self.prepare_will_circle())?;
+        timed_detail!("support.will", {
+            phase!("prepare_will_circle", self.prepare_will_circle())?;
+        });
         phase!("settle_official_support", self.settle_official_support(minute))?;
         mark("support");
         let player_shortfall = |world: &Self| world.person_livelihood(&world.player)
@@ -820,11 +832,15 @@ impl InitialWorld {
         checkpoint()?;
         let rail_evidence = phase!("settle_technology_v2_contacts", self.settle_technology_v2_contacts(boundary))?;
         mark("technology_diffusion");
+        let start = std::time::Instant::now();
         let mut local = phase!("local_economic_inputs", self.local_economic_inputs(&managed));
+        detail_since("inputs.local", start);
         self.reserve_deck_crews(&mut local);
         self.reserve_school_hours(&mut local);
         self.reserve_research_posts(boundary.current_day(),&mut local);
-        phase!("prepare_mineral_shifts", self.prepare_mineral_shifts(boundary.current_day(), &mut local))?;
+        timed_detail!("inputs.minerals", {
+            phase!("prepare_mineral_shifts", self.prepare_mineral_shifts(boundary.current_day(), &mut local))?;
+        });
         phase!("settle_corridor_works", self.settle_corridor_works(boundary.current_day(), minute, &mut local))?;
         self.reserve_welding(boundary.current_day(),&mut local)?;
         self.reserve_radio(boundary.current_day(),&mut local);

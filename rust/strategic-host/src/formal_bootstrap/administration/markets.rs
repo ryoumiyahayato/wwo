@@ -1151,6 +1151,7 @@ impl MarketBook {
         let stamp = Self::current_population_stamp(world);
         if self.population_stamp == Some(stamp) { return; }
         self.population_stamp = Some(stamp);
+        let start = std::time::Instant::now();
         let economy = &world.macro_economy;
         for node in self.nodes.values_mut() {
             node.population = MarketPopulation::default();
@@ -1188,6 +1189,8 @@ impl MarketBook {
                 before += n;
             }
         }
+        crate::formal_bootstrap::step::detail_since("markets.population_groups", start);
+        let start = std::time::Instant::now();
         let districts = &self.pool_districts;
         let district_shares = &self.district_shares;
         let populations: Vec<_> = grouped.into_par_iter().map(|(market, rows)| {
@@ -1260,6 +1263,7 @@ impl MarketBook {
                 self.nodes.get_mut(id).unwrap().population.pending_arrivals += members;
             }
         }
+        crate::formal_bootstrap::step::detail_since("markets.population_totals", start);
     }
 
     /// Resolve execution terms from the current market book, never from a delivered report.
@@ -1357,7 +1361,10 @@ impl MarketBook {
     }
 
     fn recalculate(&mut self, world: &InitialWorld) {
+        let start = std::time::Instant::now();
         self.collect_population(world);
+        crate::formal_bootstrap::step::detail_since("markets.population", start);
+        let start = std::time::Instant::now();
         let economy = &world.macro_economy;
         // The national baskets use the entire catalogue in the same order;
         // a local basket below includes only goods with an actual quote.
@@ -1402,12 +1409,17 @@ impl MarketBook {
             }
             node.index = price_index(cost, base_cost);
         });
+        crate::formal_bootstrap::step::detail_since("markets.baskets", start);
+        let start = std::time::Instant::now();
         self.policy = Arc::new(world.trade_policy());
         self.policy_stamp = Some(Self::policy_key(Self::current_stamp(world)));
         self.restricted = Self::has_restrictions(world, &self.policy);
+        crate::formal_bootstrap::step::detail_since("markets.policy", start);
         if self.restricted {
+            let start = std::time::Instant::now();
             let mut premiums = BTreeMap::new();
             super::super::bulk_trade::match_centers(world, self, &self.policy, None, Some(&mut premiums), None);
+            crate::formal_bootstrap::step::detail_since("markets.premiums", start);
             for (center, changes) in premiums {
                 let node = self.nodes.get_mut(&center).expect("quoted center");
                 let (mut cost, mut base) = (0., 0.);

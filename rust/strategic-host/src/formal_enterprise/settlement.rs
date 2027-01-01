@@ -426,6 +426,7 @@ impl InitialWorld {
             }
         }
         crate::formal_bootstrap::step::mark("shift_labor");
+        let start = std::time::Instant::now();
         // Only a net adult can be hired for municipal work. Both industrial
         // passes start from the same roster and the same post-hire hours.
         if self.economic_opening.industry_clichy_arcs() {
@@ -518,6 +519,7 @@ impl InitialWorld {
         let mut receipts = Vec::<crate::formal_enterprise::IndustryReceipt>::new();
         let mut grid=self.grid_schedule(day);
         let mut balances = None;
+        crate::formal_bootstrap::step::detail_since("industry.prepare", start);
         for (measuring, mut labor, mut certified) in [
             (true, labor.clone(), certified.clone()), (false, labor, certified),
         ] {
@@ -578,6 +580,7 @@ impl InitialWorld {
         let quote_loads = measuring && self.economic_opening.industrial_feeders();
         shifts.sort_by_key(|(p, recruiting, tail)| (*tail, (p.recipe != "thermal_power") ^ quote_loads, !*recruiting));
         self.enterprises.industry_batches.get_or_insert_with(BTreeMap::new);
+        let pricing = std::time::Instant::now();
         for (plant, recruiting, _) in shifts {
             let pool = plant.labor_pool.as_str();
             let firm = plant.firm();
@@ -1624,6 +1627,7 @@ impl InitialWorld {
             if !measuring {
                 balances = Some((labor, certified, hours));
             }
+            crate::formal_bootstrap::step::detail_since(if measuring { "industry.meters" } else { "industry.work" }, pricing);
         }
         crate::formal_bootstrap::step::mark("industrial_shifts");
         self.macro_economy.settle_producer_payouts(
