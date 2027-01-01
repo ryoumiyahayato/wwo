@@ -644,6 +644,7 @@ impl InitialWorld {
         if id=="sectional_shipbuilding" && (!self.section_site(owner) || !self.section_record(owner,day)) {return false;}
         if id=="standardized_escort_ships" && !self.series_record(owner,day,true) {return false;}
         if id=="fast_battleships" && !self.fast_study_record(owner,day,true){return false;}
+        if id=="aircraft_carriers" && !self.carrier_study(owner,day){return false;}
         if id=="synthetic_rubber" && !self.rubber_study_site(owner,day){return false;}
         if id=="catalytic_refining" && (!self.refining_site(owner) || !self.refining_record(owner,day)) {return false;}
         if id=="quick_freezing" && (!self.freezing_site(owner) || !self.freezing_record(owner,day)) {return false;}
@@ -1268,7 +1269,7 @@ impl InitialWorld {
                             .and_then(|r|self.ledger.payment_minute(&r.payment)).is_none_or(|m|if id=="close_air_support"{
                                 !self.close_record(owner,m/MINUTES_PER_DAY)
                             }else{!self.escort_record(owner,m/MINUTES_PER_DAY)})
-                    } else if matches!(id.as_str(),"aerial_reconnaissance"|"anti_aircraft_guns"|"fighter_aircraft"|"tactical_bombers"|"maritime_anti_submarine_patrol"|"floatplane_reconnaissance") {
+                    } else if matches!(id.as_str(),"aerial_reconnaissance"|"anti_aircraft_guns"|"fighter_aircraft"|"tactical_bombers"|"maritime_anti_submarine_patrol"|"floatplane_reconnaissance"|"aircraft_carriers") {
                         self.political_organization(owner).is_none() || state.appropriations.get(id)
                             .and_then(|r|self.ledger.payment_minute(&r.payment))
                             .is_none_or(|m|!self.completed_air_school(owner,m/MINUTES_PER_DAY))

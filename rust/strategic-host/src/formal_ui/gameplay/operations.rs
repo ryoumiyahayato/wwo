@@ -119,6 +119,7 @@ enum Request {
     EscortSeries(String,i64), RetireEscort(String),
     Cruiser(String,i64),
     Dreadnought(String,i64), Magazine(String,i64),
+    Carrier(String,i64),
     FastWing(String,String,String,i64),
     Convoy(String,u64,String),
     Submarine(String,i64), BunkerOil(String,i64), CoastalPatrol(String,String),
@@ -325,6 +326,7 @@ fn execute(request: Request, w: &mut InitialWorld) -> io::Result<String> {
         Request::RetireEscort(id)=>{w.retire_serial_escort(&id)?; Ok("该舰已退役，同批其他舰保留".into())}
         Request::Cruiser(id,price) => {w.order_player_cruiser(&id,price)?; Ok("船坞已收款，远洋巡洋舰开工".into())}
         Request::Dreadnought(id,price) => {w.order_player_dreadnought(&id,price)?; Ok("船坞已收款，无畏舰开工".into())}
+        Request::Carrier(id,price) => {w.order_player_carrier(&id,price)?; Ok("船坞已收款，航母开工，舰载机须另购".into())}
         Request::Magazine(id,price) => {w.load_player_magazine(&id,price)?; Ok("无畏舰已实装四次主炮齐射用弹".into())}
         Request::FastWing(id,partner,edge,cap) => {
             w.order_fast_wing(&id,&partner,&edge,cap)?;

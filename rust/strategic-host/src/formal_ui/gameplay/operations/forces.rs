@@ -98,6 +98,12 @@ fn navy(list: &mut List, state: &State, w: &InitialWorld, en: bool) {
         NavalStation::Sea { zone, .. } => format!("巡弋 {}", sea_name(w, zone)),
     });
     let ships=&fleet.ships;
+    if let Some((deck,wing))=w.carrier_capacity(id){
+        list.text(if en {format!("Aircraft carrier · {deck} deck spots · complement {wing}")}
+            else {format!("航母 · 甲板 {deck} 位 · 舰载编制上限 {wing} 架")});
+        list.note(if en {"Aircraft purchased separately. No troop lift or surface fire. A documented battleship berth is required."}
+            else {"舰载机另购。无运兵位和水面炮火。沿途须有开局战列舰泊位记录。"});
+    }
     if let Some((other,port,zone,sailed,days,oil))=w.fast_at_sea(id){
         let port=localized_port(w,port,en);
         let zone=sea_name(w,zone);
@@ -230,6 +236,12 @@ fn navy(list: &mut List, state: &State, w: &InitialWorld, en: bool) {
         if w.serial_escort(id){choices.remove(0);}
         list.tabs(choices);
         if matches!(fleet.station, NavalStation::Port(_)) {
+            if let Ok(price)=w.player_carrier_price(id) {
+                offer(list,state,if en {format!("Order aircraft carrier · {price} centimes")} else {format!("订造航母 · {price} 分")},
+                    if en {"Game rates · 12,000 t hull, 360 days, 8,400 t steel, 2,400 t coal and 120 machinery sets. No aircraft included. Requires opening battleship berths. Depth data unavailable."}
+                    else {"按游戏同类舰核算，12000吨，360日。钢8400吨、煤2400吨、机械120组。空舰交付。沿途须有开局战列舰泊位记录，无水深数据。"},
+                    Request::Carrier(id.into(),price),true);
+            }
             if let Ok(price)=w.player_dreadnought_price(id) {
                 offer(list,state,if en {format!("Order dreadnought · {price} centimes")} else {format!("订造无畏舰 · {price} 分")},
                     if en {"360 days · 8,400 t steel, 2,400 t coal and 120 machinery sets. Fuel, drills and salvos cost extra. All ports require opening battleship records. Depth data are unavailable."}
@@ -283,7 +295,7 @@ fn navy(list: &mut List, state: &State, w: &InitialWorld, en: bool) {
                     else {"铜 500 千克，机械 1 组。驻港试机耗一日煤。航道未减容时，护航主动搜索另耗四分之一日煤。"},
                     Request::Sonar(id.into(),price),true);
             }
-            if (w.serial_escort(id) || w.commissioned_destroyer(id) || w.commissioned_cruiser(id) || w.commissioned_dreadnought(id)) && fleet.fuel_milli<60*fleet.daily_coal_milli() {
+            if (w.serial_escort(id) || w.commissioned_destroyer(id) || w.commissioned_cruiser(id) || w.commissioned_dreadnought(id) || w.commissioned_carrier(id)) && fleet.fuel_milli<60*fleet.daily_coal_milli() {
                 offer(list,state,if en {"Bunker for 60 days"} else {"补足 60 日用煤"},
                     if en {"Buy local coal with treasury cash. Harbour drills burn one day's supply daily."}
                     else {"按本港现价由国库购买。驻港训练每日消耗一日用煤。"},Request::BunkerDestroyer(id.into()),true);

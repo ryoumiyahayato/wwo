@@ -13,6 +13,9 @@ mod cruisers;
 #[path="dreadnoughts.rs"]
 mod dreadnoughts;
 use dreadnoughts::BB;
+#[path="carriers.rs"]
+mod carriers;
+use carriers::CV;
 #[path="serial_escorts.rs"]
 mod serial_escorts;
 pub(super) use serial_escorts::Batch;
@@ -91,6 +94,7 @@ impl InitialWorld {
             .chain(self.series_record(owner,self.clock.current_day(),true).then_some(SERIES.subject))
             .chain((yard && self.cruiser_demand(owner,None)).then_some("ocean_cruisers"))
             .chain(self.capital_study(owner).then_some("dreadnoughts"))
+            .chain(self.carrier_study(owner,self.clock.current_day()).then_some(CV.subject))
             .chain(self.fast_study_record(owner,self.clock.current_day(),true).then_some("fast_battleships"))
             .chain((yard && self.declared_opponent(owner).is_some()).then_some("coastal_submarines"))
             .chain((self.declared_opponent(owner).is_some() && !self.technology_known_by(owner,"ocean_submarines",self.clock.current_day())
@@ -108,7 +112,8 @@ impl InitialWorld {
         if self.serial_escort(id) || !self.public_works_authorized(owner, (!automatic).then_some(self.player.as_str()))
             || self.navy.convoys.contains_key(id) || f.voyage.is_some() || f.repairing || f.embarked_army.is_some()
             || !self.domestic_yard(owner,port) || !self.technology_known_by(owner,design.subject,self.clock.current_day())
-            || design.code==BB.code && !dreadnoughts::capital_berth(port)
+            || (design.code==BB.code || design.code==CV.code) && !dreadnoughts::capital_berth(port)
+            || design.code==CV.code && !self.completed_air_school(owner,self.clock.current_day())
             || self.yard_occupied(port) || self.navy.shipyards.values().any(|o| o.port_id == *port && !o.completed)
         {return Err(invalid("须有本国空闲船坞、军政及国库授权和相应舰种技术"));}
         let mut design=design;
@@ -135,6 +140,7 @@ impl InitialWorld {
         // Simulation policy: one autonomous order may spend at most a tenth
         // of cash left after debt, payroll and existing commitments.
         if i128::from(total) > net / if automatic {10} else {1} || self.military_pay_overdue(owner)
+            || design.code==CV.code && treasury.available<total
             || self.ledger.room_for_receipt(&Ledger::market_account_id(&market.id)).unwrap_or(MAX_AMOUNT)<total
             || self.macro_economy.local.get(&center).is_none_or(|m|m.receipts_due>MAX_AMOUNT-total)
         {return Err(invalid("造舰可用预算或港市收款额度不足"));}
@@ -190,6 +196,7 @@ impl InitialWorld {
         }
         let orders=if d.code==DD.code {&mut self.navy.destroyers} else if d.code==BB.code {
             &mut self.navy.dreadnoughts
+        } else if d.code==CV.code {&mut self.navy.carriers
         } else {&mut self.navy.cruisers};
         orders.insert(key,Commission{section:q.section,minute,market:q.market,prices:q.prices,
             service:Default::default(),lookout:None,magazines:Vec::new()});
@@ -231,7 +238,7 @@ impl InitialWorld {
         let owner=self.player_fleet_owner(id)?;
         let f=&self.navy.fleets[id];
         let NavalStation::Port(p)=&f.station else {return Err(invalid("补煤须驻港"))};
-        if !(self.surface_escort(id) || self.commissioned_dreadnought(id)) || !self.public_works_authorized(&owner,Some(&self.player))
+        if !(self.surface_escort(id) || self.large_hull(id)) || !self.public_works_authorized(&owner,Some(&self.player))
             || f.voyage.is_some() || !self.naval_harbour_access(&owner,p)
             || f.fuel_milli>=60*f.daily_coal_milli() {return Err(invalid("当前无法补煤"));}
         if !self.funded_patrol_coaling(&owner,id,&catalogue()?.ports[p],60*f.daily_coal_milli())? {
@@ -242,7 +249,9 @@ impl InitialWorld {
 
     pub(super) fn deliver_destroyer(&mut self,key:&str) {
         let d=if self.navy.cruisers.contains_key(key) {cruisers::CA}
+            else if self.navy.carriers.contains_key(key) {CV}
             else if self.navy.dreadnoughts.contains_key(key) {BB}else{DD};
+        if d.code==CV.code && !self.carrier_paid(&format!("{}{key}",CV.prefix)){return;}
         let o=&self.navy.shipyards[key];
         let owner=self.navy.fleets[&o.fleet].government.clone();
         if !self.domestic_yard(&owner,&o.port_id) {return;}
@@ -253,6 +262,7 @@ impl InitialWorld {
         self.navy.shipyards.get_mut(key).unwrap().completed=true;
         let commissions=if d.code==DD.code {&mut self.navy.destroyers} else if d.code==BB.code {
             &mut self.navy.dreadnoughts
+        } else if d.code==CV.code {&mut self.navy.carriers
         } else {&mut self.navy.cruisers};
         commissions.get_mut(key).unwrap().service.delivered=Some(self.clock.current_day());
     }
@@ -263,6 +273,7 @@ impl InitialWorld {
             .chain(self.navy.cruisers.keys().flat_map(|id|cruisers::CA.materials.map(|(g,_)|format!("{id}:{g}"))))
             .chain(self.submarine_receipts())
             .chain(self.capital_receipts())
+            .chain(self.navy.carriers.keys().flat_map(|id|CV.materials.map(|(g,_)|format!("{id}:{g}"))))
             .chain(self.fast_receipts())
             .chain(self.sonar_receipts())
             .chain(self.welding_receipts())
@@ -270,8 +281,12 @@ impl InitialWorld {
 
     pub(super) fn validate_destroyer_orders(&self)->io::Result<()> {
         self.validate_series()?;
+        if self.navy.shipyards.iter().any(|(k,o)|o.ships.carriers!=0 && !self.navy.carriers.contains_key(k))
+            || self.navy.fleets.iter().any(|(id,f)|(f.ships.carriers!=0 || id.starts_with(CV.prefix))
+                && !self.commissioned_carrier(id)){return Err(invalid("航母缺原船台凭证"));}
         for (d,key,c) in self.navy.destroyers.iter().map(|(k,c)|(DD,k,c))
             .chain(self.navy.cruisers.iter().map(|(k,c)|(cruisers::CA,k,c)))
+            .chain(self.navy.carriers.iter().map(|(k,c)|(CV,k,c)))
             .chain(self.navy.dreadnoughts.iter().map(|(k,c)|(BB,k,c))) {
             let o=self.navy.shipyards.get(key).ok_or_else(||invalid("缺失水面舰订单"))?;
             let sponsor=self.navy.fleets.get(&o.fleet).ok_or_else(||invalid("缺失订舰舰队"))?;
@@ -289,6 +304,7 @@ impl InitialWorld {
                 || c.lookout.as_ref().is_some_and(|l|d.code!=cruisers::CA.code || !l.valid(self,c,owner))
                 || d.code!=BB.code && !c.magazines.is_empty()
                 || d.code==BB.code && !self.valid_capital(key,c,o,owner)
+                || d.code==CV.code && !self.valid_carrier(key,c,o,owner)
                 || d.code==cruisers::CA.code && (o.completed!=c.service.delivered.is_some()
                     || delivered.is_some_and(|f|f.fuel_milli>60*f.daily_coal_milli()))
                 || o.completed!=delivered.is_some() || o.completed && o.completes_day>self.clock.current_day()

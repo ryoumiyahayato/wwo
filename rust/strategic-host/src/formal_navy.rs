@@ -40,6 +40,8 @@ pub(super) mod tests;
 #[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(default, deny_unknown_fields)]
 pub struct ShipComposition {
+    #[serde(default)]
+    pub carriers: u32,
     pub battleships: u32,
     pub cruisers: u32,
     pub escorts: u32,
@@ -48,6 +50,7 @@ pub struct ShipComposition {
 impl ShipComposition {
     pub fn tonnage(&self) -> u64 {
         u64::from(self.battleships) * 12_000
+            + u64::from(self.carriers) * 12_000
             + u64::from(self.cruisers) * 4_000
             + u64::from(self.escorts) * 500
             + u64::from(self.transports) * 3_000
@@ -62,6 +65,7 @@ impl ShipComposition {
     }
     fn count(&self) -> u64 {
         u64::from(self.battleships)
+            + u64::from(self.carriers)
             + u64::from(self.cruisers)
             + u64::from(self.escorts)
             + u64::from(self.transports)
@@ -70,6 +74,7 @@ impl ShipComposition {
         self.count() > 0 && self.count() <= 100_000
     }
     fn add(&mut self, other: &Self) {
+        self.carriers += other.carriers;
         self.battleships += other.battleships;
         self.cruisers += other.cruisers;
         self.escorts += other.escorts;
@@ -187,6 +192,8 @@ pub(super) struct NavyBook {
     cruisers:BTreeMap<String,destroyers::Commission>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     dreadnoughts:BTreeMap<String,destroyers::Commission>,
+    #[serde(default,skip_serializing_if="BTreeMap::is_empty")]
+    carriers:BTreeMap<String,destroyers::Commission>,
     #[serde(skip_serializing_if="fast::Fast::empty")]
     fast:fast::Fast,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -379,7 +386,7 @@ impl InitialWorld {
         self.player_alive() && self.government_signatory(owner, &self.player)
     }
     pub fn player_naval_blockade_targets<'a>(&'a self, fleet: &str) -> impl Iterator<Item = &'a str> {
-        let owner = self.naval_fleets().get(fleet).filter(|f| self.player_commands_government(&f.government))
+        let owner = self.naval_fleets().get(fleet).filter(|f| f.ships.carriers==0 && self.player_commands_government(&f.government))
             .map(|f| f.government.as_str());
         self.government_roster().filter(move |government| owner.is_some_and(|owner|
             self.naval_war(owner, &government.identity.id))).map(|government| government.identity.id.as_str())
@@ -503,7 +510,7 @@ impl InitialWorld {
         fleet: &str,
         target: Option<&str>,
     ) -> io::Result<()> {
-        if self.serial_escort(fleet) || self.navy.convoys.contains_key(fleet) || !self.diplomatic_actor(owner) || target.is_some_and(|t| !self.naval_war(owner, t)) {
+        if self.commissioned_carrier(fleet) || self.serial_escort(fleet) || self.navy.convoys.contains_key(fleet) || !self.diplomatic_actor(owner) || target.is_some_and(|t| !self.naval_war(owner, t)) {
             return Err(invalid("naval blockade requires an active declared war"));
         }
         let f = self

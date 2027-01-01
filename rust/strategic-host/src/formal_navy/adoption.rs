@@ -31,7 +31,7 @@ impl InitialWorld {
         let sonar=out.has("active_sonar");
         let coastal=out.has("coastal_submarines");
         let ocean=out.has("ocean_submarines");
-        if !(dd || escort || sonar || coastal || ocean || out.has("ocean_cruisers") || out.has("dreadnoughts")) {return;}
+        if !(dd || escort || sonar || coastal || ocean || out.has("ocean_cruisers") || out.has("dreadnoughts") || out.has("aircraft_carriers")) {return;}
         let Ok(c)=catalogue() else {return};
         for (key,o) in &self.navy.shipyards {
             if self.navy.fleets.get(&o.fleet).is_none_or(|f|f.government!=owner) {continue;}
@@ -45,6 +45,9 @@ impl InitialWorld {
             } else if let Some(c)=self.navy.dreadnoughts.get(key) {
                 if !out.has("dreadnoughts") {continue;}
                 ("dreadnoughts",&c.service,"coal")
+            } else if let Some(c)=self.navy.carriers.get(key) {
+                if !out.has("aircraft_carriers") || self.ledger.disputed(key){continue;}
+                ("aircraft_carriers",&c.service,"coal")
             } else if let Some(b)=self.navy.submarines.get(key) {
                 let subject=if b.ocean {"ocean_submarines"} else {"coastal_submarines"};
                 if !out.has(subject) {continue;}
