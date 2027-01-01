@@ -3,6 +3,9 @@
 mod trade_arbitrage;
 #[path = "formal_freight/measurement.rs"]
 mod measurement;
+#[path = "formal_freight/contact.rs"]
+mod contact;
+pub(in crate::formal_bootstrap) use contact::Contacts as MarketContacts;
 #[path = "formal_freight/quay_cooling.rs"]
 mod quay_cooling;
 #[path = "formal_freight/intermodal.rs"]
@@ -385,6 +388,7 @@ impl InitialWorld {
         comparison_lots.extend(self.freight.trains.pins());
         comparison_lots.extend(self.technology_v2.train_lessons.values().flat_map(|b|b.values().flatten().map(|r|r.0)));
         comparison_lots.extend(self.freight.inquiries.pins());
+        comparison_lots.extend(self.technology_v2.dealings.pins());
         live.ids.extend(self.freight.inquiries.receipts());
         comparison_lots.extend(self.technology_v2.measured.values().map(|r|r.0));
         let through_lots=self.freight.bills.pins();
@@ -426,6 +430,7 @@ impl InitialWorld {
                 }
             }
             if lot.dispatches.first().and_then(|d|d.ordinary_marine_loss).is_some_and(|at| at < now-WINDOW)
+                && !comparison_lots.contains(id) && !through_lots.contains(id)
                 && !pending_ocean_bills.contains(id) && !ids.iter().any(|id|ledger.disputed(id)) {
                 *retired += 1;
                 return false;
@@ -456,6 +461,7 @@ impl InitialWorld {
     pub(super) fn vest_freight(&mut self, former: &str, heir: &str) {
         for lot in self.freight.lots.values_mut().filter(|l| l.owner == former
             && !matches!(l.state, FreightState::Sold { .. })) {
+            self.technology_v2.dealings.clear(lot.id);
             lot.owner = heir.to_owned();
         }
     }
@@ -735,6 +741,7 @@ impl InitialWorld {
 
     fn record_dispatch(&mut self, id: u64, reservation_id: u64) {
         self.clear_train_sample(id);
+        self.technology_v2.dealings.clear(id);
         let plan = self.transport.plan(reservation_id).expect("reserved freight");
         let from = plan.route().from.clone();
         let to = plan.route().to.clone();
@@ -807,6 +814,7 @@ impl InitialWorld {
         let lot=self.freight.lots.get_mut(&id).unwrap();
         lot.dispatches.last_mut().expect("landed waybill").lost_milli+=lot.quantity_milli;
         lot.quantity_milli=0;
+        self.technology_v2.dealings.clear(id);
         self.freight.awaiting_bid.remove(&id);
         self.end_merchant_instruction(id);
         Ok(())
@@ -992,6 +1000,9 @@ impl InitialWorld {
             lot.state = next;
             self.freight.moving.remove(&reservation_id);
             let sale_pending=lot.auto_sale_pending();
+            if !contact::pending(lot) || lost_all{
+                self.technology_v2.dealings.clear(id);
+            }
             self.offer_through_cargo(id);
             self.receive_train_sample(id,reservation_id);
             self.transport.finish(reservation_id);
@@ -1178,6 +1189,7 @@ impl InitialWorld {
         self.observe_settled_trade(id, &reference);
         self.observe_merchant_measurement(id);
         self.settle_train_sample(id);
+        self.settle_market_contact(id);
         Ok(net)
     }
 
@@ -1572,6 +1584,7 @@ impl InitialWorld {
             return Err(invalid("账载购销或承运人结算笔数与货批不符。"));
         }
         self.validate_merchant_comparisons()?;
+        self.validate_market_contacts()?;
 
         // Old slots did not copy a forwarded lot's purchase origin into Plan.
         // Bind it only after the lot, dispatch chain and payments have validated;

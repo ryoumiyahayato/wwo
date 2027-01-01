@@ -1934,6 +1934,7 @@ impl InitialWorld {
         self.org_registry.allocation.bind_cargo(owner.party.org.as_str(),&lot.good,id);
         self.freight.lots.insert(id, lot);
         self.record_dispatch(id, reservation);
+        self.mark_market_contact(id,owner.party.org.as_str(),&supplier.stock,&center);
         Ok(Some(id))
     }
 

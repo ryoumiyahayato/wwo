@@ -581,6 +581,8 @@ impl InitialWorld {
         }
         if self.intermodal_site(owner) {
             for id in self.missing_research(owner,["intermodal_bills"]) {effects.insert(id,1);}
+        } else if self.recent_mixed_delivery(owner) {
+            for id in self.missing_research(owner,["rail_dispatch"]){effects.insert(id,1);}
         }
         if let Some((plant, current)) = self.research_line(owner) {
             for method in crate::tech_pm::catalog().methods()
@@ -816,6 +818,15 @@ impl InitialWorld {
             let Some(r)=state.appropriations.get("diesel_electric_locomotives") else{continue};
             if self.ledger.payment_minute(&r.payment).is_none_or(|m|!self.diesel_record(owner,m/MINUTES_PER_DAY)){
                 return Err(invalid("柴电研究缺少实付专班及供油报价"))
+            }
+        }
+        Ok(())
+    }
+    pub(super) fn validate_handover_origins(&self)->io::Result<()>{
+        for (owner,state) in &self.technology.research{
+            let Some(r)=state.appropriations.get("intermodal_bills") else{continue};
+            if self.ledger.payment_minute(&r.payment).is_none_or(|m|!self.intermodal_record(owner,m/MINUTES_PER_DAY)){
+                return Err(invalid("联运研究缺原始交接与退费单"))
             }
         }
         Ok(())
@@ -1300,8 +1311,7 @@ impl InitialWorld {
                             .and_then(|r|self.ledger.payment_minute(&r.payment))
                             .is_none_or(|minute|!self.postal_trial_record(owner,minute/MINUTES_PER_DAY,false))
                     } else if id=="intermodal_bills" {
-                        state.appropriations.get(id).and_then(|r|self.ledger.payment_minute(&r.payment))
-                            .is_none_or(|minute|!self.intermodal_record(owner,minute/MINUTES_PER_DAY))
+                        !state.appropriations.contains_key(id)
                     } else if foundation::CARRIAGE_TRIALS.iter().any(|&(k,_)|k==id.as_str()) {
                         self.organization(owner).is_none_or(|o|!o.is_merchant())
                     } else if id=="carbide_cutting_tools" {

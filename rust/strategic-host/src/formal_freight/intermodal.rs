@@ -346,6 +346,6 @@ impl InitialWorld {
             }
             if from!=first.to {return Err(bad());}
         }
-        Ok(())
+        self.validate_handover_origins()
     }
 }

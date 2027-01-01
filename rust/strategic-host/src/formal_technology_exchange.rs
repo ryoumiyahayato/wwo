@@ -133,6 +133,7 @@ impl InitialWorld {
         evidence.extend(self.road_evidence(owner));
         evidence.extend(self.lorry_evidence(owner));
         evidence.extend(self.train_evidence(owner));
+        evidence.extend(book.dealings.evidence(owner));
         evidence.extend(self.refinery_evidence(owner));
         evidence.extend(self.standard_evidence(owner));
         if let Some((n,d))=book.tariffs.observation(owner) {
@@ -179,6 +180,7 @@ impl InitialWorld {
             || self.pending_road_learning(owner,id,day)
             || self.pending_lorry(owner,id,day)
             || self.pending_train_study(owner,id)
+            || self.pending_market_contact(owner,id,day)
             || self.pending_postal_practice(owner,id,day)
             || self.pending_refinery_run(owner,id)
             || self.pending_print_acceptance(owner,id,day)
