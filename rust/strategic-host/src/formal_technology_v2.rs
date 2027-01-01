@@ -356,6 +356,7 @@ impl InitialWorld {
             || self.lorry_mastered(org,tech,day)
             || self.train_mastered(org,tech,day)
             || self.technology_v2.dealings.learned(org,tech,day)
+            || self.learned_station_time(org,tech,day)
             || self.postal_practice_mastered(org,tech,day)
             || self.refinery_mastered(org,tech,day)
             || self.technology_v2.sea_trials.mastered(org,tech,day)

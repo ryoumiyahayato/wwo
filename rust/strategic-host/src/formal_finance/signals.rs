@@ -2,6 +2,8 @@
 //! no trains: both the new and opposing cargo stay on their original bills.
 use super::*;
 use crate::transport::operations::{Meeting,Plan};
+#[path="signals/time.rs"]
+mod time;
 
 const CONTROL:&str="centralized_traffic_control";
 // One central desk and two approach relays on the existing railway wire.
@@ -17,6 +19,8 @@ pub(super) struct Signals {
     signed:BTreeMap<String,(i64,i64)>,
     boxes:BTreeMap<String,BoxOrder>,
     used:BTreeMap<String,Crossing>,
+    #[serde(skip_serializing_if="BTreeMap::is_empty")]
+    times:BTreeMap<String,BTreeMap<String,Vec<Crossing>>>,
 }
 
 #[derive(Clone,Deserialize,Serialize)]
@@ -35,10 +39,12 @@ impl Signals {
     pub(super) fn empty(&self)->bool {
         self.pending.is_empty() && self.first.is_empty() && self.latest.is_empty()
             && self.signed.is_empty() && self.boxes.is_empty() && self.used.is_empty()
+            && self.times.is_empty()
     }
     fn crossings(&self)->impl Iterator<Item=&Crossing> {
         self.pending.values().chain(self.first.values()).chain(self.latest.values())
             .chain(self.boxes.values().map(|i|&i.source)).chain(self.used.values())
+            .chain(self.times.values().flat_map(|m|m.values().flatten()))
     }
     pub(super) fn receipts(&self)->impl Iterator<Item=String>+'_ {
         self.crossings().flat_map(|m|[&m.approach,&m.opposing]).flat_map(|t|
@@ -116,6 +122,7 @@ impl InitialWorld {
             let c=row.carriage.as_ref()?;
             (!c.held && !c.returning && row.received_units()>0.).then_some((c.reservation,row.id.as_str()))
         }).collect::<BTreeMap<_,_>>();
+        let mut comparisons=Vec::new();
         for (id,mut x) in std::mem::take(&mut b.pending) {
             if !x.clear(&self.ledger) {continue;}
             for t in [&mut x.approach,&mut x.opposing] {
@@ -131,9 +138,11 @@ impl InitialWorld {
                 b.used.insert(x.key(),x);
             } else {
                 b.first.entry(x.owner().into()).or_insert_with(||x.clone());
+                comparisons.push(x.clone());
                 b.latest.insert(x.key(),x);
             }
         }
+        for x in comparisons {self.compare_arrivals(x);}
     }
     fn signal_site(&self,x:&Crossing,day:i64)->bool {
         x.day().is_some_and(|d|d<=day && day-d<=90) && x.clear(&self.ledger)
@@ -218,6 +227,7 @@ impl InitialWorld {
             || b.signed.iter().any(|(k,&(d,n))|!(0..=now).contains(&d) || now-d>28 || !(1..=MAX_AMOUNT).contains(&n)
                 || b.boxes.contains_key(k) || b.latest.get(k).is_none_or(|x|!self.technology_known_by(x.owner(),CONTROL,d)))
             || b.boxes.iter().any(|(k,i)|!self.valid_signal_box(k,i))
+            || !self.valid_station_times()
             || b.used.iter().any(|(k,x)|*k!=x.key() || !x.traffic.shifted || x.day().is_none()) {
             return Err(invalid("会车原票、相邻工区或信号设备付款不符。"));
         }
