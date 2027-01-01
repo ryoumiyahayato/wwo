@@ -5,6 +5,8 @@ use super::super::{AdminId,MAX_AMOUNT,MINUTES_PER_DAY as DAY};
 use crate::{formal_macro::LocalInputs,transport::{ModeSet,TransportMode}};
 use serde::{Serialize,Deserialize};
 use std::collections::BTreeSet;
+#[path="trains/learning.rs"]
+mod learning;
 
 const BUILD:[(&str,i64);4]=[("railway_equipment",1000),("steel",1000),("cement",2000),("lumber",4000)];
 const FIT:i64=160;
@@ -17,6 +19,8 @@ const TANK:i64=50_000;
 pub(in crate::formal_bootstrap::freight) struct Trains{
     permits:BTreeMap<u64,Permit>,
     engines:BTreeMap<String,Engine>,
+    #[serde(skip_serializing_if="BTreeMap::is_empty")]
+    arrivals:BTreeMap<u64,String>,
     runs:BTreeMap<u64,Run>, // outgoing ticket, not the lot's latest dispatch
     #[serde(skip)] crews:BTreeMap<u64,(i64,i64)>,
     #[serde(skip)] funds:BTreeMap<u64,i64>,
@@ -28,6 +32,8 @@ struct Permit{owner:String,day:i64,limit:i64}
 #[derive(Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Engine{
+    #[serde(default,skip_serializing_if="std::ops::Not::not")]
+    steam:bool,
     owner:String,firm:String,account:String,home:String,center:String,market:String,
     installed:i64,proof:u64,authorization:Option<Permit>,cost:[i64;4],rate:i64,
     litres:i64,water_day:i64,last:Option<u64>,
@@ -61,7 +67,8 @@ fn coal(metres:i64,grams:u64)->Option<i64>{
 impl Engine{
     fn id(&self)->String{
         let a=self.authorization.as_ref().map_or_else(||"auto".into(),|p|format!("{}:{}",p.day,p.limit));
-        format!("train-shed:{}:{}:{}:{a}",self.firm,self.installed,self.proof)
+        let kind=if self.steam{"steam"}else{"shed"};
+        format!("train-{kind}:{}:{}:{}:{a}",self.firm,self.installed,self.proof)
     }
     fn cost(&self)->i64{self.rate*FIT+self.cost.iter().sum::<i64>()}
 }
@@ -99,7 +106,7 @@ impl Trains{
         l.dispatches.first().and_then(|leg|self.runs.get(&leg.reservation_id)).is_some_and(|r|r.lot==l.id
             && self.engines.get(&r.owner).is_some_and(|e|e.firm==l.owner && e.account==payer))
     }
-    pub(in crate::formal_bootstrap::freight) fn empty(&self)->bool{self.engines.is_empty() && self.permits.is_empty() && self.runs.is_empty()}
+    pub(in crate::formal_bootstrap::freight) fn empty(&self)->bool{self.engines.is_empty() && self.permits.is_empty() && self.runs.is_empty() && self.arrivals.is_empty()}
     pub(in crate::formal_bootstrap::freight) fn returns(&self)->impl Iterator<Item=u64>+'_{
         self.runs.values().filter(|r|r.done.is_none()).filter_map(|r|Some(r.back.as_ref()?.ticket))
     }
@@ -195,6 +202,7 @@ impl InitialWorld{
         Ok(())
     }
     pub(in crate::formal_bootstrap) fn validate_trains(&self)->io::Result<()>{
+        self.validate_train_lessons()?;
         let b=&self.freight.trains;
         if b.empty(){return Ok(())}
         let day=self.clock.current_day();
@@ -217,6 +225,7 @@ impl InitialWorld{
             let seller=Ledger::market_account_id(&e.market);
             let wage=format!("{id}:wage");
             if owner!=&e.owner || e.installed<=0 || !(e.installed..=day).contains(&e.water_day)
+                || e.steam && !self.technology_known_by(owner,"steam_railway",e.installed)
                 || !(0..=TANK).contains(&e.litres) || !(1..=1_000_000).contains(&e.rate)
                 || e.cost.iter().any(|&n|!(1..=MAX_AMOUNT).contains(&n))
                 || !permit(&e.authorization,owner,e.installed,e.cost()) || proof.owner!=e.firm || proof.origin!=e.home
@@ -377,6 +386,7 @@ impl InitialWorld{
         for (&id,r) in &self.freight.standing{
             if r.owner.as_str()!=owner || r.merchant_misses.is_some(){continue}
             if b.permits.contains_key(&id){rows.push((format!("{id}:0"),format!("撤回路线 {id} 下次专班授权 · 在途仍按原票返空")));continue}
+            if !b.engines.contains_key(owner) && !self.technology_known_by(owner,"steam_railway",self.clock.current_day()){continue}
             if r.manually_paused || self.train_proof(id).is_none() || crate::formal_macro::cold_chain::limits(&r.request.good).is_some(){continue}
             let label=if b.engines.contains_key(owner){"开一往返班"}else{"购一车组及给水棚，原班照行，积水后开一往返班"};
             let limit=if b.engines.contains_key(owner){5000}else{50000};
@@ -498,7 +508,7 @@ impl InitialWorld{
             || o.profit+benefit<self.freight.standing[&id].request.minimum_margin_centimes.max(1)
             || r.authorization.is_none() && benefit<=0{return None}
         let Some(e)=self.freight.trains.engines.get(owner) else{
-            let mut e=Engine{owner:owner.into(),firm:m.party.firm.clone(),account:m.party.account.clone(),home:m.place.clone(),
+            let mut e=Engine{steam:true,owner:owner.into(),firm:m.party.firm.clone(),account:m.party.account.clone(),home:m.place.clone(),
                 center:center.clone(),market,installed:day,proof,authorization:r.authorization,rate,cost:[0;4],litres:0,water_day:day,last:None};
             for ((g,q),v) in BUILD.into_iter().zip(&mut e.cost){
                 *v=self.macro_economy.consignment_bunker_quote(unit,center,g,q,unit,center,&o.good,o.quantity,o.ask.amount_centimes).filter(|&n|n>0)?;
@@ -553,6 +563,7 @@ impl InitialWorld{
     fn train_permit(&self,id:u64,day:i64)->Option<Option<Permit>>{
         let r=self.freight.standing.get(&id)?;
         let o=r.owner.as_str();
+        if !self.freight.trains.engines.contains_key(o) && !self.technology_known_by(o,"steam_railway",day){return None}
         if r.manually_paused || r.last_attempt_day>=day || r.merchant_misses.is_some() && !review_day(o,day)
             || crate::formal_macro::cold_chain::limits(&r.request.good).is_some(){return None}
         if self.org_can_manage_standing_route(o,&self.player){

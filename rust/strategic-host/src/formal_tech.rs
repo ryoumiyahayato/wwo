@@ -503,6 +503,7 @@ impl InitialWorld {
             }
         }
         if self.merchant_wire_site(owner){general.push("civil_telegraph");}
+        if self.merchant_rail_site(owner){general.push("steam_railway");}
         if self.received_rail_post(owner).is_some() {general.push("railway_post");}
         general
     }

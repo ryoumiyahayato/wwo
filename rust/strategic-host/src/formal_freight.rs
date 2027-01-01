@@ -383,6 +383,7 @@ impl InitialWorld {
         let pending_ocean_bills = self.pending_ocean_bills();
         let mut comparison_lots=self.technology_v2.comparisons.pins();
         comparison_lots.extend(self.freight.trains.pins());
+        comparison_lots.extend(self.technology_v2.train_lessons.values().flat_map(|b|b.values().flatten().map(|r|r.0)));
         comparison_lots.extend(self.freight.inquiries.pins());
         live.ids.extend(self.freight.inquiries.receipts());
         comparison_lots.extend(self.technology_v2.measured.values().map(|r|r.0));
@@ -733,6 +734,7 @@ impl InitialWorld {
     }
 
     fn record_dispatch(&mut self, id: u64, reservation_id: u64) {
+        self.clear_train_sample(id);
         let plan = self.transport.plan(reservation_id).expect("reserved freight");
         let from = plan.route().from.clone();
         let to = plan.route().to.clone();
@@ -990,6 +992,7 @@ impl InitialWorld {
             self.freight.moving.remove(&reservation_id);
             let sale_pending=lot.auto_sale_pending();
             self.offer_through_cargo(id);
+            self.receive_train_sample(id,reservation_id);
             self.transport.finish(reservation_id);
             if sale_pending {
                 self.freight.awaiting_bid.insert(id);
@@ -1173,6 +1176,7 @@ impl InitialWorld {
         self.collect_sea_sale(id, &reference, cumulative, (value - extra).max(0))?;
         self.observe_settled_trade(id, &reference);
         self.observe_merchant_measurement(id);
+        self.settle_train_sample(id);
         Ok(net)
     }
 

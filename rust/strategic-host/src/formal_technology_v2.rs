@@ -85,6 +85,8 @@ pub(super) struct HostTechnology {
     reports: BTreeMap<String,municipal::Return>,
     #[serde(default, skip_serializing_if="BTreeMap::is_empty")]
     pub(super) measured: BTreeMap<String,(u64,i64)>,
+    #[serde(default,skip_serializing_if="BTreeMap::is_empty")]
+    pub(super) train_lessons:BTreeMap<String,BTreeMap<String,Vec<(u64,i64)>>>,
     #[serde(default, skip_serializing_if = "classes::Classes::empty")]
     classes: classes::Classes,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -180,6 +182,7 @@ impl HostTechnology {
             field_studies: Default::default(),
             air:Default::default(),
             prefab:Default::default(),
+            train_lessons:Default::default(),
             sea_trials: Default::default(),
             field_orders: Default::default(),
             varieties: Default::default(),
@@ -348,6 +351,7 @@ impl InitialWorld {
             || self.yard_mastered(org,tech,day)
             || self.road_mastered(org,tech,day)
             || self.lorry_mastered(org,tech,day)
+            || self.train_mastered(org,tech,day)
             || self.postal_practice_mastered(org,tech,day)
             || self.refinery_mastered(org,tech,day)
             || self.technology_v2.sea_trials.mastered(org,tech,day)
