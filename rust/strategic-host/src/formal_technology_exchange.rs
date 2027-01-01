@@ -61,6 +61,17 @@ pub(super) struct ShiftSeal {pub(super) day:u32,pub(super) receipt:String}
 #[serde(deny_unknown_fields)]
 struct DeliverySeal { seller:String, buyer:String, goods:String, carriage:String, arrived:i64 }
 
+// A registered line has its own account but no settlement override. The
+// same line may be projected with that account at checkout, yielding a
+// site-qualified invoice. These are alternative lookup keys, not extra
+// shifts. shift_present must still authenticate the actual posting.
+pub(super) fn shift_receipts(p: &IndustrialPlant, minute: i64) -> [String; 3] {
+    let site = p.site();
+    let account = p.account();
+    [format!("plant:{account}:{minute}"), format!("plant:{site}:{account}:{minute}"),
+        format!("private-wage:{site}:{minute}")]
+}
+
 pub(in crate::formal_bootstrap) fn shift_present(ledger:&crate::formal_ledger::Ledger,p:&IndustrialPlant,day:u32,receipt:&str)->bool {
     let minute=i64::from(day)*MINUTES_PER_DAY;
     let site=p.site(); let firm=p.firm();
@@ -278,7 +289,7 @@ impl InitialWorld {
                 && self.ledger.has_payment(&wage,&account,&workers,paid.amount,"wage",&plant.site()))
                 .then_some((day,batches));
         }
-        [plant.production_payment_reference(minute),wage]
+        shift_receipts(plant, minute)
             .iter().any(|receipt|!self.ledger.disputed(receipt)
                 && shift_present(&self.ledger, plant, day, receipt)).then_some((day, batches))
     }
@@ -558,7 +569,7 @@ impl InitialWorld {
                 || self.staffed_technology_shift(firm).is_none_or(|staff|staff<2)
                 || self.technology_v2.workshops.get(&org).is_some_and(|w|w.earned_at(i64::from(day)) || w.trade!=t)
             {continue;}
-            let candidates=[p.production_payment_reference(minute),format!("private-wage:{}:{minute}",p.site())];
+            let candidates=shift_receipts(p, minute);
             if candidates.iter().any(|r|self.ledger.disputed(r)) {continue;}
             let Some(receipt)=candidates.into_iter().find(|r|shift_present(&self.ledger,p,day,r)) else {continue;};
             // Forward estimates include signed reservations that start next shift.
@@ -743,6 +754,44 @@ mod b3_receipt_tests {
         assert!(!shift_present(&w.ledger,&p,1,"b3-real-market-cash"));
         Ok(())
     }
+    #[test]
+    fn v164_technology_recognizes_located_plant_sale_not_private_payroll() -> io::Result<()> {
+        use crate::formal_ledger::{producer_clearing::PlantInvoice, Ledger};
+        let mut w = crate::formal_bootstrap::WorldBootstrap::load()?.create("german_empire")?;
+        let p = w.industrial_plants().find(|(p, _)| p.recipe == "machine_works"
+            && w.industrial_principal(p).is_some_and(|(owner, firm, _)| owner == p.organization() && firm == p.firm()))
+            .expect("registered operating machine works").0.clone();
+        let (owner, firm, account, site) = (p.organization(), p.firm(), p.account(), p.site());
+        let market = w.macro_economy.markets()[&p.polity].id.clone();
+        w.ledger.ensure_market_seller(&market)?;
+        let sponsor = "account:v164_sale_fixture";
+        w.ledger.open_firm("firm:v164_sale_fixture", sponsor, 100)?;
+        w.ledger.transfer("v164_fixture_float", sponsor, &Ledger::market_account_id(&market),
+            100, 0, "service_fee", &site)?;
+        w.clock.advance_minutes(MINUTES_PER_DAY)?;
+        w.technology_v2.last_closed_day = Some(1);
+        let mut settled = p.clone();
+        settled.set_settlement_account(account.clone()); // same owner and wallet; a different real sale key
+        let receipt = settled.production_payment_reference(MINUTES_PER_DAY);
+        assert_ne!(receipt, p.production_payment_reference(MINUTES_PER_DAY));
+        PlantInvoice { account, site: site.clone(), reference: receipt.clone(), surplus: 10, premium: 0 }
+            .pay(&mut w.ledger, &market, MINUTES_PER_DAY, 10)?;
+        let cash = w.ledger.cash_conservation();
+        assert!(shift_present(&w.ledger, &p, 1, &receipt));
+        assert!(w.last_production_close(&owner).is_none(), "sale without completed shift");
+        // Controlled one-batch shift, with a genuine positive sale and no private payroll.
+        let posts = p.assigned_posts(1, p.workers_per_batch);
+        w.enterprises.industry_daily_batches.insert(firm.clone(), 1);
+        w.enterprises.industry_staffed_positions.insert(firm.clone(), posts);
+        assert_eq!(w.last_production_close(&owner), Some((1, 1)));
+        assert!(w.paid_trade_posts(&p, 1).is_none(), "sale cannot sponsor apprentices");
+        assert!(!w.paid_commercial_shift_on(&p, 1));
+        w.enterprises.industry_staffed_positions.remove(&firm);
+        assert!(w.last_production_close(&owner).is_none(), "no recorded posts");
+        assert_eq!(cash, w.ledger.cash_conservation(), "learning must not move money");
+        Ok(())
+    }
+
     #[test]
     fn b3_unsupported_flags_cannot_become_holder_knowledge() {
         let mut w=Workshop::new(Trade::Machine);
