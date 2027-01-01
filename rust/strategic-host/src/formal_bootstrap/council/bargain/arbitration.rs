@@ -73,6 +73,7 @@ impl InitialWorld {
 
     pub(in crate::formal_bootstrap) fn arbitration_site(&self,owner:&str)->bool{
         OrgId::new(owner).ok().and_then(|id|self.arbitration_case(&id)).is_some()
+            || self.settled_bargain_drill(owner,true)
     }
 
     pub(in crate::formal_bootstrap::council) fn arbitration_agenda(&self,id:&OrgId)->Option<Measure>{
@@ -117,5 +118,34 @@ impl InitialWorld {
             Some((union.clone(),m.number,format!("签发调解建议 #{} · {} 与 {} · {} 人，每人至多 {} 分，双方可不签",
                 m.number,union.as_str(),b.operator,b.seats,value)))
         })).collect()
+    }
+}
+
+impl InitialWorld {
+    // Use an ordinary, successfully settled agreement to rehearse a review.
+    // A live default or a jointly accepted award is still required to collect.
+    pub(super) fn settled_bargain_drill(&self,owner:&str,mediate:bool)->bool{
+        let Ok(id)=OrgId::new(owner) else{return false};
+        let Some(agent)=self.bargaining_agent(&id) else{return false};
+        let contact=if mediate{
+            let Some((host,tickets))=self.local_conference_partner(owner) else{return false};
+            let Ok(other)=OrgId::new(host) else{return false};
+            let Some(coordinator)=self.local_delegate(&other) else{return false};
+            Some(Mediation{host:host.into(),coordinator:coordinator.into(),tickets,award:None})
+        }else{None};
+        self.organization_motions(&id).iter().any(|m|{
+            let Measure::Bargain(b)=&m.measure else{return false};
+            if m.stage!=Stage::Completed || b.agent!=agent || b.scope.is_none() || b.relief.is_some()
+                || b.mediation.is_some() || !self.organization_operating(&b.operator)
+                || contact.as_ref().is_some_and(|a|b.limit<2 || !a.available(self,&id,b)){return false;}
+            let batch=payroll(m.number);
+            self.ledger.has_payment_batch(&batch) && !self.ledger.disputed(&batch)
+                && self.organization_members(owner).into_iter().any(|member|{
+                    let who=member.person;
+                    let key=format!("{batch}:{who}");
+                    self.ledger.payment_minute(&key).is_some_and(|at|self.paid_study_sample(owner,at,[key]))
+                        && self.paid_factory_terms(who).is_some_and(|(site,op,..)|site==b.site && op==b.operator)
+                })
+        })
     }
 }

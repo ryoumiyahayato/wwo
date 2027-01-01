@@ -64,7 +64,17 @@ impl InitialWorld{
 
     pub(in crate::formal_bootstrap) fn coalition_site(&self,raw:&str)->bool{
         let Ok(id)=OrgId::new(raw) else{return false};
-        self.elected_budget_term(&id).is_some() && (0..4).any(|i|self.ministry_offer(&id,i).is_some())
+        if self.elected_budget_term(&id).is_none(){return false;}
+        if (0..4).any(|i|self.ministry_offer(&id,i).is_some()){return true;}
+        // A paid budget round and a current split chamber permit drafting.
+        // Candidate consent, transfer, timing and the actual programme stay in ministry_offer.
+        let Some(g)=self.regime.governance.0.get(raw) else{return false};
+        if !g.clauses().permits_transfer(PowerTransfer::NoConfidence)
+            || !self.executive_budget_site(raw){return false;}
+        let Some(seats)=self.budget_delegation(&id) else{return false};
+        let n=seats.iter().sum::<u32>();
+        let viable=|i:usize|seats[i]>0 && seats[i]*2<=n && self.faction_chair(&id,i).is_some();
+        (0..4).any(|i|viable(i) && (i+1..4).any(|j|viable(j) && (seats[i]+seats[j])*2>n))
     }
 
     fn confirm_joint_offer(&self,id:&OrgId,c:&Compact)->bool{

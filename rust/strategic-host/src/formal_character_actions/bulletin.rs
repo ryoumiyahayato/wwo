@@ -107,8 +107,19 @@ impl InitialWorld {
         self.org_registry.reporting_row(id).and_then(|r|self.org_registry.office_person(r.id()))
             .is_some_and(|leader|self.government_signatory(id,leader))
             && self.political_organization(id).is_some()
-            && self.character_actions.news.iter().any(|(k,d)|d.mandate.as_ref().is_some_and(|m|m.government==id
-                && self.character_actions.publications.get(k).is_some_and(|p|self.brief_market(p,m))))
+            && self.character_actions.news.iter().any(|(&k,d)|{
+                let Some(q)=self.character_actions.publications.get(&k) else{return false};
+                if d.mandate.as_ref().is_some_and(|m|m.government==id && self.brief_market(q,m)){return true;}
+                // Only an already published public syndication within the jurisdiction.
+                self.brief_jurisdiction(q)==Some(id) && self.news_editor(q) && d.orders.iter().any(|w|{
+                    let Some(p)=self.character_actions.publications.get(&w.source) else{return false};
+                    p.organization!=q.organization && p.place!=q.place && self.brief_jurisdiction(p)==Some(id)
+                        && w.accepted.is_some() && self.printed_public_issue(q,w.edition)
+                        && self.printed_public_issue(p,w.issue) && !self.ledger.disputed(&w.original.tickets()[0])
+                        && self.news_route(p,q).is_some() && !self.ledger.disputed(&w.key(k))
+                        && self.paid_study_sample(id,w.sent,w.tickets(k))
+                })
+            })
     }
 
     pub(super) fn brief_quote(&self,p:&Publication,q:&Publication,issue:i64)->Option<Supplement> {

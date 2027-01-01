@@ -52,6 +52,9 @@ impl InitialWorld {
     }
 
     pub(in crate::formal_bootstrap) fn enforcement_site(&self,owner:&str)->bool{
+        self.unpaid_union_watch(owner) || self.settled_bargain_drill(owner,false)
+    }
+    pub(super) fn unpaid_union_watch(&self,owner:&str)->bool{
         let Ok(id)=OrgId::new(owner) else{return false};
         self.organization_motions(&id).iter().any(|m|m.stage==Stage::Executing && self.missed_payroll(&id,m.number).is_some())
     }

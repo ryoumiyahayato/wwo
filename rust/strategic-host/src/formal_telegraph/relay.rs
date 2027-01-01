@@ -51,7 +51,8 @@ impl InitialWorld{
                 let t=&n.stations[b].site;
                 if s.pool==t.pool || !self.phone_staff(&s.pool,day,Stage::Uplink.crew())
                     || !self.phone_staff(&t.pool,day,Stage::Downlink.crew())
-                    || !self.network_copy(a,b,day,automatic){continue;}
+                    || !(self.network_copy(a,b,day,automatic)
+                        || !automatic && self.broadcast_pilot(a) && self.broadcast_pilot(b)){continue;}
                 let Some((_,_,x))=self.phone_offer(s,Stage::Uplink,day,false) else{continue};
                 let Some((_,_,y))=self.phone_offer(t,Stage::Downlink,day,false) else{continue};
                 let link=Link{edge:edge.clone(),from:a.clone(),to:b.clone(),caps:[x,y]};

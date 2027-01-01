@@ -43,7 +43,7 @@ impl InitialWorld{
             let s=&r.site;
             s.owner==gov && self.studio_base(r,day+1) && self.local_utility_shift(&s.center,day)
                 && self.phone_staff(&s.pool,day+1,3) && self.phone_offer(s,Stage::Studio,day+1,false).is_some()
-                && self.local_air_copy(&s.center,day,false)
+                && (self.local_air_copy(&s.center,day,false) || self.broadcast_pilot(&s.center))
         })
     }
     pub(in crate::formal_bootstrap) fn local_transmitter(&self,center:&str)->Option<&str>{

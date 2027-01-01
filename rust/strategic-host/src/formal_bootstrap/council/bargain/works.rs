@@ -72,6 +72,12 @@ impl ShopFloor {
 
 impl InitialWorld {
     pub(super) fn shop_case(&self,id:&OrgId,person:&str)->Option<Bargain>{
+        let (shop,hours,before,after)=self.compare_shop_wages(id,person)?;
+        if before/shop.prior_hours as f64<=after/hours as f64{return None;}
+        self.employee_bargain(id,person,Some(shop))
+    }
+
+    fn compare_shop_wages(&self,id:&OrgId,person:&str)->Option<(ShopFloor,i64,f64,f64)>{
         let p=self.participation(id,person);
         let slot=p.joined?;
         if !self.represents_faction(id,slot,person) || !self.organization_has_member(id.as_str(),person){return None;}
@@ -91,17 +97,19 @@ impl InitialWorld {
         if prior_hours<=0 || prior_hours*60!=old.end-old.start || pay.ordinary_due!=pay.ordinary_paid{return None;}
         let (source,before)=market.unassisted_watch_weight(person,&site,old.end)?;
         let (payer,after)=market.unassisted_watch_weight(person,&site,recent)?;
-        if source!=payer || before/prior_hours as f64<=after/hours as f64{return None;}
+        if source!=payer || before<=0.0 || after<=0.0{return None;}
         let shop=ShopFloor{person:person.into(),slot,joined:p.joined_day?,method:method.clone(),
             center:center.clone(),prior:old.end,prior_hours,prior_pay:pay.ordinary_paid.checked_add(pay.private_paid)?,
             recent,recent_pay};
-        self.employee_bargain(id,person,Some(shop))
+        Some((shop,hours,before,after))
     }
 
     pub(in crate::formal_bootstrap) fn works_site(&self,owner:&str)->bool{
         let Ok(id)=OrgId::new(owner) else{return false};
         self.bargaining_agent(&id).is_some() && self.org_registry.councils.sessions.get(&id)
-            .is_some_and(|c|c.participation.keys().any(|person|self.shop_case(&id,person).is_some()))
+            .is_some_and(|c|c.participation.keys().any(|person|self.shop_case(&id,person).is_some()
+                || self.compare_shop_wages(&id,person).is_some() && self.shift_occupation(person).is_some()
+                    && self.audit_research_site(owner)))
     }
 
     pub(in crate::formal_bootstrap::council) fn works_agenda(&self,id:&OrgId)->Option<Measure>{

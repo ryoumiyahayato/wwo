@@ -479,7 +479,7 @@ impl InitialWorld {
         let Ok(id)=OrgId::new(owner) else{return Vec::new()};
         let day=self.clock.current_day();
         let mut result=Vec::new();
-        if self.live_labor_topic(&id,ENFORCEMENT,day) && self.enforcement_site(owner){
+        if self.live_labor_topic(&id,ENFORCEMENT,day) && self.unpaid_union_watch(owner){
             result.push((ENFORCEMENT,1,day as u32,("双签合同欠薪","班")));
         }
         if self.live_labor_topic(&id,HOURS,day) && self.mine_hours_site(owner){

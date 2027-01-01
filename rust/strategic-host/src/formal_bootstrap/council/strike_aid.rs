@@ -65,7 +65,7 @@ impl InitialWorld {
         job.hours.checked_mul(job.wage_per_hour).filter(|&n|n>0)
     }
 
-    fn aid_authority(&self,id:&OrgId)->Option<Measure>{
+    fn aid_authority(&self,id:&OrgId,study:bool)->Option<Measure>{
         let raw=id.as_str();
         let agent=self.bargaining_agent(id)?;
         let place=&self.organization(raw)?.place;
@@ -76,11 +76,12 @@ impl InitialWorld {
             let Some(loss)=self.employee_loss(m.person,place,day) else{continue};
             let job=self.work.contract(&self.work_opening,m.person)?;
             let group=jobs.entry(&job.employer).or_insert((0usize,false));
-            group.0+=1;
+            if !study || (0..7).any(|i|day>=i && self.wages.dock_pay(m.person,&job.id,day-i)
+                .is_some_and(|(_,paid,owed)|paid>0 && owed==0)){group.0+=1;}
             group.1|=self.wages.oldest_unpaid_day(m.person,&job.employer).is_some_and(|d|d<=day);
             if m.person!=agent{exposure=exposure.saturating_add(loss);}
         }
-        if exposure==0 || !jobs.values().any(|&(n,late)|n>=2 && late){return None;}
+        if exposure==0 || !jobs.values().any(|&(n,late)|n>=2 && (late || study && self.audit_research_site(raw))){return None;}
         let (_,_,room)=self.civic_research_surplus(raw)?;
         // A past receipt can establish the union's ability to collect dues,
         // but may never by itself make cash available.
@@ -91,12 +92,12 @@ impl InitialWorld {
     }
 
     pub(in crate::formal_bootstrap) fn strike_fund_site(&self,owner:&str)->bool{
-        OrgId::new(owner).ok().and_then(|id|self.aid_authority(&id)).is_some()
+        OrgId::new(owner).ok().and_then(|id|self.aid_authority(&id,false).or_else(||self.aid_authority(&id,true))).is_some()
     }
 
     pub(super) fn relief_agenda(&self,id:&OrgId)->Option<Measure>{
         self.technology_known_by(id.as_str(),STUDY,self.clock.current_day())
-            .then(||self.aid_authority(id)).flatten()
+            .then(||self.aid_authority(id,false)).flatten()
     }
 
     pub(super) fn check_aid(&self,id:&OrgId,agent:&str,limit:i64)->io::Result<()>{

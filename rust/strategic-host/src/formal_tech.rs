@@ -9,6 +9,8 @@ pub(in crate::formal_bootstrap) use personal::Adoption;
 pub use personal::{DrawingOffer, MethodStatus, OrganizationTechnology, PatentFare, ResearchOrder};
 #[path = "formal_tech_foundation.rs"]
 mod foundation;
+#[path = "formal_tech_pilots.rs"]
+mod pilots;
 #[path = "formal_tech_social.rs"]
 mod social;
 #[path = "formal_tech_institutes.rs"]

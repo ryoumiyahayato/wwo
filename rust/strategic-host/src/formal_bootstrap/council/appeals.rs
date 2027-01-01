@@ -17,7 +17,14 @@ impl InitialWorld {
         let Some(row)=self.org_registry.reporting_row(owner) else{return false};
         if !row.kind().is_government() || self.political_organization(owner).is_none(){return false;}
         self.organization_motions(row.id()).iter().any(|m|{
-            let Measure::Affiliation{other,action:AffiliationAction::RequireDisclosure}=&m.measure else{return false};
+            let Measure::Affiliation{other,action}=&m.measure else{return false};
+            if m.stage==Stage::Completed && self.active_tabulation(owner).is_some()
+                && self.org_registry.reporting_row(other).is_some_and(|child|child.parent()==Some(row.id())
+                    && self.meeting_body(child.id()).is_ok())
+                && self.check_affiliation_decision(owner,other,AffiliationAction::RequireDisclosure).is_ok(){
+                return true;
+            }
+            if !matches!(action,AffiliationAction::RequireDisclosure){return false;}
             let Some(child)=self.org_registry.reporting_row(other) else{return false};
             child.parent()==Some(row.id()) && self.same_mandate(row.id(),m)
                 && self.meeting_body(child.id()).is_ok()

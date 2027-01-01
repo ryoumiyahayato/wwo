@@ -100,6 +100,23 @@ impl InitialWorld{
     fn air_copy(&self,room:&str,at:i64,authorized:bool)->Option<Script>{
         self.air_scripts(room,at,authorized)?.into_iter().next()
     }
+    // An editor can rehearse with an actual paid local issue before a
+    // vacancy or a listening group exists. This does not release any script.
+    pub(in crate::formal_bootstrap) fn broadcast_pilot(&self,center:&str)->bool{
+        self.character_actions.readings.keys().any(|room|{
+            let Some((r,p))=self.current_reading(room) else{return false};
+            let Some(unit)=self.market_unit_at(&p.place) else{return false};
+            if !r.room || r.pool.is_none() || self.stock_center(unit,&p.place)!=center
+                || !self.news_editor(p) || self.civic_legality(room)!=Some(CivicLegality::Legal)
+                || !self.personal_signature_available(&p.editor)
+                || !self.reading_budgets().any(|(id,_)|id==room){return false;}
+            self.active_coordinator(room).is_some_and(|host|self.current_place(host)==Some(p.place.as_str())
+                && self.require_coordinator(room,host).is_ok())
+                && self.character.system.language(&p.editor).is_some_and(|lang|
+                    self.character.system.literacy(&p.editor).is_ok_and(|l|l.can_speak(lang)))
+                && self.paid_study_sample(room,r.minute,r.tickets())
+        })
+    }
     pub(in crate::formal_bootstrap) fn local_air_copy(&self,center:&str,day:i64,authorized:bool)->bool{
         let now=self.clock.snapshot().total_minutes;
         self.character_actions.readings.iter().any(|(room,r)|r.room && r.live(now)

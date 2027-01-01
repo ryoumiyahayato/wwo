@@ -11,6 +11,17 @@ impl InitialWorld{
         self.character_actions.reels.values().filter_map(|x|x.shows.first())
             .any(|s|s.order.open && s.order.host==host && s.order.close()/MINUTES_PER_DAY<=before)
     }
+    pub(in crate::formal_bootstrap) fn public_screen_practice(&self,gov:&str)->bool{
+        self.character_actions.reels.iter().any(|(owner,x)|{
+            let Some(s)=x.shows.first() else{return false};
+            let o=&s.order;
+            let batch=o.key(owner,&x.operator);
+            o.open && !s.audience.is_empty() && self.screen_jurisdiction(gov,&o.place)
+                && self.organization_operating(owner) && self.organization_operating(&o.host)
+                && !self.ledger.disputed(&batch)
+                && self.paid_study_sample(gov,o.close(),[format!("{batch}:room"),format!("{batch}:oil")])
+        })
+    }
     pub(in crate::formal_bootstrap) fn screen_cases(&self,gov:&str)->Vec<Measure>{
         let mut cases=Vec::new();
         let now=self.clock.snapshot().total_minutes;

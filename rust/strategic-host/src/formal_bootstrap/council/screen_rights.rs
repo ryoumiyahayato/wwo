@@ -19,7 +19,7 @@ impl InitialWorld{
             && self.constituency(id,Power::Members).iter().filter(|(_,w)|*w>0).count()>=2
     }
     pub(in crate::formal_bootstrap) fn distribution_docket(&self,gov:&str)->bool{
-        self.political_organization(gov).is_some() && !self.screen_cases(gov).is_empty()
+        self.political_organization(gov).is_some() && (self.public_screen_practice(gov) || !self.screen_cases(gov).is_empty())
             && OrgId::new(gov).is_ok_and(|id|self.screen_legislature(&id))
     }
     fn venue_petition(&self,local:&OrgId,gov:&OrgId,rule:u64)->Option<Measure>{
