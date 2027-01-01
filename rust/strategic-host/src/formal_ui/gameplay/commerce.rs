@@ -339,7 +339,12 @@ fn draw_lots(list: &mut List, state: &State, w: &InitialWorld) {
                     list.text(format!("成交地 {} · 可售余量 {}",w.place_name(destination),quantity(0,unit)));
                     list.text(format!("累计货款入账 {}",w.currency_at(destination).amount(*revenue_centimes)));
                     costs(list);
-                    list.text(format!("结算净利 {}",w.currency_at(destination).signed(*net_centimes)));
+                    if let Some((result,pending))=w.merchant_train_margin(lot.id){
+                        let money=w.currency_at(destination);
+                        let label=if pending{"待返空，已计返程票或冻结额"}else{"往返已结"};
+                        list.text(format!("原货单差额 {} · 自营经营净利 {}（{label}）",money.signed(*net_centimes),
+                            result.map_or_else(||"待核账".to_owned(),|v|money.signed(v))));
+                    }else{list.text(format!("结算净利 {}",w.currency_at(destination).signed(*net_centimes)));}
                     list.link("市场采购 · 查看报价后选采购货批",super::super::Command::Market("local_market",0));
                 }
                 continue;

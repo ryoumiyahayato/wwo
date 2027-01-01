@@ -37,7 +37,7 @@ struct Engine{
 pub(super) struct Run{
     owner:String,route:u64,lot:u64,day:i64,authorization:Option<Permit>,
     edge:String,to:String,metres:i64,coal:i64,rate:i64,goods:[i64;2],
-    water_before:i64,back_limit:i64,back:Option<Empty>,done:Option<i64>,
+    water_before:i64,pub(super) back_limit:i64,back:Option<Empty>,done:Option<i64>,
 }
 #[derive(Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -124,6 +124,44 @@ impl Trains{
     }
 }
 impl InitialWorld{
+    /// FreightState retains the signed invoice margin. For an owned engine
+    /// reverse only an actual credit. An empty ticket replaces its hold.
+    pub(super) fn train_net(&self,l:&FreightLot,base:i64)->Option<i64>{
+        let Some(leg)=l.dispatches.first() else{return Some(base)};
+        let t=leg.reservation_id;
+        let Some(r)=self.freight.trains.runs.get(&t) else{return Some(base)};
+        let e=self.freight.trains.engines.get(&r.owner)?;
+        let ledger=&self.ledger;
+        let credit=format!("transport:carrier:{t}");
+        if r.ids(t).iter().any(|id|ledger.disputed(id)) || ledger.disputed(&credit)
+            || ledger.disputed(&format!("transport:fare:{t}")){return None}
+        let mut result=base.checked_sub(r.cost())?;
+        if leg.landed.as_deref().and_then(|p|self.transport.network().routing_node(p))==self.transport.network().routing_node(&r.to){
+            if leg.refund_centimes!=0 || !ledger.has_payment(&credit,TRANSPORT_ACCOUNT,&e.account,leg.fare_centimes,
+                "transport_refund",&format!("transport:{t}")){return None}
+            result=result.checked_add(leg.fare_centimes)?;
+            let amount=if let Some(back)=&r.back{
+                let id=format!("transport:fare:{}",back.ticket);
+                if ledger.disputed(&id) || !ledger.has_payment(&id,&e.account,TRANSPORT_ACCOUNT,back.fare,
+                    "transport_fare",&format!("transport:{}",back.ticket)){return None}
+                back.fare
+            }else{
+                let a=ledger.default_account(&e.firm)?;
+                let key=format!("train-return:{t}");
+                let n=ledger.account_holds(&a).find_map(|(k,n)|(k==key).then_some(n))?;
+                if n!=r.back_limit{return None}
+                n
+            };
+            result=result.checked_sub(amount)?;
+        }
+        Some(result)
+    }
+    pub fn merchant_train_margin(&self,id:u64)->Option<(Option<i64>,bool)>{
+        let l=self.freight.lots.get(&id).filter(|l|self.can_manage_lot(l))?;
+        let FreightState::Sold{net_centimes,..}=l.state else{return None};
+        let r=self.freight.trains.runs.get(&l.dispatches.first()?.reservation_id)?;
+        Some((self.train_net(l,net_centimes),r.done.is_none()))
+    }
     fn charge_train_shift(&mut self,id:u64,center:&str,hours:i64,paid:i64,held:i64)->io::Result<()>{
         let route=&self.freight.standing[&id];
         let owner=route.owner.as_str();
@@ -253,8 +291,6 @@ impl InitialWorld{
         Ok(())
     }
     pub(super) fn depart_train(&mut self,t:u64,r:Run,unit:&str,center:&str)->io::Result<()>{
-        let account=&self.freight.trains.engines[&r.owner].account;
-        self.ledger.reserve(&format!("train-return:{t}"),account,r.back_limit)?;
         self.charge_train_shift(r.route,center,HOURS,r.cost(),r.back_limit)?;
         for ((g,n),cost) in r.items().into_iter().zip(r.goods){
             self.macro_economy.withdraw_paid_bunker(unit,center,g,n,cost);
@@ -510,7 +546,7 @@ impl InitialWorld{
         let c=l.arbitrage.as_ref()?;
         (c.standing_route==Some(id) && l.good==r.request.good && l.purchase_quantity()==r.request.quantity_milli
             && leg.landed.as_ref()==Some(&r.request.destination) && leg.refund_centimes==0
-            && matches!(l.state,FreightState::Sold{net_centimes,..} if net_centimes>0)
+            && matches!(l.state,FreightState::Sold{net_centimes,..} if self.train_net(l,net_centimes).is_some_and(|n|n>0))
             && !self.ledger.disputed(&format!("purchase:{}",l.purchase_reference()))
             && !self.ledger.disputed(&format!("transport:fare:{}",leg.reservation_id))).then_some(l.id)
     }

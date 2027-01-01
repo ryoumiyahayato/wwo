@@ -1450,7 +1450,7 @@ impl InitialWorld {
                 fee.amount
             }
         };
-        if *net_centimes <= interest { return None; }
+        if self.train_net(lot,*net_centimes)? <= interest { return None; }
         let Some(party) = self.work_opening.organization(&lot.owner) else { return None };
         let Some(at) = self.ledger.payment_minute(&sale) else { return None };
         let qty = lot.quantity_milli.checked_sub(leg.lost_milli)?;
@@ -1870,6 +1870,13 @@ impl InitialWorld {
         } else { plan };
         let ledger = self.finance.trade_ledger(&mut self.ledger)?;
         let reservation = self.transport.reserve_freight(plan.with_merchant_cover(premium > 0))?;
+        let return_hold=format!("train-return:{reservation}");
+        if let Some((run,_))=&train{
+            if ledger.reserve(&return_hold,&owner.party.account,run.back_limit).is_err(){
+                self.transport.finish(reservation);
+                return Ok(None)
+            }
+        }
         let purchase = self.macro_economy.settle_consignment(
             &unit, &market, ask, lot.purchase_unit_price, &advances, |amount| {
                 let fuel_ids: Vec<_> = (0..bunker.as_ref().map_or(0,|(_,bs)|bs.len()))
@@ -1915,6 +1922,7 @@ impl InitialWorld {
             });
         if let Err(err) = purchase {
             self.transport.finish(reservation);
+            if let Some((run,_))=&train{ledger.release(&return_hold,run.back_limit)?;}
             return Err(err);
         }
         if let Some((fuel,bills)) = bunker {
