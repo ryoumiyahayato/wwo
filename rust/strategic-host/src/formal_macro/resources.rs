@@ -1413,6 +1413,58 @@ mod tests {
     }
 
     #[test]
+    fn named_timber_keeps_hub_orders_but_needs_collection_after_opening() {
+        use crate::formal_macro::{IndustrialRun, ShiftCapacity, ShiftFunding, StopReason};
+        let world = crate::formal_bootstrap::WorldBootstrap::load().unwrap().create("united_states_1900").unwrap();
+        let (plant, _) = world.industrial_plants().find(|(p, _)| p.firm() == "firm:finch_pruyn_forest").unwrap();
+        let mut market = MacroEconomy::initialize(world.macro_economy().inputs.clone(), world.population().totals());
+        let unit = &plant.polity;
+        let center = market.markets[unit].id.clone();
+        market.open_local(std::iter::once((center.as_str(), unit.as_str(), world.population().totals()[unit])));
+        let lot = plant.outputs["timber"] as f64 / 1000.;
+        let crew = plant.workers_per_batch;
+        let wage = market.industrial_wage_bill(plant, &center, crew, 10_000);
+        market.set_test_local_inventory(&center, "timber", 0.);
+        let node = market.local.get_mut(&center).unwrap();
+        node.goods.get_mut("timber").unwrap().set_price(2. * wage / lot);
+        node.set_test_factory_order("timber", lot);
+        let timber = market.inputs.indexes["timber"];
+        let site = district(plant.district_id.index() as u16, 1., &[(timber, lot)]);
+        let mut slots = Catchment::from(vec![site]);
+        let hours = (crew * plant.shift_hours()) as u64;
+        let resources = |slots| ResourceDay::new(1, &Arc::new(slots), hours, 1., &BTreeMap::new(), |_| true);
+        slots.locate_hub(None, None, |_, _| false);
+        let mut input = LocalInputs {
+            resources: resources(slots.clone()), hours: hours as f64, people: crew as f64,
+            classes: [0., 1., 0., 0., 0.], reserved_household_cash: [0.; 5],
+            basket: BTreeMap::new(), technology: Productivity::default(),
+        };
+        node.short_legs.step(1, 0., 0, &mut input, &market.inputs).unwrap();
+        let shift = || ShiftCapacity { batches: 1, crew, labor_batches: 1, blocked_by: None };
+        let mut ledger = Ledger::initialize_people(std::iter::empty()).unwrap();
+        let quote = |market: &mut MacroEconomy, input: &mut LocalInputs, ledger: &mut Ledger| {
+            let (mut costs, mut ready, mut remaining) = (Vec::new(), false, input.hours);
+            market.process_industrial_shift(plant, &center, shift(), 10_000, true, None,
+                Some((input, &mut remaining)), ledger, 2880, None, ShiftFunding::Measure(&mut costs, &mut ready),
+                None, false, 0, 0., None, &mut None, None).unwrap();
+            (ready, costs.len())
+        };
+        assert_eq!(quote(&mut market, &mut input, &mut ledger), (true, 1));
+        market.last_settlement_hour = 24;
+        assert_eq!(quote(&mut market, &mut input, &mut ledger), (false, 0));
+        let mut remaining = input.hours;
+        let run = market.process_industrial_materials_with_wages(plant, &center, shift(), 10_000, true, None,
+            Some((&mut input, &mut remaining)), &mut ledger, 2880, None).unwrap();
+        assert!(matches!(run, IndustrialRun::Stopped(StopReason::CapacityLimit, Some(q))
+            if q.commissioned_batches == Some(1)));
+        assert_eq!(market.local[&center].short_legs.off_shelf("timber"), 0.);
+        assert_eq!(input.resources.capacity(timber, remaining / lot, Some(plant.district_id)), lot);
+        slots.locate_hub(Some([0., 0.]), None, |_, _| true);
+        input.resources = resources(slots);
+        assert_eq!(quote(&mut market, &mut input, &mut ledger), (true, 1));
+    }
+
+    #[test]
     fn hub_mine_dispatch() {
         use super::super::short_legs::Leg;
         for (good, rate) in [("coal", 12.), ("iron_ore", 8.)] {
