@@ -544,7 +544,14 @@ impl NativeSession {
         let progress = build.as_ref().map(|_| std::sync::Arc::new(std::sync::atomic::AtomicU32::new(0)));
         let reporter = progress.as_ref().map(std::sync::Arc::downgrade);
         let worker=std::thread::Builder::new().name("world-opening".into()).stack_size(16*1024*1024).spawn(move || {
-            let mut world=prepare()?;
+            let mut world = std::thread::scope(|scope| {
+                // Failure to start this optional reader retains lazy loading.
+                let _reader = std::thread::Builder::new().name("road-catalog".into()).spawn_scoped(scope, || {
+                    let _span = wwo_map_lab::runtime_perf::span("opening.road_catalog");
+                    InitialWorld::preload_road_alignments();
+                });
+                prepare()
+            })?;
             if !world.administrative_markets_cached() {world.refresh_administrative_markets();}
             // Scene errors must not mark a correctly decoded slot as corrupt.
             let scene = build.zip(reporter).map(|(b, p)| b.restore(&world, p)).transpose();
