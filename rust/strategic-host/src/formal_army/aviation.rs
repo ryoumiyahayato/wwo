@@ -46,6 +46,8 @@ struct Entry{
     #[serde(default,skip_serializing_if="Option::is_none")]
     plates:Option<survey::Plates>,
     #[serde(default,skip_serializing_if="Option::is_none")]
+    brief:Option<survey::Brief>,
+    #[serde(default,skip_serializing_if="Option::is_none")]
     leg:Option<sortie::Leg>,
 }
 impl Job{
@@ -141,6 +143,7 @@ impl InitialWorld{
                 if shop{break;}
             }
         }
+        if !self.player_directs(o) && out.len()>1{self.prioritize_air_briefs(o,day,&mut out);}
         out
     }
     pub(in crate::formal_bootstrap) fn air_watch_site(&self,o:&str)->bool{

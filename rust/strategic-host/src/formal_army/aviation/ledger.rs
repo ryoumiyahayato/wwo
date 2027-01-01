@@ -24,7 +24,7 @@ impl InitialWorld{
             Some((a,r,n))
         }else{None};
         let leg=(j.fuel()>0).then_some(sortie::Leg::Booked);
-        let q=Entry{job:j,rate,prices,oil,order:None,sight:None,plates:None,leg};
+        let q=Entry{job:j,rate,prices,oil,order:None,sight:None,plates:None,brief:None,leg};
         q.cost()?;
         Some(q)
     }
@@ -134,7 +134,11 @@ impl InitialWorld{
             l.with_market_seller(&b.market,|l|l.batch_payment(&batch,&legs,j.day*DAY,&BTreeMap::new()))
         })?;
         if let Some((a,_,_))=&r.oil{self.collect_petrol(&b.center,j.fuel(),a,&oil);}
-        self.armies.air.logs.entry(b.trainer.clone()).or_default().push(r);
+        let log=self.armies.air.logs.entry(b.trainer.clone()).or_default();
+        if matches!(j.mission,Mission::Survey(survey::Phase::Interpret,_)){
+            r.brief=survey::Brief::issue(log);
+        }
+        log.push(r);
         Ok(true)
     }
 }

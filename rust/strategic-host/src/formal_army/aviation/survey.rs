@@ -167,7 +167,7 @@ fn strips(log:&[Entry])->impl DoubleEndedIterator<Item=(&Entry,Phase)>{
     })
 }
 fn sheets(log:&[Entry])->impl DoubleEndedIterator<Item=(&Entry,&Plates)>{
-    log.iter().enumerate().filter_map(|(i,r)|{
+    log.iter().enumerate().filter_map(move |(i,r)|{
         if !matches!(r.job.mission,Mission::Survey(Check,_)){return None;}
         let (e,_)=strips(&log[..i]).rev().find(|(_,p)|*p==Expose)?;
         Some((r,e.plates.as_ref()?))
@@ -291,6 +291,8 @@ impl InitialWorld{
 impl Entry{
     pub(super) fn valid_survey(&self,w:&InitialWorld,prior:&[Entry])->bool{
         let j=&self.job;
+        if self.brief.as_ref().is_some_and(|brief|!matches!(j.mission,Mission::Survey(Interpret,_))
+            || Brief::issue(prior).as_ref()!=Some(brief)){return false;}
         let Mission::Survey(p,c)=&j.mission else{return self.plates.is_none();};
         if !eligible(w,&j.owner,j.day) || prior.is_empty() || Control::measure(w,&j.base).as_ref()!=Some(c) || !c.tie()
             || next(prior,j.day,w.technology_known_by(&j.owner,MAP,j.day-1),
@@ -336,5 +338,52 @@ impl InitialWorld{
                 }
             }
         }
+    }
+}
+
+// Only an issued interpretation can guide dispatch. The next roster cannot
+// inspect plates, positions or events since the dated exposure.
+#[derive(PartialEq,Serialize,Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct Brief{
+    exposure:i64,
+    growth:BTreeMap<String,u64>,
+}
+impl Brief{
+    pub(super) fn issue(log:&[Entry])->Option<Self>{
+        let mut pair=sheets(log).rev();
+        let (a,recent)=pair.next()?;
+        let (b,prior)=pair.next()?;
+        if a.job.mission!=b.job.mission{return None;}
+        let (shot,_)=strips(log).rev().find(|(_,p)|*p==Expose)?;
+        if !shot.returned(){return None;}
+        let growth=recent.columns.iter().filter_map(|(o,n)|{
+            let gain=n.saturating_sub(prior.columns.get(o).copied().unwrap_or(0));
+            (gain>0).then(||(o.clone(),gain))
+        }).collect();
+        Some(Self{exposure:shot.job.day,growth})
+    }
+}
+
+impl InitialWorld{
+    pub(super) fn prioritize_air_briefs(&self,o:&str,day:i64,jobs:&mut [Job]){
+        let mut alerts=Vec::new();
+        for log in self.armies.air.logs.values(){
+            let Some(r)=log.iter().rev().find(|r|r.brief.is_some()) else{continue;};
+            let Some(b)=&r.brief else{continue;};
+            if r.job.owner!=o || !(1..=7).contains(&(day-r.job.day)) || day-b.exposure>11
+                || !self.technology_known_by(o,READ,day-1) || log.iter().any(|e|e.job.day<=r.job.day && !e.clear(self)){continue;}
+            let Mission::Survey(Interpret,c)=&r.job.mission else{continue;};
+            let growth=b.growth.iter().filter(|(enemy,_)|self.at_war(o,enemy)).map(|(_,n)|*n).max().unwrap_or(0);
+            if growth>0{alerts.push((deg(c.marks[0]),growth));}
+        }
+        if alerts.is_empty(){return;}
+        // A 2.5 × 2 km sheet fits within 2 km of the first mark.
+        // Require the entire sheet to lie inside the 5 km visual patrol.
+        jobs.sort_by_key(|j|std::cmp::Reverse(match j.mission{
+            Mission::Watch{point,..}=>alerts.iter().filter(|(p,_)|ground_distance_metres(*p,point)<=3000.)
+                .map(|(_,n)|*n).max().unwrap_or(0),
+            _=>0,
+        }));
     }
 }
