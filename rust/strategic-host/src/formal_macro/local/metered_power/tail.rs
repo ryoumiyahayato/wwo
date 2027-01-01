@@ -1,5 +1,5 @@
-//! V51. Try a smaller unsigned household tail only after both individual
-//! public offers and the full-load paired offer failed at the home tariff.
+//! V51 tries a smaller unsigned tail after both individual offers fail.
+//! V90 can also improve a single provisional block at the same tariff.
 use super::*;
 use crate::formal_macro::paris_lighting::{
     arcs::{ArcService, KWH}, carbon::square::PublicRoom,
@@ -66,7 +66,7 @@ impl MeterContract {
         avenue: &mut Option<Box<ArcService>>, square: &mut Option<Box<ArcService>>,
         ledger: &Ledger, market: &str, capacity: i64, lot: u64, material: f64,
         payroll: impl Fn(i64) -> f64, spot: impl Fn(i64) -> f64,
-        room: PublicRoom, commit: bool) {
+        room: PublicRoom, commit: bool, previous: Option<(bool, i64, u64)>) {
         let signed = self.units();
         if signed == 0 || self.batches <= 0 || capacity < self.batches || self.minute / 1440 != day || lot != 60
             || avenue.iter().chain(square.iter()).any(|s| accepted(s) || s.joint) { return; }
@@ -81,7 +81,7 @@ impl MeterContract {
         let top = (maximum - 1).min(through.saturating_sub(KWH));
         let remaining = std::array::from_fn(|i| self.affordable_kwh[i].saturating_sub(self.signed_kwh[i]));
         let mut best = None;
-        let mut most = signed;
+        let mut most = previous.map_or(signed, |(_, _, homes)| homes + KWH);
         // Descending order preserves more domestic kWh at equal total output.
         // Never re-apportion an accepted class's original quantity.
         for homes in (signed..=top).rev() {
@@ -114,6 +114,12 @@ impl MeterContract {
                     line.joint_tail(a, b, eligible, ledger, market, capacity, lot, material,
                         &payroll, &spot, room, commit);
                     if a.joint && b.joint { count = 2; }
+                }
+            }
+            if let Some((was_square, price, _)) = previous {
+                let original = if was_square { &park } else { &street };
+                if count != 2 || original.as_deref().is_none_or(|s| s.quoted_centimes != price) {
+                    continue;
                 }
             }
             if count > 0 && homes + count * KWH > most {

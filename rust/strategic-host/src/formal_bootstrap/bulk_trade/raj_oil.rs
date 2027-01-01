@@ -1,4 +1,5 @@
-//! V31. Private lamp oil offsets only the owning wallet's next burns.
+//! V31 Raj and V89 Russian, Qing and Indies household receipts.
+//! Private lamp oil offsets only the owning wallet's next burns.
 //! The auction still subtracts public shelves and inbound cargo once.
 use super::{InitialWorld, SPOT_DAYS};
 use crate::formal_macro::LocalMarket;
@@ -76,8 +77,13 @@ impl InitialWorld {
     }
 
     pub(in crate::formal_bootstrap) fn raj_lamps(&self, node: &LocalMarket, good: &str) -> Option<Lamps> {
-        if good != "kerosene" || node.unit != "cshapes_gw_750"
-            || !self.economic_opening.industry_raj_distribution() { return None; }
+        if good != "kerosene" { return None; }
+        let eligible = match node.unit.as_str() {
+            "cshapes_gw_750" => self.economic_opening.industry_raj_distribution(),
+            "russian_empire" | "qing_empire" | "cshapes_gw_850" => self.economic_opening.industry_lamp_orders(),
+            _ => false,
+        };
+        if !eligible { return None; }
         // The resident settlement writes these receipts before advancing
         // last_settlement_hour. Freight clears before the trade tape closes.
         // At restart the same receipts survive, unlike the live oil meter.

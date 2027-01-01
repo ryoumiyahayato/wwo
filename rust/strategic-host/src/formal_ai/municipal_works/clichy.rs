@@ -170,9 +170,21 @@ impl InitialWorld {
         let station_staff = if job == Job::Light {
             posts * watches(plant.district_id, plant.shift_hours())
         } else { 0 };
+        // The roster predates the industrial absence pass. Leave exactly
+        // that pass's next-day absences untouched in the pool. Only the
+        // definite workshop or maintenance staff come off this roster.
+        let available = if self.economic_opening.industry_clichy_absence() {
+            self.enterprise_opening.industry.values()
+                .chain(self.enterprises.workshops.values().map(|w| &w.plant))
+                .chain(self.enterprises.construction.registered_plants())
+                .filter(|p| p.labor_pool == job.pool())
+                .filter_map(|p| self.enterprises.insurance.sites.get(&p.firm()))
+                .filter(|risk| risk.day.checked_add(1) == Some(day) && risk.absent_next > 0)
+                .fold(*adults, |free, risk| free.saturating_sub(risk.absent_next).max(0))
+        } else { *adults };
         let required = work + (posts * plant.shift_hours()) as f64;
         if work > *hours || input.hours < required || light && *hours < required
-            || *adults < staff + station_staff { return Ok(()); }
+            || available < staff + station_staff { return Ok(()); }
         if job == Job::Light {
             if !lamps::arcs::evening_window(day, plant.shift_hours()) || ceiling <= wage.paid_centimes
                 || entry && square && !lamps::batignolles::dark_request(day) {

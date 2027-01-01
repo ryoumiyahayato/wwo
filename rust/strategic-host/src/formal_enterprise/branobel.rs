@@ -7,6 +7,24 @@ pub(crate) mod works;
 use crate::formal_save::invalid;
 
 impl EnterpriseOpening {
+    pub(crate) fn bind_black_town_crew(&mut self) -> std::io::Result<()> {
+        let plant = self.industry.get_mut("firm:branobel")
+            .filter(|p| p.branobel_original && p.labor_pool == "administrative_region:ristat_province_67")
+            .ok_or_else(|| invalid("missing original Black Town workforce district"))?;
+        let method = crate::tech_pm::catalog().method("oil_refinery")?;
+        let posts = method.labor.iter().map(|job| {
+            (job.occupation_id.as_str(), job.skill_id.as_deref(), job.workers)
+        });
+        if method.hours_per_worker != 8 || !posts.eq([
+            ("laborer", None, 540), ("skilled_worker", None, 310),
+            ("skilled_worker", Some("engineering"), 50),
+        ]) {
+            return Err(invalid("unexpected Black Town catalogue crew"));
+        }
+        plant.black_town_crew = true;
+        Ok(())
+    }
+
     pub(crate) fn bind_branobel(&mut self) -> std::io::Result<()> {
         let plant = self.industry.get_mut("firm:branobel")
             .ok_or_else(|| invalid("missing Black Town still"))?;

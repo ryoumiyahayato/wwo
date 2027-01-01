@@ -118,7 +118,7 @@ impl InitialWorld {
         let pay = self.macro_economy.shift_pay(plant, &center, plant.workers_per_batch, wage_bp);
         let mut value = -pay.first;
         let mut batch_wages = -value;
-        let room = self.macro_economy.joint_capacity(plant, &center, -value);
+        let room = self.macro_economy.joint_capacity(plant, &center, pay.joint_wage(plant));
         let expanded = plant.shift_capacity() + plant.shifts_per_line();
         let batches = plant.shift_capacity() as f64 * REVIEW_DAYS as f64;
         let mut working_cost = if pay.added.is_some() {

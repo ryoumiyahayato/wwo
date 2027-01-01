@@ -208,7 +208,10 @@ impl InitialWorld {
         let covered=book.all.get(&(SG_CENTER.into(),good.into())).copied().unwrap_or_default();
         let spare=self.susu_spare(CENTER,good);
         let available=port.stock(good)+if pump && port.pending()==0. {spare.min(SHIFT_KG as f64/1000.)} else {0.};
-        if spare==0. && seller.goods[good].inventory<SPOT_DAYS*seller.funded_daily_orders(good) {return None;}
+        // Only the shelf can feed a new pump order. Tank oil has already
+        // paid for the outward pipe and cannot return to the retail counter.
+        if spare==0. && seller.goods[good].inventory<SPOT_DAYS*seller.funded_daily_orders(good)
+            && !(self.economic_opening.industry_susu_tank() && port.stock(good)>=0.001) {return None;}
         let delivery=if self.economic_opening.industry_susu_delivery() {
             let route=self.transport.susu_route(SHORE,SG,good)?;
             Some(self.susu_delivery(&route, available>port.stock(good),boundary))
@@ -223,7 +226,16 @@ impl InitialWorld {
         let mut order=None;
         if self.macro_economy.local.get(CENTER).and_then(|n|n.susu.as_ref())
             .is_some_and(|p|p.pending()==0. && p.bunker()>0.) && self.susu_spare(CENTER,"kerosene")>=0.001 {
-            if let Some(o)=self.susu_oil(&self.inbound_book(),true,Some(minute)) {
+            let book=self.inbound_book();
+            // Preserve the existing combined-lot calculation if a separate
+            // tank parcel cannot pay for itself or cannot sail with real fuel.
+            let ready=if self.economic_opening.industry_susu_tank() {
+                match self.susu_oil(&book,false,Some(minute)) {
+                    Some(tank)=>tank.preview(self,false)?.is_some(),
+                    None=>false,
+                }
+            } else {false};
+            if let Some(o)=(!ready).then(||self.susu_oil(&book,true,Some(minute))).flatten() {
                 if let Some(lot)=o.preview(self,false)? {
                     let qty=(lot.units-self.macro_economy.local[CENTER].susu.as_ref().unwrap().stock("kerosene")).max(0.);
                     let hourly_milli=self.macro_economy.pm_wages(CENTER,"oil_refinery",10_000)("laborer",None).unwrap_or(0);
@@ -249,7 +261,30 @@ impl InitialWorld {
             else {return Ok(rows)};
         let Some(port)=node.susu.as_ref() else {return Ok(rows)};
         let mut coal=self.susu_fuel_room(CENTER).0-port.bunker();
-        if let Some(o)=self.susu_oil(book,true,None) {
+        // Select one bunker requirement. The tank probe is unreserved and
+        // only the later, fuel-backed tank offer can enter the auction.
+        let mut tank_probe=None;
+        if self.economic_opening.industry_susu_tank() && port.stock("kerosene")>=0.001 {
+            if let Some(o)=self.susu_oil(book,false,None) {
+                tank_probe=o.preview_stage(self,true,&mut "unknown",record.as_deref_mut())?;
+                if let Some(terms)=record.as_deref_mut().and_then(|r|r.delivery.as_mut()) {
+                    if tank_probe.is_some() {
+                        terms.probe_ready=self.clock.snapshot().total_minutes;
+                        terms.probe_due=terms.tank_due;
+                        terms.probe_need_t=terms.tank_need_t;
+                    } else {
+                        terms.probe_room=None;
+                    }
+                }
+            }
+        }
+        if let Some(lot)=tank_probe {
+            if let Some(r)=record.as_deref_mut() {
+                r.probe_stage="quoted";
+                r.probe=Passage::from_lot(&lot);
+            }
+            if let Some((_,call))=lot.plan.bunker_stops().next() {coal+=call.kg as f64/1000.;}
+        } else if let Some(o)=self.susu_oil(book,true,None) {
             let mut stage="unknown";
             let probe=o.preview_stage(self,true,&mut stage,record.as_deref_mut())?;
             if let Some(r)=record.as_deref_mut() {

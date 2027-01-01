@@ -948,13 +948,14 @@ impl InitialWorld {
             },
             |m| {
                 let mut daily = m.daily_account(terms)?;
+                let catalogue_payroll = daily.payroll_milli;
+                if let Some(payroll) = plant.salin_payroll_milli(m, terms) {
+                    daily.payroll_milli = payroll;
+                }
                 if let (Some(book), Some(stock)) = (&sales, original_stock) {
                     let active = m.id == line.state.current_id();
                     return Ok(book.operating_day(m, active && plant.branobel_original, node,
-                        stock, active, field_quote, daily.payroll_milli));
-                }
-                if let Some(payroll) = plant.salin_payroll_milli(m, terms) {
-                    daily.payroll_milli = payroll;
+                        stock, active, field_quote, daily.payroll_milli, catalogue_payroll));
                 }
                 // Use the same landed input prices and fractional output quotes as dispatch.
                 let value = |basket: &BTreeMap<String, u32>, buying: bool| {
@@ -3228,6 +3229,18 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
             EconomicOpening::JointIndustryBakuWorks1900V37, "V37"),
         Ok("v38") => (WorldBootstrap::load_joint_industry_v38_candidate(&data, &water)?,
             EconomicOpening::JointIndustryAdenCoal1900V38, "V38"),
+        Ok("v91") => (WorldBootstrap::load_joint_industry_v91_candidate(&data, &water)?,
+            EconomicOpening::JointIndustrySusuTank1900V91, "V91"),
+        Ok("v90") => (WorldBootstrap::load_joint_industry_v90_candidate(&data, &water)?,
+            EconomicOpening::JointIndustryClichyPair1900V90, "V90"),
+        Ok("v89") => (WorldBootstrap::load_joint_industry_v89_candidate(&data, &water)?,
+            EconomicOpening::JointIndustryLampOrders1900V89, "V89"),
+        Ok("v88") => (WorldBootstrap::load_joint_industry_v88_candidate(&data, &water)?,
+            EconomicOpening::JointIndustryBlackTownCrew1900V88, "V88"),
+        Ok("v87") => (WorldBootstrap::load_joint_industry_v87_candidate(&data, &water)?,
+            EconomicOpening::JointIndustryClichyAbsence1900V87, "V87"),
+        Ok("v86") => (WorldBootstrap::load_joint_industry_v86_candidate(&data, &water)?,
+            EconomicOpening::JointIndustryDigboiOrder1900V86, "V86"),
         Ok("v85") => (WorldBootstrap::load_joint_industry_v85_candidate(&data, &water)?,
             EconomicOpening::JointIndustryClichyRelief1900V85, "V85"),
         Ok("v84") => (WorldBootstrap::load_joint_industry_v84_candidate(&data, &water)?,
@@ -3366,7 +3379,7 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
             EconomicOpening::JointIndustryRailwayWorks1900V8, "V8"),
         Ok("v7") => (WorldBootstrap::load_joint_industry_v7_candidate(&data, &water)?,
             EconomicOpening::JointIndustryBlackSea1900V7, "V7"),
-        _ => return Err(invalid("expected WWO_B3_INDUSTRY_VERSION=v2 through v85")),
+        _ => return Err(invalid("expected WWO_B3_INDUSTRY_VERSION=v2 through v91")),
     };
     let isolated = std::env::var_os("WWO_ISOLATED_LOCAL_ROOT").filter(|root| !root.is_empty());
     let resume = std::env::var_os("WWO_B3_SUPPLY_RESUME");

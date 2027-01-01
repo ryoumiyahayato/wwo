@@ -425,6 +425,9 @@ impl InitialWorld {
         let mut langkat = self.langkat_crew_limits(boundary);
         let mut assam = self.assam_crew_limits(boundary);
         let mut digboi = None;
+        // None preserves the older market-wide rule. Zero is an explicit
+        // refusal until the Margherita still has its own settled run or grant.
+        let mut digboi_order = self.economic_opening.industry_digboi_order().then_some(0i64);
         let mut certified:BTreeMap<_,_>=labor.keys().filter_map(|pool| {
             let workers=self.population.school_qualifications(pool)[0];
             (workers>0).then(||(pool.clone(),workers.saturating_sub(self.migration_reserved_at(pool)) as i64))
@@ -995,6 +998,27 @@ impl InitialWorld {
                 self.enterprises.stopped.remove(&firm);
             }
             let worked_posts = plant.assigned_posts(completed, crew);
+            if let Some(order) = digboi_order.as_mut().filter(|_|digboi.is_some() && plant.assam_site()) {
+                let oil = "crude_petroleum";
+                let batch = plant.inputs.get(oil).copied().unwrap_or_default();
+                // Only completed work earns replacement, or one actual funded
+                // restart lot blocked on crude. A forecast cannot open a well.
+                let runs = if completed > 0 { completed } else {
+                    i64::from(grants.get(&firm).is_some_and(|g|g.batches > 0)
+                        && self.enterprises.industry_daily_stops.get(&firm)
+                            .filter(|s|s.day == day && s.reason == StopReason::MissingMaterials)
+                            .and_then(|s|s.assessment.as_ref()).is_some_and(|a|
+                                a.center == center && a.commissioned_batches.is_some_and(|n|n > 0)
+                                && a.replacement_margin > 0. && a.rounded_surplus >= 0
+                                && a.labor_batches > 0 && a.available_cash.is_some_and(|cash|cash >= a.required_cash)
+                                && matches!(a.missing_materials.as_slice(), [m] if m.good == oil && m.required_milli == batch)))
+                };
+                // The received tank is charged below and re-read after any
+                // unloading. Offset only opening and credit stock here.
+                let paid = assam_charge.map_or_else(||plant.remaining_material_milli(oil), |(prior,_)|prior);
+                let balance = (paid - batch.saturating_mul(completed)).max(0);
+                *order = batch.saturating_mul(runs).saturating_sub(balance).max(0);
+            }
             if let Some((prior,kg)) = own_charge {
                 let used = (completed * plant.inputs.get("crude_petroleum").copied().unwrap_or_default() - prior).clamp(0,kg);
                 self.macro_economy.local.get_mut(&center).unwrap().balakhany.as_mut().unwrap().consume(used);
@@ -1250,7 +1274,7 @@ impl InitialWorld {
                 let posts = handling + self.macro_economy.settle_assam_well(&mut self.ledger, minute, &plant,
                     local.get_mut(center).unwrap(), hours.get_mut(center).unwrap(),
                     labor.get_mut(&plant.labor_pool).unwrap(), assam, act.watches(8),
-                    act.certified_adults_only, bp, due)?;
+                    act.certified_adults_only, bp, due, digboi_order)?;
                 if posts > 0 && !self.org_registry.allocation.stopped(&plant.organization(), "consumables") {
                     if let Some(item) = service.iter_mut().find(|item| item.2 == plant.firm()) {
                         item.3 += posts;

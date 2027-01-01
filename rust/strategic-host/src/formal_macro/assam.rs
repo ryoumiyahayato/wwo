@@ -140,17 +140,21 @@ impl super::MacroEconomy {
     pub(crate) fn settle_assam_well(&mut self, ledger: &mut Ledger, minute: i64,
         plant: &crate::formal_enterprise::IndustrialPlant, inputs: &mut super::LocalInputs,
         available: &mut f64, workers: &mut (i64,i64,i64), local: [i64;2],
-        watches: i64, certified_only: bool, wage_bp: u16, incoming: f64,
+        watches: i64, certified_only: bool, wage_bp: u16, incoming: f64, own_order_kg: Option<i64>,
     ) -> io::Result<i64> {
         const GOOD: &str = "crude_petroleum";
         if !self.inputs.industry_assam || !plant.assam_site() || !inputs.resources.named_oil_only()
             || minute <= 0 || minute % MINUTES_PER_DAY != 0 || watches < 1 { return Ok(0); }
         let node = &self.local[CENTER];
         let book = node.assam.as_deref().ok_or_else(|| invalid("missing Digboi book"))?;
-        let open = self.industrial_orders.get(CENTER).and_then(|goods| goods.get(GOOD))
-            .map_or(0., |o| (o.ordered - o.taken).max(0.));
+        // The contracted train is private and absent from the public inbound
+        // book. A paid loading moves oil out of waiting, unloading out of rolling.
+        let open = own_order_kg.map_or_else(|| self.industrial_orders.get(CENTER)
+            .and_then(|goods| goods.get(GOOD)).map_or(0., |o| (o.ordered - o.taken).max(0.)),
+            |kg| kg as f64 / 1000.);
+        let covered = node.bulk_inventory(GOOD) + incoming + book.stock(GOOD) + book.rolling();
         if book.last_minute.is_some_and(|t| t >= minute)
-            || open <= node.bulk_inventory(GOOD) + incoming + book.stock(GOOD) + book.rolling()
+            || open <= covered || own_order_kg.is_some() && (!covered.is_finite() || open - covered < 0.001 - 1e-9)
             || self.free_indoor_tonnes(CENTER).unwrap_or(0.) < LOAD { return Ok(0); }
         let method = plant.assam_field()?;
         let posts = method.crew() * watches;

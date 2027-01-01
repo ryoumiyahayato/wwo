@@ -302,6 +302,13 @@ impl MacroEconomy {
             && (avenue.is_some() || square.is_some());
         let offered = demand::allocate_stock(home_limit, best.affordable_kwh);
         let full = if fit { best.protected_homes(offered, lot) } else { Some(offered) };
+        // Only the domestic auction is binding here. Keep its exact class
+        // allocation and one copy of the original municipal spending room.
+        let pair = room.filter(|_| self.inputs.industry_clichy_pair && fit
+            && avenue.as_deref().is_some_and(|s| !s.square && avenue::ready(node, s, meter.day))
+            && square.as_deref().is_some_and(|s| s.square && avenue::ready(node, s, meter.day))
+            && full.is_some_and(|q| q.iter().sum::<u64>() > best.units()))
+            .map(|free| (best.clone(), avenue.clone(), square.clone(), free));
         for service in avenue.iter_mut().chain(&mut square) {
             service.joint = false;
             // Preserve the uncapped funded amount for the unsigned balance.
@@ -341,7 +348,33 @@ impl MacroEconomy {
             }
             if let Some(free) = room.filter(|_| fit) {
                 best.fit_public_tail(node, meter.day, &mut avenue, &mut square, ledger, market,
-                    capacity, lot, material, |n| pay.total(n), &spot_cost, free, commit);
+                    capacity, lot, material, |n| pay.total(n), &spot_cost, free, commit, None);
+            }
+        } else if let Some((mut line, mut street, mut park, free)) = pair {
+            // A single provisional block can leave space for a second one
+            // by trimming only unsigned demand. Nothing has been held yet.
+            // The funding pass may have left a single or paired quote.
+            // Keep the actual authorization, not that pass's tentative price.
+            for s in street.iter_mut().chain(&mut park) {
+                if s.status == "quoted" {
+                    s.status = "authorized";
+                    s.joint = false;
+                    s.quoted_centimes = 0;
+                    s.retail_ceiling_centimes = 0;
+                }
+            }
+            let mut quoted = avenue.iter().chain(&square)
+                .filter(|s| matches!(s.status, "quoted" | "accepted"));
+            let first = quoted.next().map(|s| (s.square, s.quoted_centimes, best.units()));
+            if first.is_some() && quoted.next().is_none() {
+                line.fit_public_tail(node, meter.day, &mut street, &mut park, ledger, market,
+                    capacity.min(best.batches), lot, material, |n| pay.total(n), &spot_cost, free, commit, first);
+                if street.as_deref().is_some_and(|s| matches!(s.status, "quoted" | "accepted"))
+                    && park.as_deref().is_some_and(|s| matches!(s.status, "quoted" | "accepted")) {
+                    best = line;
+                    avenue = street;
+                    square = park;
+                }
             }
         }
         if entry && direct && best.batches > 0 {

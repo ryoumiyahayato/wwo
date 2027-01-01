@@ -108,8 +108,12 @@ impl Sales {
     }
 
     pub(super) fn operating_day(&self, m: &ProductionMethod, original: bool, node: &LocalMarket,
-        stock: &IndustrialPlant, active: bool, quote: Option<FeedQuote>, payroll_milli: i128) -> DailyAccount {
+        stock: &IndustrialPlant, active: bool, quote: Option<FeedQuote>, payroll_milli: i128,
+        catalogue_payroll: i128) -> DailyAccount {
         let batches = i64::from(m.batches_per_day);
+        // Only the first run has the original watch. Every subsequent
+        // installed line must clear its own full catalogue payroll.
+        let extra_wage = catalogue_payroll / i128::from(batches);
         let mut possible = batches;
         let mut materials = 0.;
         for (id, &qty) in &m.inputs_milli {
@@ -128,7 +132,7 @@ impl Sales {
                 // The first old still makes no chemicals. Every joint lot must
                 // clear dispatch's stock discount before quoting its full invoice.
                 if !(original && n == 1) && m.outputs_milli.len() > 1 {
-                    let wage = (payroll_milli / i128::from(batches)) as f64 / 1000.;
+                    let wage = extra_wage as f64 / 1000.;
                     let saving = if n == 1 {
                         quote.zip(m.inputs_milli.get("crude_petroleum")).map_or(0., |(q, &kg)|
                             q.saving_milli(i64::from(kg), node.goods["crude_petroleum"].input_price()))
@@ -144,7 +148,9 @@ impl Sales {
                     if room < 1. { break; }
                 }
             }
-            let wages = payroll_milli * i128::from(n) / i128::from(batches);
+            let wages = if original && stock.black_town_crew {
+                payroll_milli - extra_wage * i128::from(batches - n)
+            } else { payroll_milli * i128::from(n) / i128::from(batches) };
             let spot = m.inputs_milli.iter().map(|(id, &q)| {
                 let retained = if active && original && id == "coal" && !stock.inputs.contains_key(id) {
                     i64::from(q)

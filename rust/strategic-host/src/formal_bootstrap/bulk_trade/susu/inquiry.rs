@@ -70,7 +70,8 @@ impl InitialWorld {
             } else { 0. };
             let short = delivery.as_ref().map_or(gap, |d| if pump { d.probe_need_t } else { d.tank_need_t });
             if short < 0.001 { "covered" }
-            else if spare == 0. && seller.goods[good].inventory < SPOT_DAYS * seller.funded_daily_orders(good) { "reserved" }
+            else if spare == 0. && seller.goods[good].inventory < SPOT_DAYS * seller.funded_daily_orders(good)
+                && !(self.economic_opening.industry_susu_tank() && port.stock(good) >= 0.001) { "reserved" }
             else if available < 0.001 { "no_oil" }
             else if bid <= ask || ask <= 0. { "no_spread" }
             else { "terms_or_route" }

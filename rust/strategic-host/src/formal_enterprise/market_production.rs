@@ -806,7 +806,7 @@ impl MacroEconomy {
         let crew = shift.crew;
         let pay = self.shift_pay(plant, center, crew, wage_bp);
         let wages = pay.first;
-        let joint_capacity = self.joint_capacity(plant, center, wages);
+        let joint_capacity = self.joint_capacity(plant, center, pay.joint_wage(plant));
         let ordinary = clearing.as_ref().filter(|(_, base, _)| *base < wage_bp)
             .map_or(pay, |(_, base, _)| self.shift_pay(plant, center, crew, *base));
         let staffing = roster.and_then(|r| {
@@ -933,7 +933,7 @@ impl MacroEconomy {
             cap -= 1;
         }
         let priced = shift.batches.min(cap).min(if mixed_still { joint_capacity } else { i64::MAX })
-            .min(pay.added.map_or(i64::MAX, |(limit, _)| limit)).max(1);
+            .min(pay.added.filter(|_| !mixed_still).map_or(i64::MAX, |(limit, _)| limit)).max(1);
         let replacement_margin = if shared {
             gross_sale(priced) / priced as f64 - budget(priced) - pay.total(priced) / priced as f64
         } else { gross_sale(1) - materials - wages };
@@ -1649,7 +1649,8 @@ mod tests {
                         + self.committed_output(&q.center, "coal") + plant.outputs["coal"] as f64 / 1000.));
             }
             assert_eq!(q.commissioned_batches, (self.last_settlement_hour > 0 || self.metered_output(plant)).then_some(orders));
-            let wage = self.industrial_wage_bill(plant, &q.center, q.crew, wage_bp);
+            let pay = self.shift_pay(plant, &q.center, q.crew, wage_bp);
+            let wage = pay.first;
             let limit = if self.metered_output(plant) && mandate.is_none() { self.power_sale_batches(plant, &q.center) }
                 else { f64::INFINITY };
             let retained = self.clichy_cement_offset(plant, &q.center);
@@ -1679,11 +1680,11 @@ mod tests {
             };
             let added_loss = self.inputs.industry_field_supply && plant.balakhany_cost.is_some()
                 && plant.outputs.iter().map(|(id, &qty)| node.goods[id].unit_price()
-                    * plant.output_lots(id,qty).interval(1,1) as f64 / 1000.).sum::<f64>() <= unit_cost + wage;
+                    * plant.output_lots(id,qty).interval(1,1) as f64 / 1000.).sum::<f64>() <= unit_cost + pay.joint_wage(plant);
             let starting = plant.balakhany_cost.is_some_and(|q|q.starting());
             let priced = if mixed && (starting || added_loss) { 1 } else if mixed {
                 capacity.min(q.commissioned_batches.unwrap_or(i64::MAX))
-                    .min(self.joint_capacity(plant, &q.center, wage)).max(1)
+                    .min(self.joint_capacity(plant, &q.center, pay.joint_wage(plant))).max(1)
             } else if shared && retained > 0 && orders > retained {
                 let added = plant.inputs.get("cement")
                     .map_or(0., |q| node.goods["cement"].input_price() * *q as f64 / 1000.);
@@ -1709,7 +1710,7 @@ mod tests {
                 (1..=priced).find(|&n| {
                     let saving = plant.balakhany_cost.map_or(0.,|q|
                         q.saving_milli(n * plant.inputs["crude_petroleum"],node.goods["crude_petroleum"].input_price()));
-                    mixed_sale(n) > unit_cost * n as f64 - saving / 1000. + wage * n as f64
+                    mixed_sale(n) > unit_cost * n as f64 - saving / 1000. + pay.total(n)
                 }).unwrap_or(1)
             } else if shared { (1..=priced).find(|&n| sale_at(n) > unit_cost * n as f64 + wage).unwrap_or(1) } else { 1 };
             let mut missing = q.missing_materials.iter();
@@ -1741,7 +1742,7 @@ mod tests {
                 purchase += (priced * qty - reserve).max(0) as f64 / 1000. * stock.input_price();
             }
             assert!(missing.next().is_none());
-            let wage = if mixed { wage * priced as f64 } else { wage };
+            let wage = if mixed { pay.total(priced) } else { wage };
             sale = if plant.branobel_original { mixed_sale(priced) } else { sale_at(priced) };
             if plant.clichy_meter() {
                 let price = mandate.filter(|m| m.good == "electricity_service")
@@ -1754,7 +1755,7 @@ mod tests {
             assert_eq!(q.replacement_margin, sale / priced as f64 - replacement - wage / priced as f64);
             let surplus = sale.round() as i64 - purchase.round() as i64 - wage.round() as i64;
             assert_eq!(q.rounded_surplus, surplus);
-            let base = self.industrial_wage_bill(plant, &q.center, q.crew, base_bp) * if mixed { priced as f64 } else { 1. };
+            let base = self.shift_pay(plant, &q.center, q.crew, base_bp).total(if mixed { priced } else { 1 });
             let gross = sale.round() as i64 - purchase.round() as i64 - base.round() as i64;
             assert_eq!(q.required_cash, sale.round().max(wage + surplus as f64).max(base + gross as f64));
         }

@@ -181,6 +181,30 @@ impl WorldBootstrap {
         Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryBakuJoint1900V74)
     }
 
+    pub fn load_joint_industry_v91_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
+        Self::load_industrial_revision(data, water, EconomicOpening::JointIndustrySusuTank1900V91)
+    }
+
+    pub fn load_joint_industry_v90_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
+        Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryClichyPair1900V90)
+    }
+
+    pub fn load_joint_industry_v89_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
+        Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryLampOrders1900V89)
+    }
+
+    pub fn load_joint_industry_v88_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
+        Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryBlackTownCrew1900V88)
+    }
+
+    pub fn load_joint_industry_v87_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
+        Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryClichyAbsence1900V87)
+    }
+
+    pub fn load_joint_industry_v86_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
+        Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryDigboiOrder1900V86)
+    }
+
     pub fn load_joint_industry_v85_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
         Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryClichyRelief1900V85)
     }
@@ -459,6 +483,7 @@ impl WorldBootstrap {
         markets.industry_clichy_spill = industrial_revision.industry_clichy_spill();
         markets.industry_clichy_settlement = industrial_revision.industry_clichy_settlement();
         markets.industry_clichy_tail = industrial_revision.industry_clichy_tail();
+        markets.industry_clichy_pair = industrial_revision.industry_clichy_pair();
         markets.industry_registered_stills = industrial_revision.industry_registered_stills();
         markets.industry_clichy_dispatch = industrial_revision.industry_clichy_dispatch();
         markets.industry_clichy_lighting = industrial_revision.industry_clichy_lighting();
@@ -584,6 +609,7 @@ impl WorldBootstrap {
                 .any(|(id, parent, _)| id == pool && parent == polity))
         })?;
         if industrial_revision.industry_branobel() { enterprise_opening.bind_branobel()?; }
+        if industrial_revision.industry_black_town_crew() { enterprise_opening.bind_black_town_crew()?; }
         if industrial_revision.industry_black_town() { enterprise_opening.bind_black_town()?; }
         let organization_directory = OrganizationDirectory::load(&world, &map.cities, &populations, &markets, &network, &districts, &administrative_opening, &enterprise_opening)?;
         let technology_catalog = super::tech::TechnologyCatalog::load(&organization_directory)?;

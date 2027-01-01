@@ -87,7 +87,8 @@ impl IndustrialPlant {
             .map(|(good, milli)| (good, milli / scale)).collect();
         if outputs.values().any(|&milli| milli == 0) { return Err(invalid("recipe output is below workshop precision")); }
         Ok(Self {
-            method: None, clichy_original: None, branobel_original: false, salin_transfer: None, settlement_account: None,
+            method: None, clichy_original: None, branobel_original: false, black_town_crew: false,
+            salin_transfer: None, settlement_account: None,
             balakhany_cost: None,
             key, name: name.into(), site_name: name.into(),
             polity: polity.into(), district: district.into(), district_id, labor_pool: labor_pool.into(),

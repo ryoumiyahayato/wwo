@@ -537,7 +537,8 @@ impl InitialWorld {
                 // Quote a possible day's replacement first. Each route below
                 // must then qualify on its own timetable, including bunkering.
                 let normal = if let Some(oil) = lamps.as_ref()
-                    .filter(|_| self.economic_opening.industry_raj_oil_trade() && industrial)
+                    .filter(|_| buyer.unit == "cshapes_gw_750"
+                        && self.economic_opening.industry_raj_oil_trade() && industrial)
                 {
                     let call = raj_oil::RefineryCall {
                         lamps: oil, days, produced: buyer.public_flows(&bid.good).1,
@@ -1256,7 +1257,7 @@ impl InitialWorld {
                 if let Some((mass, _, liquidity)) = self.macro_economy.freight_terms(good) {
                     let due = (inbound.get(&(target.clone(), good.into())).copied().unwrap_or_default()
                         - book.raj_unavailable_soon.get(target).copied().unwrap_or_default()).max(0.);
-                    let remaining = (oil.purchase(SPOT_DAYS) - buyer.goods[good].inventory).min(liquidity) - due;
+                    let remaining = (oil.purchase(SPOT_DAYS) - buyer.bulk_inventory(good)).min(liquidity) - due;
                     if remaining >= 0.001 {
                         let at = shortages.partition_point(|row| row.1 <= remaining);
                         shortages.insert(at, (good.into(), remaining, mass));
@@ -2027,6 +2028,7 @@ fn match_quotes(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
                 ((target - physical).max(0.) + carbon).min(liquidity)
             } else { (target - physical).min(liquidity).max(0.) };
             let raj_storage = world.economic_opening.industry_raj_lamp_budget()
+                && world.macro_economy.local[*key].unit == "cshapes_gw_750"
                 && lamps.as_ref().is_some_and(|oil| physical >= oil.reserve(days, q.production_units_per_day))
                 && assets <= 0. && winter <= physical && bunker(key,good) <= physical;
             let fuel = (bunker(key,good) - physical).min(liquidity);

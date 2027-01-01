@@ -46,6 +46,9 @@ pub struct IndustrialPlant {
     pub(super) clichy_original: Option<bool>,
     #[serde(skip)]
     pub(crate) branobel_original: bool,
+    // Keep the site identity for historical shift validation after conversion.
+    #[serde(skip)]
+    pub(crate) black_town_crew: bool,
     #[serde(skip)]
     pub(crate) balakhany_cost: Option<super::branobel::feed::FeedQuote>,
     #[serde(skip)]
@@ -198,6 +201,13 @@ impl IndustrialPlant {
     }
 
     pub(crate) fn opening_working_target(&self, economy: &MacroEconomy, center: &str) -> io::Result<i64> {
+        // Preserve the pre-existing opening subscriptions. Actual work draws
+        // the installed crew's pay only when the shift is staffed.
+        if self.black_town_crew {
+            let mut basis = self.with_method(crate::tech_pm::catalog().method("oil_refinery")?);
+            basis.black_town_crew = false;
+            return basis.opening_working_target(economy, center);
+        }
         // Historical sites can be costed before registration of their live PM line.
         if self.method.is_none() {
             if let Ok(pm) = crate::tech_pm::catalog().method(self.opening_method_id()) {
@@ -788,6 +798,7 @@ impl EnterpriseOpening {
             let mut plant = IndustrialPlant {
                 method: None,
                 branobel_original: false,
+                black_town_crew: false,
                 balakhany_cost: None,
                 clichy_original: (railway_works && row.key == "paris_clichy_1890").then_some(true),
                 salin_transfer: None,

@@ -941,7 +941,9 @@ impl InitialWorld {
         let local = &self.macro_economy.local[&customer.stock];
         let daily = if self.macro_economy.last_settlement_hour() == 0 { opening_daily }
             else { local.funded_daily_orders(good) };
-        let on_hand = local.goods[good].inventory;
+        let on_hand = if good == "kerosene" && self.economic_opening.industry_lamp_orders() {
+            local.bulk_inventory(good)
+        } else { local.goods[good].inventory };
         let financing = if source == customer.unit { 1. } else { 1. + import_credit_bp as f64 / 10_000. };
         let lamps = self.raj_lamps(local, good);
         let horizon = lamps.as_ref().map_or(days * financing * daily, |oil| oil.purchase(days * financing));
