@@ -6,6 +6,20 @@ use std::{borrow::Cow, collections::{BTreeMap, BTreeSet}};
 #[derive(Default)]
 pub(super) struct Contacts(BTreeMap<String, BTreeSet<&'static str>>, SpotSamples);
 
+// The goods posting dates release from stock. A replacement carriage can
+// have a later ticket, but the surviving fare must be paid by arrival.
+pub(super) fn named_dispatch(ledger:&crate::formal_ledger::Ledger, shipment:&str,
+                            ticket:u64, hour:i64, arrived:i64)->Option<i64> {
+    let goods=format!("goods:{shipment}");
+    let freight=format!("carriage:{ticket}");
+    let dispatch=ledger.payment_minute(&goods)?;
+    let fare=ledger.payment_minute(&freight)?;
+    (dispatch>=0 && dispatch/60==hour && (dispatch..=arrived).contains(&fare)
+        && !ledger.disputed(&goods) && !ledger.disputed(&freight)
+        && ledger.payment(&format!("return:{shipment}")).is_none()
+        && ledger.payment(&format!("held-refund:{ticket}")).is_none()).then_some(dispatch)
+}
+
 fn transfer(old: &FactoryBooking, current: &FactoryBooking) -> bool {
     old.end > 0 && old.end <= current.start && current.end - old.end < 7 * MINUTES_PER_DAY
         && old.site != current.site && old.operator != current.operator
@@ -92,10 +106,9 @@ impl Contacts {
         }
     }
 
-    pub(super) fn delivered(&mut self, w: &InitialWorld, seller: &str, buyer: &str, hour: i64) {
-        if seller == buyer || hour < 0 { return; }
+    pub(super) fn delivered(&mut self, w: &InitialWorld, seller: &str, buyer: &str, day: i64) {
+        if seller == buyer || day < 0 { return; }
         let line = |org: &str| w.enterprises.lines.get(w.organization(org)?.firm.as_deref()?);
-        let day = hour / 24;
         let Some(source) = line(seller).and_then(|l| l.method_on(day + 1)) else { return };
         let Some(local) = line(buyer).and_then(|l| l.plant.method.as_deref()) else { return };
         self.compare(buyer, source, local, |id| w.technology_known_by(seller, id, day));
@@ -137,16 +150,9 @@ impl Contacts {
                 || good=="machinery" && !c.locally_made_equipment
                 || w.market_firm(&terms.buyer.org).ok().as_ref()!=Some(&terms.buyer)
                 || w.market_firm(&terms.seller.org).ok().as_ref()!=Some(&terms.seller) {continue;}
-            let goods=format!("goods:{}",shipment.id);
-            let freight=format!("carriage:{}",c.reservation);
-            let Some(dispatch)=w.ledger.payment_minute(&goods) else {continue};
-            if dispatch<0 || dispatch/60!=shipment.dispatch_hour || dispatch>c.arrival_minute
-                || w.ledger.payment_minute(&freight).is_none_or(|at|at<dispatch || at>c.arrival_minute)
-                || w.ledger.disputed(&goods) || w.ledger.disputed(&freight)
-                || !w.ledger.has_payment(&goods,&terms.buyer.account,&terms.seller.account,
-                    shipment.value_centimes,"goods",&shipment.id)
-                || !w.ledger.has_payment(&freight,&terms.buyer.account,crate::formal_ledger::TRANSPORT_ACCOUNT,
-                    c.fare_centimes,"freight",&shipment.id) {continue;}
+            let Some(dispatch)=named_dispatch(&w.ledger,&shipment.id,c.reservation,shipment.dispatch_hour,
+                c.arrival_minute) else {continue};
+            if !shipment.check_payments(c,&w.ledger,from,to) {continue;}
             // Dispatch is out of a stock market. It never proves provenance.
             // Require both actual paid plants at the two contracting centers
             // today, and the seller's relevant process already at dispatch.
@@ -328,6 +334,36 @@ impl Contacts {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn v164_named_dispatch_keeps_original_time_across_rebooking() -> std::io::Result<()> {
+        use crate::formal_ledger::{Exception, Ledger, TRANSPORT_ACCOUNT};
+        let mut ledger=Ledger::initialize_people(std::iter::empty())?;
+        let (buyer,seller)=("account:buyer","account:seller");
+        ledger.open_firm("firm:buyer",buyer,100)?;
+        ledger.open_firm("firm:seller",seller,0)?;
+        ledger.ensure_transport_account()?;
+        let lot="formal_shipment:1";
+        let sent=MINUTES_PER_DAY-2;
+        let arrival=MINUTES_PER_DAY+15;
+        ledger.checkout_cargo(lot,"port","machinery",buyer,seller,7,20,5,0,25,sent)?;
+        assert_eq!(named_dispatch(&ledger,lot,7,23,sent+1),Some(sent));
+        assert_eq!(named_dispatch(&ledger,lot,7,23,sent-1),None);
+        assert_eq!(named_dispatch(&ledger,lot,7,24,arrival),None);
+        ledger.transfer("held-refund:7",TRANSPORT_ACCOUNT,buyer,5,sent+1,"cargo_refund",lot)?;
+        assert_eq!(named_dispatch(&ledger,lot,7,23,arrival),None);
+        ledger.transfer("carriage:8",buyer,TRANSPORT_ACCOUNT,6,MINUTES_PER_DAY,"freight",lot)?;
+        assert_eq!(named_dispatch(&ledger,lot,8,23,MINUTES_PER_DAY-1),None);
+        assert_eq!(named_dispatch(&ledger,lot,8,23,arrival),Some(sent));
+        for receipt in ["goods:formal_shipment:1","carriage:8"] {
+            ledger.mark_exception(receipt,Exception::Dispute)?;
+            assert_eq!(named_dispatch(&ledger,lot,8,23,arrival),None);
+            ledger.resolve_exception(receipt,Exception::Dispute)?;
+        }
+        ledger.transfer("return:formal_shipment:1",seller,buyer,20,arrival,"cargo_refund",lot)?;
+        assert_eq!(named_dispatch(&ledger,lot,8,23,arrival),None);
+        Ok(())
+    }
 
     #[test]
     fn tech_contact_match_requires_source_knowledge_and_local_process() -> std::io::Result<()> {

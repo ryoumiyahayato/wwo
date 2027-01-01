@@ -431,36 +431,37 @@ impl InitialWorld {
         for s in self.macro_economy.last_arrivals() {
             let Some(t)=Trade::cargo(&s.commodity) else {continue};
             let Some(c)=&s.carriage else {continue};
-            let Some(domestic_from)=self.macro_economy.markets().get(&s.origin) else {continue};
-            let (from,to)=c.stock_markets.as_ref().map(|[a,b]|(a.clone(),b.clone()))
-                .unwrap_or_else(||(domestic_from.id.clone(),self.macro_economy.receiving_market(s)));
+            let SettlementMode::InternalReference(terms)=&c.settlement else {continue};
+            let Some([from,to])=&c.stock_markets else {continue};
             if !c.locally_made_equipment || s.origin==s.destination || c.returning || c.held || c.fare_centimes<=0 ||
                 c.arrival_minute<=minute-MINUTES_PER_DAY || c.arrival_minute>minute ||
-                s.value_centimes<=0 || s.received_units()<1.0 || c.import_duties.is_none() {continue;}
-            let (payer,seller,contract)=match &c.settlement {
-                SettlementMode::DirectAllocation | SettlementMode::Relief(_)=>continue,
-                // A pooled market invoice does not identify a receiving or sending workshop.
-                SettlementMode::OpenMarket=>continue,
-                SettlementMode::InternalReference(terms)=>(terms.buyer.account.clone(),terms.seller.account.clone(),
-                    (terms.seller.org.as_str().to_owned(),terms.buyer.org.as_str().to_owned())),
-            };
-            if self.ledger.has_payment(&format!("goods:{}",s.id),&payer,&seller,s.value_centimes,"goods",&s.id) {
-                let freight_paid=self.ledger.has_payment(&format!("carriage:{}",c.reservation),&payer,
-                    crate::formal_ledger::TRANSPORT_ACCOUNT,c.fare_centimes,"freight",&s.id);
-                if freight_paid {lots.push((t,from,to,s.origin.clone(),s.destination.clone(),contract,
-                    (s.id.clone(),c.reservation,s.dispatch_hour,c.fare_centimes,payer,c.arrival_minute)));}
-            }
+                s.received_units()<1.0 || c.import_duties.is_none() || !s.valid_invoice()
+                || !s.check_payments(c,&self.ledger,from,to) {continue;}
+            let Some(dispatch)=super::contacts::named_dispatch(&self.ledger,&s.id,c.reservation,
+                s.dispatch_hour,c.arrival_minute) else {continue};
+            // Check live parties only for a new observation. A subsequent
+            // acquisition or dispute cannot invalidate an archived sample.
+            if ![&terms.seller,&terms.buyer].into_iter().all(|party| {
+                let org=party.org.as_str();
+                self.market_firm(&party.org).ok().as_ref()==Some(party) && self.organization_operating(org)
+                    && self.operating_workshop(org).and_then(|p|self.industrial_principal(p))
+                        .is_some_and(|(owner,firm,account)|owner==org && firm==party.firm && account==party.account)
+            }) {continue;}
+            let contract=(terms.seller.org.as_str().to_owned(),terms.buyer.org.as_str().to_owned());
+            lots.push((t,from.clone(),to.clone(),s.origin.clone(),s.destination.clone(),contract,
+                (s.id.clone(),c.reservation,s.dispatch_hour,c.fare_centimes,terms.buyer.account.clone(),dispatch)));
         }
         if lots.is_empty(){return Ok(())}
         let lines=self.exchange_plants();
         for (t,from,to,origin,dest,contract,freight) in lots {
             let Some(sellers)=lines.get(&(from,t)) else {continue};
             let Some(buyers)=lines.get(&(to,t)) else {continue};
+            let (id,carriage,hour,fare,payer,dispatch)=freight;
+            let dispatch_day=dispatch/MINUTES_PER_DAY;
             let Some(exporter)=sellers.iter().find(|(id,polity)| *polity==origin &&
                 id==&contract.0 &&
-                self.exchange_supplier(id,polity,t,boundary.current_day())) else {continue};
-            // Public market goods convey a comparison opportunity, not a license.
-            // A private contract is visible only to the two actual parties.
+                self.technology_known_by(id,t.tech(),dispatch_day)) else {continue};
+            // This comparison is visible only to the two contracting shops.
             let eligible=|(id,polity): &(String,String)| *polity==dest &&
                 id==&contract.1 &&
                 self.exchange_government(&exporter.0).zip(self.exchange_government(id)).is_some_and(|(a,b)|a!=b) &&
@@ -468,12 +469,13 @@ impl InitialWorld {
             let local_buyer=buyers.iter().any(|(id,polity)| *polity==dest && id==&contract.1);
             let mut buyers=buyers.iter().filter(|p|eligible(p));
             let workshop=buyers.clone().find(|(id,_)|self.technology_v2.workshops.get(id).is_none_or(|w|!w.sample));
-            let (id,carriage,hour,fare,payer,arrived)=freight;
+            // The seal dates the close that observed delivery and may review
+            // a license. Payment deadlines above use physical arrival instead.
             let delivery=DeliverySeal{seller:contract.0.clone(),buyer:contract.1.clone(),goods:format!("goods:{id}"),
                 carriage:format!("carriage:{carriage}"),arrived:minute};
             if !self.valid_delivered_sample(&delivery,t){continue;}
-            if local_buyer && hour >= 0 && hour.saturating_mul(60) <= arrived {
-                contacts.delivered(self, &contract.0, &contract.1, hour);
+            if local_buyer {
+                contacts.delivered(self, &contract.0, &contract.1, dispatch_day);
             }
             if let Some((shop,_))=workshop.or_else(||buyers.next()) {
                 self.register_delivered_exhibit(&exporter.0,shop,id,carriage,hour,fare,payer,minute);
