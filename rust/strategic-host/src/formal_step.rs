@@ -730,6 +730,7 @@ impl InitialWorld {
         self.close_temporary_galleries(minute,&work,&action_minutes,&mut evening)?;
         self.close_local_air(minute,&work,&action_minutes,&mut evening.occupied,lesson.is_some());
         self.close_spoken_classes(minute,&work,&action_minutes,&mut evening,lesson.is_some());
+        self.close_recordings(minute,&work,&action_minutes,&mut evening,lesson.is_some());
         self.close_cinema(minute,&work,&action_minutes,&mut evening,lesson.is_some());
         let rest_by_person = self.identities.keys().map(|person| {
             let rest = if self.population.unit_for_person(person).is_none()

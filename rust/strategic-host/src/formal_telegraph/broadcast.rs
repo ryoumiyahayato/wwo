@@ -26,7 +26,7 @@ fn clean(s:&Site,w:&Shift,l:&Ledger)->bool{
     !l.disputed(&b) && !l.disputed(&format!("{b}:pay")) && w.step.lots().iter().all(|(g,_)|!l.disputed(&format!("{b}:{g}")))
 }
 impl InitialWorld{
-    fn studio_base(&self,r:&Station,day:i64)->bool{
+    pub(super) fn studio_base(&self,r:&Station,day:i64)->bool{
         let s=&r.site;
         let Some(book)=self.administrative_market_book() else{return false};
         r.work.len()==ORDER.len() && r.work.last().is_some_and(|w|w.day<day)

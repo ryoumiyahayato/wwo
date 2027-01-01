@@ -198,7 +198,7 @@ impl InitialWorld {
                 MemberUse::Adult=>adult,
             };
             eligible.then_some(t.id)
-        }).collect()
+        }).chain(self.recording_subject(owner)).collect()
     }
 
     pub(super) fn social_research_subjects(&self, owner: &str) -> impl Iterator<Item = &'static str> {
@@ -206,6 +206,7 @@ impl InitialWorld {
         let day = self.clock.current_day();
         let apprentice = practical && self.technology_known_by(owner, "public_primary_schools", day);
         let members=self.autonomous_civic_research_funds(owner).map(|_|self.member_research_uses(owner)).unwrap_or_default();
+        let recording=members.iter().copied().find(|id|matches!(*id,"telephone_repeaters"|"electrical_recording"));
         let institute=self.institute_site(owner);
         let higher=self.higher_education_site(owner);
         let clinic=self.clinic_site(owner);
@@ -261,6 +262,6 @@ impl InitialWorld {
                 Requirement::Rebuilding=>rebuilding,
             };
             eligible.then_some(trial.id)
-        })
+        }).chain(recording)
     }
 }

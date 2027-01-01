@@ -93,6 +93,7 @@ impl InitialWorld {
         self.civic_adoption(owner, &mut out);
         self.consumer_adoption(owner,&mut out);
         self.broadcast_adoption(owner,&mut out);
+        self.disc_adoption(owner,&mut out);
         self.administrative_adoption(owner,&mut out);
         out.finish()
     }

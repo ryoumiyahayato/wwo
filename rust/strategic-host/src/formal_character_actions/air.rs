@@ -4,6 +4,7 @@
 use super::*;
 #[path="relay_room.rs"]
 mod relay_room;
+#[path="recording.rs"]mod recording;
 #[path="tuning.rs"]
 mod tuning;
 use std::collections::BTreeSet;
@@ -27,11 +28,13 @@ pub(in crate::formal_bootstrap) struct Radio{
     seats:BTreeMap<String,tuning::Ticket>,
     #[serde(skip_serializing_if="BTreeSet::is_empty")]
     simulcast:BTreeSet<u64>,
+    #[serde(skip_serializing_if="recording::Records::empty")]
+    discs:recording::Records,
     permits:BTreeMap<u64,Script>,
     recent:BTreeMap<String,Audience>,
 }
 impl Radio{
-    pub(in crate::formal_bootstrap) fn empty(&self)->bool{self.seats.is_empty() && self.permits.is_empty() && self.recent.is_empty()}
+    pub(in crate::formal_bootstrap) fn empty(&self)->bool{self.discs.empty() && self.seats.is_empty() && self.permits.is_empty() && self.recent.is_empty()}
 }
 impl Script{
     fn key(&self)->String{format!("air:{}:{}:{}:{}:{}:{}",self.press,self.issue,self.room,self.job,self.editor,self.center)}
@@ -106,6 +109,7 @@ impl InitialWorld{
     pub(super) fn microphone_choices(&self,id:&str)->Vec<(String,String)>{
         let mut rows=Vec::new();
         let now=self.clock.snapshot().total_minutes;
+        rows.extend(self.recording_menu(id));
         for p in self.publications().filter(|p|p.organization==id && p.editor==self.player){
             if let Some(s)=self.character_actions.radio.permits.get(&p.action_id){
                 rows.push((format!("air:cancel:{}",s.key()),format!("撤回本期岗位播报 · {}",s.job)));
@@ -124,6 +128,7 @@ impl InitialWorld{
     }
     pub(super) fn sign_microphone(&mut self,id:&str,key:&str)->io::Result<()>{
         if !self.microphone_choices(id).iter().any(|(k,_)|k==key){return Err(invalid("播报许可、稿件或接收地已变"));}
+        if key.starts_with("air:disc:") || key.starts_with("air:uncut:"){return self.sign_recording(id,key);}
         if key.starts_with("air:cancel:"){
             let radio=&mut self.character_actions.radio;
             radio.permits.retain(|_,s|format!("air:cancel:{}",s.key())!=key);
@@ -171,7 +176,7 @@ impl InitialWorld{
         self.character_actions.radio.seats.retain(|_,t|t.day>day);
     }
     pub(super) fn air_receipts(&self)->impl Iterator<Item=String>+'_{
-        self.character_actions.radio.recent.values().flat_map(|a|a.issue.tickets().into_iter().chain(a.remote.iter().flat_map(|r|r.issue.tickets())))
+        self.recording_receipts().chain(self.character_actions.radio.recent.values().flat_map(|a|a.issue.tickets().into_iter().chain(a.remote.iter().flat_map(|r|r.issue.tickets()))))
     }
     pub(super) fn air_line(&self,id:&str)->Option<String>{
         let a=self.character_actions.radio.recent.values().filter(|a|a.script.room==id || a.remote.as_ref().is_some_and(|r|r.room==id)
@@ -181,6 +186,7 @@ impl InitialWorld{
     }
     pub(in crate::formal_bootstrap) fn validate_air_copy(&self)->io::Result<()>{
         let bad=||invalid("本地播报原稿、署名或实付接收记录不符");
+        self.validate_recordings()?;
         if self.character_actions.radio.simulcast.iter().any(|k|!self.character_actions.radio.permits.contains_key(k)) || !self.valid_listening_seats(){return Err(bad());}
         for (&id,s) in &self.character_actions.radio.permits{
             if id!=s.press || self.character_actions.publications.get(&id).is_none_or(|p|p.editor!=s.editor)
@@ -205,10 +211,10 @@ impl InitialWorld{
         Ok(())
     }
     pub(super) fn room_listening(&self,id:&str,day:i64)->usize{
-        self.character_actions.radio.recent.values().filter(|a|a.day==day).map(|a|{
+        self.heard_disc(id,day)+self.character_actions.radio.recent.values().filter(|a|a.day==day).map(|a|{
             if a.script.room==id {a.listeners.len()+1}
             else {a.remote.as_ref().filter(|r|r.room==id).map_or(0,|r|r.listeners.len())}
-        }).sum()
+        }).sum::<usize>()
     }
     pub(in crate::formal_bootstrap) fn heard_local_air(&self,center:&str)->Option<(i64,i64)>{
         let a=self.character_actions.radio.recent.values().filter(|a|a.script.center==center).max_by_key(|a|a.day)?;

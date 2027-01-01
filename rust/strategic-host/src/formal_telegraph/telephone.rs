@@ -9,6 +9,7 @@ use std::{collections::{BTreeMap,BTreeSet},io};
 mod lines;
 #[path="broadcast.rs"]
 mod broadcast;
+#[path="disc_room.rs"]mod disc;
 const POWER:&str="electricity_service";
 const TECH:&str="telephone_repeaters";
 
@@ -65,6 +66,8 @@ pub(super) struct Network {
     trunks:lines::Lines,
     #[serde(default,skip_serializing_if="broadcast::Studios::empty")]
     air:broadcast::Studios,
+    #[serde(skip_serializing_if="disc::Rooms::empty")]
+    discs:disc::Rooms,
     stations:BTreeMap<String,Station>,
     #[serde(skip_serializing_if="BTreeMap::is_empty")]
     terminals:BTreeMap<String,Shift>,
@@ -73,7 +76,7 @@ pub(super) struct Network {
     #[serde(skip)] occupied:BTreeSet<String>,
 }
 impl Network {
-    pub(super) fn empty(&self)->bool {self.air.empty() && self.terminals.is_empty() && self.stations.is_empty() && self.permits.is_empty() && self.trunks.empty()}
+    pub(super) fn empty(&self)->bool {self.air.empty() && self.discs.empty() && self.terminals.is_empty() && self.stations.is_empty() && self.permits.is_empty() && self.trunks.empty()}
 }
 impl Site {
     fn batch(&self,day:i64)->String {format!("phone-office:{}:{}:{day}",self.owner,self.center)}
@@ -168,7 +171,7 @@ impl InitialWorld {
         }
     }
     pub(in crate::formal_bootstrap) fn phone_shifts(&self)->impl Iterator<Item=&String> {
-        self.telegraph.phones.reserved.iter().flat_map(|(s,t)|std::iter::repeat(&s.pool).take(t.crew() as usize)).chain(self.telegraph.phones.trunks.posts())
+        self.telegraph.phones.reserved.iter().flat_map(|(s,t)|std::iter::repeat(&s.pool).take(t.crew() as usize)).chain(self.telegraph.phones.trunks.posts()).chain(self.telegraph.phones.discs.posts())
     }
     pub(in crate::formal_bootstrap) fn phone_mentor(&self,pool:&str)->u64 {
         u64::from(self.telegraph.phones.occupied.contains(pool))
@@ -220,6 +223,7 @@ impl InitialWorld {
         self.reserve_calls(day,local);
         self.reserve_relays(day,local);
         self.reserve_studios(day,local);
+        self.reserve_discs(day,local);
         Ok(())
     }
 
@@ -294,11 +298,11 @@ impl InitialWorld {
             book.stations.entry(s.center.clone()).or_insert_with(||Station{site:s,work:Vec::new()})
                 .work.push(Shift{day,step:t,rate,prices,permit});
         }
-        Ok(())
+        self.settle_disc_rooms(day,local)
     }
 
     pub(in crate::formal_bootstrap) fn phone_receipts(&self)->impl Iterator<Item=String>+'_ {
-        self.telegraph.phones.stations.values().flat_map(|s|s.work.iter().map(move |w|format!("{}:pay",s.site.batch(w.day)))).chain(self.phone_line_receipts()).chain(self.duty_receipts()).chain(self.broadcast_receipts())
+        self.telegraph.phones.stations.values().flat_map(|s|s.work.iter().map(move |w|format!("{}:pay",s.site.batch(w.day)))).chain(self.phone_line_receipts()).chain(self.duty_receipts()).chain(self.broadcast_receipts()).chain(self.disc_receipts())
             .chain(self.telegraph.phones.terminals.iter().map(|(a,w)|format!("{}:pay",self.telegraph.phones.stations[a].site.batch(w.day))))
     }
     pub(in crate::formal_bootstrap) fn validate_phones(&self)->io::Result<()> {
@@ -306,6 +310,7 @@ impl InitialWorld {
         self.validate_poles()?;
         self.validate_printers()?;
         self.validate_studios()?;
+        self.validate_discs()?;
         self.validate_duties()?;
         let mut crews=BTreeSet::new();
         let mut payers=BTreeSet::new();
@@ -386,9 +391,10 @@ impl InitialWorld {
         rows
     }
     pub(in crate::formal_bootstrap) fn phone_choices(&self,gov:&str)->Vec<(String,String)> {
-        self.phone_menu(gov).into_iter().map(|(k,label,_)|(k,label)).chain(self.wire_choices(gov)).collect()
+        self.phone_menu(gov).into_iter().map(|(k,label,_)|(k,label)).chain(self.wire_choices(gov)).chain(self.lease_menu(gov).into_iter().map(|(k,label,_)|(k,label))).collect()
     }
     pub(in crate::formal_bootstrap) fn sign_phone(&mut self,gov:&str,key:&str)->io::Result<()> {
+        if key.starts_with("disc-stop:") || key.starts_with("disc-let:"){return self.sign_lease(gov,key);}
         if key.starts_with("call:"){return self.sign_call(gov,key);}
         if key.starts_with("line:") || key.starts_with("line-stop:"){return self.sign_wire(gov,key);}
         let (_,_,p)=self.phone_menu(gov).into_iter().find(|(k,_,_)|!key.is_empty() && k==key)

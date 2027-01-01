@@ -1212,6 +1212,16 @@ impl Operations {
         self.quote_service(from, to, modes, load, departure, Traffic::Passenger)
     }
 
+    /// The receiver collects the single case at its own town. No inferred
+    /// rural delivery, port transfer or reservation until the merchant signs.
+    pub(crate) fn quote_land_copy(&self,from:&str,to:&str,now:i64,deadline:i64)->Option<Plan>{
+        if now<self.now || now>=deadline || from==to{return None;}
+        let modes=ModeSet::only(TransportMode::Rail).with(TransportMode::Road);
+        let route=self.network.land_dispatch(from,to,modes,&self.freight_technology)?;
+        if route.legs.is_empty() || route.legs.iter().any(|l|l.prototype_only){return None;}
+        self.schedule(route,1,now,Traffic::PlayerFreight,deadline,None).ok()
+    }
+
     /// One paid freight slot. No direct transfer from a railway platform to
     /// a rural reader. A real road service must operate the final leg.
     pub(crate) fn quote_road_delivery(&self,from:&str,to:&str,now:i64,deadline:i64)->Option<Plan> {

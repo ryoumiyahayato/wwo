@@ -437,6 +437,7 @@ impl InitialWorld {
         rows.extend(self.letter_lines(id));
         rows.extend(self.gallery_result(id));
         rows.extend(self.air_line(id));
+        rows.extend(self.recording_lines(id));
         if self.current_reading(id).is_some_and(|(r,_)|self.local_room_only(id,r.minute/MINUTES_PER_DAY)){
             rows.push("本会已决议保留本期阅览席，不接异地联播；本地节目照常".into());
         }else if let Some(crowded)=self.paid_relay_objection(id){

@@ -208,7 +208,7 @@ impl InitialWorld {
 
 impl InitialWorld {
     pub(in crate::formal_bootstrap) fn validate_postal_tickets(&self,ids:&mut BTreeSet<u64>)->bool {
-        self.film_shipments(ids) && self.letter_bookings(ids) && self.character_actions.post.values().all(|a|ids.insert(a.booking)
+        self.disc_tickets(ids) && self.film_shipments(ids) && self.letter_bookings(ids) && self.character_actions.post.values().all(|a|ids.insert(a.booking)
             && self.transport.traffic(a.booking)==Some(Traffic::PlayerFreight))
     }
 
