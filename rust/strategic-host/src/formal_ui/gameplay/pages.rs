@@ -544,7 +544,12 @@ impl Display<'_> {
                 list.note(format!("本次可用研究经费 {}", money.amount(budget)));
             }
             if let Some([known,signed,adopted,used])=record.adoption_totals {
-                list.text(format!("本类已掌握 {known} 项 · 已签待实施 {signed} 项 · 已采用 {adopted} 项（其中有实绩 {used} 项）"));
+                list.text(format!("掌握 {known} · 已签待实施 {signed} · 采用 {adopted}（实绩 {used}）"));
+            }
+            if let Some(active) = record.active_category.filter(|kind| *kind != category) {
+                if let Some((i, (_, label))) = CATEGORIES.iter().enumerate().find(|(_, (kind, _))| *kind == active) {
+                    list.button(format!("查看在研项目 · {label}"), Control::Category(i));
+                }
             }
             if let Some((listed,offer))=record.patent {
                 let fee=w.organization_currency(record.owner).amount(i64::from(offer.days));
@@ -694,7 +699,6 @@ impl Display<'_> {
                 let name = names::entity_or("technologies", p.technology, &tech.name, self.skin.english());
                 let (direction,basis)=&record.guidance[p.technology];
                 list.text(format!("在研 · {direction} · {name}"));
-                if let Some(note)=basis {list.note(note.as_str());}
                 if let Some(partner)=record.partner {
                     list.text(format!("共研方 · {partner} · 有效研究班日 {}/{}",p.elapsed_days,p.required_days));
                     list.note("须有同池可用教员和合作厂带薪生产。双方只共享本题，单方取消同时结束两项且不退款。");
@@ -714,6 +718,7 @@ impl Display<'_> {
                         (p.elapsed_days as f32 / f32::from(p.required_days)).min(1.0),
                     ));
                 }
+                if let Some(note)=basis {list.note(note.as_str());}
                 if record.pause_after { list.note("已安排本项目完成后暂停自主研究。"); }
                 if let Some(after) = record.after {
                     let label = if record.pause_after { "撤回完成后暂停指令" } else { "完成后暂停自主研究" };
@@ -732,6 +737,20 @@ impl Display<'_> {
                 };
                 list.button(label, Control::Research(orders.len()));
                 orders.push(order);
+            }
+            if let Some(school) = record.school {
+                list.heading("学校 · 本机构资助");
+                if school.seats > 0 {
+                    list.text(format!("在册已付 {} 席 · 教员 {} 人", school.seats, school.instructors));
+                    list.text(format!("本期授课 {} 小时 · 工业实习 {} 人时",
+                        school.lesson_hours, school.practice_hours));
+                } else {
+                    list.note("暂无可核实的在册付费班次。");
+                }
+                let [primary, practical] = school.research_conditions;
+                let condition = |ok| if ok { "满足" } else { "未满足" };
+                list.note(format!("研究教学条件 · 初等{} · 职业{}", condition(primary), condition(practical)));
+                list.note("仅核教学条件，立项还需前置技术与经费。");
             }
             let mut named = record.named;
             for (id, tech, count, last,(source,unit)) in record.observations {

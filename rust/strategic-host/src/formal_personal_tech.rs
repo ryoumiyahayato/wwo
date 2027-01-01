@@ -6,6 +6,16 @@ use crate::tech_pm::{catalog, ProductionMethod};
 mod adoption;
 pub(in crate::formal_bootstrap) use adoption::Adoption;
 
+/// Only live, receipted classes of this sponsor. Seats are bookings, not graduates.
+#[derive(Default)]
+pub struct SchoolSummary {
+    pub seats: u64,
+    pub instructors: u64,
+    pub lesson_hours: u64,
+    pub practice_hours: u64,
+    pub research_conditions: [bool; 2],
+}
+
 pub struct OrganizationTechnology<'a> {
     pub owner: &'a str,
     pub guidance:BTreeMap<&'a str,(&'static str,Option<String>)>,
@@ -20,6 +30,8 @@ pub struct OrganizationTechnology<'a> {
     pub autonomy: Option<ResearchOrder>,
     pub paused: bool,
     pub factory_teaching: bool,
+    pub active_category: Option<Category>,
+    pub school: Option<SchoolSummary>,
     pub named: BTreeMap<&'a str, ResearchOrder>,
     pub after: Option<ResearchOrder>,
     pub pause_after: bool,
@@ -328,6 +340,22 @@ impl InitialWorld {
         Some((balance.cash, budget))
     }
 
+    fn school_summary(&self, owner: &str) -> SchoolSummary {
+        let mut summary = SchoolSummary::default();
+        for (pool, course) in self.population.invoiced_classes().filter(|(_, c)| c.government == owner) {
+            let Some(term) = &course.term else { continue };
+            if term.invoice.as_ref().is_none_or(|i| i.reassigned)
+                || self.verified_invoice(pool, course, true).is_none() { continue; }
+            let (lessons, practice) = term.adoption_hours();
+            summary.seats += course.graduates;
+            summary.instructors += term.instructors;
+            summary.lesson_hours += lessons;
+            summary.practice_hours += practice;
+        }
+        summary.research_conditions = self.school_research_conditions(owner);
+        summary
+    }
+
     pub fn player_technology(&self, category: Category) -> Vec<OrganizationTechnology<'_>> {
         let mut owners = BTreeSet::new();
         if let Some(owner) = self.appointed_government() {
@@ -560,14 +588,19 @@ impl InitialWorld {
             .chain(active.iter().map(|(p,row)|(p.technology,*row)))
             .map(|(id,row)|{
                 let price=authorized.then(||{
-                    let basis=if archive.existing.contains_key(id){"目录工期"}else{"同类项目试办工期"};
+                    let basis=if archive.existing.contains_key(id){"目录"}else{"同类试办"};
                     let fee=self.organization_currency(owner).amount(i64::from(row.research_days));
-                    format!("单独立项基准 · {basis} {} 天 × 每天 1 账簿分 = {fee}",row.research_days)
+                    format!("单项基准 · {basis}{}天 × 1账簿分/天 = {fee}",row.research_days)
                 });
                 (id,(direction(id),price))
             }).collect();
         let (adoption,adoption_totals)=self.adoption_rows(owner,&known);
         Some(OrganizationTechnology {
+            active_category: current.map(|id| tree[id].category),
+            school: (authorized && category == Category::AgriculturePopulation
+                && (self.political_organization(owner).is_some()
+                    || self.organization(owner).is_some_and(|o| o.firm.is_some())))
+                .then(|| self.school_summary(owner)),
             guidance,
             owner,
             workshop_wait:self.shop_wait_note(owner,category),
