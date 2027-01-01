@@ -49,6 +49,15 @@ impl InitialWorld {
         book.current_quote(self, center, good).ok_or_else(|| crate::formal_save::invalid("该本地市场没有有效商品报价。"))
     }
 
+    // A batch can follow a diplomatic review. Refresh route access once,
+    // without publishing a new market report or snapshotting the shelves.
+    pub(super) fn prepare_retail_policy(&mut self) {
+        if let Some(mut book) = self.administrative_market_book.take() {
+            book.prepare_retail_policy(self);
+            self.administrative_market_book = Some(book);
+        }
+    }
+
     pub(crate) fn bulk_retail_floor(&self, center: &str, good: &str) -> Option<i64> {
         self.administrative_market_book()?.bulk_retail_floor(self, center, good)
     }

@@ -633,7 +633,11 @@ impl InitialWorld {
     pub(super) fn settle_official_support(&mut self, minute: i64) -> io::Result<()> {
         let day = minute / super::MINUTES_PER_DAY;
         let cabinets = self.current_cabinet_seats();
-        let claims: Vec<_> = self.named_people().filter_map(|person| {
+        // Read-only assessment can share the same world. Preserve the
+        // original resident order for every treasury withdrawal below.
+        use rayon::prelude::*;
+        let people: Vec<_> = self.named_people().collect();
+        let claims: Vec<_> = people.into_par_iter().filter_map(|person| {
             let &government = cabinets.get(person)?;
             let budget = self.ledger.default_account(person)?;
             // Deduct today's actual portion only from today's payment. A
