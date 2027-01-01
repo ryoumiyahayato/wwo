@@ -61,6 +61,20 @@ impl InitialWorld {
         self.population.invoiced_classes().chain(old).filter_map(|(pool,c)|tickets(pool,c)).flatten()
     }
 
+    pub(in crate::formal_bootstrap) fn verified_school_wage(
+        pool: &str, instructors: u64, posted: impl Fn(&str) -> Option<i64>,
+    ) -> Option<i64> {
+        if !(1..=1_000_000).contains(&instructors) { return None; }
+        let count = instructors as i64;
+        if let Some(pay) = posted(&format!("school-term:{instructors}:{pool}")) {
+            return (pay > 0 && pay % count == 0).then_some(pay);
+        }
+        // Only an exact pool-only reference qualifies for the old hourly rule.
+        let pay = posted(pool)?;
+        let hours = TERM.checked_mul(LESSON_HOURS_PER_DAY as i64)?.checked_mul(count)?;
+        (pay > 0 && pay % hours == 0).then_some(pay)
+    }
+
     pub(in crate::formal_bootstrap) fn verified_invoice(&self,pool:&str,c:&Course,live:bool)->Option<String> {
         let t=c.term.as_ref()?;
         let i=t.invoice.as_ref()?;
@@ -81,20 +95,21 @@ impl InitialWorld {
         // The receiving teacher account fixes the purchase center. The paper
         // and coal legs must share the original market, including after a
         // boundary change. Never reassign the old bill via today's catchment.
-        let [_,paper,_]=tickets(pool,c)?;
-        let market=self.ledger.payment_party(&paper,false)?;
+        let keys=tickets(pool,c)?;
+        let market=self.ledger.payment_party(&keys[1],false)?;
         let seller=Ledger::market_account_id(market);
         let teacher=self.ledger.opening_class_account(&i.center,2).ok()?;
         let prefix=if t.supplement {"engineering-school"} else {"school"};
         let batch=format!("{prefix}:{}:{pool}:{}",i.payer,i.minute);
-        if !self.ledger.has_payment_batch(&batch) {return None;}
+        let ids=self.ledger.payment_batch_ids(&batch)?;
+        if ids.len()!=keys.len() || ids.iter().zip(&keys).any(|(id,key)|id.as_str()!=Some(key.as_str())) {return None;}
         let mut total=0_i64;
-        for (j,key) in tickets(pool,c)?.iter().enumerate() {
+        for (j,key) in keys.iter().enumerate() {
             let (to,kind)=if j==0 {(&teacher,"wage")} else {(&seller,"goods")};
-            let amount=self.ledger.posted_amount(key,&i.payer,to,kind,pool)?;
+            let posted=|reference:&str|self.ledger.posted_amount(key,&i.payer,to,kind,reference);
+            let amount=if j==0 {Self::verified_school_wage(pool,t.instructors,posted)?} else {posted(pool)?};
             if amount<=0 || self.ledger.payment_minute(key)!=Some(i.minute)
-                || live && self.ledger.disputed(key)
-                || j==0 && amount%(TERM*LESSON_HOURS_PER_DAY as i64*t.instructors as i64)!=0 {return None;}
+                || live && self.ledger.disputed(key) {return None;}
             total=total.checked_add(amount)?;
         }
         (total==c.paid_centimes).then_some(batch)
