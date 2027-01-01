@@ -362,7 +362,7 @@ impl InitialWorld {
         Ok(())
     }
 
-    fn available_for_garrison(&self, id: &str, army: &StrategicArmy, day: i64) -> bool {
+    pub(super) fn available_for_garrison(&self, id: &str, army: &StrategicArmy, day: i64) -> bool {
         army.destination.is_none() && army.supply == ArmySupply::Connected
             && army.condition.arrears_centimes == 0 && army.condition.shortage_days == 0
             && army.ordnance.last_day == Some(day)
@@ -608,6 +608,7 @@ impl InitialWorld {
                 // before setting a destination. No daily issue is repeated.
                 if self.order_army_march(&owner, &id, target).is_ok() {
                     self.govt_march(&id);
+                    self.call_armour_reserve(&id,day);
                     committed.insert(owner);
                     break;
                 }

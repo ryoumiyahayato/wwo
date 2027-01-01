@@ -384,6 +384,8 @@ impl InitialWorld {
         if self.rocket_study_site(owner) {offer("rocket_artillery",Some(Category::Military),true);}
         if self.mobile_fuel_site(owner) {offer("mobile_fuel_depots",Some(Category::Military),true);}
         if let Some(id)=self.radio_topic(owner) {offer(id,Some(Category::Military),true);}
+        if self.group_site(owner,false){offer("armoured_formations",Some(Category::Military),true);}
+        if self.group_site(owner,true){offer("mechanized_combined_arms",Some(Category::Military),true);}
         if self.armory_alloy_site(owner) || self.yard_alloy_site(owner) {offer("alloy_steel",Some(Category::Military),true);}
         if self.cutter_site(owner) {offer("carbide_cutting_tools",Some(Category::Military),true);}
         if self.rail_grinder_site(owner) {offer("precision_grinders",Some(Category::Military),true);}
@@ -598,6 +600,7 @@ impl InitialWorld {
         if id=="continuous_rolling" && self.political_organization(owner).is_some() && !self.army_plate_site(owner) {return false;}
         if id=="early_tanks" && !self.tank_study_site(owner) {return false;}
         if id=="heavy_tanks" && !self.heavy_tank_site(owner) {return false;}
+        if matches!(id,"armoured_formations"|"mechanized_combined_arms") && !self.group_site(owner,id=="mechanized_combined_arms"){return false;}
         if id=="armoured_personnel_carriers" && !self.carrier_site(owner) {return false;}
         if matches!(id,"light_tanks"|"infantry_tanks") && !self.tank_design_site(owner) {return false;}
         if matches!(id,"medium_tanks"|"tank_destroyers"|"self_propelled_artillery")
@@ -1105,6 +1108,10 @@ impl InitialWorld {
                             || state.appropriations.get(id).and_then(|r|self.ledger.payment_minute(&r.payment))
                                 .is_none_or(|minute|![b.lots.get(owner),b.originals.get(owner)].into_iter()
                                     .flatten().any(|l|l.arrived(minute/MINUTES_PER_DAY)))
+                    } else if matches!(id.as_str(),"armoured_formations"|"mechanized_combined_arms") {
+                        self.political_organization(owner).is_none() || state.appropriations.get(id)
+                            .and_then(|r|self.ledger.payment_minute(&r.payment))
+                            .is_none_or(|minute|!self.group_record(owner,minute/MINUTES_PER_DAY,id=="mechanized_combined_arms"))
                     } else if matches!(id.as_str(),"field_radio"|"vehicle_radio") {
                         self.political_organization(owner).is_none() || state.appropriations.get(id)
                             .and_then(|r|self.ledger.payment_minute(&r.payment))

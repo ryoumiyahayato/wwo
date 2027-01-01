@@ -147,6 +147,14 @@ impl InitialWorld {
         l.aboard().min(a.effective_composition().infantry)
     }
 
+    pub(in crate::formal_bootstrap::army::motor) fn group_passengers(&self,id:&str,wing:&str,goal:MilitaryCell,day:i64)->bool {
+        self.carried_now(id)>=6 && self.group_lift_record(id,wing,goal,day)
+    }
+    pub(in crate::formal_bootstrap::army::motor) fn group_lift_record(&self,id:&str,wing:&str,goal:MilitaryCell,day:i64)->bool {
+        self.armies.motors.chassis.tanks.values().find(|v|v.crew()==id).is_some_and(|v|
+            v.lifts.iter().any(|l|l.day==day && l.lead==wing && l.goal==goal && l.aboard()>=6 && l.minutes()<=420))
+    }
+
     pub(super) fn validate_armoured_carrier_lifts(&self)->io::Result<()> {
         let hulls=&self.armies.motors.chassis.tanks;
         let bad=||invalid("装甲输送车装载、行程、实耗或先行车不符");

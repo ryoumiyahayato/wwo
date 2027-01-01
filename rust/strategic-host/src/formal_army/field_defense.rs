@@ -12,9 +12,14 @@ pub(super) struct Post {
     day: i64,
     infantry: u64,
     prepared: u64,
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    opening:Option<(u64,String,[f64;2])>,
 }
 
 impl StrategicArmy {
+    pub(super) fn breach_post(&mut self,places:u64){
+        if let Some(p)=&mut self.condition.post{p.prepared=p.prepared.saturating_sub(places);}
+    }
     pub(in crate::formal_bootstrap) fn leave_post(&mut self) {
         self.condition.anti_tank=None;
         self.condition.launcher=None;
@@ -56,7 +61,7 @@ impl StrategicArmy {
 
     pub(super) fn prepared_teams(&self, day: i64) -> u64 {
         self.condition.post.as_ref().filter(|p| p.matches(self, day)
-            || p.matches(self, day - 1)).map_or(0, |p| p.prepared / 6)
+            || p.opening.is_none() && p.matches(self, day - 1)).map_or(0, |p| p.prepared / 6)
     }
 
     // One rear element per five deployed markers. Do not reuse specialists,
@@ -133,6 +138,7 @@ impl InitialWorld {
     }
 
     pub(super) fn close_field_post(&mut self, id: &str) {
+        self.end_opening(id);
         let day = self.clock.current_day();
         let a = &self.armies.units[id];
         if a.condition.post.as_ref().is_some_and(|p| p.matches(a, day)) { return; }
@@ -146,15 +152,55 @@ impl InitialWorld {
             } else {
                 let infantry = a.effective_composition().infantry;
                 let prepared = prev.filter(|p| p.matches(a, day - 1)).map_or(0, |p| p.infantry.min(infantry));
-                Some(Post { owner: a.government.clone(), cell: a.cell, point: a.point, day, infantry, prepared })
+                Some(Post { owner: a.government.clone(), cell: a.cell, point: a.point, day, infantry, prepared, opening:None })
             }
         } else { None };
         self.armies.units.get_mut(id).unwrap().condition.post = next;
     }
 
+    pub(super) fn hold_opening_posts(&mut self,issues:&opening::Issues){
+        let day=self.clock.current_day();
+        for (id,old) in &issues.posts {
+            let a=&self.armies.units[id];
+            if old.opening.is_some() || !old.matches(a,day-1) || old.prepared==0
+                || a.supply!=ArmySupply::CutOff || a.condition.shortage_days!=1
+                || !a.has_opening_issue(day) || !self.garrison_site(id,a){continue;}
+            let Some((battle,foe))=self.armies.contact.values().find_map(|c|{
+                let d=&c.defender.as_ref()?.id;
+                let foe=if d==id{&c.attacker.id}else if &c.attacker.id==id{d}else{return None;};
+                (issues.assault.get(foe)==Some(id)).then_some((c.battle_id,foe.clone()))
+            }) else{continue;};
+            let mut p=old.clone();
+            p.day=day;
+            p.opening=Some((battle,foe.clone(),self.armies.units[&foe].point));
+            let a=self.armies.units.get_mut(id).unwrap();
+            a.condition.post=Some(p);
+            a.resize_post();
+        }
+    }
+
+    pub(in crate::formal_bootstrap) fn end_opening(&mut self,id:&str){
+        if let Some(a)=self.armies.units.get_mut(id) {
+            if a.condition.post.as_ref().is_some_and(|p|p.opening.is_some()){a.condition.post=None;}
+        }
+    }
+
+    fn opening_matches(&self,id:&str,a:&StrategicArmy,p:&Post)->bool{
+        let Some((battle,foe,point))=&p.opening else{return false;};
+        p.matches(a,self.clock.current_day()) && a.supply==ArmySupply::CutOff && a.condition.shortage_days==1
+            && a.has_opening_issue(p.day) && self.armies.units.get(foe).is_some_and(|b|
+                b.point==*point && ground_distance_metres(a.point,b.point)<=1500. && same_space(a.cell,b.cell))
+            && self.armies.contact.values().any(|c|c.battle_id==*battle && c.defender.as_ref().is_some_and(|d|
+                c.attacker.id==id && &d.id==foe || &c.attacker.id==foe && d.id==id))
+            && (*battle==0 || self.land_battle_record().is_some_and(|s|s.id==*battle
+                && s.battle.outcome.is_none() && s.battle.projectiles.len()==
+                    (s.battle.report(LandTeam::Friendly).shots+s.battle.report(LandTeam::Opposing).shots) as usize))
+    }
+
     pub(super) fn valid_field_post(&self, id: &str, a: &StrategicArmy) -> bool {
         let Some(p) = &a.condition.post else { return true };
         p.matches(a, self.clock.current_day()) && p.day > 0 && p.infantry > 0
+            && p.opening.as_ref().is_none_or(|(battle,_,_)|*battle!=0 && self.opening_matches(id,a,p))
             && p.infantry <= a.effective_composition().infantry && p.prepared <= p.infantry
             && a.ordnance.last_day == Some(p.day) && !self.army_unavailable_for_land(id)
             && self.technology_known_by(&a.government, "field_fortification", p.day - i64::from(p.prepared > 0))
@@ -166,7 +212,8 @@ impl InitialWorld {
         // Retain the full weight for marching. Subtract shares after rounding
         // the remaining ordinary roster so no fractional gun survives twice.
         let artillery=a.effective_composition().artillery;
-        let ordinary=artillery.saturating_sub(a.ordnance.pattern_issue.sections.reserved() as u64)
+        let committed=u64::from(self.group_spent(id).1);
+        let ordinary=artillery.saturating_sub(committed).saturating_sub(a.ordnance.pattern_issue.sections.reserved() as u64)
             .saturating_sub(a.deployed_guns()+u64::from(a.condition.launcher.is_some())
                 +u64::from(a.condition.mounted_job.is_some()));
         let share=|n:u64|(u128::from(n)*10_000/u128::from(a.strength.max(1))) as u64;
@@ -174,6 +221,11 @@ impl InitialWorld {
         let armor=a.effective_composition().armor;
         let assigned=self.assigned_tank(id);
         let tank_crew=if assigned {share(armor)-share(armor.saturating_sub(6))} else {0};
+        if !a.supplied_infantry(day) && a.condition.post.as_ref().is_some_and(|p|p.prepared>0
+            && self.opening_matches(id,a,p) && self.garrison_site(id,a) && self.army_supplied_by_home(a)) {
+            let sheltered=share(a.condition.post.as_ref().unwrap().prepared);
+            return FieldDefense {armor_target,detached,tank_crew,sheltered,..Default::default()};
+        }
         if !a.supplied_infantry(day) || self.army_unavailable_for_land(id)
             || !self.home_commands_army(a) { return FieldDefense {armor_target,detached,tank_crew,..Default::default()}; }
 
@@ -233,7 +285,7 @@ impl InitialWorld {
                 defense.rounds=a.ordnance.field_stores_milli.get("ammunition").copied().unwrap_or(0);
             }
         }
-        let teams = a.support_capacity();
+        let teams = a.support_capacity().saturating_sub(committed);
         if teams == 0 || a.destination.is_some() || self.skirmishers(id, a, day) < 6 {
             return defense;
         }

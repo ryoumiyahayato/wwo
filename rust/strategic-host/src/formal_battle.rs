@@ -632,7 +632,9 @@ impl InitialWorld {
         let mut rockets=[false;2];
         let mut wrecks=[None;2];
         let mut left_post = [false; 2];
+        let mut in_flight=state.battle.projectiles.len();
         let controls = state.battle.advance_reporting(1, terrain, controls, modifiers, |activity| {
+            if matches!(&activity,LandBattleActivity::Fired(_)){in_flight+=1;}
             let (position, impact, contact) = match activity {
                 LandBattleActivity::Burst(team) => { extra_rounds[team_index(team)]+=1; return; }
                 LandBattleActivity::Tank(team) => { sorties[team_index(team)]+=1; return; }
@@ -661,6 +663,7 @@ impl InitialWorld {
                 }
             }
         });
+        let opening_spent=state.battle.projectiles.len()<in_flight;
         let mut control_changed = false;
         if let Some(outcome) = state.battle.outcome {
             if let Some(engagement) = state.engagement.as_ref().filter(|engagement| {
@@ -684,6 +687,9 @@ impl InitialWorld {
         }
         for team in [LandTeam::Friendly, LandTeam::Opposing] {
             let used=extra_rounds[team_index(team)];
+            if opening_spent {
+                if let Some(id)=self.battle_army_id(team).map(str::to_owned){self.end_opening(&id);}
+            }
             if rockets[team_index(team)] {
                 if let Some(id)=self.battle_army_id(team).map(str::to_owned) {self.spend_rocket(&id);}
             }

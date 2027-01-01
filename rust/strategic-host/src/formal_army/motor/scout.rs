@@ -182,7 +182,7 @@ impl InitialWorld {
             && (a.point==end || self.administrative_opening.land_segment(end,a.point).unwrap_or(false))
     }
 
-    pub(super) fn patrol_assigned_today(&self,id:&str,day:i64)->bool {
+    pub(in crate::formal_bootstrap::army::motor) fn patrol_assigned_today(&self,id:&str,day:i64)->bool {
         let w=&self.armies.motors.chassis;
         w.cars.iter().any(|(k,o)|o.army==id && (w.patrols.orders.get(k).is_some_and(|t|t.day==day)
             || w.patrols.latest.get(k).is_some_and(|r|r.task.day==day)))

@@ -211,13 +211,39 @@ impl InitialWorld {
                 matches!(k.target.model,TankModel::Early|TankModel::Light|TankModel::Infantry))))
     }
 
+    pub(in crate::formal_bootstrap::army::motor) fn group_chassis_record(&self,owner:&str,day:i64,combined:bool)->bool{
+        let mut tanks=BTreeSet::new();
+        let mut carriers=BTreeSet::new();
+        for v in self.armies.motors.chassis.tanks.values(){
+            for job in v.jobs.iter().filter(|j|j.owner==owner && i64::from(j.day)<=day){
+                let Some(k)=&job.kit else{continue;};
+                match k.target.model{
+                    TankModel::Early|TankModel::Light|TankModel::Infantry|TankModel::Medium=>{tanks.insert(v.crew());}
+                    TankModel::Carrier=>{carriers.insert(v.crew());}
+                    _=>{}
+                }
+            }
+        }
+        tanks.len()>=2 && (!combined || carriers.iter().any(|id|tanks.len()-usize::from(tanks.contains(*id))>=2))
+    }
+    pub(in crate::formal_bootstrap::army::motor) fn group_hull(&self,id:&str,day:i64)->Option<String>{
+        let v=self.armies.motors.chassis.tanks.values().find(|v|v.crew()==id)?;
+        let o=v.jobs.iter().rev().find(|o|i64::from(o.day)<day && o.kit.as_ref()
+            .is_some_and(|k|!k.target.repair || k.target.rebuild || k.target.convert))?;
+        matches!(o.kit.as_ref()?.target.model,TankModel::Early|TankModel::Light|TankModel::Infantry|TankModel::Medium)
+            .then(||o.batch())
+    }
     pub(in crate::formal_bootstrap) fn tank_sorties(&self,id:&str)->u64 {
+        self.checked_sorties(id,false)
+    }
+    pub(in crate::formal_bootstrap::army::motor) fn checked_sorties(&self,id:&str,opening:bool)->u64 {
         let w=&self.armies.motors.chassis;
         let Some((slot,v))=w.tanks.iter().find(|(_,v)|v.crew()==id) else {return 0};
         let Some(base)=w.deliveries.get(slot) else {return 0};
+        if self.group_spent(id).0{return 0;}
         if !self.medium_released(v) || !self.vehicle_at_rail(v,false) || !self.mount_ready(id,v.model()) {return 0;}
         if v.available()==0 || !self.uncontested_chassis(base) || !self.tank_paid(v)
-            || !self.tank_crew(id,&base.owner) || !self.armies.units[id].supplied_infantry(self.clock.current_day())
+            || !self.tank_crew(id,&base.owner) || !opening && !self.armies.units[id].supplied_infantry(self.clock.current_day())
             || !self.technology_known_by(&base.owner,v.model().subject(),self.clock.current_day()) {return 0;}
         v.available()
     }

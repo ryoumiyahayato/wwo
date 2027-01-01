@@ -2,6 +2,8 @@
 // One service visit buys fuel for four watches. Each transmission separately
 // pays for the control station and occupies an eight-hour skilled shift.
 use super::*;
+#[path="group.rs"]
+mod group;
 
 const FIELD:&str="field_radio";
 const VEHICLE:&str="vehicle_radio";
@@ -20,7 +22,7 @@ pub(super) struct Radio {
 }
 
 #[derive(Clone,Copy,Debug,PartialEq,Eq,Serialize,Deserialize)]
-enum Task { Bench, Gain, Pack, Service, Send, Mount, Patrol }
+enum Task { Bench, Gain, Pack, Service, Send, Mount, Patrol, Rally }
 impl Task {
     // Game quantities in thousandths of the market units, including
     // milli-sets for machinery. The receiver carries its own generator.
@@ -28,7 +30,7 @@ impl Task {
         match self {
             Self::Bench=>[4,8,60,50,0], Self::Gain=>[2,2,3,20,0],
             Self::Pack=>[3,8,10,30,4], Self::Mount=>[4,12,16,40,4],
-            Self::Service=>[1,1,1,10,4], Self::Send|Self::Patrol=>[0,0,0,15,0],
+            Self::Service=>[1,1,1,10,4], Self::Send|Self::Patrol|Self::Rally=>[0,0,0,15,0],
         }
     }
     fn label(self)->&'static str {match self {
@@ -39,6 +41,7 @@ impl Task {
         Self::Service=>"驻站换管、检修并补4班油料",
         Self::Send=>"供电发令，接收机耗1班油料",
         Self::Patrol=>"侦察监听，随车发报机耗1班油料，未见敌照付",
+        Self::Rally=>"集群联络，指挥车耗1班油料",
     }}
 }
 #[derive(Clone,PartialEq,Serialize,Deserialize)]
@@ -50,6 +53,8 @@ struct Job {
     vehicle:Option<String>,
     #[serde(default,skip_serializing_if="Option::is_none")]
     patrol:Option<String>,
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    group:Option<group::Group>,
 }
 // Existing station invoices predate the optional vehicle serial.
 impl std::fmt::Debug for Job {
@@ -59,6 +64,7 @@ impl std::fmt::Debug for Job {
             .field("station",&self.station).field("center",&self.center).field("task",&self.task).field("message",&self.message);
         if let Some(s)=&self.vehicle {d.field("vehicle",s);}
         if let Some(s)=&self.patrol {d.field("patrol",s);}
+        if let Some(g)=&self.group {d.field("group",g);}
         d.finish()
     }
 }
@@ -78,6 +84,8 @@ struct Shift {
     job:Job,market:String,pool:String,rate:i64,prices:Vec<i64>,received:Option<[f64;2]>,
     #[serde(default,skip_serializing_if="Option::is_none")]
     scout_minute:Option<i64>,
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    breach:Option<group::Breach>,
 }
 struct Quote {s:Shift,unit:String,d:AdminId,total:i64}
 impl Shift {
@@ -106,13 +114,13 @@ impl Kit{
             if !self.pack{return false;}
             return match (j.task,self.cars.get(s).copied()){
                 (Task::Mount,None)|(Task::Service,Some(0))=>{self.cars.insert(s.clone(),4);true}
-                (Task::Send|Task::Patrol,Some(n)) if n>0 && (j.task==Task::Patrol)==j.scout()=>{self.cars.insert(s.clone(),n-1);true}
+                (Task::Send|Task::Patrol|Task::Rally,Some(n)) if n>0 && (j.task==Task::Patrol)==j.scout()=>{self.cars.insert(s.clone(),n-1);true}
                 _=>false,
             };
         }
         match j.task {
             Task::Send if self.pack && self.fuel>0=>self.fuel-=1,
-            Task::Mount|Task::Send|Task::Patrol=>return false,
+            Task::Mount|Task::Send|Task::Patrol|Task::Rally=>return false,
             _ if self.next()!=Some(j.task)=>return false,
             Task::Bench=>self.bench=true,
             Task::Gain=>self.gain=true,
@@ -126,12 +134,13 @@ impl Kit{
 }
 impl Radio {
     pub(super) fn recall(&mut self,id:&str){
-        self.permits.retain(|_,(j,_,_)|j.army!=id || j.message.is_none());
+        self.permits.retain(|_,(j,_,_)|!(j.army==id && j.message.is_some()
+            || j.group.as_ref().is_some_and(|g|j.army==id || g.names(id))));
         self.sending.remove(id);
     }
     pub(super) fn transmitting(&self,owner:&str)->bool{
-        self.permits.get(owner).is_some_and(|(j,_,_)|j.message.is_some())
-            || self.held.get(owner).is_some_and(|q|q.s.job.message.is_some())
+        self.permits.get(owner).is_some_and(|(j,_,_)|j.message.is_some() || j.group.is_some())
+            || self.held.get(owner).is_some_and(|q|q.s.job.message.is_some() || q.s.job.group.is_some())
     }
     pub(super) fn empty(&self)->bool {self.permits.is_empty() && self.log.is_empty()}
     pub(super) fn receipts(&self)->impl Iterator<Item=String>+'_ {self.log.values().flatten().flat_map(Shift::ids)}
@@ -211,6 +220,9 @@ impl InitialWorld {
         self.set_job(id,day,None,Some(serial))
     }
     fn set_job(&self,id:&str,day:i64,message:Option<Request>,vehicle:Option<String>)->Option<Job>{
+        self.station_job(id,day,message,vehicle,false)
+    }
+    fn station_job(&self,id:&str,day:i64,message:Option<Request>,vehicle:Option<String>,reserves:bool)->Option<Job>{
         let a=self.armies.units.get(id)?;
         let o=&a.government;
         if !self.receiver_crew(id,o) || !(self.runner_supplied(a,day-1)
@@ -228,6 +240,7 @@ impl InitialWorld {
         let known=|t:&str|self.technology_known_by(o,t,day-1);
         let distance=ground_distance_metres(origin,a.point);
         let mut patrol=None;
+        let mut group=None;
         let task=if let Some(q)=&message{
             if q.army!=id || q.owner!=*o || q.day!=day || q.station!=*station || q.center()!=center
                 || !self.dispatch_permitted(q,day-1) || !known(FIELD) {return None;}
@@ -239,6 +252,11 @@ impl InitialWorld {
                     || !self.administrative_opening.land_segment(a.point,p).ok()?{return None;}
             }else if kit.fuel==0 || distance>40_000.{return None;}
             Task::Send
+        } else if a.destination.is_some(){
+            let serial=vehicle.as_ref()?;
+            if serial.starts_with("scout:") || distance>60_000. || kit.cars.get(serial).copied().unwrap_or(0)==0{return None;}
+            group=Some(self.plan_group(id,day,origin,reserves)?);
+            Task::Rally
         } else {
             if a.destination.is_some() || distance>1500. || self.deployed_district(a)!=Some(a.district)
                 || self.tow_path(o,origin,a.point).is_none(){return None;}
@@ -252,7 +270,7 @@ impl InitialWorld {
                 }
             }else{kit.next()?}
         };
-        Some(Job{day,owner:o.clone(),army:id.into(),station:station.clone(),center,task,message,vehicle,patrol})
+        Some(Job{day,owner:o.clone(),army:id.into(),station:station.clone(),center,task,message,vehicle,patrol,group})
     }
 
     fn radio_quote(&self,j:Job,live:bool)->Option<Quote>{
@@ -272,7 +290,7 @@ impl InitialWorld {
             }else{self.macro_economy.construction_input_quote(&node.unit,&j.center,g,n).ok()?});
         }
         let market=self.macro_economy.markets().get(&node.unit)?.id.clone();
-        let s=Shift{job:j,market,pool,rate,prices,received:None,scout_minute:None};
+        let s=Shift{job:j,market,pool,rate,prices,received:None,scout_minute:None,breach:None};
         Some(Quote{total:s.totals()?,s,unit:node.unit.clone(),d:a.district})
     }
 
@@ -332,7 +350,14 @@ impl InitialWorld {
             }
         }
         for (id,a) in &self.armies.units{
-            if a.government!=o || a.destination.is_some(){continue;}
+            if a.government!=o{continue;}
+            if a.destination.is_some(){
+                if self.technology_known_by(o,"armoured_formations",day-1){
+                    if let Some(x)=self.car_job(id,day,None).filter(|j|self.authorized_set(j))
+                        .and_then(|j|self.radio_quote(j,false)){out.push(x);}
+                }
+                continue;
+            }
             if let Some(x)=self.scout_job(id,day).filter(|j|self.authorized_set(j))
                 .and_then(|j|self.radio_quote(j,false)){out.push(x);}
             if let Some(x)=self.radio_job(id,day,None).filter(|j|self.authorized_set(j))
@@ -340,6 +365,7 @@ impl InitialWorld {
             if let Some(x)=self.car_job(id,day,None).filter(|j|self.authorized_set(j))
                 .and_then(|j|self.radio_quote(j,false)){out.push(x);}
         }
+        out.sort_by_key(|q|if q.s.job.message.is_some(){0}else if q.s.job.task==Task::Rally{1}else{2});
         out
     }
     pub(in crate::formal_bootstrap) fn radio_shifts(&self)->impl Iterator<Item=&String>{
@@ -455,7 +481,9 @@ impl InitialWorld {
         for (id,v) in &self.radios().log{
             if let Some(s)=v.iter().rev().find(|s|s.job.owner==o){
                 let state=if let Some(k)=self.radios().kit(self,o,id){
-                    if s.job.task==Task::Send && s.received.is_none(){"已发未收".to_owned()}
+                    if let Some(r)=&s.breach{r.detail()}
+                    else if s.job.task==Task::Rally{"值班结束，未形成突破".to_owned()}
+                    else if s.job.task==Task::Send && s.received.is_none(){"已发未收".to_owned()}
                     else{format!("{} · 余油{}班",if s.received.is_some() && s.job.task==Task::Patrol{"已收侦察快报"}
                         else if s.received.is_some(){"已收令"}else{s.job.task.label()},
                         s.job.vehicle.as_ref().and_then(|v|k.cars.get(v).copied()).unwrap_or(k.fuel))}
@@ -468,8 +496,9 @@ impl InitialWorld {
         }else{
             for q in self.radio_options(o,self.clock.current_day()+1){
                 let j=&q.s.job;
-                let detail=j.message.as_ref().map_or_else(String::new,|r|format!(" · 改赴 {:?}，失联照付",r.target));
-                let mode=if j.scout(){"装甲侦察车60公里，先签巡察再签监听。每提前1小时多展开6名散兵，最多24名"}
+                let detail=j.group.as_ref().map(|g|g.detail()).or_else(||j.message.as_ref().map(|r|format!(" · 改赴 {:?}，失联照付",r.target))).unwrap_or_default();
+                let mode=if j.group.is_some(){"60公里内，近阵1.5公里。先前有供且当天足额点验，首接敌实扣随军弹药，断供照结"}
+                    else if j.scout(){"装甲侦察车60公里，先签巡察再签监听。每提前1小时多展开6名散兵，最多24名"}
                     else if j.vehicle.is_some(){"车载首段后60公里，收令占战车1次出勤"}else{"野战出发前40公里"};
                 rows.push((j.key(q.total),format!("{} · {} · {}{} · {} · 电工8小时，次晨限付{}",
                     j.station,j.army,j.task.label(),detail,mode,self.organization_currency(o).amount(q.total))));
@@ -487,11 +516,17 @@ impl InitialWorld {
     }
     pub(in crate::formal_bootstrap::army::motor) fn radio_adoption(&self,o:&str,out:&mut crate::formal_bootstrap::tech::Adoption<'_>){
         if let Some((j,_,_))=self.radios().permits.get(o){
+            if j.group.is_some() && out.has("armoured_formations"){out.signed("armoured_formations",j.day-1,&j.army,j.task.label());}
             if out.has(j.topic()) && !matches!(j.task,Task::Bench|Task::Gain){out.signed(j.topic(),j.day-1,&j.station,j.task.label());}
         }
         for s in self.radios().log.values().flatten().filter(|s|s.job.owner==o){
             let j=&s.job;
-            if !out.has(j.topic()) || !s.clear(self){continue;}
+            if !s.clear(self){continue;}
+            if let Some(r)=&s.breach{
+                if out.has("armoured_formations"){out.used("armoured_formations",j.day,&j.army,1,"次集群突击");}
+                if r.combined() && out.has("mechanized_combined_arms"){out.used("mechanized_combined_arms",j.day,&j.army,1,"次步炮协同");}
+            }
+            if !out.has(j.topic()){continue;}
             if matches!(j.task,Task::Pack|Task::Mount){out.installed(j.topic(),j.day,&j.station,&j.army);}
             if s.received.is_some(){out.used(j.topic(),j.day,&j.army,1,if j.task==Task::Patrol{"次侦察快报"}else{"次收令"});}
         }
@@ -513,7 +548,7 @@ impl InitialWorld {
                     && !same_space(m.old,m.target) && self.armies.units.contains_key(&m.enemy))
         };
         for (o,(j,cap,p)) in &self.radios().permits{
-            if j.owner!=*o || j.day!=now+1 || !valid(j) || p.is_empty() || !(1..=MAX_AMOUNT).contains(cap)
+            if j.owner!=*o || j.day!=now+1 || !valid(j) || !self.valid_group(j,None,None) || p.is_empty() || !(1..=MAX_AMOUNT).contains(cap)
                 || j.message.is_some() && self.armies.motors.orders.permits.contains_key(o){return Err(bad());}
         }
         let mut pools=BTreeSet::new();
@@ -526,6 +561,7 @@ impl InitialWorld {
                 let b=j.batch();
                 let tech=match j.task{Task::Bench=>"thermionic_diode",Task::Gain=>"thermionic_triode",_=>j.topic()};
                 if j.army!=*id || j.day<=previous || j.day>now || !valid(j) || s.totals().is_none()
+                    || !self.valid_group(j,s.breach.as_ref(),s.received)
                     || s.pool.is_empty() || !pools.insert((j.day,&s.pool)) || !bills.insert(b.clone())
                     || !kits.entry(&j.owner).or_insert_with(Kit::default).add(j)
                     || (j.task==Task::Patrol && s.received.is_some())!=s.scout_minute.is_some()
@@ -535,7 +571,7 @@ impl InitialWorld {
                     || !self.ledger.has_payment_batch(&b){return Err(bad());}
                 if let Some(p)=s.received{
                     let origin=self.place_coordinates(&j.station).ok_or_else(bad)?;
-                    if !matches!(j.task,Task::Send|Task::Patrol) || !(-180.0..=180.0).contains(&p[0]) || !(-90.0..=90.0).contains(&p[1])
+                    if !matches!(j.task,Task::Send|Task::Patrol|Task::Rally) || !(-180.0..=180.0).contains(&p[0]) || !(-90.0..=90.0).contains(&p[1])
                         || ground_distance_metres(origin,p)>j.range(){return Err(bad());}
                 }
                 previous=j.day;

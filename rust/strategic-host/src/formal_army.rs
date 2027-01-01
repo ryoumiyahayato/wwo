@@ -55,6 +55,8 @@ mod adoption;
 mod sections;
 #[path = "formal_army/field_defense.rs"]
 mod field_defense;
+#[path = "formal_army/opening.rs"]
+mod opening;
 pub(super) use rearm::{ArsenalOffer, ShiftOffers};
 #[path = "formal_army/rations.rs"]
 mod rations;
@@ -926,7 +928,9 @@ impl InitialWorld {
         self.release_motor_duties();
         self.close_armory_melts();
         self.deploy_guns()?;
+        let mut roll=self.opening_roll(&sites);
         let mut vehicle_marches=Vec::new();
+        let mut column_marches=BTreeMap::new();
         for id in &ids {
             let _=self.receive_radio(id,false);
             let army = &self.armies.units[id];
@@ -998,6 +1002,7 @@ impl InitialWorld {
                     }
                 }
                 let army = self.armies.units.get_mut(id).unwrap();
+                roll.last_leg(id,army.point);
                 army.leave_post();
                 army.point = next;
                 army.cell = cell;
@@ -1017,6 +1022,9 @@ impl InitialWorld {
             // The turn has consumed the original first leg. No second tow,
             // straight-line lift or observation may claim the broken route.
             if diverted {continue;}
+            if self.assigned_tank(id) && self.armies.units[id].point!=march_start {
+                column_marches.insert(id.clone(),goal);
+            }
             if budget_metres==0 {
                 self.finish_tow(id,end,base_metres,&sites)?;
             }
@@ -1029,6 +1037,7 @@ impl InitialWorld {
             }
         }
         self.close_lifts(&vehicle_marches,&sites);
+        let issues=self.opening_issues(&sites,roll);
         self.end_radio_watch();
         self.finish_tow_day();
         // Resolve supply against the day's final positions, including queued and fighting armies.
@@ -1058,11 +1067,16 @@ impl InitialWorld {
             }
         }
         self.start_pending_army_battle()?;
+        self.hold_opening_posts(&issues);
+        self.close_groups(&column_marches,&issues);
         let field: Vec<_> = self.armies.contact.iter().filter(|(_, c)| c.battle_id == 0)
             .filter_map(|(&cell, c)| Some((cell, c.attacker.id.clone(), c.defender.as_ref()?.id.clone())))
             .collect();
         for (cell, a, b) in field {
-            if self.settle_field_pair(cell, [&a, &b], super::tactical_2d::field_round)? {
+            let continuing=self.settle_field_pair(cell, [&a, &b], super::tactical_2d::field_round)?;
+            self.end_opening(&a);
+            self.end_opening(&b);
+            if continuing {
                 let ac = self.armies.units[&a].strength;
                 let bc = self.armies.units[&b].strength;
                 let c = self.armies.contact.get_mut(&cell).expect("known contact");
