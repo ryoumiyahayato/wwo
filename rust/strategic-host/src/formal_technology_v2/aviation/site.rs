@@ -40,7 +40,7 @@ impl InitialWorld {
         }
         Ok(None)
     }
-    pub(super) fn air_headcount(&self,pool:&str,day:i64,[a,b,c,_]:[i64;4])->bool{
+    pub(in crate::formal_bootstrap) fn air_headcount(&self,pool:&str,day:i64,[a,b,c,_]:[i64;4])->bool{
         let [skilled,engineers,_]=self.population.school_qualifications(pool);
         let away=self.migration_reserved_at(pool).saturating_add(self.population.industrial_school_claims(pool,day))
             .saturating_add(self.research_post(pool,day));

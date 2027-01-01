@@ -36,7 +36,7 @@ mod contacts;
 mod standards;
 #[path = "formal_technology_v2/aviation.rs"]
 mod aviation;
-pub(super) use aviation::MailBag;
+pub(super) use aviation::{AirBase,MailBag};
 
 fn core_error(e: impl std::fmt::Debug) -> io::Error {
     invalid(format!("技术记录无法结算：{e:?}"))

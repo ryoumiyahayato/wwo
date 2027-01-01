@@ -5,6 +5,9 @@ use crate::{formal_macro::LocalInputs,formal_ledger::{PaymentLeg,Ledger,MAX_AMOU
     resource_geography::district_natural_traits,org_core::parliament::{Bill,is_veto}};
 #[path="aviation/site.rs"]
 mod site;
+#[path="aviation/service.rs"]
+mod service;
+pub(in crate::formal_bootstrap) use service::AirBase;
 #[path="aviation/orders.rs"]
 mod orders;
 #[path="aviation/ledger.rs"]
