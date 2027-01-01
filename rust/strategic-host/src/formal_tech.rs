@@ -605,6 +605,7 @@ impl InitialWorld {
         if id=="centralized_traffic_control" && (!self.control_site(owner) || !self.control_record(owner,day)) {return false;}
         if id=="intermodal_bills" && (!self.intermodal_site(owner) || !self.intermodal_record(owner,day)) {return false;}
         if id=="international_postal_agreements" && !self.postal_trial_record(owner,day,true){return false;}
+        if id=="international_air_traffic_control" && !self.aviation_control_record(owner,day,true){return false;}
         if id=="alloy_steel" && !self.alloy_study_site(owner) && !self.armory_alloy_site(owner) && !self.yard_alloy_site(owner) {return false;}
         if id=="supercharged_engines" && (!self.yard_alloy_site(owner) || !self.yard_alloy_record(owner,day)){return false;}
         if id=="welded_hulls" && (!self.welding_site(owner) || !self.welding_record(owner,day)) {return false;}
@@ -1193,6 +1194,10 @@ impl InitialWorld {
                     } else if matches!(id.as_str(),"long_distance_telephony"|"teleprinters") {
                         // Circuit wage records load with the telegraph snapshot, after this book.
                         self.political_organization(owner).is_none() || !state.appropriations.contains_key(id)
+                    } else if id=="international_air_traffic_control" {
+                        self.political_organization(owner).is_none() || state.appropriations.get(id)
+                            .and_then(|r|self.ledger.payment_minute(&r.payment))
+                            .is_none_or(|minute|!self.aviation_control_record(owner,minute/MINUTES_PER_DAY,false))
                     } else if id=="international_postal_agreements" {
                         self.political_organization(owner).is_none() || state.appropriations.get(id)
                             .and_then(|r|self.ledger.payment_minute(&r.payment))

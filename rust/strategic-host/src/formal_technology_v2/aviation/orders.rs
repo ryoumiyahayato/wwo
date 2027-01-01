@@ -27,6 +27,8 @@ impl InitialWorld{
     pub(in crate::formal_bootstrap) fn mail_topic(&self,owner:&str)->Option<&'static str>{
         let day=self.clock.current_day();
         if self.clock.current_date().year<1918{return None;}
+        if self.clock.current_date().year>=1945 && !self.technology_known_by(owner,foreign::control::ATC,day)
+            && self.aviation_control_record(owner,day,true){return Some(foreign::control::ATC);}
         if self.postal_trial_record(owner,day,true){
             if !self.technology_known_by(owner,civil::MAIL,day){return Some(civil::MAIL);}
             if self.clock.current_date().year>=1930 && !self.technology_known_by(owner,foreign::AGREEMENT,day){

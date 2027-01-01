@@ -1,13 +1,17 @@
 use super::*;
 
 impl Exchange{
-    fn receipts(&self)->Vec<String>{
+    pub(super) fn receipts(&self)->Vec<String>{
         let b=self.batch();
         let mut ids=Vec::new();
         for (i,a) in self.terms.bags.iter().enumerate(){
             ids.extend([a.print_receipt(),format!("{b}:pay:{i}"),format!("{b}:copy:{i}"),format!("{b}:post:{i}")]);
         }
         if self.oil.is_some(){ids.push(format!("{b}:oil"));}
+        if let Some(d)=&self.duty{
+            ids.push(format!("{b}:standby"));
+            ids.extend((0..d.tower.len()).map(|i|format!("{b}:tower:{i}")));
+        }
         ids.extend((0..self.costs.len()).map(|i|format!("{b}:{i}")));
         ids
     }
@@ -67,14 +71,14 @@ impl InitialWorld{
             || !m.active(day) || !(1..=180).contains(&m.km)
             || m.km!=distance_km(site::point(s.strip[0]),site::point(r.strip[0])).ceil() as u16
             || m.rates.iter().any(|v|!(1..=1_000_000).contains(v))
-            || m.bags[0].reader_org==m.bags[1].reader_org{return false;}
+            || !self.valid_clearance(m,day,paid) || m.bags[0].reader_org==m.bags[1].reader_org{return false;}
         for i in 0..2{
             let t=&m.sites[i];
             let a=&m.bags[i];
             let Some(f)=self.technology_v2.air.fields.get(&t.works) else{return false};
             let has=|task|f.log.iter().any(|w|w.day<=m.opened && w.task==task);
             if f.site!=*t || !has(Trial(2)) || i==0 && (!has(Civil(Job::Build(1,18))) || m.km>90 && !has(Civil(Job::File)))
-                || paid && (!t.flyable(day) || f.log.binary_search_by_key(&day,|w|w.day).is_ok())
+                || paid && (!t.flyable(day) || (m.control.is_none() || i==1) && f.log.binary_search_by_key(&day,|w|w.day).is_ok())
                 || m.common && !self.technology_known_by(&t.owner,AGREEMENT,m.opened)
                 || m.sites[1-i].center.strip_prefix("market:center:")!=Some(a.address.as_str())
                 || a.price<=0 || a.offset<=0 || a.signer.is_empty() || a.reader.is_empty() || a.reader_org.is_empty()
@@ -104,7 +108,7 @@ impl InitialWorld{
                 || m.sites.iter().enumerate().any(|(i,s)|!slots.insert((&s.works,q.day)) || q.charge(i)>m.signed[i].as_ref().unwrap().cap)
                 || m.bags.iter().any(|v|!copies.insert((v.publication,v.issue,v.offset))
                     || readers.insert(&v.reader_org,q.day).is_some_and(|d|q.day-d<7))
-                || q.costs.len()!=m.task().lots(self,s.petrol).len() || q.costs.iter().any(|v|!(1..=MAX_AMOUNT/16).contains(v))
+                || !q.valid_tower(self) || q.costs.len()!=m.departure_lots(self).len() || q.costs.iter().any(|v|!(1..=MAX_AMOUNT/16).contains(v))
                 || q.oil.is_some()!=s.petrol || q.oil.as_ref().is_some_and(|(a,r,n)|!(1..=MAX_AMOUNT/16).contains(n)
                     || !self.valid_petrol_delivery(&s.center,m.task().fuel(),a,&oil,r))
                 || !self.ledger.has_payment_batch(&b) || q.postings(self)?.iter().any(|p|self.ledger.payment_minute(&p.id)!=Some(q.day*DAY)

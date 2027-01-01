@@ -131,7 +131,8 @@ pub(super) const FIELD_TRIALS: [(&str, &str); 7] = [
     ("soil_nutrient_analysis", "experimental_plot_statistics"),
 ];
 
-pub(super) const CARRIAGE_TRIALS:[(&str,&str);10]=[("teleprinters","automatic_exchange"),("long_distance_telephony","civil_telephone"),("submarine_cable_network","civil_telegraph"),
+pub(super) const CARRIAGE_TRIALS:[(&str,&str);11]=[("teleprinters","automatic_exchange"),("long_distance_telephony","civil_telephone"),("submarine_cable_network","civil_telegraph"),
+    ("international_air_traffic_control","aerodrome_control"),
     ("international_postal_agreements","scheduled_airmail"),
     ("reinforced_concrete_bridges","road_inventory"),
     ("paved_trunk_roads","interregional_highways"),
@@ -166,7 +167,7 @@ impl Foundation {
         let field = FIELD_TRIALS.into_iter().map(|(id, basis)|
             (id, basis, Domain::Production, super::Category::AgriculturePopulation));
         let carriage=CARRIAGE_TRIALS.into_iter().map(|(id,basis)|
-            (id,basis,if matches!(id,"submarine_cable_network"|"long_distance_telephony"|"teleprinters"|"intermodal_bills"|"international_postal_agreements") {Domain::Society} else {Domain::Production},super::Category::Transport));
+            (id,basis,if matches!(id,"submarine_cable_network"|"long_distance_telephony"|"teleprinters"|"intermodal_bills"|"international_postal_agreements"|"international_air_traffic_control") {Domain::Society} else {Domain::Production},super::Category::Transport));
         let mill=MILL_TRIALS.into_iter().map(|(id,basis)|
             (id,basis,Domain::Production,super::Category::Industry));
         // Collect only implemented trials. Archive-only additions cannot
@@ -201,6 +202,7 @@ impl Foundation {
                     })
                 || category == super::Category::Transport && candidate.direction != (match id {
                     "international_postal_agreements"=>"postal_services",
+                    "international_air_traffic_control"=>"transport_management",
                     "heavy_haul_rail"|"centralized_traffic_control"=>"railway_engineering",
                     "paved_trunk_roads"|"reinforced_concrete_bridges"=>"municipal_engineering",
                     "submarine_cable_network"|"long_distance_telephony"|"teleprinters"=>"telecommunications","intermodal_bills"=>"transport_management",_=>"refrigeration"})

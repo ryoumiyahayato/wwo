@@ -159,6 +159,14 @@ impl MacroEconomy {
         self.apply_spot_purchase(unit, port, fuel_good, fuel, cost);
     }
 
+    // Both towers have been quoted and paid as one batch. The receiving
+    // tower draws from a different market, with one line per commodity.
+    pub(crate) fn withdraw_paid_tower_inputs(&mut self,unit:&str,center:&str,lots:&[(&str,i64)],paid:&[i64]){
+        for (&(good,milli),&cost) in lots.iter().zip(paid){
+            self.apply_spot_purchase(unit,center,good,milli,cost);
+        }
+    }
+
     pub(super) fn apply_spot_purchase(&mut self, unit: &str, center: &str, good: &str, milli: i64, amount: i64) {
         let quantity = milli as f64 / 1000.;
         let local = self.local.get_mut(center).unwrap();

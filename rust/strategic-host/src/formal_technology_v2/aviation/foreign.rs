@@ -8,6 +8,8 @@ mod orders;
 mod settle;
 #[path="foreign/history.rs"]
 mod history;
+#[path="foreign/control.rs"]
+pub(super) mod control;
 
 pub(super) const AGREEMENT:&str="international_postal_agreements";
 #[derive(Default,Serialize,Deserialize)]
@@ -26,6 +28,8 @@ struct Signature{day:i64,signer:Option<String>,cap:i64}
 #[derive(Clone,Serialize,Deserialize,PartialEq,Eq)]
 #[serde(deny_unknown_fields)]
 struct Manifest{
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    control:Option<control::Clearance>,
     sites:[Location;2],opened:i64,km:u16,common:bool,
     // One copy from each origin. Each reader pays the sending post.
     rates:[i64;2],bags:[MailBag;2],signed:[Option<Signature>;2],
@@ -33,6 +37,8 @@ struct Manifest{
 #[derive(Clone,Serialize,Deserialize,PartialEq,Eq)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Exchange{
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    duty:Option<control::Duty>,
     terms:Manifest,day:i64,wages:[i64;2],costs:Vec<i64>,
     // Wheels up, inbound delivery, return delivery. Both legs post at midnight.
     movements:[i64;3],
@@ -42,11 +48,11 @@ impl Manifest{
     fn position(&self,gov:&str)->Option<usize>{self.sites.iter().position(|s|s.owner==gov)}
     fn task(&self)->Task{Civil(Job::Run(1,self.km))}
     fn movements(&self,day:i64)->[i64;3]{
-        let leave=(day-1)*DAY+540;
+        let leave=(day-1)*DAY+if self.control.is_some(){825}else{540};
         let leg=(i64::from(self.km)*60+89)/90;
         [leave,leave+leg,leave+leg*2+30]
     }
-    fn hours(&self,i:usize)->[i64;4]{if i==0{self.task().crew()}else{self.task().ground()}}
+    fn hours(&self,i:usize)->[i64;4]{self.shift_hours(i)}
     fn due(&self)->Option<i64>{
         let signed=self.signed[0].as_ref()?.day.max(self.signed[1].as_ref()?.day);
         // Without a common tariff the receiving post checks the two
@@ -59,20 +65,20 @@ impl Manifest{
     fn key(&self)->String{
         let [a,b]=&self.sites;
         format!("exchange:{}:{}:{}:{}:{}:{}:{}",a.works,b.works,self.opened,self.common,
-            self.bags[0].reference(),self.bags[1].reference(),self.km)
+            self.bags[0].reference(),self.bags[1].reference(),self.km)+&self.clearance_terms()
     }
 }
 impl Exchange{
     fn batch(&self)->String{format!("air-post:{}:{}:{}",self.terms.sites[0].works,self.terms.sites[1].works,self.day)}
     pub(super) fn crews(&self)->impl Iterator<Item=(&String,[i64;4])>{
-        self.terms.sites.iter().enumerate().map(move |(i,s)|(&s.pool,self.terms.hours(i)))
+        self.terms.sites.iter().chain(self.terms.alternate()).enumerate().map(move |(i,s)|(&s.pool,self.terms.hours(i)))
     }
     fn labor(&self,i:usize)->i64{
         let [a,b,c,h]=self.terms.hours(i);
         (a+b+c)*h*self.wages[i]
     }
     fn charge(&self,i:usize)->i64{
-        if i==1{return self.labor(1);}
+        if i==1{return self.labor(1).saturating_add(self.duty.as_ref().map_or(0,|d|d.charge()));}
         self.costs.iter().fold(self.labor(0),|v,n|v.saturating_add(*n))
             .saturating_add(self.oil.as_ref().map_or(0,|v|v.2))
     }

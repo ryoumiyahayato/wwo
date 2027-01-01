@@ -5,6 +5,18 @@ use crate::formal_bootstrap::technology_v2::MailBag;
 const TARGET:&str="foreign_reading";
 
 impl InitialWorld{
+    // Preserve the morning sequence. Only the afternoon offer moves,
+    // and the exact signed offset must match sales again at settlement.
+    pub(in crate::formal_bootstrap) fn after_domestic_run(&self,bag:&mut MailBag,domestic:&[MailBag])->Option<()>{
+        let p=self.character_actions.publications.get(&bag.publication)?;
+        let issue=p.issues.last().filter(|i|i.minute==bag.issue)?;
+        let (run,_)=edition(issue,self.technology_known_by(&p.organization,"cheap_press",bag.issue/MINUTES_PER_DAY-1))?;
+        let count=domestic.iter().filter(|b|b.publication==bag.publication && b.issue==bag.issue).count();
+        let offset=bag.offset.checked_add(count as i64)?;
+        if offset>=run{return None;}
+        bag.offset=offset;
+        Some(())
+    }
     fn city_recipient(&self,id:&str,place:&str,person:&str,p:&Publication)->bool{
         self.organization(id).is_some_and(|o|o.place==place && o.kind.accepts_members())
             && self.population.partition_at(place).is_some_and(|u|self.population.urban_household_pool(u))
