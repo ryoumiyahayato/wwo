@@ -46,7 +46,7 @@ impl Sector {
 }
 
 impl InitialWorld {
-    fn sector_recipe(&self,b:&Bargain)->Option<&str>{
+    pub(super) fn sector_recipe(&self,b:&Bargain)->Option<&str>{
         let firm=self.organization(&b.operator)?.firm.as_ref()?;
         let line=self.enterprises.lines.get(firm)?;
         (line.plant.site()==b.site).then_some(line.plant.recipe.as_str())
@@ -57,6 +57,9 @@ impl InitialWorld {
         let a=self.bargaining_agent(id)?;
         let b=self.bargaining_agent(peer)?;
         let place=&self.organization(id.as_str())?.place;
+        if self.organization(peer.as_str())?.place!=*place {
+            return self.remote_comparison(id,peer,None).map(|_|(a,b));
+        }
         let lang=self.character.system.language(a)?;
         (a!=b && self.organization(peer.as_str())?.place==*place
             && [a,b].into_iter().all(|p|self.current_place(p)==Some(place.as_str())
@@ -75,9 +78,13 @@ impl InitialWorld {
                 && other.site!=first.site && other.hours==first.hours && self.sector_recipe(other)==Some(recipe)
                 && other.scope.as_ref().is_some_and(|s|s.occupation==*trade))?;
         if first.officer==b || second.officer==a{return None;}
+        let elsewhere=self.organization(peer.as_str())?.place!=self.organization(id.as_str())?.place;
         let floor=if let Some(s)=&first.sector{
             if s.peer!=*peer || s.representative!=b || s.recipe!=recipe || s.invitation.is_some() || s.joined.is_some(){return None;}
+            if elsewhere && self.remote_comparison(id,peer,Some((first,&second)))?!=s.floor{return None;}
             s.floor
+        }else if elsewhere {
+            self.remote_comparison(id,peer,Some((first,&second)))?
         }else{
             let cost=|org:&OrgId,terms:&Bargain|self.wage_group(org,terms).keys()
                 .filter_map(|p|self.paid_factory_terms(p).map(|t|t.5)).min();
@@ -97,10 +104,14 @@ impl InitialWorld {
         Some(if invitation.is_some(){second}else{own})
     }
 
+    fn consulted_peer(&self,id:&OrgId,other:&str)->bool {
+        OrgId::new(other).ok().is_some_and(|peer|self.remote_comparison(id,&peer,None).is_some())
+    }
+
     fn sector_start(&self,id:&OrgId)->Option<Bargain>{
         let first=self.wage_proposal(id)?;
         let place=&self.organization(id.as_str())?.place;
-        self.organizations().filter(|o|o.kind==OrganizationKind::LaborUnion && o.place==*place && o.id!=id.as_str())
+        self.organizations().filter(|o|o.kind==OrganizationKind::LaborUnion && o.id!=id.as_str() && (o.place==*place || self.consulted_peer(id,&o.id)))
             .filter_map(|o|OrgId::new(&o.id).ok())
             .filter(|peer|self.technology_known_by(peer.as_str(),TOPIC,self.clock.current_day())
                 && !self.under_review_or_recent(peer,&Measure::Bargain(first.clone())))
@@ -109,7 +120,7 @@ impl InitialWorld {
 
     pub(in crate::formal_bootstrap::council) fn awaiting_sector_invite(&self,id:&OrgId)->bool{
         let Some(union)=self.organization(id.as_str()).filter(|u|u.kind==OrganizationKind::LaborUnion) else{return false};
-        self.organizations().filter(|o|o.kind==OrganizationKind::LaborUnion && o.place==union.place && o.id!=id.as_str())
+        self.organizations().filter(|o|o.kind==OrganizationKind::LaborUnion && o.id!=id.as_str() && (o.place==union.place || self.consulted_peer(id,&o.id)))
             .filter_map(|o|OrgId::new(&o.id).ok()).any(|peer|self.organization_motions(&peer).iter().any(|m|
                 (m.stage.open() || m.stage.binding()) && self.clock.current_day()+DRAFT_DAYS+REVIEW_DAYS+1<m.deadline
                 && matches!(&m.measure,Measure::Bargain(b) if b.sector.as_ref().is_some_and(|s|s.peer==*id && s.invitation.is_none() && s.waiting()))))

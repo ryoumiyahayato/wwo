@@ -4,6 +4,9 @@ use super::*;
 use crate::{formal_clock::MINUTES_PER_DAY,formal_ledger::PaymentLeg};
 use crate::formal_bootstrap::organization_registration::{CivicLegality,OrganizationKind};
 
+mod consult;
+pub use consult::Consult;
+pub(in crate::formal_bootstrap) use consult::WageTalk;
 mod sector;
 use sector::{Sector,SECTOR};
 mod enforcement;

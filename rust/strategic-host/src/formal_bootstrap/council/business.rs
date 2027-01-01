@@ -9,7 +9,7 @@ impl InitialWorld {
         let ordinary = row.charter().power;
         let basis = match measure {
             Measure::Allocate(change) if change.item()=="research_dues" => Power::Members,
-            Measure::HomeAct{..} | Measure::LocalWorks{..} | Measure::Secrecy(_) | Measure::LayoffAid{..} | Measure::PooledAid{..} | Measure::Pension{..} | Measure::InjuryAid{..} | Measure::StrikeAid{..} | Measure::Bargain(_) | Measure::Conference(_) | Measure::Recall{..} | Measure::Mandate{..} | Measure::PeacePetition{..} | Measure::HomePetition{..} | Measure::Programme(_) | Measure::Position(..) | Measure::OpenFund | Measure::Subscriptions(_) => Power::Members,
+            Measure::HomeAct{..} | Measure::LocalWorks{..} | Measure::Secrecy(_) | Measure::LayoffAid{..} | Measure::PooledAid{..} | Measure::Pension{..} | Measure::InjuryAid{..} | Measure::StrikeAid{..} | Measure::Consult(_) | Measure::Bargain(_) | Measure::Conference(_) | Measure::Recall{..} | Measure::Mandate{..} | Measure::PeacePetition{..} | Measure::HomePetition{..} | Measure::Programme(_) | Measure::Position(..) | Measure::OpenFund | Measure::Subscriptions(_) => Power::Members,
             Measure::Invest { .. } => Power::Members,
             Measure::Issue { .. } => Power::Capital,
             Measure::Levy { .. } => if self.elected_revenue(id) == Some(true) { Power::Members } else { Power::Command },
@@ -92,6 +92,7 @@ impl InitialWorld {
             Measure::LayoffAid{limit} => self.check_income_aid(id,*limit),
             Measure::Pension{limit} => self.check_pension(id,*limit),
             Measure::InjuryAid{limit} => self.check_injury_aid(id,*limit),
+            Measure::Consult(_) => self.consult_agenda(id).filter(|c|c==measure).map(|_|()).ok_or_else(||invalid("同业异地代表、在岗工种或话费余额变化")),
             Measure::StrikeAid{agent,limit} => self.check_aid(id,agent,*limit),
             Measure::Bargain(b) => self.check_wage_offer(id,b),
             Measure::Conference(c) => self.check_conference(id,c),
@@ -294,6 +295,7 @@ impl InitialWorld {
         choices.extend(self.works_agenda(id));
         choices.extend(self.arbitration_agenda(id));
         choices.extend(self.sector_agenda(id));
+        choices.extend(self.consult_agenda(id));
         choices.extend(self.wage_agenda(id));
         choices.extend(self.conference_agenda(id));
         if row.kind().is_government() { choices.extend(self.levy_agenda(id)); }

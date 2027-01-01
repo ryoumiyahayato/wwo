@@ -23,7 +23,8 @@ mod pensions;
 mod income;
 pub use income::PoolQuote;
 mod bargain;
-pub use bargain::Bargain;
+pub use bargain::{Bargain,Consult};
+pub(in crate::formal_bootstrap) use bargain::WageTalk;
 mod conference;
 pub use conference::Conference;
 mod recall;
@@ -155,6 +156,7 @@ pub enum Measure {
     FillDesignation { nominee: Principal, vacancy_day: i64 },
     HomePetition{child:String,parent:String,link:u64,publisher:String,tickets:[String;2]},
     PooledAid{limit:i64,extra:i64},
+    Consult(Consult),
 }
 
 #[derive(Debug, Eq, PartialEq)]
@@ -162,7 +164,7 @@ enum Subject<'a> {
     Fund, Subscriptions, LayoffAid, Pension, InjuryAid, StrikeAid, Bargain, Conference, Recall(usize), Mandate(usize), PeacePetition, Programme, Position(PolicyAxis), Levy(Levy),
     Investment(&'a str), NewCapital,
     HomeAct(&'a str), LocalWorks, Secrecy, Disclosure, Franchise, Succession, Distribution, Office, Affiliation(&'a str),
-    Priority(&'a str), Share(&'a str), Target(&'a str), Project(&'a str), Revocation(u64), HomePetition,
+    Priority(&'a str), Share(&'a str), Target(&'a str), Project(&'a str), Revocation(u64), HomePetition, Consult,
 }
 
 impl Measure {
@@ -186,6 +188,7 @@ impl Measure {
             Self::Pension{..} => Subject::Pension,
             Self::InjuryAid{..} => Subject::InjuryAid,
             Self::StrikeAid{..} => Subject::StrikeAid,
+            Self::Consult(_) => Subject::Consult,
             Self::Bargain(_) => Subject::Bargain,
             Self::Conference(_) => Subject::Conference,
             Self::Recall{slot,..} => Subject::Recall(*slot),

@@ -106,6 +106,7 @@ impl InitialWorld {
                     live.ids.insert(injury::receipt(m.number));
                     live.references.insert(c.work_claim(day));
                 }
+                if let Measure::Consult(c)=&m.measure {live.ids.extend(c.ticket());}
                 if matches!(m.measure,Measure::StrikeAid{..}) && m.stage==Stage::Completed {live.ids.insert(strike_aid::receipt(m.number));}
                 if matches!(m.measure,Measure::Bargain(_)) && m.stage==Stage::Completed {live.ids.insert(bargain::payroll(m.number));}
                 if let Measure::Bargain(b)=&m.measure {

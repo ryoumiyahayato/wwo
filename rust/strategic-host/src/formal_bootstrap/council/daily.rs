@@ -153,6 +153,7 @@ impl InitialWorld {
         if matches!(m.measure,Measure::LayoffAid{..}|Measure::PooledAid{..}) {return self.follow_income(id,n,day);}
         if matches!(m.measure,Measure::Pension{..}) {return self.follow_pension(id,n,day);}
         if matches!(m.measure,Measure::InjuryAid{..}) {return self.follow_injury(id,n,day);}
+        if matches!(m.measure,Measure::Consult(_)){return self.follow_consult(id,n,day);}
         if matches!(m.measure,Measure::StrikeAid{..}) {return self.follow_aid(id,n,day);}
         if matches!(m.measure,Measure::Bargain(_)) {return self.follow_bargain(id,n,day);}
         if matches!(m.measure,Measure::Conference(_)) {return self.follow_conference(id,n,day);}
@@ -251,7 +252,8 @@ impl InitialWorld {
             if let Some(m)=secrecy::rule(motions,day){rules.insert(m.number);}
             motions.retain(|m| {
                 let authority = m.stage == Stage::Completed &&
-                    (matches!(m.measure,Measure::HomeAct{..}|Measure::Pension{..}) || m.seal.is_some_and(|s|live.contains(&s.target))
+                    (matches!(m.measure,Measure::HomeAct{..}|Measure::Pension{..})
+                    || matches!(m.measure,Measure::Consult(_)) && m.closed.is_some_and(|d|day-d<=28) || m.seal.is_some_and(|s|live.contains(&s.target))
                     || matches!(m.measure, Measure::Subscriptions(_)) && m.closed == receipt
                     || matches!(m.measure, Measure::Allocate(AllocationChange::KitExecution { .. })));
                 if remove > 0 && m.stage.finished() && !rules.contains(&m.number) && !authority && !referenced.contains(&m.number) {
@@ -387,6 +389,9 @@ impl InitialWorld {
             if let Some(draft)=self.relief_agenda(id).and_then(|m|schedule(lead,m)){return Some(draft);}
             if let Some(draft)=self.arbitration_agenda(id).and_then(|m|schedule(lead,m)){return Some(draft);}
             if let Some(draft)=self.sector_agenda(id).and_then(|m|schedule(lead,m)){return Some(draft);}
+            if self.bargaining_agent(id)!=Some(self.player.as_str()) {
+                if let Some(draft)=self.consult_agenda(id).and_then(|m|schedule(lead,m)){return Some(draft);}
+            }
             if let Some(draft)=self.wage_agenda(id).filter(|_|!self.awaiting_sector_invite(id)).and_then(|m|schedule(lead,m)){return Some(draft);}
             if let Some(draft)=self.conference_start(id).and_then(|m|schedule(lead,m)) {return Some(draft);}
         }
@@ -547,7 +552,7 @@ impl InitialWorld {
                     || m.stage.binding() && m.income.as_ref().is_some_and(|c|!earnings_cover.insert(c.person.as_str()))
                     || matches!(m.measure,Measure::Pension{limit} if limit<=0
                         || (m.stage==Stage::Completed)!=book.savings.contains_key(&m.number))
-                    || !self.valid_income(id,m) || !self.valid_injury(id,m) || !self.valid_aid(id,m)
+                    || !self.valid_income(id,m) || !self.valid_injury(id,m) || !self.valid_aid(id,m) || !self.valid_consult(id,m)
                     || !self.valid_appeal(id,m) || !self.valid_wage_terms(id,m)
                     || !self.valid_conference(id,m,today)
                     || m.faction_votes.iter().enumerate().any(|(slot, vote)| vote.is_some()

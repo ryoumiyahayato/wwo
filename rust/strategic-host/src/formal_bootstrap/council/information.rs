@@ -293,6 +293,7 @@ impl InitialWorld {
             Measure::LayoffAid{limit} => format!("失业保障一席 · 预留上限 {limit} 分 · 在岗参保，原厂破产解约后三日逐日补口粮差额"),
             Measure::Pension{limit} => format!("补充养老一席 · 个人实薪 1%（最低一分）· 会费等额配补上限 {limit} 分 · 每期亲签"),
             Measure::InjuryAid{limit} => format!("工伤互助一席 · 每次上限 {limit} 分 · 本人报班前签保，限本地原岗一次实伤，未用解冻"),
+            Measure::Consult(c) => c.description(),
             Measure::StrikeAid{limit,..} => format!("授权一次停工救济 · 上限 {limit} 分 · 仅用近七日未支用个人会费，逐人限实际损失与口粮缺口"),
             Measure::Bargain(b) => format!("授权工会代表向 {} 谈判 · {}",b.operator,b.label()),
             Measure::Conference(c) => format!("授权{}与{}联席 · 上限{} · 双方另案追认",
