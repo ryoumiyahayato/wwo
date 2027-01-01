@@ -54,7 +54,7 @@ fn operating_shift<'a>(w:&'a InitialWorld,party:&crate::formal_bootstrap::market
         || !w.industrial_shift_principal(plant).is_some_and(|(o,f)|o==party.org.as_str() && f==party.firm) {
         return None;
     }
-    [plant.production_payment_reference(minute),format!("private-wage:{}:{minute}",plant.site())]
+    super::exchange::shift_receipts(plant, minute)
         .iter().any(|r|!w.ledger.disputed(r) && super::exchange::shift_present(&w.ledger,plant,day,r)).then_some(method)
 }
 

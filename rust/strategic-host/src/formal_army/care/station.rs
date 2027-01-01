@@ -486,10 +486,7 @@ impl InitialWorld{
         })?;
         let node=self.macro_economy.local.get_mut(&s.center).unwrap();
         node.post_public_instruction(sw)?;
-        let workers=&mut node.class_accounts.as_mut().unwrap()[0];
-        workers.closing_income=Some(workers.closing_income.unwrap_or(0)+cw);
-        workers.cash+=cw as f64;
-        node.household_cash+=cw as f64;
+        node.mirror_after_retail(0, cw)?;
         node.worked_hours+=q.job.hours() as f64;
         if r.back>0{
             let a=self.armies.units.get_mut(id).unwrap();

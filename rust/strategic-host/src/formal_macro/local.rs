@@ -17,6 +17,7 @@ mod grid;
 mod trucks;
 mod opening_orders;
 mod metered_power;
+mod late_payroll;
 mod works_lighting;
 const RETAIL_COMMISSION: f64 = 0.02;
 mod living;
@@ -676,6 +677,10 @@ pub(crate) struct ClassAccount {
     /// once, at the next visit, without adding it to the balance again.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub closing_income: Option<i64>,
+    /// Transient receipt attribution during this atomic daily close. The actual
+    /// balance and the next checkout's income already live in existing fields.
+    #[serde(skip)]
+    mirrored_after_retail: i64,
     /// Last quoted survival basket, centimes. Older native saves omit it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub basic_cost_centimes: Option<u64>,
@@ -844,14 +849,7 @@ impl LocalMarket {
     }
 
     pub(crate) fn post_public_instruction(&mut self, amount: i64) -> io::Result<()> {
-        let a = &mut self.class_accounts.as_mut().ok_or_else(|| invalid("missing household accounts"))?[2];
-        let carry = a.closing_income.unwrap_or(0).checked_add(amount)
-            .filter(|n| (1..=MAX_AMOUNT).contains(n))
-            .ok_or_else(|| invalid("instruction income exceeds cash limit"))?;
-        a.cash += amount as f64;
-        a.closing_income = Some(carry);
-        self.household_cash += amount as f64;
-        Ok(())
+        self.mirror_after_retail(2, amount)
     }
 
     pub(crate) fn named_source(&mut self, district:crate::administrative::AdminId,good:&str,milli:i64) {
@@ -3817,6 +3815,7 @@ impl LocalMarket {
                 a.cash += accrued;
             }
             a.spending = 0.;
+            a.mirrored_after_retail = 0;
         }
         let available = |c: usize| {
             let liquid = wallets.as_ref().map_or(accounts[c].cash, |w| w[c].available as f64);
@@ -4894,6 +4893,77 @@ mod migration_cash_tests {
         assert_eq!(worker.unpaid_income, Some(9940.));
         assert_eq!(ledger.default_account("cohort:producers:town:0").unwrap().cash, 60);
         assert_eq!(ledger.cash_conservation(), (150, 150));
+    }
+
+    #[test]
+    fn v164_late_household_postings_budget_once_and_restore() {
+        let (mut market, coal) = household_fixture();
+        let center = "zone:market:town";
+        let mut ledger = Ledger::initialize_people([]).unwrap();
+        ledger.open_firm("firm:mill", "account:mill", 1_000).unwrap();
+        ledger.open_household_accounts(center, [25,0,10,0,0]).unwrap();
+        market.class_accounts = Some([ClassAccount {unpaid_income:Some(0.), ..Default::default()};5]);
+        // The manual and salaried class already earned this cash before the late window.
+        let a=market.class_accounts.as_mut().unwrap();
+        a[0].cash=25.; a[2].cash=10.; market.household_cash=35.;
+        ledger.pay_private_income("account:mill",center,"early",1440,25,"wage").unwrap();
+        let start=ledger.household_income_cursor();
+        // Representative genuine post-checkout freight wage, school wage, proprietor dividend.
+        let worker=ledger.opening_class_account(center,0).unwrap();
+        let teacher=ledger.opening_class_account(center,2).unwrap();
+        ledger.transfer("oil-unload:7:wage","account:mill",&worker,160,1440,"wage","station:1").unwrap();
+        ledger.transfer("school:term:pay","account:mill",&teacher,50,1440,"wage","catchment:1").unwrap();
+        market.post_public_instruction(50).unwrap();
+        ledger.pay_private_income("account:mill",center,"late",1440,30,"dividend").unwrap();
+        // A real non-income receipt changes the wallet but not receipt attribution.
+        ledger.transfer("not-pay","account:mill",&worker,10,1440,"goods","item").unwrap();
+        let rows=ledger.later_household_earnings(start,1440).unwrap();
+        assert_eq!(rows.len(),1);
+        assert_eq!(rows[center],[160,0,50,30,0]);
+        let before=ledger.cash_conservation();
+        market.accept_late_earnings(rows[center]).unwrap();
+        let a=market.class_accounts.unwrap();
+        assert_eq!(a.map(|r|r.closing_income.unwrap_or(0)),[160,0,50,30,0]);
+        assert_eq!(a.map(|r|r.income as i64),[160,0,50,30,0]);
+        assert_eq!(a[2].cash,60.); // no double school payment or credit.
+        assert_eq!(a[0].living.surplus,160);
+        // Controlled before/after: same cash, prices, basic need and shelf. Only
+        // classification of the verified wage changes the next real basket.
+        use crate::formal_household::demand::{self,Account,Good};
+        let goods=[("bread",100),("soap",100)].map(|(id,price)| Good {
+            tier:demand::tier(id).unwrap(),staple:id=="bread",price,reference_price:price,
+        });
+        let baskets=std::array::from_fn(|i|if i==0 {vec![1000,20000]}else{vec![0,0]});
+        let real=ledger.household_wallets(center,2880).unwrap()[0];
+        let buy=|income:u64| {
+            let mut budgets=[Account::default();5];
+            budgets[0]=Account{cash:real.available as u64,income,spending:0};
+            let mut stock=[1000,20000];
+            let purchases=demand::settle(&goods,&baskets,&mut stock,&mut budgets);
+            assert_eq!(budgets[0].cash+budgets[0].spending,real.available as u64);
+            (purchases.by_class[0][0],purchases.by_class[1][0],budgets[0].spending)
+        };
+        let baseline=buy(real.income as u64);
+        let fixed=buy((real.income+a[0].closing_income.unwrap()) as u64);
+        assert_eq!((baseline.0,fixed.0),(1000,1000));
+        assert!(fixed.1>baseline.1 && fixed.2>baseline.2);
+        assert!(ledger.later_household_earnings(ledger.household_income_cursor(),1440).unwrap().is_empty());
+        let mut restored=Ledger::restore(&ledger.snapshot(),true).unwrap();
+        let restored_classes=serde_json::from_value(serde_json::to_value(a).unwrap()).unwrap();
+        market.class_accounts=Some(restored_classes);
+        assert_eq!(ledger.household_wallets(center,2880).unwrap()[0].income,0); // old minute-only read.
+        let mut shelf=[CommodityState{inventory:0.,price_centimes:100,..Default::default()}];
+        let quote=|m:&mut LocalMarket,l:&mut Ledger,s:&mut [CommodityState],minute|
+            m.settle_class_purchases(std::slice::from_ref(&coal),s,&[1.],None,[1.,0.,0.,0.,0.],[0.;5],0.,0.,
+                Some(Checkout::Direct{ledger:l,center,market:"local",minute}));
+        quote(&mut market,&mut restored,&mut shelf,2880).unwrap();
+        assert_eq!(market.class_accounts.unwrap()[0].income,160.);
+        assert_eq!(market.class_accounts.unwrap()[2].income,50.);
+        assert_eq!(market.class_accounts.unwrap()[3].income,30.);
+        quote(&mut market,&mut restored,&mut shelf,4320).unwrap();
+        assert_eq!(market.class_accounts.unwrap()[0].income,0.);
+        assert_eq!(before,restored.cash_conservation());
+        assert_eq!(before.0,before.1);
     }
 
     #[test]

@@ -209,7 +209,7 @@ impl InitialWorld {
             if !self.organization_operating(&owner)
                 || !self.industrial_shift_principal(plant).is_some_and(|(operator, payer)|
                     operator == owner && payer == *firm) { continue; }
-            let candidates = [plant.production_payment_reference(minute),wage.clone()];
+            let candidates = super::exchange::shift_receipts(plant, minute);
             let Some(receipt) = candidates.into_iter().find(|r| (!requires_payroll(&plant.recipe,subject) || r==&wage)
                 && !self.ledger.disputed(r) && shift_present(&self.ledger, plant, day, r))
                 else { continue };
