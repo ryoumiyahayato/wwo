@@ -215,10 +215,11 @@ impl InitialWorld{
 
     pub(in crate::formal_bootstrap) fn estate_savings(&self,person:&str)->i64{
         self.org_registry.councils.savings.values().filter(|s|s.person==person).map(Saving::balance).sum::<i64>()
-            + self.estate_guarantees(person)
+            + self.estate_guarantees(person) + self.consumer_estate(person)
     }
     pub(in crate::formal_bootstrap) fn release_estate_savings(&mut self,person:&str,minute:i64)->io::Result<()>{
         self.release_estate_guarantees(person,minute)?;
+        self.exit_consumer(person)?;
         for (&n,s) in &mut self.org_registry.councils.savings{
             if s.person==person && s.released.is_none(){
                 self.ledger.release(&hold(n),s.balance())?;

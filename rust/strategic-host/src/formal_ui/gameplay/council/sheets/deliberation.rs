@@ -434,6 +434,11 @@ impl Sheet {
                 self.text(format!("决议 #{} · 厂址 {} · 雇主 {} · 班薪 {} 分 · 预留 {} 分",q.0,q.1,q.2,q.4,q.5));
                 self.note(format!("{} 授权届满，须留足三日。原厂破产解约后按实名库存、口粮和现金补差，日限一班实薪。离职、复工或自然到期不赔。",date(q.6)));
             }
+            Decision::Consumer(n,a,label) => {
+                if !w.consumer_choices(id).contains(&(*n,*a,label.clone())){self.note("份额、现价或授权已变。");return;}
+                self.text(label.clone());
+                self.note("受托签购前可退股。整单按人等分，尾差按账户顺序。只留同店当日实得折让，未用本金立即解冻。过半可提前返还，否则到期清算。");
+            }
             Decision::Pension(n,a,label) => {
                 if !w.pension_choices(id).iter().any(|(k,b,t)|k==n && b==a && t==label){self.note("本人资格或可用余额已变更。");return;}
                 self.text(label.clone());

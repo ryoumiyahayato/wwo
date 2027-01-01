@@ -1012,6 +1012,27 @@ impl MacroEconomy {
         expected_price: i64,
         pay: impl FnOnce(i64) -> io::Result<T>,
     ) -> io::Result<(i64, T)> {
+        self.sell_quoted_stock(resident_unit,market_id,quote,expected_price,None,pay)
+    }
+
+    // The same local stock, collector, price floor and producer ledger as a
+    // retail sale. A funded consumer pool may bid only for uncommitted surplus.
+    pub(crate) fn pooled_price(&self, quote:&RetailQuote, reserve:f64)->io::Result<(i64,i64,i64)>{
+        let node=&self.local[&quote.stock_center];
+        let stock=node.goods[&quote.commodity_id];
+        let supply=stock.inventory-reserve.max(node.reserve_shelf(&quote.commodity_id));
+        if supply<quote.quantity_milli as f64/1000. || supply<1. {return Err(invalid("本店没有足量可批售余货"));}
+        let posted=stock.ask_ticks_at(quote.unit_centimes);
+        let ticks=(self.surplus_input_ask(&quote.stock_center,&quote.commodity_id,
+            posted as f64/PRICE_SCALE as f64,supply)*PRICE_SCALE as f64).ceil() as i64;
+        if ticks>=posted{return Err(invalid("本店当前没有批售优惠"));}
+        Ok((posted,ticks,stock.quote_at(quote.quantity_milli,ticks)?))
+    }
+
+    pub(crate) fn sell_quoted_stock<T>(&mut self,resident_unit:&str,market_id:&str,
+        quote:RetailQuote,expected_price:i64,reserve:Option<f64>,pay:impl FnOnce(i64)->io::Result<T>,
+    )->io::Result<(i64,T)>{
+        let pooled=reserve.map(|r|self.pooled_price(&quote,r)).transpose()?;
         let RetailQuote { stock_center, commodity_id, quantity_milli, unit_centimes, amount_centimes } = quote;
         let current = self.retail_quote(resident_unit, &stock_center, &commodity_id, quantity_milli, unit_centimes)?;
         if expected_price != current.unit_centimes || amount_centimes != current.amount_centimes {
@@ -1022,9 +1043,10 @@ impl MacroEconomy {
         let state = market.commodities.get_mut(&commodity_id)
             .ok_or_else(|| invalid("commodity is absent from the market"))?;
         let quantity = quantity_milli as f64 / 1000.;
+        let amount_centimes=pooled.map_or(amount_centimes,|(_,_,cost)|cost);
         let paid = pay(amount_centimes)?;
         let node = self.local.get_mut(&stock_center).unwrap();
-        let ticks = node.goods[&commodity_id].ask_ticks_at(unit_centimes);
+        let ticks = pooled.map_or_else(||node.goods[&commodity_id].ask_ticks_at(unit_centimes),|(_,price,_)|price);
         node.history.fill(&mut self.trade_sequence, self.inputs.indexes[&commodity_id],
             ticks as f64 / PRICE_SCALE as f64, quantity);
         #[cfg(test)]

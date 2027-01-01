@@ -148,6 +148,9 @@ impl Sheet {
             self.confirm(format!("本人申请失业保障 · 预留 {} 分",q.5),Decision::IncomeCover(q));
         }
         if let Some(line)=w.pension_statement(){self.text(line);}
+        for (n,a,label) in w.consumer_choices(id){
+            self.confirm(label.clone(),Decision::Consumer(n,a,label));
+        }
         for (n,a,label) in w.pension_choices(id){
             self.confirm(label.clone(),Decision::Pension(n,a,label));
         }

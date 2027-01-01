@@ -313,6 +313,7 @@ impl InitialWorld {
             Measure::Position(axis, bp) => format!("{}主张调整为 {}.{:02}%", axis.label(), bp / 100, bp % 100),
             Measure::Levy { axis, before, after } => format!("{}  {:.2}% → {:.2}%", axis.label(),
                 f64::from(*before) / 100., f64::from(*after) / 100.),
+            Measure::ConsumerStore(g,q)=>format!("开办一期消费社 · {g} · 2至6人各购 {q} 公斤，协调人受托签单 · 涨价每人至多一分，分摊尾差按账户顺序 · 不动会费，过半可提前返还批购结余"),
             Measure::BudgetSeats(pr)=>format!("仅改选下届预算代表 · {} · 一区一席，同票留缺，按同票比较两制 · 不改旧案与居民、机构权重",if *pr{"总票最大余数分席"}else{"分区胜出"}),
             Measure::HomeAct{child,..}=>format!("授权{}议会按本级拨款提请市政新建案 · 不承诺上级拨款",self.organization_display_name(child,false)),
             Measure::LocalWorks{district,service,act}=>format!("地区 {} · 优先开建{} · 依自治法案 #{} · 上限为该地当期市政余额",district.index(),

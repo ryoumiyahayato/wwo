@@ -49,7 +49,7 @@ fn equipment_fare_keeps_voted_deadline_and_repeal_target_after_reload() -> io::R
         number: 12, sponsor: 0, basis: Power::Capital,
         measure: Measure::Allocate(AllocationChange::Start(item.into())),
         opened: 0, decide: 6, deadline: 6 + COMMISSION_DAYS, stage: Stage::Executing, closed: None,
-        project: Some(8), seal:None, cover:None, income:None, appeal:None, signature:None, secret:None, departed:false, affiliation_revision: None, tally: Tally { support: 100, ..Tally::default() },
+        project: Some(8), seal:None, cover:None, income:None, store:None, appeal:None, signature:None, secret:None, departed:false, affiliation_revision: None, tally: Tally { support: 100, ..Tally::default() },
         faction_votes: [None; 4], stances: Vec::new(), note: String::new(),
     };
     let mut restored: Vec<Motion> = serde_json::from_str(&serde_json::to_string(&[motion])?)?;
@@ -86,6 +86,7 @@ impl InitialWorld {
 
     pub(super) fn close_motion(&mut self, id: &OrgId, n: u64, stage: Stage, reason: &str) -> io::Result<()> {
         if !self.motion(id, n)?.stage.binding() { return Err(invalid("决定已结案")); }
+        self.clear_store(id,n)?;
         self.release_income(id,n)?;
         self.release_injury(id,n,stage)?;
         self.clear_offer(id,n)?;
@@ -150,6 +151,7 @@ impl InitialWorld {
         if !self.same_mandate(id, m) {
             return self.close_motion(id, n, Stage::Failed, "原隶属关系已变更，决定不得用于后续关系");
         }
+        if let Measure::ConsumerStore(g,q)=&m.measure{let (g,q)=(g.clone(),*q);return self.follow_store(id,n,day,&g,q);}
         if let Measure::BudgetSeats(pr)=m.measure{return self.follow_poll(id,n,day,pr);}
         if matches!(m.measure,Measure::LocalWorks{..}) {return self.await_local_works(id,n,day);}
         if matches!(m.measure,Measure::LayoffAid{..}|Measure::PooledAid{..}) {return self.follow_income(id,n,day);}
@@ -400,6 +402,7 @@ impl InitialWorld {
             }
             if let Some(draft)=self.hours_agenda(id).filter(|_|!self.awaiting_sector_invite(id)).and_then(|m|schedule(lead,m)){return Some(draft);}
             if let Some(draft)=self.wage_agenda(id).filter(|_|!self.awaiting_sector_invite(id)).and_then(|m|schedule(lead,m)){return Some(draft);}
+            if let Some(draft)=self.consumer_agenda(id).and_then(|m|schedule(lead,m)){return Some(draft);}
             if let Some(draft)=self.conference_start(id).and_then(|m|schedule(lead,m)) {return Some(draft);}
         }
         if let Some(draft)=self.discussion_draft(row) {return Some(draft);}
@@ -514,7 +517,7 @@ impl InitialWorld {
         let today = self.clock.current_day();
         let book = &self.org_registry.councils;
         let bad = || invalid("组织议案、任期或执行记录不一致");
-        if !self.valid_guarantees() || !self.valid_savings() || !self.valid_bargains() || book.day.is_none_or(|d| d < 0 || d > today) { return Err(bad()); }
+        if !self.valid_stores() || !self.valid_guarantees() || !self.valid_savings() || !self.valid_bargains() || book.day.is_none_or(|d| d < 0 || d > today) { return Err(bad()); }
         let mut earnings_cover = BTreeSet::new();
         let mut insured = BTreeSet::new();
         let mut unique = BTreeSet::new();

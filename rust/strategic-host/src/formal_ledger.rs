@@ -789,6 +789,20 @@ impl Ledger {
             .filter(|k|k.starts_with("worker-guarantee:")).map(String::as_str)
     }
 
+    pub(crate) fn consumer_batch(&self,id:&str,minute:i64,tickets:&[String],releases:&BTreeMap<String,i64>)->bool{
+        let expected=typed_map([
+            ("transactions", json!(["array", tickets])),
+            ("releases", typed_map(releases.iter().map(|(id,amount)|(id.as_str(),typed_int(*amount))))),
+            ("minute", typed_int(minute)),
+        ]);
+        self.regional.as_ref().and_then(|r|r.payment_batches.get(id))==Some(&expected)
+    }
+
+    pub(crate) fn consumer_hold_keys(&self)->impl Iterator<Item=&str>{
+        self.regional.iter().flat_map(|r|r.reservations.keys())
+            .filter(|k|k.starts_with("consumer-capital:")).map(String::as_str)
+    }
+
     pub(crate) fn pension_hold_keys(&self)->impl Iterator<Item=&str>{
         self.regional.iter().flat_map(|r|r.reservations.keys())
             .filter(|k|k.starts_with("pension-saving:")).map(String::as_str)

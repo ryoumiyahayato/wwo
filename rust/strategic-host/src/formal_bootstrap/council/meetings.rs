@@ -99,7 +99,7 @@ impl InitialWorld {
         self.chamber_mut(id).motions.push(Motion {
             number, sponsor: slot, measure, basis, secret, opened: day, decide, affiliation_revision,
             deadline: decide + COMMISSION_DAYS, stage: Stage::Draft, closed: None,
-            tally: Tally::default(), faction_votes: [None; 4], stances: Vec::new(), project: None, seal:None, cover:None, income:None, appeal:None, signature:None, departed:false,
+            tally: Tally::default(), faction_votes: [None; 4], stances: Vec::new(), project: None, seal:None, cover:None, income:None, store:None, appeal:None, signature:None, departed:false,
             note: "派系起草中，允许其他派系提交替案".into(),
         });
         number
@@ -323,6 +323,7 @@ impl InitialWorld {
             Measure::LayoffAid{..} | Measure::PooledAid{..} | Measure::Pension{..} | Measure::InjuryAid{..} | Measure::Consult(_) | Measure::StrikeAid{..} => if debt {-30} else if grassroots || unhappy {29} else {6},
             Measure::Bargain(_) => if grassroots || unhappy {32} else {12},
             Measure::Conference(c) => self.issue_preference(row,principal,&c.terms.text()) / 2,
+            Measure::ConsumerStore(..)=>if grassroots || unhappy {29} else {14},
             Measure::BudgetSeats(pr)=>if *pr && unhappy {34} else if grassroots {24} else {14},
             Measure::HomeAct{..}=>if grassroots {32} else {13},
             Measure::HomePetition{..}=>if grassroots {26} else if unhappy {12} else {-8},

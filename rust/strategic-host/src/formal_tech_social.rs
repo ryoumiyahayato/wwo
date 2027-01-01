@@ -5,7 +5,7 @@ use crate::formal_population::skill_pipeline::TERM;
 
 enum Requirement { Coalition, Representation, Network, Clinic, Brief, Higher, Demand, Roads, Settlement, Appeals, Accounts, Arts, HomeRule, Institute, Planning, Protection, Primary, Apprenticeship, Prices, Housing, Civic(MemberUse) }
 #[derive(Clone,Copy)]
-enum MemberUse { MineHours, Pool, Pension, Income, Injury, Sector, Secret, Relief, Enforcement, Arbitration, Works, Bargaining, Federation, Branch, Recall, Delegation, Poll, Members, Press, Postal, Illustrated, Daily, Agency, Reporting, Library, Exchange, Evening, Adult }
+enum MemberUse { Consumers, MineHours, Pool, Pension, Income, Injury, Sector, Secret, Relief, Enforcement, Arbitration, Works, Bargaining, Federation, Branch, Recall, Delegation, Poll, Members, Press, Postal, Illustrated, Daily, Agency, Reporting, Library, Exchange, Evening, Adult }
 
 pub(super) struct Trial {
     use_case: Requirement,
@@ -70,6 +70,8 @@ pub(super) const TRIALS: &[Trial] = &[
         days: crate::formal_bootstrap::council::MANDATE_DAYS, basis:"沿用会员决议三十日履约期，核对单项委任与用印" },
     Trial { use_case:Requirement::Civic(MemberUse::Pension),id:"old_age_insurance",direction:"social_security",
         days:crate::formal_bootstrap::council::MANDATE_DAYS, basis:"沿用失业保险一轮三十日授权期，核对实薪缴存、配补和按月领取" },
+    Trial { use_case:Requirement::Civic(MemberUse::Consumers),id:"cooperative_economics",direction:"economic_thought",
+        days:2*crate::formal_bootstrap::council::MANDATE_DAYS,basis:"一轮出资采买和一轮结余审议，沿用会员委任期限" },
     Trial { use_case:Requirement::Civic(MemberUse::Pool),id:"integrated_social_insurance",direction:"social_security",
         days:2*crate::formal_bootstrap::council::MANDATE_DAYS, basis:"沿用养老与失业保障各一轮三十日授权期，核对实缴、异业担保与旧债" },
     Trial { use_case:Requirement::Civic(MemberUse::Income),id:"unemployment_insurance",direction:"social_security",
@@ -139,6 +141,7 @@ impl InitialWorld {
         TRIALS.iter().filter_map(|t|{
             let Requirement::Civic(use_case)=t.use_case else {return None};
             let eligible=match use_case {
+                MemberUse::Consumers=>self.consumer_study_site(owner),
                 MemberUse::Pool=>self.pooled_study_site(owner),
                 MemberUse::Income=>self.income_study_site(owner),
                 MemberUse::Pension=>self.pension_study_site(owner),

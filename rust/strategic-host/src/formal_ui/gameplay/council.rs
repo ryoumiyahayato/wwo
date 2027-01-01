@@ -74,6 +74,7 @@ enum Decision {
     Liaison(String),
     PoolCover(PoolQuote),
     IncomeCover((u64,String,String,i64,i64,i64,i64)),
+    Consumer(u64,u8,String),
     Pension(u64,u8,String),
     InjuryCover((u64,String,String,i64,i64)),
     DisclosureAppeal(u64),
@@ -529,6 +530,7 @@ fn commit(w: &mut InitialWorld, id: &OrgId, decision: Decision) -> io::Result<(T
             w.take_income_cover(id,&q)?;
             (Tab::Motions,format!("已在岗投保，工会冻结 {} 分。限原厂破产解约。",q.5))
         }
+        Decision::Consumer(n,a,label) => (Tab::Motions,w.sign_consumer(id,n,a,&label)?),
         Decision::Pension(n,a,label) => (Tab::Motions,w.sign_pension(id,n,a,&label)?),
         Decision::InjuryCover(q) => {
             w.take_injury_cover(id,&q)?;
