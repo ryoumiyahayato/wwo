@@ -5,7 +5,7 @@ use crate::formal_population::skill_pipeline::TERM;
 
 enum Requirement { FilmRules, Bilingual, PublicRadio, Relay, Radio, Coalition, Representation, Network, Clinic, Brief, Higher, Demand, Roads, Settlement, Appeals, Accounts, Arts, HomeRule, Institute, Planning, Protection, Primary, Apprenticeship, Prices, Housing, Civic(MemberUse), Rebuilding }
 #[derive(Clone,Copy)]
-enum MemberUse { RealLife, Montage, Newsreel, Film, Consumers, MineHours, Pool, Pension, Income, Injury, Sector, Secret, Relief, Enforcement, Arbitration, Works, Bargaining, Federation, Branch, Recall, Delegation, Poll, Members, Press, Postal, Illustrated, Daily, Agency, Reporting, Library, Exchange, Evening, Adult }
+enum MemberUse { Dialogue, RealLife, Montage, Newsreel, Film, Consumers, MineHours, Pool, Pension, Income, Injury, Sector, Secret, Relief, Enforcement, Arbitration, Works, Bargaining, Federation, Branch, Recall, Delegation, Poll, Members, Press, Postal, Illustrated, Daily, Agency, Reporting, Library, Exchange, Evening, Adult }
 
 pub(super) struct Trial {
     use_case: Requirement,
@@ -18,6 +18,8 @@ pub(super) struct Trial {
 // Simulation cycles follow the actual three-term literacy curriculum and
 // twelve-term trade certificate. A completed study confers neither credential.
 pub(super) const TRIALS: &[Trial] = &[
+    Trial {use_case:Requirement::Civic(MemberUse::Dialogue),id:"sound_film",direction:"film",
+        days:4*7,basis:"沿用四个放映周刊周期，核对双盘试录、异地实运和同步放盘"},
     Trial {use_case:Requirement::FilmRules,id:"cultural_censorship",direction:"cultural_policy",
         days:4*7,basis:"沿用四个放映周刊周期，核实公开首映、接映场和议会异议程序"},
     Trial {use_case:Requirement::Civic(MemberUse::RealLife),id:"documentary_film",direction:"film",
@@ -163,6 +165,7 @@ impl InitialWorld {
         TRIALS.iter().filter_map(|t|{
             let Requirement::Civic(use_case)=t.use_case else {return None};
             let eligible=match use_case {
+                MemberUse::Dialogue=>self.sound_study_site(owner),
                 MemberUse::RealLife=>self.location_study(owner,t.id),
                 MemberUse::Montage=>self.montage_study_site(owner),
                 MemberUse::Newsreel=>self.news_study_site(owner),

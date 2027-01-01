@@ -1,12 +1,13 @@
 //! Independent tenants. A leased bench is not a completed amplifier or
 //! a licence to the lessor's knowledge. A room has one use per day.
 use super::*;
+#[path="film_sound.rs"]mod sound;
 const RECORD:&str="electrical_recording";
 const FUND:&str="disc_room";
 const RECEIVE:&str="disc_hall";
 
 #[derive(Clone,Copy,Debug,PartialEq,Eq,Serialize,Deserialize)]
-enum Task { Signal, Playback, Console, Reader, Pair, Cut, Listen }
+enum Task { Signal, Playback, Console, Reader, Pair, Cut, Listen, DialoguePair, SyncFit, SyncWatch }
 impl Task {
     // Game input lots. Two distinct supervised shifts, then at least
     // the two amplifier kits of an air studio. The lathe requires one
@@ -18,10 +19,11 @@ impl Task {
         Self::Playback=>&[("copper",1),("paper",1),(POWER,6)],
         Self::Console=>&[("copper",8),("glass",4),("machinery",6),("paper",1),(POWER,6)],
         Self::Reader=>&[("copper",8),("glass",4),("machinery",4),(POWER,6)],
-        Self::Pair=>&[("industrial_chemicals",6),("paper",1),(POWER,6)],
-        Self::Cut|Self::Listen=>&[("paper",1),(POWER,6)],
+        Self::Pair|Self::DialoguePair=>&[("industrial_chemicals",6),("paper",1),(POWER,6)],
+        Self::SyncFit=>&[("machinery",4),("copper",8),("glass",4),(POWER,6)],
+        Self::Cut|Self::Listen|Self::SyncWatch=>&[("paper",1),(POWER,6)],
     }}
-    fn crew(self)->u64{if matches!(self,Self::Console|Self::Reader){3}else{2}}
+    fn crew(self)->u64{if matches!(self,Self::Console|Self::Reader|Self::SyncFit){3}else{2}}
     fn hours(self)->i64{self.crew() as i64*8}
 }
 #[derive(Serialize,Deserialize)]
@@ -98,7 +100,8 @@ impl InitialWorld{
             || self.ledger.room_for_receipt(&landlord).unwrap_or(0)<rate
             || self.ledger.room_for_receipt(&seller).unwrap_or(MAX_AMOUNT)<total-wage-rate
             || self.macro_economy.local[&s.center].receipts_due>MAX_AMOUNT-(total-wage-rate){return Ok(None);}
-        let ticket=if t==Task::Listen{let Some(n)=self.disc_delivery_due(id,day) else{return Ok(None)};Some(n)}else{None};
+        let ticket=if t==Task::Listen{let Some(n)=self.disc_delivery_due(id,day) else{return Ok(None)};Some(n)}
+            else if t==Task::SyncWatch{let Some(n)=self.dialogue_ticket_due(id,day) else{return Ok(None)};Some(n)}else{None};
         let reference=description(s,t,writer,ticket);
         let pay=format!("{key}:pay");
         let rent=format!("{key}:rent");
@@ -211,8 +214,18 @@ impl InitialWorld{
         n.plan.clear();
         n.grants.retain(|_,(_,_,d)|day-*d<=28);
         let sites=self.disc_sites(day);
-        for ((id,writer),_) in &sites{
-            let Some(s)=self.disc_pair(&sites,id,*writer,true) else{continue};
+        // A previously installed cinema tenant needs no fresh job advert.
+        let mut pending=BTreeMap::new();
+        for (id,r) in &self.telegraph.phones.discs.tenants {
+            if !self.telegraph.phones.stations.get(&r.station.center).is_some_and(|station|station.site==r.station && self.studio_base(station,day)){continue;}
+            if let Some(t)=self.sound_task(id,r,day){
+                pending.insert((id.clone(),r.writer),(r.station.clone(),t));
+            }
+        }
+        let applicants=pending.keys().chain(sites.keys().filter(|k|!pending.contains_key(*k)));
+        for (id,writer) in applicants{
+            let sound=pending.get(&(id.clone(),*writer));
+            let Some(s)=sound.map(|(s,_)|s.clone()).or_else(||self.disc_pair(&sites,id,*writer,true)) else{continue};
             let n=&self.telegraph.phones;
             if n.discs.plan.iter().any(|(other,_,_,_)|other==id) || n.occupied.contains(&s.pool)
                 || n.permits.contains_key(&s.owner) || self.yard_shifts().any(|p|p==&s.pool)
@@ -220,13 +233,13 @@ impl InitialWorld{
                 || *writer && !self.technology_known_by(id,TECH,day-1){continue;}
             let room=n.discs.tenants.get(id);
             if room.is_some_and(|r|r.bills.last().is_none_or(|b|b.day>=day) || r.bills.iter().any(|b|!clean(self,id,&s,b))){continue;}
-            let t=room.map_or(Task::Signal,Room::next);
+            let t=sound.map(|(_,t)|*t).unwrap_or_else(||room.map_or(Task::Signal,Room::next));
             if t==Task::Pair && (room.is_some_and(|r|r.bills.len()>3) || !sites.iter().any(|((buyer,w),place)|
                     !*w && place!=&s.center && self.disc_ready(buyer,false,day-1) && self.approved_member_target(buyer,RECEIVE).is_some()))
                 || t==Task::Listen && self.disc_delivery_due(id,day).is_none()
                 || t==Task::Cut && !self.disc_speech_due(id,day){continue;}
             let Some((_,_,cost))=self.disc_price(&s,t,day,false) else{continue};
-            if self.disc_cap(id,*writer,&s).is_none_or(|cap|cap<cost){continue;}
+            if (if t.voice(){self.voice_allowance(id)}else{self.disc_cap(id,*writer,&s)}).is_none_or(|cap|cap<cost){continue;}
             let Some(i)=local.get_mut(&s.center) else{continue};
             let h=t.hours() as f64;
             if i.resources.combine_drivers.contains(&s.pool) || !(i.people*i.classes[0]>=t.crew() as f64)
@@ -246,7 +259,7 @@ impl InitialWorld{
             self.telegraph.phones.occupied.remove(&s.pool);
             if !self.local_utility_shift(&s.center,day) || !self.lessor_agrees(&id,&s,day)
                 || !self.phone_staff(&s.pool,day,t.crew()){continue;}
-            let Some(cap)=self.disc_cap(&id,writer,&s) else{continue};
+            let Some(cap)=(if t.voice(){self.voice_allowance(&id)}else{self.disc_cap(&id,writer,&s)}) else{continue};
             let Some(b)=self.buy_disc_shift(&id,&s,t,writer,day,cap)? else{continue};
             *hours-=h;i.hours-=h;
             self.telegraph.phones.occupied.insert(s.pool.clone());
@@ -280,8 +293,11 @@ impl InitialWorld{
                     3 if r.writer=>Task::Pair,_=>if r.writer{Task::Cut}else{Task::Listen}};
                 let k=batch(id,s,b.day);
                 let pay=format!("{k}:pay");
-                if b.day<=last || b.day>now || required!=b.task || !(1..=1_000_000).contains(&b.rate)
-                    || (b.task==Task::Listen)!=b.ticket.is_some() || b.ticket.is_some_and(|ticket|!tickets.insert(ticket) || !self.disc_bill_origin(id,ticket,b.day))
+                if b.day<=last || b.day>now || (required!=b.task && !self.voice_bill_ok(id,r,i,b)) || !(1..=1_000_000).contains(&b.rate)
+                    || matches!(b.task,Task::Listen|Task::SyncWatch)!=b.ticket.is_some()
+                    || b.ticket.is_some_and(|ticket|!tickets.insert(ticket) || !(if b.task==Task::SyncWatch{
+                        self.dialogue_origin(id,ticket,b.day)
+                    }else{self.disc_bill_origin(id,ticket,b.day)}))
                     || !occupied.insert((&s.pool,b.day)) || r.writer && !self.held_before_retirement(id,TECH,b.day-1)
                     || !self.ledger.has_payment_batch(&k) || self.ledger.payment_minute(&pay)!=Some(b.day*DAY)
                     || !self.ledger.has_payment(&pay,payer,&worker,b.rate*b.task.hours(),"wage",&description(s,b.task,r.writer,b.ticket))

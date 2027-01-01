@@ -288,7 +288,7 @@ impl InitialWorld {
             || self.civic_legality(&p.organization)!=Some(CivicLegality::Legal)
             || !self.reading_budgets().any(|(owner,_)|owner==id) {return None;}
         let seated=self.seated_readers(id,r,p)?;
-        if seated.len()<2 || self.film_floor(id).is_some() {return None;}
+        if seated.len()<2 || self.film_floor(id).or_else(||self.dialogue_floor(id)).is_some() {return None;}
         let topics=&self.research_foundation().society.topics;
         let day=r.minute/MINUTES_PER_DAY;
         let available=|key:&str|topics.get(key).is_some_and(|t|
@@ -428,7 +428,7 @@ impl InitialWorld {
             Some(OrganizationRole::Member|OrganizationRole::Coordinator)) {return Vec::new();}
         let mut rows=self.postal_lines(id);
         rows.extend(self.cinema_report(id));
-        rows.extend(self.film_floor(id));
+        rows.extend(self.film_floor(id).or_else(||self.dialogue_floor(id)));
         if let Some(housing)=self.film_policy_floor(id){
             rows.push(if housing{"实景讨论 · 本区也有住房缺口，可优先审议既有增加公共支出的主张。未指定救助用途。"}
                 else{"工地纪录讨论 · 本地实薪读者在场，可优先审议既有加强劳动保障的主张。"}.into());

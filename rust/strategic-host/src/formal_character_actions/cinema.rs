@@ -6,6 +6,7 @@ use super::evening::Evening;
 #[path="cinema_record.rs"]mod record;
 #[path="cinema_seats.rs"]mod seats;
 use seats::Seat;
+#[path="dialogue.rs"]mod dialogue;
 #[path="newsreel.rs"]mod newsreel;
 #[path="screen_permits.rs"]mod permits;
 #[path="film_series.rs"]mod series;
@@ -28,6 +29,8 @@ const SHOPS:[(&str,i64,&str);6]=[
 #[derive(Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(in crate::formal_bootstrap::character_actions) struct Reel{
+    #[serde(default,skip_serializing_if="Option::is_none")] cast:Option<dialogue::Cast>,
+    #[serde(default,skip_serializing_if="Option::is_none")] voice:Option<dialogue::Voice>,
     #[serde(default,skip_serializing_if="private")] funded:bool,
     #[serde(default,skip_serializing_if="Option::is_none")] news:Option<newsreel::Footage>,
     #[serde(default,skip_serializing_if="Option::is_none")] dispatch:Option<dispatch::Dispatch>,
@@ -122,6 +125,7 @@ impl InitialWorld{
     }
     pub(super) fn cinema_choices(&self,id:&str)->Vec<(String,String)>{
         let mut rows=self.cinema_seat(id).into_iter().collect::<Vec<_>>();
+        rows.extend(self.dub_choices(id));
         self.newsreel_choices(id,&mut rows);
         rows.extend(self.archive_option(id));
         if let Some((i,c))=self.reel_step(id){
@@ -174,7 +178,7 @@ impl InitialWorld{
     fn buy_film_lot(&mut self,id:&str,actor:&str,place:String,i:usize,c:Cost,from:&str,funded:bool)->io::Result<()>{
         let key=c.batch(id,actor,i);
         self.pay_film_material(&place,&c,from,&key,i)?;
-            self.character_actions.reels.entry(id.into()).or_insert_with(||Reel{catalogue:vec![],dispatch:None,news:None,funded,operator:actor.into(),home:place,
+            self.character_actions.reels.entry(id.into()).or_insert_with(||Reel{cast:None,voice:None,catalogue:vec![],dispatch:None,news:None,funded,operator:actor.into(),home:place,
                 steps:vec![],shows:vec![],trip:None,booked:None}).steps.push(c);
         Ok(())
     }
@@ -202,7 +206,7 @@ impl InitialWorld{
     fn film_authorized(&self,id:&str,x:&Reel,o:&Order)->bool{
         if x.funded{
             return self.film_cap(id).zip(o.total(o.limit)).is_some_and(|(cap,cost)|cap>=cost)
-                && (x.operator!=self.player || x.trip.is_some()) && self.active_coordinator(id)==Some(x.operator.as_str());
+                && (x.operator!=self.player || x.trip.is_some() || x.dispatch.as_ref().is_some_and(|d|d.signed_original)) && self.active_coordinator(id)==Some(x.operator.as_str());
 
         }
         true
@@ -339,12 +343,14 @@ impl InitialWorld{
             self.admit_buyers(&mut order,minute,worked,actions,plan,lesson);
             let Some(audience)=self.audience_now(&id,&mut order,minute,worked,actions,plan,lesson) else{continue};
             if self.pay_screen(&id,&order,audience.len() as i64).is_err(){continue;}
+            self.play_dialogue(&id,&order,&audience);
             let questions=self.film_questions(&id,&order,&audience);
             let x=self.character_actions.reels.get_mut(&id).unwrap();
             for p in audience.iter().chain([x.projectionist()]){plan.occupied.insert(p.clone(),HOUR);}
             x.shows.push(Show{order,audience,questions});
         }
         self.finish_shoot(minute,worked,actions,plan,lesson);
+        self.finish_dialogue(minute,worked,actions,plan,lesson);
         self.fund_cinema(minute,worked,actions,plan,lesson);
         self.close_studios(minute,worked,actions,plan,lesson);
         self.schedule_guest_shows(minute);
@@ -365,6 +371,7 @@ impl InitialWorld{
         if !key.starts_with("cancel:cinema:") && !key.starts_with("withdraw:"){self.check_leisure()?;}
         let id=self.character_actions.readings.keys().chain(self.character_actions.reels.keys())
             .find(|id|self.cinema_choices(id).iter().any(|(k,_)|k==key)).cloned().ok_or_else(||invalid("放映条件已变"))?;
+        if key.starts_with("dub:") || key.starts_with("withdraw:dub:"){return self.sign_dub(&id,key);}
         self.sign_cinema(&id,key)?;
         Ok(if key.starts_with("shelve:"){"已封存原卷及票据，续制另签"}else if key.starts_with("withdraw:shoot:"){"已撤销拍摄"}else if key.starts_with("shoot:"){"已约现场拍摄，开场与出勤收盘后核实"}
             else if key.starts_with("roadshot:"){"已登记现场拍摄一小时"}else if key.starts_with("cinema:public:"){"已约公开首映，允许另行记录开场"}

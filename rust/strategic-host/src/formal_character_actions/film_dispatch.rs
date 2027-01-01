@@ -7,18 +7,20 @@ const WINDOW:i64=7*MINUTES_PER_DAY;
 #[derive(Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Dispatch{
-    pub(super) ticket:u64,pub(super) sent:i64,arrival:i64,fare:i64,
-    host:String,place:String,pub(super) operator:String,expired:bool,
+    pub(super) ticket:u64,pub(super) sent:i64,pub(super) arrival:i64,fare:i64,
+    pub(super) host:String,pub(super) place:String,pub(super) operator:String,expired:bool,
+    #[serde(default,skip_serializing_if="private")] pub(super) signed_original:bool,
 }
 impl Dispatch{
     pub(super) fn closed(&self)->bool{self.expired}
     fn batch(&self,id:&str)->String{
-        format!("cinema:dispatch:{id}:{}:{}:{}:{}:{}:{}",self.ticket,self.host,self.place,self.operator,self.sent,self.arrival)
+        let name=if self.signed_original{"original"}else{"dispatch"};
+        format!("cinema:{name}:{id}:{}:{}:{}:{}:{}:{}",self.ticket,self.host,self.place,self.operator,self.sent,self.arrival)
     }
     pub(super) fn receipt(&self)->String{format!("transport:fare:{}",self.ticket)}
 }
 impl InitialWorld{
-    fn projection_partner(&self,id:&str,host:&str,at:i64)->Option<(String,String)>{
+    pub(super) fn projection_partner(&self,id:&str,host:&str,at:i64)->Option<(String,String)>{
         let x=self.character_actions.reels.get(id)?;
         let y=self.character_actions.reels.get(host)?;
         let who=&y.operator;
@@ -33,10 +35,14 @@ impl InitialWorld{
         Some((who.clone(),y.home.clone()))
     }
     pub(in crate::formal_bootstrap::character_actions::reading::cinema) fn dispatch_print(&mut self,id:&str,at:i64,cap:i64){
+        self.send_print_to(id,at,cap,None);
+    }
+    pub(super) fn send_print_to(&mut self,id:&str,at:i64,cap:i64,chosen:Option<&str>){
         let Some(payer)=self.organization_fund(id).map(|a|a.account_id.to_owned()) else{return};
         let x=&self.character_actions.reels[id];
         let origin=x.home.clone();
         let mut partners=self.character_actions.reels.keys().filter_map(|h|{
+            if chosen.is_some_and(|host|host!=h){return None;}
             let (actor,destination)=self.projection_partner(id,h,at)?;
             let min=self.work_opening.entry_jobs_at(&destination).map(|j|j.wage_per_hour).filter(|v|*v>0).min()?
                 .checked_add(self.film_cost(&destination,at,"kerosene",1)?.price)?.checked_add(self.reading_at(h,at)?.0.price)?;
@@ -52,7 +58,7 @@ impl InitialWorld{
                 || arrival<=at || arrival>=at+WINDOW-MINUTES_PER_DAY || plan.route().from!=origin || plan.route().to!=place
                 || plan.route().legs.iter().any(|l|l.prototype_only){continue;}
             let Ok(ticket)=self.transport.reserve_freight(plan) else{continue};
-            let d=Dispatch{ticket,sent:at,arrival,fare,host,operator,place,expired:false};
+            let d=Dispatch{signed_original:chosen.is_some(),ticket,sent:at,arrival,fare,host,operator,place,expired:false};
             let key=d.receipt();
             let reference=format!("transport:{ticket}");
             let leg=PaymentLeg{id:&key,from:&payer,to:TRANSPORT_ACCOUNT,amount:fare,kind:"transport_fare",reference:&reference};
@@ -60,17 +66,18 @@ impl InitialWorld{
                 self.transport.finish(ticket);continue;
             }
             self.character_actions.reels.get_mut(id).unwrap().dispatch=Some(d);
+            self.send_dialogue(id);
             break;
         }
     }
     pub(super) fn dispatch_allowed(&self,id:&str,x:&Reel,at:i64)->bool{
         let Some(d)=&x.dispatch else{return false};
         !d.expired && self.scene_permitted(id,x) && d.arrival<=at && self.transport.completed(d.ticket)==Some(d.place.as_str())
-            && !self.ledger.disputed(&d.receipt()) && self.travelling_story(id,x).is_some()
+            && !self.ledger.disputed(&d.receipt()) && (d.signed_original || self.travelling_story(id,x).is_some())
             && self.projection_partner(id,&d.host,at).is_some_and(|(a,p)|a==d.operator && p==d.place)
     }
     fn guest_order(&self,id:&str,x:&Reel,d:&Dispatch,at:i64)->Option<Order>{
-        if !self.dispatch_allowed(id,x,at) || self.active_coordinator(id)?!=x.operator || x.operator==self.player
+        if !self.dispatch_allowed(id,x,at) || self.active_coordinator(id)?!=x.operator || x.operator==self.player && !d.signed_original
             || !self.operator_here(id,&x.operator,&x.home) || self.character_actions.reels.values()
             .any(|y|y.booked.as_ref().is_some_and(|o|o.host==d.host || y.operator==d.operator)){return None;}
         let (r,place,officer)=self.cinema_room(&d.host,&d.operator,at)?;
@@ -99,7 +106,7 @@ impl InitialWorld{
         }
     }
     pub(in crate::formal_bootstrap::character_actions::reading) fn film_shipments(&self,ids:&mut std::collections::BTreeSet<u64>)->bool{
-        self.character_actions.reels.values().filter_map(|x|x.dispatch.as_ref()).filter(|d|!d.expired)
+        self.voice_tickets(ids) && self.character_actions.reels.values().filter_map(|x|x.dispatch.as_ref()).filter(|d|!d.expired)
             .all(|d|ids.insert(d.ticket) && self.transport.traffic(d.ticket)==Some(Traffic::PlayerFreight))
     }
 }
@@ -126,7 +133,7 @@ impl InitialWorld{
         let Some(fund)=self.organization_fund(id) else{return false};
         if !x.funded || !y.funded || ed.trip.is_some() || d.host==id || d.operator==x.operator
             || d.place==x.home || d.place!=y.home || d.operator!=y.operator || !y.ready(d.sent)
-            || ed.news.is_none_or(|n|!n.studio_copy(d.sent)) || d.fare<=0 || !(0..=now).contains(&d.sent)
+            || (if d.signed_original{ed.news.is_some() || !x.original_voice_ready(d.sent)}else{ed.news.is_none_or(|n|!n.studio_copy(d.sent))}) || d.fare<=0 || !(0..=now).contains(&d.sent)
             || d.sent>=d.arrival || d.arrival-d.sent>=WINDOW || !self.ledger.has_payment_batch(&d.batch(id))
             || self.ledger.payment_minute(&d.receipt())!=Some(d.sent)
             || !self.ledger.has_payment(&d.receipt(),fund.account_id,TRANSPORT_ACCOUNT,d.fare,"transport_fare",&format!("transport:{}",d.ticket))

@@ -19,7 +19,7 @@ impl InitialWorld{
             }
             for o in x.booked.iter(){receipts.extend(o.issue.tickets());}
             receipts
-        })
+        }).chain(self.voice_receipts())
     }
     pub(in crate::formal_bootstrap::character_actions::reading) fn validate_reels(&self)->io::Result<()>{
         let bad=||invalid("巡回放映工料、客票或入场账不符");
@@ -32,7 +32,7 @@ impl InitialWorld{
         for (id,x) in &self.character_actions.reels{
             let actor=&x.operator;
             let payer=self.film_wallet(id,x).ok_or_else(bad)?;
-            if x.steps.is_empty() || x.steps.len()>SHOPS.len() || x.shows.len()+usize::from(x.booked.is_some())>2
+            if !self.check_voice(id,x,now) || x.steps.is_empty() || x.steps.len()>SHOPS.len() || x.shows.len()+usize::from(x.booked.is_some())>2
                 || self.organization_fund(id).is_none() || self.person(actor).is_none()
                 || self.organization(id).is_some_and(|o|o.place!=x.home){return Err(bad());}
             let mut earliest=0;
@@ -117,6 +117,7 @@ impl InitialWorld{
     pub(in crate::formal_bootstrap::character_actions::reading) fn cinema_report(&self,id:&str)->Vec<String>{
         let mut rows=vec![];
         if let Some(x)=self.character_actions.reels.get(id){
+            rows.extend(self.dialogue_lines(id,x));
             if !x.catalogue.is_empty(){
                 rows.push(format!("已存{}卷，沿用原器械；续卷须另付印制费",x.catalogue.len()));
                 for ed in x.editions().filter(|e|e.closed.is_some() && e.show.is_none()){
@@ -133,6 +134,7 @@ impl InitialWorld{
         for (owner,x) in &self.character_actions.reels{
             for (s,edition) in x.screenings().filter(|(s,_)|owner==id || s.order.host==id){
                 if s.order.place!=x.home{
+                    rows.extend(edition.and_then(|ed|self.guest_voice_line(x,ed)));
                     if let Some(story)=edition.and_then(|ed|ed.story(self,owner,x)){
                         if let Some(q)=&s.questions{rows.push(q.report());}
                         rows.push(format!("异地加映 · 第{}晚 · {story}",s.order.signed/MINUTES_PER_DAY));
@@ -146,8 +148,9 @@ impl InitialWorld{
         rows
     }
     pub(in crate::formal_bootstrap::character_actions::reading) fn film_adoption(&self,id:&str,out:&mut Adoption<'_>){
-        if !out.has("documentary_film") && !out.has("neorealist_cinema") && !out.has(TOPIC) && !out.has(newsreel::NEWS) && !out.has(newsreel::montage::MONTAGE){return;}
+        if !out.has("sound_film") && !out.has("documentary_film") && !out.has("neorealist_cinema") && !out.has(TOPIC) && !out.has(newsreel::NEWS) && !out.has(newsreel::montage::MONTAGE){return;}
         let Some(x)=self.character_actions.reels.get(id) else{return};
+        self.voice_adoption(id,x,out);
         if let Some(o)=&x.booked{out.signed(TOPIC,o.signed/MINUTES_PER_DAY,o.place.as_str(),"未结算包场");}
         for (s,edition) in x.screenings(){
             let o=&s.order;
