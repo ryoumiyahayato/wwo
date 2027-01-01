@@ -89,8 +89,12 @@ impl InitialWorld {
             || old.nodes[CENTER].population.residents != 0 {
             return Err(invalid("unassigned Dibrugarh residents"));
         }
-        self.macro_economy.split_assam_stock(&donors, &class_shares, cash)?;
-        for id in donors.iter().map(|r| r.0.as_str()).chain(std::iter::once(CENTER)) {
+        self.macro_economy.split_regional_stock(CENTER, &donors, &class_shares, cash)?;
+        let regional = if self.economic_opening.industry_amazon() {
+            amazon::split(old, &new, &mut self.macro_economy, cash)?
+        } else { BTreeSet::new() };
+        for id in donors.iter().map(|r| r.0.as_str()).chain(std::iter::once(CENTER))
+            .chain(regional.iter().map(String::as_str)) {
             let pop = &new.nodes[id].population;
             let node = self.macro_economy.local.get_mut(id).unwrap();
             let mut housing = crate::formal_macro::housing::HousingBook::default();

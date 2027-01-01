@@ -169,6 +169,14 @@ impl WorldBootstrap {
         Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryClichyAccess1900V68)
     }
 
+    pub fn load_joint_industry_v69_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
+        Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryAmazon1900V69)
+    }
+
+    pub fn load_joint_industry_v70_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
+        Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryClichyMinutes1900V70)
+    }
+
     pub fn load_joint_industry_v67_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
         Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryNamdang1900V67)
     }
@@ -374,6 +382,7 @@ impl WorldBootstrap {
         markets.industry_rubber_haul = industrial_revision.industry_rubber_haul();
         markets.industry_ore_origin = industrial_revision.industry_ore_origin();
         markets.industry_assam = industrial_revision.industry_assam();
+        markets.industry_amazon = industrial_revision.industry_amazon();
         markets.industry_assam_rail = industrial_revision.industry_assam_rail();
         markets.industry_namdang = industrial_revision.industry_namdang();
         markets.industry_balakhany = industrial_revision.industry_balakhany();
@@ -1052,6 +1061,9 @@ impl WorldBootstrap {
         if world.economic_opening.industry_assam() && !world.assam_markets_bound() {
             return Err(invalid("missing Assam Oil catchment"));
         }
+        if world.economic_opening.industry_amazon() && !world.amazon_markets_bound() {
+            return Err(invalid("missing Amazon regional warehouse"));
+        }
         if saved_ledger.is_none() {
             // Prologue choices are dynamic. Compare them to the same neutral
             // versioned opening that will be available on another machine.
@@ -1244,6 +1256,7 @@ impl InitialWorld {
         // endowments, capital subscriptions and cash have been established.
         self.apply_indies_lighting(&mut inputs);
         self.apply_raj_lighting(&mut inputs);
+        self.apply_clichy_minutes(&mut inputs);
         self.macro_economy.open_carried_retail_orders(&inputs, &mut self.ledger, residential_power)?;
         self.refresh_administrative_markets();
         Ok(())

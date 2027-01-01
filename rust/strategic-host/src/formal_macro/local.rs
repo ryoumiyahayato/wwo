@@ -1330,7 +1330,8 @@ impl MacroEconomy {
                     paid_workshop_hours: 0., plant_hours: 0.,
                     warehouse: Some({
                         let mut store = warehouse::Warehouse::open(n, self.inputs.countries[unit].industry);
-                        if self.inputs.industry_assam && id == super::assam::CENTER {
+                        if self.inputs.industry_assam && id == super::assam::CENTER
+                            || self.inputs.industry_amazon && super::AMAZON_MARKETS.iter().any(|row| row.2 == id) {
                             // Reassign only the population-linked share of the existing depot.
                             store.capacity_slots -= warehouse::Warehouse::open(0, self.inputs.countries[unit].industry).capacity_slots;
                         }

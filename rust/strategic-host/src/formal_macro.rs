@@ -25,6 +25,11 @@ pub(crate) mod civic_upkeep;
 pub(crate) mod susu;
 pub(crate) mod aden;
 pub(crate) mod assam;
+// Regional accounts for the two original census districts, not city counts.
+pub(crate) const AMAZON_MARKETS: [(u16, &str, &str); 2] = [
+    (9586, "br_amazonas", "market:center:hub:brazil_1900:manaus"),
+    (9595, "br_para", "market:center:hub:brazil_1900:belem"),
+];
 pub(crate) mod balakhany;
 pub(crate) mod susu_inquiry;
 pub(crate) mod paris_lighting;
@@ -238,6 +243,7 @@ pub(crate) struct MarketInputs {
     pub(crate) industry_ore_origin: bool,
     pub(crate) industry_aden_coal: bool,
     pub(crate) industry_assam: bool,
+    pub(crate) industry_amazon: bool,
     pub(crate) industry_assam_rail: bool,
     pub(crate) industry_namdang: bool,
     pub(crate) industry_balakhany: bool,
@@ -2742,6 +2748,7 @@ impl MarketInputs {
             industry_ore_origin: false,
             industry_aden_coal: false,
             industry_assam: false,
+            industry_amazon: false,
             industry_assam_rail: false,
             industry_namdang: false,
             industry_balakhany: false,

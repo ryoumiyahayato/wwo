@@ -2,11 +2,9 @@
 //! describes apartments lit up to 23:00 or earlier. The annual example
 //! is neither demand nor an entitlement. Only the metered bid sets kWh.
 use super::{ARC_W, HOURS, KWH, MAX_KWH, evening_window};
-use crate::formal_macro::paris_lighting::twilight;
+use crate::formal_macro::paris_lighting::residential::{CUTOFF, start};
 
 const NAMEPLATE_W: u64 = 80_000;
-const CUTOFF: u32 = 23 * 60;
-const WATCH_START: u32 = 1440 - HOURS as u32 * 60;
 
 // Rebuild from the candidate and the actual settlement day. No volatile
 // quote, current weather or subsequent plant expansion is a replay input.
@@ -47,7 +45,7 @@ impl Evening {
         // The closing minute is midnight. Both circuits refer to the
         // immediately preceding local evening, including on 1 January.
         Some(Self {
-            start: twilight(day - 1, true).max(WATCH_START),
+            start: start(day - 1),
             avenue_open: evening_window(day, HOURS as i64),
         })
     }

@@ -210,13 +210,13 @@ impl super::MacroEconomy {
 impl super::MacroEconomy {
     // The source shelves were already priced after opening subscriptions.
     // Leave incompatible lots in place. Move only whole milli-units.
-    pub(crate) fn split_assam_stock(&mut self, donors: &[(String,u64,u64)],
+    pub(crate) fn split_regional_stock(&mut self, center: &str, donors: &[(String,u64,u64)],
         class_shares: &std::collections::BTreeMap<String, [(u64,u64);5]>,
         cash: &mut std::collections::BTreeMap<String,[i64;5]>) -> io::Result<()> {
-        let mut new = self.local.remove(CENTER).ok_or_else(|| invalid("missing Margherita warehouse"))?;
+        let mut new = self.local.remove(center).ok_or_else(|| invalid("missing regional warehouse"))?;
         if new.residents_served != 0. || new.goods.values().any(|g| g.inventory != 0.)
-            || new.producer_cash != 0. || cash[CENTER] != [0;5] {
-            return Err(invalid("pre-funded Margherita warehouse"));
+            || new.producer_cash != 0. || cash.get(center) != Some(&[0;5]) || donors.is_empty() {
+            return Err(invalid("invalid regional warehouse opening"));
         }
         let mut balances = [0i64;5];
         for (good, dest) in &mut new.goods {
@@ -249,7 +249,7 @@ impl super::MacroEconomy {
         for (key, moved, total) in donors {
             let source = self.local.get_mut(key).unwrap();
             if *moved > *total || source.unit != new.unit || source.residents_served != *total as f64 {
-                return Err(invalid("invalid Dibrugarh transfer"));
+                return Err(invalid("invalid regional warehouse transfer"));
             }
             let industry = self.inputs.countries[&source.unit].industry;
             let slots = super::warehouse::Warehouse::open(*moved, industry).capacity_slots - 25.;
@@ -264,11 +264,11 @@ impl super::MacroEconomy {
             for ((from, to), (people, all)) in cash.get_mut(key).unwrap().iter_mut().zip(&mut balances).zip(class_shares[key]) {
                 let value = (i128::from(*from) * i128::from(people) / i128::from(all)) as i64;
                 *from -= value;
-                *to = to.checked_add(value).ok_or_else(|| invalid("Assam opening cash overflow"))?;
+                *to = to.checked_add(value).ok_or_else(|| invalid("regional opening cash overflow"))?;
             }
         }
-        cash.insert(CENTER.into(), balances);
-        self.local.insert(CENTER.into(), new);
+        cash.insert(center.into(), balances);
+        self.local.insert(center.into(), new);
         Ok(())
     }
 }

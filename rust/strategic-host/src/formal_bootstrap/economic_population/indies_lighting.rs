@@ -44,6 +44,7 @@ impl InitialWorld {
         let mut inputs = self.opening_economic_inputs(managed);
         self.apply_indies_lighting(&mut inputs);
         self.apply_raj_lighting(&mut inputs);
+        self.apply_clichy_minutes(&mut inputs);
         inputs
     }
 

@@ -18,6 +18,7 @@ mod clichy;
 mod rangoon;
 mod langkat;
 mod assam;
+mod amazon;
 pub(super) const BRANDAN_HUB: &str = langkat::PLACE;
 pub(super) use rangoon::stock_market as burma_stock_market;
 
@@ -890,6 +891,11 @@ impl MarketBook {
         } else if world.economic_opening.industry_assam() {
             nodes.insert(assam::CENTER.into(), Node::new("cshapes_gw_750"));
         }
+        if world.economic_opening.industry_amazon() {
+            amazon::bind(world, transfer, &mut nodes, &mut pool_markets, &mut pool_shares,
+                &mut census_districts, &mut district_shares, &mut resource_centers, &mut districts,
+                &mut settlement_centers);
+        }
         if installed || world.economic_opening.rangoon_opening() {
             district_slots.clear();
             for (&id, center) in &resource_centers {
@@ -1293,8 +1299,11 @@ impl MarketBook {
         let (demand, production) = if economy.last_settlement_hour() == 0 {
             let need = population.household_demand.get(good.id).copied();
             let opening = if good.id == "electricity_service" && population.connected_dwellings.is_some() {
-                population.connected_power(need.unwrap_or_default() * population.background as f64
-                    / population.residents.max(1) as f64, population.background as f64)
+                let connected = population.connected_power(need.unwrap_or_default() * population.background as f64
+                    / population.residents.max(1) as f64, population.background as f64);
+                if world.economic_opening.industry_clichy_minutes() && center == crate::formal_macro::paris_lighting::CENTER {
+                    connected * crate::formal_macro::paris_lighting::residential::daily_factor(0)
+                } else { connected }
             } else {
                 need.unwrap_or(good.demand_per_resident * population.residents as f64)
             };

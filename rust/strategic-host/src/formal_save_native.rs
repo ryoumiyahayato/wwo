@@ -870,6 +870,9 @@ impl WorldBootstrap {
         if world.economic_opening.industry_assam() && !world.assam_markets_bound() {
             return Err(invalid("invalid Assam warehouse binding"));
         }
+        if world.economic_opening.industry_amazon() && !world.amazon_markets_bound() {
+            return Err(invalid("invalid Amazon warehouse binding"));
+        }
         // The reservation union is checked below, after migrating legacy funds
         // and validating current-vs-original passenger/contract counts.
         world.validate_career_visits()?;

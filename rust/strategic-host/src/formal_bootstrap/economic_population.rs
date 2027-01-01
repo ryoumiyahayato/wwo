@@ -253,6 +253,19 @@ impl InitialWorld {
         } else { 0 }
     }
 
+    pub(super) fn apply_clichy_minutes(&self,
+        inputs: &mut BTreeMap<String, crate::formal_macro::LocalInputs>) {
+        use crate::formal_macro::paris_lighting::{CENTER, residential};
+        if !self.economic_opening.industry_clichy_minutes() { return; }
+        if let Some(mwh) = inputs.get_mut(CENTER)
+            .and_then(|input| input.basket.get_mut("electricity_service")) {
+            // The world clock still points to the outgoing day during close.
+            // Scale only the already connected household basket, never the
+            // public arcs, a factory order, or the opening capital allocation.
+            *mwh *= residential::daily_factor(self.clock.current_day());
+        }
+    }
+
     pub(super) fn open_local_meters(&mut self, day: i64,
         inputs: &BTreeMap<String, crate::formal_macro::LocalInputs>) -> io::Result<()> {
         if !self.economic_opening.joint_industry_rules() {
@@ -261,7 +274,10 @@ impl InitialWorld {
         let book = self.administrative_market_book.as_ref().expect("opening market book");
         for (id, input) in inputs {
             let pop = &book.nodes[id].population;
-            let demand = pop.household_demand.get("electricity_service").copied().unwrap_or_default();
+            let mut demand = pop.household_demand.get("electricity_service").copied().unwrap_or_default();
+            if self.economic_opening.industry_clichy_minutes() && id == crate::formal_macro::paris_lighting::CENTER {
+                demand *= crate::formal_macro::paris_lighting::residential::daily_factor(day - 1);
+            }
             let node = self.macro_economy.local.get_mut(id).expect("local power center");
             if node.power.as_ref().is_some_and(|power| power.day == day && power.released) {
                 return Err(io::Error::other("power already released for this settlement day"));

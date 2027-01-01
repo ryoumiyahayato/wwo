@@ -290,7 +290,7 @@ impl MacroEconomy {
 
     fn open_harvest_region(&mut self, populations: &BTreeMap<String, LocalInputs>,
         committed: &BTreeMap<String, BTreeMap<String, f64>>, old_raj: bool) {
-        let mut digboi = Vec::new();
+        let mut assigned = Vec::new();
         let cereals = ["wheat", "rye", "rice", "maize"];
         let cash_crops = ["pulses", "oilseeds", "tobacco", "raw_cotton", "jute", "potatoes", "sugar"];
         let specification = |id: &str| {
@@ -311,7 +311,8 @@ impl MacroEconomy {
             (sugar, mill.hours / mill.outputs[0].1 + fuel_per_unit * pit_hours)
         } else { specification(id) });
         for (center, node) in &mut self.local {
-            if (self.inputs.industry_assam && node.unit == "cshapes_gw_750") != old_raj { continue; }
+            if (self.inputs.industry_assam && node.unit == "cshapes_gw_750"
+                || self.inputs.industry_amazon && node.unit == "brazil_1900") != old_raj { continue; }
             let pop = &populations[center];
             if pop.people <= 0. { continue; }
             let mut needs: Vec<_> = self.inputs.commodities.iter().map(|g|
@@ -367,8 +368,14 @@ impl MacroEconomy {
                 if gross_surplus <= existing[n] { continue; }
                 let fraction = (gross_surplus - existing[n]) / gross_surplus;
                 for (district, qty) in available {
-                    if old_raj && district.index() == 4429 {
-                        digboi.push((district, id, qty * fraction));
+                    let destination = if old_raj && district.index() == 4429 {
+                        Some(crate::formal_macro::assam::CENTER)
+                    } else if old_raj && self.inputs.industry_amazon && node.unit == "brazil_1900" {
+                        crate::formal_macro::AMAZON_MARKETS.into_iter()
+                            .find_map(|(d, _, key)| (usize::from(d) == district.index()).then_some(key))
+                    } else { None };
+                    if let Some(key) = destination {
+                        assigned.push((key, district, id, qty * fraction));
                     } else {
                         node.short_legs.open_producer_stock(district, id, qty * fraction);
                     }
@@ -408,8 +415,8 @@ impl MacroEconomy {
                 node.seasonal.windows.insert(id.into(), (window, daily));
             }
         }
-        for (district, id, qty) in digboi {
-            self.local.get_mut(crate::formal_macro::assam::CENTER).unwrap()
+        for (key, district, id, qty) in assigned {
+            self.local.get_mut(key).unwrap()
                 .short_legs.open_producer_stock(district, id, qty);
         }
         // Aggregate rows index goods on sale only. Household and civic property

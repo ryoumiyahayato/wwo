@@ -28,6 +28,8 @@ impl InitialWorld {
             || self.economic_opening.chemnitz_opening() && place == markets::CHEMNITZ_HUB
             || self.economic_opening.industry_works() && place == markets::BRANDAN_HUB
             || self.economic_opening.industry_assam() && place == crate::formal_macro::assam::STILL
+            || self.economic_opening.industry_amazon() && crate::formal_macro::AMAZON_MARKETS.iter()
+                .any(|row| row.2 == direct)
             || self.economic_opening.donbas_rail() && matches!(place, markets::KHARKOV | markets::YUZOVKA))
             && book.nodes.get(&direct).is_some_and(|n| n.unit == unit) {
             return direct;
