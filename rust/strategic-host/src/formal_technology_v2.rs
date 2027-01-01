@@ -40,6 +40,8 @@ mod aviation;
 mod prefab;
 #[path="formal_technology_v2/reconstruction.rs"]
 mod reconstruction;
+#[path="formal_technology_v2/work_orders.rs"]
+mod work_orders;
 pub(super) use aviation::{AirBase,MailBag};
 
 fn core_error(e: impl std::fmt::Debug) -> io::Error {
@@ -70,6 +72,8 @@ pub(super) struct HostTechnology {
     prefab:prefab::Book,
     #[serde(default,skip_serializing_if="reconstruction::Book::empty")]
     rebuilding:reconstruction::Book,
+    #[serde(default,skip_serializing_if="work_orders::Orders::empty")]
+    paid_works:work_orders::Orders,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     last_closed_day: Option<u32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -189,6 +193,7 @@ impl HostTechnology {
             air:Default::default(),
             prefab:Default::default(),
             rebuilding:Default::default(),
+            paid_works:Default::default(),
             train_lessons:Default::default(),
             dealings:Default::default(),
             sea_trials: Default::default(),
@@ -358,6 +363,7 @@ impl InitialWorld {
             || self.fitting_mastered(org,tech,day)
             || self.yard_mastered(org,tech,day)
             || self.road_mastered(org,tech,day)
+            || self.technology_v2.paid_works.learned(org,tech,day)
             || self.lorry_mastered(org,tech,day)
             || self.train_mastered(org,tech,day)
             || self.technology_v2.dealings.learned(org,tech,day)

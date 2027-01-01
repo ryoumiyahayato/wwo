@@ -131,6 +131,7 @@ impl InitialWorld {
         evidence.extend(self.fitting_evidence(owner));
         evidence.extend(self.yard_evidence(owner));
         evidence.extend(self.road_evidence(owner));
+        evidence.extend(book.paid_works.evidence(owner));
         evidence.extend(self.lorry_evidence(owner));
         evidence.extend(self.train_evidence(owner));
         evidence.extend(book.dealings.evidence(owner));
@@ -179,6 +180,7 @@ impl InitialWorld {
             || self.pending_fitting(owner,id,day)
             || self.pending_yard_work(owner,id,day)
             || self.pending_road_learning(owner,id,day)
+            || self.pending_paid_works(owner,id,day)
             || self.pending_lorry(owner,id,day)
             || self.pending_train_study(owner,id)
             || self.pending_market_contact(owner,id,day)

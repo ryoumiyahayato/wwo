@@ -1114,6 +1114,7 @@ impl InitialWorld {
             .chain(self.rail_receipts())
             .chain(self.panel_receipts())
             .chain(self.rebuilding_receipts())
+            .chain(self.paid_works_receipts())
             .chain(self.truck_receipts())
             .chain(self.spare_receipts())
             .chain(self.grid_receipts())

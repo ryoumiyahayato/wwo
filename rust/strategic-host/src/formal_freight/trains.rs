@@ -7,6 +7,8 @@ use serde::{Serialize,Deserialize};
 use std::collections::BTreeSet;
 #[path="trains/learning.rs"]
 mod learning;
+#[path="trains/works.rs"]
+mod works;
 #[path="trains/fuel.rs"]
 mod fuel;
 
@@ -346,6 +348,7 @@ impl InitialWorld{
                     if net.routing_node(place)!=net.routing_node(&e.home){return Err(invalid("返空专班终点不符"))}
                     self.transport.finish(id);
                     self.freight.trains.runs.get_mut(&t).unwrap().done=Some(now);
+                    self.compare_steam_repair(t,now);
                 }else if let Some(place)=self.transport.held(id){
                     if net.routing_node(place)!=net.routing_node(&r.to){return Err(invalid("返空专班滞留站不符"))}
                     let unused=self.transport.unused_fare(id).ok_or_else(||invalid("缺返空退费明细"))?;

@@ -1,6 +1,8 @@
 //! Competing uses of the uncommitted housing construction envelope.
 //! A battle identifies an affected district. It does not damage nearby homes.
 use super::*;
+#[path="reconstruction/works.rs"]
+mod works;
 use crate::{formal_bootstrap::{ConstructionPhase,CityParcel},formal_clock::ClockSnapshot,
     formal_ledger::{Ledger,PaymentLeg,MAX_AMOUNT},formal_macro::housing::Houses};
 
@@ -14,6 +16,7 @@ const NAMES:[&str;4]=["撤销","战区存量住宅待修","战损铁路","原财
 #[serde(default,deny_unknown_fields)]
 pub(super) struct Book{
     track:BTreeMap<String,Hit>,
+    waiting:BTreeMap<String,Job>,
     bays:BTreeMap<String,Hit>,
     first:BTreeMap<String,Job>,
     last:BTreeMap<String,Job>,
@@ -23,7 +26,8 @@ pub(super) struct Book{
 }
 impl Book{
     pub(super) fn empty(&self)->bool{
-        self.track.is_empty() && self.bays.is_empty() && self.first.is_empty() && self.last.is_empty() && self.orders.is_empty() && self.permits.is_empty()
+        self.track.is_empty() && self.waiting.is_empty() && self.bays.is_empty() && self.first.is_empty()
+            && self.last.is_empty() && self.orders.is_empty() && self.permits.is_empty()
     }
 }
 
@@ -39,13 +43,13 @@ struct Order{
 }
 #[derive(Clone,Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Job{
+pub(super) struct Job{
     owner:String,center:String,market:String,day:i64,hit:Hit,kind:u8,n:u32,rate:i64,
     candidates:u8,prioritized:bool,order:Option<Order>,
     assent:Option<Order>,
 }
 impl Job{
-    fn key(&self)->String{
+    pub(super) fn key(&self)->String{
         if self.kind==RAIL{return format!("rail-repair:{}:{}",self.day,self.hit.asset);}
         format!("rebuild:{}:{}:{}:{}",self.hit.battle,self.hit.d.index(),self.day,self.kind)
     }
@@ -63,7 +67,7 @@ impl Job{
 impl InitialWorld{
     pub(in crate::formal_bootstrap) fn rebuilding_receipts(&self)->impl Iterator<Item=String>+'_{
         let b=&self.technology_v2.rebuilding;
-        b.first.values().chain(b.last.values()).map(Job::key)
+        b.first.values().chain(b.last.values()).chain(b.waiting.values()).map(Job::key)
     }
     pub(in crate::formal_bootstrap) fn rebuilding_adoption(&self,owner:&str,out:&mut crate::formal_bootstrap::tech::Adoption<'_>){
         if !out.has(TECH){return;}
@@ -105,7 +109,7 @@ impl InitialWorld{
             else{self.political_organization(&o.owner).is_some() && (1..=MAX_AMOUNT).contains(&o.limit)
                 && (HOME..=WORKS).contains(&o.kind) && (o.kind==WORKS || self.technology_known_by(&o.owner,TECH,o.day))}
     }
-    fn valid_rebuilding_bill(&self,j:&Job)->Option<()>{
+    pub(super) fn valid_rebuilding_bill(&self,j:&Job)->Option<()>{
         if !(1..=self.clock.current_day()).contains(&j.day) || j.hit.at.total_minutes>j.day*MINUTES_PER_DAY
             || !self.credible_hit(&j.hit) || self.political_organization(&j.owner).is_none()
             || j.rate<=0 || j.n==0 || !(HOME..=WORKS).contains(&j.kind)
@@ -144,6 +148,8 @@ impl InitialWorld{
         let b=&self.technology_v2.rebuilding;
         if b.bays.iter().any(|(k,h)|h.kind!=WORKS || k!=&h.asset || !self.credible_hit(h))
             || b.track.iter().any(|(k,h)|h.kind!=RAIL || k!=&h.asset || !self.credible_hit(h))
+            || b.waiting.iter().any(|(edge,j)|edge!=j.section() || !j.restored_slot() || self.valid_rebuilding_bill(j).is_none()
+                || self.clock.current_day()-j.day>PERIOD || !self.service_observation_allowed(&j.owner,"steam_railway",j.day))
             || b.first.iter().any(|(gov,j)|gov!=&j.owner || j.candidates.count_ones()<2 || self.valid_rebuilding_bill(j).is_none())
             || b.last.iter().any(|(gov,j)|gov!=&j.owner || self.valid_rebuilding_bill(j).is_none())
             || b.orders.values().any(|o|!self.valid_rebuilding_order(o,false))
@@ -347,9 +353,9 @@ impl InitialWorld{
         let Some(h)=b.track.get(edge) else{return};
         if h.d!=d || h.quantity<n || !self.recovering_track(h,gov) || !self.closed_battle(h){return;}
         let node=&self.macro_economy.local[center];
-        if node.housing.as_ref().and_then(|v|v.districts.get(&d)).is_none_or(|s|s.repair_needed()==0){return;}
+        let housing=node.housing.as_ref().and_then(|v|v.districts.get(&d)).is_some_and(|s|s.repair_needed()>0);
         let j=Job{owner:gov.into(),day,center:center.into(),hit:h.clone(),market:self.macro_economy.markets()[&node.unit].id.clone(),
-            kind:RAIL,n,rate,candidates:(1<<HOME)|(1<<RAIL),prioritized:false,order:None,assent:None};
+            kind:RAIL,n,rate,candidates:(u8::from(housing)<<HOME)|(1<<RAIL),prioritized:false,order:None,assent:None};
         self.note_rebuilding_payment(j);
     }
 
@@ -358,6 +364,7 @@ impl InitialWorld{
             || self.historic_battle_id(h.battle)
     }
     fn note_rebuilding_payment(&mut self,j:Job){
+        self.observe_repair_order(&j);
         let b=&mut self.technology_v2.rebuilding;
         if j.candidates.count_ones()>=2{b.first.entry(j.owner.clone()).or_insert_with(||j.clone());}
         if j.prioritized || j.kind==WORKS && b.last.get(&j.owner).is_none_or(|v|!v.prioritized){
@@ -386,6 +393,7 @@ impl InitialWorld{
     }
 
     pub(in crate::formal_bootstrap) fn close_rebuilding_shift(&mut self,day:i64){
+        self.technology_v2.rebuilding.waiting.retain(|_,j|day-j.day<=PERIOD);
         let b=&self.technology_v2.rebuilding;
         if b.track.is_empty() && b.bays.is_empty() && b.orders.is_empty() && b.permits.is_empty(){return;}
         let discard=b.bays.iter().filter_map(|(firm,h)|{
@@ -402,6 +410,7 @@ impl InitialWorld{
     }
     pub(in crate::formal_bootstrap) fn note_war_track(&mut self,d:AdminId,asset:&str,missing:u32){
         let Some(battle)=self.land_battle_record().map(|b|b.id) else{return};
+        self.technology_v2.rebuilding.waiting.remove(asset);
         self.technology_v2.rebuilding.track.insert(asset.into(),Hit{d,battle,at:self.clock.snapshot(),
             asset:asset.into(),kind:RAIL,quantity:missing,protected:0});
     }

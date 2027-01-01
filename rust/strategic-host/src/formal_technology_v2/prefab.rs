@@ -1,6 +1,8 @@
 //! A district orders complete frame sets. Material and site labour are
 //! paid together. An unconnected shell never enters the habitable stock.
 use super::*;
+#[path="prefab/works.rs"]
+mod works;
 use crate::formal_ledger::{Ledger,PaymentLeg,MAX_AMOUNT};
 use crate::formal_macro::civic_upkeep::HOUSING_GOODS;
 
@@ -21,7 +23,7 @@ pub(super) struct Book {
 
 #[derive(Clone,Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Report {
+pub(super) struct Report {
     d:AdminId,owner:String,center:String,market:String,day:i64,
     conventional:i64,rate:i64,need:u64,road:String,
 }
@@ -45,10 +47,10 @@ impl Book {
 }
 
 impl Report {
-    fn standard(&self)->String{format!("housing:{}:{}:{}",self.center,self.d.index(),self.day)}
+    pub(super) fn standard(&self)->String{format!("housing:{}:{}:{}",self.center,self.d.index(),self.day)}
     fn title(&self)->String{format!("{} · 区{}",self.center,self.d.index())}
     fn payer(&self)->String{format!("account:treasury:{}",self.owner)}
-    fn clean(&self,l:&Ledger)->bool{
+    pub(super) fn clean(&self,l:&Ledger)->bool{
         let id=self.standard();
         !l.disputed(&id) && HOUSING_GOODS.into_iter().chain(["construction-pay"])
             .all(|g|!l.disputed(&format!("{id}:{g}")))
@@ -333,6 +335,7 @@ impl InitialWorld {
         let Some(road)=self.housing_road(owner,d,day,None) else{return};
         if !self.local_utility_shift(center,day-1){return;}
         let r=Report{d,owner:owner.into(),center:center.into(),market:market.into(),day,conventional:n,rate,need,road};
+        self.observe_housing_work(&r);
         let b=&mut self.technology_v2.prefab;
         b.first.entry(owner.into()).or_insert_with(||r.clone());
         b.sites.insert(d,r);
