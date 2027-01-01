@@ -453,6 +453,11 @@ impl InitialWorld {
                 continue;
             }
             let dispatch = lot.dispatches.last().expect("consigned lot");
+            // A live interception reverses the leg before the merchant's
+            // dispatch changes. Omit it from both cover and its late subset.
+            if let FreightState::InTransit { reservation_id, .. } = &lot.state {
+                if self.transport.return_arrival_minute(*reservation_id).is_some() { continue; }
+            }
             if self.transport.plan(dispatch.reservation_id).is_some_and(|p| p.arrival_minute() > cutoff) { continue; }
             let to = &dispatch.to;
             if let Some(unit) = self.market_unit_at(to) {

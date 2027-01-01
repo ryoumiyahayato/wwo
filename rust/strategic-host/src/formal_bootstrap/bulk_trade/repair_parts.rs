@@ -98,11 +98,12 @@ impl InitialWorld {
             let node = self.macro_economy.local.get(key)?;
             let place = key.strip_prefix("market:center:")
                 .or_else(|| self.transport.network().area_node(&node.unit))?;
-            Some((node.unit.clone(), self.transport.freight_station(place)?,
+            if self.transport.freight_unit(place) != Some(node.unit.as_str()) { return None; }
+            Some((node.unit.clone(), place.to_owned(), self.transport.freight_station(place)?,
                 self.customs_endpoint(&node.unit, place), node.goods.get(PARTS)?.unit_price()))
         };
-        let Some((from, start, origin, ask)) = endpoint(seller) else { return Ok(None) };
-        let Some((to, end, destination, bid)) = endpoint(buyer) else { return Ok(None) };
+        let Some((from, source, start, origin, ask)) = endpoint(seller) else { return Ok(None) };
+        let Some((to, target, end, destination, bid)) = endpoint(buyer) else { return Ok(None) };
         if capital < 1. || budget <= 0 || ask >= bid || start == end { return Ok(None); }
         let domestic = from == to;
         if !domestic && self.civil_market_sheet(buyer, seller).is_some_and(|rows|
@@ -112,11 +113,13 @@ impl InitialWorld {
             return Ok(None);
         }
         let policy = self.trade_policy();
-        if policy.modes_for_good(&from, &to, None, PARTS).is_none() { return Ok(None); }
+        // Match the located quotation and carriage even in a split jurisdiction.
+        let Some(modes) = policy.modes_for_good(&from, &to, Some(&[source, target]), PARTS)
+            else { return Ok(None) };
         let schedule = policy.treaty_duty_schedule(&origin, &destination, domestic, Some(PARTS));
         let Some((mass, _, _)) = self.macro_economy.center_terms(PARTS) else { return Ok(None) };
-        let Some(path) = self.transport.station_route(start, end, ModeSet::ALL, 1) else { return Ok(None) };
-        let Some(path) = self.transport.bunker_route(path, ModeSet::ALL, 1, routes,
+        let Some(path) = self.transport.station_route(start, end, modes, 1) else { return Ok(None) };
+        let Some(path) = self.transport.bunker_route(path, modes, 1, routes,
             |port, kg| self.can_supply_bulk_quay(port, kg)) else { return Ok(None) };
         let rate = if domestic { 0 } else { self.transport.marine_cover_bp(&path.route) };
         let duties = |value| schedule.as_ref().map_or_else(||

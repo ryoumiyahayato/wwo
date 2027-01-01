@@ -10,6 +10,10 @@ struct Pool {
     tickets: Vec<u64>,
     withdrawn: i64,
     delivered: BTreeMap<String, i64>,
+    truck_holds: BTreeMap<String, i64>,
+    off_counter: i64,
+    gross: i64,
+    invalid: bool,
     issued: BTreeMap<String, i64>,
     opening: Option<i64>,
     total: Option<i64>,
@@ -36,22 +40,60 @@ impl MachineClose {
 
     pub(crate) fn output(&mut self, center: &str, firm: String, milli: i64) {
         if milli <= 0 { return; }
-        let amounts = &mut self.0.entry(center.to_owned()).or_default().delivered;
-        *amounts.entry(firm).or_default() += milli;
+        let pool = self.0.entry(center.to_owned()).or_default();
+        let made = pool.delivered.entry(firm).or_default();
+        match made.checked_add(milli) {
+            Some(n) => *made = n,
+            None => pool.invalid = true,
+        }
     }
 }
 
 impl MacroEconomy {
+    // Called once per actual 1-set diversion, never at payment. A returned
+    // earlier set is already included in anonymous opening inventory.
+    pub(crate) fn record_truck_set_hold(&mut self, center: &str, maker: Option<&str>) {
+        let Some(firm) = maker else { return };
+        let Some(pool) = self.machine_close.as_mut().and_then(|book| book.0.get_mut(center)) else { return };
+        let held = pool.truck_holds.entry(firm.to_owned()).or_default();
+        match held.checked_add(1000) {
+            Some(n) => *held = n,
+            None => pool.invalid = true,
+        }
+    }
+
     // After factory inputs have been taken, before the market posts output.
     pub(crate) fn machine_opening(&mut self) {
         let Some(book) = &mut self.machine_close else { return };
         for (id, pool) in &mut book.0 {
             let Some(node) = self.local.get(id) else { continue };
             let Some(stock) = node.goods.get("machinery") else { continue };
-            if node.named_origin_milli.get("machinery").copied().unwrap_or(0) != 0 { continue; }
-            let actual = self.industrial_output_milli.get(id).and_then(|m| m.get("machinery")).copied();
-            let sum = pool.delivered.values().try_fold(0_i64, |a, &n| a.checked_add(n));
-            if sum.is_some() && sum == actual { pool.opening = upper(stock.inventory); }
+            let Some(&gross) = self.industrial_output_milli.get(id).and_then(|m| m.get("machinery")) else { continue };
+            let held = node.named_origin_milli.get("machinery").copied().unwrap_or(0);
+            if pool.invalid || !(0..=gross).contains(&held)
+                || pool.delivered.values().try_fold(0_i64, |a, &n| a.checked_add(n)) != Some(gross)
+            { continue; }
+            // Only a hold backed by this maker's own shift can be attributed.
+            // Every unknown diversion could have come from any one maker.
+            let Some(recorded) = pool.truck_holds.values().try_fold(0_i64, |a, &n| a.checked_add(n))
+                .filter(|&n| n <= held) else { continue };
+            if held > 0 {
+                let mut unknown = held - recorded;
+                for (firm, &n) in &pool.truck_holds {
+                    if let Some(made) = pool.delivered.get_mut(firm).filter(|made| **made >= n) {
+                        *made -= n;
+                    } else {
+                        unknown += n;
+                    }
+                }
+                pool.delivered.retain(|_, made| {
+                    *made = (*made - unknown).max(0);
+                    *made > 0
+                });
+            }
+            pool.off_counter = held;
+            pool.gross = gross;
+            pool.opening = upper(stock.inventory);
         }
     }
 
@@ -63,7 +105,11 @@ impl MacroEconomy {
             let Some(stock) = self.local.get(id).and_then(|m| m.goods.get("machinery")) else { continue };
             pool.total = pool.opening.and_then(|opening| {
                 let named = pool.delivered.values().try_fold(0_i64, |a, &n| a.checked_add(n))?;
-                let produced = upper(stock.produced)?;
+                // The market reports gross production. Round up before
+                // subtracting the exact integer quantity kept off the shelf.
+                let gross = upper(stock.produced)?;
+                if gross < pool.gross { return None; }
+                let produced = gross.checked_sub(pool.off_counter)?;
                 let total = opening.checked_add(produced)?;
                 (produced >= named && total >= upper(stock.inventory)?).then_some(total)
             });
