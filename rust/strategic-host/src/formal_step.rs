@@ -38,6 +38,7 @@ thread_local! {
     // Sum repeated retail reads on the settlement owner only. This overlaps the
     // enclosing stage and never moves its clock.
     static RETAIL: std::cell::Cell<std::time::Duration> = const { std::cell::Cell::new(std::time::Duration::ZERO) };
+    static PROBES: std::cell::Cell<[std::time::Duration; 4]> = const { std::cell::Cell::new([std::time::Duration::ZERO; 4]) };
     static PHASE: std::cell::Cell<&'static str> = const { std::cell::Cell::new("advance.clock") };
     static CONTROL: std::cell::RefCell<Option<Arc<Stop>>> = const { std::cell::RefCell::new(None) };
     static TIMING: std::cell::Cell<Option<(i64, std::time::Instant)>> = const { std::cell::Cell::new(None) };
@@ -111,6 +112,19 @@ pub(super) fn observe_retail<T>(read: impl FnOnce() -> T) -> T {
     value
 }
 
+#[derive(Clone, Copy)]
+pub(super) enum Probe { Policy, Premium, Station, Bunkers }
+
+pub(super) fn observe_probe<T>(kind: Probe, read: impl FnOnce() -> T) -> T {
+    if TIMING.get().is_none() { return read(); }
+    let start = std::time::Instant::now();
+    let value = read();
+    let mut probes = PROBES.get();
+    probes[kind as usize] += start.elapsed();
+    PROBES.set(probes);
+    value
+}
+
 pub(super) fn detail_elapsed(stage: &'static str, elapsed: std::time::Duration) {
     if let Some((minute, _)) = TIMING.get() {
         if elapsed >= std::time::Duration::from_millis(1) {
@@ -124,6 +138,10 @@ pub(super) fn mark(stage: &'static str) {
     if let Some((minute, start)) = TIMING.get() {
         let now = std::time::Instant::now();
         detail_elapsed("markets.retail", RETAIL.take());
+        for (name, elapsed) in ["probe.policy", "probe.premium", "probe.station", "probe.bunkers"]
+            .into_iter().zip(PROBES.take()) {
+            detail_elapsed(name, elapsed);
+        }
         // Most transport boundaries cost microseconds. Keep slow events
         // and every close/preparation stage, plus the per-step total.
         if now - start >= std::time::Duration::from_millis(1) || !matches!(stage,

@@ -1300,8 +1300,11 @@ impl MarketBook {
             let (policy, restricted) = if self.policy_stamp == Some(Self::policy_key(stamp)) {
                 (self.policy.as_ref(), self.transport_restricted)
             } else {
-                fresh = world.trade_policy();
-                (&fresh, Self::transport_restricted(world))
+                use super::super::step::{observe_probe, Probe};
+                let (new_policy, restricted) = observe_probe(Probe::Policy,
+                    || (world.trade_policy(), Self::transport_restricted(world)));
+                fresh = new_policy;
+                (&fresh, restricted)
             };
             if !restricted && policy.is_empty() { return Some(quote); }
             quote.unit_centimes += super::super::bulk_trade::current_premium(world, self, policy, restricted, center, id);

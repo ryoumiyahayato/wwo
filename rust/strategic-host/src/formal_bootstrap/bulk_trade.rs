@@ -1754,8 +1754,11 @@ fn can_pay_freight(amount: f64, ask: f64, bid: f64, mass: FreightMass, fare: u64
 
 impl Offer {
     fn stock_route(&self, world: &mut InitialWorld, routes: &mut BunkerRoutes, load: u32) -> Option<Arc<BulkRoute>> {
-        let path = world.transport.station_route(self.origin.station, self.destination.station, self.modes, load)?;
-        world.transport.bunker_route(path, self.modes, load, routes, |port, kg| world.can_supply_bulk_quay(port, kg))
+        use super::step::{observe_probe, Probe};
+        let path = observe_probe(Probe::Station, ||
+            world.transport.station_route(self.origin.station, self.destination.station, self.modes, load))?;
+        observe_probe(Probe::Bunkers, ||
+            world.transport.bunker_route(path, self.modes, load, routes, |port, kg| world.can_supply_bulk_quay(port, kg)))
     }
 
     fn can_cover_fare(&self, amount: f64) -> bool {
@@ -1943,7 +1946,8 @@ pub(super) fn current_premium(world: &InitialWorld, book: &MarketBook, policy: &
     if !transport_restricted && !place.is_some_and(|place| policy.embargo_target(place)) { return 0; }
     #[cfg(test)] super::step::settlement_tests::count(1, 1);
     let mut premiums = BTreeMap::new();
-    match_quotes(world, book, policy, Some(&BTreeSet::from([good])), Some(center), None, Some(&mut premiums), None, None);
+    super::step::observe_probe(super::step::Probe::Premium, ||
+        match_quotes(world, book, policy, Some(&BTreeSet::from([good])), Some(center), None, Some(&mut premiums), None, None));
     premiums.get(center).and_then(|goods| goods.get(good)).copied().unwrap_or(0)
 }
 
