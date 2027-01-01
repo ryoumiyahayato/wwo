@@ -378,11 +378,21 @@ impl InitialWorld {
     }
 
     pub(in crate::formal_bootstrap) fn settle_corridor_works(&mut self,day:i64,minute:i64,local:&mut BTreeMap<String,LocalInputs>)->io::Result<()>{
+        let start = std::time::Instant::now();
         self.settle_municipal_works(day, minute, local)?;
+        crate::formal_bootstrap::step::detail_since("corridors.municipal", start);
+        let start = std::time::Instant::now();
         self.close_rebuilding_shift(day);
+        crate::formal_bootstrap::step::detail_since("corridors.rebuild", start);
+        let start = std::time::Instant::now();
         self.prepare_farm_improvements(day, minute, local)?;
+        crate::formal_bootstrap::step::detail_since("corridors.farm", start);
+        let start = std::time::Instant::now();
         self.settle_rail_recovery(day, minute, local)?;
+        crate::formal_bootstrap::step::detail_since("corridors.rail", start);
+        let start = std::time::Instant::now();
         self.settle_civil_wire_repairs(minute, local)?;
+        crate::formal_bootstrap::step::detail_since("corridors.wire", start);
         let keys=self.finance.works.keys().cloned().collect::<Vec<_>>();
         for edge in keys {
             if self.finance.works[&edge].concession.is_some() && rail_concessions::review(&edge,day) {

@@ -622,10 +622,7 @@ impl InitialWorld {
         }
         // Diplomacy can change after auction close. Refresh the matching
         // policy once before the first shopper, retaining live shelf reads.
-        if let Some(mut book) = self.administrative_market_book.take() {
-            book.prepare_retail_policy(self);
-            self.administrative_market_book = Some(book);
-        }
+        self.prepare_retail_policy();
         let day = self.clock.current_day();
         let minute = self.clock.snapshot().total_minutes;
         let mut local = BTreeMap::new();
@@ -650,7 +647,8 @@ impl InitialWorld {
                 - i64::from(self.pending_public_meal(&person).is_some())).saturating_sub(needs.food_held_milli).max(0);
             // A delivery can take two days. Preserve the budget for the next immediate meal.
             let meal_budget = if meal == 0 { Some(0) } else {
-                crate::formal_livelihood::MEAL_GOODS.iter().filter_map(|good| self.retail_quote_at(unit, &center, good, meal).ok().map(|quote| quote.amount_centimes)).min()
+                use crate::formal_livelihood::{MealOffers, MEAL_GOODS};
+                MealOffers::new(self, unit, &center, &MEAL_GOODS, meal).cheapest_bill(self, false)
             };
             let mut choices = Vec::new();
             for (good, shops) in goods {

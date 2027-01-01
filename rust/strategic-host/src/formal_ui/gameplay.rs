@@ -670,7 +670,7 @@ impl Display<'_> {
         };
         let msg=&desk.message;
         let diplomatic=desk.drawer==Drawer::Diplomacy && msg.contains('\n');
-        let receipt=desk.drawer==Drawer::Commerce && !msg.is_empty();
+        let receipt=matches!(desk.drawer, Drawer::Commerce | Drawer::Research | Drawer::Finance) && !msg.is_empty();
         let message_scale=if diplomatic || receipt {1.} else {0.84};
         let message_height=if diplomatic {
             let lines=self.skin.wrapped_lines(msg,0,width-20.,message_scale).len().max(2);

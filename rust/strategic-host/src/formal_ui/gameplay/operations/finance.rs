@@ -88,6 +88,7 @@ fn enterprises(list: &mut List, state: &State, w: &InitialWorld, en: bool) {
     let Some((plant, batches)) = selected.and_then(|id| w.industrial_plants().find(|(p, _)|
         p.organization() == id && (visible_enterprise(w, id) || state.audit_enterprise.as_deref() == Some(id)))) else {
         list.heading(if en { "Firms you manage or hold shares in" } else { "本人经营或持股的企业" });
+        actions::workshop_status(list, w, en);
         let mut count = 0;
         for (plant, _) in w.industrial_plants().filter(|(p, _)| visible_enterprise(w, &p.organization())) {
             let id = plant.organization();
@@ -95,7 +96,9 @@ fn enterprises(list: &mut List, state: &State, w: &InitialWorld, en: bool) {
             count += 1;
         }
         if count == 0 { list.note(if en { "You do not manage or hold shares in any industrial firms." } else { "当前没有可经营或持股的工业企业" }); }
-        list.button(if en { "Personal actions · Trade and factories" } else { "前往个人经商办厂" }, super::super::Control::Open(super::super::Drawer::Actions));
+        list.note(if en { "Shares and factory jobs do not grant equipment signing rights. The current operator must authorize you." }
+            else { "持股、受雇都不自动授予经营权。改装设备须获现经营方的经营与研发授权。" });
+        button(list, if en { "Personal actions · Trade and factories" } else { "前往个人经商办厂" }, Control::Tab(Panel::Actions, 2));
         list.link(if en { "Market · Buy and sell" } else { "查看市场与购销" }, super::super::super::Command::Market("market_link", 0));
         list.button(if en { "Trade ledger · Stock and transport" } else { "商簿 · 存货与运输" }, super::super::Control::Open(super::super::Drawer::Commerce));
         return;
@@ -189,14 +192,27 @@ fn show_retrofits(list: &mut List, state: &State, w: &InitialWorld, site: &str, 
         offer(list, state, format!("{} · 查生产收付与应收", org_name(w, site)), "",
             Request::FactoryStatus(firm.into()), false);
     }
-    let Some(operator) = w.player_retrofit_operator(firm) else { return };
-    let Some(line) = w.player_production_method(firm) else { return };
+    let Some(operator) = w.player_retrofit_operator(firm) else {
+        if books {
+            list.note(format!("{} · 本人可查生产账，该厂当前不开放设备改装。", org_name(w, site)));
+        } else {
+            list.note(format!("{} · 本人当前无可用的工厂签字权。生产账与设备询价须核实现经营方、经营和研发权限。", org_name(w, site)));
+        }
+        return;
+    };
+    let Some(line) = w.player_production_method(firm) else {
+        list.note(format!("{} · 当前无法查阅生产方式，设备询价不可用。", org_name(w, site)));
+        return;
+    };
     let catalog = wwo_map_lab::tech_pm::catalog();
     let Ok(active) = catalog.method(line.current_id()) else { return };
     let mut choices = catalog.methods().filter(|m| m.recipe == active.recipe && m.id != active.id
         && !m.equipment_milli.is_empty()).peekable();
     let inquiry = choices.peek().is_some();
-    if !inquiry && line.retrofit().is_none() && !(books && !active.equipment_milli.is_empty()) { return; }
+    if !inquiry && line.retrofit().is_none() && !(books && !active.equipment_milli.is_empty()) {
+        list.note(format!("{} · 本人可签字，当前工艺没有其他设备改装方案。", org_name(w, site)));
+        return;
+    }
     list.heading(format!("{} · 设备改装", org_name(w, site)));
     if operator != site { list.note(format!("经营及付款方 · {}", org_name(w, &operator))); }
     let title = if books { "查设备进度、付款与安装条件" } else { "查设备进度与安装条件" };
@@ -214,14 +230,25 @@ pub(super) fn factory_statement(w: &InitialWorld, firm: &str, op: &str) -> io::R
     let money = w.organization_currency(op);
     let site = w.industrial_plants().find(|(plant, _)| plant.firm() == firm)
         .map(|(plant, _)| org_name(w, &plant.organization())).unwrap_or_else(|| org_name(w, op));
+    if let Some(founded) = row.workshop_founded_minute.filter(|&minute| minute > row.minute) {
+        return Ok(format!("{site} · {} 开设\n尚未经历首次日结。下次零点可查收付。",
+            super::super::pages::instant(founded)));
+    }
+    if row.minute == 0 {
+        return Ok(format!("{site} · 尚未经历首次日结。下次零点可查收付。"));
+    }
     let mut lines = vec![
         format!("{site} · {} 结算", super::super::pages::instant(row.minute)),
         format!("收付方 · {}", org_name(w, op)),
         format!("本班实收 {} · 旧款到账 {}", money.amount(row.current_cash), money.amount(row.prior_cash)),
         format!("企业实付材料 {} · 工资及加薪 {}", money.amount(row.materials), money.amount(row.wages)),
         format!("本班新增应收 {} · 前欠余额 {}", money.amount(row.current_due), money.amount(row.prior_due)),
-        "仅列本经营方的生产收付。已抵扣的料费和工资不重复列支。".into(),
+        "已抵扣的料费和工资不重复列支。".into(),
     ];
+    if let Some(stop) = w.stopped_plant_attributions().get(firm)
+        .filter(|stop| stop.day == w.clock().current_day()) {
+        lines.insert(2, format!("本日停工 · {}", crate::pop_debug_ui::stop_label(stop.reason).0));
+    }
     lines.extend(still::shift(w, firm));
     if row.machine_minimum_milli > 0 {
         lines.push(format!("本厂当班机组可证供货至少 {} 毫组，已扣货损。货票款由卖仓收取。", row.machine_minimum_milli));

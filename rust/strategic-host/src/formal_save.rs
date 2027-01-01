@@ -75,6 +75,13 @@ pub struct NativeSlotSummary {
 }
 
 impl NativeSlotSummary {
+    /// Version suffix of the actual opening tag in the native header.
+    /// Unversioned openings carry no revision or writer build number.
+    pub fn economy_revision(&self) -> Option<u32> {
+        let tag = serde_json::to_value(self.economic_opening).ok()?;
+        tag.as_str()?.rsplit_once("_v")?.1.parse().ok()
+    }
+
     fn validate(&self) -> io::Result<GameClock> {
         if !local_id(&self.opening) {
             return Err(invalid("unknown native save opening"));

@@ -54,7 +54,7 @@ pub(crate) fn foreground_window() -> isize {
     unsafe { GetForegroundWindow() as isize }
 }
 
-fn window_handle(window: &winit::window::Window) -> Option<isize> {
+pub(crate) fn window_handle(window: &winit::window::Window) -> Option<isize> {
     use winit::raw_window_handle::{HasWindowHandle, RawWindowHandle};
     let RawWindowHandle::Win32(handle) = window.window_handle().ok()?.as_raw() else { return None; };
     Some(handle.hwnd.get())

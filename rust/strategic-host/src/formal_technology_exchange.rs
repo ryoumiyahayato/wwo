@@ -89,6 +89,23 @@ pub(in crate::formal_bootstrap) fn shift_present(ledger:&crate::formal_ledger::L
         && ledger.has_payment(receipt,from,to,pay.amount,"goods",&site)
 }
 impl Workshop {
+    fn record_shift(&mut self,day:u32,receipt:String) {
+        self.shift_seals.push(ShiftSeal{day,receipt});
+        self.shift_days=if self.verified.is_none() {
+            self.shift_seals.len().min(4) as u8
+        } else {
+            self.shift_days.saturating_add(1).min(4)
+        };
+    }
+    fn valid_shift_progress(&self,day:i64)->bool {
+        if self.shift_days>4 {return false;}
+        if let Some(d)=self.verified {
+            return i64::from(d)<=day && self.shift_days>=self.required();
+        }
+        // Older continuations added sealed shifts to an unsealed legacy counter.
+        // The caller authenticates each seal before checking this counter.
+        self.shift_days<4 || ((1..=3).contains(&self.shift_seals.len()) && !self.earned_at(day))
+    }
     fn earned_at(&self,day:i64)->bool {
         let (shifts,assisted) = self.acceptances(day, |_| true);
         shifts >= 4 || assisted >= 3
@@ -339,8 +356,7 @@ impl InitialWorld {
                 return Err(invalid("unbacked workshop delivery or manufacturing shift"));
             }
             if self.operating_workshop(id).and_then(Trade::line)!=Some(w.trade) || id.len()>512 || !(w.independent || w.sample || w.demonstration || w.license.is_some())
-                || w.calibrated_exhibit && !w.sample || w.shift_days>4 || w.verified.is_some_and(|d| i64::from(d)>self.clock.current_day())
-                || w.verified.is_some() && w.shift_days<w.required() || w.verified.is_none() && w.shift_days>=4
+                || w.calibrated_exhibit && !w.sample || !w.valid_shift_progress(self.clock.current_day())
                 || w.license.as_ref().is_some_and(|l| l.grantor==*id || !l.grantor.starts_with("organization:")
                     || self.operating_workshop(&l.grantor).and_then(Trade::line)!=Some(w.trade)
                     || self.operating_workshop(id).and_then(|p|self.ledger.default_account(&p.firm())).is_none_or(|a|a.account_id!=l.payer)
@@ -431,36 +447,37 @@ impl InitialWorld {
         for s in self.macro_economy.last_arrivals() {
             let Some(t)=Trade::cargo(&s.commodity) else {continue};
             let Some(c)=&s.carriage else {continue};
-            let Some(domestic_from)=self.macro_economy.markets().get(&s.origin) else {continue};
-            let (from,to)=c.stock_markets.as_ref().map(|[a,b]|(a.clone(),b.clone()))
-                .unwrap_or_else(||(domestic_from.id.clone(),self.macro_economy.receiving_market(s)));
+            let SettlementMode::InternalReference(terms)=&c.settlement else {continue};
+            let Some([from,to])=&c.stock_markets else {continue};
             if !c.locally_made_equipment || s.origin==s.destination || c.returning || c.held || c.fare_centimes<=0 ||
                 c.arrival_minute<=minute-MINUTES_PER_DAY || c.arrival_minute>minute ||
-                s.value_centimes<=0 || s.received_units()<1.0 || c.import_duties.is_none() {continue;}
-            let (payer,seller,contract)=match &c.settlement {
-                SettlementMode::DirectAllocation | SettlementMode::Relief(_)=>continue,
-                // A pooled market invoice does not identify a receiving or sending workshop.
-                SettlementMode::OpenMarket=>continue,
-                SettlementMode::InternalReference(terms)=>(terms.buyer.account.clone(),terms.seller.account.clone(),
-                    (terms.seller.org.as_str().to_owned(),terms.buyer.org.as_str().to_owned())),
-            };
-            if self.ledger.has_payment(&format!("goods:{}",s.id),&payer,&seller,s.value_centimes,"goods",&s.id) {
-                let freight_paid=self.ledger.has_payment(&format!("carriage:{}",c.reservation),&payer,
-                    crate::formal_ledger::TRANSPORT_ACCOUNT,c.fare_centimes,"freight",&s.id);
-                if freight_paid {lots.push((t,from,to,s.origin.clone(),s.destination.clone(),contract,
-                    (s.id.clone(),c.reservation,s.dispatch_hour,c.fare_centimes,payer,c.arrival_minute)));}
-            }
+                s.received_units()<1.0 || c.import_duties.is_none() || !s.valid_invoice()
+                || !s.check_payments(c,&self.ledger,from,to) {continue;}
+            let Some(dispatch)=super::contacts::named_dispatch(&self.ledger,&s.id,c.reservation,
+                s.dispatch_hour,c.arrival_minute) else {continue};
+            // Check live parties only for a new observation. A subsequent
+            // acquisition or dispute cannot invalidate an archived sample.
+            if ![&terms.seller,&terms.buyer].into_iter().all(|party| {
+                let org=party.org.as_str();
+                self.market_firm(&party.org).ok().as_ref()==Some(party) && self.organization_operating(org)
+                    && self.operating_workshop(org).and_then(|p|self.industrial_principal(p))
+                        .is_some_and(|(owner,firm,account)|owner==org && firm==party.firm && account==party.account)
+            }) {continue;}
+            let contract=(terms.seller.org.as_str().to_owned(),terms.buyer.org.as_str().to_owned());
+            lots.push((t,from.clone(),to.clone(),s.origin.clone(),s.destination.clone(),contract,
+                (s.id.clone(),c.reservation,s.dispatch_hour,c.fare_centimes,terms.buyer.account.clone(),dispatch)));
         }
         if lots.is_empty(){return Ok(())}
         let lines=self.exchange_plants();
         for (t,from,to,origin,dest,contract,freight) in lots {
             let Some(sellers)=lines.get(&(from,t)) else {continue};
             let Some(buyers)=lines.get(&(to,t)) else {continue};
+            let (id,carriage,hour,fare,payer,dispatch)=freight;
+            let dispatch_day=dispatch/MINUTES_PER_DAY;
             let Some(exporter)=sellers.iter().find(|(id,polity)| *polity==origin &&
                 id==&contract.0 &&
-                self.exchange_supplier(id,polity,t,boundary.current_day())) else {continue};
-            // Public market goods convey a comparison opportunity, not a license.
-            // A private contract is visible only to the two actual parties.
+                self.technology_known_by(id,t.tech(),dispatch_day)) else {continue};
+            // This comparison is visible only to the two contracting shops.
             let eligible=|(id,polity): &(String,String)| *polity==dest &&
                 id==&contract.1 &&
                 self.exchange_government(&exporter.0).zip(self.exchange_government(id)).is_some_and(|(a,b)|a!=b) &&
@@ -468,12 +485,13 @@ impl InitialWorld {
             let local_buyer=buyers.iter().any(|(id,polity)| *polity==dest && id==&contract.1);
             let mut buyers=buyers.iter().filter(|p|eligible(p));
             let workshop=buyers.clone().find(|(id,_)|self.technology_v2.workshops.get(id).is_none_or(|w|!w.sample));
-            let (id,carriage,hour,fare,payer,arrived)=freight;
+            // The seal dates the close that observed delivery and may review
+            // a license. Payment deadlines above use physical arrival instead.
             let delivery=DeliverySeal{seller:contract.0.clone(),buyer:contract.1.clone(),goods:format!("goods:{id}"),
                 carriage:format!("carriage:{carriage}"),arrived:minute};
             if !self.valid_delivered_sample(&delivery,t){continue;}
-            if local_buyer && hour >= 0 && hour.saturating_mul(60) <= arrived {
-                contacts.delivered(self, &contract.0, &contract.1, hour);
+            if local_buyer {
+                contacts.delivered(self, &contract.0, &contract.1, dispatch_day);
             }
             if let Some((shop,_))=workshop.or_else(||buyers.next()) {
                 self.register_delivered_exhibit(&exporter.0,shop,id,carriage,hour,fare,payer,minute);
@@ -642,8 +660,7 @@ impl InitialWorld {
             let w=self.technology_v2.workshops.entry(org).or_insert_with(|| {
                 let mut w=Workshop::new(t); w.independent=true; w.school_supervised=true; w
             });
-            w.shift_seals.push(ShiftSeal{day,receipt});
-            w.shift_days=w.shift_days.saturating_add(1).min(4);
+            w.record_shift(day,receipt);
             if w.verified.is_none() && w.earned_at(i64::from(day)) {
                 w.verified=Some(day);
                 if let Some(&country)=ids.get(&p.polity) {
@@ -790,6 +807,29 @@ mod b3_receipt_tests {
         assert!(w.last_production_close(&owner).is_none(), "no recorded posts");
         assert_eq!(cash, w.ledger.cash_conservation(), "learning must not move money");
         Ok(())
+    }
+
+    #[test]
+    fn v164_workshop_partial_legacy_counts_only_sealed_shifts() {
+        let mut w=Workshop::new(Trade::Machine);
+        w.independent=true;
+        w.shift_days=4;
+        assert!(!w.valid_shift_progress(4));
+        w.shift_days=3;
+        for day in 1..=3 {
+            w.record_shift(day,format!("fixture:{day}"));
+            assert_eq!(w.shift_days,day as u8);
+            assert!(!w.earned_at(4));
+            w.shift_days=4; // saturated mixed save before the next shift
+            assert!(w.valid_shift_progress(4));
+        }
+        w.license=Some(License{grantor:"a".into(),payer:"p".into(),payee:"q".into(),centimes:100,at:0});
+        assert!(!w.valid_shift_progress(4)); // three licensed shifts already qualify
+        w.license=None;
+        w.record_shift(4,"fixture:4".into());
+        assert!(!w.valid_shift_progress(4));
+        w.verified=Some(4);
+        assert!(w.valid_shift_progress(4));
     }
 
     #[test]

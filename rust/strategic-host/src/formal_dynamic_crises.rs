@@ -516,6 +516,7 @@ impl InitialWorld {
             .filter(|r| r.active() && r.signal.kind == CrisisKind::Famine)
             .filter_map(|r| Some((r.signal.government.clone(), r.signal.center.clone()?)))
             .collect();
+        self.prepare_retail_policy();
         let signals = self.dynamic_crisis_signals();
         crate::formal_bootstrap::step::mark("dynamic_crisis_signals");
         for signal in signals {

@@ -16,6 +16,8 @@ use winit::{
 use wwo_map_lab::diagnostics::{self, Diagnostic};
 
 mod escape;
+#[cfg(windows)]
+mod clipboard;
 
 const ACTIVE_FRAME: Duration = Duration::from_nanos(16_666_667);
 const IDLE_FRAME: Duration = Duration::from_nanos(33_333_334);
@@ -104,8 +106,58 @@ impl Host {
         self.dirty = true;
     }
 
+    fn council_key(&mut self, key: Key) {
+        let edit = &mut self.hud.desk.council;
+        // Windows dispatches composition through Ime; let the IME consume
+        // selection keys and commit the final text exactly once.
+        if !edit.preedit.is_empty() { return; }
+        let ctrl = self.modifiers.control_key();
+        let shift = self.modifiers.shift_key();
+        if self.modifiers.alt_key() || self.modifiers.super_key() { return; }
+        let shortcut = |letter: &str| ctrl && matches!(&key, Key::Character(ch) if ch.eq_ignore_ascii_case(letter));
+        let mut changed = false;
+        if shortcut("a") {
+            edit.select_all();
+        } else if shortcut("v") || (shift && key == Key::Named(NamedKey::Insert)) {
+            #[cfg(windows)]
+            if let Some(text) = self.window.as_deref().and_then(clipboard::read) {
+                edit.type_query(&text);
+                changed = true;
+            } else { self.hud.desk.message = "剪贴板没有可用文本或正被占用。".into(); }
+        } else if shortcut("c") || shortcut("x") {
+            #[cfg(windows)]
+            if !edit.selection().is_empty() {
+                if self.window.as_deref().is_some_and(|w| clipboard::write(w, edit.selection())) {
+                    if shortcut("x") { edit.delete_query(false); changed = true; }
+                } else { self.hud.desk.message = "无法复制，请稍后重试。".into(); }
+            }
+        } else {
+            match key {
+                Key::Named(NamedKey::Escape | NamedKey::Enter | NamedKey::Tab) => {
+                    edit.end_search();
+                    if let Some(window) = &self.window { window.set_ime_allowed(false); }
+                }
+                Key::Named(NamedKey::Home) => edit.move_caret(false, true, shift),
+                Key::Named(NamedKey::End) => edit.move_caret(true, true, shift),
+                Key::Named(NamedKey::ArrowLeft) => edit.move_caret(false, ctrl, shift),
+                Key::Named(NamedKey::ArrowRight) => edit.move_caret(true, ctrl, shift),
+                Key::Named(NamedKey::Backspace) => { edit.delete_query(false); changed = true; }
+                Key::Named(NamedKey::Delete) => { edit.delete_query(true); changed = true; }
+                Key::Named(NamedKey::Space) if !ctrl => { edit.type_query(" "); changed = true; }
+                Key::Character(value) if !ctrl => { edit.type_query(&value); changed = true; }
+                _ => return,
+            }
+        }
+        if changed { self.council_query_changed(); }
+        else { self.published_desk = None; self.dirty = true; }
+    }
+
     pub(super) fn key(&mut self,key:Key) {
         self.country_click=None;
+        if self.state.session.as_ref().is_some_and(|s| s.saving) {
+            if key == Key::Named(NamedKey::F12) { self.queue_screenshot(); }
+            return;
+        }
         if self.hud.floating.moving() {
             self.cancel_panel_move();
         }
@@ -149,18 +201,7 @@ impl Host {
         }
         if self.loading(){return;}
         if self.council_typing() {
-            match key {
-                Key::Named(NamedKey::Escape | NamedKey::Enter) => {
-                    self.hud.desk.council.searching = false;
-                    if let Some(window) = &self.window { window.set_ime_allowed(false); }
-                }
-                Key::Named(NamedKey::Backspace) => self.hud.desk.council.erase_query(false),
-                Key::Named(NamedKey::Delete) => self.hud.desk.council.erase_query(true),
-                Key::Named(NamedKey::Space) => self.hud.desk.council.type_query(" "),
-                Key::Character(value) => self.hud.desk.council.type_query(&value),
-                _ => return,
-            }
-            self.council_query_changed();
+            self.council_key(key);
             return;
         }
         if !self.in_lobby() && key==Key::Named(NamedKey::Escape) {
@@ -547,12 +588,12 @@ impl Host {
             if self.lobby_request&&!lobby.busy&&(self.seen_lobby_busy||!lobby.status.is_empty()){self.lobby_request=false;}
         }
         if let Some(s)=&self.state.session{
-            if !s.departure.is_empty(){self.hud.menu=HudMenu::Departure;}
-            else if self.hud.menu==HudMenu::Departure{self.hud.menu=HudMenu::None;}
             if self.hud.waiting_slot {
                 if !s.slot_open {self.hud.waiting_slot=false;self.hud.menu=HudMenu::None;}
                 else if !s.slot_error.is_empty() {self.hud.waiting_slot=false;}
             }
+            if !s.departure.is_empty(){self.hud.menu=HudMenu::Departure;}
+            else if self.hud.menu==HudMenu::Departure{self.hud.menu=HudMenu::None;}
         }
         if self.hud.page==HudPage::Market {
             // Discard old quote actions but keep the visible window blocking
@@ -696,6 +737,7 @@ impl Host {
         if let Some(job)=&self.opening_job {
             // Build the world during the flight. A fast worker cannot cut the
             // outgoing zoom short, and a slow one stays under the same cloud.
+            if job.progress_changed() { self.dirty = true; }
             if !job.ready() || self.opening_nav.departure_cloud.is_some_and(|start|
                 now.saturating_duration_since(start).as_secs_f32() < lobby::CLOUD_DEPART_TIME) {return;}
             let job=self.opening_job.take().unwrap();
@@ -709,7 +751,12 @@ impl Host {
             self.hud.waiting_slot=false;
             if let Some(lobby)=&mut self.state.lobby { lobby.bind_map_areas(&self.world); }
             match result {
-                Ok(())=>self.world_view_changed(had_session,loaded,Instant::now()),
+                Ok(scene) => {
+                    self.world_view_changed(had_session,loaded,Instant::now());
+                    if let (Some(scene), Some(renderer)) = (scene, self.renderer.as_mut()) {
+                        self.transport_scene = Some(scene.install(renderer));
+                    }
+                }
                 Err(error)=>{
                     self.opening_nav.departure_cloud = None;
                     self.feedback=error.to_string();
@@ -754,6 +801,8 @@ impl Host {
             };
             if needs_tick {
                 let had_session=self.state.session.is_some();
+                let was_saving=self.state.session.as_ref().is_some_and(|s| s.saving);
+                let previous_date = self.state.date;
                 let profile=self.trial.timing && self.trial.profile_frames;
                 let tick_start=profile.then(Instant::now);
                 let (same_battle, can_command, before) = native.active_world().map_or_else(|| {
@@ -799,6 +848,20 @@ impl Host {
                         let view_start=profile.then(Instant::now);
                         let _view = wwo_map_lab::runtime_perf::span("update_after_tick");
                         native.update_after_tick(&mut self.state, need_full_view)?;
+                        // A dated shift or personal order can settle overnight.
+                        // Show its fresh ledger state without yesterday's receipt.
+                        if previous_date != self.state.date {
+                            use formal_ui::gameplay::Drawer;
+                            let desk = &mut self.hud.desk;
+                            if matches!(desk.drawer, Drawer::Council | Drawer::Actions | Drawer::Finance) {
+                                desk.message.clear();
+                            }
+                            if desk.drawer == Drawer::Finance {
+                                if let Some(world) = native.active_world() {
+                                    desk.operations.refresh_open_record(world);
+                                }
+                            }
+                        }
                         if let Some(start)=view_start { self.trial.session_view_time+=start.elapsed(); }
                     }
                     Ok(changed)
@@ -816,7 +879,8 @@ impl Host {
                         }
                     }
                 }
-                if had_session && self.state.session.is_none() {
+                if had_session && self.state.session.is_none()
+                    || was_saving && self.state.session.as_ref().is_some_and(|s| !s.saving) {
                     self.world_view_changed(true, false, now);
                 }
                 if published {
@@ -1264,6 +1328,13 @@ impl ApplicationHandler<HostEvent> for Host {
                     self.draw()
                 };
                 if let Err(e)=result {self.set_fatal("render.frame",&e);event_loop.exit();}
+                if self.council_typing() {
+                    if let Some(window) = &self.window {
+                        let [x,y] = self.hud.desk.council.ime_position.get();
+                        window.set_ime_cursor_area(winit::dpi::PhysicalPosition::new(x as i32, y as i32),
+                            PhysicalSize::new(2u32, 24u32));
+                    }
+                }
                 // A world update can open a decision or change the active view mid-drag.
                 if let Some(kind)=self.hud.floating.captured() {
                     let visible=self.hits.iter().any(|h|matches!(h.action,Action::Floating(k) if k==kind));
@@ -1483,6 +1554,17 @@ impl ApplicationHandler<HostEvent> for Host {
                 let steps=match delta {MouseScrollDelta::LineDelta(_,y)=>f64::from(y),MouseScrollDelta::PixelDelta(p)=>p.y/96.};
                 self.dispatch_wheel(self.cursor,steps);
             }
+            WindowEvent::ModifiersChanged(mods) => self.modifiers = mods.state(),
+            WindowEvent::Ime(winit::event::Ime::Preedit(text, _)) if self.council_typing() => {
+                self.hud.desk.council.preedit = text;
+                self.published_desk = None;
+                self.dirty = true;
+            }
+            WindowEvent::Ime(winit::event::Ime::Disabled) if self.hud.desk.council.searching => {
+                self.hud.desk.council.preedit.clear();
+                self.published_desk = None;
+                self.dirty = true;
+            }
             WindowEvent::Ime(winit::event::Ime::Commit(text)) if self.council_typing() => {
                 self.hud.desk.council.type_query(&text);
                 self.council_query_changed();
@@ -1506,6 +1588,12 @@ impl ApplicationHandler<HostEvent> for Host {
                     }
                 }
             }
+            WindowEvent::KeyboardInput { event, is_synthetic, .. } if self.council_typing() => {
+                if !is_synthetic && event.state == ElementState::Pressed
+                    && (!event.repeat || !self.modifiers.control_key()) {
+                    self.key(event.logical_key);
+                }
+            }
             WindowEvent::KeyboardInput{event,..} if event.state==ElementState::Pressed && !event.repeat=>self.key(event.logical_key),
             WindowEvent::Focused(true)=>{
                 #[cfg(windows)]
@@ -1513,6 +1601,8 @@ impl ApplicationHandler<HostEvent> for Host {
                 self.dirty=true;
             }
             WindowEvent::Focused(false)=>{
+                self.modifiers = Default::default();
+                self.hud.desk.council.preedit.clear();
                 if let Some(m)=self.meeting_mut(){m.cancel();self.dirty=true;}
                 if let Some(view) = &mut self.battle_view {view.clear_controls();}
                 self.drag=None;self.country_click=None;self.hud.volume_drag=false;self.dirty|=self.hud.clock_drag.take().is_some();

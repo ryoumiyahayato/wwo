@@ -215,8 +215,42 @@ fn organizations(list: &mut List, state: &State, map: &World, w: &InitialWorld) 
     }
 }
 
+pub(super) fn workshop_status(list: &mut List, w: &InitialWorld, en: bool) -> bool {
+    let Some(r) = w.character_action_records().filter(|r| r.actor == actor(w)
+        && matches!(r.order, CharacterAction::FoundWorkshop { .. })).last() else { return false; };
+    let CharacterAction::FoundWorkshop { recipe, .. } = &r.order else { return false; };
+    let title = names::entity("recipes", recipe, en);
+    let time = super::super::pages::instant(r.completed_minute.unwrap_or(r.end_minute));
+    let capital = w.local_currency().amount(r.quote.capital);
+    let fee = w.local_currency().amount(r.quote.fee);
+    match r.outcome {
+        ActionOutcome::Pending => {
+            list.heading(if en { format!("{title} · Pending until {time}") } else { format!("{title} · 预计 {time} 办结") });
+            list.note(if en { format!("Fee paid {fee} · Capital reserved {capital}") }
+                else { format!("已付费用 {fee}，预留资本 {capital}。") });
+            return true;
+        }
+        ActionOutcome::Succeeded => list.note(if en { format!("{title} opened {time} · Capital paid {capital}") }
+            else { format!("{time} 已开设{title}，实缴资本 {capital}。") }),
+        ActionOutcome::Failed | ActionOutcome::Cancelled => {
+            let why = if r.outcome == ActionOutcome::Cancelled { "行动已取消".into() }
+                else if r.reason.contains("left action site") { "已离开办理地点".into() }
+                else { reason(&io::Error::other(r.reason.clone())) };
+            list.note(if en { format!("{time} · {title} did not open. Released {capital}. Fee paid {fee}.") }
+                else { format!("{time} {title}未开设，{why}。已释放资本 {capital}，已付费用 {fee}。") });
+        }
+    }
+    false
+}
+
 fn business(list: &mut List, state: &State, w: &InitialWorld) {
     use wwo_map_lab::formal_population::workforce::{production_recipe, production_recipes};
+    if let Some(cash) = w.balance() { list.text(format!("本人可用现金 {}", w.local_currency().amount(cash.available))); }
+    if workshop_status(list, w, false) {
+        button(list, "查看进度与取消条件", Control::Tab(Panel::Actions, 0));
+        button(list, "查看企业与银行信贷", Control::Tab(Panel::Finance, 0));
+        return;
+    }
     let selected = state.selected[Panel::Actions.index()].as_deref();
     if state.picker == Picker::Recipes || selected.and_then(production_recipe).is_none() {
         list.heading("选择作坊行业");
@@ -231,13 +265,14 @@ fn business(list: &mut List, state: &State, w: &InitialWorld) {
     list.heading(&title);
     button(list, "切换作坊行业", Control::Picker(Picker::Recipes));
     list.text(format!("投入资本 {}", w.local_currency().amount(state.amount)));
-    list.tabs(vec![(format!("资本 {}", w.local_currency().signed(-100)), super::super::Control::Operations(Control::Amount(-100)), false),
-        (format!("资本 {}", w.local_currency().signed(100)), super::super::Control::Operations(Control::Amount(100)), false)]);
+    if state.amount > 100 { button(list, format!("资本 {}", w.local_currency().signed(-100)), Control::Amount(-100)); }
+    else { list.note("已是最低资本。"); }
+    if state.amount < 1_000_000_000 { button(list, format!("资本 {}", w.local_currency().signed(100)), Control::Amount(100)); }
     character_offer(list, state, w, "开设作坊", CharacterAction::FoundWorkshop { name: format!("{title}作坊"), recipe: id.into(), capital: state.amount });
-    list.note("资本来自人物现金；费用另计。完成后按现有作坊工艺消耗原料生产。");
+    list.note("开办成功后按作坊工艺消耗原料生产。");
     list.text(format!("原料：{}", recipe.inputs.iter().map(|r| names::entity("commodities", &r.commodity_id, false)).collect::<Vec<_>>().join("、")));
     list.text(format!("产品：{}", recipe.outputs.iter().map(|r| names::entity("commodities", &r.commodity_id, false)).collect::<Vec<_>>().join("、")));
-    list.button("查看企业与银行信贷", super::super::Control::Open(super::super::Drawer::Finance));
+    button(list, "查看企业与银行信贷", Control::Tab(Panel::Finance, 0));
 }
 
 fn intrigue(list: &mut List, state: &State, map: &World, w: &InitialWorld) {
@@ -302,6 +337,10 @@ fn character_offer(list: &mut List, state: &State, w: &InitialWorld, label: impl
     match w.quote_character_action(actor(w), &order) {
         Ok(quote) => {
             let title = format!("{label} · {} / {} 天", w.local_currency().amount(quote.fee + quote.capital), (quote.duration_minutes + 1439) / 1440);
+            if matches!(order, CharacterAction::FoundWorkshop { .. }) {
+                list.note(format!("立即付费 {}，另预留 {}。成功率 {:.1}%，失败或取消释放预留资本。",
+                    w.local_currency().amount(quote.fee), w.local_currency().amount(quote.capital), quote.success_bps as f32 / 100.));
+            }
             let secret=matches!(order,CharacterAction::GatherLeverage{..}|CharacterAction::SubvertTroops{..}
                 |CharacterAction::Join{covert:true,..});
             let detail=if secret {format!("联络费 {}立即扣除；预留资金 {}，仅成功时支付。成功率 {:.1}%，报名时暴露度增加 {:.1} 个百分点。失败或取消释放预留资金。",w.local_currency().amount(quote.fee),w.local_currency().amount(quote.capital),quote.success_bps as f32/100.,quote.exposure as f32/100.)}else{String::new()};

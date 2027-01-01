@@ -426,6 +426,7 @@ impl InitialWorld {
             }
         }
         crate::formal_bootstrap::step::mark("shift_labor");
+        let start = std::time::Instant::now();
         // Only a net adult can be hired for municipal work. Both industrial
         // passes start from the same roster and the same post-hire hours.
         if self.economic_opening.industry_clichy_arcs() {
@@ -518,6 +519,7 @@ impl InitialWorld {
         let mut receipts = Vec::<crate::formal_enterprise::IndustryReceipt>::new();
         let mut grid=self.grid_schedule(day);
         let mut balances = None;
+        crate::formal_bootstrap::step::detail_since("industry.prepare", start);
         for (measuring, mut labor, mut certified) in [
             (true, labor.clone(), certified.clone()), (false, labor, certified),
         ] {
@@ -578,7 +580,10 @@ impl InitialWorld {
         let quote_loads = measuring && self.economic_opening.industrial_feeders();
         shifts.sort_by_key(|(p, recruiting, tail)| (*tail, (p.recipe != "thermal_power") ^ quote_loads, !*recruiting));
         self.enterprises.industry_batches.get_or_insert_with(BTreeMap::new);
+        let pricing = std::time::Instant::now();
+        let mut work_time = [std::time::Duration::ZERO; 4];
         for (plant, recruiting, _) in shifts {
+            let start = std::time::Instant::now();
             let pool = plant.labor_pool.as_str();
             let firm = plant.firm();
             // Register stopped generators too. Absence and a zero shift are distinct.
@@ -650,6 +655,8 @@ impl InitialWorld {
                 continue;
             }
             let center = market.unwrap_or(domestic).to_owned();
+            work_time[0] += start.elapsed();
+            let start = std::time::Instant::now();
             let mandate = self.supply_mandate(plant, &operator, &center);
             if self.economic_opening.industry_namdang() && plant.district_id.index() == 4429
                 && plant.recipe == "coal_mine" {
@@ -715,6 +722,8 @@ impl InitialWorld {
             }
             // shift_stock uses the site's account, checked against the
             // current operator's wallet above before any wages or sales.
+            work_time[1] += start.elapsed();
+            let start = std::time::Instant::now();
             let mut line = plant.shift_stock(self.enterprises.material_stock(&firm), credit.as_deref());
             let pipeline = if self.economic_opening.industry_grozny_pipe() && line.grozny_site() {
                 Some(crate::formal_macro::grozny_pipe::GROZNY)
@@ -1109,6 +1118,8 @@ impl InitialWorld {
                 .then(||self.macro_economy.field_order_start());
             let link=if measuring || stopped && !trial || operating_firm!=firm {None}
                 else {grid.reserve(&mut self.macro_economy,&center,plant,shift.batches)};
+            work_time[2] += start.elapsed();
+            let start = std::time::Instant::now();
             let run = self.macro_economy.process_industrial_shift(
                 plant,
                 &center,
@@ -1134,6 +1145,7 @@ impl InitialWorld {
                 let pending=invoices.get(&center).and_then(|v|v.last()).map(|i|i.reference.as_str());
                 grid.finish(&mut self.macro_economy,&self.ledger,day,&center,plant,batches,link,pending);
             }
+            work_time[3] += start.elapsed();
             let run=run?;
             if record_still {
                 if let (Some(row),Some((prior,kg))) = (still_cost.as_mut(),own_charge) {
@@ -1480,6 +1492,9 @@ impl InitialWorld {
                 }
             }
         }
+            for (stage, time) in ["industry.operator", "industry.mandates", "industry.crew", "industry.process"].into_iter().zip(work_time) {
+                crate::formal_bootstrap::step::detail_elapsed(stage, time);
+            }
             if measuring {
                 if measure_works {
                     let mut measured = BTreeMap::new();
@@ -1624,6 +1639,7 @@ impl InitialWorld {
             if !measuring {
                 balances = Some((labor, certified, hours));
             }
+            crate::formal_bootstrap::step::detail_since(if measuring { "industry.meters" } else { "industry.work" }, pricing);
         }
         crate::formal_bootstrap::step::mark("industrial_shifts");
         self.macro_economy.settle_producer_payouts(

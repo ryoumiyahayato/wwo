@@ -78,9 +78,9 @@ impl InitialWorld {
             let node = self.macro_economy.local.get(center)?;
             let wage = node.paid_industrial_shift(self.clock.snapshot().total_minutes, &w.sites, &w.mines);
             let ration = *ration_by_center.entry(center).or_insert_with(|| {
-                crate::formal_livelihood::STAPLES.iter().filter_map(|g|
-                    self.retail_quote_at(&node.unit, center, g, self.staple_weight_target())
-                        .ok().map(|q| q.amount_centimes).filter(|&cost| cost > 0)).min()
+                use crate::formal_livelihood::{MealOffers, STAPLES};
+                MealOffers::new(self, &node.unit, center, &STAPLES, self.staple_weight_target())
+                    .cheapest_bill(self, true)
             });
             let axis = SocialTraitAxis::Radicalization;
             let radical_bp = self.district_ethos_profile(d).map_or(5000, |p| p.axis(axis).get());

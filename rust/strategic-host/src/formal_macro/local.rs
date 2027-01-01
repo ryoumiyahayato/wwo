@@ -123,13 +123,42 @@ impl CommodityState {
         self.add_local_output(units);
     }
     fn add_local_output(&mut self, units: f64) {
+        self.add_output_with_hold(units, 0.);
+    }
+    fn add_output_with_hold(&mut self, units: f64, held: f64) {
         if units <= 0. { return; }
         // Exhausted imports cannot set the cost of future domestic batches.
+        // A temporary batch hold is still part of the costed warehouse.
         if let Some(cost) = self.landed_unit_cost {
-            self.landed_unit_cost = (self.inventory > QUANTITY_EPSILON).then(||
-                (self.inventory * cost + units * self.unit_price()) / (self.inventory + units));
+            let stock = self.inventory + held;
+            self.landed_unit_cost = (stock > QUANTITY_EPSILON).then(||
+                (stock * cost + units * self.unit_price()) / (stock + units));
         }
         self.inventory += units;
+    }
+}
+
+struct BatchHold {
+    index: usize,
+    limit: f64,
+    units: f64,
+}
+
+impl BatchHold {
+    fn reserve(&mut self, row: &mut CommodityState, added: f64, _id: &str) {
+        let gap = self.limit - self.units;
+        let take = gap.min(added).min(row.inventory);
+        if take <= 0. { return; }
+        // The next shift floors its shelf to whole charges. Once covered,
+        // retain the booked limit without a second rounding of the gap.
+        let total = if take == gap { self.limit } else { self.units + take };
+        #[cfg(test)]
+        {
+            split::rounding(None, _id, row.inventory, -take, 0.);
+            split::rounding(None, _id, self.units, take, total - (self.units + take));
+        }
+        row.inventory -= take;
+        self.units = total;
     }
 }
 
@@ -2639,14 +2668,12 @@ impl LocalMarket {
         // in the warehouse, with no withdrawal or income until actually used.
         let mut held = Vec::new();
         for (id, book) in &material_orders {
+            if book.next_batch <= 0. { continue; }
             let i = catalog.indexes[id];
-            let units = book.next_batch.min(rows[i].inventory).max(0.);
-            if units > 0. {
-                #[cfg(test)]
-                split::rounding(None, id, rows[i].inventory, -units, 0.);
-                rows[i].inventory -= units;
-                held.push((i, units));
-            }
+            let mut hold = BatchHold { index: i, limit: book.next_batch, units: 0. };
+            let opening = rows[i].inventory;
+            hold.reserve(&mut rows[i], opening, id);
+            held.push(hold);
         }
         let mut processes = catalog.processes.clone();
         if catalog.industrial_feeders {
@@ -2823,7 +2850,7 @@ impl LocalMarket {
             self.rubber_collection_bid = None;
         }
         let (smallholder_wages, mut input_orders, mut inputs_used, material_gap, lots, remaining_labor) =
-            self.produce(catalog, &processes, pop, rows, &orders, plant_hours, plant_wages, &mut rations, equipment);
+            self.produce(catalog, &processes, pop, rows, &orders, plant_hours, plant_wages, &mut rations, equipment, &mut held);
         #[cfg(test)]
         soak::workshop(goods.iter().map(|g| g.commodity_id.as_str()).zip(&inputs_used));
         // Internal withdrawals are physical turnover only. Keep them separate
@@ -2967,7 +2994,7 @@ impl LocalMarket {
             // Next-batch reserves already left the working shelf. Protect
             // the balance of today's material orders from lamp purchases.
             let i = catalog.indexes["vegetable_oil"];
-            let protected = held.iter().find_map(|&(j, q)| (i == j).then_some(q)).unwrap_or(0.);
+            let protected = held.iter().find(|h| h.index == i).map_or(0., |h| h.units);
             line.outstanding_industrial_kg = ((input_orders[i] - inputs_used[i] - protected)
                 .max(0.) * 1000.).ceil() as u64;
         }
@@ -3007,7 +3034,8 @@ impl LocalMarket {
             account.income -= credit as f64;
             self.income -= credit as f64;
         }
-        for (i, units) in held {
+        for BatchHold { index: i, units, .. } in held {
+            if units <= 0. { continue; }
             // Energy set aside for a replacement batch also expires today.
             if goods[i].commodity_id == "electricity_service" {
                 if let Some(power) = &mut self.power {
@@ -3261,6 +3289,7 @@ impl LocalMarket {
         plant_wages: f64,
         rations: &mut Rations,
         equipment: f64,
+        held: &mut [BatchHold],
     ) -> (f64, Vec<f64>, Vec<f64>, Vec<Option<f64>>, resources::MineLots, (Vec<Option<f64>>,f64)) {
         let goods = &catalog.commodities;
         let country = &catalog.countries[&self.unit];
@@ -3699,11 +3728,23 @@ impl LocalMarket {
                     } else {
                         #[cfg(test)]
                         split::rounding(None, &goods[i].commodity_id, rows[i].inventory,saleable,0.);
-                        if rows[i].inventory == 0. && saleable > 0. && worked > 0. && !process.inputs.is_empty()
+                        let before = rows[i].inventory;
+                        let hold = if saleable > 0. && !process.inputs.is_empty()
+                            && goods[i].category != "local_service" && goods[i].commodity_id != "electricity_service" {
+                            held.iter_mut().find(|h| h.index == i)
+                        } else { None };
+                        let protected = hold.as_ref().map_or(0., |h| h.units);
+                        if before == 0. && protected == 0. && saleable > 0. && worked > 0. && !process.inputs.is_empty()
                             && matches!((process.recipe, goods[i].commodity_id.as_str()), (Some("machine_works"), "machinery") | (Some("railway_works"), "railway_equipment")) {
                             rows[i].manufactured_here = true;
                         }
-                        rows[i].add_local_output(saleable);
+                        rows[i].add_output_with_hold(saleable, protected);
+                        // Both passes share the opening hold. Only this workshop's
+                        // shelf increment can fill the gap before the next recipe.
+                        if let Some(hold) = hold {
+                            let added = (rows[i].inventory - before).min(saleable);
+                            hold.reserve(&mut rows[i], added, &goods[i].commodity_id);
+                        }
                     }
                     rows[i].produced += output;
                     if process.recipe == Some("oil_refinery") && goods[i].commodity_id == "kerosene" {
@@ -4452,6 +4493,64 @@ mod migration_cash_tests {
             international_liquidity_units: 0, trade_class: "bulk".into(), target_stock_days: 1.,
         };
         (market, coal)
+    }
+
+    #[test]
+    fn v164_next_batch_holds_only_shelved_workshop_output_once() {
+        let unit = "german_empire";
+        let country = super::super::CountryInputs {
+            income: 2200, confidence: 10_000, agriculture: 100, industry: 100, minerals: [70; 5],
+        };
+        let mut catalog = MarketInputs::load(BTreeMap::from([(unit.into(), country)])).unwrap();
+        catalog.processes.retain(|p| matches!(p.recipe, Some("steelworks" | "railway_works" | "soap_works")));
+        let pop = LocalInputs {
+            resources: resources::ResourceDay::new(0, &Default::default(), 0, 1., &BTreeMap::new(), |_| true),
+            people: 1000., hours: 500., classes: [1., 0., 0., 0., 0.], reserved_household_cash: [0.; 5],
+            basket: BTreeMap::new(), technology: Productivity::default(),
+        };
+        let steel = catalog.indexes["steel"];
+        let rail = catalog.indexes["railway_equipment"];
+        let near = |a: f64, b: f64| assert!((a - b).abs() < 1e-9, "{a} != {b}");
+        for (opening, limit, output, retry) in [
+            (0.000194, 0.024, 0.164978, false),
+            (0., 0.024, 0.164978, true),
+            (0.000194, 0.024, 0.01, true),
+            (0.000194, 0., 0.164978, false),
+        ] {
+            let mut node = household_fixture().0;
+            node.unit = unit.into();
+            node.producer_cash = 1_000_000.;
+            let mut rows = vec![CommodityState { price_centimes: 10, ..Default::default() }; catalog.commodities.len()];
+            for id in ["coke", "limestone", "lumber", "machinery"] { rows[catalog.indexes[id]].inventory = 10.; }
+            rows[catalog.indexes["pig_iron"]].inventory = output * 8. / 7.4;
+            rows[steel].inventory = opening;
+            rows[steel].set_price(1000.);
+            rows[rail].set_price(50_000.);
+            rows[rail].inventory = 0.001;
+            rows[rail].landed_unit_cost = Some(60_000.);
+            node.export_bids.insert("railway_equipment".into(), 0.02);
+            if retry {
+                // A blocked soap line releases most of the hours for the second pass.
+                rows[catalog.indexes["soap"]].set_price(1000.);
+                node.export_bids.insert("soap".into(), 48.);
+            }
+            let orders = BTreeMap::from([
+                ("steel".into(), MaterialOrder { ordered: 0.024, next_batch: limit, ..Default::default() }),
+                ("railway_equipment".into(), MaterialOrder { ordered: 0.001, next_batch: 0.001, ..Default::default() }),
+            ]);
+            node.settle(&catalog, &mut Vec::new(), &pop, &mut rows, &BTreeMap::new(), 0., 0., orders, 0., None).unwrap();
+            near(rows[steel].produced, output);
+            near(rows[steel].inventory, limit.min(opening + output));
+            if opening + output >= limit { assert!(rows[steel].inventory >= limit); }
+            // opening_recipes applies the railway_works method (14,000 milli steel per 1,000 milli equipment).
+            let steel_used = 14. * rows[rail].produced;
+            near(node.material_turnover.get("steel").copied().unwrap_or_default(), steel_used);
+            near(rows[steel].inventory + steel_used, opening + output);
+            near(rows[rail].inventory, 0.001 + rows[rail].produced);
+            assert!(!node.material_turnover.contains_key("railway_equipment"));
+            assert!(!rows[rail].manufactured_here);
+            near(rows[rail].landed_unit_cost.unwrap(), (60. + rows[rail].produced * 50_000.) / rows[rail].inventory);
+        }
     }
 
     #[test]

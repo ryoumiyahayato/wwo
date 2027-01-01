@@ -118,13 +118,19 @@ enum Choice {
 #[derive(Clone, Copy)]
 pub enum Input {
     Directory(Directory), DirectoryPage(usize), Switch(usize), Back, Row(u64, usize), Refresh,
-    Search, Clear, Found,
+    Search, Caret(usize), Clear, Found,
 }
 
 #[derive(Default)]
 pub(crate) struct State {
     filter: Directory,
     query: String,
+    // UTF-8 byte boundaries in the committed text. IME composition lives
+    // outside the query so a partial syllable never filters the directory.
+    caret: usize,
+    anchor: usize,
+    pub(crate) preedit: String,
+    pub(crate) ime_position: Cell<[f32; 2]>,
     pub(crate) searching: bool,
     index: usize,
     selected: Option<OrgId>,
@@ -207,13 +213,51 @@ impl State {
         self.invalidate();
     }
     pub(crate) fn type_query(&mut self, text: &str) {
-        let room = 48usize.saturating_sub(self.query.chars().count());
-        self.query.extend(text.chars().filter(|c| !c.is_control()).take(room));
+        self.preedit.clear();
+        let room = 48 - (self.query.chars().count() - self.selection().chars().count());
+        let insertion: String = text.chars().filter(|c| !c.is_control()).take(room).collect();
+        if insertion.is_empty() { return; }
+        self.replace_selection(&insertion);
+    }
+    fn range(&self) -> std::ops::Range<usize> {
+        self.caret.min(self.anchor)..self.caret.max(self.anchor)
+    }
+    pub(crate) fn selection(&self) -> &str { &self.query[self.range()] }
+    pub(crate) fn select_all(&mut self) {
+        self.anchor = 0;
+        self.caret = self.query.len();
+    }
+    fn replace_selection(&mut self, text: &str) {
+        let range = self.range();
+        self.caret = range.start + text.len();
+        self.anchor = self.caret;
+        self.query.replace_range(range, text);
         self.restart_list();
     }
-    pub(crate) fn erase_query(&mut self, all: bool) {
-        if all { self.query.clear(); } else { self.query.pop(); }
-        self.restart_list();
+    pub(crate) fn move_caret(&mut self, right: bool, edge: bool, extend: bool) {
+        self.caret = if edge {
+            if right { self.query.len() } else { 0 }
+        } else if !extend && self.caret != self.anchor {
+            if right { self.range().end } else { self.range().start }
+        } else if right {
+            self.caret + self.query[self.caret..].chars().next().map_or(0, char::len_utf8)
+        } else {
+            self.caret - self.query[..self.caret].chars().next_back().map_or(0, char::len_utf8)
+        };
+        if !extend { self.anchor = self.caret; }
+    }
+    pub(crate) fn delete_query(&mut self, forward: bool) {
+        if self.selection().is_empty() { self.move_caret(forward, false, true); }
+        if !self.selection().is_empty() { self.replace_selection(""); }
+    }
+    fn clear_query(&mut self) {
+        self.select_all();
+        self.replace_selection("");
+    }
+    pub(crate) fn end_search(&mut self) {
+        self.searching = false;
+        self.preedit.clear();
+        self.anchor = self.caret;
     }
     pub(crate) fn browse(&mut self, down: bool) {
         let Some((start, page, total)) = self.sheet.get_mut().as_ref()
@@ -334,7 +378,7 @@ pub(crate) fn apply(input: Input, desk: &mut Desk, w: &mut InitialWorld) -> io::
     let old_offset = std::mem::take(&mut desk.offset);
     desk.message.clear();
     let mut changed = false;
-    if !matches!(input, Input::Search) { state.searching = false; }
+    if !matches!(input, Input::Search | Input::Caret(_)) { state.end_search(); }
     match input {
         Input::Found => {
             if state.forming.is_some() { state.back(); }
@@ -343,8 +387,20 @@ pub(crate) fn apply(input: Input, desk: &mut Desk, w: &mut InitialWorld) -> io::
                 state.sheet.take();
             }
         }
-        Input::Search => { state.searching = !state.searching; desk.offset = old_offset; }
-        Input::Clear => state.erase_query(true),
+        Input::Search => {
+            state.searching = true;
+            state.move_caret(true, true, false);
+            desk.offset = old_offset;
+        }
+        Input::Caret(index) => {
+            if state.preedit.is_empty() && state.query.is_char_boundary(index) {
+                state.searching = true;
+                state.caret = index;
+                state.anchor = index;
+            }
+            desk.offset = old_offset;
+        }
+        Input::Clear => state.clear_query(),
         Input::Refresh => { state.invalidate(); desk.offset = old_offset; }
         Input::Switch(i) => {
             if let Some((tab, _)) = Tab::ALL.get(i) { state.section(*tab); }
@@ -379,7 +435,7 @@ pub(crate) fn apply(input: Input, desk: &mut Desk, w: &mut InitialWorld) -> io::
                     let id = w.sign_association_application(application)?;
                     desk.message = "发起人已签署。会费已从本人账户转入本会基金。".into();
                     state.filter = Directory::Mine;
-                    state.erase_query(true);
+                    state.clear_query();
                     state.visit(id);
                     return Ok(true);
                 }
