@@ -35,21 +35,28 @@ impl Operations {
 
     pub(crate) fn book_recovery(&mut self,out:Option<Plan>,back:Plan,
         pay:impl FnOnce(Option<u64>,u64)->io::Result<()>)->io::Result<(Option<u64>,u64)> {
+        self.book_service_pair(TransportMode::Road,out,back,pay)
+    }
+
+    pub(crate) fn book_service_pair(&mut self,mode:TransportMode,out:Option<Plan>,back:Plan,
+        pay:impl FnOnce(Option<u64>,u64)->io::Result<()>)->io::Result<(Option<u64>,u64)> {
         let first=self.state.next_id;
         let outward=out.is_some();
         if first>u64::MAX-1-u64::from(outward) || back.route.legs.len()!=1
-            || back.route.legs[0].mode!=TransportMode::Road
+            || !matches!(mode,TransportMode::Road|TransportMode::Rail)
+            || back.route.legs[0].mode!=mode
             || out.as_ref().is_some_and(|p|p.first_departure_minute()!=self.now || p.route.legs.len()!=1
+                || p.route.legs[0].mode!=mode
                 || p.route.legs[0].segment_id!=back.route.legs[0].segment_id
                 || p.route.from!=back.route.to || p.route.to!=back.route.from
                 || p.arrival_minute()>=back.first_departure_minute()) {
-            return Err(invalid("回收车公路时段无效"));
+            return Err(invalid("勤务车去返时段无效"));
         }
         // Preflight both disjoint windows before authorizing any debit.
         let out=if let Some(p)=out {
             let PendingBooking{plan,status,..}=self.prepare_trade(p)?;
             if status!=Status::Moving || plan.windows[0].ends>back.first_departure_minute() {
-                return Err(invalid("回收车去程尚未释放运力"));
+                return Err(invalid("勤务车去程尚未释放运力"));
             }
             Some(plan)
         }else{None};
