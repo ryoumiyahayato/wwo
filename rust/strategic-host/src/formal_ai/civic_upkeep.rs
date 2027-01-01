@@ -148,6 +148,9 @@ impl InitialWorld {
         for (owner, areas) in places {
             self.org_registry.allocation.reviewed(&owner,"housing",self.clock.current_day());
             self.org_registry.allocation.reviewed(&owner,"services",self.clock.current_day());
+            if self.org_registry.allocation.pending(&owner,"engineering_class"){
+                self.org_registry.allocation.reviewed(&owner,"engineering_class",self.clock.current_day());
+            }
             let book = &self.org_registry.allocation;
             let limit = |key:&str, q:i64| if book.stopped(&owner,key) { 0 } else { book.target(&owner,key).limit(q) };
             let service = self.civic_service_demand(&owner, area).map(|q| limit("services",q));
@@ -173,9 +176,6 @@ impl InitialWorld {
             // original offer. Only an additional funded section can use the
             // difference, within the same appropriation and treasury split.
             let ordinary=housing.offered.min(housing.gap);
-            if self.org_registry.allocation.pending(&owner,"engineering_class"){
-                self.org_registry.allocation.reviewed(&owner,"engineering_class",self.clock.current_day());
-            }
             let class=self.plan_engineering_class(&owner,&area.unit)
                 .filter(|q|q.cost<=character.instruction_budget(budget)
                     && ordinary.saturating_add(services.offered).saturating_add(q.cost)<=budget.min(shared));
