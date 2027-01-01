@@ -1336,7 +1336,7 @@ impl Operations {
         if net.has_naval_restrictions() || modes.0 != ModeSet::ALL.0 {
             // Same one-slot PlayerFreight search, including both endpoints'
             // blockades and the empty-weight bridge exclusions. No cache writes.
-            let route = net.land_dispatch(from, to, modes, &self.freight_technology)?;
+            let route = net.merchant_dispatch(from, to, modes, &self.freight_technology)?;
             return self.schedule(route, 1, now, Traffic::PlayerFreight, i64::MAX, Some(from)).ok();
         }
         let start = *net.node_ids.get(net.routing_node(from)?)?;

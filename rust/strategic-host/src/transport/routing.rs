@@ -148,6 +148,22 @@ impl TransportNetwork {
         result
     }
 
+    // Read-only counterpart to route_with_weight for the merchant's first
+    // one-slot inquiry. Check both catalogue endpoints, including a directed
+    // destination with no outgoing line. Resolve aliases only after blockades.
+    pub(super) fn merchant_dispatch(&self, from: &str, to: &str, modes: ModeSet, technology: &[u64]) -> Option<Route> {
+        let mut blocked = self.blocked_for_trip(from, to);
+        blocked.extend(self.bridge_limits.keys().cloned());
+        let (a, b) = (self.routing_node(from)?, self.routing_node(to)?);
+        if a == b { return None; }
+        let (start, end) = (*self.node_ids.get(a)?, *self.node_ids.get(b)?);
+        for (id, index) in [(a, start), (b, end)] {
+            if self.outgoing[index].is_empty() && self.catalogue.known(id) { return None; }
+        }
+        let request = TransportRequest { from: a.into(), to: b.into(), allowed_modes: modes, capacity_units: 1 };
+        self.search(&request, start, end, Some(operations::Traffic::PlayerFreight), technology, &blocked).0.ok()
+    }
+
     // Same land freight search as a booking, without populating the route cache
     // during an organisation's budget review.
     pub(super) fn land_dispatch(&self, from:&str, to:&str, modes:ModeSet, technology:&[u64])->Option<Route> {
