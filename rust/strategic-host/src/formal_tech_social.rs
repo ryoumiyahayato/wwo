@@ -3,7 +3,7 @@
 use super::InitialWorld;
 use crate::formal_population::skill_pipeline::TERM;
 
-enum Requirement { Bilingual, PublicRadio, Relay, Radio, Coalition, Representation, Network, Clinic, Brief, Higher, Demand, Roads, Settlement, Appeals, Accounts, Arts, HomeRule, Institute, Planning, Protection, Primary, Apprenticeship, Prices, Housing, Civic(MemberUse) }
+enum Requirement { Bilingual, PublicRadio, Relay, Radio, Coalition, Representation, Network, Clinic, Brief, Higher, Demand, Roads, Settlement, Appeals, Accounts, Arts, HomeRule, Institute, Planning, Protection, Primary, Apprenticeship, Prices, Housing, Civic(MemberUse), Rebuilding }
 #[derive(Clone,Copy)]
 enum MemberUse { RealLife, Montage, Newsreel, Film, Consumers, MineHours, Pool, Pension, Income, Injury, Sector, Secret, Relief, Enforcement, Arbitration, Works, Bargaining, Federation, Branch, Recall, Delegation, Poll, Members, Press, Postal, Illustrated, Daily, Agency, Reporting, Library, Exchange, Evening, Adult }
 
@@ -142,6 +142,8 @@ pub(super) const TRIALS: &[Trial] = &[
         days:4*7, basis:"沿用阅览室四期周刊试办期，核对译读师资、作品和教材份额" },
     Trial { use_case: Requirement::Civic(MemberUse::Library), id: "public_libraries", direction: "cultural_policy",
         days: 8 * 7, basis: "两个四周借阅轮次" },
+    Trial {use_case:Requirement::Rebuilding,id:"postwar_reconstruction",direction:"public_administration",
+        days:2*crate::formal_bootstrap::ai::REVIEW_DAYS as u16,basis:"两轮四周住房与公共工程审查，核对交战区受损资产、原付工料与竞争用途"},
 ];
 
 pub(super) fn trial(id: &str) -> bool { TRIALS.iter().any(|t| t.id == id) }
@@ -222,6 +224,7 @@ impl InitialWorld {
         let press_agency=self.government_press_site(owner);
         let protection=self.trade_protection_site(owner);
         let [prices, housing, accounts] = self.survey_research_sites(owner);
+        let rebuilding=self.rebuilding_study(owner,day,true);
         TRIALS.iter().filter_map(move |trial| {
             let eligible = match trial.use_case {
                 Requirement::Institute => institute,
@@ -251,6 +254,7 @@ impl InitialWorld {
                 Requirement::Civic(_) => members.contains(&trial.id),
                 Requirement::Prices => prices,
                 Requirement::Housing => housing,
+                Requirement::Rebuilding=>rebuilding,
             };
             eligible.then_some(trial.id)
         })

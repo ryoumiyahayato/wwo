@@ -632,6 +632,7 @@ impl InitialWorld {
         if state.shop_waiting_for(id) {return false;}
         if id=="paved_trunk_roads" && !self.road_study_site(owner,id,day) {return false;}
         if id=="prefabricated_housing" && !self.panel_study(owner,day,true){return false;}
+        if id=="postwar_reconstruction" && !self.rebuilding_study(owner,day,true){return false;}
         if id=="reinforced_concrete_bridges" && !self.bridge_study_site(owner,day,true) {return false;}
         if id=="heavy_haul_rail" && (!self.rail_study_site(owner) || !self.rail_record(owner,day)) {return false;}
         if id=="diesel_electric_locomotives" && (!self.diesel_study_site(owner) || !self.diesel_record(owner,day)){return false}
@@ -1112,6 +1113,7 @@ impl InitialWorld {
             .chain(self.freezing_receipts())
             .chain(self.rail_receipts())
             .chain(self.panel_receipts())
+            .chain(self.rebuilding_receipts())
             .chain(self.truck_receipts())
             .chain(self.spare_receipts())
             .chain(self.grid_receipts())
@@ -1312,6 +1314,10 @@ impl InitialWorld {
                                 o.kind!=crate::formal_bootstrap::organization_registration::OrganizationKind::LaborUnion)
                             || state.appropriations.get(id).is_none_or(|r| self.organization_fund(owner)
                                 .is_none_or(|fund| fund.account_id != r.payer))
+                    } else if id=="postwar_reconstruction" {
+                        self.political_organization(owner).is_none() || state.appropriations.get(id)
+                            .and_then(|r|self.ledger.payment_minute(&r.payment))
+                            .is_none_or(|m|!self.rebuilding_study(owner,m/MINUTES_PER_DAY,false))
                     } else if id=="prefabricated_housing" {
                         self.political_organization(owner).is_none() || state.appropriations.get(id)
                             .and_then(|r|self.ledger.payment_minute(&r.payment))

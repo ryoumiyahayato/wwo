@@ -79,6 +79,7 @@ enum Directive {
     Track(String),
     Road(String),
     Prefab(String),
+    Rebuild(String),
     Train(String),
     Inquiry(String),
     Telephone(String),
@@ -190,6 +191,7 @@ impl ResearchOrder {
             Directive::Track(_)=>"铁路改造令已更新。施工前复核工料、权限和预算。",
             Directive::Road(_)=>"道路工令已更新。逐班复核全程路权、工料和预算，验收后才通车或提级。",
             Directive::Prefab(_)=>"住宅工令已更新。成批制件和吊装先付款，供水、道路、实购电力验线齐备后入册。",
+            Directive::Rebuild(_)=>"战区工令已更新。原住宅维修和预制房验线先留款，后续实付班次占用新建住房预算。",
             Directive::Train(key) if key.starts_with("fuel:loss:")=>"停运油票已报损，保留原票和未行运费退款，余油不入库。",
             Directive::Train(key) if key.starts_with("fuel:")=>"单批油料签令已更新。装车付油款和运费，到站后实付卸车才入罐。",
             Directive::Train(key) if key.starts_with("kit:")=>"柴电车组与检修棚签令已更新，等候余班与工料。原有专班不变。",
@@ -431,6 +433,8 @@ impl InitialWorld {
                     (label,(!key.is_empty()).then(||quote(Directive::Road(key),0)))))
                 .chain(self.panel_choices(owner).into_iter().map(|(key,label)|
                     (label,(!key.is_empty()).then(||quote(Directive::Prefab(key),0)))))
+                .chain(self.rebuilding_choices(owner).into_iter().map(|(key,label)|
+                    (label,(!key.is_empty()).then(||quote(Directive::Rebuild(key),0)))))
                 .chain(self.train_choices(owner).into_iter().map(|(key,label)|
                     (label,(!key.is_empty()).then(||quote(Directive::Train(key),0)))))
                 .chain(self.inquiry_choices(owner).into_iter().map(|(key,label)|
@@ -627,6 +631,7 @@ impl InitialWorld {
             Directive::Track(key)=>self.sign_track(&order.owner,key),
             Directive::Road(key)=>self.sign_road(&order.owner,key),
             Directive::Prefab(key)=>self.sign_panels(&order.owner,key),
+            Directive::Rebuild(key)=>self.sign_rebuilding(&order.owner,key),
             Directive::Train(key)=>self.sign_train(&order.owner,key),
             Directive::Inquiry(key)=>self.sign_inquiry(&order.owner,key),
             Directive::Telephone(key)=>self.sign_phone(&order.owner,key),

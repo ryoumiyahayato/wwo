@@ -150,6 +150,9 @@ impl InitialWorld {
         }
         let (shells,test)=self.panel_reserve(owner,d,center,day,room);
         room-=test;
+        let (spent,worked)=self.rebuild_before_expansion(owner,d,center,day,minute,rate,room,h,
+            hours.min(input.hours).min((input.classes[0]*input.people).floor()*8.))?;
+        room-=spent; *hours-=worked as f64; input.hours-=worked as f64;
         let need=h.shortage().min(h.build_room()).saturating_sub(shells);
         let mut hi=need.min(100_000)
             .min((hours.min(input.hours).floor().max(0.) as u64)/HOURS as u64) as i64;

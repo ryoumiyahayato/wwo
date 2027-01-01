@@ -720,7 +720,8 @@ impl InitialWorld {
         if !shell_hits.is_empty() {self.record_bridge_hits(&shell_hits);}
         for parcel in impacts {
             if !self.city_parcel_is_damaged(&parcel) {
-                self.record_parcel_event(parcel, BuildingState::Damaged);
+                self.record_parcel_event(parcel.clone(), BuildingState::Damaged);
+                self.note_war_bay(&parcel);
             }
         }
         if control_changed {
@@ -845,12 +846,51 @@ impl InitialWorld {
     /// Called by the formal construction system after repair work completes.
     /// The damage timestamp identifies the work being repaired across retries.
     pub fn record_city_parcel_repair(&mut self, parcel: &CityParcelId, damaged_at: ClockSnapshot) -> bool {
+        self.repair_parcel_at(parcel,damaged_at,self.clock.snapshot())
+    }
+
+    // Zero denotes the parcel checkpoint of a retired report. A later battle
+    // cannot receive a repair entry from an unrelated engagement.
+    fn repair_report(&self,parcel:&CityParcelId,damaged_at:ClockSnapshot)->Option<u64>{
         if !self.city_parcel_is_damaged(parcel) || !self.city_parcel_battle_event(parcel).is_some_and(|event| {
             event.building == BuildingState::Damaged && event.at == damaged_at
         }) {
-            return false;
+            return None;
         }
-        self.record_parcel_event(parcel.clone(), BuildingState::Standing);
+        if let Some(b)=self.land_battle_history.iter().chain(&self.land_battle).rev()
+            .find(|b|b.parcel_events.iter().any(|e|e.parcel==*parcel)){
+            return Some(b.id);
+        }
+        self.retired_land_battles.parcel(parcel).filter(|p|p.events<usize::MAX-1).map(|_|0)
+    }
+
+    pub(super) fn repair_report_matches(&self,parcel:&CityParcelId,damaged_at:ClockSnapshot,id:u64)->bool{
+        self.repair_report(parcel,damaged_at).is_some_and(|b|b==id || b==0 && id<=self.retired_land_battles.through_id)
+    }
+
+    pub(super) fn repair_parcel_at(&mut self,parcel:&CityParcelId,damaged_at:ClockSnapshot,at:ClockSnapshot)->bool{
+        let Some(id)=self.repair_report(parcel,damaged_at) else{return false};
+        let (Ok(finish),Ok(hit))=(GameClock::restore(at),GameClock::restore(damaged_at)) else{return false};
+        if finish.fixed_steps_since(hit)<0{return false;}
+        let event=CityParcelBattleEvent{parcel:parcel.clone(),at,building:BuildingState::Standing};
+        if id!=0{
+            let Some(b)=self.land_battle_history.iter_mut().chain(&mut self.land_battle).find(|b|b.id==id) else{return false};
+            b.parcel_events.push(event);
+        }else{
+            // Preserve the same sparse occupancy counts that normal report
+            // compaction would have recorded between the two events.
+            let starts=self.construction_records().filter(|r|&r.project.parcel==parcel)
+                .filter_map(|r|r.transitions.first().map(|t|t.minute))
+                .chain(self.military_reserve_uses().filter(|(_,r)|&r.parcel==parcel).map(|(_,r)|r.occupied_minute))
+                .filter(|m|(damaged_at.total_minutes..at.total_minutes).contains(m)).collect::<Vec<_>>();
+            let rows=&mut self.retired_land_battles.parcels;
+            let Ok(i)=rows.binary_search_by(|p|p.latest.parcel.cmp(parcel)) else{return false};
+            let p=&mut rows[i];
+            for m in starts{p.at_occupancy.insert(m,p.events);}
+            p.events+=1;
+            p.latest=event;
+        }
+        self.parcel_revision=super::next_parcel_revision();
         true
     }
 

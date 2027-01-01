@@ -38,6 +38,8 @@ mod standards;
 mod aviation;
 #[path="formal_technology_v2/prefab.rs"]
 mod prefab;
+#[path="formal_technology_v2/reconstruction.rs"]
+mod reconstruction;
 pub(super) use aviation::{AirBase,MailBag};
 
 fn core_error(e: impl std::fmt::Debug) -> io::Error {
@@ -66,6 +68,8 @@ pub(super) struct HostTechnology {
     air:aviation::Hangars,
     #[serde(default,skip_serializing_if="prefab::Book::empty")]
     prefab:prefab::Book,
+    #[serde(default,skip_serializing_if="reconstruction::Book::empty")]
+    rebuilding:reconstruction::Book,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     last_closed_day: Option<u32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -184,6 +188,7 @@ impl HostTechnology {
             field_studies: Default::default(),
             air:Default::default(),
             prefab:Default::default(),
+            rebuilding:Default::default(),
             train_lessons:Default::default(),
             dealings:Default::default(),
             sea_trials: Default::default(),

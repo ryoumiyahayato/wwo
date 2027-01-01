@@ -534,6 +534,11 @@ impl InitialWorld {
             if let Some(limit) = self.enterprises.industry_restart_limits.get(&firm) {
                 shift.limit(*limit, StopReason::CapacityLimit);
             }
+            if mandate.is_none() && !player_directs {
+                if let Some(limit)=self.war_bay_limit(&firm,capacity){
+                    shift.limit(limit,StopReason::CapacityLimit);
+                }
+            }
             if let Some(state) = credit.as_ref() {
                 if state.status == super::finance::private_credit::EnterpriseStatus::Acquired {
                     let case = &self.finance.private_credit.cases[&state.organization];

@@ -322,8 +322,14 @@ impl InitialWorld {
         Ok(())
     }
 
+    pub(in crate::formal_bootstrap) fn domestic_war_track(&self,edge:&str,gov:&str)->bool{
+        self.finance.works.get(edge).is_none_or(|w|w.government==gov && w.completed()
+            && !w.canal && w.arrears==0 && w.concession.is_none() && !self.corridor_paused(w))
+    }
+
     pub(in crate::formal_bootstrap) fn settle_corridor_works(&mut self,day:i64,minute:i64,local:&mut BTreeMap<String,LocalInputs>)->io::Result<()>{
         self.settle_municipal_works(day, minute, local)?;
+        self.close_rebuilding_shift(day);
         self.prepare_farm_improvements(day, minute, local)?;
         self.settle_rail_recovery(day, minute, local)?;
         self.settle_civil_wire_repairs(minute, local)?;
