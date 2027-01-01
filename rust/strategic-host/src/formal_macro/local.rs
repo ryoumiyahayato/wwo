@@ -2441,6 +2441,9 @@ struct Rations {
     buy: Vec<f64>,
     needs: Vec<f64>,
     eaten: Vec<f64>,
+    // This context lives only for the two passes of one local settlement.
+    #[cfg(feature = "cycle-observer")]
+    cycle_source: Option<(String, i64)>,
 }
 
 impl Rations {
@@ -2801,6 +2804,11 @@ impl LocalMarket {
             buy: vec![0.; goods.len()],
             needs: own_plan,
             eaten: vec![0.; goods.len()],
+            #[cfg(feature = "cycle-observer")]
+            cycle_source: match &checkout {
+                Some(Checkout::Planned { center, minute, .. }) => Some(((*center).to_owned(), *minute)),
+                _ => None,
+            },
         };
         // Dispatch can follow the retail close. Price its public lots once in
         // the next clearing, even if the trade bar has already been published.
@@ -3651,14 +3659,42 @@ impl LocalMarket {
                         *self.off_market_output.entry(goods[i].commodity_id.clone()).or_default() += saleable;
                         let total:f64=resources.last_draw.iter().map(|p|p.1).sum();
                         let mut left=saleable;
+                        #[cfg(feature = "cycle-observer")]
+                        let source = rations.cycle_source.as_ref().filter(|_| process.outputs.len() == 1
+                            && !staple(&goods[i].commodity_id)
+                            && matches!(goods[i].commodity_id.as_str(),
+                                "milk" | "fish" | "timber" | "livestock" | "oilseeds" | "raw_cotton"));
+                        #[cfg(feature = "cycle-observer")]
+                        let mut missing = Vec::new();
                         for (n,&(id,draw)) in resources.last_draw.iter().enumerate() {
                             let units=if n+1==resources.last_draw.len() {left} else {(saleable*(draw/total)).min(left)};
                             self.short_legs.add(id,&goods[i].commodity_id,units);
+                            #[cfg(feature = "cycle-observer")]
+                            if source.is_some() && units > 0. && resources.collection_leg(id, &goods[i].commodity_id).is_none() {
+                                missing.push((id, draw, units));
+                            }
                             if catalog.industry_ore_origin && goods[i].commodity_id == "iron_ore"
                                 && resources.is_mineral(i) {
                                 self.short_legs.record_extraction(id, units.min(draw));
                             }
                             left-=units;
+                        }
+                        #[cfg(feature = "cycle-observer")]
+                        if let Some((center, minute)) = source.filter(|_| !missing.is_empty()) {
+                            let (primary, batch) = process.resource(catalog);
+                            if !resources.is_mineral(primary) {
+                                let rate = hours / (batches * batch);
+                                let (no_leg, alternatives) = resources.cycle_sources(
+                                    primary, &goods[i].commodity_id, rate, q / batch, &missing);
+                                eprintln!("CYCLE_SOURCE {}", serde_json::json!({
+                                    "minute": minute, "day": *minute / MINUTES_PER_DAY,
+                                    "center": center, "unit": self.unit, "retry": retry,
+                                    "good": goods[i].commodity_id, "resource": goods[primary].commodity_id,
+                                    "units_per_resource": q / batch,
+                                    "tonnes_per_unit": f64::from(goods[i].unit_mass_kg) / 1000.,
+                                    "no_leg": no_leg, "alternatives": alternatives
+                                }));
+                            }
                         }
                     } else {
                         #[cfg(test)]

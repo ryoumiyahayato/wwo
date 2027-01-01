@@ -376,6 +376,8 @@ pub(crate) struct Catchment {
     pub districts: Vec<Arc<DistrictSlots>>,
     pub(crate) named_oil_only: bool,
     by_resource: BTreeMap<ResourceKey, Vec<(usize, DailyLimit)>>,
+    #[cfg(feature = "cycle-observer")]
+    fewest_sources: Vec<usize>,
     collection: Option<BTreeMap<AdminId, super::short_legs::Leg>>,
     namdang: Option<super::short_legs::Leg>,
     station: Option<String>,
@@ -434,7 +436,11 @@ impl From<Vec<Arc<DistrictSlots>>> for Catchment {
         for sites in by_resource.values_mut() {
             sites.sort_by_key(|&(i, _)| std::cmp::Reverse(fewest_sources[i]));
         }
-        Self { districts, by_resource, collection:None, namdang:None, station:None, named_oil_only: false }
+        Self {
+            #[cfg(feature = "cycle-observer")]
+            fewest_sources,
+            districts, by_resource, collection:None, namdang:None, station:None, named_oil_only: false,
+        }
     }
 }
 
@@ -1184,6 +1190,51 @@ impl ResourceDay {
     pub(super) fn local_primary_shift(&mut self, good: usize, requested: f64, rate: f64) -> (f64, f64) {
         self.last_draw.clear();
         self.draw_crop_or_resource(ResourceKey::Commodity(good), requested, rate, |_| true, true)
+    }
+
+    // Walk the actual dispatch order backwards once. A witness is a snapshot
+    // after this entire draw, not additional production or a funded cart.
+    #[cfg(feature = "cycle-observer")]
+    pub(super) fn cycle_sources(&self, primary: usize, product: &str, rate: f64,
+        units_per_resource: f64, missing: &[(AdminId, f64, f64)],
+    ) -> (Vec<serde_json::Value>, BTreeMap<AdminId, serde_json::Value>) {
+        let key = ResourceKey::Commodity(primary);
+        let mut sites = self.slots.by_resource[&key].iter().rev();
+        let mut next: Option<(usize, AdminId, f64, bool)> = None;
+        let mut draws = Vec::new();
+        let mut alternatives = BTreeMap::new();
+        for &(origin, draw, units) in missing.iter().rev() {
+            for &(i, cap) in sites.by_ref() {
+                let id = self.slots.districts[i].id;
+                let tier = self.slots.fewest_sources[i];
+                if id == origin {
+                    // Tiers are contiguous. Several origins may point to the
+                    // same site, so report its residual only once per pass.
+                    let alternative = next.filter(|&(t, ..)| t == tier).map(|(_, site, room, shared)| {
+                        alternatives.entry(site).or_insert_with(|| serde_json::json!({
+                            "remaining_units": room, "shared_hours": shared
+                        }));
+                        site
+                    });
+                    draws.push(serde_json::json!({
+                        "origin": id, "resource_draw": draw, "units": units,
+                        "fewest_sources": tier, "alternative": alternative
+                    }));
+                    break;
+                }
+                if self.collection_leg(id, product).is_none() { continue; }
+                let hours = self.district_hours[i].unwrap_or(self.unlocated_hours);
+                let fraction = if cap.crop {
+                    self.combine_share.get(&(id, key)).copied().unwrap_or(0.) / 3.
+                } else { 0. };
+                let room = self.remaining_limit(i, key, cap).min(hours / (rate * (1. - fraction)));
+                if room > 0. {
+                    next = Some((tier, id, room * units_per_resource, self.district_hours[i].is_none()));
+                }
+            }
+        }
+        draws.reverse();
+        (draws, alternatives)
     }
 
     fn draw_crop_or_resource(&mut self, good: ResourceKey, requested: f64, hours_per_unit: f64,
