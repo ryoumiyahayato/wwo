@@ -174,7 +174,7 @@ impl InitialWorld {
         Ok(true)
     }
 
-    pub(super) fn valid_relays(&self)->bool {
+    pub(super) fn valid_fuel_relays(&self)->bool {
         let b=&self.armies.motors;
         let mut used=BTreeSet::new();
         for t in b.towing.signed.values().chain(b.towing.trips.values()) {

@@ -99,7 +99,7 @@ impl InitialWorld{
         if self.ledger.default_account(&self.player)?.available<c.price{return None;}
         Some((n.lot_id(id,&self.player,i,&c),c,i))
     }
-    pub(super) fn news_choices(&self,id:&str,rows:&mut Vec<(String,String)>){
+    pub(super) fn newsreel_choices(&self,id:&str,rows:&mut Vec<(String,String)>){
         let now=self.clock.snapshot().total_minutes;
         let Some(x)=self.character_actions.reels.get(id).filter(|x|x.operator==self.player) else{return};
         if x.news.as_ref().is_some_and(|n|n.funded){return;}

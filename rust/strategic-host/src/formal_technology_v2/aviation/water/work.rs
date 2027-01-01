@@ -74,7 +74,7 @@ impl InitialWorld{
         Some(Work{task:t,day,rates,costs,source,rail,permit:l.permit.clone(),
             release:l.release.clone().filter(|_|t.engine()),stage:t.flight().then_some(Stage::Ready)})
     }
-    fn water_right(&self,l:&Line,q:&Work)->bool{
+    pub(super) fn water_right(&self,l:&Line,q:&Work)->bool{
         let r=&l.route;
         let o=&r.owner;
         let acct=format!("account:treasury:{o}");

@@ -405,6 +405,9 @@ impl InitialWorld {
                 && operator == plant.organization();
             let delegated = !player_directs;
             let union_shift = self.union_shift(&operator);
+            let protected_bay = if mandate.is_none() && !player_directs {
+                self.damaged_bay_protected_batches(&firm)
+            } else { None };
             let mut credit = self.finance.private_credit.sites.get_mut(&plant.organization());
             if let Some(state) = credit.as_ref() {
                 if !matches!(state.status, super::finance::private_credit::EnterpriseStatus::Operating
@@ -534,10 +537,8 @@ impl InitialWorld {
             if let Some(limit) = self.enterprises.industry_restart_limits.get(&firm) {
                 shift.limit(*limit, StopReason::CapacityLimit);
             }
-            if mandate.is_none() && !player_directs {
-                if let Some(limit)=self.war_bay_limit(&firm,capacity){
-                    shift.limit(limit,StopReason::CapacityLimit);
-                }
+            if protected_bay.is_some_and(|prior|capacity>prior) {
+                shift.limit(capacity-1,StopReason::CapacityLimit);
             }
             if let Some(state) = credit.as_ref() {
                 if state.status == super::finance::private_credit::EnterpriseStatus::Acquired {

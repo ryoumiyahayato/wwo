@@ -1,7 +1,7 @@
 // Ship assignment is permanent. A school builds each serial from its own
 // paid shifts. Float test and transfer precede any use of the flight deck.
 use super::*;
-use crate::formal_bootstrap::navy::{catalogue,NavalStation};
+use crate::formal_bootstrap::navy::catalogue;
 const HULL:&str="aircraft_carriers";
 #[path="deck_training.rs"]
 mod training;

@@ -282,7 +282,7 @@ impl InitialWorld {
         if b.originals.iter().any(|(owner,old)|b.lots.get(owner).is_none_or(|new|new.day<=old.day+LIFE)) {
             return Err(invalid("invalid archived seed delivery"));
         }
-        self.validate_comparisons()
+        self.validate_crop_comparisons()
     }
 
     pub fn public_seed_status(&self,owner:&str,d:AdminId,en:bool)->Option<String> {

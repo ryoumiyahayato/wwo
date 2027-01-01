@@ -448,13 +448,13 @@ impl InitialWorld{
 
     // No private-site shutdown from a public subsidy. A directly held
     // public bay loses at most one new batch above its prior actual run.
-    pub(in crate::formal_bootstrap) fn war_bay_limit(&self,firm:&str,capacity:i64)->Option<i64>{
+    pub(in crate::formal_bootstrap) fn damaged_bay_protected_batches(&self,firm:&str)->Option<i64>{
         let h=self.technology_v2.rebuilding.bays.get(firm)?;
         let owner=self.fiscal_district_owner(h.d)?;
         self.funded_bay(h,owner)?;
         let p=self.enterprises.construction.plant(firm)?;
         let sponsor=self.proprietor(self.org_registry.reporting_row(&p.organization())?)?;
         let public=sponsor==owner || self.proprietor(self.org_registry.reporting_row(&sponsor)?).as_deref()==Some(owner);
-        (public && capacity>h.protected).then_some(capacity-1)
+        public.then_some(h.protected)
     }
 }

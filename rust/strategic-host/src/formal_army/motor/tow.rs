@@ -408,7 +408,7 @@ impl InitialWorld {
             }
         }
         if !self.valid_launchers(){return Err(invalid("火箭炮发射架、弹批或配送记录不符"));}
-        if !self.valid_relays(){return Err(invalid("返程油站与出车凭证不符"));}
+        if !self.valid_fuel_relays(){return Err(invalid("返程油站与出车凭证不符"));}
         Ok(())
     }
 

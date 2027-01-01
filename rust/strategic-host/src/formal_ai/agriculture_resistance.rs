@@ -115,7 +115,7 @@ impl InitialWorld {
         true
     }
 
-    pub(super) fn validate_comparisons(&self)->io::Result<()>{
+    pub(super) fn validate_crop_comparisons(&self)->io::Result<()>{
         let mut used=BTreeSet::new();
         let b=&self.technology_v2.varieties;
         for (owner,v) in &b.comparisons{

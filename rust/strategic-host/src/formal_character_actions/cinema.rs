@@ -120,7 +120,7 @@ impl InitialWorld{
     }
     pub(super) fn cinema_choices(&self,id:&str)->Vec<(String,String)>{
         let mut rows=self.cinema_seat(id).into_iter().collect::<Vec<_>>();
-        self.news_choices(id,&mut rows);
+        self.newsreel_choices(id,&mut rows);
         rows.extend(self.archive_option(id));
         if let Some((i,c))=self.reel_step(id){
             rows.push((c.batch(id,&self.player,i),format!("{TITLE} · 自愿签制巡回器械与一卷短片 {}/6 · {}，自付{}，本步一小时，逐步实付不退，未完工不可开映",i+1,SHOPS[i].2,self.local_currency().amount(c.price))));
