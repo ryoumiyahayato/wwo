@@ -180,6 +180,7 @@ impl GlyphPacing {
 }
 
 struct Host {
+    modifiers: winit::keyboard::ModifiersState,
     published_map: Option<PublishedMap>,
     military_edges: ui::SiteEdges,
     published_military_grid_topology: GridTopology,
@@ -470,6 +471,7 @@ impl Host {
             .map(|input|input.id).unwrap_or_default();
         let resources=crate::resource_map::State::new(&config.root);
         let mut host = Self {flag_frames,base_pixels:Some((pixels,texture)),natural,events:events.create_proxy(),landmarks,city_models,city_reloading:false,city_elevation,transport_scene:None,transport_selection:None,transport_detail:None,resources,logistics:Default::default(),logistics_ui:Default::default(),thematic:crate::thematic_map::State::default(),config,map_root,map_signature,fatal_error:None,resource_warnings,world,visuals,index,reader,state,camera,atlas,started,base:None,window:None,renderer:None,
+            modifiers: Default::default(),
             city_roofs:Vec::new(),
             cached:HashMap::new(),failed:HashSet::new(),candidate:Vec::new(),visible:Vec::new(),tile_view:None,
             size:VIEW_SIZE,mode,map_style_theme:preferences.map_style_theme,labels,selected:None,details:false,country:None,country_click:None,search:None,history:Vec::new(),focus:None,site:0,

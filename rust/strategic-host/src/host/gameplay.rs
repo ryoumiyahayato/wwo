@@ -219,7 +219,8 @@ impl Host {
         // a settlement owns the simulation or a negotiation is being closed.
         self.dirty = true;
         self.published_desk = None;
-        if std::mem::take(&mut self.hud.desk.council.searching) {
+        if self.hud.desk.council.searching {
+            self.hud.desk.council.end_search();
             if let Some(window) = &self.window { window.set_ime_allowed(false); }
             return;
         }
@@ -281,6 +282,9 @@ impl Host {
         #[cfg(windows)]
         if let Err(e) = self.apply_gameplay(control) {
             self.hud.desk.message = e.to_string();
+        }
+        if self.hud.desk.drawer != Drawer::Council {
+            self.hud.desk.council.end_search();
         }
         let editing = self.hud.desk.council.searching;
         if editing != was_searching {
