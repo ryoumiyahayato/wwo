@@ -19,6 +19,11 @@ impl MacroEconomy {
 
     pub(crate) fn factory_load(&self,center:&str,day:i64,input:&mut LocalInputs,
         accepts:impl Fn(AdminId,&str)->bool)->Option<(AdminId,String,i64,i64)> {
+        self.axle_load(center,day,input,false,accepts)
+    }
+
+    pub(crate) fn axle_load(&self,center:&str,day:i64,input:&mut LocalInputs,heavy:bool,
+        accepts:impl Fn(AdminId,&str)->bool)->Option<(AdminId,String,i64,i64)> {
         let node=self.local.get(center)?;
         let book=&node.short_legs;
         if book.last_day? > day {return None;}
@@ -41,16 +46,16 @@ impl MacroEconomy {
             if !(1..=56_250).contains(&metres) {continue;}
             let Some(hours)=input.resources.district_budget(id) else {continue};
             // 15 effective km/h plus half an hour for loading and checks.
-            let need=(2*metres+7500+14999)/15000;
-            if free.min(*hours)<need as f64 {continue;}
+            let need=(2*metres+7500+14999)/15000+i64::from(heavy);
+            if need>8 || free.min(*hours)<need as f64 {continue;}
             for (good,stock) in goods {
                 if !accepts(id,good) {continue;}
                 let mass=i64::from(self.inputs.commodities[self.inputs.indexes[good]].unit_mass_kg);
                 if mass<=0 {continue;}
                 let qty=(stock.units*1000.).floor() as i64;
-                let limit=(dock.min(2.)*1_000_000./mass as f64).floor() as i64;
+                let limit=(dock.min(if heavy {2.5}else{2.})*1_000_000./mass as f64).floor() as i64;
                 let qty=qty.min(limit);
-                if qty<=0 {continue;}
+                if qty<=0 || heavy && qty*mass<=2_000_000 {continue;}
                 let key=(stock.since,std::cmp::Reverse(qty*mass),metres,id,good.as_str(),qty);
                 best=Some(best.map_or(key,|old|std::cmp::min(key,old)));
             }
@@ -59,13 +64,20 @@ impl MacroEconomy {
     }
 
     pub(crate) fn truck_payload_grams(&self,good:&str,milli:i64)->Option<i64> {
+        self.axle_grams(good,milli,false)
+    }
+    pub(crate) fn axle_grams(&self,good:&str,milli:i64,heavy:bool)->Option<i64> {
         let mass=i64::from(self.inputs.commodities[*self.inputs.indexes.get(good)?].unit_mass_kg);
-        milli.checked_mul(mass).filter(|n|(1..=2_000_000).contains(n))
+        milli.checked_mul(mass).filter(|n|if heavy{(2_000_001..=2_500_000).contains(n)}else{(1..=2_000_000).contains(n)})
     }
 
     pub(crate) fn load_factory_truck(&mut self,center:&str,day:i64,input:&mut LocalInputs,
         id:AdminId,good:&str,milli:i64,hours:i64) {
-        let tonnes=self.truck_payload_grams(good,milli).expect("quoted load") as f64/1_000_000.;
+        self.load_axle_truck(center,day,input,id,good,milli,hours,false)
+    }
+    pub(crate) fn load_axle_truck(&mut self,center:&str,day:i64,input:&mut LocalInputs,
+        id:AdminId,good:&str,milli:i64,hours:i64,heavy:bool) {
+        let tonnes=self.axle_grams(good,milli,heavy).expect("quoted load") as f64/1_000_000.;
         let book=&mut self.local.get_mut(center).unwrap().short_legs;
         let goods=book.origin.get_mut(&id).unwrap();
         let stock=goods.get_mut(good).unwrap();

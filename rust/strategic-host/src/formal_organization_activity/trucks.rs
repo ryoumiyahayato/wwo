@@ -13,6 +13,8 @@ const SUBJECT:&str="motor_trucks";
 mod learning;
 #[path="trucks/refinery.rs"]
 mod refinery;
+#[path="trucks/tyres.rs"]
+mod tyres;
 
 #[derive(Clone,Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -23,6 +25,10 @@ struct Run {
     origin:AdminId, good:String, milli:i64, metres:i64, rate:i64, oil:i64,
     #[serde(default,skip_serializing_if="Option::is_none")]
     petrol:Option<MotorFuel>,
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    axle:Option<u32>,
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    queued:Option<i64>,
     // A subsequent dispatch refers to the original vehicle, never a new
     // general machinery purchase. Only the first dispatch has a build.
     build:Option<Build>,
@@ -51,6 +57,8 @@ struct Permit {
     origin:AdminId, good:String, min_milli:i64, centre:String,
     #[serde(default,skip_serializing_if="Option::is_none")]
     petrol:Option<(String,bool)>,
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    axle:Option<u32>,
 }
 
 #[derive(Default,Serialize,Deserialize)]
@@ -67,12 +75,14 @@ pub(super) struct Orders {
     lessons:learning::Lessons,
     #[serde(default,skip_serializing_if="BTreeMap::is_empty")]
     refinery:BTreeMap<String,Vec<Run>>,
+    #[serde(default,skip_serializing_if="tyres::Book::empty")]
+    tyres:tyres::Book,
 }
 
 impl Orders {
     pub(super) fn empty(&self)->bool {
         self.offers.is_empty() && self.signed.is_empty() && self.fleet.is_empty() && self.held.is_empty() && self.lessons.empty()
-            && self.refinery.is_empty()
+            && self.refinery.is_empty() && self.tyres.empty()
     }
 }
 
@@ -81,8 +91,8 @@ impl Orders {
 impl Run {
     fn adapter(&self)->i64 {self.petrol.as_ref().map_or(0,|p|p.adapter)}
     fn fuel_order(&self)->Option<(String,bool)> {self.petrol.as_ref().map(|p|(p.seller.clone(),p.adapter>0))}
-    fn hours(&self)->i64 {(2*self.metres+7500+14999)/15000+i64::from(self.adapter()>0)}
-    fn kilograms(&self)->i64 {(6*self.metres+9999)/10000}
+    fn hours(&self)->i64 {(2*self.metres+7500+14999)/15000+i64::from(self.adapter()>0)+i64::from(self.axle.is_some())}
+    fn kilograms(&self)->i64 {((if self.axle.is_some(){72}else{60})*self.metres+99999)/100000}
     fn works(&self)->Option<&str>{self.build.as_ref().map(|b|b.works.as_str())}
     fn total(&self)->Option<i64>{
         if !(1..=56_250).contains(&self.metres) || self.rate<=0 || self.oil<=0 {return None;}
@@ -159,11 +169,11 @@ impl InitialWorld {
             // Automatic procurement leaves at least three quarters of
             // uncommitted funds and never draws a loan for a vehicle.
             return p.firm()!=r.buyer || (total<=free/4 &&
-                self.macro_economy.truck_payload_grams(&r.good,r.milli).is_some_and(|n|n>=1_000_000));
+                self.macro_economy.axle_grams(&r.good,r.milli,r.axle.is_some()).is_some_and(|n|n>=1_000_000));
         }
         self.activity.trucks.signed.get(&p.firm()).is_some_and(|s|
             s.buyer==r.buyer && s.works.as_deref()==r.works() && total<=s.limit
-                && s.petrol==r.fuel_order()
+                && s.petrol==r.fuel_order() && s.axle==r.axle
                 && s.origin==r.origin && s.good==r.good && s.min_milli<=r.milli && s.centre==r.center
                 && (1..=TERM).contains(&(i64::from(r.day)-s.day)))
     }
@@ -177,6 +187,22 @@ impl InitialWorld {
 
     fn quote_truck(&self,day:u32,center:&str,b:&IndustrialPlant,
         maker:Option<&IndustrialPlant>,load:(AdminId,String,i64,i64),morning:bool,input:&mut LocalInputs)->Option<(Run,i64)> {
+        let (id,good,qty,metres)=&load;
+        let extra=if maker.is_none() && crate::calendar::date_at_day(i64::from(day)).0>=1928 {
+            self.macro_economy.axle_load(center,i64::from(day),input,true,|d,g|d==*id && g==good.as_str())
+                .filter(|(_,_,n,_)|n>qty)
+        }else{None};
+        let queued=extra.as_ref().map(|q|q.2);
+        if let Some(bulk)=extra {
+            if let Some(axle)=self.fitted_day(&b.firm(),day,*metres){
+                if let Some(run)=self.quote_axle(day,center,b,None,bulk,morning,input,Some(axle),None){return Some(run);}
+            }
+        }
+        self.quote_axle(day,center,b,maker,load,morning,input,None,queued)
+    }
+    fn quote_axle(&self,day:u32,center:&str,b:&IndustrialPlant,
+        maker:Option<&IndustrialPlant>,load:(AdminId,String,i64,i64),morning:bool,input:&mut LocalInputs,
+        axle:Option<u32>,queued:Option<i64>)->Option<(Run,i64)> {
         let buyer=b.firm();
         let shift_day=day.checked_sub(u32::from(morning))?;
         let buyer_shift=self.truck_shift(b,shift_day)?;
@@ -208,7 +234,7 @@ impl InitialWorld {
         };
         let (origin,good,milli,metres)=load;
         if self.administration().get(origin).is_none_or(|a|a.contested) {return None;}
-        let mut run=Run{morning,day,buyer,buyer_shift,center:center.into(),origin,good,milli,metres,rate,oil:0,build,petrol:None};
+        let mut run=Run{morning,day,buyer,buyer_shift,center:center.into(),origin,good,milli,metres,rate,oil:0,build,petrol:None,axle,queued};
         let ordinary=economy.construction_input_quote(&b.polity,center,"kerosene",run.kilograms()).ok();
         let fuel=(||{
             let vehicle=self.activity.trucks.fleet.get(&run.buyer)?;
@@ -223,7 +249,7 @@ impl InitialWorld {
                 let hours=input.resources.district_budget(origin)?;
                 *hours-=1.;
                 input.hours-=1.;
-                let spare=economy.factory_load(center,i64::from(day),input,|id,g|id==origin && g==run.good).is_some();
+                let spare=economy.axle_load(center,i64::from(day),input,axle.is_some(),|id,g|id==origin && g==run.good).is_some();
                 input.hours+=1.;
                 *input.resources.district_budget(origin).unwrap()+=1.;
                 if !spare {return None;}
@@ -285,7 +311,11 @@ impl InitialWorld {
             if !r.morning {self.macro_economy.hold_truck_set(&r.center);}
             self.macro_economy.collect_truck_set(&r.center,build.set);
         }
-        self.macro_economy.load_factory_truck(&r.center,day,input,r.origin,&r.good,r.milli,r.hours());
+        if r.axle.is_some(){
+            self.macro_economy.load_axle_truck(&r.center,day,input,r.origin,&r.good,r.milli,r.hours(),true);
+        }else{
+            self.macro_economy.load_factory_truck(&r.center,day,input,r.origin,&r.good,r.milli,r.hours());
+        }
         Ok(())
     }
 
@@ -357,6 +387,7 @@ impl InitialWorld {
         self.settle_spares(now,local,&makers,&mut used)?;
         self.finish_chassis(day,&makers,local,&mut used)?;
         self.finish_scout_cars(day,&makers,local,&mut used)?;
+        self.fit_tyres(day,local)?;
         Ok((makers,used))
     }
 
@@ -365,7 +396,9 @@ impl InitialWorld {
         book.offers.values().chain(book.held.values()).chain(book.fleet.values().flat_map(|v|std::iter::once(&v.purchase).chain(&v.latest).chain(&v.conversion)))
             .chain(book.lessons.tickets())
             .chain(book.refinery.values().flatten())
-            .flat_map(|r|[Some(r.buyer_shift.clone()),r.build.as_ref().map(|b|b.receipt.clone()),Some(r.batch())].into_iter().flatten())
+            .flat_map(|r|[Some(r.buyer_shift.clone()),r.build.as_ref().map(|b|b.receipt.clone()),Some(r.batch()),
+                r.axle.map(|d|format!("tyres:{}:{d}",r.buyer))].into_iter().flatten())
+            .chain(book.tyres.receipts())
     }
 
     fn valid_truck_run(&self,r:&Run,paid:bool)->bool {
@@ -374,7 +407,7 @@ impl InitialWorld {
         let shift_day=r.day.saturating_sub(u32::from(r.morning));
         let minute=day*MINUTES_PER_DAY;
         if day<=0 || day>self.clock.current_day() || crate::calendar::date_at_day(day).0<1911
-            || r.total().is_none() || self.macro_economy.truck_payload_grams(&r.good,r.milli).is_none()
+            || r.total().is_none() || !self.valid_axle_load(r)
             || self.administration().get(r.origin).is_none()
             || self.macro_economy.local.get(&r.center).is_none_or(|n|n.unit!=p.polity)
             || !shift_present(&self.ledger,p,shift_day,&r.buyer_shift) {return false;}
@@ -407,11 +440,13 @@ impl InitialWorld {
     pub(in crate::formal_bootstrap) fn validate_trucks(&self)->io::Result<()> {
         self.validate_lorry_lessons()?;
         self.validate_refinery_runs()?;
+        self.validate_tyres()?;
         let book=&self.activity.trucks;
         let mut used=self.motor_shifts()?;
         if book.signed.iter().any(|(f,s)|{
             !(0..=self.clock.current_day()).contains(&s.day) || !(1..=MAX_AMOUNT).contains(&s.limit)
-                || self.macro_economy.truck_payload_grams(&s.good,s.min_milli).is_none()
+                || self.macro_economy.axle_grams(&s.good,s.min_milli,s.axle.is_some()).is_none()
+                || s.axle.is_some_and(|d|s.works.is_some() || !book.tyres.active(&s.buyer,d))
                 || self.administration().get(s.origin).is_none() || !self.macro_economy.local.contains_key(&s.centre)
                 || (f!=&s.buyer && s.works.as_ref()!=Some(f)) || self.funded_site_base(&s.buyer).is_none()
                 || s.works.as_ref().is_some_and(|m|self.funded_site_base(m).is_none_or(|p|p.recipe!="machine_works"))
@@ -435,6 +470,7 @@ impl InitialWorld {
 
     pub(in crate::formal_bootstrap) fn truck_adoption(&self,owner:&str,out:&mut crate::formal_bootstrap::tech::Adoption<'_>) {
         self.motor_adoption(owner,out);
+        self.tyre_adoption(owner,out);
         if !out.has(SUBJECT) {return;}
         let Some(f)=self.organization(owner).and_then(|o|o.firm.as_deref()) else {return};
         let Some(p)=self.funded_site_base(f) else {return};
@@ -452,7 +488,7 @@ impl InitialWorld {
             if r.buyer==f {
                 let l=v.latest.as_ref().unwrap_or(r);
                 if self.valid_truck_run(l,true) && !self.ledger.disputed(&format!("{}:driver",l.batch())) {
-                    let kg=self.macro_economy.truck_payload_grams(&l.good,l.milli).unwrap()/1000;
+                    let kg=self.macro_economy.axle_grams(&l.good,l.milli,l.axle.is_some()).unwrap()/1000;
                     out.used(SUBJECT,i64::from(l.day),&p.name,kg,"千克短驳");
                 }
             }
@@ -464,11 +500,13 @@ impl InitialWorld {
         let Some(f)=self.organization(owner).and_then(|o|o.firm.as_deref()) else {return out};
         let Some(p)=self.funded_site_base(f) else {return out};
         if p.organization()!=owner || !self.player_directs(owner) {return out;}
+        self.tyre_choices(f,&mut out);
         let book=&self.activity.trucks;
         let describe=|r:&Run| {
-            let kg=self.macro_economy.truck_payload_grams(&r.good,r.milli).unwrap_or(0)/1000;
+            let kg=self.macro_economy.axle_grams(&r.good,r.milli,r.axle.is_some()).unwrap_or(0)/1000;
             let fuel=if r.adapter()>0 {"加装供油件并加汽油"} else if r.petrol.is_some() {"汽油"} else {"煤油"};
-            format!("{}千克{} · 单程折合{:.1}公里 · {fuel}{}千克 · 司机{}小时 · 合计{}",
+            let duty=if r.axle.is_some(){"重载含点验 · "}else{""};
+            format!("{duty}{}千克{} · 单程折合{:.1}公里 · {fuel}{}千克 · 司机{}小时 · 合计{}",
                 kg,r.good,r.metres as f64/1000.,r.kilograms(),r.hours(),self.organization_currency(owner).amount(r.total().unwrap()))
         };
         if let Some(v)=book.fleet.get(f) {
@@ -501,12 +539,13 @@ impl InitialWorld {
             return Err(invalid("厂车订单或签署权限已变更"));
         }
         let f=self.organization(owner).unwrap().firm.clone().unwrap();
+        if key.starts_with("tyres:"){return self.order_tyres(f,key);}
         let book=&mut self.activity.trucks;
         if key.starts_with("cancel:") {book.signed.remove(&f);return Ok(());}
         let r=book.offers.values().find(|q|q.order_key()==key).unwrap();
         book.signed.insert(f,Permit{day:self.clock.current_day(),buyer:r.buyer.clone(),
             origin:r.origin,good:r.good.clone(),min_milli:r.milli,centre:r.center.clone(),
-            works:r.works().map(str::to_owned),limit:r.total().unwrap(),petrol:r.fuel_order()});
+            works:r.works().map(str::to_owned),limit:r.total().unwrap(),petrol:r.fuel_order(),axle:r.axle});
         Ok(())
     }
 }
@@ -514,6 +553,8 @@ impl InitialWorld {
 impl Run {
     fn order_key(&self)->String {
         let mut prefix=if self.morning {"am:".to_owned()} else {String::new()};
+        if let Some(d)=self.axle{prefix.push_str(&format!("axle:{d}:"));}
+        if let Some(n)=self.queued{prefix.push_str(&format!("queued:{n}:"));}
         if let Some(fuel)=&self.petrol {prefix.push_str(&format!("petrol:{}:{}:",fuel.seller,fuel.adapter));}
         format!("{prefix}{}:{}:{}:{}:{}:{}:{}:{}:{}",self.batch(),self.works().unwrap_or(""),self.origin.index(),self.center,
             self.good,self.milli,self.metres,self.rate,self.total().unwrap())
@@ -548,6 +589,7 @@ impl InitialWorld {
 
     fn accept_truck(&mut self,run:Run,inputs:&mut LocalInputs)->io::Result<()> {
         self.pay_truck(&run,inputs)?;
+        self.activity.trucks.tyres.record(&run);
         self.mark_lorry(&run);
         let buyer=run.buyer.clone();
         let book=&mut self.activity.trucks;

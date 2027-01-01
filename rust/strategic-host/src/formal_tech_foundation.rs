@@ -153,7 +153,8 @@ pub(super) const CARRIAGE_TRIALS:[(&str,&str);13]=[("teleprinters","automatic_ex
     ("heavy_haul_rail","steam_railway"),
     ("cold_storage_transshipment","refrigerated_shipping"),("intermodal_bills","rail_dispatch")];
 
-pub(super) const MILL_TRIALS:[(&str,&str);14]=[("alloy_steel","crystal_analysis"),("motor_trucks","internal_combustion"),
+pub(super) const MILL_TRIALS:[(&str,&str);15]=[("alloy_steel","crystal_analysis"),("motor_trucks","internal_combustion"),
+    ("synthetic_rubber","high_pressure_catalysis"),
     ("carbide_cutting_tools","abrasive_wheels"),
     ("copying_machine_tools","self_aligning_bearings"),
     ("precision_grinders","self_aligning_bearings"),
@@ -201,7 +202,7 @@ impl Foundation {
                 || id=="alloy_steel" && candidate.direction!="metallurgy"
                 || matches!(id,"precision_grinders"|"copying_machine_tools"|"carbide_cutting_tools") && candidate.direction!="precision_machining"
                 || matches!(id,"welded_hulls"|"sectional_shipbuilding") && candidate.direction!="shipbuilding"
-                || id=="catalytic_refining" && candidate.direction!="chemical_materials"
+                || matches!(id,"catalytic_refining"|"synthetic_rubber") && candidate.direction!="chemical_materials"
                 || id=="quick_freezing" && candidate.direction!="refrigeration"
                 || matches!(id,"motor_trucks"|"supercharged_engines") && candidate.direction!="combustion_engines"
                 || matches!(id,"regional_power_grid"|"interconnected_dispatch") && candidate.direction!="power_engineering"

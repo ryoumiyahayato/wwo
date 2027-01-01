@@ -206,6 +206,7 @@ impl ResearchOrder {
             Directive::Truck(key) if key.starts_with("motor:chassis:cancel:")=>"已撤回履带车辆委托，未扣款。",
             Directive::Truck(key) if key.starts_with("motor:chassis:tank:")=>"坦克修造委托已更新。复核底盘、乘员、工料和指定燃油后整单付款。",
             Directive::Truck(key) if key.starts_with("motor:chassis:")=>"履带底盘委托已更新。装配交割后入库，另行整合装甲。",
+            Directive::Truck(key) if key.starts_with("tyres:")=>"重载后胎订单已更新。复核原车、供方、工料及签令后按实支付。出车另签。",
             Directive::Truck(_)=>"车辆调度已更新。出车时按订单支付车款、工料、往返燃油和工资。",
             Directive::Drawings{..}=>"已签署许可购买指令。查本厂待办或许可班次确认成交。",
             Directive::RecallDrawings{..}=>"已撤回许可购买指令，未扣款",

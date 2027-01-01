@@ -534,6 +534,9 @@ impl InitialWorld {
         if self.freezing_site(owner) {
             for id in self.missing_research(owner,["quick_freezing"]) {effects.insert(id,1);}
         }
+        if self.rubber_study_site(owner,self.clock.current_day()){
+            for id in self.missing_research(owner,["synthetic_rubber"]){effects.insert(id,1);}
+        }
         if self.refining_site(owner) {
             for id in self.missing_research(owner,["catalytic_refining"]) {effects.insert(id,1);}
         } else if self.refinery_practice(owner) {
@@ -640,6 +643,7 @@ impl InitialWorld {
         if id=="sectional_shipbuilding" && (!self.section_site(owner) || !self.section_record(owner,day)) {return false;}
         if id=="standardized_escort_ships" && !self.series_record(owner,day,true) {return false;}
         if id=="fast_battleships" && !self.fast_study_record(owner,day,true){return false;}
+        if id=="synthetic_rubber" && !self.rubber_study_site(owner,day){return false;}
         if id=="catalytic_refining" && (!self.refining_site(owner) || !self.refining_record(owner,day)) {return false;}
         if id=="quick_freezing" && (!self.freezing_site(owner) || !self.freezing_record(owner,day)) {return false;}
         if id=="acceptance_sampling" && !self.spare_site(owner) {return false;}
@@ -809,6 +813,16 @@ impl InitialWorld {
                 .unwrap_or_else(|| end - i64::from(self.technologies()[id].research_days))))
     }
 
+    // The original tyre offer, paid lorry and pressure shift load after research.
+    pub(super) fn validate_rubber_payments(&self)->io::Result<()>{
+        for (owner,state) in &self.technology.research{
+            let Some(r)=state.appropriations.get("synthetic_rubber") else{continue};
+            if self.ledger.payment_minute(&r.payment).is_none_or(|m|!self.rubber_record(owner,m/MINUTES_PER_DAY)){
+                return Err(invalid("合成胶研究缺实付高压班和重车积压原单"));
+            }
+        }
+        Ok(())
+    }
     pub(super) fn seed_study_payment_day(&self,owner:&str)->Option<i64> {
         let bill=self.technology.research.get(owner)?.appropriations.get("regional_variety_trials")?;
         Some(self.ledger.payment_minute(&bill.payment)?/MINUTES_PER_DAY)
@@ -1344,6 +1358,8 @@ impl InitialWorld {
                     } else if id=="quick_freezing" {
                         state.appropriations.get(id).and_then(|r|self.ledger.payment_minute(&r.payment))
                             .is_none_or(|minute|!self.freezing_record(owner,minute/MINUTES_PER_DAY))
+                    } else if id=="synthetic_rubber" {
+                        !state.appropriations.contains_key(id)
                     } else if id=="catalytic_refining" {
                         state.appropriations.get(id).and_then(|r|self.ledger.payment_minute(&r.payment))
                             .is_none_or(|minute|!self.refining_record(owner,minute/MINUTES_PER_DAY))
