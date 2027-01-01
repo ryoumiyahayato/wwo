@@ -76,6 +76,7 @@ impl IndustrialPlant {
     pub(crate) fn historical_operator_site(&self) -> bool {
         self.chemnitz_site() || self.salin_site() || self.donbas_site() || self.kharkov_site() || self.clichy_meter()
             || self.rangoon_site() || self.langkat_site() || self.assam_site() || self.eisenschmidt_site()
+            || self.namdang_site()
     }
 
     pub(crate) fn historical_staff_site(&self) -> bool {

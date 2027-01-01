@@ -156,8 +156,28 @@ impl InitialWorld {
         if let Some((primary, units)) = plant.resource_lot() {
             let lot = (units * 1000.).ceil() as u64;
             let required = lot * expanded as u64;
-            can_restart &= self.supports_extraction(plant.district_id, primary, lot);
-            feasible &= self.supports_extraction(plant.district_id, primary, required);
+            if plant.namdang_site() {
+                // This is a lease on one operating face, never a public
+                // deposit available to a second line or a different owner.
+                let licensed = self.economic_opening.industry_namdang()
+                    && center == crate::formal_macro::assam::CENTER && local.short_legs.started()
+                    && local.namdang.as_deref().is_some_and(|b| b.available(self.clock.current_day() + 1))
+                    && self.administrative_market_book().and_then(|b| b.nodes.get(&center))
+                        .is_some_and(|n| n.resources.namdang_connected())
+                    && self.finance.auctions.last_sale(&plant.firm()).is_none()
+                    && !self.finance.auctions.state_owned(&plant.firm())
+                    && !self.finance.auctions.active.contains_key(&plant.organization())
+                    && self.industrial_shift_principal(plant).is_some_and(|(operator, owner)|
+                        operator == plant.organization() && owner == plant.firm());
+                let ordered = licensed && self.macro_economy.namdang_order(self.namdang_cover(&self.inbound_book()));
+                ordered_batches = i64::from(ordered);
+                if !ordered { gap = 0.; glut = true; }
+                can_restart &= ordered;
+                feasible = false;
+            } else {
+                can_restart &= self.supports_extraction(plant.district_id, primary, lot);
+                feasible &= self.supports_extraction(plant.district_id, primary, required);
+            }
         }
         // A retained Clichy crew can restart without a catalogue cement lot.
         // An additional bay must cover it even on the first expansion.

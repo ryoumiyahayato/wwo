@@ -165,6 +165,14 @@ impl WorldBootstrap {
         Self::load_industrial_revision(data, water, EconomicOpening::JointIndustrySusuDelivery1900V56)
     }
 
+    pub fn load_joint_industry_v68_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
+        Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryClichyAccess1900V68)
+    }
+
+    pub fn load_joint_industry_v67_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
+        Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryNamdang1900V67)
+    }
+
     pub fn load_joint_industry_v66_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
         Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryTimelyKit1900V66)
     }
@@ -367,6 +375,7 @@ impl WorldBootstrap {
         markets.industry_ore_origin = industrial_revision.industry_ore_origin();
         markets.industry_assam = industrial_revision.industry_assam();
         markets.industry_assam_rail = industrial_revision.industry_assam_rail();
+        markets.industry_namdang = industrial_revision.industry_namdang();
         markets.industry_balakhany = industrial_revision.industry_balakhany();
         markets.industry_field_supply = industrial_revision.industry_field_supply();
         markets.industry_indies_lighting = industrial_revision.industry_indies_lighting();

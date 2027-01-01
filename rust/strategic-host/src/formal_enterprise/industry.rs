@@ -16,6 +16,7 @@ mod salin;
 mod rangoon;
 mod langkat;
 mod assam;
+mod makum;
 mod eisenschmidt;
 
 #[derive(Deserialize)]
@@ -88,6 +89,12 @@ impl Line {
             return Err(invalid("PM belongs to another site or recipe"));
         }
         let mut plant = base.with_method(method);
+        if base.namdang_site() {
+            if method.id != "coal_mine" || state.contracts().next().is_some() {
+                return Err(invalid("unauthorized Namdang installation"));
+            }
+            plant.apply_namdang_working()?;
+        }
         if base.assam_site() && method.id == "oil_refinery"
             && !state.contracts().any(|job| job.remaining_days == 0) {
             plant.apply_assam_still()?;
@@ -131,6 +138,12 @@ impl Line {
     fn periods(&self, through: i64) -> impl Iterator<Item=(i64, i64, &'static crate::tech_pm::ProductionMethod)> + '_ {
         let catalog = crate::tech_pm::catalog();
         let mut method = catalog.method(self.plant.opening_method_id()).unwrap();
+        if self.plant.namdang_site() {
+            // Historical credit and staff ceilings must use the same scaled
+            // equipment as the paid shift, never the full catalogue crew.
+            static ORIGINAL: std::sync::OnceLock<crate::tech_pm::ProductionMethod> = std::sync::OnceLock::new();
+            method = ORIGINAL.get_or_init(|| self.plant.method.as_deref().unwrap().clone());
+        }
         let mut start = 0;
         self.state.contracts().map(Some).chain(std::iter::once(None)).map(move |job| {
             let end = job.map_or(through, |j| j.started_minute / crate::formal_clock::MINUTES_PER_DAY);
@@ -224,7 +237,7 @@ impl IndustrialPlant {
         // Historical overlays use hundredth batches. The site record caps the
         // count per shift. Actual output still requires funded inputs and labor.
         if self.historical_staff_site() || self.kharkov_site() || self.rangoon_site() || self.langkat_site()
-            || self.assam_site() { 1 }
+            || self.assam_site() || self.namdang_site() { 1 }
         else if self.is_historical_operation_only() { 100 }
         else if self.source.contains("1/100 catalogue batch") { 100 } else { 1 }
     }
@@ -252,6 +265,9 @@ impl IndustrialPlant {
     // Resource slots are measured in legacy primary-output units. An electric
     // mine still consumes its deposit. Dairy and beef draw on the same pasture.
     pub(crate) fn resource_lot(&self) -> Option<(&'static str, f64)> {
+        if self.namdang_site() {
+            return Some(("coal", crate::formal_macro::assam::lease::LOT_KG as f64 / 1000.));
+        }
         let recipe = production_recipe(&self.recipe)?;
         if !recipe.inputs.is_empty() { return None; }
         let first = recipe.outputs.first()?;
@@ -716,6 +732,10 @@ impl EnterpriseOpening {
             if !langkat { return Err(invalid("inconsistent Assam opening")); }
             opening.sites.push(assam::opening_site()?);
         }
+        if markets.industry_namdang {
+            if !assam { return Err(invalid("Namdang requires Assam market")); }
+            opening.sites.push(makum::opening_site());
+        }
         if baku_works {
             let sample: Opening = serde_json::from_slice(include_bytes!(
                 "../../../../data/world_map/historical/industrial_baku_works_v37.json"
@@ -814,6 +834,10 @@ impl EnterpriseOpening {
             }
             if plant.key == assam::FIELD || plant.key == assam::REFINERY && (!assam || !plant.assam_site()) {
                 return Err(invalid("unexpected Assam Oil firm or site"));
+            }
+            if plant.key == makum::KEY {
+                if !markets.industry_namdang { return Err(invalid("unexpected Namdang lease")); }
+                plant.apply_namdang_working()?;
             }
             if plant.assam_site() {
                 plant.apply_assam_still()?;

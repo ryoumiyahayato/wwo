@@ -718,6 +718,7 @@ impl InitialWorld {
     pub fn player_retrofit_operator(&self, firm: &str) -> Option<String> {
         if !self.economic_opening.donbas_rail() || !self.player_alive() { return None; }
         let plant = &self.enterprises.lines.get(firm)?.plant;
+        if plant.namdang_site() { return None; }
         let (operator, _, _) = self.industrial_principal(plant)?;
         (self.player_directs(&operator) && self.player_controls_research(&operator)).then_some(operator)
     }
@@ -1033,6 +1034,7 @@ impl InitialWorld {
         -> io::Result<Option<(KitInquiry, Option<Kit>)>> {
         let Some(line) = self.enterprises.lines.get(firm) else { return Ok(None) };
         let plant = &line.plant;
+        if plant.namdang_site() { return Ok(None); }
         let Some((operator, owner, payer)) = self.industrial_principal(plant) else { return Ok(None) };
         let org = plant.organization();
         if self.retrofit_operator_required(plant, self.private_credit(), &org)

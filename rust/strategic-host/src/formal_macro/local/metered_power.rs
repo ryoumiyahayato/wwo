@@ -164,14 +164,19 @@ impl MacroEconomy {
             price: node.goods[&g.commodity_id].ask_ticks() as u64,
             reference_price: (g.base_price_centimes.max(1) * PRICE_SCALE) as u64,
         }).collect();
+        let connected = meter.residential_shares().unwrap_or(pop.classes);
         let mut bid = |ticks: u64| {
             quotes[i].price = ticks;
             let mut budget = ServiceBudget::power(i, meter.residential_connection_limit, pop.people);
+            if let Some(served) = meter.residential_people_by_class {
+                budget.restrict_to(served, pop.classes);
+            }
             let mut wanted = [0; 5];
             let mut residues = [0; 5];
             let offers = demand::preview_service(&quotes, accounts, &mut budget, |j,c,factor| {
                 let id = &goods[j].commodity_id;
-                let need = pop.basket.get(id.as_str()).copied().unwrap_or_default() * pop.classes[c];
+                let share = if j == i { connected[c] } else { pop.classes[c] };
+                let need = pop.basket.get(id.as_str()).copied().unwrap_or_default() * share;
                 let need = (need - node.seasonal.holding(id,c)).max(0.);
                 let mut carry = node.household_remainders.get(id).map_or(0, |r| r[c]);
                 let q = carryover::order(&mut carry, need, classes[c].living.scale(quotes[j].tier, factor));

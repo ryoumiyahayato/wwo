@@ -302,6 +302,9 @@ impl InitialWorld {
             let investments: Vec<_> = credit.investments.values().filter(|i| i.organization == *id).collect();
             let prior = credit.site_carry.get(id);
             let line = self.enterprises.lines.get(&site.firm);
+            if plant.namdang_site() && site.peak_capacity > 1 {
+                return Err(invalid("credit exceeds the Namdang working"));
+            }
             if plant.assam_site() && site.peak_capacity > 1
                 && line.is_none_or(|l| l.plant.assam_original()) {
                 return Err(invalid("expanded Margherita still lacks replacement equipment"));

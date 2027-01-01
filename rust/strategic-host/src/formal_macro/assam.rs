@@ -1,6 +1,7 @@
 //! The Digboi siding has no saleable market inventory. A tank wagon is
 //! released to the Margherita receivers only against the paid railway bill.
 mod makum;
+pub(crate) mod lease;
 
 use crate::{
     formal_clock::MINUTES_PER_DAY,

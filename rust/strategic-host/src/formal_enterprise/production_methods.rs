@@ -281,6 +281,22 @@ impl InitialWorld {
 
     pub fn player_original_shift_notes(&self, firm: &str) -> Vec<String> {
         let day = self.clock.current_day();
+        if firm == crate::formal_macro::assam::lease::FIRM && self.economic_opening.industry_namdang() {
+            use crate::formal_macro::assam::CENTER;
+            let Some(line) = self.enterprises.lines.get(firm) else { return Vec::new() };
+            let plant = &line.plant;
+            if !plant.namdang_site() || self.ensure_no_incomplete_day().is_err()
+                || self.player_factory_operator(firm).as_deref() != Some(plant.organization().as_str())
+                || self.player_production_method(firm).is_none()
+                || self.finance.auctions.last_sale(firm).is_some() || self.finance.auctions.state_owned(firm)
+                || self.credit_center(plant).ok().as_deref() != Some(CENTER)
+                || !self.industrial_principal(plant).is_some_and(|(_, owner, account)|
+                    owner == firm && account == plant.account()) {
+                return Vec::new();
+            }
+            return self.macro_economy.local.get(CENTER).and_then(|n| n.namdang.as_deref())
+                .map_or_else(Vec::new, |book| vec![book.note()]);
+        }
         if firm == "firm:assam_margherita" && self.economic_opening.industry_makum_survey() {
             use crate::formal_macro::assam::CENTER;
             let Some(line) = self.enterprises.lines.get(firm) else { return Vec::new() };
@@ -418,6 +434,7 @@ impl InitialWorld {
     // Only new V3 capital projects require the operating organization's own
     // dated authority. Running an installed line confers no right to copy it.
     pub(super) fn can_expand_industrial_line(&self, plant: &crate::formal_enterprise::IndustrialPlant) -> bool {
+        if plant.namdang_site() { return false; }
         if plant.assam_site() && self.enterprises.lines.get(&plant.firm()).is_none_or(|line| line.plant.assam_original()) {
             return false;
         }
@@ -436,6 +453,7 @@ impl InitialWorld {
     pub(super) fn can_commission_method(&self, operator: &str,
         plant: &crate::formal_enterprise::IndustrialPlant, id: &str,
     ) -> bool {
+        if plant.namdang_site() { return false; }
         if !self.economic_opening.joint_industry_rules() {
             return true;
         }
@@ -543,6 +561,7 @@ impl InitialWorld {
                 else if plant.rangoon_site() { self.economic_opening.rangoon_opening() }
                 else if plant.langkat_site() { self.economic_opening.industry_works() }
                 else if plant.assam_site() { self.economic_opening.industry_assam() }
+                else if plant.namdang_site() { self.economic_opening.industry_namdang() }
                 else if plant.eisenschmidt_site() { self.economic_opening.industry_baku_works() }
                 else if salin { v4 } else if plant.kharkov_site() || plant.clichy_meter() {
                 self.economic_opening.railway_works_opening()
@@ -1079,6 +1098,7 @@ impl InitialWorld {
         trace: &mut impl ReviewTrace,
     ) -> io::Result<()> {
         let plant = &line.plant;
+        if plant.namdang_site() { return Ok(()); }
         let clock = self.clock;
         let now = clock.snapshot().total_minutes;
         let org = plant.organization();
@@ -3170,6 +3190,10 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
             EconomicOpening::JointIndustryBakuWorks1900V37, "V37"),
         Ok("v38") => (WorldBootstrap::load_joint_industry_v38_candidate(&data, &water)?,
             EconomicOpening::JointIndustryAdenCoal1900V38, "V38"),
+        Ok("v68") => (WorldBootstrap::load_joint_industry_v68_candidate(&data, &water)?,
+            EconomicOpening::JointIndustryClichyAccess1900V68, "V68"),
+        Ok("v67") => (WorldBootstrap::load_joint_industry_v67_candidate(&data, &water)?,
+            EconomicOpening::JointIndustryNamdang1900V67, "V67"),
         Ok("v66") => (WorldBootstrap::load_joint_industry_v66_candidate(&data, &water)?,
             EconomicOpening::JointIndustryTimelyKit1900V66, "V66"),
         Ok("v65") => (WorldBootstrap::load_joint_industry_v65_candidate(&data, &water)?,
@@ -3270,7 +3294,7 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
             EconomicOpening::JointIndustryRailwayWorks1900V8, "V8"),
         Ok("v7") => (WorldBootstrap::load_joint_industry_v7_candidate(&data, &water)?,
             EconomicOpening::JointIndustryBlackSea1900V7, "V7"),
-        _ => return Err(invalid("expected WWO_B3_INDUSTRY_VERSION=v2 through v66")),
+        _ => return Err(invalid("expected WWO_B3_INDUSTRY_VERSION=v2 through v68")),
     };
     let isolated = std::env::var_os("WWO_ISOLATED_LOCAL_ROOT").filter(|root| !root.is_empty());
     let resume = std::env::var_os("WWO_B3_SUPPLY_RESUME");

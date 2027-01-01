@@ -14,6 +14,7 @@ use crate::formal_bootstrap::MarketLayout;
 use super::super::bulk_trade::TradePolicy;
 
 mod alignment;
+mod clichy;
 mod rangoon;
 mod langkat;
 mod assam;
@@ -195,13 +196,21 @@ pub struct MarketPopulation {
     pub pending_departures: u64,
     pub(in crate::formal_bootstrap) household_demand: BTreeMap<&'static str, f64>,
     pub(in crate::formal_bootstrap) connected_dwellings: Option<u64>,
+    clichy_present: Option<[u64; 5]>,
 }
 
 impl MarketPopulation {
-    pub(in crate::formal_bootstrap) fn connected_power(&self, potential: f64) -> f64 {
+    pub(in crate::formal_bootstrap) fn connected_power(&self, potential: f64, people: f64) -> f64 {
         use crate::formal_population::households::{
             ANNUAL_POWER_MWH_PER_PERSON, DEMAND_YEAR_DAYS, URBAN_HOUSEHOLD_SIZE,
         };
+        if let Some(served) = self.clichy_class_coverage(people) {
+            let nominal = (self.connected_dwellings.unwrap_or_default() as f64 * URBAN_HOUSEHOLD_SIZE).min(people);
+            if nominal <= 0. { return 0.; }
+            // Cap the original basket before removing unserved class shares.
+            let original = potential.min(nominal * ANNUAL_POWER_MWH_PER_PERSON / DEMAND_YEAR_DAYS);
+            return original * (served.into_iter().sum::<f64>() / nominal).min(1.);
+        }
         self.connected_dwellings.map_or(potential, |homes| potential.min(
             homes as f64 * URBAN_HOUSEHOLD_SIZE * ANNUAL_POWER_MWH_PER_PERSON / DEMAND_YEAR_DAYS))
     }
@@ -549,7 +558,7 @@ impl MarketBook {
     pub(in crate::formal_bootstrap) fn plant_market(
         &self, plant: &crate::formal_enterprise::IndustrialPlant, domestic: &str,
     ) -> Option<&str> {
-        if plant.assam_site() {
+        if plant.assam_site() || plant.namdang_site() {
             return self.nodes.get(assam::CENTER).filter(|n| n.unit == plant.polity).map(|_| assam::CENTER);
         }
         if plant.langkat_site() {
@@ -934,6 +943,13 @@ impl MarketBook {
             let place=center.strip_prefix("market:center:").or_else(||network.market_capital(&node.unit));
             catchment.locate_hub(place.and_then(|p|market_coordinates(world,p)),place.and_then(|p|network.routing_node(p)),
                 |from,to| opening.land_segment(from,to).unwrap_or(false));
+            if world.economic_opening.industry_namdang() && center == assam::CENTER {
+                let pit = crate::formal_macro::assam::lease::COLLIERY;
+                if let Some(hub) = market_coordinates(world, assam::PLACE)
+                    .filter(|hub| opening.land_segment(pit, *hub).unwrap_or(false)) {
+                    catchment.bind_namdang(hub);
+                }
+            }
             node.resources=Arc::new(catchment);
         }
         let mut main_centers = BTreeMap::<String, Vec<String>>::new();
@@ -1196,9 +1212,11 @@ impl MarketBook {
         }
         if world.economic_opening.joint_industry_rules() {
             let connections = world.clichy_connections(self);
+            let present = world.economic_opening.industry_clichy_access().then(|| self.clichy_present(world));
             for (id, node) in &mut self.nodes {
                 let pop = &mut node.population;
                 pop.connected_dwellings = Some(if id == "market:center:place:paris" { connections } else { 0 });
+                if id == "market:center:place:paris" { pop.clichy_present = present; }
                 // A missing entry invokes the generic opening service estimate.
                 // An explicit zero preserves the separate industrial input path.
                 pop.household_demand.entry("electricity_service").or_default();
@@ -1276,7 +1294,7 @@ impl MarketBook {
             let need = population.household_demand.get(good.id).copied();
             let opening = if good.id == "electricity_service" && population.connected_dwellings.is_some() {
                 population.connected_power(need.unwrap_or_default() * population.background as f64
-                    / population.residents.max(1) as f64)
+                    / population.residents.max(1) as f64, population.background as f64)
             } else {
                 need.unwrap_or(good.demand_per_resident * population.residents as f64)
             };

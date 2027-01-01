@@ -704,3 +704,10 @@ V21 首日清国汇总产出 398.139 吨，含上海 6.441 吨。荷印汇总 51
 - [设备船煤](../rust/strategic-host/src/formal_freight/kit_coal.rs)在同一仓扣除有效未装煤票和本次选定的各段用煤。普通仓、亚丁专栈、苏苏专栈分开。分波和减量只共用已签票数，每份试价另记暂用量。付款前按全单重核。原路和绕路均不可行时，仅允许已付、中断、续运款有效且只缺一个普通港煤的货票进入余款补煤竞价。扣掉补煤在途，按到港时间重核追加授权。
 - [到厂期限](../rust/strategic-host/src/formal_freight/retrofit/timely.rs)只用于因运输过久而无收益的现金整购和已付分期的完整尾单。预计收益扣改装和停工，再扣旧票净支出、本次整套报价，留至少千分之一生丁。按正日增益折算可等候整日，核旧件到期，再按期限重询全部余量一次。须同时满足新价、实际交期和周转款。未改货权、批准顺序或贷款。
 - V48 次日巴库外柜整千分组货 1.696 组，扣限售后 0.671 组。该档即使没有运输障碍也配不齐 5 组。以上改动尚无运行结果。
+
+### V67–V68 南当煤矿与巴黎住宅用户
+
+- [阿萨姆年报 1899–1900 第 251 节](https://pahar.in/pahar/Books%20and%20Articles/Indian%20Subcontinent/1901%20Report%20on%20Administration%20of%20Province%20of%20Assam%20from%201899-1900.pdf#page=123)把南当和蒂拉普合列 68,303 吨，免按吨征费。公司各矿合计地租 366 卢比，未找到南当分额。[1901–02 年报第 328 节](https://pahar.in/pahar/Books%20and%20Articles/Indian%20Subcontinent/1903%20Report%20on%20Administration%20of%20Province%20of%20Assam%20for%201901-1902.pdf#page=142)另列南当 1900–01 年 22,871 吨、1901–02 年 34,842 吨。[1901 年 1 月 26 日矿业杂志印 116 页](https://upload.wikimedia.org/wikipedia/commons/d/d0/The_Engineering_and_Mining_Journal_1901-01-26-_Vol_71_Iss_4_%28IA_sim_engineering-and-mining-journal_1901-01-26_71_4%29.pdf#page=6)记南当约 400 工。三项均不折成开仓煤或新增人手。
+- V67 只建阿萨姆铁路贸易公司的一处既有工作面。沿原工艺取三分之一批，每班需从当地实雇 301 人、付 2,408 工时，采出和扣矿各 8,333 千克。365 个成功班次是本版累计上限，跨年不续。开工股款从既有市场生产资金认缴。实付订单扣柜货、已承诺产出、矿口及在途煤后仍需整批才考虑开工。存档核对班次和采出量。
+- [矿区坐标](https://www.jetir.org/papers/JETIRA006133.pdf#page=1)仅代矿口。[铁路年报附表 7 印 138–139 页](https://dspace.gipe.ac.in/xmlui/bitstream/handle/10973/17803/GIPE-015952-3.pdf?isAllowed=y&sequence=3#page=139)将支路计入总长，[后表附录 38 印 181 页](https://dspace.gipe.ac.in/xmlui/bitstream/handle/10973/17805/GIPE-015956-2.pdf?isAllowed=y&sequence=3#page=187)列 3 英里南当支线于 1901 年开通。1900 年仅允许通过陆路检查的付费短驳。没有给矿方分配石油公司的车、煤或工人。
+- [巴黎特许条款第 14、16–17 条](https://www.e-rara.ch/download/pdf/22131153.pdf#page=19)要求临既有线路申请接入。V68 只在巴黎 751 区和该市场共有的实住人口内分配既有接户。扣具名和迁途中人口，再按阶层限制用量与可动用的钱。市府按季收取的 5% 营业提成缺独立收款户，暂未入账，也未并入原零售费。以上两版尚未集中运行。

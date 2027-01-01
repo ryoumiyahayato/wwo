@@ -778,7 +778,7 @@ impl MacroEconomy {
         clearing: Option<(&mut Vec<PlantInvoice>, u16, &mut i64)>,
     ) -> std::io::Result<IndustrialRun> {
         self.process_industrial_shift(plant, center, shift, wage_bp, operating, mandate,
-            suppliers, ledger, minute, clearing, ShiftFunding::Unscheduled, None, false, 0, 0., &mut None, None)
+            suppliers, ledger, minute, clearing, ShiftFunding::Unscheduled, None, false, 0, 0., None, &mut None, None)
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -799,6 +799,7 @@ impl MacroEconomy {
         rubber_cover: bool,
         machine_interest_milli: i64,
         oil_refill: f64,
+        namdang_cover: Option<f64>,
         dispatch: &mut Option<super::local::GeneratorDispatch>,
         mut still: Option<(&str, &mut Option<crate::formal_enterprise::still_cost::StillCost>)>,
     ) -> std::io::Result<IndustrialRun> {
@@ -827,6 +828,9 @@ impl MacroEconomy {
             })
         } else { 0 };
         let commission = ((self.last_settlement_hour > 0 || metered) && self.local.contains_key(center)).then(|| {
+            if plant.namdang_site() {
+                return i64::from(namdang_cover.is_some_and(|cover| self.namdang_order(cover)));
+            }
             plant.outputs.iter().map(|(good, qty)| {
                 let ordinary = self.plant_commission(plant, center, good, *qty);
                 if oil_refill > 0. && good == "kerosene" && operating && mandate.is_none() {
@@ -1558,7 +1562,8 @@ mod tests {
         // Check the live books during headless dispatch. A later comparison would
         // see other plants' withdrawals and the next market's prices and bids.
         pub(crate) fn assert_stop_quote(&self, plant: &IndustrialPlant, wage_bp: u16, base_bp: u16,
-            mandate: Option<&SupplyMandate>, q: &PlantAssessment, capacity: i64, oil_refill: f64) {
+            mandate: Option<&SupplyMandate>, q: &PlantAssessment, capacity: i64, oil_refill: f64,
+            namdang_cover: Option<f64>) {
             let Some(node) = self.local.get(&q.center) else {
                 assert!(q.available_cash.is_none() && q.commissioned_batches.is_none());
                 return;
@@ -1615,6 +1620,11 @@ mod tests {
             } else if plant.clichy_meter() {
                 let [paid, pending] = node.funded_household_orders("electricity_service");
                 orders = Self::lots_for_shortfall(paid + pending, plant.outputs["electricity_service"]);
+            }
+            if plant.namdang_site() {
+                orders = i64::from(namdang_cover.is_some_and(|cover|
+                    node.funded_daily_orders("coal") >= cover + node.bulk_inventory("coal")
+                        + self.committed_output(&q.center, "coal") + plant.outputs["coal"] as f64 / 1000.));
             }
             assert_eq!(q.commissioned_batches, (self.last_settlement_hour > 0 || self.metered_output(plant)).then_some(orders));
             let wage = self.industrial_wage_bill(plant, &q.center, q.crew, wage_bp);
@@ -1787,7 +1797,7 @@ mod tests {
             ).unwrap();
             let IndustrialRun::Stopped(reason, Some(q)) = result else { panic!("expected a stopped shift") };
             assert_eq!(reason, expected);
-            market.assert_stop_quote(plant, 10_000, 10_000, None, &q, 1, 0.);
+            market.assert_stop_quote(plant, 10_000, 10_000, None, &q, 1, 0., None);
             assert!(q.missing_materials.iter().any(|row| row.good == "raw_cotton"));
             assert_eq!(ledger.cash_conservation(), before);
         };

@@ -331,6 +331,8 @@ pub struct PowerCircuits {
 pub struct LocalPowerSettlement {
     pub day: i64,
     pub residential_connection_limit: u64,
+    #[serde(skip)]
+    pub(crate) residential_people_by_class: Option<[f64; 5]>,
     pub potential_mwh: f64,
     pub connected_mwh: f64,
     pub generation_milli_mwh: BTreeMap<String, i64>,
@@ -349,6 +351,14 @@ pub struct LocalPowerSettlement {
     pub(crate) released: bool,
     #[serde(skip)]
     pub(crate) settled: bool,
+}
+
+impl LocalPowerSettlement {
+    fn residential_shares(&self) -> Option<[f64; 5]> {
+        let covered = self.residential_people_by_class?;
+        let total = covered.iter().sum::<f64>();
+        Some(covered.map(|people| if total > 0. { people / total } else { 0. }))
+    }
 }
 
 #[derive(Clone, Deserialize, Serialize)]
@@ -370,6 +380,8 @@ pub(crate) struct LocalMarket {
     pub(crate) aden: Option<Box<aden::Yard>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) assam: Option<Box<super::assam::FieldBook>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) namdang: Option<Box<super::assam::lease::MakumLease>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) balakhany: Option<Box<super::balakhany::Pipe>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -1335,6 +1347,7 @@ impl MacroEconomy {
                     susu: (self.inputs.industry_service && id == susu::CENTER).then(Box::default),
                     aden: (self.inputs.industry_aden_coal && id == aden::CENTER).then(Box::default),
                     assam: (self.inputs.industry_assam && id == super::assam::CENTER).then(Box::default),
+                    namdang: (self.inputs.industry_namdang && id == super::assam::CENTER).then(Box::default),
                     balakhany: None,
                     avenue_carbons: None,
                     unit: unit.into(),
@@ -1530,6 +1543,11 @@ impl MacroEconomy {
                 || id != super::balakhany::CENTER || node.unit != "russian_empire"
                 || !book.valid(minute,ledger,self.minerals.get(super::balakhany::FIELD,"crude_petroleum"),self.inputs.industry_field_supply)) {
                 return Err(invalid("invalid Balakhany pipeline custody"));
+            }
+            if node.namdang.is_some() != (self.inputs.industry_namdang && id == super::assam::CENTER)
+                || node.namdang.as_ref().is_some_and(|book| node.unit != "cshapes_gw_750"
+                    || !book.valid(minute / crate::formal_clock::MINUTES_PER_DAY, node.short_legs.off_shelf("coal"))) {
+                return Err(invalid("invalid Namdang working account"));
             }
             if node.assam.is_some() != (self.inputs.industry_assam && id == super::assam::CENTER)
                 || node.assam.as_ref().is_some_and(|book| node.unit != "cshapes_gw_750"
@@ -1970,6 +1988,11 @@ impl MacroEconomy {
             if let Some((_, minute)) = &payment {
                 let day = minute / crate::formal_clock::MINUTES_PER_DAY;
                 for (district, i, quantity) in lots {
+                    if catalog.industry_namdang && district.index() == 4429 && catalog.commodities[i].commodity_id == "coal" {
+                        node.namdang.as_mut().ok_or_else(|| invalid("coal outside Namdang lease"))?
+                            .settle(day, quantity)?;
+                        continue;
+                    }
                     self.minerals.extract(district.index() as u16, &catalog.commodities[i].commodity_id, day, quantity)?;
                     if catalog.industry_ore_origin && catalog.commodities[i].commodity_id == "iron_ore" {
                         node.short_legs.confirm_extraction(district, quantity);
@@ -2396,6 +2419,9 @@ impl LocalMarket {
             // from a private industrial line or order power for tomorrow.
             let power = catalog.indexes["electricity_service"];
             processes.retain(|p| !p.inputs.iter().chain(&p.outputs).any(|&(i, _)| i == power));
+        }
+        if self.namdang.is_some() {
+            processes.retain(|p| p.recipe != Some("coal_mine"));
         }
         if pop.resources.named_oil_only() {
             // One list drives reservations, planned hours, actual shifts,
@@ -3495,12 +3521,16 @@ impl LocalMarket {
         if let Some(book) = lamp.as_mut() {
             book.opening_tonnes = self.seasonal.pantry.get("kerosene").copied().unwrap_or_default();
         }
+        let connected = self.power.as_deref().and_then(LocalPowerSettlement::residential_shares);
         let mut class_needs = std::array::from_fn::<_, 5, _>(|c| {
             let mut basket: Vec<_> = match smallholder_needs {
                 Some(residual) if c == SMALLHOLDER => residual.to_vec(),
                 _ => needs.iter().map(|q| q * shares[c]).collect(),
             };
             for (i,g) in goods.iter().enumerate() {
+                if g.commodity_id == "electricity_service" {
+                    if let Some(served) = connected { basket[i] = needs[i] * served[c]; }
+                }
                 // Lamp stocks offset the scaled target below, not the base basket.
                 if g.commodity_id == "kerosene" { continue; }
                 let eaten = self.seasonal.draw(&g.commodity_id, c, basket[i], rows[i].inventory * shares[c], available(c), rows[i].unit_price());
@@ -3568,6 +3598,9 @@ impl LocalMarket {
             let circuits = power.circuits.as_ref()?;
             let i = goods.iter().position(|g| g.commodity_id == "electricity_service")?;
             let mut budget = demand::ServiceBudget::power(i, power.residential_connection_limit, circuits.basket_people);
+            if let Some(served) = power.residential_people_by_class {
+                budget.restrict_to(served, shares);
+            }
             if let Some(line) = &circuits.contract {
                 if let Some(carry) = line.carry { remainders[i] = carry; }
                 budget.signed = Some(line.signed_kwh);
@@ -4029,6 +4062,7 @@ mod migration_cash_tests {
             susu: None,
             aden: None,
             assam: None,
+            namdang: None,
             balakhany: None,
             avenue_carbons: None,
             unit: "fixture".into(), goods: BTreeMap::new(), input_orders: BTreeMap::new(), export_bids: BTreeMap::new(), net_restock: Default::default(), workshop_runs: None, paper_forwarded:None, upkeep: None, rubber_collection_bid:None, paid_orders: BTreeMap::new(),

@@ -138,6 +138,7 @@ impl MeterPrepayment {
 pub(crate) struct ServiceBudget {
     pub index: usize,
     pub connected: f64,
+    coverage: Option<[(f64, f64); 5]>,
     pub people: f64,
     pub available: [u64; 5],
     pub limits: [u64; 5],
@@ -154,8 +155,29 @@ impl ServiceBudget {
         Self { index, connected: served.min(people), people, ..Default::default() }
     }
 
+    pub(crate) fn restrict_to(&mut self, served: [f64; 5], shares: [f64; 5]) {
+        self.coverage = Some(std::array::from_fn(|c| {
+            // Keep the original micro-person rounding where the local cap
+            // does not bind. A tighter share can only reduce that ceiling.
+            if shares[c] > 0. && served[c] >= self.connected * shares[c] {
+                (self.connected, self.people)
+            } else { (served[c], self.people * shares[c]) }
+        }));
+        self.connected = served.into_iter().sum::<f64>().min(self.connected);
+    }
+
     fn allocate(&mut self, available: [u64; 5]) {
         self.available = available;
+        if let Some(coverage) = self.coverage {
+            self.limits = std::array::from_fn(|i| {
+                let (served, basket) = coverage[i];
+                if served <= 0. || basket <= 0. { return 0; }
+                if served >= basket { return available[i]; }
+                mul_div(available[i], (served * 1_000_000.).floor() as u64,
+                    (basket * 1_000_000.).ceil() as u64)
+            });
+            return;
+        }
         if self.connected == self.people && self.people > 0. {
             self.limits = available;
             return;

@@ -295,6 +295,7 @@ impl InitialWorld {
             node.power = Some(Box::new(crate::formal_macro::LocalPowerSettlement {
                 day,
                 residential_connection_limit: pop.connected_dwellings.unwrap_or_default(),
+                residential_people_by_class: pop.clichy_class_coverage(input.people),
                 circuits: self.economic_opening.donbas_rail().then(Default::default),
                 potential_mwh: demand * input.people / pop.residents.max(1) as f64,
                 connected_mwh: input.basket.get("electricity_service").copied().unwrap_or_default(),
@@ -393,7 +394,7 @@ impl InitialWorld {
                             .map(|(&g, &q)| {
                                 let potential = q * free * pop.background as f64 / pop.residents.max(1) as f64;
                                 let quantity = if g == "electricity_service" {
-                                    pop.connected_power(potential)
+                                    pop.connected_power(potential, pop.background as f64 * free)
                                 } else { potential };
                                 (g, quantity)
                             })

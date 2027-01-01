@@ -839,6 +839,16 @@ impl WorldBootstrap {
             world.macro_economy.restore_local(local, catalog_migration, &world.ledger, minute)?;
             world.macro_economy.validate_susu_road_ticket(&world.ledger)?;
             world.macro_economy.validate_assam_train(&world.transport,&world.ledger,minute)?;
+            if world.economic_opening.industry_namdang() {
+                use crate::formal_macro::assam::{CENTER, lease::FIRM};
+                let cumulative = world.enterprises.industry_batches.as_ref()
+                    .and_then(|m| m.get(FIRM)).copied().unwrap_or_default();
+                let today = world.enterprises.industry_daily_batches.get(FIRM).copied().unwrap_or_default();
+                if !world.macro_economy.local.get(CENTER).and_then(|n| n.namdang.as_deref())
+                    .is_some_and(|book| book.reconciles(world.macro_economy.last_settlement_hour() / 24, cumulative, today)) {
+                    return Err(invalid("Namdang lift does not match settled shifts"));
+                }
+            }
             if let Some(pipe) = world.macro_economy.local.get(crate::formal_macro::balakhany::CENTER)
                 .and_then(|n| n.balakhany.as_ref()) {
                 let batches = world.enterprises.industry_batches.as_ref().and_then(|m| m.get("firm:branobel"))

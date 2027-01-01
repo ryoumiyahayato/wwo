@@ -27,6 +27,21 @@ fn weekly_factory_split(book: &crate::formal_bootstrap::allocation::AllocationBo
 }
 
 impl InitialWorld {
+    // Inbound includes near-term carts. Replace that subset with the
+    // entire pit and cart balance, including coal still awaiting hire.
+    pub(in crate::formal_bootstrap) fn namdang_cover(&self, inbound: &super::bulk_trade::InboundBook) -> f64 {
+        use crate::formal_macro::assam::CENTER;
+        let waiting = self.macro_economy.local[CENTER].short_legs.off_shelf("coal");
+        let incoming = inbound.all.get(&(CENTER.into(), "coal".into())).copied().unwrap_or_default();
+        let mut carts = 0.;
+        if waiting > 0. && incoming > 0. {
+            self.macro_economy.expected_cart_arrivals(self.clock.current_day(),
+                self.spot_cutoff() / crate::formal_clock::MINUTES_PER_DAY,
+                |center, good, units| if center == CENTER && good == "coal" { carts += units; });
+        }
+        waiting + (incoming - carts).max(0.)
+    }
+
     pub(in crate::formal_bootstrap) fn industrial_shift_principal(&self, plant: &IndustrialPlant) -> Option<(String, String)> {
         let id = plant.organization();
         if self.finance.private_credit.sites.contains_key(&id) {
@@ -329,6 +344,8 @@ impl InitialWorld {
         let paper=self.paper_orders()?;
         let refinery = self.economic_opening.black_sea_opening();
         let inbound = (refinery || !bids.is_empty() || !paper.is_empty()).then(|| self.inbound_book());
+        let namdang_cover = inbound.as_ref().filter(|_| self.economic_opening.industry_namdang())
+            .map(|book| self.namdang_cover(book));
         if !bids.is_empty() || !paper.is_empty() {
             let inbound = inbound.as_ref().unwrap();
             self.macro_economy.offer_machine_work(bids, &inbound.all);
@@ -422,10 +439,10 @@ impl InitialWorld {
             if !labor.contains_key(&plant.labor_pool) { labor.insert(plant.labor_pool.clone(), (0, 0, 0)); }
             if let (Some(absence),Some(pool)) = (self.enterprises.insurance.sites.get(&plant.firm())
                 .filter(|s|s.day + 1 == day), labor.get_mut(&plant.labor_pool)) {
-                if plant.langkat_site() || plant.assam_site() {
-                    let langkat = if plant.assam_site() { &mut assam } else { &mut langkat };
+                if plant.langkat_site() || plant.assam_site() || plant.namdang_site() {
+                    let langkat = if plant.assam_site() || plant.namdang_site() { &mut assam } else { &mut langkat };
                     let adults = absence.absent_next.min(langkat[0]);
-                    let unknown = (absence.absent_next - adults).min(langkat[1]);
+                    let unknown = if plant.namdang_site() { 0 } else { (absence.absent_next - adults).min(langkat[1]) };
                     langkat[0] -= adults;
                     langkat[1] -= unknown;
                     pool.0 = (pool.0 - adults).max(0);
@@ -517,6 +534,28 @@ impl InitialWorld {
             let domestic = &self.macro_economy.markets()[&plant.polity].id;
             let center = book.plant_market(plant, domestic).unwrap_or(domestic).to_owned();
             let mandate = self.supply_mandate(plant, &operator, &center);
+            if self.economic_opening.industry_namdang() && plant.district_id.index() == 4429
+                && plant.recipe == "coal_mine" {
+                use crate::formal_macro::assam::{CENTER, lease::FIRM};
+                let authorized = plant.namdang_site() && center == CENTER && firm == FIRM
+                    && operating_firm == FIRM && operator == plant.organization() && mandate.is_none()
+                    && plant.shift_capacity() == 1 && self.finance.auctions.last_sale(&firm).is_none()
+                    && !self.finance.auctions.state_owned(&firm) && !public.contains(&plant.account())
+                    && !self.finance.auctions.active.contains_key(&operator)
+                    && self.ledger.default_account(&firm).is_some_and(|a| a.account_id == plant.account())
+                    && self.finance.private_credit.sites.get(&operator)
+                        .is_none_or(|s| !s.original_equity_extinguished && s.peak_capacity == 1)
+                    && book.resource_centers.get(&plant.district_id).is_some_and(|s| s == CENTER);
+                if !authorized {
+                    if !measuring {
+                        self.enterprises.industry_daily_stops.insert(firm, excluded(StopReason::InactiveOperator));
+                        if let Some(site) = self.finance.private_credit.sites.get_mut(&plant.organization()) {
+                            site.employed = 0;
+                        }
+                    }
+                    continue;
+                }
+            }
             // A funded mandate can reopen an AI stop. A player's stop, an
             // inactive operator and credit suspension still take precedence.
             let stopped = stopped && mandate.is_none();
@@ -530,7 +569,7 @@ impl InitialWorld {
             // extracting anything, and only a completed batch reopens it.
             let trial = stopped && !player_directs
                 && !crisis.strikes(plant.district_id)
-                && (self.economic_opening.metered_power() && plant.clichy_meter()
+                && (plant.namdang_site() || self.economic_opening.metered_power() && plant.clichy_meter()
                     || self.industrial_opportunity(plant, &crisis).is_some_and(|s| s.gap > 0.));
             let autonomous = review && !player_directs
                 && !self.enterprises.equity.contains_key(&operator)
@@ -651,15 +690,20 @@ impl InitialWorld {
             let act = government.and_then(|g| self.enterprises.insurance.acts.get(g))
                 .map(|r| r.act).unwrap_or_default();
             // An age-undocumented crew entry cannot serve as proof of adulthood.
-            let local_crew = plant.langkat_site() || plant.assam_site();
-            let langkat = if plant.assam_site() { &mut assam } else { &mut langkat };
+            let local_crew = plant.langkat_site() || plant.assam_site() || plant.namdang_site();
+            let langkat = if plant.assam_site() || plant.namdang_site() { &mut assam } else { &mut langkat };
             let available_adults = if local_crew { (*adults).min(langkat[0]) } else { *adults };
             let flexible = if local_crew { 0 } else { *recruitable };
-            let documented = if act.certified_adults_only { 0 }
+            let documented = if act.certified_adults_only || plant.namdang_site() { 0 }
                 else if local_crew { (*unclassified).min(langkat[1]) } else {
                 (*unclassified).min(i64::from(plant.crew_from_unclassified)) };
 
             let inputs = local.get_mut(&center).expect("industrial market");
+            let working = !plant.namdang_site() || self.economic_opening.industry_namdang()
+                && self.macro_economy.last_settlement_hour() > 0
+                && self.macro_economy.local[&center].short_legs.started()
+                && self.macro_economy.local[&center].namdang.as_deref().is_some_and(|b| b.available(day))
+                && self.macro_economy.commodity_index("coal").is_some_and(|i| inputs.resources.bind_namdang_shift(i));
             let alternative = self.macro_economy.shift_recipe(plant, &center, Some(&inputs.resources));
             let plant = alternative.as_ref().unwrap_or(plant);
             let mut capacity = self.org_registry.allocation.target(&operator,"production")
@@ -756,6 +800,7 @@ impl InitialWorld {
                 blocked_by: (capacity <= 0).then_some(StopReason::CapacityLimit),
             };
             shift.limit(labor_batches, StopReason::InsufficientLabor);
+            if !working { shift.limit(0, StopReason::ResourceLimit); }
             if let Some(limit) = self.enterprises.industry_restart_limits.get(&firm) {
                 shift.limit(*limit, StopReason::CapacityLimit);
             }
@@ -882,6 +927,7 @@ impl InitialWorld {
                 rubber_cover,
                 target,
                 oil_refill,
+                namdang_cover,
                 &mut dispatch,
                 record_still.then_some((operator.as_str(), &mut still_cost)),
             )?;
@@ -927,7 +973,7 @@ impl InitialWorld {
                         }
                         if reason == StopReason::SubsidySuspended { assert!(mandate.is_some()); }
                         self.macro_economy.assert_stop_quote(plant, wage_bp, base_bp, mandate.as_ref(), quote, quoted_capacity,
-                            if !stopped || trial { oil_refill } else { 0. });
+                            if !stopped || trial { oil_refill } else { 0. }, namdang_cover);
                     }
                     self.enterprises.industry_daily_stops.insert(firm.clone(), StoppedPlantAttribution {
                         day, reason, assessment,
