@@ -774,8 +774,9 @@ impl InitialWorld {
         self.reserve_research_posts(boundary.current_day(),&mut local);
         phase!("prepare_mineral_shifts", self.prepare_mineral_shifts(boundary.current_day(), &mut local))?;
         phase!("settle_corridor_works", self.settle_corridor_works(boundary.current_day(), minute, &mut local))?;
-        self.dispatch_field_orders(boundary.current_day(),minute,&mut local)?;
         self.reserve_welding(boundary.current_day(),&mut local)?;
+        self.reserve_radio(boundary.current_day(),&mut local);
+        self.dispatch_field_orders(boundary.current_day(),minute,&mut local)?;
         phase!("dispatch_factory_trucks", self.dispatch_factory_trucks(boundary, &mut local))?;
         phase!("collect_short_legs", self.settle_dock_workers(minute, &mut local, &mut character))?;
         mark("local_economic_inputs");
@@ -785,6 +786,7 @@ impl InitialWorld {
         self.work.industrial.retain(|who,_| character.work_eligible.contains(who));
         phase!("settle_factory_shifts", self.settle_factory_shifts(boundary, &mut local))?;
         self.settle_welding(boundary.current_day(),&mut local)?;
+        self.settle_radio(boundary.current_day(),&mut local)?;
         phase!("settle_factory_trucks", self.settle_factory_trucks(boundary, &mut local))?;
         let mut player_worked = player_worked;
         for (person, b) in &self.work.factory_staff {

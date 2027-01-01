@@ -928,6 +928,7 @@ impl InitialWorld {
         self.deploy_guns()?;
         let mut vehicle_marches=Vec::new();
         for id in &ids {
+            let _=self.receive_radio(id);
             let army = &self.armies.units[id];
             if self.army_unavailable_for_land(id) || army.strength == 0
                 || army.destination.is_none()
@@ -1013,6 +1014,7 @@ impl InitialWorld {
             }
         }
         self.close_lifts(&vehicle_marches,&sites);
+        self.end_radio_watch();
         self.finish_tow_day();
         // Resolve supply against the day's final positions, including queued and fighting armies.
         for id in ids {

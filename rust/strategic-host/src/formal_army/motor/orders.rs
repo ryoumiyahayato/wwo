@@ -1,10 +1,14 @@
 // One paid runner per emergency. A game shift allows eight hours at
 // 8 km/h, including the return. The army continues its original march.
 use super::*;
+#[path="radio.rs"]
+mod radio;
 
 #[derive(Default,Serialize,Deserialize)]
 #[serde(default,deny_unknown_fields)]
 pub(super) struct Orders {
+    #[serde(skip_serializing_if="radio::Radio::empty")]
+    radio:radio::Radio,
     origins:BTreeMap<String,(String,MilitaryCell)>,
     permits:BTreeMap<String,Request>,
     active:BTreeMap<String,Run>,
@@ -53,10 +57,11 @@ impl Request {
 }
 impl Orders {
     pub(super) fn empty(&self)->bool {
-        self.origins.is_empty() && self.permits.is_empty() && self.active.is_empty() && self.history.is_empty()
+        self.origins.is_empty() && self.permits.is_empty() && self.active.is_empty() && self.history.is_empty() && self.radio.empty()
     }
     pub(super) fn receipts(&self)->impl Iterator<Item=String>+'_ {
         self.history.values().flatten().chain(self.active.values()).map(|r|r.order.receipt())
+            .chain(self.radio.receipts())
     }
 }
 impl InitialWorld {
@@ -71,6 +76,7 @@ impl InitialWorld {
         let b=&mut self.armies.motors.orders;
         b.origins.remove(id);
         b.permits.retain(|_,q|q.army!=id);
+        b.radio.recall(id);
         for r in b.active.values_mut().filter(|r|r.order.army==id) {r.withdrawn=true;}
     }
 
@@ -139,8 +145,9 @@ impl InitialWorld {
             .then_some((d,p))
     }
 
-    fn runner_options(&self,owner:&str,day:i64,manual:bool)->Vec<Request> {
+    fn runner_options(&self,owner:&str,day:i64,manual:bool,signal:bool)->Vec<Request> {
         let mut out=Vec::new();
+        if !signal && self.armies.motors.orders.radio.transmitting(owner){return out;}
         if self.player_directs(owner)!=manual || self.declared_opponent(owner).is_none() {return out;}
         for (enemy,b) in &self.armies.units {
             let Some(target)=self.runner_threat(owner,enemy) else{continue};
@@ -159,8 +166,8 @@ impl InitialWorld {
                     station:a.recruiting_place.clone(),center:(center!=direct).then_some(center),
                     day,wage,signer:manual.then(||self.player.clone())};
                 let Some((_,start))=self.runner_site(&q) else{continue};
-                if minutes(start,a.point)>240 || !self.dispatch_permitted(&q,day-1)
-                    || self.tow_path(owner,start,a.point).is_none() || self.tow_path(owner,a.point,start).is_none(){continue;}
+                if !self.dispatch_permitted(&q,day-1) || !signal && (minutes(start,a.point)>240
+                    || self.tow_path(owner,start,a.point).is_none() || self.tow_path(owner,a.point,start).is_none()){continue;}
                 out.push((ground_distance_metres(a.point,b.point) as u64,q));
             }
         }
@@ -181,7 +188,7 @@ impl InitialWorld {
             if self.armies.motors.orders.active.contains_key(&owner) || self.player_directs(&owner)!=permit.is_some()
                 || self.military_pay_overdue(&owner) || permit.is_none() && self.fiscal_standing(&owner).is_some_and(|s|s.under_pressure)
             {continue;}
-            let Some(q)=self.runner_options(&owner,day,permit.is_some()).into_iter()
+            let Some(q)=self.runner_options(&owner,day,permit.is_some(),false).into_iter()
                 .find(|q|permit.as_ref().is_none_or(|p|q==p)) else{continue};
             let Some((district,_))=self.runner_site(&q) else{continue};
             let center=q.center();
@@ -265,7 +272,7 @@ impl InitialWorld {
         }else if let Some(q)=b.permits.get(owner){
             rows.push((format!("motor:dispatch:cancel:{}",q.receipt()),format!("取消次日信使 · {} · 尚未付款",q.army)));
         }else{
-            for q in self.runner_options(owner,self.clock.current_day()+1,true){
+            for q in self.runner_options(owner,self.clock.current_day()+1,true,false){
                 rows.push((q.key(),format!("次晨派信使 · {} 追送 {} 改赴 {} 所在防区 {:?} · 快步8公里/时，往返限8小时 · 失联照付{}",
                     q.station,q.army,q.enemy,q.target,self.organization_currency(owner).amount(q.wage))));
             }
@@ -277,7 +284,7 @@ impl InitialWorld {
         if key.starts_with("motor:dispatch:cancel:") {self.armies.motors.orders.permits.remove(owner);}
         else if key.starts_with("motor:dispatch:withdraw:") {self.armies.motors.orders.active.get_mut(owner).unwrap().withdrawn=true;}
         else {
-            let q=self.runner_options(owner,self.clock.current_day()+1,true).into_iter()
+            let q=self.runner_options(owner,self.clock.current_day()+1,true,false).into_iter()
                 .find(|q|q.key()==key).ok_or_else(||invalid("改令授权已变更"))?;
             self.armies.motors.orders.origins.remove(&q.army);
             self.armies.motors.orders.permits.insert(owner.into(),q);
@@ -286,6 +293,7 @@ impl InitialWorld {
     }
 
     pub(super) fn validate_field_orders(&self)->io::Result<()>{
+        self.validate_radios()?;
         let b=&self.armies.motors.orders;
         let now=self.clock.snapshot().total_minutes;
         let day=self.clock.current_day();

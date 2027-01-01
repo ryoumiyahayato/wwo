@@ -629,6 +629,7 @@ impl InitialWorld {
         rows.extend(self.chassis_choices(owner));
         rows.extend(self.recovery_choices(owner));
         rows.extend(self.dispatch_choices(owner));
+        rows.extend(self.radio_choices(owner));
         let book=&self.armies.motors;
         let describe=|r:&Run| {
             let l=&r.load;
@@ -675,6 +676,7 @@ impl InitialWorld {
         }
         if key.starts_with("motor:chassis:") {return self.sign_chassis(owner,key);}
         if key.starts_with("motor:dispatch:") {return self.sign_dispatch(owner,key);}
+        if key.starts_with("motor:radio:") {return self.sign_radio(owner,key);}
         if key.starts_with("motor:recover:") || key.starts_with("motor:recover-cancel:") {return self.sign_recovery(owner,key);}
         if key.starts_with("motor:tow:") || key.starts_with("motor:tow-cancel:") {
             return self.sign_tow(owner,key);
@@ -698,6 +700,7 @@ impl InitialWorld {
         self.engineer_adoption(owner,out);
         self.chassis_adoption(owner,out);
         self.recovery_adoption(owner,out);
+        self.radio_adoption(owner,out);
         if !out.has(TRUCK) && !out.has(SUPPLY) {return;}
         let book=&self.armies.motors;
         for (key,s) in &book.signed {

@@ -229,7 +229,7 @@ struct Offer {
 
 impl InitialWorld {
     pub(in crate::formal_bootstrap) fn yard_shifts(&self)->impl Iterator<Item=&String> {
-        self.navy.welding.busy.iter()
+        self.navy.welding.busy.iter().chain(self.radio_shifts())
     }
     pub(super) fn yard_occupied(&self,port:&str)->bool {
         if !self.navy.welding.lifts.is_empty() && self.port_owner(port)

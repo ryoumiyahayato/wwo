@@ -383,6 +383,7 @@ impl InitialWorld {
         if self.gun_study_site(owner) {offer("anti_tank_guns",Some(Category::Military),true);}
         if self.rocket_study_site(owner) {offer("rocket_artillery",Some(Category::Military),true);}
         if self.mobile_fuel_site(owner) {offer("mobile_fuel_depots",Some(Category::Military),true);}
+        if let Some(id)=self.radio_topic(owner) {offer(id,Some(Category::Military),true);}
         if self.armory_alloy_site(owner) || self.yard_alloy_site(owner) {offer("alloy_steel",Some(Category::Military),true);}
         if self.yard_alloy_site(owner) {offer("supercharged_engines",Some(Category::Military),true);}
         if self.welding_site(owner) {offer("welded_hulls",Some(Category::Industry),true);}
@@ -597,6 +598,7 @@ impl InitialWorld {
         if id=="anti_tank_guns" && !self.gun_study_site(owner) {return false;}
         if id=="rocket_artillery" && !self.rocket_study_site(owner) {return false;}
         if id=="mobile_fuel_depots" && !self.mobile_fuel_site(owner) {return false;}
+        if id=="field_radio" && (self.radio_topic(owner)!=Some(id) || !self.radio_record(owner,id,day)){return false;}
         if id=="mechanized_engineers" && !self.engineer_study_site(owner) {return false;}
         if id=="regional_variety_trials" && !self.received_seed_pair(owner,day) {return false;}
         self.technologies().get(id).is_some_and(|row|i64::from(row.available_from)<=year
@@ -1092,6 +1094,10 @@ impl InitialWorld {
                             || state.appropriations.get(id).and_then(|r|self.ledger.payment_minute(&r.payment))
                                 .is_none_or(|minute|![b.lots.get(owner),b.originals.get(owner)].into_iter()
                                     .flatten().any(|l|l.arrived(minute/MINUTES_PER_DAY)))
+                    } else if id=="field_radio" {
+                        self.political_organization(owner).is_none() || state.appropriations.get(id)
+                            .and_then(|r|self.ledger.payment_minute(&r.payment))
+                            .is_none_or(|minute|!self.radio_record(owner,id,minute/MINUTES_PER_DAY))
                     } else if matches!(id.as_str(),"heavy_tanks"|"medium_tanks"|"tank_destroyers"|"self_propelled_artillery") {
                         self.political_organization(owner).is_none() || state.appropriations.get(id)
                             .and_then(|r|self.ledger.payment_minute(&r.payment)).is_none_or(|minute|
