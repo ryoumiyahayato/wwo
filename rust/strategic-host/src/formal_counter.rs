@@ -650,7 +650,8 @@ impl InitialWorld {
                 - i64::from(self.pending_public_meal(&person).is_some())).saturating_sub(needs.food_held_milli).max(0);
             // A delivery can take two days. Preserve the budget for the next immediate meal.
             let meal_budget = if meal == 0 { Some(0) } else {
-                crate::formal_livelihood::MEAL_GOODS.iter().filter_map(|good| self.retail_quote_at(unit, &center, good, meal).ok().map(|quote| quote.amount_centimes)).min()
+                use crate::formal_livelihood::{MealOffers, MEAL_GOODS};
+                MealOffers::new(self, unit, &center, &MEAL_GOODS, meal).cheapest_bill(self, false)
             };
             let mut choices = Vec::new();
             for (good, shops) in goods {

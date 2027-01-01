@@ -26,6 +26,77 @@ pub(crate) const MEAL_GOODS: [&str; 9] = [
     "bread", "potatoes", "rice", "maize", "pulses", "rye", "preserved_food", "wheat", "flour",
 ];
 
+/// Compare the same (ask ticks, quoted price, good, kg) keys as an eager
+/// sort. A freight premium can only raise the first two fields. Resolve a
+/// deferred quote only when its lower bound reaches the head of the queue.
+type StapleOffer = (i64, i64, &'static str, i64);
+
+pub(crate) struct MealOffers<'a> {
+    unit: &'a str,
+    center: &'a str,
+    quantity: i64,
+    offers: Vec<(StapleOffer, bool)>,
+}
+
+impl<'a> MealOffers<'a> {
+    pub(crate) fn new(world: &InitialWorld, unit: &'a str, center: &'a str,
+        goods: &[&'static str], quantity: i64) -> Self {
+        let mut offers = Vec::with_capacity(goods.len());
+        for &good in goods {
+            let Some(row) = world.macro_economy().local_good(center, good) else { continue };
+            if quantity as f64 / 1000. > row.inventory { continue; }
+            let stock = (row.inventory * 1000.).floor() as i64;
+            let (price, deferred) = if let Some(base) = world.bulk_retail_floor(center, good) {
+                (base, true)
+            } else {
+                let Ok(quote) = world.retail_quote_at(unit, center, good, quantity) else { continue };
+                (quote.unit_centimes, false)
+            };
+            offers.push(((row.ask_ticks_at(price), price, good, stock), deferred));
+        }
+        offers.sort_unstable_by(|a, b| b.cmp(a));
+        Self { unit, center, quantity, offers }
+    }
+
+    fn price(&self, world: &InitialWorld, good: &'static str, stock: i64) -> Option<StapleOffer> {
+        let price = world.retail_quote_at(self.unit, self.center, good, self.quantity).ok()?.unit_centimes;
+        let row = world.macro_economy().local_good(self.center, good)?;
+        Some((row.ask_ticks_at(price), price, good, stock))
+    }
+
+    pub(crate) fn next(&mut self, world: &InitialWorld) -> Option<StapleOffer> {
+        while let Some((key, deferred)) = self.offers.pop() {
+            if !deferred { return Some(key); }
+            let Some(actual) = self.price(world, key.2, key.3) else { continue };
+            if self.offers.last().is_none_or(|(other, _)| actual <= *other) { return Some(actual); }
+            let at = self.offers.partition_point(|(other, _)| *other > actual);
+            self.offers.insert(at, (actual, false));
+        }
+        None
+    }
+
+    // One fixed quantity makes invoice rounding monotone in ask ticks.
+    // The labour reading ignores free rations. Household budgets include them.
+    pub(crate) fn cheapest_bill(mut self, world: &InitialWorld, positive_only: bool) -> Option<i64> {
+        while let Some((_, price, good, _)) = self.next(world) {
+            let quote = world.macro_economy().retail_quote(self.unit, self.center, good, self.quantity, price).ok()?;
+            if !positive_only || quote.amount_centimes > 0 { return Some(quote.amount_centimes); }
+        }
+        None
+    }
+
+    // The old list was priced before *any* stock changed. For a split
+    // purchase retain that exact snapshot for the rest of this basket.
+    fn finish_pricing(&mut self, world: &InitialWorld) {
+        if !self.offers.iter().any(|(_, pending)| *pending) { return; }
+        self.offers = self.offers.iter().filter_map(|&(key, deferred)| {
+            let actual = if deferred { self.price(world, key.2, key.3)? } else { key };
+            Some((actual, false))
+        }).collect();
+        self.offers.sort_unstable_by(|a, b| b.cmp(a));
+    }
+}
+
 pub(crate) fn counts_as_food(good: &str) -> bool {
     MEAL_GOODS.contains(&good)
 }
@@ -668,25 +739,9 @@ impl InitialWorld {
                 FoodShortfall::NoReachableMarket
             });
         };
-        let mut offers = MEAL_GOODS
-            .iter()
-            .filter_map(|&good| {
-                let stock = self.macro_economy().local_good(&center, good)?;
-                let quantity = (stock.inventory * 1000.).floor() as i64;
-                if quantity <= 0 { return None; }
-                let price = self.retail_quote_at(&unit, &center, good, 1).ok()?.unit_centimes;
-                Some((
-                    stock.ask_ticks_at(price),
-                    price,
-                    good,
-                    quantity,
-                ))
-            })
-            .collect::<Vec<_>>();
-        offers.sort_unstable();
-
+        let mut offers = MealOffers::new(self, &unit, &center, &MEAL_GOODS, 1);
         let mut purchase_failed = firm_unavailable;
-        for (price_ticks, price, good, stock) in offers {
+        while let Some((price_ticks, price, good, stock)) = offers.next(self) {
             let needed_stock = (*remaining).min(stock);
             let affordable = (i128::from(available) * 1000 * i128::from(crate::formal_macro::PRICE_SCALE)
                 / i128::from(price_ticks))
@@ -702,6 +757,7 @@ impl InitialWorld {
             if quantity == 0 {
                 continue;
             }
+            if quantity < *remaining { offers.finish_pricing(self); }
             match self.buy_livelihood_stock(person, &market_id, good, quantity, price, minute, false, Some((&unit, &center))) {
                 Ok(amount) => {
                     available -= amount;

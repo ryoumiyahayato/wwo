@@ -1266,6 +1266,20 @@ impl MarketBook {
         crate::formal_bootstrap::step::detail_since("markets.population_totals", start);
     }
 
+    // Bound only fresh bulk calculations. A still-valid quote or a stale
+    // opening census goes through current_quote unchanged.
+    pub(super) fn bulk_retail_floor(&self, world: &InitialWorld, center: &str, id: &str) -> Option<i64> {
+        let economy = &world.macro_economy;
+        economy.bulk_terms(id)?;
+        if self.stamp == Some(Self::current_stamp(world)) { return None; }
+        if economy.last_settlement_hour() != 0 {
+            return economy.local_good(center, id).map(|row| row.price_centimes);
+        }
+        if self.population_stamp != Some(Self::current_population_stamp(world)) { return None; }
+        let good = economy.district_commodity(id)?;
+        Some(Self::base_quote(world, center, self.nodes.get(center)?, &good)?.unit_centimes)
+    }
+
     /// Resolve execution terms from the current market book, never from a delivered report.
     /// A stale display cache never becomes the transaction's price authority.
     pub(in crate::formal_bootstrap) fn current_quote(&self, world: &InitialWorld, center: &str, id: &str) -> Option<DistrictMarketQuote> {

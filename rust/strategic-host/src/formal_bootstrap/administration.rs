@@ -49,6 +49,10 @@ impl InitialWorld {
         book.current_quote(self, center, good).ok_or_else(|| crate::formal_save::invalid("该本地市场没有有效商品报价。"))
     }
 
+    pub(crate) fn bulk_retail_floor(&self, center: &str, good: &str) -> Option<i64> {
+        self.administrative_market_book()?.bulk_retail_floor(self, center, good)
+    }
+
     pub(crate) fn retail_quote_at(&self, unit: &str, center: &str, good: &str, quantity: i64) -> std::io::Result<crate::formal_macro::RetailQuote> {
         super::step::observe_retail(|| {
             let price = self.local_market_quote(unit, center, good)?.unit_centimes;
