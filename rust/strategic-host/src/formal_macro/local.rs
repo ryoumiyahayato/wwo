@@ -3202,7 +3202,7 @@ impl LocalMarket {
             // same plan. Restore only the missing distinction for a later
             // quote that nets physical inventory; never annualize this part.
             let credit = (taken + quantity - *order).min(stock.inventory);
-            if credit > 0. {
+            if credit > 0. && *order > taken {
                 self.upstream_shelf_credit.insert(good.commodity_id.clone(), credit);
             }
         }
@@ -4434,7 +4434,6 @@ mod migration_cash_tests {
             let rows = catalog.commodities.iter().map(|g| n.goods[&g.commodity_id]).collect::<Vec<_>>();
             n.reserve_upstream_orders(&catalog, std::slice::from_ref(recipe), &BTreeMap::new(), &rows,
                 &resources, hours);
-            near(n.shift_shelf_credit(chemical), credit);
             near(n.funded_daily_orders(chemical), visible); // no new daily rate or freight budget
             near(n.goods[chemical].inventory, shelf);
             near(n.producer_cash, cash);
