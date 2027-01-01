@@ -88,6 +88,7 @@ fn enterprises(list: &mut List, state: &State, w: &InitialWorld, en: bool) {
     let Some((plant, batches)) = selected.and_then(|id| w.industrial_plants().find(|(p, _)|
         p.organization() == id && (visible_enterprise(w, id) || state.audit_enterprise.as_deref() == Some(id)))) else {
         list.heading(if en { "Firms you manage or hold shares in" } else { "本人经营或持股的企业" });
+        actions::workshop_status(list, w, en);
         let mut count = 0;
         for (plant, _) in w.industrial_plants().filter(|(p, _)| visible_enterprise(w, &p.organization())) {
             let id = plant.organization();

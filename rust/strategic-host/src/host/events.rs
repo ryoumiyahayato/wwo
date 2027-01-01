@@ -802,6 +802,7 @@ impl Host {
             if needs_tick {
                 let had_session=self.state.session.is_some();
                 let was_saving=self.state.session.as_ref().is_some_and(|s| s.saving);
+                let previous_date = self.state.date;
                 let profile=self.trial.timing && self.trial.profile_frames;
                 let tick_start=profile.then(Instant::now);
                 let (same_battle, can_command, before) = native.active_world().map_or_else(|| {
@@ -847,6 +848,12 @@ impl Host {
                         let view_start=profile.then(Instant::now);
                         let _view = wwo_map_lab::runtime_perf::span("update_after_tick");
                         native.update_after_tick(&mut self.state, need_full_view)?;
+                        // A dated shift or personal order can settle overnight.
+                        // Show its fresh ledger state without yesterday's receipt.
+                        if previous_date != self.state.date && matches!(self.hud.desk.drawer,
+                            formal_ui::gameplay::Drawer::Council | formal_ui::gameplay::Drawer::Actions) {
+                            self.hud.desk.message.clear();
+                        }
                         if let Some(start)=view_start { self.trial.session_view_time+=start.elapsed(); }
                     }
                     Ok(changed)
