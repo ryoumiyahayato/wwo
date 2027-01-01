@@ -131,6 +131,8 @@ pub struct SlotPreview {
     pub country: String,
     pub player_country: bool,
     pub build: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub economy: Option<u32>,
 }
 
 #[derive(Clone, Deserialize, serde::Serialize)]
@@ -1665,7 +1667,9 @@ impl Display<'_> {
         }
         let build = preview.and_then(|info|info.build).filter(|&n|n>0)
             .map(|n|format!("Build {n}"))
-            .unwrap_or_else(||self.skin.choose("Build 未记录","Build unrecorded").into());
+            .or_else(|| preview.and_then(|info| info.economy)
+                .map(|v| format!("{} V{v}", self.skin.choose("经济版本", "Economy"))))
+            .unwrap_or_default();
         let build_width = self.skin.width(&build,0)+2.;
         self.skin.text_scaled(t,&build,0,[x+w-9.,top,build_width],p.muted,1.,true);
         let role = if let Some(info) = preview {
@@ -1677,6 +1681,12 @@ impl Display<'_> {
         let space = w-build_width-36.;
         let scale = ((space-1.)/self.skin.width(&role,0).max(1.)).clamp(0.,1.);
         self.skin.text_scaled(t,&role,0,[x+9.,top+9.*(1.-scale),space],p.ivory,scale,false);
+    }
+
+    pub(crate) fn slot_program(&self, t: &mut Mesh, x: f32, y: f32, width: f32) {
+        let label = format!("{}  {}", self.skin.choose("当前程序", "Running"), crate::build_identity::display());
+        let scale = (width / (self.skin.width(&label, 0) + 1.)).min(1.);
+        self.skin.text_scaled(t, &label, 0, [x, y, width], palette().muted, scale, false);
     }
 
     pub(crate) fn settings(&self,m:&mut Mesh,t:&mut Mesh,hits:&mut Vec<Hit>,a:[f32;4],back:Command,slider:bool){
@@ -2418,6 +2428,7 @@ impl Display<'_> {
                         }
                         top+=55.;
                     }
+                    self.slot_program(t, x+22., y+height-73., width-44.);
                     let error = &session.slot_error;
                     self.skin.text(t,error,0,[x+14.,y+height-50.],width-140.,palette().ivory);
                 }else{self.skin.text(t,self.skin.choose("当前无法读取存档。","Saved games unavailable."),0,[x+24.,y+61.],width-48.,palette().muted);}

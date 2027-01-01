@@ -2,7 +2,7 @@ mod organizations;
 
 use crate::{
     desktop_start::{lock_profile, TICK_INTERVAL},
-    formal_ui::{OralWorkFeedback, Session, Slot, SlotDiagnostic},
+    formal_ui::{OralWorkFeedback, Session, Slot, SlotDiagnostic, SlotPreview},
     lobby::Lobby,
     state::{Request, State},
     timeline::Date,
@@ -416,16 +416,21 @@ impl NativeSession {
                     "save.slot.clock", "save.native", "save.slot", "无法读取该槽位的时间", error,
                 ).with_path(&path).with_record(row.opening.clone()).with_actual(format).into_io())?.current_date();
                 let country = names::entity_or("political_units", &row.opening, &polity.name_zh, false);
-                Ok(format!("{country} · {}-{:02}-{:02} {:02}:{:02}",
-                    date.year, date.month, date.day, date.hour, date.minute))
+                let game_time = format!("{}-{:02}-{:02} {:02}:{:02}",
+                    date.year, date.month, date.day, date.hour, date.minute);
+                // Native headers identify the opening revision, not the writer's
+                // build. Never label an old slot with the running executable.
+                let economy = row.economy_revision();
+                Ok(SlotPreview { game_time, polity: row.opening, country,
+                    player_country: false, build: None, economy })
             });
-            let (empty, can_read, description, diagnostic) = match preview {
-                Ok(description) => (false, true, description, None),
-                Err(error) if error.kind() == io::ErrorKind::NotFound => (true, false, "空".into(), None),
-                Err(error) => (false, false, "存档文件不可读取 · 点击查看诊断".into(),
+            let (empty, can_read, description, preview, diagnostic) = match preview {
+                Ok(info) => (false, true, format!("{} · {}", info.country, info.game_time), Some(info), None),
+                Err(error) if error.kind() == io::ErrorKind::NotFound => (true, false, "空".into(), None, None),
+                Err(error) => (false, false, "存档文件不可读取 · 点击查看诊断".into(), None,
                     Some(slot_diagnostic(&path, "save.slot", &error))),
             };
-            Slot { slot, name, empty, can_read, description, preview: None, diagnostic }
+            Slot { slot, name, empty, can_read, description, preview, diagnostic }
         }).collect();
         if slots.iter().any(|slot| slot.diagnostic.is_some()) {
             for slot in &slots {
