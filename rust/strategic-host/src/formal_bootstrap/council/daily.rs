@@ -527,6 +527,23 @@ impl InitialWorld {
             }
         }
         self.hear_home_petitions(day,&active);
+        // Ordinary initiative runs every 28 days. A venue needs seven
+        // days for a petition and the legislature thirteen days for relief.
+        let venues=self.org_registry.councils.sessions.values().flat_map(|body|body.motions.iter())
+            .filter_map(|m|match &m.measure{
+                Measure::ScreenLimit{host,..} if m.stage==Stage::Completed
+                    && m.closed.is_some_and(|d|d<day && day-d<=7)=>OrgId::new(host).ok(),
+                _=>None,
+            }).collect::<std::collections::BTreeSet<_>>();
+        for id in venues{
+            let Ok(row)=self.meeting_body(&id) else{continue};
+            if !self.convened(row) || self.organization_motions(&id).iter().any(|m|!m.stage.finished()){continue;}
+            let slot=row.ruling_faction();
+            if self.represents_faction(&id,slot,&self.player){continue;}
+            if let Some(draft)=self.screen_agenda(&id,true).into_iter().find_map(|p|self.schedule_initiative(&id,slot,p)){
+                self.commit_motion(&id,draft.sponsor,draft.measure,draft.date);
+            }
+        }
         self.present_screen_petitions(day,&active);
         self.org_registry.councils.day = Some(day);
         Ok(())
