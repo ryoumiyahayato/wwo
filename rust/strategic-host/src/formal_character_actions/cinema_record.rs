@@ -5,7 +5,7 @@ impl InitialWorld{
     pub(in crate::formal_bootstrap::character_actions::reading) fn reel_receipts(&self)->impl Iterator<Item=String>+'_{
         self.character_actions.reels.iter().flat_map(|(id,x)|{
             let mut receipts=x.steps.iter().enumerate().map(|(i,c)|format!("{}:goods",c.batch(id,&x.operator,i))).collect::<Vec<_>>();
-            if let Some(n)=&x.news{receipts.extend(n.receipts(id,&x.operator));}
+            if let Some(n)=&x.news{receipts.extend(n.receipts(id,&x.operator));receipts.extend(n.edit_receipts(id,x));}
             if let Some(t)=&x.trip{receipts.push(format!("transport:fare:{}",t.id));}
             for s in &x.shows{
                 let batch=s.order.key(id,&x.operator);
@@ -66,6 +66,8 @@ impl InitialWorld{
                     || !signed.insert((&p.person,day))){return Err(bad());}
                 earliest=o.close();
                 let Some(s)=show else{if o.close()<=now{return Err(bad());}continue;};
+                if s.questions.as_ref().is_some_and(|q|i!=1 || !q.valid(&s.audience)
+                    || !self.held_before_retirement(id,newsreel::montage::MONTAGE,day)){return Err(bad());}
                 if o.close()>now || s.audience.is_empty() || s.audience.len() as i64>o.issue.copies || s.audience.len() as i64>o.limit.saturating_add(o.seats.len() as i64)
                     || s.audience.iter().any(|p|self.person(p).is_none() || !people.insert((p,day))){return Err(bad());}
                 let room=self.organization_fund(&o.host).ok_or_else(bad)?;
@@ -104,6 +106,7 @@ impl InitialWorld{
             for s in x.shows.iter().filter(|s|owner==id || s.order.host==id){
                 if s.order.place!=x.home{
                     if let Some(story)=self.travelling_story(owner,x){
+                        if let Some(q)=&s.questions{rows.push(q.report());}
                         rows.push(format!("异地加映 · 第{}晚 · {story}",s.order.signed/MINUTES_PER_DAY));
                     }
                 }
@@ -114,7 +117,7 @@ impl InitialWorld{
         rows
     }
     pub(in crate::formal_bootstrap::character_actions::reading) fn film_adoption(&self,id:&str,out:&mut Adoption<'_>){
-        if !out.has(TOPIC) && !out.has(newsreel::NEWS){return;}
+        if !out.has(TOPIC) && !out.has(newsreel::NEWS) && !out.has(newsreel::montage::MONTAGE){return;}
         let Some(x)=self.character_actions.reels.get(id) else{return};
         if let Some(o)=&x.booked{out.signed(TOPIC,o.signed/MINUTES_PER_DAY,o.place.as_str(),"未结算包场");}
         for s in &x.shows{
@@ -123,6 +126,7 @@ impl InitialWorld{
             if o.seats.iter().all(|p|!self.ledger.disputed(&o.personal_gate(id,&x.operator,p)))
                 && ["oil","room","gate"].iter().all(|k|!self.ledger.disputed(&format!("{batch}:{k}"))){
                 if o.place!=x.home && self.travelling_story(id,x).is_some(){
+                    if s.questions.is_some(){out.used(newsreel::montage::MONTAGE,o.signed/MINUTES_PER_DAY,o.place.as_str(),s.audience.len() as i64,"剪辑版观影人次");}
                     out.used(newsreel::NEWS,o.signed/MINUTES_PER_DAY,o.place.as_str(),s.audience.len() as i64,"实录观影人次");
                 }
                 out.used(TOPIC,o.signed/MINUTES_PER_DAY,o.place.as_str(),s.audience.len() as i64,"观影人次");

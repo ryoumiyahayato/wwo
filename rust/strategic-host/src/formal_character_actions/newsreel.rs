@@ -1,10 +1,12 @@
 //! One separate news print. The outfit travels with its named operator.
 //! Only the public opening is filmed. No ticket buyer is identified.
 use super::*;
+#[path="montage.rs"]pub(super) mod montage;
 pub(super) const NEWS:&str="newsreels";
 #[derive(Serialize,Deserialize,Default)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Footage{
+    #[serde(default,skip_serializing_if="Option::is_none")] cut:Option<montage::Cut>,
     lots:Vec<Cost>,request:Option<Request>,event:Option<Event>,
 }
 #[derive(Serialize,Deserialize)]
@@ -45,7 +47,7 @@ impl Footage{
         else{"待摄录 · 仅限已许可的首映或验收次日的公路端点".into()}
     }
     pub(super) fn work<'a>(&'a self,who:&'a str)->impl Iterator<Item=(&'a str,i64)>{
-        self.lots.iter().map(move |c|(who,c.minute)).chain(self.event.iter().filter_map(move |e|
+        self.lots.iter().chain(self.editing()).map(move |c|(who,c.minute)).chain(self.event.iter().filter_map(move |e|
             if let Event::Road{minute,..}=e{Some((who,*minute))}else{None}))
     }
 }
@@ -88,6 +90,7 @@ impl InitialWorld{
     pub(super) fn news_choices(&self,id:&str,rows:&mut Vec<(String,String)>){
         let now=self.clock.snapshot().total_minutes;
         let Some(x)=self.character_actions.reels.get(id).filter(|x|x.operator==self.player) else{return};
+        self.edit_actions(id,rows);
         if let Some(req)=x.news.as_ref().and_then(|n|n.request.as_ref()){
             rows.push((format!("withdraw:shoot:{}",req.session),"撤销今晚现场拍摄，不退已购片料".into()));return;
         }
@@ -110,6 +113,7 @@ impl InitialWorld{
     pub(super) fn sign_news(&mut self,id:&str,key:&str)->io::Result<()>{
         let bad=||invalid("首映、工料或拍摄资格已变");
         let now=self.clock.snapshot().total_minutes;
+        if key.starts_with("cut:"){return self.sign_edit(id,key);}
         if key.starts_with("roadshot:"){
             let x=self.camera_ready(id,now).ok_or_else(bad)?;
             let (receipt,caption)=self.road_opening_report(&x.home,now/MINUTES_PER_DAY,None,true).into_iter()
@@ -166,7 +170,7 @@ impl InitialWorld{
         let paid=self.ledger.payment_minute(&format!("transport:fare:{}",t.id))?;
         if n.lots.len()!=3 || n.lots[2].minute+HOUR>paid || n.receipts(id,&x.operator).any(|k|self.ledger.disputed(&k))
             || !n.event.as_ref()?.valid(self){return None;}
-        Some(n.event.as_ref()?.report())
+        n.title(self,id,x,paid)
     }
     pub(super) fn check_news<'a>(&'a self,id:&str,x:&'a Reel,now:i64,work:&mut Vec<(&'a String,i64)>)->io::Result<()>{
         let bad=||invalid("现场实录时间、工料或首映实收不符");
@@ -202,6 +206,7 @@ impl InitialWorld{
                 }else if n.lots.len()>1{return Err(bad());}
             }
         }
+        self.validate_edit(id,x,n,after,now,work)?;
         if let Some(req)=&n.request{
             if req.signed<after || req.signed>now || req.signed/MINUTES_PER_DAY!=now/MINUTES_PER_DAY || req.signed%MINUTES_PER_DAY>MINUTES_PER_DAY-HOUR{return Err(bad());}
         }
@@ -221,7 +226,8 @@ impl InitialWorld{
             let o=&s.order;
             if o.host!=id || o.place!=p.place || !(o.close()..o.close()+ISSUE_INTERVAL).contains(&now)
                 || self.ledger.disputed(&format!("{}:room",o.key(owner,&x.operator))){return None;}
-            let line=self.travelling_story(owner,x)?;
+            let mut line=self.travelling_story(owner,x)?;
+            if let Some(q)=&s.questions{line.push_str(&format!(" · {}",q.report()));}
             let seated=self.seated_readers(id,r,p)?;
             if !s.audience.iter().any(|a|seated.contains(&a.as_str())){return None;}
             self.organization_members(id).into_iter().any(|m|m.role==OrganizationRole::Member

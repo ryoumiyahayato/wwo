@@ -288,7 +288,7 @@ impl InitialWorld {
             || self.civic_legality(&p.organization)!=Some(CivicLegality::Legal)
             || !self.reading_budgets().any(|(owner,_)|owner==id) {return None;}
         let seated=self.seated_readers(id,r,p)?;
-        if seated.len()<2 {return None;}
+        if seated.len()<2 || self.film_floor(id).is_some() {return None;}
         let topics=&self.research_foundation().society.topics;
         let day=r.minute/MINUTES_PER_DAY;
         let available=|key:&str|topics.get(key).is_some_and(|t|
@@ -428,6 +428,7 @@ impl InitialWorld {
             Some(OrganizationRole::Member|OrganizationRole::Coordinator)) {return Vec::new();}
         let mut rows=self.postal_lines(id);
         rows.extend(self.cinema_report(id));
+        rows.extend(self.film_floor(id));
         if let Some(topic)=self.news_discussion(id){rows.push(format!("阅览会 · 同场观众带来异地实录，增一名未占读席的讨论者 · {topic}"));}
         rows.extend(self.letter_lines(id));
         rows.extend(self.gallery_result(id));

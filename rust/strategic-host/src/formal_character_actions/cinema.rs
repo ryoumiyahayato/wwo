@@ -46,7 +46,8 @@ struct Order{
 }
 #[derive(Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Show{order:Order,audience:Vec<String>}
+struct Show{order:Order,audience:Vec<String>,
+    #[serde(default,skip_serializing_if="Option::is_none")] questions:Option<newsreel::montage::Questions>}
 impl Cost{
     fn batch(&self,id:&str,actor:&str,i:usize)->String{
         format!("cinema:{id}:{actor}:{i}:{}:{}:{}:{}",self.minute,self.market,self.center,self.price)
@@ -141,7 +142,7 @@ impl InitialWorld{
     pub(super) fn sign_cinema(&mut self,id:&str,key:&str)->io::Result<()>{
         let bad=||invalid("巡演授权、原卷、席位或价格有变");
         let now=self.clock.snapshot().total_minutes;
-        if ["roadshot:","filmwork:","shoot:","withdraw:shoot:"].iter().any(|p|key.starts_with(*p)){return self.sign_news(id,key);}
+        if ["cut:","roadshot:","filmwork:","shoot:","withdraw:shoot:"].iter().any(|p|key.starts_with(*p)){return self.sign_news(id,key);}
         if key.starts_with("seat:") || key.starts_with("withdraw:"){return self.sign_seat(id,key);}
         if key.starts_with("cancel:cinema:"){
             let x=self.character_actions.reels.get_mut(id).filter(|x|x.operator==self.player).ok_or_else(bad)?;
@@ -322,9 +323,10 @@ impl InitialWorld{
             self.admit_buyers(&mut order,minute,worked,actions,plan,lesson);
             let Some(audience)=self.audience_now(&id,&mut order,minute,worked,actions,plan,lesson) else{continue};
             if self.pay_screen(&id,&order,audience.len() as i64).is_err(){continue;}
+            let questions=self.film_questions(&id,&order,&audience);
             let x=self.character_actions.reels.get_mut(&id).unwrap();
             for p in audience.iter().chain([&x.operator]){plan.occupied.insert(p.clone(),HOUR);}
-            x.shows.push(Show{order,audience});
+            x.shows.push(Show{order,audience,questions});
         }
         self.finish_shoot(minute,worked,actions,plan,lesson);
         self.fund_cinema(minute,worked,actions,plan,lesson);
