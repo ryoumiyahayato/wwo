@@ -1,0 +1,14 @@
+[package]
+name="wwo-wage-counter"
+version="0.1.0"
+edition="2021"
+[[bin]]
+name="wwo-wage-counter"
+path="rust/strategic-host/src/main.rs"
+[dependencies]
+serde={version="=1.0.229",features=["derive"]}
+serde_json={version="=1.0.154",features=["float_roundtrip"]}
+rayon="=1.12.0"
+[profile.dev]
+debug=0
+incremental=false

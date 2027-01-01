@@ -511,7 +511,7 @@ impl InitialWorld {
             if Some(minute) == dock_start { self.run_dock_selection(); }
             #[cfg(feature = "baseline-profile")]
             day_measurement::mark_extra(&mut boundary_measure, 6);
-            if let Some((mut inputs, shift_offers)) = productive_inputs {
+            if let Some((mut inputs, shift_offers, payroll_cursor)) = productive_inputs {
                 // A landing can start a battle before the army settlement.
                 // Stop at that exact boundary, including its subminute clock.
                 let already_fighting = self.land_battle_in_progress();
@@ -633,6 +633,9 @@ impl InitialWorld {
                 // their original receipts, but the cash belongs to the current heir.
                 phase!("file_foreign_reports", self.file_foreign_reports())?;
                 phase!("sweep_estate_receipts", self.sweep_estate_receipts(minute))?;
+                // The day's retail is closed. Only later posted local payroll/dividends
+                // are new household income; already mirrored clinic/school wages stay single.
+                self.macro_economy.finish_late_payroll(&self.ledger, payroll_cursor, minute)?;
                 phase!("close_receipts", self.close_receipts(minute))?;
                 mark("close_receipts");
                 #[cfg(test)]
@@ -688,7 +691,7 @@ impl InitialWorld {
         &mut self,
         boundary: GameClock,
         managed_population: &BTreeMap<String, u64>,
-    ) -> io::Result<(BTreeMap<String, crate::formal_macro::LocalInputs>,super::army::ShiftOffers)> {
+    ) -> io::Result<(BTreeMap<String, crate::formal_macro::LocalInputs>,super::army::ShiftOffers, crate::formal_ledger::producer_clearing::HouseholdIncomeCursor)> {
         // Recruiting invalidates catchments; opening registrations can also
         // outdate an existing population snapshot. Refresh once before the first
         // day's counter/livelihood batch, instead of rebuilding per buyer.
@@ -971,6 +974,9 @@ impl InitialWorld {
         #[cfg(any(test, feature = "baseline-profile"))]
         day_measurement::mark(&mut measure, 4);
         mark("settle_population_day");
+        // Retail and class mobility have closed. No historical trade scan or
+        // saved checkpoint: incomplete daily boundaries are already quarantined.
+        let payroll_cursor = self.ledger.household_income_cursor();
         checkpoint()?;
         #[cfg(feature = "baseline-profile")]
         let mut tail_measure = day_measurement::start_extra();
@@ -1021,7 +1027,7 @@ impl InitialWorld {
         phase!("advance_commute", self.advance_commute(minute));
         #[cfg(feature = "baseline-profile")]
         day_measurement::mark_extra(&mut tail_measure, 0);
-        Ok((local,shift_offers))
+        Ok((local,shift_offers,payroll_cursor))
     }
 
     pub(in crate::formal_bootstrap) fn settle_person_death(&mut self, person: &str, minute: i64) -> io::Result<()> {

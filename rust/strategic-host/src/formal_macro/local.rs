@@ -17,6 +17,7 @@ mod grid;
 mod trucks;
 mod opening_orders;
 mod metered_power;
+mod late_payroll;
 mod works_lighting;
 const RETAIL_COMMISSION: f64 = 0.02;
 mod living;
@@ -465,6 +466,10 @@ pub(crate) struct LocalMarket {
     /// Subset of physical exports with no open-market counterparty.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub(super) private_exports: BTreeMap<String, f64>,
+    // Direct allocations are physical departures without a buyer/invoice.
+    // Paid relief and signed firm sales are private but are NOT in this subset.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub(super) allocated_exports: BTreeMap<String, f64>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub(super) cargo_losses: BTreeMap<String, super::detention::CargoLoss>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -485,6 +490,11 @@ pub(crate) struct LocalMarket {
     pub goods: BTreeMap<String, CommodityState>,
     #[serde(default)]
     pub input_orders: BTreeMap<String, f64>,
+    // For a partially supplied next-shift workshop order only: shelf already
+    // credited when publishing its net deficit. Not cash, cargo, daily
+    // turnover, additional orders, or a physical withdrawal.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    upstream_shelf_credit: BTreeMap<String, ShiftShelfReceipt>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub export_bids: BTreeMap<String, f64>,
     // Rebuilt from installed V3 lines and the saved inquiries at shift open.
@@ -557,6 +567,30 @@ pub(crate) struct LocalMarket {
     core_meal_coverage: Option<f64>,
     pub famine_deaths: u64,
     pub demographic_remainders: BTreeMap<String, [f64; 3]>,
+}
+
+// Independent observations at the point of matching. Do not trust an
+// isolated saved credit; a later auction can legitimately move the shelf or
+// increase the open book without changing what this shift already netted.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(try_from = "[f64; 4]", into = "[f64; 4]")]
+struct ShiftShelfReceipt { planned: f64, shelf: f64, published_open: f64, credit: f64 }
+
+impl From<ShiftShelfReceipt> for [f64; 4] {
+    fn from(r: ShiftShelfReceipt) -> Self { [r.planned, r.shelf, r.published_open, r.credit] }
+}
+impl TryFrom<[f64; 4]> for ShiftShelfReceipt {
+    type Error = &'static str;
+    fn try_from([planned, shelf, published_open, credit]: [f64; 4]) -> Result<Self, Self::Error> {
+        let close = |a:f64,b:f64| (a-b).abs() <= 16.*f64::EPSILON*a.abs().max(b.abs()).max(1.);
+        if ![planned,shelf,published_open,credit].into_iter().all(|q| q.is_finite() && q > 0.)
+            || shelf >= planned || published_open >= planned
+            || (planned - shelf > published_open && !close(planned - shelf, published_open))
+            || !close(credit,(planned-published_open).min(shelf)) {
+            return Err("invalid partial workshop shelf receipt");
+        }
+        Ok(Self {planned,shelf,published_open,credit})
+    }
 }
 
 #[derive(Clone, Deserialize, Serialize)]
@@ -643,6 +677,10 @@ pub(crate) struct ClassAccount {
     /// once, at the next visit, without adding it to the balance again.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub closing_income: Option<i64>,
+    /// Transient receipt attribution during this atomic daily close. The actual
+    /// balance and the next checkout's income already live in existing fields.
+    #[serde(skip)]
+    mirrored_after_retail: i64,
     /// Last quoted survival basket, centimes. Older native saves omit it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub basic_cost_centimes: Option<u64>,
@@ -811,14 +849,7 @@ impl LocalMarket {
     }
 
     pub(crate) fn post_public_instruction(&mut self, amount: i64) -> io::Result<()> {
-        let a = &mut self.class_accounts.as_mut().ok_or_else(|| invalid("missing household accounts"))?[2];
-        let carry = a.closing_income.unwrap_or(0).checked_add(amount)
-            .filter(|n| (1..=MAX_AMOUNT).contains(n))
-            .ok_or_else(|| invalid("instruction income exceeds cash limit"))?;
-        a.cash += amount as f64;
-        a.closing_income = Some(carry);
-        self.household_cash += amount as f64;
-        Ok(())
+        self.mirror_after_retail(2, amount)
     }
 
     pub(crate) fn named_source(&mut self, district:crate::administrative::AdminId,good:&str,milli:i64) {
@@ -888,6 +919,14 @@ impl LocalMarket {
     pub(super) fn workshop_exports(&self, good: &str) -> f64 {
         if self.net_restock.contains(good) { 0. }
         else { self.export_bids.get(good).copied().unwrap_or_default() }
+    }
+
+    pub(super) fn funded_export_turnover(&self, good: &str) -> f64 {
+        (self.goods[good].exports - self.allocated_exports.get(good).copied().unwrap_or_default()).max(0.)
+    }
+
+    pub(super) fn shift_shelf_credit(&self, good: &str) -> f64 {
+        self.upstream_shelf_credit.get(good).map_or(0., |receipt| receipt.credit)
     }
 
     pub(crate) fn funded_daily_orders(&self, good: &str) -> f64 {
@@ -1479,7 +1518,7 @@ impl MacroEconomy {
                         store
                     }),
                     internal_use: BTreeMap::new(),
-                    private_exports: BTreeMap::new(),
+                    private_exports: BTreeMap::new(), allocated_exports: BTreeMap::new(),
                     cargo_losses: BTreeMap::new(),
                     civic_upkeep: BTreeMap::new(),
             civic_health: Default::default(), town_works: Default::default(), housing: None, farm_fields: Default::default(), town_service: None,
@@ -1498,7 +1537,7 @@ impl MacroEconomy {
                     avenue_carbons: None,
                     unit: unit.into(),
                     goods,
-                    input_orders: BTreeMap::new(),
+                    input_orders: BTreeMap::new(), upstream_shelf_credit: BTreeMap::new(),
                     export_bids: BTreeMap::new(), net_restock: Default::default(), workshop_runs: None,
                     paper_forwarded: None,
                     upkeep: None,
@@ -1825,6 +1864,11 @@ impl MacroEconomy {
                     .chain(&node.material_turnover)
                     .chain(&node.off_market_output)
                     .any(|(good, q)| !node.goods.contains_key(good) || !q.is_finite() || *q < 0.)
+                || node.upstream_shelf_credit.iter().any(|(good, r)|
+                    !node.input_orders.get(good).is_some_and(|gross| {
+                        let live = *gross - node.material_turnover.get(good).copied().unwrap_or_default();
+                        live + 16.*f64::EPSILON*gross.abs().max(1.) >= r.published_open
+                    }))
                 || node.paper_forwarded.is_some_and(|(day,q)|day!=self.last_settlement_hour()/24
                     || !node.goods.contains_key("paper") || !q.is_finite() || q<=0.)
                 || node.rubber_collection_bid.is_some_and(|(day, q)| !self.inputs.industry_susu
@@ -1837,6 +1881,8 @@ impl MacroEconomy {
                 })
                 || node.cargo_losses.iter().any(|(id, loss)| !node.goods.contains_key(id)
                     || !loss.units.is_finite() || loss.units < 0. || loss.centimes < 0)
+                || node.allocated_exports.iter().any(|(id, q)| !q.is_finite() || *q <= 0.
+                    || !node.private_exports.get(id).is_some_and(|all| q <= all))
                 || node.private_exports.iter().any(|(id, q)| {
                     !q.is_finite() || *q < 0. || !node.goods.get(id).is_some_and(|row| *q <= row.exports)
                 })
@@ -3174,6 +3220,7 @@ impl LocalMarket {
                 .collect();
             room.planned = Some((hours, (self.producer_cash - cash).max(0.), held));
         }
+        self.upstream_shelf_credit.clear();
         for ((good, stock), quantity) in goods.iter().zip(rows).zip(reserved) {
             // A reservation against our own remaining stock does not require a purchase.
             let shortage = quantity - stock.inventory;
@@ -3184,6 +3231,14 @@ impl LocalMarket {
             let taken = self.material_turnover.get(&good.commodity_id).copied().unwrap_or_default();
             let order = self.input_orders.entry(good.commodity_id.clone()).or_default();
             *order = order.max(taken + shortage);
+            // Existing gross orders may already represent some or all of the
+            // same plan. Restore only the missing distinction for a later
+            // quote that nets physical inventory; never annualize this part.
+            let published_open = *order - taken;
+            let credit = (quantity - published_open).min(stock.inventory);
+            if let Ok(receipt) = ShiftShelfReceipt::try_from([quantity, stock.inventory, published_open, credit]) {
+                self.upstream_shelf_credit.insert(good.commodity_id.clone(), receipt);
+            }
         }
     }
 
@@ -3201,10 +3256,12 @@ impl LocalMarket {
     ) -> (f64, Vec<f64>, Vec<f64>, Vec<Option<f64>>, resources::MineLots, (Vec<Option<f64>>,f64)) {
         let goods = &catalog.commodities;
         let country = &catalog.countries[&self.unit];
-        let mut requirements: Vec<_> = household
-            .iter()
-            .zip(rows.iter_mut())
-            .map(|(q, row)| q + std::mem::take(&mut row.exports))
+        // A state transfer removes shelf stock but does not pay a workshop
+        // to replace it. Keep all paid export modes, including relief.
+        let allocated = std::mem::take(&mut self.allocated_exports);
+        let mut requirements: Vec<_> = household.iter().zip(rows.iter_mut()).zip(goods)
+            .map(|((q, row), good)| q + (std::mem::take(&mut row.exports)
+                - allocated.get(&good.commodity_id).copied().unwrap_or_default()).max(0.))
             .collect();
         // Merchants cannot quote mining output before a first lot exists.
         // Size a working lot from active district limits, not national GDP.
@@ -3758,6 +3815,7 @@ impl LocalMarket {
                 a.cash += accrued;
             }
             a.spending = 0.;
+            a.mirrored_after_retail = 0;
         }
         let available = |c: usize| {
             let liquid = wallets.as_ref().map_or(accounts[c].cash, |w| w[c].available as f64);
@@ -4324,7 +4382,7 @@ mod migration_cash_tests {
                     paid_workshop_hours: 0., plant_hours: 0.,
             warehouse: None,
             internal_use: BTreeMap::new(),
-            private_exports: BTreeMap::new(),
+            private_exports: BTreeMap::new(), allocated_exports: BTreeMap::new(),
             cargo_losses: BTreeMap::new(),
             civic_upkeep: BTreeMap::new(),
             civic_health: Default::default(), town_works: Default::default(), housing: None, farm_fields: Default::default(), town_service: None,
@@ -4341,7 +4399,7 @@ mod migration_cash_tests {
             yuzovka: None,
             yuzovka_coke: None,
             avenue_carbons: None,
-            unit: "fixture".into(), goods: BTreeMap::new(), input_orders: BTreeMap::new(), export_bids: BTreeMap::new(), net_restock: Default::default(), workshop_runs: None, paper_forwarded:None, upkeep: None, repair_parts: None, rubber_collection_bid:None, paid_orders: BTreeMap::new(),
+            unit: "fixture".into(), goods: BTreeMap::new(), input_orders: BTreeMap::new(), upstream_shelf_credit: BTreeMap::new(), export_bids: BTreeMap::new(), net_restock: Default::default(), workshop_runs: None, paper_forwarded:None, upkeep: None, repair_parts: None, rubber_collection_bid:None, paid_orders: BTreeMap::new(),
             funded_household: BTreeMap::new(), class_checkout: None, household_remainders: BTreeMap::new(),
             clichy_meter_prepayment: None,
             material_turnover: BTreeMap::new(), workshop_hourly_wages: BTreeMap::new(),
@@ -4358,6 +4416,84 @@ mod migration_cash_tests {
             international_liquidity_units: 0, trade_class: "bulk".into(), target_stock_days: 1.,
         };
         (market, coal)
+    }
+
+    #[test]
+    fn v164_partial_workshop_inputs_credit_the_shelf_once() {
+        // Actual catalog process and producer commission gate. This is a
+        // component fixture, not a claim about any particular natural factory.
+        let unit = "german_empire";
+        let center = "fixture";
+        let chemical = "industrial_chemicals";
+        let country = super::super::CountryInputs {
+            income: 2200, confidence: 10_000, agriculture: 100, industry: 100,
+            minerals: [70; 5],
+        };
+        let catalog = std::sync::Arc::new(MarketInputs::load(
+            BTreeMap::from([(unit.into(), country)])).unwrap());
+        let recipe = catalog.processes.iter().find(|p| p.recipe == Some("soap_works")).unwrap();
+        let output = recipe.outputs.iter().find(|(i,_)| *i == catalog.indexes["soap"]).unwrap().1;
+        let input = recipe.inputs.iter().find(|(i,_)| *i == catalog.indexes[chemical]).unwrap().1;
+        assert_eq!(input * 20., 10.);
+        let mut e = MacroEconomy::initialize(catalog.clone(), &BTreeMap::from([(unit.into(), 1000)]));
+        e.open_local([(center, unit, 1000)].into_iter());
+        let resources = resources::ResourceDay::new(0, &Default::default(), 0, 1., &BTreeMap::new(), |_| true);
+        // Audit each real quote. No ledger payment or physical movement intended.
+        let near = |a:f64,b:f64| assert!((a-b).abs() < 1e-8, "{a} != {b}");
+        let ample_cash = 1_000_000.;
+        let whole_shift = 20. * recipe.hours;
+        for (shelf, hours, cash, old_order, committed, expected, visible, credit) in [
+            (0., whole_shift, ample_cash, 0., 0, 10., 10., 0.),
+            (6., whole_shift, ample_cash, 0., 0, 4., 4., 6.),
+            (6., whole_shift, ample_cash, 0., 4000, 0., 4., 6.),
+            (10., whole_shift, ample_cash, 0., 0, 0., 0., 0.),
+            (12., whole_shift, ample_cash, 0., 0, 0., 0., 0.),
+            (6., 0., ample_cash, 0., 0, 0., 0., 0.),
+            (6., whole_shift, 0., 0., 0, 0., 0., 0.),
+            // A prior gross request may partly or wholly cover the same plan.
+            (6., whole_shift, ample_cash, 8., 0, 4., 8., 2.),
+            (6., whole_shift, ample_cash, 12., 0, 6., 12., 0.),
+        ] {
+            e.industrial_output_milli.clear();
+            e.industrial_output_milli.entry(center.into()).or_default().insert(chemical.into(), committed);
+            let n = e.local.get_mut(center).unwrap();
+            n.input_orders.clear(); n.material_turnover.clear(); n.export_bids.clear();
+            n.funded_household.clear(); n.paid_orders.clear();
+            n.funded_household.insert("soap".into(), [0., output * 20.]);
+            if old_order > 0. { n.input_orders.insert(chemical.into(), old_order); }
+            n.producer_cash = cash;
+            for state in n.goods.values_mut() {
+                state.inventory = 0.; state.exports = 0.; state.landed_unit_cost = None;
+                state.set_price(10.);
+            }
+            n.goods.get_mut("soap").unwrap().set_price(1000.);
+            n.goods.get_mut(chemical).unwrap().inventory = shelf;
+            let rows = catalog.commodities.iter().map(|g| n.goods[&g.commodity_id]).collect::<Vec<_>>();
+            n.reserve_upstream_orders(&catalog, std::slice::from_ref(recipe), &BTreeMap::new(), &rows,
+                &resources, hours);
+            near(n.funded_daily_orders(chemical), visible); // no new daily rate or freight budget
+            near(n.goods[chemical].inventory, shelf);
+            near(n.producer_cash, cash);
+            let saved = serde_json::to_value(&*n).unwrap();
+            let recovered: LocalMarket = serde_json::from_value(saved).unwrap();
+            *n = recovered;
+            near(e.commissioning_shortfall(center, chemical), expected);
+            near(e.domestic_supply_shortfall(center, chemical), expected);
+            let (on_hand, ceiling) = e.joint_position(center, chemical);
+            near(on_hand, shelf + committed as f64/1000.);
+            near(ceiling, visible * e.target_stock_days(chemical).unwrap() + credit);
+            // Actual additional stock acquired between the reservation and
+            // tomorrow's shift must still satisfy the outstanding quantity.
+            if credit == 6. && committed == 0 {
+                e.local.get_mut(center).unwrap().goods.get_mut(chemical).unwrap().inventory += 4.;
+                near(e.commissioning_shortfall(center, chemical), 0.);
+                let mut slot = serde_json::to_value(&e.local[center]).unwrap();
+                // Increasing only a stored credit must be rejected even if
+                // the ledger, open demand, and present shelf remain valid.
+                slot["upstream_shelf_credit"][chemical][3] = serde_json::json!(600000.);
+                assert!(serde_json::from_value::<LocalMarket>(slot).is_err());
+            }
+        }
     }
 
     #[test]
@@ -4757,6 +4893,77 @@ mod migration_cash_tests {
         assert_eq!(worker.unpaid_income, Some(9940.));
         assert_eq!(ledger.default_account("cohort:producers:town:0").unwrap().cash, 60);
         assert_eq!(ledger.cash_conservation(), (150, 150));
+    }
+
+    #[test]
+    fn v164_late_household_postings_budget_once_and_restore() {
+        let (mut market, coal) = household_fixture();
+        let center = "zone:market:town";
+        let mut ledger = Ledger::initialize_people([]).unwrap();
+        ledger.open_firm("firm:mill", "account:mill", 1_000).unwrap();
+        ledger.open_household_accounts(center, [25,0,10,0,0]).unwrap();
+        market.class_accounts = Some([ClassAccount {unpaid_income:Some(0.), ..Default::default()};5]);
+        // The manual and salaried class already earned this cash before the late window.
+        let a=market.class_accounts.as_mut().unwrap();
+        a[0].cash=25.; a[2].cash=10.; market.household_cash=35.;
+        ledger.pay_private_income("account:mill",center,"early",1440,25,"wage").unwrap();
+        let start=ledger.household_income_cursor();
+        // Representative genuine post-checkout freight wage, school wage, proprietor dividend.
+        let worker=ledger.opening_class_account(center,0).unwrap();
+        let teacher=ledger.opening_class_account(center,2).unwrap();
+        ledger.transfer("oil-unload:7:wage","account:mill",&worker,160,1440,"wage","station:1").unwrap();
+        ledger.transfer("school:term:pay","account:mill",&teacher,50,1440,"wage","catchment:1").unwrap();
+        market.post_public_instruction(50).unwrap();
+        ledger.pay_private_income("account:mill",center,"late",1440,30,"dividend").unwrap();
+        // A real non-income receipt changes the wallet but not receipt attribution.
+        ledger.transfer("not-pay","account:mill",&worker,10,1440,"goods","item").unwrap();
+        let rows=ledger.later_household_earnings(start,1440).unwrap();
+        assert_eq!(rows.len(),1);
+        assert_eq!(rows[center],[160,0,50,30,0]);
+        let before=ledger.cash_conservation();
+        market.accept_late_earnings(rows[center]).unwrap();
+        let a=market.class_accounts.unwrap();
+        assert_eq!(a.map(|r|r.closing_income.unwrap_or(0)),[160,0,50,30,0]);
+        assert_eq!(a.map(|r|r.income as i64),[160,0,50,30,0]);
+        assert_eq!(a[2].cash,60.); // no double school payment or credit.
+        assert_eq!(a[0].living.surplus,160);
+        // Controlled before/after: same cash, prices, basic need and shelf. Only
+        // classification of the verified wage changes the next real basket.
+        use crate::formal_household::demand::{self,Account,Good};
+        let goods=[("bread",100),("soap",100)].map(|(id,price)| Good {
+            tier:demand::tier(id).unwrap(),staple:id=="bread",price,reference_price:price,
+        });
+        let baskets=std::array::from_fn(|i|if i==0 {vec![1000,20000]}else{vec![0,0]});
+        let real=ledger.household_wallets(center,2880).unwrap()[0];
+        let buy=|income:u64| {
+            let mut budgets=[Account::default();5];
+            budgets[0]=Account{cash:real.available as u64,income,spending:0};
+            let mut stock=[1000,20000];
+            let purchases=demand::settle(&goods,&baskets,&mut stock,&mut budgets);
+            assert_eq!(budgets[0].cash+budgets[0].spending,real.available as u64);
+            (purchases.by_class[0][0],purchases.by_class[1][0],budgets[0].spending)
+        };
+        let baseline=buy(real.income as u64);
+        let fixed=buy((real.income+a[0].closing_income.unwrap()) as u64);
+        assert_eq!((baseline.0,fixed.0),(1000,1000));
+        assert!(fixed.1>baseline.1 && fixed.2>baseline.2);
+        assert!(ledger.later_household_earnings(ledger.household_income_cursor(),1440).unwrap().is_empty());
+        let mut restored=Ledger::restore(&ledger.snapshot(),true).unwrap();
+        let restored_classes=serde_json::from_value(serde_json::to_value(a).unwrap()).unwrap();
+        market.class_accounts=Some(restored_classes);
+        assert_eq!(ledger.household_wallets(center,2880).unwrap()[0].income,0); // old minute-only read.
+        let mut shelf=[CommodityState{inventory:0.,price_centimes:100,..Default::default()}];
+        let quote=|m:&mut LocalMarket,l:&mut Ledger,s:&mut [CommodityState],minute|
+            m.settle_class_purchases(std::slice::from_ref(&coal),s,&[1.],None,[1.,0.,0.,0.,0.],[0.;5],0.,0.,
+                Some(Checkout::Direct{ledger:l,center,market:"local",minute}));
+        quote(&mut market,&mut restored,&mut shelf,2880).unwrap();
+        assert_eq!(market.class_accounts.unwrap()[0].income,160.);
+        assert_eq!(market.class_accounts.unwrap()[2].income,50.);
+        assert_eq!(market.class_accounts.unwrap()[3].income,30.);
+        quote(&mut market,&mut restored,&mut shelf,4320).unwrap();
+        assert_eq!(market.class_accounts.unwrap()[0].income,0.);
+        assert_eq!(before,restored.cash_conservation());
+        assert_eq!(before.0,before.1);
     }
 
     #[test]
