@@ -798,6 +798,12 @@ impl LocalMarket {
         self.background_wages.sector_sample(minute)[1]
     }
 
+    /// Seven-day (cleared centimes, hours worked) totals for school-term wage
+    /// calculations, in agricultural then industrial order.
+    pub(crate) fn sector_wage_samples(&self, minute: i64) -> [(i128, f64); 2] {
+        self.background_wages.sector_sample(minute)
+    }
+
     #[cfg(test)]
     pub(crate) fn fixture_occupational_wages(&mut self, minute: i64) -> io::Result<()> {
         use background_wages::{Source, Window, WorkKind};
