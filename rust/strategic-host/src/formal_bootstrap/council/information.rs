@@ -199,6 +199,14 @@ impl InitialWorld {
                 let region = self.sources.places().get(place).map_or("", |p| p.name.as_str());
                 terms.push_str(&format!(" {} {} {} {} {}", o.name, o.unit, place, region,
                     entity_or("places", place, region, false)));
+                // Site records are searchable only to the same readership
+                // as the factory address on the holdings page.
+                if let Some(plant) = o.firm.as_deref().and_then(|firm| self.funded_site_base(firm)) {
+                    if self.council_access(id) >= 75 {
+                        terms.push(' ');
+                        terms.push_str(&plant.site_name);
+                    }
+                }
                 for en in [true, false] {
                     for (kind, key) in [("political_units", o.unit.as_str()), ("admin1", place), ("admin2", place)] {
                         if let Some(name) = entity_ref(kind, key, en) {

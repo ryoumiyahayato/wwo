@@ -127,6 +127,16 @@ impl Catalogue {
         result.rows(&json(include_str!("../../../data/world_map/shipping_routes.json")), "routes", "shipping_routes", &["id"]);
         result.rows(&json(include_str!("../../../data/world_map/historical/industrial_enterprises_1900.json")),
             "sites", "enterprises", &["key"]);
+        // These historical lines are registered by their own opening modules,
+        // outside industrial_enterprises_1900. Install both names before
+        // deriving organization, firm, site and account aliases below.
+        for (key, zh, original) in [
+            ("akhverdov_grozny", "伊·阿·阿赫韦尔多夫公司", "И. А. Ахвердов и К°"),
+            ("salin_solvay", "索尔维公司", "Solvay et Cie"),
+            ("steaua_campina", "罗马尼亚之星公司", "Steaua Română"),
+        ] {
+            result.add("enterprises", key, zh, original);
+        }
         result.rows(&json(include_str!("../../../data/world_map/historical/civic_organizations_1900.json")),
             "organizations", "civic_organizations", &["id"]);
         let market = json(include_str!("../../../data/alpha/commodity_market_1900.json"));
@@ -346,7 +356,11 @@ pub fn entity_or(kind: &str, id: &str, original: &str, english: bool) -> String 
         let long_tail = matches!(kind, "places" | "admin2");
         (!is_placeholder(original) && !is_machine_id(original) && (english || long_tail || han(original)))
             .then_some(original)
-    }).or_else(|| entity_ref(kind, id, !english)).unwrap_or_default().to_owned()
+    }).or_else(|| entity_ref(kind, id, !english)).unwrap_or_else(|| {
+        // A registered business can have only a source-language name.
+        // Keep the same placeholder and machine-ID checks as the catalogue.
+        if kind == "enterprises" { safe_label(original.trim(), true, "") } else { "" }
+    }).to_owned()
 }
 
 pub fn place(id: &str, english: bool) -> String { entity("places", id, english) }
