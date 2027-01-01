@@ -1099,7 +1099,7 @@ impl Process {
         let good = &goods[*i];
         let id = good.commodity_id.as_str();
         (self.inputs.is_empty() && resources.short_legs_active() && good.unit_mass_kg > 0
-            && matches!(id, "milk" | "fish" | "timber")).then_some(id)
+            && matches!(id, "milk" | "fish" | "timber" | "coal" | "iron_ore")).then_some(id)
     }
 
     pub(super) fn primary_hours(&self, index: usize) -> Option<f64> {
@@ -3307,7 +3307,6 @@ impl LocalMarket {
         // The export mines work to a longer shipping cycle than local mills.
         // Unsold stock stops further work. This is a production plan only:
         // margin, wages, joint labor, withdrawals and extraction still bind.
-        let site = |id: &str| pop.resources.capacity(catalog.indexes[id], 1., None);
         // The first clearing establishes the district's actual wage bill.
         // Do not pre-empt current orders with a speculative opening purchase.
         let float = if self.worked_hours > 0. {
@@ -3325,10 +3324,16 @@ impl LocalMarket {
                 "pig_iron" | "steel" => (0.02, 7.),
                 _ => (0.01, 7.),
             };
+            // Only the ore pit's own replenishment scales with reachable
+            // output. A furnace can still work from its existing feedstock.
+            let shipment = if product == "iron_ore" {
+                processes.iter().find(|p| p.primary_hours(i).is_some())
+                    .and_then(|p| p.collection_product(goods, &pop.resources))
+            } else { None };
+            let mut supply = pop.resources.local_primary_capacity(catalog.indexes[resource], 1., shipment);
             // Do not commission speculative sawmilling or coking against
             // fuel and timber needed for local delivery. The full recipe
             // still governs withdrawal and orders from actual customers.
-            let mut supply = site(resource);
             if matches!(resource, "coal" | "timber") {
                 let j = catalog.indexes[resource];
                 supply = supply.min((rows[j].inventory - requirements[j]).max(0.));
@@ -3420,7 +3425,7 @@ impl LocalMarket {
             let product = process.collection_product(goods, &resources);
             let harvest = if process.recipe == Some(SUGAR_REFINERY) {
                 resources.harvest_factor(resources::ResourceKey::SugarCrop, None)
-            } else if process.inputs.is_empty() {
+            } else if process.inputs.is_empty() && !matches!(product, Some("coal" | "iron_ore")) {
                 resources.harvest_factor(resources::ResourceKey::Commodity(process.resource(catalog).0), product)
             } else { 1. };
             let orders = process
@@ -3589,12 +3594,17 @@ impl LocalMarket {
                 } else if process.inputs.is_empty() {
                     let (primary, units) = process.resource(catalog);
                     let rate = hours / (batches * units);
-                    if resources.is_mineral(primary) {
+                    let product = process.collection_product(goods, &resources);
+                    if resources.is_mineral(primary) || matches!(product, Some("coal" | "iron_ore")) {
                         let budget = if retry { (pop.hours - self.worked_hours).max(0.) } else { worked };
                         let ids = [catalog.indexes["coal"], catalog.indexes["machinery"]];
                         let supplies = ids.map(|i| rows[i].inventory.max(0.));
-                        let (extracted, used, spent) = resources.extract_equipped(
-                            primary, actual * units, rate, None, budget, supplies);
+                        // The working copy shares the opening catchment. Check each
+                        // draw again as other shifts can exhaust the connected pit.
+                        let (extracted, used, spent) = resources.extract_equipped_matching(
+                            primary, actual * units, rate,
+                            |id| product.is_none_or(|p| pop.resources.collection_leg(id, p).is_some()),
+                            budget, supplies);
                         for (i, q) in ids.into_iter().zip(spent) {
                             inputs_used[i] += q;
                             input_orders[i] += q;
@@ -3617,7 +3627,6 @@ impl LocalMarket {
                             (resources.extract_rubber_order(primary, actual * units, rate,
                                 (ordinary - *completed).max(0.) * units), 0.)
                         } else {
-                            let product = process.collection_product(goods, &resources);
                             resources.local_primary_shift(primary, actual * units, rate, product)
                         };
                         actual = draw / units;
