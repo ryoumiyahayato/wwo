@@ -2,6 +2,9 @@
 use super::*;
 use crate::formal_ledger::MAX_AMOUNT;
 use crate::formal_macro::PRICE_SCALE;
+#[path="rifles.rs"]
+mod rifles;
+pub(super) use rifles::{Rapid,SEMI};
 
 /// Fill empty places first. A returned piece must be both carried and
 /// replaced. An incomplete delivery cannot issue the unfilled balance.
@@ -169,7 +172,8 @@ impl InitialWorld {
                 && s.fresh_field.is_none_or(|(day,_)|day<=self.clock.current_day()
                     && self.technology_known_by(owner,"heavy_howitzers",day-1))
                 && s.fresh.is_none_or(|(day,_)|day<=self.clock.current_day()
-                    && self.section_knowledge(owner,day).into_iter().any(|b|b))))
+                    && (self.section_knowledge(owner,day).into_iter().any(|b|b)
+                        || self.technology_known_by(owner,SEMI,day-1)))))
     }
 
     pub(super) fn check_pattern_return(&self,owner:&str,d:AdminId,p:PatternIssue)->io::Result<()> {
@@ -317,7 +321,8 @@ impl InitialWorld {
             *received.entry(g).or_default()+=q;
             let day=minute/crate::formal_clock::MINUTES_PER_DAY;
             let field=matches!(kind,Lot::Field) && day>0 && self.technology_known_by(&owner,"heavy_howitzers",day-1);
-            let eligible=matches!(kind,Lot::Rifle) && self.section_knowledge(&owner,day).into_iter().any(|v|v);
+            let eligible=matches!(kind,Lot::Rifle) && (self.section_knowledge(&owner,day).into_iter().any(|v|v)
+                || day>0 && self.technology_known_by(&owner,SEMI,day-1));
             if matches!(kind,Lot::Field) {
                 self.tag_armory_melt(&owner,district,&firm,day,lots.field_sets,q,paid);
             }
@@ -416,6 +421,7 @@ impl InitialWorld {
             let used=Self::designate_sections(self.armies.units.get_mut(id).unwrap(),day,knows,n);
             s.take_fresh(day,used);
         }
+        self.issue_rapid(ids,day);
     }
 
     pub(super) fn local_arsenal_district(&self,id:&str)->Option<AdminId> {

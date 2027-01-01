@@ -72,6 +72,7 @@ impl InitialWorld {
         rifle.then_some("service_rifles").into_iter().chain(field.then_some("quick_firing_field_guns"))
             .chain(super::sections::SPECIAL.into_iter().filter(move |&id|if id=="infantry_anti_tank_weapons" {launchers} else {sections}))
             .chain(heavy.then_some("heavy_howitzers"))
+            .chain(sections.then_some(super::rearm::SEMI))
             .chain(works.then_some("field_fortification")).chain(open.then_some(tactics))
             .chain(self.bridge_muster_site(owner).then_some("bridging_engineers"))
             .chain(crews.then_some("heavy_machine_guns")).chain(crews.then_some("mortars"))

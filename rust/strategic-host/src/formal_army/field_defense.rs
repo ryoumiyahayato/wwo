@@ -271,8 +271,10 @@ impl InitialWorld {
             defense.rounds=a.ordnance.field_stores_milli.get("ammunition").copied().unwrap_or(0);
         }
         let sections=a.section_strength();
-        if sections.iter().any(|&n|n>0) && !self.military_refuses_orders(id)
+        let semi=a.rapid_strength(day);
+        if (sections.iter().any(|&n|n>0) || semi>0) && !self.military_refuses_orders(id)
             && a.condition.organization_bp>=7_500 {
+            defense.semi=semi;
             defense.sections=sections;
             if a.destination.is_some() {defense.sections[2..].fill(0);}
             defense.strength=a.strength;

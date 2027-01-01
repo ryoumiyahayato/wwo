@@ -390,6 +390,7 @@ impl TacticalBattle {
         let protection=if defender.ammunition_milli>0 && self.entry.forces[1-i].supplies_milli.values()
             .all(|&n|n>=i64::from(self.turn)) {enemy.cover(target.terrain(own),force.ordinary_fire().artillery)} else {0};
         let mut support=force.defense;
+        if self.turn!=1 {support.semi=0;}
         if support.medium_road.is_some_and(|ends|!ends.contains(&own.cell)) {support.medium_road=None;}
         support.rocket &= !side.rocket_spent && side.route_index==0 && !side.marching;
         support.tanks=support.tanks.saturating_sub(side.tank_sorties);

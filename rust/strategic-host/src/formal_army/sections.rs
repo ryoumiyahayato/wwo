@@ -1,12 +1,15 @@
 //! The special issue is a subset of modern small arms, never another store.
 //! Reserve one section in eight for each specialist role (simulation scale).
 use super::*;
+use super::rearm::Rapid;
 
 pub(super) const SPECIAL:[&str;4]=["light_machine_guns","submachine_guns","anti_tank_rifles","infantry_anti_tank_weapons"];
 
 #[derive(Clone,Copy,Default,Debug,Deserialize,Serialize)]
 #[serde(default,deny_unknown_fields)]
 pub(super) struct Sections {
+    #[serde(skip_serializing_if="Rapid::empty")]
+    pub(super) rapid:Rapid,
     #[serde(deserialize_with="section_array")]
     counts:[i64;4],
     #[serde(deserialize_with="section_array")]
@@ -26,8 +29,8 @@ fn section_array<'de,D:serde::Deserializer<'de>>(d:D)->Result<[i64;4],D::Error> 
 }
 
 impl Sections {
-    pub(super) fn empty(&self)->bool { self.counts==[0;4] && self.dates==[0;4] && self.heavy.is_none() }
-    pub(super) fn total(&self)->i64 { self.counts.iter().copied().fold(0,i64::saturating_add) }
+    pub(super) fn empty(&self)->bool { self.counts==[0;4] && self.dates==[0;4] && self.heavy.is_none() && self.rapid.empty() }
+    pub(super) fn total(&self)->i64 { self.counts.iter().copied().fold(self.rapid.total(),i64::saturating_add) }
     pub(super) fn valid(&self,rifles:i64,sets:i64)->bool {
         if self.heavy.is_some_and(|(d,n)|d<=0 || n<=0 || n>sets/4)
             || self.counts[3]>sets/2-self.heavy_count()*2 {return false;}
@@ -46,6 +49,7 @@ impl Sections {
             rifles-=*n;
             if *n==0 {*d=0;}
         }
+        self.rapid.retain(rifles);
     }
     fn fill(&mut self,mut quota:i64,day:i64,limits:[i64;4])->i64 {
         let original=quota;
@@ -82,7 +86,7 @@ impl InitialWorld {
     }
     pub(super) fn valid_sections(&self,a:&StrategicArmy)->bool {
         let s=a.ordnance.pattern_issue.sections;
-        s.heavy.is_none_or(|(day,_)|day<=self.clock.current_day()
+        s.rapid.valid(self,&a.government) && s.heavy.is_none_or(|(day,_)|day<=self.clock.current_day()
             && self.technology_known_by(&a.government,"heavy_howitzers",day-1))
             && s.dates.into_iter().zip(SPECIAL).all(|(day,id)|day==0 || day<=self.clock.current_day()
             && self.technology_known_by(&a.government,id,day-1))

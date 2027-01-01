@@ -89,6 +89,7 @@ pub(crate) struct FieldDefense {
     pub dispersed: u64,
     pub strength: u64,
     pub sections:[u64;4],
+    pub semi:u64,
     pub heavy:u64,
     pub detached:u64,
     pub armor_target:u64,
@@ -104,7 +105,7 @@ pub(crate) struct FieldDefense {
 }
 
 #[derive(Clone,Copy,Debug,PartialEq,Eq,Deserialize,Serialize)]
-pub(crate) enum BurstRole { Advance, Close, AntiArmor, Launcher, Heavy, Gun, Tank, Rocket }
+pub(crate) enum BurstRole { Advance, Close, AntiArmor, Launcher, Heavy, Gun, Tank, Rocket, Semi }
 
 impl FieldDefense {
     // The designated troops have already left the ordinary rifle and
@@ -153,6 +154,8 @@ impl FieldDefense {
         }
         else if close && matches!(terrain,FormationTerrain::Urban) && self.sections[1]>0 {
             (BurstRole::Close,self.sections[1],5_000u128)
+        } else if self.semi>0 && armored_bp<BASIS_POINTS {
+            (BurstRole::Semi,self.semi,4_000u128)
         } else if moving && (close || matches!(terrain,FormationTerrain::Open)) {
             (BurstRole::Advance,self.sections[0],3_500u128)
         } else {return None};
@@ -659,6 +662,11 @@ impl LandBattle {
                         u.team!=team && u.health>0 && Vec2::from_array(u.position).distance(aim)<=BODY_RADIUS)) {
                         let distance=Vec2::from_array(source.position).distance(Vec2::from_array(target.position));
                         let mut crew=*support;
+                        // Only the first line element can use its opening shot.
+                        // Its magazine persists across saves and cannot reset.
+                        if crew.semi>0 && (source.ammo!=AMMO-1 || !self.units.iter()
+                            .find(|u|u.team==team && !u.artillery && !u.armored && !u.anti_tank && !u.tank)
+                            .is_some_and(|u|u.id==source.id)){crew.semi=0;}
                         if crew.model==TankModel::Medium && !terrain.parcel_at(f64::from(source.position[0]),f64::from(source.position[1]))
                             .is_some_and(|p|p.ground==crate::battlefield_terrain::GameGround::Street) {crew.medium_road=None;}
                         crew.rocket &= !source.armored && !target.artillery;
@@ -1011,6 +1019,7 @@ impl LandBattle {
                             attacker.defense.tanks=u64::from(source.tank && shot.burst_role==Some(BurstRole::Tank));
                             if attacker.defense.model==TankModel::Medium && source.tank_ticks==0 {attacker.defense.medium_road=None;}
                             attacker.defense.rocket=shot.burst_role==Some(BurstRole::Rocket);
+                            if shot.burst_role!=Some(BurstRole::Semi){attacker.defense.semi=0;}
                             let armor=if !units[index].artillery && (defender.defense.armor_target==BASIS_POINTS
                                 || units[index].armored && defender.defense.armor_target>0) {
                                 BASIS_POINTS
