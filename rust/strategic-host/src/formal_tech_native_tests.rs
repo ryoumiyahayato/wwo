@@ -171,6 +171,7 @@ fn v164_native_autonomous_research_continuity() -> io::Result<()> {
     // Prefer an enterprise. If the native close only commissioned government
     // work, keep following it while seeking the first firm in this same cycle.
     let mut tracked = BTreeMap::<String, (String, i64, i64)>::new();
+    let mut ordinary_d1 = Vec::new();
     let mut found = false;
     let mut found_firm = false;
     let mut firm_reviews = 0;
@@ -223,6 +224,11 @@ fn v164_native_autonomous_research_continuity() -> io::Result<()> {
                 if found && !enterprise { continue; }
                 assert_eq!(charges(&w, owner), 1, "{owner}");
                 if check_start(&w, owner, source) {
+                    if day == 1 {
+                        let receipt = &state.appropriations[p.technology];
+                        ordinary_d1.push((owner.clone(), p.technology.to_owned(), p.start_day,
+                            p.required_days, receipt.payment.clone(), receipt.payer.clone()));
+                    }
                     candidates.push((!enterprise, owner.clone(), p.technology.to_owned(), i64::from(p.required_days)));
                 }
             }
@@ -243,6 +249,43 @@ fn v164_native_autonomous_research_continuity() -> io::Result<()> {
         }
         if tracked.is_empty() && (found_firm || day >= REVIEW_DAYS) { break; }
         close(&mut w)?;
+    }
+
+    // Only research advanced. Restore just that book into an empty map so
+    // restore_research's merge cannot hide an omitted project or receipt.
+    let day = w.clock.current_day();
+    let saved = serde_json::to_value(&w.technology.research)?;
+    let book = serde_json::from_value(saved.clone())?;
+    w.technology.research.clear();
+    w.restore_research(book)?;
+    assert_eq!(serde_json::to_value(&w.technology.research)?, saved);
+
+    for (owner, id, start, required, payment, payer) in &ordinary_d1 {
+        let state = &w.technology.research[owner];
+        let receipt = &state.appropriations[id];
+        assert_eq!((&receipt.payment, &receipt.payer), (payment, payer), "{owner} {id}");
+        assert!(w.verify_appropriation(owner, id, receipt, *start), "{owner} {id}");
+        let bill = w.ledger.payment(payment).unwrap();
+        let duration = i64::from(*required);
+        assert_eq!((bill.minute, bill.amount), (*start * MINUTES_PER_DAY, duration), "{owner} {id}");
+        // A scheduled renewal has its own appropriation. The initial order stays paid once.
+        assert_eq!(charges(&w, owner), state.appropriations.len(), "{owner} {id}");
+        let due = *start + duration;
+        let completed = state.completed.get(id).copied();
+        let elapsed = if day >= due {
+            assert_eq!(completed, Some(due), "{owner} {id}");
+            assert!(!w.technology_known_by(owner, id, due - 1) && w.technology_known_by(owner, id, due),
+                "{owner} {id}");
+            assert!(w.research_progress(owner).is_none_or(|p| p.technology != id.as_str()), "{owner} {id}");
+            due - *start
+        } else {
+            assert!(completed.is_none() && !w.technology_known_by(owner, id, day), "{owner} {id}");
+            let p = w.research_progress(owner).expect("unfinished D1 order missing");
+            assert_eq!((p.technology, p.start_day, p.elapsed_days, p.required_days),
+                (id.as_str(), *start, day - *start, *required), "{owner} {id}");
+            p.elapsed_days
+        };
+        eprintln!("V164 research-calendar D{day} owner={owner} topic={id} start=D{start} due=D{due} completed_day={completed:?} progress={elapsed}/{required} paid={} payer={payer} receipt={payment}", bill.amount);
     }
     Ok(())
 }
