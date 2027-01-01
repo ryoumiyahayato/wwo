@@ -23,7 +23,8 @@ pub(super) fn frame(n:u8)->Vec<(&'static str,i64)>{
 pub(super) fn hours(n:u8)->[i64;4]{[2,3,1,if n==13{4}else{8}]}
 
 impl Job{
-    pub(super) fn engine(&self)->bool{matches!(self.mission,Mission::Fighter(fighter::Task::Frame(1))|Mission::Bomber(bomber::Task::Frame(1)))}
+    pub(super) fn engine(&self)->bool{matches!(self.mission,Mission::Fighter(fighter::Task::Frame(1))|Mission::Bomber(bomber::Task::Frame(1)))
+        || matches!(&self.mission,Mission::Float(p) if p.engine())}
 }
 impl InitialWorld{
     pub(super) fn expire_engine_offers(&mut self,day:i64){self.armies.air.offers.retain(|_,p|day-p.day<=28);}
@@ -91,7 +92,10 @@ impl InitialWorld{
             && !log.iter().any(|e|matches!(e.job.mission,Mission::Fighter(fighter::Task::Frame(1))));
         let bomber=self.technology_known_by(gov,bomber::TOPIC,day)
             && !log.iter().any(|e|matches!(e.job.mission,Mission::Bomber(bomber::Task::Frame(1))));
-        if self.engine_supplier(&b)?.as_str()!=o || !(fighter || bomber){return None;}
+        let sea=self.technology_known_by(gov,float::TOPIC,day)
+            && !log.iter().any(|e|matches!(&e.job.mission,Mission::Float(p) if p.engine()))
+            && self.military_seaplane_lane(&b).is_some();
+        if self.engine_supplier(&b)?.as_str()!=o || !(fighter || bomber || sea){return None;}
         Some(Offer{maker:o.into(),owner:gov.into(),signer:self.player.clone(),day,works:works.into()})
     }
     pub(in crate::formal_bootstrap) fn air_engine_choices(&self,o:&str)->Vec<(String,String)>{

@@ -6,6 +6,16 @@ fn ray([x,y]:[f64;2],dir:i32,m:f64)->[i32;2]{
     [x+s*m/(111_320.*y.to_radians().cos()),y+c*m/111_320.].map(|p|(p*1e6).round() as i32)
 }
 impl InitialWorld{
+    pub(in crate::formal_bootstrap) fn military_seaplane_lane(&self,b:&crate::formal_bootstrap::technology_v2::AirBase)->Option<[[i32;2];2]>{
+        Some(self.shoreline(b.center.strip_prefix("market:center:")?,b.d)?.1)
+    }
+    pub(in crate::formal_bootstrap) fn water_lane_reserved(&self,c:&str,day:i64)->bool{
+        self.technology_v2.air.water.lines.values().any(|l|{
+            let r=&l.route;
+            (r.from.center==c || r.to.center==c) && (l.log.last().is_some_and(|q|q.day==day && q.task.flight())
+                || l.open(day) && l.next().flight() && l.demand(self,day) && self.boat_weather(r,day))
+        })
+    }
     fn shoreline(&self,id:&str,d:AdminId)->Option<([i32;2],[[i32;2];2])>{
         let net=self.transport.network();
         let a=net.node_coordinates(id)?;

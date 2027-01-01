@@ -158,7 +158,7 @@ impl Plates{
 // visual patrols. No second trainer is minted when a camera is fitted.
 pub(super) fn wear(log:&[Entry])->usize{
     log.iter().rev().take_while(|r|!matches!(r.job.mission,Mission::Overhaul))
-        .filter(|r|r.flew() && !matches!(r.job.mission,Mission::Fighter(_)|Mission::Bomber(_))).count()
+        .filter(|r|r.flew() && !matches!(r.job.mission,Mission::Fighter(_)|Mission::Bomber(_)|Mission::Float(_))).count()
 }
 
 fn strips(log:&[Entry])->impl DoubleEndedIterator<Item=(&Entry,Phase)>{
@@ -310,6 +310,7 @@ impl Job{
         match self.mission{
             Mission::Watch{..}=>recon,
             Mission::Maritime(ref p)=>p.qualified(w,self),
+            Mission::Float(ref p)=>p.qualified(w,self),
             Mission::Battery(_)=>w.technology_known_by(&self.owner,battery::AA,self.day-1),
             Mission::Radar(_)=>w.technology_known_by(&self.owner,radar::RADAR,self.day-1),
             Mission::Board(ref t)=>t.eligible(w,self),

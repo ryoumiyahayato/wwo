@@ -74,6 +74,7 @@ impl InitialWorld{
         }))
     }
     pub(in crate::formal_bootstrap) fn deliver_sea_signals(&mut self,now:i64){
+        self.deliver_float_reports(now);
         let mut ready=Vec::new();
         for (id,v) in &self.armies.air.logs{
             let Some(e)=v.last() else{continue;};

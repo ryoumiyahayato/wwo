@@ -27,7 +27,7 @@ mod welding;
 mod convoy;
 #[path = "formal_navy/submarines.rs"]
 mod submarines;
-pub(super) use submarines::SeaWatch;
+pub(super) use submarines::{SeaWatch,FleetFix,WaterReport};
 #[path = "formal_navy/sonar.rs"]
 mod sonar;
 #[path = "formal_navy/adoption.rs"]

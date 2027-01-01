@@ -33,7 +33,7 @@ impl InitialWorld{
         let leg=(j.fuel()>0 && !j.network()).then_some(sortie::Leg::Booked);
         let q=Entry{job:j,rate,prices,oil,order:None,sight:None,plates:None,brief:None,leg,sent:false,request:None,
             fire:None,recalled:None,engine:None,challenge:None,intercepted:None,release:None,stand_down:None,screened:None,
-            alert:None,signal:None,patches:BTreeSet::new(),patched:false};
+            alert:None,signal:None,sea_report:None,patches:BTreeSet::new(),patched:false};
         q.cost()?;
         Some(q)
     }
@@ -186,8 +186,9 @@ impl InitialWorld{
         self.net_adoption(o,out);
         self.vector_adoption(o,out);
         self.maritime_adoption(o,out);
+        self.float_adoption(o,out);
         if !out.has(RECON){return;}
-        if let Some(p)=self.armies.air.orders.get(o).filter(|p|!matches!(p.job.mission,Mission::Survey(..)|Mission::Receiver|Mission::Battery(_)|Mission::Fighter(_)|Mission::Bomber(_)|Mission::Radar(_)|Mission::Board(_)|Mission::Maritime(_))
+        if let Some(p)=self.armies.air.orders.get(o).filter(|p|!matches!(p.job.mission,Mission::Survey(..)|Mission::Receiver|Mission::Battery(_)|Mission::Fighter(_)|Mission::Bomber(_)|Mission::Radar(_)|Mission::Board(_)|Mission::Maritime(_)|Mission::Float(_))
             && self.technology_known_by(o,RECON,p.job.day-1)){
             out.signed(RECON,p.job.day-1,&p.job.base.center,p.job.label());
         }
@@ -232,11 +233,12 @@ impl InitialWorld{
                     || !r.valid_radar(self,&log[..index],self.clock.snapshot().total_minutes)
                     || !r.valid_board(&log[..index])
                     || !r.valid_signal(self,self.clock.snapshot().total_minutes)
+                    || !r.valid_float(self,&log[..index],self.clock.snapshot().total_minutes)
                     || !r.valid_net(self,&log[..index],self.clock.snapshot().total_minutes)
                     || !r.guide_valid(&log[..index])
                     || !r.valid_survey(self,&log[..index]){return Err(bad());}
                 match j.mission{
-                    Mission::Battery(_)|Mission::Fighter(_)|Mission::Bomber(_)|Mission::RepairTrainer|Mission::Radar(_)=>{},
+                    Mission::Battery(_)|Mission::Fighter(_)|Mission::Bomber(_)|Mission::Float(_)|Mission::RepairTrainer|Mission::Radar(_)=>{},
                     Mission::Board(circuit::Work::Fit(_)|circuit::Work::Proof(_))=>{},
                     Mission::Convert if !battery::converted(&log[..index])=>{},
                     Mission::Overhaul if used==3=>used=0,

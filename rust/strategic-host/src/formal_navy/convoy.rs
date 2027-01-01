@@ -185,6 +185,12 @@ impl InitialWorld {
             && self.live_merchant(m) && self.domestic_merchant(o,m.ticket)
             && self.naval_war(o,&m.opponent) && self.passage_open(o,&m.edge)).then_some(m.edge.as_str())
     }
+    pub(super) fn recon_escort(&self,id:&str,o:&str,edge:&str,ticket:u64,at:i64)->bool{
+        self.air_escort_edge(id,o,at/DAY)==Some(edge)
+            && self.navy.convoys.get(id).is_some_and(|m|m.ticket==ticket && m.rendezvous<=at
+                && self.navy.fleets.get(id).is_some_and(|f|f.voyage.is_none() && f.escort_power()>0
+                    && matches!(&f.station,NavalStation::Sea{route_id,zone} if route_id==edge && zone==&m.zone)))
+    }
     pub(super) fn air_escort_available(&self,id:&str,o:&str,edge:&str,ticket:u64,at:i64)->bool{
         self.air_escort_edge(id,o,at/DAY)==Some(edge)
             && self.navy.convoys.get(id).is_some_and(|m|m.ticket==ticket && m.rendezvous<=at

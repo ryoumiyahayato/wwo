@@ -180,6 +180,7 @@ impl Entry{
         let [up,down]=self.wheels()?;
         if t<up || t>=down{return None;}
         let start=origin(&self.job.base);
+        if let Mission::Float(p)=&self.job.mission{return p.position(up,down,t);}
         if let Mission::Maritime(p)=&self.job.mission{
             let target=p.watch.point();
             let leg=(down-up-15)/2;
@@ -230,6 +231,7 @@ impl Entry{
             && (!f.turned || target.recalled.as_ref()==Some(&j.base.trainer))
     }
     pub(super) fn flak_note(&self)->&'static str{
+        if self.recalled.is_some() && self.sea_report.as_ref().is_some_and(|n|n.delivered){return " · 递交水侦报告后遭防空拦阻";}
         if self.recalled.is_some(){" · 遭防空拦阻，返航不交侦察结果"}
         else if let Some(f)=&self.fire{if f.turned{" · 开火迫返"}else{" · 已开火，未迫返"}}
         else{""}

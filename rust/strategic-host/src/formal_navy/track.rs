@@ -6,6 +6,9 @@ type Point=[f64;2];
 #[path="air_search.rs"]
 mod air_search;
 pub(in crate::formal_bootstrap) use air_search::SeaWatch;
+#[path="surface_fix.rs"]
+mod surface_fix;
+pub(in crate::formal_bootstrap) use surface_fix::{FleetFix,WaterReport};
 
 struct Course{
     way:Vec<(u64,Point)>,

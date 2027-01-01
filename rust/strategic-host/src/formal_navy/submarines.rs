@@ -5,7 +5,7 @@ use super::*;
 mod ocean;
 #[path="track.rs"]
 mod track;
-pub(in crate::formal_bootstrap) use track::SeaWatch;
+pub(in crate::formal_bootstrap) use track::{SeaWatch,FleetFix,WaterReport};
 use ocean::{DEEP,DEEP_TANK,deep_slip};
 use crate::{formal_clock::MINUTES_PER_DAY as DAY, formal_ledger::{Ledger,PaymentLeg,MAX_AMOUNT},
     org_core::parliament::{Bill,is_veto}};
