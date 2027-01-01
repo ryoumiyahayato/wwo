@@ -52,7 +52,15 @@ impl InitialWorld {
     pub(super) fn append_avenue_history(&self, owner: &str, text: &mut String) {
         if !self.economic_opening.industry_clichy_arcs()
             || !super::super::OrgId::new(owner).is_ok_and(|id| self.council_access(&id) >= 75) { return; }
-        let Some(row) = self.clichy_avenue_service().filter(|s| s.owner == owner) else { return };
+        let Some(row) = self.clichy_avenue_service().filter(|s| s.owner == owner) else {
+            if self.economic_opening.industry_halles_load()
+                && self.macro_economy.local.get(CENTER).is_some_and(|n| n.avenue_carbons.is_none())
+                && crate::administrative::AdminId::from_pixel(crate::formal_macro::paris_lighting::carbon::PARIS)
+                    .is_some_and(|d| self.fiscal_district_owner(d) == Some(owner)) {
+                self.append_halles_outcome(text);
+            }
+            return;
+        };
         let stage = match row.stage {
             "empty" => "未领料",
             "pressed" => "已压棒",
@@ -105,25 +113,39 @@ impl InitialWorld {
         }
     }
 
+    fn append_halles_outcome(&self, text: &mut String) {
+        let reading = self.local_power_settlement(CENTER).filter(|p| p.day == self.clock.current_day())
+            .and_then(|p| p.circuits.as_deref()).and_then(|c| c.halles.as_deref());
+        text.push_str("。巴黎中央市场本班");
+        text.push_str(reading.map_or("无运行明细", |r| r.outcome.note()));
+    }
+
     fn append_halles_history(&self, owner: &str, text: &mut String) {
         use crate::formal_macro::paris_lighting::carbon::halles::{
-            LAMPS, CELLAR_KWH, GROSS_KWH, COAL_KG, HOURS, CREW,
+            LAMPS, CELLAR_KWH, GROSS_KWH, COAL_KG, HOURS, CREW, STATION_FLOOR_KWH, UNASSIGNED_KWH,
         };
         let Some(city) = self.macro_economy.local.get(CENTER).and_then(|n| n.avenue_carbons.as_deref())
             .filter(|b| b.owner == owner) else { return };
         let Some(h) = city.halles.as_deref() else { return };
         text.push_str(&format!("。巴黎中央市场肉亭地下市营电站，朗布托街与沃维利耶街口。与两路弧灯共用上述额度。低压自用按 {LAMPS} 盏白炽灯计，开局灯龄未知。累计运行 {} 小时，模型上限 700 小时",
             h.rows.len() as i64 * HOURS));
+        let split = self.economic_opening.industry_halles_load();
+        if split { self.append_halles_outcome(text); }
         let Some(p) = h.rows.last() else {
             text.push_str("，尚无实付班次");
             return;
         };
-        text.push_str(&format!("。最近一班 {} 结算，使用 {} 授权。日班 {HOURS} 小时，{CREW} 岗共 {} 人、{} 工时，实付工资 {} 生丁。煤 {COAL_KG} 千克，实付 {} 生丁。发电 {GROSS_KWH} 千瓦时，市场地下照明 {CELLAR_KWH} 千瓦时，厂用等差额 {} 千瓦时，无外售",
+        text.push_str(&format!("。最近一班 {} 结算，使用 {} 授权。日班 {HOURS} 小时，{CREW} 岗共 {} 人、{} 工时，实付工资 {} 生丁。煤 {COAL_KG} 千克，实付 {} 生丁。发电 {GROSS_KWH} 千瓦时，市场地下照明 {CELLAR_KWH} 千瓦时",
             meeting_date(p.day), meeting_date(p.grant), p.turns * CREW, HOURS * CREW,
-            p.wage, p.coal, GROSS_KWH - CELLAR_KWH));
-        if !h.ready(p.day.saturating_add(1)) {
+            p.wage, p.coal));
+        if split {
+            text.push_str(&format!("，厂内约 70 盏常明灯按下限计 {STATION_FLOOR_KWH} 千瓦时，未归类 {UNASSIGNED_KWH} 千瓦时，无外售"));
+        } else {
+            text.push_str(&format!("，厂用等差额 {} 千瓦时，无外售", GROSS_KWH - CELLAR_KWH));
+        }
+        if h.exhausted() {
             text.push_str("。剩余灯时不足整班，待换灯");
-        } else if p.day != self.clock.current_day() {
+        } else if !split && p.day != self.clock.current_day() {
             text.push_str("。本日未结班");
         }
     }

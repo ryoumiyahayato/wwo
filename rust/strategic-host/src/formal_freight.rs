@@ -813,6 +813,44 @@ impl InitialWorld {
     }
 
     pub(crate) fn settle_freight(&mut self) -> io::Result<()> {
+        self.settle_freight_after_kits(&BTreeSet::new())
+    }
+
+    // Midnight transport has advanced. Release only prior paid conversion
+    // lots through the ordinary customs and carrier settlement before PM.
+    // Remember even a blocked ticket for the rest of this boundary.
+    pub(super) fn settle_kit_landings(&mut self) -> io::Result<BTreeSet<u64>> {
+        let now = self.clock.snapshot().total_minutes;
+        let mut reviewed = BTreeSet::new();
+        if now % MINUTES_PER_DAY != 0 || !self.economic_opening.industry_kit_landing() {
+            return Ok(reviewed);
+        }
+        let policy = std::cell::OnceCell::new();
+        let mut landed = Vec::new();
+        for (&ticket, &id) in &self.freight.moving {
+            let Some(place) = self.transport.completed(ticket) else { continue };
+            let lot = &self.freight.lots[&id];
+            if !lot.equipment.as_ref().is_some_and(|e| e.is_conversion() && e.installed_minute.is_none())
+                || !self.ledger.payment_minute(&format!("purchase:{}", lot.purchase_reference()))
+                    .is_some_and(|paid| paid < now) { continue; }
+            reviewed.insert(ticket);
+            if self.freight_can_land(ticket, lot, policy.get_or_init(|| self.kit_landing_trade_rules())) {
+                landed.push((ticket, id, place.to_owned(), None));
+            }
+        }
+        self.post_freight_stops(landed, &policy)?;
+        Ok(reviewed)
+    }
+
+    fn freight_can_land(&self, ticket: u64, lot: &FreightLot, policy: &TradePolicy) -> bool {
+        let plan = self.transport.plan(ticket).expect("completed freight reservation");
+        // Keep custody until the final leg is allowed. An earlier completed
+        // sea leg is not retroactively blocked by a later blockade.
+        self.freight_trade_modes(lot, &plan.route().from, &plan.route().to, policy)
+            .is_some_and(|modes| plan.route().legs.last().is_some_and(|leg| modes.contains(leg.mode)))
+    }
+
+    pub(super) fn settle_freight_after_kits(&mut self, reviewed: &BTreeSet<u64>) -> io::Result<()> {
         if !self.freight.army_orders.is_empty() { self.settle_army_allocations()?; }
         if !self.freight.depot_lots.is_empty() { self.settle_depot_freight()?; }
         self.settle_foreign_arms()?;
@@ -828,7 +866,7 @@ impl InitialWorld {
                 }
             }
         }
-        if self.freight.moving.is_empty() { return Ok(()); }
+        if self.freight.moving.is_empty() && reviewed.is_empty() { return Ok(()); }
         self.fund_departed_consignment_bills()?;
         // Transit alone needs no customs lookup. Re-evaluate every completed
         // delivery (including previously blocked ones) against this instant.
@@ -837,18 +875,11 @@ impl InitialWorld {
             .moving
             .iter()
             .filter_map(|(&reservation, &lot)| {
+                if reviewed.contains(&reservation) { return None; }
                 self.transport
                     .completed(reservation)
-                    .filter(|_| {
-                        let lot = &self.freight.lots[&lot];
-                        let plan = self.transport.plan(reservation).expect("completed freight reservation");
-                        // stop() takes effect at the next station. On the final leg
-                        // that is the destination: keep custody until delivery is allowed.
-                        // A blockade does not retroactively restrict a sea leg already
-                        // completed before it took effect, when only inland travel remained.
-                        self.freight_trade_modes(lot, &plan.route().from, &plan.route().to, policy.get_or_init(|| self.trade_policy()))
-                            .is_some_and(|modes| plan.route().legs.last().is_some_and(|leg| modes.contains(leg.mode)))
-                    })
+                    .filter(|_| self.freight_can_land(reservation, &self.freight.lots[&lot],
+                        policy.get_or_init(|| self.trade_policy())))
                     .map(|place| (reservation, lot, place.to_owned(), None))
                     .or_else(|| {
                         self.transport.held(reservation).map(|place| {
@@ -862,6 +893,12 @@ impl InitialWorld {
                     })
             })
             .collect();
+        self.post_freight_stops(stopped, &policy)?;
+        self.settle_equipment_arrivals()
+    }
+
+    fn post_freight_stops(&mut self, stopped: Vec<(u64, u64, String, Option<i64>)>,
+        policy: &std::cell::OnceCell<TradePolicy>) -> io::Result<()> {
         for (reservation_id, id, place, refund) in stopped {
             let lot = &self.freight.lots[&id];
             let hold = lot.arbitrage_hold();
@@ -990,7 +1027,6 @@ impl InitialWorld {
             }
             if lost_all { self.end_merchant_instruction(id); }
         }
-        self.settle_equipment_arrivals()?;
         Ok(())
     }
 

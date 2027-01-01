@@ -49,7 +49,7 @@ pub struct IndustrialPlant {
     #[serde(skip)]
     pub(crate) branobel_original: bool,
     #[serde(skip)]
-    pub(crate) bayonne_original: bool,
+    pub(crate) unclassified_still_batches: i64,
     // Keep the site identity for historical shift validation after conversion.
     #[serde(skip)]
     pub(crate) black_town_crew: bool,
@@ -109,9 +109,10 @@ impl Line {
         plant.branobel_original = base.branobel_original && method.id == "oil_refinery"
             && !state.contracts().any(|job| job.remaining_days == 0);
         if plant.branobel_original { plant.original_still_outputs(); }
-        plant.bayonne_original = base.bayonne_original && method.id == "oil_refinery"
-            && !state.contracts().any(|job| job.remaining_days == 0);
-        if plant.bayonne_original { plant.outputs.remove("industrial_chemicals"); }
+        if method.id != "oil_refinery" || state.contracts().any(|job| job.remaining_days == 0) {
+            plant.unclassified_still_batches = 0;
+        }
+        if plant.unclassified_still_batches > 0 { plant.outputs.remove("industrial_chemicals"); }
         if base.clichy_meter() {
             plant.clichy_original = Some(method.id == "thermal_power"
                 && !state.contracts().any(|job| job.remaining_days == 0));
@@ -815,7 +816,7 @@ impl EnterpriseOpening {
             let mut plant = IndustrialPlant {
                 method: None,
                 branobel_original: false,
-                bayonne_original: false,
+                unclassified_still_batches: 0,
                 black_town_crew: false,
                 balakhany_cost: None,
                 clichy_original: (railway_works && row.key == "paris_clichy_1890").then_some(true),

@@ -361,8 +361,28 @@ impl BilateralTradeRules {
 
 impl InitialWorld {
     pub(super) fn embargo_trade_rules(&self) -> BilateralTradeRules {
+        self.embargo_rules_at(None)
+    }
+
+    // PM closes before the diplomatic journal expires. Freight access uses
+    // directional embargoes and the dated goods bans, not tariff preferences.
+    pub(super) fn kit_landing_trade_rules(&self) -> BilateralTradeRules {
+        self.embargo_rules_at(Some(self.clock.current_day()))
+    }
+
+    fn embargo_rules_at(&self, expiry_day: Option<i64>) -> BilateralTradeRules {
         let mut policy = BilateralTradeRules { commercial: CommercialRules::read(self), ..Default::default() };
         for (issuer, target, restriction) in self.active_trade_restrictions() {
+            if let Some(day) = expiry_day {
+                if let Some(pair) = self.bilateral_relation(issuer, target) {
+                    let mut bans = pair.treaties.iter().filter(|t|
+                        t.kind == super::organization_diplomacy::TreatyKind::Embargo
+                            && t.issuer.as_deref() == Some(issuer)).peekable();
+                    if bans.peek().is_some() && bans.all(|t| t.until_day.is_some_and(|end| i64::from(end) <= day)) {
+                        continue;
+                    }
+                }
+            }
             policy.restrictions.entry(issuer.into()).or_default().insert(target.into(), restriction);
         }
         if policy.is_empty() { return policy; }

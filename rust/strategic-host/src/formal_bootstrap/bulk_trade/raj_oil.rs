@@ -80,8 +80,9 @@ impl InitialWorld {
         if good != "kerosene" { return None; }
         let eligible = match node.unit.as_str() {
             "cshapes_gw_750" => self.economic_opening.industry_raj_distribution(),
-            "russian_empire" | "qing_empire" | "cshapes_gw_850" => self.economic_opening.industry_lamp_orders(),
-            _ => false,
+            "qing_empire" | "cshapes_gw_850" => self.economic_opening.industry_lamp_orders(),
+            unit => self.economic_opening.industry_lamp_orders()
+                && self.economic_opening.kerosene_only_checkout(unit),
         };
         if !eligible { return None; }
         // The resident settlement writes these receipts before advancing

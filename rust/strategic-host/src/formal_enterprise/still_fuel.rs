@@ -183,6 +183,12 @@ impl InitialWorld {
                 if firm != "firm:branobel" || plant.outputs.len() != 1
                     || plant.outputs.get("kerosene") != Some(&branobel::KEROSENE_KG) { return None; }
                 branobel::RESIDUAL_KG
+            } else if plant.unclassified_still_batches == 1 {
+                // Brandan retains only the old fuel envelope. Excluding
+                // unclassified oil from trade releases no extra boiler fuel.
+                if firm != "firm:langkat_brandan" || !plant.langkat_site() || plant.outputs.len() != 1
+                    || plant.outputs.get("kerosene") != Some(&5200) { return None; }
+                CRUDE - 5200 - 500
             } else {
                 if plant.outputs.len() != 2 || plant.outputs.get("kerosene") != Some(&5200)
                     || plant.outputs.get("industrial_chemicals") != Some(&500) { return None; }

@@ -294,6 +294,8 @@ pub struct GeneratorMaterial {
 /// of industrial_use_mwh. Household payments remain part of the basket debit.
 #[derive(Clone, Default, Serialize)]
 pub struct PowerCircuits {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) halles: Option<Box<super::paris_lighting::carbon::halles::Reading>>,
     #[serde(skip)]
     pub(crate) carbon_inquiry: Option<Box<super::paris_lighting::carbon::inquiry::Inquiry>>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -2747,7 +2749,8 @@ impl LocalMarket {
         // living basket includes paid oil drawn even on a cashless day.
         let lamp_priority = catalog.industry_lamp_priority
             && matches!(self.unit.as_str(), "qing_empire" | "cshapes_gw_850")
-            || catalog.industry_russian_lighting && self.unit == "russian_empire";
+            || catalog.industry_russian_lighting && self.unit == "russian_empire"
+            || catalog.industry_american_lighting && self.unit == "united_states_1900";
         let (effective, consumed, spending, stock_sales) = self.checkout_with_reserves(
             goods,
             rows,

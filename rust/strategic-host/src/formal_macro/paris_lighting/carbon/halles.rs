@@ -16,6 +16,59 @@ pub(crate) const COAL_KG: i64 = GROSS_KWH * 45 / 10;
 // Prior age unknown. No credit for new bulbs at opening or at renewal.
 const WATCHES: usize = (700 / HOURS) as usize;
 
+// Claude, p. 53: about 70 sixteen-candle lamps permanently draw over
+// 4 kW. The 120 kWh daily figure includes fans; no hourly fan curve.
+pub(crate) const STATION_FLOOR_KWH: i64 = 4 * HOURS;
+pub(crate) const UNASSIGNED_KWH: i64 = GROSS_KWH - CELLAR_KWH - STATION_FLOOR_KWH;
+
+#[derive(Clone, Copy, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum Outcome {
+    Ran, NoGrant, Revoked, BeforeGrant, Expired, Exhausted, AlreadyRan,
+    Jurisdiction, Budget, Cash, Stoppage, Crew, Hours, Coal, Settlement,
+}
+
+impl Outcome {
+    pub(crate) fn note(self) -> &'static str {
+        match self {
+            Self::Ran => "已按原票供灯",
+            Self::NoGrant => "未获市政照明授权",
+            Self::Revoked => "授权已停",
+            Self::BeforeGrant => "本班早于授权",
+            Self::Expired => "授权已到期",
+            Self::Exhausted => "余灯时不足整班",
+            Self::AlreadyRan => "当班已记账",
+            Self::Jurisdiction => "属地或付款主体不符",
+            Self::Budget => "扣除弧灯承诺后授权余额不足",
+            Self::Cash => "市库可支款不足",
+            Self::Stoppage => "停工或生产受限",
+            Self::Crew => "本区成年工不足",
+            Self::Hours => "本区或市场工时不足",
+            Self::Coal => "本地无足量可购煤",
+            Self::Settlement => "工料报价或收付条件不足",
+        }
+    }
+}
+
+// Volatile, non-traded quantities. Never backfill a reason from a missing sale.
+#[derive(Clone, Serialize)]
+pub(crate) struct Reading {
+    pub outcome: Outcome,
+    gross_kwh: i64,
+    cellar_kwh: i64,
+    station_lighting_floor_kwh: i64,
+    unassigned_kwh: i64,
+}
+
+impl Reading {
+    pub(crate) fn new(outcome: Outcome) -> Self {
+        let running = i64::from(matches!(outcome, Outcome::Ran | Outcome::AlreadyRan));
+        Self { outcome, gross_kwh: running * GROSS_KWH, cellar_kwh: running * CELLAR_KWH,
+            station_lighting_floor_kwh: running * STATION_FLOOR_KWH,
+            unassigned_kwh: running * UNASSIGNED_KWH }
+    }
+}
+
 #[derive(Default, Clone, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Register {
@@ -39,6 +92,7 @@ impl Watch {
 }
 
 impl Register {
+    pub(crate) fn exhausted(&self) -> bool { self.rows.len() >= WATCHES }
     pub(crate) fn ready(&self, day: i64) -> bool {
         self.rows.len() < WATCHES && self.rows.last().is_none_or(|p| p.day < day)
     }

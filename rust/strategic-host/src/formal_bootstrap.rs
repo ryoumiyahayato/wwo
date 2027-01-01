@@ -445,6 +445,10 @@ pub(crate) enum EconomicOpening {
     JointIndustryBayonne1900V94,
     JointIndustryHalles1900V95,
     JointIndustryNewarkTools1900V96,
+    JointIndustryEasternStills1900V97,
+    JointIndustryKitLanding1900V98,
+    JointIndustryHallesLoad1900V99,
+    JointIndustryAmericanLighting1900V100,
 }
 
 impl EconomicOpening {
@@ -821,7 +825,31 @@ impl EconomicOpening {
     }
 
     pub(crate) fn industry_newark_tools(self) -> bool {
-        self == Self::JointIndustryNewarkTools1900V96
+        self == Self::JointIndustryNewarkTools1900V96 || self.industry_eastern_stills()
+    }
+
+    pub(crate) fn industry_eastern_stills(self) -> bool {
+        self == Self::JointIndustryEasternStills1900V97 || self.industry_kit_landing()
+    }
+
+    pub(crate) fn industry_kit_landing(self) -> bool {
+        self == Self::JointIndustryKitLanding1900V98 || self.industry_halles_load()
+    }
+
+    pub(crate) fn industry_halles_load(self) -> bool {
+        self == Self::JointIndustryHallesLoad1900V99 || self.industry_american_lighting()
+    }
+
+    pub(crate) fn industry_american_lighting(self) -> bool {
+        self == Self::JointIndustryAmericanLighting1900V100
+    }
+
+    pub(crate) fn kerosene_only_checkout(self, unit: &str) -> bool {
+        match unit {
+            "russian_empire" => self.industry_russian_lighting(),
+            "united_states_1900" => self.industry_american_lighting(),
+            _ => false,
+        }
     }
 
     fn from_industrial_options(paris: bool, equipment: bool) -> Self {

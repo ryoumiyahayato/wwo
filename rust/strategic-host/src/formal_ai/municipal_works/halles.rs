@@ -1,24 +1,44 @@
 //! One municipal daylight watch at Les Halles. No sale, private station
 //! account, household connection, or street-light service credit.
 use super::*;
-use lamps::{CENTER, carbon::{PARIS, PARIS_POOL, halles::{Watch, HOURS, CREW, COAL_KG}}};
+use lamps::{CENTER, carbon::{PARIS, PARIS_POOL, halles::{Outcome, Reading, Watch, HOURS, CREW, COAL_KG}}};
 
 impl InitialWorld {
     pub(in crate::formal_bootstrap) fn halles_day_watch(&mut self, day: i64,
         local: &mut BTreeMap<String, LocalInputs>, hours: &mut BTreeMap<String, f64>,
         labor: &mut BTreeMap<String,(i64,i64,i64)>,
         crisis: &crate::formal_bootstrap::dynamic_crises::IndustryEffects) -> io::Result<()> {
+        let outcome = self.try_halles_watch(day, local, hours, labor, crisis)?;
+        if self.economic_opening.industry_halles_load() {
+            if let Some(c) = self.macro_economy.local.get_mut(CENTER).filter(|n| n.unit == "country_fra")
+                .and_then(|n| n.power.as_mut()).filter(|p| p.day == day)
+                .and_then(|p| p.circuits.as_mut()) {
+                c.halles = Some(Box::new(Reading::new(outcome)));
+            }
+        }
+        Ok(())
+    }
+
+    fn try_halles_watch(&mut self, day: i64,
+        local: &mut BTreeMap<String, LocalInputs>, hours: &mut BTreeMap<String, f64>,
+        labor: &mut BTreeMap<String,(i64,i64,i64)>,
+        crisis: &crate::formal_bootstrap::dynamic_crises::IndustryEffects) -> io::Result<Outcome> {
         let Some(node) = self.macro_economy.local.get(CENTER).filter(|n| n.unit == "country_fra")
-            else { return Ok(()) };
-        let Some(city) = node.avenue_carbons.as_deref().filter(|b| !b.revoked && day > b.opened
-            && b.halles.as_ref().is_some_and(|h| h.ready(day))) else { return Ok(()) };
+            else { return Ok(Outcome::Jurisdiction) };
+        let Some(city) = node.avenue_carbons.as_deref() else { return Ok(Outcome::NoGrant) };
+        let Some(h) = city.halles.as_ref() else { return Ok(Outcome::NoGrant) };
+        if city.revoked { return Ok(Outcome::Revoked); }
+        if day <= city.opened { return Ok(Outcome::BeforeGrant); }
+        if day - city.opened >= REVIEW_DAYS { return Ok(Outcome::Expired); }
+        if h.exhausted() { return Ok(Outcome::Exhausted); }
+        if !h.ready(day) { return Ok(Outcome::AlreadyRan); }
         let owner = &city.owner;
-        let Some(d) = AdminId::from_pixel(PARIS) else { return Ok(()) };
-        if self.org_registry.allocation.stopped(owner, "services")
-            || self.fiscal_district_owner(d) != Some(owner.as_str())
+        let Some(d) = AdminId::from_pixel(PARIS) else { return Ok(Outcome::Jurisdiction) };
+        if self.org_registry.allocation.stopped(owner, "services") { return Ok(Outcome::Revoked); }
+        if self.fiscal_district_owner(d) != Some(owner.as_str())
             || self.administration().get(d).is_none_or(|s| s.contested)
             || self.administrative_market_book.as_ref().and_then(|b| b.districts.get(&d))
-                .is_none_or(|(center,_)| center != CENTER) { return Ok(()); }
+                .is_none_or(|(center,_)| center != CENTER) { return Ok(Outcome::Jurisdiction); }
         // The current watch precedes evening settlement. Accepted lamp
         // invoices have already reserved cash but are not yet in the book.
         let committed = node.power.as_ref().filter(|p| p.day == day)
@@ -29,12 +49,13 @@ impl InitialWorld {
                         .saturating_add(a.maintenance_centimes))
             });
         let Some(treasury) = self.ledger.default_account(owner)
-            .filter(|a| a.account_id == format!("account:treasury:{owner}")) else { return Ok(()) };
-        let room = city.available(day).saturating_sub(committed)
-            .min(self.discretionary_cash(owner)).min(treasury.available);
-        if room <= 0 { return Ok(()); }
+            .filter(|a| a.account_id == format!("account:treasury:{owner}")) else { return Ok(Outcome::Jurisdiction) };
+        let budget = city.available(day).saturating_sub(committed);
+        let cash = self.discretionary_cash(owner).min(treasury.available);
+        if budget <= 0 { return Ok(Outcome::Budget); }
+        if cash <= 0 { return Ok(Outcome::Cash); }
         let payer = treasury.account_id.to_owned();
-        if crisis.strikes(d) { return Ok(()); }
+        if crisis.strikes(d) { return Ok(Outcome::Stoppage); }
         let turns = self.administrative_state.get(d)
             .and_then(|s| s.controlling_government_org_id.as_deref())
             .and_then(|g| self.enterprises.insurance.acts.get(g))
@@ -42,32 +63,39 @@ impl InitialWorld {
         // Use the same classified adult industrial roster as the other
         // stations, after injuries and ordinary shifts. No recruitment
         // from unclassified workers. Only relief headcount is multiplied.
-        let Some((adults,_,_)) = labor.get_mut(PARIS_POOL) else { return Ok(()) };
-        let Some(left) = hours.get_mut(CENTER) else { return Ok(()) };
-        let Some(input) = local.get_mut(CENTER) else { return Ok(()) };
-        let Some(district) = input.resources.district_budget(d) else { return Ok(()) };
+        let Some((adults,_,_)) = labor.get_mut(PARIS_POOL) else { return Ok(Outcome::Crew) };
+        let Some(left) = hours.get_mut(CENTER) else { return Ok(Outcome::Hours) };
+        let Some(input) = local.get_mut(CENTER) else { return Ok(Outcome::Hours) };
+        let Some(district) = input.resources.district_budget(d) else { return Ok(Outcome::Hours) };
         let work = (CREW * HOURS) as f64;
-        if *adults < CREW * turns || *left < work || input.hours < work || *district < work
-            || input.technology.industry_crisis < 0. { return Ok(()); }
+        if *adults < CREW * turns { return Ok(Outcome::Crew); }
+        if *left < work || input.hours < work || *district < work { return Ok(Outcome::Hours); }
+        if input.technology.industry_crisis < 0. { return Ok(Outcome::Stoppage); }
         // Paris steam watch proxy, not a historical payroll. Six hands,
         // two skilled posts and one engineer, rated before rounding once.
         let wage = {
             let rate = self.macro_economy.pm_wages(CENTER, "thermal_power", crisis.wage_bp(d));
             let (Some(hand),Some(skill),Some(engineer)) = (rate("laborer", None),
                 rate("skilled_worker", None), rate("skilled_worker", Some("engineering")))
-                else { return Ok(()) };
+                else { return Ok(Outcome::Settlement) };
             let milli = (6*i64::from(hand) + 2*i64::from(skill) + i64::from(engineer)) * HOURS;
             (milli + 999) / 1000
         };
         let unit = node.unit.clone();
         let market = self.macro_economy.markets()[&unit].id.clone();
-        let Ok(coal) = self.macro_economy.construction_input_quote(&unit, CENTER, "coal", COAL_KG)
-            else { return Ok(()) };
-        let Ok(worker) = self.ledger.opening_class_account(CENTER, 0) else { return Ok(()) };
+        let coal = match self.macro_economy.construction_input_quote(&unit, CENTER, "coal", COAL_KG) {
+            Ok(price) => price,
+            Err(e) if e.kind() == io::ErrorKind::WouldBlock => return Ok(Outcome::Coal),
+            Err(_) => return Ok(Outcome::Settlement),
+        };
+        let Ok(worker) = self.ledger.opening_class_account(CENTER, 0) else { return Ok(Outcome::Settlement) };
         let seller = Ledger::market_account_id(&market);
-        if wage <= 0 || coal <= 0 || coal > room - wage || node.receipts_due > MAX_AMOUNT - coal
+        if wage <= 0 || coal <= 0 { return Ok(Outcome::Settlement); }
+        if coal > budget - wage { return Ok(Outcome::Budget); }
+        if coal > cash - wage { return Ok(Outcome::Cash); }
+        if node.receipts_due > MAX_AMOUNT - coal
             || self.ledger.room_for_receipt(&worker).unwrap_or(0) < wage
-            || self.ledger.room_for_receipt(&seller).unwrap_or(MAX_AMOUNT) < coal { return Ok(()); }
+            || self.ledger.room_for_receipt(&seller).unwrap_or(MAX_AMOUNT) < coal { return Ok(Outcome::Settlement); }
         let watch = Watch { grant: city.opened, day, turns, wage, coal };
         let key = watch.key();
         let pay = format!("{key}:pay");
@@ -87,6 +115,6 @@ impl InitialWorld {
         *adults -= CREW * turns;
         self.macro_economy.local.get_mut(CENTER).unwrap().avenue_carbons.as_mut().unwrap()
             .halles.as_mut().unwrap().rows.push(watch);
-        Ok(())
+        Ok(Outcome::Ran)
     }
 }

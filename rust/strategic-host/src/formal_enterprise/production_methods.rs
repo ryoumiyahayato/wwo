@@ -892,7 +892,7 @@ impl InitialWorld {
         let sales = self.black_town_sales(plant);
         let measured = measured_still.filter(|s| (field || plant.branobel_original && s.branobel_original)
             && s.site() == plant.site() && s.firm() == plant.firm());
-        let reviewed = if plant.bayonne_original {
+        let reviewed = if plant.unclassified_still_batches > 0 {
             Some(plant.shift_stock(self.enterprises.material_stock(&plant.firm()),
                 self.private_credit().sites.get(&plant.organization())))
         } else {
@@ -3243,6 +3243,14 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
             EconomicOpening::JointIndustryBakuWorks1900V37, "V37"),
         Ok("v38") => (WorldBootstrap::load_joint_industry_v38_candidate(&data, &water)?,
             EconomicOpening::JointIndustryAdenCoal1900V38, "V38"),
+        Ok("v100") => (WorldBootstrap::load_joint_industry_v100_candidate(&data, &water)?,
+            EconomicOpening::JointIndustryAmericanLighting1900V100, "V100"),
+        Ok("v99") => (WorldBootstrap::load_joint_industry_v99_candidate(&data, &water)?,
+            EconomicOpening::JointIndustryHallesLoad1900V99, "V99"),
+        Ok("v98") => (WorldBootstrap::load_joint_industry_v98_candidate(&data, &water)?,
+            EconomicOpening::JointIndustryKitLanding1900V98, "V98"),
+        Ok("v97") => (WorldBootstrap::load_joint_industry_v97_candidate(&data, &water)?,
+            EconomicOpening::JointIndustryEasternStills1900V97, "V97"),
         Ok("v96") => (WorldBootstrap::load_joint_industry_v96_candidate(&data, &water)?,
             EconomicOpening::JointIndustryNewarkTools1900V96, "V96"),
         Ok("v95") => (WorldBootstrap::load_joint_industry_v95_candidate(&data, &water)?,
@@ -3403,7 +3411,7 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
             EconomicOpening::JointIndustryRailwayWorks1900V8, "V8"),
         Ok("v7") => (WorldBootstrap::load_joint_industry_v7_candidate(&data, &water)?,
             EconomicOpening::JointIndustryBlackSea1900V7, "V7"),
-        _ => return Err(invalid("expected WWO_B3_INDUSTRY_VERSION=v2 through v96")),
+        _ => return Err(invalid("expected WWO_B3_INDUSTRY_VERSION=v2 through v100")),
     };
     let isolated = std::env::var_os("WWO_ISOLATED_LOCAL_ROOT").filter(|root| !root.is_empty());
     let resume = std::env::var_os("WWO_B3_SUPPLY_RESUME");
@@ -3649,10 +3657,12 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
             } else {
                 eprintln!("B3 D{day} repairs unavailable");
             }
-            for unit in ["qing_empire", "cshapes_gw_850", "cshapes_gw_750", "russian_empire"] {
+            for unit in ["qing_empire", "cshapes_gw_850", "cshapes_gw_750", "russian_empire", "united_states_1900"] {
                 let indies = unit == "cshapes_gw_850";
                 let raj = unit == "cshapes_gw_750";
                 let russian = unit == "russian_empire";
+                let american = unit == "united_states_1900";
+                if american && !revision.industry_american_lighting() { continue; }
                 if russian && !revision.industry_russian_lighting() { continue; }
                 if raj && !revision.industry_raj_lighting() { continue; }
                 if indies && !revision.industry_indies_lighting() { continue; }
@@ -3671,8 +3681,10 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
                                 && matches!(id.as_str(), "market:center:place:kolkata" | "market:center:place:bombay")
                     } else if russian {
                         matches!(id.as_str(), "market:center:place:baku" | "market:center:place:st_petersburg")
+                    } else if american {
+                        id == "market:center:place:new_york"
                     } else { id == "market:center:place:shanghai" };
-                    if indies || raj || russian {
+                    if indies || raj || russian || american {
                         let wallets = w.ledger.household_wallets(id, w.clock.snapshot().total_minutes)?;
                         for (sum, wallet) in available.iter_mut().zip(wallets) { *sum += i128::from(wallet.available); }
                         if sample {
@@ -3708,7 +3720,7 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
                     total.dispatches_after_checkout_tonnes += oil.dispatches_after_checkout_tonnes;
                     total.observed_stock_tonnes += oil.observed_stock_tonnes;
                 }
-                if indies || raj || russian { eprintln!("B3 D{day} {unit} available_centimes={available:?}"); }
+                if indies || raj || russian || american { eprintln!("B3 D{day} {unit} available_centimes={available:?}"); }
                 if markets > 0 {
                     eprintln!("B3 D{day} {unit} markets={markets} lighting_oil_local_sum_including_internal_trade={}",
                         serde_json::to_string(&total)?);

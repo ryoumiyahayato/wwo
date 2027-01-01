@@ -181,6 +181,22 @@ impl WorldBootstrap {
         Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryBakuJoint1900V74)
     }
 
+    pub fn load_joint_industry_v100_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
+        Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryAmericanLighting1900V100)
+    }
+
+    pub fn load_joint_industry_v99_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
+        Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryHallesLoad1900V99)
+    }
+
+    pub fn load_joint_industry_v98_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
+        Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryKitLanding1900V98)
+    }
+
+    pub fn load_joint_industry_v97_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
+        Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryEasternStills1900V97)
+    }
+
     pub fn load_joint_industry_v96_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
         Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryNewarkTools1900V96)
     }
@@ -498,6 +514,7 @@ impl WorldBootstrap {
         markets.industry_raj_lamp_use = industrial_revision.industry_raj_lamp_use();
         markets.industry_lamp_priority = industrial_revision.industry_lamp_priority();
         markets.industry_russian_lighting = industrial_revision.industry_russian_lighting();
+        markets.industry_american_lighting = industrial_revision.industry_american_lighting();
         markets.industry_clichy_crew = industrial_revision.industry_clichy_crew();
         markets.industry_clichy_entry = industrial_revision.industry_clichy_entry();
         markets.industry_clichy_spill = industrial_revision.industry_clichy_spill();
@@ -631,6 +648,7 @@ impl WorldBootstrap {
         })?;
         if industrial_revision.industry_branobel() { enterprise_opening.bind_branobel()?; }
         if industrial_revision.industry_bayonne() { enterprise_opening.bind_bayonne()?; }
+        if industrial_revision.industry_eastern_stills() { enterprise_opening.bind_eastern_stills()?; }
         if industrial_revision.industry_black_town_crew() { enterprise_opening.bind_black_town_crew()?; }
         if industrial_revision.industry_black_town() { enterprise_opening.bind_black_town()?; }
         let organization_directory = OrganizationDirectory::load(&world, &map.cities, &populations, &markets, &network, &districts, &administrative_opening, &enterprise_opening)?;

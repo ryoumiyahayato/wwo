@@ -52,7 +52,7 @@ impl IndustrialPlant {
     }
 
     pub(crate) fn output_lots(&self, good: &str, qty: i64) -> Output {
-        if self.bayonne_original && good == "industrial_chemicals" {
+        if self.unclassified_still_batches > 0 && good == "industrial_chemicals" {
             return Output { first: 0, original: self.original_still_batches(), later: qty };
         }
         let later = if self.branobel_original {

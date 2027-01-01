@@ -87,8 +87,8 @@ pub(super) fn return_offer(economy: &MacroEconomy, plant: &IndustrialPlant, cent
         let mid = (lo + hi) / 2;
         if amount(mid as u16) < target { lo = mid + 1; } else { hi = mid; }
     }
-    if plant.bayonne_original && plant.mixed_still() {
-        // A profitable added lot cannot be promised without paying for both
+    if plant.unclassified_still_batches > 0 && plant.mixed_still() {
+        // A profitable added lot cannot be promised without paying for all
         // original lots first. Dispatch still checks actual hires and cash.
         let pay = economy.shift_pay(plant, center, crew, lo as u16);
         let node = &economy.local[center];

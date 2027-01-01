@@ -430,7 +430,7 @@ impl InitialWorld {
                 mark("boundary");
                 self.advance_paid_transport(minute);
                 mark("transport.advance");
-                phase!("settle_transport_arrivals", self.settle_transport_arrivals(minute))?;
+                phase!("settle_transport_arrivals", self.settle_transport_arrivals(minute, &BTreeSet::new()))?;
                 mark("settle_background_migrations");
                 phase!("advance_commute", self.advance_commute(minute));
                 None
@@ -844,6 +844,7 @@ impl InitialWorld {
         });
         // Conversion remains a shift-close decision: use the actual completed
         // shift's inputs, wages, and outputs rather than rewriting them.
+        let reviewed_kits = phase!("settle_kit_landings", self.settle_kit_landings())?;
         timed_detail!("research_succession.production_methods", {
             phase!("settle_production_methods", self.settle_production_methods())?;
         });
@@ -859,7 +860,7 @@ impl InitialWorld {
         });
         mark("research_succession");
         self.publish_baku_lot();
-        phase!("settle_transport_arrivals", self.settle_transport_arrivals(minute))?;
+        phase!("settle_transport_arrivals", self.settle_transport_arrivals(minute, &reviewed_kits))?;
         phase!("advance_commute", self.advance_commute(minute));
         #[cfg(feature = "baseline-profile")]
         day_measurement::mark_extra(&mut tail_measure, 0);
@@ -892,11 +893,11 @@ impl InitialWorld {
         self.settle_estate(person, title)
     }
 
-    fn settle_transport_arrivals(&mut self, minute: i64) -> io::Result<()> {
+    fn settle_transport_arrivals(&mut self, minute: i64, reviewed_kits: &BTreeSet<u64>) -> io::Result<()> {
         phase!("settle_passenger", self.settle_passenger())?;
         phase!("settle_named_passengers", self.settle_named_passengers())?;
         mark("passengers");
-        phase!("settle_freight", self.settle_freight())?;
+        phase!("settle_freight", self.settle_freight_after_kits(reviewed_kits))?;
         let first_arrival = self.macro_economy.last_arrivals().len();
         let trade_event=self.transport.trade_event_pending();
         if trade_event { phase!("settle_specie_arrivals", self.settle_specie_arrivals(minute))?; }
