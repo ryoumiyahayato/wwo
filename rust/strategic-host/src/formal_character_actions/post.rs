@@ -233,3 +233,13 @@ impl InitialWorld {
         Ok(())
     }
 }
+
+impl InitialWorld {
+    pub(in crate::formal_bootstrap) fn received_rail_post(&self,owner:&str)->Option<i64> {
+        let p=self.character_actions.post.get(owner)?;
+        let route=self.transport.plan(p.booking)?;
+        if !route.route().legs.iter().any(|l|l.mode==TransportMode::Rail) {return None;}
+        self.received_copy(owner)?;
+        Some(route.arrival_minute()/MINUTES_PER_DAY)
+    }
+}

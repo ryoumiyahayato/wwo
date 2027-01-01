@@ -101,9 +101,7 @@ impl InitialWorld {
                 .and_then(|d| self.administration().get(*d))
                 .and_then(|s| s.controlling_government_org_id.as_deref()))
             .or_else(|| row.treasury().map(OrgId::as_str));
-        let tech = self.shared_technology_count(id, government,
-            &["railway_post","metric_standards","census_tabulation","vital_registers",
-              "telephone_repeaters","statistical_process_control"], self.clock.current_day()) as i32;
+        let tech = self.administrative_work(id).into_iter().flatten().count() as i32;
         let count = government.and_then(|g| self.government_cabinet(g)).map_or(0, |c| c.members().count());
         let control = i32::from(self.org_registry.office_control(row.id()));
         let ability = i32::from(self.office_ability(row.id()));
@@ -137,7 +135,7 @@ impl InitialWorld {
         let reading = self.reading_participation(id);
         let points = 55 + reading + tech * 7 + management + organization + factions + management_effect + scale_effect;
         let capacity = if row.status() == Status::Active { (points / 20).clamp(1, 12) as usize } else { 0 };
-        let detail = move || format!("科技 +{} · 在地阅览 +{reading} · 行政 {management:+} · 组织 {organization:+} · 派系 {factions:+} · 能力 {ability} · 掌控 {control}% · 规模 {scale_effect:+}", tech * 7);
+        let detail = move || format!("本期有据实务 {tech} 项 +{} · 在地阅览 +{reading} · 行政 {management:+} · 组织 {organization:+} · 派系 {factions:+} · 能力 {ability} · 掌控 {control}% · 规模 {scale_effect:+}", tech * 7);
         (capacity, detail)
     }
 
@@ -702,4 +700,42 @@ fn research_replacement_requires_room_after_downgrade() -> io::Result<()> {
     assert!(w.start_research(shop, &choices[0]).is_err());
     assert_eq!(w.ledger.default_account(&firm).unwrap().available, cash);
     Ok(())
+}
+
+type Procedure=(&'static str,i64,&'static str,i64,&'static str);
+
+impl InitialWorld {
+    // A process contributes at most one slot weight. Evidence expiry only
+    // affects new admissions. No signed obligation is removed here.
+    fn administrative_work(&self,owner:&str)->[Option<Procedure>;6] {
+        let table=self.active_tabulation(owner);
+        let day=self.clock.current_day();
+        let quality=self.organization(owner).and_then(|o|o.firm.as_deref())
+            .and_then(|f|self.enterprises.lines.get(f))
+            .filter(|l|l.state.operating_id()==Some("machine_works.inspected")
+                && l.plant.organization()==owner && self.paid_commercial_shift(&l.plant)
+                && self.technology_known_by(owner,"statistical_process_control",day-1))
+            .map(|_|(day,1,"机加工抽检返工","班"))
+            .or_else(||self.process_control_log(owner).map(|(d,n)|(d,n,"备件多箱验量","箱")));
+        [
+            self.received_rail_post(owner).filter(|d|self.technology_known_by(owner,"railway_post",d-1)).map(|d|("railway_post",d,"铁路转陆路收刊",1,"件")),
+            self.current_measurement(owner).map(|d|("metric_standards",d,"异地整批计量交收",1,"单")),
+            table.map(|(d,_)|("census_tabulation",d,"同档市政分区制表",2,"地")),
+            table.filter(|(_,n)|*n>0).map(|(d,n)|("vital_registers",d,"单一辖区上日死亡登记汇总",n,"人")),
+            self.paid_exchange_duty(owner).map(|d|("telephone_repeaters",d,"本局双端实付接通",1,"次")),
+            quality.map(|(d,n,label,unit)|("statistical_process_control",d,label,n,unit)),
+        ]
+    }
+
+    pub(in crate::formal_bootstrap) fn administrative_adoption(&self,owner:&str,out:&mut crate::formal_bootstrap::tech::Adoption<'_>) {
+        if out.has("telephone_repeaters") {
+            if let Some((day,center))=self.repeater_installation(owner) {
+                out.installed("telephone_repeaters",day,center,"中继安装及本地回线带电验收");
+            }
+        }
+        for (id,day,site,n,unit) in self.administrative_work(owner).into_iter().flatten() {
+            out.used(id,day,site,n,unit);
+            if id=="telephone_repeaters" {out.used("long_distance_telephony",day,site,n,unit);}
+        }
+    }
 }

@@ -377,7 +377,8 @@ impl InitialWorld {
             lot.dispatches.iter().map(|leg| format!("transport:{}",leg.reservation_id))));
         let ledger = &self.ledger;
         let pending_ocean_bills = self.pending_ocean_bills();
-        let comparison_lots=self.technology_v2.comparisons.pins();
+        let mut comparison_lots=self.technology_v2.comparisons.pins();
+        comparison_lots.extend(self.technology_v2.measured.values().map(|r|r.0));
         let through_lots=self.freight.bills.pins();
         let retired = &mut self.freight.settled;
         self.freight.lots.retain(|id, lot| {

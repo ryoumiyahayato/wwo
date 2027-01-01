@@ -109,6 +109,13 @@ impl InitialWorld {
         let Some(owner)=self.work_opening.organization(&lot.owner) else {return};
         let prior=self.technology_v2.comparisons.0.get(owner);
         if !matches!(lot.good.as_str(),"steel"|"lumber"|"cotton_cloth"|"wool_cloth"|"machinery"|"railway_equipment") {return;}
+        let day=self.clock.current_day();
+        if day>0 && self.technology_known_by(owner,SUBJECT,day-1) {
+            if self.measured_sale(owner,lot,true).is_some_and(|e|e.day==day) {
+                self.technology_v2.measured.insert(owner.into(),(id,day));
+            }
+            return;
+        }
         if prior.is_some_and(|v|v.len()>=COUNT || v.iter().any(|r|r.lot==id))
             || self.research_committed_from(owner,SUBJECT).is_some()
             || self.technology_known_by(owner,SUBJECT,self.clock.current_day()) {return;}
@@ -129,6 +136,12 @@ impl InitialWorld {
     pub(super) fn validate_merchant_comparisons(&self)->io::Result<()> {
         let bad=||invalid("商号计量观察与原购销货单、运费或到货时间不符");
         let mut used=BTreeSet::new();
+        for (owner,&(id,day)) in &self.technology_v2.measured {
+            if day<=0 || day>self.clock.current_day() || !used.insert(id)
+                || !self.technology_known_by(owner,SUBJECT,day-1)
+                || self.freight.lots.get(&id).and_then(|lot|self.measured_sale(owner,lot,false)).is_none_or(|e|e.day!=day)
+            {return Err(bad());}
+        }
         for (owner,v) in &self.technology_v2.comparisons.0 {
             let paid=self.research_committed_from(owner,SUBJECT);
             if v.is_empty() || v.len()>COUNT || v.len()==COUNT && paid.is_some() {return Err(bad());}
@@ -142,5 +155,13 @@ impl InitialWorld {
             }
         }
         Ok(())
+    }
+}
+
+impl InitialWorld {
+    pub(in crate::formal_bootstrap) fn current_measurement(&self,owner:&str)->Option<i64> {
+        let &(id,day)=self.technology_v2.measured.get(owner)?;
+        if !(0..28).contains(&(self.clock.current_day()-day)) {return None;}
+        self.measured_sale(owner,self.freight.lots.get(&id)?,true).filter(|e|e.day==day).map(|e|e.day)
     }
 }

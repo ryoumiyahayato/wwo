@@ -346,3 +346,11 @@ impl InitialWorld {
         Ok(())
     }
 }
+
+impl InitialWorld {
+    pub(in crate::formal_bootstrap) fn repeater_installation(&self,owner:&str)->Option<(i64,&str)> {
+        self.telegraph.phones.stations.values().filter(|s|s.site.owner==owner && s.clean(&self.ledger))
+            .filter_map(|s|s.work.last().filter(|w|w.step==Stage::Loop).map(|w|(w.day,s.site.center.as_str())))
+            .max()
+    }
+}

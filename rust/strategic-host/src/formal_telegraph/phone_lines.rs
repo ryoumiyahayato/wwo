@@ -332,3 +332,27 @@ impl InitialWorld {
         Ok(())
     }
 }
+
+impl InitialWorld {
+    // Check the corridor independently of the repeater syllabus. Studying
+    // a missing prerequisite does not commission a telephone line.
+    pub(in crate::formal_bootstrap) fn repeater_districts(&self,owner:&str)->bool {
+        let Some(book)=self.administrative_market_book() else{return false};
+        let net=self.transport.network();
+        let powered=self.repeater_power_centers(self.clock.current_day());
+        if powered.len()<2 {return false;}
+        let ok=|stop:&str|{
+            let d=self.administrative_opening.station_district(net,stop)?;
+            let center=&book.districts.get(&d)?.0;
+            (self.fiscal_district_owner(d)==Some(owner)
+                && self.phone_station_node(center)==Some(stop)
+                && powered.contains(center)).then_some(d)
+        };
+        book.nodes.values().filter_map(|n|n.resources.short_leg_station()).any(|from|{
+            let Some(d)=ok(from) else{return false};
+            self.transport.direct_grid_edges(from).any(|(edge,to)|self.phone_alignment(from,to,edge).is_some()
+                && net.availability(edge).is_some_and(|a|a.open && a.cause.is_none())
+                && ok(to).is_some_and(|v|v!=d))
+        })
+    }
+}

@@ -378,3 +378,24 @@ impl InitialWorld {
         Some(format!("{}|{}",s.reference(Stage::Duty),m.reference()))
     }
 }
+
+impl InitialWorld {
+    pub(in crate::formal_bootstrap) fn paid_exchange_duty(&self,owner:&str)->Option<i64> {
+        let network=&self.telegraph.phones;
+        network.trunks.desk.current.values().find_map(|s|{
+            s.result?;
+            let m=&s.meeting;
+            let c=network.trunks.lines.get(&m.edge)?;
+            let r=&c.route;
+            if r.gov!=owner || s.paid.len()!=2 || self.ledger.disputed(&m.batch())
+                || m.ids().iter().any(|k|self.ledger.disputed(k))
+                || !self.phone_route_live(r,m.day) || c.paid.iter().any(|p|!r.clean(&self.ledger,p))
+                || r.centers.iter().any(|center|{
+                    let batch=network.stations[center].site.batch(m.day);
+                    self.ledger.disputed(&batch) || self.ledger.disputed(&format!("{batch}:pay"))
+                        || self.ledger.disputed(&format!("{batch}:{POWER}"))
+                }) {return None;}
+            Some(m.day)
+        })
+    }
+}

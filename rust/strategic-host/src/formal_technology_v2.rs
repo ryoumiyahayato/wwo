@@ -76,6 +76,10 @@ pub(super) struct HostTechnology {
     records: member_audits::Records,
     #[serde(default, skip_serializing_if = "municipal::Reviews::empty")]
     municipal: municipal::Reviews,
+    #[serde(default, skip_serializing_if="BTreeMap::is_empty")]
+    reports: BTreeMap<String,municipal::Return>,
+    #[serde(default, skip_serializing_if="BTreeMap::is_empty")]
+    pub(super) measured: BTreeMap<String,(u64,i64)>,
     #[serde(default, skip_serializing_if = "classes::Classes::empty")]
     classes: classes::Classes,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -167,7 +171,7 @@ impl HostTechnology {
         for (i, stable) in countries(sources) {
             state.bind_country(i, stable).map_err(core_error)?;
         }
-        Ok(Self { last_closed_day: None, last_workshop_shift_day: None, state, standards: Default::default(), workshops: BTreeMap::new(), practice: Default::default(), records: Default::default(), municipal: Default::default(), classes: Default::default(), tariffs: Default::default(), drills: Default::default(), comparisons: Default::default(), license_offers: BTreeSet::new(), licenses: Default::default(), rail_evidence: BTreeMap::new(),
+        Ok(Self { last_closed_day: None, last_workshop_shift_day: None, state, standards: Default::default(), workshops: BTreeMap::new(), practice: Default::default(), records: Default::default(), municipal: Default::default(), reports: Default::default(), measured: Default::default(), classes: Default::default(), tariffs: Default::default(), drills: Default::default(), comparisons: Default::default(), license_offers: BTreeSet::new(), licenses: Default::default(), rail_evidence: BTreeMap::new(),
             field_studies: Default::default(),
             air:Default::default(),
             sea_trials: Default::default(),
@@ -427,6 +431,8 @@ impl InitialWorld {
         if self.technology_v2.last_closed_day.is_some_and(|closed| closed >= day) {
             return Err(invalid("技术日结不可重复。"));
         }
+        self.technology_v2.reports.retain(|_,r|i64::from(day)-r.review_day()<28);
+        self.technology_v2.measured.retain(|_,(_,d)|i64::from(day)-*d<28);
         let mut comparisons = contacts::Contacts::default();
         comparisons.open_spot(self,minute);
         self.receive_exchange_equipment(boundary, &mut comparisons)?;

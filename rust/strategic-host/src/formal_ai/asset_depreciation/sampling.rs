@@ -573,3 +573,22 @@ impl InitialWorld {
             && self.ledger.has_payment(&o.key_sale(),&payer,&market,o.price,"goods","machinery")
     }
 }
+
+impl InitialWorld {
+    pub(in crate::formal_bootstrap) fn process_control_log(&self,owner:&str)->Option<(i64,i64)> {
+        let firm=self.organization(owner)?.firm.as_deref()?;
+        let o=self.technology_v2.spares.orders.get(firm)?;
+        let day=o.checks.last()?.day;
+        if o.checks.len()<2 || !(0..TERM).contains(&(self.clock.current_day()-day))
+            || !self.technology_known_by(owner,SUBJECT,o.opened-1) {return None;}
+        let b=self.funded_site_base(firm)?;
+        let worker=self.ledger.opening_class_account(&o.center,0).ok()?;
+        let payer=b.account();
+        if b.organization()!=owner || self.maintenance_principal(b)!=Some((b.organization(),b.firm()))
+            || o.checks.iter().enumerate().any(|(i,c)|{
+                let k=o.key_check(i);
+                self.ledger.disputed(&k) || !self.ledger.has_payment(&k,&payer,&worker,2*c.rate,"wage",&o.center)
+            }) {return None;}
+        Some((day,o.checks.len() as i64))
+    }
+}

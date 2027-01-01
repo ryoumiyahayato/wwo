@@ -458,10 +458,30 @@ impl InitialWorld {
 
     fn general_research_subjects(&self,owner:&str)->Vec<&'static str> {
         let mut general = Vec::new();
-        if self.organization_operating(owner) {
-            general.extend(["railway_post","metric_standards","census_tabulation","vital_registers",
-                "telephone_repeaters","statistical_process_control"]);
+        if !self.organization_operating(owner) {return general;}
+        if self.recognized_fiscal_owner(owner) {
+            if self.administrative_market_book().is_some_and(|book|book.nodes.values().filter(|n|
+                n.population.residents>0 && !n.population.district_residents.is_empty()
+                && n.population.district_residents.keys().all(|&d|self.fiscal_district_owner(d)==Some(owner)))
+                .take(2).count()==2) {
+                general.extend(["census_tabulation","vital_registers"]);
+            }
+            if self.clock.current_date().year>=1914 && !self.technology_known_by(owner,"telephone_repeaters",self.clock.current_day())
+                && self.repeater_districts(owner) {general.push("telephone_repeaters");}
+
         }
+        if self.organization(owner).is_some_and(|o|o.is_merchant() && o.goods.iter().any(|g|
+            matches!(g.as_str(),"steel"|"lumber"|"cotton_cloth"|"wool_cloth"|"machinery"|"railway_equipment"))) {
+            general.push("metric_standards");
+        }
+        if self.research_line(owner).is_some_and(|(p,_)|
+            p.inputs.get("steel").is_some_and(|n|*n>0) && p.outputs.values().any(|n|*n>0)) {
+            general.push("metric_standards");
+            if self.spare_site(owner) {
+                general.push("statistical_process_control");
+            }
+        }
+        if self.received_rail_post(owner).is_some() {general.push("railway_post");}
         general
     }
 
@@ -640,6 +660,7 @@ impl InitialWorld {
     }
 
     /// Public infrastructure is not an organization's own administration training.
+    #[cfg(test)]
     pub(super) fn shared_technology_count(&self, owner:&str, _government:Option<&str>, technologies:&[&str], day:i64)->usize {
         technologies.iter().filter(|id|self.technology_known_by(owner,id,day)).count()
     }

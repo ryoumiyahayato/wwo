@@ -129,7 +129,11 @@ impl InitialWorld {
                 || self.defer_automatic_study(owner,id) {return false;}
             if id=="public_primary_schools" || id=="vocational_education" {
                 if !self.school_research_conditions(owner)[usize::from(id=="vocational_education")] {return false;}
-            } else if !self.missing_research(owner,self.general_research_subjects(owner)).contains(id) {return false;}
+            } else if !self.missing_research(owner,["metric_standards","statistical_process_control"]).contains(id) {
+                // This course's own paid placement is the common use case.
+                // Do not require a separate general administration project.
+                return false;
+            }
         }
         if matches!(id,"metric_standards"|"statistical_process_control"|"abrasive_wheels"|"gauge_blocks") {
             let Some(plant)=self.organization(firm).and_then(|o|o.firm.as_deref()).and_then(|f|self.funded_site_base(f)) else {return false};

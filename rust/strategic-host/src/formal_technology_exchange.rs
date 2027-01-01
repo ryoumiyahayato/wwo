@@ -350,6 +350,7 @@ impl InitialWorld {
             .chain(self.class_receipts())
             .chain(self.technology_v2.tariffs.receipts())
             .chain(self.technology_v2.municipal.receipts())
+            .chain(self.report_receipts())
             .chain(self.technology_v2.drills.receipts())
             .chain(self.technology_v2.sea_trials.receipts())
             .chain(self.technology_v2.workshops.values().flat_map(|w|w.shift_seals.iter().map(|s|s.receipt.clone())

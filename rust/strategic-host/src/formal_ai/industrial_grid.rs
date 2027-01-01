@@ -501,3 +501,14 @@ impl InitialWorld {
         Ok(())
     }
 }
+
+impl InitialWorld {
+    pub(in crate::formal_bootstrap) fn repeater_power_centers(&self,day:i64)->std::collections::BTreeSet<String> {
+        self.enterprises.industry_daily_batches.iter().filter_map(|(key,n)|{
+            if *n<=0 {return None;}
+            let p=self.utility(key)?;
+            if ![day,day-1].into_iter().any(|d|d>0 && paid(&self.ledger,p,d).is_some()) {return None;}
+            self.credit_center(p).ok()
+        }).collect()
+    }
+}
