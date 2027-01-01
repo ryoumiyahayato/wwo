@@ -222,7 +222,7 @@ pub struct LightingOilSettlement {
     pub(crate) settled: bool,
 }
 
-/// V10 Qing, V21 Indies and V29 Raj lamp fuel. Arrays follow the five retail wallets, in tonnes.
+/// V10 Qing, V21 Indies, V29 Raj and V80 Russian lamp fuel. Five retail wallets, in tonnes.
 /// Only the pantry quantity survives a save. Purchases are measured in kg.
 #[derive(Clone, Default, Serialize)]
 pub struct HouseholdOil {
@@ -2746,7 +2746,8 @@ impl LocalMarket {
         // Clear tonight's lamp bids before optional pantry refills. The
         // living basket includes paid oil drawn even on a cashless day.
         let lamp_priority = catalog.industry_lamp_priority
-            && matches!(self.unit.as_str(), "qing_empire" | "cshapes_gw_850");
+            && matches!(self.unit.as_str(), "qing_empire" | "cshapes_gw_850")
+            || catalog.industry_russian_lighting && self.unit == "russian_empire";
         let (effective, consumed, spending, stock_sales) = self.checkout_with_reserves(
             goods,
             rows,
@@ -3663,15 +3664,18 @@ impl LocalMarket {
             let preference = demand::parameters().profiles[c].preference_bp;
             base * accounts[c].living.scale(tier, preference) as f64 / demand::BP as f64
         };
-        let mut choice = lamp.as_ref().filter(|book| book.alternative.is_some() && wallets.is_some()).and_then(|book| {
+        let mut choice = lamp.as_ref().filter(|book| wallets.is_some()
+            && (book.alternative.is_some() || defer_lamp_reserve)).and_then(|book| {
             let k = goods.iter().position(|g| g.commodity_id == "kerosene")?;
             let v = goods.iter().position(|g| g.commodity_id == "vegetable_oil")?;
-            let burn_limit = std::array::from_fn(|c| {
+            // A split order can be for kerosene alone. Zero substitute
+            // entitlement leaves all edible oil with its original buyers.
+            let burn_limit = if book.alternative.is_none() { [0; 5] } else { std::array::from_fn(|c| {
                 let need = lamp_need(c, class_needs[c][k], fixed_goods[k].tier);
                 quantize((need - book.opening_tonnes[c]).max(0.) * 1000.)
-            });
+            }) };
             let receipt = demand::LampReceipt {
-                outstanding_industrial_kg: book.alternative.as_ref()?.outstanding_industrial_kg,
+                outstanding_industrial_kg: book.alternative.as_ref().map_or(0, |r| r.outstanding_industrial_kg),
                 ..Default::default()
             };
             // Preview only. The actual wallet quote below advances carry once.
@@ -3717,8 +3721,8 @@ impl LocalMarket {
                 class_use[i][c][0] += q as f64 / 1000.;
                 q
             });
-        if let (Some(book), Some(bid)) = (lamp.as_mut(), &choice) {
-            book.alternative = Some(bid.receipt.clone());
+        if let (Some(line), Some(bid)) = (lamp.as_mut().and_then(|book| book.alternative.as_mut()), &choice) {
+            *line = bid.receipt.clone();
         }
         if let Some((i, shelf)) = oil_offer {
             let draw = purchases.bought[i].saturating_sub(shelf);

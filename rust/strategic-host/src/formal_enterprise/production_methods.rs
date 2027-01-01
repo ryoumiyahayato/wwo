@@ -279,7 +279,45 @@ impl InitialWorld {
         Ok(())
     }
 
+    // The operating account can read its own meter without gaining access
+    // to the previous owner's research or to the other local generators.
+    pub fn player_clichy_meter_notes(&self, firm: &str) -> io::Result<Option<Vec<String>>> {
+        if firm != "firm:paris_clichy_1890" || !self.economic_opening.industry_clichy_statement() {
+            return Ok(None);
+        }
+        self.ensure_no_incomplete_day()?;
+        let day = self.clock.current_day();
+        let center = crate::formal_macro::paris_lighting::CENTER;
+        let unavailable = || invalid("当前经营方没有可核对的当班电表记录。");
+        let line = self.enterprises.lines.get(firm).filter(|l| l.plant.clichy_meter())
+            .ok_or_else(unavailable)?;
+        let (operator, _, account) = self.industrial_principal(&line.plant).ok_or_else(unavailable)?;
+        if day < 1 || self.macro_economy.last_settlement_hour() != day * 24
+            || self.player_factory_operator(firm).as_deref() != Some(operator.as_str())
+            || self.credit_center(&line.plant).ok().as_deref() != Some(center) {
+            return Err(unavailable());
+        }
+        let node = self.macro_economy.local.get(center).ok_or_else(unavailable)?;
+        let meter = self.local_power_settlement(center).filter(|p| p.day == day);
+        if let Some(record) = meter.and_then(|p| p.circuits.as_ref())
+            .and_then(|c| c.generator_dispatch.get(firm)) {
+            if record.account != account { return Err(unavailable()); }
+        } else if self.finance.auctions.last_sale(firm).and_then(|l| l.sale.as_ref())
+            .is_some_and(|sale| sale.day >= day)
+            || self.private_credit().cases.get(&line.plant.organization())
+                .and_then(|case| case.resolved_day).is_some_and(|sold| sold >= day) {
+            return Err(unavailable());
+        }
+        let lots = self.enterprises.industry_daily_batches.get(firm).copied().unwrap_or_default();
+        Ok(Some(node.clichy_statement(day, lots)))
+    }
+
     pub fn player_original_shift_notes(&self, firm: &str) -> Vec<String> {
+        match self.player_clichy_meter_notes(firm) {
+            Ok(Some(notes)) => return notes,
+            Err(_) => return Vec::new(),
+            Ok(None) => {}
+        }
         let day = self.clock.current_day();
         if firm == crate::formal_macro::assam::lease::FIRM && self.economic_opening.industry_namdang() {
             use crate::formal_macro::assam::CENTER;
@@ -3190,6 +3228,12 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
             EconomicOpening::JointIndustryBakuWorks1900V37, "V37"),
         Ok("v38") => (WorldBootstrap::load_joint_industry_v38_candidate(&data, &water)?,
             EconomicOpening::JointIndustryAdenCoal1900V38, "V38"),
+        Ok("v82") => (WorldBootstrap::load_joint_industry_v82_candidate(&data, &water)?,
+            EconomicOpening::JointIndustryClichyStatement1900V82, "V82"),
+        Ok("v81") => (WorldBootstrap::load_joint_industry_v81_candidate(&data, &water)?,
+            EconomicOpening::JointIndustryRailParts1900V81, "V81"),
+        Ok("v80") => (WorldBootstrap::load_joint_industry_v80_candidate(&data, &water)?,
+            EconomicOpening::JointIndustryRussianLighting1900V80, "V80"),
         Ok("v79") => (WorldBootstrap::load_joint_industry_v79_candidate(&data, &water)?,
             EconomicOpening::JointIndustryKitWindows1900V79, "V79"),
         Ok("v78") => (WorldBootstrap::load_joint_industry_v78_candidate(&data, &water)?,
@@ -3316,7 +3360,7 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
             EconomicOpening::JointIndustryRailwayWorks1900V8, "V8"),
         Ok("v7") => (WorldBootstrap::load_joint_industry_v7_candidate(&data, &water)?,
             EconomicOpening::JointIndustryBlackSea1900V7, "V7"),
-        _ => return Err(invalid("expected WWO_B3_INDUSTRY_VERSION=v2 through v79")),
+        _ => return Err(invalid("expected WWO_B3_INDUSTRY_VERSION=v2 through v82")),
     };
     let isolated = std::env::var_os("WWO_ISOLATED_LOCAL_ROOT").filter(|root| !root.is_empty());
     let resume = std::env::var_os("WWO_B3_SUPPLY_RESUME");
@@ -3561,9 +3605,11 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
             } else {
                 eprintln!("B3 D{day} repairs unavailable");
             }
-            for unit in ["qing_empire", "cshapes_gw_850", "cshapes_gw_750"] {
+            for unit in ["qing_empire", "cshapes_gw_850", "cshapes_gw_750", "russian_empire"] {
                 let indies = unit == "cshapes_gw_850";
                 let raj = unit == "cshapes_gw_750";
+                let russian = unit == "russian_empire";
+                if russian && !revision.industry_russian_lighting() { continue; }
                 if raj && !revision.industry_raj_lighting() { continue; }
                 if indies && !revision.industry_indies_lighting() { continue; }
                 let java = if indies { w.java_lamp_city() } else { None };
@@ -3579,8 +3625,10 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
                         matches!(id.as_str(), "market:center:place:rangoon" | "market:center:hub:cshapes_gw_750:yenangyaung")
                             || revision.industry_raj_distribution()
                                 && matches!(id.as_str(), "market:center:place:kolkata" | "market:center:place:bombay")
+                    } else if russian {
+                        matches!(id.as_str(), "market:center:place:baku" | "market:center:place:st_petersburg")
                     } else { id == "market:center:place:shanghai" };
-                    if indies || raj {
+                    if indies || raj || russian {
                         let wallets = w.ledger.household_wallets(id, w.clock.snapshot().total_minutes)?;
                         for (sum, wallet) in available.iter_mut().zip(wallets) { *sum += i128::from(wallet.available); }
                         if sample {
@@ -3616,7 +3664,7 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
                     total.dispatches_after_checkout_tonnes += oil.dispatches_after_checkout_tonnes;
                     total.observed_stock_tonnes += oil.observed_stock_tonnes;
                 }
-                if indies || raj { eprintln!("B3 D{day} {unit} available_centimes={available:?}"); }
+                if indies || raj || russian { eprintln!("B3 D{day} {unit} available_centimes={available:?}"); }
                 if markets > 0 {
                     eprintln!("B3 D{day} {unit} markets={markets} lighting_oil_local_sum_including_internal_trade={}",
                         serde_json::to_string(&total)?);

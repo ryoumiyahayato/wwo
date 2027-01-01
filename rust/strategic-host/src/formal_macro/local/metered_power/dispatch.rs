@@ -60,6 +60,39 @@ pub struct ShiftMeter {
 }
 
 impl LocalMarket {
+    pub(crate) fn clichy_statement(&self, day: i64, lots: i64) -> Vec<String> {
+        if let Some(r) = self.last_clichy.as_deref().filter(|r| r.day == day && r.lots == lots) {
+            let mut notes = self.clichy_notes(day, true);
+            let bought = r.purchased_kwh.iter().sum::<u64>();
+            notes.push(format!("公灯实交 {} 千瓦时 · 住宅入线未购 {} 千瓦时 · 维护费另付",
+                r.avenue_kwh + r.square.as_ref().map_or(0, |s| s.kwh), r.home_sent_kwh - bought));
+            return notes;
+        }
+        if lots <= 0 { return Vec::new(); }
+        // A replacement's full batch output is not its delivery. Use only
+        // the completed live reading, never a later recipe or the city total.
+        let reading = || {
+            let meter = self.power.as_ref().filter(|p| p.settled && p.day == day)?;
+            let gross = *meter.generation_milli_mwh.get(FIRM)?;
+            let c = meter.circuits.as_deref()?;
+            let spill = c.replacement_spill_kwh?;
+            let peak = c.replacement_entry_peak_w?;
+            let sent = c.residential_supply_milli_mwh;
+            let bought = c.residential_purchase_milli_mwh_by_class.iter().sum::<u64>();
+            let unbought = u64::try_from(sent).ok()?.checked_sub(bought)?;
+            if spill < 0 || sent.checked_add(spill)? != gross || c.municipal_kwh() != 0 { return None; }
+            let invoice = c.generator_dispatch.get(FIRM)?.wholesale_invoice_centimes;
+            Some(vec![
+                format!("第 {day} 日 · 改装机 {lots} 批 · 总发电量 {gross} 千瓦时 · 厂端弃电 {spill} 千瓦时"),
+                format!("住宅入线 {sent} 千瓦时 · 实购 {bought} 千瓦时 · 入线未购 {unbought} 千瓦时"),
+                format!("入线峰值 {:.3} 千瓦 · 线损未知 · 未接公灯", peak as f64 / 1000.),
+                format!("电厂批发票 {invoice} 生丁 · 收现与应收见生产账"),
+            ])
+        };
+        reading().unwrap_or_else(|| vec![format!(
+            "第 {day} 日 · 实产 {lots} 批 · 缺当班分路读数，总发电量、入线与弃电未知。")])
+    }
+
     pub(crate) fn clichy_notes(&self, day: i64, lighting: bool) -> Vec<String> {
         let Some(r) = self.last_clichy.as_deref().filter(|r| r.day == day) else { return Vec::new() };
         let bought = r.purchased_kwh.iter().sum::<u64>();

@@ -23,6 +23,7 @@ mod restart_rail;
 mod steel;
 mod rubber;
 mod coke;
+mod rail_parts;
 pub(super) use equipment::EquipmentFreightQuote;
 mod transfer;
 mod relief;
@@ -36,7 +37,19 @@ fn restock_product(good: &str) -> bool {
 }
 
 impl InitialWorld {
+    fn named_restock_good(&self, good: &str) -> bool {
+        restock_product(good) || self.economic_opening.industry_rail_parts() && good == rail_parts::GOOD
+    }
+
     fn named_restock_line(&self, plant: &crate::formal_enterprise::IndustrialPlant) -> Option<String> {
+        if self.economic_opening.industry_rail_parts() && plant.recipe == "railway_works" {
+            if plant.outputs.len() != 1 || !plant.outputs.contains_key(rail_parts::GOOD)
+                || !plant.method.as_ref().is_some_and(|method|
+                    self.installed_industrial_operation(&plant.firm(), &plant.site(), &method.id)) {
+                return None;
+            }
+            return self.operating_restock_line(plant);
+        }
         if !matches!(plant.recipe.as_str(), "oil_refinery" | "chemical_works" | "blast_furnace" | "steelworks") { return None; }
         self.operating_restock_line(plant)
     }
@@ -114,7 +127,7 @@ impl InitialWorld {
                 active.push((center.to_owned(), "industrial_chemicals".into()));
             }
             for (good, &qty) in &plant.outputs {
-                if qty > 0 && restock_product(good) && self.macro_economy.local[center].export_bids.contains_key(good) {
+                if qty > 0 && self.named_restock_good(good) && self.macro_economy.local[center].export_bids.contains_key(good) {
                     active.push((center.to_owned(), good.clone()));
                 }
             }
@@ -435,6 +448,10 @@ impl InitialWorld {
                 }
             }
         }
+        let rail_parts = self.economic_opening.industry_rail_parts();
+        let rail_room = if rail_parts && bids.iter().any(|b| b.good.as_str() == rail_parts::GOOD) {
+            rail_parts::available(self)
+        } else { BTreeMap::new() };
         let mut commissioned_meals = BTreeMap::<String, f64>::new();
         let mut rubber = rubber::Requests::default();
         for bid in bids {
@@ -449,7 +466,9 @@ impl InitialWorld {
                 continue;
             }
             let machinery = bid.good.as_str() == "machinery";
-            let industrial = v3 && restock_product(&bid.good);
+            let railway = rail_parts && bid.good.as_str() == rail_parts::GOOD;
+            if railway && bid.shift_supply.is_none() { continue; }
+            let industrial = v3 && self.named_restock_good(&bid.good);
             let chemical = chemical_lots && bid.good.as_str() == "industrial_chemicals";
             let compare_loads = chemical || bid.good.as_str() == "kerosene" && self.economic_opening.donbas_rail();
             let upkeep = inbound.upkeep_lot(&bid.destination.pool.stock, &bid.good);
@@ -544,6 +563,13 @@ impl InitialWorld {
                     gross = gross.min(bid.route_units);
                 }
                 if let Some(mut limit) = bid.shift_supply {
+                    if railway {
+                        let Some(&room) = rail_room.get(&bid.origin.pool.stock) else { continue };
+                        // A maintenance shortfall supports one current order, never
+                        // a recurring 180-day commitment. Include all paid transit.
+                        gross = gross.min(daily - covered).min(bid.need - incoming);
+                        limit = limit.min(room);
+                    }
                     if chemical {
                         let origin = &bid.origin.pool.stock;
                         if let Some(lines) = refineries.get(origin) {
@@ -1765,6 +1791,9 @@ fn match_quotes(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
                 // Qualify a joint process for each export separately. Only
                 // existing local orders can cover its other outputs.
                 for out in &recipe.outputs {
+                    if world.economic_opening.industry_rail_parts() && out.commodity_id == rail_parts::GOOD {
+                        continue;
+                    }
                     if v3 && restock_product(&out.commodity_id)
                         && !world.macro_economy.commodity_index(&out.commodity_id).is_some_and(|i|
                             seller.workshop_runs.as_ref().is_some_and(|runs| runs.contains(&(recipe.recipe_id.as_str(), i)))) {
@@ -1824,7 +1853,7 @@ fn match_quotes(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
                 }
             }
             for good in plant.outputs.keys() {
-                if batches > 0 && restock_product(good) && plant.outputs[good] > 0 {
+                if batches > 0 && world.named_restock_good(good) && plant.outputs[good] > 0 {
                     *named_outputs.entry((center, good.as_str())).or_default() +=
                         plant.output_lots(good, plant.outputs[good]).total(batches) as f64 / 1000.;
                 }
@@ -2044,7 +2073,7 @@ fn match_quotes(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
             let order_good = (want_orders || want_bids).then(|| Arc::new((*good).to_owned()));
             let mut open_saving = 0.0_f64;
             let mut normal_saving = 0.0_f64;
-            let ranked_industry = v3 && want_bids && restock_product(good);
+            let ranked_industry = v3 && want_bids && world.named_restock_good(good);
             let rubber = *good == "natural_rubber" && world.economic_opening.industry_susu()
                 && inquiry.is_some() && !curve.fallback.is_empty();
             let rubber_requests = if rubber {

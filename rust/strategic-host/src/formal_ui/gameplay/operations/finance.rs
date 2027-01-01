@@ -190,9 +190,17 @@ pub(super) fn factory_statement(w: &InitialWorld, firm: &str, op: &str) -> io::R
 }
 
 fn append_meter_statement(w: &InitialWorld, firm: &str, lines: &mut Vec<String>) {
+    let current = match w.player_clichy_meter_notes(firm) {
+        Ok(Some(notes)) => { lines.extend(notes); true }
+        Ok(None) => false,
+        Err(_) => {
+            lines.push("当前经营方没有可核对的当班电表记录。".into());
+            return;
+        }
+    };
     let Some(circuits) = w.local_power_settlement("market:center:place:paris")
         .and_then(|power| power.circuits.as_deref()) else {
-        lines.extend(w.player_original_shift_notes(firm));
+        if !current { lines.extend(w.player_original_shift_notes(firm)); }
         lines.push("逐层工资与分表明细须待下一次日结。".into());
         return;
     };
@@ -212,8 +220,13 @@ fn append_meter_statement(w: &InitialWorld, firm: &str, lines: &mut Vec<String>)
         r.retail_paid_centimes, r.retail_exact_centimes, r.rounding_centimes));
     lines.push(format!("配电分成 {:.3} · 生产者账户分成 {:.3}",
         r.distributor_centimes, r.producer_pool_centimes));
-    let advance = circuits.generator_dispatch.get(firm).map_or(0, |d| d.advanced_payroll_centimes);
-    lines.push(format!("工资总额 {:.3} · 其中厂方垫付 {advance}", r.gross_wage_centimes));
+    if let Some(d) = circuits.generator_dispatch.get(firm) {
+        lines.push(format!("工资总额 {:.3} · 其中厂方垫付 {}", r.gross_wage_centimes, d.advanced_payroll_centimes));
+    } else if current {
+        lines.push(format!("工资总额 {:.3} · 缺厂方垫付明细", r.gross_wage_centimes));
+    } else {
+        lines.push(format!("工资总额 {:.3} · 其中厂方垫付 0", r.gross_wage_centimes));
+    }
     lines.push("市场按该厂归属支付的工资可含前欠。具名工人所得已计入实付。".into());
     if r.prepayment.is_some() {
         lines.push("住宅分表预付只抵本厂同层下次电费，单列于收入和信用之外。".into());

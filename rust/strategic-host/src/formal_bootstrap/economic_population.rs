@@ -289,7 +289,8 @@ impl InitialWorld {
             }
             if node.unit == "qing_empire" || (node.unit == "cshapes_gw_850"
                 && self.economic_opening.industry_indies_lighting())
-                || node.unit == raj_lighting::RAJ && self.economic_opening.industry_raj_lighting() {
+                || node.unit == raj_lighting::RAJ && self.economic_opening.industry_raj_lighting()
+                || node.unit == "russian_empire" && self.economic_opening.industry_russian_lighting() {
                 // begin_settlement has already posted intraday and boundary
                 // arrivals net of losses. In-transit lots have no stock credit.
                 let stock = &node.goods["kerosene"];
@@ -302,7 +303,9 @@ impl InitialWorld {
                     arrivals_through_boundary_tonnes: stock.imports,
                     ..Default::default()
                 }));
-                if self.economic_opening.industry_lighting() {
+                // The Russian basket keeps its original kerosene preference.
+                // No edible-oil substitution or credit for non-market light.
+                if self.economic_opening.industry_lighting() && node.unit != "russian_empire" {
                     if let Some(book) = node.lighting_oil.as_mut().and_then(|s| s.household_oil.as_mut()) {
                         book.alternative = Some(Default::default());
                     }
