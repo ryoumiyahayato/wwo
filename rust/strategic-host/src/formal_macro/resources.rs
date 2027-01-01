@@ -376,6 +376,8 @@ pub(crate) struct Catchment {
     pub districts: Vec<Arc<DistrictSlots>>,
     pub(crate) named_oil_only: bool,
     by_resource: BTreeMap<ResourceKey, Vec<(usize, DailyLimit)>>,
+    fewest_sources: Vec<usize>,
+    collection_order: OnceLock<BTreeMap<ResourceKey, Vec<(usize, DailyLimit)>>>,
     collection: Option<BTreeMap<AdminId, super::short_legs::Leg>>,
     namdang: Option<super::short_legs::Leg>,
     station: Option<String>,
@@ -395,10 +397,32 @@ impl Catchment {
     pub(crate) fn short_leg_station(&self)->Option<&str>{self.station.as_deref()}
 
     pub(crate) fn locate_hub(&mut self, point:Option<[f64;2]>, station:Option<&str>, can_collect:impl Fn([f64;2],[f64;2])->bool) {
+        self.collection_order = OnceLock::new();
         self.collection=Some(self.districts.iter().filter_map(|s|point.filter(|hub|can_collect(s.point,*hub)).map(|hub|
             (s.id,super::short_legs::Leg::from_site(s.id,s.point,hub)))).collect());
         self.station=station.map(str::to_owned);
     }
+
+    // Cache only changed lists on the shared catchment. A missing cart leg
+    // breaks ties within a scarcity tier, never between tiers.
+    fn collection_sites(&self, catalog: &MarketInputs, good: ResourceKey) -> Option<&Vec<(usize, DailyLimit)>> {
+        let legs = self.collection.as_ref()?;
+        if legs.is_empty() || legs.len() == self.districts.len() { return None; }
+        self.collection_order.get_or_init(|| {
+            let priority = |&(i, _): &(usize, DailyLimit)| {
+                (std::cmp::Reverse(self.fewest_sources[i]), !legs.contains_key(&self.districts[i].id))
+            };
+            ["livestock", "fish", "timber"].into_iter().filter_map(|id| {
+                let key = ResourceKey::Commodity(*catalog.indexes.get(id)?);
+                let sites = self.by_resource.get(&key)?;
+                if sites.is_sorted_by_key(priority) { return None; }
+                let mut ordered = sites.clone();
+                ordered.sort_by_key(priority);
+                Some((key, ordered))
+            }).collect()
+        }).get(&good)
+    }
+
     pub fn produces(&self, good: usize) -> bool {
         self.by_resource.contains_key(&ResourceKey::Commodity(good))
     }
@@ -434,7 +458,8 @@ impl From<Vec<Arc<DistrictSlots>>> for Catchment {
         for sites in by_resource.values_mut() {
             sites.sort_by_key(|&(i, _)| std::cmp::Reverse(fewest_sources[i]));
         }
-        Self { districts, by_resource, collection:None, namdang:None, station:None, named_oil_only: false }
+        Self { districts, by_resource, fewest_sources, collection_order: OnceLock::new(),
+            collection:None, namdang:None, station:None, named_oil_only: false }
     }
 }
 
@@ -1178,22 +1203,24 @@ impl ResourceDay {
 
     fn extract_matching(&mut self, good: ResourceKey, requested: f64, hours_per_unit: f64,
         accepts: impl Fn(AdminId) -> bool) -> f64 {
-        self.draw_crop_or_resource(good, requested, hours_per_unit, accepts, false).0
+        self.draw_crop_or_resource(good, requested, hours_per_unit, accepts, false, None).0
     }
 
-    pub(super) fn local_primary_shift(&mut self, good: usize, requested: f64, rate: f64) -> (f64, f64) {
+    pub(super) fn local_primary_shift(&mut self, good: usize, requested: f64, rate: f64,
+        collection: Option<&MarketInputs>) -> (f64, f64) {
         self.last_draw.clear();
-        self.draw_crop_or_resource(ResourceKey::Commodity(good), requested, rate, |_| true, true)
+        self.draw_crop_or_resource(ResourceKey::Commodity(good), requested, rate, |_| true, true, collection)
     }
 
     fn draw_crop_or_resource(&mut self, good: ResourceKey, requested: f64, hours_per_unit: f64,
-        accepts: impl Fn(AdminId) -> bool, local: bool) -> (f64, f64) {
+        accepts: impl Fn(AdminId) -> bool, local: bool, collection: Option<&MarketInputs>) -> (f64, f64) {
         if !requested.is_finite() || requested <= 0. || !hours_per_unit.is_finite() || hours_per_unit <= 0. {
             return (0.,0.);
         }
         let mut extracted = 0.;
         let mut saved = 0.;
-        let Some(entries) = self.slots.by_resource.get(&good) else {
+        let Some(entries) = collection.and_then(|catalog| self.slots.collection_sites(catalog, good))
+            .or_else(|| self.slots.by_resource.get(&good)) else {
             return (0.,0.);
         };
         for &(i, cap) in entries {

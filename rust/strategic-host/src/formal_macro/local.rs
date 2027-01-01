@@ -3605,7 +3605,17 @@ impl LocalMarket {
                             .filter(|_| goods[primary].commodity_id == "natural_rubber") {
                             (resources.extract_rubber_order(primary, actual * units, rate,
                                 (ordinary - *completed).max(0.) * units), 0.)
-                        } else { resources.local_primary_shift(primary, actual * units, rate) };
+                        } else {
+                            // Milk draws livestock capacity shared with slaughter.
+                            // Select by the single product sent to the cart book.
+                            let collection = match process.outputs.as_slice() {
+                                [(i, _)] if resources.short_legs_active() && goods[*i].unit_mass_kg > 0
+                                    && matches!(goods[*i].commodity_id.as_str(), "milk" | "fish" | "timber")
+                                    => Some(catalog),
+                                _ => None,
+                            };
+                            resources.local_primary_shift(primary, actual * units, rate, collection)
+                        };
                         actual = draw / units;
                         worked = (hours * actual / batches - saved).max(0.);
                     }
