@@ -61,6 +61,7 @@ pub struct NativeSession {
     pending_view: Option<std::sync::mpsc::Receiver<TickView>>,
     pub(crate) published_battle: Option<crate::battle_view::PublishedBattle>,
     save_after_step: bool,
+    pending_save: Option<(u8, std::sync::mpsc::Receiver<io::Result<()>>)>,
     // Session capability, not part of the world or of any save/bridge format.
     observer: bool,
     pub revision: u64,
@@ -231,7 +232,13 @@ impl NativeSession {
         })
     }
 
+    fn saving(&self) -> bool {
+        self.save_after_step || self.pending_save.is_some()
+    }
+
     pub fn request_close(&self) {
+        // A confirmed save must reach publication before the host can exit.
+        if self.saving() { return; }
         if let Some(job) = &self.closing { job.request_close(); }
     }
 
@@ -313,7 +320,7 @@ impl NativeSession {
                       preferences: PathBuf, lock: impl Into<std::sync::Arc<File>>) -> Self {
         Self {
             world_events: None, closes_day: false, borrowed_supply: None,
-            bootstrap: bootstrap.into(), world: None, closing: None, borrowed_sites: None, pending_view: None, published_battle: None, save_after_step: false, observer: false, revision: 0, save_dir, preferences, _lock: lock.into(),
+            bootstrap: bootstrap.into(), world: None, closing: None, borrowed_sites: None, pending_view: None, published_battle: None, save_after_step: false, pending_save: None, observer: false, revision: 0, save_dir, preferences, _lock: lock.into(),
             slots: Vec::new(), control: TimeControl::default(), next_tick: Instant::now(),
             clock_ack: 0, finance_page: 0, slot_open: false, slot_error: String::new(),
             lobby_status: String::new(), departure: None, exit: false, market: None, market_serial: 0,
@@ -583,9 +590,15 @@ impl NativeSession {
     }
 
     fn save(&mut self, slot: u8) -> io::Result<()> {
-        let world = self.world.as_ref().ok_or_else(|| io::Error::other("世界尚未创建。"))?;
-        write_native_slot(&self.slot_path(slot), world)?;
-        self.refresh_slots();
+        let path = self.slot_path(slot);
+        let (tx, rx) = std::sync::mpsc::channel();
+        // As with a panel read, the worker holds the only world. No deep copy,
+        // new revision or simulation step can overlap the write.
+        self.read_panel(move |world| {
+            let _span = wwo_map_lab::runtime_perf::span("save.slot");
+            let _ = tx.send(write_native_slot(&path, world));
+        })?;
+        self.pending_save = Some((slot, rx));
         Ok(())
     }
 
@@ -617,6 +630,12 @@ impl NativeSession {
                 Request::Clock { .. } => (),
                 _ => return Ok(()),
             }
+        }
+        if self.saving() {
+            if matches!(request, Request::HostAction { action: "system:quit" }) {
+                self.departure = Some(true);
+            }
+            return Ok(());
         }
         if let (Some(job), Request::HostAction { action }) = (&self.closing, &request) {
             match *action {
@@ -712,7 +731,7 @@ impl NativeSession {
             }
             "departure:cancel" => { self.departure = None; self.slot_error.clear(); return; }
             "departure:discard" if self.departure.is_some() => { self.leave(); return; }
-            "departure:save" if self.departure.is_some() => self.save(0).map(|_| self.leave()),
+            "departure:save" if self.departure.is_some() => self.save(0),
             _ => {
                 let Some((verb, index)) = action.strip_prefix("slot:").and_then(|key| key.split_once(':')) else { return; };
                 let Ok(slot) = index.parse::<u8>() else { return; };
@@ -724,6 +743,7 @@ impl NativeSession {
             }
         };
         match update {
+            Ok(()) if self.pending_save.is_some() => self.slot_error.clear(),
             Ok(()) => { self.slot_open = false; self.slot_error.clear(); }
             Err(error) => self.slot_error = error.to_string(),
         }
@@ -751,6 +771,24 @@ impl NativeSession {
             self.published_battle = None;
             let pending = self.pending_view.take();
             let save = std::mem::take(&mut self.save_after_step);
+            if let Some((slot, rx)) = self.pending_save.take() {
+                // The receipt precedes the world on the worker. Never block the frame.
+                let result = ready.and_then(|_| rx.try_recv()
+                    .unwrap_or_else(|_| Err(io::Error::other("未收到存档写入结果。"))));
+                match result {
+                    Ok(()) => {
+                        self.refresh_slots();
+                        self.slot_open = false;
+                        self.slot_error.clear();
+                        if slot == 0 { self.leave(); }
+                    }
+                    Err(error) => {
+                        self.control.paused = true;
+                        self.slot_error = format!("保存失败：{error}");
+                    }
+                }
+                return Ok(true);
+            }
             if let Err(error) = ready {
                 self.control.paused = true;
                 return Err(error);
@@ -1189,7 +1227,8 @@ impl NativeSession {
         if self.closing.is_some() {
             if let Some(view) = &mut state.session {
                 view.departure = self.departure.map_or("", |quit| if quit { "quit" } else { "main_menu" }).into();
-                view.saving = self.save_after_step;
+                view.saving = self.saving();
+                if view.saving { view.slot_error.clear(); }
                 view.clock_ack = self.clock_ack;
                 view.paused = self.control.paused;
                 view.speed = self.control.speed as u32;
@@ -1262,7 +1301,7 @@ impl NativeSession {
 
     pub fn update_after_tick(&mut self, state: &mut State, need_full_view: bool) -> io::Result<()> {
         if self.observer || self.world.is_none() || self.departure.is_some()
-            || state.session.as_ref().is_some_and(|s| !s.departure.is_empty()) {
+            || state.session.as_ref().is_some_and(|s| s.saving || !s.departure.is_empty()) {
             return self.update_view(state);
         }
         let world = self.world.as_ref().unwrap();

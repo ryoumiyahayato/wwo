@@ -56,6 +56,10 @@ impl Host {
     }
 
     pub(super) fn hud_action(&mut self,command:HudCommand) {
+        if self.state.session.as_ref().is_some_and(|s| s.saving)
+            && !matches!(command, HudCommand::Quit | HudCommand::Departure("system:quit")) {
+            return;
+        }
         // Also gate keyboard shortcuts and lingering hits from the prior frame.
         if self.observing() && !matches!(command,
             HudCommand::Page(HudPage::Map) | HudCommand::Clock(_) | HudCommand::Market("open", _)

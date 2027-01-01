@@ -2429,10 +2429,13 @@ impl Display<'_> {
                         top+=55.;
                     }
                     self.slot_program(t, x+22., y+height-73., width-44.);
-                    let error = &session.slot_error;
-                    self.skin.text(t,error,0,[x+14.,y+height-50.],width-140.,palette().ivory);
+                    let status = if session.saving { self.skin.choose("正在保存，请稍候…", "Saving game…") }
+                        else { &session.slot_error };
+                    self.skin.text(t,status,0,[x+14.,y+height-50.],width-140.,palette().ivory);
                 }else{self.skin.text(t,self.skin.choose("当前无法读取存档。","Saved games unavailable."),0,[x+24.,y+61.],width-48.,palette().muted);}
-                back_button(m,hits,[x+width-77.,y+height-49.,49.,29.],Action::Hud(Command::Menu(Menu::None)));
+                if !self.session.is_some_and(|s| s.saving) {
+                    back_button(m,hits,[x+width-77.,y+height-49.,49.,29.],Action::Hud(Command::Menu(Menu::None)));
+                }
             },
             Menu::Overwrite(slot)=>{
                 back_button(m,hits,[x+26.,y+65.,49.,28.],Action::Hud(Command::Menu(Menu::Save)));
@@ -2444,8 +2447,9 @@ impl Display<'_> {
                     self.row(m,t,hits,[x+14.+i as f32*137.,y+67.,128.,29.],label,(!pending).then_some(Action::Hud(Command::Departure(verb))),false);
                 }
                 if let Some(s)=self.session {
-                    let error = &s.slot_error;
-                    self.skin.text(t,error,0,[x+16.,y+107.],width-32.,palette().ivory);
+                    let status = if pending { self.skin.choose("正在完成当前操作并保存，请稍候…", "Finishing current action and saving…") }
+                        else { &s.slot_error };
+                    self.skin.text(t,status,0,[x+16.,y+107.],width-32.,palette().ivory);
                 }
             },
             Menu::None|Menu::Settings=>(),

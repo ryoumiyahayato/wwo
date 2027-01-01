@@ -154,6 +154,10 @@ impl Host {
 
     pub(super) fn key(&mut self,key:Key) {
         self.country_click=None;
+        if self.state.session.as_ref().is_some_and(|s| s.saving) {
+            if key == Key::Named(NamedKey::F12) { self.queue_screenshot(); }
+            return;
+        }
         if self.hud.floating.moving() {
             self.cancel_panel_move();
         }
@@ -584,12 +588,12 @@ impl Host {
             if self.lobby_request&&!lobby.busy&&(self.seen_lobby_busy||!lobby.status.is_empty()){self.lobby_request=false;}
         }
         if let Some(s)=&self.state.session{
-            if !s.departure.is_empty(){self.hud.menu=HudMenu::Departure;}
-            else if self.hud.menu==HudMenu::Departure{self.hud.menu=HudMenu::None;}
             if self.hud.waiting_slot {
                 if !s.slot_open {self.hud.waiting_slot=false;self.hud.menu=HudMenu::None;}
                 else if !s.slot_error.is_empty() {self.hud.waiting_slot=false;}
             }
+            if !s.departure.is_empty(){self.hud.menu=HudMenu::Departure;}
+            else if self.hud.menu==HudMenu::Departure{self.hud.menu=HudMenu::None;}
         }
         if self.hud.page==HudPage::Market {
             // Discard old quote actions but keep the visible window blocking
@@ -797,6 +801,7 @@ impl Host {
             };
             if needs_tick {
                 let had_session=self.state.session.is_some();
+                let was_saving=self.state.session.as_ref().is_some_and(|s| s.saving);
                 let profile=self.trial.timing && self.trial.profile_frames;
                 let tick_start=profile.then(Instant::now);
                 let (same_battle, can_command, before) = native.active_world().map_or_else(|| {
@@ -859,7 +864,8 @@ impl Host {
                         }
                     }
                 }
-                if had_session && self.state.session.is_none() {
+                if had_session && self.state.session.is_none()
+                    || was_saving && self.state.session.as_ref().is_some_and(|s| !s.saving) {
                     self.world_view_changed(true, false, now);
                 }
                 if published {
