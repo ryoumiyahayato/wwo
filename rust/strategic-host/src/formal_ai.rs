@@ -472,7 +472,7 @@ impl InitialWorld {
             return None;
         };
         let key = org.id.strip_prefix("organization:")?;
-        let project = ConstructionStart {
+        let mut project = ConstructionStart {
                 id: format!("construction:ai_{key}_{}", self.clock.current_day()),
                 organization: org.id.clone(),
                 kind: if place == &org.place { ConstructionKind::Expansion } else { ConstructionKind::NewFactory },
@@ -481,12 +481,15 @@ impl InitialWorld {
             };
         // Missing destination population/administration or an unsupported recipe
         // is an unavailable investment, not a failure of the world's daily close.
-        self.prepare_construction_economy(&project, government.as_deref()).ok()?;
+        let proposal = self.prepare_construction_economy(&project, government.as_deref()).ok()?;
         // The footprint estimate uses the manual structural bill. A powered
         // project can require an additional machine, masonry and anchors.
         // Quote that exact bill against the actual sponsor before dispatch;
         // an unaffordable AI offer is not a failed daily settlement.
         let available = government.as_deref().map_or(cash, |owner| self.discretionary_cash(owner));
+        if self.economic_opening.requires_process_equipment(&proposal.plant.recipe) {
+            project.footprint_m2 = self.equipped_footprint(&project, place, available / 2)?;
+        }
         if self.private_build_cost(&project, place)? > available / 2 { return None; }
         Some(EnterpriseOrder::Build { project, government })
     }

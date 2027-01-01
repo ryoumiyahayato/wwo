@@ -227,6 +227,10 @@ impl InitialWorld {
         } else if firm == grozny_pipe::OWNER && plant.grozny_site() && paid("akhverdov_field") {
             self.macro_economy.local.get(center).and_then(|n| n.grozny_pipe.as_deref())
                 .map_or(0, |p| p.paid_posts(minute))
+        } else if self.economic_opening.industry_campina_pipe() && firm == grozny_pipe::STEAUA
+            && plant.campina_site() && paid("steaua_field") {
+            self.macro_economy.local.get(center).and_then(|n| n.campina_pipe.as_deref())
+                .map_or(0, |p| p.paid_posts(minute))
         } else if center == balakhany::CENTER && firm == "firm:branobel" && paid("branobel_balakhany") {
             18 // two watches of eight field hands and a pump attendant
         } else if center == yuzovka_coal::CENTER && firm == yuzovka_coal::FIRM {
@@ -266,7 +270,8 @@ impl InitialWorld {
                         let other = if firm == owner && original == org {
                             self.paid_shop_posts(plant, center, minute)
                         } else { 0 };
-                        if plant.grozny_site() && other > 0 && posts > 0 { return false; }
+                        if (plant.grozny_site() || (self.economic_opening.industry_campina_pipe() && plant.campina_site()))
+                            && other > 0 && posts > 0 { return false; }
                         if (!self.enterprises.industry_daily_batches.contains_key(firm)
                             || self.enterprises.industry_staffed_positions.contains_key(firm))
                             && posts.checked_add(other) != Some(worked) { return false; }

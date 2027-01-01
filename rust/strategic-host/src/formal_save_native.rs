@@ -871,6 +871,15 @@ impl WorldBootstrap {
             world.refresh_administrative_markets();
         }
         for (center,node) in &world.macro_economy.local {
+            if let Some(pipe) = node.campina_pipe.as_deref() {
+                let Some((plant,batches)) = world.industrial_plants().find(|(p,_)|p.campina_site()) else {
+                    return Err(invalid("missing Campina refinery"));
+                };
+                if world.credit_center(plant)?.as_str() != center.as_str()
+                    || pipe.issued() > (batches.max(0) as u64).saturating_mul(10_000) {
+                    return Err(invalid("unbacked Campina tank issue"));
+                }
+            }
             let Some(pipe) = node.grozny_pipe.as_deref() else {continue};
             let Some((plant,batches)) = world.industrial_plants().find(|(p,_)|p.grozny_site()) else {
                 return Err(invalid("missing Grozny refinery"));

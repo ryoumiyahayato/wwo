@@ -424,10 +424,18 @@ impl InitialWorld {
                 && org.goods.contains(&m.primary_output)) {
                 let good = &m.primary_output;
                 let Some(row) = node.goods.get(good) else { continue };
-                let (orders, missing) = self.macro_economy.circuit_orders(None, &center, good).unwrap_or_else(|| {
+                // A capital project has a distinct firm even when it expands at home.
+                // Only that firm's feeder orders can support a new generating bay.
+                let (orders, missing) = if self.economic_opening.industry_power_equipment()
+                    && m.recipe == "thermal_power" {
+                    let firm = format!("firm:construction_ai_capital_{}--{key}_{day}", m.recipe);
+                    self.macro_economy.station_orders(&center, &firm)
+                } else if let Some(orders) = self.macro_economy.circuit_orders(None, &center, good) {
+                    orders
+                } else {
                     let (paid, open) = self.macro_economy.commissioned_orders(&center, good);
                     (paid + open, self.macro_economy.commissioning_shortfall(&center, good))
-                });
+                };
                 let gap = missing / orders.max(0.001);
                 if gap < 0.25 { continue; }
                 let batch = m.batch(100);

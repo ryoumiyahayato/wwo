@@ -181,6 +181,22 @@ impl WorldBootstrap {
         Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryBakuJoint1900V74)
     }
 
+    pub fn load_joint_industry_v162_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
+        Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryProcessEquipment1900V162)
+    }
+
+    pub fn load_joint_industry_v161_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
+        Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryPowerEquipment1900V161)
+    }
+
+    pub fn load_joint_industry_v160_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
+        Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryCampinaPipe1900V160)
+    }
+
+    pub fn load_joint_industry_v159_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
+        Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryInstalledFuel1900V159)
+    }
+
     pub fn load_joint_industry_v158_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
         Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryRomanianLighting1900V158)
     }
@@ -741,6 +757,7 @@ impl WorldBootstrap {
         markets.industry_namdang = industrial_revision.industry_namdang();
         markets.industry_balakhany = industrial_revision.industry_balakhany();
         markets.industry_grozny_pipe = industrial_revision.industry_grozny_pipe();
+        markets.industry_campina_pipe = industrial_revision.industry_campina_pipe();
         markets.industry_field_supply = industrial_revision.industry_field_supply();
         markets.industry_balakhany_watches = industrial_revision.industry_balakhany_watches();
         markets.industry_indies_lighting = industrial_revision.industry_indies_lighting();

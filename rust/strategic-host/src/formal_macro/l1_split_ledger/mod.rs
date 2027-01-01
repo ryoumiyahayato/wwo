@@ -207,6 +207,7 @@ fn balances(economy: &MacroEconomy) -> Balances {
                     let field = node.assam.as_ref().map_or(0., |book| book.stock(good));
                     let field = field + node.balakhany.as_ref().map_or(0., |book| book.stock(good));
                     let field = field + node.grozny_pipe.as_ref().map_or(0., |book| book.stock(good));
+                    let field = field + node.campina_pipe.as_ref().map_or(0., |book| book.stock(good));
                     let field = field + node.yuzovka.as_ref().map_or(0., |lot| lot.stock(good));
                     let field = field + node.yuzovka_coke.as_ref().map_or(0., |yard| yard.stock(good));
                     let terminal = terminal + node.aden.as_ref().filter(|_| good == "coal").map_or(0., |y| y.stock());
@@ -235,7 +236,7 @@ pub(super) fn private_oil_leg(center: &str, loading: bool, tonnes: f64, before: 
 fn in_transit(economy: &MacroEconomy) -> BTreeMap<Key, Exact> {
     let mut balances = BTreeMap::<Key, Exact>::new();
     for (center, node) in &economy.local {
-        if let Some(pipe) = node.grozny_pipe.as_ref().filter(|p| p.moving() > 0.) {
+        if let Some(pipe) = node.grozny_pipe.as_ref().or(node.campina_pipe.as_ref()).filter(|p| p.moving() > 0.) {
             balances.entry((center.clone(),"crude_petroleum".into())).or_default().add(pipe.moving());
         }
     }

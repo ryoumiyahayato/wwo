@@ -1,4 +1,4 @@
-//! Akhverdov's old field and private line. District 982 remains a single
+//! Two private field-to-refinery lines, each drawing on its own district's
 //! shared deposit. Neither pipeline throughput nor regional output is stock.
 use crate::{formal_clock::MINUTES_PER_DAY, formal_ledger::{Ledger, PaymentLeg},
     formal_enterprise::IndustrialPlant, mineral_lifecycle::Deposit};
@@ -6,15 +6,44 @@ use serde::{Deserialize, Serialize};
 
 const OIL: &str = "crude_petroleum";
 pub(crate) const OWNER: &str = "firm:akhverdov_grozny";
-const SITE: &str = "site:akhverdov_field";
-const CART: &str = "site:akhverdov_ignition";
+pub(crate) const STEAUA: &str = "firm:steaua_campina";
+#[derive(Clone, Copy)]
+pub(crate) struct Field {
+    pub(crate) owner: &'static str,
+    site: &'static str,
+    cart: &'static str,
+    prefix: &'static str,
+    district: u16,
+    anchor: [f64; 2],
+    fire: u64,
+    hands: i64,
+}
 // One eight-hour watch including pumping. Caspian rental allowance proxy,
 // not measured Grozny fuel or a grant of startup oil.
-const FIRE: u64 = 492;
+pub(crate) const GROZNY: Field = Field {
+    owner: OWNER, site: "site:akhverdov_field", cart: "site:akhverdov_ignition",
+    prefix: "grozny", district: 982, anchor: [45.68,43.33], fire: 492, hands: 4,
+};
+// Steaua's Câmpina field (Gafiţa, 1899). Local direct pumping is documented
+// in USGS 19-6C p.142. Romanian survey (1907), pp.29–30: one steam boiler
+// estimated at 800 kg crude/24h in 1906. Eight hours rounded up, not a
+// measured well rate. At least one mechanic plus the surface pump hand.
+pub(crate) const CAMPINA: Field = Field {
+    owner: STEAUA, site: "site:steaua_field", cart: "site:steaua_ignition",
+    prefix: "campina", district: 7282, anchor: [25.74,45.13], fire: 267, hands: 1,
+};
 const LOT: u64 = 10_000;
 
-fn source(d: &Deposit) -> bool {
-    d.discovered() && d.anchor() == [45.68,43.33] && d.opening_capacity_milli() > 0
+impl Field {
+    fn source(self, d: &Deposit) -> bool {
+        d.discovered() && d.anchor() == self.anchor && d.opening_capacity_milli() > 0
+    }
+    pub(crate) fn pipe(self, node: &super::LocalMarket) -> Option<&Pipe> {
+        if self.owner == STEAUA { node.campina_pipe.as_deref() } else { node.grozny_pipe.as_deref() }
+    }
+    pub(crate) fn slot(self, node: &mut super::LocalMarket) -> &mut Option<Box<Pipe>> {
+        if self.owner == STEAUA { &mut node.campina_pipe } else { &mut node.grozny_pipe }
+    }
 }
 
 #[derive(Clone, Debug, Default, Deserialize, Serialize)]
@@ -50,13 +79,13 @@ impl Pipe {
         self.lost_tank += b;
         (a+b)/1000.
     }
-    pub(super) fn retain(&self, cutoff:i64, live:&mut crate::formal_ledger::Retention) {
+    pub(super) fn retain(&self, line:Field, cutoff:i64, live:&mut crate::formal_ledger::Retention) {
         if self.cart < cutoff {
-            live.ids.insert(format!("private-wage:{CART}:{}",self.cart));
-            live.ids.insert(format!("grozny-oil:{}",self.cart));
+            live.ids.insert(format!("private-wage:{}:{}",line.cart,self.cart));
+            live.ids.insert(format!("{}-oil:{}",line.prefix,self.cart));
         }
         if self.last > 0 && self.last < cutoff {
-            live.ids.insert(format!("private-wage:{SITE}:{}",self.last));
+            live.ids.insert(format!("private-wage:{}:{}",line.site,self.last));
         }
     }
     pub(crate) fn issued(&self) -> u64 { self.issued }
@@ -65,39 +94,40 @@ impl Pipe {
     pub(crate) fn paid_posts(&self, minute:i64) -> i64 {
         if self.last == minute && self.shifts > 0 {self.posts} else {0}
     }
-    pub(super) fn valid(&self, center:&str, now:i64, ledger:&Ledger, mine:Option<&Deposit>, market:&str) -> bool {
-        let Some(owner) = ledger.default_account(OWNER) else { return false };
+    pub(super) fn valid(&self, line:Field, center:&str, now:i64, ledger:&Ledger, mine:Option<&Deposit>, market:&str) -> bool {
+        let Some(owner) = ledger.default_account(line.owner) else { return false };
+        let fire = line.fire;
         let paid = |site:&str, t:i64, amount:i64| {
             let id = format!("private-wage:{site}:{t}");
             t > 0 && t <= now && t % MINUTES_PER_DAY == 0 && amount > 0
                 && ledger.payment_minute(&id) == Some(t)
                 && ledger.has_payment(&id,owner.account_id,&format!("account:cohort:producers:{center}:0"),amount,"wage",site)
         };
-        let goods = format!("grozny-oil:{}",self.cart);
+        let goods = format!("{}-oil:{}",line.prefix,self.cart);
         let pending = if self.due > 0 { self.cart_kg } else { 0 };
-        paid(CART,self.cart,self.cart_wage) && self.purchase > 0
+        paid(line.cart,self.cart,self.cart_wage) && self.purchase > 0
             && ledger.payment_minute(&goods) == Some(self.cart)
             && ledger.has_payment(&goods,owner.account_id,&Ledger::market_account_id(market),self.purchase,"goods",center)
-            && (1..=FIRE+1).contains(&self.cart_kg)
-            && self.purchased >= FIRE+1 && self.purchased <= ((self.cart/MINUTES_PER_DAY) as u64).saturating_mul(FIRE+1)
+            && (1..=fire+1).contains(&self.cart_kg)
+            && self.purchased >= fire+1 && self.purchased <= ((self.cart/MINUTES_PER_DAY) as u64).saturating_mul(fire+1)
             && (self.due == 0 || self.due > self.cart && self.due % MINUTES_PER_DAY == 0
                 && self.last < self.cart && self.transit == 0)
             && self.shifts < (now/MINUTES_PER_DAY) as u64
             && self.sent >= self.shifts && self.sent <= self.shifts.saturating_mul(LOT)
             && self.transit <= self.sent.min(LOT)
-            && self.gross >= self.sent && (self.shifts.saturating_mul(FIRE)..=self.shifts.saturating_mul(FIRE+1))
+            && self.gross >= self.sent && (self.shifts.saturating_mul(fire)..=self.shifts.saturating_mul(fire+1))
                 .contains(&(self.gross-self.sent))
             && self.wages >= self.wage.saturating_add(self.cart_wage)
             && (if self.shifts == 0 { self.last == 0 && self.wage == 0 && self.posts == 0 }
-                else { self.last != self.cart && self.posts >= 5
+                else { self.last != self.cart && self.posts > line.hands
                     && i128::from(self.posts)*8 <= i128::from(self.wage)*1000
-                    && paid(SITE,self.last,self.wage)
+                    && paid(line.site,self.last,self.wage)
                     && self.shifts < (self.last/MINUTES_PER_DAY) as u64 })
-            && mine.is_some_and(|d| source(d) && self.gross <= d.extracted_milli())
+            && mine.is_some_and(|d| line.source(d) && self.gross <= d.extracted_milli())
             && [self.fuel,self.tank,self.lost_fuel,self.lost_tank].iter().all(|n| n.is_finite() && *n>=0.)
-            && self.fuel + (pending as f64) < (FIRE+2) as f64
+            && self.fuel + (pending as f64) < (fire+2) as f64
             && (self.tank+self.lost_tank+self.issued as f64+self.transit as f64-self.sent as f64).abs() < 1e-6
-            && (self.fuel+self.lost_fuel+pending as f64+self.shifts as f64*FIRE as f64
+            && (self.fuel+self.lost_fuel+pending as f64+self.shifts as f64*fire as f64
                 -self.purchased as f64-(self.gross-self.sent) as f64).abs() < 1e-6
     }
 }
@@ -106,9 +136,13 @@ pub(crate) struct Before { ordered:f64, next:f64, bids:usize }
 
 impl super::MacroEconomy {
     #[allow(clippy::too_many_arguments)]
-    pub(crate) fn work_grozny(&mut self, before:Before, a:&super::PlantAssessment,
+    pub(crate) fn work_field_pipe(&mut self, line:Field, before:Before, a:&super::PlantAssessment,
         plant:&IndustrialPlant, incoming:f64, minute:i64, ledger:&mut Ledger, input:&mut super::LocalInputs,
         bp:u16, watches:i64, hours:f64, adults:i64) -> std::io::Result<(i64,i64,f64)> {
+        let enabled = if line.owner == STEAUA {
+            self.inputs.industry_campina_pipe && plant.campina_site()
+        } else { self.inputs.industry_grozny_pipe && plant.grozny_site() };
+        let fire = line.fire;
         let center = a.center.as_str();
         let field = plant.district_id;
         let account = plant.account();
@@ -116,19 +150,19 @@ impl super::MacroEconomy {
         let seller = Ledger::market_account_id(&market);
         let quote = || -> Option<_> {
             let [m] = a.missing_materials.as_slice() else { return None };
-            if !self.inputs.industry_grozny_pipe || !plant.grozny_site() || plant.unclassified_still_batches != 1
+            if !enabled || plant.firm() != line.owner || plant.unclassified_still_batches != 1
                 || m.good != OIL || m.required_milli != LOT as i64 || plant.inputs.get(OIL) != Some(&m.required_milli)
                 || !a.commissioned_batches.is_some_and(|n|n > 0) || a.labor_batches <= 0 || watches <= 0
                 || a.replacement_margin <= 0. || a.rounded_surplus < 0
                 || !a.available_cash.is_some_and(|cash|cash >= a.required_cash)
-                || !incoming.is_finite() || incoming < 0. || !source(self.minerals.get(982,OIL)?) { return None; }
+                || !incoming.is_finite() || incoming < 0. || !line.source(self.minerals.get(line.district,OIL)?) { return None; }
             let node = self.local.get(center)?;
-            let pipe = node.grozny_pipe.as_deref();
+            let pipe = line.pipe(node);
             if pipe.is_some_and(|p|p.last >= minute || p.cart >= minute || p.moving() > 0.) { return None; }
             let held = pipe.map_or(0.,|p|p.fuel);
-            let cart = if held < FIRE as f64 { ((FIRE+1) as f64-held).ceil() as u64 } else {0};
+            let cart = if held < fire as f64 { ((fire+1) as f64-held).ceil() as u64 } else {0};
             let row = node.goods.get(OIL)?;
-            let current = self.grozny_before(center);
+            let current = self.pipe_before(center);
             let available = (row.inventory * 1000.).floor() as i64;
             let supplied = m.reserve_milli.checked_add(available.max(m.local_milli))?
                 .checked_add((incoming*1000.).ceil() as i64)?;
@@ -139,7 +173,7 @@ impl super::MacroEconomy {
                 || current.next-before.next + 1e-9 < tonnes || self.free_indoor_tonnes(center)? < tonnes { return None; }
             // Rehearse the same shared slot even before paying a cart. No
             // resources or labor on this copy survive a startup delivery.
-            let gross = net + ((FIRE+1) as f64 - (held + cart as f64 - FIRE as f64)).ceil() as u64;
+            let gross = net + ((fire+1) as f64 - (held + cart as f64 - fire as f64)).ceil() as u64;
             let units = gross as f64 / 1000.;
             let (i,rate) = self.inputs.primary_labor(&self.inputs.countries[&node.unit],OIL)?;
             if !input.resources.is_mineral(i) || input.resources.named_lift_cost(field,i,units) != [0;2] {return None;}
@@ -150,9 +184,8 @@ impl super::MacroEconomy {
             let (taken,worked) = draw.extract_staffed_shift(i,units,rate,field,hours,false,0.);
             if (taken-units).abs() > 1e-9 || prior(&draw).checked_sub(prior(&input.resources)) != Some(gross)
                 || !worked.is_finite() || worked <= 0. {return None;}
-            // Use local mine productivity, with at least four field hands
-            // and a separate pump attendant, all occupying the same district.
-            let posts = ((worked/8.).ceil() as i64).max(4)+1;
+            // Mine productivity plus a separate surface pump attendant.
+            let posts = ((worked/8.).ceil() as i64).max(line.hands)+1;
             let need = posts as f64 * 8.;
             let left = draw.district_budget(field)?;
             if *left < need-worked || hours < need || adults < posts*watches {return None;}
@@ -180,7 +213,7 @@ impl super::MacroEconomy {
                 Some((ticket,row.price_centimes))
             };
             let cost = wage.checked_add(cart_pay)?.checked_add(fuel.as_ref().map_or(0,|(t,_)|t.amount_centimes))?;
-            if wage <= 0 || ((ledger.operating_cash(&account,OWNER)-cost) as f64) < a.required_cash
+            if wage <= 0 || ((ledger.operating_cash(&account,line.owner)-cost) as f64) < a.required_cash
                 || ledger.room_for_receipt(&format!("account:cohort:producers:{center}:0")).unwrap_or(0) < cost
                 || cost as f64 >= row.input_price()*tonnes {return None;}
             Some((net,gross,posts,need,wage,draw,fuel,cart,cart_time,cart_pay,due))
@@ -188,18 +221,19 @@ impl super::MacroEconomy {
         let Some((net,gross,posts,need,wage,draw,fuel,cart,cart_time,cart_pay,due)) = quote()
             else {return Ok((0,0,0.))};
         let (site,pay,people,positions,time) = if cart > 0 {
-            (CART,cart_pay,1,0,cart_time)
-        } else { (SITE,wage,posts*watches,posts,need) };
-        let wages = self.local[center].grozny_pipe.as_ref().map_or(0,|p|p.wages)
-            .checked_add(pay).ok_or_else(||crate::formal_save::invalid("Grozny wage overflow"))?;
+            (line.cart,cart_pay,1,0,cart_time)
+        } else { (line.site,wage,posts*watches,posts,need) };
+        let wages = line.pipe(&self.local[center]).map_or(0,|p|p.wages)
+            .checked_add(pay).ok_or_else(||crate::formal_save::invalid("oilfield wage overflow"))?;
         let purchase = if let Some((ticket,price)) = fuel {
             self.sell_existing_stock(&plant.polity,&market,ticket,price,|amount|ledger.batch_payment(
-                &format!("grozny-start:{minute}"), &[PaymentLeg {id:&format!("grozny-oil:{minute}"),
+                &format!("{}-start:{minute}",line.prefix), &[PaymentLeg {id:&format!("{}-oil:{minute}",line.prefix),
                     from:&account,to:&seller,amount,kind:"goods",reference:center}],minute,&Default::default()))?.0
         } else {0};
         let node = self.local.get_mut(center).unwrap();
-        node.fund_owner_wages(ledger,center,minute,&account,OWNER,site,0,pay)?;
-        let p = node.grozny_pipe.get_or_insert_with(Box::default);
+        node.fund_owner_wages(ledger,center,minute,&account,line.owner,site,0,pay)?;
+        let slot = if line.owner == STEAUA { &mut node.campina_pipe } else { &mut node.grozny_pipe };
+        let p = slot.get_or_insert_with(Box::default);
         p.wages = wages;
         if cart > 0 {
             let units = cart as f64/1000.;
@@ -219,12 +253,12 @@ impl super::MacroEconomy {
             let units = net as f64 / 1000.;
             #[cfg(test)] {
                 use super::l1_split_ledger::{mutation,Kind,private_oil_leg};
-                mutation(Some(center),OIL,Kind::Industry,FIRE as f64/1000.,p.stock(OIL));
-                let left = p.stock(OIL)-FIRE as f64/1000.;
+                mutation(Some(center),OIL,Kind::Industry,fire as f64/1000.,p.stock(OIL));
+                let left = p.stock(OIL)-fire as f64/1000.;
                 mutation(Some(center),OIL,Kind::Primary,gross as f64/1000.,left);
                 private_oil_leg(center,true,units,left+gross as f64/1000.);
             }
-            p.fuel -= FIRE as f64;
+            p.fuel -= fire as f64;
             p.fuel += (gross-net) as f64;
             p.transit = net;
             p.sent += net;
@@ -248,18 +282,18 @@ impl super::MacroEconomy {
         Ok((people,positions,time))
     }
 
-    pub(crate) fn grozny_before(&self, center:&str) -> Before {
+    pub(crate) fn pipe_before(&self, center:&str) -> Before {
         let prior = self.industrial_orders.get(center).and_then(|m|m.get(OIL)).copied().unwrap_or_default();
         Before { ordered:prior.ordered, next:prior.next_batch,
             bids:self.industrial_bids.get(center).and_then(|m|m.get(OIL)).map_or(0,Vec::len) }
     }
 
-    pub(crate) fn receive_grozny(&mut self, minute:i64) {
-        let Some((center,p)) = self.local.iter().find_map(|(k,n)|Some((k,n.grozny_pipe.as_deref()?))) else {return};
+    pub(crate) fn receive_field_pipe(&mut self, line:Field, minute:i64) {
+        let Some((center,p)) = self.local.iter().find_map(|(k,n)|Some((k,line.pipe(n)?))) else {return};
         if p.moving() <= 0. || (if p.due > 0 {p.due} else {p.last + MINUTES_PER_DAY}) > minute
             || self.free_indoor_tonnes(center).unwrap_or(0.) < p.moving() { return; }
         let center = center.clone();
-        let p = self.local.get_mut(&center).unwrap().grozny_pipe.as_mut().unwrap();
+        let p = line.slot(self.local.get_mut(&center).unwrap()).as_mut().unwrap();
         #[cfg(test)]
         super::l1_split_ledger::private_oil_leg(&center,false,p.moving(),p.stock(OIL));
         if p.due > 0 { p.fuel += p.cart_kg as f64; p.due = 0; }

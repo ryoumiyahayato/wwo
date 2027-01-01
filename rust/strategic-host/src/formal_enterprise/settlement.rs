@@ -343,7 +343,10 @@ impl InitialWorld {
             self.macro_economy.receive_balakhany(boundary.snapshot().total_minutes);
         }
         if self.economic_opening.industry_grozny_pipe() {
-            self.macro_economy.receive_grozny(boundary.snapshot().total_minutes);
+            self.macro_economy.receive_field_pipe(crate::formal_macro::grozny_pipe::GROZNY, boundary.snapshot().total_minutes);
+        }
+        if self.economic_opening.industry_campina_pipe() {
+            self.macro_economy.receive_field_pipe(crate::formal_macro::grozny_pipe::CAMPINA, boundary.snapshot().total_minutes);
         }
         if self.economic_opening.industry_yuzovka_coal() {
             self.macro_economy.receive_central_charge(boundary.snapshot().total_minutes);
@@ -640,19 +643,23 @@ impl InitialWorld {
             // shift_stock uses the site's account, checked against the
             // current operator's wallet above before any wages or sales.
             let mut line = plant.shift_stock(self.enterprises.material_stock(&firm), credit.as_deref());
-            let grozny_owner = self.economic_opening.industry_grozny_pipe() && line.grozny_site()
-                && firm == crate::formal_macro::grozny_pipe::OWNER && operator == line.organization()
+            let pipeline = if self.economic_opening.industry_grozny_pipe() && line.grozny_site() {
+                Some(crate::formal_macro::grozny_pipe::GROZNY)
+            } else if self.economic_opening.industry_campina_pipe() && line.campina_site() {
+                Some(crate::formal_macro::grozny_pipe::CAMPINA)
+            } else { None };
+            let pipeline = pipeline.filter(|pipe| firm == pipe.owner && operator == line.organization()
                 && self.administrative_state.get(plant.district_id).is_some_and(|d|
                     !d.contested && d.controlling_government_org_id.is_some())
                 && operating_firm == firm && self.finance.auctions.last_sale(&firm).is_none()
                 && !self.finance.auctions.state_owned(&firm) && !self.finance.auctions.active.contains_key(&operator)
                 && !public.contains(&line.account()) && self.ledger.default_account(&firm).is_some_and(|a|a.account_id==line.account())
                 && credit.as_ref().is_none_or(|s| !s.original_equity_extinguished
-                    && s.disposed_materials_milli.get("crude_petroleum").copied().unwrap_or_default() == 0);
-            let grozny_charge = if grozny_owner {
-                self.macro_economy.local[&center].grozny_pipe.as_ref()
-                    .and_then(|p|line.offer_private_tank(p.received()))
-            } else {None};
+                    && s.disposed_materials_milli.get("crude_petroleum").copied().unwrap_or_default() == 0));
+            let pipe_charge = pipeline.and_then(|pipe| {
+                let tank = pipe.pipe(&self.macro_economy.local[&center])?;
+                line.offer_private_tank(tank.received()).map(|(prior,kg)|(pipe,prior,kg))
+            });
             let works_coke = if self.economic_opening.industry_yuzovka_coke()
                 && firm == crate::formal_macro::yuzovka_coal::FIRM
                 && center == crate::formal_macro::yuzovka_coal::CENTER && mandate.is_none()
@@ -994,12 +1001,12 @@ impl InitialWorld {
                 }
             }
             let mut still_cost = None;
-            let grozny_order = (grozny_owner && !measuring && !stopped && private && mandate.is_none()
+            let pipe_order = pipeline.filter(|_| !measuring && !stopped && private && mandate.is_none()
                 && plant.unclassified_still_batches == 1 && !crisis.strikes(plant.district_id)
                 && union_shift.is_none_or(|u|u.striking == 0)
                 && !self.org_registry.allocation.stopped(&operator,"consumables")
                 && grants.get(&firm).is_some_and(|g|g.batches > 0))
-                .then(||self.macro_economy.grozny_before(&center));
+                .map(|pipe|(pipe,self.macro_economy.pipe_before(&center)));
             let record_still = !measuring && firm == "firm:branobel" && self.economic_opening.industry_still_cost();
             let field_order = (record_still && self.economic_opening.industry_balakhany_order()
                 && !stopped && prior > 0 && grants.get(&firm).is_some_and(|g|g.batches > 0)
@@ -1085,17 +1092,17 @@ impl InitialWorld {
                 self.enterprises.stopped.remove(&firm);
             }
             let worked_posts = plant.assigned_posts(completed, crew);
-            if let Some((prior,kg)) = grozny_charge {
+            if let Some((pipe,prior,kg)) = pipe_charge {
                 let used = (completed * plant.inputs["crude_petroleum"] - prior).clamp(0,kg);
-                self.macro_economy.local.get_mut(&center).unwrap().grozny_pipe.as_mut().unwrap().consume(&center,used);
+                pipe.slot(self.macro_economy.local.get_mut(&center).unwrap()).as_mut().unwrap().consume(&center,used);
             }
-            if let Some(before) = grozny_order.filter(|_| completed == 0) {
+            if let Some((pipe,before)) = pipe_order.filter(|_| completed == 0) {
                 let assessment = self.enterprises.industry_daily_stops.get(&firm)
                     .filter(|s|s.day == day && s.reason == StopReason::MissingMaterials)
                     .and_then(|s|s.assessment.as_ref()).filter(|a|a.center == center);
                 if let (Some(a),Some(book)) = (assessment,inbound.as_ref()) {
                     let due = book.all.get(&(center.clone(),"crude_petroleum".into())).copied().unwrap_or_default();
-                    let (people,posts,h) = self.macro_economy.work_grozny(before,a,plant,due,minute,&mut self.ledger,
+                    let (people,posts,h) = self.macro_economy.work_field_pipe(pipe,before,a,plant,due,minute,&mut self.ledger,
                         inputs,wage_bp,act.watches(8),*remaining,*adults)?;
                     *remaining -= h;
                     *adults -= people;

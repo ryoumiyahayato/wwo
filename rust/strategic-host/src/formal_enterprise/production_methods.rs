@@ -1028,6 +1028,25 @@ impl InitialWorld {
                 .then(|| self.branobel_review_stock(line))
         };
         let original_stock = measured.or(reviewed.as_ref());
+        // Only consult ordinary mill stores if the public shelf alone would
+        // idle the installed line. Its replacement costs still use full prices.
+        let installed_stock = std::cell::OnceCell::new();
+        let paid_fuel = |good: &str| -> u64 {
+            if !self.economic_opening.industry_installed_fuel() { return 0; }
+            installed_stock.get_or_init(|| {
+                let firm = plant.firm();
+                if plant.organization() != org { return None; }
+                let site = self.private_credit().sites.get(org);
+                let (operator, _, account) = self.industrial_principal(plant)?;
+                if site.is_some_and(|s| s.organization != org || s.firm != firm
+                    || s.site != plant.site() || s.operator != operator || s.settlement_account != account)
+                    || site.is_none() && (operator != org || account != plant.account())
+                { return None; }
+                // The site balance already nets withdrawals and disposals,
+                // including material transferred with an acquired factory.
+                Some(plant.shift_stock(self.enterprises.material_stock(&firm), site))
+            }).as_ref().map_or(0, |s| s.remaining_material_milli(good).max(0) as u64)
+        };
         let field_quote = if !field { None } else if let Some(current) = measured {
             current.balakhany_cost
         } else {
@@ -1068,10 +1087,12 @@ impl InitialWorld {
                                 return available(id).saturating_add(stock.remaining_material_milli(id) as u64)
                                     >= required * u64::from(m.batches_per_day);
                             }
-                            !matches!(
-                                id.as_str(),
-                                "coal" | "coke" | "kerosene" | "crude_petroleum"
-                            ) || available(id) >= u64::from(qty) * u64::from(m.batches_per_day)
+                            if !matches!(id.as_str(), "coal" | "coke" | "kerosene" | "crude_petroleum") {
+                                return true;
+                            }
+                            let gap = (u64::from(qty) * u64::from(m.batches_per_day))
+                                .saturating_sub(available(id));
+                            gap == 0 || paid_fuel(id) >= gap
                         })
                         .then_some(0);
                 }
@@ -3418,6 +3439,14 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
             EconomicOpening::JointIndustryBakuWorks1900V37, "V37"),
         Ok("v38") => (WorldBootstrap::load_joint_industry_v38_candidate(&data, &water)?,
             EconomicOpening::JointIndustryAdenCoal1900V38, "V38"),
+        Ok("v162") => (WorldBootstrap::load_joint_industry_v162_candidate(&data, &water)?,
+            EconomicOpening::JointIndustryProcessEquipment1900V162, "V162"),
+        Ok("v161") => (WorldBootstrap::load_joint_industry_v161_candidate(&data, &water)?,
+            EconomicOpening::JointIndustryPowerEquipment1900V161, "V161"),
+        Ok("v160") => (WorldBootstrap::load_joint_industry_v160_candidate(&data, &water)?,
+            EconomicOpening::JointIndustryCampinaPipe1900V160, "V160"),
+        Ok("v159") => (WorldBootstrap::load_joint_industry_v159_candidate(&data, &water)?,
+            EconomicOpening::JointIndustryInstalledFuel1900V159, "V159"),
         Ok("v158") => (WorldBootstrap::load_joint_industry_v158_candidate(&data, &water)?,
             EconomicOpening::JointIndustryRomanianLighting1900V158, "V158"),
         Ok("v157") => (WorldBootstrap::load_joint_industry_v157_candidate(&data, &water)?,
@@ -3702,7 +3731,7 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
             EconomicOpening::JointIndustryRailwayWorks1900V8, "V8"),
         Ok("v7") => (WorldBootstrap::load_joint_industry_v7_candidate(&data, &water)?,
             EconomicOpening::JointIndustryBlackSea1900V7, "V7"),
-        _ => return Err(invalid("expected WWO_B3_INDUSTRY_VERSION=v2 through v158")),
+        _ => return Err(invalid("expected WWO_B3_INDUSTRY_VERSION=v2 through v162")),
     };
     let isolated = std::env::var_os("WWO_ISOLATED_LOCAL_ROOT").filter(|root| !root.is_empty());
     let resume = std::env::var_os("WWO_B3_SUPPLY_RESUME");

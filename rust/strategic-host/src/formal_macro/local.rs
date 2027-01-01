@@ -407,6 +407,8 @@ pub(crate) struct LocalMarket {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) grozny_pipe: Option<Box<super::grozny_pipe::Pipe>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) campina_pipe: Option<Box<super::grozny_pipe::Pipe>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) yuzovka: Option<Box<super::yuzovka_coal::Charge>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) yuzovka_coke: Option<Box<super::yuzovka_coal::Yard>>,
@@ -1462,6 +1464,7 @@ impl MacroEconomy {
                     namdang: (self.inputs.industry_namdang && id == super::assam::CENTER).then(Box::default),
                     balakhany: None,
                     grozny_pipe: None,
+                    campina_pipe: None,
                     yuzovka: None,
                     yuzovka_coke: None,
                     avenue_carbons: None,
@@ -1657,9 +1660,15 @@ impl MacroEconomy {
         for (id, node) in &mut local {
             if node.grozny_pipe.as_ref().is_some_and(|pipe| !self.inputs.industry_grozny_pipe
                 || node.unit != "russian_empire" || id == super::balakhany::CENTER
-                || !pipe.valid(id, minute, ledger, self.minerals.get(982, "crude_petroleum"),
+                || !pipe.valid(super::grozny_pipe::GROZNY, id, minute, ledger, self.minerals.get(982, "crude_petroleum"),
                     &self.markets[&node.unit].id)) {
                 return Err(invalid("invalid Grozny field custody"));
+            }
+            if node.campina_pipe.as_ref().is_some_and(|pipe| !self.inputs.industry_campina_pipe
+                || node.unit != "kingdom_of_romania"
+                || !pipe.valid(super::grozny_pipe::CAMPINA, id, minute, ledger, self.minerals.get(7282, "crude_petroleum"),
+                    &self.markets[&node.unit].id)) {
+                return Err(invalid("invalid Campina field custody"));
             }
             if node.balakhany.as_ref().is_some_and(|book| !self.inputs.industry_balakhany
                 || id != super::balakhany::CENTER || node.unit != "russian_empire"
@@ -4259,6 +4268,7 @@ mod migration_cash_tests {
             namdang: None,
             balakhany: None,
             grozny_pipe: None,
+            campina_pipe: None,
             yuzovka: None,
             yuzovka_coke: None,
             avenue_carbons: None,

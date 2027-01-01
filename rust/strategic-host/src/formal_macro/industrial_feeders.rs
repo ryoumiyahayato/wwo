@@ -101,7 +101,7 @@ impl MacroEconomy {
         links(center).any(|line| line.station == station)
     }
 
-    pub(super) fn station_orders(&self, center: &str, station: &str) -> (f64, f64) {
+    pub(crate) fn station_orders(&self, center: &str, station: &str) -> (f64, f64) {
         let Some(meter) = self.local.get(center).and_then(|node| node.power.as_ref()).filter(|p| !p.released)
             else { return (0., 0.) };
         let Some(book) = meter.circuits.as_ref().and_then(|c| c.feeders.as_ref())

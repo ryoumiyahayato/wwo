@@ -507,6 +507,10 @@ pub(crate) enum EconomicOpening {
     JointIndustryHallesWatch1900V156,
     JointIndustryCampina1900V157,
     JointIndustryRomanianLighting1900V158,
+    JointIndustryInstalledFuel1900V159,
+    JointIndustryCampinaPipe1900V160,
+    JointIndustryPowerEquipment1900V161,
+    JointIndustryProcessEquipment1900V162,
 }
 
 impl EconomicOpening {
@@ -1131,7 +1135,28 @@ impl EconomicOpening {
     }
 
     pub(crate) fn industry_romanian_lighting(self) -> bool {
-        self == Self::JointIndustryRomanianLighting1900V158
+        self == Self::JointIndustryRomanianLighting1900V158 || self.industry_installed_fuel()
+    }
+
+    pub(crate) fn industry_installed_fuel(self) -> bool {
+        self == Self::JointIndustryInstalledFuel1900V159 || self.industry_campina_pipe()
+    }
+
+    pub(crate) fn industry_campina_pipe(self) -> bool {
+        self == Self::JointIndustryCampinaPipe1900V160 || self.industry_power_equipment()
+    }
+
+    pub(crate) fn industry_power_equipment(self) -> bool {
+        self == Self::JointIndustryPowerEquipment1900V161 || self.industry_process_equipment()
+    }
+
+    pub(crate) fn industry_process_equipment(self) -> bool {
+        self == Self::JointIndustryProcessEquipment1900V162
+    }
+
+    pub(crate) fn requires_process_equipment(self, recipe: &str) -> bool {
+        self.industry_process_equipment() && matches!(recipe,
+            "machine_works" | "railway_works" | "steelworks" | "blast_furnace" | "chemical_works" | "coke_works")
     }
 
     pub(crate) fn kerosene_only_checkout(self, unit: &str) -> bool {

@@ -440,7 +440,8 @@ impl MacroEconomy {
             if let Some(port) = &node.susu { port.retain(cutoff, live); }
             if let Some(field) = &node.assam { field.retain(cutoff, live); }
             if let Some(pipe) = &node.balakhany { pipe.retain(cutoff, live); }
-            if let Some(pipe) = &node.grozny_pipe { pipe.retain(cutoff, live); }
+            if let Some(pipe) = &node.grozny_pipe { pipe.retain(super::grozny_pipe::GROZNY, cutoff, live); }
+            if let Some(pipe) = &node.campina_pipe { pipe.retain(super::grozny_pipe::CAMPINA, cutoff, live); }
             if let Some(lot) = &node.yuzovka { lot.retain(cutoff, live); }
             if let Some(yard) = &node.yuzovka_coke { yard.retain(cutoff,live); }
             if let Some(m)=&node.short_legs.manifest {
