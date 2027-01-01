@@ -222,7 +222,6 @@ impl InitialWorld{
         let mut out=Vec::new();
         let Some((site,n))=self.post_location(id,day) else{return out;};
         let Some(h)=self.post_history(&site.center) else{return out;};
-        if h.base==0 && n==0{return out;}
         let point=self.armies.units[id].point;
         for job in h.next(n,study || self.technology_known_by(&site.owner,CORPS,day-1)){
             let q=Ticket{site:site.clone(),day,agent:agent.clone(),army:id.to_owned(),job,limit:0,point};
@@ -234,10 +233,28 @@ impl InitialWorld{
     pub(in crate::formal_bootstrap) fn field_station_subject(&self,o:&str)->Option<&'static str>{
         let day=self.clock.current_day();
         if self.technology_known_by(o,CORPS,day){return None;}
-        self.armies.units.iter().filter(|(_,a)|a.government==o &&
-            (a.condition.wounded>0 || !self.armies.care.posts.log.is_empty()))
+        self.armies.units.iter().filter(|(_,a)|a.government==o)
             .flat_map(|(id,_)|self.post_candidates(id,day+1,self.player_directs(o).then(||self.player.clone()),true))
             .map(|q|q.job.subject()).find(|id|!self.technology_known_by(o,id,day))
+    }
+    // The same authorised post can rehearse handover with its paid staff
+    // and litter stores. A quote supplies no beds or completed transfers.
+    pub(super) fn post_training_site(&self,o:&str)->bool{
+        let day=self.clock.current_day()+1;
+        self.armies.units.iter().filter(|(_,a)|a.government==o).any(|(id,_)|{
+            let Some((s,_))=self.post_location(id,day) else{return false;};
+            let Some(h)=self.post_history(&s.center) else{return false;};
+            if h.base<8 || self.military_pay_overdue(o){return false;}
+            let Some(node)=self.macro_economy.local.get(&s.center) else{return false;};
+            let Some(rate)=node.paid_sector_work(day*DAY).into_iter().filter_map(|(r,_)|r).max() else{return false;};
+            let Some(wages)=24_i64.checked_mul(rate) else{return false;};
+            let Some(t)=self.ledger.default_account(o) else{return false;};
+            let price=[("lumber",20),("cotton_cloth",1001),("paper",1),("soap",1)].into_iter()
+                .try_fold(wages,|sum,(g,n)|sum.checked_add(
+                    self.macro_economy.construction_input_quote(&node.unit,&s.center,g,n).ok()?));
+            price.is_some_and(|n|n>0 && n<=t.available
+                && n<=self.discretionary_cash(o).saturating_sub(self.wages.unpaid_for(t.account_id)))
+        })
     }
     pub(super) fn ward_options(&self,o:&str)->Vec<(String,String)>{
         let mut out=Vec::new();
@@ -246,8 +263,7 @@ impl InitialWorld{
         for q in p.signed.values().filter(|q|q.site.owner==o){
             out.push((format!("motor:ward:cancel:{}",q.batch()),format!("撤销 {} {}",q.site.station,q.job.label())));
         }
-        for (id,a) in self.armies.units.iter().filter(|(_,a)|a.government==o){
-            if a.condition.wounded==0 && p.log.is_empty(){continue;}
+        for (id,_) in self.armies.units.iter().filter(|(_,a)|a.government==o){
             for q in self.post_candidates(id,day,Some(self.player.clone()),false){
                 if p.signed.contains_key(&q.site.center) || self.armies.care.signed.contains_key(&q.site.center){continue;}
                 let [x,y,z]=q.job.crew();
@@ -268,8 +284,7 @@ impl InitialWorld{
             self.armies.care.posts.signed.retain(|_,q|q.site.owner!=o || key!=format!("motor:ward:cancel:{}",q.batch()));
             return Ok(());
         }
-        for (id,a) in self.armies.units.iter().filter(|(_,a)|a.government==o){
-            if a.condition.wounded==0 && self.armies.care.posts.log.is_empty(){continue;}
+        for (id,_) in self.armies.units.iter().filter(|(_,a)|a.government==o){
             if let Some(q)=self.post_candidates(id,self.clock.current_day()+1,Some(self.player.clone()),false)
                 .into_iter().find(|q|q.key()==key){
                 self.armies.care.posts.signed.insert(q.site.center.clone(),q);
@@ -287,12 +302,22 @@ impl InitialWorld{
         let mut requests=std::mem::take(&mut self.armies.care.posts.signed);
         self.armies.care.posts.open.clear();
         self.armies.care.posts.held.clear();
-        for (id,a) in &self.armies.units{
-            if a.condition.wounded==0 && !self.armies.care.posts.log.values().any(|v|
-                v.last().is_some_and(|r|r.ticket.army==*id && !matches!(r.ticket.job,Beds(_)))){continue;}
+        // Signed work and actual casualties take precedence. At most one
+        // standing station per government is opened solely for training.
+        let mut prepared:BTreeSet<_>=self.armies.care.posts.log.values().filter_map(|v|
+            v.first().map(|r|r.ticket.site.owner.clone())).chain(requests.values().map(|q|q.site.owner.clone())).collect();
+        for (id,a) in self.armies.units.iter().filter(|(_,a)|a.condition.wounded>0)
+            .chain(self.armies.units.iter().filter(|(_,a)|a.condition.wounded==0)){
             if self.player_directs(&a.government) || !self.technology_known_by(&a.government,FIELD,day-1){continue;}
+            if a.condition.wounded==0 && prepared.contains(&a.government)
+                && !self.armies.care.posts.log.values().any(|v|v.first().is_some_and(|r|
+                    r.ticket.site.owner==a.government && ground_distance_metres(a.point,r.ticket.point)<=1000.)){continue;}
             let choices=self.post_candidates(id,day,None,false);
-            if let Some(q)=choices.into_iter().next(){requests.entry(q.site.center.clone()).or_insert(q);}
+            if let Some(q)=choices.into_iter().next(){
+                if q.job==Equip && a.condition.wounded==0 && prepared.contains(&a.government){continue;}
+                prepared.insert(a.government.clone());
+                requests.entry(q.site.center.clone()).or_insert(q);
+            }
         }
         let mut taken=BTreeMap::<String,i64>::new();
         for (center,q) in requests{
@@ -337,7 +362,6 @@ impl InitialWorld{
         let Some(q)=self.armies.care.posts.held.remove(id) else{return Ok(());};
         let Some((s,n))=self.post_location(id,q.day) else{return Ok(());};
         if s!=q.site || self.armies.units[id].point!=q.point || !self.post_permitted(&q)
-            || (q.job==Equip && n==0)
             || self.post_history(&s.center).is_none_or(|h|!h.allowed(q.job)){return Ok(());}
         let Some(r)=self.post_quote(q.clone(),n) else{return Ok(());};
         let node=&self.macro_economy.local[&s.center];

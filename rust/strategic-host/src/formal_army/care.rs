@@ -130,8 +130,11 @@ impl InitialWorld{
 }
 impl InitialWorld{
     pub(in crate::formal_bootstrap) fn rear_site(&self,owner:&str)->bool{
-        self.armies.units.iter().any(|(id,a)|a.government==owner && a.condition.rear>0
+        crate::calendar::date_at_day(self.clock.current_day()).0>=1916 &&
+        !self.technology_known_by(owner,STUDY,self.clock.current_day()) &&
+        (self.post_training_site(owner) || self.armies.units.iter().any(|(id,a)|a.government==owner && a.condition.rear>0
             && self.rear_quote(id,self.clock.current_day()+1,self.player_directs(owner).then(||self.player.clone())).is_some())
+        )
     }
     fn rear_permit(&self,q:&Order)->bool{
         let o=q.owner.as_str();
