@@ -1307,7 +1307,7 @@ impl MarketBook {
                 (&fresh, restricted)
             };
             if !restricted && policy.is_empty() { return Some(quote); }
-            quote.unit_centimes += super::super::bulk_trade::current_premium(world, self, policy, restricted, center, id);
+            quote.unit_centimes += super::super::bulk_trade::current_premium(world, self, policy, restricted, center, id, &quote);
             quote.price_index_bp = (quote.unit_centimes as f64 / good.base_price_centimes as f64 * 10_000.).round() as i64;
         }
         Some(quote)

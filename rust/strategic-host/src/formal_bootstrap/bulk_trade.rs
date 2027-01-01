@@ -1940,15 +1940,98 @@ pub(super) fn match_centers(world: &InitialWorld, book: &MarketBook, policy: &Tr
     match_quotes(world, book, policy, None, None, orders, premiums, bids, None);
 }
 
-pub(super) fn current_premium(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy, transport_restricted: bool, center: &str, good: &str) -> i64 {
+pub(super) fn current_premium(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
+    transport_restricted: bool, center: &str, good: &str, quote: &crate::administrative::DistrictMarketQuote) -> i64 {
     let net = world.transport.network();
     let place = center.strip_prefix("market:center:").or_else(|| net.area_node(&book.nodes[center].unit));
     if !transport_restricted && !place.is_some_and(|place| policy.embargo_target(place)) { return 0; }
     #[cfg(test)] super::step::settlement_tests::count(1, 1);
-    let mut premiums = BTreeMap::new();
-    super::step::observe_probe(super::step::Probe::Premium, ||
-        match_quotes(world, book, policy, Some(&BTreeSet::from([good])), Some(center), None, Some(&mut premiums), None, None));
-    premiums.get(center).and_then(|goods| goods.get(good)).copied().unwrap_or(0)
+    super::step::observe_probe(super::step::Probe::Premium, || {
+        if world.macro_economy.last_settlement_hour() > 0 && fresh_terms(good).is_none() {
+            return shelf_premium(world, book, policy, center, good, quote).unwrap_or_default();
+        }
+        // Opening population estimates and perishable goods also need the
+        // census and cold-chain path in the multi-market quote book.
+        let mut premiums = BTreeMap::new();
+        match_quotes(world, book, policy, Some(&BTreeSet::from([good])), Some(center), None, Some(&mut premiums), None, None);
+        premiums.get(center).and_then(|goods| goods.get(good)).copied().unwrap_or(0)
+    })
+}
+
+fn exportable(physical: f64, reserve: f64, one_off: f64, commissioned: f64,
+    winter: f64, bunker: f64, liquidity: f64) -> f64 {
+    (physical - reserve - one_off).max(commissioned)
+        .min((physical - winter.max(bunker)).max(0.)).min(physical).min(liquidity)
+}
+
+fn freight_saving(local_price: f64, ask: f64, mass: FreightMass, need: f64, supply: f64,
+    route: &crate::transport::operations::FreightAccess) -> f64 {
+    let volume = need.min(supply).min(mass.units_fitting(route.slots));
+    (local_price - (ask + mass.tonnes(1.) * route.fare as f64)).max(0.) * (volume / need)
+}
+
+fn premium_gap(normal: f64, open: f64, target: f64, physical: f64) -> i64 {
+    let shortage = ((target - physical) / target).clamp(0., 1.);
+    ((normal - open) * shortage).ceil() as i64
+}
+
+// One live, non-perishable retail quote only needs two independent
+// maxima. No buyer, credit, inbound order or new production enters this
+// pass. Re-read each physical shelf on every call, including after a sale.
+fn shelf_premium(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
+    center: &str, good: &str, q: &crate::administrative::DistrictMarketQuote) -> Option<i64> {
+    let economy = &world.macro_economy;
+    let market = economy.local.get(center)?;
+    let ticks = market.goods.get(good)?.price_ticks_at(q.unit_centimes);
+    if ticks <= PRICE_SCALE { return None; } // Even a free route cannot beat the price floor.
+    let local = ticks as f64 / PRICE_SCALE as f64;
+    let (mass, days, liquidity) = economy.center_terms(good)?;
+    let spot = days.min(SPOT_DAYS);
+    let daily = q.demand_units_per_day;
+    let target = (spot * daily + (days - spot) * (daily - q.production_units_per_day).max(0.))
+        .max(market.reserve_bid(good, daily));
+    let physical = q.allocated_stock_units + market.opening_oil_tonnes(good);
+    let need = (target - physical).min(liquidity).max(0.);
+    if need < 0.001 { return None; }
+    let transport = &world.transport;
+    let net = transport.network();
+    let buyer = book.nodes.get(center)?;
+    let to = center.strip_prefix("market:center:").or_else(|| net.area_node(&buyer.unit))?;
+    let end = transport.freight_station(to)?;
+    if transport.freight_unit(to) != Some(buyer.unit.as_str()) { return None; }
+    let check_bans = !policy.is_empty() && policy.embargo_target(to);
+    let nominal = transport.freight_rates(end, ModeSet::ALL, true);
+    let common = (!net.has_naval_restrictions()).then(|| transport.freight_rates(end, ModeSet::ALL, false));
+    if !check_bans && common.as_ref().is_some_and(|live| nominal.iter().zip(live.iter()).all(|(a, b)| {
+        a.is_none_or(|a| b.is_some_and(|b| a.fare >= b.fare && a.slots <= b.slots))
+    })) { return None; }
+    let (mut normal, mut open) = (0.0_f64, 0.0_f64);
+    for (key, seller) in &economy.local {
+        let Some(row) = seller.goods.get(good) else { continue };
+        let stock = row.inventory + seller.opening_oil_tonnes(good);
+        if stock < 0.001 { continue; }
+        let ask = row.price_ticks_at(row.price_centimes) as f64 / PRICE_SCALE as f64;
+        if local - ask <= normal.min(open) { continue; }
+        let Some(node) = book.nodes.get(key) else { continue };
+        let Some(from) = key.strip_prefix("market:center:").or_else(|| net.area_node(&node.unit)) else { continue };
+        if from == to { continue; }
+        let Some(start) = transport.freight_station(from) else { continue };
+        if transport.freight_unit(from) != Some(node.unit.as_str()) { continue; }
+        let (demand, produced) = seller.public_flows(good);
+        let offered = seller.export_bids.get(good).copied().unwrap_or_default().min(produced);
+        let supply = exportable(stock, SPOT_DAYS * demand, 0., offered, seller.reserve_shelf(good), 0., liquidity);
+        if supply < 0.001 { continue; }
+        if let Some(rate) = &nominal[start] {
+            normal = normal.max(freight_saving(local, ask, mass, need, supply, rate));
+        }
+        if check_bans && policy.modes_for_good(from, to, None, good).is_none() { continue; }
+        let access = common.as_ref().map_or_else(
+            || transport.freight_rates_from(start, end, ModeSet::ALL, false)[start], |live| live[start]);
+        if let Some(rate) = access {
+            open = open.max(freight_saving(local, ask, mass, need, supply, &rate));
+        }
+    }
+    (normal > open).then(|| premium_gap(normal, open, target, physical))
 }
 
 pub(super) fn arrival_premiums(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
@@ -2166,9 +2249,8 @@ fn match_quotes(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
                     .copied().unwrap_or_default().min(q.production_units_per_day);
                 let winter = market.reserve_shelf(good);
                 let physical = q.allocated_stock_units + market.opening_oil_tonnes(good);
-                let supply = (physical - reserve - one_off(key,good)).max(if lamps.is_some() { 0. } else { commissioned })
-                    .min((physical - winter.max(bunker(key,good))).max(0.))
-                    .min(physical).min(liquidity);
+                let supply = exportable(physical, reserve, one_off(key,good),
+                    if lamps.is_some() { 0. } else { commissioned }, winter, bunker(key,good), liquidity);
                 let potential = bids.is_some() && node.population.annual_civilian_labor_hours > 0
                     && (potential_outputs.contains(&(*key, *good))
                         || (*good == "salt" && node.resources.districts.iter().any(|d| d.sea_salt_milli > 0))
@@ -2469,10 +2551,7 @@ fn match_quotes(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
                 let modes = if fresh == 1 { FRESH_MODES } else { ModeSet::ALL };
                 let source_index = fresh * centers.len() + index;
                 let cost = |rate: u64| ask + mass.tonnes(1.) * rate as f64;
-                let saving = |route: &crate::transport::operations::FreightAccess| {
-                    let volume = need.min(supply).min(mass.units_fitting(route.slots));
-                    (local_price - cost(route.fare)).max(0.) * (volume / need)
-                };
+                let saving = |route| freight_saving(local_price, ask, mass, need, supply, route);
                 if premiums.is_some() {
                     if let Some(rate) = nominal[fresh].get_or_insert_with(|| rates(modes, true))[route].as_ref() {
                         normal_saving = normal_saving.max(saving(rate));
@@ -2741,8 +2820,7 @@ fn match_quotes(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
             if normal_saving > open_saving {
                 if let Some(changes) = premiums.as_mut() {
                     // A missing low-cost replenishment matters in proportion to the missing stock buffer.
-                    let shortage = ((target - physical) / target).clamp(0., 1.);
-                    let premium = ((normal_saving - open_saving) * shortage).ceil() as i64;
+                    let premium = premium_gap(normal_saving, open_saving, target, physical);
                     changes.entry((*key).into()).or_default().insert((*good).into(), premium);
                 }
             }
