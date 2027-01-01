@@ -5,7 +5,7 @@ output rows: day, firm, good, milli (committed output, in thousandths of the SKU
 With --outputs only a complete site-level production trace is accepted.
 """
 from pathlib import Path
-import csv, json, hashlib, argparse, math
+import csv, json, argparse
 from collections import defaultdict, Counter
 from wwob_enterprises import read
 
@@ -29,7 +29,7 @@ def data(p):
 
 def jlines(path):
     if path is not None:
-        with path.open() as f:
+        with path.open(encoding='utf-8-sig') as f:
             yield from (json.loads(s) for s in f if s.strip())
 
 def save(p,keys,rows):
@@ -70,19 +70,20 @@ def main():
             cell.append(tag)
             r=roster.get((day,firm),roster.get((None,firm),{}))
             stop=t.get(firm,{}); q=stop.get('assessment') or {}
-            active=int(has); n=b.get(firm,0); posts=s[firm] if has else 0; reason=stop.get('reason')
+            active=int(has); n=b.get(firm); posts=s.get(firm) if has else None; reason=stop.get('reason')
             center=q.get('center') or r.get('center'); recipe=r.get('recipe'); outputs=trace.get((day,firm),{})
             cc=q.get('available_cash'); labor=q.get('labor_batches'); margin=q.get('replacement_margin')
             limits=';'.join(name for name,yes in [
                 ('no_commission',q.get('commissioned_batches')==0),('materials',bool(q.get('missing_materials'))),
                 ('labor',labor is not None and labor<=0),('nonpositive_margin',margin is not None and margin<=0),
-                ('gross_cash',cc is not None and cc<q['required_cash']),('rounding',q.get('rounded_surplus',0)<0)] if yes)
+                ('gross_cash',cc is not None and q.get('required_cash') is not None and cc<q['required_cash']),
+                ('rounding',q.get('rounded_surplus') is not None and q['rounded_surplus']<0)] if yes)
             if has: assert reason is None
             if present and not has: assert reason
             p=f'd{ix}_'
             site.update({p+'status':tag,p+'day':day,p+'recipe':recipe,p+'declared_outputs':j(r['goods']) if r.get('goods') is not None else None,
-                p+'center':center,p+'batches':n if present else None,p+'actual_posts':posts if present else None,
-                p+'actual_outputs_milli':j(outputs) if args.outputs and present else None,
+                p+'center':center,p+'batches':n,p+'actual_posts':posts,
+                p+'actual_outputs_milli':j(outputs) if outputs else None,
                 p+'stop':reason,p+'commission_batches':q.get('commissioned_batches'),p+'co_constraints':limits if q else None,
                 p+'quote':j(q) if q else None})
             gdata.append((str(ix),center,recipe,r.get('goods'),present,active,n,posts,reason,outputs,limits))
@@ -93,7 +94,9 @@ def main():
             if not present: continue
             for dim,key in [('all','all'),('recipe',recipe),('center',center),('stop_reason',reason or 'produced')]:
                 sink=groups[(ix,dim,key or '(not recorded)',trans)]
-                sink['plants']+=1;sink['on_shift']+=active;sink['batches']+=n;sink['actual_posts']+=posts
+                sink['plants']+=1;sink['on_shift']+=active
+                if active:
+                    sink['batches']+=n;sink['actual_posts']+=posts
             if declared is not None:
                 for good in set(declared):
                     rr=goods[(ix,good,trans)];rr['registered_producers']+=1;rr['active_registered_producers']+=active
@@ -107,7 +110,7 @@ def main():
         (dict(day_index=i,good=g,transition=t,**v) for (i,g,t),v in sorted(goods.items())))
     checks['transitions']=dict(sorted(Counter(q['transition'] for q in sites).items()))
     checks['scope']='Same SKU addition only. Actual posts are last observed staffing restricted to a currently completed shift; ancillary shifts excluded. Multiple output SKUs are not mutually exclusive producer buckets. Blank=unobserved, not zero.'
-    checks['raw_sha256']={str(p.name):hashlib.file_digest(p.open('rb'),'sha256').hexdigest() for p in [args.first,args.second,args.roster,args.outputs] if p}
-    (out/'summary.json').write_text(json.dumps(checks,ensure_ascii=False,indent=2)+'\n')
+    checks['sources']=[p.name for p in [args.first,args.second,args.roster,args.outputs] if p]
+    (out/'summary.json').write_text(json.dumps(checks,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
     print(j(checks))
 if __name__=='__main__': main()

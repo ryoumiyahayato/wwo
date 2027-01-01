@@ -9,26 +9,23 @@ import argparse,json,csv
 def dump(path,fields,rows):
     with path.open('w',newline='',encoding='utf-8') as f:
         w=csv.DictWriter(f,fields);w.writeheader();w.writerows(rows)
-def sha(p):
-    import hashlib
-    with p.open('rb') as f:return hashlib.file_digest(f,'sha256').hexdigest()
 def load(root,n):
     state={}; output=defaultdict(Counter); labor={}; inp={}
     prov=root/'run-provenance.json'
-    if prov.exists():inp['provenance']=json.loads(prov.read_text())
+    if prov.exists():inp['provenance']=json.loads(prov.read_text(encoding='utf-8-sig'))
     for d in range(1,n+1):
         filename=root/f'd{d}.json'
-        with filename.open() as f:x=json.load(f)
+        with filename.open(encoding='utf-8-sig') as f:x=json.load(f)
         assert x['day']==d and x['minute']==1440*d
         assert x['cash_difference_centimes']==x['credit_difference_centimes']==0
-        inp[filename.name]=sha(filename)
+        inp[filename.name]=dict(day=d,minute=x['minute'])
         for p in x['plants']:
             k=d,p['firm'];assert k not in state
             batches=p['actual_daily_batches'];reason=(p.get('stop') or {}).get('reason')
             assert (batches>0)==(not reason)
             state[k]={'batches':batches,'posts':p['last_staffed'] if batches else 0,'lifetime':p['lifetime_batches'],
                     'recipe':p['recipe'],'center':p['center'],'reason':reason or 'produced'}
-    with (root/'run.stderr').open() as f:
+    with (root/'run.stderr').open(encoding='utf-8-sig') as f:
         for s in f:
             if not s.startswith('CYCLE_OUTPUT '):continue
             x=json.loads(s[13:]);d,r=divmod(x['minute'],1440)
@@ -80,5 +77,5 @@ def main():
                    before_batches=b.get('batches'),after_batches=c.get('batches'),before_posts=b.get('posts'),after_posts=c.get('posts'),
                    before_outputs_milli=json.dumps(bo.get(k,{}),sort_keys=True),after_outputs_milli=json.dumps(ao.get(k,{}),sort_keys=True)))
         dump(a.out/'changed_sites.csv',['day','firm','before_reason','after_reason','before_batches','after_batches','before_posts','after_posts','before_outputs_milli','after_outputs_milli'],delta)
-    (a.out/'sources.json').write_text(json.dumps(sources,indent=2,ensure_ascii=False))
+    (a.out/'sources.json').write_text(json.dumps(sources,indent=2,ensure_ascii=False),encoding='utf-8')
 if __name__=='__main__':main()
