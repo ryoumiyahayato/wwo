@@ -489,7 +489,7 @@ pub(crate) struct LocalMarket {
     // credited when publishing its net deficit. Not cash, cargo, daily
     // turnover, additional orders, or a physical withdrawal.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    upstream_shelf_credit: BTreeMap<String, f64>,
+    upstream_shelf_credit: BTreeMap<String, ShiftShelfReceipt>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub export_bids: BTreeMap<String, f64>,
     // Rebuilt from installed V3 lines and the saved inquiries at shift open.
@@ -896,7 +896,7 @@ impl LocalMarket {
     }
 
     pub(super) fn shift_shelf_credit(&self, good: &str) -> f64 {
-        self.upstream_shelf_credit.get(good).copied().unwrap_or_default()
+        self.upstream_shelf_credit.get(good).map_or(0., |receipt| receipt.credit)
     }
 
     pub(crate) fn funded_daily_orders(&self, good: &str) -> f64 {
@@ -1535,7 +1535,32 @@ impl MacroEconomy {
                     core_meal_coverage: None,
                     famine_deaths: 0,
                     demographic_remainders: BTreeMap::new(),
-                },
+                }
+
+// Independent observations at the point of matching. Do not trust an
+// isolated saved credit; a later auction can legitimately move the shelf or
+// increase the open book without changing what this shift already netted.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(try_from = "[f64; 4]", into = "[f64; 4]")]
+struct ShiftShelfReceipt { planned: f64, shelf: f64, published_open: f64, credit: f64 }
+
+impl From<ShiftShelfReceipt> for [f64; 4] {
+    fn from(r: ShiftShelfReceipt) -> Self { [r.planned, r.shelf, r.published_open, r.credit] }
+}
+impl TryFrom<[f64; 4]> for ShiftShelfReceipt {
+    type Error = &'static str;
+    fn try_from([planned, shelf, published_open, credit]: [f64; 4]) -> Result<Self, Self::Error> {
+        let close = |a:f64,b:f64| (a-b).abs() <= 16.*f64::EPSILON*a.abs().max(b.abs()).max(1.);
+        if ![planned,shelf,published_open,credit].into_iter().all(|q| q.is_finite() && q > 0.)
+            || shelf >= planned || published_open >= planned
+            || (planned - shelf > published_open && !close(planned - shelf, published_open))
+            || !close(credit,(planned-published_open).min(shelf)) {
+            return Err("invalid partial workshop shelf receipt");
+        }
+        Ok(Self {planned,shelf,published_open,credit})
+    }
+}
+,
             );
         }
         self.rebuild_producer_receipts();
@@ -1834,10 +1859,11 @@ impl MacroEconomy {
                     .chain(&node.material_turnover)
                     .chain(&node.off_market_output)
                     .any(|(good, q)| !node.goods.contains_key(good) || !q.is_finite() || *q < 0.)
-                || node.upstream_shelf_credit.iter().any(|(good, credit)|
-                    !credit.is_finite() || *credit <= 0.
-                    || !node.input_orders.get(good).is_some_and(|gross|
-                        *gross > node.material_turnover.get(good).copied().unwrap_or_default()))
+                || node.upstream_shelf_credit.iter().any(|(good, r)|
+                    !node.input_orders.get(good).is_some_and(|gross| {
+                        let live = *gross - node.material_turnover.get(good).copied().unwrap_or_default();
+                        live + 16.*f64::EPSILON*gross.abs().max(1.) >= r.published_open
+                    }))
                 || node.paper_forwarded.is_some_and(|(day,q)|day!=self.last_settlement_hour()/24
                     || !node.goods.contains_key("paper") || !q.is_finite() || q<=0.)
                 || node.rubber_collection_bid.is_some_and(|(day, q)| !self.inputs.industry_susu
@@ -3201,9 +3227,10 @@ impl LocalMarket {
             // Existing gross orders may already represent some or all of the
             // same plan. Restore only the missing distinction for a later
             // quote that nets physical inventory; never annualize this part.
-            let credit = (taken + quantity - *order).min(stock.inventory);
-            if credit > 0. && *order > taken {
-                self.upstream_shelf_credit.insert(good.commodity_id.clone(), credit);
+            let published_open = *order - taken;
+            let credit = (quantity - published_open).min(stock.inventory);
+            if let Ok(receipt) = ShiftShelfReceipt::try_from([quantity, stock.inventory, published_open, credit]) {
+                self.upstream_shelf_credit.insert(good.commodity_id.clone(), receipt);
             }
         }
     }
@@ -4450,6 +4477,11 @@ mod migration_cash_tests {
             if credit == 6. && committed == 0 {
                 e.local.get_mut(center).unwrap().goods.get_mut(chemical).unwrap().inventory += 4.;
                 near(e.commissioning_shortfall(center, chemical), 0.);
+                let mut slot = serde_json::to_value(&e.local[center]).unwrap();
+                // Increasing only a stored credit must be rejected even if
+                // the ledger, open demand, and present shelf remain valid.
+                slot["upstream_shelf_credit"][chemical][3] = serde_json::json!(600000.);
+                assert!(serde_json::from_value::<LocalMarket>(slot).is_err());
             }
         }
     }
