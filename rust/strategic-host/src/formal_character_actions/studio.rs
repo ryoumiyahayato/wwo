@@ -12,9 +12,13 @@ impl InitialWorld{
             || self.active_coordinator(id)?!=x.operator || !self.operator_here(id,&x.operator,&x.home){return None;}
         SHOPS[2..5].iter().try_fold(0i64,|v,(g,n,_)|v.checked_add(self.film_cost(&x.home,now,g,*n)?.price))
     }
-    pub(in crate::formal_bootstrap::character_actions::reading::cinema) fn exchange_cap(&self,id:&str)->Option<i64>{
+    pub(in crate::formal_bootstrap) fn exchange_cap(&self,id:&str)->Option<i64>{
         let cap=self.film_cap(id)?;
-        Some(self.approved_member_target(id,PROGRAM)?.limit(cap))
+        let base=self.approved_member_target(id,PROGRAM)?.limit(cap);
+        if self.character_actions.reels.get(id).is_some_and(|x|!x.catalogue.is_empty()){
+            return Some(self.approved_member_target(id,"film_series")?.limit(base));
+        }
+        Some(base)
     }
     pub(in crate::formal_bootstrap::character_actions::reading::cinema) fn close_studios(&mut self,minute:i64,
         worked:&BTreeMap<String,String>,actions:&BTreeMap<String,i64>,plan:&mut Evening,lesson:bool){

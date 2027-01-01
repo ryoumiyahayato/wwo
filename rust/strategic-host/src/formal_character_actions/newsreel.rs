@@ -181,18 +181,19 @@ impl InitialWorld{
             && self.film_cost(&x.home,now,SHOPS[3].0,1).is_some() && self.film_cost(&x.home,now,SHOPS[4].0,1).is_some()
     }
     pub(super) fn travelling_story(&self,id:&str,x:&Reel)->Option<String>{
-        let n=x.news.as_ref()?;
-        let paid=x.fare_minute(self)?;
+        self.edition_story(id,x,x.news.as_ref()?,x.fare_minute(self)?)
+    }
+    pub(super) fn edition_story(&self,id:&str,x:&Reel,n:&Footage,paid:i64)->Option<String>{
         if n.lots.len()!=3 || n.lots[2].minute+HOUR>paid || n.receipts(id,&x.operator).any(|k|self.ledger.disputed(&k))
             || n.location_receipts(id,&x.operator).iter().any(|k|self.ledger.disputed(k))
             || !n.event.as_ref()?.valid(self){return None;}
         n.title(self,id,x,paid)
     }
-    pub(super) fn check_news<'a>(&'a self,id:&str,x:&'a Reel,now:i64,work:&mut Vec<(&'a String,i64)>)->io::Result<()>{
+    pub(super) fn check_news<'a>(&'a self,id:&str,x:&'a Reel,news:Option<&'a Footage>,start:i64,now:i64,work:&mut Vec<(&'a String,i64)>)->io::Result<()>{
         let bad=||invalid("现场实录时间、工料或首映实收不符");
-        let Some(n)=&x.news else{return Ok(())};
+        let Some(n)=news else{return Ok(())};
         if !(1..=3).contains(&n.lots.len()) || n.event.is_some() && n.request.is_some(){return Err(bad());}
-        let mut after=x.shows.first().ok_or_else(bad)?.order.close();
+        let mut after=x.shows.first().ok_or_else(bad)?.order.close().max(start);
         let actor=&x.operator;
         if n.funded && (!x.funded || n.cut.is_some()){return Err(bad());}
         let wallet=if n.funded{self.organization_fund(id)}else{self.ledger.default_account(actor)}.ok_or_else(bad)?;
@@ -258,9 +259,20 @@ impl InitialWorld{
         })
     }
 }
-impl Reel{
-    pub(super) fn has_studio_copy(&self,at:i64)->bool{
-        self.news.as_ref().is_some_and(|n|n.funded && n.lots.len()==3 && n.lots[2].minute<at && n.event.is_some())
+impl Footage{
+    pub(super) fn complete(&self,at:i64)->bool{
+        self.lots.len()==3 && self.lots[2].minute+HOUR<=at && self.event.is_some()
     }
+    pub(super) fn studio_copy(&self,at:i64)->bool{self.funded && self.complete(at)}
+    pub(super) fn can_shelve(&self,now:i64)->bool{
+        let end=now-ISSUE_INTERVAL;
+        self.request.is_none() && self.lots.iter().chain(self.editing()).all(|c|c.minute+HOUR<=end)
+            && self.event.as_ref().is_none_or(|e|match e{
+                Event::Location(s)=>s.minute()+HOUR<=end,
+                Event::Premiere{minute,..}|Event::Road{minute,..}=>*minute+HOUR<=end,
+            })
+    }
+}
+impl Reel{
     pub(super) fn studio_material(&self)->bool{self.news.as_ref().is_some_and(|n|n.funded)}
 }

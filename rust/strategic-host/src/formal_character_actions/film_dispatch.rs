@@ -11,6 +11,7 @@ pub(super) struct Dispatch{
     host:String,place:String,pub(super) operator:String,expired:bool,
 }
 impl Dispatch{
+    pub(super) fn closed(&self)->bool{self.expired}
     fn batch(&self,id:&str)->String{
         format!("cinema:dispatch:{id}:{}:{}:{}:{}:{}:{}",self.ticket,self.host,self.place,self.operator,self.sent,self.arrival)
     }
@@ -117,17 +118,17 @@ impl Dispatch{
     }
 }
 impl InitialWorld{
-    pub(super) fn check_dispatch(&self,id:&str,x:&Reel,d:&Dispatch,now:i64)->bool{
+    pub(super) fn check_dispatch(&self,id:&str,x:&Reel,d:&Dispatch,ed:series::Edition<'_>,now:i64)->bool{
         let Some(y)=self.character_actions.reels.get(&d.host) else{return false};
         let Some(fund)=self.organization_fund(id) else{return false};
-        if !x.funded || !y.funded || x.trip.is_some() || d.host==id || d.operator==x.operator
+        if !x.funded || !y.funded || ed.trip.is_some() || d.host==id || d.operator==x.operator
             || d.place==x.home || d.place!=y.home || d.operator!=y.operator || !y.ready(d.sent)
-            || !x.has_studio_copy(d.sent) || d.fare<=0 || !(0..=now).contains(&d.sent)
+            || ed.news.is_none_or(|n|!n.studio_copy(d.sent)) || d.fare<=0 || !(0..=now).contains(&d.sent)
             || d.sent>=d.arrival || d.arrival-d.sent>=WINDOW || !self.ledger.has_payment_batch(&d.batch(id))
             || self.ledger.payment_minute(&d.receipt())!=Some(d.sent)
             || !self.ledger.has_payment(&d.receipt(),fund.account_id,TRANSPORT_ACCOUNT,d.fare,"transport_fare",&format!("transport:{}",d.ticket))
             || !self.held_before_retirement(&d.host,TOPIC,d.sent/MINUTES_PER_DAY){return false;}
-        if d.expired{return x.booked.is_none() && (now-d.sent>=WINDOW || x.shows.len()==2);}
+        if d.expired{return ed.booked.is_none() && (now-d.sent>=WINDOW || ed.show.is_some());}
         self.transport.plan(d.ticket).is_some_and(|p|p.load_units()==1 && p.fare_centimes()==d.fare
             && p.departure_minute()==d.sent && p.arrival_minute()==d.arrival && p.route().from==x.home && p.route().to==d.place
             && p.route().legs.iter().all(|l|!l.prototype_only && matches!(l.mode,TransportMode::Road|TransportMode::Rail)))
