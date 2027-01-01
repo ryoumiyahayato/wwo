@@ -365,6 +365,7 @@ impl InitialWorld {
             || self.road_mastered(org,tech,day)
             || self.technology_v2.paid_works.learned(org,tech,day)
             || self.lorry_mastered(org,tech,day)
+            || self.rubber_learned(org,tech,day)
             || self.train_mastered(org,tech,day)
             || self.technology_v2.dealings.learned(org,tech,day)
             || self.learned_station_time(org,tech,day)

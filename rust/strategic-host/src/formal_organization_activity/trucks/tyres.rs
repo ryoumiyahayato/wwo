@@ -2,6 +2,8 @@
 //! run records the larger load which the same dock and driver could handle.
 //! It is not a reservation: each later trip reloads from physical stock.
 use super::*;
+#[path="tyres/learning.rs"]
+mod learning;
 
 const TOPIC:&str="synthetic_rubber";
 // Simulation: 6,000 effective km of heavy service, checked at 56 dispatches.
@@ -16,6 +18,8 @@ pub(super) struct Book{
     orders:BTreeMap<String,Sign>,
     fitted:BTreeMap<String,Fit>,
     trials:BTreeMap<String,Offer>,
+    #[serde(default,skip_serializing_if="BTreeMap::is_empty")]
+    lessons:BTreeMap<String,Vec<learning::Comparison>>,
 }
 #[derive(Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -35,7 +39,7 @@ impl Book{
         self.fitted.get(buyer).is_some_and(|f|f.q.day==day)
     }
     pub(super) fn empty(&self)->bool{
-        self.asks.is_empty() && self.orders.is_empty() && self.fitted.is_empty() && self.trials.is_empty()
+        self.asks.is_empty() && self.orders.is_empty() && self.fitted.is_empty() && self.trials.is_empty() && self.lessons.is_empty()
     }
     pub(super) fn receipts(&self)->impl Iterator<Item=String>+'_{
         let installed=self.fitted.values().map(|v|&v.q);
@@ -43,6 +47,7 @@ impl Book{
             .flat_map(|q|[Some(q.shift.clone()),Some(q.source.batch()),Some(q.source.buyer_shift.clone()),
                 q.prior.map(|d|format!("tyres:{}:{d}",q.source.buyer))].into_iter().flatten())
             .chain(installed.map(Offer::batch))
+            .chain(self.lessons.values().flatten().flat_map(learning::Comparison::receipts))
             .chain(self.fitted.values().flat_map(|v|&v.runs).flat_map(|r|[r.batch(),r.buyer_shift.clone()]))
     }
     pub(super) fn record(&mut self,r:&Run){
@@ -196,6 +201,7 @@ impl InitialWorld{
             if !ready{
                 let study=q.synthetic && self.research_committed_from(&owner,TOPIC).is_none()
                     && !self.technology_known_by(&owner,TOPIC,now);
+                if study {self.compare_tyre_shortage(&q);}
                 let book=&mut self.activity.trucks.tyres;
                 if study{book.trials.insert(owner,q.clone());}
                 book.asks.insert(r.buyer.clone(),q);
@@ -265,10 +271,8 @@ impl InitialWorld{
             && s.day==s.minute/MINUTES_PER_DAY && self.person(&s.signer).is_some()
     }
 
-    fn valid_fitting_pair(&self,f:&Fit)->bool{
-        let q=&f.q;
-        if !self.valid_tyre_quote(q) || !self.ledger.has_payment_batch(&q.batch()) || f.runs.len()>CHECK{return false;}
-        if f.signatures.iter().any(|(firm,s)|!self.valid_tyre_signer(firm,s) || !q.signed(s)){return false;}
+    fn archive_tyre_payment(&self,q:&Offer)->bool{
+        if !self.valid_tyre_quote(q) || !self.ledger.has_payment_batch(&q.batch()){return false;}
         let r=&q.source;
         let Some(p)=self.funded_site_base(&q.works) else{return false};
         let Some(b)=self.funded_site_base(&r.buyer) else{return false};
@@ -279,6 +283,13 @@ impl InitialWorld{
         if q.bills(&market,&worker,&p.account()).iter().any(|(id,to,n,kind,reference)|
             self.ledger.payment_minute(id)!=Some(day*MINUTES_PER_DAY)
             || !self.ledger.has_payment(id,&b.account(),to,*n,kind,reference)){return false;}
+        true
+    }
+    fn valid_fitting_pair(&self,f:&Fit)->bool{
+        let q=&f.q;
+        if !self.archive_tyre_payment(q) || f.runs.len()>CHECK{return false;}
+        if f.signatures.iter().any(|(firm,s)|!self.valid_tyre_signer(firm,s) || !q.signed(s)){return false;}
+        let r=&q.source;
         let mut prior=q.day;
         let latest=self.activity.trucks.fleet[&r.buyer].latest.as_ref().unwrap();
         for run in &f.runs{
@@ -303,6 +314,7 @@ impl InitialWorld{
                 || self.funded_site_base(&q.works).is_none_or(|p|p.organization()!=*owner)){
             return Err(invalid("重载厂车、轮胎验收或化工班与原始收据不符"));
         }
+        self.validate_tyre_lessons()?;
         self.validate_rubber_payments()
     }
     pub(super) fn valid_axle_load(&self,r:&Run)->bool{

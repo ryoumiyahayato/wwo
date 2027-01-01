@@ -590,6 +590,7 @@ impl InitialWorld {
     fn accept_truck(&mut self,run:Run,inputs:&mut LocalInputs)->io::Result<()> {
         self.pay_truck(&run,inputs)?;
         self.activity.trucks.tyres.record(&run);
+        self.observe_purchased_tyre(&run);
         self.mark_lorry(&run);
         let buyer=run.buyer.clone();
         let book=&mut self.activity.trucks;
