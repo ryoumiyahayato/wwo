@@ -71,6 +71,7 @@ impl InitialWorld {
             self.rebuilding_adoption(owner,&mut out);
             self.clinic_adoption(owner,&mut out);
             self.seat_adoption(owner,&mut out);
+            self.screen_adoption(owner,&mut out);
             self.army_adoption(owner,&mut out);
             self.flight_adoption(owner,&mut out);
             self.watch_adoption(owner,&mut out);

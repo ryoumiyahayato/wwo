@@ -40,6 +40,10 @@ impl Event{
     }
 }
 impl Footage{
+    pub(super) fn opening_source(&self)->Option<(&str,&str)>{
+        let Event::Premiere{request,..}=self.event.as_ref()? else{return None};
+        Some((&request.owner,&request.session))
+    }
     fn lot_id(&self,id:&str,who:&str,i:usize,c:&Cost)->String{
         let stem=c.batch(id,who,SHOPS.len()+i);
         if i>=1{format!("{stem}:source:{}",self.event.as_ref().map_or("",Event::receipt))}else{stem}

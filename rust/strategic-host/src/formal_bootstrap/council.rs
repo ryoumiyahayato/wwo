@@ -15,6 +15,7 @@ use std::{collections::{BTreeMap, BTreeSet}, io};
 
 mod franchise;
 mod budget_seats;
+mod screen_rights;
 mod business;
 mod meetings;
 mod peace;
@@ -166,6 +167,9 @@ pub enum Measure {
     PublicRadio(bool),
     Bilingual(bool),
     LocalReception(bool),
+    ScreenLimit{owner:String,premiere:i64,host:String},
+    ScreenPetition{government:String,rule:u64},
+    ScreenRestore{rule:u64,petition:u64},
 }
 
 #[derive(Debug, Eq, PartialEq)]
@@ -173,7 +177,7 @@ enum Subject<'a> {
     Fund, Subscriptions, LayoffAid, Pension, InjuryAid, StrikeAid, Bargain, Conference, Recall(usize), Mandate(usize), PeacePetition, Programme, Position(PolicyAxis), Levy(Levy),
     Investment(&'a str), NewCapital,
     HomeAct(&'a str), LocalWorks, Secrecy, Disclosure, Franchise, Succession, Distribution, Office, Affiliation(&'a str),
-    Priority(&'a str), Share(&'a str), Target(&'a str), Project(&'a str), Revocation(u64), HomePetition, Consult, BudgetSeats, ConsumerStore, PublicRadio, Bilingual, LocalReception,
+    Priority(&'a str), Share(&'a str), Target(&'a str), Project(&'a str), Revocation(u64), HomePetition, Consult, BudgetSeats, ConsumerStore, PublicRadio, Bilingual, LocalReception, ScreenLimit(&'a str,i64,&'a str), ScreenPetition(u64), ScreenRestore(u64),
 }
 
 impl Measure {
@@ -208,6 +212,9 @@ impl Measure {
             Self::PublicRadio(_)=>Subject::PublicRadio,
             Self::Bilingual(_)=>Subject::Bilingual,
             Self::LocalReception(_)=>Subject::LocalReception,
+            Self::ScreenLimit{owner,premiere,host}=>Subject::ScreenLimit(owner,*premiere,host),
+            Self::ScreenPetition{rule,..}=>Subject::ScreenPetition(*rule),
+            Self::ScreenRestore{rule,..}=>Subject::ScreenRestore(*rule),
             Self::ConsumerStore(..)=>Subject::ConsumerStore,
             Self::Position(axis, _) => Subject::Position(*axis),
             Self::Levy { axis, .. } => Subject::Levy(*axis),
@@ -233,7 +240,7 @@ impl Measure {
     }
 
     fn protected(&self) -> bool {
-        matches!(self, Self::LocalReception(_) | Self::Bilingual(_) | Self::PublicRadio(_) | Self::ConsumerStore(..) | Self::BudgetSeats(_) | Self::HomeAct{..} | Self::Secrecy(_) | Self::Disclosure(_) | Self::Franchise(_) | Self::Succession(_)
+        matches!(self, Self::ScreenLimit{..} | Self::ScreenRestore{..} | Self::LocalReception(_) | Self::Bilingual(_) | Self::PublicRadio(_) | Self::ConsumerStore(..) | Self::BudgetSeats(_) | Self::HomeAct{..} | Self::Secrecy(_) | Self::Disclosure(_) | Self::Franchise(_) | Self::Succession(_)
             | Self::Distribution(_) | Self::Subscriptions(_) | Self::Allocate(AllocationChange::Share(..)))
     }
 

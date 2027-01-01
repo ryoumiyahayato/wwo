@@ -25,7 +25,7 @@ impl InitialWorld{
         let x=self.character_actions.reels.get(id)?;
         let o=x.booked.as_ref()?;
         let p=&self.player;
-        if p==&x.operator{return None;}
+        if p==&x.operator || o.restriction.is_some(){return None;}
         if let Some(s)=o.seats.iter().find(|s|s.person==*p){
             return Some((format!("withdraw:{}",o.seat_key(id,&x.operator,p,s.signed)),
                 format!("撤销今晚 {} 自购票 · 尚未扣款",o.host)));

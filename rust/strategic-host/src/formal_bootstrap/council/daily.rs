@@ -258,7 +258,7 @@ impl InitialWorld {
             if let Some(m)=secrecy::rule(motions,day){rules.insert(m.number);}
             motions.retain(|m| {
                 let authority = m.stage == Stage::Completed &&
-                    (term==Some(m.number) || matches!(m.measure,Measure::HomeAct{..}|Measure::Pension{..})
+                    (term==Some(m.number) || matches!(m.measure,Measure::HomeAct{..}|Measure::Pension{..}|Measure::ScreenLimit{..}|Measure::ScreenPetition{..}|Measure::ScreenRestore{..})
                     || matches!(m.measure,Measure::Consult(_)) && m.closed.is_some_and(|d|day-d<=28) || m.seal.is_some_and(|s|live.contains(&s.target))
                     || matches!(m.measure, Measure::Subscriptions(_)) && m.closed == receipt
                     || matches!(m.measure, Measure::Allocate(AllocationChange::KitExecution { .. })));
@@ -435,6 +435,9 @@ impl InitialWorld {
                 }
             }
         }
+        for issue in self.screen_agenda(id,true){
+            if !self.represents_faction(id,lead,&self.player){if let Some(draft)=schedule(lead,issue){return Some(draft);}}
+        }
         None
     }
 
@@ -524,6 +527,7 @@ impl InitialWorld {
             }
         }
         self.hear_home_petitions(day,&active);
+        self.present_screen_petitions(day,&active);
         self.org_registry.councils.day = Some(day);
         Ok(())
     }
@@ -575,7 +579,7 @@ impl InitialWorld {
                     || m.stage.open() && (m.decide <= today || m.tally != Tally::default())
                     || m.tally.checked_total().is_none()
                     || !self.valid_mandate_record(id,m,seats)
-                    || !self.valid_home_record(id,m) || !self.valid_recall(id,m,seats) || !self.valid_secrecy(id,chamber,m) || !self.valid_broadcast_motion(id,m) || !self.valid_room_motion(id,m) || !self.valid_bilingual_motion(id,m)
+                    || !self.valid_home_record(id,m) || !self.valid_recall(id,m,seats) || !self.valid_secrecy(id,chamber,m) || !self.valid_broadcast_motion(id,m) || !self.valid_room_motion(id,m) || !self.valid_bilingual_motion(id,m) || !self.valid_screen_record(id,m)
                     || m.stage.binding() && m.cover.as_ref().is_some_and(|c|!insured.insert(c.person.as_str()))
                     || m.stage.binding() && m.income.as_ref().is_some_and(|c|!earnings_cover.insert(c.person.as_str()))
                     || matches!(m.measure,Measure::Pension{limit} if limit<=0

@@ -70,7 +70,7 @@ impl InitialWorld{
                 let Some((o,show))=entry else{continue};
                 let day=o.signed/MINUTES_PER_DAY;
                 let operator=if i==0{actor}else{ed.dispatch.map_or(actor,|d|&d.operator)};
-                if o.open && i>0 || !(earliest..=until).contains(&o.signed) || !x.ready(o.signed) || o.signed%MINUTES_PER_DAY>22*HOUR
+                if o.restriction.is_some() && (i==0 || !self.verify_screen_limit(id,x,ed,o)) || o.open && i>0 || !(earliest..=until).contains(&o.signed) || !x.ready(o.signed) || o.signed%MINUTES_PER_DAY>22*HOUR
                     || o.oil.minute!=o.close() || o.rent<=0 || o.oil.price<=0 || !o.issue.room || !o.issue.live(o.signed)
                     || !o.issue.live(o.close()-1) || !(1..=o.issue.copies).contains(&o.limit) || o.total(o.limit).is_none()
                     || !rooms.insert((&o.host,day)) || !people.insert((operator,day)) || self.person(&o.officer).is_none()
@@ -138,6 +138,7 @@ impl InitialWorld{
                         rows.push(format!("异地加映 · 第{}晚 · {story}",s.order.signed/MINUTES_PER_DAY));
                     }
                 }
+                if let Some((gov,rule))=&s.order.restriction{rows.push(format!("{gov} 限映案 #{rule} · 本会内映，未售散票"));}
                 rows.push(format!("第{}晚 · {} · {TITLE} · 到场{}人，场租{}分，包场入场款{}分，自购实收{}分",
                     s.order.signed/MINUTES_PER_DAY,s.order.place,s.audience.len(),s.order.rent,s.order.issue.price*(s.audience.len()-s.order.seats.len()) as i64,s.order.issue.price*s.order.seats.len() as i64));
             }

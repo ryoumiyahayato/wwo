@@ -7,6 +7,7 @@ use super::evening::Evening;
 #[path="cinema_seats.rs"]mod seats;
 use seats::Seat;
 #[path="newsreel.rs"]mod newsreel;
+#[path="screen_permits.rs"]mod permits;
 #[path="film_series.rs"]mod series;
 #[path="film_dispatch.rs"]mod dispatch;
 #[path="cinema_fund.rs"]mod fund;
@@ -44,6 +45,7 @@ struct Trip{id:u64,arrival:i64,place:String}
 #[serde(deny_unknown_fields)]
 struct Order{
     signed:i64, host:String, officer:String, place:String, issue:Reading, oil:Cost,
+    #[serde(default,skip_serializing_if="Option::is_none")] restriction:Option<(String,u64)>,
     #[serde(default,skip_serializing_if="private")] open:bool,
     rent:i64, limit:i64,
     #[serde(default,skip_serializing_if="Vec::is_empty")] seats:Vec<Seat>,
@@ -66,7 +68,7 @@ impl Reel{
 impl Order{
     fn close(&self)->i64{(self.signed/MINUTES_PER_DAY+1)*MINUTES_PER_DAY}
     fn key(&self,id:&str,operator:&str)->String{
-        let prefix=if self.open{"public"}else{"show"};
+        let prefix=self.restriction.as_ref().map_or_else(||if self.open{"public".to_owned()}else{"show".to_owned()},|(g,n)|format!("show:internal:{g}:{n}"));
         format!("cinema:{prefix}:{id}:{operator}:{}:{}:{}:{}:{}:{}:{}:{}:{}",
             self.signed,self.host,self.officer,self.place,self.issue.minute,self.issue.publication,self.rent,self.oil.price,self.limit)
     }
@@ -132,6 +134,7 @@ impl InitialWorld{
             for host in self.character_actions.readings.keys(){
                 if let Some(mut o)=self.screen_order(id,host,self.clock.snapshot().total_minutes){
                     rows.push((o.key(id,&x.operator),format!("{TITLE} · 今晚23时在 {} 包场一小时，自付场租{}分、照明油{}分，按实到每人{}分，至多{}席，总上限{}分。无人到场不付",o.host,o.rent,o.oil.price,o.issue.price,o.limit,o.total(o.limit).unwrap())));
+                    if let Some((gov,rule))=&o.restriction{rows.last_mut().unwrap().1.push_str(&format!(" · {gov} 限映案 #{rule}，仅本会会员一席，拒售散票"));}
                     if x.funded{rows.last_mut().unwrap().1=rows.last().unwrap().1.replace("自付场租","从已批本会放映专款支付场租");}
                     if x.shows.is_empty(){
                         o.open=true;
@@ -252,7 +255,9 @@ impl InitialWorld{
         let oil=self.film_cost(place,close,"kerosene",1)?;
         let limit=r.copies.min((cap.checked_sub(rent)?.checked_sub(oil.price)?)/r.price.max(1));
         if limit<1 || self.audience_for(host,who,place).is_empty(){return None;}
-        Some(Order{open:false,signed:now,host:host.into(),officer:officer.into(),place:place.into(),issue:r.clone(),oil,rent,limit,seats:vec![]})
+        let restriction=self.public_limit(id,x,host,place,now);
+        let limit=if restriction.is_some(){1}else{limit};
+        Some(Order{restriction,open:false,signed:now,host:host.into(),officer:officer.into(),place:place.into(),issue:r.clone(),oil,rent,limit,seats:vec![]})
     }
     pub(in crate::formal_bootstrap) fn carry_reel(&mut self,ticket:u64){
         if self.character_actions.reels.is_empty(){return;}

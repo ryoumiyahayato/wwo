@@ -3,7 +3,7 @@
 use super::InitialWorld;
 use crate::formal_population::skill_pipeline::TERM;
 
-enum Requirement { Bilingual, PublicRadio, Relay, Radio, Coalition, Representation, Network, Clinic, Brief, Higher, Demand, Roads, Settlement, Appeals, Accounts, Arts, HomeRule, Institute, Planning, Protection, Primary, Apprenticeship, Prices, Housing, Civic(MemberUse), Rebuilding }
+enum Requirement { FilmRules, Bilingual, PublicRadio, Relay, Radio, Coalition, Representation, Network, Clinic, Brief, Higher, Demand, Roads, Settlement, Appeals, Accounts, Arts, HomeRule, Institute, Planning, Protection, Primary, Apprenticeship, Prices, Housing, Civic(MemberUse), Rebuilding }
 #[derive(Clone,Copy)]
 enum MemberUse { RealLife, Montage, Newsreel, Film, Consumers, MineHours, Pool, Pension, Income, Injury, Sector, Secret, Relief, Enforcement, Arbitration, Works, Bargaining, Federation, Branch, Recall, Delegation, Poll, Members, Press, Postal, Illustrated, Daily, Agency, Reporting, Library, Exchange, Evening, Adult }
 
@@ -18,6 +18,8 @@ pub(super) struct Trial {
 // Simulation cycles follow the actual three-term literacy curriculum and
 // twelve-term trade certificate. A completed study confers neither credential.
 pub(super) const TRIALS: &[Trial] = &[
+    Trial {use_case:Requirement::FilmRules,id:"cultural_censorship",direction:"cultural_policy",
+        days:4*7,basis:"沿用四个放映周刊周期，核实公开首映、接映场和议会异议程序"},
     Trial {use_case:Requirement::Civic(MemberUse::RealLife),id:"documentary_film",direction:"film",
         days:4*7,basis:"沿用四期放映试制，凭实拍在建工地与实付工班制作纪实拷贝"},
     Trial {use_case:Requirement::Civic(MemberUse::RealLife),id:"neorealist_cinema",direction:"film",
@@ -211,6 +213,7 @@ impl InitialWorld {
         let radio=self.studio_study_site(owner);
         let relay=self.relay_study_site(owner);
         let charter=self.public_radio_site(owner);
+        let film_rules=self.distribution_docket(owner);
         let bilingual=self.bilingual_site(owner);
         let representation=self.budget_seat_site(owner);
         let coalition=self.coalition_site(owner);
@@ -234,6 +237,7 @@ impl InitialWorld {
                 Requirement::Radio=>radio,
                 Requirement::Relay=>relay,
                 Requirement::PublicRadio=>charter,
+                Requirement::FilmRules=>film_rules,
                 Requirement::Bilingual=>bilingual,
                 Requirement::Representation=>representation,
                 Requirement::Coalition=>coalition,

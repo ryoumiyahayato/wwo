@@ -36,12 +36,13 @@ impl InitialWorld{
         let Some(payer)=self.organization_fund(id).map(|a|a.account_id.to_owned()) else{return};
         let x=&self.character_actions.reels[id];
         let origin=x.home.clone();
-        let partners=self.character_actions.reels.keys().filter_map(|h|{
+        let mut partners=self.character_actions.reels.keys().filter_map(|h|{
             let (actor,destination)=self.projection_partner(id,h,at)?;
             let min=self.work_opening.entry_jobs_at(&destination).map(|j|j.wage_per_hour).filter(|v|*v>0).min()?
                 .checked_add(self.film_cost(&destination,at,"kerosene",1)?.price)?.checked_add(self.reading_at(h,at)?.0.price)?;
             Some((h.clone(),actor,destination,min))
         }).collect::<Vec<_>>();
+        partners.sort_by_key(|(host,_,place,_)|self.public_limit(id,x,host,place,at).is_some());
         for (host,operator,place,minimum) in partners{
             let modes=ModeSet::only(TransportMode::Rail).with(TransportMode::Road);
             let Ok(plan)=self.transport.quote_service(&origin,&place,modes,1,at,Traffic::PlayerFreight) else{continue};
@@ -78,7 +79,9 @@ impl InitialWorld{
         let oil=self.film_cost(place,at+MINUTES_PER_DAY,"kerosene",1)?;
         let limit=r.copies.min(self.exchange_cap(id)?.checked_sub(rent)?.checked_sub(oil.price)?/r.price.max(1));
         if limit<1{return None;}
-        Some(Order{signed:at,host:d.host.clone(),officer:officer.into(),place:d.place.clone(),issue:r.clone(),
+        let restriction=self.public_limit(id,x,&d.host,place,at);
+        let limit=if restriction.is_some(){1}else{limit};
+        Some(Order{restriction,signed:at,host:d.host.clone(),officer:officer.into(),place:d.place.clone(),issue:r.clone(),
             oil,rent,limit,seats:vec![],open:false})
     }
     pub(super) fn schedule_guest_shows(&mut self,at:i64){
