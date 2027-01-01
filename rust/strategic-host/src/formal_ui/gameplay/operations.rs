@@ -249,6 +249,12 @@ pub(crate) fn select_audit_detail(state: &mut State, world: &InitialWorld, panel
 }
 
 pub(crate) fn apply(control: Control, desk: &mut Desk, w: &mut InitialWorld, reduced: bool) -> io::Result<()> {
+    // Cross-drawer links target a specific tab, independent of the last visit.
+    match (desk.drawer, control) {
+        (super::Drawer::Finance, Control::Tab(Panel::Actions, 2)) => desk.open(super::Drawer::Actions),
+        (super::Drawer::Actions, Control::Tab(Panel::Finance, 0)) => desk.open(super::Drawer::Finance),
+        _ => {}
+    }
     let state = &mut desk.operations;
     let request = match control {
         Control::Tab(panel, tab) => {

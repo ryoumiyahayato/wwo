@@ -237,7 +237,7 @@ fn business(list: &mut List, state: &State, w: &InitialWorld) {
     list.note("资本来自人物现金；费用另计。完成后按现有作坊工艺消耗原料生产。");
     list.text(format!("原料：{}", recipe.inputs.iter().map(|r| names::entity("commodities", &r.commodity_id, false)).collect::<Vec<_>>().join("、")));
     list.text(format!("产品：{}", recipe.outputs.iter().map(|r| names::entity("commodities", &r.commodity_id, false)).collect::<Vec<_>>().join("、")));
-    list.button("查看企业与银行信贷", super::super::Control::Open(super::super::Drawer::Finance));
+    button(list, "查看企业与银行信贷", Control::Tab(Panel::Finance, 0));
 }
 
 fn intrigue(list: &mut List, state: &State, map: &World, w: &InitialWorld) {

@@ -399,8 +399,15 @@ impl Host {
             Control::Research(i) => {
                 let order = desk.research_orders.get_mut().get(i)
                     .ok_or_else(|| invalid("研究委托已失效"))?;
+                let before = order.assignment_owner().and_then(|owner|
+                    w.player_research_funds(owner).map(|(cash, _)| (owner, cash)));
                 w.submit_research_order(order)?;
                 desk.message = order.confirmation().into();
+                if let Some((owner, cash)) = before {
+                    if let Some((after, _)) = w.player_research_funds(owner) {
+                        desk.message.push_str(&format!(" · 账户变动 {}", w.organization_currency(owner).signed(after - cash)));
+                    }
+                }
                 desk.patent_fare=None;
                 desk.research_orders.get_mut().clear();
             }

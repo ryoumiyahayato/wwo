@@ -176,6 +176,9 @@ impl InitialWorld {
     }
 }
 impl ResearchOrder {
+    pub fn assignment_owner(&self) -> Option<&str> {
+        matches!(&self.action, Directive::Assign { .. }).then_some(self.owner.as_str())
+    }
     pub fn maximum_fee(&self)->i64{i64::from(self.days)+self.trial.as_ref().map_or(0,|t|t.total())}
     pub fn sample_note(&self)->Option<String>{
         if let Directive::Assign{id,..}=&self.action{return Some(self.trial.as_ref()?.detail(id));}
@@ -312,6 +315,17 @@ impl InitialWorld {
 
     pub fn player_controls_research(&self, owner: &str) -> bool {
         self.visible_technology_owner(owner).is_some()
+    }
+
+    // Resolve the live payer with the same authorization as an assignment.
+    // A parent company cannot spend an acquired site's research account.
+    pub fn player_research_funds(&self, owner: &str) -> Option<(i64, i64)> {
+        let owner = self.player_research_owner(owner).ok()?;
+        let (payer, _, budget) = self.research_funding(owner).ok()?;
+        let actor = self.ledger.registered_account_owner(&payer)?;
+        let balance = self.ledger.default_account(actor).filter(|a| a.account_id == payer)
+            .or_else(|| self.organization_fund(owner).filter(|a| a.account_id == payer))?;
+        Some((balance.cash, budget))
     }
 
     pub fn player_technology(&self, category: Category) -> Vec<OrganizationTechnology<'_>> {
