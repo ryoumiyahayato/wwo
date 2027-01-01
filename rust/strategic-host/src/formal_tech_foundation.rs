@@ -130,7 +130,8 @@ pub(super) const CARRIAGE_TRIALS:[(&str,&str);7]=[("submarine_cable_network","ci
     ("heavy_haul_rail","steam_railway"),
     ("cold_storage_transshipment","refrigerated_shipping"),("intermodal_bills","rail_dispatch")];
 
-pub(super) const MILL_TRIALS:[(&str,&str);12]=[("alloy_steel","crystal_analysis"),("motor_trucks","internal_combustion"),
+pub(super) const MILL_TRIALS:[(&str,&str);13]=[("alloy_steel","crystal_analysis"),("motor_trucks","internal_combustion"),
+    ("copying_machine_tools","self_aligning_bearings"),
     ("precision_grinders","self_aligning_bearings"),
     ("supercharged_engines","compression_ignition"),
     ("welded_hulls","crystal_analysis"),
@@ -174,7 +175,7 @@ impl Foundation {
             let basis = rows.get(analogue).ok_or_else(|| invalid("missing trial duration basis"))?;
             if self.research.directions[&candidate.direction].domain != domain
                 || id=="alloy_steel" && candidate.direction!="metallurgy"
-                || id=="precision_grinders" && candidate.direction!="precision_machining"
+                || matches!(id,"precision_grinders"|"copying_machine_tools") && candidate.direction!="precision_machining"
                 || matches!(id,"welded_hulls"|"sectional_shipbuilding") && candidate.direction!="shipbuilding"
                 || id=="catalytic_refining" && candidate.direction!="chemical_materials"
                 || id=="quick_freezing" && candidate.direction!="refrigeration"

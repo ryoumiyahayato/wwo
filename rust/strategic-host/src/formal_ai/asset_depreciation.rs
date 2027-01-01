@@ -150,6 +150,7 @@ impl InitialWorld {
                 overlays.push((firm.clone(), limits.insert(firm.clone(), limit)));
             }
         }
+        self.retire_profile_stock(boundary.current_day());
         let result = self.settle_industrial_plants(boundary, local);
         for (firm, original) in overlays {
             let limits = &mut self.enterprises.industry_restart_limits;
@@ -206,7 +207,7 @@ impl InitialWorld {
         let per=UPKEEP.iter().find(|(g,_)|*g=="steel").unwrap().1;
         let available=stock("steel").max(0);
         let credit=self.bearing_allowance(plant,org,center);
-        let need=|n:i64|(n*per-credit).max(0);
+        let need=|n:i64|n*per-credit.min(3*n);
         if available>=*steel+need(due) || available==0 {return;}
         let mut lines=due;
         for (good,n) in UPKEEP {
@@ -219,7 +220,8 @@ impl InitialWorld {
         let split=book.split(org,available,&[
             Claim::new("consumables",*steel).offered(can_buy),
             Claim::new("upkeep",need(due)).offered(need(lines))]);
-        let full_lines=((split[1]+credit)/per).min(lines);
+        let mut full_lines=((split[1]+credit)/per).min(lines);
+        if need(full_lines)>split[1]{full_lines-=1;}
         *steel=(*steel).min(available-need(full_lines));
         if full_lines<lines {
             grants[1]=maintenance_quote(&self.macro_economy,center,full_lines,credit);
@@ -400,7 +402,7 @@ fn maintenance_quote(market:&MacroEconomy,center:&str,lines:i64,credit:i64) -> i
     let mut expected = 0;
     for (good,per_line) in UPKEEP {
         let cost = crate::formal_household::demand::precise_expense(
-            (lines*per_line-if good=="steel"{credit}else{0}).max(0) as u64,node.goods[good].ask_ticks_at(node.goods[good].price_centimes) as u64);
+            (lines*per_line-if good=="steel"{credit.min(lines*3)}else{0}).max(0) as u64,node.goods[good].ask_ticks_at(node.goods[good].price_centimes) as u64);
         expected = (expected + cost.min(MAX_AMOUNT as u64) as i64).min(MAX_AMOUNT);
     }
     expected
@@ -411,14 +413,15 @@ fn service_with_bearing(
     plant:&IndustrialPlant, payer:&str, center:&str, lines:i64, minute:i64,
 ) -> io::Result<i64> {
     let day=minute/MINUTES_PER_DAY;
-    if lines>0 && plant.recipe=="railway_works" && payer==plant.firm()
-        && parts.bearing_credit(ledger,payer,center,day)==3{
-        // One bearing per work order. When steel is short, service one
-        // authorized line first; the remainder stays on the overdue book.
+    let credit=parts.bearing_credit(ledger,payer,center,day);
+    if lines>0 && plant.recipe=="railway_works" && payer==plant.firm() && credit>0{
+        // At most one fitted bearing per authorized line.
         let steel=market.local[center].goods["steel"].inventory
             .min(market.markets()[&plant.polity].commodities["steel"].inventory);
-        let n=if steel*1000.<(lines*10-3) as f64 {1}else{lines};
-        if checkout_upkeep(ledger,market,plant,payer,center,n,minute,3)?{
+        let available=(steel*1000.).floor() as i64;
+        let mut n=lines.min((available+credit)/10).max(1);
+        if n>1 && n*10-credit.min(n*3)>available{n-=1;}
+        if checkout_upkeep(ledger,market,plant,payer,center,n,minute,credit.min(n*3))?{
             let id=format!("upkeep:{payer}:{day}:steel");
             parts.fit_bearing(payer,day,n,ledger.payment(&id).unwrap().amount);
             return Ok(n);
