@@ -112,35 +112,45 @@ fn v164_native_autonomous_research_continuity() -> io::Result<()> {
     let ordinary = w.enterprises.lines.values().find(|line|
         line.state.operating_id() == Some("coal_mine") && !line.plant.namdang_site()).expect("ordinary mine");
     assert!(w.research_conversion(&ordinary.plant, "coal_mine", pump));
-    let (mut stills, mut chemicals, mut untrained_stills) = (0, 0, 0);
+    let (mut stills, mut chemicals, mut untrained_stills, mut opening_stills) = (0, 0, 0, 0);
     for (firm, &n) in &w.enterprises.industry_daily_batches {
         let Some(line) = w.enterprises.lines.get(firm) else { continue };
         let plant = &line.plant;
         if n <= 0 || !matches!(plant.recipe.as_str(), "oil_refinery" | "chemical_works") { continue; }
         let owner = plant.organization();
         let method = line.method_on(1).expect("D1 production method");
+        let expand = w.can_expand_industrial_line(plant);
+        let reinstall = w.can_commission_method(&owner, plant, &method.id);
         if method.id == "oil_refinery" && n <= plant.original_still_batches() {
             assert!(!w.industrial_observations_started(&owner, "chemical_processing"), "{firm}");
-            if !w.technology_known_by(&owner, "chemical_processing", 1) {
+            if !w.technology_known_by(&owner, "chemical_processing", 0) {
+                assert!(!w.technology_known_by(&owner, "chemical_processing", 1), "{firm}");
                 let (site, current) = w.research_line(&owner).expect("operating refinery");
                 assert_eq!(current, method.id.as_str());
                 let path = w.missing_research(&owner, method.required_technologies());
-                assert_eq!(path, std::collections::BTreeSet::from(["chemical_processing", "petroleum_distillation"]));
+                let topics = ["chemical_processing", "petroleum_distillation"];
+                // Opening distillation knowledge stops the prerequisite walk.
+                if w.technology_known_by(&owner, "petroleum_distillation", 0) {
+                    assert!(path.is_empty(), "{firm} {path:?}");
+                    assert!(expand && reinstall, "{firm}");
+                    opening_stills += 1;
+                } else {
+                    assert_eq!(path, std::collections::BTreeSet::from(topics), "{firm}");
+                    assert!(!expand && !reinstall, "{firm}");
+                    untrained_stills += 1;
+                }
                 // A paid D1 shift alone cannot sponsor a copy at either check.
-                assert!(!w.has_expansion_research_use(&owner, site));
+                assert!(!w.has_expansion_research_use(&owner, site), "{firm}");
                 let returns = w.local_research_returns(&owner, &w.dynamic_crises.industry_effects(1)).unwrap_or_default();
                 let ranked = w.ranked_effects(&owner, Some(&returns));
-                for id in path {
+                for id in topics {
                     assert!(!ranked.contains_key(id) && !w.autonomous_research_has_effect(&owner, id), "{firm} {id}");
                 }
-                untrained_stills += 1;
             }
             stills += 1;
         } else if method.recipe == "chemical_works" { chemicals += 1; }
         else { continue; }
         assert_eq!(w.last_production_close(&owner), Some((1, n)), "{owner}");
-        let expand = w.can_expand_industrial_line(plant);
-        let reinstall = w.can_commission_method(&owner, plant, &method.id);
         for tech in method.required_technologies() {
             let opening = w.technology_known_by(&owner, tech, 0);
             let known = w.technology_known_by(&owner, tech, 1);
@@ -156,6 +166,7 @@ fn v164_native_autonomous_research_continuity() -> io::Result<()> {
     }
     assert!(stills > 0, "no settled original refinery shift");
     assert!(untrained_stills > 0, "no original refinery needing distillation and its prerequisite");
+    assert!(opening_stills > 0, "no original refinery holding distillation without chemical processing");
     let (mut classes, mut fees, mut taught, mut practice) = (0, 0_i128, 0_u64, 0_u64);
     for (pool, c) in w.population.invoiced_classes() {
         assert!(w.verified_invoice(pool, c, true).is_some(), "{} {pool}", c.government);
