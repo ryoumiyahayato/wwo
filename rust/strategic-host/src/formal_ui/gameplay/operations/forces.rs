@@ -170,6 +170,15 @@ fn navy(list: &mut List, state: &State, w: &InitialWorld, en: bool) {
             (false,true)=>"Coastal submarine",(false,false)=>"近海潜艇"};
         list.text(if en {format!("{class} {key} · {home} · {oil} kg oil · {}% ready",readiness/100)}
             else {format!("{class} {key} · {home} · 船用油 {oil} 千克 · 战备 {}%",readiness/100)});
+        if let Some(([lon,lat],state,met))=w.coastal_fix(&key){
+            list.note(if en {format!("Lon {lon:.4} · Lat {lat:.4} · Simulated sea state {state}/5")}
+                else {format!("经度 {lon:.4} · 纬度 {lat:.4} · 游戏模拟海况 {state}/5")});
+            if let Some((at,ticket))=met{
+                let time=format!("{} {:02}:{:02}",at/1440,at/60%24,at%60);
+                list.note(if en {format!("Contact · day {time} · booking {ticket}")}
+                    else {format!("接触 · 日序与时刻 {time} · 订舱号 {ticket}")});
+            }
+        }
         if let Some((sailed,out,total))=w.ocean_progress(&key){
             list.note(if en {format!("Days sailed {sailed}/{total} · search after {out} sailing days")}
                 else {format!("已航行 {sailed}/{total} 日 · 第 {out} 个航行日搜索，航道受阻顺延")});

@@ -397,6 +397,7 @@ impl InitialWorld {
                 .chain(self.next_phone_call())
                 .chain(self.next_runner_minute())
                 .chain(self.next_air_watch_minute())
+                .chain(self.next_coastal_minute())
                 .chain(self.next_historical_boundary())
                 .min().map_or(through, |event| event.min(through));
             // Visit every hour in [start, end), including fast-forward and
@@ -451,6 +452,7 @@ impl InitialWorld {
             phase!("settle_due_negotiations", self.settle_due_negotiations())?;
             self.deliver_field_orders(minute);
             self.observe_air_patrols(minute);
+            self.advance_coastal_clock(minute);
             self.connect_calls(minute)?;
             self.close_inquiries(minute)?;
             mark("settle_due_negotiations");

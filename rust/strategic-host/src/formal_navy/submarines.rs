@@ -3,6 +3,8 @@
 use super::*;
 #[path="ocean.rs"]
 mod ocean;
+#[path="track.rs"]
+mod track;
 use ocean::{DEEP,DEEP_TANK,deep_slip};
 use crate::{formal_clock::MINUTES_PER_DAY as DAY, formal_ledger::{Ledger,PaymentLeg,MAX_AMOUNT},
     org_core::parliament::{Bill,is_veto}};
@@ -36,6 +38,8 @@ pub(super) struct Offer {
 #[derive(Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Patrol {
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    wake:Option<track::Wake>,
     edge:String,
     zone:String,
     departed:i64,
@@ -287,10 +291,7 @@ impl InitialWorld {
         let Ok(c)=catalogue() else{return vec![]};
         c.routes.keys().filter_map(|edge|{
             let z=self.coastal_zone(port,edge)?;
-            (self.passage_open(owner,edge)
-                && (!auto || self.transport.reserved_legs(edge).any(|r|r.moving
-                    && self.transport.coastal_contact_at(r.id,edge,&c.ports[port].transport_node_id,
-                        (self.clock.current_day()+1)*DAY) && self.hostile_sailing(owner,r.id))))
+            (self.passage_open(owner,edge) && self.watch_option(owner,port,edge,auto).is_some())
                 .then(||(edge.clone(),z.into()))
         }).collect()
     }
@@ -303,7 +304,9 @@ impl InitialWorld {
     pub fn order_player_coastal_patrol(&mut self,key:&str,route:&str)->io::Result<()> {
         let (edge,zone)=self.player_coastal_orders(key).into_iter().find(|(e,_)|e==route)
             .ok_or_else(||invalid("潜艇战备、航路或军令已变"))?;
-        self.navy.submarines.get_mut(key).unwrap().patrol=Some(Patrol{edge,zone,
+        let (owner,port)=self.boat_owner(key)?;
+        let wake=self.watch_option(owner,port,&edge,false).ok_or_else(||invalid("本日无法抵达巡逻点"))?;
+        self.navy.submarines.get_mut(key).unwrap().patrol=Some(Patrol{edge,zone,wake,
             departed:self.clock.current_day(),automatic:false,returning:false});
         Ok(())
     }
@@ -330,7 +333,7 @@ impl InitialWorld {
         if elapsed<=0 {return Ok(());}
         let access=self.naval_harbour_access(owner,port) && self.passage_open(owner,&edge);
         if returning {
-            if access && b.fuel>=BURN {
+            if access && b.fuel>=BURN && p.wake.as_ref().is_none_or(track::Wake::back) {
                 let b=self.navy.submarines.get_mut(key).unwrap();
                 b.fuel-=BURN;
                 b.patrol=None;
@@ -341,7 +344,7 @@ impl InitialWorld {
         let authorized=access && self.naval_segment_open(owner,&edge)
             && self.public_works_authorized(owner,(!p.automatic).then_some(self.player.as_str()))
             && (!p.automatic || !self.license_research_stopped(owner));
-        let target=if authorized && elapsed==1 && b.fuel>=2*BURN {
+        let target=if p.wake.is_none() && authorized && elapsed==1 && b.fuel>=2*BURN {
             self.transport.reserved_legs(&edge).filter(|l|l.moving).find_map(|l|{
                 (self.transport.coastal_contact_at(l.id,&edge,&node,self.transport.migration_clock())
                     && self.hostile_sailing(owner,l.id)).then_some(l.id)
@@ -349,10 +352,12 @@ impl InitialWorld {
         }else{None};
         let search=target.and_then(|ticket|Some((ticket,owner.to_owned(),self.coastal_zone(port,&edge)?)));
         let departure=p.departed;
-        if authorized && elapsed==1 {self.log_coastal_search(key,&edge,departure,target);}
+        let observed=p.wake.as_ref().and_then(track::Wake::contact);
+        let searched=elapsed==1 && (observed.is_some() || authorized && p.wake.as_ref().is_none_or(track::Wake::posted));
+        if searched {self.log_coastal_search(key,&edge,departure,target.or(observed));}
         let b=self.navy.submarines.get_mut(key).unwrap();
         b.fuel-=BURN;
-        if authorized && elapsed==1 {b.service.sailed=Some(day);}
+        if searched {b.service.sailed=Some(day);}
         b.readiness=b.readiness.saturating_sub(1000);
         b.patrol.as_mut().unwrap().returning=true;
         if let Some((ticket,attacker,zone))=search {
@@ -382,7 +387,9 @@ impl InitialWorld {
             }
             if auto && ocean && self.send_ocean_boat(&key){continue;}
             if let Some((edge,zone))=auto.then(||self.coastal_orders(&key,true)).into_iter().flatten().next(){
-                self.navy.submarines.get_mut(&key).unwrap().patrol=Some(Patrol{edge,zone,departed:day,automatic:true,returning:false});
+                let (owner,port)=self.boat_owner(&key)?;
+                let Some(wake)=self.watch_option(owner,port,&edge,true) else{continue;};
+                self.navy.submarines.get_mut(&key).unwrap().patrol=Some(Patrol{edge,zone,wake,departed:day,automatic:true,returning:false});
                 continue;
             }
             let b=self.navy.submarines.get_mut(&key).unwrap();
@@ -440,6 +447,7 @@ impl InitialWorld {
                 || b.patrol.as_ref().is_some_and(|p|p.departed<o.completes_day || p.departed>day
                     || p.returning && (p.departed>=day || b.fuel<BURN || b.readiness<4000)
                     || !p.returning && (p.departed!=day || b.fuel<3*BURN || b.readiness<5000)
+                    || p.wake.as_ref().is_some_and(|w|!w.valid(self,p,&o.port_id))
                     || !self.recorded_zone(&o.port_id,p))
             {return Err(invalid("潜艇订单、补油凭证、战备或巡逻记录无效"));}
         }
