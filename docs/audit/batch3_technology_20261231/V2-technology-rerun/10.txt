@@ -1,0 +1,8 @@
+
+running 1 test
+test formal_bootstrap::tech::tests::b3_refinery_dated_study_debits_research_but_never_installs_or_credits_outputs ... P73 CROSSWALK district=4438 pool=raj_agra_benares old=market:center:place:allahabad new=market:center:place:benares
+B3_REFINERY_ORIGINAL_FUNDS organization=organization:standard_oil_nj account=account:standard_oil_nj initial_cash=217560 initial_available=217560 fee=200 receipt=research:organization:standard_oil_nj:refinery_cracking:6837120:0
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 1730 filtered out; finished in 77.95s
+

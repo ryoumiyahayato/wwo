@@ -164,7 +164,7 @@ impl InitialWorld {
                     && f.station == NavalStation::Port(origin.into())
             })
             .ok_or_else(|| invalid("escort fleet must be available in embarkation harbour"))?;
-        if f.ships.transport_capacity() < members
+        if self.section_aboard(fleet_id) || f.ships.transport_capacity() < members
             || f.effective_power() == 0
             || f.integrity_bp < 3500
         {
@@ -221,7 +221,9 @@ impl InitialWorld {
         {
             return Err(invalid("landing lacks paid local provisions"));
         }
-        self.armies.units.get_mut(army_id).unwrap().destination = None;
+        let army = self.armies.units.get_mut(army_id).unwrap();
+        army.leave_post();
+        army.destination = None;
         self.armies.pending.retain(|a| a != army_id);
         let f = self.navy.fleets.get_mut(fleet_id).unwrap();
         f.embarked_army = Some(army_id.into());

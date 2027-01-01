@@ -899,6 +899,11 @@ impl InitialWorld {
             })))
     }
 
+    pub(super) fn subject_to_suzerainty(&self,owner:&str)->bool{
+        self.diplomacy.pairs.iter().any(|(left,row)|row.iter().any(|(right,pair)|
+            (left==owner || right==owner) && pair.suzerain.as_deref().is_some_and(|s|s!=owner)))
+    }
+
     pub(super) fn active_trade_agreements(&self) -> impl Iterator<Item = (&str, &str)> {
         self.diplomacy.pairs.iter().flat_map(|(a, row)|
             row.keys().map(move |b| (a.as_str(), b.as_str())))

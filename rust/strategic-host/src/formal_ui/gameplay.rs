@@ -105,6 +105,8 @@ pub enum Control {
     Category(usize),
     Scroll(usize),
     Research(usize),
+    PatentFare(usize,bool),
+    DropPatentVisit(u64),
     Partner(usize),
     Partners,
     Propose(Terms),
@@ -153,6 +155,7 @@ pub struct Desk {
     register_return: Option<(usize, usize)>, // visible start and selected item
     register_capacity: std::cell::Cell<usize>,
     pub category: usize,
+    pub patent_fare: Option<wwo_map_lab::formal_bootstrap::tech::PatentFare>,
     pub research_orders: std::cell::RefCell<Vec<wwo_map_lab::formal_bootstrap::tech::ResearchOrder>>,
     pub region_orgs: std::cell::RefCell<Vec<String>>,
     pub region_mineral_ops: std::cell::RefCell<Vec<(AdminId, String, wwo_map_lab::resource_layers::contract::MineralSurveyKind, bool)>>,
@@ -204,6 +207,7 @@ impl Desk {
             self.selected_region_org = None;
         }
         self.research_orders.get_mut().clear();
+        self.patent_fare=None;
         self.region_mineral_ops.get_mut().clear();
         self.drawer = drawer;
         self.proposal = None;

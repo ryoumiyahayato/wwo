@@ -2,6 +2,12 @@ use super::*;
 
 impl Sheet {
     fn execution_note(&mut self, measure: &Measure) {
+        if matches!(measure,Measure::Conference(_)) {
+            self.note("只授权本次议事。两会代表分别签署后，取双方认可的较低公开度上限，按各自章程另案追认。原有权属不变。");
+        }
+        if matches!(measure,Measure::Mandate{..}) {
+            self.note("须会员决议通过且受托派系投赞成票。表决次日起生效，表决后第30日失效。代提和代议共用一次授权。");
+        }
         if let Measure::Allocate(AllocationChange::KitExecution { resume, .. }) = measure {
             self.note(if *resume {
                 "恢复原单须另案落实。届时重核运力报价和空余名额，恢复后重新占用名额。"
@@ -101,6 +107,17 @@ impl Sheet {
         self.fact("提案派系", format!("{}   ·   按{}权表决", w.faction_name(id,m.sponsor), m.basis.label()));
         self.fact("日程", format!("起草 {}   审议 {}   决定 {}", date(m.opened), date(m.review_day()), date(m.decide)));
         self.note(m.note.clone());
+        if m.secret_ballot() {self.note("秘密票 · 按本会派系票重、原出席门槛及否决权计票。仅公示合计，不可交易支持票。");}
+        if matches!(m.measure,Measure::Conference(_)) && !m.stage.finished() {
+            self.fact("联席授权期限",format!("{} 生效，{} 失效",date(m.implementation_day()),date(m.deadline)));
+            if let Some(label)=w.conference_signature(id,n) {self.confirm(label,Decision::Conference(n));}
+        }
+        if matches!(m.measure,Measure::Mandate{..}) && !m.stage.finished() {
+            self.fact("单项授权期限",format!("{} 生效，{} 失效",date(m.implementation_day()),date(m.deadline)));
+            for (action,label) in w.mandate_actions(id,n) {
+                self.confirm(label,Decision::Mandate(n,action));
+            }
+        }
         if m.stage.open() {
             let majority = if w.requires_supermajority(id, &m.measure) {
                 "支持须达全部票权的三分之二"
@@ -390,6 +407,75 @@ impl Sheet {
             Decision::Issue(m) => {
                 self.fact("行政命令",w.measure_name(id,m));
                 self.note("立即依现任权限办理。已结清的支付和交付予以保留。");
+            }
+            Decision::LaborEntry(q) => {
+                if w.labor_entry(id.as_str()).as_ref()!=Some(q) {self.note("入会条件已变更。");return;}
+                self.fact("本人一次入会费", w.organization_currency(id.as_str()).amount(q.2));
+                self.text(format!("雇主 {} · 班末 {} 分钟 · 第 {} 日有效",q.0,q.1,q.3));
+                self.note("本地厂班按实薪和生活缺口登记。非管理合同岗须近七日有本岗实薪。本人付款，未签谈判、罢工或投保。");
+            }
+            Decision::GuestAuthor(key)=>{
+                let Some((_,label))=w.guest_author_choice(id.as_str()).filter(|(k,_)|k==key) else {self.note("接待或纸价已变化");return;};
+                self.text(label);
+                self.note("稿纸付款后不退。今晚须本会已掌握文化交流，并有能读原作的导师、学员和额外一小时，方能加练。");
+            }
+            Decision::Liaison(key)=>{
+                let Some((_,label))=w.liaison_choices(id.as_str()).into_iter().find(|(k,_)|k==key) else{self.note("军令或纸价已变。");return;};
+                self.text(label);
+                self.note("本会即付即领。军费、补给、电力和电台均由军方另核。改令、失联或未排上值班不退会款。");
+            }
+            Decision::PoolCover(q) => {
+                if w.pooled_application(id).as_ref()!=Some(q){self.note("条款已变化。");return;}
+                self.text(q.label());
+                self.note("本人在岗参保，原厂破产解约后三日按口粮缺口、实薪补差。工会原额用尽才动用异业工人保证金。旧债、养老和原保单不转移。未用余额解冻。");
+            }
+            Decision::IncomeCover(q) => {
+                if w.income_application(id).as_ref()!=Some(q){self.note("本厂在册、工资或会费发生变化。");return;}
+                self.text(format!("决议 #{} · 厂址 {} · 雇主 {} · 班薪 {} 分 · 预留 {} 分",q.0,q.1,q.2,q.4,q.5));
+                self.note(format!("{} 授权届满，须留足三日。原厂破产解约后按实名库存、口粮和现金补差，日限一班实薪。离职、复工或自然到期不赔。",date(q.6)));
+            }
+            Decision::Consumer(n,a,label) => {
+                if !w.consumer_choices(id).contains(&(*n,*a,label.clone())){self.note("份额、现价或授权已变。");return;}
+                self.text(label.clone());
+                self.note("受托签购前可退股。整单按人等分，尾差按账户顺序。只留同店当日实得折让，未用本金立即解冻。过半可提前返还，否则到期清算。");
+            }
+            Decision::Pension(n,a,label) => {
+                if !w.pension_choices(id).iter().any(|(k,b,t)|k==n && b==a && t==label){self.note("本人资格或可用余额已变更。");return;}
+                self.text(label.clone());
+                self.note("个人实薪 1%（最低一分），工会等额配补，均留本人账户。四周一期，不自动续。满四周可退出本期自缴部分。65 岁起月初按缴存顺序每月解冻一期。死亡余额纳入遗产。");
+            }
+            Decision::InjuryCover(q) => {
+                if w.injury_application(id).as_ref()!=Some(q){self.note("授权、会费余额或岗位已变更。");return;}
+                self.text(format!("决议 #{} · 雇主 {} · 岗位 {} · 工会预留 {} 分",q.0,q.2,q.1,q.3));
+                self.note(format!("{} 前，限本人签后原岗实际受伤且生还一次。离岗、退会或到期释放未用款。不另收个人款。",date(q.4)));
+            }
+            Decision::Settlement(_,_,label) => {
+                self.text(label.clone());
+                self.note("仅本国有权签署者可确认。申请与认购各审一次预算，未成交不划款，实付后按原国债程序还本付息。");
+            }
+            Decision::DisclosureAppeal(n) => {
+                let Some((_,label))=w.disclosure_appeals(id).into_iter().find(|q|q.0==*n) else {self.note("权限或原决定已变化。");return;};
+                self.text(label);
+                self.note("本人签名，仅代表本人。按现行授权即时复核。成立后终止原案，停止每日重试。已落实事项不受影响。");
+            }
+            Decision::WageTerms(n) => {
+                let Some((_,label))=w.wage_signatures(id).into_iter().find(|q|q.0==*n) else {self.note("谈判条件已变更。");return;};
+                self.text(label);
+                self.note("签约次日起三日内、授权到期前的首个合格新班。按原工资全额实付后仍有的生活差额或议决的同岗降薪差额给付，限签约时本厂在册会员。未用款解冻。");
+            }
+            Decision::Conference(n) => {
+                let Some(label)=w.conference_signature(id,*n) else {self.note("代表或授权已变更");return;};
+                self.text(label);
+                self.note("限本次联席。双方均需另案追认，不转移票数、财产或隶属关系。");
+            }
+            Decision::Mandate(n,action) => {
+                let Some((_,label))=w.mandate_actions(id,*n).into_iter().find(|(a,_)|a==action) else {
+                    self.note("授权或议案已变更，请返回议程。");
+                    return;
+                };
+                self.fact("单项委任",format!("第 {n} 号"));
+                self.text(label);
+                self.note("本次用印后委任结束。代议仅供派系参考，不增票、不修改已签指示。");
             }
             Decision::Sponsor(i,m) => {
                 self.fact("提案派系", w.faction_name(id,*i));

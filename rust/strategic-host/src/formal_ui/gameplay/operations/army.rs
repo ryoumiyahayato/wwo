@@ -3,7 +3,7 @@
 use super::*;
 use wwo_map_lab::{
     formal_bootstrap::army::{
-        ArmyBargain, ArmyMandate, ArmyPosture, ArmySupply, StrategicArmy, SupplyPriority,
+        ArmyBargain, ArmyComposition, ArmyMandate, ArmyPosture, ArmySupply, StrategicArmy, SupplyPriority,
     },
     formal_negotiation::{BreachLeverage, Decision, NegotiationVerdict},
     formal_service::{DutyCondition, ServiceTarget},
@@ -32,8 +32,11 @@ enum Order {
     Showdown(usize),
     Posture(ArmyPosture),
     Priority(SupplyPriority),
+    Formation(ArmyComposition,bool),
     March(MilitaryCell),
     Demobilize,
+    ReplacementQuote,
+    Reinforce((u64,i64,i64,String,String,Option<String>)),
     Amount(i64),
     Negotiate(ArmyMandate, String),
 }
@@ -129,9 +132,32 @@ impl Action {
                 w.issue_player_directive(id, directive)?;
                 "补给优先度已更新".into()
             }
+            Order::Formation(c,cancel) => {
+                if !government_command(w,id){return Err(io::Error::other("军团指挥权已变化"));}
+                w.order_player_formation(id,c,cancel)?;
+                if cancel {"已撤回编制令".into()} else {"编制令已下达，次日补给前复核".into()}
+            }
             Order::March(destination) => {
                 w.march_player_army(id, destination)?;
                 "行军命令已下达，按世界时钟推进".into()
+            }
+            Order::ReplacementQuote => {
+                if !government_command(w,id){return Err(io::Error::other("军团指挥权已变化"));}
+                let quote=w.player_replacement_quote(id)?;
+                let (n,fare,kit,from,to,edge)=&quote;
+                let route=match edge {
+                    None=>format!("常规客运 · {from} 至 {to}。票款 {fare} 分。"),
+                    Some(edge)=>format!("临时桥 {edge} · {from} 至 {to}。票款 {fare} 分，桥材 {kit} 分。钢 {} 千克、锯材 {} 千克、机械 1 组。",n*500,n*650),
+                };
+                state.pending=Some(Offer{title:format!("增援 {n} 人 · 国库合计 {} 分",fare+kit),detail:route,
+                    request:Action::request(w,id,Order::Reinforce(quote)),confirm:true});
+                "请核对增援报价".into()
+            }
+            Order::Reinforce(quote) => {
+                if !government_command(w,id){return Err(io::Error::other("军团指挥权已变化"));}
+                let n=quote.0;
+                w.confirm_player_replacements(id,quote)?;
+                format!("{n} 名增援已购票，按运输时刻表到队")
             }
             Order::Demobilize => {
                 if !government_command(w, id) || serving(w, id) {
@@ -318,6 +344,25 @@ fn command(list: &mut List, state: &State, w: &InitialWorld, id: &str) {
                 request(Order::Priority(priority)),
                 false,
             );
+        }
+    }
+    if government_command(w,id) {
+        let roster=|c:ArmyComposition|format!("步兵 {} · 骑兵 {} · 炮兵 {} · 装甲兵 {}",c.infantry,c.cavalry,c.artillery,c.armor);
+        list.heading("兵种编制");
+        list.text(roster(w.armies()[id].effective_composition()));
+        if let Some(target)=w.pending_formation(id) {
+            offer(list,state,format!("撤回次日改编 · {}",roster(target)),"",request(Order::Formation(target,true)),false);
+        } else {
+            for target in w.player_formations(id) {
+                let steel=u128::from(target.artillery)*30+u128::from(target.armor)*200;
+                let machinery=u128::from(target.artillery)*2+u128::from(target.armor)*10;
+                offer(list,state,format!("改编 · {}",roster(target)),
+                    format!("次日复核兵员和指挥权。改编撤销原阵地和工兵分队，重核弹药和维修。编制需钢 {steel} 千克、机械 {machinery} 毫组。缺额按原军需预算和配给补购，未到货仍缺装。"),
+                    request(Order::Formation(target,false)),true);
+            }
+        }
+        if let Some(n)=w.player_replacement_need(id) {
+            offer(list,state,format!("查询跨区增援费用 · 缺额 {n} 人"),"",request(Order::ReplacementQuote),false);
         }
     }
     if government_command(w, id) && !serving(w, id) {

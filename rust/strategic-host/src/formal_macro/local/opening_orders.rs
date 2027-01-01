@@ -5,7 +5,7 @@ use crate::formal_household::demand::{self, Account, Good, Tier};
 
 impl MacroEconomy {
     pub(crate) fn open_carried_retail_orders(
-        &mut self, people: &BTreeMap<String, LocalInputs>, ledger: &mut Ledger,
+        &mut self, people: &BTreeMap<String, LocalInputs>, ledger: &mut Ledger, residential_power: u64,
     ) -> io::Result<()> {
         let goods = &self.inputs.commodities;
         for (center, node) in &mut self.local {
@@ -30,8 +30,14 @@ impl MacroEconomy {
             // to exist beforehand. This scratch limit is quote capacity, not a
             // shelf; nothing here posts purchases or changes physical inventory.
             let mut offer_room = vec![MAX_AMOUNT as u64; goods.len()];
-            let (offers, _) = demand::settle_precise(&quotes, &mut offer_room, &mut budgets, |i, c, factor| {
+            let homes = if center == "market:center:place:paris" { residential_power } else { 0 };
+            let mut power = self.inputs.separate_power_circuits.then(||
+                demand::ServiceBudget::power(self.inputs.indexes["electricity_service"], homes, pop.people));
+            let (offers, _) = demand::settle_precise(&quotes, &mut offer_room, &mut budgets, power.as_mut(), |i, c, factor| {
                 let id = &goods[i].commodity_id;
+                // V11 negotiates on shift, after coal arrivals. Never hold
+                // the old spot offer in the opening basket as well.
+                if self.inputs.metered_power && id == "electricity_service" { return 0; }
                 let need = pop.basket.get(id.as_str()).copied().unwrap_or_default() * pop.classes[c];
                 // Food already owned by the family is not a wholesale order.
                 let need = (need - node.seasonal.holding(id, c)).max(0.);
@@ -42,15 +48,22 @@ impl MacroEconomy {
             let mut bids = Vec::new();
             for (i, g) in goods.iter().enumerate() {
                 let id = &g.commodity_id;
-                // These already schedule straight from the subsistence/service basket.
-                if essential(id) || g.target_stock_days <= 0. || offers.bought[i] == 0 { continue; }
-                let desired = offers.bought[i] as f64 / 1000.;
-                let on_shelf = node.goods[id].inventory;
-                let uncovered = (desired * g.target_stock_days.max(1.) - on_shelf).clamp(0., desired);
-                let already_ordered = node.funded_daily_orders(id)
-                    + node.paid_orders.get(id).map_or(0., |o| o[0])
-                    + node.export_bids.get(id).copied().unwrap_or_default();
-                let milli = ((uncovered - already_ordered).max(0.) * 1000.).floor() as u64;
+                if essential(id) || offers.bought[i] == 0 { continue; }
+                let milli = if homes > 0 && id == "electricity_service" {
+                    // Instant residential service has no warehouse. Deduct only
+                    // the household order on this circuit, never industrial bids.
+                    let [paid, open] = node.funded_household_orders(id);
+                    offers.bought[i].saturating_sub(((paid + open) * 1000.).round() as u64)
+                } else {
+                    if g.target_stock_days <= 0. { continue; }
+                    let desired = offers.bought[i] as f64 / 1000.;
+                    let on_shelf = node.bulk_inventory(id);
+                    let uncovered = (desired * g.target_stock_days.max(1.) - on_shelf).clamp(0., desired);
+                    let already_ordered = node.funded_daily_orders(id)
+                        + node.paid_orders.get(id).map_or(0., |o| o[0])
+                        + node.export_bids.get(id).copied().unwrap_or_default();
+                    ((uncovered - already_ordered).max(0.) * 1000.).floor() as u64
+                };
                 let allocated = demand::allocate_stock(milli.min(offers.bought[i]), offers.by_class[i]);
                 let total = allocated.iter().sum::<u64>();
                 if total == 0 { continue; }

@@ -22,19 +22,29 @@ impl InitialWorld {
             // Ordinary disruption removes a portion of *remaining slots*;
             // loss of local control interrupts service entirely until repaired.
             let loss = if exposure >= 2 { remaining } else { remaining.div_ceil(2) };
-            if loss != 0 { damaged.push((edge.id.clone(), prior + loss)); }
+            if loss != 0 {
+                let site=[&edge.from,&edge.to].into_iter().filter_map(|s|self.administrative_opening.station_district(net,s))
+                    .find(|d|districts.get(d)==Some(&exposure));
+                damaged.push((edge.id.clone(), prior + loss,site));
+            }
         }
         if !damaged.is_empty() {
-            for (edge, missing) in damaged { self.transport.set_rail_out_of_service(&edge, missing); }
+            for (edge, missing,site) in damaged {
+                self.transport.set_rail_out_of_service(&edge, missing);
+                if let Some(d)=site{self.note_war_track(d,&edge,missing);}
+            }
             self.refresh_administrative_markets();
         }
     }
 
     pub(super) fn settle_rail_recovery(&mut self, day: i64, minute: i64, local: &mut BTreeMap<String,LocalInputs>)
         -> io::Result<()> {
-        let mut changed = false;
+        let mut changed = self.take_reopened_tracks();
         let mut rates = BTreeMap::new();
         for (edge_id, missing) in self.transport.outstanding_land_repairs() {
+            // Accepted roads have their own full-alignment authority and
+            // maintenance approval. Never debit a single endpoint here.
+            if edge_id.starts_with("paid-road:"){continue;}
             let id = format!("rail-repair:{day}:{edge_id}");
             if self.ledger.has_payment_batch(&id) { continue; }
             let edge = self.transport.network().segment(&edge_id).expect("known damaged section");
@@ -100,10 +110,15 @@ impl InitialWorld {
                 *budget -= f64::from(low)*8.;
                 input.hours -= f64::from(low)*8.;
                 self.transport.complete_land_repair(&edge_id,low);
+                self.observe_track_repair(&edge_id,&center,&owner,district,day,low,hourly);
                 changed=true;
                 break;
             }
         }
+        self.dispatch_recovery(day,minute,local)?;
+        changed |= self.settle_motor_engineers(day,minute,local)?;
+        self.dispatch_scouts(day,minute,local)?;
+        self.dispatch_medium(day,minute,local)?;
         if changed { self.refresh_administrative_markets(); }
         Ok(())
     }

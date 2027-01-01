@@ -17,6 +17,24 @@ use std::{
 mod landing;
 #[path = "formal_navy/operations.rs"]
 mod operations;
+#[path = "formal_navy/destroyers.rs"]
+mod destroyers;
+#[path = "formal_navy/fast.rs"]
+mod fast;
+#[path = "formal_navy/welding.rs"]
+mod welding;
+#[path = "formal_navy/convoy.rs"]
+mod convoy;
+#[path = "formal_navy/submarines.rs"]
+mod submarines;
+pub(super) use submarines::{SeaWatch,FleetFix,WaterReport};
+#[path="formal_navy/task_group.rs"]
+mod task_group;
+pub(super) use task_group::{Screen,StationPass};
+#[path = "formal_navy/sonar.rs"]
+mod sonar;
+#[path = "formal_navy/adoption.rs"]
+mod adoption;
 pub use landing::{AmphibiousLanding, LandingStatus, LandingTarget};
 #[cfg(test)]
 #[path = "formal_navy/tests.rs"]
@@ -25,6 +43,8 @@ pub(super) mod tests;
 #[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(default, deny_unknown_fields)]
 pub struct ShipComposition {
+    #[serde(default)]
+    pub carriers: u32,
     pub battleships: u32,
     pub cruisers: u32,
     pub escorts: u32,
@@ -33,6 +53,7 @@ pub struct ShipComposition {
 impl ShipComposition {
     pub fn tonnage(&self) -> u64 {
         u64::from(self.battleships) * 12_000
+            + u64::from(self.carriers) * 12_000
             + u64::from(self.cruisers) * 4_000
             + u64::from(self.escorts) * 500
             + u64::from(self.transports) * 3_000
@@ -47,6 +68,7 @@ impl ShipComposition {
     }
     fn count(&self) -> u64 {
         u64::from(self.battleships)
+            + u64::from(self.carriers)
             + u64::from(self.cruisers)
             + u64::from(self.escorts)
             + u64::from(self.transports)
@@ -55,6 +77,7 @@ impl ShipComposition {
         self.count() > 0 && self.count() <= 100_000
     }
     fn add(&mut self, other: &Self) {
+        self.carriers += other.carriers;
         self.battleships += other.battleships;
         self.cruisers += other.cruisers;
         self.escorts += other.escorts;
@@ -103,6 +126,10 @@ impl NavalFleet {
         self.ships.tonnage().max(1)
     }
     pub fn effective_power(&self) -> u64 {
+        if self.id.starts_with("fleet:series:") {return 0;}
+        self.escort_power()
+    }
+    fn escort_power(&self)->u64 {
         if self.voyage.is_some() || self.repairing || self.fuel_milli < self.daily_coal_milli() {
             return 0;
         }
@@ -149,11 +176,37 @@ pub(super) struct NavyBook {
     pub(super) fleets: BTreeMap<String, NavalFleet>,
     pub(super) encounters: Vec<NavalEncounter>,
     pub(super) shipyards: BTreeMap<String, ShipyardOrder>,
+    #[serde(default,skip_serializing_if="welding::Book::empty")]
+    welding:welding::Book,
     pub(super) landings: BTreeMap<String, AmphibiousLanding>,
     pub(super) last_day: Option<i64>,
     // One current order per existing fleet. No retained history or new ship pool.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     ai_patrols: BTreeMap<String, AiNavalPatrol>,
+    // Only contracts of the new type create a separately crewed flotilla.
+    // Legacy escort orders still join the ordering fleet on delivery.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    destroyers: BTreeMap<String, destroyers::Commission>,
+    #[serde(skip_serializing_if="BTreeMap::is_empty")]
+    series:BTreeMap<String,destroyers::Batch>,
+    #[serde(skip_serializing_if="BTreeMap::is_empty")]
+    series_watch:BTreeMap<String,(i64,u64,String)>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    cruisers:BTreeMap<String,destroyers::Commission>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    dreadnoughts:BTreeMap<String,destroyers::Commission>,
+    #[serde(default,skip_serializing_if="BTreeMap::is_empty")]
+    carriers:BTreeMap<String,destroyers::Commission>,
+    #[serde(default,skip_serializing_if="BTreeMap::is_empty")]
+    positions:BTreeMap<String,StationPass>,
+    #[serde(skip_serializing_if="fast::Fast::empty")]
+    fast:fast::Fast,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    convoys: BTreeMap<String, convoy::Mission>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    submarines: BTreeMap<String, submarines::Boat>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    sonar: BTreeMap<String, sonar::Set>,
 }
 impl NavyBook {
     pub(super) fn trim_encounters(&mut self) {
@@ -338,7 +391,7 @@ impl InitialWorld {
         self.player_alive() && self.government_signatory(owner, &self.player)
     }
     pub fn player_naval_blockade_targets<'a>(&'a self, fleet: &str) -> impl Iterator<Item = &'a str> {
-        let owner = self.naval_fleets().get(fleet).filter(|f| self.player_commands_government(&f.government))
+        let owner = self.naval_fleets().get(fleet).filter(|f| f.ships.carriers==0 && self.player_commands_government(&f.government))
             .map(|f| f.government.as_str());
         self.government_roster().filter(move |government| owner.is_some_and(|owner|
             self.naval_war(owner, &government.identity.id))).map(|government| government.identity.id.as_str())
@@ -440,7 +493,8 @@ impl InitialWorld {
             .navy
             .fleets
             .values()
-            .filter(|f| matches!(&f.station,NavalStation::Sea {zone:z,..} if z==zone))
+            .filter(|f| !self.navy.convoys.contains_key(&f.id)
+                && matches!(&f.station,NavalStation::Sea {zone:z,..} if z==zone))
         {
             if self.naval_friend(owner, &f.government) {
                 friendly += f.effective_power();
@@ -461,7 +515,7 @@ impl InitialWorld {
         fleet: &str,
         target: Option<&str>,
     ) -> io::Result<()> {
-        if !self.diplomatic_actor(owner) || target.is_some_and(|t| !self.naval_war(owner, t)) {
+        if self.commissioned_carrier(fleet) || self.serial_escort(fleet) || self.navy.convoys.contains_key(fleet) || !self.diplomatic_actor(owner) || target.is_some_and(|t| !self.naval_war(owner, t)) {
             return Err(invalid("naval blockade requires an active declared war"));
         }
         let f = self
@@ -471,6 +525,7 @@ impl InitialWorld {
             .filter(|f| f.government == owner)
             .ok_or_else(|| invalid("fleet command denied"))?;
         f.blockade_target = target.map(str::to_owned);
+        self.navy.positions.remove(fleet);
         self.refresh_naval_access()
     }
     pub(super) fn naval_segment_open(&self, owner: &str, edge: &str) -> bool {
@@ -501,17 +556,30 @@ impl InitialWorld {
             // The existing control result decides whether a passage closes.
             // An active friendly escort protects the cargo; it does not open the passage.
             let escorted = live && self.navy.fleets.values().any(|e| e.ships.escorts > 0
+                && !self.commissioned_destroyer(&e.id)
                 && e.effective_power() > 0 && self.naval_friend(target, &e.government)
                 && matches!(&e.station, NavalStation::Sea {zone:z,..} if z == zone));
-            for r in c.routes.values().filter(|r| r.sea_zones.contains(zone)) {
+            let susu = (zone == "malacca" && self.economic_opening.industry_susu())
+                .then_some(crate::transport::SUSU_SEA);
+            for route in c.routes.values().filter(|r| r.sea_zones.contains(zone))
+                .map(|r| r.id.as_str()).chain(susu) {
                 if live {
                     let table = if escorted { &mut protected } else { &mut exposure };
-                    table.entry(target.clone()).or_default().insert(r.id.clone());
+                    table.entry(target.clone()).or_default().insert(route.to_owned());
                 }
                 restrictions
                     .entry(target.clone())
                     .or_default()
-                    .insert(r.id.clone());
+                    .insert(route.to_owned());
+            }
+        }
+        // Both Black Sea services use the same Constantinople approach.
+        // Apply the existing blockade and escort outcome on restore as well.
+        if self.economic_opening.black_sea_opening() {
+            for table in [&mut restrictions, &mut exposure, &mut protected] {
+                for edges in table.values_mut().filter(|edges| edges.contains("sea:013")) {
+                    edges.insert(crate::transport::BLACK_SEA.to_owned());
+                }
             }
         }
         let mut owners = BTreeMap::new();
@@ -554,7 +622,13 @@ impl InitialWorld {
         for (owner, edges) in protected {
             if let Some(eligible) = exposure.get_mut(&owner) { eligible.retain(|id| !edges.contains(id)); }
         }
-        self.transport.apply_naval_access(owners, restrictions, &exposure)
+        let cover=self.convoy_cover(&exposure);
+        self.transport.apply_naval_access(owners, restrictions, &exposure)?;
+        for (ticket,edge,start,end,minute) in cover {
+            self.transport.cover_new_interception(ticket,&edge,start,end,minute);
+        }
+        self.retire_convoys();
+        Ok(())
     }
 
     pub(super) fn refresh_naval_access(&mut self) -> io::Result<()> {
@@ -573,6 +647,9 @@ impl InitialWorld {
         self.transport.network().has_sea_blockade(owner)
     }
     pub(super) fn validate_navy(&self) -> io::Result<()> {
+        if !self.valid_station_passes(){return Err(invalid("舰队新航令与实到航迹不符"));}
+        self.validate_welding()?;
+        self.validate_fast()?;
         let c = catalogue()?;
         let day = self.clock.current_day();
         let mut report = DiagnosticReport::new("integrity.navy");
@@ -653,6 +730,18 @@ impl InitialWorld {
             if o.completes_day < 0 {
                 report.push(state_error(id, "completes_day", "船坞订单完成日期早于开局"));
             }
+        }
+        if let Err(error) = self.validate_destroyer_orders() {
+            report.push(state_error("navy", "destroyers", &error.to_string()));
+        }
+        if let Err(error)=self.validate_submarines() {
+            report.push(state_error("navy","submarines",&error.to_string()));
+        }
+        if let Err(error)=self.validate_sonar() {
+            report.push(state_error("navy","sonar",&error.to_string()));
+        }
+        if let Err(error) = self.validate_convoys() {
+            report.push(state_error("navy", "convoys", &error.to_string()));
         }
         if let Err(error) = self.validate_landings() {
             report.push(state_error("navy", "landings", &error.to_string()));

@@ -323,6 +323,7 @@ pub(crate) fn prepare(mut neutral: Value, layout: MarketLayout) -> io::Result<Va
     // Even an unchanged EdgeV2 world must store it in the WWOB delta body.
     neutral.as_object_mut().ok_or_else(bad)?.remove("military_grid_topology");
     // The baseline must not seed a new generation or daily checkpoint into an old slot.
+    neutral.as_object_mut().ok_or_else(bad)?.remove("research_opening_basis");
     neutral.as_object_mut().ok_or_else(bad)?.remove("p114_committed_day");
     neutral.as_object_mut().ok_or_else(bad)?.remove("p114_savings_version");
     let transport = neutral.get_mut("transport").and_then(Value::as_object_mut).ok_or_else(bad)?;
@@ -417,12 +418,15 @@ pub(super) fn pack(world: &InitialWorld) -> io::Result<Value> {
     let place = snapshot["opening_place"].clone();
     let version = snapshot["population"]["opening_version"].clone();
     let office = snapshot.get("opening_appointment").is_some();
+    let research_basis=snapshot["research_opening_basis"].as_u64().ok_or_else(bad)?;
     route_legs(&mut snapshot, world.transport(), false)?;
     census(&mut snapshot, world.population(), false)?;
     if !changes(&mut snapshot, &world.native_opening) {
         snapshot = Value::Object(Default::default());
     }
-    Ok(Value::Array(vec![place, version, Value::Bool(office), snapshot, Value::from(11403)]))
+    let mut body=vec![place, version, Value::Bool(office), snapshot, Value::from(11403)];
+    body.push(Value::from(research_basis));
+    Ok(Value::Array(body))
 }
 
 fn explicit_topology(patch: &serde_json::Map<String, Value>) -> io::Result<GridTopology> {
@@ -436,6 +440,7 @@ pub(super) fn load(
     admission: NativeAdmission,
 ) -> io::Result<InitialWorld> {
     let generation = match body.as_array().map(Vec::as_slice) {
+        Some([_,_,_,_,g,b]) if g.as_u64()==Some(11403) && matches!(b.as_u64(),Some(0 | 1)) => 11403,
         Some([_, _, _, _]) => 0, // Genuine pre-P1-14 delta
         Some([_, _, _, _, g]) if matches!(g.as_u64(), Some(114 | 11403)) => g.as_u64().unwrap(),
         _ => return Err(bad()),
@@ -449,6 +454,7 @@ pub(super) fn load(
         value.as_object().or_else(|| value.get(0)?.as_object())
     }
     let patch = object(&body[3]).ok_or_else(bad)?;
+    if patch.get("research_opening_basis") != body.as_array().and_then(|b|b.get(5)) {return Err(bad());}
     if patch.contains_key("p114_committed_day") != (generation != 0)
         || patch.contains_key("p114_savings_version") != (generation == 11403)
         || generation == 11403 && patch.get("p114_savings_version").and_then(Value::as_u64) != Some(3) {

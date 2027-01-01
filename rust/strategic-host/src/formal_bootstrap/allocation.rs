@@ -229,6 +229,11 @@ impl AllocationBook {
         self.policies.entry(org.into()).or_default().entry(item.into()).or_default()
     }
 
+    pub(in crate::formal_bootstrap) fn signed_rearmament(&self,army:&str,good:&str)->bool {
+        self.policy(army,good).is_some_and(|p| !p.stopped
+            && p.player_target.or(p.charter_target)==Some(Satisfaction::Full))
+    }
+
     pub(in crate::formal_bootstrap) fn target(&self, org: &str, item: &str) -> Satisfaction {
         self.policy(org, item).and_then(|p| p.player_target.or(p.charter_target)).unwrap_or_default()
     }
@@ -249,6 +254,23 @@ impl AllocationBook {
         }
         p.shift_fraction = (carry != [0, 0]).then_some(carry);
         lots
+    }
+
+    // Quantize physical work before applying the operator's spending target.
+    // Only base lots independently due today may repeat in the week's forecast.
+    pub(in crate::formal_bootstrap) fn site_shop_lots(&self, org: &str, worked: i64,
+        prior: u16, fractions: &mut [u8; 2]) -> ([i64; 2], [i64; 2]) {
+        let rate = i128::from(self.target(org, "consumables").percent());
+        let mut due = [0; 2];
+        let mut base = [0; 2];
+        for (i, step) in [40i128, 350].into_iter().enumerate() {
+            let count = (i128::from(worked) + i128::from(prior) % step) / step;
+            let amount = count * rate + i128::from(fractions[i]);
+            due[i] = (amount / 100) as i64;
+            base[i] = (i128::from(worked) / step * rate / 100) as i64;
+            fractions[i] = (amount % 100) as u8;
+        }
+        (due, base)
     }
 
     pub(in crate::formal_bootstrap) fn priority(&self, org: &str, item: &str) -> Priority {

@@ -202,13 +202,54 @@ fn balances(economy: &MacroEconomy) -> Balances {
             .map(move |(good, row)| ((market.clone(), good.clone()),
                 {
                     let [a,b,c,d,e] = node.seasonal.pantry.get(good).copied().unwrap_or_default();
-                    [row.inventory, node.relief_food.get(good).copied().unwrap_or(0.),a,b,c,d,e]
+                    let terminal = node.susu.as_ref().map_or(0., |port| port.stock(good)
+                        + if good == "kerosene" { port.pending() } else if good == "coal" { port.moving() } else { 0. });
+                    let field = node.assam.as_ref().map_or(0., |book| book.stock(good));
+                    let field = field + node.balakhany.as_ref().map_or(0., |book| book.stock(good));
+                    let field = field + node.grozny_pipe.as_ref().map_or(0., |book| book.stock(good));
+                    let field = field + node.campina_pipe.as_ref().map_or(0., |book| book.stock(good));
+                    let field = field + node.yuzovka.as_ref().map_or(0., |lot| lot.stock(good));
+                    let field = field + node.yuzovka_coke.as_ref().map_or(0., |yard| yard.stock(good));
+                    let terminal = terminal + node.aden.as_ref().filter(|_| good == "coal").map_or(0., |y| y.stock());
+                    [row.inventory + node.opening_oil_tonnes(good) + terminal + field, node.relief_food.get(good).copied().unwrap_or(0.),a,b,c,d,e]
                 }))
     }).collect()
 }
 
+pub(super) fn assam_leg(loading: bool, tonnes: f64, before: f64) {
+    private_oil_leg(super::assam::CENTER,loading,tonnes,before)
+}
+
+pub(super) fn private_oil_leg(center: &str, loading: bool, tonnes: f64, before: f64) {
+    let good = "crude_petroleum";
+    mutation(Some(center), good, if loading { Kind::Dispatch } else { Kind::Arrival }, tonnes, before);
+    ACTIVE.with_borrow_mut(|slot| {
+        if let Some(tape) = slot.as_mut() {
+            let mut add = |field: &'static str| {
+                tape.transit.entry(((center.into(),good.into()),field)).or_default().add(tonnes);
+            };
+            if loading { add("dispatch"); } else { add("closed_gross"); add("arrival"); }
+        }
+    });
+}
+
 fn in_transit(economy: &MacroEconomy) -> BTreeMap<Key, Exact> {
     let mut balances = BTreeMap::<Key, Exact>::new();
+    for (center, node) in &economy.local {
+        if let Some(pipe) = node.grozny_pipe.as_ref().or(node.campina_pipe.as_ref()).filter(|p| p.moving() > 0.) {
+            balances.entry((center.clone(),"crude_petroleum".into())).or_default().add(pipe.moving());
+        }
+    }
+    if let Some(pipe) = economy.local.get(super::balakhany::CENTER).and_then(|n| n.balakhany.as_ref()) {
+        if pipe.moving() > 0. {
+            balances.entry((super::balakhany::CENTER.into(),"crude_petroleum".into())).or_default().add(pipe.moving());
+        }
+    }
+    if let Some(book) = economy.local.get(super::assam::CENTER).and_then(|n| n.assam.as_ref()) {
+        if book.rolling() > 0. {
+            balances.entry((super::assam::CENTER.into(),"crude_petroleum".into())).or_default().add(book.rolling());
+        }
+    }
     for lot in economy.shipment_rows() {
         balances.entry((source(economy, lot).to_owned(), lot.commodity.clone()))
             .or_default().add(lot.units);

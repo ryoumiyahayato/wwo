@@ -1,0 +1,9 @@
+
+running 1 test
+test formal_bootstrap::production_methods::batch3_joint_real_refinery_research_cannot_spend_unavailable_machine_stock ... P73 CROSSWALK district=4438 pool=raj_agra_benares old=market:center:place:allahabad new=market:center:place:benares
+B3 natural deficit observation site:branobel at market:legacy_aggregate:russian_empire: local 0.309414656, global 4.675355236, local-shelf sum 4.675355236, need 5.000, price 3550, budget 69640, received 0
+B3 actual deficit: no full legal shipment quote, received=0, actual installation rejected for insufficient machinery; no install debit, no new output.
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 1730 filtered out; finished in 84.39s
+

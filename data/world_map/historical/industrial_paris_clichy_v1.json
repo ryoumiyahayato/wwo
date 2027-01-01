@@ -1,0 +1,42 @@
+{
+  "date": "1900-01-01",
+  "calibration": "Explicit alternate history basis. One documented private Clichy direct-current sector unit. Ten small catalog lots (not ten generators), 0.06 MWh each; their sum is 0.6 MWh per eight hours, below an 80 kW unit times eight hours. Not a claim of measured 1900 daily production or public receipt. No prepaid materials, hired workers or opening electricity are created. Other machines, accumulator service and all other sectors excluded. Market representation is central Paris, not street-level feasibility.",
+  "sites": [
+    {
+      "key": "paris_clichy_1890",
+      "name": "克利希广场区电灯公司",
+      "site_name": "巴黎达姆街53号分区电站",
+      "polity": "country_fra",
+      "district": "administrative_region:france_arrondissement_751",
+      "labor_pool": "administrative_region:france_arrondissement_751",
+      "recipe": "thermal_power",
+      "daily_capacity": 10,
+      "opening_stock_milli": {},
+      "source": "https://pop.culture.gouv.fr/notice/merimee/PA00086733"
+    }
+  ],
+  "evidence": [
+    {
+      "assertion": "Private joint-stock lighting concessionaire, distinct from municipal Les Halles; bounded northwestern concession (not all Paris). Corporate publication, 1890. Concession is not evidence that every house was connected.",
+      "url": "https://zentralgut.ch/api/v1/records/991171206125005501_1890/files/images/00702824.tiff/full.pdf?divID=LOG_0003"
+    },
+    {
+      "assertion": "Commissioned DC sector system from 1890, still described operating in the technical contemporary account of the 1900 exhibition.",
+      "url": "https://cnum.cnam.fr/pgi/redir.php?ident=4XAE68.6&onglet=c"
+    },
+    {
+      "assertion": "Hachette 1900 Paris guide, electricity pp.101–102, Clichy entry: 53 rue des Dames, five-wire DC distribution and 80/350 kW units. A machine rating, not daily output; ignore OCR totals and other sectors.",
+      "url": "https://brittlebooks.library.illinois.edu/brittlebooks_open/books2009-05/hach0001parhac/hach0001parhacv01900i00001/hach0001parhacv01900i00001.pdf#page=111"
+    },
+    {
+      "assertion": "French heritage record PA00086733: building identity, 1889 and street address only; present public title is not 1900 operating ownership.",
+      "url": "https://pop.culture.gouv.fr/notice/merimee/PA00086733"
+    }
+  ],
+  "not_modelled": [
+    "metered subscriber by street or neighboring disconnected sector",
+    "actual tariff, 1900 usage, initial fuel lots, historic company bank balance",
+    "battery charging/stock as commodity or a citywide / nationwide grid",
+    "municipal Les Halles, Métro and later centralization"
+  ]
+}

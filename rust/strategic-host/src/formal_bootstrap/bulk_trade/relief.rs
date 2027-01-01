@@ -232,13 +232,17 @@ impl InitialWorld {
         let minute = self.clock.snapshot().total_minutes;
         let slots = mass.slots_milli(milli)?;
         let modes = relief_modes(good, slots, allowed, || self.macro_economy.cold_hold_available(source, minute));
-        let route = self.transport.one_off_station_route(start, end, modes, slots)
+        let grams=mass.grams_milli(milli)?;
+        let route = self.transport.weighed_station_route(start,end,modes,slots,grams)
             .ok_or_else(|| io::Error::new(io::ErrorKind::NotConnected, "没有救济运输线路"))?;
         let route = self.transport.bunker_route(route, modes, slots, routes,
             |port, kg| self.can_supply_bulk_quay(port, kg))
             .ok_or_else(|| io::Error::new(io::ErrorKind::NotConnected, "救济航线没有可用装料码头"))?;
         let ready = minute + self.rail_interchange_wait(&route.route);
-        let plan = self.transport.quote_bulk(&route, slots, ready, i64::MAX)?;
+        if self.transport.bulk_payload_kg(&route).is_some_and(|kg|grams>u64::from(kg)*1000) {
+            return Err(io::Error::new(io::ErrorKind::NotConnected,"救济货运改道超出桥面核载"));
+        }
+        let plan = self.transport.quote_bulk(&route, slots, ready, i64::MAX)?.with_goods(grams);
         let plan = self.macro_economy.quote_pooled_sea(&self.transport, plan, Traffic::Trade, i64::MAX)?;
         let plan = assign_carrier(plan, &self.bulk_carriers());
         let cooling = self.macro_economy.voyage_cooling(source, good, &plan, minute);

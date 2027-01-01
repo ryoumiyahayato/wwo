@@ -164,6 +164,9 @@ impl InitialWorld {
             return Err(invalid("construction footprint exceeds the industrial parcel capacity"));
         }
         let economy = self.prepare_construction_economy(&project, government)?;
+        if !self.can_commission_method(&project.organization,&economy.plant,&economy.plant.recipe) {
+            return Err(invalid("建设企业未获拟建生产工艺授权"));
+        }
         if let Some(org) = self.organization(&project.organization) {
             if org.place != economy.place {
                 self.check_build_jurisdiction(&org.place, &economy.place)?;

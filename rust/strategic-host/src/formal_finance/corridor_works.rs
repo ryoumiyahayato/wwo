@@ -10,6 +10,10 @@ use std::{collections::{BTreeMap, BTreeSet}, io};
 
 #[path = "rail_recovery.rs"]
 mod rail_recovery;
+#[path = "roads.rs"]
+pub(super) mod roads;
+#[path = "rail_loads.rs"]
+pub(in crate::formal_bootstrap) mod rail_loads;
 #[path = "rail_concessions.rs"]
 mod rail_concessions;
 use rail_concessions::{RailConcession,RailOrder};
@@ -37,11 +41,15 @@ pub(super) struct DisplacedWork {
 }
 
 impl super::Finance {
+    pub(in crate::formal_bootstrap) fn freight_track_open(&self,edge:&str)->bool{
+        self.works.get(edge).is_none_or(|w|w.concession.is_none() && w.subscribed.is_empty())
+    }
     fn next_corridor_serial(&self) -> u64 {
         (self.works.len() + self.displaced_works.len()) as u64 + 1
     }
 
     pub(super) fn retain_corridor_receipts(&self, ledger: &Ledger, live: &mut crate::formal_ledger::Retention) {
+        self.roads.retain(live);
         for work in self.works.values().chain(self.displaced_works.iter().map(|r| &r.work)) {
             live.ids.insert(format!("corridor-materials:{}", work.serial));
             live.ids.extend(ledger.corridor_shift_ids(work.serial).map(str::to_owned));
@@ -314,8 +322,64 @@ impl InitialWorld {
         Ok(())
     }
 
+    pub(in crate::formal_bootstrap) fn domestic_war_track(&self,edge:&str,gov:&str)->bool{
+        self.finance.works.get(edge).is_none_or(|w|w.government==gov && w.completed()
+            && !w.canal && w.arrears==0 && w.concession.is_none() && !self.corridor_paused(w))
+    }
+
+    /// Unpaid, already due maintenance only. Quote a complete kit at the
+    /// checkout ticks without requiring stock. Settlement still buys it locally.
+    pub(in crate::formal_bootstrap) fn rail_upkeep_inquiries(&self, day: i64)
+        -> BTreeMap<String, BTreeMap<String, f64>> {
+        let mut requests = BTreeMap::<String, BTreeMap<String, f64>>::new();
+        let mut spending = BTreeMap::<String, i64>::new();
+        let mut receipts = BTreeMap::<String, i64>::new();
+        let mut counter = BTreeMap::<String, i64>::new();
+        for (edge, row) in &self.finance.works {
+            if row.canal || !row.completed() || row.last_day != day || row.arrears <= 0
+                || self.corridor_paused(row)
+                || self.transport.network().segment(edge).is_none_or(|s| s.prototype_only
+                    || s.mode != TransportMode::Rail
+                    || s.profile.capacity_units < row.installed_before.saturating_add(row.slots)) {
+                continue;
+            }
+            let Some(node) = self.macro_economy.local.get(&row.center).filter(|m| m.unit == row.unit)
+                else { continue };
+            let mut lots = row.lots(true);
+            for (_, q) in &mut lots { *q *= row.arrears.min(30); }
+            let Some(total) = self.macro_economy.factory_service_budget_quote(&row.center, &lots)
+                .filter(|&v| v > 0) else { continue };
+            let (payer, budget) = if let Some(g) = row.concession.as_ref().filter(|g| g.foreign_operation()) {
+                if g.unrecovered > MAX_AMOUNT - total { continue; }
+                let Ok(room) = self.concession_funding(g) else { continue };
+                (g.investor_account.clone(), room)
+            } else {
+                let payer = format!("account:treasury:{}", row.government);
+                let Ok(room) = self.ledger.opening_cash_available(&payer) else { continue };
+                (payer, room.min(self.discretionary_cash(&row.government)))
+            };
+            let seller = Ledger::market_account_id(&self.macro_economy.markets()[&row.unit].id);
+            let used = spending.entry(payer).or_default();
+            let received = receipts.entry(seller.clone()).or_default();
+            let local = counter.entry(row.center.clone()).or_default();
+            if budget - *used < total || self.ledger.room_for_receipt(&seller).unwrap_or(0) - *received < total
+                || MAX_AMOUNT - node.receipts_due - *local < total { continue; }
+            *used += total;
+            *received += total;
+            *local += total;
+            // The market combines these once with other one-off needs before
+            // deducting shelf and inbound stock shared by multiple corridors.
+            let cart = requests.entry(row.center.clone()).or_default();
+            for (good, milli) in lots {
+                *cart.entry(good.into()).or_default() += milli as f64 / 1000.;
+            }
+        }
+        requests
+    }
+
     pub(in crate::formal_bootstrap) fn settle_corridor_works(&mut self,day:i64,minute:i64,local:&mut BTreeMap<String,LocalInputs>)->io::Result<()>{
         self.settle_municipal_works(day, minute, local)?;
+        self.close_rebuilding_shift(day);
         self.prepare_farm_improvements(day, minute, local)?;
         self.settle_rail_recovery(day, minute, local)?;
         self.settle_civil_wire_repairs(minute, local)?;
@@ -397,7 +461,8 @@ impl InitialWorld {
                 work.arrears=days-paid_days;
             }
         }
-        Ok(())
+        self.settle_rail_loads(day,minute,local)?;
+        self.settle_roads(day,minute,local)
     }
 
     pub(in crate::formal_bootstrap) fn settle_pledged_carrier_fare(&mut self,reservation:u64)->io::Result<()>{

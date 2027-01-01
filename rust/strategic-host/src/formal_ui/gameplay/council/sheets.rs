@@ -140,10 +140,35 @@ impl Sheet {
         let role = w.council_role(id);
         self.section("本人身份");
         self.fact(w.principal_name(id, &Principal::Person(actor.clone())), role);
+        for line in w.local_reading_lines(id.as_str()) { self.text(line); }
+        if let Some((key,label))=w.guest_author_choice(raw){self.confirm(label,Decision::GuestAuthor(key));}
+        for (key,label) in w.liaison_choices(raw){self.confirm(label,Decision::Liaison(key));}
+        if let Some(q)=w.pooled_application(id){self.confirm(q.label(),Decision::PoolCover(q));}
+        if let Some(q)=w.income_application(id){
+            self.confirm(format!("本人申请失业保障 · 预留 {} 分",q.5),Decision::IncomeCover(q));
+        }
+        if let Some(line)=w.pension_statement(){self.text(line);}
+        for (n,a,label) in w.consumer_choices(id){
+            self.confirm(label.clone(),Decision::Consumer(n,a,label));
+        }
+        for (n,a,label) in w.pension_choices(id){
+            self.confirm(label.clone(),Decision::Pension(n,a,label));
+        }
+        if let Some(q)=w.injury_application(id){
+            self.confirm(format!("本人申请工伤互助 · 预留 {} 分",q.3),Decision::InjuryCover(q));
+        }
+        for (ticket,action,label) in w.settlement_choices(id.as_str()){
+            self.confirm(label.clone(),Decision::Settlement(ticket,action,label));
+        }
+        for (n,label) in w.disclosure_appeals(id){self.confirm(label,Decision::DisclosureAppeal(n));}
+        for (n,label) in w.wage_signatures(id){self.confirm(label,Decision::WageTerms(n));}
+        for line in w.member_audit_lines(id) { self.text(line); }
         if w.domiciled_elector(id, actor) {
             self.note("按成年居民的登记住所确认选民身份。可支持派系，取得代表席后可由派系提名参选。迁出辖区后失去本地资格。");
         }
-        if w.can_join_local_association(raw) {
+        if let Some(q)=w.labor_entry(raw) {
+            self.confirm(format!("签署入会  ·  {}",w.organization_currency(raw).amount(q.2)), Decision::LaborEntry(q));
+        } else if w.can_join_local_association(raw) {
             self.button("登记加入本会", Choice::Enroll);
             self.note("普通会员可阅卷、支持派系并提出协商请求。");
         } else if let Some(amount) = w.organization_partnership_offer(raw) {
@@ -270,6 +295,9 @@ impl Sheet {
                         }
                     }
                 }
+            }
+            if let Some((axis,note))=w.member_survey_note(id.as_str()) {
+                self.fact(format!("{}会前抽样",PolicyAxis::ALL[axis].label()),note);
             }
             self.note("本会逐项表决对外主张。税收和公共支出仍按政府法定程序决定。");
         }

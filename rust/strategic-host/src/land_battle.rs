@@ -41,10 +41,12 @@ pub(crate) const BASIS_POINTS: u64 = 10_000;
 
 #[derive(Clone, Copy)]
 pub(crate) struct LandCombatModifiers {
+    pub defense: FieldDefense,
     pub communications: u64,
     pub observation: u64,
     pub protection: u64,
     pub readiness: u64,
+    pub service_firepower: u64,
     pub cavalry: u64,
     pub artillery: u64,
     pub armor: u64,
@@ -54,13 +56,167 @@ pub(crate) struct LandCombatModifiers {
 
 impl Default for LandCombatModifiers {
     fn default() -> Self {
-        Self { communications: 0, observation: 0, protection: 0, readiness: BASIS_POINTS, cavalry: 0, artillery: 0, armor: 0, rail: false, mobility_readiness: BASIS_POINTS }
+        Self { defense: FieldDefense::default(), communications: 0, observation: 0, protection: 0, readiness: BASIS_POINTS, service_firepower: 0, cavalry: 0, artillery: 0, armor: 0, rail: false, mobility_readiness: BASIS_POINTS }
     }
 }
 
 #[derive(Clone, Copy, Debug)]
 pub enum FormationTerrain { Open, Rough, Urban }
+#[derive(Clone,Copy,Default,Debug,PartialEq,Eq,Serialize,Deserialize)]
+pub(crate) enum TankModel {#[default] Early, Light, Infantry, Medium, Destroyer, Howitzer, Carrier, Heavy, Universal}
+
+impl TankModel {
+    pub(crate) fn mounted(self)->bool {matches!(self,Self::Destroyer|Self::Howitzer)}
+    pub(crate) fn medium_family(self)->bool {matches!(self,Self::Medium|Self::Universal) || self.mounted()}
+    pub(crate) fn needs_plate(self)->bool {self.medium_family() || self==Self::Heavy}
+}
+// Share of the force actually sheltered or trained and issued rifles.
+// Simulation balance: up to 1/4 extra cover for a prepared position;
+// skirmishers gain half a frontage in open ground against concentrated fire.
+// A soldier uses the better cover, never both for the same impact.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct FieldDefense {
+    pub rocket:bool,
+    pub model:TankModel,
+    pub medium_road:Option<[crate::military_grid::MilitaryCell;2]>,
+    pub wet_approach:bool,
+    pub guns:u64,
+    pub tanks:u64,
+    pub tank_crew:u64,
+    pub carried:u64,
+    pub reserve:u64,
+    pub sheltered: u64,
+    pub dispersed: u64,
+    pub strength: u64,
+    pub sections:[u64;4],
+    pub semi:u64,
+    pub assault:u64,
+    pub packet:bool,
+    pub heavy:u64,
+    pub detached:u64,
+    pub armor_target:u64,
+    pub rounds:i64,
+    pub teams: u64,
+    pub linked: u64,
+    pub training: u64,
+    pub machine_guns: bool,
+    pub mortars: bool,
+    pub rapid: bool,
+    pub spotting: bool,
+    pub coordination: bool,
+}
+
+#[derive(Clone,Copy,Debug,PartialEq,Eq,Deserialize,Serialize)]
+pub(crate) enum BurstRole { Advance, Close, AntiArmor, Launcher, Heavy, Gun, Tank, Rocket, Semi, Assault }
+
+impl FieldDefense {
+    // The designated troops have already left the ordinary rifle and
+    // heavy-crew counts. Additional ammunition buys one role per burst.
+    pub(crate) fn burst(self, remaining:u64, moving:bool, close:bool,
+        terrain:FormationTerrain, armored_bp:u64, protection:u64, trench:bool)->Option<(BurstRole,u64)> {
+        if self.strength==0 || remaining==0 {return None;}
+        // Armored share measures exposure only. Protection attenuates the
+        // defensive shot independently; the roster has no model thickness.
+        // A covered close assault uses the dedicated issue first. The heavy
+        // battery answers a forward call only against prepared infantry.
+        let mounted=self.tanks>0 && self.model.mounted() && remaining>=7;
+        let (role,n,rate)=if mounted && self.model==TankModel::Destroyer && armored_bp>0
+            && !(moving && matches!(terrain,FormationTerrain::Rough)) {
+            let rate=70_000u128*u128::from(armored_bp)/(10_000+u128::from(protection));
+            (BurstRole::Tank,7,rate)
+        } else if mounted && self.model==TankModel::Howitzer && armored_bp<BASIS_POINTS
+            && (!close || trench) && (!moving || !matches!(terrain,FormationTerrain::Rough)) {
+            (BurstRole::Tank,7,if trench {50_000u128}else{30_000u128})
+        } else if self.model==TankModel::Heavy && self.tanks>0 && remaining>=6 && !moving && close && trench && armored_bp<BASIS_POINTS {
+            (BurstRole::Tank,6,75_000u128)
+        } else if !moving && armored_bp>0 && self.guns>0 {
+            let rate=70_000u128*u128::from(armored_bp)/(10_000+u128::from(protection));
+            (BurstRole::Gun,self.guns,rate)
+        } else if close && !moving && armored_bp>0 && self.sections[3]>0
+            && (self.sheltered>0 || !matches!(terrain,FormationTerrain::Open)) {
+            let rate=45_000u128*u128::from(armored_bp)/(10_000+u128::from(protection));
+            (BurstRole::Launcher,self.sections[3],rate)
+        } else if close && !moving && armored_bp>0 && self.sections[2]>0 {
+            let rate=7_500u128*u128::from(armored_bp)/(10_000+u128::from(protection));
+            (BurstRole::AntiArmor,self.sections[2],rate)
+        } else if self.tanks>0 && self.model==TankModel::Medium && self.medium_road.is_some()
+            && remaining>=6 && moving && !matches!(terrain,FormationTerrain::Rough) {
+            (BurstRole::Tank,6,30_000u128)
+        } else if armored_bp==BASIS_POINTS {return None}
+        else if self.rocket && !moving && remaining>=7 {
+            (BurstRole::Rocket,7,40_000u128)
+        }
+        else if self.tanks>0 && !self.model.mounted() && !matches!(self.model,TankModel::Carrier|TankModel::Heavy) && remaining>=6 && (if self.model==TankModel::Light {
+            matches!(terrain,FormationTerrain::Open) && (moving || !close)
+        } else {close && trench}) {
+            (BurstRole::Tank,6,30_000u128)
+        }
+        else if !moving && self.sheltered>0 && trench && self.heavy>0 {
+            (BurstRole::Heavy,self.heavy,2*50_000u128)
+        }
+        else if self.packet && self.assault>0 && (moving || close) && armored_bp<BASIS_POINTS {
+            (BurstRole::Assault,self.assault,if close {6_000u128}else{4_500u128})
+        }
+        else if close && matches!(terrain,FormationTerrain::Urban) && self.sections[1]>0 {
+            (BurstRole::Close,self.sections[1],5_000u128)
+        } else if self.semi>0 && armored_bp<BASIS_POINTS {
+            (BurstRole::Semi,self.semi,4_000u128)
+        } else if moving && (close || matches!(terrain,FormationTerrain::Open)) {
+            (BurstRole::Advance,self.sections[0],3_500u128)
+        } else {return None};
+        let crew=u128::from(n)*u128::from(remaining)/u128::from(self.strength);
+        let power=(crew*rate*u128::from(self.training)/(u128::from(remaining)*10_000)) as u64;
+        let power=if matches!(role,BurstRole::AntiArmor|BurstRole::Launcher|BurstRole::Gun)
+            || role==BurstRole::Tank && self.model==TankModel::Destroyer
+            || role==BurstRole::Tank && self.model==TankModel::Medium && self.medium_road.is_some() && moving
+            {power} else {power*(BASIS_POINTS-armored_bp)/BASIS_POINTS};
+        (power>0).then_some((role,power))
+    }
+    // One volley assigns a team to exactly one job. Replace the ordinary
+    // six rifles and one field issue already included in service firepower.
+    // Rates are simulation values per crew member, not extra projectiles.
+    pub(crate) fn support_delta(self, remaining: u64, stationary: bool, close: bool,
+        target: FormationTerrain, trench: bool, observed_bp: u64, assault: bool) -> u64 {
+        if !stationary || self.teams == 0 || self.strength == 0 { return 0; }
+        let teams = (u128::from(self.teams) * u128::from(remaining) / u128::from(self.strength)) as u64;
+        if teams == 0 { return 0; }
+        let indirect = self.mortars && close && (trench || !matches!(target, FormationTerrain::Open));
+        let gun = self.machine_guns && matches!(target, FormationTerrain::Open);
+        // The field battery competes with direct support for the same issue.
+        // Fading corrections apply only to the marked target. No fresh timing
+        // order can be inferred from an old correction.
+        let corrected = if self.spotting && self.rapid {
+            let timed = self.coordination && assault && observed_bp == BASIS_POINTS;
+            (if timed { 7 * 3_000 } else { 7 * 1_500 }) * u128::from(observed_bp) / 10_000
+        } else { 0 };
+        if !indirect && !gun && corrected == 0 { return 0; }
+        let ordinary = 6 * 1_000 + if self.rapid { 2_000 } else { 0 };
+        let replacement = if indirect { 7 * 3_500 } else { 7 * 3_000 };
+        let linked = if !indirect && self.sheltered > 0 && self.linked.min(teams) >= 2 {
+            self.linked.min(teams)
+        } else { 0 };
+        let local = if indirect || gun {
+            u128::from(teams) * (replacement - ordinary) + u128::from(linked) * 7 * 1_000
+        } else { 0 };
+        let value = local.max(u128::from(teams) * corrected);
+        (value * u128::from(self.training) / (u128::from(remaining) * 10_000)) as u64
+    }
+
+    fn frontage(self, terrain: FormationTerrain) -> u64 {
+        if matches!(terrain, FormationTerrain::Open) { self.dispersed / 2 } else { 0 }
+    }
+
+    pub(crate) fn cover(self, terrain: FormationTerrain, concentrated: u64) -> u64 {
+        (self.sheltered / 4).max(self.frontage(terrain) * concentrated.min(BASIS_POINTS) / BASIS_POINTS)
+    }
+}
+
 impl LandCombatModifiers {
+    pub(crate) fn ordinary_fire(mut self)->Self {
+        self.artillery=self.artillery.saturating_sub(self.defense.detached);
+        self.armor=self.armor.saturating_sub(self.defense.tank_crew);
+        self
+    }
     pub(crate) fn mobility_bp(self, terrain: FormationTerrain) -> u64 {
         let heavy = if self.rail { 0 } else { self.artillery * 3 / 10 };
         let base = 10_000 + self.cavalry / 2 - heavy - self.armor / 5;
@@ -98,6 +254,10 @@ impl LandCombatModifiers {
         let numerator = u128::from(HIT_DAMAGE) * (basis + u128::from(self.observation))
             * u128::from(self.readiness) * (basis + u128::from(self.artillery * defender.cavalry / 10_000));
         let denominator = basis * (basis + u128::from(defender.protection + defender.armor / 2)) * basis;
+        // Apply issued equipment only to damage. No change to commands,
+        // reload, range or the cumulative rounding of ordinary hits.
+        let numerator = numerator * (basis + u128::from(self.service_firepower));
+        let denominator = denominator * basis;
         // Spread fractional HP over successive confirmed hits. The shooter's hit
         // count already survives saves, including a save while a shot is in flight.
         let cumulative = |hits| (hits * numerator + denominator / 2) / denominator;
@@ -116,6 +276,14 @@ pub struct LandUnit {
     // Unclassified pieces (including older saves) cannot damage city parcels.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub(crate) artillery: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub(crate) armored:bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub(crate) tank:bool,
+    #[serde(default)]
+    tank_ticks:u16,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub(crate) anti_tank:bool,
     pub position: [f32; 2],
     pub heading: f32,
     pub turret_heading: f32,
@@ -127,7 +295,22 @@ pub struct LandUnit {
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct Correction {
+    observer: UnitId,
+    target: UnitId,
+    // A dropped observation expires in one simulated second.
+    ticks: u16,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
 pub struct LandProjectile {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    correction: Option<Correction>,
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    burst_target: Option<UnitId>,
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    burst_role: Option<BurstRole>,
     pub position: [f32; 3],
     pub previous_position: [f32; 3],
     pub team: LandTeam,
@@ -171,6 +354,12 @@ pub struct LandBattleControls {
 }
 
 pub(crate) enum LandBattleActivity {
+    Assault(LandTeam),
+    Rocket(LandTeam),
+    LeftPost(LandTeam),
+    Burst(LandTeam),
+    Tank(LandTeam),
+    TankLost(LandTeam,[f32;2]),
     Fired([f32; 2]),
     Impact([f32; 2], bool),
 }
@@ -223,6 +412,10 @@ impl LandBattle {
                     team,
                     formation: formation as u8,
                     artillery: false,
+                    armored:false,
+                    tank:false,
+                    tank_ticks:0,
+                    anti_tank:false,
                     position: position.to_array(),
                     heading,
                     turret_heading: heading,
@@ -361,6 +554,9 @@ impl LandBattle {
                 unit.id == UnitId((index + 1) as u32)
                     && unit.formation as usize == formation
                     && unit.team == formation_team(formation)
+                    && !(unit.artillery && (unit.armored || unit.anti_tank) || unit.armored && unit.anti_tank)
+                    && (!unit.tank || unit.armored && !self.units[..index].iter().any(|u|u.team==unit.team && u.tank))
+                    && (unit.tank_ticks==0 || unit.tank && unit.tank_ticks<=20*STEPS_PER_SECOND)
                     && in_region(unit.position)
                     && unit.heading.is_finite()
                     && unit.turret_heading.is_finite()
@@ -383,6 +579,17 @@ impl LandBattle {
                     && (SHOT_SPEED - 0.1..=SHOT_SPEED + 0.1)
                         .contains(&Vec3::from_array(shot.velocity).length())
                     && (0.0..=SHOT_DURATION).contains(&shot.remaining)
+                    && (shot.burst_role.is_none() || shot.burst_target.is_some())
+                    && (shot.burst_role!=Some(BurstRole::Tank) || self.units.iter().any(|u|u.id==shot.source && u.tank))
+                    && shot.burst_target.is_none_or(|id|
+                        self.units.iter().any(|u|u.id==id && u.team!=shot.team)
+                        && self.units.iter().any(|u|u.id==shot.source && !u.artillery
+                            && u.ammo<=AMMO-(if matches!(shot.burst_role,Some(BurstRole::Rocket|BurstRole::Assault)){1}else{2})))
+                    && shot.correction.as_ref().is_none_or(|c| {
+                        (1..=STEPS_PER_SECOND).contains(&c.ticks) && c.observer != shot.source
+                            && self.units.iter().any(|u| u.id == c.observer && u.team == shot.team && !u.artillery)
+                            && self.units.iter().any(|u| u.id == c.target && u.team != shot.team)
+                    })
             })
             && self.outcome.is_none_or(|outcome| {
                 let friendly = self.report(LandTeam::Friendly);
@@ -416,6 +623,7 @@ impl LandBattle {
         modifiers: [LandCombatModifiers; 2],
         activity: &mut impl FnMut(LandBattleActivity),
     ) {
+        let mut modifiers = modifiers;
         let mut orders = [UnitOrder::default(); UNIT_COUNT];
         for (index, unit) in self
             .units
@@ -430,8 +638,93 @@ impl LandBattle {
             if self.units[index].health == 0 {
                 continue;
             }
-            moved |= self.move_unit(index, order, terrain, modifiers[self.units[index].team.index()]);
+            let team = self.units[index].team;
+            self.units[index].tank_ticks=self.units[index].tank_ticks.saturating_sub(1);
+            if self.move_unit(index, order, terrain, modifiers[team.index()]) {
+                let unit=&mut self.units[index];
+                let duty=&mut modifiers[team.index()].defense;
+                if unit.tank && duty.model==TankModel::Light && duty.tanks>0 && unit.tank_ticks==0 {
+                    duty.tanks-=1;
+                    unit.tank_ticks=20*STEPS_PER_SECOND;
+                    activity(LandBattleActivity::Tank(team));
+                }
+                moved = true;
+                let leaving_gun=self.units[index].anti_tank && modifiers[team.index()].defense.guns>0;
+                self.units[index].anti_tank=false;
+                // Infantry may advance while the supporting battery remains in place.
+                if modifiers[team.index()].defense.sheltered > 0 || leaving_gun {
+                    modifiers[team.index()].defense.sheltered = 0;
+                    modifiers[team.index()].defense.guns=0;
+                    modifiers[team.index()].defense.rocket=false;
+                    activity(LandBattleActivity::LeftPost(team));
+                }
+            }
             if self.fire(index, order, terrain) {
+                let opponent=modifiers[1-team.index()].defense;
+                let support=&mut modifiers[team.index()].defense;
+                let source=&self.units[index];
+                if (support.rounds>=2 || support.packet && support.rounds>0) && source.ammo>0 && !source.artillery {
+                    if let Some(target)=order.aim.and_then(|aim|self.units.iter().find(|u|
+                        u.team!=team && u.health>0 && Vec2::from_array(u.position).distance(aim)<=BODY_RADIUS)) {
+                        let distance=Vec2::from_array(source.position).distance(Vec2::from_array(target.position));
+                        let mut crew=*support;
+                        crew.packet &= !source.armored && !source.anti_tank && !source.tank
+                            && !target.artillery && distance<=ENGAGE_DISTANCE*0.75;
+                        // Only the first line element can use its opening shot.
+                        // Its magazine persists across saves and cannot reset.
+                        if crew.semi>0 && (source.ammo!=AMMO-1 || !self.units.iter()
+                            .find(|u|u.team==team && !u.artillery && !u.armored && !u.anti_tank && !u.tank)
+                            .is_some_and(|u|u.id==source.id)){crew.semi=0;}
+                        if crew.model==TankModel::Medium && !terrain.parcel_at(f64::from(source.position[0]),f64::from(source.position[1]))
+                            .is_some_and(|p|p.ground==crate::battlefield_terrain::GameGround::Street) {crew.medium_road=None;}
+                        crew.rocket &= !source.armored && !target.artillery;
+                        crew.guns=crew.guns.min(u64::from(source.anti_tank));
+                        crew.tanks=crew.tanks.min(u64::from(source.tank));
+                        if crew.model==TankModel::Howitzer && target.artillery {crew.tanks=0;}
+                        let armor=if !target.artillery && (opponent.armor_target==BASIS_POINTS
+                            || target.armored && opponent.armor_target>0) {BASIS_POINTS} else {0};
+                        if let Some((role,_))=crew.burst(support.strength,source.speed>0.,
+                            distance<=ENGAGE_DISTANCE/2.,formation_terrain(terrain,target.position),armor,0,
+                            opponent.sheltered>0 && !target.artillery)
+                            .filter(|(role,_)|distance<=ENGAGE_DISTANCE && (support.rounds>=2 || *role==BurstRole::Assault)) {
+                            let shot=self.projectiles.last_mut().unwrap();
+                            shot.burst_target=Some(target.id);
+                            shot.burst_role=Some(role);
+                            if role==BurstRole::Assault {
+                                support.packet=false;
+                                activity(LandBattleActivity::Assault(team));
+                            }else if role==BurstRole::Rocket {
+                                support.rocket=false;
+                                activity(LandBattleActivity::Rocket(team));
+                            }else{
+                                self.units[index].ammo-=1;
+                                support.rounds-=1;
+                                activity(LandBattleActivity::Burst(team));
+                            }
+                            if role==BurstRole::Tank {
+                                support.tanks-=1;
+                                if support.model==TankModel::Infantry {self.units[index].tank_ticks=5*STEPS_PER_SECOND;}
+                                if support.model==TankModel::Medium && crew.medium_road.is_some() && self.units[index].speed>0. {
+                                    self.units[index].tank_ticks=5*STEPS_PER_SECOND;
+                                }
+                                activity(LandBattleActivity::Tank(team));
+                            }
+                        }
+                    }
+                }
+                if modifiers[team.index()].defense.spotting {
+                    if let Some(aim) = order.aim {
+                        let source = &self.units[index];
+                        if let Some(target) = self.units.iter().find(|u| u.team != team && u.health > 0
+                            && Vec2::from_array(u.position).distance(aim) <= BODY_RADIUS) {
+                            if let Some(observer) = self.units.iter().find(|u| forward_view(terrain, source, u, target)) {
+                                self.projectiles.last_mut().unwrap().correction = Some(Correction {
+                                    observer: observer.id, target: target.id, ticks: STEPS_PER_SECOND,
+                                });
+                            }
+                        }
+                    }
+                }
                 activity(LandBattleActivity::Fired(self.units[index].position));
             }
         }
@@ -472,7 +765,11 @@ impl LandBattle {
     ) -> UnitOrder {
         let position = Vec2::from_array(unit.position);
         let formation = unit.formation as usize;
-        let offset = formation_offset(formation, index % VEHICLES_PER_FORMATION);
+        let mut offset = formation_offset(formation, index % VEHICLES_PER_FORMATION);
+        if modifiers.defense.dispersed > 0 && !unit.artillery {
+            let frontage = modifiers.defense.frontage(formation_terrain(terrain, unit.position));
+            offset.x *= 1. + frontage as f32 / BASIS_POINTS as f32;
+        }
         let ordered = self.destinations[formation].map(|point| {
             let [west, south, east, north] = REGION_BOUNDS.map(|edge| edge as f32);
             (Vec2::from_array(point) + offset).clamp(Vec2::new(west, south), Vec2::new(east, north))
@@ -504,10 +801,28 @@ impl LandBattle {
             return order;
         }
 
+        // Keep the rearmost flank marker of a complete five-slot formation
+        // out of the opening volleys. It is still a live, hittable unit.
+        // A lost or exhausted forward marker releases this element. Orders
+        // and manual fire override the hold, without restoring spent shots.
+        if modifiers.defense.reserve>0 && modifiers.defense.sheltered>0 && ordered.is_none()
+            && index%VEHICLES_PER_FORMATION==VEHICLES_PER_FORMATION-1
+            && !unit.artillery && unit.ammo==AMMO && unit.speed==0.
+            && self.units[index+1-VEHICLES_PER_FORMATION..index].iter().all(|front|
+                front.health>0 && front.ammo>0 && front.speed==0.) {
+            return UnitOrder::default();
+        }
+        let emplaced=unit.anti_tank && modifiers.defense.guns>0 && ordered.is_none();
+        let mounted=unit.tank && modifiers.defense.tanks>0 && ordered.is_none();
+        let armor=(emplaced || mounted && modifiers.defense.model==TankModel::Destroyer)
+            && self.units.iter().any(|u|u.team!=unit.team && u.health>0 && u.armored);
+        let infantry=mounted && modifiers.defense.model==TankModel::Howitzer
+            && self.units.iter().any(|u|u.team!=unit.team && u.health>0 && !u.armored && !u.artillery);
         let target = self
             .units
             .iter()
-            .filter(|other| other.team != unit.team && other.health > 0)
+            .filter(|other| other.team != unit.team && other.health > 0 && (!armor || other.armored)
+                && (!infantry || !other.armored && !other.artillery))
             .map(|other| Vec2::from_array(other.position))
             .min_by(|left, right| {
                 left.distance_squared(position)
@@ -516,10 +831,11 @@ impl LandBattle {
         let Some(target) = target else {
             return ordered.map_or_else(UnitOrder::default, |point| drive_toward(unit, point));
         };
-        let range = ENGAGE_DISTANCE * modifiers.observation_factor();
+        let patrol=unit.tank && unit.tank_ticks>0 && modifiers.defense.model==TankModel::Light;
+        let range = ENGAGE_DISTANCE * modifiers.observation_factor()*if patrol {1.2}else{1.};
         let visible = position.distance_squared(target) < range * range
             && clear_shot(terrain, position, target);
-        let destination = ordered.or_else(|| (!visible).then_some(target + offset));
+        let destination = ordered.or_else(|| (!visible && !emplaced && modifiers.defense.sheltered == 0).then_some(target + offset));
         let mut order =
             destination.map_or_else(UnitOrder::default, |point| drive_toward(unit, point));
         order.aim_heading = Some(bearing(target - position));
@@ -537,7 +853,20 @@ impl LandBattle {
         } else {
             FORWARD_SPEED
         };
-        let target_speed = order.throttle * maximum * modifiers.mobility_bp(formation_terrain(terrain, unit.position)) as f32 / 10_000.;
+        let pace=if !unit.tank {1.} else {match modifiers.defense.model {
+            TankModel::Light if unit.tank_ticks>0 || modifiers.defense.tanks>0=>{
+                let mud=modifiers.defense.wet_approach && terrain.parcel_at(f64::from(position.x),f64::from(position.y))
+                    .is_some_and(|p|p.ground==crate::battlefield_terrain::GameGround::Open && !p.provides_cover());
+                if mud {0.5} else {1.35}
+            }
+            TankModel::Infantry=>0.65,
+            TankModel::Heavy=>0.45,
+            TankModel::Medium if unit.tank_ticks>0 && modifiers.defense.medium_road.is_some()
+                && terrain.parcel_at(f64::from(position.x),f64::from(position.y))
+                    .is_some_and(|p|p.ground==crate::battlefield_terrain::GameGround::Street)=>1.15,
+            _=>1.,
+        }};
+        let target_speed = order.throttle * maximum * pace * modifiers.mobility_bp(formation_terrain(terrain, unit.position)) as f32 / 10_000.;
         let speed = approach(unit.speed, target_speed, 7.0 * STEP);
         let next = position + direction(heading) * speed * STEP;
         let ground_clear = terrain.is_passable(f64::from(next.x), f64::from(next.y))
@@ -605,6 +934,9 @@ impl LandBattle {
             source: unit.id,
             velocity: velocity.to_array(),
             remaining: SHOT_DURATION,
+            correction: None,
+            burst_target: None,
+            burst_role: None,
         });
         true
     }
@@ -613,8 +945,27 @@ impl LandBattle {
         &mut self, terrain: &BattlefieldTerrain, modifiers: [LandCombatModifiers; 2],
         activity: &mut impl FnMut(LandBattleActivity),
     ) {
+        let landing=self.elapsed_steps<=u64::from(20*STEPS_PER_SECOND);
         let units = &mut self.units;
+        // World strength already includes all earlier ticks. Correct only
+        // for additional casualties inside this simultaneous projectile pass.
+        let mut live = [0_u64; 2];
+        for unit in units.iter().filter(|u| u.health > 0) { live[unit.team.index()] += 1; }
+        let entering = live;
         self.projectiles.retain_mut(|shot| {
+            let shooter = shot.source.0 as usize - 1;
+            if let Some(c) = shot.correction.as_mut() {
+                let observer = &units[c.observer.0 as usize - 1];
+                let target = &units[c.target.0 as usize - 1];
+                if !modifiers[shot.team.index()].defense.spotting || target.health == 0 {
+                    c.ticks = 0;
+                } else if forward_view(terrain, &units[shooter], observer, target) {
+                    c.ticks = STEPS_PER_SECOND;
+                } else {
+                    c.ticks = c.ticks.saturating_sub(1);
+                }
+                if c.ticks == 0 { shot.correction = None; }
+            }
             let from = Vec3::from_array(shot.position);
             let to = from + Vec3::from_array(shot.velocity) * STEP;
             let obstruction = terrain_intersection(terrain, from, to, 2.0).unwrap_or(1.1);
@@ -640,12 +991,89 @@ impl LandBattle {
                 activity(LandBattleActivity::Impact([point.x, point.z], shot.source.0.checked_sub(1).and_then(|i| units.get(i as usize)).is_some_and(|unit| unit.artillery)));
                 if units[index].team != shot.team {
                     let shooter = shot.source.0 as usize - 1;
-                    let damage = modifiers[shot.team.index()]
+                    let mut defender = modifiers[units[index].team.index()];
+                    let victim=&units[index];
+                    let hunter=shot.burst_role==Some(BurstRole::Tank) && shot.burst_target==Some(victim.id)
+                        && modifiers[shot.team.index()].defense.model==TankModel::Destroyer && victim.armored;
+                    if victim.tank && defender.defense.model==TankModel::Medium && defender.defense.medium_road.is_some()
+                        && !hunter
+                        && victim.tank_ticks>0 && victim.speed>0. && terrain.parcel_at(f64::from(victim.position[0]),f64::from(victim.position[1]))
+                            .is_some_and(|p|p.ground==crate::battlefield_terrain::GameGround::Street)
+                        && !matches!(shot.burst_role,Some(BurstRole::Gun|BurstRole::Launcher|BurstRole::AntiArmor)) {
+                        defender.protection+=2500;
+                    }
+                    if defender.defense.model==TankModel::Infantry && !victim.armored && !victim.artillery
+                        && victim.speed!=0. && units.iter().any(|cover|cover.team==victim.team && cover.tank
+                            && cover.health>0 && cover.tank_ticks>0
+                            && Vec2::from_array(cover.position).distance(Vec2::from_array(victim.position))<=20.
+                            && Vec2::from_array(cover.position).distance(Vec2::from_array(units[shooter].position))
+                                <Vec2::from_array(victim.position).distance(Vec2::from_array(units[shooter].position))) {
+                        defender.protection+=2500;
+                    }
+                    if !units[index].artillery && defender.defense != FieldDefense::default() {
+                        let terrain = formation_terrain(terrain, units[index].position);
+                        let concentration = if units[shooter].artillery { BASIS_POINTS }
+                            else { modifiers[shot.team.index()].ordinary_fire().artillery };
+                        defender.protection += defender.defense.cover(terrain, concentration);
+                    }
+                    let mut attacker = modifiers[shot.team.index()].ordinary_fire();
+                    let source = &units[shooter];
+                    if (attacker.defense.teams > 0 || shot.burst_target.is_some() && attacker.defense.strength>0)
+                        && !source.artillery && source.health > 0 {
+                        let d = Vec2::from_array(source.position).distance(Vec2::from_array(units[index].position));
+                        let side = shot.team.index();
+                        let remaining = (u128::from(attacker.defense.strength) * u128::from(live[side]))
+                            .div_ceil(u128::from(entering[side])) as u64;
+                        if shot.burst_target==Some(units[index].id) && d<=ENGAGE_DISTANCE {
+                            attacker.defense.guns=attacker.defense.guns.min(u64::from(source.anti_tank));
+                            // A shell paid for at launch can land after the last fill runs dry.
+                            attacker.defense.tanks=u64::from(source.tank && shot.burst_role==Some(BurstRole::Tank));
+                            if attacker.defense.model==TankModel::Medium && source.tank_ticks==0 {attacker.defense.medium_road=None;}
+                            attacker.defense.rocket=shot.burst_role==Some(BurstRole::Rocket);
+                            attacker.defense.packet=shot.burst_role==Some(BurstRole::Assault) && d<=ENGAGE_DISTANCE*0.75;
+                            if shot.burst_role!=Some(BurstRole::Semi){attacker.defense.semi=0;}
+                            let armor=if !units[index].artillery && (defender.defense.armor_target==BASIS_POINTS
+                                || units[index].armored && defender.defense.armor_target>0) {
+                                BASIS_POINTS
+                            } else {0};
+                            if let Some((role,power))=attacker.defense.burst(remaining,source.speed>0.,
+                                d<=ENGAGE_DISTANCE/2.,formation_terrain(terrain,units[index].position),armor,defender.protection,
+                                defender.defense.sheltered>0 && !units[index].artillery) {
+                                if shot.burst_role.map_or(matches!(role,BurstRole::Advance|BurstRole::Close),|paid|paid==role) {
+                                    attacker.service_firepower+=power;
+                                }
+                            }
+                        }
+                        let observed = shot.correction.as_ref().filter(|c| c.target == units[index].id);
+                        let fresh = observed.map_or(0, |c| u64::from(c.ticks) * BASIS_POINTS / u64::from(STEPS_PER_SECOND));
+                        let assault = observed.is_some_and(|c| {
+                            let u = &units[c.observer.0 as usize - 1];
+                            let to = Vec2::from_array(units[index].position) - Vec2::from_array(u.position);
+                            to.dot(direction(u.heading)) * u.speed > 0.
+                        });
+                        attacker.service_firepower += attacker.defense.support_delta(
+                            remaining, source.speed == 0., d <= ENGAGE_DISTANCE / 2.,
+                            formation_terrain(terrain, units[index].position), defender.defense.sheltered > 0, fresh, assault);
+                    }
+                    let mut damage = attacker
                         .on_terrain(formation_terrain(terrain, units[shooter].position))
-                        .hit_damage(modifiers[units[index].team.index()], units[shooter].hits);
+                        .hit_damage(defender, units[shooter].hits);
+                    if units[index].tank && defender.defense.model==TankModel::Light && shot.burst_target==Some(units[index].id)
+                        && (hunter || matches!(shot.burst_role,Some(BurstRole::Gun|BurstRole::AntiArmor|BurstRole::Launcher))) {
+                        damage=damage.saturating_add(damage/2);
+                    }
                     let target = &mut units[index];
+                    // Only the carrier piece on initial contact can shelter
+                    // its final load. An earlier hit or dismount ends cover.
+                    if landing && target.tank && target.health==HEALTH && target.ammo==AMMO && defender.defense.carried>0
+                        && defender.defense.model==TankModel::Carrier && !hunter {
+                        let crew=defender.defense.carried.min(10);
+                        damage=damage.saturating_sub((u64::from(damage)*crew/(2*(crew+6))) as u8);
+                    }
                     target.health = target.health.saturating_sub(damage);
                     if target.health == 0 {
+                        if target.tank {activity(LandBattleActivity::TankLost(target.team,target.position));}
+                        live[target.team.index()] -= 1;
                         target.speed = 0.0;
                     }
                     units[shooter].hits += 1;
@@ -714,6 +1142,15 @@ fn height(terrain: &BattlefieldTerrain, at: Vec2) -> Option<f32> {
     terrain
         .sample(f64::from(at.x), f64::from(at.y))
         .map(|sample| sample.height_m as f32)
+}
+
+fn forward_view(terrain: &BattlefieldTerrain, source: &LandUnit, observer: &LandUnit, target: &LandUnit) -> bool {
+    if source.id == observer.id || observer.artillery || observer.health == 0 ||
+        observer.team != source.team || target.team == observer.team || target.health == 0 { return false; }
+    let from = Vec2::from_array(observer.position);
+    let to = Vec2::from_array(target.position);
+    from.distance(to) <= ENGAGE_DISTANCE && from.distance_squared(to) < Vec2::from_array(source.position).distance_squared(to)
+        && clear_shot(terrain, from, to)
 }
 
 fn clear_shot(terrain: &BattlefieldTerrain, from: Vec2, to: Vec2) -> bool {
@@ -843,6 +1280,20 @@ mod tests {
     }
 
     #[test]
+    fn tech_service_issued_share_changes_projectile_damage_only() {
+        let hit = |service_firepower| {
+            let (mut battle, terrain) = battle_with_projectile();
+            battle.units[UNIT_COUNT / 2].position = [0., 8.];
+            let attacker = LandCombatModifiers { service_firepower, ..Default::default() };
+            battle.update_projectiles(&terrain, [attacker, LandCombatModifiers::default()], &mut |_| {});
+            assert_eq!(battle.units[0].hits, 1);
+            HEALTH - battle.units[UNIT_COUNT / 2].health
+        };
+        assert_eq!(hit(0), HIT_DAMAGE);
+        assert!(hit(0) < hit(500) && hit(500) < hit(1_000));
+    }
+
+    #[test]
     fn projectile_hits_friendly_without_damage() {
         let (mut battle, terrain) = battle_with_projectile();
         battle.units[1].position = [0., 3.];
@@ -904,6 +1355,9 @@ mod tests {
             source,
             velocity: [-SHOT_SPEED, 0., 0.],
             remaining: SHOT_DURATION,
+            correction: None,
+            burst_target: None,
+            burst_role: None,
         });
         let idle = LandBattleControls { manual: true, ..Default::default() };
         let pulse = LandBattleControls { fire_once: true, ..idle };

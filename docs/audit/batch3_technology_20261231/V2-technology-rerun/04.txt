@@ -1,0 +1,8 @@
+
+running 1 test
+test formal_bootstrap::tech::tests::b3_legacy_origin_cannot_waive_new_research_payment ... P73 CROSSWALK district=4438 pool=raj_agra_benares old=market:center:place:allahabad new=market:center:place:benares
+B3_LEGACY_ORIGINAL_TREASURY organization=organization:gov_kingdom_of_nepal account=account:treasury:organization:gov_kingdom_of_nepal initial_cash=351882424 discretionary=351882370 fee=125 receipt=research:organization:gov_kingdom_of_nepal:triangulation_mapping:0:0
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 1730 filtered out; finished in 93.18s
+

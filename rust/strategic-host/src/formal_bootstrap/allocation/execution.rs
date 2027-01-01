@@ -83,11 +83,78 @@ impl InitialWorld {
         self.org_registry.allocation.policy(org,item).map(|p|p.serial).filter(|s| *s!=0)
     }
 
+    fn propose_member_targets(&self,id:&str,items:&mut Vec<AllocationChange>) {
+        use super::super::organization_registration::{CivicLegality,unions::UnionPhase};
+        let legal=match self.civic_legality(id) {
+            Some(status)=>status==CivicLegality::Legal,
+            None=>self.labor_union(id).is_some_and(|u|u.phase==UnionPhase::Legal),
+        };
+        if !legal {return;}
+        let untouched=|key|self.org_registry.allocation.policy(id,key).is_none();
+        if !["civic_research_budget","reading_budget","rural_reading","foreign_reading","daily_reading","evening_classes","film_sessions","film_opening","film_exchange","film_series","film_location","disc_room","disc_hall","film_voice","research_dues"].into_iter().any(untouched) {return;}
+        let Some((_,_,net))=self.civic_research_surplus(id) else {return};
+        if !self.recent_civic_dues(id) {return;}
+        let mut propose=|key:&str,upper:i64,minimum:i64| {
+            if let Some(goal)=[Satisfaction::Low,Satisfaction::Medium,Satisfaction::High,Satisfaction::Full]
+                .into_iter().find(|goal|goal.limit(upper)>=minimum) {
+                items.push(AllocationChange::Target(key.into(),Some(goal)));
+            }
+        };
+        if let Some(cost)=self.proposed_civic_research_cost(id) {
+            let can_raise=self.member_research_eligible(id);
+            if untouched("civic_research_budget") {
+                if net>=cost {propose("civic_research_budget",net,cost);}
+                else if can_raise {propose("civic_research_budget",cost,cost);}
+            }
+            if untouched("research_dues") && can_raise
+                && self.civic_research_limit(id,net).is_some_and(|limit|limit<cost) {
+                propose("research_dues",cost,cost);
+            }
+        }
+        if net<=0 {return;}
+        if untouched("reading_budget") {
+            if let Some(price)=self.local_reading_quote(id) {propose("reading_budget",net,price);}
+        }
+        if untouched("rural_reading") {
+            if let Some(price)=self.rural_quote(id) {propose("rural_reading",net,price);}
+        }
+        if untouched("foreign_reading") && self.daily_room(id)>0 {
+            if let Some(price)=self.foreign_reading_quote(id) {propose("foreign_reading",self.daily_room(id),price);}
+        }
+        if untouched("daily_reading") {
+            if let Some(price)=self.daily_reading_quote(id) {propose("daily_reading",self.daily_room(id),price);}
+        }
+        if untouched("disc_room") && untouched("disc_hall"){
+            if let Some((key,cost))=self.disc_bid(id){propose(key,net,cost);}
+        }
+        if untouched("film_voice"){
+            if let Some((cap,cost))=self.voice_bid(id){propose("film_voice",cap,cost);}
+        }
+        if untouched("film_location") {
+            if let Some(price)=self.field_film_quote(id){propose("film_location",self.exchange_cap(id).unwrap_or(0),price);}
+        }
+        if untouched("film_series") {
+            if let Some(price)=self.repeat_film_bid(id){propose("film_series",self.exchange_cap(id).unwrap_or(0),price);}
+        }
+        if untouched("film_exchange") && self.approved_member_target(id,"film_sessions").is_some() {
+            if let Some(price)=self.studio_bid(id){propose("film_exchange",self.film_cap(id).unwrap_or(0),price);}
+        }
+        if untouched("film_opening") && self.approved_member_target(id,"film_sessions").is_some()
+            && self.film_opening_candidate(id){propose("film_opening",1,1);}
+        if untouched("film_sessions") {
+            if let Some(price)=self.film_plan_price(id){propose("film_sessions",net,price);}
+        }
+        if untouched("evening_classes") {
+            if let Some(copies)=self.proposed_teaching_copies(id) {propose("evening_classes",copies,1);}
+        }
+    }
+
     pub(in crate::formal_bootstrap) fn allocation_agenda(&self, row:&Org) -> Vec<AllocationChange> {
         let book = &self.org_registry.allocation;
         let org = row.id().as_str();
         let mut items = self.kit_agenda(row);
         items.extend(self.interruption_agenda(row));
+        self.propose_member_targets(org,&mut items);
         let Some(policies) = book.policies.get(org) else { return items };
         if row.kind()==Kind::Enterprise && policies.keys().any(|k|k.starts_with("reship:"))
             && !self.player_directs(org) && self.organization_operating(org) {
@@ -155,6 +222,19 @@ impl InitialWorld {
         if let AllocationChange::Kit(_, hold, revision, automatic) = change {
             return self.check_kit_change(org, change.item(), hold, *revision, *automatic);
         }
+        if matches!(project.key.as_str(),"civic_research_budget"|"reading_budget"|"rural_reading"|"foreign_reading"|"daily_reading"|"daily_publication"|"evening_classes"|"film_sessions"|"film_opening"|"film_exchange"|"film_series"|"film_location"|"disc_room"|"disc_hall"|"film_voice"|"research_dues") && !matches!(change,
+            AllocationChange::Target(..)|AllocationChange::Stop(_)|AllocationChange::Resume(_)) {
+            return Err(invalid("专项经费须核准明确比例；经费授权本身不是项目"));
+        }
+        if project.key=="engineering_class" && !matches!(change,
+            AllocationChange::Start(_)|AllocationChange::Stop(_)|AllocationChange::Resume(_)) {
+            return Err(invalid("公费扩招只受理一班启动及停复令，仍受住房卫生学务总额限制"));
+        }
+        if project.key=="research_dues" && matches!(change,AllocationChange::Target(_,Some(_))|AllocationChange::Resume(_))
+            && (!self.member_research_eligible(org) || self.proposed_civic_research_cost(org).is_none()
+                || self.civic_research_limit(org,1).is_none()) {
+            return Err(invalid("研究筹资须有在行会费、上期缴印凭据、研究预算和可办课题"));
+        }
         if project.key.starts_with("reship:") && matches!(change,AllocationChange::Target(..)|AllocationChange::Share(..)) {
             return Err(invalid("追加运费只能按原货批报价核定，不能拆付"));
         }
@@ -208,6 +288,9 @@ impl InitialWorld {
     }
 
     fn apply_allocation_change(&mut self, org: &str, change: AllocationChange, player: bool) -> io::Result<()> {
+        if player && change.item()=="research_dues" && !matches!(change,AllocationChange::Stop(_)) {
+            return Err(invalid("征用会员会费须经会员表决"));
+        }
         self.check_allocation(org,&change)?;
         if matches!(change, AllocationChange::KitExecution { .. }) {
             if player { return Err(invalid("待件终止与恢复须另案集体表决")); }
@@ -248,6 +331,7 @@ impl InitialWorld {
                 if let Some(r) = book.results.get_mut(&serial).filter(|r| r.phase.active()) {
                     r.phase = AllocationPhase::Terminated;
                 }
+                if item == "services" { self.revoke_avenue_grant(org); }
             }
         }
         Ok(())
@@ -398,6 +482,9 @@ impl InitialWorld {
         let items = [("office",OrganizationGoodsUse::Office),("activity",OrganizationGoodsUse::Activity)];
         let mut offers = Vec::new();
         for (key,usage) in items {
+            // Only discretionary new handouts are deferred. Issued stock and reservations stay intact.
+            if key == "activity" && self.technology_known_by(id, "member_audits", day)
+                && self.disputed_civic_budget(id) > 0 { continue; }
             let (target,issued,settled)=self.association_paper_need(id,key,day);
             let gap = (target-issued).max(0);
             if gap == 0 || settled || self.org_registry.allocation.stopped(id,key) { continue; }
@@ -500,14 +587,27 @@ impl InitialWorld {
                         || book.current(id,key).is_some_and(|r| r.phase.active()
                             && r.remaining.map(i128::from) != Some(rest)) { return Err(bad()); }
                 }
-                let recognized=key=="rations" && self.org_registry.get(&OrgId::new(id)?)?.kind()==Kind::CentralGovernment
+                let recognized=key=="engineering_class" && self.org_registry.get(&OrgId::new(id)?)?.kind().is_government()
+                    && p.share.is_none() && p.priority.is_none() && p.player_target.is_none() && p.charter_target.is_none()
+                    || key=="rations" && self.org_registry.get(&OrgId::new(id)?)?.kind()==Kind::CentralGovernment
                     || matches!(key.as_str(),"paper"|"housing"|"services"|"working_credit"|"investment_credit"
                     |"production"|"consumables"|"upkeep"|"office"|"activity")
                     || key.starts_with("reship:") && p.share.is_none() && p.player_target.is_none() && p.charter_target.is_none()
                         && (!book.pending(id,key) || self.equipment_request_exists(id,key))
                     || super::super::army::MILITARY_GOODS.contains(&key.as_str())
                     || key.strip_prefix("trade:").is_some_and(|g|self.macro_economy.commodity_info(g).is_some());
-                if !recognized || p.share == Some(0) || !self.valid_ration_receipt(id,key,p)
+                // A dissolved or merged member body is absent from the live
+                // directory. Its genuine retired fund may retain its old vote;
+                // it can never pass the live payout check or impart a mandate.
+                let research_budget=matches!(key.as_str(),"civic_research_budget"|"reading_budget"|"rural_reading"|"foreign_reading"|"daily_reading"|"daily_publication"|"evening_classes"|"film_sessions"|"film_opening"|"film_exchange"|"film_series"|"film_location"|"disc_room"|"disc_hall"|"film_voice"|"research_dues")
+                    && (self.organization(id).is_some_and(|o|o.kind.accepts_members())
+                        || self.civic_retired(id) && self.organization_fund(id).is_some())
+                    && p.priority.is_none() && p.share.is_none() && p.serial==0
+                    && p.last.is_none() && p.served_on.is_none() && p.printed.is_none()
+                    && p.ration.is_none() && p.ration_wait.is_none() && p.credit_due.is_empty()
+                    && p.shift_fraction.is_none();
+                if key=="research_dues" && (p.player_target.is_some() || !self.valid_research_dues_policy(id,p.charter_target))
+                    || !(recognized || research_budget) || p.share == Some(0) || !self.valid_ration_receipt(id,key,p)
                     || p.shift_fraction.is_some_and(|fractions| key != "consumables"
                         || fractions.iter().any(|f| *f >= 100 || *f % 25 != 0))
                     || p.printed.is_some_and(|s| !matches!(key.as_str(),"office"|"activity")

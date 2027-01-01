@@ -158,10 +158,18 @@ impl School {
         [tech, self.qualified[1].min(tech), self.qualified[2].min(n - tech)]
     }
 
-    pub(super) fn finish_basic(&mut self, basic: u64) -> u64 {
+    pub(super) fn continuing(&self) -> u64 {
+        self.elementary[0].saturating_add(self.elementary[1])
+    }
+
+    pub(super) fn finish_basic(&mut self, basic: u64, organized: bool) -> u64 {
+        // Reuse only the desks evidenced by a prior completed local term.
+        // Advanced pupils always go first. New pupils get one term, not three.
+        let reuse = if organized { self.continuing() } else { 0 };
+        let intake = basic.div_ceil(3).saturating_add(reuse);
         let completed_basic = self.elementary[1].min(basic);
         let advancing = self.elementary[0].min(basic - completed_basic);
-        let new = (basic - completed_basic - advancing).min(basic.div_ceil(3));
+        let new = (basic - completed_basic - advancing).min(intake);
         self.elementary[0] += new;
         self.elementary[0] -= advancing;
         self.elementary[1] += advancing;
@@ -210,4 +218,21 @@ impl School {
             self.qualified[i] = live;
         }
     }
+}
+
+#[cfg(test)]
+#[test]
+fn tech_school_no_literacy_before_three_completed_terms() {
+    let mut s = School::default();
+    assert_eq!(s.finish_basic(24, true), 0);
+    assert_eq!(s.continuing(), 8);
+    let mut ordinary = s.clone();
+    let mut organized = s.clone();
+    assert_eq!(ordinary.finish_basic(24, false), 0);
+    assert_eq!(organized.finish_basic(24, true), 0);
+    assert_eq!((ordinary.continuing(), organized.continuing()), (16, 24));
+    s.scale(50, 100);
+    assert_eq!(s.continuing(), 4);
+    assert_eq!(s.finish_basic(4, true), 0);
+    assert_eq!(s.finish_basic(4, true), 4);
 }

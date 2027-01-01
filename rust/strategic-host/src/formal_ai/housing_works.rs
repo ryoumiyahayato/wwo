@@ -20,7 +20,7 @@ impl InitialWorld {
     }
 
     pub(super) fn settle_district_housing(&mut self,day:i64,minute:i64,inputs:&mut BTreeMap<String,LocalInputs>,
-        limits:&mut BTreeMap<String,[i64;2]>)->io::Result<()> {
+        limits:&mut BTreeMap<String,[i64;2]>, crowd:&BTreeMap<AdminId,u64>)->io::Result<()> {
         let Some(book)=self.administrative_market_book.as_ref() else {return Ok(())};
         let slot=(day-1).rem_euclid(REVIEW_DAYS) as usize;
         let units=&self.ai_calendar.days[slot].taxes;
@@ -40,9 +40,34 @@ impl InitialWorld {
                     .and_then(|_|self.fiscal_district_owner(d)).map(str::to_owned);
                 rows.push((d,people,urban,owner));
             }
+            if rows.iter().any(|(d,_,_,_)| crowd.contains_key(d)) {
+                // A pre-existing repair claim takes priority over a new build.
+                rows.sort_by_key(|(d,_,_,_)| {
+                    let repair = m.housing.as_ref().and_then(|h|h.districts.get(d)).is_some_and(|h| h.repair_needed() > 0);
+                    (!repair, std::cmp::Reverse(crowd.get(d).copied().unwrap_or(0)))
+                });
+            }
             tasks.push((center.clone(),rows,rate,n.population.classes,n.population.residents));
         }
-        for (center,rows,rate,classes,residents) in tasks {
+        // Reorder only the sampled centers of each payer, leaving the slots
+        // of all other authorities and unsurveyed centers untouched.
+        let mut order = BTreeMap::<(&str, &str), Vec<_>>::new();
+        for (i,(center, rows, ..)) in tasks.iter().enumerate() {
+            let Some(score) = rows.iter().filter_map(|(d,_,_,_)| crowd.get(d)).max() else { continue };
+            let Some(owner) = rows.iter().find_map(|(d,_,_,o)| crowd.contains_key(d).then_some(o.as_deref()).flatten()) else { continue };
+            let m = &self.macro_economy.local[center];
+            let repair = m.housing.as_ref().is_some_and(|h| h.districts.values().any(|s|s.repair_needed() > 0));
+            order.entry((owner, &m.unit)).or_default().push((!repair,std::cmp::Reverse(*score),i));
+        }
+        let mut ranks: Vec<usize> = (0..tasks.len()).collect();
+        for mut group in order.into_values() {
+            let slots: Vec<_> = group.iter().map(|r|r.2).collect();
+            group.sort_unstable();
+            for (slot,(_,_,index)) in slots.into_iter().zip(group) { ranks[index] = slot; }
+        }
+        let mut tasks = tasks.into_iter().enumerate().collect::<Vec<_>>();
+        tasks.sort_by_key(|(i,_)| ranks[*i]);
+        for (_, (center,rows,rate,classes,residents)) in tasks {
             let Some(input)=inputs.get_mut(&center) else {continue};
             let mut owner_people=BTreeMap::<String,u64>::new();
             for (_,n,_,owner) in &rows {
@@ -123,7 +148,13 @@ impl InitialWorld {
                 h.repair(area); room-=pay; *hours-=area as f64; input.hours-=area as f64;
             }
         }
-        let mut hi=h.shortage().min(h.build_room()).min(100_000)
+        let (shells,test)=self.panel_reserve(owner,d,center,day,room);
+        room-=test;
+        let (spent,worked)=self.rebuild_before_expansion(owner,d,center,day,minute,rate,room,h,
+            hours.min(input.hours).min((input.classes[0]*input.people).floor()*8.))?;
+        room-=spent; *hours-=worked as f64; input.hours-=worked as f64;
+        let need=h.shortage().min(h.build_room()).saturating_sub(shells);
+        let mut hi=need.min(100_000)
             .min((hours.min(input.hours).floor().max(0.) as u64)/HOURS as u64) as i64;
         let mut lo=0;
         let seller_room=self.ledger.room_for_receipt(&seller).unwrap_or(MAX_AMOUNT)
@@ -136,6 +167,13 @@ impl InitialWorld {
             let fits=goods.zip(rate.checked_mul(HOURS*n)).is_some_and(|(g,w)|
                 w<=worker_room && g<=seller_room && w<=room && g<=room-w);
             if fits {lo=n;} else {hi=n-1;}
+        }
+        if shells==0 && need>=2 {
+            if let Some((labor,reserved))=self.buy_panel_sets(owner,d,center,day,rate,lo,need,
+                hours.min(input.hours).floor() as i64,room,worker_room,seller_room,BUILD)? {
+                *hours-=labor as f64;input.hours-=labor as f64;
+                return Ok(budget-room+reserved);
+            }
         }
         if lo>0 {
             let pay=rate*HOURS*lo;
@@ -153,6 +191,7 @@ impl InitialWorld {
             })?;
             *hours-=(HOURS*lo) as f64; input.hours-=(HOURS*lo) as f64;
             h.build(lo as u64);
+            if shells==0 {self.note_housing_shortfall(d,owner,center,&market,day,rate,lo,need);}
         }
         Ok(budget-room)
     }

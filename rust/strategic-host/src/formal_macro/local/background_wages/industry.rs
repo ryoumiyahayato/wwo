@@ -240,6 +240,18 @@ impl Record {
 }
 
 impl LocalMarket {
+    // A cash premium expiring is not evidence of a lower base wage.
+    pub(crate) fn unassisted_watch_weight(&self,person:&str,site:&str,minute:i64)->Option<(bool,f64)>{
+        let r=self.background_wages.named.get(&minute)?.get(site)?;
+        let w=r.shift.workers.iter().find(|w|w.person==person)?;
+        (w.base_weight==w.current_weight && w.base_weight.is_finite() && w.base_weight>0.
+            && (r.owner_funded || r.private==0)).then_some((r.owner_funded,w.base_weight))
+    }
+
+    pub(crate) fn ordinary_shift_hours(&self,site:&str,minute:i64)->Option<f64>{
+        Some(self.background_wages.named.get(&minute)?.get(site)?.shift.ordinary_hours)
+    }
+
     pub(crate) fn factory_operator(&self,site:&str,minute:i64)->Option<&str> {
         Some(&self.background_wages.named.get(&minute)?.get(site)?.shift.operator)
     }

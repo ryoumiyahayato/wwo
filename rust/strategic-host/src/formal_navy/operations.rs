@@ -46,7 +46,7 @@ impl InitialWorld {
         self.fleet_voyage_from(id, &f.station, destination)
     }
 
-    fn fleet_voyage_from(&self, id: &str, station: &NavalStation, destination: NavalStation)
+    pub(super) fn fleet_voyage_from(&self, id: &str, station: &NavalStation, destination: NavalStation)
         -> io::Result<FleetVoyage>
     {
         let c = catalogue()?;
@@ -121,14 +121,18 @@ impl InitialWorld {
                 return Err(invalid("fleet is already in this harbour"));
             }
         }
-        Ok(FleetVoyage {
+        let voyage=FleetVoyage {
             destination,
             route_ids: routes,
             departure_day: self.clock.current_day(),
             arrival_day: self.clock.current_day() + minutes.div_ceil(1440).max(1) as i64,
-        })
+        };
+        if self.large_hull(id) && !self.capital_passage(&voyage) {
+            return Err(invalid("大型舰沿途须有开局同规格战列舰实驻泊位"));
+        }
+        Ok(voyage)
     }
-    fn voyage_coal(fleet: &NavalFleet, voyage: &FleetVoyage) -> io::Result<u64> {
+    pub(super) fn voyage_coal(fleet: &NavalFleet, voyage: &FleetVoyage) -> io::Result<u64> {
         let days = voyage
             .arrival_day
             .checked_sub(voyage.departure_day)
@@ -142,6 +146,12 @@ impl InitialWorld {
 
     pub(super) fn check_fleet_voyage_fuel(&self, id: &str, voyage: &FleetVoyage) -> io::Result<()> {
         let fleet = self.navy.fleets.get(id).ok_or_else(|| invalid("unknown fleet"))?;
+        if self.large_hull(id) && !self.capital_passage(voyage) {
+            return Err(invalid("航程缺少战列舰泊位"));
+        }
+        if (self.commissioned_cruiser(id) || self.large_hull(id)) && voyage.route_ids.iter().any(|edge|!self.passage_open(&fleet.government,edge)) {
+            return Err(invalid("军舰航段不可通行"));
+        }
         if fleet.fuel_milli < Self::voyage_coal(fleet, voyage)? {
             return Err(invalid("insufficient coal for ordered passage"));
         }
@@ -156,6 +166,8 @@ impl InitialWorld {
         voyage: FleetVoyage,
     ) -> io::Result<()> {
         self.check_fleet_voyage_fuel(id, &voyage)?;
+        if self.deck_locked(id){return Err(invalid("转场、吊运或甲板工班尚未结束，暂不能离泊"));}
+        self.new_station_pass(id,&voyage);
         self.navy.fleets.get_mut(id).unwrap().voyage = Some(voyage);
         Ok(())
     }
@@ -167,11 +179,18 @@ impl InitialWorld {
         zone: &str,
     ) -> io::Result<()> {
         self.begin_naval_deployment(owner, id, route_id, zone)?;
+        self.navy.convoys.remove(id);
         self.navy.ai_patrols.remove(id);
         self.refresh_naval_access()
     }
 
     fn begin_naval_deployment(&mut self, owner: &str, id: &str, route_id: &str, zone: &str) -> io::Result<()> {
+        if self.commissioned_carrier(id) && !self.carrier_paid(id){return Err(invalid("航母原合约付款争议中"));}
+        if self.serial_escort(id){return Err(invalid("须指定实际在途商船护航"));}
+        if self.section_aboard(id) {return Err(invalid("运输舰已装运船段，须先交货"));}
+        if self.navy.convoys.contains_key(id) && matches!(self.navy.fleets[id].station,NavalStation::Port(_)) {
+            return Err(invalid("护航集结中"));
+        }
         let f = self
             .navy
             .fleets
@@ -193,6 +212,14 @@ impl InitialWorld {
                 zone: zone.into(),
             },
         )?;
+        if self.commissioned_carrier(id){
+            let back=self.fleet_voyage_from(id,&voyage.destination,NavalStation::Port(f.home_port_id.clone()))?;
+            if voyage.route_ids.iter().chain(&back.route_ids).any(|edge|
+                !self.passage_open(owner,edge) || self.transport.network().segment(edge).is_none_or(|s|s.prototype_only))
+                || f.fuel_milli<Self::voyage_coal(f,&voyage)?.saturating_add(Self::voyage_coal(f,&back)?){
+                return Err(invalid("航母须有正式往返航路及全程燃煤"));
+            }
+        }
         self.commit_fleet_voyage(id, voyage)
     }
     pub fn return_naval_fleet(&mut self, owner: &str, id: &str) -> io::Result<()> {
@@ -213,6 +240,10 @@ impl InitialWorld {
     }
 
     fn begin_naval_docking(&mut self, owner: &str, id: &str, port: &str) -> io::Result<bool> {
+        if !self.section_destination(id,port) {return Err(invalid("运输舰须前往原合拢船坞"));}
+        if self.navy.convoys.contains_key(id) && matches!(self.navy.fleets[id].station,NavalStation::Port(_)) {
+            return Err(invalid("护航集结中"));
+        }
         let f = self
             .navy
             .fleets
@@ -231,6 +262,7 @@ impl InitialWorld {
         }
         let voyage = self.fleet_voyage(id, NavalStation::Port(port.into()))?;
         self.commit_fleet_voyage(id, voyage)?;
+        self.navy.convoys.remove(id);
         self.navy.fleets.get_mut(id).unwrap().blockade_target = None;
         Ok(true)
     }
@@ -287,7 +319,13 @@ impl InitialWorld {
                 .ok_or_else(|| invalid("naval purchase overflow"))?;
             orders.push((good, self.retail_quote_at(&unit, &center, good, n)?, price));
         }
-        self.finance_shortfall(owner, total, self.clock.snapshot().total_minutes, reference, true)?;
+        if reference.starts_with("repair:fleet:carrier:") || reference.starts_with("coal:fleet:carrier:"){
+            let a=self.ledger.default_account(owner).ok_or_else(||invalid("无航母国库账户"))?;
+            if self.military_pay_overdue(owner) || !self.public_works_authorized(owner,self.player_directs(owner).then_some(self.player.as_str()))
+                || i128::from(total)+i128::from(self.wages.unpaid_for(a.account_id))>i128::from(self.discretionary_cash(owner)){
+                return Ok(false);
+            }
+        }else{self.finance_shortfall(owner, total, self.clock.snapshot().total_minutes, reference, true)?;}
         if self.ledger.default_account(owner).unwrap().available < total {
             return Ok(false);
         }
@@ -312,6 +350,7 @@ impl InitialWorld {
         Ok(true)
     }
     pub fn refuel_naval_fleet(&mut self, owner: &str, id: &str, coal_milli: u64) -> io::Result<()> {
+        if self.navy.convoys.contains_key(id) {return Err(invalid("舰队正在护航"));}
         let f = self
             .navy
             .fleets
@@ -323,6 +362,8 @@ impl InitialWorld {
         };
         if coal_milli == 0
             || coal_milli > 100_000_000
+            || (self.commissioned_cruiser(id) || self.large_hull(id)) && f.fuel_milli+coal_milli>60*f.daily_coal_milli()
+            || self.large_hull(id) && !self.capital_port(port)
             || f.fuel_milli + coal_milli > 1_000_000_000_000
         {
             return Err(invalid("invalid coal load"));
@@ -337,6 +378,7 @@ impl InitialWorld {
             return Err(invalid("insufficient treasury or local coal"));
         }
         self.navy.fleets.get_mut(id).unwrap().fuel_milli += coal_milli;
+        if !self.serial_escort(id){self.log_naval_bunker(id,&port,&reference,coal_milli);}
         Ok(())
     }
     pub fn build_naval_ships(
@@ -359,12 +401,13 @@ impl InitialWorld {
         let NavalStation::Port(port) = &f.station else {
             return Err(invalid("shipbuilding requires a dockyard"));
         };
-        if !self.diplomatic_actor(owner)
+        if ships.carriers!=0 || self.surface_escort(id) || self.large_hull(id) || !self.diplomatic_actor(owner)
             || !catalogue()?.ports[port].dockyard
             || !ships.valid()
             || ships.count() > 1000
             || ships.count() + f.ships.count() > 100_000
             || self.navy.shipyards.contains_key(order_id)
+            || self.yard_occupied(port)
             || order_id.is_empty()
             || order_id.len() > 128
             || self
@@ -411,6 +454,8 @@ impl InitialWorld {
         Ok(())
     }
     pub fn repair_naval_fleet(&mut self, owner: &str, id: &str) -> io::Result<()> {
+        if self.deck_locked(id){return Err(invalid("转场、吊运或甲板工班尚未结束，暂不能进坞"));}
+        if self.navy.convoys.contains_key(id) {return Err(invalid("舰队正在护航"));}
         let f = self
             .navy
             .fleets
@@ -425,6 +470,7 @@ impl InitialWorld {
             return Err(invalid("repair requires a dockyard"));
         };
         if !self.diplomatic_actor(owner)
+            || self.large_hull(id) && !self.capital_port(port)
             || !catalogue()?.ports[port].dockyard
             || !self.naval_harbour_access(owner, port)
         {
@@ -434,7 +480,7 @@ impl InitialWorld {
         Ok(())
     }
 
-    fn funded_patrol_coaling(&mut self, owner: &str, id: &str, port: &PortRecord, need: u64)
+    pub(super) fn funded_patrol_coaling(&mut self, owner: &str, id: &str, port: &PortRecord, need: u64)
         -> io::Result<bool>
     {
         let missing = need.saturating_sub(self.navy.fleets[id].fuel_milli);
@@ -474,11 +520,15 @@ impl InitialWorld {
         for id in ids {
             let f = &self.navy.fleets[id];
             let owner = f.government.clone();
+            if self.serial_escort(id){continue;}
+            if (self.surface_escort(id) || self.commissioned_dreadnought(id))
+                && (self.commissioned_destroyer(id) && self.license_research_stopped(&owner)
+                    || self.navy.convoys.contains_key(id) || !self.public_works_authorized(&owner,None)) {continue;}
             let slot = owner.bytes().fold(0u64, |hash, byte|
                 hash.wrapping_mul(131).wrapping_add(u64::from(byte))) % 7;
             let routine = day.rem_euclid(7) as u64 == slot;
             let blockaded = self.naval_blockade_pressure(&owner);
-            if !routine && !blockaded || committed.contains(&owner) || self.player_directs(&owner)
+            if !routine && !blockaded || committed.contains(&owner) || self.player_directs(&owner) || self.section_aboard(id)
                 || f.voyage.is_some() || f.repairing || f.embarked_army.is_some() || f.blockade_target.is_some()
                 || f.integrity_bp < 3500 || f.readiness_bp < 2000 || f.ships.combat_power() == 0
             { continue; }
@@ -520,6 +570,7 @@ impl InitialWorld {
             }
             // Routine weekly patrols use adjacent services and live traffic.
             for route in c.routes.values().filter(|r| routine && (r.from_port_id == *port_id || r.to_port_id == *port_id)) {
+                if self.commissioned_cruiser(id) && (!self.cruiser_lane(&route.id) || !self.passage_open(&owner,&route.id)) {continue;}
                 if !self.naval_segment_open(&owner, &route.id) || !net.availability(&route.id)
                     .is_some_and(|access| access.open && access.capacity_units > 0) { continue; }
                 let mut own_trade = false;
@@ -550,6 +601,8 @@ impl InitialWorld {
                 }
                 let need = Self::voyage_coal(f, &outbound).ok()?.checked_add(Self::voyage_coal(f, &home).ok()?)?
                     .checked_add(f.daily_coal_milli())?;
+                if (self.commissioned_cruiser(id) || self.commissioned_dreadnought(id)) && (need>60*f.daily_coal_milli()
+                    || outbound.route_ids.iter().chain(&home.route_ids).any(|e|!self.passage_open(&owner,e))) {return None;}
                 let return_day = outbound.arrival_day.checked_add(1)?;
                 Some((duty, route, zone, opponent, need, return_day))
             });
@@ -607,8 +660,33 @@ impl InitialWorld {
             return Ok(());
         }
         let ids: Vec<_> = self.navy.fleets.keys().cloned().collect();
+        let held=self.advance_fast(day)?;
         for id in &ids {
+            if held.contains(id){continue;}
+            self.log_naval_departure(id);
+            if self.serial_escort(id) {
+                let f=&self.navy.fleets[id];
+                if matches!(f.station,NavalStation::Port(_)) && f.voyage.is_some() && f.fuel_milli>=f.daily_coal_milli(){
+                    self.navy.series_departure(id,day);
+                }
+            }
             let f = self.navy.fleets.get_mut(id).unwrap();
+            if matches!(f.station,NavalStation::Port(_)) && f.voyage.is_some()
+                && f.fuel_milli>=f.daily_coal_milli() {
+                if let Some(d)=id.strip_prefix("fleet:destroyer:").and_then(|k|self.navy.destroyers.get_mut(k)) {
+                    d.service.sailed=Some(day);
+                }
+                if let Some(c)=id.strip_prefix("fleet:ocean-cruiser:").and_then(|k|self.navy.cruisers.get_mut(k)) {
+                    c.service.sailed=Some(day);
+                }
+                if let Some(c)=id.strip_prefix("fleet:dreadnought:").and_then(|k|self.navy.dreadnoughts.get_mut(k)) {
+                    c.service.sailed=Some(day);
+                    self.navy.fast.trials.entry(id.clone()).or_insert(day);
+                }
+                if let Some(c)=id.strip_prefix("fleet:carrier:").and_then(|k|self.navy.carriers.get_mut(k)){
+                    c.service.sailed=Some(day);
+                }
+            }
             if f.voyage.is_some() || matches!(f.station, NavalStation::Sea { .. }) {
                 f.fuel_milli = f.fuel_milli.saturating_sub(f.daily_coal_milli());
                 if f.fuel_milli == 0 {
@@ -645,11 +723,17 @@ impl InitialWorld {
                 }
             }
         }
+        self.retire_convoys();
+        self.dispatch_assembled_convoys(day);
+        self.follow_convoys();
+        self.record_convoy_service();
+        for id in &ids {self.log_naval_station(id);}
         self.review_ai_naval_returns(day)?;
         // Simultaneous damage from snapshots avoids fleet-ID initiative advantages.
         let mut damage = BTreeMap::<String, u16>::new();
         for (i, a) in ids.iter().enumerate() {
             for b in &ids[i + 1..] {
+                if self.navy.convoys.contains_key(a) || self.navy.convoys.contains_key(b) {continue;}
                 let (fa, fb) = (&self.navy.fleets[a], &self.navy.fleets[b]);
                 let (NavalStation::Sea { zone: za, .. }, NavalStation::Sea { zone: zb, .. }) =
                     (&fa.station, &fb.station)
@@ -657,19 +741,41 @@ impl InitialWorld {
                     continue;
                 };
                 let (pa, pb) = (fa.effective_power(), fb.effective_power());
+                // A carrier is vulnerable on the same station. Its hull
+                // resists damage but contributes neither fire nor control.
+                if fa.ships.carriers>0 || fb.ships.carriers>0 {
+                    if fa.station!=fb.station || fa.voyage.is_some() || fb.voyage.is_some()
+                        || !self.naval_war(&fa.government,&fb.government){continue;}
+                    let (target,hull,fire)=if fa.ships.carriers>0{(a,fa,pb)}else{(b,fb,pa)};
+                    if fire==0 || hull.integrity_bp==0{continue;}
+                    let loss=(fire*1200/(hull.ships.tonnage()/120).max(1)).clamp(100,4000) as u16;
+                    let zone=za.clone();
+                    let loss=self.cover_loss(target,if target==a{b}else{a},day,loss);
+                    let n=damage.entry(target.clone()).or_default();
+                    *n=n.saturating_add(loss);
+                    self.navy.encounters.push(NavalEncounter{day,zone,fleets:[a.clone(),b.clone()],
+                        damage_bp:if target==a{[loss,0]}else{[0,loss]}});
+                    self.navy.trim_encounters();
+                    continue;
+                }
                 if za != zb || pa == 0 || pb == 0 || !self.naval_war(&fa.government, &fb.government)
                 {
                     continue;
                 }
                 let da = (pb * 1200 / pa.max(1)).clamp(100, 4000) as u16;
                 let db = (pa * 1200 / pb.max(1)).clamp(100, 4000) as u16;
+                let zone=za.clone();
+                let da=self.capital_salvo(b,a,day,da);
+                let db=self.capital_salvo(a,b,day,db);
+                let da=self.cruiser_evasion(a,b,day,da);
+                let db=self.cruiser_evasion(b,a,day,db);
                 *damage.entry(a.clone()).or_default() =
                     damage.get(a).copied().unwrap_or(0).saturating_add(da);
                 *damage.entry(b.clone()).or_default() =
                     damage.get(b).copied().unwrap_or(0).saturating_add(db);
                 self.navy.encounters.push(NavalEncounter {
                     day,
-                    zone: za.clone(),
+                    zone,
                     fleets: [a.clone(), b.clone()],
                     damage_bp: [da, db],
                 });
@@ -720,6 +826,7 @@ impl InitialWorld {
             // does not require hull damage, steel or a shipyard repair order.
             let f = &self.navy.fleets[id];
             if f.voyage.is_none()
+                && !self.navy.convoys.contains_key(id)
                 && f.readiness_bp < 10000
                 && f.fuel_milli >= f.daily_coal_milli()
             {
@@ -740,6 +847,19 @@ impl InitialWorld {
             .map(|(id, _)| id.clone())
             .collect();
         for id in completed {
+            if self.navy.series.contains_key(&id) {
+                self.deliver_series(&id);
+                continue;
+            }
+            if self.navy.submarines.contains_key(&id) {
+                self.deliver_submarine(&id);
+                continue;
+            }
+            if self.navy.destroyers.contains_key(&id) || self.navy.cruisers.contains_key(&id)
+                || self.navy.dreadnoughts.contains_key(&id) || self.navy.carriers.contains_key(&id) {
+                self.deliver_destroyer(&id);
+                continue;
+            }
             let o = &self.navy.shipyards[&id];
             let f = &self.navy.fleets[&o.fleet];
             if f.voyage.is_none()
@@ -751,10 +871,24 @@ impl InitialWorld {
                 self.navy.shipyards.get_mut(&id).unwrap().completed = true;
             }
         }
+        self.receive_sections(day);
+        self.return_groups(day)?;
+        self.review_sections(day)?;
+        self.review_series(&ids,day)?;
+        self.review_destroyers(day,&ids)?;
+        self.review_cruisers(day,&ids)?;
+        self.review_capital_ships(day,&ids)?;
+        self.review_carriers(day,&ids)?;
+        self.advance_submarines(day,&ids)?;
+        self.review_sonar(day,&ids)?;
+        self.review_convoys(&ids)?;
         self.review_ai_naval_departures(day, &ids)?;
+        self.plan_fast_coal(day)?;
+        self.settle_series_contacts(day);
         self.navy.last_day = Some(day);
         self.refresh_naval_access()?;
         self.advance_landings()?;
+        self.arrive_station_passes(day);
         self.trim_archived_landings();
         Ok(())
     }

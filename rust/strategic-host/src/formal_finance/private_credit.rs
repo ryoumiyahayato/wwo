@@ -199,6 +199,9 @@ pub struct FinancedSite {
     pub equipment_disposals: BTreeMap<i64, EquipmentDisposal>,
     pub purchased_materials_milli: BTreeMap<String, i64>,
     pub prepaid_materials_milli: BTreeMap<String, i64>,
+    /// Half a kilogram left on the shop floor from an issued, paid kilogram.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub rubber_offcut: bool,
     pub disposed_materials_milli: BTreeMap<String, i64>,
     pub retained_workers_bp: u16,
     pub employed: i64,
@@ -227,6 +230,8 @@ pub(crate) struct Investment {
 pub(crate) struct Production {
     pub day: i64, pub organization: String, pub batches: i64,
     pub prepaid_used: BTreeMap<String, i64>, pub workers: i64,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub rubber_offcut: bool,
 }
 #[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -288,6 +293,8 @@ impl Cashflow {
 #[derive(Clone, Default, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct SiteCarry {
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub rubber_offcut: bool,
     pub batches: i64,
     pub used: BTreeMap<String, i64>,
     pub purchased: BTreeMap<String, i64>,
@@ -403,6 +410,7 @@ impl PrivateCredit {
             if p.day * MINUTES_PER_DAY >= cutoff { return true; }
             let carry = self.site_carry.entry(p.organization.clone()).or_default();
             carry.batches += p.batches;
+            carry.rubber_offcut = p.rubber_offcut;
             for (good, n) in &p.prepaid_used { *carry.used.entry(good.clone()).or_default() += n; }
             false
         });

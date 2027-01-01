@@ -208,8 +208,12 @@ impl InitialWorld {
         if order.rival.as_ref().is_some_and(|rival| self.political_organization(&rival.id).is_some()) {
             return Err(invalid("proposed competing government already exists"));
         }
+        let mut supporters=BTreeSet::from([order.leader.clone()]);
+        for who in self.labor_supporters(&order){
+            if self.challenge_participant_eligible(&order,&who){supporters.insert(who);}
+        }
         let record = ChallengeRecord {
-            supporters: [order.leader.clone()].into(), opened_minute: self.clock().snapshot().total_minutes,
+            supporters, opened_minute: self.clock().snapshot().total_minutes,
             order, legal_polity, settlement: None,
         };
         self.regime.conflict.0.insert(record.order.id.clone(), record);

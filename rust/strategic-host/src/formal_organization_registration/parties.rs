@@ -194,6 +194,8 @@ pub(super) struct PolicyRecord {
     provider: Option<String>,
     ballot: Ballot,
     report: PolicyReport,
+    #[serde(default,skip_serializing_if="BTreeMap::is_empty")]
+    estimates:BTreeMap<String,ChapterEstimate>,
 }
 
 #[derive(Deserialize, Serialize)]
@@ -215,6 +217,21 @@ fn coalesce(groups: &[Group]) -> io::Result<Vec<Group>> {
     Ok(totals.into_iter().map(|((class, culture, faith), people)| Group { class, culture, faith, people }).collect())
 }
 
+// Advisory only. The next hearing replaces these aggregates along with
+// the old roll. No names, sample ballots or mandates are retained.
+#[derive(Deserialize,Serialize)]
+#[serde(deny_unknown_fields)]
+struct ChapterEstimate {
+    day:i64, axis:usize, old:u16, new:u16, total:u64, sampled:u64, current:u64, proposed:u64,
+}
+impl ChapterEstimate {
+    fn valid(&self,opening:i64,today:i64)->bool {
+        self.day>=opening && self.day<=today && self.day-opening<28 && self.axis<4
+            && self.old<=10_000 && self.new<=10_000 && self.old.abs_diff(self.new)==250
+            && (2..=32).contains(&self.sampled) && self.sampled<self.total
+            && self.current<=self.sampled && self.proposed<=self.sampled
+    }
+}
 impl Ballot {
     fn poll(&self, pressure: u128) -> io::Result<(u64, BTreeMap<String, u64>)> {
         let mut support: BTreeMap<_, _> = self.blocs.keys().map(|id| (id.clone(), 0_u64)).collect();
@@ -343,6 +360,11 @@ impl InitialWorld {
         self.sign_civic_mandate(id, officer, grant)
     }
 
+    pub(in crate::formal_bootstrap) fn branch_credentials(&self,id:&str)->Option<(i64,usize)> {
+        let m=self.civic_chapter(id)?.mandate.as_ref()?;
+        Some((m.minute,m.history))
+    }
+
     fn sign_civic_mandate(&mut self, id: &str, officer: &str, grant: bool) -> io::Result<()> {
         let key = network_key(id).ok_or_else(|| invalid("invalid organization"))?;
         let r = self.civic_registration(key).ok_or_else(|| invalid("invalid network"))?;
@@ -356,6 +378,7 @@ impl InitialWorld {
             minute: self.clock.snapshot().total_minutes,
             history: self.office_history_count(government).unwrap(),
         });
+        self.withdraw_branch_mail(id);
         self.civic_chapter_mut(id).ok_or_else(|| invalid("unknown bloc"))?.mandate = mandate;
         Ok(())
     }
@@ -444,6 +467,7 @@ impl InitialWorld {
                 provider: provider.filter(|_| report.fees_paid > 0).map(str::to_owned),
                 ballot,
                 report: report.clone(),
+                estimates:BTreeMap::new(),
             },
         );
         Ok(report)
@@ -454,7 +478,9 @@ impl InitialWorld {
             let ballot = &record.ballot;
             let day = record.minute / MINUTES_PER_DAY;
             let batch = batch_id(anchor, day);
-            if !(0..=self.clock.snapshot().total_minutes).contains(&record.minute)
+            if record.estimates.iter().any(|(id,e)|!ballot.blocs.contains_key(id) ||
+                !e.valid(day,self.clock.current_day()))
+                || !(0..=self.clock.snapshot().total_minutes).contains(&record.minute)
                 || !ballot.groups.windows(2).all(|w| {
                     let key = |g: &Group| (g.class, g.culture, g.faith);
                     key(&w[0]) < key(&w[1])

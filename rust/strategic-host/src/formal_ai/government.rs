@@ -183,11 +183,11 @@ impl InitialWorld {
 
     #[cfg(test)]
     pub(super) fn review_government(&mut self, owner: &str, area: &Assessment, districts: &[AdminId]) -> io::Result<()> {
-        let budget=self.review_government_budget(owner,area,districts)?;
+        let budget=self.review_government_budget(owner,area,districts,0)?;
         self.procure_government_stores_with_shifts(owner,&area.unit,districts,budget,vec![])
     }
 
-    pub(super) fn review_government_budget(&mut self, owner: &str, area: &Assessment, districts: &[AdminId]) -> io::Result<i64> {
+    pub(super) fn review_government_budget(&mut self, owner: &str, area: &Assessment, districts: &[AdminId], petition:i8) -> io::Result<i64> {
         let day = self.clock.current_day();
         let now = self.clock.snapshot().total_minutes;
         let market = &self.macro_economy.markets()[&area.unit];
@@ -277,6 +277,15 @@ impl InitialWorld {
         } else {
             500
         };
+        // Move only the proposed import target, by one existing review step.
+        // Direct orders, emergency exemptions and senior needs prevail.
+        let import=if war || strain || consumer_stress || strategic>=0.25 || cash<=0
+            || self.crisis_import_holiday(owner) || self.player_directs(owner) {import}
+            else {match petition {
+                1=>import.saturating_add(100).min(10_000),
+                -1=>import.saturating_sub(100).max(100),
+                _=>import,
+            }};
         fn step(rate: u16, target: u16, limit: u16) -> u16 {
             if rate < target {
                 rate.saturating_add(limit).min(target)
@@ -404,6 +413,49 @@ impl InitialWorld {
 
         // Quote food alongside civic and stores claims before spending.
         Ok(budget)
+    }
+
+    pub(in crate::formal_bootstrap) fn demand_lot(&self,cash:i64,ticks:i64,remaining:i64)->i64{
+        affordable_lot(cash,ticks,remaining)
+    }
+
+    // Use the existing domestic subscription register. Exclude controlled,
+    // insolvent and credit-funded enterprises, and reserve a payroll cycle.
+    pub(in crate::formal_bootstrap) fn demand_subscriber(&self,owner:&str,unit:&str)->Option<(String,i64)>{
+        let treasury=self.ledger.default_account(owner)?;
+        let crisis=self.dynamic_crises.industry_effects(self.clock.current_day());
+        self.ai_calendar.investors.get(unit)?.iter().filter_map(|id|{
+            let org=self.organization(id)?;
+            let firm=org.firm.as_deref()?;
+            if !firm.starts_with("firm:") || self.player_directs(id) || !self.organization_operating(id) || self.private_credit().sites.contains_key(id)
+                || self.government_at(Some(&org.place),None)!=Some(owner)
+                || self.enterprises.stopped.contains(firm) || self.org_registry.allocation.stopped(id,"production"){return None;}
+            let row=self.org_registry.reporting_row(id)?;
+            let actor=self.org_registry.office_person(row.id()).unwrap_or(id.as_str());
+            if self.org_registry.office_control(row.id())==0 || actor==self.player
+                || !self.enterprise_consent(id,actor)
+                || actor!=id.as_str() && !self.personal_signature_available(actor){return None;}
+            let balance=self.ledger.bond_investor(firm)?;
+            if balance.denomination!=treasury.denomination || org.account.as_deref()!=Some(balance.account_id)
+                || self.wages.unpaid_for(balance.account_id)>0{return None;}
+            let reserve=if let Some(plant)=self.funded_site_base(firm){
+                let (operator,payer,account)=self.industrial_principal(plant)?;
+                if operator!=id.as_str() || payer!=firm || account!=balance.account_id
+                    || self.enterprises.industry_restart_limits.contains_key(firm){return None;}
+                let signal=self.industrial_opportunity(plant,&crisis)?;
+                if signal.margin<=0. || self.supply_mandate(plant,id,&signal.center).is_some(){return None;}
+                signal.working_reserve
+            }else if let Some(t)=org.terms{
+                i64::try_from(t.positions).ok()?.checked_mul(t.hours)?.checked_mul(t.wage_per_hour)?.checked_mul(REVIEW_DAYS)?
+            }else if !org.jobs.is_empty(){
+                org.jobs.iter().try_fold(0i64,|sum,k|{
+                    let job=self.work_opening.job(k)?;
+                    sum.checked_add(i64::try_from(job.positions).ok()?.checked_mul(job.hours)?.checked_mul(job.wage_per_hour)?)
+                })?.checked_mul(REVIEW_DAYS)?
+            }else{return None;};
+            let free=balance.available.saturating_sub(reserve.max(self.ledger.dividend_guard(balance.account_id,firm)));
+            (free>=1000).then_some((firm.to_owned(),free/10))
+        }).max_by_key(|(_,cash)|*cash)
     }
 
     fn ai_relief(&self, owner: &str, district: AdminId) -> Option<(String, i64)> {

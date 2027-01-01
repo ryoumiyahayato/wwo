@@ -188,7 +188,7 @@ impl InitialWorld {
             CareerVisit::PatentIntroduction{buyer,grantor,process} => {
                 if buyer==grantor || !self.player_controls_research(buyer)
                     || !matches!(process.as_str(),"steam_railway"|"machine_tools")
-                    || !self.technology_v2.license_offers.contains(grantor) {return None;}
+                    || !self.public_drawings(buyer).iter().any(|&(s,t)|s==grantor && t==process) {return None;}
                 grantor
             }
         };
@@ -218,11 +218,37 @@ impl InitialWorld {
         self.character_engine.commission.as_mut().unwrap().arrived=true;
     }
 
+    pub fn patent_visit_status(&self)->Option<(u64,bool)> {
+        let r=self.character_engine.commission.as_ref()?;
+        (r.person==self.player && matches!(&r.visit,CareerVisit::PatentIntroduction{..})).then_some((r.ticket,r.arrived))
+    }
+
     pub fn withdraw_career_visit(&mut self) {
         // An abandoned commission does not cancel or refund a paid journey.
         self.character_engine.commission=None;
     }
 
+    // Ordinary travel also permits an in-person signature. A matching
+    // commission, if present, additionally requires its own delivered ticket.
+    pub(in crate::formal_bootstrap) fn present_drawings(&mut self,buyer:&str,seller:&str,tech:&str)
+        ->io::Result<crate::formal_bootstrap::tech::DrawingDecision> {
+        use crate::formal_bootstrap::tech::DrawingDecision;
+        let ticket=self.character_engine.commission.as_ref().filter(|r|matches!(&r.visit,
+            CareerVisit::PatentIntroduction{buyer:b,grantor:g,process:p} if b==buyer && g==seller && p==tech));
+        if ticket.is_some_and(|r|!r.arrived || r.person!=self.player
+            || self.player_current_place()!=Some(r.destination.as_str())) {
+            return Err(invalid("本次访厂尚未到站"));
+        }
+        let ticket=ticket.map(|r|r.ticket);
+        let decision=self.sign_drawings(buyer,seller,tech,true)?;
+        if let Some(serial)=ticket.filter(|_|decision!=DrawingDecision::Rejected) {
+            self.character_engine.commission=None;
+            if decision==DrawingDecision::Paid {
+                self.report_career_change(&self.player.clone(),serial,"visit","工艺许可成交","来访企业已支付工艺许可费。");
+            }
+        }
+        Ok(decision)
+    }
     /// The visitor may present the proposal, not presume the host's assent.
     /// Commercial introductions close only on an actual funded licence.
     pub fn conclude_career_visit(&mut self) -> io::Result<bool> {

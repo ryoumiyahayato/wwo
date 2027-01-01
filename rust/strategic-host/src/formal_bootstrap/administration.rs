@@ -17,7 +17,20 @@ impl InitialWorld {
         let book = if let Some(book) = self.administrative_market_book() { book }
             else { opening = MarketBook::open(self); &opening };
         let direct = format!("market:center:{place}");
-        if place.starts_with("hub:") && self.transport.network().market_capital(unit) == Some(place)
+        if self.economic_opening.rangoon_opening() {
+            if let Some(center) = markets::burma_stock_market(unit, place)
+                .filter(|&center| book.nodes.get(center).is_some_and(|n| n.unit == unit)) {
+                return center.to_owned();
+            }
+        }
+        if place.starts_with("hub:") && (self.transport.network().market_capital(unit) == Some(place)
+            || self.economic_opening.black_sea_opening() && place == markets::BATUM_HUB
+            || self.economic_opening.chemnitz_opening() && place == markets::CHEMNITZ_HUB
+            || self.economic_opening.industry_works() && place == markets::BRANDAN_HUB
+            || self.economic_opening.industry_assam() && place == crate::formal_macro::assam::STILL
+            || self.economic_opening.industry_amazon() && crate::formal_macro::AMAZON_MARKETS.iter()
+                .any(|row| row.2 == direct)
+            || self.economic_opening.donbas_rail() && matches!(place, markets::KHARKOV | markets::YUZOVKA))
             && book.nodes.get(&direct).is_some_and(|n| n.unit == unit) {
             return direct;
         }

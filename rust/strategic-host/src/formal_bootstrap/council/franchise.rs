@@ -14,7 +14,7 @@ impl Power {
 impl InitialWorld {
     // Resolve the registered address, including a formal seat or a dated
     // station not present in the static place table. Never use travel.place.
-    fn home_district(&self, person: &str) -> Option<AdminId> {
+    pub(super) fn home_district(&self, person: &str) -> Option<AdminId> {
         let home = self.person_home(person)?;
         self.character_location_at(home).admin_id.or_else(||
             self.administrative_opening.station_district(self.transport(), home))
@@ -144,7 +144,7 @@ impl InitialWorld {
         }
         p.support = slot;
         let person = self.player.clone();
-        self.chamber_mut(id).participation.insert(person, p);
+        self.chamber_mut(id).participation.insert(person.clone(), p);
         Ok(())
     }
 
@@ -187,8 +187,9 @@ impl InitialWorld {
         p.chair_until = 0;
         p.delivered = 0;
         let person = self.player.clone();
-        self.chamber_mut(id).participation.insert(person, p);
+        self.chamber_mut(id).participation.insert(person.clone(), p);
         if let Some(previous) = former {
+            self.chamber_mut(id).drop_commissions(&person);
             if !self.represents_faction(id, previous, &self.player) {
                 self.clear_delegate_instructions(id, previous);
             }
@@ -220,6 +221,7 @@ impl InitialWorld {
     pub(in crate::formal_bootstrap) fn leave_organization_factions(&mut self, org: &str, person: &str) {
         let Ok(id) = OrgId::new(org) else { return };
         if let Some(chamber) = self.org_registry.councils.sessions.get_mut(&id) {
+            chamber.drop_commissions(person);
             chamber.participation.remove(person);
             for m in chamber.motions.iter_mut().filter(|m| m.stage.open()) {
                 m.stances.retain(|s| s.author.as_deref() != Some(person));

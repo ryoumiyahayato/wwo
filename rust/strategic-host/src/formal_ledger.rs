@@ -784,6 +784,30 @@ impl Ledger {
         self.commit_batch(&hold, legs, minute, &BTreeMap::from([(hold.as_str(), face)]))
     }
 
+    pub(crate) fn worker_guarantees(&self)->impl Iterator<Item=&str>{
+        self.regional.iter().flat_map(|r|r.reservations.keys())
+            .filter(|k|k.starts_with("worker-guarantee:")).map(String::as_str)
+    }
+
+    pub(crate) fn consumer_batch(&self,id:&str,minute:i64,tickets:&[String],releases:&BTreeMap<String,i64>)->bool{
+        let expected=typed_map([
+            ("transactions", json!(["array", tickets])),
+            ("releases", typed_map(releases.iter().map(|(id,amount)|(id.as_str(),typed_int(*amount))))),
+            ("minute", typed_int(minute)),
+        ]);
+        self.regional.as_ref().and_then(|r|r.payment_batches.get(id))==Some(&expected)
+    }
+
+    pub(crate) fn consumer_hold_keys(&self)->impl Iterator<Item=&str>{
+        self.regional.iter().flat_map(|r|r.reservations.keys())
+            .filter(|k|k.starts_with("consumer-capital:")).map(String::as_str)
+    }
+
+    pub(crate) fn pension_hold_keys(&self)->impl Iterator<Item=&str>{
+        self.regional.iter().flat_map(|r|r.reservations.keys())
+            .filter(|k|k.starts_with("pension-saving:")).map(String::as_str)
+    }
+
     pub(crate) fn character_action_holds(&self) -> impl Iterator<Item = (&str, &str, i64)> {
         self.regional.iter().flat_map(|r| r.reservations.iter())
             .filter(|(id, _)| id.starts_with("character-action-capital:"))
@@ -1055,6 +1079,17 @@ impl Ledger {
 
     pub(crate) fn has_payment_batch(&self, id: &str) -> bool {
         self.regional.as_ref().is_some_and(|regional| regional.payment_batches.contains_key(id))
+    }
+
+    pub(crate) fn retrofit_batches(&self) -> impl Iterator<Item = &str> {
+        self.regional.iter().flat_map(|r| r.payment_batches.range("pm-order:".to_owned()..)
+            .take_while(|(id, _)| id.starts_with("pm-order:"))
+            .map(|(id, _)| id.as_str()))
+    }
+
+    pub(crate) fn payment_batch_ids(&self, id: &str) -> Option<&[Value]> {
+        let batch = self.regional.as_ref()?.payment_batches.get(id)?;
+        tagged(lookup(map(batch).ok()?, "transactions")?, "array").ok()
     }
 
     pub(crate) fn payment(&self, id: &str) -> Option<LedgerPayment<'_>> {

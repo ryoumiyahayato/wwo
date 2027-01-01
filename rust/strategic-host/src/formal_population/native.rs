@@ -43,6 +43,10 @@ pub(super) struct History {
     pub(super) social_outflow: BTreeMap<String, u64>,
     pub(super) mobile_social: BTreeMap<String, MobileSocial>,
     pub(super) development: BTreeMap<String, Development>,
+    // Derived from live terms, never serialized or used as payment evidence.
+    pub(super) school_sponsors: std::sync::OnceLock<BTreeMap<String, Vec<String>>>,
+    pub(super) closed_schools: (i64, BTreeMap<String, Vec<(String, bool)>>),
+    pub(super) school_claims: (i64, BTreeMap<String, u64>),
     pub(super) restoring_social: bool,
 }
 
@@ -141,6 +145,21 @@ fn male_births(unit: &str, minute: i64, members: u64) -> u64 {
 }
 
 impl Population {
+    // Closed-day registrations for one resident pool. A compacted event
+    // is counted in the rollup only, never a second time as a journal row.
+    pub(crate) fn registered_deaths(&self,pool:&str,day:i64)->u64 {
+        let j=&self.history.journal;
+        let start=j.partition_point(|r|r.minute/MINUTES_PER_DAY<day);
+        let archived=self.history.rollup.as_ref().and_then(|r|r.daily.get(pool))
+            .and_then(|r|r.get(&day)).map_or(0,|pair|pair.1);
+        j[start..].iter().take_while(|r|r.minute/MINUTES_PER_DAY==day).enumerate()
+            .fold(archived,|n,(i,r)|n+match &r.change {
+                Change::NamedDeath{..} if self.history.named_event_origins.get(&(start+i)).is_some_and(|p|p==pool)=>1,
+                Change::AnonymousDeaths{unit,members,..} if unit==pool=>*members,
+                _=>0
+            })
+    }
+
     pub fn journal_revision(&self) -> usize { self.history.journal.len() + self.history.rollup.as_ref().map_or(0, |r| r.events) }
 
     /// Count crossings in (previous close, close], including midnight arrivals.
@@ -339,6 +358,9 @@ impl Population {
             return Err(invalid("invalid live population development snapshot"));
         }
         self.history.development = snapshot.development;
+        self.history.school_sponsors.take();
+        self.history.school_claims = Default::default();
+        self.history.closed_schools = Default::default();
         self.history.restoring_social = false;
         if !snapshot.ethos.restore_review_day(minute / MINUTES_PER_DAY)
             || !snapshot.ethos.valid_for(&self.pools) {

@@ -1,0 +1,16 @@
+
+running 1 test
+test formal_bootstrap::tech::tests::b3_refinery_dated_study_debits_research_but_never_installs_or_credits_outputs ... P73 CROSSWALK district=4438 pool=raj_agra_benares old=market:center:place:allahabad new=market:center:place:benares
+
+thread 'formal_bootstrap::tech::tests::b3_refinery_dated_study_debits_research_but_never_installs_or_credits_outputs' (450) panicked at src/formal_tech.rs:517:91:
+called `Result::unwrap()` on an `Err` value: Custom { kind: InvalidData, error: "insufficient funds or payment bounds exceeded" }
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    formal_bootstrap::tech::tests::b3_refinery_dated_study_debits_research_but_never_installs_or_credits_outputs
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 1728 filtered out; finished in 84.40s
+

@@ -1,0 +1,44 @@
+{
+  "date": "1900-01-01",
+  "calibration": "One standard riveted railway equipment batch per day is a model ceiling. Each 18-tonne batch uses 14 tonnes of steel, 2 tonnes of sawn timber and 0.6 machinery units, with 1400 laborers and 400 skilled workers for eight hours. The batch has no one-to-one conversion to locomotives. The 1897 standard locomotive weighed 52.5 tonnes in working order. Its tare weight cannot be inferred from that figure.",
+  "company": "Русское паровозостроительное и механическое общество",
+  "history": "The company was established in 1895. In 1897 the works had 2530 workers and completed its first locomotive at year-end. The hundredth locomotive was completed on 1898-11-21.",
+  "metal_supply": "The early works lacked in-house cast steel production and experienced interruptions to metal deliveries.",
+  "metal_source": "https://history.org.ua/LiberUA/978-966-02-7399-3/978-966-02-7399-3.pdf#page=35",
+  "locomotive_series": {
+    "type": "ОД",
+    "units_1899": 191,
+    "units_1900": 169,
+    "source": "https://pro-parovoz.ru/index.php/component/k2/919-o-seriya-gruzovoj-parovoz.html"
+  },
+  "suppliers": "The works purchased from French and German suppliers, including the Saxon machine works in Chemnitz. Procurement conveys no manufacturing rights.",
+  "company_source": "https://iriran.ru/sites/default/files/2024-03/EconomicHistory_2007.pdf#page=99",
+  "baldwin": {
+    "key": "baldwin_locomotive",
+    "daily_capacity": 3,
+    "calibration": "The 1899 workforce supports at most three 1800-person catalogue batches per day after rounding down. Each 18-tonne batch represents railway equipment. No locomotive count is inferred. Retain the Philadelphia firm's opening inventory.",
+    "workers_1899": 6336,
+    "workers_1900": 8208,
+    "locomotives_1899": 901,
+    "locomotives_1900": 1217,
+    "exports_1900": 365,
+    "sources": [
+      "https://www.iss.u-tokyo.ac.jp/publishments/dpf/pdf/f-196.pdf#page=25",
+      "https://zimmer.fresnostate.edu/~gregl/Baldwin.pdf#page=110"
+    ]
+  },
+  "sites": [
+    {
+      "key": "kharkov_locomotive",
+      "name": "俄国机车制造与机械股份公司",
+      "site_name": "哈尔科夫机车厂",
+      "polity": "russian_empire",
+      "district": "administrative_region:ristat_district_483",
+      "labor_pool": "administrative_region:ristat_province_52",
+      "recipe": "railway_works",
+      "daily_capacity": 1,
+      "opening_stock_milli": {},
+      "source": "https://repository.kpi.kharkov.ua/server/api/core/bitstreams/4e3f4dc8-eef2-493d-8879-7e40f3f66674/content#page=57"
+    }
+  ]
+}

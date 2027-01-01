@@ -106,6 +106,7 @@ pub(crate) struct CharacterOutput {
     pub development: Option<PlayerDevelopment>,
     pub deaths: Vec<DeathNotice>,
     pub work_eligible: BTreeSet<String>,
+    pub care_needs: BTreeSet<String>,
     // Restore-only provenance for narrowly migrating the old slot header.
     // Never serialized or consulted by runtime permission queries.
     pub migrated_legacy_literacy: bool,
@@ -147,6 +148,10 @@ impl CharacterOutput {
         person_profile(&self.system, person, social)
     }
 
+    pub(crate) fn age_on(&self,person:&str,day:i64)->Result<u32>{
+        calendar_age_at(&self.system,person,day)
+    }
+
     pub(crate) fn age_years(&self, person: &str) -> Result<u32> {
         calendar_age(&self.system, person)
     }
@@ -166,7 +171,12 @@ impl CharacterOutput {
     fn from_system(system: CharacterSystem, player: &str, social: SocialFacts,
         assessment: Option<wwo_character_core::ActionAssessment>, deaths: Vec<DeathNotice>) -> Result<Self> {
         let mut work_eligible = BTreeSet::new();
+        let mut care_needs = BTreeSet::new();
         for person in system.records() {
+            let health=&person.health;
+            if health.death.is_none() && (health.disease.is_some() || health.current<health.recovery_ceiling) {
+                care_needs.insert(person.identity.id.clone());
+            }
             if system.can_do_physical_work(&person.identity.id)? {
                 work_eligible.insert(person.identity.id.clone());
             }
@@ -175,7 +185,7 @@ impl CharacterOutput {
         let development = system.player_development(player).cloned();
         Ok(Self {
             day: system.day(), able_to_work: work_eligible.contains(player),
-            system, profile, assessment, development, deaths, work_eligible, migrated_legacy_literacy: false,
+            system, profile, assessment, development, deaths, work_eligible, care_needs, migrated_legacy_literacy: false,
         })
     }
 }
@@ -247,8 +257,13 @@ pub(crate) fn restore_native_identities(
 pub(crate) struct DayActivity<'a> {
     pub work: BTreeMap<String, String>,
     pub lesson: Option<(Language, u16, String)>,
+    pub bilingual_lessons:Vec<(String,String,Language,u16,u64,i64)>,
+    pub oral_lessons:Vec<(String,Vec<String>,Language,u16,u64,i64)>,
+    pub evening_lessons: Vec<(String, String, Language, u16)>,
     pub rest_by_person: BTreeMap<&'a str, u16>,
     pub medical_care_known_zero: bool,
+    pub attended_care: BTreeSet<String>,
+    pub inpatient_care: BTreeSet<String>,
     pub nutrition: Option<u16>,
     pub nutrition_by_person: BTreeMap<String, u16>,
     pub settled_meal_purchases: BTreeSet<String>,
@@ -358,7 +373,13 @@ impl CharacterHost for RuntimeRequest<'_> {
                 })
             }).or_else(|| self.nutrition.and_then(|nutrition| nutrition.get(id).copied())),
             rest: self.activity.and_then(|activity| activity.rest_by_person.get(id).copied()),
-            medical_care: self.activity.and_then(|activity| activity.medical_care_known_zero.then_some(0)),
+            medical_care: self.activity.and_then(|activity| {
+                // Basic outpatient care gets the midpoint of the existing
+                // care scale for one health close, never inpatient coverage.
+                if activity.inpatient_care.contains(id) {Some(1000)}
+                else if activity.attended_care.contains(id) {Some(500)}
+                else {activity.medical_care_known_zero.then_some(0)}
+            }),
             ..ObservedConditions::default()
         })
     }
@@ -469,6 +490,27 @@ fn execute(mut system: CharacterSystem, input: &RuntimeRequest<'_>) -> Result<Ch
                         learning(&mut system, person, "employment", "完成正式工作", 35)?;
                     }
                 }
+                for (tutor,pupil,language,effort,press,issue) in &activity.bilingual_lessons {
+                    if tutor!=pupil && system.death(tutor).is_none() && system.death(pupil).is_none(){
+                        system.completed_reading_lesson(pupil,*language,*effort,
+                            &format!("bilingual:{}:{press}:{issue}",input.day))?;
+                    }
+                }
+                for (tutor,group,lang,effort,press,issue) in &activity.oral_lessons {
+                    if system.death(tutor).is_some() || group.iter().filter(|p|system.death(p).is_none()).count()<2 {continue;}
+                    for pupil in group {
+                        if system.death(pupil).is_none() {
+                            system.completed_oral_lesson(pupil,tutor,*lang,*effort,
+                                &format!("spoken-class:{}:{press}:{issue}:{tutor}",input.day))?;
+                        }
+                    }
+                }
+                for (tutor, pupil, language, effort) in &activity.evening_lessons {
+                    if tutor==pupil || tutor==input.player || pupil==input.player
+                        || system.death(tutor).is_some() || system.death(pupil).is_some() {continue;}
+                    system.completed_reading_lesson(pupil,*language,*effort,
+                        &format!("evening-school:{}",input.day))?;
+                }
                 if system.death(input.player).is_none() {
                     if let Some((language, effort, source)) = &activity.lesson {
                         system.completed_reading_lesson(input.player, *language, *effort, source)?;
@@ -526,9 +568,13 @@ fn person_profile(system: &CharacterSystem, person: &str, social: SocialFacts) -
 }
 
 fn calendar_age(system: &CharacterSystem, person: &str) -> Result<u32> {
-    let birth = calendar_date(system.birth_day(person)?);
     let day = system.death(person).map_or(system.day(), |death| death.day);
-    let now = calendar_date(i64::from(day));
+    calendar_age_at(system,person,i64::from(day))
+}
+
+fn calendar_age_at(system:&CharacterSystem,person:&str,day:i64)->Result<u32>{
+    let birth=calendar_date(system.birth_day(person)?);
+    let now=calendar_date(day);
     let before_birthday = (now.1, now.2) < (birth.1, birth.2);
     u32::try_from(now.0 - birth.0 - i64::from(before_birthday))
         .map_err(|_| Error("invalid calendar age".into()))

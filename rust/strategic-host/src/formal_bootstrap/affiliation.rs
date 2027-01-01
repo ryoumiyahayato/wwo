@@ -553,6 +553,7 @@ impl InitialWorld {
 
     fn cancel_superior_orders(&mut self, id: &OrgId) {
         if let Some(army) = self.armies.units.get_mut(id.as_str()) {
+            army.leave_post();
             army.destination = None;
             self.armies.pending.retain(|o| o != id.as_str());
         }

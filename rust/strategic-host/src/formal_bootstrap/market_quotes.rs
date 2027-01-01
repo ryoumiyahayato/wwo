@@ -402,3 +402,35 @@ mod tests {
         Ok(())
     }
 }
+
+impl InitialWorld {
+    pub(super) fn port_wire_window(&self, from:&str, to:&str)->Option<(String,i64,i64)> {
+        let point=|place:&str| {
+            if !self.transport.has_local_shipping(place) {return None;}
+            let center=self.market_center_at(place)?;
+            let unit=self.macro_economy.local.get(&center)?.unit.as_str();
+            Some((center,(unit,self.place_coordinates(place)?)))
+        };
+        let (_,a)=point(from)?;
+        let (source,b)=point(to)?;
+        let (delay,since)=self.active_wire_window(a,b)?;
+        Some((source,delay,since))
+    }
+
+    // Derive receipt time from the saved daily close. Never bridge a missing
+    // publication, a repair, or the archive's much sparser weekly history.
+    pub(super) fn port_wire_pair(&self, window:(String,i64,i64), good:&str)->Option<[MarketQuoteSnapshot;2]> {
+        let (source,delay,since)=window;
+        let now=self.clock.snapshot().total_minutes;
+        let i=self.macro_economy.trade_index(good)?;
+        let mut frames=self.market_quotes.0.iter().rev().filter(|f|f.minute<=now-delay);
+        let mut next=|| {
+            let f=frames.next()?;
+            let q=f.nodes.get(&source)?.goods[i]?;
+            (q.observed_minute==f.minute && f.minute>since && now-delay-f.minute<2*MINUTES_PER_DAY).then_some(q)
+        };
+        let latest=next()?;
+        let prior=next()?;
+        (latest.observed_minute-prior.observed_minute==MINUTES_PER_DAY).then_some([prior,latest])
+    }
+}

@@ -46,6 +46,7 @@ impl InitialWorld {
         let army=self.armies.units.get_mut(id).unwrap();
         self.org_registry.discharge_commander(&army.organization, &self.player, self.clock.current_day());
         army.condition.wounded=wounded;
+        army.condition.rear=army.condition.rear.min(wounded);
         army.ordnance.demobilized=retired;
         if army.strength==0 && wounded==0{
             army.ordnance.close_field_issue(); army.ordnance.peacetime=true;
@@ -132,6 +133,7 @@ impl InitialWorld {
         let army = self.armies.units.get_mut(id).unwrap();
         army.strength -= active;
         army.condition.wounded -= wounded;
+        army.condition.rear=army.condition.rear.min(army.condition.wounded);
         army.resize_composition();
         army.destination = None;
         // Releasing part of a formation does not stand down those still serving.

@@ -91,12 +91,20 @@ impl InitialWorld {
     }
 
     pub(super) fn chapter_request(&self, row: &Org) -> Option<(usize, Measure)> {
+        self.chapter_request_except(row,None)
+    }
+
+    pub(super) fn chapter_request_except(&self,row:&Org,except:Option<PolicyAxis>)->Option<(usize,Measure)> {
+        self.chapter_request_among(row,PolicyAxis::ALL.into_iter().filter(|&a|Some(a)!=except))
+    }
+
+    pub(super) fn chapter_request_among(&self,row:&Org,axes:impl Iterator<Item=PolicyAxis>)->Option<(usize,Measure)> {
         let id = row.id().as_str();
         let chapter = self.civic_chapter(id)?;
         let reg = self.chapter_registration(id)?;
         let last = self.last_policy_session(reg.anchor)?;
         if chapter.state != CivicState::Active || last.voting == 0 || !last.support.contains_key(id) { return None; }
-        let axis = PolicyAxis::ALL.into_iter()
+        let axis = axes
             .filter(|&axis| !self.under_review_or_recent(row.id(), &Measure::Position(axis, 0)))
             .max_by_key(|&axis| {
             let i = axis as usize;

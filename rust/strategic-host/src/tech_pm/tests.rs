@@ -627,17 +627,17 @@ fn coke_byproducts_and_woven_jute_sacks_are_accounted_once() -> io::Result<()> {
 fn personal_tech_migration_covers_all_bills_without_bonuses() -> io::Result<()> {
     let catalog = ProductionMethodCatalog::load()?;
     let groups = [
-        ("steelworks", "puddling converter open_hearth electric_arc inspected"),
+        ("steelworks", "puddling converter open_hearth electric_arc inspected continuous regulated"),
         ("chemical_works", "leblanc solvay haber phosphate_acidulation"),
         ("paper_mill", "electric"),
-        ("machine_works", "assembly inspected ground"),
+        ("machine_works", "assembly inspected ground individual_drives"),
         ("coal_mine", "electric steam_drainage"),
         ("iron_mine", "electric"),
         ("copper_mine", "electric flotation"),
         ("farm_wheat", "reaper tractor precision screened spring zoned graded"),
         ("farm_livestock", "dairy chilled beef separated"),
         ("coke_works", "recovery"),
-        ("cotton_mill", "electric"),
+        ("cotton_mill", "electric blended"),
         ("wool_mill", "electric"),
         ("cement_works", "jute_sacks precipitator"),
         ("thermal_power", "turbine diesel"),
@@ -657,14 +657,14 @@ fn personal_tech_migration_covers_all_bills_without_bonuses() -> io::Result<()> 
         ("soap_works", "steam"),
         ("timber_camp", "winch"),
         ("sawmill", ""),
-        ("preserving", "retort"),
+        ("preserving", "retort metal_cans"),
     ];
     assert_eq!(groups.len(), 31);
     let legacy:Value=serde_json::from_str(DATA)?;
     let old=legacy["methods"].as_array().unwrap();
     assert_eq!(old.len(),82);
     assert!(old.iter().all(|row| catalog.method(row["id"].as_str().unwrap()).is_ok()));
-    assert_eq!(catalog.methods().count(), 82 + 5 + 1);
+    assert_eq!(catalog.methods().count(), 82 + 5 + 1 + 5);
     for (group, suffixes) in groups {
         let expected: BTreeSet<_> = suffixes.split_whitespace().map(|s| format!("{group}.{s}"))
             .chain([group.to_string()]).collect();
@@ -675,7 +675,12 @@ fn personal_tech_migration_covers_all_bills_without_bonuses() -> io::Result<()> 
     let tree: Value = serde_json::from_str(TECH)?;
     // All 40 production technologies must remain multiplier-free. Meat
     // inspection is a separate public health prerequisite for the beef line.
-    let prerequisites: BTreeSet<_> = catalog.methods().flat_map(|m| &m.requires)
+    let extension: BTreeSet<_> = catalog.methods().flat_map(|m| &m.requires)
+        .filter(|id| expansion::trial(id).is_some()).map(String::as_str).collect();
+    assert_eq!(extension, BTreeSet::from(["individual_electric_drives", "food_canning", "continuous_rolling", "synthetic_fibres", "automatic_regulators"]));
+    let prerequisites: BTreeSet<_> = catalog.methods()
+        .filter(|m| !expansion::TRIALS.iter().any(|t| t.method == m.id))
+        .flat_map(|m| &m.requires)
         .filter(|id| id.as_str() != "meat_inspection").collect();
     assert_eq!(prerequisites.len(), 40);
     for id in prerequisites {

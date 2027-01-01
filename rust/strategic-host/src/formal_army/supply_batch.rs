@@ -153,9 +153,19 @@ impl InitialWorld {
         }
         self.draw_field_stores(&owner,&units,&mut rows,delivery.is_some(),false,true)?;
         self.fund_field_orders(&owner,&payer,&mut units,&mut rows,delivery.is_some(),false)?;
+        if delivery.is_some() {
+            for r in &mut rows {
+                let unit=&units[r.unit];
+                if unit.sources.is_empty() && r.freight.is_none() && r.open()>0 {
+                    r.issued+=self.dispatch_motor_load(&owner,&unit.id,&r.good,r.open())?;
+                }
+            }
+        }
         for unit in units {
             let range=unit.lines.clone();
+            let id=unit.id.clone();
             self.close_field_day(unit,&rows[range],opening)?;
+            if crate::calendar::date_at_day(day).0>=1944 {self.issue_assault(&id,day);}
         }
         Ok(())
     }
@@ -314,7 +324,7 @@ impl InitialWorld {
         Ok(())
     }
 
-    fn debit_store(&mut self,owner:&str,id:&str,good:&str,center:Option<&str>,n:i64,kind:Draw) {
+    pub(super) fn debit_store(&mut self,owner:&str,id:&str,good:&str,center:Option<&str>,n:i64,kind:Draw) {
         if let Some(c)=center {
             self.draw_treasury_arms(owner,good,c,id,n,kind);
         } else {
@@ -538,6 +548,16 @@ impl InitialWorld {
             if r.delayed>0 {delayed.insert(r.good.clone(),r.delayed);}
             if r.bought>0 {bought.insert(r.good.clone(),r.bought);}
         }
+        // Installed parts cover today's maintenance only. They do not enter
+        // battle stores and cannot fill a durable equipment vacancy.
+        let repaired=if war && a.strength>0 && demand.contains_key("steel") {
+            let daily=self.org_registry.allocation.target(id,"steel").limit(consumables.get("steel").copied().unwrap_or(0));
+            let gap=daily-allocated.get("steel").copied().unwrap_or(0)-bought.get("steel").copied().unwrap_or(0)
+                -delayed.get("steel").copied().unwrap_or(0);
+            let (fitted,cost)=self.install_field_parts(id,&unit.sources,gap)?;
+            spending+=cost;
+            fitted
+        } else {0};
         let army = self.armies.units.get_mut(id).unwrap();
         army.ordnance.rations = rations;
         if army.strength==0 {
@@ -564,7 +584,8 @@ impl InitialWorld {
             if got > 0 && good != "maize" {
                 army.ordnance.field_stores_milli.insert(good.clone(), got);
             }
-            let ratio = (i128::from(got) * 10_000 / i128::from(*n)) as u16;
+            let served=if good=="steel" {got+repaired} else {got};
+            let ratio = (i128::from(served) * 10_000 / i128::from(*n)) as u16;
             if good == "ammunition" { ammo = ratio; } else { maintenance = maintenance.min(ratio); }
         }
         for good in super::ordnance::EQUIPMENT {
@@ -589,6 +610,7 @@ impl InitialWorld {
         country.daily_spending = country.daily_spending.saturating_add(spending).min(MAX_AMOUNT);
         country.fiscal_pressure |= treasury_shortfall
             || spending > 0 && i128::from(spending) * 10 >= i128::from(opening_cash);
+        self.observe_service_issue(id,&unit.sources);
         Ok(())
     }
 }

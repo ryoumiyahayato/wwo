@@ -18,6 +18,12 @@ pub(crate) struct WorldSnapshot(WorldSnapshotData);
 impl TryFrom<Value> for WorldSnapshot {
     type Error = io::Error;
     fn try_from(mut value: Value) -> io::Result<Self> {
+        if value.get("research_opening_basis").is_some_and(|b|!matches!(b.as_u64(),Some(0|1))) {
+            return Err(invalid("invalid research opening discriminator"));
+        }
+        if value.get("research_opening_basis").is_none() && value.get("technology").and_then(Value::as_object)
+            .is_some_and(|owners|owners.values().any(|o|["appropriations","legacy_unreceipted","autonomous_research_paused","retired_project"].iter()
+                .any(|key|o.get(*key).is_some()))) {return Err(invalid("legacy opening contains modern research history"));}
         // Check native wire evidence before serde defaults can convert a
         // deleted true flag to false or convert an explicit null into absence.
         let generation = value.get("p114_savings_version");
@@ -122,6 +128,8 @@ struct WorldSnapshotData {
     estates: estate::EstateBook,
     #[serde(default)]
     technology: tech::ResearchBook,
+    #[serde(default)]
+    research_opening_basis: Option<u8>,
     #[serde(default)]
     technology_v2: Option<technology_v2::HostTechnology>,
     #[serde(default = "finance::Finance::legacy_default")]
@@ -372,6 +380,7 @@ impl InitialWorld {
         if !self.administrative_state.is_empty() {
             snapshot["admin_state"] = serde_json::json!(self.administrative_opening.records(&self.administrative_state));
         }
+        snapshot["research_opening_basis"]=Value::from(u8::from(self.technology.dated_enterprise_opening));
         snapshot
     }
 }
@@ -409,6 +418,9 @@ impl WorldBootstrap {
         let topology = saved.military_grid_topology;
         if base.as_ref().is_some_and(|(_, expected, _)| *expected != topology) {
             return Err(invalid("military grid topology differs from the native opening"));
+        }
+        if economic_opening.industry_supply() && saved.local_markets.is_none() {
+            return Err(invalid("missing industrial supply markets"));
         }
         // Reconstruct firms and their subscription centers with the saved layout.
         // restore_local still validates the complete key set, units and stocks.
@@ -556,7 +568,18 @@ impl WorldBootstrap {
             return Err(invalid("invalid personal career snapshot"));
         }
         world.character_engine = saved.character_engine;
+        if world.economic_opening.salin_opening()
+            && saved.production_methods.is_none() {
+            return Err(invalid("missing historical production methods"));
+        }
         world.restore_production_methods(saved.production_methods)?;
+        let still_credit = world.economic_opening.industry_still_credit();
+        for firm in ["firm:salin_solvay", "firm:new_russia_yuzovka"].into_iter()
+            .chain(still_credit.then_some("firm:standard_oil_nj")) {
+            if let Some(line) = world.enterprises.lines.get_mut(firm) {
+                line.project_salin_transfer(&saved.finance.private_credit, still_credit);
+            }
+        }
         world.restore_character_enterprises(&saved.finance.private_credit)?;
         world.livelihood = saved.livelihood;
         world.households = saved.households;
@@ -615,13 +638,20 @@ impl WorldBootstrap {
             return Err(invalid("invalid booked mineral labor"));
         }
         world.intraday.mineral_labor_spent = saved.mineral_labor_spent;
+        let no_v2=saved.technology_v2.is_none();
         if let Some(technology_v2) = saved.technology_v2 {
             technology_v2.validate_clock(clock, &world.sources)?;
             world.technology_v2 = technology_v2;
             world.validate_exchange_workshops()?;
         }
-        world.restore_research(saved.technology)?;
-        world.validate_method_technology()?;
+        match saved.research_opening_basis {
+            Some(1)=>{},
+            None|Some(0)=>{world.technology.dated_enterprise_opening=false;world.seed_enterprise_technology();},
+            Some(_)=>return Err(invalid("unknown research opening generation")),
+        }
+        let mut book=saved.technology;
+        if saved.research_opening_basis.is_none(){tech::mark_original_research_history(&mut book);}
+        world.restore_research(book)?;
         world.transport = if checkpointed_control {
             // Booked profile, window and paid cargo/ledger checks are independent
             // of which old fight happened to remain in the report window.
@@ -652,6 +682,7 @@ impl WorldBootstrap {
         // The saved quantities and employee balances replace the seeds below.
         world.administrative_market_book = None;
         world.refresh_administrative_markets();
+        world.validate_baku_binding()?;
         // Travel must see the validated reservation index. Equipment stock
         // and investment references need the saved books restored below.
         world.restore_freight_routes()?;
@@ -792,20 +823,142 @@ impl WorldBootstrap {
             return Err(invalid("trade catalogue order differs from the opening"));
         }
         if let Some(local) = saved.local_markets {
+            world.validate_avenue_book(&local)?;
+            // The neutral opening was priced before the first sale. Never
+            // recreate this lot from an arrived shipment or a depleted shelf.
+            const SHANGHAI: &str = "market:center:place:shanghai";
+            let expected = world.native_opening.get("local_markets")
+                .and_then(|m| m.get(SHANGHAI)).and_then(|row| row.get("shanghai_oil"));
+            let actual = local.get(SHANGHAI).and_then(|n| n.shanghai_oil.as_deref());
+            if local.iter().any(|(id, node)| node.shanghai_oil.is_some() &&
+                (id != SHANGHAI || !world.economic_opening.industry_supply() ||
+                    node.unit != "qing_empire" || !node.goods.contains_key("kerosene")))
+                || match (expected, actual) {
+                    (None, None) => false,
+                    (Some(base), Some(lot)) => !base.get("opening_kg")
+                        .and_then(|a| serde_json::from_value::<[f64; 3]>(a.clone()).ok())
+                        .is_some_and(|opening| lot.valid(opening)),
+                    _ => true,
+                }
+            {
+                return Err(invalid("invalid Shanghai public kerosene lots"));
+            }
+            // Lamp oil has no private opening endowment. It can first appear
+            // after a paid, eligible checkout. Grain retains its own rules.
+            if local.values().any(|node| node.seasonal.pantry.contains_key("kerosene")
+                && (!(world.economic_opening.donbas_rail() && node.unit == "qing_empire"
+                    || world.economic_opening.industry_indies_lighting() && node.unit == "cshapes_gw_850"
+                    || world.economic_opening.industry_raj_lighting() && node.unit == "cshapes_gw_750"
+                    || world.economic_opening.kerosene_only_checkout(&node.unit)
+                    || world.economic_opening.industry_retail_lamps() && node.settled_retail_lamps())
+                    || world.macro_economy.last_settlement_hour() < 24
+                    || !node.goods.contains_key("kerosene") || node.class_checkout.is_none()))
+            {
+                return Err(invalid("household lamp oil outside the eligible checkout"));
+            }
             world.macro_economy.restore_local(local, catalog_migration, &world.ledger, minute)?;
+            world.macro_economy.validate_yuzovka_charge(world.economic_opening.industry_yuzovka_coal(),
+                world.economic_opening.industry_yuzovka_coke(),world.economic_opening.industry_yuzovka_heat(),
+                world.enterprises.industry_batches.as_ref()
+                    .and_then(|m|m.get(crate::formal_macro::yuzovka_coal::FIRM)).copied().unwrap_or_default(),
+                &world.ledger, minute)?;
+            world.macro_economy.validate_susu_road_ticket(&world.ledger)?;
+            world.macro_economy.validate_assam_train(&world.transport,&world.ledger,minute)?;
+            if world.economic_opening.industry_namdang() {
+                use crate::formal_macro::assam::{CENTER, lease::FIRM};
+                let cumulative = world.enterprises.industry_batches.as_ref()
+                    .and_then(|m| m.get(FIRM)).copied().unwrap_or_default();
+                let today = world.enterprises.industry_daily_batches.get(FIRM).copied().unwrap_or_default();
+                if !world.macro_economy.local.get(CENTER).and_then(|n| n.namdang.as_deref())
+                    .is_some_and(|book| book.reconciles(world.macro_economy.last_settlement_hour() / 24, cumulative, today)) {
+                    return Err(invalid("Namdang lift does not match settled shifts"));
+                }
+            }
+            if let Some(pipe) = world.macro_economy.local.get(crate::formal_macro::balakhany::CENTER)
+                .and_then(|n| n.balakhany.as_ref()) {
+                let batches = world.enterprises.industry_batches.as_ref().and_then(|m| m.get("firm:branobel"))
+                    .copied().unwrap_or_default();
+                let opening = world.enterprises.material_stock("firm:branobel")
+                    .and_then(|m| m.get("crude_petroleum")).copied().unwrap_or_default();
+                if !pipe.matches_still(batches,opening,world.enterprises.lines.get("firm:branobel"),
+                    world.economic_opening.industry_balakhany_order()) {
+                    return Err(invalid("unbacked Branobel field issue"));
+                }
+            }
             world.refresh_administrative_markets();
         }
+        for (center,node) in &world.macro_economy.local {
+            if let Some(pipe) = node.campina_pipe.as_deref() {
+                let Some((plant,batches)) = world.industrial_plants().find(|(p,_)|p.campina_site()) else {
+                    return Err(invalid("missing Campina refinery"));
+                };
+                if world.credit_center(plant)?.as_str() != center.as_str()
+                    || pipe.issued() > (batches.max(0) as u64).saturating_mul(10_000) {
+                    return Err(invalid("unbacked Campina tank issue"));
+                }
+            }
+            let Some(pipe) = node.grozny_pipe.as_deref() else {continue};
+            let Some((plant,batches)) = world.industrial_plants().find(|(p,_)|p.grozny_site()) else {
+                return Err(invalid("missing Grozny refinery"));
+            };
+            if world.credit_center(plant)?.as_str() != center.as_str()
+                || pipe.issued() > (batches.max(0) as u64).saturating_mul(10_000) {
+                return Err(invalid("unbacked Grozny tank issue"));
+            }
+        }
+        let ore_center = world.administrative_market_book().and_then(|book|
+            book.resource_centers.get(&AdminId::from_pixel(735).unwrap())).map(String::as_str);
+        world.macro_economy.validate_ore_origin(ore_center, &world.ledger)?;
+        world.validate_quay()?;
+        world.validate_intermodal()?;
+        world.validate_field_projects()?;
+        world.validate_municipal_practice()?;
+        world.validate_service_issues()?;
         world.validate_kits()?;
+        // Check original conversion receipts against the loaded cargo and credit
+        // books before finance restoration takes ownership of the latter.
+        world.validate_industrial_practice()?;
+        world.admit_legacy_paid_pm(saved.research_opening_basis.is_none())?;
+        world.validate_retrofit_signatures(&saved.finance.private_credit, no_v2)?;
+        world.validate_method_technology_with_credit(&saved.finance.private_credit)?;
         world.restore_finance_mode(saved.finance, compact_diplomacy)?;
+        world.validate_rubber_inquiries()?;
+        if world.economic_opening.industry_assam() && !world.assam_markets_bound() {
+            return Err(invalid("invalid Assam warehouse binding"));
+        }
+        if world.economic_opening.industry_amazon() && !world.amazon_markets_bound() {
+            return Err(invalid("invalid Amazon warehouse binding"));
+        }
         // The reservation union is checked below, after migrating legacy funds
         // and validating current-vs-original passenger/contract counts.
         world.validate_career_visits()?;
         world.validate_equipment_books()?;
         world.validate_private_credit()?;
+        world.validate_clichy_dispatch()?;
+        world.validate_class_studies()?;
+        world.validate_community_care()?;
+        world.validate_tariff_studies()?;
+        world.validate_alloy_orders()?;
+        world.validate_refining()?;
+        world.validate_freezing()?;
+        world.validate_rail_upgrades()?;
+        world.validate_prefab_panels()?;
+        world.validate_rebuilding()?;
+        world.validate_trains()?;
+        world.validate_paid_works()?;
+        world.validate_statistics()?;
+        world.validate_inquiries()?;
+        world.validate_grid()?;
+        world.validate_trucks()?;
+        world.validate_air_watches()?;
         if legacy_affiliations { world.retire_legacy_runtime_permits()?; }
         let factory_sites = world.factory_roster().into_iter()
             .map(|(firm, operator, owner)| (firm, (operator, owner))).collect();
         world.ledger.validate_factory_sites(world.clock.current_day(), &factory_sites)?;
+        if !world.economic_opening.industry_shop_wear() && world.ledger.has_shop_wear() {
+            return Err(invalid("shop wear outside its economic opening"));
+        }
+        world.validate_upkeep_sessions()?;
         world.validate_machine_orders()?;
         world.restore_personal_pledges()?;
         world.restore_district_policy()?;
@@ -847,7 +1000,11 @@ impl WorldBootstrap {
                     for ((id,place),unit) in ids.iter().zip(places).zip([&row.origin,&row.destination]) {
                         let node = world.macro_economy.local.get(id).ok_or_else(|| invalid("unknown stock endpoint"))?;
                         let station = id.strip_prefix("market:center:").or_else(|| world.transport.network().area_node(unit));
-                        if &node.unit != unit || station != Some(place) { return Err(invalid("incorrect stock endpoint")); }
+                        let quay = world.economic_opening.industry_susu() && id == crate::formal_macro::susu::CENTER
+                            && place == crate::formal_macro::susu::SHORE;
+                        let yard = world.economic_opening.industry_aden_coal() && crate::formal_macro::aden::bound(row)
+                            && place == crate::formal_macro::aden::SHORE && id == crate::formal_macro::aden::CENTER;
+                        if &node.unit != unit || (!quay && !yard && station != Some(place)) { return Err(invalid("incorrect stock endpoint")); }
                     }
                 }
             }
@@ -863,6 +1020,9 @@ impl WorldBootstrap {
         world.resource_clues = saved.resource_clues;
         world.resource_clues.finish_post_restore();
         world.telegraph = saved.world_telegraph;
+        world.validate_phones()?;
+        world.validate_air_copy()?;
+        world.validate_military_boards()?;
         world.restore_armistice_expiration_dispatches(compact_diplomacy)?;
         if let Some(archive) = saved.market_quotes {
             archive.validate(&world)?;
@@ -881,11 +1041,13 @@ impl WorldBootstrap {
         world.validate_affiliations()?;
         world.validate_offices()?;
         world.validate_allocations()?;
+        world.validate_civic_practice()?;
         world.validate_councils()?;
         world.refresh_organization_contacts();
         // Check the same independent cash/credit reconciliation used by the
         // economy monitor, after all saved owners, finance and banks exist.
         if strict_migration { world.check_opening_institution_cash()?; }
+        world.validate_baku_lot()?;
         Ok(world)
     }
 }

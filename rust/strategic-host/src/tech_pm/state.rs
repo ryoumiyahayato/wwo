@@ -45,6 +45,7 @@ impl Retrofit {
     pub(crate) fn receipt(&self, site: &str) -> String {
         format!("tech_pm:{site}:{}", self.started_minute)
     }
+    pub(crate) fn payer_is(&self, account: &str) -> bool { self.payer == account }
     pub(crate) fn contractor_is(&self, seller: &str) -> bool {
         self.contractor == seller
     }
@@ -156,6 +157,32 @@ impl FacilityPmState {
         ledger: &Ledger,
         clock: GameClock,
     ) -> io::Result<Self> {
+        Self::restore_chain(catalog, snapshot, ledger, clock, None)
+    }
+
+    /// Only the fixed V4 opening site can start with an installed non-default
+    /// method. The caller binds the site to the opening roster and revision.
+    pub(crate) fn salin_opening(catalog: &ProductionMethodCatalog) -> io::Result<Self> {
+        let mut state = Self::from_legacy(catalog, "site:salin_solvay", "chemical_works")?;
+        let method = catalog.method("chemical_works.solvay")?;
+        if method.recipe != state.current_id() || method.available_from > 1900 {
+            return Err(invalid("invalid Salin opening method"));
+        }
+        state.0.current_id.clone_from(&method.id);
+        Ok(state)
+    }
+
+    pub(crate) fn restore_salin(catalog: &ProductionMethodCatalog, snapshot: FacilitySnapshot,
+        ledger: &Ledger, clock: GameClock) -> io::Result<Self> {
+        let opening = Self::salin_opening(catalog)?;
+        if snapshot.key != opening.key() || snapshot.recipe.is_some() {
+            return Err(invalid("invalid Salin snapshot"));
+        }
+        Self::restore_chain(catalog, snapshot, ledger, clock, Some(opening.current_id()))
+    }
+
+    fn restore_chain(catalog: &ProductionMethodCatalog, snapshot: FacilitySnapshot,
+        ledger: &Ledger, clock: GameClock, opening: Option<&str>) -> io::Result<Self> {
         if let Some(recipe) = &snapshot.recipe {
             if !snapshot.current_id.is_empty()
                 || snapshot.retrofit.is_some()
@@ -168,6 +195,7 @@ impl FacilityPmState {
         }
         let current = catalog.method(&snapshot.current_id)?;
         if current.id != current.recipe
+            && !(opening == Some(current.id.as_str()) && snapshot.completed.is_empty())
             && (snapshot.as_of_minute < i64::from(current.retrofit_days) * MINUTES_PER_DAY
                 || clock.current_date().year < i64::from(current.available_from))
         {
@@ -178,7 +206,7 @@ impl FacilityPmState {
         {
             return Err(invalid("invalid facility or future PM state"));
         }
-        let mut installed = current.recipe.as_str();
+        let mut installed = opening.unwrap_or(current.recipe.as_str());
         let mut earliest = 0;
         for job in &snapshot.completed {
             if job.started_minute < earliest {

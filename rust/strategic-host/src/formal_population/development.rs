@@ -1,4 +1,6 @@
 //! Household social development is a per-residence snapshot, not a history.
+#[path="engineering_section.rs"]
+mod engineering_section;
 use super::{Population, MAX_POPULATION, ethos::{Bp, SocialTraitAxis, integer_converge_u16}};
 use super::skill_pipeline::{LESSON_HOURS_PER_DAY, TERM, TERM_HOURS};
 use serde::{Deserialize, Serialize};
@@ -22,8 +24,12 @@ pub(crate) struct Course {
 pub(crate) struct SchoolTerm {
     #[serde(default)] pub(crate) vocational: [u64; 3],
     #[serde(default)] pub(crate) instructors: u64,
+    #[serde(default)] pub(crate) higher:bool,
+    #[serde(default)] pub(crate) supplement:bool,
     #[serde(default)]
     attendance: Attendance,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) invoice: Option<SchoolInvoice>,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -40,11 +46,51 @@ struct Attendance {
     // teaching evidence until that day's population/development close.
     #[serde(skip)]
     reservation: Option<(i64, u64)>,
+    #[serde(skip)]
+    paired: Option<(i64, u64)>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct SchoolInvoice {
+    #[serde(default, skip_serializing_if="Option::is_none")]
+    pub(crate) factory:Option<String>,
+    #[serde(default)]
+    pub(crate) reassigned:bool,
+    pub(crate) payer:String,
+    pub(crate) center:String,
+    pub(crate) minute:i64,
+}
+
+impl Course {
+    fn valid_site(&self,t:&SchoolTerm)->bool {
+        if t.supplement && !t.higher {return false;}
+        if t.higher {
+            return t.invoice.as_ref().is_some_and(|i|!i.reassigned && i.factory.is_none())
+                && t.instructors==1 && t.vocational==[0,self.graduates,0];
+        }
+        t.invoice.as_ref().and_then(|i|i.factory.as_ref()).is_none_or(|site|
+            t.instructors==1 && t.vocational[1..]==[0,0] && site.starts_with("site:")
+                && site.strip_prefix("site:")==self.government.strip_prefix("organization:"))
+    }
+
+    pub(crate) fn completed_instruction(&self,day:i64)->Option<[bool;2]> {
+        let t=self.term.as_ref()?;
+        if t.invoice.as_ref().is_some_and(|i|i.reassigned) || !self.valid_site(t) || self.due<TERM || self.due>day || !t.valid(self.graduates,self.due-TERM,day)
+            || t.attendance.last_day!=Some(day) || t.attendance.awarded!=[true;4]
+            || t.theory_room()!=0 || t.attendance.theory_hours==0 {return None;}
+        Some([self.graduates>t.vocational.iter().sum::<u64>(),
+            t.attendance.practical_hours[..2].iter().any(|&n|n>=TERM_HOURS)])
+    }
 }
 
 impl SchoolTerm {
+    pub(crate) fn adoption_hours(&self)->(u64,u64) {
+        (self.attendance.theory_hours,self.attendance.practical_hours[..2].iter().sum())
+    }
+
     pub(crate) fn booked(vocational: [u64; 3], instructors: u64) -> Self {
-        Self { vocational, instructors, attendance: Attendance::default() }
+        Self { vocational, instructors, higher:false, supplement:false, attendance: Attendance::default(), invoice:None }
     }
 
     fn valid(&self, graduates: u64, booked: i64, day: i64) -> bool {
@@ -92,13 +138,15 @@ pub(super) struct Development {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     course: Option<Course>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    supplement:Option<Course>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     school: Option<super::skill_pipeline::School>,
 }
 
 impl Default for Development {
     fn default() -> Self {
         Self { technicians: [0; 2], staple_centimes: 0, staple_index: 0, social: [[NEUTRAL; 3]; 5],
-            military_losses: 0, course: None, school: None }
+            military_losses: 0, course: None, supplement:None, school: None }
     }
 }
 
@@ -110,12 +158,15 @@ impl Development {
             && self.social.iter().flatten().all(|&n| n <= 10_000)
             && self.military_losses <= MAX_POPULATION
             && self.school.as_ref().is_none_or(|s| s.valid(people))
-            && self.course.as_ref().is_none_or(|c| {
+            && self.course.as_ref().and_then(|c|c.term.as_ref()).is_none_or(|t|!t.supplement)
+            && self.supplement.as_ref().is_none_or(|c|c.term.as_ref().is_some_and(|t|t.higher && t.supplement)
+                && self.course.as_ref().is_none_or(|r|r.term.as_ref().is_none_or(|t|!t.higher)))
+            && self.course.iter().chain(&self.supplement).all(|c| {
                 if c.government.is_empty() || c.graduates == 0 || c.graduates > MAX_POPULATION || c.paid_centimes <= 0 {
                     return false;
                 }
                 match &c.term {
-                    Some(term) => c.due >= TERM && c.due <= day.saturating_add(TERM)
+                    Some(term) => c.valid_site(term) && c.due >= TERM && c.due <= day.saturating_add(TERM)
                         && term.valid(c.graduates, c.due - TERM, day),
                     None => (day..=day.saturating_add(COURSE_DAYS)).contains(&c.due),
                 }
@@ -152,6 +203,79 @@ impl Population {
         self.history.development.get(pool).and_then(|r|r.school.as_ref())
             .map_or([0;3],|s|s.completed(self.resident_pool(pool).unwrap_or(0)))
     }
+    pub(crate) fn school_continuing(&self, pool: &str) -> u64 {
+        self.history.development.get(pool).and_then(|r| r.school.as_ref()).map_or(0, |s| s.continuing())
+    }
+
+    pub(crate) fn assigned_training_site(&self,pool:&str)->Option<&str> {
+        let term=self.history.development.get(pool)?.course.as_ref()?.term.as_ref()?;
+        term.invoice.as_ref().filter(|i|!i.reassigned)?.factory.as_deref()
+    }
+
+    pub(crate) fn release_training_site(&mut self,pool:&str) {
+        if let Some(i)=self.history.development.get_mut(pool).and_then(|r|r.course.as_mut())
+            .and_then(|c|c.term.as_mut()).and_then(|t|t.invoice.as_mut()).filter(|i|i.factory.is_some()) {
+            i.reassigned=true;
+        }
+    }
+
+    pub(crate) fn school_booking(&self, pool: &str) -> Option<(&str, i64)> {
+        let c = self.history.development.get(pool)?.course.as_ref()?;
+        c.term.as_ref()?;
+        Some((&c.government, c.due - TERM))
+    }
+
+    pub(crate) fn invoiced_classes(&self)->impl Iterator<Item=(&str,&Course)> {
+        self.school_index().values().flatten().flat_map(move |pool|{
+            self.history.development.get(pool).into_iter().flat_map(|r|r.course.iter().chain(&r.supplement))
+                .filter(|c|c.term.as_ref().is_some_and(|t|t.invoice.is_some())).map(move|c|(pool.as_str(),c))
+        })
+    }
+
+    fn school_index(&self)->&std::collections::BTreeMap<String,Vec<String>> {
+        self.history.school_sponsors.get_or_init(|| {
+            let mut index = std::collections::BTreeMap::<String, Vec<String>>::new();
+            for (pool, row) in &self.history.development {
+                if let Some(c) = row.course.as_ref().or(row.supplement.as_ref()) {
+                    index.entry(c.government.clone()).or_default().push(pool.clone());
+                }
+            }
+            index
+        })
+    }
+
+    pub(crate) fn taught_pools<'a>(&'a self, owner: &'a str, day: i64) -> impl Iterator<Item = (&'a str, bool)> {
+        let by_sponsor=self.school_index();
+        let (closed_day, closed) = &self.history.closed_schools;
+        by_sponsor.get(owner).into_iter().flatten().filter_map(move |pool| {
+            let c = self.history.development.get(pool)?.course.as_ref()?;
+            let term=c.term.as_ref()?;
+            if term.invoice.as_ref().is_some_and(|i|i.reassigned) {return None;}
+            let a = &term.attendance;
+            (c.government == owner && c.paid_centimes > 0 && a.theory_hours > 0
+                && day > c.due - TERM && day <= c.due
+                && a.last_day.is_some_and(|last| last > c.due - TERM && last <= day))
+                .then_some((pool.as_str(), a.practical_hours[..2].iter().any(|&h| h > 0)))
+        }).chain(closed.get(owner).filter(|_| *closed_day == day).into_iter().flatten()
+            .map(|(pool, practical)| (pool.as_str(), *practical)))
+    }
+
+    pub(crate) fn reserve_school_pairs(&mut self, pool: &str, day: i64, hours: u64) -> u64 {
+        let Some(c) = self.history.development.get_mut(pool).and_then(|r| r.course.as_mut())
+            else { return 0 };
+        let Some(t) = c.term.as_mut() else { return 0 };
+        if day <= c.due - TERM || t.attendance.last_day.is_some_and(|d| d >= day)
+            || t.attendance.paired.is_some_and(|(d, _)| d == day) { return 0; }
+        let requested = (0..2).map(|i| {
+            let left = (t.vocational[i] * TERM_HOURS).saturating_sub(t.attendance.practical_hours[i]);
+            t.vocational[i].min(left.div_ceil(LESSON_HOURS_PER_DAY))
+        }).sum::<u64>();
+        let per_pair = 2 * LESSON_HOURS_PER_DAY;
+        let pairs = requested.min(hours / per_pair);
+        t.attendance.paired = Some((day, pairs));
+        pairs * per_pair
+    }
+
     pub(crate) fn school_teaching_hours(&self, pool: &str) -> u64 {
         self.history.development.get(pool).and_then(|r| r.course.as_ref())
             .and_then(|c| c.term.as_ref()).map_or(0, |t|
@@ -179,16 +303,41 @@ impl Population {
     /// uses the hours actually reserved; a partially completed practical seat
     /// still needs one paired mentor. No attendance or credentials are issued.
     pub(crate) fn industrial_school_claims(&self, pool: &str, day: i64) -> u64 {
-        let Some(course) = self.history.development.get(pool).and_then(|r| r.course.as_ref()) else { return 0; };
-        let Some(term) = &course.term else { return 0; };
-        if day <= course.due - TERM || term.attendance.last_day.is_some_and(|d| d >= day) { return 0; }
+        let (seen, claims) = &self.history.school_claims;
+        if *seen == day {
+            if let Some(&used) = claims.get(pool) { return used; }
+        }
+        let extra=self.supplement_claims(pool,day);
+        let Some(course) = self.history.development.get(pool).and_then(|r| r.course.as_ref()) else { return extra; };
+        let Some(term) = &course.term else { return extra; };
+        if day <= course.due - TERM || term.attendance.last_day.is_some_and(|d| d >= day) { return extra; }
         let teaching = term.attendance.reservation.filter(|&(d, _)| d == day)
             .map_or(0, |(_, hours)| hours.div_ceil(LESSON_HOURS_PER_DAY));
-        (0..2).fold(teaching, |used, i| {
-            let seats = term.vocational[i];
-            let hours = (seats * TERM_HOURS).saturating_sub(term.attendance.practical_hours[i]);
-            used.saturating_add(seats.min(hours.div_ceil(LESSON_HOURS_PER_DAY)))
-        })
+        teaching+extra+term.attendance.paired.filter(|(d,_)|*d==day).map_or(0,|(_,n)|n)
+    }
+
+    pub(crate) fn paired_pools(&self,day:i64)->Vec<String>{
+        self.school_index().values().flatten().filter(|p|self.reserved_learners(p,day)>0).cloned().collect()
+    }
+
+    pub(crate) fn limit_practice_pairs(&mut self,pool:&str,day:i64,ordinary:u64,paid:[u64;2])->u64{
+        let [_,trades,engineers]=self.ordinary_school_load(pool);
+        let extra=paid[0].saturating_sub(trades+engineers).min(paid[1].saturating_sub(engineers));
+        let Some(row)=self.history.development.get_mut(pool) else{return 0};
+        let mut released=0;
+        for (c,limit) in [(&mut row.course,ordinary),(&mut row.supplement,extra)] {
+            let Some((at,n))=c.as_mut().and_then(|c|c.term.as_mut())
+                .and_then(|t|t.attendance.paired.as_mut()) else{continue};
+            if *at==day && *n>limit {released+=*n-limit;*n=limit;}
+        }
+        released
+    }
+
+    pub(crate) fn reserved_learners(&self,pool:&str,day:i64)->u64{
+        let Some(d)=self.history.development.get(pool) else{return 0};
+        [d.course.as_ref(),d.supplement.as_ref()].into_iter().flatten()
+            .filter_map(|c|c.term.as_ref()?.attendance.paired)
+            .filter_map(|(at,n)|(at==day).then_some(n)).sum()
     }
 
     pub(crate) fn school_practice_sponsor(&self, pool: &str, day: i64) -> Option<&str> {
@@ -200,11 +349,17 @@ impl Population {
             .then_some(course.government.as_str())
     }
 
+    pub(crate) fn engineering_section(&self,pool:&str)->bool {
+        self.history.development.get(pool).and_then(|r|r.course.as_ref())
+            .and_then(|c|c.term.as_ref()).is_some_and(|t|t.higher)
+    }
+
     pub(crate) fn instruction_busy(&self, pool: &str) -> bool {
         self.history.development.get(pool).is_some_and(|row| row.course.is_some())
     }
 
     pub(crate) fn enroll_instruction(&mut self, pool: &str, course: Course) {
+        self.history.school_sponsors.take();
         self.history.development.entry(pool.to_owned()).or_default().course = Some(course);
     }
 
@@ -232,6 +387,16 @@ impl Population {
             self.history.development.remove(pool);
         } else if let Some(row) = self.history.development.get_mut(pool) {
             if let Some(s) = &mut row.school { s.scale(number.saturating_sub(leaving),number); }
+            if let Some(s)=row.supplement.as_mut() {
+                let before=s.graduates;
+                s.graduates-=(u128::from(before)*u128::from(leaving)/u128::from(number.max(1))) as u64;
+                if let Some(t)=&mut s.term {
+                    t.vocational[1]=s.graduates;
+                    let h=&mut t.attendance.practical_hours[1];
+                    *h=(u128::from(*h)*u128::from(s.graduates)/u128::from(before.max(1))) as u64;
+                }
+                if s.graduates==0 {row.supplement=None;}
+            }
             let Some(course) = row.course.as_mut() else {return};
             if let Some(t) = &mut course.term {
                 let mut prefix=0u64;
@@ -255,31 +420,60 @@ impl Population {
     }
 
     pub(crate) fn recent_instruction_spend(&self, government: &str, day: i64, since: i64) -> i64 {
-        self.history.development.values().filter_map(|r| r.course.as_ref())
+        self.history.development.values().flat_map(|r|r.course.iter().chain(&r.supplement))
             .filter(|c| c.government == government && (since + 1..=day).contains(&(c.due - if c.term.is_some() {super::skill_pipeline::TERM} else {COURSE_DAYS})))
             .fold(0_i64, |sum, c| sum.saturating_add(c.paid_centimes))
     }
 
+    #[cfg(test)]
     pub(crate) fn settle_school_instruction(
-        &mut self, pool: &str, day: i64, teachers: u64, placements: [u64; 3],
-    ) {
-        let people = self.resident_pool(pool).unwrap_or(0);
-        let Some(row) = self.history.development.get_mut(pool) else { return; };
-        let Some(course) = row.course.as_mut() else { return; };
+        &mut self,pool:&str,day:i64,teachers:u64,placements:[u64;3],organized:bool,apprenticeship:bool
+    )->Option<Course>{
+        self.settle_sections(pool,day,teachers,placements,organized,apprenticeship,[0;2]).0
+    }
+
+    pub(crate) fn settle_sections(&mut self,pool:&str,day:i64,teachers:u64,placements:[u64;3],
+        organized:bool,apprenticeship:bool,paid_posts:[u64;2])->(Option<Course>,Option<Course>){
+        let [staff,trades,engineers]=self.ordinary_school_load(pool);
+        let mut seats=[0;3];
+        let normal=self.close_ordinary_course(pool,day,teachers,placements,organized,apprenticeship,&mut seats);
+        let spare=paid_posts[0].saturating_sub(trades+engineers).min(paid_posts[1].saturating_sub(engineers));
+        let extra=self.close_supplement(pool,day,teachers.saturating_sub(staff),spare);
+        // Two classes closing together advance a single credential ladder.
+        seats[1]+=extra.as_ref().map_or(0,|c|c.graduates);
+        if seats!=[0;3] {
+            let people=self.resident_pool(pool).unwrap_or(0);
+            if let Some(row)=self.history.development.get_mut(pool){
+                row.school.get_or_insert_with(Default::default).finish_vocational(seats,people);
+            }
+        }
+        (normal,extra)
+    }
+
+    fn close_ordinary_course(
+        &mut self, pool: &str, day: i64, teachers: u64, mut placements: [u64; 3], organized: bool, apprenticeship: bool,
+        credits:&mut [u64;3],
+    ) -> Option<Course> {
+        let Some(row) = self.history.development.get_mut(pool) else { return None; };
+        let Some(course) = row.course.as_mut() else { return None; };
         let Some(term) = course.term.as_mut() else {
             // Earliest save slots recorded a paid promise, but no instructors,
             // curriculum or delivered lessons. Keep the original expenditure;
             // do not manufacture teaching hours or a credential at maturity.
             if day >= course.due { row.course = None; }
-            return;
+            return None;
         };
         if day <= course.due - TERM || term.attendance.last_day.is_some_and(|last| last >= day) {
-            return;
+            return None;
         }
         let reserved = term.attendance.reservation.take().filter(|&(d, _)| d == day)
             .map_or(0, |(_, hours)| hours);
         let given = reserved.min(term.theory_room()).min(teachers.saturating_mul(LESSON_HOURS_PER_DAY));
         term.attendance.theory_hours += given;
+        if apprenticeship || term.higher {
+            let paid_pairs = term.attendance.paired.take().filter(|&(d, _)| d == day).map_or(0, |(_, n)| n);
+            placements[0] = placements[0].min(paid_pairs);
+        }
         let mut record_practice = |i: usize, places: u64| {
             let cap = term.vocational[i] * TERM_HOURS;
             let hours = &mut term.attendance.practical_hours[i];
@@ -291,10 +485,15 @@ impl Population {
         };
         // Engineering placements are a subset of the industrial capacity.
         let engineering = record_practice(1, placements[1].min(placements[0]));
-        record_practice(0, placements[0].saturating_sub(engineering));
+        let trade = record_practice(0, placements[0].saturating_sub(engineering));
         record_practice(2, placements[2]);
+        // A later workshop comparison must see today's actual instructors
+        // and mentors even after graduation or renewal removed the course.
+        let (seen, claims) = &mut self.history.school_claims;
+        if *seen != day { *seen = day; claims.clear(); }
+        claims.insert(pool.to_owned(), given.div_ceil(LESSON_HOURS_PER_DAY) + trade + engineering);
         term.attendance.last_day = Some(day);
-        if day < course.due || term.theory_room() != 0 { return; }
+        if day < course.due || term.theory_room() != 0 { return None; }
         let basic = if term.attendance.awarded[0] {
             0
         } else {
@@ -313,11 +512,23 @@ impl Population {
         let mut taught = 0;
         if basic > 0 || seats != [0; 3] {
             let school = row.school.get_or_insert_with(Default::default);
-            if basic > 0 { taught = school.finish_basic(basic); }
-            if seats != [0; 3] { school.finish_vocational(seats, people); }
+            if basic > 0 { taught = school.finish_basic(basic, organized); }
+            *credits=seats;
         }
-        if finished { row.course = None; }
+        let completed=if finished {
+            // Renewal can precede the sponsor’s research decision this day.
+            // Do not use the new booking as proof of an attended lesson.
+            if course.paid_centimes > 0 && term.attendance.theory_hours > 0 && !term.invoice.as_ref().is_some_and(|i|i.reassigned) {
+                let (closed_day, closed) = &mut self.history.closed_schools;
+                if *closed_day != day { *closed_day = day; closed.clear(); }
+                closed.entry(course.government.clone()).or_default().push((
+                    pool.to_owned(), term.attendance.practical_hours[..2].iter().any(|&h| h > 0),
+                ));
+            }
+            row.course.take()
+        } else {None};
         if taught > 0 { self.grant_completed_literacy(pool, taught); }
+        completed
     }
 
     pub(crate) fn advance_social_pressure(&mut self, pool: &str, input: SocialSignal) {
@@ -361,5 +572,59 @@ impl Population {
         self.ethos.set_social_axis(pool, SocialTraitAxis::Radicalization, Bp::try_from(radical).unwrap());
         self.ethos.set_social_axis(pool, SocialTraitAxis::InstitutionalTrust, Bp::try_from(trust).unwrap());
         self.ethos.nudge_axis(pool, SocialTraitAxis::CivicMobilization, (i32::from(mobilized) - previous as i32) as i16);
+    }
+}
+
+#[cfg(test)]
+mod school_tests {
+    use super::*;
+
+    #[test]
+    fn tech_school_preexisting_booking_keeps_original_practical_seat() {
+        let mut p = Population::initialize(std::collections::BTreeMap::from([("a".into(), 100)]));
+        p.enroll_instruction("a", Course { government: "sponsor".into(), graduates: 1, due: TERM,
+            paid_centimes: 100, term: Some(SchoolTerm::booked([1, 0, 0], 1)) });
+        for day in 1..=TERM {
+            assert_eq!(p.reserve_school_teaching("a", day, 2), 2);
+            p.settle_school_instruction("a", day, 1, [1, 0, 0], false, false);
+        }
+        assert!(!p.instruction_busy("a"));
+        p.enroll_instruction("a", Course { government: "new".into(), graduates: 1, due: TERM * 2,
+            paid_centimes: 100, term: Some(SchoolTerm::booked([0; 3], 1)) });
+        assert_eq!(p.taught_pools("sponsor", TERM).next(), Some(("a", true)));
+        assert!(p.taught_pools("new", TERM).next().is_none());
+        assert!(p.taught_pools("sponsor", TERM + 1).next().is_none());
+    }
+
+    #[test]
+    fn tech_school_pair_hours_stops_and_last_day_claims() {
+        let mut p = Population::initialize(std::collections::BTreeMap::from([("a".into(), 100)]));
+        p.enroll_instruction("a", Course { government: "sponsor".into(), graduates: 1, due: TERM,
+            paid_centimes: 100, term: Some(SchoolTerm::booked([1, 0, 0], 1)) });
+        assert!(p.taught_pools("sponsor", TERM).next().is_none());
+        for day in 1..=TERM {
+            assert_eq!(p.reserve_school_teaching("a", day, 2), 2);
+            let hours = if day == 1 { 3 } else { 4 };
+            assert_eq!(p.reserve_school_pairs("a", day, hours), if day == 1 { 0 } else { 4 });
+            assert_eq!(p.reserve_school_pairs("a", day, 4), 0);
+            let slots = if day == 2 { [0; 3] } else { [1, 1, 0] };
+            p.settle_school_instruction("a", day, 1, slots, true, true);
+            assert_eq!(p.industrial_school_claims("a", day), if day <= 2 { 1 } else { 2 });
+        }
+        assert_eq!(p.taught_pools("sponsor", TERM).next(), Some(("a", true)));
+        assert!(p.taught_pools("other", TERM).next().is_none());
+        assert!(p.taught_pools("sponsor", TERM + 1).next().is_none());
+        assert_eq!(p.school_teaching_hours("a"), 0);
+        for day in [TERM + 1, TERM + 2] {
+            assert!(p.instruction_busy("a"));
+            assert_eq!(p.reserve_school_pairs("a", day, 4), 4);
+            p.settle_school_instruction("a", day, 0, [1, 0, 0], true, true);
+        }
+        assert!(!p.instruction_busy("a"));
+        assert_eq!(p.taught_pools("sponsor", TERM + 2).next(), Some(("a", true)));
+        assert!(p.taught_pools("sponsor", TERM + 3).next().is_none());
+        assert_eq!(p.industrial_school_claims("a", TERM + 2), 1);
+        assert_eq!(p.industrial_school_claims("a", TERM + 3), 0);
+        assert_eq!(p.school_qualifications("a"), [0; 3]);
     }
 }

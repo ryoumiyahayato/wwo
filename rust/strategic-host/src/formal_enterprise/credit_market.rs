@@ -15,30 +15,69 @@ impl MacroEconomy {
         &self, plant: &IndustrialPlant, center: &str, shift: i64,
         wage_bp: u16, cash: i64, expansion_limit: i64, working_limit: i64,
     ) -> Option<(LoanPurpose, String, i64, i64)> {
+        self.first_credit_purchase_with_outlet(plant, center, shift, wage_bp, cash, expansion_limit, working_limit, None)
+    }
+
+    pub(crate) fn first_credit_purchase_with_outlet(
+        &self, plant: &IndustrialPlant, center: &str, shift: i64,
+        wage_bp: u16, cash: i64, expansion_limit: i64, working_limit: i64, still_margin: Option<f64>,
+    ) -> Option<(LoanPurpose, String, i64, i64)> {
         let local = self.local.get(center)?;
-        let mut cost = self.industrial_wage_bill(plant, center, plant.workers_per_batch, wage_bp);
+        let pay = self.shift_pay(plant, center, plant.workers_per_batch, wage_bp);
+        let mut cost = pay.first;
         let mut revenue = 0.;
         let mut excess_demand = false;
         for (good, qty) in &plant.outputs {
-            revenue += local.goods.get(good)?.unit_price() * *qty as f64 / 1000.;
-            excess_demand |= self.commissioning_shortfall(center, good) * 1000. >= *qty as f64;
+            let output = if plant.original_still_batches() > 0 {
+                if shift <= 0 { return None; }
+                plant.output_lots(good, *qty).total(shift) as f64 / shift as f64
+            } else { *qty as f64 };
+            revenue += local.goods.get(good)?.unit_price() * output / 1000.;
+            excess_demand |= if self.metered_output(plant) { self.plant_commission(plant, center, good, *qty) > shift }
+                else { self.commissioning_shortfall(center, good) * 1000. >= plant.output_lots(good, *qty).interval(shift, 1) as f64 };
         }
         let mut can_expand = expansion_limit > 0 && shift == plant.shift_capacity() && plant.daily_capacity < 1000
             && excess_demand && !plant.inputs.is_empty();
+        let retained = self.clichy_cement_offset(plant, center);
+        let lots = |good: &str, n: i64| if good == "cement" && retained > 0 { (n - retained).max(0) } else { n };
+        let mut extra_input = 0.;
         for (good, qty) in &plant.inputs {
-            cost += self.industrial_input_price(center, good) * *qty as f64 / 1000.;
-            let stock = plant.remaining_material_milli(good)
-                .saturating_add((local.goods.get(good)?.inventory * 1000.).floor() as i64);
-            can_expand &= stock >= *qty * (shift + plant.shifts_per_line());
+            let price = self.industrial_input_price(center, good) * plant.charge_milli(good, *qty) / 1000.;
+            if good == "cement" && retained > 0 { extra_input = price; } else { cost += price; }
+            let stock = plant.paid_charges(good)
+                .saturating_add((local.goods.get(good)?.inventory * 1000. * plant.charges_per_milli(good) as f64).floor() as i64);
+            can_expand &= stock >= *qty * lots(good, shift + plant.shifts_per_line());
         }
-        if revenue <= cost { return None; }
-        let reserve = (cost * shift as f64 * REVIEW_DAYS as f64).ceil() as i64;
+        if still_margin.is_none() && !pay.shared && revenue <= cost { return None; }
+        let added_cost = pay.added.map_or(cost, |(_, wage)| cost - pay.first + wage) + extra_input;
+        let daily = if pay.added.is_some() {
+            (cost - pay.first) * shift as f64 + pay.total(shift) + extra_input * lots("cement", shift) as f64
+        } else { cost * shift as f64 };
+        // Match the output of the last run with the crews of that same run.
+        if still_margin.is_some() && revenue * shift as f64 <= daily { return None; }
+        let metered = self.inputs.separate_power_circuits && self.metered_output(plant);
+        if (pay.shared || metered) && revenue * self.power_sale_batches(plant, center).min(shift as f64) <= daily { return None; }
+        let added_revenue = if plant.original_still_batches() > 0 {
+            let mut sale = 0.;
+            for (id, &qty) in &plant.method.as_ref()?.outputs_milli {
+                let units = plant.output_lots(id, i64::from(qty)).interval(shift, 1);
+                sale += local.goods.get(id)?.unit_price() * units as f64 / 1000.;
+            }
+            sale
+        } else if metered {
+            revenue * (self.power_sale_batches(plant, center) - shift as f64).clamp(0., 1.)
+        } else { revenue };
+        let reserve = (daily * REVIEW_DAYS as f64).ceil() as i64;
         let contribution = (cash - reserve).max(0);
         if can_expand {
             if let Ok((_, price)) = self.credit_spot_quote(&plant.polity, center, "machinery", 1000) {
                 let principal = price - contribution;
                 // The extra batch must cover the first weekly installment with headroom.
-                if (1..=expansion_limit).contains(&principal) && (revenue - cost) * 7. >= principal as f64 * 0.4 {
+                let margin = added_revenue - added_cost;
+                let margin = still_margin.map_or(margin, |backed| {
+                    if backed.is_finite() { margin.min(backed) } else { 0. }
+                });
+                if (1..=expansion_limit).contains(&principal) && margin * 7. >= principal as f64 * 0.4 {
                     return Some((LoanPurpose::Expansion, "machinery".into(), 1000, principal));
                 }
             }
@@ -47,12 +86,12 @@ impl MacroEconomy {
         // before bidding and buy only whole batch requirements available locally.
         if working_limit <= 0 { return None; }
         plant.inputs.iter().filter_map(|(good, qty)| {
-            let stock = plant.remaining_material_milli(good);
+            let stock = plant.paid_charges(good);
             let price = local.goods.get(good)?.price_ticks();
             let affordable = (i128::from(working_limit) + i128::from(contribution)) * 1000 * i128::from(crate::formal_macro::PRICE_SCALE)
                 / i128::from(price);
             let available = (local.goods[good].inventory * 1000.).floor() as i64;
-            let milli = (shift * 7 * qty - stock).min(available)
+            let milli = ((lots(good, shift) * 7 * qty - stock) / plant.charges_per_milli(good)).min(available)
                 .min(affordable.min(1_000_000_000) as i64) / qty * qty;
             if milli <= 0 { return None; }
             let (_, invoice) = self.credit_spot_quote(&plant.polity, center, good, milli).ok()?;
@@ -157,6 +196,14 @@ impl MacroEconomy {
     /// All fallible stock and financial checks have completed in one booking.
     pub(crate) fn withdraw_paid_bunker(&mut self, unit:&str, port:&str, fuel_good:&str, fuel:i64, cost:i64) {
         self.apply_spot_purchase(unit, port, fuel_good, fuel, cost);
+    }
+
+    // Both towers have been quoted and paid as one batch. The receiving
+    // tower draws from a different market, with one line per commodity.
+    pub(crate) fn withdraw_paid_tower_inputs(&mut self,unit:&str,center:&str,lots:&[(&str,i64)],paid:&[i64]){
+        for (&(good,milli),&cost) in lots.iter().zip(paid){
+            self.apply_spot_purchase(unit,center,good,milli,cost);
+        }
     }
 
     pub(super) fn apply_spot_purchase(&mut self, unit: &str, center: &str, good: &str, milli: i64, amount: i64) {

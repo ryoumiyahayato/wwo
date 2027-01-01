@@ -485,8 +485,12 @@ impl InitialWorld {
                 // A prior hit in this batch can remove an army's last effective
                 // members while shots are still in flight.
                 for (side, team) in modifiers.iter_mut().zip([LandTeam::Friendly, LandTeam::Opposing]) {
-                    side.readiness = self.battle_army(team).map_or(BASIS_POINTS, |army| army.combat_readiness_bp());
-                    if let Some(army) = self.battle_army(team) {
+                    let unit = self.battle_army(team);
+                    side.readiness = unit.map_or(BASIS_POINTS, |army| army.combat_readiness_bp());
+                    side.service_firepower = unit.map_or(0, |army| self.service_firepower_bp(army));
+                    side.defense = self.battle_army_id(team).zip(unit)
+                        .map_or_else(Default::default, |(id, a)| self.field_defense(id, a));
+                    if let Some(army) = unit {
                         let formation = army.formation_modifiers();
                         side.cavalry = formation.cavalry; side.artillery = formation.artillery;
                         side.armor = formation.armor; side.rail = formation.rail;
@@ -595,6 +599,9 @@ impl InitialWorld {
                 communications: bonus(Modifier::MilitaryCommunications),
                 observation: bonus(Modifier::MilitaryObservation),
                 protection: bonus(Modifier::MilitaryProtection),
+                service_firepower: army.map_or(0, |a| self.service_firepower_bp(a)),
+                defense: self.battle_army_id(team).zip(army)
+                    .map_or_else(Default::default, |(id, a)| self.field_defense(id, a)),
                 ..army.map_or_else(LandCombatModifiers::default, |a| a.formation_modifiers())
             }
         })
@@ -605,6 +612,7 @@ impl InitialWorld {
         self.review_active_engagement(controls.manual);
         let state = self.land_battle.as_mut().expect("active land battle");
         let mut impacts = Vec::new();
+        let mut shell_hits=Vec::new();
         let administrative = &mut self.administrative_state;
         let region = state.region;
         let contests = &mut state.contested;
@@ -619,14 +627,29 @@ impl InitialWorld {
             };
             Some((key, e.admin_id))
         });
+        let mut extra_rounds=[0_i64;2];
+        let mut sorties=[0_u64;2];
+        let mut rockets=[false;2];
+        let mut packets=[false;2];
+        let mut wrecks=[None;2];
+        let mut left_post = [false; 2];
+        let mut in_flight=state.battle.projectiles.len();
         let controls = state.battle.advance_reporting(1, terrain, controls, modifiers, |activity| {
-            if !formal { return; }
+            if matches!(&activity,LandBattleActivity::Fired(_)){in_flight+=1;}
             let (position, impact, contact) = match activity {
+                LandBattleActivity::Burst(team) => { extra_rounds[team_index(team)]+=1; return; }
+                LandBattleActivity::Tank(team) => { sorties[team_index(team)]+=1; return; }
+                LandBattleActivity::Rocket(team) => { rockets[team_index(team)]=true; return; }
+                LandBattleActivity::Assault(team) => { packets[team_index(team)]=true; return; }
+                LandBattleActivity::TankLost(team,p) => { wrecks[team_index(team)]=Some(region.local_to_lon_lat(p.map(f64::from))); return; }
+                LandBattleActivity::LeftPost(team) => { left_post[team_index(team)] = true; return; }
+                _ if !formal => return,
                 LandBattleActivity::Fired(position) => (position, false, false),
                 LandBattleActivity::Impact(position, artillery) => (position, artillery, true),
             };
             let lon_lat = region.local_to_lon_lat(position.map(f64::from));
             if MilitaryCell::at_with_topology(lon_lat, 50, region.topology()) != Some(region) { return; }
+            if impact {shell_hits.push(lon_lat);}
             let Some(BattleWorldSite { admin_id, building_parcel }) = terrain.world_site_at(lon_lat) else { return; };
             if let Some(id) = admin_id.filter(|id| administrative.get(*id).is_some()) {
                 if contests.insert(id) {
@@ -642,6 +665,7 @@ impl InitialWorld {
                 }
             }
         });
+        let opening_spent=state.battle.projectiles.len()<in_flight;
         let mut control_changed = false;
         if let Some(outcome) = state.battle.outcome {
             if let Some(engagement) = state.engagement.as_ref().filter(|engagement| {
@@ -663,10 +687,41 @@ impl InitialWorld {
                 AdminStateTable::set_contested(administrative, id, true);
             }
         }
+        for team in [LandTeam::Friendly, LandTeam::Opposing] {
+            let used=extra_rounds[team_index(team)];
+            if opening_spent {
+                if let Some(id)=self.battle_army_id(team).map(str::to_owned){self.end_opening(&id);}
+            }
+            if rockets[team_index(team)] {
+                if let Some(id)=self.battle_army_id(team).map(str::to_owned) {self.spend_rocket(&id);}
+            }
+            if packets[team_index(team)] {
+                if let Some(id)=self.battle_army_id(team).map(str::to_owned) {self.spend_assault_packet(&id);}
+            }
+            if used>0 || sorties[team_index(team)]>0 {
+                if let Some(id)=self.battle_army_id(team).map(str::to_owned) {
+                    let stores=&mut self.armies.units.get_mut(&id).unwrap().ordnance.field_stores_milli;
+                    if let Some(rounds)=stores.get_mut("ammunition") { *rounds-=used; }
+                    self.record_tank_use(&id,sorties[team_index(team)]);
+                }
+            }
+            if let Some(point)=wrecks[team_index(team)] {
+                if let Some(id)=self.battle_army_id(team).map(str::to_owned) {
+                    self.record_tank_loss(&id,point);
+                }
+            }
+            if left_post[team_index(team)] {
+                if let Some(id) = self.battle_army_id(team).map(str::to_owned) {
+                    self.armies.units.get_mut(&id).unwrap().leave_post();
+                }
+            }
+        }
         if !rail_disruption.is_empty() { self.record_rail_disruption(&rail_disruption); }
+        if !shell_hits.is_empty() {self.record_bridge_hits(&shell_hits);}
         for parcel in impacts {
             if !self.city_parcel_is_damaged(&parcel) {
-                self.record_parcel_event(parcel, BuildingState::Damaged);
+                self.record_parcel_event(parcel.clone(), BuildingState::Damaged);
+                self.note_war_bay(&parcel);
             }
         }
         if control_changed {
@@ -791,12 +846,51 @@ impl InitialWorld {
     /// Called by the formal construction system after repair work completes.
     /// The damage timestamp identifies the work being repaired across retries.
     pub fn record_city_parcel_repair(&mut self, parcel: &CityParcelId, damaged_at: ClockSnapshot) -> bool {
+        self.repair_parcel_at(parcel,damaged_at,self.clock.snapshot())
+    }
+
+    // Zero denotes the parcel checkpoint of a retired report. A later battle
+    // cannot receive a repair entry from an unrelated engagement.
+    fn repair_report(&self,parcel:&CityParcelId,damaged_at:ClockSnapshot)->Option<u64>{
         if !self.city_parcel_is_damaged(parcel) || !self.city_parcel_battle_event(parcel).is_some_and(|event| {
             event.building == BuildingState::Damaged && event.at == damaged_at
         }) {
-            return false;
+            return None;
         }
-        self.record_parcel_event(parcel.clone(), BuildingState::Standing);
+        if let Some(b)=self.land_battle_history.iter().chain(&self.land_battle).rev()
+            .find(|b|b.parcel_events.iter().any(|e|e.parcel==*parcel)){
+            return Some(b.id);
+        }
+        self.retired_land_battles.parcel(parcel).filter(|p|p.events<usize::MAX-1).map(|_|0)
+    }
+
+    pub(super) fn repair_report_matches(&self,parcel:&CityParcelId,damaged_at:ClockSnapshot,id:u64)->bool{
+        self.repair_report(parcel,damaged_at).is_some_and(|b|b==id || b==0 && id<=self.retired_land_battles.through_id)
+    }
+
+    pub(super) fn repair_parcel_at(&mut self,parcel:&CityParcelId,damaged_at:ClockSnapshot,at:ClockSnapshot)->bool{
+        let Some(id)=self.repair_report(parcel,damaged_at) else{return false};
+        let (Ok(finish),Ok(hit))=(GameClock::restore(at),GameClock::restore(damaged_at)) else{return false};
+        if finish.fixed_steps_since(hit)<0{return false;}
+        let event=CityParcelBattleEvent{parcel:parcel.clone(),at,building:BuildingState::Standing};
+        if id!=0{
+            let Some(b)=self.land_battle_history.iter_mut().chain(&mut self.land_battle).find(|b|b.id==id) else{return false};
+            b.parcel_events.push(event);
+        }else{
+            // Preserve the same sparse occupancy counts that normal report
+            // compaction would have recorded between the two events.
+            let starts=self.construction_records().filter(|r|&r.project.parcel==parcel)
+                .filter_map(|r|r.transitions.first().map(|t|t.minute))
+                .chain(self.military_reserve_uses().filter(|(_,r)|&r.parcel==parcel).map(|(_,r)|r.occupied_minute))
+                .filter(|m|(damaged_at.total_minutes..at.total_minutes).contains(m)).collect::<Vec<_>>();
+            let rows=&mut self.retired_land_battles.parcels;
+            let Ok(i)=rows.binary_search_by(|p|p.latest.parcel.cmp(parcel)) else{return false};
+            let p=&mut rows[i];
+            for m in starts{p.at_occupancy.insert(m,p.events);}
+            p.events+=1;
+            p.latest=event;
+        }
+        self.parcel_revision=super::next_parcel_revision();
         true
     }
 

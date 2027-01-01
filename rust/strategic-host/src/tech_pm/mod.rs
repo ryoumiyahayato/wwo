@@ -7,6 +7,7 @@ use std::{
 };
 
 pub mod industrial;
+pub(crate) mod expansion;
 mod economics;
 mod state;
 pub use economics::{DailyAccount, Decision, Estimate, LocalTerms, MarketPrices};
@@ -186,11 +187,24 @@ impl ProductionMethodCatalog {
             field.name_zh = "速射野炮军械订造".into();
             file.methods.push(field);
         }
+        expansion::append(&mut file.methods)?;
+        // A derivative retains the whole adoption gate of its basis, including
+        // bridge knowledge which is not present in the original JSON bill.
+        for t in expansion::TRIALS {
+            if !matches!(t.subject, "continuous_rolling" | "synthetic_fibres" | "automatic_regulators") { continue; }
+            let origin=if t.subject=="automatic_regulators" {"steelworks.inspected"} else {t.base};
+            if let Some(gate) = promoted.get(origin) {
+                let row = file.methods.iter_mut().find(|m| m.id == t.method)
+                    .ok_or_else(|| invalid("missing derived production bill"))?;
+                row.bridge_requires = gate.required_knowledge.clone();
+            }
+        }
         let mut methods = BTreeMap::new();
         let extra = industrial::definitions()?;
         for mut m in file.methods.into_iter().chain(extra.methods.iter().cloned()) {
             if extra.bridges(&m.id) || m.equipment_milli.len() > 1 {
                 for id in &m.requires {
+                    if expansion::trial(id).is_some_and(|t| t.method == m.id) { continue; }
                     crate::tech_v2::catalog_audit::verified_trial_result(id)
                         .map_err(|_| invalid(format!("production method lacks registered technology: {id}")))?;
                 }
@@ -251,6 +265,11 @@ impl ProductionMethodCatalog {
             }
             let mut available_from = 0;
             for key in m.required_technologies() {
+                if let Some(t) = expansion::trial(key) {
+                    if t.method != m.id && !(m.id=="steelworks.regulated" && t.method=="steelworks.continuous") { return Err(bad()); }
+                    available_from = available_from.max(t.year);
+                    continue;
+                }
                 let tech = tree
                     .technologies
                     .get(key)

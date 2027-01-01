@@ -1,10 +1,23 @@
 //! Personally owned and company-owned merchandise stays in one lot from market purchase through delivery and sale.
 #[path = "formal_trade_arbitrage.rs"]
 mod trade_arbitrage;
+#[path = "formal_freight/measurement.rs"]
+mod measurement;
+#[path = "formal_freight/contact.rs"]
+mod contact;
+pub(in crate::formal_bootstrap) use contact::Contacts as MarketContacts;
+#[path = "formal_freight/quay_cooling.rs"]
+mod quay_cooling;
+#[path = "formal_freight/intermodal.rs"]
+mod intermodal;
+pub(in crate::formal_bootstrap) use measurement::Comparisons;
 #[path = "formal_freight/equipment.rs"]
 mod equipment;
 #[path = "formal_freight/retrofit.rs"]
 mod retrofit;
+#[path = "formal_freight/commissioning.rs"]
+mod commissioning;
+pub use retrofit::{FactoryStatement, KitFare, KitPayment, RetrofitCashQuote, RetrofitCashReceipt};
 #[path = "formal_freight/logistics.rs"]
 pub mod logistics;
 use equipment::OwnedEquipment;
@@ -42,6 +55,14 @@ pub struct FreightSaleQuote {
 #[serde(deny_unknown_fields)]
 pub(crate) struct FreightBook {
     lots: BTreeMap<u64, FreightLot>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    quay:BTreeMap<u64,quay_cooling::Booking>,
+    #[serde(default,skip_serializing_if="intermodal::Bills::empty")]
+    bills:intermodal::Bills,
+    #[serde(default,skip_serializing_if="trade_arbitrage::trains::Trains::empty")]
+    trains:trade_arbitrage::trains::Trains,
+    #[serde(default,skip_serializing_if="trade_arbitrage::inquiries::Desk::empty")]
+    inquiries:trade_arbitrage::inquiries::Desk,
     // These lots transfer depot-owned stock rather than buying market stock.
     // Keep their invoices separate from commercial purchase/sale counts.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -267,11 +288,41 @@ impl FreightLot {
     #[cfg(test)]
     pub(crate) fn test_purchase_reference(&self) -> String { self.purchase_reference() }
 
+    #[cfg(test)]
+    pub(in crate::formal_bootstrap) fn test_equipment_terms(
+        &self, ledger: &Ledger,
+    ) -> io::Result<(&str, &str, Option<i64>, i64, i64, i64)> {
+        let e = self.equipment.as_ref().ok_or_else(|| invalid("missing equipment terms"))?;
+        let payer = ledger.default_account(&self.owner).ok_or_else(|| invalid("missing equipment payer"))?;
+        let mut fare = 0;
+        for dispatch in &self.dispatches {
+            fare += dispatch.posted_fare(ledger, payer.account_id)? - dispatch.refund_centimes;
+        }
+        assert_eq!(fare, self.freight_centimes);
+        let receipt = format!("purchase:{}", self.purchase_reference());
+        let payment = ledger.payment(&receipt).ok_or_else(|| invalid("missing equipment purchase"))?;
+        assert_eq!(payment.amount, self.purchase_centimes);
+        assert_eq!(ledger.payment_party(&receipt, true), Some(self.owner()));
+        assert!(ledger.has_payment_batch(&e.hold));
+        if e.source_stock == e.destination_stock {
+            assert!(self.dispatches.is_empty() && e.duties.is_empty() && fare == 0);
+            assert!(matches!(&self.state, FreightState::Delivered { destination } if destination == &self.origin));
+        }
+        Ok((&e.source_stock, &e.destination_stock, e.installed_minute, payment.minute,
+            self.purchase_quantity(), e.duties.iter().map(|(_, amount)| amount).sum()))
+    }
+
     fn purchase_reference(&self) -> String {
         let reference = format!(
             "freight-lot:{}:{}:{}:{}:{}",
             self.id, self.origin, self.good, self.purchase_quantity(), self.purchase_unit_price
         );
+        // A routed invoice cannot be replayed as a same-center handover.
+        if let Some(e) = self.equipment.as_ref()
+            .filter(|e| e.is_conversion() && e.source_stock == e.destination_stock)
+        {
+            return format!("{reference}:local:{}:{}", e.source_stock, e.hold);
+        }
         match &self.arbitrage {
             Some(order) => format!("{reference}:arbitrage:{}:{}", order.ticks, order.bid),
             None => match self.retail_ticks {
@@ -283,6 +334,14 @@ impl FreightLot {
 }
 
 fn freight_count_is_zero(id: &u64) -> bool { *id == 0 }
+
+// Called only for a completed, uninstalled conversion ticket. Mark the
+// review before testing access, including a refusal at the final leg.
+fn review_kit(ticket: u64, now: i64, paid: Option<i64>, reviewed: &mut BTreeSet<u64>,
+    allowed: impl FnOnce() -> bool) -> bool {
+    now % MINUTES_PER_DAY == 0 && paid.is_some_and(|at| at < now)
+        && reviewed.insert(ticket) && allowed()
+}
 
 // Intersect the integer ticks displaying this price with those invoicing this
 // amount. Old receipts record neither the fractional ask nor any lower cap.
@@ -339,6 +398,7 @@ impl InitialWorld {
             .filter(|id| id.starts_with("work:")).cloned());
         live.references.extend(self.finance.auctions.sales().flat_map(|(lot,_)|lot.claims.iter())
             .filter(|(id, c)| c.paid > 0 && id.starts_with("work:")).map(|(id, _)| id.clone()));
+        self.retain_evening_work(&mut live);
         self.wages.close_history(now - WINDOW, &days, &mut live)?;
         self.finance.close_debts(&self.ledger, now - WINDOW, &mut live);
         self.finance.private_credit.close_history(now - WINDOW, &self.ledger,&self.finance.auctions);
@@ -348,10 +408,17 @@ impl InitialWorld {
         live.references.extend(self.holdings.values().flat_map(|goods| goods.values())
             .flat_map(|holding| holding.live_records()).chain(self.livelihood.live_records()).chain(self.enterprises.contested_records()).map(str::to_owned));
         live.ids.extend(self.final_fares());
+        if let Some(book) = self.macro_economy.local.get(crate::formal_macro::paris_lighting::CENTER)
+            .and_then(|node| node.avenue_carbons.as_deref()) {
+            book.retain(&mut live);
+        }
         live.ids.extend(self.transport.fleet_receipts());
         self.transport.retain_population_fare_books(self.open_population_contract_ids(),&mut live);
         live.references.extend(self.active_population_ticket_references());
         live.ids.extend(self.workshop_license_receipts());
+        live.ids.extend(self.destroyer_receipts());
+        live.ids.extend(self.phone_receipts());
+        live.ids.extend(self.bridge_receipts());
         live.references.extend(self.transport.reservation_ids().map(|id| format!("transport:{id}")));
         live.ids.extend(self.transport.reservation_ids().flat_map(|id|
             self.transport.booked_bunker_calls(id).filter(|(_,_,_,_,boarded)| *boarded)
@@ -360,6 +427,14 @@ impl InitialWorld {
             lot.dispatches.iter().map(|leg| format!("transport:{}",leg.reservation_id))));
         let ledger = &self.ledger;
         let pending_ocean_bills = self.pending_ocean_bills();
+        let mut comparison_lots=self.technology_v2.comparisons.pins();
+        comparison_lots.extend(self.freight.trains.pins());
+        comparison_lots.extend(self.technology_v2.train_lessons.values().flat_map(|b|b.values().flatten().map(|r|r.0)));
+        comparison_lots.extend(self.freight.inquiries.pins());
+        comparison_lots.extend(self.technology_v2.dealings.pins());
+        live.ids.extend(self.freight.inquiries.receipts());
+        comparison_lots.extend(self.technology_v2.measured.values().map(|r|r.0));
+        let through_lots=self.freight.bills.pins();
         let retired = &mut self.freight.settled;
         self.freight.lots.retain(|id, lot| {
             let mut ids = vec![format!("purchase:{}", lot.purchase_reference()), format!("arbitrage-funding:{id}")];
@@ -390,7 +465,7 @@ impl InitialWorld {
                 let sale = format!("sale:{}", lot.sale_reference(destination, self.transport.network()));
                 ids.push(sale.clone());
                 if !lot.fills().is_empty() { ids.push(format!("arbitrage-funding:freight-lot:{id}:{destination}")); }
-                if ledger.payment_minute(&sale).is_some_and(|m| m < now - WINDOW)
+                if !comparison_lots.contains(id) && !through_lots.contains(id) && ledger.payment_minute(&sale).is_some_and(|m| m < now - WINDOW)
                     && !pending_ocean_bills.contains(id)
                     && !ids.iter().any(|id| ledger.disputed(id)) {
                     *retired += 1;
@@ -398,6 +473,7 @@ impl InitialWorld {
                 }
             }
             if lot.dispatches.first().and_then(|d|d.ordinary_marine_loss).is_some_and(|at| at < now-WINDOW)
+                && !comparison_lots.contains(id) && !through_lots.contains(id)
                 && !pending_ocean_bills.contains(id) && !ids.iter().any(|id|ledger.disputed(id)) {
                 *retired += 1;
                 return false;
@@ -405,6 +481,12 @@ impl InitialWorld {
             live.ids.extend(ids);
             true
         });
+        let lots=&self.freight.lots;
+        self.armies.retain_farm_sets(|id|lots.contains_key(id));
+        self.freight.quay.retain(|id,_|lots.contains_key(id));
+        self.freight.bills.retain(lots);
+        self.freight.trains.retain(lots,&mut live);
+        for b in self.freight.quay.values() {live.ids.extend(b.receipts());}
         // A retained conversion leg keeps the equipment invoice in the same atomic batch.
         for line in self.enterprises.lines.values() {
             live.ids.extend(line.state.contracts().map(|job| job.receipt(line.state.key())));
@@ -422,6 +504,7 @@ impl InitialWorld {
     pub(super) fn vest_freight(&mut self, former: &str, heir: &str) {
         for lot in self.freight.lots.values_mut().filter(|l| l.owner == former
             && !matches!(l.state, FreightState::Sold { .. })) {
+            self.technology_v2.dealings.clear(lot.id);
             lot.owner = heir.to_owned();
         }
     }
@@ -604,9 +687,11 @@ impl InitialWorld {
             .ok_or_else(|| invalid("现行贸易限制禁止本批货物发运。"))?;
         let from = from.to_owned();
         let origin = self.freight.lots[&id].origin.clone();
+        let lot=&self.freight.lots[&id];
+        let grams=self.macro_economy.freight_mass(&lot.good)?.grams_milli(lot.quantity_milli)?;
         let plan = self.transport
-            .quote_service_from_origin(&from, to, &origin, modes.intersection(allowed), units,
-                self.clock.snapshot().total_minutes, Traffic::PlayerFreight)?;
+            .quote_weighed(&from,to,Some(&origin),modes.intersection(allowed),units,
+                self.clock.snapshot().total_minutes,Traffic::PlayerFreight,Some(grams))?;
         self.macro_economy.quote_pooled_sea(&self.transport, plan, Traffic::PlayerFreight, i64::MAX)
     }
 
@@ -627,7 +712,8 @@ impl InitialWorld {
         let plan = if fuel.is_none() {
             self.macro_economy.quote_pooled_sea(&self.transport, plan, Traffic::PlayerFreight, i64::MAX)?
         } else { plan };
-        if self.uncooled_named_yield(lot,plan.arrival_minute())==0. {
+        let plan=plan.with_goods(self.macro_economy.freight_mass(&lot.good)?.grams_milli(lot.quantity_milli)?);
+        if self.named_cargo_yield(lot,plan.arrival_minute())==0. {
             return Err(invalid("此批鲜货无法在变质前抵达。"));
         }
         if !plan.canal_dues_allowed(&self.ledger,true){return Err(invalid("运河经营方无法收款。"));}
@@ -697,6 +783,8 @@ impl InitialWorld {
     }
 
     fn record_dispatch(&mut self, id: u64, reservation_id: u64) {
+        self.clear_train_sample(id);
+        self.technology_v2.dealings.clear(id);
         let plan = self.transport.plan(reservation_id).expect("reserved freight");
         let from = plan.route().from.clone();
         let to = plan.route().to.clone();
@@ -723,11 +811,14 @@ impl InitialWorld {
             destination: to,
         };
         self.freight.moving.insert(reservation_id, id);
+        self.reserve_quay(id);
+        self.mark_through_cargo(id);
     }
 
     pub(super) fn hold_restricted_freight(&mut self, policy: &TradePolicy) -> io::Result<()> {
         self.hold_restricted_arms(policy)?;
         for (&reservation, &id) in &self.freight.moving {
+            if self.intraday.blocked_kits.contains(&reservation) { continue; }
             let lot = &self.freight.lots[&id];
             let dispatch = lot.dispatches.last().expect("dispatched freight lot");
             let allowed = self.freight_trade_modes(lot, &dispatch.from, &dispatch.to, policy);
@@ -747,10 +838,10 @@ impl InitialWorld {
         self.settle_freight()
     }
 
-    fn uncooled_named_yield(&self,lot:&FreightLot,at:i64)->f64 {
+    fn named_cargo_yield(&self,lot:&FreightLot,at:i64)->f64 {
         if crate::formal_macro::cold_chain::limits(&lot.good).is_none(){return 1.}
         let Some(start)=self.ledger.payment_minute(&format!("purchase:{}",lot.purchase_reference())) else{return 0.};
-        crate::formal_macro::fresh_yield(&lot.good,at.saturating_sub(start))
+        crate::formal_macro::cold_chain::retention(&lot.good,at.saturating_sub(start),self.quay_minutes(lot,at))
     }
 
     // A stalled offer can also expire on the quay. Release its unspent bid, never
@@ -758,7 +849,7 @@ impl InitialWorld {
     fn retire_expired_quayside(&mut self,id:u64)->io::Result<()> {
         let Some(lot)=self.freight.lots.get(&id) else{return Ok(())};
         if lot.quantity_milli<=0 || lot.sale_place().is_err() ||
-            self.uncooled_named_yield(lot,self.clock.snapshot().total_minutes)>0. {return Ok(())}
+            self.named_cargo_yield(lot,self.clock.snapshot().total_minutes)>0. {return Ok(())}
         if let Some((hold,bid))=lot.arbitrage_hold(){
             let unit=self.market_unit_at(lot.delivery()?).ok_or_else(||invalid("missing consignment market"))?;
             let account=Ledger::market_account_id(&self.macro_economy.markets()[unit].id);
@@ -767,6 +858,7 @@ impl InitialWorld {
         let lot=self.freight.lots.get_mut(&id).unwrap();
         lot.dispatches.last_mut().expect("landed waybill").lost_milli+=lot.quantity_milli;
         lot.quantity_milli=0;
+        self.technology_v2.dealings.clear(id);
         self.freight.awaiting_bid.remove(&id);
         self.end_merchant_instruction(id);
         Ok(())
@@ -778,6 +870,46 @@ impl InitialWorld {
     }
 
     pub(crate) fn settle_freight(&mut self) -> io::Result<()> {
+        self.settle_freight_after_kits(&BTreeSet::new())
+    }
+
+    // Midnight transport has advanced. Release only prior paid conversion
+    // lots through the ordinary customs and carrier settlement before PM.
+    // Remember even a blocked ticket for the rest of this boundary.
+    pub(super) fn settle_kit_landings(&mut self) -> io::Result<BTreeSet<u64>> {
+        let now = self.clock.snapshot().total_minutes;
+        let mut reviewed = BTreeSet::new();
+        if now % MINUTES_PER_DAY != 0 || !self.economic_opening.industry_kit_landing() {
+            return Ok(reviewed);
+        }
+        let policy = std::cell::OnceCell::new();
+        let mut landed = Vec::new();
+        for (&ticket, &id) in &self.freight.moving {
+            if self.intraday.blocked_kits.contains(&ticket) { continue; }
+            let Some(place) = self.transport.completed(ticket) else { continue };
+            let lot = &self.freight.lots[&id];
+            if !lot.equipment.as_ref().is_some_and(|e| e.is_conversion() && e.installed_minute.is_none()) { continue; }
+            let paid = self.ledger.payment_minute(&format!("purchase:{}", lot.purchase_reference()));
+            if review_kit(ticket, now, paid, &mut reviewed, ||
+                self.freight_can_land(ticket, lot, policy.get_or_init(|| self.kit_landing_trade_rules()))) {
+                landed.push((ticket, id, place.to_owned(), None));
+            } else if reviewed.contains(&ticket) {
+                self.intraday.blocked_kits.insert(ticket);
+            }
+        }
+        self.post_freight_stops(landed, &policy)?;
+        Ok(reviewed)
+    }
+
+    fn freight_can_land(&self, ticket: u64, lot: &FreightLot, policy: &TradePolicy) -> bool {
+        let plan = self.transport.plan(ticket).expect("completed freight reservation");
+        // Keep custody until the final leg is allowed. An earlier completed
+        // sea leg is not retroactively blocked by a later blockade.
+        self.freight_trade_modes(lot, &plan.route().from, &plan.route().to, policy)
+            .is_some_and(|modes| plan.route().legs.last().is_some_and(|leg| modes.contains(leg.mode)))
+    }
+
+    pub(super) fn settle_freight_after_kits(&mut self, reviewed: &BTreeSet<u64>) -> io::Result<()> {
         if !self.freight.army_orders.is_empty() { self.settle_army_allocations()?; }
         if !self.freight.depot_lots.is_empty() { self.settle_depot_freight()?; }
         self.settle_foreign_arms()?;
@@ -793,7 +925,9 @@ impl InitialWorld {
                 }
             }
         }
-        if self.freight.moving.is_empty() { return Ok(()); }
+        self.settle_train_returns()?;
+        self.settle_fuel_arrivals()?;
+        if self.freight.moving.is_empty() && reviewed.is_empty() { return Ok(()); }
         self.fund_departed_consignment_bills()?;
         // Transit alone needs no customs lookup. Re-evaluate every completed
         // delivery (including previously blocked ones) against this instant.
@@ -802,18 +936,11 @@ impl InitialWorld {
             .moving
             .iter()
             .filter_map(|(&reservation, &lot)| {
+                if reviewed.contains(&reservation) || self.intraday.blocked_kits.contains(&reservation) { return None; }
                 self.transport
                     .completed(reservation)
-                    .filter(|_| {
-                        let lot = &self.freight.lots[&lot];
-                        let plan = self.transport.plan(reservation).expect("completed freight reservation");
-                        // stop() takes effect at the next station. On the final leg
-                        // that is the destination: keep custody until delivery is allowed.
-                        // A blockade does not retroactively restrict a sea leg already
-                        // completed before it took effect, when only inland travel remained.
-                        self.freight_trade_modes(lot, &plan.route().from, &plan.route().to, policy.get_or_init(|| self.trade_policy()))
-                            .is_some_and(|modes| plan.route().legs.last().is_some_and(|leg| modes.contains(leg.mode)))
-                    })
+                    .filter(|_| self.freight_can_land(reservation, &self.freight.lots[&lot],
+                        policy.get_or_init(|| self.trade_policy())))
                     .map(|place| (reservation, lot, place.to_owned(), None))
                     .or_else(|| {
                         self.transport.held(reservation).map(|place| {
@@ -827,13 +954,19 @@ impl InitialWorld {
                     })
             })
             .collect();
+        self.post_freight_stops(stopped, &policy)?;
+        self.settle_equipment_arrivals()
+    }
+
+    fn post_freight_stops(&mut self, stopped: Vec<(u64, u64, String, Option<i64>)>,
+        policy: &std::cell::OnceCell<TradePolicy>) -> io::Result<()> {
         for (reservation_id, id, place, refund) in stopped {
             let lot = &self.freight.lots[&id];
             let hold = lot.arbitrage_hold();
             let now=self.clock.snapshot().total_minutes;
             // The purchase and insurance receipts remain gross. Decay is settled
             // once per landed leg, including time spent waiting for a departure.
-            let retained=self.uncooled_named_yield(lot,now);
+            let retained=self.named_cargo_yield(lot,now);
             let casualty = if refund.is_some() && self.transport.plan(reservation_id).is_some_and(Plan::merchant_cover) {
                 self.transport.merchant_casualty_debit(reservation_id)
             } else {None};
@@ -880,9 +1013,10 @@ impl InitialWorld {
                     let reference = format!("transport:{reservation_id}");
                     // If a subsequent customs ledger write fails, retry only
                     // that write; do not pay the successful carrier again.
-                    if !self.ledger.has_payment(&payment_id, TRANSPORT_ACCOUNT, carrier, paid, "freight", &reference) {
+                    let kind=self.freight.trains.kind(reservation_id);
+                    if !self.ledger.has_payment(&payment_id, TRANSPORT_ACCOUNT, carrier, paid, kind, &reference) {
                         self.finance.trade_ledger(&mut self.ledger)?.transfer(&payment_id, TRANSPORT_ACCOUNT, carrier, paid,
-                            self.clock.snapshot().total_minutes, "freight", &reference)?;
+                            self.clock.snapshot().total_minutes, kind, &reference)?;
                     }
                 }
                 let plan=self.transport.plan(reservation_id).expect("arrived freight");
@@ -937,6 +1071,7 @@ impl InitialWorld {
             }
             if let Some((edge, slots)) = casualty { self.transport.apply_merchant_casualty(edge,slots); }
             self.cancel_unissued_sea_discount(id);
+            self.settle_quay(id,now);
             let lot = self.freight.lots.get_mut(&id).expect("indexed freight lot");
             let leg = lot.dispatches.last_mut().expect("dispatched freight lot");
             leg.lost_milli=lost;
@@ -947,15 +1082,20 @@ impl InitialWorld {
             lot.freight_centimes -= leg.refund_centimes;
             lot.state = next;
             self.freight.moving.remove(&reservation_id);
+            let sale_pending=lot.auto_sale_pending();
+            if !contact::pending(lot) || lost_all{
+                self.technology_v2.dealings.clear(id);
+            }
+            self.offer_through_cargo(id);
+            self.receive_train_sample(id,reservation_id);
             self.transport.finish(reservation_id);
-            if lot.auto_sale_pending() {
+            if sale_pending {
                 self.freight.awaiting_bid.insert(id);
                 let current = policy.get_or_init(|| self.trade_policy());
                 self.try_arbitrage_sale(id, current)?;
             }
             if lost_all { self.end_merchant_instruction(id); }
         }
-        self.settle_equipment_arrivals()?;
         Ok(())
     }
 
@@ -990,7 +1130,7 @@ impl InitialWorld {
 
     fn lot_sale_quote(&self, lot: &FreightLot, policy: &TradePolicy) -> io::Result<(i64, i64, i64)> {
         let destination = lot.sale_place()?;
-        if self.uncooled_named_yield(lot,self.clock.snapshot().total_minutes)==0. {return Err(invalid("此批鲜货已经变质。"));}
+        if self.named_cargo_yield(lot,self.clock.snapshot().total_minutes)==0. {return Err(invalid("此批鲜货已经变质。"));}
         let from = &lot.dispatches.last().expect("delivered freight lot").from;
         // No transport remains after permitted delivery; an embargo still bars
         // sale of the original source's goods even when a previous leg forwarded them.
@@ -1129,11 +1269,15 @@ impl InitialWorld {
         };
         self.collect_sea_sale(id, &reference, cumulative, (value - extra).max(0))?;
         self.observe_settled_trade(id, &reference);
+        self.observe_merchant_measurement(id);
+        self.settle_train_sample(id);
+        self.settle_market_contact(id);
         Ok(net)
     }
 
     pub(crate) fn freight_reservation_ids(&self) -> impl Iterator<Item = u64> + '_ {
         self.freight.moving.keys().copied().chain(self.troop_reservation_ids()).chain(self.arms_reservation_ids())
+            .chain(self.freight.trains.returns())
             .chain(self.freight.depot_lots.values().filter_map(|lot| match lot.state {
                 FreightState::InTransit { reservation_id, .. } => Some(reservation_id),
                 _ => None,
@@ -1225,7 +1369,7 @@ impl InitialWorld {
                             }
                         }
                     }
-                    order.invoice(lot, account, &self.ledger)?
+                    order.invoice(lot, account, &self.ledger,&self.freight.trains)?
                 }
                 None if lot.equipment.is_some() => self.equipment_invoice(lot, account, &reference)?,
                 None => {
@@ -1342,6 +1486,7 @@ impl InitialWorld {
                     .and_then(|p| self.ledger.default_account(p)).ok_or_else(|| invalid("invalid dispatch payer"))?;
                 let paid = dispatch.posted_fare(&self.ledger, payer.account_id)?;
                 if dispatch.mass_slots.is_some_and(|slots| mass.slots_milli(load).ok() != Some(slots))
+                    || self.transport.plan(reservation).is_some_and(|p|mass.grams_milli(load).ok().is_none_or(|g|!p.cargo_matches(g)))
                     || reservation == 0
                     || !used.insert(reservation)
                     || from.is_none() || to.is_none()
@@ -1375,7 +1520,7 @@ impl InitialWorld {
                     if delivered {
                         if !self.ledger.has_payment(
                             &format!("transport:carrier:{reservation}"), TRANSPORT_ACCOUNT,
-                            carrier, paid, "freight", &payment_ref,
+                            carrier, paid, self.freight.trains.kind(reservation), &payment_ref,
                         ) {
                             return Err(invalid("承运人结算与实收运费不符。"));
                         }
@@ -1433,7 +1578,7 @@ impl InitialWorld {
                 }
                 FreightState::Delivered { destination } => {
                     place == node(destination) && place.is_some()
-                        && last.is_some_and(|d| node(&d.to) == place)
+                        && (last.is_some_and(|d| node(&d.to) == place) || self.local_kit_delivery(lot))
                 }
                 FreightState::Sold {
                     destination,
@@ -1520,6 +1665,9 @@ impl InitialWorld {
         if self.ledger.freight_transaction_counts() != (self.freight.lots.len(), sales, carrier_payments) {
             return Err(invalid("账载购销或承运人结算笔数与货批不符。"));
         }
+        self.validate_merchant_comparisons()?;
+        self.validate_market_contacts()?;
+
         // Old slots did not copy a forwarded lot's purchase origin into Plan.
         // Bind it only after the lot, dispatch chain and payments have validated;
         // reject conflicting explicit origins instead of laundering a saved plan.
@@ -1544,6 +1692,19 @@ mod tests {
 
     const GOOD: &str = "potatoes";
     const FRANCE: &str = "country_fra";
+
+    #[test]
+    fn midnight_kit_records_denial_once_and_excludes_new_payments() {
+        let mut reviewed = BTreeSet::new();
+        let now = MINUTES_PER_DAY;
+        assert!(review_kit(1, now, Some(now - 1), &mut reviewed, || true));
+        assert!(!review_kit(2, now, Some(now - 1), &mut reviewed, || false));
+        assert!(!review_kit(2, now, Some(now - 1), &mut reviewed, || panic!("second review")));
+        assert!(!review_kit(3, now, Some(now), &mut reviewed, || true));
+        assert!(!review_kit(4, now + 1, Some(now - 1), &mut reviewed, || true));
+        assert!(!review_kit(5, now, None, &mut reviewed, || true));
+        assert_eq!(reviewed, BTreeSet::from([1, 2]));
+    }
 
     fn restore(bootstrap: &WorldBootstrap, world: &InitialWorld) -> InitialWorld {
         bootstrap
@@ -2180,7 +2341,8 @@ impl InitialWorld {
         let Some(modes) = self.trade_policy().modes_for_good(from, to, None, good) else { return Ok(None) };
         let mass = self.macro_economy.freight_mass(good)?;
         let now = self.clock.snapshot().total_minutes;
-        let quote=|transport:&mut crate::transport::operations::Operations,qty|transport.quote_service(from,to,modes,mass.slots_milli(qty)?,now,Traffic::PlayerFreight);
+        let quote=|transport:&mut crate::transport::operations::Operations,qty|transport.quote_weighed(from,to,None,modes,
+            mass.slots_milli(qty)?,now,Traffic::PlayerFreight,Some(mass.grams_milli(qty)?));
         let (milli,plan)=if let Ok(p)=quote(&mut self.transport,milli){(milli,p)}else{
             let Ok(one)=quote(&mut self.transport,1) else{return Ok(None)};
             let ceiling=one.route().legs.iter().filter_map(|l|self.transport.service_capacity(&l.segment_id,&l.from))
@@ -2345,8 +2507,9 @@ impl InitialWorld {
         }
         let Some(modes) = self.freight_trade_modes(lot, place, target, &self.trade_policy()) else { return Ok(None) };
         let slots = self.macro_economy.freight_mass(&lot.good)?.slots_milli(lot.quantity_milli)?;
-        let Ok(plan) = self.transport.quote_service_from_origin(place, target, &lot.origin, modes, slots,
-            self.clock.snapshot().total_minutes, Traffic::PlayerFreight) else { return Ok(None) };
+        let grams=self.macro_economy.freight_mass(&lot.good)?.grams_milli(lot.quantity_milli)?;
+        let Ok(plan) = self.transport.quote_weighed(place,target,Some(&lot.origin),modes,slots,
+            self.clock.snapshot().total_minutes,Traffic::PlayerFreight,Some(grams)) else {return Ok(None)};
         let Some(plan) = self.priced_depot_plan(plan, &lot.good, lot.quantity_milli) else { return Ok(None) };
         if plan.fare_centimes() > lot.freight_room() || plan.route().from != *place || plan.route().to != *target {
             return Ok(None);
@@ -2425,6 +2588,7 @@ impl InitialWorld {
             let network = self.transport.network();
             let payer = self.ledger.default_account(&lot.owner).ok_or_else(unrouted)?;
             let slots = self.macro_economy.freight_mass(&lot.good)?.slots_milli(lot.quantity_milli)?;
+            let grams=self.macro_economy.freight_mass(&lot.good)?.grams_milli(lot.quantity_milli)?;
             let mut net = 0;
             let mut previous = 0;
             let mut from = lot.origin.as_str();
@@ -2452,6 +2616,7 @@ impl InitialWorld {
                     self.validate_bunker_calls(reservation)?;
                     self.transport.traffic(reservation) == Some(Traffic::PlayerFreight)
                         && self.transport.plan(reservation).is_some_and(|p| Some(p.route().to.as_str()) == destination
+                            && p.cargo_matches(grams)
                             && network.routing_node(p.naval_origin()) == network.routing_node(&lot.origin)
                             && p.route().from == leg.from && p.route().carrier_account_id == leg.carrier_account_id
                             && p.fare_centimes() == paid && Some(p.load_units()) == leg.mass_slots)

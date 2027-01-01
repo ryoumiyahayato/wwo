@@ -46,19 +46,28 @@ impl InitialWorld {
 mod industry;
 #[path = "formal_ai/asset_depreciation.rs"]
 pub(crate) mod asset_depreciation;
+#[path = "formal_ai/industrial_grid.rs"]
+pub(crate) mod industrial_grid;
 #[path = "formal_ai/civic_upkeep.rs"]
 mod civic_upkeep;
 #[path = "formal_ai/agriculture.rs"]
 mod agriculture;
 #[path = "formal_ai/government.rs"]
 mod government;
+#[path = "formal_ai/trade_protection.rs"]
+mod trade_protection;
+pub(super) use trade_protection::Tariffs;
 pub(super) use government::RationSources;
 #[path = "formal_ai/enterprise_lifecycle.rs"]
 pub(crate) mod enterprise_lifecycle;
 #[path = "formal_ai/diplomacy.rs"]
 mod diplomacy;
+#[path = "formal_ai/research_autonomy.rs"]
+mod research_autonomy;
 #[path = "formal_ai/autonomy.rs"]
 mod autonomy;
+#[path = "formal_ai/clinic.rs"]
+pub(super) mod clinic;
 
 // A four-week policy cycle. The stable roster spreads reviews across midnights;
 // the saved world day determines the next batch even for a pre-AI slot.
@@ -78,6 +87,7 @@ struct Batch {
     plants: Vec<String>,
     groups: Vec<String>,
     civic_publishers: Vec<String>,
+    mutual_aid_research: Vec<String>,
 }
 
 #[derive(Default)]
@@ -168,6 +178,10 @@ impl Calendar {
             let slot = crate::formal_population::ethos::regional_review_slot(&org.id);
             days[usize::from(slot)].civic_publishers.push(org.id.clone());
         }
+        for org in directory.rows.values().filter(|o| o.kind == OrganizationKind::MutualAid) {
+            let slot = crate::formal_population::ethos::regional_review_slot(&org.id);
+            days[usize::from(slot)].mutual_aid_research.push(org.id.clone());
+        }
         let places = firms.iter().map(|o| o.place.as_str()).collect();
         let borders = diplomacy::Borders::open(sources, admin, models)?;
         let mut terminals = BTreeMap::<AdminId, Vec<String>>::new();
@@ -222,11 +236,11 @@ impl InitialWorld {
     // formal day owner without advancing unrelated world domains.
     #[cfg(test)]
     pub(super) fn review_ai_day(&mut self) -> io::Result<()> {
-        self.review_ai_economy_day(Default::default())?;
+        self.review_ai_economy_day(Default::default(),&mut BTreeMap::new())?;
         self.review_diplomacy(self.clock.current_day())
     }
 
-    pub(super) fn review_ai_economy_day(&mut self, mut shifts:super::army::ShiftOffers) -> io::Result<()> {
+    pub(super) fn review_ai_economy_day(&mut self, mut shifts:super::army::ShiftOffers,local:&mut BTreeMap<String,crate::formal_macro::LocalInputs>) -> io::Result<()> {
         let calendar = Arc::clone(&self.ai_calendar);
         let day = self.clock.current_day();
         // Existing spot reorders have closed. Protect only collected cash
@@ -236,6 +250,7 @@ impl InitialWorld {
         if batch.taxes.iter().any(|unit| !calendar.jurisdictions[unit].districts.is_empty()) {
             self.refresh_administrative_markets();
         }
+        let petitions=self.tariff_requests(&batch.taxes);
         let mut reviewed = BTreeSet::new();
         for unit in &batch.taxes {
             let area = &calendar.jurisdictions[unit];
@@ -249,21 +264,23 @@ impl InitialWorld {
             let owners = self.collect_domestic_tax(area, day)?;
             let mut stores=BTreeMap::new();
             let mut policy_reviews=Vec::new();
+            let mut research_reviews=Vec::new();
             for owner in &owners {
                 if self.diplomatic_actor(owner) && reviewed.insert(owner.clone()) {
                     let districts = controlled.get(owner).map(Vec::as_slice).unwrap_or_default();
+                    research_reviews.push(owner);
                     let authorized=if self.player_directs(owner) {
                         self.directed_store_budget(owner)
                     } else {
                         policy_reviews.push((owner,districts));
-                        self.review_government_budget(owner,area,districts)?
+                        self.review_government_budget(owner,area,districts,petitions.get(owner).copied().unwrap_or(0))?
                     };
                     stores.insert(owner.clone(),(districts,authorized));
                 }
             }
             // Emergency relief and debt protection precede the discretionary
             // batch. Local services and reserve stores compete before payment.
-            self.review_civic_upkeep(area, &owners,&mut stores,&mut shifts)?;
+            self.review_civic_upkeep(area, &owners,&mut stores,&mut shifts,local)?;
             for (owner,(districts,cap)) in stores {
                 let offers=shifts.remove(&owner).unwrap_or_default();
                 self.procure_government_stores_with_shifts(&owner,unit,districts,cap,offers)?;
@@ -271,13 +288,10 @@ impl InitialWorld {
             for (owner,districts) in policy_reviews {
                 self.review_foreign_arms(owner)?;
                 self.review_autonomous_minerals(owner, districts)?;
-                if !self.fiscal_standing(owner).is_some_and(|s| s.under_pressure)
-                    && self.discretionary_cash(owner) > 0
-                {
-                    if let Some(project) = self.evaluate_research(owner, unit).filter(|_| self.allocation_room(owner) > 0) {
-                        self.start_research(owner, &project)?;
-                    }
-                }
+                self.review_demand_order(owner)?;
+            }
+            for owner in research_reviews {
+                self.review_government_research(owner,unit)?;
             }
             for owner in owners {
                 // Settle only the levy that was actually collected. The
@@ -337,6 +351,7 @@ impl InitialWorld {
                 self.execute_enterprise(id, order)?;
             }
         }
+        self.review_institutional_research(batch,day)?;
         #[cfg(test)]
         if matches!(day, 90 | 180 | 365) && std::env::var_os("WWO_YEAR_DIR").is_some() {
             let catalog = self.organizations().filter(|o| o.is_merchant())
@@ -349,22 +364,18 @@ impl InitialWorld {
         Ok(())
     }
 
-    fn evaluate_research(&self, owner: &str, unit: &str) -> Option<String> {
+    fn evaluate_research(&mut self, owner: &str, unit: &str) -> io::Result<()> {
         let available = self.discretionary_cash(owner);
         let conflict = self.active_opponent(owner).is_some();
-        let market = &self.macro_economy.markets().get(unit)?.commodities;
+        let Some(area)=self.macro_economy.markets().get(unit) else {return Ok(());};
+        let market=&area.commodities;
         let gap = |goods: &[&str]| goods.iter().filter_map(|g| market.get(*g)).any(|r|
             r.demanded > 0. && (r.unmet > 0.1 * r.demanded || r.inventory < r.demanded && r.produced < 0.75 * r.demanded));
         let target = if conflict { Some(Category::Military) } else if gap(&["wheat","rice","maize"]) {
             Some(Category::AgriculturePopulation)
         } else if gap(&["coal","iron_ore","steel","machinery"]) { Some(Category::Industry) } else { None };
         // Simulation appropriation: one centime per project-day; retain half of the free balance.
-        self.eligible_research(owner)
-            .filter(|(_, t, _)| i64::from(t.research_days) <= available / 2)
-            .min_by_key(|(id, t, priority)| {
-                (target.is_some_and(|c| t.category != c), *priority, t.research_days, *id)
-            })
-            .map(|(id, _, _)| id.to_owned())
+        self.commission_government_study(owner,target,available/2)
     }
 
     fn market_signal(&self, org: &Organization) -> Signal {
@@ -472,7 +483,7 @@ impl InitialWorld {
             return None;
         };
         let key = org.id.strip_prefix("organization:")?;
-        let project = ConstructionStart {
+        let mut project = ConstructionStart {
                 id: format!("construction:ai_{key}_{}", self.clock.current_day()),
                 organization: org.id.clone(),
                 kind: if place == &org.place { ConstructionKind::Expansion } else { ConstructionKind::NewFactory },
@@ -481,12 +492,15 @@ impl InitialWorld {
             };
         // Missing destination population/administration or an unsupported recipe
         // is an unavailable investment, not a failure of the world's daily close.
-        self.prepare_construction_economy(&project, government.as_deref()).ok()?;
+        let proposal = self.prepare_construction_economy(&project, government.as_deref()).ok()?;
         // The footprint estimate uses the manual structural bill. A powered
         // project can require an additional machine, masonry and anchors.
         // Quote that exact bill against the actual sponsor before dispatch;
         // an unaffordable AI offer is not a failed daily settlement.
         let available = government.as_deref().map_or(cash, |owner| self.discretionary_cash(owner));
+        if self.economic_opening.requires_process_equipment(&proposal.plant.recipe) {
+            project.footprint_m2 = self.equipped_footprint(&project, place, available / 2)?;
+        }
         if self.private_build_cost(&project, place)? > available / 2 { return None; }
         Some(EnterpriseOrder::Build { project, government })
     }
@@ -576,7 +590,9 @@ impl InitialWorld {
                 MilitaryCell::at_with_topology(point, 1, self.military_grid_topology())
                     .is_some_and(|cell| cell == objective || neighbors.iter().flatten().any(|&next| next == cell))
             });
-        let defend = threatened && other.operational > 0 && !self.player_directs_land_team(defending_team);
+        let holding_depth=self.battle_army_id(defending_team).zip(self.battle_army(defending_team))
+            .is_some_and(|(id,a)|self.holds_tactical_objective(a,objective) && self.field_defense(id,a).reserve>0);
+        let defend = threatened && other.operational > 0 && !holding_depth && !self.player_directs_land_team(defending_team);
         let Some(at) = state.region.local_at(objective.center_lon_lat()) else { return };
         let battle = self.land_battle_mut().expect("live formal engagement");
         if advance {

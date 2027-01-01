@@ -17,8 +17,36 @@ use std::{collections::{BTreeMap, BTreeSet}, io, num::NonZeroU32, sync::OnceLock
 
 #[path = "formal_technology_exchange.rs"]
 mod exchange;
+pub(super) use exchange::shift_present as tariff_shift_present;
+#[path = "formal_technology_exchange/practice.rs"]
+mod practice;
+#[path = "formal_technology_exchange/member_audits.rs"]
+mod member_audits;
+#[path = "formal_technology_exchange/municipal.rs"]
+mod municipal;
+#[path = "formal_technology_exchange/classes.rs"]
+mod classes;
+#[path = "formal_technology_exchange/service.rs"]
+mod service;
+#[path = "formal_technology_exchange/naval.rs"]
+mod naval;
+#[path = "formal_technology_exchange/contacts.rs"]
+mod contacts;
 #[path = "formal_technology_exchange/standards.rs"]
 mod standards;
+#[path = "formal_technology_v2/aviation.rs"]
+mod aviation;
+#[path="formal_technology_v2/prefab.rs"]
+mod prefab;
+#[path="formal_technology_v2/reconstruction.rs"]
+mod reconstruction;
+#[path="formal_technology_v2/work_orders.rs"]
+mod work_orders;
+#[path="formal_technology_v2/statistics.rs"]
+mod statistics;
+#[path="formal_technology_v2/retrofit.rs"]
+mod retrofit;
+pub(super) use aviation::{AirBase,MailBag};
 
 fn core_error(e: impl std::fmt::Debug) -> io::Error {
     invalid(format!("技术记录无法结算：{e:?}"))
@@ -42,6 +70,18 @@ fn catalogs() -> io::Result<&'static Catalogs> {
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct HostTechnology {
+    #[serde(default)]
+    signatures:Option<retrofit::Signatures>,
+    #[serde(default,skip_serializing_if="aviation::Hangars::empty")]
+    air:aviation::Hangars,
+    #[serde(default,skip_serializing_if="prefab::Book::empty")]
+    prefab:prefab::Book,
+    #[serde(default,skip_serializing_if="reconstruction::Book::empty")]
+    rebuilding:reconstruction::Book,
+    #[serde(default,skip_serializing_if="work_orders::Orders::empty")]
+    paid_works:work_orders::Orders,
+    #[serde(default,skip_serializing_if="statistics::Office::empty")]
+    statistics:statistics::Office,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     last_closed_day: Option<u32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -51,8 +91,64 @@ pub(super) struct HostTechnology {
     standards: standards::Registry,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     workshops: BTreeMap<String, exchange::Workshop>,
+    #[serde(default, skip_serializing_if = "practice::Practice::empty")]
+    practice: practice::Practice,
+    #[serde(default, skip_serializing_if = "member_audits::Records::empty")]
+    records: member_audits::Records,
+    #[serde(default, skip_serializing_if = "municipal::Reviews::empty")]
+    municipal: municipal::Reviews,
+    #[serde(default, skip_serializing_if="BTreeMap::is_empty")]
+    reports: BTreeMap<String,municipal::Return>,
+    #[serde(default, skip_serializing_if="BTreeMap::is_empty")]
+    pub(super) measured: BTreeMap<String,(u64,i64)>,
+    #[serde(default,skip_serializing_if="BTreeMap::is_empty")]
+    pub(super) train_lessons:BTreeMap<String,BTreeMap<String,Vec<(u64,i64)>>>,
+    #[serde(default,skip_serializing_if="crate::formal_bootstrap::freight::MarketContacts::empty")]
+    pub(super) dealings:crate::formal_bootstrap::freight::MarketContacts,
+    #[serde(default, skip_serializing_if = "classes::Classes::empty")]
+    classes: classes::Classes,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub(super) field_studies: BTreeMap<String,BTreeMap<String,crate::formal_macro::ag_modernization::FieldStudy>>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub(super) field_orders: BTreeMap<crate::administrative::AdminId,crate::formal_macro::ag_modernization::FieldOrder>,
+    #[serde(default,skip_serializing_if="crate::formal_macro::ag_modernization::seed::Book::empty")]
+    pub(super) varieties: crate::formal_macro::ag_modernization::seed::Book,
+    #[serde(default,skip_serializing_if="super::ai::asset_depreciation::alloy::Book::empty")]
+    pub(super) alloy:super::ai::asset_depreciation::alloy::Book,
+    #[serde(default,skip_serializing_if="super::ai::asset_depreciation::refining::Book::empty")]
+    pub(super) refining:super::ai::asset_depreciation::refining::Book,
+    #[serde(default,skip_serializing_if="super::ai::asset_depreciation::freezing::Book::empty")]
+    pub(super) freezing:super::ai::asset_depreciation::freezing::Book,
+    #[serde(default,skip_serializing_if="super::finance::corridor_works::rail_loads::Book::empty")]
+    pub(super) rail:super::finance::corridor_works::rail_loads::Book,
+    #[serde(default,skip_serializing_if="BTreeMap::is_empty")]
+    pub(super) plate_returns:BTreeMap<String,Vec<(u32,String)>>,
+    #[serde(default,skip_serializing_if="BTreeMap::is_empty")]
+    pub(super) yard_trials:BTreeMap<String,BTreeMap<String,Vec<(u32,usize,usize)>>>,
+    #[serde(default,skip_serializing_if="BTreeMap::is_empty")]
+    pub(super) road_samples:BTreeMap<String,BTreeMap<String,Vec<(u32,String,bool)>>>,
+    #[serde(default,skip_serializing_if="super::ai::asset_depreciation::sampling::Book::empty")]
+    pub(super) spares:super::ai::asset_depreciation::sampling::Book,
+    #[serde(default,skip_serializing_if="super::ai::industrial_grid::Grid::empty")]
+    pub(super) grid:super::ai::industrial_grid::Grid,
+    #[serde(default,skip_serializing_if="super::ai::Tariffs::empty")]
+    pub(super) tariffs:super::ai::Tariffs,
+    #[serde(default, skip_serializing_if = "service::Drills::empty")]
+    drills: service::Drills,
+    #[serde(default,skip_serializing_if="naval::Log::empty")]
+    sea_trials: naval::Log,
+    #[serde(default,skip_serializing_if="super::freight::Comparisons::empty")]
+    pub(super) comparisons:super::freight::Comparisons,
+    // Exact already-paid conversion contracts, not additional organization
+    // knowledge. Only admitted when importing a genuine pre-witness slot.
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    legacy_pm_cutoff: Option<i64>,
+    #[serde(default,skip_serializing_if="BTreeMap::is_empty")]
+    legacy_paid_pm: BTreeMap<String,LegacyPaidPM>,
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     pub(super) license_offers: BTreeSet<String>,
+    #[serde(default,skip_serializing_if="exchange::LicenseDesk::empty")]
+    licenses:exchange::LicenseDesk,
     // Saturating values and a small, stable set of connected stations, never
     // one row per delivery or clock tick. Omit sites that have no evidence.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -60,6 +156,10 @@ pub(super) struct HostTechnology {
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     furnace_remainder_kg: BTreeMap<String, u16>,
 }
+
+#[derive(Serialize,Deserialize)]
+#[serde(deny_unknown_fields)]
+struct LegacyPaidPM { target:String, missing:BTreeSet<String> }
 
 #[derive(Default, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -96,8 +196,29 @@ impl HostTechnology {
         for (i, stable) in countries(sources) {
             state.bind_country(i, stable).map_err(core_error)?;
         }
-        Ok(Self { last_closed_day: None, last_workshop_shift_day: None, state, standards: Default::default(), workshops: BTreeMap::new(), license_offers: BTreeSet::new(), rail_evidence: BTreeMap::new(),
-            furnace_remainder_kg: BTreeMap::new() })
+        Ok(Self { last_closed_day: None, last_workshop_shift_day: None, state, standards: Default::default(), workshops: BTreeMap::new(), practice: Default::default(), records: Default::default(), municipal: Default::default(), reports: Default::default(), measured: Default::default(), classes: Default::default(), tariffs: Default::default(), drills: Default::default(), comparisons: Default::default(), license_offers: BTreeSet::new(), licenses: Default::default(), rail_evidence: BTreeMap::new(),
+            field_studies: Default::default(),
+            air:Default::default(),
+            prefab:Default::default(),
+            rebuilding:Default::default(),
+            paid_works:Default::default(),
+            statistics:Default::default(),
+            train_lessons:Default::default(),
+            dealings:Default::default(),
+            sea_trials: Default::default(),
+            field_orders: Default::default(),
+            varieties: Default::default(),
+            alloy: Default::default(),
+            refining:Default::default(),
+            freezing:Default::default(),
+            rail:Default::default(),
+            plate_returns:Default::default(),
+            yard_trials:Default::default(),
+            road_samples:Default::default(),
+            spares: Default::default(),
+            grid: Default::default(),
+            signatures:Some(Default::default()),
+            furnace_remainder_kg: BTreeMap::new(), legacy_pm_cutoff:None,legacy_paid_pm:BTreeMap::new() })
     }
 
     pub(super) fn validate_clock(&self, clock: GameClock, sources: &WorldSources) -> io::Result<()> {
@@ -116,7 +237,7 @@ impl HostTechnology {
 }
 
 // Collected from already-paid deliveries; consumed by this same day's close.
-pub(super) struct DailyRailEvidence(BTreeMap<String, Origin>);
+pub(super) struct DailyRailEvidence(BTreeMap<String, Origin>, contacts::Contacts);
 
 impl InitialWorld {
     /// Immutable native v2 history, including actual completed trials and milestones.
@@ -136,11 +257,9 @@ impl InitialWorld {
         let row = self.technology_expansion(id)?;
         let state = &self.technology_v2.state;
         let country = self.sources.place_polity(&org.place).map_or(org.unit.as_str(), |p| p.id.as_str());
-        let list = countries(&self.sources).map(|(i, id)| (id, i)).collect::<BTreeMap<_, _>>();
-        let local = self.technology_site_at(&org.place, country, &list).map(|(_, site)| site);
-        let knows = |tech: &str| self.exchange_verified_on(organization, tech, self.clock.current_day()) || state.blueprints().knowledge_eligibility(organization, country, tech)
-            .is_ok_and(|k| k.may_adopt())
-            || local.is_some_and(|site| state.diffusion().eligible(site, tech));
+        // A contact in the district is an opportunity, not this firm's skill.
+        let knows = |tech:&str| self.technology_known_by(organization,tech,self.clock.current_day())
+            || state.blueprints().knowledge_eligibility(organization,country,tech).is_ok_and(|k|k.may_adopt());
         (i64::from(row.available_from) <= self.clock.current_date().year
             && knows(id) && row.requires.iter().all(|id| knows(id)))
             .then_some(row)
@@ -149,21 +268,125 @@ impl InitialWorld {
     /// A paid PM contract needs dated authority, including after a save is loaded.
     /// Held papers and regional exposure are not retrospective commissioning evidence.
     pub(super) fn site_pm_known_on(&self, org: &str, polity: &str, recipe: &str, tech: &str, day: i64) -> bool {
-        if self.technology_known_by(org, tech, day) || self.exchange_verified_on(org, tech, day) { return true; }
-        static GROUPS: OnceLock<BTreeSet<String>> = OnceLock::new();
-        let groups = GROUPS.get_or_init(|| {
-            let mut fuels: BTreeMap<&str, BTreeSet<&str>> = BTreeMap::new();
-            for m in crate::tech_pm::catalog().methods() {
-                let row = fuels.entry(&m.recipe).or_default();
-                for fuel in ["coal", "coke", "crude_petroleum", "kerosene", "electricity_service"] {
-                    if m.inputs_milli.contains_key(fuel) && !(m.recipe == "oil_refinery" && fuel == "crude_petroleum") {
-                        row.insert(fuel);
+
+        if !self.technology_known_by(org,tech,day) {return false;}
+        if !matches!(tech,"continuous_rolling"|"synthetic_fibres"|"automatic_regulators") {return true;}
+        let Some(plant)=self.organization(org).and_then(|o|o.firm.as_deref())
+            .and_then(|firm|self.funded_site_base(firm)) else {return false};
+        let Some(t)=crate::tech_pm::expansion::trial(tech) else {return false};
+        plant.polity==polity && plant.recipe==recipe && plant.organization()==org
+            && crate::tech_pm::catalog().method(t.method).is_ok_and(|m|
+                m.recipe==recipe && self.extension_market_ready(plant,m,true))
+    }
+
+    /// Only an existing, validated paid conversion can use pre-witness
+    /// workshop evidence. No new quote, study or construction learns from it.
+    pub(super) fn contracted_pm_known_on(&self, plant:&crate::formal_enterprise::IndustrialPlant,
+        job:&crate::tech_pm::Retrofit,tech:&str)->bool {
+        self.retrofit_authority(plant,job).is_some_and(|operator|
+            self.contracted_pm_known_by(&operator,plant,job,tech))
+    }
+
+    pub(super) fn contracted_pm_known_by(&self,operator:&str,plant:&crate::formal_enterprise::IndustrialPlant,
+        job:&crate::tech_pm::Retrofit,tech:&str)->bool {
+        if self.retrofit_authority(plant,job).as_deref()!=Some(operator) {return false;}
+        let day=job.started_minute/MINUTES_PER_DAY;
+        self.technology_known_by(operator,tech,day) ||
+            plant.organization()==operator &&
+            self.technology_v2.legacy_pm_cutoff.is_some_and(|minute|job.started_minute<=minute) &&
+            self.technology_v2.legacy_paid_pm.get(&job.receipt(&plant.site())).is_some_and(|v|
+                v.target==job.target_id && v.missing.contains(tech) &&
+                self.technology_v2.workshop_verified(operator,tech,day))
+    }
+
+    /// Call only after restoring all PM states and their original payments.
+    /// Fresh saves do not have this import privilege. Restoring a saved
+    /// legacy declaration never widens its original exact-contract set.
+    pub(super) fn admit_legacy_paid_pm(&mut self, original_wire:bool)->io::Result<()> {
+        let now=self.clock.snapshot().total_minutes;
+        if original_wire {
+            if self.technology_v2.legacy_pm_cutoff.is_some() || !self.technology_v2.legacy_paid_pm.is_empty(){
+                return Err(invalid("old save contains modern PM migration evidence"));
+            }
+            let mut records=BTreeMap::new();
+            for line in self.enterprises.lines.values() {
+                let plant=&line.plant;
+                let org=plant.organization();
+                let site=plant.site();
+                for job in line.state.contracts() {
+                    let day=job.started_minute/MINUTES_PER_DAY;
+                    let method=crate::tech_pm::catalog().method(&job.target_id)?;
+                    let missing:BTreeSet<_>=method.required_technologies().filter(|id|
+                        !self.technology_known_by(&org,id,day) &&
+                        self.technology_v2.workshop_verified(&org,id,day))
+                        .map(str::to_owned).collect();
+                    if !missing.is_empty() {
+                        records.insert(job.receipt(&site),LegacyPaidPM{target:job.target_id.clone(),missing});
                     }
                 }
             }
-            fuels.into_iter().filter(|(_, v)| v.len() > 1).map(|(r, _)| r.to_owned()).collect()
-        });
-        if !groups.contains(recipe) { return false; }
+            self.technology_v2.legacy_paid_pm=records;
+            self.technology_v2.legacy_pm_cutoff=Some(now);
+        }
+        let book=&self.technology_v2;
+        if self.technology.dated_enterprise_opening && (book.legacy_pm_cutoff.is_some() || !book.legacy_paid_pm.is_empty()) ||
+            book.legacy_pm_cutoff.is_some_and(|minute|!(0..=now).contains(&minute)) ||
+            book.legacy_pm_cutoff.is_none() && !book.legacy_paid_pm.is_empty(){
+            return Err(invalid("invalid legacy PM migration boundary"));
+        }
+        let mut count=0;
+        for line in self.enterprises.lines.values() {
+            let plant=&line.plant;
+            let org=plant.organization();
+            for job in line.state.contracts() {
+                let Some(r)=book.legacy_paid_pm.get(&job.receipt(&plant.site())) else {continue;};
+                let method=crate::tech_pm::catalog().method(&r.target)?;
+                if job.target_id!=r.target || r.missing.is_empty() ||
+                    book.legacy_pm_cutoff.is_none_or(|m|job.started_minute>m) ||
+                    r.missing.iter().any(|id|!method.required_technologies().any(|required|required==id)
+                        || !book.workshop_verified(&org,id,job.started_minute/MINUTES_PER_DAY)) {
+                    return Err(invalid("invalid legacy paid factory authorization"));
+                }
+                count+=1;
+            }
+        }
+        if count!=book.legacy_paid_pm.len(){return Err(invalid("orphan legacy paid factory authorization"));}
+        Ok(())
+    }
+
+    pub(super) fn industrial_observations_started(&self,owner:&str,id:&str)->bool {
+        self.technology_v2.practice.observations(owner).any(|(key,v)|key==id && !v.is_empty())
+    }
+
+    pub(super) fn dated_holder_learning(&self, org:&str, tech:&str, day:i64) -> bool {
+        if day<0 {return false;}
+        if self.technology_v2.comparisons.mastered(org,tech,day)
+            || self.reading_mastered(org,tech,day)
+            || self.technology_v2.records.mastered(org,tech,day)
+            || self.technology_v2.municipal.mastered(org,tech,day)
+            || self.classes_mastered(org,tech,day)
+            || self.field_study_mastered(org,tech,day)
+            || self.technology_v2.spares.mastered(org,tech,day)
+            || self.cutter_mastered(org,tech,day)
+            || self.technology_v2.tariffs.mastered(org,tech,day)
+            || self.technology_v2.drills.mastered(org,tech,day)
+            || self.motor_mastered(org,tech,day)
+            || self.plate_mastered(org,tech,day)
+            || self.fitting_mastered(org,tech,day)
+            || self.yard_mastered(org,tech,day)
+            || self.road_mastered(org,tech,day)
+            || self.technology_v2.paid_works.learned(org,tech,day)
+            || self.lorry_mastered(org,tech,day)
+            || self.rubber_learned(org,tech,day)
+            || self.train_mastered(org,tech,day)
+            || self.technology_v2.dealings.learned(org,tech,day)
+            || self.learned_station_time(org,tech,day)
+            || self.postal_practice_mastered(org,tech,day)
+            || self.refinery_mastered(org,tech,day)
+            || self.technology_v2.sea_trials.mastered(org,tech,day)
+            || self.technology_v2.practice.mastered(org,tech,day) || self.exchange_verified_on(org,tech,day) {return true;}
+        let Some(holder)=self.organization(org) else {return false;};
+        let polity=self.sources.place_polity(&holder.place).map_or(holder.unit.as_str(), |p|p.id.as_str());
         let state = &self.technology_v2.state;
         if !state.blueprints().remembers_at(org, polity, tech) { return false; }
         if state.verified_trial_day(org, tech).is_some_and(|d| i64::from(d) <= day) {
@@ -181,10 +404,8 @@ impl InitialWorld {
     pub(super) fn arsenal_pattern_eligible(&self, org: &str, field: bool) -> bool {
         let Some(holder)=self.organization(org) else {return false};
         let country=self.sources.place_polity(&holder.place).map_or(holder.unit.as_str(), |p|p.id.as_str());
-        let list=countries(&self.sources).map(|(i,id)|(id,i)).collect::<BTreeMap<_,_>>();
-        let site=self.technology_site_at(&holder.place,country,&list).map(|(_,s)|s);
         let has=|tech: &str| self.technology_v2.state.blueprints().knowledge_eligibility(org,country,tech)
-            .is_ok_and(|v|v.may_adopt()) || site.is_some_and(|s|self.technology_v2.state.diffusion().eligible(s,tech))
+            .is_ok_and(|v|v.may_adopt())
             || self.technology_known_by(org,tech,self.clock.current_day());
         has("metric_standards") && (!field || has("abrasive_wheels") && has("machine_tools"))
     }
@@ -250,8 +471,12 @@ impl InitialWorld {
         if self.technology_v2.last_closed_day.is_some_and(|closed| closed >= day) {
             return Err(invalid("技术日结不可重复。"));
         }
-        self.receive_exchange_equipment(boundary)?;
-        self.settle_exhibitions(boundary)?;
+        self.technology_v2.reports.retain(|_,r|i64::from(day)-r.review_day()<28);
+        self.technology_v2.measured.retain(|_,(_,d)|i64::from(day)-*d<28);
+        let mut comparisons = contacts::Contacts::default();
+        comparisons.open_spot(self,minute);
+        self.receive_exchange_equipment(boundary, &mut comparisons)?;
+        self.settle_exhibitions(boundary, &mut comparisons)?;
         let steam = &catalog.expansions["steam_railway"];
         // A paid rail leg can prove a geographic contact; a timetable or
         // a blueprint alone cannot. Do not treat this as commissioning the
@@ -275,6 +500,10 @@ impl InitialWorld {
             {
                 continue;
             }
+            let Some(destination)=self.macro_economy.markets().get(&delivery.destination) else {continue};
+            let Some(payer)=freight.settlement.payer(&destination.id) else {continue};
+            if !self.ledger.has_payment(&format!("carriage:{}",freight.reservation),&payer,
+                crate::formal_ledger::TRANSPORT_ACCOUNT,freight.fare_centimes,"freight",&delivery.id) {continue;}
             let Some(segment) = self.transport.network().segment(&delivery.route_id) else { continue };
             let (channel, technique) = match segment.mode {
                 TransportMode::Rail if rail_contact_live => (ContactChannel::RailCaravan, "steam_railway"),
@@ -344,7 +573,7 @@ impl InitialWorld {
             });
         }
         book.state.advance_diffusion(day, &rules, &snapshot, &[]).map_err(core_error)?;
-        Ok(DailyRailEvidence(rail_origins))
+        Ok(DailyRailEvidence(rail_origins, comparisons))
     }
 
     // Close only after production posts actual paid batch counts and while
@@ -352,13 +581,22 @@ impl InitialWorld {
     pub(super) fn close_technology_v2_evidence(
         &mut self,
         boundary: GameClock,
-        DailyRailEvidence(rail_origins): DailyRailEvidence,
+        DailyRailEvidence(rail_origins, mut contacts): DailyRailEvidence,
     ) -> io::Result<()> {
         let day = u32::try_from(boundary.current_day()).map_err(core_error)?;
         let minute = boundary.snapshot().total_minutes;
         let catalog = catalogs()?;
-        self.verify_exchange_shifts(day);
+        let introductions=contacts.employees(self,minute);
+        self.verify_exchange_shifts(day,&introductions);
+        self.review_delivered_licenses(minute,introductions)?;
+
+        contacts.named_materials(self,minute);
+        contacts.close_spot(self,minute);
+        contacts.commissioning(self,minute);
+        self.observe_industrial_practice(day, &contacts);
+        self.observe_field_work(i64::from(day));
         let mut milestone_facts = self.constitutional_technology_facts(minute);
+        milestone_facts.extend(self.flight_facts(minute));
         // The furnace's installed recipe, paid batch counter and issued
         // pig iron attest operational practice. Ordinary ore inventory alone
         // is not an assay or a specialized research crew.

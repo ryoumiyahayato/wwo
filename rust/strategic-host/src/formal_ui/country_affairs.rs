@@ -129,6 +129,7 @@ fn payroll(rows: &mut Rows, world: &InitialWorld, id: &str, money: Currency) {
 fn bonds(rows: &mut Rows, world: &InitialWorld, id: &str) {
     let mut groups = BTreeMap::new();
     for bond in world.government_bonds(id) {
+        if let Some(detail)=world.demand_bond_detail(&bond.id){rows.push(("追加购粮短券",detail));}
         *groups.entry((bond.period_days, bond.periods, bond.coupon_bp)).or_insert(0usize) += 1;
     }
     if groups.is_empty() {

@@ -7,6 +7,8 @@ use std::{collections::{BTreeMap, BTreeSet}, io, sync::OnceLock};
 
 #[path = "formal_character_actions/execution.rs"]
 mod execution;
+#[path = "formal_character_actions/reading.rs"]
+mod reading;
 #[path = "formal_character_actions/restore.rs"]
 mod restore;
 #[path = "formal_character_actions/intrigue.rs"]
@@ -243,11 +245,40 @@ struct ActionBase {
 #[derive(Default, Deserialize, Serialize)]
 #[serde(default, deny_unknown_fields)]
 pub(super) struct CharacterActions {
+    #[serde(default,skip_serializing_if="super::ai::clinic::Care::empty")]
+    pub(super) care:super::ai::clinic::Care,
     #[serde(skip_serializing_if = "Option::is_none")]
     base: Option<ActionBase>,
     pub(super) people: BTreeMap<String, CharacterResources>,
     pub(super) records: BTreeMap<u64, CharacterActionRecord>,
     pub(super) publications: BTreeMap<u64, Publication>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    readings: BTreeMap<String, reading::Reading>,
+    #[serde(default,skip_serializing_if="BTreeMap::is_empty")]
+    visits:BTreeMap<String,reading::guest::Visit>,
+    #[serde(default,skip_serializing_if="BTreeMap::is_empty")]
+    reels:BTreeMap<String,reading::cinema::Reel>,
+    #[serde(default,skip_serializing_if="BTreeMap::is_empty")]
+    news: BTreeMap<u64, reading::agency::Desk>,
+    #[serde(default,skip_serializing_if="BTreeMap::is_empty")]
+    daily: BTreeMap<u64,reading::daily::Daily>,
+    #[serde(default,skip_serializing_if="reading::air::Radio::empty")]
+    radio:reading::air::Radio,
+    #[serde(default,skip_serializing_if="reading::spoken::Oral::empty")]
+    oral:reading::spoken::Oral,
+    #[serde(default,skip_serializing_if="BTreeMap::is_empty")]
+    post: BTreeMap<String,reading::post::Parcel>,
+    #[serde(default,skip_serializing_if="BTreeMap::is_empty")]
+    letters: BTreeMap<String,reading::post::letter::Letter>,
+    #[serde(default,skip_serializing_if="BTreeMap::is_empty")]
+    pub(in crate::formal_bootstrap) panels:BTreeMap<String,reading::post::letter::poster::Poster>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    print_studies: BTreeMap<String, BTreeMap<String, Vec<reading::practice::Sale>>>,
+    // Fresh closing-day attendance only. Never infer a class from a saved issue.
+    #[serde(skip)]
+    pub(in crate::formal_bootstrap) local_classes:BTreeMap<String,(String,i64,wwo_character_core::Language,i64,String,String)>,
+    #[serde(skip)]
+    pub(in crate::formal_bootstrap) evening_sites: BTreeMap<String, (i64, i64, [bool;2], [usize;11], [usize;2])>,
     pub(super) leaders: BTreeMap<String, CivicLeadership>,
     pub(super) policies: BTreeMap<String, [u16; 5]>,
     pub(super) district_ideology: BTreeMap<AdminId, [u16; 5]>,
@@ -295,6 +326,7 @@ fn draw(actor: &str, id: u64, minute: i64) -> u16 {
 
 impl InitialWorld {
     pub(super) fn close_action_payments(&mut self, cutoff: i64, live: &mut crate::formal_ledger::Retention) {
+        self.character_actions.care.retain(live);
         for r in self.character_actions.records.values_mut() {
             if r.settled.is_some() { continue; }
             let fee = r.reference();
@@ -321,7 +353,7 @@ impl InitialWorld {
     pub fn publications(&self) -> impl Iterator<Item = &Publication> { self.character_actions.publications.values() }
     pub fn character_action(&self, id: u64) -> Option<&CharacterActionRecord> { self.character_actions.records.get(&id) }
     pub(crate) fn character_action_busy(&self, actor: &str) -> bool {
-        self.character_actions.records.values().any(|r| r.actor == actor && r.outcome == ActionOutcome::Pending)
+        self.writing_letter(actor) || self.character_actions.records.values().any(|r| r.actor == actor && r.outcome == ActionOutcome::Pending)
     }
     pub fn civic_leader(&self, organization: &str) -> Option<&str> {
         if self.civic_retired(organization) { return None; }

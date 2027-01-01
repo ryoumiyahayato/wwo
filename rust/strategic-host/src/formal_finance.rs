@@ -18,6 +18,10 @@ pub mod banknotes;
 pub mod corridor_works;
 #[path = "formal_finance/sovereign_spread.rs"]
 mod sovereign_spread;
+#[path = "formal_finance/settlement_pacts.rs"]
+mod settlement_pacts;
+#[path = "formal_finance/effective_demand.rs"]
+mod effective_demand;
 #[path = "formal_finance/private_credit.rs"]
 pub mod private_credit;
 #[path = "formal_finance/retrofit_loan.rs"]
@@ -95,6 +99,8 @@ impl TaxRates {
 pub enum BondPurpose {
     War,
     Construction,
+    Settlement,
+    Demand,
 }
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
@@ -192,6 +198,8 @@ pub(super) struct Finance {
     imperial_closes: BTreeMap<String, BTreeMap<String, ImperialClose>>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     works: BTreeMap<String, corridor_works::CorridorWork>,
+    #[serde(default,skip_serializing_if="corridor_works::roads::Book::empty")]
+    roads:corridor_works::roads::Book,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     displaced_works: Vec<corridor_works::DisplacedWork>,
     #[serde(default, skip_serializing_if = "super::minerals::development::Development::is_empty")]
@@ -200,6 +208,10 @@ pub(super) struct Finance {
     customs_pledges: BTreeMap<String, sovereign_spread::CustomsPledge>,
     rates: BTreeMap<String, TaxRates>,
     bonds: BTreeMap<String, IssuedBond>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pacts: BTreeMap<u64, settlement_pacts::Pact>,
+    #[serde(default,skip_serializing_if="BTreeMap::is_empty")]
+    demand:BTreeMap<String,effective_demand::Purchase>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     past_defaults: BTreeMap<String, u16>,
     // Legacy only. New saves retain terms and receipts together until closure.
@@ -280,11 +292,14 @@ impl Default for Finance {
             weekly_shortages: None,
             imperial_closes: BTreeMap::new(),
             works: BTreeMap::new(),
+            roads:Default::default(),
             displaced_works: Vec::new(),
             resource_works: Default::default(),
             customs_pledges: BTreeMap::new(),
             rates: BTreeMap::new(),
             bonds: BTreeMap::new(),
+            pacts: BTreeMap::new(),
+            demand:BTreeMap::new(),
             past_defaults: BTreeMap::new(),
             paid_peace: BTreeMap::new(),
             peace_terms: Some(BTreeMap::new()),
@@ -628,6 +643,12 @@ impl Finance {
 
     pub(super) fn close_debts(&mut self, ledger: &Ledger, cutoff: i64, live: &mut crate::formal_ledger::Retention) {
         self.retain_corridor_receipts(ledger, live);
+        // A disputed purchase retains its paired issue and service history.
+        for id in self.demand.keys(){
+            if ledger.disputed(&format!("demand-purchase:{id}")){
+                live.references.insert(format!("bond:{id}"));
+            }
+        }
         for (reference, _, id, _, _, minute, _) in ledger.debt_receipts() {
             if minute >= cutoff || ledger.disputed(id) || live.ids.contains(id) {
                 live.references.insert(reference.to_owned());
@@ -660,6 +681,8 @@ impl Finance {
             carry_default(&mut self.past_defaults, debt);
             false
         });
+        self.retain_pacts(cutoff,live);
+        self.retain_demand(live);
     }
 
     pub(super) fn record_funded_peace(&mut self, reference: &str, amount: i64) {
@@ -770,6 +793,16 @@ impl InitialWorld {
     }
 
     pub fn issue_government_bond(&mut self, order: BondOrder) -> io::Result<()> {
+        if order.purpose==BondPurpose::Demand || order.id.starts_with("demand_relief_"){
+            return Err(invalid("追加采购须在预算议决后同时认购并付货款"));
+        }
+        if order.purpose==BondPurpose::Settlement || order.id.starts_with("settle_relief_"){
+            return Err(invalid("公粮结算短券须经双边签约"));
+        }
+        self.issue_checked_bond(order)
+    }
+
+    fn issue_checked_bond(&mut self, order: BondOrder) -> io::Result<()> {
         if order.id.starts_with("corridor_") { return Err(invalid("银行承销须按已批准的工程额度办理。")); }
         if let Some(issued) = self.finance.bonds.get(&order.id) {
             return if issued.order == order {
@@ -915,10 +948,14 @@ impl InitialWorld {
         }
         let mut defaults = Vec::new();
         let mut repaid_banks = BTreeSet::new();
-        for (reference, debt) in &mut self.finance.debts {
-            if !debt.late(day) {
-                continue;
-            }
+        // Keep the original reference order for every senior contract.
+        // An incremental relief note must not take cash from those creditors.
+        let mut due_today=self.finance.debts.iter_mut().filter(|(_,d)|d.late(day)).collect::<Vec<_>>();
+        if !self.finance.demand.is_empty(){
+            due_today.sort_by_key(|(reference,_)|reference.strip_prefix("bond:")
+                .is_some_and(|id|self.finance.demand.contains_key(id)));
+        }
+        for (reference, debt) in due_today {
             let due = debt.due(day);
             let mut pledge = self.finance.customs_pledges.get_mut(&debt.government)
                 .filter(|p|reference.strip_prefix("bond:")==Some(&*p.bond));
@@ -1024,6 +1061,7 @@ impl InitialWorld {
         self.restore_domestic_tax(&mut book)?;
         self.validate_factory_insurance()?;
         self.validate_corridor_works(&book)?;
+        self.validate_roads(&book.roads)?;
         self.validate_resource_development(&book.resource_works)?;
         self.restore_government_stores(&mut book)?;
         if book.weekly_shortages.as_ref().is_some_and(|review| !review.valid(self)) {
@@ -1120,6 +1158,7 @@ impl InitialWorld {
             }
             book.debts.insert(reference.clone(), term.debt());
         }
+        self.validate_settlement_pacts(&book)?;
         for (id, issued) in &book.bonds {
             let order = &issued.order;
             let government = self
@@ -1196,9 +1235,13 @@ impl InitialWorld {
             debt.defaulted |= debt.arrears(self.clock.current_day());
             debt.begin_workout(self.clock.current_day());
         }
+        self.validate_demand(&book)?;
         self.validate_customs_pledges(&book)?;
         book.peace_terms = Some(peace);
         self.finance = book;
+        self.validate_road_learning()?;
+        self.validate_engineer_road_jobs()?;
+        self.validate_road_studies()?;
         self.close_legacy_displaced_works()?;
         self.restore_clearing_index()?;
         self.restore_banknotes()?;

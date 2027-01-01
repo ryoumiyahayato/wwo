@@ -1,6 +1,9 @@
 //! Paid freight equipment changes the cargo allowance, never the track,
 //! quay, passenger allocation or a signed route profile.
 use super::*;
+#[path="recovery.rs"]
+mod recovery;
+use crate::formal_enterprise::baku_rail_fuel::{Lot, Prices, PREFIX, SEGMENT, SELLER};
 use crate::{
     formal_clock::MINUTES_PER_DAY,
     formal_ledger::{Ledger, CURRENCY, MAX_AMOUNT, TRANSPORT_ACCOUNT},
@@ -12,6 +15,10 @@ const PUBLIC_TRANSPORT_SERVICE: &str = "service:formal_transport";
 
 #[derive(Default, Serialize, Deserialize)]
 pub(super) struct Fleet {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    baku: Option<Lot>,
+    #[serde(skip)]
+    baku_departures: [u64; 3],
     through: i64,
     lines: BTreeMap<String, Line>,
 }
@@ -80,7 +87,7 @@ fn p73b_maintenance_depends_on_carriage_not_nameplate_capacity() {
 
 impl Fleet {
     pub(super) fn empty(&self) -> bool {
-        self.lines.is_empty() && self.through == 0
+        self.lines.is_empty() && self.through == 0 && self.baku.is_none()
     }
 
     fn record(&mut self, plan: &Plan, i: usize, until: i64, freight: bool) {
@@ -110,7 +117,9 @@ impl TransportNetwork {
         nominal: u32,
         bonus: u64,
     ) -> ServiceCapacity {
-        let mut limits = ServiceCapacity::with_freight_technology(nominal, bonus);
+        let assam = self.segments[index].id == crate::formal_macro::assam::RAIL;
+        let mut limits = ServiceCapacity::with_freight_technology(nominal, if assam { 0 } else { bonus });
+        if assam { limits.seat_limit = 0; }
         limits.cargo_limit = limits
             .cargo_limit
             .saturating_add_signed(self.freight_slots[index])
@@ -239,6 +248,7 @@ impl Operations {
                 || line.casualty_slots != 0 && edge.mode != TransportMode::Shipping
                 || delta < -i128::from(base / 2)
                 || delta > i128::from(n - base)
+                || id == crate::formal_macro::assam::RAIL && delta > 0
                 || !(0..=MAX_AMOUNT).contains(&line.retained)
                 || line.busy > 7
                 || line.busy_directions.is_some_and(|[a, b]| {
@@ -256,6 +266,116 @@ impl Operations {
             self.network.freight_slots[i] = delta as i32;
         }
         Ok(())
+    }
+
+    // Only an explicit physical bridge closure permits a temporary deck.
+    // The closed network is never mutated. The sole booked batch occupies
+    // the real passenger calendar through arrival, including after restore.
+    pub(crate) fn military_bridge(&self,from:&str,to:&str,seats:u32)->Option<&str> {
+        use crate::transport::InterruptionCause::BrokenBridge;
+        if seats==0 || self.state.restrictions.is_empty() {return None;}
+        let blocked=self.network.blocked_for_trip(from,to);
+        self.state.restrictions.iter().find_map(|(id,access)| {
+            if access.open || access.cause!=Some(BrokenBridge)
+                || id.starts_with("paid-road:") && (!self.paid_bridge_out(id) || !(6..=12).contains(&seats))
+                || self.network.catalogue.retired_access.contains(id) || blocked.contains(id)
+                || self.state.rail_out_of_service.contains_key(id) {return None;}
+            let edge=self.network.segment(id)?;
+            if edge.prototype_only || !matches!(edge.mode,TransportMode::Rail|TransportMode::Road)
+                || !(edge.from==from && edge.to==to || edge.bidirectional && edge.to==from && edge.from==to)
+                || self.network.availability(id)!=Some(*access) {return None;}
+            let limits=self.directional_limits(id,from,edge.profile.capacity_units);
+            (seats<=limits.seat_limit && seats<=limits.line_limit).then_some(id.as_str())
+        })
+    }
+
+    pub(crate) fn prepare_military_bridge(&mut self,from:&str,to:&str,seats:u32,now:i64)
+        ->io::Result<PendingBooking<'_>> {
+        let edge=self.military_bridge(from,to,seats).ok_or_else(||invalid("无停用断桥"))?;
+        let route=self.direct_route(edge,from,to)?;
+        let leg=&route.legs[0];
+        let ends=now.checked_add(i64::from(leg.profile.travel_minutes)).ok_or_else(||invalid("过桥时间超限"))?;
+        let window=Window{starts:now,ends};
+        if now!=self.now || ends<=now || self.occupied.get(edge).is_some_and(|occupied|occupied.iter()
+            .any(|&(id,k)| {let w=self.state.reservations[&id].occupied_window(k);w.starts<ends && now<w.ends}))
+            || !self.fits_reserved(leg,window,seats,Traffic::Passenger,true,0,true,false) {
+            return Err(invalid("临时桥面已占用或超载"));
+        }
+        let crossing=self.paid_bridge_out(edge).then(||decks::Crossing::FootParty(seats*100));
+        let plan=Plan{crossing,heavy:BTreeMap::new(),route:Arc::new(route),naval_origin:None,steam_vessel:None,liner_fuel_fare:None,
+            bunker_calls:BTreeMap::new(),pooled_steam:false,tier_berths:true,insured_merchant:false,
+            freight_gates:false,load:seats,departure:now,windows:vec![window],congestion_tariff:true,service_limits:true};
+        self.validate_plan(&plan)?;
+        if !self.deck_ok(&plan,Traffic::Passenger){return Err(invalid("临时步桥核载不足"));}
+        self.pending(plan,Traffic::Passenger,Status::Moving)
+    }
+
+    // At most a day's passage from the endpoint, in the actual direction
+    // of this sailing. A submarine never blocks other slots on the route.
+    pub(crate) fn coastal_contact_at(&self,id:u64,edge:&str,node:&str,at:i64)->bool {
+        let Some((start,end,_))=self.convoy_leg(id,edge) else {return false};
+        let r=&self.state.reservations[&id];
+        let leg=&r.plan.route.legs[r.leg];
+        start<at && at<end && leg.mode==TransportMode::Shipping &&
+            (leg.from==node && at-start<=MINUTES_PER_DAY && at-start<=end-at
+                || leg.to==node && end-at<=MINUTES_PER_DAY && end-at<at-start)
+    }
+
+    pub(crate) fn merchant_endpoints(&self,id:u64,edge:&str)->Option<(&str,&str)> {
+        self.convoy_leg(id,edge)?;
+        let r=&self.state.reservations[&id];
+        let leg=&r.plan.route.legs[r.leg];
+        Some((&leg.from,&leg.to))
+    }
+
+    pub(crate) fn intercept_coastal_merchant(&mut self,id:u64,edge:&str,node:&str)->bool {
+        if !self.coastal_contact_at(id,edge,node,self.now) {return false;}
+        self.turn_merchant_back(id)
+    }
+
+    pub(crate) fn ocean_contact_at(&self,id:u64,edge:&str,at:i64)->bool {
+        self.convoy_leg(id,edge).is_some_and(|(a,b,_)|at>a && at<b
+            && (at-a).min(b-at)>MINUTES_PER_DAY && (at-a).abs_diff(b-at)<=MINUTES_PER_DAY as u64)
+    }
+
+    pub(crate) fn intercept_ocean_merchant(&mut self,id:u64,edge:&str)->bool {
+        if !self.ocean_contact_at(id,edge,self.now){return false;}
+        self.turn_merchant_back(id)
+    }
+
+    fn turn_merchant_back(&mut self,id:u64)->bool {
+        let r=self.state.reservations.get_mut(&id).unwrap();
+        if self.now.checked_add(self.now-r.plan.windows[r.leg].starts).is_none(){return false;}
+        if let Some(event)=r.next_event(){self.events.remove(&(event,id));}
+        if r.freight {self.freight_movement_revision=self.freight_movement_revision.wrapping_add(1);}
+        r.status=Status::Returning;
+        r.intercepted_at=Some(self.now);
+        r.merchant_casualty=true;
+        r.stop_at_next=false;
+        if let Some(event)=r.next_event(){self.events.insert((event,id));}
+        self.release_unused(id);
+        self.reserve_return_extension(id);
+        true
+    }
+
+    // A naval order refers to the current signed leg only. A ship already
+    // turning back cannot acquire an escort, even within the same minute.
+    pub(crate) fn convoy_leg(&self,id:u64,edge:&str)->Option<(i64,i64,u32)> {
+        let r=self.state.reservations.get(&id)?;
+        let w=r.plan.windows.get(r.leg)?;
+        (r.claimable_merchant() && r.status==Status::Moving && r.intercepted_at.is_none()
+            && r.plan.route.legs.get(r.leg)?.segment_id==edge && w.starts<=self.now && self.now<w.ends)
+            .then_some((w.starts,w.ends,r.plan.load_units()))
+    }
+
+    pub(crate) fn cover_new_interception(&mut self,id:u64,edge:&str,start:i64,end:i64,minute:i64) {
+        let Some(r)=self.state.reservations.get_mut(&id) else {return};
+        if self.now==minute && r.status==Status::Returning && r.intercepted_at==Some(minute)
+            && r.merchant_casualty && r.claimable_merchant()
+            && r.plan.windows.get(r.leg).is_some_and(|w|w.starts==start && w.ends==end && start<minute && minute<end)
+            && r.plan.route.legs.get(r.leg).is_some_and(|leg|leg.segment_id==edge) {
+            r.merchant_casualty=false;
+        }
     }
 
     // A damaged merchant booking settles only after regaining the terminal,
@@ -326,7 +446,104 @@ impl Operations {
     pub(crate) fn fleet_receipts(&self) -> impl Iterator<Item = String> + '_ {
         self.state.fleet.lines.iter().flat_map(|(id, line)| {
             line.purchases.iter().map(move |p| format!("fleet:{}:{id}", p.day))
-        })
+        }).chain(self.state.fleet.baku.iter().flat_map(|lot|
+            lot.issues.keys().flat_map(|id| [format!("{PREFIX}{id}"), format!("carriage:{id}")])))
+    }
+
+    pub(crate) fn close_baku_lot(&mut self, lot: Option<Lot>) {
+        if let (Some(old), Some(next)) = (&self.state.fleet.baku, &lot) {
+            if old.day >= next.day { return; }
+        }
+        self.state.fleet.baku = lot;
+        self.state.fleet.baku_departures = [0; 3];
+    }
+
+    pub(crate) fn withdraw_baku_lot(&mut self) {
+        if let Some(lot) = &mut self.state.fleet.baku { lot.withdrawn = true; }
+    }
+
+    pub(crate) fn validate_baku_supply(&self, ledger: &Ledger, economy: &MacroEconomy, enabled: bool,
+        entitled: bool, produced: bool, now: i64) -> io::Result<()> {
+        let lot = self.state.fleet.baku.as_ref();
+        if !enabled && lot.is_none() { return Ok(()); }
+        let fail = || invalid("invalid Baku rail fuel source, boarding or receipt");
+        let day = now / MINUTES_PER_DAY;
+        let seller = ledger.default_account("firm:branobel").ok_or_else(fail)?;
+        let receipts = ledger.account_receipts(&seller).filter(|p|
+            p.id.starts_with(PREFIX) && p.minute / MINUTES_PER_DAY == day).count();
+        let Some(lot) = lot else {
+            return if !entitled && receipts == 0 { Ok(()) } else { Err(fail()) };
+        };
+        if !enabled || !produced || (!lot.withdrawn && !entitled) || seller.account_id != SELLER
+            || receipts != lot.issues.len() || !lot.valid_at(now, |id, issue| {
+                let key = format!("{PREFIX}{id}");
+                let carriage = format!("carriage:{id}");
+                if id >= self.state.next_id || ledger.payment_minute(&key) != Some(issue.minute)
+                    || ledger.payment_party(&carriage, false) != Some(PUBLIC_TRANSPORT_SERVICE)
+                    || !ledger.payment(&carriage).is_some_and(|p| p.minute <= issue.minute
+                        && p.denomination == CURRENCY && p.amount >= issue.fare)
+                    || !ledger.has_payment(&key, TRANSPORT_ACCOUNT, SELLER, issue.paid, "goods", &issue.reference()) {
+                    return false;
+                }
+                // Finished and rebooked tickets have left the active map.
+                // Their dated payment still binds the exact original issue.
+                let Some(r) = self.state.reservations.get(&id) else { return true };
+                let i = issue.leg;
+                r.traffic == Traffic::Trade && r.plan.route.carrier_account_id.is_none()
+                    && (r.leg > i || r.leg == i && r.status == Status::Moving)
+                    && r.plan.route.legs.get(i).is_some_and(|l| l.segment_id == SEGMENT
+                        && l.from == "place:baku" && l.to == "hub:russian_empire:tiflis")
+                    && r.plan.windows[i].starts == issue.minute && r.plan.leg_fare(i) - r.plan.gate_due(i) == issue.fare
+                    && economy.baku_train_cargo(id, issue.minute, ledger).is_some_and(|(grams, _)| grams == issue.net_grams)
+            }) { return Err(fail()); }
+        Ok(())
+    }
+
+    // Counters are transient: public departures, price-compatible, actually paid.
+    pub(crate) fn baku_supply(&self) -> (Option<&Lot>, i64, [u64; 3]) {
+        let book = &self.state.fleet;
+        (book.baku.as_ref(), book.lines.get(SEGMENT).map_or(0, |l| l.retained), book.baku_departures)
+    }
+
+    pub(crate) fn burn_baku_lot(&mut self, id: u64, at: i64, economy: &MacroEconomy, ledger: &mut Ledger) {
+        let Some(lot) = self.state.fleet.baku.as_ref() else { return };
+        if lot.withdrawn || lot.day != at / MINUTES_PER_DAY || lot.issues.contains_key(&id) { return; }
+        let Some(trip) = self.state.reservations.get(&id) else { return };
+        let i = trip.leg;
+        if trip.traffic != Traffic::Trade || trip.status != Status::Moving || trip.public_fare_earned
+            || trip.plan.route.carrier_account_id.is_some() || trip.plan.windows[i].starts != at { return; }
+        let leg = &trip.plan.route.legs[i];
+        if leg.segment_id != SEGMENT || leg.from != "place:baku" || leg.to != "hub:russian_empire:tiflis" { return; }
+        let Some((grams, gross)) = economy.baku_train_cargo(id, at, ledger) else { return };
+        let receipt = format!("carriage:{id}");
+        if gross <= 0 || gross != trip.plan.fare_centimes()
+            || !ledger.payment(&receipt).is_some_and(|p| p.amount == gross && p.minute <= at && p.denomination == CURRENCY)
+            || ledger.payment_party(&receipt, false) != Some(PUBLIC_TRANSPORT_SERVICE)
+            || ledger.payment(&format!("held-refund:{id}")).is_some() { return; }
+        let fare = trip.plan.leg_fare(i) - trip.plan.gate_due(i);
+        let Some(node) = economy.local.get("market:center:place:baku") else { return };
+        let (Some(oil), Some(coal)) = (node.goods.get("kerosene"), node.goods.get("coal")) else { return };
+        let prices = Prices { kerosene_ticks: oil.ask_ticks_at(oil.price_centimes),
+            coal_ticks: coal.ask_ticks_at(coal.price_centimes) };
+        self.state.fleet.baku_departures[0] += 1;
+        if prices.invoice(1).is_none() { return; }
+        self.state.fleet.baku_departures[1] += 1;
+        if fare <= 0 || !self.state.fleet.lines.get(SEGMENT).is_some_and(|l| l.retained > 0) { return; }
+        // The current ticket is still outstanding. Reserve it in full, along
+        // with every other unearned payment and every existing ledger hold.
+        let Ok(commitments) = self.state.reservations.iter().map(|(&key, trip)|
+            self.public_fare_commitment(key, trip, ledger)).sum::<io::Result<i128>>() else { return };
+        let free = (i128::from(ledger.opening_cash_available(TRANSPORT_ACCOUNT).unwrap_or(0)) - commitments).max(0) as i64;
+        let fleet = &mut self.state.fleet;
+        let line = fleet.lines.get_mut(SEGMENT).unwrap();
+        let key = format!("{PREFIX}{id}");
+        if let Some(cost) = fleet.baku.as_mut().unwrap().board(id, i, at, grams, prices, fare, line.retained, free, |issue| {
+            ledger.payment(&key).is_none() && ledger.transfer(&key, TRANSPORT_ACCOUNT, SELLER, issue.paid,
+                at, "goods", &issue.reference()).is_ok()
+        }) {
+            line.retained -= cost;
+            fleet.baku_departures[2] += 1;
+        }
     }
 
     pub(crate) fn validate_fleet(&self, ledger: &Ledger) -> io::Result<()> {
@@ -499,13 +716,14 @@ impl Operations {
             if used > 0. && line.retained > 0 && free > 0 && !line.supplier.is_empty() {
                 let reference = format!("line-service:{day}:{id}");
                 let parts = running_parts(edge.mode, used);
-                let cost = economy.service_consumables(ledger, &line.supplier,
-                    PUBLIC_TRANSPORT_SERVICE, line.retained.min(free), &reference, now, &parts)?;
+                let cost = economy.line_consumables(ledger, &line.supplier,
+                    PUBLIC_TRANSPORT_SERVICE, line.retained.min(free), &reference, now, &parts, id)?;
                 line.retained -= cost;
                 free -= cost;
                 repair_requests.push((id.clone(), reference));
             }
-            if line.busy < 7 || room == 0 || line.retained == 0 || free == 0 {
+            if (id == crate::formal_macro::assam::RAIL && delta >= 0)
+                || line.busy < 7 || room == 0 || line.retained == 0 || free == 0 {
                 continue;
             }
             let slots = room.min(n.div_ceil(20));

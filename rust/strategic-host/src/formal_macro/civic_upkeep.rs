@@ -267,6 +267,9 @@ pub(crate) struct TownWorks {
     // Election of a coal-gas retort or an isolated steam-electric lighting plant
     // is made when construction starts. Either must actually purchase its fuel.
     pub(crate) electric_lamps: bool,
+    // Detailed receipt only. Never use it to grant or extend a paid term.
+    #[serde(skip)]
+    pub(crate) lamp_receipt: Option<Box<paris_lighting::LampReceipt>>,
 }
 
 impl TownWorks {

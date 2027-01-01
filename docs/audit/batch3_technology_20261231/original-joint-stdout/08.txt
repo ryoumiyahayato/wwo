@@ -1,0 +1,6 @@
+
+running 1 test
+test formal_bootstrap::technology_v2::exchange::b3_receipt_tests::b3_unsupported_flags_cannot_become_holder_knowledge ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 1728 filtered out; finished in 0.00s
+

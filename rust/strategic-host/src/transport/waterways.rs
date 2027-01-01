@@ -94,7 +94,7 @@ impl TransportNetwork {
         let mut inlets = BTreeMap::<usize,Vec<(usize,Option<usize>)>>::new();
         for &i in links.keys() {
             let edge = &self.segments[i];
-            if edge.mode == TransportMode::PortTransfer {continue;}
+            if edge.mode == TransportMode::PortTransfer || super::historical::susu::restricted(&edge.id) {continue;}
             let mut arrivals = vec![self.node_ids[&edge.to]];
             if edge.bidirectional { arrivals.push(self.node_ids[&edge.from]); }
             for port in arrivals {

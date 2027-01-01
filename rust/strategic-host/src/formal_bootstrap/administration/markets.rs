@@ -14,6 +14,13 @@ use crate::formal_bootstrap::MarketLayout;
 use super::super::bulk_trade::TradePolicy;
 
 mod alignment;
+mod clichy;
+mod rangoon;
+mod langkat;
+mod assam;
+mod amazon;
+pub(super) const BRANDAN_HUB: &str = langkat::PLACE;
+pub(super) use rangoon::stock_market as burma_stock_market;
 
 #[derive(serde::Deserialize)]
 struct MarketPlan {
@@ -138,6 +145,13 @@ impl MarketLayout {
 }
 
 pub(super) fn market_coordinates(world: &InitialWorld, place: &str) -> Option<[f64; 2]> {
+    if world.economic_opening.industry_assam() && place == assam::PLACE {
+        // geonames:1263532 locates the town only, not its historic population.
+        return Some([95.66796, 27.28482]);
+    }
+    if world.economic_opening.industry_works() && place == langkat::PLACE {
+        return Some([98.2782, 4.0238]);
+    }
     if matches!(world.market_layout, MarketLayout::Legacy) {
         return world.place_coordinates(place);
     }
@@ -171,6 +185,7 @@ pub struct MarketPopulation {
     pub(in crate::formal_bootstrap) district_urban_residents: BTreeMap<AdminId, u64>,
     pub(in crate::formal_bootstrap) classes: [u64; 5],
     pub(in crate::formal_bootstrap) background: u64,
+    pub(in crate::formal_bootstrap) indies_lamp_background: [u64; 2],
     pub annual_civilian_labor_hours: u64,
     pub(in crate::formal_bootstrap) district_hours: BTreeMap<AdminId,u64>,
     pub worked_hours_last_day: f64,
@@ -181,6 +196,25 @@ pub struct MarketPopulation {
     pub pending_arrivals: u64,
     pub pending_departures: u64,
     pub(in crate::formal_bootstrap) household_demand: BTreeMap<&'static str, f64>,
+    pub(in crate::formal_bootstrap) connected_dwellings: Option<u64>,
+    clichy_present: Option<[u64; 5]>,
+}
+
+impl MarketPopulation {
+    pub(in crate::formal_bootstrap) fn connected_power(&self, potential: f64, people: f64) -> f64 {
+        use crate::formal_population::households::{
+            ANNUAL_POWER_MWH_PER_PERSON, DEMAND_YEAR_DAYS, URBAN_HOUSEHOLD_SIZE,
+        };
+        if let Some(served) = self.clichy_class_coverage(people) {
+            let nominal = (self.connected_dwellings.unwrap_or_default() as f64 * URBAN_HOUSEHOLD_SIZE).min(people);
+            if nominal <= 0. { return 0.; }
+            // Cap the original basket before removing unserved class shares.
+            let original = potential.min(nominal * ANNUAL_POWER_MWH_PER_PERSON / DEMAND_YEAR_DAYS);
+            return original * (served.into_iter().sum::<f64>() / nominal).min(1.);
+        }
+        self.connected_dwellings.map_or(potential, |homes| potential.min(
+            homes as f64 * URBAN_HOUSEHOLD_SIZE * ANNUAL_POWER_MWH_PER_PERSON / DEMAND_YEAR_DAYS))
+    }
 }
 
 #[derive(Clone)]
@@ -204,8 +238,160 @@ impl Node {
     }
 }
 
+pub(super) const KHARKOV: &str = "hub:russian_empire:kharkov";
+pub(super) const YUZOVKA: &str = "hub:russian_empire:yuzovka";
+const KHARKOV_MARKET: &str = "market:center:hub:russian_empire:kharkov";
+const YUZOVKA_MARKET: &str = "market:center:hub:russian_empire:yuzovka";
+
+struct CityShare {
+    hub: &'static str,
+    market: &'static str,
+    pool: &'static str,
+    point: [f64; 2],
+    city: u64,
+    province: u64,
+    firms: &'static [&'static str],
+}
+
+// 1897 city/province weights within existing labor accounts. The Yuzovka
+// location is a town warehouse proxy, distinct from the public Yuzovo station.
+const DONBAS_CITIES: [CityShare; 2] = [
+    CityShare { hub: KHARKOV, market: KHARKOV_MARKET, pool: "administrative_region:ristat_province_52",
+        point: [36.230384, 49.9935], city: 173_989, province: 2_492_316,
+        firms: &["firm:kharkov_locomotive"] },
+    CityShare { hub: YUZOVKA, market: YUZOVKA_MARKET, pool: "administrative_region:ristat_province_54",
+        point: [37.80224, 48.023], city: 28_076, province: 2_113_674,
+        firms: &["firm:new_russia_yuzovka", "firm:bosse_gennefeld"] },
+];
+
+impl CityShare {
+    fn split(&self, world: &InitialWorld, primary: &BTreeMap<String, String>,
+        shares: &BTreeMap<String, Vec<(String, u64)>>) -> Option<Vec<(String, u64)>> {
+        world.population.resident_pool(self.pool)?;
+        if world.market_unit_for_population(self.pool) != Some("russian_empire")
+            || world.population.admitted_opening(self.pool)?.population_value == 0
+            || world.transport.freight_terminal(self.hub) != Some(self.hub)
+            || world.transport.freight_unit(self.hub) != Some("russian_empire")
+            || world.transport.freight_station(self.hub).is_none()
+            || world.transport.network().node_coordinates(self.hub) != Some(self.point)
+        { return None; }
+        let mut row = shares.get(self.pool).cloned().unwrap_or(vec![(primary.get(self.pool)?.clone(), 1)]);
+        let total = row.iter().try_fold(0u64, |sum, (_, w)| sum.checked_add(*w))?;
+        if total == 0 || row.iter().any(|(id, _)| id == self.market) { return None; }
+        total.checked_mul(self.province)?;
+        for (_, weight) in &mut row { *weight *= self.province - self.city; }
+        row.insert(0, (self.market.into(), total * self.city));
+        Some(row)
+    }
+}
+
+impl InitialWorld {
+    pub(in crate::formal_bootstrap) fn donbas_markets_bound(&self) -> bool {
+        let Some(book) = self.administrative_market_book() else { return false };
+        DONBAS_CITIES.iter().all(|city| {
+            book.pool_shares.get(city.pool).and_then(|r| r.first())
+                .is_some_and(|(id, w)| id == city.market && *w > 0)
+                && self.stock_center("russian_empire", city.hub) == city.market
+                && self.macro_economy.local.get(city.market).is_some_and(|m| m.unit == "russian_empire")
+                && city.firms.iter().all(|&firm| self.enterprise_opening.industry.get(firm)
+                    .is_some_and(|plant| plant.labor_pool == city.pool && self.credit_center(plant).is_ok_and(|id| id == city.market)))
+        })
+    }
+}
+
+pub(super) const CHEMNITZ_HUB: &str = "hub:german_empire:chemnitz";
+const CHEMNITZ_MARKET: &str = "market:center:hub:german_empire:chemnitz";
+const SAXONY: &str = "administrative_region:germany_sachsen";
+
+// Before the 1900 annexations, use the city's 1895 share of the same census.
+// The existing Saxon account and the relative weights of other markets stay intact.
+fn chemnitz_shares(world: &InitialWorld, primary: &BTreeMap<String, String>,
+    shares: &BTreeMap<String, Vec<(String, u64)>>) -> Option<Vec<(String, u64)>> {
+    world.population.resident_pool(SAXONY)?;
+    let network = world.transport.network();
+    let rail = network.segment("rail:de:leipzig_chemnitz")?;
+    if world.market_unit_for_population(SAXONY) != Some("german_empire")
+        || world.population.admitted_opening(SAXONY)?.population_value == 0
+        || world.transport.freight_terminal(CHEMNITZ_HUB) != Some(CHEMNITZ_HUB)
+        || world.transport.freight_unit(CHEMNITZ_HUB) != Some("german_empire")
+        || world.transport.freight_station(CHEMNITZ_HUB).is_none()
+        || network.node_coordinates(CHEMNITZ_HUB) != Some([12.91667, 50.83333])
+        || rail.mode != crate::transport::TransportMode::Rail
+        || (rail.from != CHEMNITZ_HUB && rail.to != CHEMNITZ_HUB)
+    { return None; }
+    let mut row = shares.get(SAXONY).cloned().unwrap_or(vec![(primary.get(SAXONY)?.clone(), 1)]);
+    let total = row.iter().try_fold(0u64, |sum, (_, w)| sum.checked_add(*w))?;
+    if total == 0 || row.iter().any(|(id, _)| id == CHEMNITZ_MARKET) { return None; }
+    const CITY: u64 = 161_017;
+    const KINGDOM: u64 = 3_787_688;
+    total.checked_mul(KINGDOM)?;
+    for (_, weight) in &mut row { *weight *= KINGDOM - CITY; }
+    row.insert(0, (CHEMNITZ_MARKET.into(), total * CITY));
+    Some(row)
+}
+
+impl InitialWorld {
+    pub(in crate::formal_bootstrap) fn chemnitz_market_bound(&self) -> bool {
+        let Some(book) = self.administrative_market_book() else { return false };
+        let Some(plant) = self.enterprise_opening.industry.get("firm:hartmann_chemnitz") else { return false };
+        plant.chemnitz_site() && self.credit_center(plant).is_ok_and(|id| id == CHEMNITZ_MARKET)
+            && book.pool_shares.get(SAXONY).and_then(|row| row.first())
+                .is_some_and(|(id, weight)| id == CHEMNITZ_MARKET && *weight > 0)
+            && self.macro_economy.local.get(CHEMNITZ_MARKET).is_some_and(|m| m.unit == "german_empire")
+            && self.stock_center("german_empire", CHEMNITZ_HUB) == CHEMNITZ_MARKET
+    }
+}
+
+pub(super) const BATUM_HUB: &str = "hub:russian_empire:batumi";
+const BATUM_MARKET: &str = "market:center:hub:russian_empire:batumi";
+const KUTAIS: &str = "administrative_region:ristat_province_62";
+
+// The 1897 city observation is nested in the provincial observation.
+// Keep the census account and all rural catchments, including their relative
+// weights. Only the existing anonymous resident projection can be split.
+fn batum_shares(world: &InitialWorld, primary: &BTreeMap<String, String>,
+    shares: &BTreeMap<String, Vec<(String, u64)>>) -> Option<(&'static str, Vec<(String, u64)>)> {
+    let pool = "ru1897_66";
+    world.population.resident_pool(pool)?;
+    let district = *world.district_resources.by_region.get("administrative_region:ristat_district_570")?;
+    if world.population.resident_pool(KUTAIS).is_some() || world.market_unit_for_population(pool) != Some("russian_empire")
+        || world.population.admitted_opening(pool)?.population_value == 0
+        || district.index() != 933 || world.district_resources.districts.get(&district)?.parent.as_deref() != Some(KUTAIS)
+        || world.transport.freight_terminal(BATUM_HUB) != Some(BATUM_HUB)
+        || world.transport.freight_unit(BATUM_HUB) != Some("russian_empire")
+        || world.transport.freight_station(BATUM_HUB).is_none()
+        || world.transport.network().node_coordinates(BATUM_HUB) != Some([41.6306, 41.64077])
+    { return None; }
+    let mut row = shares.get(pool).cloned().unwrap_or(vec![(primary.get(pool)?.clone(), 1)]);
+    let total = row.iter().try_fold(0u64, |n, (_, w)| n.checked_add(*w))?;
+    if total == 0 || row.iter().any(|(id, _)| id == BATUM_MARKET) { return None; }
+    const CITY: u64 = 28_508;
+    const PROVINCE: u64 = 1_058_241;
+    total.checked_mul(PROVINCE)?;
+    for (_, w) in &mut row { *w *= PROVINCE - CITY; }
+    row.insert(0, (BATUM_MARKET.into(), total * CITY));
+    Some((pool, row))
+}
+
+impl InitialWorld {
+    pub(in crate::formal_bootstrap) fn batum_market_bound(&self) -> bool {
+        let Some(book) = self.administrative_market_book() else { return false };
+        book.pool_shares.get("ru1897_66").and_then(|row| row.first()).is_some_and(|(id, _)| id == BATUM_MARKET)
+            && book.nodes.get(BATUM_MARKET).is_some_and(|m| m.unit == "russian_empire")
+            && self.macro_economy.local.get(BATUM_MARKET).is_some_and(|m| m.unit == "russian_empire")
+            && self.stock_center("russian_empire", BATUM_HUB) == BATUM_MARKET
+            && self.macro_economy.pooled_bunker_market(&self.transport, BATUM_HUB)
+                .is_some_and(|(_, center)| center == BATUM_MARKET)
+    }
+}
+
+const BAKU_POOL: &str = "administrative_region:ristat_province_67";
+const BAKU_MARKET: &str = "market:center:place:baku";
+
 #[derive(Clone)]
 pub(in crate::formal_bootstrap) struct MarketBook {
+    baku_rail: bool,
+    donbas_rail: bool,
     pub(in crate::formal_bootstrap) districts: BTreeMap<AdminId, (String, Arc<MarketScope>)>,
     pub(in crate::formal_bootstrap) center_districts: BTreeMap<String, Vec<AdminId>>,
     pub(in crate::formal_bootstrap) nodes: BTreeMap<String, Node>,
@@ -373,10 +559,70 @@ impl MarketBook {
     pub(in crate::formal_bootstrap) fn plant_market(
         &self, plant: &crate::formal_enterprise::IndustrialPlant, domestic: &str,
     ) -> Option<&str> {
+        if plant.assam_site() || plant.namdang_site() {
+            return self.nodes.get(assam::CENTER).filter(|n| n.unit == plant.polity).map(|_| assam::CENTER);
+        }
+        if plant.langkat_site() {
+            return self.nodes.get(langkat::CENTER).filter(|n| n.unit == plant.polity).map(|_| langkat::CENTER);
+        }
+        if plant.rangoon_site() {
+            let center = rangoon::district_market(&plant.polity, plant.district_id)?;
+            return self.nodes.get(center).filter(|n| n.unit == plant.polity).map(|_| center);
+        }
+        if self.donbas_rail {
+            let market = match plant.registered_key() {
+                "new_russia_yuzovka" | "bosse_gennefeld" => {
+                    if !plant.donbas_site() || plant.district_id.index() != 867 { return None; }
+                    Some(YUZOVKA_MARKET)
+                }
+                "kharkov_locomotive" => {
+                    if !plant.kharkov_site() { return None; }
+                    Some(KHARKOV_MARKET)
+                }
+                _ => None,
+            };
+            if let Some(id) = market {
+                return self.nodes.get(id).filter(|n| n.unit == plant.polity).map(|_| id);
+            }
+        }
+        if plant.registered_key() == "hartmann_chemnitz" {
+            return (plant.chemnitz_site() && self.nodes.get(CHEMNITZ_MARKET).is_some_and(|n| n.unit == plant.polity))
+                .then_some(CHEMNITZ_MARKET);
+        }
+        if plant.registered_key() == "baku_eisenschmidt" {
+            return (self.baku_rail && plant.eisenschmidt_site()
+                && self.nodes.get(BAKU_MARKET).is_some_and(|n| n.unit == plant.polity))
+                .then(|| self.pool_markets.get(BAKU_POOL)).flatten()
+                .map(String::as_str).filter(|&market| market == BAKU_MARKET);
+        }
+        if self.baku_rail && plant.registered_key() == "branobel" {
+            return (plant.polity == "russian_empire" && plant.recipe == "oil_refinery"
+                && plant.district == "modern_admin1_fallback:AZE-1689:russian_empire"
+                && plant.labor_pool == BAKU_POOL && plant.site() == "site:branobel"
+                && self.nodes.get(BAKU_MARKET).is_some_and(|n| n.unit == plant.polity))
+                .then(|| self.pool_markets.get(BAKU_POOL)).flatten()
+                .map(String::as_str).filter(|&market| market == BAKU_MARKET);
+        }
         let same_polity = |id: &&String| self.nodes.get(*id).is_some_and(|node| node.unit == plant.polity);
         let district = self.districts.get(&plant.district_id).map(|(id, _)| id)
             .filter(same_polity).or_else(|| self.resource_centers.get(&plant.district_id).filter(same_polity));
         let workforce = self.pool_markets.get(&plant.labor_pool).filter(same_polity);
+        if plant.requires_still_market() {
+            // No separate rail terminal is registered here. Require the actual
+            // Terek or Prahova workforce and the district counter to coincide.
+            let center = workforce?;
+            if center == BAKU_MARKET || self.resource_centers.get(&plant.district_id) != Some(center)
+                || self.district_shares.get(&plant.labor_pool).is_some_and(|markets|
+                    !markets.get(center).is_some_and(|rows| rows.iter().any(|&(id, n)| id == plant.district_id && n > 0))) {
+                return None;
+            }
+            return Some(center.as_str());
+        }
+        // Use the same census market for the subscription and workshop.
+        // Niigata's public counter does not include a private well's stock.
+        if plant.newark_tools_site() || plant.kashiwazaki_site() {
+            return workforce.map(String::as_str);
+        }
         // A market-generated processor can have only a registered polity
         // fallback as its address. The atlas routes that entire polygon to a
         // nearby city, not necessarily the market that funds and staffs it.
@@ -396,6 +642,10 @@ impl MarketBook {
     }
 
     pub(super) fn open(world: &InitialWorld) -> Self {
+        Self::open_with_assam(world, world.economic_opening.industry_assam())
+    }
+
+    fn open_with_assam(world: &InitialWorld, transfer: bool) -> Self {
         let opening = &world.administrative_opening;
         let economy = world.macro_economy.markets();
         let network = world.transport.network();
@@ -641,17 +891,87 @@ impl MarketBook {
             }
             (pool_shares, district_shares, settlement_centers) = alignment::align(world, &nodes, &mut districts, &mut resource_centers,
                 &mut pool_markets, &mut census_districts);
+        }
+        if world.economic_opening.rangoon_opening() {
+            rangoon::bind(world, &mut nodes, &mut pool_markets, &mut pool_shares, &mut census_districts,
+                &mut district_shares, &mut resource_centers, &mut districts);
+        }
+        if world.economic_opening.industry_works() {
+            // The opening guard rejects an incomplete binding.
+            let _ = langkat::bind(world, installed, &mut nodes, &pool_markets, &mut pool_shares,
+                &mut census_districts, &mut district_shares, &mut resource_centers, &mut districts);
+        }
+        if transfer {
+            let _ = assam::bind(world, &mut nodes, &pool_markets, &mut pool_shares,
+                &mut census_districts, &mut district_shares, &mut resource_centers, &mut districts);
+        } else if world.economic_opening.industry_assam() {
+            nodes.insert(assam::CENTER.into(), Node::new("cshapes_gw_750"));
+        }
+        if world.economic_opening.industry_amazon() {
+            amazon::bind(world, transfer, &mut nodes, &mut pool_markets, &mut pool_shares,
+                &mut census_districts, &mut district_shares, &mut resource_centers, &mut districts,
+                &mut settlement_centers);
+        }
+        if installed || world.economic_opening.rangoon_opening() {
             district_slots.clear();
             for (&id, center) in &resource_centers {
                 district_slots.entry(center.clone()).or_default().push(Arc::clone(&slots[&id]));
             }
         }
+        // Bind only this existing labor account after atlas alignment. Keep
+        // every census pool, district assignment and resource lot in place.
+        let baku_rail = world.economic_opening.baku_rail();
+        if baku_rail && world.market_unit_for_population(BAKU_POOL) == Some("russian_empire")
+            && nodes.get(BAKU_MARKET).is_some_and(|n| n.unit == "russian_empire")
+            && !district_shares.contains_key(BAKU_POOL)
+        {
+            if let Some(primary) = pool_markets.get_mut(BAKU_POOL) {
+                *primary = BAKU_MARKET.to_owned();
+                pool_shares.remove(BAKU_POOL);
+                settlement_centers.remove(BAKU_POOL);
+            }
+        }
+        if world.economic_opening.black_sea_opening() && !nodes.contains_key(BATUM_MARKET) {
+            if let Some((pool, row)) = batum_shares(world, &pool_markets, &pool_shares) {
+                nodes.insert(BATUM_MARKET.into(), Node::new("russian_empire"));
+                pool_shares.insert(pool.into(), row);
+            }
+        }
+        if world.economic_opening.chemnitz_opening() && !nodes.contains_key(CHEMNITZ_MARKET)
+            && !district_shares.contains_key(SAXONY) {
+            if let Some(row) = chemnitz_shares(world, &pool_markets, &pool_shares) {
+                nodes.insert(CHEMNITZ_MARKET.into(), Node::new("german_empire"));
+                pool_shares.insert(SAXONY.into(), row);
+            }
+        }
+        let donbas_rail = world.economic_opening.donbas_rail();
+        if donbas_rail {
+            for city in &DONBAS_CITIES {
+                if nodes.contains_key(city.market) || district_shares.contains_key(city.pool) { continue; }
+                if let Some(row) = city.split(world, &pool_markets, &pool_shares) {
+                    nodes.insert(city.market.into(), Node::new("russian_empire"));
+                    pool_shares.insert(city.pool.into(), row);
+                }
+            }
+        }
         for (center, resources) in district_slots {
             let node=nodes.get_mut(&center).expect("district resource market");
             let mut catchment:crate::formal_macro::resources::Catchment=resources.into();
+            catchment.named_oil_only = (world.economic_opening.industry_works() && center == langkat::CENTER)
+                || world.economic_opening.industry_assam() && center == assam::CENTER
+                || world.economic_opening.rangoon_opening()
+                && center.strip_prefix("market:center:").is_some_and(|place|
+                    rangoon::stock_market(&node.unit, place) == Some(center.as_str()));
             let place=center.strip_prefix("market:center:").or_else(||network.market_capital(&node.unit));
             catchment.locate_hub(place.and_then(|p|market_coordinates(world,p)),place.and_then(|p|network.routing_node(p)),
                 |from,to| opening.land_segment(from,to).unwrap_or(false));
+            if world.economic_opening.industry_namdang() && center == assam::CENTER {
+                let pit = crate::formal_macro::assam::lease::COLLIERY;
+                if let Some(hub) = market_coordinates(world, assam::PLACE)
+                    .filter(|hub| opening.land_segment(pit, *hub).unwrap_or(false)) {
+                    catchment.bind_namdang(hub);
+                }
+            }
             node.resources=Arc::new(catchment);
         }
         let mut main_centers = BTreeMap::<String, Vec<String>>::new();
@@ -670,6 +990,8 @@ impl MarketBook {
             center_districts.entry(center.clone()).or_default().push(id);
         }
         Self {
+            baku_rail,
+            donbas_rail,
             districts,
             center_districts,
             main_centers,
@@ -876,6 +1198,9 @@ impl MarketBook {
                 let urban = world.population.urban_household_pool(pool);
                 if urban { population.urban_residents += residents; }
                 population.background += background;
+                if world.economic_opening.industry_indies_lighting() {
+                    population.count_indies_lamps(&world.population, pool, background);
+                }
                 population.annual_civilian_labor_hours += hours;
                 if let Some(rows) = district_shares.get(pool).and_then(|markets| markets.get(market.as_str())) {
                     let mut assigned = 0;
@@ -896,7 +1221,7 @@ impl MarketBook {
                     let Some(good) = need.commodity_id else { continue };
                     let daily = match need.period {
                         NeedPeriod::Day => need.quantity,
-                        NeedPeriod::Year => need.quantity / 365.0,
+                        NeedPeriod::Year => need.quantity / crate::formal_population::households::DEMAND_YEAR_DAYS,
                         NeedPeriod::Occupancy => continue,
                     };
                     *population.household_demand.entry(good).or_default() += daily * ratio;
@@ -906,6 +1231,18 @@ impl MarketBook {
         }).collect();
         for (market, population) in populations {
             self.nodes.get_mut(&market).unwrap().population = population;
+        }
+        if world.economic_opening.joint_industry_rules() {
+            let connections = world.clichy_connections(self);
+            let present = world.economic_opening.industry_clichy_access().then(|| self.clichy_present(world));
+            for (id, node) in &mut self.nodes {
+                let pop = &mut node.population;
+                pop.connected_dwellings = Some(if id == "market:center:place:paris" { connections } else { 0 });
+                if id == "market:center:place:paris" { pop.clichy_present = present; }
+                // A missing entry invokes the generic opening service estimate.
+                // An explicit zero preserves the separate industrial input path.
+                pop.household_demand.entry("electricity_service").or_default();
+            }
         }
         for (source, destination, members) in world.market_migrations() {
             if self.pool_markets.get(source) == self.pool_markets.get(destination) {
@@ -976,13 +1313,21 @@ impl MarketBook {
         let population = &node.population;
         let stock = row.inventory;
         let (demand, production) = if economy.last_settlement_hour() == 0 {
-            let opening = population.household_demand.get(good.id).copied()
-                .unwrap_or(good.demand_per_resident * population.residents as f64);
+            let need = population.household_demand.get(good.id).copied();
+            let opening = if good.id == "electricity_service" && population.connected_dwellings.is_some() {
+                let connected = population.connected_power(need.unwrap_or_default() * population.background as f64
+                    / population.residents.max(1) as f64, population.background as f64);
+                if world.economic_opening.industry_clichy_minutes() && center == crate::formal_macro::paris_lighting::CENTER {
+                    connected * crate::formal_macro::paris_lighting::residential::daily_factor(0)
+                } else { connected }
+            } else {
+                need.unwrap_or(good.demand_per_resident * population.residents as f64)
+            };
             (opening + settled.input_orders.get(good.id).copied().unwrap_or_default()
                 + settled.paid_order_rate(good.id), row.produced)
         } else { settled.public_flows(good.id) };
         let (price, unmet) = if economy.last_settlement_hour() == 0 {
-            good.price(demand, production, stock)
+            good.price(demand, production, settled.bulk_inventory(good.id))
         } else { (row.price_centimes, row.unmet) };
         let minute = world.clock().snapshot().total_minutes;
         Some(DistrictMarketQuote {

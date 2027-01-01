@@ -8,7 +8,8 @@ impl InitialWorld {
         let row = self.meeting_body(id)?;
         let ordinary = row.charter().power;
         let basis = match measure {
-            Measure::Programme(_) | Measure::Position(..) | Measure::OpenFund | Measure::Subscriptions(_) => Power::Members,
+            Measure::Allocate(change) if change.item()=="research_dues" => Power::Members,
+            Measure::ScreenLimit{..} | Measure::ScreenPetition{..} | Measure::ScreenRestore{..} | Measure::LocalReception(_) | Measure::Bilingual(_) | Measure::PublicRadio(_) | Measure::ConsumerStore(..) | Measure::BudgetSeats(_) | Measure::HomeAct{..} | Measure::LocalWorks{..} | Measure::Secrecy(_) | Measure::LayoffAid{..} | Measure::PooledAid{..} | Measure::Pension{..} | Measure::InjuryAid{..} | Measure::StrikeAid{..} | Measure::Consult(_) | Measure::Bargain(_) | Measure::Conference(_) | Measure::Recall{..} | Measure::Mandate{..} | Measure::PeacePetition{..} | Measure::HomePetition{..} | Measure::Programme(_) | Measure::Position(..) | Measure::OpenFund | Measure::Subscriptions(_) => Power::Members,
             Measure::Invest { .. } => Power::Members,
             Measure::Issue { .. } => Power::Capital,
             Measure::Levy { .. } => if self.elected_revenue(id) == Some(true) { Power::Members } else { Power::Command },
@@ -87,6 +88,38 @@ impl InitialWorld {
         let row = self.meeting_body(id)?;
         let raw = id.as_str();
         match measure {
+            Measure::PooledAid{..} => self.pool_agenda(id).filter(|a|a==measure).map(|_|()).ok_or_else(||invalid("原保额、异业实薪或自愿担保额度已改变")),
+            Measure::LayoffAid{limit} => self.check_income_aid(id,*limit),
+            Measure::Pension{limit} => self.check_pension(id,*limit),
+            Measure::InjuryAid{limit} => self.check_injury_aid(id,*limit),
+            Measure::Consult(_) => self.consult_agenda(id).filter(|c|c==measure).map(|_|()).ok_or_else(||invalid("同业异地代表、在岗工种或话费余额变化")),
+            Measure::StrikeAid{agent,limit} => self.check_aid(id,agent,*limit),
+            Measure::Bargain(b) => self.check_wage_offer(id,b),
+            Measure::Conference(c) => self.check_conference(id,c),
+            Measure::HomePetition{child,parent,link,tickets,..} => {
+                if tickets.iter().any(|t|self.ledger.disputed(t)) ||
+                    !self.petition_jurisdiction(id).is_some_and(|(c,p,l)|c==child && p==parent && l==*link){
+                    return Err(invalid("原订阅、地方议事资格、拨款或隶属关系已变化"));
+                }
+                Ok(())
+            }
+            Measure::ScreenLimit{..} | Measure::ScreenPetition{..} | Measure::ScreenRestore{..} =>
+                self.screen_agenda(id,false).contains(measure).then_some(()).ok_or_else(||invalid("原首映、接映会所、异议或本级议事权已变化")),
+            Measure::LocalReception(_) => self.room_agenda(id,false).filter(|m|m==measure)
+                .map(|_|()).ok_or_else(||invalid("本会实付接收记录或会员授权已变")),
+            Measure::Bilingual(_) => self.bilingual_agenda(id,false).filter(|m|m==measure)
+                .map(|_|()).ok_or_else(||invalid("双文教学授权或本级议事权已变")),
+            Measure::PublicRadio(_) => self.broadcast_agenda(id,false).filter(|m|m==measure)
+                .map(|_|()).ok_or_else(||invalid("广播台、议事权或生效章程已变")),
+            Measure::ConsumerStore(..)=>self.consumer_agenda(id).as_ref().filter(|v|*v==measure).map(|_|()).ok_or_else(||invalid("消费社缺在地需求、受托人或实价余货")),
+            Measure::BudgetSeats(_)=>self.budget_agenda(id).contains(measure).then_some(()).ok_or_else(||invalid("预算代表届期或选民资格不符")),
+            Measure::HomeAct{..} | Measure::LocalWorks{..} => self.check_home_decision(id,measure),
+            Measure::Secrecy(_) => self.secret_rule_change(id).filter(|m|m==measure)
+                .map(|_|()).ok_or_else(||invalid("须有会员选举权、在任代表、可提名人选及可变更的投票规则")),
+            Measure::Recall{..} => self.check_recall(id,measure),
+            Measure::Mandate{..} => self.check_mandate(id,measure),
+            Measure::PeacePetition{..} => self.peace_petition(raw).filter(|m|m==measure)
+                .map(|_|()).ok_or_else(||invalid("本地征兵争议、交战或防卫条件已变化")),
             Measure::Programme(axis) => self.next_programme(id, *axis).map(|_| ()),
             Measure::Position(axis, value) => self.check_position(raw, *axis, *value),
             Measure::Levy { axis, before, after } => self.verify_levy(id, *axis, *before, *after),
@@ -152,6 +185,12 @@ impl InitialWorld {
             Measure::Invest { .. } | Measure::Issue { .. } => return Err(invalid("须核对认购与增发两项决定")),
             Measure::Subscriptions(bp) => self.adopt_subscription_rule(id, *bp),
             Measure::Levy { axis, before, after } => self.enact_rate(raw, *axis, *before, *after)?,
+            Measure::ConsumerStore(..)=>return Err(invalid("消费社须另签个人份额与集购单")),
+            Measure::BudgetSeats(_)=>return Err(invalid("预算改选须经正式投票")),
+            Measure::ScreenLimit{..} | Measure::ScreenPetition{..} | Measure::ScreenRestore{..} | Measure::LocalReception(_) | Measure::Bilingual(_) | Measure::PublicRadio(_) | Measure::HomeAct{..} | Measure::HomePetition{..} | Measure::Secrecy(_) => (), // The completed resolution is the rule.
+            Measure::Recall{..} => self.recall_delegate(id,measure)?,
+            Measure::PeacePetition{government,opponent,..} =>
+                self.report_peace_petition(raw,government,opponent),
             Measure::Programme(axis) => self.adopt_programme(id, *axis)?,
             Measure::Position(axis, value) => {
                 self.civic_chapter_mut(raw).ok_or_else(|| invalid("分会登记已结束"))?
@@ -203,12 +242,13 @@ impl InitialWorld {
         match measure {
             // A superior's power over statutes cannot pledge the savings
             // of the affiliate's resident membership.
-            Measure::Subscriptions(_) => false,
+            Measure::ScreenLimit{..} | Measure::ScreenPetition{..} | Measure::ScreenRestore{..} | Measure::LocalReception(_) | Measure::Bilingual(_) | Measure::PublicRadio(_) | Measure::ConsumerStore(..) | Measure::BudgetSeats(_) | Measure::Subscriptions(_) | Measure::HomeAct{..} | Measure::Secrecy(_) => false,
             Measure::Levy { .. } => direct && self.elected_revenue(id) == Some(false)
                 && self.government_signatory(id.as_str(), &self.player) && self.check_business(id, measure).is_ok(),
             article if article.protected() => parent && row.can_direct(SuperiorRight::Charter)
                 && self.check_business(id, article).is_ok(),
             Measure::Allocate(change) => {
+                if change.item()=="research_dues" && !matches!(change,AllocationChange::Stop(_)) {return false;}
                 // Financial supervision alone is not an operating mandate.
                 if matches!(change, AllocationChange::KitExecution { .. }) { return false; }
                 // Emergency payroll, supply and disclosure have their own
@@ -254,6 +294,29 @@ impl InitialWorld {
         let mut choices: Vec<_> = [100, 75, 50, 25, 0].into_iter().map(Measure::Disclosure).collect();
         if self.check_business(id, &Measure::OpenFund).is_ok() { choices.insert(0, Measure::OpenFund); }
         choices.extend(self.investment_choices(row, false));
+        choices.extend(self.mandate_agenda(id));
+        choices.extend(self.recall_agenda(id));
+        choices.extend(self.secret_rule_change(id));
+        choices.extend(self.home_agenda(row));
+        choices.extend(self.budget_agenda(id));
+        choices.extend(self.broadcast_agenda(id,false));
+        choices.extend(self.room_agenda(id,false));
+        choices.extend(self.bilingual_agenda(id,false));
+        choices.extend(self.screen_agenda(id,false));
+        choices.extend(self.consumer_agenda(id));
+        choices.extend(self.home_petition(id));
+        choices.extend(self.pool_agenda(id));
+        choices.extend(self.income_agenda(id));
+        choices.extend(self.pension_agenda(id));
+        choices.extend(self.injury_agenda(id));
+        choices.extend(self.relief_agenda(id));
+        choices.extend(self.works_agenda(id));
+        choices.extend(self.arbitration_agenda(id));
+        choices.extend(self.sector_agenda(id));
+        choices.extend(self.consult_agenda(id));
+        choices.extend(self.hours_agenda(id));
+        choices.extend(self.wage_agenda(id));
+        choices.extend(self.conference_agenda(id));
         if row.kind().is_government() { choices.extend(self.levy_agenda(id)); }
         for rate in subscriptions::RATES {
             if self.check_subscription_rule(id, rate).is_ok() {
@@ -261,6 +324,7 @@ impl InitialWorld {
             }
         }
         if self.civic_organization(id.as_str()).is_some() {
+            choices.extend(self.peace_petition(id.as_str()));
             choices.extend(IDEOLOGIES.map(Measure::Programme));
         }
         if let Some(chapter) = self.civic_chapter(id.as_str()) {

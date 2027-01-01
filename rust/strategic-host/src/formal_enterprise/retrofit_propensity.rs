@@ -55,6 +55,7 @@ pub(super) fn motivated(
     method: &ProductionMethod,
     today: &DailyAccount,
     competitors: usize,
+    half_rubber: bool,
 ) -> bool {
     let margin = margin_bp(today);
     if urgency(margin, margin, competitors) >= 40 {
@@ -77,7 +78,7 @@ pub(super) fn motivated(
             if count > 0 {
                 let row = world.macro_economy.local[center].goods[good];
                 change += (total / f64::from(count) - row.unit_price())
-                    * f64::from(*qty)
+                    * (if half_rubber && good == "natural_rubber" { f64::from(*qty) / 2. } else { f64::from(*qty) })
                     * f64::from(method.batches_per_day);
             }
         }

@@ -40,6 +40,9 @@ pub(super) struct Outage {
 impl Outage { pub(super) fn valid(&self, now:i64)->bool { (0..=now).contains(&self.since) } }
 
 impl InitialWorld {
+    pub(in crate::formal_bootstrap) fn wire_hubs(&self)->impl Iterator<Item=&'static str>{
+        HUBS.into_iter().map(|(_,place)|place)
+    }
     /// Civil service status in backbone order. The optional minute is the
     /// start of the current outage. The endpoints identify exchange catchments.
     pub fn civil_wire_status(&self) -> impl Iterator<Item = (CivilCircuit, [&'static str; 2], Option<i64>)> + '_ {
@@ -168,9 +171,23 @@ impl InitialWorld {
                 })?;
                 *budget-=8.; input.hours-=8.;
                 self.telegraph.cable_outages.remove(&c);
+                self.telegraph.cable_restored.insert(c,minute);
                 break;
             }
         }
         Ok(())
+    }
+}
+
+impl InitialWorld {
+    // Commercial access areas, not physical cable landing sites. Postal
+    // diversions remain available to the ordinary market reader only.
+    pub(in crate::formal_bootstrap) fn active_wire_window(&self, a:(&str,[f64;2]), b:(&str,[f64;2])) -> Option<(i64,i64)> {
+        let i=HUBS.iter().position(|h|h.0==a.0)?;
+        let j=HUBS.iter().position(|h|h.0==b.0)?;
+        let path=&CIRCUITS[i.min(j)..i.max(j)];
+        if path.is_empty() || path.iter().any(|c|self.telegraph.cable_outages.contains_key(c)) {return None;}
+        let since=path.iter().filter_map(|c|self.telegraph.cable_restored.get(c)).copied().max().unwrap_or(0);
+        Some((self.civil_wire_delay(a,b,false)??,since))
     }
 }

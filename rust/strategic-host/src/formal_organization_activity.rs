@@ -12,6 +12,8 @@ use crate::{
 use serde::{Deserialize, Serialize};
 #[path = "formal_organization_activity/dock.rs"]
 mod dock;
+#[path = "formal_organization_activity/trucks.rs"]
+mod trucks;
 #[path = "formal_organization_activity/industrial.rs"]
 mod industrial;
 use std::{cmp::Reverse, collections::{BTreeMap, BTreeSet}, io};
@@ -19,6 +21,8 @@ use std::{cmp::Reverse, collections::{BTreeMap, BTreeSet}, io};
 #[derive(Default, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct OrganizationActivity {
+    #[serde(default,skip_serializing_if="trucks::Orders::empty")]
+    trucks:trucks::Orders,
     pending: Vec<MaterialOrder>,
     events: Vec<OrganizationEvent>,
     /// Only changes of signatory at an active referral service are needed.
@@ -598,6 +602,7 @@ impl InitialWorld {
                     // Never use a visit to bypass a referral's delivery delay.
                     self.consult_local_work(&person)?;
                 }
+                self.read_job_panel(&person,place);
                 let job = self.work.local_jobs(&self.work_opening, &person, Some(place), day)
                     .filter(|job| self.work.vacancies(job) > 0 && self.can_take_organization_job(&person, job)
                         && self.work.ready_to_apply(&self.work_opening, &person, job, day))

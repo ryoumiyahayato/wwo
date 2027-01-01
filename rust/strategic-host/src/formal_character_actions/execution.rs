@@ -86,6 +86,20 @@ impl InitialWorld {
         Ok(plant)
     }
     pub fn quote_character_action(&self, actor: &str, order: &CharacterAction) -> io::Result<ActionQuote> {
+        // Only a new application passes here. Existing action tickets are
+        // settled and restored against their original terms.
+        if matches!(order, CharacterAction::FoundWorkshop { recipe, .. }
+            if self.economic_opening.requires_process_equipment(recipe)) {
+            return Err(invalid("须由具备工艺授权的企业建厂，每个生产单元须实购并安装0.010组机械。个人作坊出资不含设备。"));
+        }
+        if self.economic_opening.industry_power_equipment()
+            && matches!(order, CharacterAction::FoundWorkshop { recipe, .. } if recipe == "thermal_power") {
+            return Err(invalid("火电厂须通过企业建厂购置发电机组。作坊出资不含设备和供电线路。"));
+        }
+        if self.economic_opening.industry_registered_stills()
+            && matches!(order, CharacterAction::FoundWorkshop { recipe, .. } if recipe == "oil_refinery") {
+            return Err(invalid("炼油须通过企业建厂采购并安装蒸馏设备。普通作坊只缴资本，无法开办炼厂。"));
+        }
         self.eligible_character_order(actor, order)?;
         if self.character_action_busy(actor) || self.work.booking(actor).is_some()
             || actor == self.player && (self.player_day.booking.is_some() || self.commute_base().is_some()) {
@@ -172,7 +186,7 @@ impl InitialWorld {
         for id in due { self.complete_character_action(id)?; }
         let issues: Vec<_> = self.character_actions.publications.values()
             .filter(|p| !p.closed && p.next_issue_minute <= now).map(|p| p.action_id).collect();
-        for id in issues { self.publish_character_issue(id)?; }
+        for id in issues { self.consider_news(id,now); self.publish_character_issue(id)?; }
         Ok(())
     }
     fn complete_character_action(&mut self, id: u64) -> io::Result<()> {
@@ -300,7 +314,9 @@ impl InitialWorld {
         let first_public_trace = p.underground && issue.paid > 0 && !p.printed && !p.issues.iter().any(|old| old.paid > 0);
         let exposure_suspension = p.underground && issue.reason.contains("exposure too high")
             && !p.issues.last().is_some_and(|old|old.reason.contains("exposure too high"));
+        let offer = !p.underground && issue.paid>0 && issue.paper_milli>0;
         publication.issues.push(issue);
+        if offer {self.offer_public_reading(&p,now); self.review_wire_news(id,now);}
         if first_public_trace || exposure_suspension {
             self.report_press(id,&p.organization,&p.place,p.district,exposure_suspension);
         }

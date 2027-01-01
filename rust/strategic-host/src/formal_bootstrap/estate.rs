@@ -232,7 +232,7 @@ impl InitialWorld {
                 let bp=*self.estates.duties_bp.get(&government)?;
                 let unpaid:i128=self.private_credit().loans().filter(|l|l.personal.is_some() && !l.closed && l.order.borrower==person)
                     .map(|l|i128::from(l.remaining_principal)+i128::from(l.accrued_interest)).sum();
-                let taxable=(i128::from(self.ledger.default_account(person)?.available)-unpaid).max(0) as i64;
+                let taxable=(i128::from(self.ledger.default_account(person)?.available)+i128::from(self.estate_savings(person))-unpaid).max(0) as i64;
                 let paid=(i128::from(taxable)*i128::from(bp)/10_000) as i64;
                 (paid>0).then_some(EstateDuty{government,bp,taxable,paid})
             })
@@ -247,6 +247,7 @@ impl InitialWorld {
             self.ledger.treasury_account(&title.recipient)?;
         }
         if let Some(d)=&title.duty { self.ledger.treasury_account(&d.government)?; }
+        self.release_estate_savings(person,minute)?;
         self.estates.titles.insert(person.to_owned(), title);
         self.pay_estate(person, minute)?;
         let target = self.estates.stock_custodian(person).to_owned();

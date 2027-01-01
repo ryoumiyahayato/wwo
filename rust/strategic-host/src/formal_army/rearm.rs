@@ -2,6 +2,9 @@
 use super::*;
 use crate::formal_ledger::MAX_AMOUNT;
 use crate::formal_macro::PRICE_SCALE;
+#[path="rifles.rs"]
+mod rifles;
+pub(super) use rifles::{Rapid,SEMI,ASSAULT};
 
 /// Fill empty places first. A returned piece must be both carried and
 /// replaced. An incomplete delivery cannot issue the unfilled balance.
@@ -34,13 +37,15 @@ fn a_partial_rearmament_returns_only_equipment_actually_replaced() {
 #[derive(Clone, Copy, Debug, Default, Deserialize, Serialize)]
 #[serde(default, deny_unknown_fields)]
 pub(super) struct PatternIssue {
+    #[serde(default, skip_serializing_if="super::sections::Sections::empty")]
+    pub(super) sections:super::sections::Sections,
     #[serde(default)] pub(super) rifles: i64,
     #[serde(default)] pub(super) field_sets: i64,
 }
 impl PatternIssue {
-    pub(super) fn empty(&self) -> bool { self.rifles == 0 && self.field_sets == 0 }
+    pub(super) fn empty(&self) -> bool { self.rifles == 0 && self.field_sets == 0 && self.sections.empty() }
     pub(super) fn valid_for(&self, goods: &BTreeMap<String,i64>) -> bool {
-        [("small_arms",self.rifles),("machinery",self.field_sets)].into_iter()
+        self.sections.valid(self.rifles,self.field_sets) && [("small_arms",self.rifles),("machinery",self.field_sets)].into_iter()
             .all(|(g,n)| (0..=goods.get(g).copied().unwrap_or(0)).contains(&n))
     }
     pub(super) fn released(&self, goods:&BTreeMap<String,i64>, returns:&[(String,i64)]) -> Self {
@@ -48,20 +53,27 @@ impl PatternIssue {
             let sent=returns.iter().find(|(g,_)|g==good).map_or(0,|v|v.1);
             (tag-(goods.get(good).copied().unwrap_or(0)-sent)).max(0)
         };
-        Self{rifles:taken("small_arms",self.rifles),field_sets:taken("machinery",self.field_sets)}
+        Self{sections:Default::default(),rifles:taken("small_arms",self.rifles),field_sets:taken("machinery",self.field_sets)}
     }
     pub(super) fn for_good(self,good:&str)->i64 {
         match good {"small_arms"=>self.rifles,"machinery"=>self.field_sets,_=>0}
     }
     pub(super) fn retain(&mut self, goods: &BTreeMap<String,i64>) {
         self.rifles = self.rifles.min(goods.get("small_arms").copied().unwrap_or(0));
+
         self.field_sets = self.field_sets.min(goods.get("machinery").copied().unwrap_or(0));
+        self.sections.retain(self.rifles,self.field_sets);
     }
 }
 
 #[derive(Clone, Copy, Debug, Default, Deserialize, Serialize)]
 #[serde(default, deny_unknown_fields)]
 pub(super) struct Arsenal {
+    // Only the unissued slice from this closing purchase may be designated.
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    fresh:Option<(i64,i64)>,
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    fresh_field:Option<(i64,i64)>,
     #[serde(default)] old: i64,
     #[serde(default)] rifles: i64,
     #[serde(default)] field_sets: i64,
@@ -70,10 +82,23 @@ pub(super) struct Arsenal {
 }
 impl Arsenal {
     fn valid(&self) -> bool {
+        self.fresh_field.is_none_or(|(day,n)|day>0 && n>0 && n<=self.field_sets) &&
+        self.fresh.is_none_or(|(day,n)|day>0 && n>0 && n<=self.rifles) &&
         [self.old,self.rifles,self.field_sets,self.rounds,self.old_machinery].iter()
             .all(|n| (0..=MAX_AMOUNT).contains(n))
             && self.old <= MAX_AMOUNT - self.rifles
             && self.field_sets <= MAX_AMOUNT - self.old_machinery
+    }
+    fn take_fresh(&mut self,day:i64,n:i64)->i64 {
+        let Some((_,available))=self.fresh.take().filter(|(d,_)|*d==day) else {return 0};
+        let used=available.min(n);
+        if available>used { self.fresh=Some((day,available-used)); }
+        used
+    }
+    fn use_field(&mut self,day:i64,n:i64) {
+        if let Some((_,q))=self.fresh_field.take().filter(|(d,_)|*d==day) {
+            self.fresh_field=(q>n).then_some((day,q-n));
+        }
     }
     fn channel(&mut self, kind: Lot) -> &mut i64 {
         match kind { Lot::Older => &mut self.old, Lot::Rifle => &mut self.rifles,
@@ -143,7 +168,12 @@ impl InitialWorld {
     }
     pub(super) fn valid_local_arsenals(&self) -> bool {
         self.armies.local_arsenals.iter().all(|(owner, sites)| self.political_organization(owner).is_some()
-            && sites.iter().all(|(d,s)| self.administration().get(*d).is_some() && s.valid()))
+            && sites.iter().all(|(d,s)| self.administration().get(*d).is_some() && s.valid()
+                && s.fresh_field.is_none_or(|(day,_)|day<=self.clock.current_day()
+                    && self.technology_known_by(owner,"heavy_howitzers",day-1))
+                && s.fresh.is_none_or(|(day,_)|day<=self.clock.current_day()
+                    && (self.section_knowledge(owner,day).into_iter().any(|b|b)
+                        || self.technology_known_by(owner,SEMI,day-1)))))
     }
 
     pub(super) fn check_pattern_return(&self,owner:&str,d:AdminId,p:PatternIssue)->io::Result<()> {
@@ -289,7 +319,23 @@ impl InitialWorld {
                 ledger.transfer(&reference,&payer,&seller,amount,minute,"purchase",&firm))?;
             *cash-=paid;
             *received.entry(g).or_default()+=q;
-            *self.armies.local_arsenals.entry(owner).or_default().entry(district).or_default().channel(kind)+=q;
+            let day=minute/crate::formal_clock::MINUTES_PER_DAY;
+            let field=matches!(kind,Lot::Field) && day>0 && self.technology_known_by(&owner,"heavy_howitzers",day-1);
+            let eligible=matches!(kind,Lot::Rifle) && (self.section_knowledge(&owner,day).into_iter().any(|v|v)
+                || day>0 && self.technology_known_by(&owner,SEMI,day-1));
+            if matches!(kind,Lot::Field) {
+                self.tag_armory_melt(&owner,district,&firm,day,lots.field_sets,q,paid);
+            }
+            let store=self.armies.local_arsenals.entry(owner).or_default().entry(district).or_default();
+            *store.channel(kind)+=q;
+            if field {
+                let previous=store.fresh_field.filter(|(d,_)|*d==day).map_or(0,|(_,n)|n);
+                store.fresh_field=Some((day,previous+q));
+            }
+            if eligible {
+                let previous=store.fresh.filter(|(d,_)|*d==day).map_or(0,|(_,n)|n);
+                store.fresh=Some((day,previous+q));
+            }
         }
         Ok(received)
     }
@@ -321,8 +367,12 @@ impl InitialWorld {
                 }
             }
         }
+        let mut issued_melts=Vec::new();
         for ((owner,d,good,stock),rows) in bids {
             let grants=self.org_registry.allocation.split_shared(stock,&rows);
+            let day=self.clock.current_day();
+            let knows=self.section_knowledge(&owner,day);
+            let heavy=day>0 && self.technology_known_by(&owner,"heavy_howitzers",day-1);
             let s=self.armies.local_arsenals.get_mut(&owner).unwrap().get_mut(&d).unwrap();
             for ((id,request),n) in rows.into_iter().zip(grants) {
                 if n<=0 {continue;}
@@ -336,9 +386,42 @@ impl InitialWorld {
                 let mut issued=n;
                 exchange_equipment(*tag+request.gap,&mut issued,old,have,tag);
                 *modern-=n-issued;
+                if good=="small_arms" {
+                    let fresh=s.take_fresh(day,n-issued);
+                    Self::designate_sections(a,day,knows,fresh);
+                } else {
+                    s.use_field(day,n-issued);
+                    if n>issued {issued_melts.push((owner.clone(),d,id.to_owned(),n-issued));}
+                    if heavy {a.assign_heavy(day,n-issued);}
+                }
                 a.ordnance.equipment_bp=a.equipment_coverage();
             }
         }
+        for (owner,d,id,n) in issued_melts {self.draw_armory_melt(&owner,d,&id,n);}
+        // Filled rosters may exchange ordinary pattern rifles one-for-one
+        // only on an enacted full issue order, after all outstanding gaps.
+        // The surrendered rifles stay in the arsenal as ordinary stock.
+        let day=self.clock.current_day();
+        for id in ids {
+            let rifles=self.org_registry.allocation.signed_rearmament(id,"small_arms");
+            let guns=self.org_registry.allocation.signed_rearmament(id,"machinery");
+            if !rifles && !guns
+                || self.armies.engaged(id) || self.armies.pending.contains(id) {continue;}
+            let a=&self.armies.units[id];
+            if a.strength==0 || !self.home_commands_army(a) || self.military_refuses_orders(id) {continue;}
+            let Some(d)=self.local_arsenal_district(id) else {continue};
+            let knows=self.section_knowledge(&a.government,day);
+            let Some(s)=self.armies.local_arsenals.get_mut(&a.government).and_then(|r|r.get_mut(&d)) else {continue};
+            if let Some((_,q))=s.fresh_field.filter(|(d,_)|guns && *d==day) {
+                let used=self.armies.units.get_mut(id).unwrap().assign_heavy(day,q);
+                // Equal count of surrendered ordinary mechanisms stays at the arsenal.
+                s.use_field(day,used);
+            }
+            let Some((_,n))=s.fresh.filter(|(d,_)|rifles && *d==day) else {continue};
+            let used=Self::designate_sections(self.armies.units.get_mut(id).unwrap(),day,knows,n);
+            s.take_fresh(day,used);
+        }
+        self.issue_rapid(ids,day);
     }
 
     pub(super) fn local_arsenal_district(&self,id:&str)->Option<AdminId> {
@@ -419,9 +502,13 @@ impl InitialWorld {
         Ok(Some(Muster{modern,old,national,treasury}))
     }
     pub(super) fn issue_muster_stock(&mut self,owner:&str,district:AdminId,id:&str,issue:Muster) {
+        let day=self.clock.current_day();
+        let knows=self.section_knowledge(owner,day);
+        let mut fresh=0;
         if issue.modern+issue.old>0 {
             let s=self.armies.local_arsenals.get_mut(owner).unwrap().get_mut(&district).unwrap();
             s.rifles-=issue.modern;
+            fresh=s.take_fresh(day,issue.modern);
             s.old-=issue.old;
         }
         if issue.national>0 {
@@ -436,6 +523,7 @@ impl InitialWorld {
         let army=self.armies.units.get_mut(id).unwrap();
         *army.ordnance.equipment_milli.entry("small_arms".into()).or_default()+=total;
         army.ordnance.pattern_issue.rifles+=issue.modern;
+        Self::designate_sections(army,day,knows,fresh);
         army.ordnance.equipment_bp=army.equipment_coverage();
     }
 }

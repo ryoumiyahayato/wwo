@@ -28,7 +28,10 @@ pub(in crate::formal_bootstrap) fn pooled_quay_open(
     let Some(shore) = transport.bunker_shore(port) else { return false };
     let district = |station| opening.station_district(transport.network(), station);
     let quay = district(shore);
-    let store = call.center.strip_prefix("market:center:").and_then(district);
+    // Financing address only. The consignment never leaves Aden for Bombay.
+    let store = if shore == crate::formal_macro::aden::SHORE && call.center == crate::formal_macro::aden::CENTER {
+        quay
+    } else { call.center.strip_prefix("market:center:").and_then(district) };
     if matches!((quay, store), (Some(a), Some(b)) if a != b) { return false; }
     !quay.or(store).and_then(|id| administration.get(id)).is_some_and(|s| s.contested)
 }
@@ -83,7 +86,11 @@ impl InitialWorld {
                 let Some(node) = self.macro_economy.local.get(&call.center) else { break };
                 let Some(stock) = node.goods.get(fuel) else { break };
                 let ticks = stock.ask_ticks_at(stock.price_centimes);
-                let cost = crate::formal_household::demand::precise_expense(call.kg as u64,ticks as u64);
+                let cost = if plan.pooled_steam() && self.transport.bunker_shore(&leg.from)
+                    == Some(crate::formal_macro::aden::SHORE) && call.center == crate::formal_macro::aden::CENTER {
+                    let Ok(cost) = self.macro_economy.aden_rate(call.kg, true) else { break };
+                    cost as u64
+                } else { crate::formal_household::demand::precise_expense(call.kg as u64,ticks as u64) };
                 let cap = if plan.pooled_steam() { call.estimate } else { MAX_AMOUNT };
                 if cost == 0 || cost > cap.min(MAX_AMOUNT - node.receipts_due).max(0) as u64 { break; }
                 calls.push((at,ticket,index,carrier,cost as i64,call));
@@ -238,11 +245,13 @@ impl InitialWorld {
     }
 
     pub(in crate::formal_bootstrap) fn advance_paid_transport(&mut self, minute: i64) {
-        let ledger = &mut self.ledger;
-        let economy = &mut self.macro_economy;
+        self.review_baku_lot();
+        let mut context = (&mut self.ledger, &mut self.macro_economy);
         let opening = &self.administrative_opening;
         let administration = &self.administrative_state;
-        self.transport.advance_with_bunkering(minute, |transport,ticket,index,plan,call,at,traffic| {
+        self.transport.advance_with_bunkering(minute, &mut context, |transport,ticket,index,plan,call,at,traffic,ctx| {
+            let ledger = &mut *ctx.0;
+            let economy = &mut *ctx.1;
             // Only after berth/route checks. The pooled operator can draw only
             // this prepaid leg's fuel allowance; it cannot spend another bill's
             // principal, refund, canal due, or warehouse appropriation.
@@ -257,7 +266,7 @@ impl InitialWorld {
             let seller = Ledger::market_account_id(&market);
             let reference = format!("marine_bunker_call:{ticket}:{index}");
             let mut paid = None;
-            economy.purchase_construction_inputs(&call.unit,&call.center,&[(&call.good,call.kg)], |costs| {
+            let pay = |costs: &[i64]| {
                 if costs[0] <= 0 || costs[0] > cap || ledger.payment(&reference).is_some() {
                     return Err(invalid("装船燃料超出实付运费或已有装料凭证。"));
                 }
@@ -265,9 +274,20 @@ impl InitialWorld {
                     costs[0], at, "goods", &call.good))?;
                 paid = Some(costs[0]);
                 Ok(())
-            }).ok()?;
+            };
+            if plan.pooled_steam() && transport.bunker_shore(&plan.route().legs[index].from)
+                == Some(crate::formal_macro::susu::SHORE) {
+                if call.center != crate::formal_macro::susu::CENTER || call.good != "coal" {return None;}
+                economy.buy_susu_bunker(call.kg, pay).ok()?;
+            } else if plan.pooled_steam() && transport.bunker_shore(&plan.route().legs[index].from)
+                == Some(crate::formal_macro::aden::SHORE) && call.center == crate::formal_macro::aden::CENTER {
+                if call.good != "coal" || call.unit != crate::formal_macro::aden::UNIT { return None; }
+                economy.buy_aden_bunker(call.kg, pay).ok()?;
+            } else {
+                economy.purchase_construction_inputs(&call.unit,&call.center,&[(&call.good,call.kg)],pay).ok()?;
+            }
             paid
-        });
+        }, |transport, ticket, at, ctx| transport.burn_baku_lot(ticket, at, ctx.1, ctx.0));
     }
 
     /// Only an installed ocean carrier at this actual departure district can

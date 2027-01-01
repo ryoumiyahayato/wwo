@@ -2,6 +2,36 @@
 //! No stock means no sale. Only a still-funded, physically missing repair
 //! input may reach the next production/transport book as a request.
 use super::*;
+pub(super) mod upkeep;
+pub(super) mod parts;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum RepairBuyer {
+    Factory(String),
+    Line(String),
+}
+
+/// One accepted checkout request, in thousandths of the listed commodity.
+/// Unfilled includes both spending limits and shelf shortages. It is not
+/// necessarily the funded quantity subsequently published to suppliers.
+#[derive(Debug, Clone)]
+pub struct RepairPurchase {
+    pub day: i64,
+    pub center: String,
+    pub buyer: RepairBuyer,
+    pub payer: String,
+    pub good: String,
+    pub delivered_milli: i64,
+    pub unfilled_milli: i64,
+    pub paid_centimes: i64,
+}
+
+pub(super) struct RepairDay {
+    upkeep: upkeep::Carts,
+    day: i64,
+    by_market: BTreeMap<String, Vec<RepairPurchase>>,
+    settled: bool,
+}
 
 pub(super) struct ServiceRequest {
     center: String,
@@ -9,9 +39,21 @@ pub(super) struct ServiceRequest {
     factory: Option<(String, i64)>,
     limit: i64,
     missing: Vec<(String, i64)>,
+    parts: Option<(String, i64, i64, Option<u16>)>,
 }
 
 impl MacroEconomy {
+    pub(crate) fn begin_repairs(&mut self, day: i64) {
+        if self.repairs.as_ref().is_none_or(|r| r.day != day) {
+            self.repairs = Some(RepairDay { day, by_market: BTreeMap::new(), settled: false,
+                upkeep: Default::default() });
+        }
+    }
+
+    pub(crate) fn repair_book(&self, day: i64) -> Option<&BTreeMap<String, Vec<RepairPurchase>>> {
+        Some(&self.repairs.as_ref().filter(|r| r.day == day && r.settled)?.by_market)
+    }
+
     /// No refund can draw on payables to producers, staple protection or
     /// convertible reserves. Only an expressly disputed, paid leg qualifies.
     pub fn refund_factory_charge(
@@ -32,8 +74,23 @@ impl MacroEconomy {
     /// This is an indication of demand, not a purchase or a claim on cash.
     /// Recheck the shift's own cash after any other expenses. A shared owner
     /// cannot post its entire cash balance for each of several active lines.
+    #[cfg(test)]
     pub(crate) fn publish_service_requests(&mut self, ledger: &Ledger) {
+        self.publish_service_orders(ledger, None, &mut BTreeMap::new());
+    }
+
+    pub(crate) fn note_shop_parts(&mut self, reference: &str, org: &str, worked: i64, requested: i64,
+        prior_posts: Option<u16>) {
+        if let Some(q) = self.service_requests.get_mut(reference).filter(|q| requested > 0
+            && q.missing.iter().any(|(good, _)| good == "machinery")) {
+            q.parts = Some((org.into(), worked, requested, prior_posts));
+        }
+    }
+
+    pub(crate) fn publish_service_orders(&mut self, ledger: &Ledger, day: Option<i64>,
+        carts: &mut BTreeMap<String, BTreeMap<String, f64>>) {
         let mut balances = BTreeMap::new();
+        let mut receipts = BTreeMap::new();
         for request in self.service_requests.values_mut() {
             let mut site_cash;
             let available = if let Some((firm, minute)) = &request.factory {
@@ -47,9 +104,29 @@ impl MacroEconomy {
             let mut room = std::mem::take(&mut request.limit).min(*available);
             if room <= 0 { continue; }
             let Some(node) = self.local.get_mut(&request.center) else { continue };
+            let before_steel = room;
             for (id, requested) in &request.missing {
                 if room <= 0 { break; }
                 let shelf = node.goods[id];
+                if id == "machinery" && request.factory.is_some() && day.is_some() {
+                    let (Some(day), Some((firm, minute)), Some((org, worked, original, prior_posts))) =
+                        (day, &request.factory, &request.parts) else { continue };
+                    if day.checked_mul(MINUTES_PER_DAY) != Some(*minute) { continue; }
+                    let Some(b) = ledger.default_account(&request.owner) else { continue };
+                    let seller = receipts.entry(request.center.clone()).or_insert_with(||
+                        MAX_AMOUNT - node.receipts_due - node.upkeep.as_deref().map_or(0, |u| u.total_bill()));
+                    let prior = before_steel - room + node.upkeep.as_deref().map_or(0, |u| u.site_bill(firm));
+                    let milli = parts::Parts::record(&mut node.repair_parts, day, firm, org,
+                        &request.owner, b.account_id, *worked, *prior_posts, *original, *requested,
+                        shelf.ask_ticks(), room.min(*seller), prior);
+                    if milli > 0 {
+                        *seller -= crate::formal_household::demand::precise_expense(
+                            milli as u64, shelf.ask_ticks() as u64) as i64;
+                        *carts.entry(request.center.clone()).or_default()
+                            .entry(id.clone()).or_default() += milli as f64 / 1000.;
+                    }
+                    break;
+                }
                 let ticks = shelf.ask_ticks() as u64;
                 let cost = |milli: i64| crate::formal_household::demand::precise_expense(milli as u64, ticks);
                 let stock = (shelf.inventory.max(0.) * 1000.).floor() as i64;
@@ -66,13 +143,22 @@ impl MacroEconomy {
                 *node.input_orders.entry(id.clone()).or_default() += low as f64 / 1000.;
             }
         }
+        if let Some(rows) = &mut self.repairs { rows.settled = true; }
     }
 
+    pub(crate) fn line_consumables(
+        &mut self, ledger: &mut Ledger, center: &str, owner: &str, budget: i64,
+        reference: &str, minute: i64, lots: &[(&str, i64)], line: &str,
+    ) -> io::Result<i64> {
+        self.checkout_service(ledger, center, owner, budget, reference, minute, lots, None, Some(line))
+    }
+
+    #[cfg(test)]
     pub(crate) fn service_consumables(
         &mut self, ledger: &mut Ledger, center: &str, owner: &str, budget: i64,
         reference: &str, minute: i64, lots: &[(&str, i64)],
     ) -> io::Result<i64> {
-        self.checkout_service(ledger, center, owner, budget, reference, minute, lots, None)
+        self.checkout_service(ledger, center, owner, budget, reference, minute, lots, None, None)
     }
 
     /// Budget indication only: a stockout cannot prevent the site from
@@ -92,19 +178,19 @@ impl MacroEconomy {
         &mut self, ledger: &mut Ledger, center: &str, owner: &str, firm: &str,
         reference: &str, minute: i64, lots: &[(&str, i64)],
     ) -> io::Result<i64> {
-        self.checkout_service(ledger, center, owner, MAX_AMOUNT, reference, minute, lots, Some(firm))
+        self.checkout_service(ledger, center, owner, MAX_AMOUNT, reference, minute, lots, Some(firm), None)
     }
 
     pub(crate) fn allocated_factory_consumables(
         &mut self, ledger: &mut Ledger, center: &str, owner: &str, firm: &str,
         reference: &str, minute: i64, lots: &[(&str, i64)], budget: i64,
     ) -> io::Result<i64> {
-        self.checkout_service(ledger, center, owner, budget, reference, minute, lots, Some(firm))
+        self.checkout_service(ledger, center, owner, budget, reference, minute, lots, Some(firm), None)
     }
 
     fn checkout_service(
         &mut self, ledger: &mut Ledger, center: &str, owner: &str, budget: i64,
-        reference: &str, minute: i64, lots: &[(&str, i64)], firm: Option<&str>,
+        reference: &str, minute: i64, lots: &[(&str, i64)], firm: Option<&str>, line: Option<&str>,
     ) -> io::Result<i64> {
         let Some(balance) = ledger.default_account(owner) else { return Ok(0) };
         let Some(local) = self.local.get(center) else { return Ok(0) };
@@ -157,13 +243,33 @@ impl MacroEconomy {
                 })?;
             // All lots are distinct and preflighted at the actual spot quote.
             // As in purchase_construction_inputs, nothing can fail after debit.
-            for (_, good, milli, cost) in cart {
+            for &(_, good, milli, cost) in &cart {
                 self.apply_spot_purchase(&unit, center, good, milli, cost);
+            }
+        }
+        if let Some(day) = self.repairs.as_mut()
+            .filter(|d| !d.settled && minute == d.day * MINUTES_PER_DAY)
+        {
+            for &(good, requested) in lots {
+                if requested <= 0 { continue; }
+                let buyer = match (firm, line) {
+                    (Some(id), _) => RepairBuyer::Factory(id.to_owned()),
+                    (_, Some(id)) => RepairBuyer::Line(id.to_owned()),
+                    _ => continue,
+                };
+                let (delivered_milli, paid_centimes) = cart.iter().find(|row| row.1 == good)
+                    .map_or((0, 0), |row| (row.2, row.3));
+                day.by_market.entry(center.to_owned()).or_default().push(RepairPurchase {
+                    day: day.day, center: center.to_owned(), buyer, payer: owner.to_owned(),
+                    good: good.to_owned(), delivered_milli, paid_centimes,
+                    unfilled_milli: requested - delivered_milli,
+                });
             }
         }
         if room > 0 && !missing.is_empty() {
             self.service_requests.insert(reference.into(), ServiceRequest {
                 center: center.into(), owner: owner.into(), limit: room, missing,
+                parts: None,
                 factory: firm.map(|f| (f.to_owned(), minute)),
             });
         }

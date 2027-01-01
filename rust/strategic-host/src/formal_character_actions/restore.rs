@@ -33,6 +33,7 @@ impl InitialWorld {
     pub(in crate::formal_bootstrap) fn close_action_history(&mut self, now: i64) -> io::Result<()> {
         // Crises use fourteen days of organization activity. Keep a full month
         // for the player, plus original founding, ownership and evidence links.
+        self.expire_readings(now);
         let cutoff = now - 31 * MINUTES_PER_DAY;
         let book = &self.character_actions;
         let old = book.base.as_ref().map_or(0, |b| b.cutoff);
@@ -64,6 +65,7 @@ impl InitialWorld {
     }
 
     pub(in crate::formal_bootstrap) fn validate_character_actions(&self) -> io::Result<()> {
+        self.validate_readings()?;
         self.replay_actions(None)
     }
 
@@ -169,6 +171,7 @@ impl InitialWorld {
                 }
             }
         }
+        self.gallery_holds(&mut holds)?;
         let actual: BTreeMap<_,_> = self.ledger.character_action_holds().map(|(id, a, n)| (id.into(), (a.into(), n))).collect();
         if actual != holds { return Err(invalid("character capital holds differ from pending actions")); }
         for (&id, o) in &b.offers {

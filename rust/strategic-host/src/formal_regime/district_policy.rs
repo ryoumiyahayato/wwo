@@ -4,6 +4,9 @@ use crate::administrative::AdminId;
 use serde::{Deserialize, Serialize};
 use std::{collections::BTreeMap, io};
 
+#[path="public_works.rs"]
+mod public_works;
+
 const DUTY_DAYS: i64 = 7;
 const COOLDOWN_DAYS: i64 = 42;
 
@@ -37,6 +40,12 @@ pub struct DistrictDecision {
 pub(in crate::formal_bootstrap) struct DistrictPolicy {
     #[serde(default)]
     entries: BTreeMap<String, DistrictDecision>,
+    // Centre at purchase. A later change of catchment cannot redirect a
+    // relief order. Legacy purchases without a centre remain valid as aid.
+    #[serde(default,skip_serializing_if="BTreeMap::is_empty")]
+    relief_centers: BTreeMap<String,String>,
+    #[serde(default,skip_serializing_if="Vec::is_empty")]
+    hires:Vec<public_works::Hire>,
     #[serde(skip)]
     // District -> (day, signed order ID). The order retains the paying
     // government and the executing unit even after a change of allegiance.
@@ -50,16 +59,42 @@ impl DistrictPolicy {
 impl InitialWorld {
     pub(in crate::formal_bootstrap) fn close_district_history(&mut self, now: i64, live: &mut crate::formal_ledger::Retention) {
         let book = &mut self.regime.district_policy;
+        book.close_hires(now,live);
         book.entries.retain(|id, r| {
             let payment = format!("district_policy:{id}");
-            if r.minute >= now - crate::formal_ledger::WINDOW || self.ledger.disputed(&payment)
+            if self.finance.funded_relief(id) || book.hires.iter().any(|h|h.order==*id) || r.minute >= now - crate::formal_ledger::WINDOW || self.ledger.disputed(&payment)
                 || matches!(r.order.action, DistrictAction::PublicOrder { .. })
                     && now / MINUTES_PER_DAY - r.minute / MINUTES_PER_DAY < COOLDOWN_DAYS {
                 live.ids.insert(payment);
                 true
             } else { false }
         });
+        book.relief_centers.retain(|key,_|book.entries.contains_key(key));
         book.last_security.retain(|_, (day, _)| now / MINUTES_PER_DAY - *day < COOLDOWN_DAYS);
+    }
+
+    pub(in crate::formal_bootstrap) fn original_relief_center(&self,id:&str)->Option<&str>{
+        self.regime.district_policy.relief_centers.get(id).map(String::as_str)
+    }
+    pub(in crate::formal_bootstrap) fn original_relief_invoice(&self,id:&str)->Option<&DistrictDecision>{
+        self.regime.district_policy.entries.get(id)
+    }
+    pub(in crate::formal_bootstrap) fn current_relief_invoice(&self,owner:&str)->Option<&DistrictDecision>{
+        let prefix=format!("ai_policy_{}_",owner.trim_start_matches("organization:"));
+        let now=self.clock.snapshot().total_minutes;
+        self.regime.district_policy.entries.range(prefix.clone()..).take_while(|(k,_)|k.starts_with(&prefix))
+            .map(|(_,r)|r).find(|r|r.minute==now && r.order.government==owner
+                && matches!(r.order.action,DistrictAction::GrainRelief{..})
+                && r.order.id==format!("{prefix}{}_{}",r.order.district.index(),self.clock.current_day()))
+    }
+
+    pub(in crate::formal_bootstrap) fn relief_study_invoices<'a>(&'a self,owner:&'a str)->impl Iterator<Item=&'a DistrictDecision>+'a{
+        let prefix=format!("ai_policy_{}_",owner.trim_start_matches("organization:"));
+        self.regime.district_policy.entries.range(prefix.clone()..)
+            .take_while(move |(k,_)|k.starts_with(&prefix))
+            .map(|(_,r)|r).filter(move |r|r.order.government==owner
+                && matches!(r.order.action,DistrictAction::GrainRelief{..}) && r.paid>0
+                && self.paid_study_sample(owner,r.minute,[format!("district_policy:{}",r.order.id)]))
     }
 
     pub fn district_decisions(&self) -> impl Iterator<Item = &DistrictDecision> {
@@ -221,6 +256,9 @@ impl InitialWorld {
                     .insert(order.district, (minute / MINUTES_PER_DAY, order.id.clone()));
             }
         }
+        if matches!(order.action,DistrictAction::GrainRelief{..}){
+            self.regime.district_policy.relief_centers.insert(order.id.clone(),center);
+        }
         self.regime.district_policy.entries.insert(
             order.id.clone(),
             DistrictDecision {
@@ -303,6 +341,7 @@ impl InitialWorld {
             }
         }
         security.retain(|_, (day, _)| self.clock.current_day() - *day < COOLDOWN_DAYS);
+        self.validate_road_hires()?;
         self.regime.district_policy.last_security = security;
         Ok(())
     }

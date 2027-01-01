@@ -13,6 +13,8 @@ use wwo_sim::p1_recovered_modules::{Housing, ServiceLoad, procurement_budget};
 mod municipal_works;
 #[path = "housing_works.rs"]
 mod housing_works;
+#[path = "civic_surveys.rs"]
+mod civic_surveys;
 
 type Residents = (u64, u64); // rural, urban
 
@@ -117,7 +119,7 @@ impl InitialWorld {
     }
 
     pub(super) fn review_civic_upkeep(&mut self, area: &Assessment, owners: &[String],
-        stores:&mut BTreeMap<String,(&[AdminId],i64)>, shifts:&mut crate::formal_bootstrap::army::ShiftOffers) -> io::Result<()> {
+        stores:&mut BTreeMap<String,(&[AdminId],i64)>, shifts:&mut crate::formal_bootstrap::army::ShiftOffers,local:&mut BTreeMap<String,crate::formal_macro::LocalInputs>) -> io::Result<()> {
         let Some(book) = self.administrative_market_book() else { return Ok(()); };
         let allowed = owners.iter().collect::<BTreeSet<_>>();
         let payers = area.districts.iter().filter_map(|&district| {
@@ -146,6 +148,9 @@ impl InitialWorld {
         for (owner, areas) in places {
             self.org_registry.allocation.reviewed(&owner,"housing",self.clock.current_day());
             self.org_registry.allocation.reviewed(&owner,"services",self.clock.current_day());
+            if self.org_registry.allocation.pending(&owner,"engineering_class"){
+                self.org_registry.allocation.reviewed(&owner,"engineering_class",self.clock.current_day());
+            }
             let book = &self.org_registry.allocation;
             let limit = |key:&str, q:i64| if book.stopped(&owner,key) { 0 } else { book.target(&owner,key).limit(q) };
             let service = self.civic_service_demand(&owner, area).map(|q| limit("services",q));
@@ -165,19 +170,88 @@ impl InitialWorld {
                 housing.add(local);
                 loads.push((center,demand,health,weight));
             }
+            self.compare_local_prices(&owner,&mut loads);
             let services = self.civic_quote(&anchor, &SERVICE_GOODS, &service);
+            // Housing, health and existing school tenders keep their full
+            // original offer. Only an additional funded section can use the
+            // difference, within the same appropriation and treasury split.
+            let ordinary=housing.offered.min(housing.gap);
+            let class=self.plan_engineering_class(&owner,&area.unit)
+                .filter(|q|q.cost<=character.instruction_budget(budget)
+                    && ordinary.saturating_add(services.offered).saturating_add(q.cost)<=budget.min(shared));
+            if let Some(q)=&class {housing.add(CivicQuote{gap:q.cost,offered:q.cost});}
+            // Request only the difference remaining after every earlier
+            // housing, sanitation, service and education offer.
+            let mut prior=ordinary.saturating_add(class.as_ref().map_or(0,|q|q.cost));
+            let mut clinics=Vec::new();
+            for (center, ..) in &loads {
+                let Some((who,v))=self.clinic_tender(&owner,center) else{continue};
+                let cost=v.total();
+                if limit("housing",cost)<cost || prior.saturating_add(services.offered)
+                    .saturating_add(cost)>budget.min(shared){continue;}
+                housing.add(CivicQuote{gap:cost,offered:cost});
+                clinics.push((who,v,prior));
+                prior+=cost;
+            }
+            let stay=loads.iter().filter(|(center,..)|!clinics.iter().any(|(_,v,_)|v.center()==center))
+                .filter_map(|(center,..)|self.stay_tender(&owner,center))
+                .find(|s|limit("housing",s.public())==s.public()
+                    && prior.saturating_add(services.offered).saturating_add(s.public())<=budget.min(shared));
+            if let Some(s)=&stay {
+                housing.add(CivicQuote{gap:s.public(),offered:s.public()});
+                prior+=s.public();
+            }
+            let ward=loads.iter().filter_map(|(center,..)|self.ward_tender(&owner,center))
+                .find(|w|limit("housing",w.total())==w.total()
+                    && prior.saturating_add(services.offered).saturating_add(w.total())<=budget.min(shared));
+            if let Some(w)=&ward {housing.add(CivicQuote{gap:w.total(),offered:w.total()});}
+            self.rank_statistical_return(&owner,&area.unit,&mut loads);
             let civic = [housing.claim("housing"), services.claim("services")];
             let grants=if let Some((districts,limit))=stores.remove(&owner) {
                 self.settle_treasury_batch(&owner,Some((&area.unit,districts,limit,limit/4)),shared,budget,&civic,
                     shifts.remove(&owner).unwrap_or_default())?
             } else {
-                let g=book.split(&owner,budget,&civic);
+                let g=self.org_registry.allocation.split(&owner,budget,&civic);
                 [g[0],g[1]]
             };
-            let (housing_cap,for_service) = (grants[0],grants[1]);
+            // Warehouse orders have settled. Before committing the civic
+            // envelopes, reconcile competing bids against the stock left.
+            // Only a demonstrably unusable fraction may change departments.
+            let [housing_cap,for_service] = if grants[0]>0 && grants[1]>0
+                && self.technology_known_by(&owner,"executive_budget",self.clock.current_day()-1) {
+                let remaining_service=self.civic_quote(&anchor,&SERVICE_GOODS,&service).offered.min(services.offered);
+                let whole=|cap:i64| {
+                    let mut bound=cap.min(ordinary);
+                    if let Some(q)=&class {
+                        let end=ordinary.saturating_add(q.cost);
+                        if end<=cap {bound=end;}
+                    }
+                    for (_,v,start) in &clinics {
+                        let end=start.saturating_add(v.total());
+                        if end>cap {break;}
+                        bound=end;
+                    }
+                    if stay.is_some() && prior<=cap {bound=prior;}
+                    if let Some(w)=&ward {
+                        let end=prior.saturating_add(w.total());
+                        if end<=cap {bound=end;}
+                    }
+                    bound
+                };
+                let total=grants[0].saturating_add(grants[1]);
+                let achievable=whole(total.saturating_sub(remaining_service.min(grants[1])));
+                let capped=[civic[0].offered(achievable),civic[1].offered(remaining_service)];
+                let revised=self.org_registry.allocation.split(&owner,total,&capped);
+                // Preserve every funded complete lot and the original civic
+                // and store ceilings, including a manually assigned priority.
+                if revised[0]>=whole(grants[0]) && revised[1]>=remaining_service.min(grants[1])
+                    && revised[0]==whole(revised[0]) {[revised[0],revised[1]]} else {grants}
+            } else {grants};
             let mut free_weight = loads.iter().map(|load| load.3).sum::<u128>();
-            let mut remaining = housing_cap;
+            let mut remaining = housing_cap.min(ordinary);
             let mut paid = [0i64;2];
+            let mut paid_centers = Vec::new();
+            let mut instruction_paid = 0i64;
             for (center,demand,health,weight) in loads {
                 let share = (remaining as u128 * weight / free_weight.max(1)) as i64;
                 free_weight -= weight;
@@ -188,12 +262,14 @@ impl InitialWorld {
                     (service, for_service)
                 } else { ([0; 9], 0) };
                 remaining -= instruction;
+                instruction_paid += instruction;
                 paid[0] += instruction;
                 if demand.iter().chain(&service_here).chain(&health).all(|&n| n == 0) { continue; }
                 let [housing_paid, services_paid] = self.macro_economy.settle_civic_health_and_upkeep(
                     &mut self.ledger, &center, &owner, now, [share - instruction, services_share], demand, service_here, health,
                 )?;
                 // Unspent service appropriation cannot be reused by another housing market.
+                if housing_paid > 0 { paid_centers.push(center.clone()); }
                 remaining -= housing_paid;
                 paid[0] += housing_paid;
                 paid[1] += services_paid;
@@ -222,7 +298,23 @@ impl InitialWorld {
                     }
                 }
             }
+            if let Some(q)=class {
+                let limit = housing_cap.saturating_sub(ordinary)
+                    .min(character.instruction_budget(budget).saturating_sub(instruction_paid)).max(0);
+                paid[0]+=self.settle_engineering_class(&owner,q,limit)?;
+            }
+            for (who,v,earlier) in clinics {
+                let limit=housing_cap.saturating_sub(earlier);
+                paid[0]+=self.settle_clinic(who,v,limit,local)?;
+            }
+            if let Some(s)=stay {
+                let room=housing_cap.saturating_sub(prior-s.public());
+                paid[0]+=self.pay_stay(s,room,local)?;
+            }
+            if let Some(w)=ward {paid[0]+=self.build_ward(w,housing_cap.saturating_sub(prior),local)?;}
             self.record_civic_receipts(&owner, &civic, paid);
+            self.observe_municipal_review(&owner, &area.unit, &paid_centers);
+            self.collect_schedules(&owner,&area.unit,&paid_centers);
         }
         Ok(())
     }
@@ -283,6 +375,14 @@ impl InitialWorld {
             .min(crate::formal_ledger::MAX_AMOUNT as u128) as i64)
     }
 
+    pub(in crate::formal_bootstrap) fn executive_budget_site(&self,owner:&str)->bool {
+        let book=&self.org_registry.allocation;
+        let day=self.clock.current_day();
+        ["housing","services"].iter().all(|key|!book.stopped(owner,key)
+            && book.last_served(owner,key).is_some_and(|d|(0..=REVIEW_DAYS).contains(&(day-d))))
+            && self.discretionary_cash(owner)>0
+    }
+
     fn civic_appropriation(&self, owner: &str) -> i64 {
         self.civic_authority(owner).0
     }
@@ -298,6 +398,7 @@ impl InitialWorld {
         let spent = self.macro_economy.local.values().filter_map(|market| market.civic_upkeep.get(owner))
             .filter(|review| review.day * MINUTES_PER_DAY > since)
             .map(|review| review.paid_centimes).fold(0_i64, i64::saturating_add)
+            .saturating_add(self.character_actions.care.spent(owner,since))
             .saturating_add(self.population.recent_instruction_spend(owner,
                 self.clock.current_day(), self.clock.current_day() - REVIEW_DAYS));
         for row in self.ledger.personal_receipts(owner).take_while(|r| r.minute > since) {

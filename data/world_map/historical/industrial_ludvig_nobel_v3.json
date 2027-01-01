@@ -1,0 +1,18 @@
+{
+  "date": "1900-01-01",
+  "calibration": "The works manufactured steam pumps and boilers and shipped pumps to Baku. One installed steam machine-tool line uses one 1/100 catalogue batch per day as a modelling limit. Historical capacity and daily production are unknown. Purchases, hiring and freight settle through the ordinary markets.",
+  "sites": [
+    {
+      "key": "ludvig_nobel",
+      "name": "路德维格·诺贝尔机械厂",
+      "site_name": "圣彼得堡路德维格·诺贝尔机械厂",
+      "polity": "russian_empire",
+      "district": "modern_admin1_fallback:RUS-2337:russian_empire",
+      "labor_pool": "administrative_region:ristat_province_2",
+      "recipe": "machine_works",
+      "daily_capacity": 1,
+      "opening_stock_milli": {},
+      "source": "https://www.branobelhistory.com/production/the-engineering-works-and-the-oil-company/"
+    }
+  ]
+}

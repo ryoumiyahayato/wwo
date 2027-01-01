@@ -1,6 +1,17 @@
-//! Grain set aside still belongs to its owner. Targets never materialize stock.
+//! Household stores remain with the class that bought or retained them.
 use super::*;
 use crate::l0_seasons::reserve::{cereal, Horizon};
+use crate::administrative::AdminId;
+
+// A designation inside the farm pantry. These tonnes are already included
+// in household holdings and cannot appear in saleable supply a second time.
+#[derive(Clone, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct DryLot {
+    day: i64,
+    grain: String,
+    tonnes: f64,
+}
 
 // The named basket is in whole kilograms. A fractional share advances
 // the next draw, but is never spendable and never creates a physical lot.
@@ -94,6 +105,34 @@ pub(crate) struct PublicRationSupply {
 }
 
 impl LocalMarket {
+    pub(crate) fn split_assam_reserves(&mut self, parent: &mut Self, share: f64, classes: [(u64,u64);5]) {
+        let split = |from: &mut f64, to: &mut f64, ratio: f64| {
+            let amount = ((*from * ratio * 1000.).floor() / 1000.).min(*from);
+            *from -= amount;
+            *to += amount;
+        };
+        for (id, stock) in &mut parent.seasonal.pantry {
+            let target = self.seasonal.pantry.entry(id.clone()).or_default();
+            for ((from,to), (moved,total)) in stock.iter_mut().zip(target).zip(classes) {
+                split(from, to, moved as f64 / total as f64);
+            }
+        }
+        for (id, grain) in &mut parent.seasonal.granary {
+            let before = *grain;
+            split(grain, self.seasonal.granary.entry(id.clone()).or_default(), share);
+            let moved = before - *grain;
+            if moved > 0. {
+                *parent.relief_food.get_mut(id).unwrap() -= moved;
+                *self.relief_food.entry(id.clone()).or_default() += moved;
+            }
+        }
+        for (id, (window, daily)) in &mut parent.seasonal.windows {
+            let amount = *daily * share;
+            *daily -= amount;
+            self.seasonal.windows.entry(id.clone()).or_insert((*window,0.)).1 += amount;
+        }
+    }
+
     // Each of the last n observations contributes at most 1/30 of a
     // missing day. Discount the largest possible pre-window residue.
     pub(crate) fn public_shortfall_days(&self, n:i64) -> i64 {
@@ -149,6 +188,8 @@ impl LocalMarket {
 #[derive(Clone, Default, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct ReserveBook {
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    dried: BTreeMap<AdminId,DryLot>,
     pub(super) windows: BTreeMap<String, (Horizon, f64)>,
     pub(crate) pantry: BTreeMap<String, [f64; 5]>,
     /// Subset of this shift's output never offered for sale; already inside pantry.
@@ -166,14 +207,65 @@ pub(super) fn grain_days(g: &str, horizon: Horizon) -> f64 {
 }
 
 impl ReserveBook {
+    pub(crate) fn has_dried_lot(&self,d:AdminId,grain:&str,at:i64) -> bool {
+        self.dried.get(&d).is_some_and(|lot| lot.day == at && lot.grain == grain && lot.tonnes > 0.)
+    }
+
+    pub(crate) fn drying_needed(&self, d:AdminId, g:&str) -> bool {
+        !self.dried.contains_key(&d) && self.retained.get(g).is_some_and(|&q| q > 0.)
+    }
+
+    pub(crate) fn validate_drying(&self, fields:&BTreeMap<AdminId,crate::formal_macro::ag_modernization::Field>,
+        day:i64) -> bool {
+        let grains = crate::formal_macro::ag_modernization::CEREALS;
+        self.dried.iter().all(|(d,lot)| lot.day > 0 && lot.day <= day && day-lot.day < 112
+            && lot.tonnes > 0. && lot.tonnes <= 0.98 && fields.get(d).is_some_and(|field|
+                field.projects.drying == lot.day && grains[usize::from(field.crop)] == lot.grain))
+            && grains.iter().all(|&g| self.dried.values().filter(|lot| lot.grain == g)
+                .map(|lot|lot.tonnes).sum::<f64>() <= self.holding(g,SMALLHOLDER) + QUANTITY_EPSILON)
+    }
+
+    pub(super) fn dry_retained(&mut self, g:&str, d:AdminId, day:i64, wet:f64) -> f64 {
+        if wet <= 0. {return 0.;}
+        let Some(held) = self.pantry.get_mut(g).map(|a|&mut a[SMALLHOLDER]).filter(|v| **v > 0.) else {return 0.};
+        let lot = self.dried.entry(d).or_insert_with(|| DryLot {day,grain:g.into(),tonnes:0.});
+        if lot.day != day || lot.grain != g {return 0.;}
+        // Simulation assumptions: remove 2% water, up to one gross tonne
+        // per shift including the retry. Keep the gross lot off the shelf.
+        let treated = wet.min(*held).min((1. - lot.tonnes / 0.98).max(0.));
+        let water = treated * 0.02;
+        #[cfg(test)]
+        split::mutation(None,g,Kind::Loss,water,*held);
+        *held -= water;
+        lot.tonnes = (lot.tonnes + treated - water).min(0.98);
+        treated
+    }
+
+    pub(crate) fn pantry_loss(&mut self, g:&str, day:i64, rate:f64) -> Option<(usize,f64)> {
+        if self.dried.is_empty() { return None; }
+        // Half the ordinary spoilage for 112 days. A dry lot remains exposed
+        // to warehouse conditions. Release the designation after the last day.
+        let mut spared = 0.;
+        self.dried.retain(|_,lot| {
+            if lot.grain != g {return true;}
+            if day > lot.day && day-lot.day <= 112 {
+                let loss = lot.tonnes * rate / 2.;
+                lot.tonnes -= loss;
+                spared += loss;
+            }
+            day-lot.day < 112
+        });
+        Some((SMALLHOLDER,spared))
+    }
+
     pub(super) fn is_empty(&self) -> bool {
-        self.windows.is_empty() && self.retained.is_empty() && self.pantry.is_empty() && self.granary.is_empty()
+        self.dried.is_empty() && self.windows.is_empty() && self.retained.is_empty() && self.pantry.is_empty() && self.granary.is_empty()
     }
     pub(super) fn valid(&self, relief: &BTreeMap<String,f64>) -> bool {
         let valid = |x: f64| x.is_finite() && (0. ..=MAX_AMOUNT as f64 / 1000.).contains(&x);
         self.windows.iter().all(|(g,(h,q))| cereal(g) && (1..=366).contains(&h.days) && valid(*q))
             && self.retained.iter().all(|(g,q)| cereal(g) && valid(*q))
-            && self.pantry.iter().all(|(g,c)| cereal(g) && c.iter().all(|&x| valid(x)))
+            && self.pantry.iter().all(|(g,c)| (cereal(g) || g == "kerosene") && c.iter().all(|&x| valid(x)))
             && self.granary.iter().all(|(g,q)| cereal(g) && valid(*q)
                 && *q <= relief.get(g).copied().unwrap_or_default() + QUANTITY_EPSILON)
     }
@@ -189,6 +281,13 @@ impl ReserveBook {
             (demand - shelf.min(cash / price.max(1.))).max(0.)
         } else { demand };
         let meal = remaining.min(shortage);
+        if c == SMALLHOLDER && meal > 0. && !self.dried.is_empty() {
+            let fraction = ((*remaining - meal) / *remaining).clamp(0.,1.);
+            self.dried.retain(|_,lot| {
+                if lot.grain == g {lot.tonnes *= fraction;}
+                lot.tonnes > 0.
+            });
+        }
         #[cfg(test)]
         split::mutation(None,g,Kind::Household,meal,*remaining);
         *remaining -= meal;
@@ -252,6 +351,17 @@ impl MacroEconomy {
     /// generic opening estimate. Existing saleable grain is a first claim.
     pub(crate) fn open_previous_harvest(&mut self, populations: &BTreeMap<String, LocalInputs>,
         committed: &BTreeMap<String, BTreeMap<String, f64>>) {
+        self.open_harvest_region(populations, committed, false);
+    }
+
+    pub(crate) fn open_assam_parent_harvest(&mut self, populations: &BTreeMap<String, LocalInputs>,
+        committed: &BTreeMap<String, BTreeMap<String, f64>>) {
+        self.open_harvest_region(populations, committed, true);
+    }
+
+    fn open_harvest_region(&mut self, populations: &BTreeMap<String, LocalInputs>,
+        committed: &BTreeMap<String, BTreeMap<String, f64>>, old_raj: bool) {
+        let mut assigned = Vec::new();
         let cereals = ["wheat", "rye", "rice", "maize"];
         let cash_crops = ["pulses", "oilseeds", "tobacco", "raw_cotton", "jute", "potatoes", "sugar"];
         let specification = |id: &str| {
@@ -272,6 +382,8 @@ impl MacroEconomy {
             (sugar, mill.hours / mill.outputs[0].1 + fuel_per_unit * pit_hours)
         } else { specification(id) });
         for (center, node) in &mut self.local {
+            if (self.inputs.industry_assam && node.unit == "cshapes_gw_750"
+                || self.inputs.industry_amazon && node.unit == "brazil_1900") != old_raj { continue; }
             let pop = &populations[center];
             if pop.people <= 0. { continue; }
             let mut needs: Vec<_> = self.inputs.commodities.iter().map(|g|
@@ -327,7 +439,17 @@ impl MacroEconomy {
                 if gross_surplus <= existing[n] { continue; }
                 let fraction = (gross_surplus - existing[n]) / gross_surplus;
                 for (district, qty) in available {
-                    node.short_legs.open_producer_stock(district, id, qty * fraction);
+                    let destination = if old_raj && district.index() == 4429 {
+                        Some(crate::formal_macro::assam::CENTER)
+                    } else if old_raj && self.inputs.industry_amazon && node.unit == "brazil_1900" {
+                        crate::formal_macro::AMAZON_MARKETS.into_iter()
+                            .find_map(|(d, _, key)| (usize::from(d) == district.index()).then_some(key))
+                    } else { None };
+                    if let Some(key) = destination {
+                        assigned.push((key, district, id, qty * fraction));
+                    } else {
+                        node.short_legs.open_producer_stock(district, id, qty * fraction);
+                    }
                 }
             }
             for ((id, (idx, _)), (gross, age_sum)) in cereals.into_iter().zip(specs).zip(crop) {
@@ -363,6 +485,10 @@ impl MacroEconomy {
                 *shelf = total - node.seasonal.private(id) - public;
                 node.seasonal.windows.insert(id.into(), (window, daily));
             }
+        }
+        for (key, district, id, qty) in assigned {
+            self.local.get_mut(key).unwrap()
+                .short_legs.open_producer_stock(district, id, qty);
         }
         // Aggregate rows index goods on sale only. Household and civic property
         // is already independently counted in the physical inventory ledger.

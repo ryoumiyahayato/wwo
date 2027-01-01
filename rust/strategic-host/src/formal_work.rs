@@ -313,7 +313,13 @@ impl WorkState {
             .filter(move |job| self.knows_job(opening, actor, job, day))
     }
 
-    fn knows_job(&self, opening: &WorkOpening, actor: &str, job: &Job, day: i64) -> bool {
+    // Delivery of a single written vacancy is not an oral referral or a
+    // visit to the destination. Do not reveal other postings in that town.
+    pub(crate) fn receive_job_notice(&mut self,actor:&str,job:&Job) {
+        self.local_notices.entry(actor.into()).or_default().insert(job.id.clone());
+    }
+
+    pub(crate) fn knows_job(&self, opening: &WorkOpening, actor: &str, job: &Job, day: i64) -> bool {
         opening.delivered(actor, job, day)
             || self.has_referral(actor, &job.id)
             || self.local_notices.get(actor).is_some_and(|seen| seen.contains(&job.id))

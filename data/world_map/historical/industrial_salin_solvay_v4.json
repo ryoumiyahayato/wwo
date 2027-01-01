@@ -1,0 +1,18 @@
+{
+  "date": "1900-01-01",
+  "calibration": "The plant employed 515 people in 1898. Ten model units on two daily shifts of 25 posts each cap gross output at 80 tonnes a day. The staffing split is a model assumption. The historical salt contract creates no paid delivery, stock or technology rights.",
+  "sites": [
+    {
+      "key": "salin_solvay",
+      "name": "Solvay et Cie",
+      "site_name": "萨兰德吉罗索尔维碱厂",
+      "polity": "country_fra",
+      "district": "administrative_region:france_arrondissement_132",
+      "labor_pool": "administrative_region:france_arrondissement_132",
+      "recipe": "chemical_works",
+      "daily_capacity": 10,
+      "opening_stock_milli": {},
+      "source": "https://www.culture.gouv.fr/content/download/45208/file/10_salin_de_giraud.pdf#page=33"
+    }
+  ]
+}

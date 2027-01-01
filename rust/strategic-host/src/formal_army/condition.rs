@@ -6,7 +6,17 @@ const FULL: u16 = 10_000;
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct ArmyCondition {
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    pub(super) anti_tank:Option<(i64,u64)>,
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    pub(super) mounted_job:Option<u32>,
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    pub(super) launcher:Option<String>,
     pub organization_bp: u16,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(super) post: Option<super::field_defense::Post>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(super) engineers: Option<super::composition::bridging::Detail>,
     #[serde(default)]
     pub conscripted: bool,
     #[serde(default,skip_serializing_if="Option::is_none")]
@@ -26,6 +36,8 @@ pub struct ArmyCondition {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(super) last_payroll_day: Option<i64>,
     pub wounded: u64,
+    #[serde(default,skip_serializing_if="no_rear")]
+    pub(super) rear:u64,
     /// Still living and reserved on the service roll, unavailable for recovery.
     #[serde(default)]
     pub captured: u64,
@@ -37,16 +49,23 @@ pub struct ArmyCondition {
     recovery_credit: u16,
 }
 
+fn no_rear(n:&u64)->bool{*n==0}
 impl Default for ArmyCondition {
     fn default() -> Self {
         Self {
             organization_bp: FULL,
+            anti_tank:None,
+            mounted_job:None,
+            launcher:None,
+            post: None,
+            engineers: None,
             conscripted: false, last_field_day: None,
             shortage_days: 0,
             legacy_unpaid: 0, arrears_centimes: 0, payees: BTreeMap::new(),
             arrears_days: 0,
             last_payroll_day: None,
             wounded: 0,
+            rear:0,
             captured: 0,
             camps: BTreeMap::new(),
             march_credit: 0,
@@ -94,6 +113,16 @@ fn accrue(count: u64, rate: u64, credit: &mut u16) -> u64 {
 }
 
 impl ArmyCondition {
+    pub(super) fn return_from_ward(&mut self,n:u64){
+        self.wounded-=n;
+        self.rear=self.rear.min(self.wounded);
+        if self.wounded==0{self.recovery_credit=0;}
+    }
+    pub(super) fn return_from_rear(&mut self,n:u64){
+        self.rear-=1;
+        self.wounded-=n;
+        if self.wounded==0{self.recovery_credit=0;}
+    }
     /// Open wage balances for this debtor, including obligations from before
     /// a change of command. Each tuple is (accrued, overdue, first overdue day).
     pub fn payroll_balances(&self, debtor: &str) -> impl Iterator<Item = (i128, i128, Option<i64>)> + '_ {
@@ -154,7 +183,9 @@ impl StrategicArmy {
         let maintenance = u64::from(self.ordnance.maintenance_bp);
         let fed=self.ordnance.rations.as_ref().map_or(FULL as u64, |r|
             (u128::from(FULL)*r.issued_milli() as u128 / r.required_milli.max(1) as u128) as u64);
-        (cohesion * (1_000 + 9 * equipment.min(ammunition).min(maintenance) / 10) / 10_000).min(fed)
+        let ready=(cohesion * (1_000 + 9 * equipment.min(ammunition).min(maintenance) / 10) / 10_000).min(fed);
+        if self.condition.engineers.is_none() {return ready;}
+        (u128::from(ready)*u128::from(self.strength.saturating_sub(6))/u128::from(self.strength.max(1))) as u64
     }
 }
 
@@ -230,6 +261,7 @@ impl InitialWorld {
                 let rate = (1_000 + medical / 10).min(u64::from(FULL));
                 let recovered = accrue(state.wounded, rate, &mut state.recovery_credit);
                 state.wounded -= recovered;
+                state.rear=state.rear.min(state.wounded);
                 army.strength += recovered;
 
                 if state.wounded == 0 {
@@ -328,6 +360,7 @@ impl InitialWorld {
         let army = self.armies.units.get_mut(id).unwrap();
         army.strength -= wounded + captured;
         army.condition.wounded += wounded;
+        army.condition.rear+=wounded/4;
         army.condition.captured += captured;
         army.condition.wound_credit = credit;
         army.resize_composition();
@@ -451,6 +484,7 @@ impl InitialWorld {
             let a=&self.armies.units[*id];
             let stocks=&a.ordnance.field_stores_milli;
             if result.surviving.checked_add(result.captured).is_none_or(|n|n>a.strength)
+                || result.assault_spent && !a.has_assault_packet()
                 || !(0..=stocks.get("ammunition").copied().unwrap_or(0)).contains(&result.ammunition_milli)
                 || result.supplies_milli.iter().any(|(good,n)|good=="ammunition" ||
                     !(0..=stocks.get(good).copied().unwrap_or(0)).contains(n)) {
@@ -460,10 +494,15 @@ impl InitialWorld {
         for (id,result) in ids.iter().zip(&results) {
             // Tactical rout is not a strategic surrender on an open flank.
             let lost=self.armies.units[*id].strength-result.surviving-result.captured;
+            if result.rocket_spent {self.spend_rocket(id);}
+            if result.assault_spent {self.spend_assault_packet(id);}
             if lost>0 {self.record_tactical_losses(id,lost,0)?;}
+            self.record_tank_use(id,result.tank_sorties);
+            if result.tank_lost {self.record_tank_loss(id,self.armies.units[*id].point);}
             let unit=self.armies.units.get_mut(*id).unwrap();
             unit.condition.last_field_day=Some(day);
             unit.morale=result.morale;
+            if result.morale == 0 || result.surviving == 0 { unit.leave_post(); }
             unit.ordnance.field_stores_milli=result.supplies_milli.clone();
             unit.ordnance.field_stores_milli.retain(|_,n|*n>0);
             if result.ammunition_milli>0 {
@@ -538,6 +577,7 @@ impl InitialWorld {
                 if let Some(point)=self.land_march_point(c)? {
                     if self.land_march_connected(army.point,point)? {
                         let a=self.armies.units.get_mut(id).unwrap();
+                        a.leave_post();
                         a.destination=(a.strength>0).then_some(c);
                         break;
                     }
@@ -570,6 +610,7 @@ impl InitialWorld {
         self.capture_named_wounded(id);
         let a=self.armies.units.get_mut(id).unwrap();
         a.condition.captured+=std::mem::take(&mut a.condition.wounded);
+        a.condition.rear=0;
         if active != 0 || wounded != 0 {
             let camp = occupation::camp_entry(&mut a.condition, &a.government, &owner, location);
             camp.active += active; camp.wounded += wounded;
@@ -577,6 +618,7 @@ impl InitialWorld {
         }
         a.condition.recovery_credit=0;
         a.morale=0;
+        a.leave_post();
         a.destination=None;
         let equipment=std::mem::take(&mut a.ordnance.equipment_milli);
         a.ordnance.close_field_issue();

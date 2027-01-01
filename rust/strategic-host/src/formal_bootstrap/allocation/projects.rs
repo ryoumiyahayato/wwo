@@ -101,9 +101,7 @@ impl InitialWorld {
                 .and_then(|d| self.administration().get(*d))
                 .and_then(|s| s.controlling_government_org_id.as_deref()))
             .or_else(|| row.treasury().map(OrgId::as_str));
-        let tech = self.shared_technology_count(id, government,
-            &["railway_post","metric_standards","census_tabulation","vital_registers",
-              "telephone_repeaters","statistical_process_control"], self.clock.current_day()) as i32;
+        let tech = self.administrative_work(id).into_iter().flatten().count() as i32;
         let count = government.and_then(|g| self.government_cabinet(g)).map_or(0, |c| c.members().count());
         let control = i32::from(self.org_registry.office_control(row.id()));
         let ability = i32::from(self.office_ability(row.id()));
@@ -134,9 +132,10 @@ impl InitialWorld {
         let size = i32::from(scale.max(1).ilog2().min(18) as u8);
         let scale_effect = size * (control + management + tech * 4 - 55) / 32;
         let management_effect = (ability * control / 100 - 25) / 2;
-        let points = 55 + tech * 7 + management + organization + factions + management_effect + scale_effect;
+        let reading = self.reading_participation(id);
+        let points = 55 + reading + tech * 7 + management + organization + factions + management_effect + scale_effect;
         let capacity = if row.status() == Status::Active { (points / 20).clamp(1, 12) as usize } else { 0 };
-        let detail = move || format!("科技 +{} · 行政 {management:+} · 组织 {organization:+} · 派系 {factions:+} · 能力 {ability} · 掌控 {control}% · 规模 {scale_effect:+}", tech * 7);
+        let detail = move || format!("本期有据实务 {tech} 项 +{} · 在地阅览 +{reading} · 行政 {management:+} · 组织 {organization:+} · 派系 {factions:+} · 能力 {ability} · 掌控 {control}% · 规模 {scale_effect:+}", tech * 7);
         (capacity, detail)
     }
 
@@ -215,6 +214,7 @@ impl InitialWorld {
             && matches!(r.phase(), ConstructionPhase::Building | ConstructionPhase::Suspended)).count();
         n += usize::from(self.research_progress(id).is_some());
         n += self.active_carrier_works(id).count();
+        if row.kind().is_government() {n+=self.open_road_count(id);}
         if row.kind().is_government() || row.kind() == Kind::MilitaryUnit {
             n += self.active_policing(id).count();
         }
@@ -264,6 +264,43 @@ impl InitialWorld {
         self.execution_capacity(row).0.saturating_sub(self.execution_load(row,open_lots))
     }
 
+    /// A default target is NOT a research appropriation. Only an enacted target
+    /// or an authorized direct order can enable this particular use of the fund.
+    pub(in crate::formal_bootstrap) fn civic_research_limit(&self, id: &str, surplus: i64) -> Option<i64> {
+        let p=self.org_registry.allocation.policy(id,"civic_research_budget")?;
+        (!p.stopped).then_some(p.player_target.or(p.charter_target)?.limit(surplus))
+    }
+
+    pub(in crate::formal_bootstrap) fn approved_member_target(&self,id:&str,key:&str)->Option<Satisfaction> {
+        let p=self.org_registry.allocation.policy(id,key)?;
+        (!p.stopped).then_some(p.player_target.or(p.charter_target)?)
+    }
+
+    pub(in crate::formal_bootstrap) fn daily_press_authorized(&self,id:&str,day:i64)->bool {
+        if self.org_registry.allocation.policy(id,"daily_publication").is_none() {
+            return !self.player_directs(id);
+        }
+        self.approved_member_target(id,"daily_publication").is_some_and(|q|q.scheduled(1,day)>0)
+    }
+
+    pub(in crate::formal_bootstrap) fn postal_subscribers(&self)->Vec<String> {
+        self.org_registry.allocation.policies.keys().filter(|id|
+            self.approved_member_target(id,"rural_reading").is_some()).cloned().collect()
+    }
+
+    pub(in crate::formal_bootstrap) fn reading_budgets(&self) -> impl Iterator<Item=(&str,Satisfaction)> {
+        self.org_registry.allocation.policies.iter().filter_map(|(owner,items)| {
+            let p=items.get("reading_budget")?;
+            (!p.stopped).then_some((owner.as_str(),p.player_target.or(p.charter_target)?))
+        })
+    }
+
+    pub(in crate::formal_bootstrap) fn teaching_copies(&self,id:&str, copies:i64)->i64 {
+        let Some(p)=self.org_registry.allocation.policy(id,"evening_classes") else {return 0};
+        if p.stopped {return 0;}
+        p.player_target.or(p.charter_target).map_or(0,|t|t.limit(copies))
+    }
+
     pub(super) fn projects(&self, row: &Org) -> Vec<Project> {
         self.project_rows(row, false)
     }
@@ -276,8 +313,53 @@ impl InitialWorld {
         let mut add = |key: &str, name: &str, basis: &str, external| {
             v.push(Project { key: key.into(), name: name.into(), basis: basis.into(), external });
         };
+        if self.organization(id).is_some_and(|org| org.kind.accepts_members())
+            && self.organization_fund(id).is_some() && !self.civic_retired(id) {
+            if self.organization(id).is_some_and(|o|o.kind==super::super::organization_registration::OrganizationKind::LaborUnion) {
+                add("evening_classes","工会夜校教材授权",
+                    "默认不开。按核准比例将下期实付公刊供教员读后授课，每份每晚一对一。降额或停止当期生效，不另付费。",None);
+            }
+            if self.organization(id).is_some_and(|o|o.kind.is_civic()){
+                add("disc_room","出版方电气刻盘室",
+                    "默认关闭。经核准后租电话局余班，每班付一小时当地工资为租金，另付两班实训、装机和双坯工料。每次质量验收耗一盘，另一盘付陆运。原稿七日内有效，到站时岗位仍有空缺才排听讲，逾期不退。逐班限于可用结余的核准比例。",None);
+                add("film_voice","巡回片对白专款",
+                    "默认关闭。按录放及交换两项核准额中较低者的议定比例，片方另付双坯、刻录班和独立运费，接映方装同步器、付带电班。讲者另占一小时，未到仍默映，停项不退已付款。",None);
+                add("disc_hall","阅览室唱片接收",
+                    "默认关闭。按可用结余核准比例租场、实训两班、装机和支付实到后的放盘值班。须有当期实付阅览席。停办不退已付工料。",None);
+                add("film_location","在建工程和战后住房实录",
+                    "默认不开。另批本地实景拍摄，限在场自愿操作员用一小时，现场记录纸按异地交换核准额比例实付。其余制片与发行沿用交换专款。停项中止新支出，不追收旧款。",None);
+                add("film_series","巡回续片授权",
+                    "默认不开。原片异地结场或运单到期四周后封存，先备一卷片基候拍，未映不计观众。每卷重新购买底片、冲印、运送和包场，限于异地交换余款的核准比例。停项保留原票。",None);
+                add("film_exchange","新闻短片制作与异地交换",
+                    "默认不开。仅用本会器械，在放映专款的核准份额内逐晚购料、拍摄、付一次陆运和订场，允许本会操作员接映外片。发运日起七日内收件排映，停项不退实付。",None);
+                add("film_opening","首映开场实录授权",
+                    "默认不准拍。按核准比例在四日内排可拍日，允许异会操作员只录公开片名、揭幕、场所及总人次，不披露观众身份。不另支款。",None);
+                add("film_sessions","巡回放映专款",
+                    "默认关闭。授权在任协调人每晚一小时、六批工料制作一卷，另订异会阅览室。每晚支出限于扣除欠薪、纸款、冻结款及争议后的可用半数乘授权比例。包场只付实到未自购席位、场租和照明。停项中止未付单，不退既付。",None);
+            }
+            add("daily_publication","本市行情日报发行",
+                "直属组织须另批增印，比例按每四日排期。编辑须单独同意个人纸款与投递工资。停项不影响原周刊或已投递日报。",None);
+            add("rural_reading","乡邮异地周刊订阅",
+                "默认不订。须掌握乡村投递，每七日限一份。订费和全程运费合计限于扣除保留款后半数结余乘核准比例。末段须有公路，到站后由当地收件人阅读。停订不撤已发运件，过期或停运不退款。",None);
+            add("foreign_reading","城市社团跨境航空订刊",
+                "默认不订。另经授权后，每七日至多一份，运费与订费合计限于本地订阅余额乘核准比例。双方须有实刊、在场签字人与识字读者。停订不追改已交件。",None);
+            add("daily_reading","本市行情日报另订",
+                "默认不订。须先订周刊。每个非正期日限一份，按本期阅读额度扣除已付订费后的余额乘核准比例。缺稿、缺人或停项不续购。",None);
+            add("reading_budget","本地公刊订阅授权",
+                "默认不订。每七日最多购一期，以扣除欠薪、纸张和争议款后结余的一半乘核准比例为限。停止后不再续购。",None);
+            if self.historical_subscription_body(id) {
+                add("research_dues","会员研究筹资",
+                    "默认关闭。须经会员表决并另批研究预算。下期在原会费限额内先补纸款，余额按核准比例最多补足一项研究的经费和保留款。停项后不再筹集。",None);
+            }
+            add("civic_research_budget","自有经费研究授权",
+                "默认不拨款；须先核定目标。保护冻结款和办公、活动纸张后，以结余的一半乘核准比例为单项上限，不新设账户。",None);
+        }
         if self.civic_payer(row) && self.ledger.default_account(id).is_some() {
-            add("housing","住房、卫生与学务","按辖区城乡人口和卫生负荷核定四周限额，学务在限额内按实开班",None);
+            if row.kind().is_government() && self.technology_known_by(id,"public_higher_education",self.clock.current_day()) {
+                add("engineering_class","公费工程扩招一班",
+                    "直管须逐班启动。四周内最多一班，住房、卫生和原学务报价优先。按本地实付师薪、纸煤及工程实习余位开班，工程证须修满二十四学期。停止不撤已付课程。",None);
+            }
+            add("housing","住房、卫生与学务","按辖区城乡人口和卫生负荷核定四周限额，学务按实开班。居民可候位，直管须明定本科目目标，原单及教学优先，余款才付基层照护。",None);
             add("services","公共服务",&format!("按城镇、铁路、港口与驻军负荷采购{}",self.service_history(id)),None);
         }
         if row.kind().is_government() && self.ledger.default_account(id).is_some() {
@@ -451,6 +533,7 @@ impl InitialWorld {
     fn equipment_progress(&self, org: &str, site: &str) -> String {
         use crate::formal_bootstrap::freight::FreightState;
         let (mut arrived, mut moving, mut stopped, mut awaiting) = (0, 0, 0, 0);
+        let mut at_station = 0;
         let mut policy=None;
         let mut restriction=None;
         let mut missing = None;
@@ -462,6 +545,8 @@ impl InitialWorld {
             }
             match lot.state {
                 FreightState::Delivered { .. } => { arrived += 1; continue; }
+                FreightState::InTransit { reservation_id, .. } if self.economic_opening.industry_shift_fuel()
+                    && self.transport.completed(reservation_id).is_some() => at_station += 1,
                 FreightState::InTransit { .. } => moving += 1,
                 FreightState::Interrupted { .. } => {
                     stopped += 1;
@@ -474,11 +559,12 @@ impl InitialWorld {
             }
             missing.get_or_insert(lot.good.as_str());
         }
-        let total = arrived + moving + stopped + awaiting;
+        let total = arrived + moving + stopped + awaiting + at_station;
         if total == 0 { return "待核对设备货批".into(); }
         let mut status = format!("已购设备到厂 {arrived}/{total} 批");
         if let Some(good) = missing {
             if moving > 0 { status.push_str(&format!("，在途 {moving} 批")); }
+            if at_station > 0 { status.push_str(&format!("，抵站待验 {at_station} 批")); }
             if stopped > 0 { status.push_str(&format!("，中断待续运 {stopped} 批")); }
             if awaiting > 0 { status.push_str(&format!("，待发 {awaiting} 批")); }
             let name = self.macro_economy.commodity_info(good).map_or(commodity(good), |v| v.0);
@@ -600,42 +686,90 @@ fn idle_shift_releases_only_its_slot_while_machine_order_stays_frozen() -> io::R
 fn research_replacement_requires_room_after_downgrade() -> io::Result<()> {
     use crate::org_core::{Amendment, Percent};
     let data = crate::formal_bootstrap::WorldBootstrap::load()?;
-    let mut w = data.create("german_empire")?;
-    let shop = "organization:opening_berlin_merchant";
-    w.accept_organization_partnership(shop)?;
+    // Opening merchants have no rail-mail receipt. Use a sovereign with
+    // competing public projects and a directly authorized signatory.
+    let mut w = data.create_sovereign("qing_empire")?;
+    let shop = "organization:gov_qing_empire";
+    let signer = w.player.clone();
+    assert!(w.player_commands_government(shop));
     w.fund_research_fixture(shop, 1_000);
     let id = OrgId::new(shop)?;
-    w.org_registry.amend(&id, Amendment::Openness(Percent::new(100)?))?;
+    for i in 0..w.org_registry.get(&id)?.factions().len() {
+        w.org_registry.set_discontent(&id, i, Percent::new(50)?)?;
+    }
+    // Select the first charter step which adds room for a paid project.
+    w.org_registry.amend(&id, Amendment::Openness(Percent::new(0)?))?;
+    let base = w.allocation_room(shop);
+    for openness in (10..=100).step_by(10) {
+        w.org_registry.amend(&id, Amendment::Openness(Percent::new(openness)?))?;
+        if w.allocation_room(shop) > base { break; }
+    }
+    assert!(w.allocation_room(shop) > base);
     let choices: Vec<_> = w.eligible_research(shop).filter(|(_, t, _)| t.research_days <= 400)
         .take(2).map(|(key, _, _)| key.to_owned()).collect();
     assert_eq!(choices.len(), 2);
     w.switch_research(shop, &choices[0])?;
-    // Fill the other slots with pending merchandise orders. A switch is
-    // allowed while exactly full because it replaces only its own project.
-    let room = w.allocation_room(shop);
-    for good in MILITARY_GOODS.into_iter().chain(["wheat", "rice"]).take(room) {
-        w.org_registry.allocation.start(shop, format!("trade:{good}"), w.clock.current_day());
+    for key in ["housing", "services", "paper", "ammunition", "small_arms", "rations"] {
+        if w.allocation_room(shop) == 0 { break; }
+        let proposal = AllocationChange::Start(key.into());
+        if w.check_allocation(shop, &proposal).is_ok() {
+            w.apply_player_allocation(shop, proposal)?;
+        }
     }
     assert_eq!(w.allocation_room(shop), 0);
     w.switch_research(shop, &choices[1])?;
     w.org_registry.amend(&id, Amendment::Openness(Percent::new(0)?))?;
-    // Total noncompliance removes signing authority as well as capacity.
-    // Keep the same authorized manager on both sides of this comparison.
-    for i in 0..w.org_registry.get(&id)?.factions().len() {
-        w.org_registry.set_discontent(&id, i, Percent::new(50)?)?;
-    }
-    assert!(w.org_can_operate(shop, &w.player));
+    assert_eq!(w.player, signer);
+    assert!(w.player_commands_government(shop));
     let view = w.allocation_view(shop)?;
     assert!(view.active > view.capacity);
-    let firm = w.organization(shop).unwrap().firm.clone().unwrap();
-    let cash = w.ledger.default_account(&firm).unwrap().available;
+    let cash = w.ledger.default_account(shop).unwrap().available;
     w.switch_research(shop, &choices[1])?;
     let rejected = w.switch_research(shop, &choices[0]).unwrap_err();
     assert!(rejected.to_string().contains("组织执行名额已满"));
-    assert_eq!(w.ledger.default_account(&firm).unwrap().available, cash);
+    assert_eq!(w.ledger.default_account(shop).unwrap().available, cash);
     assert_eq!(w.research_progress(shop).unwrap().technology, choices[1]);
     w.cancel_research(shop)?;
     assert!(w.start_research(shop, &choices[0]).is_err());
-    assert_eq!(w.ledger.default_account(&firm).unwrap().available, cash);
+    assert_eq!(w.ledger.default_account(shop).unwrap().available, cash);
     Ok(())
+}
+
+type Procedure=(&'static str,i64,&'static str,i64,&'static str);
+
+impl InitialWorld {
+    // A process contributes at most one slot weight. Evidence expiry only
+    // affects new admissions. No signed obligation is removed here.
+    fn administrative_work(&self,owner:&str)->[Option<Procedure>;6] {
+        let table=self.active_tabulation(owner);
+        let day=self.clock.current_day();
+        let quality=self.organization(owner).and_then(|o|o.firm.as_deref())
+            .and_then(|f|self.enterprises.lines.get(f))
+            .filter(|l|l.state.operating_id()==Some("machine_works.inspected")
+                && l.plant.organization()==owner && self.paid_commercial_shift(&l.plant)
+                && self.technology_known_by(owner,"statistical_process_control",day-1))
+            .map(|_|(day,1,"机加工抽检返工","班"))
+            .or_else(||self.process_control_log(owner).map(|(d,n)|(d,n,"备件多箱验量","箱")));
+        [
+            self.received_rail_post(owner).filter(|d|self.technology_known_by(owner,"railway_post",d-1)).map(|d|("railway_post",d,"铁路转陆路收刊",1,"件")),
+            self.current_measurement(owner).map(|d|("metric_standards",d,"异地整批计量交收",1,"单")),
+            table.map(|(d,_)|("census_tabulation",d,"同档市政分区制表",2,"地")),
+            table.filter(|(_,n)|*n>0).map(|(d,n)|("vital_registers",d,"单一辖区上日死亡登记汇总",n,"人")),
+            self.paid_exchange_duty(owner).map(|d|("telephone_repeaters",d,"本局双端实付接通",1,"次")),
+            quality.map(|(d,n,label,unit)|("statistical_process_control",d,label,n,unit)),
+        ]
+    }
+
+    pub(in crate::formal_bootstrap) fn administrative_adoption(&self,owner:&str,out:&mut crate::formal_bootstrap::tech::Adoption<'_>) {
+        self.printer_adoption(owner,out);
+        if out.has("telephone_repeaters") {
+            if let Some((day,center))=self.repeater_installation(owner) {
+                out.installed("telephone_repeaters",day,center,"中继安装及本地回线带电验收");
+            }
+        }
+        for (id,day,site,n,unit) in self.administrative_work(owner).into_iter().flatten() {
+            out.used(id,day,site,n,unit);
+            if id=="telephone_repeaters" {out.used("long_distance_telephony",day,site,n,unit);}
+        }
+    }
 }

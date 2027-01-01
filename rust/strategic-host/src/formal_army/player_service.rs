@@ -182,7 +182,9 @@ impl InitialWorld {
             return Err(invalid("commander or unit unavailable"));
         }
         let previous = self.army_directive(id);
+        self.supersede_dispatch(id);
         if order.posture != previous.posture {
+            self.armies.units.get_mut(id).unwrap().leave_post();
             if order.posture == ArmyPosture::Guerrilla {
                 self.armies.field_visibility.insert(id.into(), FieldVisibility::Concealed);
             } else if previous.posture == ArmyPosture::Guerrilla {
@@ -405,7 +407,10 @@ impl InitialWorld {
         if verdict.decision == crate::formal_negotiation::Decision::Accepted {
             match terms.mandate {
                 ArmyMandate::March(to) => {
-                    self.armies.units.get_mut(id).unwrap().destination = Some(to)
+                    self.supersede_dispatch(id);
+                    let army = self.armies.units.get_mut(id).unwrap();
+                    army.leave_post();
+                    army.destination = Some(to)
                 }
                 ArmyMandate::Appoint => self.assign_player_executive(id, slot.unwrap())?,
             }

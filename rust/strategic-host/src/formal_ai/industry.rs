@@ -8,6 +8,8 @@ pub(in crate::formal_bootstrap) struct Opportunity {
     pub premium: f64,
     pub gap: f64,
     pub margin: f64,
+    pub expansion_margin: f64,
+    still_full_outlet: Option<bool>,
     pub high_margin: bool,
     pub feasible: bool,
     pub can_restart: bool,
@@ -15,6 +17,7 @@ pub(in crate::formal_bootstrap) struct Opportunity {
     pub working_reserve: i64,
     pub ordered_batches: i64,
     pub batch_wages: f64,
+    pub startup_batches: i64,
     pub batch_spot_cost: f64,
 }
 
@@ -25,6 +28,37 @@ struct MachineOrder {
     placed: i64,
     center: String,
     cap: i64,
+}
+
+enum MachineSource<'a> {
+    Local(i64),
+    Import(&'a MachineOrder),
+    Unavailable,
+}
+
+fn machine_source(held: Option<&MachineOrder>, can_install: bool, spot: Option<i64>,
+    physical: impl FnOnce() -> Option<i64>) -> MachineSource<'_> {
+    match (held, spot.filter(|_| can_install)) {
+        (Some(order), Some(price)) if price <= order.cap && physical() == Some(price) =>
+            MachineSource::Local(price),
+        (Some(order), _) => MachineSource::Import(order),
+        (None, Some(price)) => MachineSource::Local(price),
+        (None, None) => MachineSource::Unavailable,
+    }
+}
+
+#[test]
+fn joint_machine_hold_requotes_before_import() {
+    use MachineSource::*;
+    let order = MachineOrder { hold: "order".into(), placed: 1, center: "destination".into(), cap: 100 };
+    let source = |can_install, price, stock| machine_source(Some(&order), can_install, price, || stock);
+    assert!(matches!(source(true, Some(100), Some(100)), Local(100)));
+    for result in [source(true, None, None), source(true, Some(101), Some(101)),
+        source(true, Some(90), None), source(true, Some(90), Some(95)),
+        source(false, Some(90), Some(90))] {
+        assert!(matches!(result, Import(original) if std::ptr::eq(original, &order)));
+    }
+    assert!(matches!(machine_source(None, false, Some(90), || Some(90)), Unavailable));
 }
 
 impl InitialWorld {
@@ -65,8 +99,9 @@ impl InitialWorld {
     pub(in crate::formal_bootstrap) fn machine_order_matches(
         &self, org: &str, center: &str, key: &str, id: &str,
     ) -> io::Result<bool> {
-        Ok(self.machine_orders()?.get(org).is_some_and(|r| r.hold == key && r.center == center
-            && self.clock.current_day() - r.placed < REVIEW_DAYS && machine_id(org, r.placed) == id))
+        Ok(!self.private_credit().investments.contains_key(id)
+            && self.machine_orders()?.get(org).is_some_and(|r| r.hold == key && r.center == center
+                && self.clock.current_day() - r.placed < REVIEW_DAYS && machine_id(org, r.placed) == id))
     }
 
     pub(in crate::formal_bootstrap) fn pending_machine_firms(&self) -> io::Result<BTreeSet<String>> {
@@ -87,8 +122,14 @@ impl InitialWorld {
         let plant = line.map_or(plant, |l| &l.plant);
         let center = self.credit_center(plant).ok()?;
         self.macro_economy.local.get(&center)?;
-        let line = plant.shift_stock(self.enterprises.material_stock(&plant.firm()),
+        let mut line = plant.shift_stock(self.enterprises.material_stock(&plant.firm()),
             self.private_credit().sites.get(&plant.organization()));
+        if self.economic_opening.industry_baku_sales() && self.field_owner(&line) {
+            self.include_field_stock(&mut line);
+            let at = self.clock.current_day() * crate::formal_bootstrap::MINUTES_PER_DAY;
+            line.balakhany_cost = self.macro_economy.local[&center].balakhany.as_ref()
+                .and_then(|pipe| pipe.last_quote(at));
+        }
         let recipe = self.macro_economy.shift_recipe(&line, &center, None).unwrap_or(line);
         Some((center, recipe))
     }
@@ -96,8 +137,19 @@ impl InitialWorld {
     pub(in crate::formal_bootstrap) fn assess_industrial_line(
         &self, plant: &IndustrialPlant, center: String, crisis: &super::super::dynamic_crises::IndustryEffects,
     ) -> Option<Opportunity> {
+        self.assess_line_for_shift(plant, center, crisis, false)
+    }
+
+    pub(in crate::formal_bootstrap) fn assess_line_for_shift(
+        &self, plant: &IndustrialPlant, center: String, crisis: &super::super::dynamic_crises::IndustryEffects,
+        hiring_refill: bool,
+    ) -> Option<Opportunity> {
         let local = self.macro_economy.local.get(&center)?;
         let domestic = &self.macro_economy.markets().get(&plant.polity)?.commodities;
+        let outlets = self.black_town_sales(plant);
+        let added_stills = self.economic_opening.industry_still_outlets()
+            && plant.unclassified_still_batches > 0;
+        let still_book = if added_stills { self.still_expansion_sales(plant, &center) } else { None };
         let mut ordered_batches = 0_i64;
         let mut batch_spot_cost = 0.;
         let mut gap = 0.0_f64;
@@ -105,12 +157,15 @@ impl InitialWorld {
         let mut revenue = 0.;
         let mut glut = true;
         let wage_bp = crisis.wage_bp(plant.district_id);
-        let mut value = -self.macro_economy.industrial_wage_bill(plant, &center, plant.workers_per_batch, wage_bp);
-        let batch_wages = -value;
-        let room = self.macro_economy.joint_capacity(plant, &center, -value);
+        let pay = self.macro_economy.shift_pay(plant, &center, plant.workers_per_batch, wage_bp);
+        let mut value = -pay.first;
+        let mut batch_wages = -value;
+        let room = self.macro_economy.joint_capacity(plant, &center, pay.joint_wage(plant));
         let expanded = plant.shift_capacity() + plant.shifts_per_line();
         let batches = plant.shift_capacity() as f64 * REVIEW_DAYS as f64;
-        let mut working_cost = -value * batches;
+        let mut working_cost = if pay.added.is_some() {
+            pay.total(plant.shift_capacity()) * REVIEW_DAYS as f64
+        } else { -value * batches };
         let mut feasible = !self
             .administration()
             .get(plant.district_id)
@@ -119,38 +174,188 @@ impl InitialWorld {
         feasible &= room >= expanded;
         for (good, qty) in &plant.outputs {
             let row = local.goods.get(good)?;
-            let (turnover, open) = self.macro_economy.commissioned_orders(&center, good);
-            let orders = turnover + open;
-            let lots = self.macro_economy.commission_batches(&center, good, *qty);
+            // Only the next hiring round may use this shelf's one-off
+            // replacement. The book already nets arrivals and prior lots.
+            let orders_for_shift = if hiring_refill && good == "kerosene" && added_stills {
+                still_book.as_ref()
+            } else { outlets.as_ref() };
+            let lots = orders_for_shift.map_or_else(
+                || self.macro_economy.plant_commission(plant, &center, good, *qty),
+                |book| plant.output_lots(good, *qty).funded_batches(book.orders(good, hiring_refill)));
             ordered_batches = ordered_batches.max(lots);
-            let missing = if lots > 0 {
-                self.macro_economy.commissioning_shortfall(&center, good)
-            } else { 0. };
-            gap = gap.max((missing / orders.max(1.)).clamp(0., 1.));
+            let circuit = self.macro_economy.circuit_orders(Some(plant), &center, good);
+            let (orders, missing) = circuit.unwrap_or_else(|| {
+                let (turnover, open) = self.macro_economy.commissioned_orders(&center, good);
+                let missing = if plant.clichy_meter() { lots as f64 * *qty as f64 / 1000. } else if lots > 0 {
+                    orders_for_shift.map_or_else(|| self.macro_economy.commissioning_shortfall(&center, good),
+                        |book| book.orders(good, hiring_refill))
+                } else { 0. };
+                (turnover + open, missing)
+            });
+            let missing = if lots > 0 { missing } else { 0. };
+            gap = gap.max((missing / orders.max(if circuit.is_some() { 0.001 } else { 1. })).clamp(0., 1.));
             premium = premium.max(row.unit_price() / domestic.get(good)?.unit_price() - 1.);
             glut &= missing <= 0.;
-            let sales = row.unit_price() * *qty as f64 / 1000.;
+            let sales = row.unit_price() * plant.output_lots(good, *qty).total(1) as f64 / 1000.;
             revenue += sales;
             value += sales;
         }
         if let Some((primary, units)) = plant.resource_lot() {
             let lot = (units * 1000.).ceil() as u64;
             let required = lot * expanded as u64;
-            can_restart &= self.supports_extraction(plant.district_id, primary, lot);
-            feasible &= self.supports_extraction(plant.district_id, primary, required);
+            if plant.namdang_site() {
+                // This is a lease on one operating face, never a public
+                // deposit available to a second line or a different owner.
+                let licensed = self.economic_opening.industry_namdang()
+                    && center == crate::formal_macro::assam::CENTER && local.short_legs.started()
+                    && local.namdang.as_deref().is_some_and(|b| b.available(self.clock.current_day() + 1))
+                    && self.administrative_market_book().and_then(|b| b.nodes.get(&center))
+                        .is_some_and(|n| n.resources.namdang_connected())
+                    && self.finance.auctions.last_sale(&plant.firm()).is_none()
+                    && !self.finance.auctions.state_owned(&plant.firm())
+                    && !self.finance.auctions.active.contains_key(&plant.organization())
+                    && self.industrial_shift_principal(plant).is_some_and(|(operator, owner)|
+                        operator == plant.organization() && owner == plant.firm());
+                let ordered = licensed && self.macro_economy.namdang_order(self.namdang_cover(&self.inbound_book()));
+                ordered_batches = i64::from(ordered);
+                if !ordered { gap = 0.; glut = true; }
+                can_restart &= ordered;
+                feasible = false;
+            } else {
+                can_restart &= self.supports_extraction(plant.district_id, primary, lot);
+                feasible &= self.supports_extraction(plant.district_id, primary, required);
+            }
         }
+        // A retained Clichy crew can restart without a catalogue cement lot.
+        // An additional bay must cover it even on the first expansion.
+        let original = self.economic_opening.industry_clichy_crew()
+            && self.macro_economy.clichy_dispatch(plant, &center);
         for (good, qty) in &plant.inputs {
+            if original && good == "cement" { continue; }
             let row = local.goods.get(good)?;
-            let stock = row.inventory * 1000. + plant.remaining_material_milli(good) as f64;
-            can_restart &= stock >= *qty as f64;
-            feasible &= stock >= *qty as f64 * expanded as f64;
-            let prepaid = plant.remaining_material_milli(good) as f64;
+            let prepaid = plant.charge_milli(good, plant.paid_charges(good));
+            let stock = row.inventory * 1000. + prepaid;
+            let per_batch = plant.charge_milli(good, *qty);
+            can_restart &= stock >= per_batch;
+            feasible &= stock >= per_batch * expanded as f64;
             let price = self.macro_economy.industrial_input_price(&center, good);
-            batch_spot_cost += (*qty as f64 - prepaid).max(0.) / 1000. * price;
-            working_cost += price * (batches * *qty as f64 - prepaid).max(0.) / 1000.;
-            value -= price * *qty as f64 / 1000.;
+            batch_spot_cost += (per_batch - prepaid).max(0.) / 1000. * price;
+            working_cost += price * (batches * per_batch - prepaid).max(0.) / 1000.;
+            value -= price * per_batch / 1000.;
+        }
+        let mut expansion_margin = pay.added.map_or(value, |(_, wage)| value + pay.first - wage);
+        if original {
+            let retained = plant.salin_first_batches();
+            let qty = f64::from(*plant.method.as_ref()?.inputs_milli.get("cement")?);
+            let prepaid = plant.remaining_material_milli("cement") as f64;
+            let price = self.macro_economy.industrial_input_price(&center, "cement");
+            feasible &= local.goods.get("cement")?.inventory * 1000. + prepaid >= qty * (expanded - retained) as f64;
+            let existing = (plant.shift_capacity() - retained) as f64 * REVIEW_DAYS as f64;
+            working_cost += price * (existing * qty - prepaid).max(0.) / 1000.;
+            expansion_margin -= price * qty / 1000.;
+        }
+        if plant.original_still_batches() > 0 {
+            // Value only the additional equipment at catalogue yield. The
+            // existing still cannot earn the added line's chemical sales.
+            let method = plant.method.as_ref()?;
+            let mut added_sales = 0.;
+            for (good, &qty) in &method.outputs_milli {
+                let amount = plant.output_lots(good, i64::from(qty)).interval(plant.shift_capacity(), 1);
+                added_sales += local.goods.get(good)?.unit_price() * amount as f64 / 1000.;
+            }
+            expansion_margin += added_sales - revenue;
+            revenue = added_sales;
+        }
+        if let Some((_, missing)) = plant.outputs.get("electricity_service")
+            .and_then(|_| self.macro_economy.circuit_orders(Some(plant), &center, "electricity_service")) {
+            let available = missing * 1000. / plant.outputs["electricity_service"] as f64;
+            expansion_margin -= revenue * (expanded as f64 - available).clamp(0., 1.);
+            if !pay.shared {
+                value -= revenue * (1. - available).clamp(0., 1.);
+                can_restart &= value > 0.;
+            }
+        }
+        // A paid field shift can replace feed on the first lot only.
+        // Later batches still face the public price above.
+        if outlets.is_some() && ordered_batches > 0 {
+            if let Some(quote) = plant.balakhany_cost {
+                value += quote.saving_milli(plant.inputs["crude_petroleum"],
+                    local.goods["crude_petroleum"].input_price()) / 1000.;
+            }
+        }
+        let mut startup_batches = 1;
+        if plant.mixed_still() {
+            let mut n = ordered_batches.min(plant.shift_capacity()).min(room);
+            for (good, qty) in &plant.inputs {
+                let stock = plant.remaining_material_milli(good) + (local.goods[good].inventory * 1000.).floor() as i64;
+                n = n.min(stock / *qty);
+            }
+            let first = value;
+            let profit = |k: i64| {
+                let original = k.min(plant.original_still_batches());
+                first * original as f64 + (k - original) as f64 * expansion_margin
+            };
+            let minimum = (1..=n).find(|&k| profit(k) > 0.);
+            can_restart &= minimum.is_some();
+            startup_batches = minimum.unwrap_or(1);
+            value = profit(n.max(1)) / n.max(1) as f64;
+            batch_wages = pay.total(startup_batches);
+            batch_spot_cost = plant.inputs.iter().map(|(good, qty)| {
+                (*qty * startup_batches - plant.remaining_material_milli(good)).max(0) as f64
+                    * self.macro_economy.industrial_input_price(&center, good) / 1000.
+            }).sum();
+        } else if pay.shared {
+            let mut n = ordered_batches.min(plant.salin_first_batches());
+            for (good, qty) in &plant.inputs {
+                if original && good == "cement" { continue; }
+                let stock = plant.remaining_material_milli(good) + (local.goods[good].inventory * 1000.).floor() as i64;
+                n = n.min(stock / *qty);
+            }
+            let spread = value + pay.first;
+            let limit = self.macro_economy.power_sale_batches(plant, &center);
+            let profit = |k: i64| spread * k as f64 - revenue * (k as f64 - limit).max(0.) - pay.total(k);
+            if n > 1 && profit(n) <= profit(n - 1) { n -= 1; }
+            let minimum = (1..=n).find(|&k| profit(k) > 0.);
+            can_restart &= minimum.is_some();
+            startup_batches = minimum.unwrap_or(1);
+            value = profit(n.max(1)) / n.max(1) as f64;
+            batch_spot_cost = plant.inputs.iter().filter(|(id, _)| !original || id.as_str() != "cement").map(|(good, qty)| {
+                (*qty * startup_batches - plant.remaining_material_milli(good)).max(0) as f64
+                    * self.macro_economy.industrial_input_price(&center, good) / 1000.
+            }).sum();
+        }
+        let mut still_full_outlet = None;
+        // Keep restart and existing shift decisions intact. Only the added
+        // still has to find a recurring outlet for its reagent co-product.
+        let outlets = if added_stills {
+            feasible &= still_book.is_some();
+            still_book
+        } else { outlets };
+        if let Some(book) = outlets {
+            let method = plant.method.as_ref()?;
+            let prior = plant.shift_capacity();
+            // Existing lines get first call on the book. No second award of
+            // a 10-ton field shift, opening material, cash or product space.
+            let sale = |n: i64| {
+                let spot = plant.inputs.iter().map(|(id, &kg)|
+                    (kg * n - plant.remaining_material_milli(id)).max(0) as f64
+                        * local.goods[id].input_price() / 1000.).sum();
+                book.run(method, plant.branobel_original, added_stills.then_some(plant), n, spot, pay.total(n))
+            };
+            let (extra, rate) = sale(prior).zip(sale(expanded))
+                .map_or((0., 0.), |((old, _), (new, rate))| (new - old, rate));
+            let materials = plant.inputs.iter().map(|(id, &qty)|
+                local.goods[id].input_price() * qty as f64 / 1000.).sum::<f64>();
+            revenue = extra * rate;
+            still_full_outlet = Some(rate >= 1.);
+            expansion_margin = rate * (extra - materials * (expanded - prior) as f64
+                - (pay.total(expanded) - pay.total(prior)));
+            feasible &= revenue > 0. && expansion_margin > 0.;
         }
         Some(Opportunity {
+            startup_batches,
+            expansion_margin,
+            still_full_outlet,
             center,
             ordered_batches,
             batch_wages,
@@ -160,7 +365,7 @@ impl InitialWorld {
             margin: value,
             // Fast review assumption: keep at least 20% of sales after
             // replacing every input at landed cost and paying the crew.
-            high_margin: value > 0. && value >= revenue * 0.20,
+            high_margin: expansion_margin > 0. && expansion_margin >= revenue * 0.20,
             working_reserve: working_cost.ceil() as i64,
             feasible,
             can_restart,
@@ -251,9 +456,19 @@ impl InitialWorld {
                 && org.goods.contains(&m.primary_output)) {
                 let good = &m.primary_output;
                 let Some(row) = node.goods.get(good) else { continue };
-                let missing = self.macro_economy.commissioning_shortfall(&center, good);
-                let (paid, open) = self.macro_economy.commissioned_orders(&center, good);
-                let gap = missing / (paid + open).max(0.001);
+                // A capital project has a distinct firm even when it expands at home.
+                // Only that firm's feeder orders can support a new generating bay.
+                let (orders, missing) = if self.economic_opening.industry_power_equipment()
+                    && m.recipe == "thermal_power" {
+                    let firm = format!("firm:construction_ai_capital_{}--{key}_{day}", m.recipe);
+                    self.macro_economy.station_orders(&center, &firm)
+                } else if let Some(orders) = self.macro_economy.circuit_orders(None, &center, good) {
+                    orders
+                } else {
+                    let (paid, open) = self.macro_economy.commissioned_orders(&center, good);
+                    (paid + open, self.macro_economy.commissioning_shortfall(&center, good))
+                };
+                let gap = missing / orders.max(0.001);
                 if gap < 0.25 { continue; }
                 let batch = m.batch(100);
                 let units = f64::from(batch.outputs_milli[good]) / 1000.;
@@ -325,6 +540,22 @@ impl InitialWorld {
         Ok(())
     }
 
+    fn industrial_machine_quote<'a>(&self, unit: &str, center: &str, held: Option<&'a MachineOrder>,
+        can_install: bool, expected: Option<i64>) -> MachineSource<'a> {
+        let price = self.macro_economy.credit_spot_quote(unit, center, "machinery", 1000)
+            .ok().map(|(_, price)| price).filter(|price| expected.is_none_or(|n| *price == n));
+        machine_source(held, can_install, price, ||
+            self.macro_economy.construction_input_quote(unit, center, "machinery", 1000).ok())
+    }
+
+    fn import_reserved_machine(&mut self, org: &str, order: &MachineOrder) -> io::Result<bool> {
+        let Some(quote) = self.quote_equipment_import(&order.center, order.cap)? else {
+            return Ok(false);
+        };
+        self.dispatch_owned_equipment(org, &order.hold, quote)?;
+        Ok(true)
+    }
+
     pub(super) fn review_industrial_capital(&mut self, batch: &Batch) -> io::Result<()> {
         let day = self.clock.current_day();
         if day < REVIEW_DAYS {
@@ -373,7 +604,8 @@ impl InitialWorld {
             };
             let plant = &plant;
             let Some((operator, payer, account)) = self.industrial_principal(plant) else { continue };
-            if held.is_some() && operator != *id || held.is_none() && self.player_directs(&operator)
+            if held.is_some() && (operator != *id || payer != plant.firm() || account != plant.account())
+                || held.is_none() && self.player_directs(&operator)
                 || self.org_registry.allocation.stopped(&operator,"production") { continue; }
             let Some(signal) = self.industrial_opportunity(plant, &crisis) else {
                 continue;
@@ -393,28 +625,30 @@ impl InitialWorld {
             // A loss or an outstanding debt still vetoes this exception.
             let proven = previous > 0 && result > 0;
             let reinvest = !proven && previous >= 0 && result >= 0
-                && signal.feasible && signal.margin > 0. && signal.gap >= 0.25 && !signal.glut
+                && signal.feasible && signal.expansion_margin > 0. && signal.gap >= 0.25 && !signal.glut
                 && plant.outputs.iter().any(|(good, qty)| {
                     let price = self.macro_economy.local[&signal.center].goods[good].unit_price();
-                    self.macro_economy.commissioning_shortfall(&signal.center, good) >= *qty as f64 / 1000.
+                    let next = plant.output_lots(good, *qty).interval(plant.shift_capacity(), 1);
+                    signal.still_full_outlet.unwrap_or_else(||
+                        self.macro_economy.plant_shortfall(plant, &signal.center, good) >= next as f64 / 1000.)
                         && (self.sustained_gap(&signal.center, good) || signal.high_margin
-                            && self.sustained_sales(&signal.center, good, price - signal.margin * 1000. / *qty as f64))
+                            && self.sustained_sales(&signal.center, good, price - signal.expansion_margin * 1000. / next as f64))
                 });
             // An early cancellation is not an extra policy review or closure.
             if held.is_some_and(|r| busy.contains(&operator) || self.enterprises.stopped.contains(&firm)
                 || self.enterprises.industry_restart_limits.contains_key(&firm)
                 || r.center != signal.center || !(proven || reinvest)
-                || signal.margin <= 0. || !signal.feasible || signal.gap <= 0. || signal.glut) {
+                || signal.expansion_margin <= 0. || !signal.feasible || signal.gap <= 0. || signal.glut) {
                 continue;
             }
             if operator == *id && repeated_loss && self.ledger.default_account(&firm).is_some_and(|a| a.cash == 0) {
                 if let Some(shortfall) = self.uncovered_losses(&firm, previous, result) {
                     let recovery = signal.margin > 0. && signal.gap > 0. && signal.can_restart;
-                    distressed.push((plant.clone(), shortfall, recovery));
+                    distressed.push((plant.clone(), shortfall, recovery.then_some(signal.startup_batches)));
                     continue;
                 }
             }
-            let eligible = (proven || reinvest) && signal.margin > 0.
+            let eligible = (proven || reinvest) && signal.expansion_margin > 0.
                 && !busy.contains(&operator) && !self.enterprises.stopped.contains(&firm)
                 && !self.enterprises.industry_restart_limits.contains_key(&firm);
             let recovery = signal.margin > 0. && signal.gap > 0. && signal.can_restart;
@@ -427,6 +661,17 @@ impl InitialWorld {
             // can therefore show zero while its producer pool bears a current
             // operating loss; review that margin directly at this AI boundary.
             if signal.margin <= 0. || repeated_loss && !recovery {
+                // The public bus quote is not the Clichy household tariff.
+                // Preserve an operating shift backed by its own delivery,
+                // without granting a restart, expansion or credit signal.
+                if self.economic_opening.industry_clichy_review() && !repeated_loss
+                    && plant.clichy_meter() && !self.enterprises.stopped.contains(&firm)
+                    && self.enterprises.lines.get(&firm).is_some_and(|line| line.plant.shared_crew())
+                    && self.enterprises.industry_daily_batches.get(&firm).is_some_and(|&lots|
+                        self.macro_economy.local[&signal.center].clichy_watch_margin(day, &account, lots)
+                            .is_some_and(|margin| margin > 0.)) {
+                    continue;
+                }
                 self.enterprises.set_operating(&firm, false);
                 continue;
             }
@@ -438,18 +683,22 @@ impl InitialWorld {
             // profitable, demanded and physically possible recovery batch.
             if self.enterprises.stopped.contains(&firm) && recovery {
                 self.enterprises.set_operating(&firm, true);
-                self.enterprises.industry_restart_limits.insert(firm.clone(), 1);
+                self.enterprises.industry_restart_limits.insert(firm.clone(), signal.startup_batches);
             }
             if !eligible || !signal.feasible || signal.gap <= 0. { continue; }
+            // A live earmark may still buy and ship the machine. Opening a
+            // new plan or installing a local purchase requires the method.
+            let can_install = self.can_expand_industrial_line(plant);
+            if held.is_none() && !can_install { continue; }
             if held.is_none() && self.allocation_room(&operator) == 0 { continue; }
             let Some(balance) = self.ledger.default_account(&payer).filter(|b| b.account_id == account) else { continue };
             let cash = balance.available + held.map_or(0, |r| r.cap);
-            let projected = if reinvest { signal.margin * 0.5 }
-                else { signal.margin.min(result as f64 / REVIEW_DAYS as f64) };
+            let projected = if reinvest { signal.expansion_margin * 0.5 }
+                else { signal.expansion_margin.min(result as f64 / REVIEW_DAYS as f64) };
             // Scenario loan spread over the local discount window.
             let annual_rate_bp = (rates.get(&plant.polity).copied().unwrap_or(500) + 300) as u16;
             let site = self.private_credit().sites.get(id);
-            if site.map_or(plant.daily_capacity, |s| s.daily_capacity) >= 1000 { continue; }
+            if site.map_or(plant.daily_capacity, |s| s.peak_capacity) >= 1000 { continue; }
             if let Some(order) = held {
                 if expansion_principal(order.cap, cash, signal.working_reserve, projected, annual_rate_bp) != Some(0)
                     || site.is_some_and(|s| s.equipment_value > crate::formal_ledger::MAX_AMOUNT - order.cap) {
@@ -457,35 +706,33 @@ impl InitialWorld {
                 }
                 keep.insert(id.clone());
             }
-            let Ok((_, price)) = self.macro_economy.credit_spot_quote(
-                &plant.polity, &signal.center, "machinery", 1000)
-            else {
-                if let Some(order) = held {
-                    direct_imports.push((id.clone(),order.hold.clone(),order.center.clone(),order.cap));
+            let price = match self.industrial_machine_quote(&plant.polity, &signal.center, held, can_install, None) {
+                MachineSource::Local(price) => price,
+                MachineSource::Import(order) => {
+                    direct_imports.push((id.clone(), order));
+                    continue;
                 }
-                if operator == *id && day >= 2 * REVIEW_DAYS && held.is_none() && !self.private_credit().banks.contains_key(id)
-                    && !self.private_credit().investments.contains_key(&machine_id(id, day)) {
-                    // One machine at a self-financed limit. A missing shelf is
-                    // not a sale. Use at most the normal equipment book value
-                    // or today's higher ask, never borrow against a forecast.
-                    let ask = self.macro_economy.machine_limit_price(&signal.center);
-                    let cap = self.equipment_book_value().max(ask)
-                        .min(cash / 2).min(cash - signal.working_reserve);
-                    if ask > 0 && cap >= ask
-                        && expansion_principal(cap, cash, signal.working_reserve, projected, annual_rate_bp) == Some(0)
-                        && !site.is_some_and(|s| s.equipment_value > crate::formal_ledger::MAX_AMOUNT - cap) {
-                        let key = format!("machine-order:{day}|{firm}|{}", signal.center);
-                        if !self.ledger.has_payment_batch(&key) {
-                            self.ledger.reserve(&key, &account, cap)?;
+                MachineSource::Unavailable => {
+                    if operator == *id && day >= 2 * REVIEW_DAYS && !self.private_credit().banks.contains_key(id)
+                        && !self.private_credit().investments.contains_key(&machine_id(id, day)) {
+                        // One machine at a self-financed limit. A missing shelf is
+                        // not a sale. Use at most the normal equipment book value
+                        // or today's higher ask, never borrow against a forecast.
+                        let ask = self.macro_economy.machine_limit_price(&signal.center);
+                        let cap = self.equipment_book_value().max(ask)
+                            .min(cash / 2).min(cash - signal.working_reserve);
+                        if ask > 0 && cap >= ask
+                            && expansion_principal(cap, cash, signal.working_reserve, projected, annual_rate_bp) == Some(0)
+                            && !site.is_some_and(|s| s.equipment_value > crate::formal_ledger::MAX_AMOUNT - cap) {
+                            let key = format!("machine-order:{day}|{firm}|{}", signal.center);
+                            if !self.ledger.has_payment_batch(&key) {
+                                self.ledger.reserve(&key, &account, cap)?;
+                            }
                         }
                     }
+                    continue;
                 }
-                continue;
             };
-            if held.is_some_and(|r| price > r.cap
-                || self.macro_economy.construction_input_quote(&plant.polity, &signal.center, "machinery", 1000).is_err()) {
-                continue;
-            }
             let Some(principal) = expansion_principal(price, cash, signal.working_reserve, projected, annual_rate_bp) else {
                 continue;
             };
@@ -507,10 +754,9 @@ impl InitialWorld {
         for (org, order) in &pending {
             if !keep.contains(org) { self.ledger.release(&order.hold, order.cap)?; }
         }
-        for (org, hold, center, cap) in direct_imports {
-            if let Some(quote) = self.quote_equipment_import(&center,cap)? {
-                self.dispatch_owned_equipment(&org,&hold,quote)?;
-            }
+        let mut imported = BTreeSet::new();
+        for (org, order) in direct_imports {
+            if self.import_reserved_machine(&org, order)? { imported.insert(org); }
         }
         for (plant, shortfall, recovery) in distressed {
             self.resolve_private_distress(&plant, shortfall, recovery)?;
@@ -528,23 +774,33 @@ impl InitialWorld {
             }
         }
         let mut unavailable = self.private_credit().unavailable_industrial_operators(day);
+        unavailable.extend(imported);
         for (_, _, target, unit, center, price, principal, annual_rate_bp, working_reserve) in candidates {
-            // Earlier orders in this batch may already have bought the last machine.
-            let Ok((_, invoice)) = self.macro_economy.credit_spot_quote(&unit, &center, "machinery", 1000) else {
-                continue;
-            };
             let Ok(plant) = self.credit_plant(&target) else { continue };
-            let Some((borrower, payer, _)) = self.industrial_principal(plant) else { continue };
-            let held_cash = pending.get(&target).map_or(0, |r| r.cap);
+            let Some((borrower, payer, account)) = self.industrial_principal(plant) else { continue };
+            if unavailable.contains(&borrower) || self.has_owned_equipment(&target) { continue; }
+            let held = pending.get(&target);
+            if held.is_some() && (borrower != target || payer != plant.firm() || account != plant.account()
+                || principal != 0) { continue; }
+            // Earlier purchases can exhaust either the shelf or its parent ledger.
+            // Requote before taking any loan, spending the hold, or withdrawing goods.
+            let invoice = match self.industrial_machine_quote(&unit, &center, held, self.can_expand_industrial_line(plant), Some(price)) {
+                MachineSource::Local(invoice) => invoice,
+                MachineSource::Import(order) => {
+                    if self.import_reserved_machine(&target, order)? { unavailable.insert(borrower); }
+                    continue;
+                }
+                MachineSource::Unavailable => continue,
+            };
+            let held_cash = held.map_or(0, |r| r.cap);
             let available = self.ledger.default_account(&payer).map_or(0, |b| b.available);
             // Ranked proposals are snapshots. A sibling plant may already
             // have spent this operator's funds or drawn its credit line.
-            if unavailable.contains(&borrower)
-                || held_cash==0 && self.allocation_room(&borrower)==0
+            if held_cash == 0 && self.allocation_room(&borrower) == 0
                 || i128::from(invoice) + i128::from(working_reserve) > i128::from(available) + i128::from(held_cash) + i128::from(principal)
             { continue; }
             let site = self.private_credit().sites.get(&target);
-            if invoice != price || site.map_or(plant.daily_capacity, |s| s.peak_capacity) >= 1000
+            if site.map_or(plant.daily_capacity, |s| s.peak_capacity) >= 1000
                 || site.is_some_and(|s| s.equipment_value > crate::formal_ledger::MAX_AMOUNT - invoice)
             {
                 continue;
@@ -589,7 +845,7 @@ impl InitialWorld {
                     periods: 4,
                     purpose: LoanPurpose::Expansion,
                 };
-                if self.request_enterprise_loan(order).is_ok() {
+                if self.request_site_loan(order, Some(&target)).is_ok() {
                     self.invest_at_operated_site(&format!("machine:{key}"), &key, &target, "machinery", 1000)?;
                     unavailable.insert(borrower.clone());
                     break;

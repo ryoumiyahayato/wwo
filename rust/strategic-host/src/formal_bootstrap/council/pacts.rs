@@ -44,8 +44,19 @@ impl InitialWorld {
     // Returning and renewing a seat on the same day gives both receipts
     // the same expiry. Only the last grant can describe the live mandate.
     pub(super) fn delegate_receipt(&self, id: &OrgId, slot: usize, until: i64) -> Option<u64> {
+        self.delegate_receipt_for(id,&self.player,slot,until)
+    }
+
+    pub(super) fn original_delegate_receipt(&self,id:&OrgId,person:&str,slot:usize,until:i64,serial:u64)->bool {
+        self.org_registry.councils.sessions.get(id).is_some_and(|c|
+            c.agreements.iter().find(|a|a.serial==serial).map_or(until<=self.clock.current_day(),|a|
+                a.actor==person && a.faction==slot && matches!(a.purpose,Purpose::Delegate)
+                    && a.day()+REPRESENTATION_DAYS==until))
+    }
+
+    pub(super) fn delegate_receipt_for(&self,id:&OrgId,actor:&str,slot:usize,until:i64)->Option<u64> {
         self.org_registry.councils.sessions.get(id)?.agreements.iter().rev()
-            .find(|a| a.actor == self.player && a.faction == slot && matches!(a.purpose, Purpose::Delegate)
+            .find(|a| a.actor == actor && a.faction == slot && matches!(a.purpose, Purpose::Delegate)
                 && a.day() + REPRESENTATION_DAYS == until)
             .map(|a| a.serial)
     }
@@ -87,7 +98,26 @@ impl InitialWorld {
     }
 
     pub(in crate::formal_bootstrap) fn retain_council_agreements(&self, live: &mut Retention) {
+        self.retain_savings(live);
         for body in self.org_registry.councils.sessions.values() {
+            for m in &body.motions {
+                if let Some(s)=&m.store{s.retain(live);}
+                if let Some(c)=&m.income{c.retain(self,m.number,live);}
+                if let (Some(c),Some(day),Stage::Completed)=(&m.cover,m.closed,m.stage){
+                    live.ids.insert(injury::receipt(m.number));
+                    live.references.insert(c.work_claim(day));
+                }
+                if let Measure::Consult(c)=&m.measure {live.ids.extend(c.ticket());}
+                if matches!(m.measure,Measure::StrikeAid{..}) && m.stage==Stage::Completed {live.ids.insert(strike_aid::receipt(m.number));}
+                if matches!(m.measure,Measure::Bargain(_)) && m.stage==Stage::Completed {live.ids.insert(bargain::payroll(m.number));}
+                if let Measure::Bargain(b)=&m.measure {
+                    if let Some(t)=b.mediation_receipts(){live.ids.extend(t.iter().cloned());}
+                }
+                if let Measure::HomePetition{tickets,..}=&m.measure {live.ids.extend(tickets.iter().cloned());}
+                if let Measure::Conference(c)=&m.measure {
+                    if let Some(tickets)=&c.tickets {live.ids.extend(tickets.iter().cloned());}
+                }
+            }
             for a in body.agreements.iter().filter(|a| a.dues > 0) { live.ids.insert(a.receipt()); }
         }
     }

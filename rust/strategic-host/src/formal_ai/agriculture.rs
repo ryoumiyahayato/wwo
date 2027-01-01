@@ -1,6 +1,20 @@
 //! Four-week rural investment. A funded plot needs a crop site, an agricultural
 //! season, an available crew and a counterparty with stock; orders are not grants.
 use super::*;
+#[path = "agriculture_trials.rs"]
+mod trials;
+#[path = "agriculture_observations.rs"]
+mod observations;
+#[path = "agriculture_machinery.rs"]
+mod machinery;
+#[path = "agriculture_tractor.rs"]
+mod tractor;
+#[path = "agriculture_orders.rs"]
+mod orders;
+#[path = "agriculture_learning.rs"]
+mod learning;
+#[path = "agriculture_variety.rs"]
+mod variety;
 use crate::{
     formal_ledger::{Ledger, PaymentLeg, MAX_AMOUNT},
     formal_macro::{ag_modernization::{Field, CEREALS}, LocalInputs},
@@ -13,6 +27,8 @@ impl InitialWorld {
         &mut self, day: i64, minute: i64, inputs: &mut BTreeMap<String,LocalInputs>,
     ) -> io::Result<()> {
         if day < 1 { return Ok(()); }
+        self.expire_field_orders(day);
+        self.technology_v2.varieties.offers.clear();
         let indices = CEREALS.map(|id| self.macro_economy.commodity_index(id).expect("standard cereal"));
         let calendar = Arc::clone(&self.ai_calendar);
         let due = &calendar.days[(day-1).rem_euclid(REVIEW_DAYS) as usize].taxes;
@@ -32,6 +48,11 @@ impl InitialWorld {
                     .max_by(|a,b|a.1.total_cmp(&b.1).then(a.0.cmp(&b.0))) else {continue};
                 let k = indices.iter().position(|&index| index == good).unwrap();
                 let mut field = prior.unwrap_or(Field {crop:k as u8, ..Default::default()});
+                field.harvested_kg = 0;
+                field.trial_grams = 0;
+                field.before_grams=0;
+                field.control_grams=0;
+                field.retained_kg = 0;
                 let center = center.clone();
                 let Some(input) = inputs.get_mut(&center) else {continue};
                 let rate = *wages.entry(center.clone()).or_insert_with(||node.paid_sector_work(minute).into_iter()
@@ -45,11 +66,25 @@ impl InitialWorld {
                 // installed scheme. Without recorded precipitation it cannot retain water.
                 let before = field.stage;
                 let mut sponsors = Vec::with_capacity(2);
+                let mut plot_budget = BTreeMap::new();
+                let mut budgets = &mut public_budgets;
                 if before == 0 || !field.private_works {
-                    if let Some(owner) = self.fiscal_district_owner(d).filter(|o| !self.player_directs(o)).map(str::to_owned) {
+                    if let Some(owner) = self.fiscal_district_owner(d).map(str::to_owned) {
                         if let Some(payer) = self.ledger.default_account(&owner).map(|a|a.account_id.to_owned())
                             .filter(|p|p==&format!("account:treasury:{owner}")) {
-                            let room = *public_budgets.entry(owner.clone()).or_insert_with(||self.discretionary_cash(&owner)/28);
+                            // A player mandate funds one plot. Works and adoption share
+                            // the same review cap, with no carry to another district.
+                            let room = if self.player_directs(&owner) {
+                                budgets = &mut plot_budget;
+                                let limit = self.technology_v2.field_orders.get(&d)
+                                    .filter(|o| o.owner == owner && o.center == center && o.crop == field.crop
+                                        && o.signed_day < day)
+                                    .map_or(0, |o| o.cap.min(self.discretionary_cash(&owner)));
+                                budgets.insert(owner.clone(),limit);
+                                limit
+                            } else {
+                                *budgets.entry(owner.clone()).or_insert_with(||self.discretionary_cash(&owner)/28)
+                            };
                             sponsors.push((false,owner,payer,room));
                         }
                     }
@@ -88,7 +123,7 @@ impl InitialWorld {
                         cost
                     } else {0};
                     if cost>0 {
-                        let pool=if private {&mut private_budgets} else {&mut public_budgets};
+                        let pool=if private {&mut private_budgets} else {&mut *budgets};
                         *pool.get_mut(&name).unwrap()-=cost;
                         // Commit the paid tranche before the independently fallible field dressing.
                         field.reviewed=day;
@@ -96,7 +131,9 @@ impl InitialWorld {
                         break;
                     }
                 }
-                if crop.phase != CropPhase::Dormant && rate>0 && input.classes[1] > 0. {
+                let dressed = before == 3 && self.operate_field_trials(&center,d,day,minute,rate,
+                    hectares,crop.phase,&mut field,input,budgets)?;
+                if !dressed && crop.phase != CropPhase::Dormant && rate>0 && input.classes[1] > 0. {
                     if let Ok(payer) = self.ledger.opening_class_account(&center,1) {
                         let balance=self.ledger.opening_cash_available(&payer)?;
                         let protected=input.reserved_household_cash[1].max(0.).ceil() as i64;
@@ -116,12 +153,27 @@ impl InitialWorld {
                         }
                     }
                 }
+                if before==3 && !field.private_works && hectares==40 && matches!(field.crop,0|3)
+                    && self.clock.current_date().year>=1930 {
+                    if let Some(owner)=self.fiscal_district_owner(d).map(str::to_owned) {
+                        let local=crate::calendar::date_at_day(day-1).0>=1930 && (!self.player_directs(&owner)
+                            || self.technology_v2.field_orders.get(&d).is_some_and(|o|o.local_trials))
+                            && ["mendelian_breeding","seed_testing"].into_iter()
+                                .all(|id|self.technology_known_by(&owner,id,day-1));
+                        if let Some(&cap)=budgets.get(&owner).filter(|&&n|n>0 && rate>0
+                            && (local || self.clock.current_date().year>=1945)) {
+                            self.technology_v2.varieties.offers.entry(center.clone()).or_default()
+                                .push(crate::formal_macro::ag_modernization::seed::Offer{owner,crop:field.crop,plot:d,cap,rate,local});
+                        }
+                    }
+                }
                 if field.stage>0 || field.soil.daily(day)>0. || prior.is_some() {
                     field.reviewed=day;
                     self.macro_economy.local.get_mut(&center).unwrap().farm_fields.insert(d,field);
                 }
             }
         }
+        self.prepare_seed_strips(day,inputs,&public_budgets)?;
         // Only daily readout: no purchases, allocation, or search for candidate fields here.
         for (center,input) in inputs {
             if let Some(node) = self.macro_economy.local.get(center) {

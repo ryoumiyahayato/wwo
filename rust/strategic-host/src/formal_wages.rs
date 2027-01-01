@@ -86,6 +86,13 @@ impl WageClaims {
         self.post_shift(worker, job, day, ledger)
     }
 
+    // The work day is the closing midnight, including a named dock shift.
+    pub(crate) fn worked_at_close(&self,worker:&str,day:i64)->bool{
+        let prefix=format!("work:{day}:{worker}:");
+        [&self.claims,&self.evidence].iter().any(|table|table.range(prefix.clone()..)
+            .take_while(|(key,_)|key.starts_with(&prefix)).any(|(_,claim)|claim.worker==worker && claim.work_day==day))
+    }
+
     pub(crate) fn dock_pay(&self, worker: &str, job: &str, day: i64) -> Option<(i64, i64, i64)> {
         let id = format!("work:{day}:{worker}:{job}");
         self.claims.get(&id).or_else(|| self.evidence.get(&id))

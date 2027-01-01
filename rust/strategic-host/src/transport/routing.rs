@@ -87,10 +87,19 @@ impl TransportNetwork {
     }
 
     pub(super) fn route_with_origin(&mut self, request: &TransportRequest, traffic: Option<operations::Traffic>, freight_technology: &[u64], origin: Option<&str>) -> Result<Route, RouteError> {
+        self.route_with_weight(request,traffic,freight_technology,origin,None)
+    }
+    pub(super) fn route_with_weight(&mut self, request:&TransportRequest,traffic:Option<operations::Traffic>,
+        freight_technology:&[u64],origin:Option<&str>,grams:Option<u64>)->Result<Route,RouteError> {
         if request.capacity_units == 0 {
             return Err(RouteError::InvalidDemand);
         }
         let mut blocked_sea = self.blocked_for_trip(&request.from, &request.to);
+        let gross=if traffic.is_some_and(operations::Traffic::seats) {
+            Some(operations::decks::EMPTY_KG+80*u64::from(request.capacity_units))
+        }else{grams.map(|g|operations::decks::EMPTY_KG+g.div_ceil(1000))};
+        blocked_sea.extend(self.bridge_limits.iter().filter(|(_,kg)|gross.is_none_or(|g|g>u64::from(**kg)))
+            .map(|(id,_)|id.clone()));
         if let Some(origin)=origin {blocked_sea.extend(self.blocked_for_trip(origin,&request.to));}
         let resolved;
         let from = self.routing_node(&request.from).ok_or_else(||RouteError::UnknownEndpoint(request.from.clone()))?;
@@ -139,6 +148,26 @@ impl TransportNetwork {
         result
     }
 
+    // Same land freight search as a booking, without populating the route cache
+    // during an organisation's budget review.
+    pub(super) fn land_dispatch(&self, from:&str, to:&str, modes:ModeSet, technology:&[u64])->Option<Route> {
+        let from=self.routing_node(from)?;
+        let to=self.routing_node(to)?;
+        if from==to {return None;}
+        let request=TransportRequest{from:from.into(),to:to.into(),allowed_modes:modes,capacity_units:1};
+        let mut blocked=self.blocked_for_trip(from,to);
+        blocked.extend(self.bridge_limits.keys().cloned());
+        self.search(&request,*self.node_ids.get(from)?,*self.node_ids.get(to)?,
+            Some(operations::Traffic::PlayerFreight),technology,&blocked).0.ok()
+    }
+    pub(crate) fn passenger_link(&self,from:&str,to:&str,seats:u32)->bool {
+        let (Some(&a),Some(&b))=(self.node_ids.get(from),self.node_ids.get(to)) else{return false};
+        let q=TransportRequest{from:from.into(),to:to.into(),allowed_modes:ModeSet::ALL,capacity_units:seats};
+        let mut blocked=self.blocked_for_trip(from,to);
+        blocked.extend(self.bridge_limits.iter().filter(|(_,kg)|operations::decks::EMPTY_KG+80*u64::from(seats)>u64::from(**kg))
+            .map(|(id,_)|id.clone()));
+        self.search(&q,a,b,Some(operations::Traffic::Passenger),&[],&blocked).0.is_ok()
+    }
     fn search(
         &self,
         request: &TransportRequest,

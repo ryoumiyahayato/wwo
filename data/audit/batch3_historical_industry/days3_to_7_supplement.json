@@ -1,0 +1,218 @@
+{
+  "baseline": "1fb9b255",
+  "cumulative_by_day": [
+    231,
+    234,
+    239,
+    247,
+    249,
+    250,
+    251
+  ],
+  "additional": [
+    {
+      "first_observed_day": 3,
+      "site": "site:market_opening_market_center_hub_cshapes_gw_780_colombo_cotton_mill",
+      "recipe": "cotton_mill",
+      "polity": "cshapes_gw_780",
+      "missing": [
+        "machine_tools"
+      ],
+      "settled_batches": 2,
+      "registration": "market_opening_subscription",
+      "disposition": "operated in the later observed window; no transferable manufacturing authority, and no historical incapacity follows"
+    },
+    {
+      "first_observed_day": 3,
+      "site": "site:market_opening_market_legacy_aggregate_cshapes_gw_615_cotton_mill",
+      "recipe": "cotton_mill",
+      "polity": "cshapes_gw_615",
+      "missing": [
+        "machine_tools"
+      ],
+      "settled_batches": 1,
+      "registration": "market_opening_subscription",
+      "disposition": "operated in the later observed window; no transferable manufacturing authority, and no historical incapacity follows"
+    },
+    {
+      "first_observed_day": 3,
+      "site": "site:market_opening_market_legacy_aggregate_cshapes_gw_815_cotton_mill",
+      "recipe": "cotton_mill",
+      "polity": "cshapes_gw_815",
+      "missing": [
+        "machine_tools"
+      ],
+      "settled_batches": 1,
+      "registration": "market_opening_subscription",
+      "disposition": "operated in the later observed window; no transferable manufacturing authority, and no historical incapacity follows"
+    },
+    {
+      "first_observed_day": 3,
+      "site": "site:market_opening_market_legacy_aggregate_cshapes_gw_850_cotton_mill",
+      "recipe": "cotton_mill",
+      "polity": "cshapes_gw_850",
+      "missing": [
+        "machine_tools"
+      ],
+      "settled_batches": 1,
+      "registration": "market_opening_subscription",
+      "disposition": "operated in the later observed window; no transferable manufacturing authority, and no historical incapacity follows"
+    },
+    {
+      "first_observed_day": 3,
+      "site": "site:market_opening_market_legacy_aggregate_principality_of_bulgaria_wool_mill",
+      "recipe": "wool_mill",
+      "polity": "principality_of_bulgaria",
+      "missing": [
+        "machine_tools"
+      ],
+      "settled_batches": 2,
+      "registration": "market_opening_subscription",
+      "disposition": "operated in the later observed window; no transferable manufacturing authority, and no historical incapacity follows"
+    },
+    {
+      "first_observed_day": 4,
+      "site": "site:egyptian_state_railways",
+      "recipe": "freight_network",
+      "polity": "khedivate_of_egypt",
+      "missing": [
+        "ironworks"
+      ],
+      "settled_batches": 1,
+      "registration": "named_historical",
+      "disposition": "operated in the later observed window; no transferable manufacturing authority, and no historical incapacity follows"
+    },
+    {
+      "first_observed_day": 4,
+      "site": "site:market_opening_market_center_hub_guatemala_1900_guatemala_city_oil_press",
+      "recipe": "oil_press",
+      "polity": "guatemala_1900",
+      "missing": [
+        "machine_tools"
+      ],
+      "settled_batches": 3,
+      "registration": "market_opening_subscription",
+      "disposition": "operated in the later observed window; no transferable manufacturing authority, and no historical incapacity follows"
+    },
+    {
+      "first_observed_day": 4,
+      "site": "site:market_opening_market_center_hub_moroccan_sultanate_fez_cotton_mill",
+      "recipe": "cotton_mill",
+      "polity": "moroccan_sultanate",
+      "missing": [
+        "machine_tools"
+      ],
+      "settled_batches": 1,
+      "registration": "market_opening_subscription",
+      "disposition": "operated in the later observed window; no transferable manufacturing authority, and no historical incapacity follows"
+    },
+    {
+      "first_observed_day": 4,
+      "site": "site:market_opening_market_center_place_benares_cotton_mill",
+      "recipe": "cotton_mill",
+      "polity": "cshapes_gw_750",
+      "missing": [
+        "machine_tools"
+      ],
+      "settled_batches": 9,
+      "registration": "market_opening_subscription",
+      "disposition": "operated in the later observed window; no transferable manufacturing authority, and no historical incapacity follows"
+    },
+    {
+      "first_observed_day": 4,
+      "site": "site:market_opening_market_legacy_aggregate_cshapes_gw_452_oil_press",
+      "recipe": "oil_press",
+      "polity": "cshapes_gw_452",
+      "missing": [
+        "machine_tools"
+      ],
+      "settled_batches": 4,
+      "registration": "market_opening_subscription",
+      "disposition": "operated in the later observed window; no transferable manufacturing authority, and no historical incapacity follows"
+    },
+    {
+      "first_observed_day": 4,
+      "site": "site:market_opening_market_legacy_aggregate_cshapes_gw_510_cotton_mill",
+      "recipe": "cotton_mill",
+      "polity": "cshapes_gw_510",
+      "missing": [
+        "machine_tools"
+      ],
+      "settled_batches": 3,
+      "registration": "market_opening_subscription",
+      "disposition": "operated in the later observed window; no transferable manufacturing authority, and no historical incapacity follows"
+    },
+    {
+      "first_observed_day": 4,
+      "site": "site:market_opening_market_legacy_aggregate_cshapes_gw_553_oil_press",
+      "recipe": "oil_press",
+      "polity": "cshapes_gw_553",
+      "missing": [
+        "machine_tools"
+      ],
+      "settled_batches": 3,
+      "registration": "market_opening_subscription",
+      "disposition": "operated in the later observed window; no transferable manufacturing authority, and no historical incapacity follows"
+    },
+    {
+      "first_observed_day": 4,
+      "site": "site:peruvian_corporation",
+      "recipe": "freight_network",
+      "polity": "peru_1900",
+      "missing": [
+        "ironworks"
+      ],
+      "settled_batches": 1,
+      "registration": "named_historical",
+      "disposition": "operated in the later observed window; no transferable manufacturing authority, and no historical incapacity follows"
+    },
+    {
+      "first_observed_day": 5,
+      "site": "site:market_opening_market_center_place_kolkata_cotton_mill",
+      "recipe": "cotton_mill",
+      "polity": "cshapes_gw_750",
+      "missing": [
+        "machine_tools"
+      ],
+      "settled_batches": 1,
+      "registration": "market_opening_subscription",
+      "disposition": "operated in the later observed window; no transferable manufacturing authority, and no historical incapacity follows"
+    },
+    {
+      "first_observed_day": 5,
+      "site": "site:market_opening_market_legacy_aggregate_cshapes_gw_821_oil_press",
+      "recipe": "oil_press",
+      "polity": "cshapes_gw_821",
+      "missing": [
+        "machine_tools"
+      ],
+      "settled_batches": 2,
+      "registration": "market_opening_subscription",
+      "disposition": "operated in the later observed window; no transferable manufacturing authority, and no historical incapacity follows"
+    },
+    {
+      "first_observed_day": 6,
+      "site": "site:market_opening_market_legacy_aggregate_cshapes_gw_430_cotton_mill",
+      "recipe": "cotton_mill",
+      "polity": "cshapes_gw_430",
+      "missing": [
+        "machine_tools"
+      ],
+      "settled_batches": 2,
+      "registration": "market_opening_subscription",
+      "disposition": "operated in the later observed window; no transferable manufacturing authority, and no historical incapacity follows"
+    },
+    {
+      "first_observed_day": 7,
+      "site": "site:market_opening_market_legacy_aggregate_cshapes_gw_541_cotton_mill",
+      "recipe": "cotton_mill",
+      "polity": "cshapes_gw_541",
+      "missing": [
+        "machine_tools"
+      ],
+      "settled_batches": 1,
+      "registration": "market_opening_subscription",
+      "disposition": "operated in the later observed window; no transferable manufacturing authority, and no historical incapacity follows"
+    }
+  ]
+}

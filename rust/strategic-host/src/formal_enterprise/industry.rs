@@ -11,6 +11,19 @@ use crate::{
 use serde::{Deserialize, Serialize};
 use std::{collections::BTreeMap, io};
 
+#[path = "salin.rs"]
+mod salin;
+mod rangoon;
+mod langkat;
+mod assam;
+mod makum;
+mod bayonne;
+mod eisenschmidt;
+mod newark;
+mod kashiwazaki;
+mod grozny;
+mod campina;
+
 #[derive(Deserialize)]
 struct SiteRecord {
     key: String,
@@ -33,6 +46,26 @@ struct SiteRecord {
 pub struct IndustrialPlant {
     #[serde(skip)]
     pub(crate) method: Option<std::sync::Arc<crate::tech_pm::ProductionMethod>>,
+    // Derived from the transfer record. Never trust a saved staffing projection.
+    #[serde(skip)]
+    pub(super) clichy_original: Option<bool>,
+    #[serde(skip)]
+    pub(crate) branobel_original: bool,
+    #[serde(skip)]
+    pub(crate) unclassified_still_batches: i64,
+    // Keep the site identity for historical shift validation after conversion.
+    #[serde(skip)]
+    pub(crate) black_town_crew: bool,
+    #[serde(skip)]
+    pub(crate) bayonne_crew: bool,
+    #[serde(skip)]
+    pub(crate) half_rubber: bool,
+    #[serde(skip)]
+    pub(crate) rubber_offcut: bool,
+    #[serde(skip)]
+    pub(crate) balakhany_cost: Option<super::branobel::feed::FeedQuote>,
+    #[serde(skip)]
+    pub(super) salin_transfer: Option<(i64, i64)>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(super) settlement_account: Option<String>,
     pub(super) key: String,
@@ -72,8 +105,35 @@ impl Line {
             return Err(invalid("PM belongs to another site or recipe"));
         }
         let mut plant = base.with_method(method);
+        plant.half_rubber &= method.id == base.opening_method_id()
+            && !state.contracts().any(|job| job.remaining_days == 0);
+        if base.namdang_site() {
+            if method.id != "coal_mine" || state.contracts().next().is_some() {
+                return Err(invalid("unauthorized Namdang installation"));
+            }
+            plant.apply_namdang_working()?;
+        }
+        if base.assam_site() && method.id == "oil_refinery"
+            && !state.contracts().any(|job| job.remaining_days == 0) {
+            plant.apply_assam_still()?;
+        }
+        plant.branobel_original = base.branobel_original && method.id == "oil_refinery"
+            && !state.contracts().any(|job| job.remaining_days == 0);
+        if plant.branobel_original { plant.original_still_outputs(); }
+        if method.id != "oil_refinery" || state.contracts().any(|job| job.remaining_days == 0) {
+            plant.unclassified_still_batches = 0;
+        }
+        if plant.unclassified_still_batches > 0 { plant.outputs.remove("industrial_chemicals"); }
+        if base.clichy_meter() {
+            plant.clichy_original = Some(method.id == "thermal_power"
+                && !state.contracts().any(|job| job.remaining_days == 0));
+        }
         // New machinery does not consume warehouse stock.
-        let mut previous = base.recipe.as_str();
+        if base.historical_staff_site() && method.id == base.opening_method_id()
+            && !state.contracts().any(|job| job.remaining_days == 0) {
+            plant.apply_salin_staff();
+        }
+        let mut previous = base.opening_method_id();
         for job in state.contracts().filter(|job| job.remaining_days == 0) {
             if !crate::tech_pm::industrial::installation_valid(&base.key, &job.target_id) {
                 return Err(invalid("incompatible site machinery"));
@@ -99,7 +159,13 @@ impl Line {
     // authorization used the previous method, the last conversion day is idle.
     fn periods(&self, through: i64) -> impl Iterator<Item=(i64, i64, &'static crate::tech_pm::ProductionMethod)> + '_ {
         let catalog = crate::tech_pm::catalog();
-        let mut method = catalog.method(&self.plant.recipe).unwrap();
+        let mut method = catalog.method(self.plant.opening_method_id()).unwrap();
+        if self.plant.namdang_site() {
+            // Historical credit and staff ceilings must use the same scaled
+            // equipment as the paid shift, never the full catalogue crew.
+            static ORIGINAL: std::sync::OnceLock<crate::tech_pm::ProductionMethod> = std::sync::OnceLock::new();
+            method = ORIGINAL.get_or_init(|| self.plant.method.as_deref().unwrap().clone());
+        }
         let mut start = 0;
         self.state.contracts().map(Some).chain(std::iter::once(None)).map(move |job| {
             let end = job.map_or(through, |j| j.started_minute / crate::formal_clock::MINUTES_PER_DAY);
@@ -143,18 +209,73 @@ impl Line {
     }
 }
 
+impl EnterpriseOpening {
+    pub(crate) fn bind_rubber_charges(&mut self) -> io::Result<()> {
+        let method = crate::tech_pm::catalog().method("machine_works")?;
+        for plant in self.industry.values_mut() {
+            plant.half_rubber = plant.recipe == "machine_works" && plant.batch_scale() == 100
+                && plant.is_historical_operation_only() && plant.opening_method_id() == method.id
+                && method.inputs_milli.get("natural_rubber") == Some(&50)
+                && method.outputs_milli.get("machinery") == Some(&1000)
+                && plant.remaining_material_milli("natural_rubber") == 0;
+        }
+        Ok(())
+    }
+}
+
 impl IndustrialPlant {
+    // The scaled recipe's single rubber unit is a half-kilogram charge.
+    // Market orders and freight still use tonnes and whole kilograms.
+    pub(crate) fn charges_per_milli(&self, good: &str) -> i64 {
+        if self.half_rubber && good == "natural_rubber" { 2 } else { 1 }
+    }
+
+    pub(crate) fn paid_charges(&self, good: &str) -> i64 {
+        let scale = self.charges_per_milli(good);
+        self.remaining_material_milli(good).saturating_mul(scale)
+            .saturating_add(i64::from(scale == 2 && self.rubber_offcut))
+    }
+
+    pub(crate) fn charge_milli(&self, good: &str, n: i64) -> f64 {
+        n as f64 / self.charges_per_milli(good) as f64
+    }
+    /// A source for a single installed line is not an organization research credential.
+    pub(crate) fn is_historical_operation_only(&self) -> bool {
+        self.historical_operator_site() || (self.key == "paris_clichy_1890" && self.recipe == "thermal_power"
+            && self.polity == "country_fra" && self.district == "administrative_region:france_arrondissement_751")
+            || (self.key == "ludvig_nobel" && self.recipe == "machine_works"
+                && self.polity == "russian_empire" && self.district == "modern_admin1_fallback:RUS-2337:russian_empire"
+                && self.labor_pool == "administrative_region:ristat_province_2")
+    }
+
     pub(crate) fn opening_working_target(&self, economy: &MacroEconomy, center: &str) -> io::Result<i64> {
+        // Preserve the pre-existing opening subscriptions. Actual work draws
+        // the installed crew's pay only when the shift is staffed.
+        if self.black_town_crew || self.bayonne_crew {
+            let mut basis = self.with_method(crate::tech_pm::catalog().method("oil_refinery")?);
+            basis.black_town_crew = false;
+            basis.bayonne_crew = false;
+            return basis.opening_working_target(economy, center);
+        }
         // Historical sites can be costed before registration of their live PM line.
         if self.method.is_none() {
-            if let Ok(pm) = crate::tech_pm::catalog().method(&self.recipe) {
-                return self.with_method(pm).opening_working_target(economy, center);
+            if let Ok(pm) = crate::tech_pm::catalog().method(self.opening_method_id()) {
+                let mut opening = self.with_method(pm);
+                if self.historical_staff_site() { opening.apply_salin_staff(); }
+                return opening.opening_working_target(economy, center);
             }
         }
         // One month of scheduled shifts and a second delivery horizon for distant inputs.
         let lead = self.inputs.keys().filter_map(|good| economy.freight_terms(good))
             .map(|(_, days, _)| days.ceil() as i64).max().unwrap_or(0).clamp(0, 30);
-        self.shift_cost(economy, center).checked_mul(self.shift_capacity())
+        let daily = if self.shared_crew() {
+            let n = self.shift_capacity();
+            let material = self.inputs.iter().map(|(id, q)|
+                economy.industrial_input_price(center, id) * *q as f64 / 1000.).sum::<f64>();
+            Some((economy.shift_pay(self, center, self.workers_per_batch, 10_000).total(n)
+                + material * n as f64).ceil() as i64)
+        } else { self.shift_cost(economy, center).checked_mul(self.shift_capacity()) };
+        daily
             .and_then(|daily| daily.checked_mul(30 + lead))
             .filter(|&target| (0..=crate::formal_ledger::MAX_AMOUNT).contains(&target))
             .ok_or_else(|| invalid("opening working capital exceeds ledger limits"))
@@ -172,7 +293,12 @@ impl IndustrialPlant {
     }
 
     pub(crate) fn batch_scale(&self) -> u32 {
-        if self.source.contains("1/100 catalogue batch") { 100 } else { 1 }
+        // Historical overlays use hundredth batches. The site record caps the
+        // count per shift. Actual output still requires funded inputs and labor.
+        if self.historical_staff_site() || self.kharkov_site() || self.rangoon_site() || self.langkat_site()
+            || self.assam_site() || self.namdang_site() || self.kashiwazaki_site() || self.grozny_site() { 1 }
+        else if self.is_historical_operation_only() { 100 }
+        else if self.source.contains("1/100 catalogue batch") { 100 } else { 1 }
     }
 
     pub(crate) fn shift_capacity(&self) -> i64 {
@@ -198,6 +324,9 @@ impl IndustrialPlant {
     // Resource slots are measured in legacy primary-output units. An electric
     // mine still consumes its deposit. Dairy and beef draw on the same pasture.
     pub(crate) fn resource_lot(&self) -> Option<(&'static str, f64)> {
+        if self.namdang_site() {
+            return Some(("coal", crate::formal_macro::assam::lease::LOT_KG as f64 / 1000.));
+        }
         let recipe = production_recipe(&self.recipe)?;
         if !recipe.inputs.is_empty() { return None; }
         let first = recipe.outputs.first()?;
@@ -250,6 +379,31 @@ impl IndustrialPlant {
         }).collect()
     }
 
+    // Called only on the current shift's working copy. Preserve the balance
+    // ahead of the private tank so execution can charge exactly the excess.
+    pub(crate) fn offer_assam_tank(&mut self, kg: i64) -> Option<(i64,i64)> {
+        if kg <= 0 || !self.assam_site() || !self.inputs.contains_key("crude_petroleum") { return None; }
+        self.offer_private_tank(kg)
+    }
+
+    // Working copy only. Paid opening and credit material is drawn first.
+    pub(crate) fn offer_works_coke(&mut self, kg:i64) -> Option<(i64,i64)> {
+        if kg <= 0 || !self.donbas_site() || !self.salin_original_staff()
+            || self.recipe != "blast_furnace" || self.inputs.get("coke") != Some(&6000) { return None; }
+        let stock = self.opening_stock_milli.entry("coke".into()).or_default();
+        let prior = *stock;
+        *stock = prior.checked_add(kg)?;
+        Some((prior,kg))
+    }
+
+    pub(crate) fn offer_private_tank(&mut self, kg: i64) -> Option<(i64,i64)> {
+        if kg <= 0 || !self.inputs.contains_key("crude_petroleum") { return None; }
+        let stock = self.opening_stock_milli.entry("crude_petroleum".into()).or_default();
+        let prior = *stock;
+        *stock = prior.checked_add(kg)?;
+        Some((prior,kg))
+    }
+
     pub(crate) fn shift_stock(&self, balances: Option<&BTreeMap<String, i64>>,
         credit: Option<&crate::formal_bootstrap::finance::private_credit::FinancedSite>) -> Self {
         let mut line = self.clone();
@@ -257,7 +411,21 @@ impl IndustrialPlant {
             line.opening_stock_milli.clone_from(stock);
         }
         if let Some(site) = credit {
+            line.rubber_offcut = line.half_rubber && site.rubber_offcut;
             line.daily_capacity = site.daily_capacity;
+            // project_salin_transfer removes post-acquisition purchases from
+            // usable capacity. Retaining one old still leaves only that still
+            // in service until a paid expansion raises daily_capacity.
+            if line.bayonne_crew && line.unclassified_still_batches == 2
+                && site.daily_capacity > 0 && matches!(line.salin_transfer, Some((_, 1))) {
+                line.unclassified_still_batches = 1;
+            }
+            if line.mixed_still() {
+                // Added equipment uses the catalogue, including its co-product.
+                if let Some(method) = &line.method {
+                    line.outputs = method.outputs_milli.iter().map(|(k, &q)| (k.clone(), i64::from(q))).collect();
+                }
+            }
             line.set_settlement_account(site.settlement_account.clone());
             for (id, qty) in &site.prepaid_materials_milli {
                 *line.opening_stock_milli.entry(id.clone()).or_default() += qty;
@@ -278,6 +446,9 @@ impl IndustrialPlant {
         for (id, per_batch) in &self.inputs {
             if id == "electricity_service" { continue; }
             let mut need = batches * per_batch;
+            if self.charges_per_milli(id) == 2 {
+                need = (need - i64::from(self.rubber_offcut)).max(0).saturating_add(1) / 2;
+            }
             if let Some(left) = opening.get_mut(id) {
                 let take = need.min(*left);
                 *left -= take;
@@ -508,6 +679,20 @@ impl EnterpriseOpening {
         districts: &BTreeMap<String, AdminId>,
         map: &AdministrativeOpening,
         markets: &crate::formal_macro::MarketInputs,
+        paris_clichy_opening: bool,
+        nobel: bool,
+        salin: bool,
+        donbas: bool,
+        railway_works: bool,
+        chemnitz: bool,
+        rangoon: bool,
+        langkat: bool,
+        assam: bool,
+        baku_works: bool,
+        newark_tools: bool,
+        kashiwazaki: bool,
+        grozny: bool,
+        campina: bool,
         valid_pool: impl Fn(&str, &str) -> bool,
     ) -> io::Result<()> {
         #[derive(Deserialize)]
@@ -515,12 +700,147 @@ impl EnterpriseOpening {
             date: String,
             sites: Vec<SiteRecord>,
         }
-        let opening: Opening = serde_json::from_slice(include_bytes!(
+        let mut opening: Opening = serde_json::from_slice(include_bytes!(
             "../../../../data/world_map/historical/industrial_enterprises_1900.json"
         ))?;
         if opening.date != START_DATE {
             return Err(invalid("invalid industrial opening date"));
         }
+        if paris_clichy_opening {
+            let sample: Opening = serde_json::from_slice(include_bytes!(
+                "../../../../data/world_map/historical/industrial_paris_clichy_v1.json"
+            ))?;
+            if sample.date != START_DATE || sample.sites.len() != 1 ||
+                sample.sites[0].key != "paris_clichy_1890" || sample.sites[0].daily_capacity != 10 ||
+                sample.sites[0].recipe != "thermal_power" || !sample.sites[0].opening_stock_milli.is_empty() ||
+                sample.sites[0].crew_from_unclassified != 0 {
+                return Err(invalid("invalid Paris Clichy bounded sample"));
+            }
+            opening.sites.extend(sample.sites);
+        }
+        if nobel {
+            let sample: Opening = serde_json::from_slice(include_bytes!(
+                "../../../../data/world_map/historical/industrial_ludvig_nobel_v3.json"
+            ))?;
+            let anchor = opening.sites.iter().find(|row| row.key == "putilov")
+                .ok_or_else(|| invalid("missing St Petersburg district anchor"))?;
+            let [row] = sample.sites.as_slice() else { return Err(invalid("expected one Nobel works")); };
+            if sample.date != START_DATE || row.key != "ludvig_nobel" || row.recipe != "machine_works"
+                || row.polity != anchor.polity || row.district != anchor.district || row.labor_pool != anchor.labor_pool
+                || row.daily_capacity != 1 || row.crew_from_unclassified != 0 || !row.opening_stock_milli.is_empty()
+            {
+                return Err(invalid("invalid St Petersburg engineering works"));
+            }
+            opening.sites.extend(sample.sites);
+        }
+        if salin {
+            let sample: Opening = serde_json::from_slice(include_bytes!(
+                "../../../../data/world_map/historical/industrial_salin_solvay_v4.json"
+            ))?;
+            if sample.date != START_DATE || !matches!(sample.sites.as_slice(), [row] if salin::valid_record(row)) {
+                return Err(invalid("invalid Salin opening site"));
+            }
+            opening.sites.extend(sample.sites);
+        }
+        if donbas {
+            let sample: Opening = serde_json::from_slice(include_bytes!(
+                "../../../../data/world_map/historical/industrial_donbas_v6.json"
+            ))?;
+            if sample.date != START_DATE || !matches!(sample.sites.as_slice(), [furnace, machine]
+                if salin::valid_donbas(furnace, salin::FURNACE) && salin::valid_donbas(machine, salin::MACHINE)) {
+                return Err(invalid("invalid Donbas opening sites"));
+            }
+            opening.sites.extend(sample.sites);
+        }
+        if railway_works {
+            #[derive(Deserialize)]
+            struct Capacity { key: String, daily_capacity: i64, workers_1899: i64 }
+            #[derive(Deserialize)]
+            struct RailOpening { date: String, sites: Vec<SiteRecord>, baldwin: Capacity }
+            let sample: RailOpening = serde_json::from_slice(include_bytes!(
+                "../../../../data/world_map/historical/industrial_kharkov_v8.json"
+            ))?;
+            if sample.date != START_DATE || !matches!(sample.sites.as_slice(), [row]
+                if row.key == "kharkov_locomotive" && row.daily_capacity == 1
+                    && row.crew_from_unclassified == 0 && row.opening_stock_milli.is_empty()) {
+                return Err(invalid("invalid Kharkov locomotive works"));
+            }
+            let limit = sample.baldwin;
+            let plant = opening.sites.iter_mut().find(|row| row.key == "baldwin_locomotive")
+                .ok_or_else(|| invalid("missing Philadelphia locomotive works"))?;
+            if limit.key != plant.key || limit.workers_1899 != 6336 || limit.daily_capacity != limit.workers_1899 / 1800
+                || plant.polity != "united_states_1900" || plant.recipe != "railway_works"
+                || plant.district != "administrative_region:newberry_us_pa_state"
+                || plant.labor_pool != "us_city_pennsylvania_philadelphia"
+                || plant.daily_capacity != 1 || plant.crew_from_unclassified != 0
+                || plant.opening_stock_milli != BTreeMap::from([
+                    ("steel".into(), 168_000), ("lumber".into(), 28_000), ("machinery".into(), 8_400)])
+            {
+                return Err(invalid("invalid Baldwin opening works or materials"));
+            }
+            // Same firm, paid inventory and technology. Only the installed
+            // ceiling changes before working capital competes for local savings.
+            plant.daily_capacity = limit.daily_capacity;
+            opening.sites.extend(sample.sites);
+        }
+        if chemnitz {
+            let sample: Opening = serde_json::from_slice(include_bytes!(
+                "../../../../data/world_map/historical/industrial_chemnitz_v9.json"
+            ))?;
+            let [row] = sample.sites.as_slice() else { return Err(invalid("expected one Chemnitz works")); };
+            if !railway_works || sample.date != START_DATE || row.key != "hartmann_chemnitz"
+                || row.daily_capacity != 1 || row.crew_from_unclassified != 0 || !row.opening_stock_milli.is_empty() {
+                return Err(invalid("invalid Chemnitz machine-tool opening"));
+            }
+            opening.sites.extend(sample.sites);
+        }
+        if rangoon {
+            let sample: Opening = serde_json::from_slice(include_bytes!(
+                "../../../../data/world_map/historical/industrial_rangoon_v12.json"
+            ))?;
+            if !chemnitz || sample.date != START_DATE || !rangoon::valid_records(&sample.sites) {
+                return Err(invalid("invalid Burma oil installations"));
+            }
+            opening.sites.extend(sample.sites);
+        }
+        if langkat {
+            let sample: Opening = serde_json::from_slice(include_bytes!(
+                "../../../../data/world_map/historical/industrial_langkat_v15.json"
+            ))?;
+            if !rangoon || sample.date != START_DATE || !langkat::valid_records(&sample.sites) {
+                return Err(invalid("invalid Langkat oil installations"));
+            }
+            opening.sites.extend(sample.sites);
+        }
+        if assam {
+            if !langkat { return Err(invalid("inconsistent Assam opening")); }
+            opening.sites.push(assam::opening_site()?);
+        }
+        if markets.industry_namdang {
+            if !assam { return Err(invalid("Namdang requires Assam market")); }
+            opening.sites.push(makum::opening_site());
+        }
+        if baku_works {
+            let sample: Opening = serde_json::from_slice(include_bytes!(
+                "../../../../data/world_map/historical/industrial_baku_works_v37.json"
+            ))?;
+            if !assam || sample.date != START_DATE || !eisenschmidt::valid_records(&sample.sites) {
+                return Err(invalid("invalid Baku machine works opening"));
+            }
+            opening.sites.extend(sample.sites);
+        }
+        if newark_tools {
+            let sample: Opening = serde_json::from_slice(include_bytes!(
+                "../../../../data/world_map/historical/industrial_newark_v96.json"
+            ))?;
+            if !baku_works || sample.date != START_DATE || !newark::valid_records(&sample.sites) {
+                return Err(invalid("invalid Newark machine tool works opening"));
+            }
+            opening.sites.extend(sample.sites);
+        }
+        if kashiwazaki { opening.sites.push(kashiwazaki::opening()); }
+        if grozny { opening.sites.push(grozny::opening()); }
+        if campina { opening.sites.push(campina::opening()); }
         for row in opening.sites {
             let district_id = *districts
                 .get(&row.district)
@@ -561,8 +881,16 @@ impl EnterpriseOpening {
             {
                 return Err(invalid(format!("invalid industrial site {}", row.key)));
             }
-            let plant = IndustrialPlant {
+            let mut plant = IndustrialPlant {
                 method: None,
+                branobel_original: false,
+                unclassified_still_batches: 0,
+                black_town_crew: false,
+                bayonne_crew: false,
+                half_rubber: false, rubber_offcut: false,
+                balakhany_cost: None,
+                clichy_original: (railway_works && row.key == "paris_clichy_1890").then_some(true),
+                salin_transfer: None,
                 settlement_account: None,
                 key: row.key,
                 name: row.name,
@@ -580,6 +908,75 @@ impl EnterpriseOpening {
                 outputs,
                 opening_stock_milli: row.opening_stock_milli,
             };
+            if plant.clichy_original.is_some() && !plant.clichy_meter() {
+                return Err(invalid("invalid Clichy generator location"));
+            }
+            if plant.key == "hartmann_chemnitz" && (!chemnitz || !plant.chemnitz_site()) {
+                return Err(invalid("unexpected Chemnitz plant or workforce"));
+            }
+            if plant.key == eisenschmidt::KEY && (!baku_works || !plant.eisenschmidt_site()) {
+                return Err(invalid("unexpected Baku machine works or workforce"));
+            }
+            if plant.key == newark::KEY && (!newark_tools || !plant.newark_tools_site()) {
+                return Err(invalid("unexpected Newark works or workforce"));
+            }
+            if plant.key == campina::KEY {
+                if !campina || !plant.campina_site() || !plant.opening_stock_milli.is_empty()
+                    || plant.crew_from_unclassified != 0 {
+                    return Err(invalid("unexpected Campina works or workforce"));
+                }
+                plant.bind_unclassified_stills(1)?;
+            }
+            if plant.key == grozny::KEY {
+                if !grozny || !plant.grozny_site() || !plant.opening_stock_milli.is_empty()
+                    || plant.crew_from_unclassified != 0 {
+                    return Err(invalid("unexpected Grozny works or workforce"));
+                }
+                plant.bind_unclassified_stills(1)?;
+            }
+            if plant.key == kashiwazaki::KEY {
+                if !kashiwazaki || !plant.kashiwazaki_site() || !plant.opening_stock_milli.is_empty()
+                    || plant.crew_from_unclassified != 0 {
+                    return Err(invalid("unexpected Kashiwazaki works or workforce"));
+                }
+                plant.bind_unclassified_stills(1)?;
+            }
+            if plant.key == "kharkov_locomotive" && (!railway_works || !plant.kharkov_site()) {
+                return Err(invalid("invalid Kharkov opening roster"));
+            }
+            if plant.key == salin::KEY && (!salin || !plant.salin_site()) {
+                return Err(invalid("invalid Salin roster"));
+            }
+            if matches!(plant.key.as_str(), salin::FURNACE | salin::MACHINE) && (!donbas || !plant.donbas_site()) {
+                return Err(invalid("invalid Donbas roster"));
+            }
+            if matches!(plant.key.as_str(), rangoon::FIELD | rangoon::REFINERY) && (!rangoon || !plant.rangoon_site()) {
+                return Err(invalid("unexpected Burma oil district or workforce"));
+            }
+            if matches!(plant.key.as_str(), langkat::FIELD | langkat::REFINERY) && (!langkat || !plant.langkat_site()) {
+                return Err(invalid("unexpected Langkat oil district or workforce"));
+            }
+            if plant.key == assam::FIELD || plant.key == assam::REFINERY && (!assam || !plant.assam_site()) {
+                return Err(invalid("unexpected Assam Oil firm or site"));
+            }
+            if plant.key == makum::KEY {
+                if !markets.industry_namdang { return Err(invalid("unexpected Namdang lease")); }
+                plant.apply_namdang_working()?;
+            }
+            if plant.assam_site() {
+                plant.apply_assam_still()?;
+                let _ = assam::original_field()?;
+            }
+            if plant.historical_staff_site() {
+                plant = plant.with_method(crate::tech_pm::catalog().method(plant.opening_method_id())?);
+                plant.apply_salin_staff();
+                if plant.inputs.keys().chain(plant.outputs.keys()).any(|id| !markets.lists_industrial_good(id)) {
+                    return Err(invalid("missing historical installation market good"));
+                }
+            }
+            if plant.key == "ludvig_nobel" && (!nobel || !plant.is_historical_operation_only()) {
+                return Err(invalid("Nobel works must retain its installation-only status"));
+            }
             if self.has_firm(&plant.firm()) {
                 return Err(invalid("duplicate industrial firm"));
             }
@@ -661,7 +1058,8 @@ impl Enterprises {
                         if !rows.contains_key(firm) {
                             errors.push(enterprise_error(firm, field, "在岗人数缺少对应累计生产记录").with_dependency(firm));
                         }
-                        i128::from(capacity) * i128::from(line.map_or(plant.workers_per_batch, Line::max_staff))
+                        line.map_or_else(|| i128::from(capacity) * i128::from(plant.workers_per_batch),
+                            |l| i128::from(l.staff_ceiling(capacity)))
                     }
                     "industry_restart_limits" => {
                         if self.stopped.contains(firm) {
@@ -685,7 +1083,7 @@ impl Enterprises {
 mod pm_tests {
     use super::*;
     #[test]
-    fn production_switch_installs_all_82_bills_without_inheriting_old_goods() -> io::Result<()> {
+    fn production_switch_installs_all_92_bills_without_inheriting_old_goods() -> io::Result<()> {
         let world = crate::formal_bootstrap::WorldBootstrap::load()?.create("united_states_1900")?;
         let mut seen = 0;
         for m in crate::tech_pm::catalog().methods() {
@@ -717,7 +1115,7 @@ mod pm_tests {
             assert_eq!(site.resource_lot().is_some(), m.source_kg.keys().any(|k| k != "air_water"), "{}", m.id);
             seen += 1;
         }
-        assert_eq!(seen, 82);
+        assert_eq!(seen, 82 + 5 + 1 + 5);
         Ok(())
     }
 }

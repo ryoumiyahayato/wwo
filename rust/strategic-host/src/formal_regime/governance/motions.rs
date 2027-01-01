@@ -341,3 +341,23 @@ impl InitialWorld {
         Ok(())
     }
 }
+
+impl InitialWorld {
+    // A budget delegation uses the current local-government franchise,
+    // without introducing a constitutional amendment or a new cabinet.
+    pub(in crate::formal_bootstrap) fn budget_resident_franchise(&self,id:&str)->bool {
+        self.regime_government(id).is_some_and(|g|{
+            let law=g.clauses();
+            law.local==LocalGovernance::ElectedCouncils &&
+                GovernmentProposal::Amend(Amendment::Local(law.local)).electorate_under(law)==Electorate::Residents
+        })
+    }
+    pub(in crate::formal_bootstrap) fn budget_resident(&self,id:&str,p:&str)->Option<bool>{
+        let g=self.regime_government(id)?;
+        let cabinet=g.cabinet();
+        let officer=cabinet.contains(p);
+        (self.personal_signature_available(p) && if officer {
+            self.population.unit_for_person(p).is_some() && self.cabinet_age_qualified(id,p)
+        }else{self.resident_vote(id,cabinet,&Electorate::Residents,p)}).then_some(officer)
+    }
+}

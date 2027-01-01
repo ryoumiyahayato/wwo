@@ -214,6 +214,7 @@ impl InitialWorld {
         if self.work.industrial.contains_key(&self.player) || !self.factory_employee(operator, &self.player) {
             return Err(invalid("须先撤回或完成班次，且仍在职"));
         }
+        self.withdraw_factory_cover(operator)?;
         self.work.factory_staff.remove(&self.player);
         self.release_ended_work_mandates(&self.player.clone());
         Ok(())
@@ -311,7 +312,9 @@ impl InitialWorld {
         let expired: Vec<_> = self.work.factory_staff.iter()
             .filter(|(who,b)| !self.factory_employee(&b.operator, who)).map(|(who,_)| who.clone()).collect();
         for who in expired {
-            self.work.factory_staff.remove(&who);
+            if let Some(post)=self.work.factory_staff.remove(&who){
+                if minute<post.end.saturating_add(TERM){self.record_factory_layoff(&who,&post,minute);}
+            }
             self.release_ended_work_mandates(&who);
         }
         let economy = &self.macro_economy;
@@ -353,7 +356,7 @@ impl InitialWorld {
                 self.work.factory_staff.get(person).is_none_or(|b| b.operator == operator)
                     && self.in_factory_pool(person, p)) { continue; }
             let Some((priority, lots)) = self.industrial_recruitment(p, &operator, day, &crisis) else { continue };
-            let slots = (lots * p.ordinary_posts()) as usize;
+            let slots = self.industrial_recruitment_slots(p, lots);
             let start = end-hours*MINUTES_PER_HOUR;
             if start <= minute || slots == 0 { continue; }
             offers.push((priority, p.site(), p, operator, districts, start, posts.min(slots)));

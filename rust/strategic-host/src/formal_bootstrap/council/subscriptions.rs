@@ -30,6 +30,15 @@ struct Collection {
     gap: i64,
     members: [u64; 4],
     debits: [i64; 4],
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    research:Option<ResearchShare>,
+}
+
+#[derive(Serialize,Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ResearchShare {
+    motion:u64,
+    amount:i64,
 }
 
 pub(in crate::formal_bootstrap) struct Roll {
@@ -249,6 +258,72 @@ impl InitialWorld {
         Ok(limits)
     }
 
+    pub(in crate::formal_bootstrap) fn historical_subscription_body(&self,raw:&str)->bool {
+        self.historical_roll(raw).is_some()
+    }
+
+    // The previous assessment is accepted through the day its replacement
+    // falls due. No authority is inferred from voluntary named donations.
+    pub(in crate::formal_bootstrap) fn member_research_eligible(&self,raw:&str)->bool {
+        let Ok(id)=OrgId::new(raw) else{return false};
+        let Some(rule)=self.subscription(&id) else{return false};
+        let Some(p)=rule.last.as_ref() else{return false};
+        let paid=p.minute/MINUTES_PER_DAY;
+        let day=self.clock.current_day();
+        if rule.rate==0 || rule.rate!=p.rate || paid<rule.adopted || !(0..=PERIOD).contains(&(day-paid))
+            || !self.historical_subscription_body(raw) || self.civic_legality(raw)!=Some(CivicLegality::Legal)
+            || !self.audit_research_site(raw) || self.civic_research_surplus(raw).is_none()
+            || self.organization_fund(raw).is_none_or(|f|f.available!=f.cash || self.wages.unpaid_for(f.account_id)>0)
+        {return false;}
+        let key=batch(raw,paid);
+        if !self.ledger.has_payment_batch(&key) || !p.debits.iter().any(|&v|v>0)
+            || p.debits.iter().enumerate().any(|(i,&v)|v>0 && self.ledger.disputed(&format!("{key}:{i}")))
+        {return false;}
+        let mut printed=false;
+        for r in self.ledger.org_fund_receipts(&id) {
+            if self.ledger.disputed(r.id) {return false;}
+            if r.incoming || r.kind!="purchase" || r.minute<p.minute {continue;}
+            let Some((order,_))=r.reference.strip_prefix("organization_goods:").and_then(|s|s.split_once(':')) else{continue};
+            printed|=["office","activity"].into_iter().any(|purpose|
+                self.printed_invoice(raw,purpose,order).is_some_and(|(at,ticket)|at==r.minute && ticket==r.id));
+        }
+        printed
+    }
+
+    fn research_vote(&self,id:&OrgId)->Option<&Motion> {
+        self.organization_motions(id).iter().filter(|m|m.stage==Stage::Completed && m.basis==Power::Members
+            && matches!(&m.measure,Measure::Allocate(AllocationChange::Target(k,_)) if k=="research_dues"))
+            .max_by_key(|m|(m.closed,m.number))
+    }
+
+    pub(in crate::formal_bootstrap) fn valid_research_dues_policy(&self,raw:&str,target:Option<Satisfaction>)->bool {
+        let Ok(id)=OrgId::new(raw) else{return false};
+        self.historical_subscription_body(raw) && self.research_vote(&id).map_or(target.is_none(),|m|
+            matches!(&m.measure,Measure::Allocate(AllocationChange::Target(_,goal)) if *goal==target))
+    }
+
+    fn research_share(&self,id:&OrgId,day:i64,paper:i64,room:i64)->Option<ResearchShare> {
+        let raw=id.as_str();
+        let ceiling=self.approved_member_target(raw,"research_dues")?;
+        let budget=self.approved_member_target(raw,"civic_research_budget")?;
+        let vote=self.research_vote(id)?;
+        let review=latest_review(raw,day);
+        if ["office","activity"].iter().any(|key|self.org_registry.allocation.stopped(raw,key)) {return None;}
+        if room<=0 || !self.valid_research_dues_policy(raw,Some(ceiling)) || vote.closed?>=review
+            || self.organization_motions(id).iter().any(|m|m.stage==Stage::Completed && m.closed.is_some_and(|d|d>=review)
+                && matches!(&m.measure,Measure::Allocate(c) if matches!(c.item(),"research_dues"|"civic_research_budget")))
+            || !self.member_research_eligible(raw) {return None;}
+        let cost=self.proposed_civic_research_cost(raw)?;
+        let senior=self.civic_research_senior_cost(raw,day)?;
+        let after_paper=self.organization_fund(raw)?.available.saturating_add(paper).checked_sub(senior)?;
+        if after_paper<0 {return None;}
+        // Invert the existing limit: only half of net cash may be budgeted.
+        let pct=i64::from(budget.percent());
+        let required=2*((100*cost+pct-1)/pct);
+        let amount=(required-after_paper).min(ceiling.limit(room));
+        (amount>0).then_some(ResearchShare{motion:vote.number,amount})
+    }
+
     pub(in crate::formal_bootstrap) fn collect_association_subscription(
         &mut self, raw: &str, day: i64, roll: &Roll,
     ) -> io::Result<()> {
@@ -258,16 +333,21 @@ impl InitialWorld {
         let minute = self.clock.snapshot().total_minutes;
         let center = roll.center.as_str();
         let (gap, claims) = self.association_invoice_claims(raw, day);
-        if gap <= 0 { return Ok(()); }
+        if gap<=0 && self.approved_member_target(raw,"research_dues").is_none() {return Ok(());}
         let Some(fund) = self.organization_fund(raw) else { return Ok(()); };
         let limits = Self::subscription_limits(roll, self.subscription_surplus(center)?);
-        let gross = (gap.min(MAX_AMOUNT - fund.cash).max(0) as u64).min(limits.iter().sum());
-        if gross == 0 { return Ok(()); }
-        // A class contribution too small to buy even one unit under the
-        // existing split must not consume the society's only debit window.
-        let grants = self.org_registry.allocation.split(raw, fund.available + gross as i64, &claims);
-        if !self.quote_organization_goods(raw,"paper",1)
-            .is_ok_and(|q| grants.iter().any(|&grant|grant >= q.amount_centimes)) { return Ok(()); }
+        let room=limits.iter().sum::<u64>().min((MAX_AMOUNT-fund.cash).max(0) as u64) as i64;
+        let paper=gap.min(room);
+        if paper>0 {
+            let grants = self.org_registry.allocation.split(raw,fund.available+paper,&claims);
+            if !self.quote_organization_goods(raw,"paper",1)
+                .is_ok_and(|q|grants.iter().any(|&grant|grant>=q.amount_centimes)) {return Ok(());}
+        }
+        let research=self.research_share(&id,day,paper,room-paper);
+        let extra=research.as_ref().map_or(0,|s|s.amount);
+        let gross=(paper+extra) as u64;
+        if gross==0 {return Ok(());}
+        let gap=gap+extra;
         let debits = apportion(gross, limits).map(|v| v as i64);
         let account = fund.account_id.to_owned();
         let key = batch(raw, day);
@@ -285,7 +365,7 @@ impl InitialWorld {
         for (a, debit) in accounts.iter_mut().zip(debits) { a.cash -= debit as f64; }
         local.household_cash = accounts.iter().map(|a| a.cash).sum();
         self.chamber_mut(&id).subscriptions.as_mut().expect("verified subscription").last = Some(Collection {
-            minute, center: roll.center.clone(), rate: roll.rate, gap, members: roll.members, debits,
+            minute, center: roll.center.clone(), rate: roll.rate, gap, members: roll.members, debits, research,
         });
         Ok(())
     }
@@ -321,6 +401,13 @@ impl InitialWorld {
             || p.members.iter().map(|&n| u128::from(n)).sum::<u128>() > u128::from(size)
             || !(1..=MAX_AMOUNT).contains(&p.gap) || !(1..=i128::from(p.gap)).contains(&total)
             || !self.ledger.has_payment_batch(&key) { return Err(bad()); }
+        if let Some(s)=&p.research {
+            if s.amount<=0 || i128::from(s.amount)>total || !self.organization_motions(id).iter().any(|m|
+                m.number==s.motion && m.basis==Power::Members && m.stage==Stage::Completed
+                && m.closed.is_some_and(|d|d<latest_review(raw,day))
+                && matches!(&m.measure,Measure::Allocate(AllocationChange::Target(k,Some(_))) if k=="research_dues"))
+            {return Err(bad());}
+        }
         for (i, &value) in p.debits.iter().enumerate() {
             let leg = format!("{key}:{i}");
             if value < 0 || p.members[i] > 0 && !eligible[i] || value > 0 && p.members[i] == 0
@@ -401,6 +488,14 @@ impl InitialWorld {
         if roll.members==[0;4] {return "分摊后无符合条件的居民会员".into();}
         let Some(node)=self.macro_economy.local.get(&roll.center) else {return "登记地无可用市场".into()};
         let book=&self.org_registry.allocation;
+        if let (Ok(id),Ok(spare))=(OrgId::new(raw),self.subscription_surplus(&roll.center)) {
+            let cap=Self::subscription_limits(&roll,spare).iter().sum::<u64>().min((MAX_AMOUNT-fund.cash) as u64) as i64;
+            let paper=self.association_invoice_claims(raw,day).0.min(cap);
+            if let Some(extra)=self.research_share(&id,day,paper,cap-paper) {
+                return format!("用纸优先 {}，研究筹资至多 {}，合并一次复核",self.organization_currency(raw).amount(paper),
+                    self.organization_currency(raw).amount(extra.amount));
+            }
+        }
         let items=["office","activity"];
         if items.iter().all(|key|book.stopped(raw,key)) {return "办公和活动用纸均已停办".into();}
         if !items.iter().any(|key|{
@@ -473,6 +568,9 @@ impl InitialWorld {
         if let Some(p) = &r.last {
             lines.push(format!("上次会库实收 {}  按 {} 收 {} / 缺口 {}", meeting_date(p.minute / MINUTES_PER_DAY),
                 rate(p.rate),display.amount(p.debits.iter().sum()), display.amount(p.gap)));
+            if let Some(s)=&p.research {
+                lines.push(format!("其中研究筹资 {}，会员第 {} 号决议",display.amount(s.amount),s.motion));
+            }
             for (i, class) in ["工人", "农户", "职员", "业主"].iter().enumerate() {
                 if p.debits[i] > 0 {
                     lines.push(format!("{class}  估计 {} 人    分户实扣 {}", p.members[i], display.amount(p.debits[i])));

@@ -37,6 +37,19 @@ struct Site {
     cleared: i64,
     grant: i64,
     requested: i64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    shop: Option<ShopWear>,
+}
+
+/// Unbilled work only. The enclosing wallet and site supply the account,
+/// operator and firm, including their ordinary retirement on a transfer.
+#[derive(Clone, Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ShopWear {
+    day: i64,
+    // LCM(40, 350). One residue preserves both physical thresholds.
+    posts: u16,
+    fractions: [u8; 2],
 }
 
 fn period(day: i64) -> i64 { (day - 1) / WEEK }
@@ -127,6 +140,13 @@ impl Wallet {
 pub(crate) struct Opening {
     free: i64,
     prior: BTreeMap<String, i64>,
+    daily_base: BTreeMap<String, i64>,
+}
+
+impl Opening {
+    pub(crate) fn shop_base(&mut self, firm: &str, bill: i64) {
+        self.daily_base.insert(firm.to_owned(), bill);
+    }
 }
 
 // A policy only divides an existing amount between supplies and repairs.
@@ -193,7 +213,7 @@ impl Ledger {
             let ordinary = (account.balance - account.reserved - wallet.wages - wallet.earned()).max(0);
             if fresh && (day - 1) % WEEK == 0 {
                 let prior = wallet.sites.iter().map(|(firm, site)| (firm.clone(),site.cleared)).collect();
-                opening.insert(payer, Opening { free: ordinary, prior });
+                opening.insert(payer, Opening { free: ordinary, prior, daily_base: BTreeMap::new() });
             }
         }
         self.factory.0 = next;
@@ -226,7 +246,9 @@ impl Ledger {
                 let first = quotes.get(firm).copied().unwrap_or(0);
                 let overhaul = overhauls.get(firm).copied().unwrap_or(0);
                 let supplies = if supplies_enabled(&row.operator, firm) {
-                    row.requested.max(first * WEEK)
+                    // A lot crossed with earlier work belongs to today only.
+                    let base = morning.daily_base.get(firm).copied().unwrap_or(first).min(first);
+                    row.requested.max(first + base * (WEEK - 1))
                 } else { 0 };
                 let forecast = (supplies + overhaul).min(MAX_AMOUNT);
                 let prior = morning.prior[firm].min(row.cleared).min(forecast);
@@ -278,6 +300,31 @@ impl Ledger {
             }
         }
         Ok(())
+    }
+
+    pub(crate) fn accrue_shop_work(&mut self, account: &str, firm: &str, operator: &str,
+        day: i64, worked: i64) -> Option<(u16, &mut [u8; 2])> {
+        let wallet = self.factory.0.get_mut(account)?;
+        if !wallet.collect_quotes || wallet.day != day || day <= 0 || worked <= 0 { return None; }
+        let site = wallet.sites.get_mut(firm)?;
+        if site.operator != operator { return None; }
+        let row = site.shop.get_or_insert_with(ShopWear::default);
+        if row.day >= day { return None; }
+        let previous = row.posts;
+        row.posts = ((i64::from(previous) + worked % 1400) % 1400) as u16;
+        row.day = day;
+        Some((previous, &mut row.fractions))
+    }
+
+    pub(crate) fn shop_work_matches(&self, account: &str, firm: &str, operator: &str,
+        day: i64, worked: i64, prior: u16) -> Option<bool> {
+        let site = self.factory.0.get(account)?.sites.get(firm)?;
+        Some(site.operator == operator && site.shop.as_ref().is_some_and(|s| s.day == day
+            && (i64::from(s.posts) - worked % 350).rem_euclid(350) == i64::from(prior)))
+    }
+
+    pub(crate) fn has_shop_wear(&self) -> bool {
+        self.factory.0.values().any(|w| w.sites.values().any(|s| s.shop.is_some()))
     }
 
     pub(crate) fn factory_limit(&self, account: &str, firm: &str, minute: i64) -> i64 {
@@ -448,6 +495,8 @@ impl Ledger {
             let mut remaining = account.balance;
             for (firm, row) in &wallet.sites {
                 if !firm.starts_with("firm:") || !seen.insert(firm) || row.operator.is_empty()
+                    || row.shop.as_ref().is_some_and(|s| s.day <= 0 || !(row.since..=wallet.day).contains(&s.day)
+                        || s.posts >= 1400 || s.fractions.iter().any(|p| *p >= 100 || *p % 25 != 0))
                     || !(0..=wallet.day).contains(&row.since) || !(0..=MAX_AMOUNT).contains(&row.requested)
                     || !(0..=remaining).contains(&row.grant)
                     || !(0..=remaining - row.grant).contains(&row.cleared) {

@@ -8,6 +8,8 @@ use std::collections::{BTreeSet, VecDeque};
 mod sources;
 #[path = "formal_telegraph/subsea_cable.rs"]
 pub mod subsea_cable;
+#[path = "formal_telegraph/telephone.rs"]
+mod telephone;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Section {
@@ -64,6 +66,10 @@ fn legacy_window() -> NewsWindow { NewsWindow::Legacy }
 #[derive(Default, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct WorldTelegraph {
+    #[serde(default,skip_serializing_if="telephone::Network::empty")]
+    phones:telephone::Network,
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    cable_restored: std::collections::BTreeMap<subsea_cable::CivilCircuit, i64>,
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     cable_outages: std::collections::BTreeMap<subsea_cable::CivilCircuit, subsea_cable::Outage>,
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
@@ -181,7 +187,7 @@ impl WorldTelegraph {
         {
             errors.push(error("world_telegraph", "press", "地方报务日期或属地失实"));
         }
-        if self.cable_outages.values().any(|outage| !outage.valid(now)) {
+        if self.cable_restored.values().any(|t| !(0..=now).contains(t)) || self.cable_outages.values().any(|outage| !outage.valid(now)) {
             errors.push(error("world_telegraph", "cable_outages", "电路停报时间无效"));
         }
         let mut last_wire = None;
@@ -508,6 +514,12 @@ impl InitialWorld {
     }
 
     pub(super) fn deliver_telegraph(&mut self, through: i64) {
+        self.end_brief_holds(through);
+        if !self.character_actions.panels.is_empty() {
+            if let Some(place)=self.player_current_place().map(str::to_owned) {
+                self.read_job_panel(&self.player.clone(),&place);
+            }
+        }
         while self.telegraph.wire.front().is_some_and(|item| item.arrives_minute <= through) {
             let mut row = self.telegraph.wire.pop_front().expect("checked wire queue").row;
             // The publication date is the delivery date, not the filing date.

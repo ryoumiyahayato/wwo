@@ -56,6 +56,16 @@ struct Application {
 }
 
 impl InitialWorld {
+    fn still_order_covers_next(&self, plant: &crate::formal_enterprise::IndustrialPlant,
+        center: &str, shift: i64, good: &str, lot: i64) -> bool {
+        let output = plant.output_lots(good, lot);
+        let next = output.interval(shift, 1);
+        // The book is already net of the current runs. No original still
+        // establishes a weekly delivery history for a missing co-product.
+        output.total(shift) > 0 && next > 0
+            && self.macro_economy.plant_shortfall(plant, center, good) * 1000. >= next as f64
+    }
+
     pub(super) fn review_rolling_credit(&mut self, day: i64) -> io::Result<()> {
         if day < WEEK || day % WEEK != 0 { return Ok(()); }
         if day >= 2 * WEEK { self.capitalize_first_banks(day)?; }
@@ -97,8 +107,13 @@ impl InitialWorld {
             let capacity = site.map_or(plant.daily_capacity, |s| s.daily_capacity);
             let mut sustained = false;
             if shift == capacity * plant.shifts_per_line() && capacity < 1_000 && signal.high_margin {
+                let installed = (self.economic_opening.industry_still_credit() && plant.original_still_batches() > 0)
+                    .then(|| plant.shift_stock(self.enterprises.material_stock(firm), site));
+                let plant = installed.as_ref().unwrap_or(plant);
                 for (good, &lot) in &plant.outputs {
-                    if self.macro_economy.commissioning_shortfall(&signal.center, good) * 1000. < lot as f64 {
+                    if installed.is_some() {
+                        if !self.still_order_covers_next(plant, &signal.center, shift, good, lot) { continue; }
+                    } else if self.macro_economy.plant_shortfall(plant, &signal.center, good) * 1000. < lot as f64 {
                         continue;
                     }
                     let line = (firm.clone(), signal.center.clone(), good.clone());
@@ -169,7 +184,17 @@ impl InitialWorld {
         let cash = balance.available;
         let id = format!("rolling_{}_{day}", target.trim_start_matches("organization:"));
         let machine = format!("machine:{id}");
-        let machine_price = if expand && signal.feasible && signal.high_margin && site.is_none_or(|s| s.peak_capacity < 1000)
+        let still_credit = self.economic_opening.industry_still_credit() && plant.original_still_batches() > 0;
+        let installed = still_credit.then(|| plant.shift_stock(self.enterprises.material_stock(&firm), site));
+        let same_order = installed.as_ref().is_none_or(|line| {
+            expand && shift == line.shift_capacity() && self.finance.weekly_shortages.as_ref()
+                .filter(|s| s.day == day - WEEK).is_some_and(|s| line.outputs.iter().any(|(good, &lot)| {
+                    s.lines.contains(&(firm.clone(), signal.center.clone(), good.clone()))
+                        && self.still_order_covers_next(line, &signal.center, shift, good, lot)
+                }))
+        });
+        let machine_price = if expand && same_order && signal.feasible && signal.high_margin && site.is_none_or(|s| s.peak_capacity < 1000)
+            && self.can_expand_industrial_line(plant)
             && !self.has_owned_equipment(&target) && self.allocation_room(&borrower)>0
             && !self.ledger.machine_holds().any(|(_,a,_)|a==plant.account()) {
             self.macro_economy.credit_spot_quote(&plant.polity, &signal.center, "machinery", 1000)
@@ -219,7 +244,7 @@ impl InitialWorld {
         if offers == [0; 2] { return Ok(()); }
         // The spot quote uses opening stock, so include all unconsumed
         // purchases and the currently installed capacity on repeat visits.
-        let plant = &plant.shift_stock(self.enterprises.material_stock(&firm), site);
+        let plant = &installed.unwrap_or_else(|| plant.shift_stock(self.enterprises.material_stock(&firm), site));
         let quote = if plant.inputs.is_empty() {
             // Extraction has no material order. Its resource limit was
             // checked by industrial_opportunity, including the extra line.
@@ -228,6 +253,11 @@ impl InitialWorld {
                 ((1..=offers[0]).contains(&principal) && signal.margin * WEEK as f64 >= principal as f64 * 0.4)
                     .then(|| (LoanPurpose::Expansion, "machinery".to_owned(), 1000, principal))
             })
+        } else if still_credit {
+            self.macro_economy.first_credit_purchase_with_outlet(
+                plant, &signal.center, shift, crisis.wage_bp(plant.district_id), cash, offers[0], offers[1],
+                Some(signal.expansion_margin),
+            )
         } else {
             self.macro_economy.first_credit_purchase(
                 plant, &signal.center, shift, crisis.wage_bp(plant.district_id), cash, offers[0], offers[1],
@@ -278,7 +308,7 @@ impl InitialWorld {
         let granted = branch.granted.get(lender).map_or(0,|g|g[i]);
         let paid = &mut branch.issued.entry(lender.clone()).or_default()[i];
         if principal > granted - *paid { return Ok(()); }
-        self.request_enterprise_loan(order)?;
+        self.request_site_loan(order, Some(&target))?;
         *paid += principal;
         self.invest_at_operated_site(&purchase, &id, &target, &good, milli)?;
         branch.applicants.get_mut(&borrower).expect("weekly applicant").paid = principal;

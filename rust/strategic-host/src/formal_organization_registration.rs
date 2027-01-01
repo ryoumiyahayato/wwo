@@ -395,7 +395,7 @@ impl InitialWorld {
 
     // Opening industrial plants without individual owners act in their own
     // name. Never let an enterprise ID bypass a manager or an insolvency case.
-    fn enterprise_consent(&self, enterprise: &str, actor: &str) -> bool {
+    pub(in crate::formal_bootstrap) fn enterprise_consent(&self, enterprise: &str, actor: &str) -> bool {
         let Some(org) = self.organization(enterprise).filter(|o| o.kind == OrganizationKind::Enterprise) else {
             return false;
         };
@@ -512,7 +512,7 @@ impl InitialWorld {
         self.official_ration_quote(person, target)
     }
 
-    fn official_ration_quote(&self, person: &str, target: i64) -> Option<i64> {
+    pub(super) fn official_ration_quote(&self, person: &str, target: i64) -> Option<i64> {
         if target <= 0 { return None; }
         if person != self.player {
             if let Some(offer) = self.local_bread_offer_for(person, target) {

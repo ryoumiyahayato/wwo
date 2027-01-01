@@ -10,6 +10,10 @@ pub(super) const BUNKER_MINUTES:i64=28*MINUTES_PER_DAY;
 pub(super) struct Plant {
     pub(super) installed:bool,
     pub(super) running_until:i64,
+    // Paid compressor load, not nominal capacity. One named consignment
+    // may occupy spare slots for the rest of a shift, even if withdrawn.
+    paid_load:u32,
+    quay_used:bool,
     // Fitted chambers travel with their freight and are unloaded where it lands.
     // Build at most one per plant over its lifetime. Not an abstract renewable quota.
     pub(super) empty_holds:u32,
@@ -18,7 +22,7 @@ pub(super) struct Plant {
 
 impl Plant {
     pub(super) fn valid(self)->bool {
-        self.empty_holds<1_000_000 && self.running_until>=0 && (self.installed || self.running_until==0 && !self.bunkered)
+        self.paid_load<=HOLD_TONNES && (!self.quay_used || self.paid_load>0) && (self.paid_load==0 || self.running_until>=MINUTES_PER_DAY) && self.empty_holds<1_000_000 && self.running_until>=0 && (self.installed || self.running_until==0 && !self.bunkered)
     }
 }
 
@@ -42,6 +46,25 @@ pub(crate) fn retention(g:&str, minutes:i64, powered:i64)->f64 {
 }
 
 impl MacroEconomy {
+    pub(crate) fn quay_shift(&self,center:&str)->Option<(i64,u32,bool)> {
+        let p=self.warehouse(center)?.cold;
+        (p.paid_load>0).then_some((p.running_until-MINUTES_PER_DAY,p.paid_load,p.quay_used))
+    }
+
+    pub(crate) fn spare_quay_load(&self,center:&str,now:i64)->Option<(i64,u32)> {
+        let (start,load,used)=self.quay_shift(center)?;
+        if used || now<start || !self.cold_hold_available(center,now) {return None;}
+        let node=self.local.get(center)?;
+        let occupied=["meat","fish","milk","butter","potatoes"].into_iter().filter_map(|g|{
+            Some(self.freight_mass(g).ok()?.tonnes(node.goods.get(g)?.inventory))
+        }).sum::<f64>().ceil() as u32;
+        Some((start,load.saturating_sub(occupied)))
+    }
+
+    pub(crate) fn occupy_quay(&mut self,center:&str) {
+        self.local.get_mut(center).unwrap().warehouse.as_mut().unwrap().cold.quay_used=true;
+    }
+
     pub(crate) fn cold_hold_available(&self,center:&str,now:i64)->bool{
         self.warehouse(center).is_some_and(|w| w.cold.bunkered && w.cold.running_until>now)
     }
@@ -135,6 +158,8 @@ impl MacroEconomy {
             // Coal-fired compressor; daily steam and refrigerant makeup cannot be banked.
             if self.cold_invoice(ledger,&id,minute,"room",300,&[("coal",load*23),("industrial_chemicals",2)])?{
                 plant.running_until=minute+MINUTES_PER_DAY;
+                plant.paid_load=load as u32;
+                plant.quay_used=false;
             }
             if review && plant.running_until>minute && !plant.bunkered && plant.empty_holds>0
                 && self.cold_invoice(ledger,&id,minute,"bunker",28*300,

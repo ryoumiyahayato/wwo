@@ -1,0 +1,25 @@
+{
+  "date": "1900-01-01",
+  "calibration": "Sächsische Maschinenfabrik zu Chemnitz, vorm. Richard Hartmann. The machine-tool department opened in 1857 and gained a new workshop in 1864. The 1892 account lists 4,000 workers, 250 staff, 17 steam engines and one turbine totalling 830 effective hp, and 23 boilers with 2,225 square metres for the whole works. The 5,761 machine tools were cumulative. No department throughput is given. One 1/100 catalogue batch per day is a model ceiling. Around 1900 the works exported about 30% to 24 countries. Supply to Kharkov gives no standing order or technology transfer.",
+  "references": [
+    "https://www.sem-chemnitz.de/historisches/saechsische-maschinenfabrik-ag/",
+    "https://iriran.ru/sites/default/files/2024-03/EconomicHistory_2007.pdf#page=99",
+    "https://www.chemnitz.de/fileadmin/chemnitz/media/aktuell/publikationen/downloads/jahrbuch_17_18.pdf#page=24",
+    "https://www.chemnitz.de/fileadmin/chemnitz/media/aktuell/publikationen/downloads/jahrbuch_17_18.pdf#page=34"
+  ],
+  "market_weight": "1895 census share 161017/3787688 applied to the existing Saxony pool. This estimates the opening share before the 1900 annexations of Gablenz, Altendorf and Kappel.",
+  "sites": [
+    {
+      "key": "hartmann_chemnitz",
+      "name": "萨克森机械厂（原理查德·哈特曼）",
+      "site_name": "开姆尼茨萨克森机械厂机床部",
+      "polity": "german_empire",
+      "district": "modern_admin1_fallback:DEU-1601:german_empire",
+      "labor_pool": "administrative_region:germany_sachsen",
+      "recipe": "machine_works",
+      "daily_capacity": 1,
+      "opening_stock_milli": {},
+      "source": "https://de.wikisource.org/wiki/S%C3%A4chsische_Maschinenfabrik_zu_Chemnitz,_vorm._Rich._Hartmann"
+    }
+  ]
+}

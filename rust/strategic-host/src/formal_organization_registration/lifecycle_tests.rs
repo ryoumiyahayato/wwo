@@ -395,3 +395,46 @@ fn conflicting_split_receipt_rolls_back_the_office_bill_and_child_identity() {
     assert!(world.organization(&child).is_none());
     assert_eq!(world.civic_chapter(&chapter_id(&key, 1)).unwrap().members, members);
 }
+
+#[test]
+fn b3_retired_paid_civic_research_and_mandate_restore_without_successor_or_refund() -> io::Result<()> {
+    use crate::formal_bootstrap::allocation::{AllocationChange, Satisfaction};
+    let b=WorldBootstrap::load()?;
+    let mut w=b.create(UK)?;
+    let id="organization:civic_uk_liberal";
+    let peer="organization:opening_london_merchant";
+    let p=w.player.clone();
+    w.join_local_association(id)?;
+    w.enroll_opening_civic(id,CHARTER,PLATFORM,BTreeSet::from([p.clone()]))?;
+    let actor=w.balance().unwrap().account_id.to_owned();
+    let source=w.ledger.cash_accounts().filter(|(_,r,n)|*r=="r1_cohort" && *n>=1_000_000)
+        .max_by_key(|(_,_,n)|*n).unwrap().0.to_owned();
+    let minute=w.clock.snapshot().total_minutes;
+    let cash=w.ledger.cash_conservation();
+    w.ledger.transfer("fixture:retirement:contribution",&source,&actor,1_000_000,minute,
+        "service_fee","research-roundtrip")?;
+    w.post_organization_payment("mandated_contribution",id,&p,1_000_000,FundPayment::Dues)?;
+    w.apply_allocation(id,AllocationChange::Target("civic_research_budget".into(),Some(Satisfaction::Full)))?;
+    let (payer,market,cap)=w.autonomous_civic_research_funds(id).expect("serving coordinator and confirmed fund");
+    let tech=w.eligible_research(id).filter(|(_,r,_)|i64::from(r.research_days)<=cap)
+        .find(|(k,_,_)|!w.technology_known_by(peer,k,w.clock.current_day())).unwrap().0.to_owned();
+    let before=w.organization_fund(id).unwrap().cash;
+    w.start_research(id,&tech)?;
+    let fee=i64::from(w.research_progress(id).unwrap().required_days);
+    let receipt=format!("research:{id}:{tech}:{minute}:0");
+    assert_eq!(w.organization_fund(id).unwrap().cash,before-fee);
+    w.leave_local_association(id)?;
+    assert!(w.civic_retired(id) && w.organization(id).is_none());
+    assert_eq!(w.civic_retirement(id).unwrap().returned,before-fee,"only remaining real cash is repaid");
+    let saved:serde_json::Value=w.snapshot();
+    let restored=b.restore_native(serde_json::from_value(saved)?)?;
+    let row=restored.snapshot();
+    assert_eq!(row["technology"][id]["retired_project"]["technology"].as_str(),Some(tech.as_str()));
+    assert!(restored.research_progress(id).is_none() && restored.autonomous_civic_research_funds(id).is_none());
+    assert!(!restored.technology_known_by(peer,&tech,restored.clock.current_day()));
+    assert!(restored.retained_research_payments().any(|p|p==receipt));
+    assert!(restored.ledger.has_payment(&receipt,&payer,&format!("account:market_receipts:{market}"),fee,"research",&tech));
+    assert_eq!(restored.ledger.cash_conservation(),cash);
+    eprintln!("ORG_RESEARCH retired={id} project={tech} paid={fee} retained_receipt={receipt} refund_of_surplus={} grant_to_peer=false",before-fee);
+    Ok(())
+}

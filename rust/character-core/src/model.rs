@@ -123,6 +123,8 @@ impl PersonRecord {
         )?;
         self.health.validate(day, self.registered_day)?;
         self.literacy.validate()?;
+        require(self.literacy.oral_day().is_none_or(|d|d>0 && d>=self.registered_day && d<=day),
+            "oral lesson outside the registered lifetime")?;
         if let Some(player) = &self.player {
             player.validate(self.identity.birth_day, day, &self.literacy)?;
         }

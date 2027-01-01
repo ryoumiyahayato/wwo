@@ -1,0 +1,6 @@
+day,origin,destination,tonnes,cross_border
+2,chile_1900,chile_1900,1.0,False
+3,south_african_republic,cshapes_gw_562,1.0,True
+3,british_isles_1900,british_isles_1900,40.0,False
+5,british_isles_1900,british_isles_1900,23.13,False
+7,british_isles_1900,british_isles_1900,31.892,False

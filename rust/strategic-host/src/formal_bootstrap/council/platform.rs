@@ -73,6 +73,10 @@ impl InitialWorld {
     }
 
     pub(super) fn local_platform_request(&self, row: &Org) -> Option<(usize, Measure)> {
+        self.platform_request_among(row,None)
+    }
+
+    pub(super) fn platform_request_among(&self,row:&Org,preferred:Option<Ideology>)->Option<(usize,Measure)> {
         if !matches!(row.kind(), Kind::Party | Kind::Guild) { return None; }
         let raw = row.id().as_str();
         let civic = self.civic_organization(raw)?;
@@ -81,9 +85,11 @@ impl InitialWorld {
         let present = self.organization_policy_bps(raw)?;
         let (i, gap) = local.iter().zip(present).enumerate()
             .map(|(i, (a, b))| (i, i32::from(*a) - i32::from(b)))
+            .filter(|(i,_)|preferred.is_none_or(|axis|IDEOLOGIES[*i]==axis))
             .max_by_key(|(i, gap)| (*gap, std::cmp::Reverse(*i)))?;
         // Two or more 250 bp steps of unrepresented demand justify a hearing.
         if gap >= 500 { return Some((1, Measure::Programme(IDEOLOGIES[i]))); }
+        if preferred.is_some() { return None; }
         let founding = self.founding_issue(raw)?;
         let tag = IDEOLOGIES.iter().position(|&axis| axis == founding)?;
         // The established bloc needs actual local backing. Its own routine

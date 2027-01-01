@@ -4,6 +4,7 @@ use crate::administrative::AdminId;
 use crate::l0_seasons::{crop_day, CropDay};
 use serde::Deserialize;
 use std::{collections::{BTreeMap, BTreeSet}, io, sync::{Arc, OnceLock}};
+mod rubber;
 
 #[derive(Deserialize)]
 struct Opening {
@@ -120,6 +121,24 @@ fn natural_crop_factor(traits: Option<&crate::resource_geography::DistrictNatura
 }
 
 impl DistrictSlots {
+    pub(crate) fn combine_area(&self) -> bool { self.cropland_m2 >= 200_000 }
+    pub(crate) fn strip_grams(&self,crop:CropDay)->u32 {
+        (self.natural_crop_factor*f64::from(crop.output_bp)*100./365.).ceil() as u32
+    }
+    pub(crate) fn surveyed_ceiling_kg(&self,good:usize,crop:CropDay) -> u32 {
+        if crop.yield_bp == 0 || crop.output_bp == 0 {return 0;}
+        let Some((_,base,_)) = self.annual_slots().find(|&(i,_,c)| i == good && c) else {return 0;};
+        let plot = base.min(40. / 365.) * self.natural_crop_factor * f64::from(crop.output_bp) / 10.;
+        let loss = (10_000. / f64::from(crop.yield_bp) - 1.).max(0.);
+        let recoverable = match crop.shock {
+            crate::l0_seasons::Shock::Flood => plot * loss / 3.,
+            crate::l0_seasons::Shock::Drought | crate::l0_seasons::Shock::WeakMonsoon =>
+                (base*self.natural_crop_factor*f64::from(crop.output_bp)/10.*loss).min((8_000_f64/57.).ceil()),
+            _ => 0.,
+        };
+        // The steepest release of a declining term is ceil(2Q/(span+1)).
+        (plot+recoverable+(16_000_f64/113.).ceil()*(f64::from(crop.yield_bp)/10_000.).min(1.)).ceil() as u32
+    }
     pub(crate) fn undeveloped_milli(&self, good: usize) -> u64 {
         let opening = self.limits.iter().find(|(g, _)| *g == good)
             .map_or(0, |(_, limit)| (limit.base * 1000.).round() as u64);
@@ -355,13 +374,24 @@ pub(super) struct PreviousLot<const N: usize> {
 #[derive(Clone, Default)]
 pub(crate) struct Catchment {
     pub districts: Vec<Arc<DistrictSlots>>,
+    pub(crate) named_oil_only: bool,
     by_resource: BTreeMap<ResourceKey, Vec<(usize, DailyLimit)>>,
     collection: Option<BTreeMap<AdminId, super::short_legs::Leg>>,
+    namdang: Option<super::short_legs::Leg>,
     station: Option<String>,
 }
 pub(crate) type CatchmentSlots = Arc<Catchment>;
 
 impl Catchment {
+    pub(crate) fn namdang_connected(&self) -> bool { self.namdang.is_some() }
+
+    pub(crate) fn bind_namdang(&mut self, hub: [f64; 2]) {
+        if self.named_oil_only && self.collection.is_some() && self.districts.len() == 1
+            && self.districts[0].id.index() == 4429 {
+            self.namdang = Some(super::short_legs::Leg::from_site(
+                self.districts[0].id, super::assam::lease::COLLIERY, hub));
+        }
+    }
     pub(crate) fn short_leg_station(&self)->Option<&str>{self.station.as_deref()}
 
     pub(crate) fn locate_hub(&mut self, point:Option<[f64;2]>, station:Option<&str>, can_collect:impl Fn([f64;2],[f64;2])->bool) {
@@ -371,6 +401,16 @@ impl Catchment {
     }
     pub fn produces(&self, good: usize) -> bool {
         self.by_resource.contains_key(&ResourceKey::Commodity(good))
+    }
+
+    // Rubber has a steady daily limit. Restoration can check the physical
+    // ceiling without reconstructing yesterday's workforce or cash.
+    pub(crate) fn connected_rubber_limit(&self, good: usize, mature: impl Fn(AdminId) -> u64) -> f64 {
+        let Some(legs) = &self.collection else { return 0. };
+        self.districts.iter().filter(|site| legs.contains_key(&site.id)).map(|site| {
+            let wild = site.limits.iter().find(|(i, _)| *i == good).map_or(0., |(_, q)| q.base);
+            wild + mature(site.id) as f64 / 1000.
+        }).sum()
     }
 }
 
@@ -394,7 +434,7 @@ impl From<Vec<Arc<DistrictSlots>>> for Catchment {
         for sites in by_resource.values_mut() {
             sites.sort_by_key(|&(i, _)| std::cmp::Reverse(fewest_sources[i]));
         }
-        Self { districts, by_resource, collection:None, station:None }
+        Self { districts, by_resource, collection:None, namdang:None, station:None, named_oil_only: false }
     }
 }
 
@@ -405,6 +445,11 @@ pub(crate) struct ResourceDay {
     harvest: Arc<[f64]>,
     crop_day_number: i64,
     improved_tonnes: BTreeMap<(AdminId, ResourceKey), f64>,
+    surveyed_share: BTreeMap<(AdminId, usize), f64>,
+    seed_strip: BTreeMap<AdminId,(f64,bool,bool)>,
+    registered: BTreeMap<AdminId,bool>,
+    pub(crate) combine_drivers: BTreeSet<String>,
+    combine_share: BTreeMap<(AdminId, ResourceKey), f64>,
     renewable: Arc<[RenewableDay]>,
     crop_windows: [crate::l0_seasons::reserve::Horizon; 3],
     pub(crate) ice_window: crate::l0_seasons::reserve::Horizon,
@@ -413,12 +458,14 @@ pub(crate) struct ResourceDay {
     district_hours: Vec<Option<f64>>,
     unlocated_hours: f64,
     non_extractive_hours: f64,
+    civilian_districts: BTreeMap<AdminId,f64>,
     used: BTreeMap<(AdminId, ResourceKey), f64>,
     // One budget per district and shift, shared by all cultivated outputs.
     // Quotes and direct-delivery trials already clone the rest of this shift.
     cropland_remaining_m2: Vec<u64>,
     // Clones used for quotes and failed deliveries never reach the book.
     mines: BTreeMap<usize, Vec<MineShift>>,
+    private_coal: Option<usize>,
 }
 
 #[derive(Clone)]
@@ -512,13 +559,11 @@ impl ResourceDay {
         } else {
             0.
         };
-        let non_extractive_hours = without_resources.into_iter()
-            .map(|(id, hours)| {
-                if available(id) {
-                    unlocated_available = true;
-                    hours as f64 * located_share
-                } else { 0. }
-            }).sum::<f64>();
+        let civilian_districts = without_resources.into_iter().map(|(id,hours)| {
+            let open=available(id);
+            unlocated_available |= open;
+            (id,if open {hours as f64*located_share} else {0.})
+        }).collect();
         Self {
             slots: Arc::clone(slots),
             crop_windows: [-45., 0., 45.].map(|lat|
@@ -526,6 +571,10 @@ impl ResourceDay {
                     crate::l0_seasons::harvest_month(crate::calendar::date_at_day(d).1, lat), 93)),
             ice_window: Default::default(),
             last_draw: Vec::new(), crop_day_number: day, improved_tonnes: BTreeMap::new(),
+            surveyed_share: BTreeMap::new(),
+            seed_strip:BTreeMap::new(),
+            registered:BTreeMap::new(),
+            combine_drivers: BTreeSet::new(), combine_share: BTreeMap::new(),
             harvest: slots.districts.iter().map(|slot| {
                 let seasonal = slot.crop_day(day).map_or(1., |crop| f64::from(crop.output_bp) / 10_000.);
                 seasonal * slot.natural_crop_factor
@@ -535,11 +584,12 @@ impl ResourceDay {
             unlocated_hours,
             // Missing extraction rights do not close ordinary workshops, but
             // their located workforce is still subject to the district contest.
-            non_extractive_hours: non_extractive_hours
-                + if unpartitioned == 0 && unlocated_available { remaining } else { 0. },
+            civilian_districts,
+            non_extractive_hours: if unpartitioned == 0 && unlocated_available { remaining } else { 0. },
             used: BTreeMap::new(),
             cropland_remaining_m2: slots.districts.iter().map(|slot| slot.cropland_m2).collect(),
             mines: BTreeMap::new(),
+            private_coal: None,
         }
     }
 
@@ -630,8 +680,31 @@ impl ResourceDay {
         (self.slots.districts.len(),self.slots.collection.as_ref().map_or(0,BTreeMap::len))
     }
     pub(crate) fn short_legs_active(&self)->bool {self.slots.collection.is_some()}
+    pub(crate) fn named_oil_only(&self) -> bool { self.slots.named_oil_only }
     pub(super) fn short_leg(&self,id:AdminId)->Option<super::short_legs::Leg> {
         self.slots.collection.as_ref()?.get(&id).copied()
+    }
+    pub(super) fn collection_leg(&self, id: AdminId, good: &str) -> Option<super::short_legs::Leg> {
+        if id.index() == 4429 && good == "coal" && self.slots.namdang.is_some() {
+            return self.slots.namdang;
+        }
+        // Telaga Said to Brandan. No public routing edge. The dedicated
+        // crude line pays terminal handling and takes at least one day.
+        if self.langkat_pipe(id, good) {
+            return Some(super::short_legs::Leg { effort_km: 0. });
+        }
+        // V12's well landing is at the calibrated field, 153 km north of
+        // the district centroid. Keep loading, unloading, cost and transit.
+        if id.index() == 6033 && good == "crude_petroleum" && self.named_oil_only() && self.short_legs_active()
+            && self.short_leg_station() == Some("hub:cshapes_gw_750:yenangyaung") {
+            let well = [94.880, 20.460];
+            return Some(super::short_legs::Leg::from_site(id, well, well));
+        }
+        self.short_leg(id)
+    }
+    pub(super) fn langkat_pipe(&self, id: AdminId, good: &str) -> bool {
+        id.index() == 4381 && good == "crude_petroleum" && self.named_oil_only()
+            && self.short_legs_active() && self.slots.districts.len() == 1 && self.slots.districts[0].id == id
     }
     pub(super) fn short_leg_station(&self)->Option<&str>{self.slots.short_leg_station()}
     /// Paid mature stands increase only the daily physical ceiling on suitable
@@ -646,9 +719,44 @@ impl ResourceDay {
         else { entries.push((i, DailyLimit { base: added, crop: false, uses_cropland: false, renewable: RenewableSeason::Steady })); }
     }
 
+    // Resident production works on a quote clone. Carry only the final
+    // labor balances back to the shift, not its mine or crop postings.
+    pub(super) fn take_labor(self)->(Vec<Option<f64>>,f64){(self.district_hours,self.unlocated_hours)}
+    pub(super) fn close_labor(&mut self,left:(Vec<Option<f64>>,f64)){
+        (self.district_hours,self.unlocated_hours)=left;
+    }
+
+    pub(crate) fn civil_budget(&mut self,id:AdminId)->Option<&mut f64>{
+        if self.civilian_districts.contains_key(&id){return self.civilian_districts.get_mut(&id);}
+        self.district_budget(id)
+    }
+
+    pub(crate) fn school_budget(&mut self,id:Option<AdminId>)->Option<&mut f64>{
+        match id {
+            Some(id)=>self.civil_budget(id),
+            None if self.unlocated_hours>0. || self.non_extractive_hours==0.=>Some(&mut self.unlocated_hours),
+            None=>Some(&mut self.non_extractive_hours),
+        }
+    }
+
     pub(crate) fn district_budget(&mut self, id: AdminId) -> Option<&mut f64> {
         let slot = self.slots.districts.iter().position(|s| s.id == id)?;
         Some(self.district_hours[slot].as_mut().unwrap_or(&mut self.unlocated_hours))
+    }
+
+    // This daily allocation is never a public deposit. Only the original
+    // operator's funded shift can bind it; the persistent lease closes on draw.
+    pub(crate) fn bind_namdang_shift(&mut self, good: usize) -> bool {
+        if self.slots.namdang.is_none() { return false; }
+        if self.private_coal == Some(good) {
+            return self.mines[&good][0].mined == 0;
+        }
+        if self.mines.contains_key(&good) { return false; }
+        let lot = super::assam::lease::LOT_KG as u64;
+        self.mines.insert(good, vec![MineShift { slot: 0, sea_salt: 0, available: lot,
+            shallow: lot, mined: 0, factor: 1., lift: 0. }]);
+        self.private_coal = Some(good);
+        true
     }
 
     pub(crate) fn bind_mine(&mut self, id: AdminId, good: usize, name: &str, deposit: &crate::mineral_lifecycle::Deposit) {
@@ -729,7 +837,7 @@ impl ResourceDay {
     }
 
     pub fn available_labor_hours(&self) -> f64 {
-        self.district_hours.iter().flatten().sum::<f64>() + self.unlocated_hours + self.non_extractive_hours
+        self.district_hours.iter().flatten().sum::<f64>() + self.unlocated_hours + self.non_extractive_hours + self.civilian_districts.values().sum::<f64>()
     }
 
     // Weight the normal daily harvest plan by each open district's baseline yield.
@@ -757,6 +865,9 @@ impl ResourceDay {
             + if limit.crop { self.improved_tonnes.get(&(self.slots.districts[i].id, good)).copied().unwrap_or(0.) } else { 0. }
     }
 
+    pub(crate) fn mark_seed_strip(&mut self, id:AdminId) {self.seed_strip.insert(id,(0.,false,false));}
+    pub(crate) fn register_seed_crop(&mut self,id:AdminId,cover:bool){self.registered.insert(id,cover);}
+
     pub(crate) fn bind_farm_fields(&mut self, day: i64, fields: &BTreeMap<AdminId, super::ag_modernization::Field>, grain: &[usize; 4]) {
         if fields.is_empty() { return; }
         for (i, site) in self.slots.districts.iter().enumerate() {
@@ -773,8 +884,69 @@ impl ResourceDay {
             // Fertilized grain still fails in proportion to the surviving crop in this field.
             let soil = field.soil.daily(day) / 1000. * (f64::from(crop.yield_bp) / 10_000.).min(1.);
             let water = field.water.daily(day) / 1000.; // one kg of recoverable grain per cubic metre
-            let tonnes = soil + water.min(dry_loss);
-            if tonnes > 0. { self.improved_tonnes.insert((site.id, ResourceKey::Commodity(good)), tonnes); }
+            let plot = limit.base.min(40. / 365.) * self.harvest[i];
+            let flood_loss = if crop.shock == crate::l0_seasons::Shock::Flood {
+                plot * (10_000. / f64::from(crop.yield_bp) - 1.).max(0.)
+            } else { 0. };
+            let affected=self.registered.contains_key(&site.id)
+                && crop.phase==crate::l0_seasons::CropPhase::Harvest
+                && super::ag_modernization::seed::event(site.id,field.crop,day);
+            let covered=affected && self.registered[&site.id];
+            // Only the registered tonne is exposed. The comparison is the
+            // same strip without protection, not a second physical draw.
+            let strip=(self.harvest[i]/365.).min(plot/40.);
+            let loss=if covered{strip*0.05}else if affected{strip*0.10}else{0.};
+            let tonnes = soil + water.min(dry_loss) + field.projects.effect(day, plot, flood_loss)-loss;
+            if field.stage == 3 && !field.private_works && field.reviewed == day && base + tonnes > 0. {
+                let share = ((plot + tonnes) / (base + tonnes)).clamp(0., 1.);
+                self.surveyed_share.insert((site.id, good), share);
+                // Baseline tonne, with this site's own soil and weather.
+                // Improvements and cover strips belong to the other 39.
+                if let Some(part)=self.seed_strip.get_mut(&site.id) {
+                    *part=((strip/(base+tonnes)).clamp(0.,share),affected,covered);
+                }
+                if field.projects.combine == day && day > 0 && !self.combine_drivers.is_empty() {
+                    // One paid eight-hour shift, at most one tonne. Factor the
+                    // full daily ceiling so split passes cannot reuse a shift.
+                    self.combine_share.insert((site.id,ResourceKey::Commodity(good)), share.min(1. / (base + tonnes)));
+                }
+            }
+            if tonnes != 0. { self.improved_tonnes.insert((site.id, ResourceKey::Commodity(good)), tonnes); }
+        }
+    }
+
+    // Attribute only the surveyed fraction of this pass's actual grain draw.
+    pub(super) fn record_field_harvest(&self, good: usize, output: f64, kept:f64,
+        fields: &mut BTreeMap<AdminId, super::ag_modernization::Field>,
+        mut dry:impl FnMut(AdminId,i64,f64)->f64) {
+        if self.surveyed_share.is_empty() || output <= 0. { return; }
+        let total = self.last_draw.iter().map(|(_, q)| q).sum::<f64>();
+        if total <= 0. { return; }
+        for &(d, draw) in &self.last_draw {
+            if let (Some(&share), Some(field)) = (self.surveyed_share.get(&(d,good)), fields.get_mut(&d)) {
+                let kg = (output * (draw / total) * share * 1000.).floor() as u32;
+                field.harvested_kg = field.harvested_kg.saturating_add(kg);
+                if let Some(&(part,affected,covered))=self.seed_strip.get(&d) {
+                    let before=(output.min(total)*(draw/total)*part*1_000_000.).floor() as u32;
+                    field.before_grams=field.before_grams.saturating_add(before);
+                    let base=field.before_grams;
+                    field.control_grams=if affected{(u64::from(base)*9/10) as u32}else{base};
+                    field.trial_grams=field.control_grams+if covered{base/20}else{0};
+                }
+                let retained = kept * (draw / total) * share;
+                field.retained_kg = field.retained_kg.saturating_add((retained * 1000.).floor() as u32)
+                    .min(field.harvested_kg);
+                if field.projects.combine == field.reviewed && field.reviewed > 0 {
+                    if let Some(ratio) = self.combine_share.get(&(d, ResourceKey::Commodity(good))) {
+                        let cut = (output * (draw / total) * ratio * 1000.).floor() as u32;
+                        field.projects.combined_kg = field.projects.combined_kg.saturating_add(cut).min(1000);
+                    }
+                }
+                if kept > 0. && field.projects.drying == field.reviewed {
+                    let dried = (dry(d,field.reviewed,retained) * 1000.).floor() as u32;
+                    field.projects.dried_kg = field.projects.dried_kg.saturating_add(dried).min(1000);
+                }
+            }
         }
     }
 
@@ -792,7 +964,44 @@ impl ResourceDay {
     }
 
     pub fn capacity(&self, good: usize, hours_per_unit: f64, district: Option<AdminId>) -> f64 {
+        if self.private_coal == Some(good) { return 0.; }
         self.shift_capacity(good, hours_per_unit, district, false)
+    }
+
+    // A connected inquiry uses the same filter as its incremental draw.
+    pub(super) fn rubber_collection(&self, good: usize, rate: f64, mut room: f64,
+        connected_only: bool, mut spare_hours: Option<f64>) -> (f64, i64, i64) {
+        let key = ResourceKey::Commodity(good);
+        let mut shared = self.unlocated_hours;
+        let mut total = 0.;
+        let mut delay = 0;
+        let mut fee = 0;
+        for &(i, limit) in self.slots.by_resource.get(&key).into_iter().flatten() {
+            let hours = self.district_hours[i].unwrap_or(shared);
+            let units = self.remaining_limit(i, key, limit).min(hours / rate).min(room);
+            if units <= 0. { continue; }
+            let id = self.slots.districts[i].id;
+            let Some(leg) = self.collection_leg(id, "natural_rubber") else {
+                if connected_only { continue; }
+                break;
+            };
+            let mut field_rate = rate;
+            let mut units = units;
+            if let Some(free) = &mut spare_hours {
+                field_rate += leg.cart_hours();
+                let all_hours = field_rate + super::short_legs::UNLOAD_HOURS_PER_TONNE;
+                units = units.min(hours / field_rate).min(*free / all_hours);
+                if units <= 0. { continue; }
+                *free = (*free - units * all_hours).max(0.);
+            }
+            delay = delay.max(leg.days());
+            fee += (units * leg.fee_per_tonne()).ceil() as i64;
+            if self.district_hours[i].is_none() { shared = (shared - units * field_rate).max(0.); }
+            total += units;
+            room -= units;
+            if room <= 0. { break; }
+        }
+        (total, delay, fee)
     }
 
     pub(crate) fn shift_capacity(&self, good: usize, hours_per_unit: f64, district: Option<AdminId>, pumped: bool) -> f64 {
@@ -909,6 +1118,10 @@ impl ResourceDay {
         &mut self, good: usize, requested: f64, hours_per_unit: f64,
         district: Option<AdminId>, budget: f64, supplies: [f64; 2],
     ) -> (f64, f64, [f64; 2]) {
+        if self.private_coal == Some(good) {
+            self.last_draw.clear();
+            return (0., 0., [0.; 2]);
+        }
         self.extract_mine_shift(good, requested, hours_per_unit, district, budget, false, supplies)
     }
 
@@ -960,21 +1173,43 @@ impl ResourceDay {
     }
 
     fn extract_for(&mut self, good: ResourceKey, requested: f64, hours_per_unit: f64, district: Option<AdminId>) -> f64 {
+        self.extract_matching(good, requested, hours_per_unit, |id| district.is_none_or(|wanted| wanted == id))
+    }
+
+    fn extract_matching(&mut self, good: ResourceKey, requested: f64, hours_per_unit: f64,
+        accepts: impl Fn(AdminId) -> bool) -> f64 {
+        self.draw_crop_or_resource(good, requested, hours_per_unit, accepts, false).0
+    }
+
+    pub(super) fn local_primary_shift(&mut self, good: usize, requested: f64, rate: f64) -> (f64, f64) {
+        self.last_draw.clear();
+        self.draw_crop_or_resource(ResourceKey::Commodity(good), requested, rate, |_| true, true)
+    }
+
+    fn draw_crop_or_resource(&mut self, good: ResourceKey, requested: f64, hours_per_unit: f64,
+        accepts: impl Fn(AdminId) -> bool, local: bool) -> (f64, f64) {
         if !requested.is_finite() || requested <= 0. || !hours_per_unit.is_finite() || hours_per_unit <= 0. {
-            return 0.;
+            return (0.,0.);
         }
         let mut extracted = 0.;
+        let mut saved = 0.;
         let Some(entries) = self.slots.by_resource.get(&good) else {
-            return 0.;
+            return (0.,0.);
         };
         for &(i, cap) in entries {
             let id = self.slots.districts[i].id;
-            if district.is_some_and(|wanted| wanted != id) {
+            if !accepts(id) {
                 continue;
             }
             let limit = self.remaining_limit(i, good, cap);
             let hours = self.district_hours[i].unwrap_or(self.unlocated_hours);
-            let units = (requested - extracted).min(limit).min(hours / hours_per_unit);
+            // Simulation assumption: one third fewer manual hours on the
+            // machine's part of the crop. No change to standing grain or area.
+            let fraction = if local && cap.crop {
+                self.combine_share.get(&(id,good)).copied().unwrap_or(0.) / 3.
+            } else { 0. };
+            let rate = hours_per_unit * (1. - fraction);
+            let units = (requested - extracted).min(limit).min(hours / rate);
             if units > 0. {
                 if cap.uses_cropland {
                     // Price, labor, and the seasonal per-area yield set this
@@ -989,7 +1224,8 @@ impl ResourceDay {
                 }
                 *self.used.entry((id, good)).or_default() += units;
                 let remaining_hours = self.district_hours[i].as_mut().unwrap_or(&mut self.unlocated_hours);
-                *remaining_hours = (hours - units * hours_per_unit).max(0.);
+                *remaining_hours = (hours - units * rate).max(0.);
+                saved += units * hours_per_unit * fraction;
                 self.last_draw.push((id,units));
                 extracted += units;
                 if extracted >= requested {
@@ -997,7 +1233,7 @@ impl ResourceDay {
                 }
             }
         }
-        extracted
+        (extracted,saved)
     }
 }
 

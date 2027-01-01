@@ -7,7 +7,7 @@ use std::{cell::{Cell, RefCell}, io};
 use wwo_map_lab::{
     formal_bootstrap::{
         allocation::{AllocationChange, Priority, Satisfaction},
-        council::{meeting_date as date, Ballot, Directory, Levy, Measure, Negotiation, PolicyAxis, Request, Stage},
+        council::{meeting_date as date, PoolQuote, Ballot, Directory, Levy, Measure, Negotiation, PolicyAxis, Request, Stage},
         market_party::OrgId,
         organization_registration::{AssociationApplication, AssociationForm},
         regime::ConstitutionCommand, InitialWorld,
@@ -57,6 +57,7 @@ enum Page {
 enum Decision {
     Leave,
     Partnership(i64),
+    LaborEntry((String,i64,i64,i64)),
     ApplyDock(i64, i64),
     CancelDock(i64),
     ApplyFactory(String, String, i64),
@@ -69,6 +70,18 @@ enum Decision {
     Constitution(ConstitutionCommand),
     Issue(Measure),
     Sponsor(usize, Measure),
+    GuestAuthor(String),
+    Liaison(String),
+    PoolCover(PoolQuote),
+    IncomeCover((u64,String,String,i64,i64,i64,i64)),
+    Consumer(u64,u8,String),
+    Pension(u64,u8,String),
+    InjuryCover((u64,String,String,i64,i64)),
+    DisclosureAppeal(u64),
+    Settlement(u64,u8,String),
+    WageTerms(u64),
+    Conference(u64),
+    Mandate(u64,Option<(u64,bool)>),
     Agree(Negotiation),
     Vote(u64, Principal, Ballot),
 }
@@ -497,6 +510,51 @@ fn commit(w: &mut InitialWorld, id: &OrgId, decision: Decision) -> io::Result<(T
             w.issue_organization_order(id, measure)?;
             (tab, "行政命令已生效。".into())
         }
+        Decision::LaborEntry(q) => {
+            w.sign_labor_entry(id.as_str(),&q)?;
+            (Tab::Motions,"已付入会费并记入本会实名簿。".into())
+        }
+        Decision::GuestAuthor(key) => {
+            w.sign_guest_author(id.as_str(),&key)?;
+            (Tab::Motions,"本人已付稿纸款，本小时撰写。译页仅限本日晚课。".into())
+        }
+        Decision::Liaison(key)=>{
+            w.sign_liaison(id.as_str(),&key)?;
+            (Tab::Motions,"本会已付款并交付动员纸。次晨军方另核值班。".into())
+        }
+        Decision::PoolCover(q) => {
+            w.take_pooled_cover(id,&q)?;
+            (Tab::Motions,"异业保证和工会准备金分别冻结，尚未给付。".into())
+        }
+        Decision::IncomeCover(q) => {
+            w.take_income_cover(id,&q)?;
+            (Tab::Motions,format!("已在岗投保，工会冻结 {} 分。限原厂破产解约。",q.5))
+        }
+        Decision::Consumer(n,a,label) => (Tab::Motions,w.sign_consumer(id,n,a,&label)?),
+        Decision::Pension(n,a,label) => (Tab::Motions,w.sign_pension(id,n,a,&label)?),
+        Decision::InjuryCover(q) => {
+            w.take_injury_cover(id,&q)?;
+            (Tab::Motions,format!("已参保，工会预留 {} 分。限原合同岗位一次工伤。",q.3))
+        }
+        Decision::Settlement(ticket,action,label) => {
+            (Tab::Motions,w.sign_settlement_choice(id.as_str(),ticket,action,&label)?)
+        }
+        Decision::DisclosureAppeal(n) => {
+            w.sign_disclosure_appeal(id,n)?;
+            (Tab::Motions,format!("本人申诉成立，第 {n} 号强制公开案已终止。上级恢复权限后须重新提案。"))
+        }
+        Decision::WageTerms(n) => {
+            w.sign_wage_terms(id,n)?;
+            (Tab::Motions,format!("第 {n} 号已签署当前阶段。调解建议须双方签收，补薪须等新班结算。"))
+        }
+        Decision::Conference(n) => {
+            w.sign_conference(id,n)?;
+            (Tab::Motions,format!("已签第 {n} 号联席授权，未改变章程。"))
+        }
+        Decision::Mandate(n,action) => {
+            w.use_mandate(id,n,action)?;
+            (Tab::Motions,format!("第 {n} 号单项委任已用印。"))
+        }
         Decision::Sponsor(slot, measure) => {
             let n = w.propose_organization_measure(id, slot, measure)?;
             (Tab::Motions, format!("{}已提出第 {n} 号议案。", w.faction_name(id, slot)))
@@ -507,7 +565,11 @@ fn commit(w: &mut InitialWorld, id: &OrgId, decision: Decision) -> io::Result<(T
         }
         Decision::Vote(n, voice, vote) => {
             w.cast_organization_vote(id, n, voice, vote)?;
-            (Tab::Motions, format!("第 {n} 号议案已登记{}。表决日前可调整未承诺的立场。", vote.label()))
+            if w.organization_motions(id).iter().any(|m|m.number==n && m.secret_ballot()) {
+                (Tab::Motions,format!("第 {n} 号议案已封票。表决日前本人可调整。"))
+            } else {
+                (Tab::Motions, format!("第 {n} 号议案已登记{}。表决日前可调整未承诺的立场。", vote.label()))
+            }
         }
     })
 }

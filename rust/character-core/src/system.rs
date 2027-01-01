@@ -186,6 +186,19 @@ impl CharacterSystem {
         Ok(())
     }
 
+    pub fn completed_oral_lesson(&mut self, id: &str, tutor: &str, language: Language, effort: u16, source: &str) -> Result<()> {
+        let instructor=self.record(tutor)?;
+        require(id!=tutor && instructor.health.death.is_none() && instructor.literacy.can_speak(language)
+            && instructor.literacy.can_listen(language) && instructor.literacy.can_read(language)
+            && (1..=SCALE).contains(&effort), "invalid oral instructor or effort")?;
+        let mut person=self.record(id)?.clone();
+        require(person.health.death.is_none(), "oral lesson requires a living person")?;
+        person.literacy.oral_lesson(language,self.day,effort,source)?;
+        person.validate(self.day)?;
+        self.people.insert(id.into(),person);
+        Ok(())
+    }
+
     pub fn completed_reading_lesson(&mut self, id: &str, language: Language, effort: u16, source: &str) -> Result<()> {
         let mut person = self.record(id)?.clone();
         require(person.health.death.is_none() && (1..=SCALE).contains(&effort), "invalid reading lesson")?;

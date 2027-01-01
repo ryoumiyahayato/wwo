@@ -14,8 +14,30 @@ use serde::{Deserialize, Serialize};
 use std::{collections::{BTreeMap, BTreeSet}, io};
 
 mod franchise;
+mod budget_seats;
+mod screen_rights;
 mod business;
 mod meetings;
+mod peace;
+mod strike_aid;
+mod injury;
+mod pensions;
+mod cooperative;
+mod income;
+pub use income::PoolQuote;
+mod bargain;
+pub use bargain::{Bargain,Consult};
+pub(in crate::formal_bootstrap) use bargain::WageTalk;
+mod conference;
+pub use conference::Conference;
+mod recall;
+mod secrecy;
+mod broadcast_charter;
+mod language_policy;
+mod home_rule;
+mod appeals;
+mod mandates;
+pub use mandates::Brief;
 mod negotiation;
 mod daily;
 mod information;
@@ -45,6 +67,8 @@ const HISTORY: usize = 8;
 const DRAFT_DAYS: i64 = 2;
 const REVIEW_DAYS: i64 = 4;
 const COMMISSION_DAYS: i64 = 30;
+pub(in crate::formal_bootstrap) const MANDATE_DAYS:u16=COMMISSION_DAYS as u16;
+pub(in crate::formal_bootstrap) const RECALL_DAYS:u16=(2*(DRAFT_DAYS+REVIEW_DAYS)) as u16;
 const REPRESENTATION_DAYS: i64 = 90;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
@@ -112,8 +136,20 @@ pub enum Measure {
     Invest { issuer: String, units: i64 },
     Issue { subscriber: String, authorization: u64, units: i64 },
     Programme(Ideology),
+    LayoffAid{limit:i64},
+    Pension{limit:i64},
+    InjuryAid{limit:i64},
+    StrikeAid{agent:String,limit:i64},
+    Bargain(Bargain),
+    Conference(Conference),
+    Recall {person:String,slot:usize,until:i64,receipt:u64},
+    Mandate {person:String,slot:usize,joined:i64,topic:Brief},
+    PeacePetition { government:String, opponent:String, declaration:String, declared:i64 },
     Position(PolicyAxis, u16),
     Levy { axis: Levy, before: u16, after: u16 },
+    HomeAct{child:String,link:u64},
+    LocalWorks{district:crate::administrative::AdminId,service:u8,act:u64},
+    Secrecy(bool),
     Disclosure(u8),
     Franchise(Power),
     Succession(Succession),
@@ -123,14 +159,25 @@ pub enum Measure {
     Affiliation { other: String, action: AffiliationAction },
     Revoke(u64),
     FillDesignation { nominee: Principal, vacancy_day: i64 },
+    HomePetition{child:String,parent:String,link:u64,publisher:String,tickets:[String;2]},
+    PooledAid{limit:i64,extra:i64},
+    Consult(Consult),
+    BudgetSeats(bool),
+    ConsumerStore(String,i64),
+    PublicRadio(bool),
+    Bilingual(bool),
+    LocalReception(bool),
+    ScreenLimit{owner:String,premiere:i64,host:String},
+    ScreenPetition{government:String,rule:u64},
+    ScreenRestore{rule:u64,petition:u64},
 }
 
 #[derive(Debug, Eq, PartialEq)]
 enum Subject<'a> {
-    Fund, Subscriptions, Programme, Position(PolicyAxis), Levy(Levy),
+    Fund, Subscriptions, LayoffAid, Pension, InjuryAid, StrikeAid, Bargain, Conference, Recall(usize), Mandate(usize), PeacePetition, Programme, Position(PolicyAxis), Levy(Levy),
     Investment(&'a str), NewCapital,
-    Disclosure, Franchise, Succession, Distribution, Office, Affiliation(&'a str),
-    Priority(&'a str), Share(&'a str), Target(&'a str), Project(&'a str), Revocation(u64),
+    HomeAct(&'a str), LocalWorks, Secrecy, Disclosure, Franchise, Succession, Distribution, Office, Affiliation(&'a str),
+    Priority(&'a str), Share(&'a str), Target(&'a str), Project(&'a str), Revocation(u64), HomePetition, Consult, BudgetSeats, ConsumerStore, PublicRadio, Bilingual, LocalReception, ScreenLimit(&'a str,i64,&'a str), ScreenPetition(u64), ScreenRestore(u64),
 }
 
 impl Measure {
@@ -150,8 +197,30 @@ impl Measure {
             Self::Issue { .. } => Subject::NewCapital,
             Self::Subscriptions(_) => Subject::Subscriptions,
             Self::Programme(_) => Subject::Programme,
+            Self::LayoffAid{..} | Self::PooledAid{..} => Subject::LayoffAid,
+            Self::Pension{..} => Subject::Pension,
+            Self::InjuryAid{..} => Subject::InjuryAid,
+            Self::StrikeAid{..} => Subject::StrikeAid,
+            Self::Consult(_) => Subject::Consult,
+            Self::Bargain(_) => Subject::Bargain,
+            Self::Conference(_) => Subject::Conference,
+            Self::Recall{slot,..} => Subject::Recall(*slot),
+            Self::Mandate{slot,..} => Subject::Mandate(*slot),
+            Self::PeacePetition{..} => Subject::PeacePetition,
+            Self::HomePetition{..} => Subject::HomePetition,
+            Self::BudgetSeats(_)=>Subject::BudgetSeats,
+            Self::PublicRadio(_)=>Subject::PublicRadio,
+            Self::Bilingual(_)=>Subject::Bilingual,
+            Self::LocalReception(_)=>Subject::LocalReception,
+            Self::ScreenLimit{owner,premiere,host}=>Subject::ScreenLimit(owner,*premiere,host),
+            Self::ScreenPetition{rule,..}=>Subject::ScreenPetition(*rule),
+            Self::ScreenRestore{rule,..}=>Subject::ScreenRestore(*rule),
+            Self::ConsumerStore(..)=>Subject::ConsumerStore,
             Self::Position(axis, _) => Subject::Position(*axis),
             Self::Levy { axis, .. } => Subject::Levy(*axis),
+            Self::HomeAct{child,..}=>Subject::HomeAct(child),
+            Self::LocalWorks{..}=>Subject::LocalWorks,
+            Self::Secrecy(_) => Subject::Secrecy,
             Self::Disclosure(_) => Subject::Disclosure,
             Self::Franchise(_) => Subject::Franchise,
             Self::Succession(_) => Subject::Succession,
@@ -171,7 +240,7 @@ impl Measure {
     }
 
     fn protected(&self) -> bool {
-        matches!(self, Self::Disclosure(_) | Self::Franchise(_) | Self::Succession(_)
+        matches!(self, Self::ScreenLimit{..} | Self::ScreenRestore{..} | Self::LocalReception(_) | Self::Bilingual(_) | Self::PublicRadio(_) | Self::ConsumerStore(..) | Self::BudgetSeats(_) | Self::HomeAct{..} | Self::Secrecy(_) | Self::Disclosure(_) | Self::Franchise(_) | Self::Succession(_)
             | Self::Distribution(_) | Self::Subscriptions(_) | Self::Allocate(AllocationChange::Share(..)))
     }
 
@@ -229,6 +298,20 @@ pub struct Motion {
     pub deadline: i64,
     pub closed: Option<i64>,
     pub project: Option<u64>,
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    seal:Option<mandates::Seal>,
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    cover:Option<injury::Cover>,
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    income:Option<income::Income>,
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    store:Option<cooperative::Store>,
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    appeal:Option<appeals::Appeal>,
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    signature:Option<conference::Signature>,
+    #[serde(default,skip_serializing_if="std::ops::Not::not")]
+    departed:bool,
     /// A withdrawal or intervention cannot be reused after detaching and
     /// reattaching the same two organizations. Legacy links start at zero.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -237,11 +320,14 @@ pub struct Motion {
     /// The actual decision-day voice. No entry for a bloc without this right.
     #[serde(default, skip_serializing_if = "coalitions::no_votes")]
     pub faction_votes: [Option<Ballot>; 4],
-    pub stances: Vec<Stance>,
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    secret:Option<u64>,
+    pub(super) stances: Vec<Stance>,
     pub note: String,
 }
 
 impl Motion {
+    pub fn secret_ballot(&self)->bool {self.secret.is_some()}
     pub fn review_day(&self) -> i64 { self.opened + DRAFT_DAYS }
 
     pub fn implementation_day(&self) -> i64 {
@@ -265,6 +351,10 @@ pub struct Participation {
 #[derive(Default, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Chamber {
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    poll:Option<budget_seats::Poll>,
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    term:Option<budget_seats::Term>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     agreements: Vec<pacts::Entry>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -303,6 +393,12 @@ pub struct CouncilTotals {
 pub(crate) struct CouncilBook {
     pub(super) day: Option<i64>,
     totals: CouncilTotals,
+    #[serde(default,skip_serializing_if="BTreeMap::is_empty")]
+    offers:BTreeMap<u64,bargain::Offer>,
+    #[serde(default,skip_serializing_if="BTreeMap::is_empty")]
+    savings:BTreeMap<u64,pensions::Saving>,
+    #[serde(default,skip_serializing_if="BTreeSet::is_empty")]
+    pension_pauses:BTreeSet<String>,
     sessions: BTreeMap<OrgId, Chamber>,
 }
 

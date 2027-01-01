@@ -1,4 +1,5 @@
 use super::*;
+mod susu;
 use wwo_map_lab::display_names as names;
 use wwo_map_lab::formal_bootstrap::{
     organization_diplomacy::Conflict,
@@ -7,7 +8,7 @@ use wwo_map_lab::formal_bootstrap::{
 
 const CATEGORIES: [(Category, &str); 4] = [
     (Category::Industry, "工业"),
-    (Category::AgriculturePopulation, "农业与人口"),
+    (Category::AgriculturePopulation, "农业、人口与社会"),
     (Category::Transport, "交通"),
     (Category::Military, "军事"),
 ];
@@ -65,6 +66,9 @@ impl Display<'_> {
             list.note(say("暂无政区记录", "No district record"));
             return;
         };
+        if world.resource_player_district()==Some(id){
+            for line in world.road_site_report(id){list.note(line);}
+        }
         let gov = state.controlling_government_org_id.as_deref();
         list.entries.push(stat(
             say("实控政府", "Government in control"),
@@ -503,6 +507,7 @@ impl Display<'_> {
             format!("{sign}{}", money.localized(m.trade_balance_centimes, en))));
         list.entries.push(summary(self.skin.choose("关税收入", "Tariff revenue"),
             money.localized(m.tariff_revenue_centimes, en)));
+        susu::show(list, w, en);
         list.entries.push(Entry::LedgerTitle(self.skin.choose("国内市场报价", "Domestic market quotes").into()));
         for id in m.commodities.keys() {
             let Some(q) = w.player_market_quote(market_unit, id) else { continue; };
@@ -520,6 +525,10 @@ impl Display<'_> {
         orders.clear();
         let (category, field) = CATEGORIES[desk.category];
         let records = w.player_technology(category);
+        if let Some((ticket,arrived))=w.patent_visit_status() {
+            list.note(if arrived {"访厂已到站。须另行签署工艺购买指令。"} else {"访厂在途，到站后再核对挂牌与本厂验收。"});
+            list.button("撤回访厂委任（不取消旅票）",Control::DropPatentVisit(ticket));
+        }
         if records.is_empty() {
             list.heading("本类别暂无你能管理的研发机构或企业。");
         }
@@ -528,35 +537,245 @@ impl Display<'_> {
         }
         for record in records {
             list.heading(w.organization_display_name(record.owner, self.skin.english()));
-            if let Some((p, tech)) = record.active {
+            if let Some([known,signed,adopted,used])=record.adoption_totals {
+                list.text(format!("本类已掌握 {known} 项 · 已签待实施 {signed} 项 · 已采用 {adopted} 项（其中有实绩 {used} 项）"));
+            }
+            if let Some((listed,offer))=record.patent {
+                let fee=w.organization_currency(record.owner).amount(i64::from(offer.days));
+                let action=if listed {"撤下本厂工艺许可"} else {"挂牌出售本厂工艺许可"};
+                list.button(format!("{action} · 每份 {fee}"),Control::Research(orders.len()));
+                if record.automatic_listing {list.note("本厂自主挂牌。");}
+                if listed && !record.live_listing {list.note("当前挂牌已暂停，不能成交。可撤牌后由现任签字人重新挂牌。");}
+                list.note("撤牌后不再自动挂牌，已付许可继续有效。");
+                orders.push(offer);
+            }
+            if let Some(note)=record.proposal_note {list.note(note);}
+            if !record.partnerships.is_empty() {
+                list.note("提议最多保留28日，不预留教员或资金。签约后仅共享本题，撤销不退。双方自主签约连续56日无有效班即结项，手签保留。");
+            }
+            for (label,order) in record.partnerships {
+                list.button(label,Control::Research(orders.len()));
+                orders.push(order);
+            }
+            if let Some(note)=record.workshop_wait {list.note(note);}
+            if !record.trucks.is_empty() {
+                list.note("卡车每辆耗当班机械1组。货运限同产地同货物，装载不低于报价量，每班最多2吨。空返计工时和燃油，军车载重含往返油。厂车可用煤油，首次用汽油另付供油件0.004组和安装1小时。");
+                list.note("履带底盘交割后另签装甲整合单。坦克按机型加油，检修、战损重装另付工料。");
+            }
+            for (label,action) in record.trucks {
+                if let Some(order)=action {
+                    list.button(label,Control::Research(orders.len()));
+                    orders.push(order);
+                } else {list.note(&label);}
+            }
+            for (label,action) in record.welding {
+                if let Some(order)=action {
+                    list.button(label,Control::Research(orders.len()));
+                    orders.push(order);
+                } else {list.note(&label);}
+            }
+            for (label,action) in record.tracks {
+                if let Some(order)=action {
+                    list.button(label,Control::Research(orders.len()));
+                    orders.push(order);
+                } else {list.note(&label);}
+            }
+            if !record.intermodal.is_empty() {
+                list.note("联运票据 · 现货抵港后铁路中断，海运方和站方均须掌握联运，货主同意才接运。续程上限为原程退款，保质期从原购入日算。");
+            }
+            for (label,action) in record.intermodal {
+                if let Some(order)=action {
+                    list.button(label,Control::Research(orders.len()));
+                    orders.push(order);
+                } else {list.note(&label);}
+            }
+            for (label,action) in record.refining.into_iter().chain(record.freezing) {
+                if let Some(order)=action {
+                    list.button(label,Control::Research(orders.len()));
+                    orders.push(order);
+                } else {list.note(&label);}
+            }
+            if !record.grid.is_empty() {
+                list.note("区域电网 · 本区留足用量，再送余电。每天最多送6000度，线损为1%加每公里0.1个百分点。区间中断时停送。");
+            }
+            for (label,action) in record.grid {
+                if let Some(order)=action {
+                    list.button(label,Control::Research(orders.len()));
+                    orders.push(order);
+                } else {list.note(&label);}
+            }
+            if !record.spares.is_empty() {
+                list.note("同区机械备件 · 每箱20件起容许短1件，未满20件须足数。每箱封装1工时，检量2工时。抽验省去中间两箱，短交只按实收付货款。");
+            }
+            for (label,action) in record.spares {
+                if let Some(order)=action {
+                    list.button(label,Control::Research(orders.len()));
+                    orders.push(order);
+                } else {list.note(&label);}
+            }
+            if !record.flight.is_empty(){
+                list.note("飞行场 · 站外500×40米，HYDE 网格非耕牧余地估算。区均坡度≤3°用于初筛，不能代表地块实测。CRU 月湿期估计或洪灾停飞。");
+                list.note("一期修场并考机修2级，二期造机并两日试飞，三期考教员与机修4级并建军校，四期连续值勤30日、带飞3次。28日签令须续签。");
+                list.note("台试2公斤、试飞8公斤、教员考核和带飞各12公斤。通用动力油按游戏煤油货品折算，不代表历史航空煤油。另选汽油须有炼厂实货，定型后不可换油。");
+                list.note("周刊航邮 · 第五期修落地带与机修调度考核，第六期造机，第七期周班。每架至多2袋，社团每袋另付起点一小时工价，政府付工料。上午往返，跨日结算后收阅，缺刊或湿期顺延。");
+                list.note("目视限90公里，第八期实勘备案后限180公里。第九期建塔与增造第二架，双机需两组机务、塔台实电和3至4袋。模拟时速90公里，往返耗油按每5公里1公斤加4公斤。");
+            }
+            for (label,action) in record.flight {
+                if let Some(order)=action {
+                    list.button(label,Control::Research(orders.len()));
+                    orders.push(order);
+                }else{list.note(&label);}
+            }
+            if !record.alloy.is_empty() {
+                list.note("含铜检修件 · 同区同市场的两厂须当日开工，缺钢或积损时方可交割。钢厂另须掌握工艺、检样、实收钢款和余电。");
+            }
+            for (label,action) in record.alloy {
+                if let Some(order)=action {
+                    list.button(label,Control::Research(orders.len()));
+                    orders.push(order);
+                } else {list.note(&label);}
+            }
+            for (label,action) in record.news {
+                if let Some(order)=action {
+                    list.button(label,Control::Research(orders.len()));
+                    orders.push(order);
+                } else {list.note(&label);}
+            }
+            if let Some((seller,order))=record.pending_license {
+                let fee=w.organization_currency(record.owner).amount(i64::from(order.days));
+                let name=w.organization_display_name(seller,self.skin.english());
+                list.button(format!("撤回待购许可 · {name} · 企业款 {fee}"),Control::Research(orders.len()));
+                list.note("须留在卖方所在地至日结。本厂无有效验收、实产付薪、下班可用导师和结余均符合时才成交，否则自动失效。");
+                orders.push(order);
+            }
+            if let Some(n)=record.licensed_shifts {
+                list.text(format!("已购工艺许可 · 签约后完整验收 {n}/3 班"));
+            }
+            if !record.drawings.is_empty() {
+                list.note("公开挂牌 · 到访后可签署企业购买指令。日界成交或委托至下一次日结，许可将四班减至签约后三个完整验收班。");
+            }
+            for offer in record.drawings {
+                let fee=w.organization_currency(record.owner).amount(i64::from(offer.order.days));
+                let seller=w.organization_display_name(offer.seller,self.skin.english());
+                let place=w.place_display_name(offer.place,self.skin.english());
+                let label=format!("{} · {seller} · {place} · 企业款 {fee}",offer.name);
+                if offer.here {
+                    list.button(format!("签署购买 · {label}"),Control::Research(orders.len()));
+                    orders.push(offer.order);
+                } else {
+                    if let Some((price,start,end))=desk.patent_fare.as_ref().and_then(|q|q.details(&offer.order)) {
+                        let fare=w.local_currency().amount(price);
+                        list.text(label);
+                        list.button(format!("确认个人购票 {fare} · {} 出发 · {} 到站",instant(start),instant(end)),
+                            Control::PatentFare(orders.len(),true));
+                        list.note("只扣个人票款。到站后仍需双方资格和企业余额，挂牌或验收进度可能变化。");
+                        orders.push(offer.order);
+                    } else if w.patent_visit_status().is_none() && !w.passenger_in_transit() {
+                        list.button(format!("查询访厂旅票 · {label}"),Control::PatentFare(orders.len(),false));
+                        orders.push(offer.order);
+                    } else {list.text(label);}
+                }
+            }
+            if record.factory_teaching {
+                list.note("自主研究空闲时，缺持证技工的厂可每四周用经营结余资助本厂一个实习班。暂停后不再新订，已付班次照常。");
+            }
+            if let Some(toggle) = record.autonomy {
+                let label = if record.paused { "恢复自主研究" } else { "暂停自主研究" };
+                list.button(label.to_owned(), Control::Research(orders.len()));
+                orders.push(toggle);
+            }
+            if let Some((p, tech)) = record.active.as_ref() {
                 let name = names::entity_or("technologies", p.technology, &tech.name, self.skin.english());
-                list.text(format!("在研 · {name}"));
-                list.entries.push(Entry::Progress(
-                    format!("{} / {} 天", p.elapsed_days, p.required_days),
-                    p.elapsed_days as f32 / f32::from(p.required_days),
-                ));
+                let (direction,basis)=&record.guidance[p.technology];
+                list.text(format!("在研 · {direction} · {name}"));
+                if let Some(note)=basis {list.note(note.as_str());}
+                if let Some(partner)=record.partner {
+                    list.text(format!("共研方 · {partner} · 有效研究班日 {}/{}",p.elapsed_days,p.required_days));
+                    list.note("须有同池可用教员和合作厂带薪生产。双方只共享本题，单方取消同时结束两项且不退款。");
+                } else if let Some((count,licensed,legacy)) = record.workshop {
+                    list.text(format!("已用 {} 天 · 计划 {} 天 · 工场验收中",p.elapsed_days,p.required_days));
+                    if legacy {
+                        list.note("旧项目按原工场验收记录办理。");
+                    } else {
+                        let assisted = licensed.map_or_else(||"无许可".to_owned(),
+                            |n|format!("许可生效后开工 {n}/3 班"));
+                        list.text(format!("本厂有效验收 {count}/4 班 · {assisted}"));
+                        list.note("须有技师和实产凭据。累计四班或许可后三班，最早于开工后首个日结验收。");
+                    }
+                } else {
+                    list.entries.push(Entry::Progress(
+                        format!("{} / {} 天", p.elapsed_days, p.required_days),
+                        (p.elapsed_days as f32 / f32::from(p.required_days)).min(1.0),
+                    ));
+                }
+                if record.pause_after { list.note("已安排本项目完成后暂停自主研究。"); }
+                if let Some(after) = record.after {
+                    let label = if record.pause_after { "撤回完成后暂停指令" } else { "完成后暂停自主研究" };
+                    list.button(label.to_owned(),Control::Research(orders.len()));
+                    orders.push(after);
+                }
             }
             if let Some(order) = record.order {
+                if order.shop_reservation(w) {list.note("付费仅优先预约同池技师。无排队时可等自然验收，班数相同。");}
                 let label = if order.days == 0 {
-                    "取消研究并放弃未完成进度".to_string()
+                    "取消研究、放弃进度并暂停自主研究".to_string()
                 } else {
-                    format!("委托{field}研究 · {} 天 · {}", order.days, w.organization_currency(record.owner).amount(i64::from(order.days)))
+                    if record.paused { list.note("签署新委托会恢复自主研究。"); }
+                    if let Some(note)=order.sample_note(){list.note(&note);}
+                    format!("委托{field}研究 · {} 天 · 合计上限 {}", order.days, w.organization_currency(record.owner).amount(order.maximum_fee()))
                 };
                 list.button(label, Control::Research(orders.len()));
                 orders.push(order);
+            }
+            let mut named = record.named;
+            for (id, tech, count, last,(source,unit)) in record.observations {
+                let name = names::entity_or("technologies", id, &tech.name, self.skin.english());
+                let label = if record.known.iter().any(|(held, _)| *held == id) {
+                    "掌握凭据"
+                } else if count == 1 { "已发现" } else { "学习中" };
+                let proof=format!("{source} {count} {unit}");
+                let (direction,basis)=&record.guidance[id];
+                list.text(format!("{label} · {direction} · {name} · {proof} · 最近第 {last} 日"));
+                if label!="掌握凭据" && record.active.as_ref().is_none_or(|(p,_)|p.technology!=id){
+                    if let Some(note)=basis {list.note(note.as_str());}
+                }
+                if let Some(order) = named.remove(id) {
+                    if order.shop_reservation(w) {list.note("付费仅优先预约同池技师。无排队时可等自然验收，班数相同。");}
+                    let action = if order.replacing() {
+                        list.note("改签将放弃当前进度，原款不退，完成后继续自主研究。");
+                        "改签"
+                    } else {
+                        if record.paused { list.note("签署新委托会恢复自主研究。"); }
+                        "委托"
+                    };
+                    if let Some(note)=order.sample_note(){list.note(&note);}
+                    let fee = w.organization_currency(record.owner).amount(order.maximum_fee());
+                    list.button(format!("{action}{name} · 计划 {} 天 · 合计上限 {fee}",order.days),Control::Research(orders.len()));
+                    orders.push(order);
+                }
             }
             if record.known.is_empty() && record.methods.is_empty() {
                 list.note("本领域暂无已掌握的科技或工艺。");
             }
             for (id, tech) in record.known {
                 let name = names::entity_or("technologies", id, &tech.name, self.skin.english());
-                list.text(format!("已掌握 · {name}"));
+                let (direction,basis)=&record.guidance[id];
+                list.text(format!("已掌握 · {direction} · {name}"));
+                if let Some(note)=basis {list.note(note.as_str());}
+                if let Some(rows)=record.adoption.get(id) {
+                    for row in rows {list.note(row.as_str());}
+                }
             }
             for (method, status) in record.methods {
                 let label = match status {
-                    MethodStatus::Installed => "已安装",
+                    MethodStatus::Installed => "已安装 · 上次日结无已核实生产",
+                    MethodStatus::Produced { day, batches } => {
+                        let name = if self.skin.english() { &method.id } else { &method.name_zh };
+                        list.text(format!("工艺 · 已运行 · {name} · 第 {day} 日结算 {batches} 批"));
+                        continue;
+                    }
                     MethodStatus::Converting => "改造中",
-                    MethodStatus::Mastered => "已掌握",
+                    MethodStatus::Mastered => "已掌握 · 尚未安装",
                     MethodStatus::Researching => "在研",
                 };
                 let name = if self.skin.english() { &method.id } else { &method.name_zh };

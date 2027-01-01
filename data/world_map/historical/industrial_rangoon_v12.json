@@ -1,0 +1,29 @@
+{
+  "date": "1900-01-01",
+  "sites": [
+    {
+      "key": "burma_yenangyaung",
+      "name": "缅甸石油公司仁安羌采油部",
+      "site_name": "仁安羌绳钻油井",
+      "polity": "cshapes_gw_750",
+      "district": "modern_admin1_fallback:MMR-3276:cshapes_gw_750",
+      "labor_pool": "raj_burma_comparable",
+      "recipe": "oil_well",
+      "daily_capacity": 1,
+      "opening_stock_milli": {},
+      "source": "https://library.bjp.org/jspui/bitstream/123456789/1906/1/The%20Imperial%20Gazetteer%20of%20India%20Vol-16%20%28Katchandpur%20to%20Mahavingaka%29.pdf#page=431"
+    },
+    {
+      "key": "burma_rangoon",
+      "name": "缅甸石油公司仰光炼油部",
+      "site_name": "仰光 Dunneedaw 炼油厂",
+      "polity": "cshapes_gw_750",
+      "district": "modern_admin1_fallback:MMR-3269:cshapes_gw_750",
+      "labor_pool": "raj_burma_comparable",
+      "recipe": "oil_refinery",
+      "daily_capacity": 1,
+      "opening_stock_milli": {},
+      "source": "https://www.angloburmeselibrary.com/uploads/6/1/8/9/6189761/bp.pdf#page=1"
+    }
+  ]
+}

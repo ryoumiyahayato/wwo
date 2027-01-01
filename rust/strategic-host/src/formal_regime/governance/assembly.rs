@@ -4,6 +4,8 @@ use super::*;
 use crate::formal_bootstrap::{council::Ballot, market_party::OrgId};
 use crate::formal_clock::MINUTES_PER_DAY;
 use crate::org_core::Principal;
+#[path="coalition.rs"]
+pub(super) mod coalition;
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ConstitutionCommand {
@@ -20,6 +22,7 @@ enum Action {
     Introduce { sponsor: usize, proposal: GovernmentProposal },
     Vote { index: usize, proposal: GovernmentProposal, introduced: i64, vote: Ballot },
     Withdraw { index: usize, slot: usize, introduced: i64 },
+    Joint(usize,coalition::Step,coalition::Compact),
 }
 
 const ARTICLES: [Amendment; 12] = [
@@ -98,6 +101,7 @@ impl InitialWorld {
                 article_name(Amendment::Central(law.central)), article_name(Amendment::Head(law.head))),
             format!("{} · {}", article_name(Amendment::Local(law.local)), article_name(Amendment::Property(law.property))),
         ];
+        if let Some(summary)=self.describe_joint(id,gov){lines.push(summary);}
         if let Some(term) = &gov.regency {
             let (year, month, day) = term.majority;
             let name = self.person_profile(&term.holder).map_or_else(|_| term.holder.clone(), |p| p.name);
@@ -154,7 +158,7 @@ impl InitialWorld {
         let player = &self.player;
         let cabinet = gov.cabinet();
         let now = self.clock.snapshot().total_minutes;
-        let mut cmds = Vec::new();
+        let mut cmds = self.joint_options(id);
         let mut push = |action, caption| cmds.push(ConstitutionCommand { action, caption });
         if let Some(head) = &gov.motion {
             for (index, m) in head.alternatives().enumerate() {
@@ -217,6 +221,7 @@ impl InitialWorld {
         if !self.constitution_options(id).contains(&command) { return Err(invalid("宪制提案或表决资格已变更")); }
         let actor = self.player.clone();
         match command.action {
+            Action::Joint(i,step,c)=>self.sign_joint(id,i,step,c,Some(actor)),
             Action::Introduce { sponsor, proposal } => {
                 let raw = id.as_str();
                 let gov = self.regime_government(raw).ok_or_else(|| invalid("无此政府"))?;

@@ -15,12 +15,16 @@ use std::{
     io,
 };
 
+#[path = "formal_army/aviation.rs"]
+mod aviation;
 #[path = "formal_army/board.rs"]
 mod board;
 pub use board::StaffSiteIndex;
 pub use board::facts::StaffReadings;
 #[path = "formal_army/condition.rs"]
 mod condition;
+#[path = "formal_army/care.rs"]
+mod care;
 #[path = "formal_army/occupation.rs"]
 mod occupation;
 #[path = "resource_layers/battlefield_salvage.rs"]
@@ -35,14 +39,28 @@ mod player_service;
 pub use player_service::{ArmyDirective, ArmyPosture, SupplyPriority, ArmyBargain, ArmyMandate, Desertion};
 #[path = "formal_army/composition.rs"]
 mod composition;
+#[path = "formal_army/formation_orders.rs"]
+mod formation_orders;
 #[path = "formal_army/arms_trade.rs"]
 mod arms_trade;
 #[path = "formal_army/ordnance.rs"]
 mod ordnance;
 #[path = "formal_army/supply_batch.rs"]
 mod supply_batch;
+#[path = "formal_army/motor.rs"]
+mod motor;
 #[path = "formal_army/rearm.rs"]
 mod rearm;
+#[path = "formal_army/service_equipment.rs"]
+mod service_equipment;
+#[path = "formal_army/adoption.rs"]
+mod adoption;
+#[path = "formal_army/sections.rs"]
+mod sections;
+#[path = "formal_army/field_defense.rs"]
+mod field_defense;
+#[path = "formal_army/opening.rs"]
+mod opening;
 pub(super) use rearm::{ArsenalOffer, ShiftOffers};
 #[path = "formal_army/rations.rs"]
 mod rations;
@@ -119,6 +137,14 @@ pub(super) struct Contact {
 #[derive(Default, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct ArmyBook {
+    #[serde(default,skip_serializing_if="care::Book::empty")]
+    care:care::Book,
+    #[serde(default,skip_serializing_if="aviation::AirSection::empty")]
+    air:aviation::AirSection,
+    #[serde(default,skip_serializing_if="BTreeMap::is_empty")]
+    formations:BTreeMap<String,formation_orders::Order>,
+    #[serde(default,skip_serializing_if="motor::Book::empty")]
+    motors:motor::Book,
     pub(super) units: BTreeMap<String, StrategicArmy>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     occupation_duties: BTreeMap<AdminId, occupation::DistrictDuty>,
@@ -275,6 +301,8 @@ impl InitialWorld {
             return Err(invalid("接收政府尚不能维持该军团的装甲编制"));
         }
         let sites = self.army_sites()?;
+        army.leave_post();
+        army.ordnance.pattern_issue.sections=Default::default();
         army.government = government.into();
         army.supply = if sites.army_supplied_excluding(self, &army, Some(id)) { ArmySupply::Connected } else { ArmySupply::CutOff };
         Ok(army)
@@ -719,7 +747,10 @@ impl InitialWorld {
         destination: MilitaryCell,
     ) -> io::Result<()> {
         self.validate_army_march(owner, id, destination)?;
-        self.armies.units.get_mut(id).expect("validated military order").destination = Some(destination);
+        self.supersede_dispatch(id);
+        let army = self.armies.units.get_mut(id).expect("validated military order");
+        army.leave_post();
+        army.destination = Some(destination);
         Ok(())
     }
 
@@ -745,6 +776,7 @@ impl InitialWorld {
     pub(in crate::formal_bootstrap) fn stage_army_on_land(&mut self, id: &str, cell: MilitaryCell) {
         let point = self.land_march_point(cell).unwrap().expect("fixture cell has no dry ground");
         let army = self.armies.units.get_mut(id).unwrap();
+        army.leave_post();
         army.point = point;
         army.cell = cell;
     }
@@ -866,6 +898,9 @@ impl InitialWorld {
 
     pub(super) fn advance_army_day(&mut self) -> io::Result<()> {
         if self.armies.units.is_empty() {
+            self.armies.formations.clear();
+            self.release_motor_duties();
+            self.finish_tow_day();
             self.settle_occupation_duties()?;
             self.settle_war_exhaustion()?;
             self.settle_battlefield_salvage();
@@ -881,6 +916,7 @@ impl InitialWorld {
             .filter(|owner| self.declared_opponent(owner).is_some()).map(str::to_owned).collect();
         let ids: Vec<_> = self.armies.units.keys().cloned().collect();
         for duty in self.service.duties.values_mut() { duty.settle(self.clock.current_day()); }
+        self.settle_formations(&sites);
         let mut groups = BTreeMap::<_,Vec<String>>::new();
         for id in &ids {
             let army = &self.armies.units[id];
@@ -897,7 +933,14 @@ impl InitialWorld {
                 (delivered, delayed)
             }))?;
         }
+        self.release_motor_duties();
+        self.close_armory_melts();
+        self.deploy_guns()?;
+        let mut roll=self.opening_roll(&sites);
+        let mut vehicle_marches=Vec::new();
+        let mut column_marches=BTreeMap::new();
         for id in &ids {
+            let _=self.receive_radio(id,false);
             let army = &self.armies.units[id];
             if self.army_unavailable_for_land(id) || army.strength == 0
                 || army.destination.is_none()
@@ -906,8 +949,9 @@ impl InitialWorld {
             {
                 continue;
             }
-            let goal = army.destination.unwrap();
-            let end = match self.land_march_point(goal) {
+            let mut goal = army.destination.unwrap();
+            let march_start=army.point;
+            let mut end = match self.land_march_point(goal) {
                 Ok(Some(end)) => end,
                 Ok(None) => {
                     self.cancel_invalid_army_march(id, "land march destination has no dry position");
@@ -929,6 +973,8 @@ impl InitialWorld {
                 .mobility_bp(crate::land_battle::FormationTerrain::Open);
             let base_metres = army.condition.march_metres(DAILY_MARCH_METRES, communications);
             let mut budget_metres = army.ordnance.march_metres(base_metres, mobility);
+            let mut first=true;
+            let mut diverted=false;
             while budget_metres > 0 {
                 let army = &self.armies.units[id];
                 if army.destination.is_none()
@@ -964,21 +1010,58 @@ impl InitialWorld {
                     }
                 }
                 let army = self.armies.units.get_mut(id).unwrap();
+                roll.last_leg(id,army.point);
+                army.leave_post();
                 army.point = next;
                 army.cell = cell;
                 if arrived { army.destination = None; break; }
                 budget_metres -= allowance;
+                if first && budget_metres>0 && self.expecting_signal(id) && self.army_enemy(id).is_none()
+                    && self.enemy_objective(&sites,&self.armies.units[id],cell,None).is_none() {
+                    if let Some(target)=self.receive_radio(id,true){
+                        goal=target;
+                        diverted=true;
+                        let Ok(Some(point))=self.land_march_point(goal) else{break;};
+                        end=point;
+                    }
+                }
+                first=false;
+            }
+            // The turn has consumed the original first leg. No second tow,
+            // straight-line lift or observation may claim the broken route.
+            if diverted {continue;}
+            if self.assigned_tank(id) && self.armies.units[id].point!=march_start {
+                column_marches.insert(id.clone(),goal);
+            }
+            if budget_metres==0 {
+                self.finish_tow(id,end,base_metres,&sites)?;
+            }
+            self.observe_motor_march(id,goal,march_start);
+            self.mark_air_march(id,march_start);
+            let unit=&self.armies.units[id];
+            if self.assigned_tank(id) && unit.point!=march_start && (unit.point==end
+                || budget_metres==0 && unit.destination==Some(goal)) && self.army_enemy(id).is_none()
+                && self.enemy_objective(&sites,unit,unit.cell,None).is_none() {
+                vehicle_marches.push((id.clone(),goal,march_start));
             }
         }
+        self.close_lifts(&vehicle_marches,&sites);
+        let issues=self.opening_issues(&sites,roll);
+        self.end_radio_watch();
+        self.finish_tow_day();
         // Resolve supply against the day's final positions, including queued and fighting armies.
         for id in ids {
             let army = &self.armies.units[&id];
             if self.army_detained(&id) || army.strength == 0 && army.condition.wounded == 0 {
+                self.armies.units.get_mut(&id).unwrap().leave_post();
                 continue;
             }
             let supplied = self.army_supplied_by_home(army) &&
                 (self.navy_army_supplied(&id) || (!self.army_unavailable_for_land(&id) && sites.army_supplied(self, army)));
             self.settle_army_condition(&id, supplied && !self.army_delivery_delayed(&id))?;
+            self.settle_rear(&id)?;
+            self.close_field_post(&id);
+            self.close_engineer_detail(&id);
             let army = &self.armies.units[&id];
             if army.strength > 0
                 && !self.army_unavailable_for_land(&id)
@@ -994,11 +1077,16 @@ impl InitialWorld {
             }
         }
         self.start_pending_army_battle()?;
+        self.hold_opening_posts(&issues);
+        self.close_groups(&column_marches,&issues);
         let field: Vec<_> = self.armies.contact.iter().filter(|(_, c)| c.battle_id == 0)
             .filter_map(|(&cell, c)| Some((cell, c.attacker.id.clone(), c.defender.as_ref()?.id.clone())))
             .collect();
         for (cell, a, b) in field {
-            if self.settle_field_pair(cell, [&a, &b], super::tactical_2d::field_round)? {
+            let continuing=self.settle_field_pair(cell, [&a, &b], super::tactical_2d::field_round)?;
+            self.end_opening(&a);
+            self.end_opening(&b);
+            if continuing {
                 let ac = self.armies.units[&a].strength;
                 let bc = self.armies.units[&b].strength;
                 let c = self.armies.contact.get_mut(&cell).expect("known contact");
@@ -1106,6 +1194,11 @@ impl InitialWorld {
             let slots = (u128::from(capacity) * u128::from(members))
                 .div_ceil(u128::from(largest))
                 .min(u128::from(members)) as u8;
+            let tank=slots>0 && !artillery && id.is_some_and(|id|if self.tank_model(id)==crate::land_battle::TankModel::Carrier {
+                self.carried_now(id)>0
+            } else {self.tank_sorties(id)>0});
+            let armor=force.map_or(0,|army|army.deployed_armor_bp()*u64::from(slots)/10_000).max(u64::from(tank));
+            let gun_crews=force.map_or(0,|army|army.deployed_guns()).min(u64::from(slots)-armor);
             for (i, unit) in battle
                 .units
                 .iter_mut()
@@ -1116,6 +1209,9 @@ impl InitialWorld {
                     unit.health = 0;
                 } else {
                     unit.artillery = artillery;
+                    unit.armored=i<armor as usize;
+                    unit.tank=tank && i==0;
+                    unit.anti_tank=i>=armor as usize && i<(armor+gun_crews) as usize;
                 }
             }
             id.map(|id| ArmySide {
@@ -1179,6 +1275,8 @@ impl InitialWorld {
             return;
         };
         let contact = self.armies.contact.remove(&key).expect("active contact");
+        self.unload_carrier(&contact.attacker.id);
+        if let Some(side)=&contact.defender {self.unload_carrier(&side.id);}
         self.finish_amphibious_battle(&contact.attacker.id, outcome);
         for (side, won) in [
             (
@@ -1192,6 +1290,7 @@ impl InitialWorld {
         ] {
             if let Some(side) = side {
                 let army = self.armies.units.get_mut(&side.id).unwrap();
+                army.leave_post();
                 army.morale = if army.strength == 0 {
                     0
                 } else if won {
@@ -1204,6 +1303,9 @@ impl InitialWorld {
     }
 
     pub(super) fn validate_armies(&self) -> io::Result<()> {
+        self.validate_formations()?;
+        self.validate_motors()?;
+        self.validate_rear()?;
         self.validate_arms_contracts()?;
         self.validate_war_state()?;
         self.validate_occupation_ledger()?;
@@ -1253,6 +1355,8 @@ impl InitialWorld {
                 || id.len() > 128
                 || a.morale > 100
                 || !a.condition.valid()
+                || !self.valid_field_post(id, a) || !self.valid_sections(a)
+                || !self.valid_engineer_detail(a)
                 || a.composition.is_some_and(|c| c.total() != Some(a.strength) || c.armor > 0 && !self.armor_available(&a.government))
                 || !a.ordnance.valid(self.clock.current_day())
                 || a.ordnance.rations.as_ref().is_some_and(|r| !r.valid(self, id, &a.ordnance))
@@ -1378,6 +1482,7 @@ impl InitialWorld {
         let army = self.armies.units.get_mut(id).ok_or_else(|| invalid("unknown returning army"))?;
         let cell = MilitaryCell::at_with_topology(point, army.cell.size_km, topology)
             .ok_or_else(|| invalid("invalid return port position"))?;
+        army.leave_post();
         army.point = point;
         army.cell = cell;
         army.destination = None;
@@ -1392,6 +1497,7 @@ impl InitialWorld {
         // Reclassify only the doomed wounded for the existing cohort-loss ledger.
         let wounded_losses = (u128::from(losses) * u128::from(a.condition.wounded) / u128::from(members.max(1))) as u64;
         a.condition.wounded -= wounded_losses;
+        a.condition.rear=a.condition.rear.min(a.condition.wounded);
         a.strength += wounded_losses;
         self.record_army_deaths(id, losses)
     }
@@ -1405,6 +1511,7 @@ impl InitialWorld {
         }
         let objective = self.world_military_cell_at(point, 1).ok_or_else(||invalid("invalid landing objective"))?;
         let army = self.armies.units.get_mut(id).ok_or_else(||invalid("unknown landing army"))?;
+        army.leave_post();
         army.point = point; army.cell = cell; army.destination = None;
         // Disembarkation disrupts the formation even with naval superiority.
         army.morale = army.morale.saturating_sub(15);

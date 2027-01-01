@@ -1407,6 +1407,10 @@ impl ViewInput {
                 vec![work_action("在此登记迁居", "native:move_home", true)]
             } else { Vec::new() }}));
 
+        for (label,key) in world.boat_menu(){
+            work.push(json!({"label":"飞行艇客运","details":[label],
+                "actions":if key.is_empty(){Vec::new()}else{vec![work_action("办理",&key,true)]}}));
+        }
         if let Some(livelihood) = world.person_livelihood(&world.player().id) {
             let available = livelihood.budget.map_or_else(|| "—".into(), |budget| world.local_currency().amount(budget.available));
             let today = format!("可用现金 {available} · 主食持有 {} 千克 · 今日已食用 {} 千克",
@@ -1433,6 +1437,32 @@ impl ViewInput {
                     names::entity_or("commodities", good, good, false)));
             }
             work.push(json!({"label":"每日生计", "details":details}));
+            let (care,choice)=world.community_care_status();
+            let actions=choice.into_iter().map(|withdraw|if withdraw {
+                work_action("撤回候位","native:care_withdraw",true)
+            } else {work_action("登记候位","native:care_request",true)}).collect::<Vec<_>>();
+            work.push(json!({"label":"社区照护","details":[care],"actions":actions}));
+            for status in world.public_hospital_status(){
+                work.push(json!({"label":"短住病房","details":[status]}));
+            }
+            for (label,key) in world.personal_cinema(){
+                work.push(json!({"label":"巡回放映","actions":[work_action(&label,&format!("native:cinema:{key}"),true)]}));
+            }
+            for (label,key) in world.spoken_choices(){
+                work.push(json!({"label":"听讲与练说","actions":[work_action(&label,&format!("native:spoken:{key}"),true)]}));
+            }
+            for line in world.published_radio_accounts(){
+                work.push(json!({"label":"当地公共广播账","details":[line]}));
+            }
+            for (label,key) in world.listening_choices(){
+                work.push(json!({"label":"广播共听","actions":[work_action(&label,&format!("native:listen:{key}"),true)]}));
+            }
+            for (label,key) in world.budget_ballot_actions(){
+                work.push(json!({"label":"预算代表改选","actions":[work_action(&label,&format!("native:budget-seat:{key}"),true)]}));
+            }
+            for (label,key) in world.public_hospital_actions(){
+                work.push(json!({"label":"公立短住病房","actions":[work_action(&label,&format!("native:hospital:{key}"),true)]}));
+            }
         }
 
         if let Some((_, household)) = world.household_of(&world.player().id) {
@@ -1464,6 +1494,9 @@ impl ViewInput {
                 "actions":[work_action("登记工作", "native:work", can_book),
                            work_action("离职", "native:leave_employment", !booked)]}));
         } else {
+            if let Some(label)=world.local_vacancy_panel() {
+                work.push(json!({"label":label,"details":[],"actions":[]}));
+            }
             let mut jobs = world.jobs().peekable();
             if current.is_some() && jobs.peek().is_none() {
                 let consult = world.can_consult_player_work();
@@ -1492,10 +1525,18 @@ fn perform_work_action(world: &mut InitialWorld, action: &str) -> io::Result<Str
         "native:work" => { world.book_work()?; Ok("已登记今日工作。".into()) }
         "native:leave_employment" => { world.leave_employment()?; Ok("已离职。".into()) }
         "native:move_home" => { world.move_player_home()?; Ok("迁居已登记。".into()) }
+        k if k.starts_with("native:float:") => world.book_boat(k),
         "native:consult_work" => {
             world.consult_local_work(&world.player().id.clone())?;
             Ok("已查看当地入门岗位。".into())
         }
+        s if s.starts_with("native:cinema:")=>world.sign_personal_cinema(&s["native:cinema:".len()..]),
+        s if s.starts_with("native:spoken:")=>world.sign_spoken_course(&s["native:spoken:".len()..]),
+        s if s.starts_with("native:listen:")=>world.reserve_listening(&s["native:listen:".len()..]),
+        s if s.starts_with("native:budget-seat:")=>world.cast_budget_ballot(&s["native:budget-seat:".len()..]),
+        s if s.starts_with("native:hospital:")=>world.sign_hospital_order(&s["native:hospital:".len()..]),
+        "native:care_request" => { world.request_community_care(false)?; Ok("已登记照护候位。".into()) }
+        "native:care_withdraw" => { world.request_community_care(true)?; Ok("已撤回照护申请。".into()) }
         "native:leave_household" => {
             if !world.leave_household(&world.player().id.clone()) {
                 return Err(io::Error::other("当前没有共同住户。"));

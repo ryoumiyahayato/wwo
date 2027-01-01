@@ -185,17 +185,15 @@ pub(crate) fn smallholder_purchase(id: &str) {
     observe(id, |row| row.smallholder += 1);
 }
 
-pub(crate) fn checkout(id: &str, classes: [u64; 5], ticks: u64) {
+pub(crate) fn checkout(id: &str, classes: [u64; 5], ticks: u64, billed: Option<[u64; 5]>) {
     if classes == [0; 5] {
         return;
     }
     observe(id, |row| {
         let units = classes.iter().sum::<u64>() as f64 / 1000.;
         // The two allocation rounds refill one invoice per class, not a single global invoice.
-        let cents = classes
-            .into_iter()
-            .map(|q| i128::from(precise_expense(q, ticks)))
-            .sum::<i128>();
+        let cents = billed.unwrap_or_else(|| classes.map(|q| precise_expense(q, ticks)))
+            .into_iter().map(i128::from).sum::<i128>();
         row.fill(units, ticks as f64 / PRICE_SCALE as f64, Some(cents));
         row.household += units;
         row.household_centimes += cents;
@@ -224,10 +222,10 @@ pub(crate) fn resale(id: &str, milli: i64, cents: i64) {
         row.resale += units;
     });
 }
-pub(crate) fn netted(id: &str, milli: i64, price: f64) {
-    if milli > 0 {
+pub(crate) fn netted(id: &str, milli: f64, price: f64) {
+    if milli > 0. {
         observe(id, |row| {
-            let units = milli as f64 / 1000.;
+            let units = milli / 1000.;
             // Actual input draw netted in a plant's invoice, not a separate cash posting.
             row.fill(units, price, None);
             row.factory += units;
@@ -742,8 +740,8 @@ fn gaps_are_not_zero_and_alerts_require_strict_threshold() {
 #[test]
 fn bill_rounding_netting_and_nontrade_inputs_stay_separate() {
     TAPE.set(Some(Tape::new()));
-    checkout("fruit", [1, 1, 0, 0, 0], 2 * PRICE_SCALE as u64);
-    netted("fruit", 998, 2.);
+    checkout("fruit", [1, 1, 0, 0, 0], 2 * PRICE_SCALE as u64, None);
+    netted("fruit", 998., 2.);
     dispatch("fruit", 3., 30);
     resale("fruit", 1, 0);
     workshop([("fruit", &8.)].into_iter());

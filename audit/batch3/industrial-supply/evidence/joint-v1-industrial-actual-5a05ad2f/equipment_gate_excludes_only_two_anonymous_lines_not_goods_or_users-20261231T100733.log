@@ -1,0 +1,6 @@
+
+running 1 test
+test formal_macro::local::registered_equipment_tests::equipment_gate_excludes_only_two_anonymous_lines_not_goods_or_users ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 1728 filtered out; finished in 0.03s
+

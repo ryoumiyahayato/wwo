@@ -476,6 +476,10 @@ impl Sites {
     }
 
     pub(super) fn army_supplied_excluding(&self, world: &InitialWorld, army: &StrategicArmy, exclude: Option<&str>) -> bool {
+        self.trace_army_supply(world,army,|id|exclude==Some(id))
+    }
+
+    pub(super) fn trace_army_supply(&self, world:&InitialWorld, army:&StrategicArmy, exclude:impl Fn(&str)->bool)->bool {
         let Some(cell) = world.world_military_cell_at(army.point, 5) else {
             return false;
         };
@@ -486,7 +490,7 @@ impl Sites {
             enemies: world
                 .armies()
                 .iter()
-                .filter(|(id,a)| exclude != Some(id.as_str()) && !world.army_unavailable_for_land(id)
+                .filter(|(id,a)| !exclude(id) && !world.army_unavailable_for_land(id)
                     && a.strength > 0 && world.at_war(&army.government, &a.government)
                     && world.home_commands_army(a))
                 .map(|(_,a)| a.cell)

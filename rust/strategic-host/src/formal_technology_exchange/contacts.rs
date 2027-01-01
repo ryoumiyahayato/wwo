@@ -1,0 +1,363 @@
+//! One close only. A comparison may guide a paid local shift, never replace it.
+use super::{practice::subjects, InitialWorld, MINUTES_PER_DAY};
+use crate::{formal_work::FactoryBooking, tech_pm::ProductionMethod};
+use std::collections::{BTreeMap, BTreeSet};
+
+#[derive(Default)]
+pub(super) struct Contacts(BTreeMap<String, BTreeSet<&'static str>>, SpotSamples);
+
+fn transfer(old: &FactoryBooking, current: &FactoryBooking) -> bool {
+    old.end > 0 && old.end <= current.start && current.end - old.end < 7 * MINUTES_PER_DAY
+        && old.site != current.site && old.operator != current.operator
+}
+
+fn paid_method(w: &InitialWorld, who: &str, b: &FactoryBooking, cutoff: i64) -> Option<&'static ProductionMethod> {
+    let market = w.macro_economy.local.get(b.center.as_ref()?)?;
+    let pay = market.factory_worker_pay(who, &b.site, b.end)?;
+    if market.factory_operator(&b.site, b.end) != Some(b.operator.as_str())
+        || pay.hours == 0 || i64::from(pay.hours) * 60 != b.end - b.start
+        || !(pay.private_paid > 0 || pay.ordinary_paid > 0
+            && pay.last_paid_minute.is_some_and(|t| t >= b.end && t <= cutoff)) {
+        return None;
+    }
+    let firm = w.organization(&b.operator)?.firm.as_deref()?;
+    let line = w.enterprises.lines.get(firm)?;
+    if line.plant.site() != b.site || line.plant.organization() != b.operator { return None; }
+    line.method_on(b.end / MINUTES_PER_DAY)
+}
+
+// A workshop comparison needs a fully paid, identified worker at
+// both ends. No inferences from a public market or a job application.
+fn settled_introduction(w:&InitialWorld,who:&str,b:&FactoryBooking,cutoff:i64)->bool {
+    let Some(pay)=b.center.as_ref().and_then(|c|w.macro_economy.local.get(c))
+        .and_then(|m|m.factory_worker_pay(who,&b.site,b.end)) else {return false};
+    let Some(line)=w.organization(&b.operator).and_then(|o|o.firm.as_deref())
+        .and_then(|firm|w.enterprises.lines.get(firm)) else {return false};
+    let wage=format!("private-wage:{}:{}",b.site,b.end);
+    !pay.fractional && pay.ordinary_paid==pay.ordinary_due && pay.private_paid>0
+        && pay.last_paid_minute.is_some_and(|m|m>=b.end && m<=cutoff)
+        && !w.ledger.disputed(&wage) && u32::try_from(b.end/MINUTES_PER_DAY)
+            .is_ok_and(|d|super::exchange::shift_present(&w.ledger,&line.plant,d,&wage))
+}
+fn operating_shift<'a>(w:&'a InitialWorld,party:&crate::formal_bootstrap::market_party::MarketFirm,
+                       unit:&str,center:&str,minute:i64)->Option<&'a ProductionMethod> {
+    let line=w.enterprises.lines.get(&party.firm)?;
+    let plant=&line.plant;
+    let method=plant.method.as_deref()?;
+    let day=u32::try_from(minute/MINUTES_PER_DAY).ok()?;
+    let batches=*w.enterprises.industry_daily_batches.get(&party.firm)?;
+    if batches<=0 || plant.polity!=unit || plant.organization()!=party.org.as_str()
+        || !w.organization_operating(party.org.as_str())
+        || line.state.operating_id()!=Some(method.id.as_str())
+        || w.credit_center(plant).ok().as_deref()!=Some(center)
+        || w.staffed_technology_shift(&party.firm).is_none()
+        || !w.industrial_shift_principal(plant).is_some_and(|(o,f)|o==party.org.as_str() && f==party.firm) {
+        return None;
+    }
+    [plant.production_payment_reference(minute),format!("private-wage:{}:{minute}",plant.site())]
+        .iter().any(|r|!w.ledger.disputed(r) && super::exchange::shift_present(&w.ledger,plant,day,r)).then_some(method)
+}
+
+impl Contacts {
+    pub(super) fn supports(&self, org: &str, id: &str) -> bool {
+        self.0.get(org).is_some_and(|topics| topics.contains(id))
+    }
+
+    pub(super) fn measured(&mut self, shop: &str) {
+        self.0.entry(shop.into()).or_default().insert("metric_standards");
+    }
+
+    fn compare(&mut self, buyer: &str, source: &ProductionMethod, local: &ProductionMethod,
+               known: impl Fn(&str) -> bool) {
+        if source.recipe != local.recipe { return; }
+        // The advanced operator has actually run the corresponding downstream
+        // process. The receiving shop must still work the exact powered base.
+        for (method,id) in [("steelworks.continuous","continuous_rolling"),
+                            ("steelworks.regulated","continuous_rolling"),
+                            ("steelworks.regulated","automatic_regulators"),
+                            ("steelworks.regulated","individual_electric_drives"),
+                            ("cotton_mill.blended","synthetic_fibres")] {
+            if source.id==method && subjects(local).contains(&id) && known(id) {
+                self.0.entry(buyer.into()).or_default().insert(id);
+            }
+        }
+        for &id in subjects(source) {
+            if !matches!(id,"continuous_rolling"|"synthetic_fibres")
+                && !(source.recipe=="steelworks" && matches!(id,"automatic_regulators"|"individual_electric_drives"))
+                && subjects(local).contains(&id) && known(id) {
+                self.0.entry(buyer.into()).or_default().insert(id);
+            }
+        }
+    }
+
+    pub(super) fn delivered(&mut self, w: &InitialWorld, seller: &str, buyer: &str, hour: i64) {
+        if seller == buyer || hour < 0 { return; }
+        let line = |org: &str| w.enterprises.lines.get(w.organization(org)?.firm.as_deref()?);
+        let day = hour / 24;
+        let Some(source) = line(seller).and_then(|l| l.method_on(day + 1)) else { return };
+        let Some(local) = line(buyer).and_then(|l| l.plant.method.as_deref()) else { return };
+        self.compare(buyer, source, local, |id| w.technology_known_by(seller, id, day));
+    }
+
+
+    // The shared task is bounded by both working recipes and by the material
+    // connecting them. A generic "machinery" label cannot confer a patent.
+    fn compare_operation(&mut self, buyer:&str, source:&ProductionMethod, local:&ProductionMethod,
+                         good:&str, known:impl Fn(&str)->bool) {
+        if source.recipe==local.recipe || source.outputs_milli.get(good).is_none_or(|&n|n==0)
+            || local.inputs_milli.get(good).is_none_or(|&n|n==0) {return;}
+        let operations:&[&'static str]=match good {
+            "steel"|"copper"|"copper_ore"=>&["metric_standards","foundry_reference_samples"],
+            "pig_iron"=>&["ironworks","foundry_reference_samples"],
+            "machinery"=>&["metric_standards","gauge_blocks","abrasive_wheels","self_aligning_bearings"],
+            "industrial_chemicals"=>&["chemical_processing","process_air_control"],
+            "wheat"=>&["grain_grading"],
+            "meat"=>&["meat_inspection"],
+            _=>return,
+        };
+        for &id in operations {
+            if subjects(source).contains(&id) && subjects(local).contains(&id) && known(id) {
+                self.0.entry(buyer.to_owned()).or_default().insert(id);
+            }
+        }
+    }
+
+    pub(super) fn named_materials(&mut self,w:&InitialWorld,minute:i64) {
+        for shipment in w.macro_economy.last_arrivals() {
+            let Some(c)=&shipment.carriage else {continue};
+            let crate::formal_macro::SettlementMode::InternalReference(terms)=&c.settlement else {continue};
+            let Some([from,to])=&c.stock_markets else {continue};
+            let good=shipment.commodity.as_str();
+            if c.held || c.returning || c.import_duties.is_none() || c.fare_centimes<=0
+                || c.arrival_minute<=minute-MINUTES_PER_DAY || c.arrival_minute>minute
+                || shipment.dispatch_hour<0 || shipment.value_centimes<=0
+                || terms.invoice((shipment.units*1000.).round() as i64).ok()!=Some(shipment.value_centimes)
+                || good=="machinery" && !c.locally_made_equipment
+                || w.market_firm(&terms.buyer.org).ok().as_ref()!=Some(&terms.buyer)
+                || w.market_firm(&terms.seller.org).ok().as_ref()!=Some(&terms.seller) {continue;}
+            let goods=format!("goods:{}",shipment.id);
+            let freight=format!("carriage:{}",c.reservation);
+            let Some(dispatch)=w.ledger.payment_minute(&goods) else {continue};
+            if dispatch<0 || dispatch/60!=shipment.dispatch_hour || dispatch>c.arrival_minute
+                || w.ledger.payment_minute(&freight).is_none_or(|at|at<dispatch || at>c.arrival_minute)
+                || w.ledger.disputed(&goods) || w.ledger.disputed(&freight)
+                || !w.ledger.has_payment(&goods,&terms.buyer.account,&terms.seller.account,
+                    shipment.value_centimes,"goods",&shipment.id)
+                || !w.ledger.has_payment(&freight,&terms.buyer.account,crate::formal_ledger::TRANSPORT_ACCOUNT,
+                    c.fare_centimes,"freight",&shipment.id) {continue;}
+            // Dispatch is out of a stock market. It never proves provenance.
+            // Require both actual paid plants at the two contracting centers
+            // today, and the seller's relevant process already at dispatch.
+            let Some(source)=operating_shift(w,&terms.seller,&shipment.origin,from,minute) else {continue};
+            let Some(local)=operating_shift(w,&terms.buyer,&shipment.destination,to,minute) else {continue};
+            let Some(&batch)=local.inputs_milli.get(good) else {continue};
+            let received=shipment.received_units();
+            let day=dispatch/MINUTES_PER_DAY;
+            if !received.is_finite() || received * 1000.0 < f64::from(batch)
+                || w.enterprises.lines[&terms.seller.firm].method_on(day+1)
+                    .is_none_or(|m|m.id!=source.id) {continue;}
+            self.compare_operation(terms.buyer.org.as_str(),source,local,good,
+                |id|w.technology_known_by(terms.seller.org.as_str(),id,day-1));
+        }
+    }
+    pub(super) fn commissioning(&mut self,w:&InitialWorld,minute:i64) {
+        for owner in w.commissioned_machines(minute) {
+            let Some(firm)=w.organization(&owner).and_then(|o|o.firm.as_deref()) else {continue};
+            let Some(m)=w.enterprises.lines.get(firm).and_then(|l|l.plant.method.as_deref()) else {continue};
+            // Installation supports calibration and mechanical operation only.
+            // The usual shift receipt, staffing, date and study minimum still apply.
+            for &id in subjects(m) {
+                if matches!(id,"metric_standards"|"gauge_blocks"|"abrasive_wheels"|"self_aligning_bearings"
+                    |"individual_electric_drives"|"mechanical_reaping"|"process_air_control"|"turbine_generation") {
+                    self.0.entry(owner.clone()).or_default().insert(id);
+                }
+            }
+        }
+    }
+
+    pub(super) fn employees(&mut self, w: &InitialWorld, minute: i64)->BTreeSet<(String,String)> {
+        let mut introductions=BTreeSet::new();
+        for (who, current) in &w.work.factory_staff {
+            if current.end != minute || w.population.unit_for_person(who).is_none() { continue; }
+            let Some(history) = w.work.factory_history.get(who) else { continue };
+            for old in history.iter().rev().filter(|b| transfer(b, current)) {
+                let Some(source) = paid_method(w, who, old, current.start) else { continue };
+                let Some(local) = paid_method(w, who, current, minute) else { break };
+                if source.recipe==local.recipe && matches!(source.recipe.as_str(),"machine_works"|"railway_works")
+                    // A paid local comparison needs no public patent offer.
+                    && w.technology_known_by(&old.operator,if source.recipe=="machine_works" {"machine_tools"}
+                        else {"steam_railway"},old.end/MINUTES_PER_DAY-1)
+                    && settled_introduction(w,who,old,current.start) && settled_introduction(w,who,current,minute) {
+                    introductions.insert((current.operator.clone(),old.operator.clone()));
+                }
+                if source.recipe!=local.recipe {
+                    for good in source.outputs_milli.keys() {
+                        self.compare_operation(&current.operator,source,local,good,
+                            |id|w.technology_known_by(&old.operator,id,old.end/MINUTES_PER_DAY-1));
+                    }
+                }
+                self.compare(&current.operator, source, local, |id|
+                    w.technology_known_by(&old.operator, id, old.end / MINUTES_PER_DAY - 1));
+            }
+        }
+        introductions
+    }
+}
+
+
+// An open-market buyer can compare material available at its own counter.
+// Neither warehouse ownership nor the identity of the seller follows the lot.
+#[derive(Default)]
+struct SpotSamples {
+    available:BTreeMap<String,BTreeMap<String,i64>>,
+    opening:BTreeMap<String,SpotOpening>,
+}
+
+struct SpotOpening {
+    center:String,
+    method:String,
+    account:String,
+    retained:BTreeMap<String,i64>,
+}
+
+fn comparison_subject(good:&str)->Option<&'static str> {
+    Some(match good {
+        "steel"|"copper"=>"metric_standards",
+        "pig_iron"=>"foundry_reference_samples",
+        "wheat"=>"grain_grading",
+        "meat"=>"meat_inspection",
+        "crude_petroleum"=>"petroleum_distillation",
+        _=>return None,
+    })
+}
+
+impl Contacts {
+    pub(super) fn open_spot(&mut self,w:&InitialWorld,minute:i64) {
+        use crate::formal_ledger::{Ledger,TRANSPORT_ACCOUNT};
+        let markets=w.macro_economy.markets();
+        let mut units=BTreeSet::new();
+        for shipment in w.macro_economy.last_arrivals() {
+            let Some(c)=&shipment.carriage else {continue};
+            let Some(dues)=&c.import_duties else {continue};
+            if !matches!(c.settlement,crate::formal_macro::SettlementMode::OpenMarket)
+                || c.held || c.returning || c.arrival_minute<=minute-MINUTES_PER_DAY || c.arrival_minute>minute
+                || shipment.origin==shipment.destination || c.fare_centimes<=0 || shipment.value_centimes<=0
+                || comparison_subject(&shipment.commodity).is_none() {continue;}
+            let net=shipment.received_units()*1000.;
+            if !net.is_finite() || net<1. {continue;}
+            let center=w.macro_economy.receiving_market(shipment);
+            let source=c.stock_markets.as_ref().map_or(&markets[&shipment.origin].id,|p|&p[0]);
+            if source==&center || w.macro_economy.local.get(source).is_none_or(|n|n.unit!=shipment.origin)
+                || w.macro_economy.local.get(&center).is_none_or(|n|n.unit!=shipment.destination) {continue;}
+            let payer=Ledger::market_account_id(&markets[&shipment.destination].id);
+            let seller=Ledger::market_account_id(&markets[&shipment.origin].id);
+            let goods=format!("goods:{}",shipment.id);
+            let freight=format!("carriage:{}",c.reservation);
+            let Some(at)=w.ledger.payment_minute(&goods) else {continue};
+            if at<0 || at/60!=shipment.dispatch_hour || at>c.arrival_minute
+                || w.ledger.payment_minute(&freight)!=Some(at)
+                || w.ledger.disputed(&goods) || w.ledger.disputed(&freight)
+                || w.ledger.payment(&format!("held-refund:{}",c.reservation)).is_some()
+                || !w.ledger.has_payment(&goods,&payer,&seller,shipment.value_centimes,"goods",&shipment.id)
+                || !w.ledger.has_payment(&freight,&payer,TRANSPORT_ACCOUNT,c.fare_centimes,"freight",&shipment.id)
+                || w.ledger.held_import_duty(&shipment.id,&payer).ok()!=Some(0)
+                || dues.iter().enumerate().any(|(i,(gov,amount))|{
+                    let id=format!("arrival-duty:{}:{i}",shipment.id);
+                    w.ledger.disputed(&id) || !w.ledger.has_payment(&id,&payer,&format!("account:treasury:{gov}"),
+                        *amount,"import_duty",&shipment.destination)
+                }) {continue;}
+            units.insert(shipment.destination.as_str());
+            let qty=self.1.available.entry(center).or_default().entry(shipment.commodity.clone()).or_default();
+            *qty=qty.saturating_add(net.floor() as i64);
+        }
+        if units.is_empty() {return;}
+        for (firm,line) in &w.enterprises.lines {
+            let p=&line.plant;
+            if !units.contains(p.polity.as_str()) {continue;}
+            let Some(m)=p.method.as_deref() else {continue};
+            let Ok(center)=w.credit_center(p) else {continue};
+            let Some(lots)=self.1.available.get(&center) else {continue};
+            let matching=|g:&str|comparison_subject(g).is_some_and(|id|subjects(m).contains(&id))
+                && p.inputs.get(g).is_some_and(|&q|q>0 && lots.get(g).is_some_and(|&n|n>=q));
+            if !p.inputs.keys().any(|g|matching(g)) {continue;}
+            let stock=p.shift_stock(w.enterprises.material_stock(firm),w.finance.private_credit.sites.get(&p.organization()));
+            let retained=p.inputs.keys().filter(|g|matching(g))
+                .map(|g|(g.clone(),stock.remaining_material_milli(g))).collect();
+            self.1.opening.insert(firm.clone(),SpotOpening{center,method:m.id.clone(),account:stock.account(),retained});
+        }
+    }
+
+    pub(super) fn close_spot(&mut self,w:&InitialWorld,minute:i64) {
+        // A spot invoice is issued only for self-funded runs without direct
+        // deliveries. Compare one batch per works, consuming its local quota.
+        for (firm,start) in std::mem::take(&mut self.1.opening) {
+            let Some(&batches)=w.enterprises.industry_daily_batches.get(&firm) else {continue};
+            let Some(line)=w.enterprises.lines.get(&firm) else {continue};
+            let p=&line.plant;
+            let Some(m)=p.method.as_deref() else {continue};
+            let owner=p.organization();
+            let wage=format!("private-wage:{}:{minute}",p.site());
+            let inputs=format!("factory-spot-inputs:{}:{minute}",p.site());
+            if batches<=0 || m.id!=start.method || line.state.operating_id()!=Some(m.id.as_str())
+                || w.staffed_technology_shift(&firm).is_none()
+                || w.credit_center(p).ok().as_ref()!=Some(&start.center)
+                || !w.industrial_shift_principal(p).is_some_and(|(o,f)|o==owner && f==firm)
+                || !w.organization_operating(&owner) || w.ledger.disputed(&inputs) || w.ledger.disputed(&wage)
+                || w.ledger.payment_minute(&inputs)!=Some(minute)
+                || !w.ledger.posted_amount(&inputs,&start.account,crate::formal_ledger::SOURCE,"goods",&start.center).is_some_and(|n|n>0)
+                || !super::exchange::shift_present(&w.ledger,p,(minute/MINUTES_PER_DAY) as u32,&wage) {continue;}
+            let Some(lots)=self.1.available.get_mut(&start.center) else {continue};
+            for (good,own) in start.retained {
+                let Some(id)=comparison_subject(&good) else {continue};
+                let Some(&q)=p.inputs.get(&good) else {continue};
+                let Some(left)=lots.get_mut(&good) else {continue};
+                if q<=0 || *left<q || own<0 || q.checked_mul(batches).is_none_or(|n|n-own<q)
+                    || self.0.get(&owner).is_some_and(|t|t.contains(id))
+                    || w.technology_known_by(&owner,id,minute/MINUTES_PER_DAY)
+                    || w.research_committed_from(&owner,id).is_some() {continue;}
+                *left-=q;
+                self.0.entry(owner.clone()).or_default().insert(id);
+                break;
+            }
+        }
+    }
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn tech_contact_match_requires_source_knowledge_and_local_process() -> std::io::Result<()> {
+        let catalog = crate::tech_pm::catalog();
+        let machine = catalog.method("machine_works")?;
+        let rail = catalog.method("railway_works")?;
+        let mut c = Contacts::default();
+        c.compare("a", machine, rail, |_| true);
+        assert!(!c.supports("a", "metric_standards"));
+        c.compare("a", machine, machine, |id| id == "abrasive_wheels");
+        assert!(c.supports("a", "abrasive_wheels"));
+        assert!(!c.supports("a", "metric_standards"));
+        c.compare_operation("mill",catalog.method("farm_wheat")?,catalog.method("flour_mill")?,"wheat",|_|true);
+        assert!(c.supports("mill","grain_grading"));
+        assert!(!c.supports("mill","seed_testing"));
+        c.compare_operation("other",machine,rail,"steel",|_|true);
+        assert!(!c.supports("other","metric_standards"));
+        c.measured("b");
+        assert!(c.supports("b", "metric_standards"));
+        assert!(!c.supports("b", "abrasive_wheels"));
+        Ok(())
+    }
+
+    #[test]
+    fn tech_contact_worker_order_and_window() {
+        let booking = |key: &str, day| FactoryBooking {
+            operator: key.into(), site: key.into(), center: Some("center".into()), rank: 1,
+            start: day * MINUTES_PER_DAY - 480, end: day * MINUTES_PER_DAY,
+        };
+        let now = booking("b", 8i64);
+        assert!(transfer(&booking("a", 2), &now));
+        assert!(!transfer(&booking("a", 1), &now));
+        assert!(!transfer(&booking("a", 8), &now));
+        assert!(!transfer(&booking("b", 7), &now));
+    }
+}

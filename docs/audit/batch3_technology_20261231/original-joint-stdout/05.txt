@@ -1,0 +1,7 @@
+
+running 1 test
+test formal_bootstrap::technology_v2::exchange::b3_receipt_tests::b3_legacy_paid_pm_is_not_a_new_workshop_license ... P73 CROSSWALK district=4438 pool=raj_agra_benares old=market:center:place:allahabad new=market:center:place:benares
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 1728 filtered out; finished in 87.64s
+

@@ -47,7 +47,7 @@ impl InitialWorld {
         let mass = self.macro_economy.freight_mass(good)?;
         let slots = mass.slots_milli(milli)?;
         let now = self.clock.snapshot().total_minutes;
-        let plan = self.transport.quote_service(&start, &end, modes, slots, now, Traffic::Trade)?;
+        let plan = self.transport.quote_weighed(&start,&end,None,modes,slots,now,Traffic::Trade,Some(mass.grams_milli(milli)?))?;
         let duty = (!matches!(settlement, SettlementMode::DirectAllocation)).then(||
             policy.duties(self, (&origin, &receiver), (&centers[0], &centers[1]), good, value));
         let cargo = Cargo {
