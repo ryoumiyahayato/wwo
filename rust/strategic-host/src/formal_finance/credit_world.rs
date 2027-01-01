@@ -244,9 +244,7 @@ impl InitialWorld {
         &mut self, order: LoanOrder, target: Option<&str>,
     ) -> io::Result<()> {
         let fresh = !self.finance.private_credit.loans.contains_key(&order.id);
-        if fresh && order.purpose == LoanPurpose::Expansion
-            && self.economic_opening.joint_industry_rules()
-        {
+        if fresh && order.purpose == LoanPurpose::Expansion {
             let site = self.credit_plant(target.unwrap_or(&order.borrower))?;
             if self.industrial_principal(site).is_none_or(|(operator, _, _)| operator != order.borrower)
                 || !self.can_expand_industrial_line(site)

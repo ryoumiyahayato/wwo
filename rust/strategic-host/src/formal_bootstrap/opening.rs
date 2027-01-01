@@ -181,6 +181,10 @@ impl WorldBootstrap {
         Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryBakuJoint1900V74)
     }
 
+    pub fn load_joint_industry_v164_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
+        Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryRetailLamps1900V164)
+    }
+
     pub fn load_joint_industry_v163_candidate(data: &std::path::Path, water: &std::path::Path) -> io::Result<Self> {
         Self::load_industrial_revision(data, water, EconomicOpening::JointIndustryStillArrivals1900V163)
     }
@@ -777,6 +781,7 @@ impl WorldBootstrap {
         markets.industry_german_lighting = industrial_revision.industry_german_lighting();
         markets.industry_lamp_imports = industrial_revision.industry_lamp_imports();
         markets.industry_romanian_lighting = industrial_revision.industry_romanian_lighting();
+        markets.industry_retail_lamps = industrial_revision.industry_retail_lamps();
         markets.industry_clichy_crew = industrial_revision.industry_clichy_crew();
         markets.industry_clichy_reserve = industrial_revision.industry_clichy_reserve();
         markets.industry_clichy_coal_cover = industrial_revision.industry_clichy_coal_cover();

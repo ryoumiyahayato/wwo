@@ -287,7 +287,15 @@ impl InitialWorld {
             if self.economic_opening.industry_registered_stills() {
                 node.open_refinery_output(day);
             }
-            let kerosene_only = self.economic_opening.kerosene_only_checkout(&node.unit);
+            // Keep the existing three edible-oil baskets and all freight lists.
+            // An emptied shelf can still serve a paid pantry. A vacated market
+            // retains that pantry, with zero burn until residents return.
+            let retail = self.economic_opening.industry_retail_lamps()
+                && !matches!(node.unit.as_str(), "qing_empire" | "cshapes_gw_850" | "cshapes_gw_750")
+                && node.retail_lamp_register()
+                && (input.people > 0. && input.basket.get("kerosene").is_some_and(|q| *q > 0.)
+                    || node.seasonal.pantry.contains_key("kerosene"));
+            let kerosene_only = self.economic_opening.kerosene_only_checkout(&node.unit) || retail;
             if node.unit == "qing_empire" || (node.unit == "cshapes_gw_850"
                 && self.economic_opening.industry_indies_lighting())
                 || node.unit == raj_lighting::RAJ && self.economic_opening.industry_raj_lighting()
@@ -311,6 +319,8 @@ impl InitialWorld {
                         book.alternative = Some(Default::default());
                     }
                 }
+            } else if self.economic_opening.industry_retail_lamps() {
+                node.lighting_oil = None;
             }
             node.power = Some(Box::new(crate::formal_macro::LocalPowerSettlement {
                 day,

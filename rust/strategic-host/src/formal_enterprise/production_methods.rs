@@ -230,11 +230,12 @@ impl InitialWorld {
         let line = self.enterprises.lines.get(firm)?;
         let plant = &line.plant;
         let org = plant.organization();
-        if self.player_directs(&org) || !self.organization_operating(&org)
-            || self.union_shift(&org).is_some_and(|s|s.striking > 0)
+        let operator = self.verified_retrofit_operator(plant, self.private_credit(), None)?;
+        // These paid tranches belong to the original workshop's own account.
+        if operator != org || self.player_directs(&operator)
+            || self.union_shift(&operator).is_some_and(|s|s.striking > 0)
             || self.private_credit().sites.get(&org).is_some_and(|s|
                 !matches!(s.status,EnterpriseStatus::Operating | EnterpriseStatus::Acquired))
-            || self.private_credit().active_operator(&org)? != org.as_str()
             || self.ledger.machine_holds().any(|(_,account,_)| account == plant.account())
         { return None; }
         let market = &self.macro_economy.markets().get(&plant.polity)?.id;
@@ -245,7 +246,7 @@ impl InitialWorld {
         if cash <= 0 || !catalog().methods().any(|m| m.recipe == plant.recipe
             && m.id != line.state.current_id()
             && i64::from(m.retrofit_centimes) * i64::from(lines) <= cash * i64::from(plant.batch_scale())
-            && m.unlocked(self.clock, |id| self.site_pm_known_on(&org, &plant.polity,
+            && m.unlocked(self.clock, |id| self.site_pm_known_on(&operator, &plant.polity,
                 &plant.recipe, id, self.clock.current_day()))) { return None; }
         let node = self.macro_economy.local.get(center)?;
         let day = self.clock.current_day();
@@ -258,7 +259,7 @@ impl InitialWorld {
         };
         let options = catalog().site_options(&plant.recipe,lines,plant.batch_scale());
         let decision = self.conversion_decision(line,&org,&options,&terms,
-            |id|self.site_pm_known_on(&org,&plant.polity,&plant.recipe,id,day),
+            |id|self.site_pm_known_on(&operator,&plant.polity,&plant.recipe,id,day),
             node,cash,Some((target,stores::Inputs::Ready)),None).ok()?;
         if decision.recommended_id() != target { return None; }
         let e = decision.estimates.iter().find(|e|e.method_id == target && e.daily.margin_milli()>0
@@ -592,23 +593,21 @@ impl InitialWorld {
         self.enterprises.lines.get(firm).map(|line| &line.state)
     }
 
-    // Only new V3 capital projects require the operating organization's own
-    // dated authority. Running an installed line confers no right to copy it.
+    // A new investment needs today's operator even on an older opening.
+    // Running an installed line confers no right to copy it.
     pub(super) fn can_expand_industrial_line(&self, plant: &crate::formal_enterprise::IndustrialPlant) -> bool {
         if plant.namdang_site() { return false; }
         if plant.assam_site() && self.enterprises.lines.get(&plant.firm()).is_none_or(|line| line.plant.assam_original()) {
             return false;
         }
-        if !self.economic_opening.joint_industry_rules() {
-            return true;
-        }
+        let Some(operator) = self.verified_retrofit_operator(plant, self.private_credit(), None)
+            else { return false };
         // Line::register leaves non-PM activities outside this catalogue.
         if catalog().method(&plant.recipe).is_err() { return true; }
         let Some(id) = self.production_method(&plant.firm()).and_then(|m| m.operating_id()) else {
             return false;
         };
-        let Some((operator, _, _)) = self.industrial_principal(plant) else { return false };
-        self.can_commission_method(&operator, plant, id)
+        self.operator_can_commission(&operator, plant, id)
     }
 
     pub(super) fn can_commission_method(&self, operator: &str,
@@ -618,6 +617,12 @@ impl InitialWorld {
         if !self.economic_opening.joint_industry_rules() {
             return true;
         }
+        self.operator_can_commission(operator, plant, id)
+    }
+
+    fn operator_can_commission(&self, operator: &str,
+        plant: &crate::formal_enterprise::IndustrialPlant, id: &str,
+    ) -> bool {
         let Ok(method) = catalog().method(id) else {
             return id == plant.recipe && catalog().method(&plant.recipe).is_err();
         };
@@ -792,20 +797,10 @@ impl InitialWorld {
         credit: &super::finance::private_credit::PrivateCredit) -> io::Result<()> {
         self.validate_construction_method_technology()?;
         for line in self.enterprises.lines.values() {
+            let mut previous = line.plant.opening_method_id();
             for job in line.state.contracts() {
-                let mut start = crate::formal_clock::GameClock::default();
-                start.advance_minutes(job.started_minute)?;
-                let site = line.plant.organization();
-                let org = if self.retrofit_operator_required(&line.plant, credit, &site) {
-                    self.verified_retrofit_operator(&line.plant, credit, Some(job))
-                        .ok_or_else(|| invalid("missing retrofit operator evidence"))?
-                } else { site };
-                if !crate::tech_pm::industrial::installation_valid(line.plant.registered_key(), &job.target_id)
-                    || !catalog().method(&job.target_id)?.unlocked(start, |id| {
-                    self.site_pm_known_on(&org, &line.plant.polity, &line.plant.recipe, id, start.current_day())
-                }) {
-                    return Err(invalid("method not unlocked when conversion began"));
-                }
+                self.signed_method(&line.plant, credit, previous, job)?;
+                previous = &job.target_id;
             }
         }
         Ok(())
@@ -1068,7 +1063,8 @@ impl InitialWorld {
             HORIZON,
             |m| {
                 if m.id == "arms_factory.field_sets" && m.id != line.state.current_id()
-                    && (!self.arsenal_pattern_eligible(org,true)
+                    && (self.verified_retrofit_operator(plant, self.private_credit(), None)
+                            .is_none_or(|operator| !self.arsenal_pattern_eligible(&operator, true))
                         || self.administration().get(plant.district_id)
                             .and_then(|r|r.controlling_government_org_id.as_deref())
                             .and_then(|o|self.active_opponent(o)).is_none()) {return None}
@@ -1190,6 +1186,9 @@ impl InitialWorld {
             if site.is_some_and(|s| s.equipment_value > MAX_AMOUNT - amount) {
                 return "设备价值超出场址可登记上限".into();
             }
+            if !self.can_expand_industrial_line(plant) {
+                return "扩产设备已到，待当日扩建授权".into();
+            }
             return "待扩产设备入账".into();
         }
         let Some(order) = self.pending_kit(org) else { return "待核对改装合同".into() };
@@ -1227,13 +1226,10 @@ impl InitialWorld {
         let (Ok(active), Ok(target)) = (options.method(line.state.current_id()), options.method(&order.target))
             else { return "套件与当前生产线不匹配".into() };
         if !order.matches_bill(active, target) { return "到厂物料与改装清单不符".into(); }
-        let authority = if self.retrofit_operator_required(plant, self.private_credit(), org) {
-            if self.verified_retrofit_operator(plant, self.private_credit(), None).as_deref() != Some(operator) {
-                return "待确认改装签约日经营权".into();
-            }
-            operator
-        } else { org };
-        let known = |id: &str| self.site_pm_known_on(authority, &plant.polity, &plant.recipe, id, self.clock.current_day());
+        if self.verified_retrofit_operator(plant, self.private_credit(), None).as_deref() != Some(operator) {
+            return "待确认改装签约日经营权".into();
+        }
+        let known = |id: &str| self.site_pm_known_on(operator, &plant.polity, &plant.recipe, id, self.clock.current_day());
         if !target.unlocked(self.clock, known) { return "待目标工艺技术与年代条件满足".into(); }
         if !crate::tech_pm::industrial::site_allows(plant.registered_key(), &target.id) {
             return "场址不允许目标工艺".into();
@@ -1335,20 +1331,11 @@ impl InitialWorld {
         let clock = self.clock;
         let now = clock.snapshot().total_minutes;
         let org = plant.organization();
-        let must_verify = self.retrofit_operator_required(plant, self.private_credit(), &org);
-        let signed_authority = if must_verify {
-            self.verified_retrofit_operator(plant, self.private_credit(), line.state.retrofit())
-        } else { None };
-        if must_verify && signed_authority.is_none() {
-            if line.state.retrofit().is_some() { return Err(invalid("unverified retrofit contract")); }
-            return Ok(());
-        }
-        let authority = signed_authority.as_deref().unwrap_or(&org);
-        let known = |id: &str| self.site_pm_known_on(authority, &plant.polity, &plant.recipe, id, clock.current_day());
-        if line.state.retrofit().is_some() {
+        if let Some(job) = line.state.retrofit() {
             trace.phase(|s| &mut s.active_retrofit_time);
             trace.count(|s| s.active_retrofits += 1);
-            line.state.advance(catalog(), clock, known)?;
+            let paid = self.signed_method(plant, self.private_credit(), line.state.current_id(), job)?;
+            line.state.advance(catalog(), clock, |id| paid.required_technologies().any(|tech| tech == id))?;
             if line.state.retrofit().is_none() {
                 trace.count(|s| s.completed_retrofits += 1);
                 let base = self
@@ -1403,10 +1390,9 @@ impl InitialWorld {
         {
             return Ok(());
         }
-        let Some(operator) = credit.active_operator(site.map_or(org.as_str(), |s| &s.operator))
-        else {
-            return Ok(());
-        };
+        let Some(authority) = self.verified_retrofit_operator(plant, credit, None) else { return Ok(()) };
+        let operator = authority.as_str();
+        let known = |id: &str| self.site_pm_known_on(operator, &plant.polity, &plant.recipe, id, clock.current_day());
         let payer = site.map_or_else(|| plant.account(), |s| s.settlement_account.clone());
         let Some(owner) = self
             .organization(operator)
@@ -1444,6 +1430,16 @@ impl InitialWorld {
         } else {
             None
         };
+        // Custody survives a loss of authority. A blocked project is neither
+        // a new order nor an economic loss to count against its paid lots.
+        if let Some(order) = &pending {
+            let target = catalog().method(&order.target)?;
+            if target.recipe != plant.recipe
+                || !crate::tech_pm::industrial::site_allows(plant.registered_key(), &order.target)
+                || !target.unlocked(clock, known) {
+                return Ok(());
+            }
+        }
         let residual = inputs.queue.as_ref().is_some_and(|q| q.residual());
         if residual && pending.as_ref().is_some_and(|o| o.ready || !o.staged()) {
             return Ok(());
@@ -1739,6 +1735,8 @@ impl InitialWorld {
             {
                 trace.count(|s| s.procurement_candidates += 1);
                 let method = options.method(estimate.method_id)?;
+                if !crate::tech_pm::industrial::site_allows(plant.registered_key(), &method.id)
+                    || !method.unlocked(clock, knows) { next_candidate!() }
                 let full = cash - i64::from(method.retrofit_centimes);
                 let own = cushion.map_or(0, |week| (full - week).max(0));
                 let margin_milli = estimate.daily.margin_milli().min(estimate.daily_gain_milli);
@@ -1971,6 +1969,7 @@ impl InitialWorld {
         };
         trace.phase(|s| &mut s.verify_time);
         let method = options.method(target)?;
+        if order.target != target { return Ok(()); }
         if crate::tech_pm::industrial::installed_hull(options.method(line.state.current_id())?).is_some()
             && self.occupied_merchant_hulls(&plant.account()) != 0 {
             // The conversion stops the whole registered line. Its purchased
@@ -1980,8 +1979,9 @@ impl InitialWorld {
         if !order.matches_bill(options.method(line.state.current_id())?, method) {
             return Err(invalid("delivered conversion materials do not match the contract"));
         }
-        if self.economic_opening.industry_lighting() {
-            self.verify_kit_payment(&order, &payer, plant)?;
+        if let Err(error) = self.verify_kit_payment(&order, &payer, plant) {
+            if self.economic_opening.industry_lighting() { return Err(error); }
+            return Ok(());
         }
         self.ledger.ensure_market_seller(&market)?;
         let contractor = Ledger::market_account_id(&market);
@@ -3439,6 +3439,8 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
             EconomicOpening::JointIndustryBakuWorks1900V37, "V37"),
         Ok("v38") => (WorldBootstrap::load_joint_industry_v38_candidate(&data, &water)?,
             EconomicOpening::JointIndustryAdenCoal1900V38, "V38"),
+        Ok("v164") => (WorldBootstrap::load_joint_industry_v164_candidate(&data, &water)?,
+            EconomicOpening::JointIndustryRetailLamps1900V164, "V164"),
         Ok("v163") => (WorldBootstrap::load_joint_industry_v163_candidate(&data, &water)?,
             EconomicOpening::JointIndustryStillArrivals1900V163, "V163"),
         Ok("v162") => (WorldBootstrap::load_joint_industry_v162_candidate(&data, &water)?,
@@ -3733,7 +3735,7 @@ fn batch3_joint_v2_branobel_supply() -> io::Result<()> {
             EconomicOpening::JointIndustryRailwayWorks1900V8, "V8"),
         Ok("v7") => (WorldBootstrap::load_joint_industry_v7_candidate(&data, &water)?,
             EconomicOpening::JointIndustryBlackSea1900V7, "V7"),
-        _ => return Err(invalid("expected WWO_B3_INDUSTRY_VERSION=v2 through v163")),
+        _ => return Err(invalid("expected WWO_B3_INDUSTRY_VERSION=v2 through v164")),
     };
     let isolated = std::env::var_os("WWO_ISOLATED_LOCAL_ROOT").filter(|root| !root.is_empty());
     let resume = std::env::var_os("WWO_B3_SUPPLY_RESUME");

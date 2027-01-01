@@ -130,6 +130,7 @@ impl InitialWorld {
         let mut missing_food = std::collections::BTreeSet::<&str>::new();
         let (mut water, mut tram) = (0_u64, 0_u64);
         let mut split = 0;
+        let mut lamp_markets = markets;
         let mut purchased = 0.;
         let mut held = 0.;
         let detail = self.economic_opening.industry_lamp_wallet();
@@ -150,6 +151,10 @@ impl InitialWorld {
                     current &= hour % 24 == 0 && node.closed_volumes(hour / 24).is_some();
                 }
                 if self.economic_opening.kerosene_only_checkout(&node.unit)
+                    || self.economic_opening.industry_retail_lamps() && node.settled_retail_lamps()
+                        && (node.lighting_oil.as_ref().is_some_and(|o| o.settled && o.day == hour / 24)
+                            || node.class_checkout.as_ref().is_some_and(|book| book.contains_key("kerosene"))
+                            || node.seasonal.pantry.contains_key("kerosene"))
                     || matches!(node.unit.as_str(), "qing_empire" | "cshapes_gw_750" | "cshapes_gw_850") {
                     split += 1;
                     if detail {
@@ -185,6 +190,13 @@ impl InitialWorld {
                     if let Some(stock) = node.seasonal.pantry.get("kerosene") {
                         held += stock.iter().sum::<f64>();
                     }
+                } else if self.economic_opening.industry_retail_lamps() && current
+                    && node.settled_retail_lamps() && node.residents_served == 0.
+                    && node.funded_household_orders("kerosene") == [0.; 2]
+                    && node.goods.get("kerosene").is_some_and(|g| g.demanded == 0. && g.consumed == 0.) {
+                    // A closed, empty transit depot contributes no households.
+                    // Do not manufacture a five-wallet receipt for it.
+                    lamp_markets -= 1;
                 }
             }
             water += litres;
@@ -222,14 +234,15 @@ impl InitialWorld {
         }
         let mut out = SettledHouseholdGoods { hour, markets, municipal_water_litres: water, municipal_tram_places: tram, all: BTreeMap::new(), wallets: Default::default() };
         for (id, (total, by_wallet)) in totals {
-            if id == "kerosene" && detail && !current { continue; }
+            if id == "kerosene" && detail && (!current
+                || self.economic_opening.industry_retail_lamps() && lamp_markets == 0) { continue; }
             let read = |values, wallet: Option<usize>| {
                 let mut row = usage(values);
                 if id == "kerosene" && self.economic_opening.industry_lamp_imports() {
-                    row.lamp_basis = Some(if split == markets { "burn" }
+                    row.lamp_basis = Some(if split == lamp_markets { "burn" }
                         else if split == 0 { "purchase" } else { "mixed" });
-                    if split != markets { row.fulfillment_bp = None; }
-                    if detail && split == markets {
+                    if split != lamp_markets { row.fulfillment_bp = None; }
+                    if detail && split == lamp_markets {
                         let select = |a: &[f64; 5]| wallet.map_or_else(|| a.iter().sum::<f64>(), |c| a[c]);
                         row.lamp_pending_tonnes = pending.as_ref().map(select);
                         if let Some(day) = &lamps {
@@ -250,7 +263,7 @@ impl InitialWorld {
                 if !detail || purchased > 0. || by_wallet.is_some() {
                     whole.lamp_purchased_tonnes = Some(purchased);
                 }
-                if split == markets && !detail { whole.lamp_held_tonnes = Some(held); }
+                if split == lamp_markets && !detail { whole.lamp_held_tonnes = Some(held); }
             }
             if !missing_food.contains(id) { whole.food_receipt = food.remove(id); }
             out.all.insert(id.to_owned(), whole);

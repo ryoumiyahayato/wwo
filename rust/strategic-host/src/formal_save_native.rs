@@ -833,7 +833,8 @@ impl WorldBootstrap {
                 && (!(world.economic_opening.donbas_rail() && node.unit == "qing_empire"
                     || world.economic_opening.industry_indies_lighting() && node.unit == "cshapes_gw_850"
                     || world.economic_opening.industry_raj_lighting() && node.unit == "cshapes_gw_750"
-                    || world.economic_opening.kerosene_only_checkout(&node.unit))
+                    || world.economic_opening.kerosene_only_checkout(&node.unit)
+                    || world.economic_opening.industry_retail_lamps() && node.settled_retail_lamps())
                     || world.macro_economy.last_settlement_hour() < 24
                     || !node.goods.contains_key("kerosene") || node.class_checkout.is_none()))
             {

@@ -1123,8 +1123,7 @@ impl InitialWorld {
         if plant.namdang_site() { return Ok(None); }
         let Some((operator, owner, payer)) = self.industrial_principal(plant) else { return Ok(None) };
         let org = plant.organization();
-        if self.retrofit_operator_required(plant, self.private_credit(), &org)
-            && self.verified_retrofit_operator(plant, self.private_credit(), None)
+        if self.verified_retrofit_operator(plant, self.private_credit(), None)
             .as_deref() != Some(operator.as_str()) { return Ok(None); }
         let prior = self.pending_kit(&org);
         if line.state.operating_id().is_none_or(|active| active == target)
@@ -1869,10 +1868,26 @@ impl InitialWorld {
         let now = self.clock.snapshot().total_minutes;
         let lot = &kit.cargo.first().ok_or_else(|| invalid("empty retrofit order"))?.0;
         let site = &lot.equipment.as_ref().ok_or_else(|| invalid("missing retrofit site"))?.organization;
-        if self.equipment_buyer(site, &lot.owner).is_none()
+        let (_, firm, target, _) = parse_key(kit.key()).ok_or_else(|| invalid("invalid retrofit site key"))?;
+        // The automatic review detaches the line book before placing orders.
+        let plant = self.funded_site_base(firm).ok_or_else(|| invalid("missing retrofit factory"))?;
+        // Like any stale quote, lost authority leaves no booking or payment.
+        // Manual acceptance also requires the newly posted batch below.
+        let Some(operator) = self.verified_retrofit_operator(plant, self.private_credit(), None)
+            else { return Ok(()) };
+        let method = catalog().method(target)?;
+        if plant.organization() != *site || plant.firm() != firm
+            || self.equipment_buyer(site, &lot.owner) != Some(operator.as_str())
             || self.ledger.default_account(&lot.owner).is_none_or(|a| a.account_id != payer)
+            || kit.cargo.iter().any(|(part, _, _)| part.owner != lot.owner
+                || part.equipment.as_ref().is_none_or(|e| e.organization != *site || e.hold != kit.key()))
         {
             return Err(invalid("改装厂运营方、货主与付款账户不符"));
+        }
+        if method.recipe != plant.recipe || !crate::tech_pm::industrial::site_allows(plant.registered_key(), target)
+            || !method.unlocked(self.clock, |tech| self.site_pm_known_on(&operator,
+                &plant.polity, &plant.recipe, tech, self.clock.current_day())) {
+            return Ok(());
         }
         if kit.staged() {
             if loan.is_some() || !self.staged_checkout_valid(&kit, payer) {

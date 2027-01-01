@@ -651,6 +651,19 @@ fn split_lamp_need(base: f64, scale: u64, held: f64, missing: f64) -> (f64, f64)
 }
 
 impl LocalMarket {
+    // Retail only. This must not change the named markets' freight rights.
+    // Opening cash is posted to all five accounts, even for an empty class.
+    pub(crate) fn retail_lamp_register(&self) -> bool {
+        self.warehouse.is_some() && self.goods.contains_key("kerosene") && self.class_accounts.as_ref()
+            .is_some_and(|accounts| accounts.iter().all(|a| a.unpaid_income.is_some()))
+    }
+
+    pub(crate) fn settled_retail_lamps(&self) -> bool {
+        self.retail_lamp_register() && self.class_accounts.as_ref()
+            .is_some_and(|accounts| accounts.iter().all(|a| a.basic_cost_centimes.is_some()))
+            && self.class_checkout.is_some()
+    }
+
     fn split_lamp_market(&self, catalog: &MarketInputs) -> bool {
         matches!(self.unit.as_str(), "qing_empire" | "cshapes_gw_850" | "cshapes_gw_750"
             | "russian_empire" | "united_states_1900")
@@ -1809,13 +1822,15 @@ impl MacroEconomy {
                 || node.private_exports.iter().any(|(id, q)| {
                     !q.is_finite() || *q < 0. || !node.goods.get(id).is_some_and(|row| *q <= row.exports)
                 })
-                || self.inputs.industry_lamp_room && node.split_lamp_market(&self.inputs)
+                || self.inputs.industry_lamp_room && (node.split_lamp_market(&self.inputs)
+                    || self.inputs.industry_retail_lamps && node.settled_retail_lamps())
                     && node.funded_household_orders("kerosene")[1] > 0.
                     && node.lamp_ticket(self.last_settlement_hour() / 24).is_none()
                 || node.class_checkout.as_ref().is_some_and(|book| book.iter().any(|(good, classes)| {
                     let Some(row) = node.goods.get(good) else { return true; };
                     if classes.lamp_pending_kg.is_some() && (!self.inputs.industry_lamp_room
-                        || good != "kerosene" || !node.split_lamp_market(&self.inputs)
+                        || good != "kerosene" || !(node.split_lamp_market(&self.inputs)
+                            || self.inputs.industry_retail_lamps && node.settled_retail_lamps())
                         || node.funded_household_orders(good)[1] <= 0.) { return true; }
                     let totals = classes.amounts.iter().fold([0.; 2], |[d, u], [x, y]| [d + x, u + y]);
                     !classes.valid_food_sources(row.consumed) || classes.amounts.iter().any(|[ordered, used]|
@@ -2872,7 +2887,9 @@ impl LocalMarket {
         }
         // Clear tonight's lamp bids before optional pantry refills. The
         // living basket includes paid oil drawn even on a cashless day.
-        let lamp_priority = catalog.industry_lamp_priority
+        let retail_lamps = catalog.industry_retail_lamps && !self.split_lamp_market(catalog)
+            && self.lighting_oil.as_ref().is_some_and(|o| o.household_oil.is_some());
+        let lamp_priority = retail_lamps || catalog.industry_lamp_priority
             && matches!(self.unit.as_str(), "qing_empire" | "cshapes_gw_850")
             || catalog.industry_russian_lighting && self.unit == "russian_empire"
             || catalog.industry_american_lighting && self.unit == "united_states_1900"
@@ -2890,7 +2907,7 @@ impl LocalMarket {
             checkout,
             lamp_priority || catalog.industry_raj_lamp_budget && self.unit == "cshapes_gw_750",
             lamp_priority || catalog.industry_raj_lamp_use && self.unit == "cshapes_gw_750",
-            catalog.industry_lamp_room && self.split_lamp_market(catalog),
+            catalog.industry_lamp_room && (retail_lamps || self.split_lamp_market(catalog)),
             catalog.industry_lamp_wallet,
         )?;
         if let Some(receipt) = &mut self.class_checkout {
