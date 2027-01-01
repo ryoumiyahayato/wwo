@@ -8,6 +8,8 @@ use std::collections::{BTreeSet, VecDeque};
 mod sources;
 #[path = "formal_telegraph/subsea_cable.rs"]
 pub mod subsea_cable;
+#[path = "formal_telegraph/telephone.rs"]
+mod telephone;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Section {
@@ -64,6 +66,8 @@ fn legacy_window() -> NewsWindow { NewsWindow::Legacy }
 #[derive(Default, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct WorldTelegraph {
+    #[serde(default,skip_serializing_if="telephone::Network::empty")]
+    phones:telephone::Network,
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     cable_restored: std::collections::BTreeMap<subsea_cable::CivilCircuit, i64>,
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
