@@ -454,6 +454,7 @@ impl InitialWorld {
             self.observe_air_patrols(minute);
             self.advance_coastal_clock(minute);
             self.deliver_sea_signals(minute);
+            self.advance_boats(minute)?;
             self.connect_calls(minute)?;
             self.close_inquiries(minute)?;
             mark("settle_due_negotiations");
@@ -809,6 +810,7 @@ impl InitialWorld {
         self.reserve_phones(boundary.current_day(),&mut local)?;
         self.reserve_flights(boundary.current_day(),&mut local)?;
         self.reserve_air_watches(boundary.current_day(),&mut local);
+        self.reserve_boats(boundary.current_day(),&mut local);
         self.dispatch_field_orders(boundary.current_day(),minute,&mut local)?;
         phase!("dispatch_factory_trucks", self.dispatch_factory_trucks(boundary, &mut local))?;
         phase!("collect_short_legs", self.settle_dock_workers(minute, &mut local, &mut character))?;
@@ -824,6 +826,7 @@ impl InitialWorld {
         let (makers,mut used)=phase!("settle_factory_trucks", self.settle_factory_trucks(boundary, &mut local))?;
         self.settle_flights(boundary.current_day(),&mut local,&mut used)?;
         self.settle_air_watches(boundary.current_day(),&mut local,&mut used)?;
+        self.settle_boats(boundary.current_day(),&mut local,&mut used)?;
         self.connect_panels(boundary.current_day())?;
         if boundary.current_date().year>=1910 {self.seal_farm_sets(boundary.current_day() as u32,&makers,&used);}
         let mut player_worked = player_worked;
@@ -914,6 +917,7 @@ impl InitialWorld {
             return Ok(());
         }
         // Domicile and family links must be resolved before deleting the residence.
+        self.cancel_final_boat(person,minute)?;
         let title = phase!("estate_title", self.estate_title(person, minute, also_dying))?;
         phase!("stop_character_actions_on_death", self.stop_character_actions_on_death(person, minute))?;
         phase!("record_death", self.population.record_death(person, minute))?;

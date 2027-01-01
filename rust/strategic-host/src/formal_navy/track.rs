@@ -273,6 +273,7 @@ impl InitialWorld{
 impl InitialWorld{
     // Shared geography and simulated surface state only. A service must
     // check its own access, moorage, machinery and crews at both ends.
+    pub(in crate::formal_bootstrap) fn water_surface(&self,point:[f64;2],minute:i64)->u8{sea_state(point,minute)}
     pub(in crate::formal_bootstrap) fn water_strip(&self,port:&str,edge:&str,minute:i64)->Option<([f64;2],[f64;2],u8)>{
         if minute<0{return None;}
         let site=Approach::site(self,edge,port)?;

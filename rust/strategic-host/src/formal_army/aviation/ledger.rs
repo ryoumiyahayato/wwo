@@ -58,6 +58,9 @@ impl InitialWorld{
             .find(|v|v.job.target().is_some()).is_some_and(|v|j.day-v.job.day<7))
     }
 
+    pub(in crate::formal_bootstrap) fn military_pool_booked(&self,pool:&str)->bool{
+        self.armies.air.held.iter().any(|e|e.job.base.pool==pool)
+    }
     pub(in crate::formal_bootstrap) fn reserve_air_watches(&mut self,day:i64,local:&mut BTreeMap<String,LocalInputs>){
         self.armies.air.marches.clear();
         self.expire_engine_offers(day);

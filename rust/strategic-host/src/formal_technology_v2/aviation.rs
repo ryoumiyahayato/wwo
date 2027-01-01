@@ -20,6 +20,8 @@ mod flights;
 mod civil;
 #[path="aviation/foreign.rs"]
 mod foreign;
+#[path="aviation/water.rs"]
+mod water;
 pub(in crate::formal_bootstrap) use civil::MailBag;
 use civil::Job;
 
@@ -31,6 +33,8 @@ const DAY:i64=MINUTES_PER_DAY;
 #[derive(Default,Serialize,Deserialize)]
 #[serde(default,deny_unknown_fields)]
 pub(super) struct Hangars{
+    #[serde(skip_serializing_if="water::Book::empty")]
+    water:water::Book,
     #[serde(skip_serializing_if="foreign::Book::empty")]
     foreign:foreign::Book,
     fields:BTreeMap<String,Field>,
@@ -42,7 +46,7 @@ pub(super) struct Hangars{
     ground:BTreeMap<String,civil::Detail>,
 }
 impl Hangars{
-    pub(super) fn empty(&self)->bool{self.fields.is_empty() && self.signed.is_empty() && self.suppliers.is_empty() && self.foreign.empty()}
+    pub(super) fn empty(&self)->bool{self.fields.is_empty() && self.signed.is_empty() && self.suppliers.is_empty() && self.foreign.empty() && self.water.empty()}
 }
 
 #[derive(Clone,Serialize,Deserialize,PartialEq,Eq)]

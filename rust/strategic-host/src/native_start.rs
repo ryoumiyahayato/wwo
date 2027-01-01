@@ -1407,6 +1407,10 @@ impl ViewInput {
                 vec![work_action("在此登记迁居", "native:move_home", true)]
             } else { Vec::new() }}));
 
+        for (label,key) in world.boat_menu(){
+            work.push(json!({"label":"飞行艇客运","details":[label],
+                "actions":if key.is_empty(){Vec::new()}else{vec![work_action("办理",&key,true)]}}));
+        }
         if let Some(livelihood) = world.person_livelihood(&world.player().id) {
             let available = livelihood.budget.map_or_else(|| "—".into(), |budget| world.local_currency().amount(budget.available));
             let today = format!("可用现金 {available} · 主食持有 {} 千克 · 今日已食用 {} 千克",
@@ -1521,6 +1525,7 @@ fn perform_work_action(world: &mut InitialWorld, action: &str) -> io::Result<Str
         "native:work" => { world.book_work()?; Ok("已登记今日工作。".into()) }
         "native:leave_employment" => { world.leave_employment()?; Ok("已离职。".into()) }
         "native:move_home" => { world.move_player_home()?; Ok("迁居已登记。".into()) }
+        k if k.starts_with("native:float:") => world.book_boat(k),
         "native:consult_work" => {
             world.consult_local_work(&world.player().id.clone())?;
             Ok("已查看当地入门岗位。".into())

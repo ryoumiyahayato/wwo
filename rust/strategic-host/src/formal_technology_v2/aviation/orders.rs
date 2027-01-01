@@ -142,11 +142,13 @@ impl InitialWorld{
     pub(in crate::formal_bootstrap) fn flight_choices(&self,owner:&str)->Vec<(String,String)>{
         match self.air_menu(owner){
             Ok(rows)=>rows.into_iter().map(|(key,label,_)|(key,label))
-                .chain(self.player_directs(owner).then(||self.exchange_menu(owner)).into_iter().flatten()).collect(),
+                .chain(self.player_directs(owner).then(||self.exchange_menu(owner)).into_iter().flatten())
+                .chain(self.boat_licences(owner)).collect(),
             Err(e)=>vec![(String::new(),format!("飞行场资料不可用 · {e}"))],
         }
     }
     pub(in crate::formal_bootstrap) fn sign_flight(&mut self,owner:&str,key:&str)->io::Result<()>{
+        if key.starts_with("float:"){return self.sign_boat(owner,key);}
         if key.starts_with("accept:exchange:") || key.starts_with("revoke:exchange:"){return self.sign_exchange(owner,key);}
         let (_,_,p)=self.air_menu(owner)?.into_iter().find(|(k,_,_)|!key.is_empty() && key==k)
             .ok_or_else(||invalid("飞行场授权或工料已变"))?;

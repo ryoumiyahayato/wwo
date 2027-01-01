@@ -119,6 +119,7 @@ impl InitialWorld {
                 .into_iter().flat_map(move|v|std::iter::repeat(&v.dest.ground.pool).take((t.ground()[1]+t.ground()[2]) as usize)))
         }).chain(self.technology_v2.air.foreign.booked.iter().flat_map(|q|q.crews())
             .flat_map(|(p,[_,b,c,_])|std::iter::repeat(p).take((b+c) as usize)))
+            .chain(self.technology_v2.air.water.crews().flat_map(|(p,[_,b,c,_])|std::iter::repeat(p).take((b+c) as usize)))
     }
     pub(in crate::formal_bootstrap) fn flight_labor(&self)->impl Iterator<Item=&String>{
         self.technology_v2.air.reserved.iter().flat_map(|(s,t)|std::iter::repeat(&s.pool).take(t.crew()[0] as usize)
@@ -126,12 +127,13 @@ impl InitialWorld {
                 .flat_map(move|v|std::iter::repeat(&v.dest.ground.pool).take(t.ground()[0] as usize))))
             .chain(self.technology_v2.air.foreign.booked.iter().flat_map(|q|q.crews())
                 .flat_map(|(p,[a,_,_,_])|std::iter::repeat(p).take(a as usize)))
+            .chain(self.technology_v2.air.water.crews().flat_map(|(p,[a,_,_,_])|std::iter::repeat(p).take(a as usize)))
     }
     pub(in crate::formal_bootstrap) fn flight_mentors(&self,pool:&str,day:i64)->u64{
         self.technology_v2.air.fields.values().filter_map(|f|{
             let w=f.log.last().filter(|w|w.day==day)?;
             if f.site.pool==pool{Some(w.task.crew()[2] as u64)}
             else{w.civil.as_ref().filter(|q|q.dest.ground.pool==pool).map(|_|w.task.ground()[2] as u64)}
-        }).sum::<u64>()+self.foreign_mentors(pool,day)
+        }).sum::<u64>()+self.foreign_mentors(pool,day)+self.boat_mentors(pool,day)
     }
 }

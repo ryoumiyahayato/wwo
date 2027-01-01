@@ -25,6 +25,8 @@ struct Commute {
 #[derive(Default, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct TravelState {
+    #[serde(default,skip_serializing_if="BTreeSet::is_empty")]
+    pub(super) flying:BTreeSet<String>,
     place: Option<String>,
     passenger: Option<Passenger>,
     commute: Option<Commute>,
@@ -82,7 +84,7 @@ impl InitialWorld {
         self.start_named_passenger(person, plan)
     }
 
-    fn passenger_origin(&self, person: &str) -> io::Result<&str> {
+    pub(super) fn passenger_origin(&self, person: &str) -> io::Result<&str> {
         if person == self.player { self.check_leisure()?; }
         if self.character_action_busy(person) || self.service.named_target(person).is_some()
             || self.work.dock.contains_key(person) || self.work.industrial.contains_key(person)
@@ -138,7 +140,19 @@ impl InitialWorld {
         self.travel.passenger.as_ref().map(|p| p.id)
     }
 
-    pub fn passenger_in_transit(&self) -> bool { self.travel.passenger.is_some() }
+    pub fn passenger_in_transit(&self) -> bool { self.travel.passenger.is_some() || self.travel.flying.contains(&self.player) }
+
+    pub(super) fn water_arrival(&mut self,person:&str,place:Option<&str>)->io::Result<()>{
+        if !self.travel.flying.remove(person){return Err(invalid("飞行艇旅客凭证缺失"));}
+        if person==self.player{
+            if let Some(p)=place{
+                self.travel.place=Some(p.into());
+                self.register_arrival_organizations(p)?;
+                self.travel.notice=format!("飞行艇已抵达 {p}");
+            }else{self.travel.notice="飞行艇停航，票款已退。".into();}
+        }else if let Some(p)=place{self.travel.stations.insert(person.into(),p.into());}
+        Ok(())
+    }
 
     pub fn is_player_transport_reservation(&self, reservation: u64) -> bool {
         self.travel.passenger.as_ref().is_some_and(|passenger| passenger.id == reservation)
@@ -152,6 +166,7 @@ impl InitialWorld {
     }
 
     pub fn passenger_moving(&self) -> bool {
+        if self.travel.flying.contains(&self.player){return self.water_moving(&self.player);}
         self.travel.passenger.as_ref().is_some_and(|p| self.transport.moving(p.id))
     }
 
@@ -431,7 +446,7 @@ impl InitialWorld {
     pub(super) fn next_travel_event(&self) -> Option<i64> {
         let next = self.transport.next_event();
         let commute = self.travel.commute.as_ref();
-        next.into_iter().chain(commute.map(|c| c.next_departure)).chain(commute.and_then(|c| c.return_after)).min()
+        next.into_iter().chain(self.next_boat_minute()).chain(commute.map(|c| c.next_departure)).chain(commute.and_then(|c| c.return_after)).min()
     }
 
     pub(super) fn advance_commute(&mut self, now: i64) {
@@ -500,6 +515,9 @@ impl InitialWorld {
     }
 
     pub(super) fn validate_travel(&self) -> io::Result<()> {
+        if self.travel.flying.iter().any(|id|self.travel.named.contains_key(id) ||
+            *id==self.player && (self.travel.passenger.is_some() || self.travel.commute.is_some()) ||
+            self.population.unit_for_person(id).is_none()){return Err(invalid("飞行艇乘客另有旅程"));}
         let now = self.clock.snapshot().total_minutes;
         let known_place = |place: &str| self.sources.places().contains_key(place)
             || self.transport.contains_node(place) || self.organization_directory.office_seats.contains_key(place)
@@ -609,6 +627,7 @@ impl TravelState {
     }
 
     pub(super) fn present_at<'a>(&'a self, person: &str, player: &str, opening: &'a str) -> Option<&'a str> {
+        if self.flying.contains(person){return None;}
         if person == player {
             self.passenger.is_none().then(|| self.place.as_deref().unwrap_or(opening))
         } else {
