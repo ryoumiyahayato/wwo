@@ -26,6 +26,26 @@ fn v164_native_autonomous_research_continuity() -> io::Result<()> {
         w.organization(owner).is_some_and(|o| o.kind == OrganizationKind::Enterprise)
     }
 
+    #[derive(Debug, PartialEq)]
+    struct PlantState {
+        operating: String,
+        delivered_milli: i64,
+        pending_kit: bool,
+        daily_batches: Option<i64>,
+        total_batches: Option<i64>,
+    }
+
+    fn plant_state(w: &InitialWorld, owner: &str, site: &str) -> PlantState {
+        PlantState {
+            operating: w.production_method(site).and_then(|m| m.operating_id())
+                .expect("operating D1 line").to_owned(),
+            delivered_milli: w.delivered_machinery(site),
+            pending_kit: w.pending_kit(owner).is_some(),
+            daily_batches: w.enterprises.industry_daily_batches.get(site).copied(),
+            total_batches: w.enterprises.industry_batches.as_ref().and_then(|rows| rows.get(site)).copied(),
+        }
+    }
+
     fn charges(w: &InitialWorld, owner: &str) -> usize {
         let account = if w.political_organization(owner).is_some() { w.ledger.default_account(owner) }
             else if firm(w, owner) { w.organization(owner).and_then(|o| o.firm.as_deref())
@@ -183,6 +203,7 @@ fn v164_native_autonomous_research_continuity() -> io::Result<()> {
     // work, keep following it while seeking the first firm in this same cycle.
     let mut tracked = BTreeMap::<String, (String, i64, i64)>::new();
     let mut ordinary_d1 = Vec::new();
+    let mut commissioning_d1 = BTreeMap::new();
     let mut found = false;
     let mut found_firm = false;
     let mut firm_reviews = 0;
@@ -239,6 +260,24 @@ fn v164_native_autonomous_research_continuity() -> io::Result<()> {
                         let receipt = &state.appropriations[p.technology];
                         ordinary_d1.push((owner.clone(), p.technology.to_owned(), p.start_day,
                             p.required_days, receipt.payment.clone(), receipt.payer.clone()));
+                        // Operator knowledge is only queryable on the current day.
+                        if let Some((plant, current)) = w.research_line(owner).filter(|_| enterprise) {
+                            assert!(!w.operator_pm_known_on(owner, plant, p.technology, day));
+                            let mut rights = Vec::new();
+                            for method in crate::tech_pm::catalog().methods().filter(|m| {
+                                m.recipe == plant.recipe && m.required_technologies().any(|id| id == p.technology)
+                                    && (m.id == current || w.research_conversion(plant, current, m))
+                            }) {
+                                let allowed = w.can_commission_method(owner, plant, &method.id);
+                                assert!(!allowed, "{owner} {} before {}", method.id, p.technology);
+                                rights.push((method.id.clone(), allowed));
+                            }
+                            if !rights.is_empty() {
+                                let site = plant.firm();
+                                let before = plant_state(&w, owner, &site);
+                                commissioning_d1.insert(owner.clone(), (site, before, rights));
+                            }
+                        }
                     }
                     candidates.push((!enterprise, owner.clone(), p.technology.to_owned(), i64::from(p.required_days)));
                 }
@@ -271,6 +310,7 @@ fn v164_native_autonomous_research_continuity() -> io::Result<()> {
     w.restore_research(book)?;
     assert_eq!(serde_json::to_value(&w.technology.research)?, saved);
 
+    let mut unlocked = 0;
     for (owner, id, start, required, payment, payer) in &ordinary_d1 {
         let state = &w.technology.research[owner];
         let receipt = &state.appropriations[id];
@@ -297,7 +337,21 @@ fn v164_native_autonomous_research_continuity() -> io::Result<()> {
             p.elapsed_days
         };
         eprintln!("V164 research-calendar D{day} owner={owner} topic={id} start=D{start} due=D{due} completed_day={completed:?} progress={elapsed}/{required} paid={} payer={payer} receipt={payment}", bill.amount);
+        let Some((site, before, rights)) = commissioning_d1.get(owner) else { continue };
+        assert_eq!(&plant_state(&w, owner, site), before, "{owner} {site} {id}");
+        let (plant, current) = w.research_line(owner).expect("D1 research line lost");
+        assert_eq!(&plant.firm(), site, "{owner}");
+        for (target, was_allowed) in rights {
+            let allowed = w.can_commission_method(owner, plant, target);
+            if *was_allowed || !allowed { continue; }
+            let end = completed.expect("commissioning unlocked before D1 study completed");
+            assert!(w.operator_pm_known_on(owner, plant, id, day), "{owner} {id}");
+            unlocked += 1;
+            eprintln!("V164 research-calendar D{day} owner={owner} topic={id} completed=D{end} firm={site} operating={current} target={target} commission={was_allowed}->{allowed} delivered_milli={} pending_kit={} daily_batches={:?} total_batches={:?}",
+                before.delivered_milli, before.pending_kit, before.daily_batches, before.total_batches);
+        }
     }
+    assert!(unlocked > 0, "no D1 study unlocked commissioning on its original line");
     Ok(())
 }
 
