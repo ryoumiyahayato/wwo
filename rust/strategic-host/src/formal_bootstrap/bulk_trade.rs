@@ -1013,6 +1013,8 @@ impl InitialWorld {
         let mut detours = steel::Detours::default();
         let mut oil_rail = oil_route::RailQuotes::default();
         let oil_retry = self.economic_opening.industry_oil_route();
+        let mut pending = Vec::with_capacity(4096);
+        let mut station_pairs = Vec::with_capacity(4096);
         while queue.peek().is_some() || !retries.is_empty() || !rail.is_empty()
             || !blocked.is_empty() || !economic.is_empty() || !lamp_storage.is_empty() {
             if queue.peek().is_none() && retries.is_empty() && rail.is_empty() && blocked.is_empty()
@@ -1039,6 +1041,7 @@ impl InitialWorld {
             let start = std::time::Instant::now();
             super::step::checkpoint()?;
             let mut batch = Vec::with_capacity(4096);
+            station_pairs.clear();
             for _ in 0..4096 {
                 let Some(candidate) = queue.pop() else { break };
                 if let Some(s) = &mut summary { s.dequeued += 1; }
@@ -1046,11 +1049,23 @@ impl InitialWorld {
                 let covered = if candidate.spot { near[offer.target] } else { incoming[offer.target] };
                 if offer.fallback.is_some_and(|open| offer.need - covered < open) { continue; }
                 let amount = (offer.supply - used[offer.source]).min(candidate.need - covered);
+                let viable = offer.can_cover_fare(amount);
+                if viable && !paths[offer.pair].full && paths[offer.pair].primary.is_none() {
+                    station_pairs.push((offer.origin.station, offer.destination.station, offer.modes));
+                }
+                pending.push((candidate, amount, viable));
+            }
+            // Path discovery does not consume stock, fuel, funds or capacity.
+            // Process failures and every mutable quote in the exact queue order.
+            super::step::observe_probe(super::step::Probe::Station,
+                || self.transport.prepare_station_quotes(&station_pairs));
+            for (candidate, amount, viable) in pending.drain(..) {
+                let offer = &offers[candidate.index];
                 let path = &mut paths[offer.pair];
                 if gathering && path.full && path.primary.is_none() {
                     reserve.failed(candidate.index, offer);
                 }
-                if !offer.can_cover_fare(amount) || (path.full && (!compare_routes(&candidate, offer) || path.wider_full)
+                if !viable || (path.full && (!compare_routes(&candidate, offer) || path.wider_full)
                     && !oil_rail.available(oil_retry, offer, path)) {
                     if let Some(s) = &mut summary { s.early_exits += 1; }
                     continue;
