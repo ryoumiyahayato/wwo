@@ -201,7 +201,34 @@ impl InitialWorld {
                 let g=self.org_registry.allocation.split(&owner,budget,&civic);
                 [g[0],g[1]]
             };
-            let (housing_cap,for_service) = (grants[0],grants[1]);
+            // Warehouse orders have settled. Before committing the civic
+            // envelopes, reconcile competing bids against the stock left.
+            // Only a demonstrably unusable fraction may change departments.
+            let [housing_cap,for_service] = if grants[0]>0 && grants[1]>0
+                && self.technology_known_by(&owner,"executive_budget",self.clock.current_day()-1) {
+                let remaining_service=self.civic_quote(&anchor,&SERVICE_GOODS,&service).offered.min(services.offered);
+                let whole=|cap:i64| {
+                    let mut bound=cap.min(ordinary);
+                    if let Some(q)=&class {
+                        let end=ordinary.saturating_add(q.cost);
+                        if end<=cap {bound=end;}
+                    }
+                    for (_,v,start) in &clinics {
+                        let end=start.saturating_add(v.total());
+                        if end>cap {break;}
+                        bound=end;
+                    }
+                    bound
+                };
+                let total=grants[0].saturating_add(grants[1]);
+                let achievable=whole(total.saturating_sub(remaining_service.min(grants[1])));
+                let capped=[civic[0].offered(achievable),civic[1].offered(remaining_service)];
+                let revised=self.org_registry.allocation.split(&owner,total,&capped);
+                // Preserve every funded complete lot and the original civic
+                // and store ceilings, including a manually assigned priority.
+                if revised[0]>=whole(grants[0]) && revised[1]>=remaining_service.min(grants[1])
+                    && revised[0]==whole(revised[0]) {[revised[0],revised[1]]} else {grants}
+            } else {grants};
             let mut free_weight = loads.iter().map(|load| load.3).sum::<u128>();
             let mut remaining = housing_cap.min(ordinary);
             let mut paid = [0i64;2];
@@ -322,6 +349,14 @@ impl InitialWorld {
         }.review();
         SERVICE_GOODS.map(|good| plan.iter().find(|(id, _)| *id == good).expect("existing public-service load").1
             .min(crate::formal_ledger::MAX_AMOUNT as u128) as i64)
+    }
+
+    pub(in crate::formal_bootstrap) fn executive_budget_site(&self,owner:&str)->bool {
+        let book=&self.org_registry.allocation;
+        let day=self.clock.current_day();
+        ["housing","services"].iter().all(|key|!book.stopped(owner,key)
+            && book.last_served(owner,key).is_some_and(|d|(0..=REVIEW_DAYS).contains(&(day-d))))
+            && self.discretionary_cash(owner)>0
     }
 
     fn civic_appropriation(&self, owner: &str) -> i64 {

@@ -376,6 +376,7 @@ impl InitialWorld {
         }
         for root in self.service_research_subjects(owner) {offer(root,Some(Category::Military),true);}
         for root in self.naval_research_subjects(owner) {offer(root,Some(Category::Military),true);}
+        if self.executive_budget_site(owner) {offer("executive_budget",None,true);}
         if self.rail_muster_site(owner) {offer("railway_mobilization",Some(Category::Military),true);}
         if self.motor_study_site(owner) {offer("motor_supply",Some(Category::Military),true);}
         if self.tow_study_site(owner) {offer("motorized_artillery",Some(Category::Military),true);}

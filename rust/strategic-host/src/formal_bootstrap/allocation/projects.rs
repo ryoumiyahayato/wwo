@@ -341,7 +341,7 @@ impl InitialWorld {
                 add("engineering_class","公费工程扩招一班",
                     "直管须逐班启动。四周内最多一班，住房、卫生和原学务报价优先。按本地实付师薪、纸煤及工程实习余位开班，工程证须修满二十四学期。停止不撤已付课程。",None);
             }
-            add("housing","住房、卫生与学务","按辖区城乡人口和卫生负荷核定四周限额，学务在限额内按实开班",None);
+            add("housing","住房、卫生与学务","按辖区城乡人口和卫生负荷核定四周限额，学务按实开班。居民可候位，直管须明定本科目目标，原单及教学优先，余款才付基层照护。",None);
             add("services","公共服务",&format!("按城镇、铁路、港口与驻军负荷采购{}",self.service_history(id)),None);
         }
         if row.kind().is_government() && self.ledger.default_account(id).is_some() {
