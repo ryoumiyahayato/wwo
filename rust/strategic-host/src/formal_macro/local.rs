@@ -564,6 +564,30 @@ pub(crate) struct LocalMarket {
     pub demographic_remainders: BTreeMap<String, [f64; 3]>,
 }
 
+// Independent observations at the point of matching. Do not trust an
+// isolated saved credit; a later auction can legitimately move the shelf or
+// increase the open book without changing what this shift already netted.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(try_from = "[f64; 4]", into = "[f64; 4]")]
+struct ShiftShelfReceipt { planned: f64, shelf: f64, published_open: f64, credit: f64 }
+
+impl From<ShiftShelfReceipt> for [f64; 4] {
+    fn from(r: ShiftShelfReceipt) -> Self { [r.planned, r.shelf, r.published_open, r.credit] }
+}
+impl TryFrom<[f64; 4]> for ShiftShelfReceipt {
+    type Error = &'static str;
+    fn try_from([planned, shelf, published_open, credit]: [f64; 4]) -> Result<Self, Self::Error> {
+        let close = |a:f64,b:f64| (a-b).abs() <= 16.*f64::EPSILON*a.abs().max(b.abs()).max(1.);
+        if ![planned,shelf,published_open,credit].into_iter().all(|q| q.is_finite() && q > 0.)
+            || shelf >= planned || published_open >= planned
+            || (planned - shelf > published_open && !close(planned - shelf, published_open))
+            || !close(credit,(planned-published_open).min(shelf)) {
+            return Err("invalid partial workshop shelf receipt");
+        }
+        Ok(Self {planned,shelf,published_open,credit})
+    }
+}
+
 #[derive(Clone, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct FactoryPayable {
@@ -1535,32 +1559,7 @@ impl MacroEconomy {
                     core_meal_coverage: None,
                     famine_deaths: 0,
                     demographic_remainders: BTreeMap::new(),
-                }
-
-// Independent observations at the point of matching. Do not trust an
-// isolated saved credit; a later auction can legitimately move the shelf or
-// increase the open book without changing what this shift already netted.
-#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(try_from = "[f64; 4]", into = "[f64; 4]")]
-struct ShiftShelfReceipt { planned: f64, shelf: f64, published_open: f64, credit: f64 }
-
-impl From<ShiftShelfReceipt> for [f64; 4] {
-    fn from(r: ShiftShelfReceipt) -> Self { [r.planned, r.shelf, r.published_open, r.credit] }
-}
-impl TryFrom<[f64; 4]> for ShiftShelfReceipt {
-    type Error = &'static str;
-    fn try_from([planned, shelf, published_open, credit]: [f64; 4]) -> Result<Self, Self::Error> {
-        let close = |a:f64,b:f64| (a-b).abs() <= 16.*f64::EPSILON*a.abs().max(b.abs()).max(1.);
-        if ![planned,shelf,published_open,credit].into_iter().all(|q| q.is_finite() && q > 0.)
-            || shelf >= planned || published_open >= planned
-            || (planned - shelf > published_open && !close(planned - shelf, published_open))
-            || !close(credit,(planned-published_open).min(shelf)) {
-            return Err("invalid partial workshop shelf receipt");
-        }
-        Ok(Self {planned,shelf,published_open,credit})
-    }
-}
-,
+                },
             );
         }
         self.rebuild_producer_receipts();
