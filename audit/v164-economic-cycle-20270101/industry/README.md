@@ -14,4 +14,6 @@
 ## 用法
 python transitions.py d1.wwob d2.wwob out [--roster roster.jsonl] [--outputs committed.jsonl]
 
-输入 roster.jsonl 每行 firm、recipe、center、goods 声明SKU数组，day可选。committed.jsonl 每个物理产成品落账行 day/firm/good/milli；使用此参数时检查有产量厂集合与当日正批表完全相等。原生WWOB为同一V164开局相对快照，仅使用每日重新生成表；检查产出/停工互斥、累计批差。未见正式原始数据不填结果。输出厂别、行业、市场中心、停工原因、SKU表和来源SHA。
+输入 roster.jsonl 每行 firm、recipe、center、goods 声明SKU数组，day 可选。committed.jsonl 每个物理产成品落账行 day/firm/good/milli。使用此参数时检查有产量厂集合与当日正批表完全相等。原生WWOB为同一V164开局相对快照，仅使用每日重新生成表。停工厂缺少实岗及产出记录时留空。输出厂别、行业、市场中心、停工原因、SKU表和来源文件名。
+
+本地双组观察入口、派工口径及日末资金口径见[观察器说明](observer/README.md)。
