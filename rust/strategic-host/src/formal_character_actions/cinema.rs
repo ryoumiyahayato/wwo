@@ -121,7 +121,12 @@ impl InitialWorld{
         let Some(x)=self.character_actions.reels.get(id) else{return false};
         let now=self.clock.snapshot().total_minutes;
         x.ready(now) && x.paid(id,self) && self.operator_here(id,&x.operator,&x.home)
-            && if x.funded{self.character_actions.readings.keys().any(|h|self.screen_order(id,h,now).is_some())}else{self.screen_order(id,id,now).is_some()}
+            && self.character_actions.readings.keys().any(|host|{
+                if (host==id)==x.funded{return false;}
+                self.cinema_room(host,&x.operator,now).is_some_and(|(r,place,officer)|
+                    place==x.home && (officer==x.operator)!=x.funded
+                    && self.paid_study_sample(host,r.minute,r.tickets()))
+            })
     }
     pub(super) fn cinema_choices(&self,id:&str)->Vec<(String,String)>{
         let mut rows=self.cinema_seat(id).into_iter().collect::<Vec<_>>();

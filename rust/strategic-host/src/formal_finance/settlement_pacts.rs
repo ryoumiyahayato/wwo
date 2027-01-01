@@ -138,7 +138,7 @@ impl InitialWorld {
         // Cap the draw at the goods bill, 1/4 of repayment room and 1/10 of
         // lender slack, following the war bond investor prudence limit.
         if a.account_id!=format!("account:treasury:{buyer}") || b.account_id!=format!("account:treasury:{lender}")
-            || a.denomination!=b.denomination || r.value_centimes<=free/i64::from(TERM){return None;}
+            || a.denomination!=b.denomination || !study && r.value_centimes<=free/i64::from(TERM){return None;}
         let principal=r.value_centimes.min(free/4).min(backing/10).min(MAX_AMOUNT-a.cash);
         if principal<100{return None;}
         Some(BondOrder{id:key(c.reservation),government:buyer.into(),investor:lender.into(),

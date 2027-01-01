@@ -124,7 +124,7 @@ type Applicants=BTreeMap<(String,bool),String>;
 fn line(writer:bool)->&'static str{if writer{FUND}else{RECEIVE}}
 impl InitialWorld{
     fn disc_sites(&self,day:i64)->Applicants{
-        if self.telegraph.phones.stations.len()<2 || crate::calendar::date_at_day(day).0<1925{return Applicants::new();}
+        if self.telegraph.phones.stations.is_empty() || crate::calendar::date_at_day(day).0<1925{return Applicants::new();}
         let mut applicants=self.disc_candidates(self.clock.snapshot().total_minutes.max(self.transport.migration_clock()));
         applicants.retain(|(id,writer),center|{
             let Some(r)=self.telegraph.phones.stations.get(center) else{return false};
@@ -145,8 +145,9 @@ impl InitialWorld{
         let day=self.clock.current_day()+1;
         if self.telegraph.phones.discs.tenants.contains_key(id) || !self.organization(id)?.kind.is_civic(){return None;}
         let sites=self.disc_sites(day);
-        let writer=self.disc_pair(&sites,id,true,false).is_some();
-        let s=self.disc_pair(&sites,id,writer,false)?;
+        let writer=sites.contains_key(&(id.into(),true));
+        let s=if writer{self.telegraph.phones.stations.get(sites.get(&(id.into(),true))?)?.site.clone()}
+            else{self.disc_pair(&sites,id,false,false)?};
         let steps=[Task::Signal,Task::Playback,if writer{Task::Console}else{Task::Reader},if writer{Task::Pair}else{Task::Listen}];
         let cost=steps.into_iter().map(|t|self.disc_price(&s,t,day,false).map(|q|q.2)).collect::<Option<Vec<_>>>()?.into_iter().max()?;
         Some((line(writer),cost))
@@ -194,13 +195,13 @@ impl InitialWorld{
         let day=self.clock.current_day();
         self.approved_member_target(id,FUND)?;
         let sites=self.disc_sites(day+1);
-        let s=self.disc_pair(&sites,id,true,true)?;
+        let s=self.telegraph.phones.stations.get(sites.get(&(id.into(),true))?)?.site.clone();
         if !self.lessor_agrees(id,&s,day+1){return None;}
         if !self.technology_known_by(id,TECH,day){return Some(TECH);}
         let room=self.telegraph.phones.discs.tenants.get(id)?;
-        (room.writer && room.bills.len()>=4 && room.bills.iter().take(4).all(|b|clean(self,id,&s,b))
-            && sites.iter().any(|((host,w),center)|!*w && center!=&s.center && self.approved_member_target(host,RECEIVE).is_some()
-                && self.disc_ready(host,false,day) && self.potential_disc_route(id,host))).then_some(RECORD)
+        (room.writer && room.station==s && self.disc_ready(id,true,day)
+            && room.bills.iter().take(4).all(|b|clean(self,id,&s,b))
+            && self.disc_cap(id,true,&s)? >= self.disc_price(&s,Task::Pair,day+1,false)?.2).then_some(RECORD)
     }
     pub(in crate::formal_bootstrap) fn disc_ready(&self,id:&str,writer:bool,day:i64)->bool{
         self.telegraph.phones.discs.tenants.get(id).is_some_and(|r|r.writer==writer && r.bills.len()>=3
@@ -225,7 +226,15 @@ impl InitialWorld{
         let applicants=pending.keys().chain(sites.keys().filter(|k|!pending.contains_key(*k)));
         for (id,writer) in applicants{
             let sound=pending.get(&(id.clone(),*writer));
-            let Some(s)=sound.map(|(s,_)|s.clone()).or_else(||self.disc_pair(&sites,id,*writer,true)) else{continue};
+            // Local commissioning ends at the console. Actual production
+            // of the two blanks still requires the receiving room and route.
+            let commissioning=*writer && self.telegraph.phones.discs.tenants.get(id).is_none_or(|r|r.bills.len()<3);
+            let Some(s)=sound.map(|(s,_)|s.clone()).or_else(||{
+                if commissioning{
+                    let center=sites.get(&(id.clone(),true))?;
+                    Some(self.telegraph.phones.stations.get(center)?.site.clone())
+                }else{self.disc_pair(&sites,id,*writer,true)}
+            }) else{continue};
             let n=&self.telegraph.phones;
             if n.discs.plan.iter().any(|(other,_,_,_)|other==id) || n.occupied.contains(&s.pool)
                 || n.permits.contains_key(&s.owner) || self.yard_shifts().any(|p|p==&s.pool)
@@ -234,8 +243,8 @@ impl InitialWorld{
             let room=n.discs.tenants.get(id);
             if room.is_some_and(|r|r.bills.last().is_none_or(|b|b.day>=day) || r.bills.iter().any(|b|!clean(self,id,&s,b))){continue;}
             let t=sound.map(|(_,t)|*t).unwrap_or_else(||room.map_or(Task::Signal,Room::next));
-            if t==Task::Pair && (room.is_some_and(|r|r.bills.len()>3) || !sites.iter().any(|((buyer,w),place)|
-                    !*w && place!=&s.center && self.disc_ready(buyer,false,day-1) && self.approved_member_target(buyer,RECEIVE).is_some()))
+            if t==Task::Pair && (!self.live_disc_source(id,day*DAY) || room.is_some_and(|r|r.bills.len()>3) || !sites.iter().any(|((buyer,w),place)|
+                    !*w && place!=&s.center && self.potential_disc_route(id,buyer) && self.disc_ready(buyer,false,day-1) && self.approved_member_target(buyer,RECEIVE).is_some()))
                 || t==Task::Listen && self.disc_delivery_due(id,day).is_none()
                 || t==Task::Cut && !self.disc_speech_due(id,day){continue;}
             let Some((_,_,cost))=self.disc_price(&s,t,day,false) else{continue};

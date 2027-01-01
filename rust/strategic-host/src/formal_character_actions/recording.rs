@@ -2,6 +2,17 @@
 //! the subject. A subscriber at the destination supplies a separate hall.
 use super::*;
 impl InitialWorld {
+    pub(in crate::formal_bootstrap) fn live_disc_source(&self,id:&str,at:i64)->bool{
+        self.character_actions.readings.keys().any(|room|{
+            let Some((r,p))=self.reading_at(room,at) else{return false};
+            p.organization==id && r.room && self.news_editor(p) && self.current_place(&p.editor)==Some(p.place.as_str())
+                && self.paid_study_sample(room,r.minute,r.tickets())
+                && self.work_opening.entry_jobs_at(&p.place).any(|j|self.work.vacancies(j)>0
+                    && !self.enterprises.stopped.contains(&j.employer)
+                    && self.work.knows_job(&self.work_opening,&p.editor,j,at/MINUTES_PER_DAY)
+                    && (p.editor!=self.player || self.can_access_player_job(&j.id)))
+        })
+    }
     pub(in crate::formal_bootstrap) fn disc_candidates(&self,at:i64)->BTreeMap<(String,bool),String>{
         let mut sites=BTreeMap::new();
         for room in self.character_actions.readings.keys(){
@@ -20,9 +31,8 @@ impl InitialWorld {
                 && self.character.system.language(&p.editor).is_some_and(|l|
                     self.character.system.literacy(&p.editor).is_ok_and(|a|a.can_speak(l)))
                 && self.personal_signature_available(&p.editor)
-                && self.work_opening.entry_jobs_at(&p.place).any(|j|self.work.vacancies(j)>0
-                    && !self.enterprises.stopped.contains(&j.employer)
-                    && self.work.knows_job(&self.work_opening,&p.editor,j,at/MINUTES_PER_DAY)){
+                && self.current_place(&p.editor)==Some(p.place.as_str())
+                && self.paid_study_sample(room,r.minute,r.tickets()){
                 sites.insert((p.organization.clone(),true),center);
             }
         }

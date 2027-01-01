@@ -96,7 +96,25 @@ impl InitialWorld {
     }
 
     pub(in crate::formal_bootstrap) fn demand_study_site(&self,owner:&str)->bool{
-        self.demand_proposal(owner).is_some()
+        // Appraise a paid relief round even when the spot shortage has
+        // cleared. A draw still needs a fresh invoice and a residual gap.
+        let day=self.clock.current_day();
+        self.demand_proposal(owner).is_some() || self.clock.current_date().year>=1936
+            && self.political_organization(owner).is_some() && self.fiscal_subject(owner).is_none()
+            && self.diplomatic_mandate(owner) && !self.license_research_stopped(owner)
+            && !self.org_registry.allocation.stopped(owner,"rations")
+            && self.discretionary_cash(owner)>=400 && !self.foreign_subscription_suspended(owner)
+            && self.fiscal_standing(owner).is_some_and(|f|!f.under_pressure && f.credit_bp>=9500)
+            && self.relief_study_invoices(owner).any(|r|{
+                let DistrictAction::GrainRelief{good,..}=&r.order.action else{return false};
+                let Some(node)=self.original_relief_center(&r.order.id).and_then(|c|self.macro_economy.local.get(c)) else{return false};
+                self.fiscal_district_owner(r.order.district)==Some(owner)
+                    && self.administration().get(r.order.district).is_some_and(|d|!d.contested)
+                    && !self.org_registry.allocation.stopped(owner,good)
+                    && node.unplaced_shift.is_some_and(|(d,h)|(0..=1).contains(&(day-d)) && h>=8)
+                    && self.macro_economy.markets().get(&node.unit).is_some_and(|m|m.id==r.market)
+                    && self.demand_subscriber(owner,&node.unit).is_some()
+            })
     }
 
     pub(in crate::formal_bootstrap) fn review_demand_order(&mut self,owner:&str)->io::Result<()>{

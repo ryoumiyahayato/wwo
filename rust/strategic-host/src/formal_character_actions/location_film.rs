@@ -144,9 +144,29 @@ impl InitialWorld{
     pub(in crate::formal_bootstrap) fn location_study(&self,id:&str,topic:&str)->bool{
         let now=self.clock.snapshot().total_minutes;
         let Some(x)=self.camera_ready(id,now) else{return false};
-        let Some(Event::Location(shot))=x.news.as_ref().and_then(|n|n.event.as_ref()) else{return false};
-        shot.topic()==topic && shot.clean(self) && shot.tickets(id,&x.operator).iter().all(|k|!self.ledger.disputed(k))
-            && self.film_cost(&x.home,now,"industrial_chemicals",1).is_some() && self.film_cost(&x.home,now,"paper",1).is_some()
+        if self.film_cost(&x.home,now,"industrial_chemicals",1).is_none()
+            || self.film_cost(&x.home,now,"paper",1).is_none(){return false;}
+        if let Some(Event::Location(shot))=x.news.as_ref().and_then(|n|n.event.as_ref()){
+            if shot.topic()==topic && shot.clean(self) && shot.tickets(id,&x.operator).iter().all(|k|!self.ledger.disputed(k)){return true;}
+        }
+        // Rehearse on the company's paid location footage. No housing
+        // narrative is released without the separate peace and rent checks.
+        let footage=x.editions().filter_map(|e|e.news).any(|n|{
+            n.event.as_ref().is_some_and(|e|e.valid(self)) && !n.lots.is_empty()
+                && n.receipts(id,&x.operator).all(|k|!self.ledger.disputed(&k))
+                && n.location_receipts(id,&x.operator).iter().all(|k|!self.ledger.disputed(k))
+        });
+        if !footage{return false;}
+        if topic==WORK{return self.technology_known_by(id,NEWS,self.clock.current_day());}
+        if topic!=RENT{return false;}
+        let Some(d)=self.character_location_at(&x.home).admin_id else{return false};
+        let Some(center)=self.administrative_market_book().and_then(|book|book.districts.get(&d)).map(|r|&r.0) else{return false};
+        let Some(h)=self.macro_economy.local.get(center).and_then(|n|n.housing.as_ref()).and_then(|h|h.districts.get(&d)) else{return false};
+        h.leased>0 && h.shortage()>0 && h.last_review.is_some_and(|day|(0..28).contains(&(self.clock.current_day()-day))
+            && (0..5).any(|class|{
+                let k=format!("housing-rent:{center}:{}:{day}:{class}",d.index());
+                !self.ledger.disputed(&k) && self.ledger.payment(&k).is_some_and(|p|p.amount>0 && p.minute<=now)
+            }))
     }
     pub(in crate::formal_bootstrap) fn film_policy_floor(&self,id:&str)->Option<bool>{
         if self.character_actions.reels.is_empty(){return None;}

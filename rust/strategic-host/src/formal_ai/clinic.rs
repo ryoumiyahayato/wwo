@@ -128,16 +128,39 @@ impl InitialWorld {
         Some(Visit{request:r.clone(),day,market,fees})
     }
 
+    // Price one hour against the last posted sanitary purchases. Nothing is
+    // reserved here and this local estimate never enters the patient queue.
+    fn care_pilot(&self,owner:&str)->bool{
+        let Some(centers)=self.tabulated_centers(owner) else{return false};
+        let Some(book)=self.administrative_market_book() else{return false};
+        let (budget,shared)=self.civic_authority(owner);
+        let day=self.clock.current_day();
+        centers.into_iter().any(|center|{
+            let Some(review)=self.macro_economy.local.get(center).and_then(|n|n.civic_upkeep.get(owner)) else{return false};
+            let batch=format!("civic-upkeep:{owner}:{}:{center}:health",review.day);
+            if self.ledger.disputed(&batch) || !self.paid_study_sample(owner,review.day*MINUTES_PER_DAY,
+                [format!("{batch}:soap"),format!("{batch}:cotton_cloth")]){return false;}
+            book.pool_markets.iter().any(|(pool,c)|{
+                if c!=center || book.portions(pool,c,1).len()!=1{return false;}
+                let Some(d)=book.fixed_residence_district(pool) else{return false};
+                if self.fiscal_district_owner(d)!=Some(owner) || self.administration().get(d).is_none_or(|a|a.contested)
+                    || !book.nodes.get(c).and_then(|n|n.population.district_urban_residents.get(&d)).is_some_and(|&n|n>0){return false;}
+                let local=Request{day,owner:owner.into(),center:center.into(),pool:pool.clone()};
+                self.care_staff(&local) && self.care_quote(&local).is_some_and(|v|v.total()<=budget.min(shared))
+            })
+        })
+    }
+
     pub(in crate::formal_bootstrap) fn clinic_site(&self,owner:&str)->bool {
         let day=self.clock.current_day();
         self.political_organization(owner).is_some() && !self.org_registry.allocation.stopped(owner,"housing")
-            && self.character_actions.care.waiting.iter().any(|(who,r)|r.owner==owner
+            && (self.character_actions.care.waiting.iter().any(|(who,r)|r.owner==owner
                 && (0..=2*TERM).contains(&(day-r.day)) && self.needs_care(who)
                 && self.care_present(who,r) && self.care_staff(r)
                 && self.care_quote(r).is_some_and(|q|{
                     let (budget,shared)=self.civic_authority(owner);
                     q.total()<=budget.min(shared)
-                }))
+                })) || self.care_pilot(owner))
     }
 
     pub fn community_care_status(&self)->(String,Option<bool>) {

@@ -88,6 +88,15 @@ impl InitialWorld {
                 && r.order.id==format!("{prefix}{}_{}",r.order.district.index(),self.clock.current_day()))
     }
 
+    pub(in crate::formal_bootstrap) fn relief_study_invoices<'a>(&'a self,owner:&'a str)->impl Iterator<Item=&'a DistrictDecision>+'a{
+        let prefix=format!("ai_policy_{}_",owner.trim_start_matches("organization:"));
+        self.regime.district_policy.entries.range(prefix.clone()..)
+            .take_while(move |(k,_)|k.starts_with(&prefix))
+            .map(|(_,r)|r).filter(move |r|r.order.government==owner
+                && matches!(r.order.action,DistrictAction::GrainRelief{..}) && r.paid>0
+                && self.paid_study_sample(owner,r.minute,[format!("district_policy:{}",r.order.id)]))
+    }
+
     pub fn district_decisions(&self) -> impl Iterator<Item = &DistrictDecision> {
         self.regime.district_policy.entries.values()
     }

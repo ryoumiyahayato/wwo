@@ -72,6 +72,9 @@ impl InitialWorld {
         })
     }
     fn stay_terms(&self,p:&str,network:bool)->Option<Terms>{
+        self.ward_estimate(p,network,false)
+    }
+    fn ward_estimate(&self,p:&str,network:bool,study:bool)->Option<Terms>{
         let c=&self.character_actions.care;
         let v=c.served.get(p)?;
         let r=&v.request;
@@ -80,9 +83,9 @@ impl InitialWorld {
         let day=self.clock.current_day();
         let manager=self.ward_manager(&r.owner)?;
         if q.owner!=r.owner || q.pool!=r.pool || self.current_place(p)!=Some(q.place.as_str())
-            || !self.care_present(p,r) || !self.needs_care(p) || !self.care_staff(r)
+            || !self.care_present(p,r) || !study && !self.needs_care(p) || !self.care_staff(r)
             || w.accepted.as_ref()?.0>day || !self.ward_clear(w) || manager==p
-            || !(1..=2*TERM).contains(&(day-v.day)) || c.hospitals.admissions.used.contains_key(p)
+            || !(1..=2*TERM).contains(&(day-v.day)) || !study && c.hospitals.admissions.used.contains_key(p)
             || self.ledger.disputed(&v.batch(p)) || v.tickets(p).iter().any(|k|self.ledger.disputed(k))
             || (manager==self.player && self.approved_member_target(&q.owner,"housing").is_none()){return None;}
         let quote=self.care_quote(r)?;
@@ -100,7 +103,8 @@ impl InitialWorld {
     }
     pub(in crate::formal_bootstrap) fn network_site(&self,owner:&str)->bool {
         let c=&self.character_actions.care;
-        c.served.iter().any(|(p,v)|v.request.owner==owner && self.stay_terms(p,true)
+        c.served.iter().any(|(p,v)|v.request.owner==owner && self.paid_study_sample(owner,v.day*MINUTES_PER_DAY,v.tickets(p))
+            && self.ward_estimate(p,true,true)
             .is_some_and(|t|{let (budget,shared)=self.civic_authority(owner);t.public()<=budget.min(shared)}))
     }
     fn stay_offer(&self,p:&str)->Option<Referral>{

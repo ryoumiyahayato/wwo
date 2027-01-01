@@ -198,6 +198,12 @@ impl InitialWorld {
             .map(move |s|s.receipt(id,r.report.day)))
     }
 
+    pub(in crate::formal_bootstrap) fn tabulated_centers(&self,owner:&str)->Option<[&str;2]>{
+        self.active_tabulation(owner)?;
+        let samples=&self.technology_v2.reports.get(owner)?.report.pair;
+        Some([samples[0].center.as_str(),samples[1].center.as_str()])
+    }
+
     pub(in crate::formal_bootstrap) fn active_tabulation(&self,owner:&str)->Option<(i64,i64)> {
         let r=self.technology_v2.reports.get(owner)?;
         let e=&r.report;
