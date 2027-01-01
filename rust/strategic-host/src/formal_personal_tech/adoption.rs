@@ -50,17 +50,24 @@ impl Adoption<'_> {
             latest(&mut r.used,start,format!("最近实绩 · 第{start}日起的作业期 · {site} · 累计{kg}千克"));
         }
     }
-    fn finish(self)->BTreeMap<String,Vec<String>> {
-        self.entries.into_iter().map(|(id,status)|{
+    fn finish(self)->(BTreeMap<String,Vec<String>>,Option<[usize;4]>) {
+        let mut totals=[self.visible.len(),0,0,0];
+        let rows=self.entries.into_iter().map(|(id,status)|{
+            totals[1]+=usize::from(status.pending.is_some());
+            totals[2]+=usize::from(status.installed.is_some() || status.used.is_some());
+            totals[3]+=usize::from(status.used.is_some());
             let rows=[status.pending,status.installed,status.used].into_iter().flatten().map(|(_,s)|s).collect();
             (id,rows)
-        }).collect()
+        }).collect();
+        (rows,Some(totals))
     }
 }
 
 impl InitialWorld {
-    pub(super) fn adoption_rows(&self,owner:&str,known:&[(&str,&Technology)])->BTreeMap<String,Vec<String>> {
-        if known.is_empty() || !self.may_direct_research(owner) {return BTreeMap::new();}
+    pub(super) fn adoption_rows(&self,owner:&str,known:&[(&str,&Technology)])
+        ->(BTreeMap<String,Vec<String>>,Option<[usize;4]>) {
+        if !self.may_direct_research(owner) {return (BTreeMap::new(),None);}
+        if known.is_empty(){return (BTreeMap::new(),Some([0;4]));}
         let mut out=Adoption{world:self,owner,now:self.clock.current_day(),visible:known.iter().map(|&(id,_)|id).collect(),
             entries:BTreeMap::new()};
         if self.political_organization(owner).is_some() {
@@ -76,7 +83,14 @@ impl InitialWorld {
             self.flight_adoption(owner,&mut out);
             self.watch_adoption(owner,&mut out);
         } else if let Some(firm)=self.organization(owner).and_then(|o|o.firm.as_deref()) {
-            self.shop_adoption(owner,firm,&mut out);
+            self.shop_adoption(owner,firm,firm,&mut out);
+            let credit=self.private_credit();
+            for site in credit.operator_assets.get(owner).into_iter().flatten() {
+                if site==owner {continue;}
+                if let Some(plant)=credit.sites.get(site) {
+                    self.shop_adoption(owner,firm,&plant.firm,&mut out);
+                }
+            }
             self.spare_adoption(owner,&mut out);
             self.grid_adoption(owner,&mut out);
             self.refining_adoption(owner,&mut out);
@@ -170,14 +184,14 @@ impl InitialWorld {
 
     // A training shift is evidence of learning only. Count adoption on
     // the shop's own signed conversion and subsequent paid production.
-    fn shop_adoption(&self,owner:&str,firm:&str,out:&mut Adoption<'_>) {
+    fn shop_adoption(&self,owner:&str,payer:&str,firm:&str,out:&mut Adoption<'_>) {
         let Some(line)=self.enterprises.lines.get(firm) else {return;};
         let p=&line.plant;
-        if p.organization()!=owner || self.industrial_shift_principal(p)!=Some((owner.into(),firm.into())) {return;}
+        if self.industrial_shift_principal(p)!=Some((owner.into(),payer.into())) {return;}
         for contract in line.state.contracts() {
             let Ok(method)=catalog().method(&contract.target_id) else {continue;};
             let receipt=contract.receipt(&p.site());
-            if self.ledger.payment_party(&receipt,true)!=Some(firm)
+            if self.ledger.payment_party(&receipt,true)!=Some(payer)
                 || self.ledger.payment_minute(&receipt)!=Some(contract.started_minute)
                 || self.ledger.disputed(&receipt) {continue;}
             let start=contract.started_minute/MINUTES_PER_DAY;
@@ -191,7 +205,7 @@ impl InitialWorld {
         }
         let Some(method)=p.method.as_deref() else {return;};
         if !method.required_technologies().any(|id|out.has(id)) {return;}
-        let Some((day,batches))=self.last_production_close(owner) else {return;};
+        let Some((day,batches))=self.last_production_close(&p.organization()) else {return;};
         for id in method.required_technologies() {
             if self.technology_known_by(owner,id,i64::from(day)-1) {
                 out.used(id,i64::from(day),&p.name,batches,"批");

@@ -265,8 +265,22 @@ impl InitialWorld {
         if batches <= 0 || self.production_method(&firm)?.operating_id() != Some(shift.method.id.as_str())
             || self.staffed_technology_shift(&firm).is_none()
         { return None; }
-        [plant.production_payment_reference(minute), format!("private-wage:{}:{minute}", plant.site())]
-            .iter().any(|receipt| shift_present(&self.ledger, plant, day, receipt)).then_some((day, batches))
+        let (operator,_,account)=self.industrial_principal(plant)?;
+        let wage=format!("private-wage:{}:{minute}",plant.site());
+        if operator!=owner {
+            // A buyer's first shift must have a named payment after transfer.
+            let case=self.private_credit().cases.get(owner)?;
+            if case.acquirer.as_ref()!=Some(&operator) || case.resolved_day? >= i64::from(day) {return None;}
+            let paid=self.ledger.payment(&wage)?;
+            let center=self.credit_center(plant).ok()?;
+            let workers=self.ledger.opening_class_account(&center,0).ok()?;
+            return (paid.amount>0 && paid.minute==minute && !self.ledger.disputed(&wage)
+                && self.ledger.has_payment(&wage,&account,&workers,paid.amount,"wage",&plant.site()))
+                .then_some((day,batches));
+        }
+        [plant.production_payment_reference(minute),wage]
+            .iter().any(|receipt|!self.ledger.disputed(receipt)
+                && shift_present(&self.ledger, plant, day, receipt)).then_some((day, batches))
     }
 
     fn operating_workshop(&self, org:&str)->Option<&IndustrialPlant>{

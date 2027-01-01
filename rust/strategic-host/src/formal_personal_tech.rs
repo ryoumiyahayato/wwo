@@ -11,6 +11,8 @@ pub struct OrganizationTechnology<'a> {
     pub guidance:BTreeMap<&'a str,(&'static str,Option<String>)>,
     pub known: Vec<(&'a str, &'a Technology)>,
     pub adoption:BTreeMap<String,Vec<String>>,
+    /// Unique subjects in the visible category. Signed and installed can overlap.
+    pub adoption_totals:Option<[usize;4]>,
     pub active: Option<(ResearchProgress<'a>, &'a Technology)>,
     pub observations: Vec<(&'a str, &'a Technology, usize, u32, (&'static str, &'static str))>,
     pub methods: Vec<(&'static ProductionMethod, MethodStatus)>,
@@ -338,7 +340,8 @@ impl InitialWorld {
         let mut known:Vec<_> = tree
             .iter()
             .filter(|(id, row)| {
-                row.category == category && self.technology_known_by(owner, id, self.clock.current_day())
+                row.category == category && i64::from(row.available_from)<=self.clock.current_date().year
+                    && self.technology_known_by(owner, id, self.clock.current_day())
             })
             .map(|(id, row)| (id.as_str(), row))
             .collect();
@@ -548,11 +551,12 @@ impl InitialWorld {
                 });
                 (id,(direction(id),price))
             }).collect();
+        let (adoption,adoption_totals)=self.adoption_rows(owner,&known);
         Some(OrganizationTechnology {
             guidance,
             owner,
             workshop_wait:self.shop_wait_note(owner,category),
-            adoption:self.adoption_rows(owner,&known),
+            adoption,adoption_totals,
             known,
             active,
             methods,

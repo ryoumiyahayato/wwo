@@ -535,6 +535,9 @@ impl Display<'_> {
         }
         for record in records {
             list.heading(w.organization_display_name(record.owner, self.skin.english()));
+            if let Some([known,signed,adopted,used])=record.adoption_totals {
+                list.text(format!("本类已掌握 {known} 项 · 已签待实施 {signed} 项 · 已采用 {adopted} 项（其中有实绩 {used} 项）"));
+            }
             if let Some((listed,offer))=record.patent {
                 let fee=w.organization_currency(record.owner).amount(i64::from(offer.days));
                 let action=if listed {"撤下本厂工艺许可"} else {"挂牌出售本厂工艺许可"};
