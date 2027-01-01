@@ -3,6 +3,7 @@
 //! input may reach the next production/transport book as a request.
 use super::*;
 pub(super) mod upkeep;
+pub(super) mod parts;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum RepairBuyer {
@@ -38,6 +39,7 @@ pub(super) struct ServiceRequest {
     factory: Option<(String, i64)>,
     limit: i64,
     missing: Vec<(String, i64)>,
+    parts: Option<(String, i64, i64)>,
 }
 
 impl MacroEconomy {
@@ -72,8 +74,22 @@ impl MacroEconomy {
     /// This is an indication of demand, not a purchase or a claim on cash.
     /// Recheck the shift's own cash after any other expenses. A shared owner
     /// cannot post its entire cash balance for each of several active lines.
+    #[cfg(test)]
     pub(crate) fn publish_service_requests(&mut self, ledger: &Ledger) {
+        self.publish_service_orders(ledger, None, &mut BTreeMap::new());
+    }
+
+    pub(crate) fn note_shop_parts(&mut self, reference: &str, org: &str, worked: i64, requested: i64) {
+        if let Some(q) = self.service_requests.get_mut(reference).filter(|q| requested > 0
+            && q.missing.iter().any(|(good, _)| good == "machinery")) {
+            q.parts = Some((org.into(), worked, requested));
+        }
+    }
+
+    pub(crate) fn publish_service_orders(&mut self, ledger: &Ledger, day: Option<i64>,
+        carts: &mut BTreeMap<String, BTreeMap<String, f64>>) {
         let mut balances = BTreeMap::new();
+        let mut receipts = BTreeMap::new();
         for request in self.service_requests.values_mut() {
             let mut site_cash;
             let available = if let Some((firm, minute)) = &request.factory {
@@ -87,9 +103,29 @@ impl MacroEconomy {
             let mut room = std::mem::take(&mut request.limit).min(*available);
             if room <= 0 { continue; }
             let Some(node) = self.local.get_mut(&request.center) else { continue };
+            let before_steel = room;
             for (id, requested) in &request.missing {
                 if room <= 0 { break; }
                 let shelf = node.goods[id];
+                if id == "machinery" && request.factory.is_some() && day.is_some() {
+                    let (Some(day), Some((firm, minute)), Some((org, worked, original))) =
+                        (day, &request.factory, &request.parts) else { continue };
+                    if day.checked_mul(MINUTES_PER_DAY) != Some(*minute) { continue; }
+                    let Some(b) = ledger.default_account(&request.owner) else { continue };
+                    let seller = receipts.entry(request.center.clone()).or_insert_with(||
+                        MAX_AMOUNT - node.receipts_due - node.upkeep.as_deref().map_or(0, |u| u.total_bill()));
+                    let prior = before_steel - room + node.upkeep.as_deref().map_or(0, |u| u.site_bill(firm));
+                    let milli = parts::Parts::record(&mut node.repair_parts, day, firm, org,
+                        &request.owner, b.account_id, *worked, *original, *requested,
+                        shelf.ask_ticks(), room.min(*seller), prior);
+                    if milli > 0 {
+                        *seller -= crate::formal_household::demand::precise_expense(
+                            milli as u64, shelf.ask_ticks() as u64) as i64;
+                        *carts.entry(request.center.clone()).or_default()
+                            .entry(id.clone()).or_default() += milli as f64 / 1000.;
+                    }
+                    break;
+                }
                 let ticks = shelf.ask_ticks() as u64;
                 let cost = |milli: i64| crate::formal_household::demand::precise_expense(milli as u64, ticks);
                 let stock = (shelf.inventory.max(0.) * 1000.).floor() as i64;
@@ -232,6 +268,7 @@ impl MacroEconomy {
         if room > 0 && !missing.is_empty() {
             self.service_requests.insert(reference.into(), ServiceRequest {
                 center: center.into(), owner: owner.into(), limit: room, missing,
+                parts: None,
                 factory: firm.map(|f| (f.to_owned(), minute)),
             });
         }

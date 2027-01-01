@@ -55,6 +55,14 @@ fn invoice(lines: i64, kit: [(&str, i64); 4], ticks: [i64; 4]) -> Option<i64> {
 }
 
 impl UpkeepSession {
+    pub(super) fn total_bill(&self) -> i64 {
+        self.sites.values().map(|site| site.bill).sum()
+    }
+
+    pub(super) fn site_bill(&self, firm: &str) -> i64 {
+        self.sites.get(firm).map_or(0, |row| row.bill)
+    }
+
     pub(crate) fn valid(&self, day: i64, kit: [(&str, i64); 4],
         mut legal: impl FnMut(&str, &str, &str, &str, i64) -> bool) -> bool {
         if day <= 0 || day != self.day || self.sites.is_empty() { return false; }

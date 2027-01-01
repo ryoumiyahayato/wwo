@@ -340,7 +340,7 @@ impl InitialWorld {
         if !matches!(self.economic_opening, super::EconomicOpening::Legacy | super::EconomicOpening::BatchX) {
             self.macro_economy.begin_repairs(boundary.current_day());
         }
-        let bids = self.macro_economy.capital_bids(&self.ledger);
+        let mut bids = self.macro_economy.capital_bids(&self.ledger);
         let paper=self.paper_orders()?;
         let refinery = self.economic_opening.black_sea_opening();
         let inbound = (refinery || !bids.is_empty() || !paper.is_empty()).then(|| self.inbound_book());
@@ -348,7 +348,9 @@ impl InitialWorld {
             .map(|book| self.namdang_cover(book));
         if !bids.is_empty() || !paper.is_empty() {
             let inbound = inbound.as_ref().unwrap();
-            self.macro_economy.offer_machine_work(bids, &inbound.all);
+            if !self.economic_opening.industry_repair_parts() {
+                self.macro_economy.offer_machine_work(std::mem::take(&mut bids), &inbound.all);
+            }
             self.macro_economy.offer_paper_work(self.clock.current_day(),paper,&inbound.all);
         }
         if self.economic_opening.industry_upkeep() {
@@ -398,6 +400,11 @@ impl InitialWorld {
         let opening = self.ledger.open_factory_day(day, sites, |a|
             wage_arrears.get(a).copied().unwrap_or_default())?;
         drop(wage_arrears);
+        if self.economic_opening.industry_repair_parts() {
+            let paid = &inbound.as_ref().expect("industrial inbound").all;
+            self.offer_repair_parts(day, &mut bids, paid)?;
+            self.macro_economy.offer_machine_work(bids, paid);
+        }
         let review = private_distribution::review_due(day);
         let borrowers: std::collections::BTreeSet<_> = self.finance.private_credit.loans()
             .filter(|loan| !loan.closed).map(|loan| loan.borrower_account.clone()).collect();
@@ -1344,8 +1351,12 @@ impl InitialWorld {
                 &[Claim::new("consumables",bill),Claim::new("upkeep",due)]);
             self.apportion_shop_steel(&org,&firm,&center,&mut lots[0].1,&mut grants);
             if due>0 { maintenance_grants.insert(firm.clone(),grants[1]); }
+            let reference = format!("facility-service:{firm}:{day}");
             let paid = self.macro_economy.allocated_factory_consumables(&mut self.ledger, &center, &operator,
-                &firm, &format!("facility-service:{firm}:{day}"), minute, &lots,grants[0])?;
+                &firm, &reference, minute, &lots,grants[0])?;
+            if self.economic_opening.industry_repair_parts() {
+                self.macro_economy.note_shop_parts(&reference, &org, _worked, lots[1].1);
+            }
             if bill>0 && (due>0 || self.org_registry.allocation.pending(&org,"consumables")) {
                 let receipts=supply_receipts.entry(org).or_default();
                 receipts.0=receipts.0.saturating_add(bill);

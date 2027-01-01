@@ -137,6 +137,13 @@ impl InitialWorld {
                 lamps::carbon::square::SquareLots::default().next(book, day), |s| s.next(book, day))
         } else { book.next(day) };
         let Some(job) = next else { return Ok(()) };
+        let Some(district) = AdminId::from_pixel(job.district()) else { return Ok(()) };
+        // A stopped kiln cannot request fuel. Rods already in Paris
+        // still serve the local lamp crew under the original grant.
+        if self.economic_opening.industry_lamp_watches()
+            && self.dynamic_crises.industry_effects(day).strikes(district) {
+            return Ok(());
+        }
         let Some(line) = self.enterprises.lines.get(STATION).filter(|l| l.plant.clichy_meter()
             && l.state.operating_id().is_some() && l.state.retrofit().is_none()
             && !self.enterprises.stopped.contains(STATION)) else { return Ok(()) };
@@ -164,7 +171,6 @@ impl InitialWorld {
         let Ok(worker) = self.ledger.opening_class_account(lamps::CENTER, 0) else { return Ok(()) };
         if self.ledger.room_for_receipt(&worker).unwrap_or(0) < wage.paid_centimes { return Ok(()); }
         let Some(input) = local.get_mut(lamps::CENTER) else { return Ok(()) };
-        let Some(district) = AdminId::from_pixel(job.district()) else { return Ok(()) };
         // Each of the three existing kiln watches spans eight hours. A
         // shorter legal day needs relief within each watch, not another
         // firing. Pay the original hours once, under the existing contract.

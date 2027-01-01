@@ -215,6 +215,11 @@ impl InitialWorld {
             for k in 0..4 {
                 let i=(phase+k)%4;
                 if operating != (before[i] == TownWorks::STAGES[i]) { continue; }
+                // Only a new Paris lamp service term needs this crew.
+                // The review interval above protects an earlier paid term.
+                if i == 3 && operating && lighting.is_some()
+                    && self.economic_opening.industry_lamp_watches()
+                    && self.dynamic_crises.industry_effects(day).strikes(d) { continue; }
                 if i==0 && rain==0. {continue;}
                 let existing=works.blocks[i];
                 if existing==0 && *new_slots==0 {continue;}

@@ -24,6 +24,7 @@ mod steel;
 mod rubber;
 mod coke;
 mod rail_parts;
+mod repair_parts;
 pub(super) use equipment::EquipmentFreightQuote;
 mod transfer;
 mod relief;
@@ -350,10 +351,11 @@ impl InitialWorld {
         self.hold_restricted_trade(&policy)?;
         self.retry_trade_orders(now, &policy)?;
         self.transport.review_fleet(now, &mut self.macro_economy, self.finance.trade_ledger(&mut self.ledger)?)?;
-        let upkeep = if self.economic_opening.industry_upkeep() {
+        let mut upkeep = if self.economic_opening.industry_upkeep() {
             self.macro_economy.funded_upkeep(&self.ledger, now, super::ai::asset_depreciation::UPKEEP)
         } else { BTreeMap::new() };
-        self.macro_economy.publish_service_requests(&self.ledger);
+        let parts_day = self.economic_opening.industry_repair_parts().then(|| self.clock.current_day());
+        self.macro_economy.publish_service_orders(&self.ledger, parts_day, &mut upkeep);
         self.refresh_administrative_markets();
         super::step::mark("policy_admin");
         let mut offers = Vec::new();
@@ -507,6 +509,7 @@ impl InitialWorld {
             let urgent = lamps.as_ref().map_or(SPOT_DAYS * daily, |oil| oil.purchase(SPOT_DAYS)) - physical;
             let mut fuel_window = None;
             let mut refinery_call = None;
+            let mut ordinary_equipment = 0.;
             let amount = if machinery {
                 // Export bids were cleared above. Only unfilled orders and funded
                 // equipment holds qualify, never sales history or a stock target.
@@ -516,7 +519,8 @@ impl InitialWorld {
                 let assets = machines.get(&key.0).copied().unwrap_or_default();
                 // Do not pass a foreign customer's order on to another factory.
                 let forwarded = buyer.export_bids.get("machinery").copied().unwrap_or_default();
-                let gap = open - forwarded + assets - stock.inventory - incoming;
+                ordinary_equipment = open - forwarded + assets - stock.inventory - incoming;
+                let gap = ordinary_equipment + upkeep;
                 gap.min(bid.need - incoming).min(bid.route_units)
             } else {
                 let session = if bid.good.as_str()=="paper" {
@@ -641,10 +645,10 @@ impl InitialWorld {
                 // Quote the next shift against its actual departure day. A
                 // narrow cheap path may not carry even the existing surplus.
                 let window = DeliveryWindow { cutoff: self.spot_cutoff(), ordinary: bid.need - incoming };
-                let quote_load = |world: &InitialWorld, path: &BulkRoute| -> io::Result<Option<Lot>> {
+                let quote_load = |world: &InitialWorld, path: &BulkRoute, full: &mut bool| -> io::Result<Option<Lot>> {
                     let mut sized = limit;
                     loop {
-                        let Some(lot) = bid.quote_path_at(world, &sized, path, &mut false, window, next)?
+                        let Some(lot) = bid.quote_path_at(world, &sized, path, full, window, next)?
                             else { return Ok(None) };
                         let Some(call) = &refinery_call else { return Ok(Some(lot)) };
                         let cap = call.delivered(next - MINUTES_PER_DAY, lot.plan.arrival_minute());
@@ -655,17 +659,23 @@ impl InitialWorld {
                         sized.amount = cap;
                     }
                 };
-                let primary = quote_load(self, &path)?;
+                let mut primary_full = false;
+                let primary = quote_load(self, &path, &mut primary_full)?;
                 let mut best = primary.filter(|lot| lot.units - spare >= 0.001);
                 if mass.tonnes(amount.min(*cash / bid.ask)) > f64::from(path.ceiling) {
                     if let Some(wide) = bid.stock_route(self, &mut routes, path.ceiling.saturating_add(1)) {
-                        let other = quote_load(self, &wide)?;
+                        let other = quote_load(self, &wide, &mut false)?;
                         if let Some(lot) = other.filter(|lot| lot.units - spare >= 0.001) {
                             let unit_cost = |q: &Lot| q.landed as f64 / q.units;
                             if best.as_ref().is_none_or(|old| unit_cost(&lot) < unit_cost(old)) {
                                 best = Some(lot);
                             }
                         }
+                    }
+                }
+                if best.is_none() && primary_full && industrial {
+                    if let Some(rail) = oil_route::refinery_rail(self, &bid, &path, next) {
+                        best = quote_load(self, &rail, &mut false)?.filter(|lot| lot.units - spare >= 0.001);
                     }
                 }
                 best
@@ -706,7 +716,14 @@ impl InitialWorld {
             let local = (shared - *fees).max(0).min(*remaining);
             *remaining -= local;
             *fees -= shared - local;
-            if bid.good.as_str()=="paper" {
+            let mut commission = commission;
+            if machinery && upkeep > 0. {
+                if let Some(row) = self.macro_economy.local.get_mut(&key.0).and_then(|n| n.repair_parts.as_deref_mut()) {
+                    let routed = row.forward(&bid.origin.pool.stock, lot.units, ordinary_equipment);
+                    commission -= routed;
+                    if commission <= 1e-9 { continue; }
+                }
+            } else if bid.good.as_str()=="paper" {
                 let destination=self.macro_economy.local.get_mut(&key.0).unwrap();
                 destination.paper_forwarded.get_or_insert((day,0.)).1+=lot.units;
             } else if upkeep > 0. {
@@ -1243,7 +1260,7 @@ impl InitialWorld {
                 || self.macro_economy.local[target].producer_cash < 1. { continue; }
             // The ordinary fallback uses only nearby arrivals. A capital
             // plan also waits for its distant shipment rather than reordering.
-            let mut lots = machines.get(target).copied().unwrap_or_default();
+            let mut lots = machines.get(target).copied().unwrap_or_default() + book.upkeep_lot(target, "machinery");
             if lots > 0. {
                 let key = (target.clone(), "machinery".to_owned());
                 let total = book.all.get(&key).copied().unwrap_or_default();
@@ -2015,7 +2032,7 @@ fn match_quotes(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
                     (quantity, (quantity > 0.).then_some(ticks))
                 });
             let prior = orders.as_ref().map_or(0, Vec::len);
-            let assets = if *good == "machinery" { machines.get(*key).copied().unwrap_or_default() } else { one_off(key,good) + supplement };
+            let assets = if *good == "machinery" { machines.get(*key).copied().unwrap_or_default() + one_off(key, good) } else { one_off(key,good) + supplement };
             let winter = world.macro_economy.local[*key].reserve_bid(good,funded);
             let target = (lamps.as_ref().map_or(spot_days * funded + (days - spot_days) * daily_deficit,
                 |oil| oil.target(days, q.production_units_per_day)) + assets).max(winter);

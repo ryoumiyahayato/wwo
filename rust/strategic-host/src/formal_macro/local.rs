@@ -469,6 +469,8 @@ pub(crate) struct LocalMarket {
     pub paper_forwarded: Option<(i64,f64)>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) upkeep: Option<Box<super::service::upkeep::UpkeepSession>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) repair_parts: Option<Box<super::service::parts::Parts>>,
     // The net collection request is one shift, never a recurring daily sale.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) rubber_collection_bid: Option<(i64, f64)>,
@@ -1369,6 +1371,7 @@ impl MacroEconomy {
                     export_bids: BTreeMap::new(), net_restock: Default::default(), workshop_runs: None,
                     paper_forwarded: None,
                     upkeep: None,
+                    repair_parts: None,
                     rubber_collection_bid: None,
                     paid_orders: BTreeMap::new(),
                     funded_household: BTreeMap::new(), class_checkout: None,
@@ -4116,7 +4119,7 @@ mod migration_cash_tests {
             namdang: None,
             balakhany: None,
             avenue_carbons: None,
-            unit: "fixture".into(), goods: BTreeMap::new(), input_orders: BTreeMap::new(), export_bids: BTreeMap::new(), net_restock: Default::default(), workshop_runs: None, paper_forwarded:None, upkeep: None, rubber_collection_bid:None, paid_orders: BTreeMap::new(),
+            unit: "fixture".into(), goods: BTreeMap::new(), input_orders: BTreeMap::new(), export_bids: BTreeMap::new(), net_restock: Default::default(), workshop_runs: None, paper_forwarded:None, upkeep: None, repair_parts: None, rubber_collection_bid:None, paid_orders: BTreeMap::new(),
             funded_household: BTreeMap::new(), class_checkout: None, household_remainders: BTreeMap::new(),
             clichy_meter_prepayment: None,
             material_turnover: BTreeMap::new(), workshop_hourly_wages: BTreeMap::new(),

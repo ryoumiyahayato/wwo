@@ -210,7 +210,7 @@ impl InitialWorld {
         }
     }
 
-    fn upkeep_center<'a>(&'a self, plant: &IndustrialPlant) -> Option<&'a str> {
+    pub(in crate::formal_bootstrap) fn upkeep_center<'a>(&'a self, plant: &IndustrialPlant) -> Option<&'a str> {
         let domestic = &self.macro_economy.markets().get(&plant.polity)?.id;
         Some(self.administrative_market_book.as_ref()?.plant_market(plant, domestic).unwrap_or(domestic))
     }
@@ -218,7 +218,44 @@ impl InitialWorld {
     pub(in crate::formal_bootstrap) fn validate_upkeep_sessions(&self) -> io::Result<()> {
         let day = self.clock.current_day();
         let mut seen = std::collections::BTreeSet::new();
+        let mut shops = std::collections::BTreeSet::new();
         for (center, node) in &self.macro_economy.local {
+            if let Some(parts) = node.repair_parts.as_deref() {
+                if !self.economic_opening.industry_repair_parts() || !parts.valid(day, center, |firm, org, owner, account, worked| {
+                    let Some(plant) = self.funded_site_base(firm) else { return false };
+                    let original = plant.organization();
+                    let operator = self.private_credit().cases.get(&original)
+                        .filter(|case| case.resolved_day.is_some_and(|d| d < day))
+                        .and_then(|case| case.acquirer.as_deref()).unwrap_or(&original);
+                    // Liquidation can retire the staffing row before save.
+                    // Auxiliary well and handling watches have their own wage legs.
+                    let posts = if self.enterprises.industry_daily_batches.contains_key(firm) {
+                        self.enterprises.industry_staffed_positions.get(firm).copied().unwrap_or_else(|| {
+                            let capacity = self.private_credit().sites.get(&original)
+                                .map_or(plant.daily_capacity, |s| s.peak_capacity);
+                            self.enterprises.lines.get(firm).map_or_else(||
+                                capacity.saturating_mul(plant.workers_per_batch), |l| l.staff_ceiling(capacity))
+                        })
+                    } else { 0 };
+                    let minute = self.clock.current_day() * crate::formal_clock::MINUTES_PER_DAY;
+                    let paid = |site: &str| self.ledger.payment_minute(&format!("private-wage:site:{site}:{minute}")) == Some(minute);
+                    let extra = if plant.assam_site() {
+                        let well = if paid("assam_digboi") { plant.assam_field().map_or(0, |m| 8 * m.crew()) } else { 0 };
+                        well + i64::from(paid("assam_digboi_loading") || paid("assam_margherita_receiving"))
+                    } else if firm == "firm:branobel" {
+                        // Two eight-hand watches and their pump attendants.
+                        if paid("branobel_balakhany") { 18 * 8 } else { i64::from(paid("branobel_starting_oil")) }
+                    } else { 0 };
+                    shops.insert(firm.to_owned()) && operator == org
+                        && worked <= posts.saturating_add(extra)
+                        && self.upkeep_center(plant) == Some(center.as_str())
+                        && self.organization(org).is_some_and(|o| o.firm.as_deref() == Some(owner)
+                            && o.account.as_deref() == Some(account))
+                        && self.ledger.default_account(owner).is_some_and(|b| b.account_id == account)
+                }, |seller| self.macro_economy.local.contains_key(seller)) {
+                    return Err(invalid("invalid machine parts inquiry"));
+                }
+            }
             let Some(row) = node.upkeep.as_deref() else { continue };
             if !self.economic_opening.industry_upkeep() || !row.valid(day, UPKEEP, |firm, org, owner, account, lines| {
                 let Some(plant) = self.funded_site_base(firm) else { return false };
