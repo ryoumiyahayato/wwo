@@ -103,7 +103,7 @@ impl State{
                 }
                 if e.hit(){s.damaged=true;}
             }else if matches!(e.job.mission,Mission::RepairTrainer){s.trainer_damage=false;}
-            else if e.hit(){s.trainer_damage=true;}
+            else if !matches!(e.job.mission,Mission::Bomber(_)) && e.hit(){s.trainer_damage=true;}
         }
         s
     }
@@ -181,7 +181,7 @@ impl Job{
     }
 }
 impl Entry{
-    fn hit(&self)->bool{self.intercepted.as_ref().is_some_and(|d|d.damage)}
+    pub(super) fn hit(&self)->bool{self.intercepted.as_ref().is_some_and(|d|d.damage)}
     pub(super) fn stopped(&self)->bool{self.recalled.is_some() || self.intercepted.is_some()}
     pub(super) fn airborne_before(&self,w:&InitialWorld,t:i64)->bool{
         self.flew() && self.leg.is_some() && self.wheels().is_some_and(|[up,down]|(up..down).contains(&t))
@@ -217,6 +217,7 @@ impl Entry{
         match &j.mission{
             Mission::Fighter(t)=>t.valid(w,j) && prior.next().as_ref().map_or(matches!(t,Patrol{..}|Standby(_)|Vector(_)|FitRadio),|next|next==t),
             Mission::RepairTrainer=>prior.trainer_damage,
+            Mission::Bomber(_)=>true,
             _=>!prior.trainer_damage || j.fuel()==0,
         }
     }
@@ -294,14 +295,14 @@ impl InitialWorld{
     pub(super) fn sequence_air_jobs(&self,o:&str,jobs:&mut Vec<Job>){
         let mut damaged=BTreeSet::new();
         for j in jobs.iter(){
-            if j.fuel()>0 && !matches!(j.mission,Mission::Fighter(_))
+            if j.fuel()>0 && !matches!(j.mission,Mission::Fighter(_)|Mission::Bomber(_))
                 && self.armies.air.logs.get(&j.base.trainer).is_some_and(|v|trainer_damage(v)){
                 damaged.insert(j.base.trainer.clone());
             }
         }
         let mut repairs=Vec::new();
         jobs.retain(|j|{
-            if !damaged.contains(&j.base.trainer) || j.fuel()==0 || matches!(j.mission,Mission::Fighter(_)){return true;}
+            if !damaged.contains(&j.base.trainer) || j.fuel()==0 || matches!(j.mission,Mission::Fighter(_)|Mission::Bomber(_)){return true;}
             let r=Job{mission:Mission::RepairTrainer,..j.clone()};
             if self.air_headcount(&r.base.pool,r.day,r.crew()) && !repairs.contains(&r){repairs.push(r);}
             false
@@ -310,12 +311,12 @@ impl InitialWorld{
         if self.player_directs(o) || jobs.len()<2{return;}
         let family=|m:&Mission|match m{
             Mission::Fighter(Vector(_)|FitRadio)=>7,Mission::Fighter(Standby(_))=>6,Mission::Battery(_)=>0, Mission::Fighter(_)=>1, Mission::Survey(..)=>2,
-            Mission::Support(_)|Mission::Receiver=>3,Mission::Radar(_)=>5,_=>4,
+            Mission::Support(_)|Mission::Receiver=>3,Mission::Radar(_)=>5,Mission::Bomber(_)=>8,_=>4,
         };
-        let mut latest=[0i64;8];
+        let mut latest=[0i64;9];
         for log in self.armies.air.logs.values(){
             if log.first().is_none_or(|e|e.job.owner!=o){continue;}
-            let mut seen=[false;8];
+            let mut seen=[false;9];
             for e in log.iter().rev(){
                 let i=family(&e.job.mission);
                 if !seen[i]{latest[i]=latest[i].max(e.job.day);seen[i]=true;}

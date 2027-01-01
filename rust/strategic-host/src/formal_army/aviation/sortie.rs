@@ -79,6 +79,7 @@ impl InitialWorld{
         self.sweep_airfields(minute);
         self.engage_air_posts(minute);
         self.encounter_fighters(minute);
+        self.strike_posts(minute);
         self.take_air_plates(minute);
         if self.armies.air.marches.is_empty(){return;}
         let mut hits=Vec::new();
@@ -160,6 +161,7 @@ impl InitialWorld{
         self.armies.air.logs.values().filter_map(|v|v.last()?.job.times())
             .flat_map(|(a,b)|[a,b]).chain(self.armies.air.logs.values().filter_map(|v|v.last()?.wheels()).flatten())
             .chain(self.armies.air.logs.values().filter_map(|v|v.last()?.patch_time()))
+            .chain(self.armies.air.logs.values().filter_map(|v|v.last()?.strike_minute()))
             .chain(self.next_plate_minute()).chain(self.next_request_event()).chain(self.next_flak_minute())
             .chain(self.next_fighter_minute()).chain(self.next_radar_minute()).filter(|&t|t>now).min()
     }
@@ -175,6 +177,7 @@ impl Job{
             Mission::Watch{km,..}=>Some([at+540,at+555+30*((km+14)/15)]),
             Mission::Board(circuit::Work::Relay(_))=>Some([at+540,at+585]),
             Mission::Fighter(ref t)=>t.wheels(self.day),
+            Mission::Bomber(ref t)=>t.wheels(self.day),
             Mission::Support(ref q)=>{
                 let up=q.takeoff(self.day);
                 Some([up,up+15+30*((q.target().3+14)/15)])
@@ -222,6 +225,7 @@ impl InitialWorld{
                     Mission::Board(_)=>self.live_patches(j).len()>=2 && self.declared_opponent(&j.owner).is_some(),
                     Mission::Fighter(_) if j.network()=>r.patched && r.net_live(self),
                     Mission::Fighter(_)=>j.fighter_launch(self),
+                    Mission::Bomber(_)=>r.bomber_launch(self),
                     Mission::Watch{army,..}=>self.patrol_recipient(army,&j.owner) && self.declared_opponent(&j.owner).is_some(),
                     _=>true,
                 };

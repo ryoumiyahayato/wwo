@@ -180,6 +180,9 @@ impl Entry{
         let [up,down]=self.wheels()?;
         if t<up || t>=down{return None;}
         let start=origin(&self.job.base);
+        if let Mission::Bomber(task)=&self.job.mission{
+            return Some(task.position(start,up,down,t));
+        }
         if let Mission::Fighter(task)=&self.job.mission{
             let Some((point,km))=task.post() else{return Some(start);};
             let flown=(t-up).min(down-t).min(km);

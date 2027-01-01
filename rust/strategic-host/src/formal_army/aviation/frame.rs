@@ -23,7 +23,7 @@ pub(super) fn frame(n:u8)->Vec<(&'static str,i64)>{
 pub(super) fn hours(n:u8)->[i64;4]{[2,3,1,if n==13{4}else{8}]}
 
 impl Job{
-    pub(super) fn engine(&self)->bool{matches!(self.mission,Mission::Fighter(fighter::Task::Frame(1)))}
+    pub(super) fn engine(&self)->bool{matches!(self.mission,Mission::Fighter(fighter::Task::Frame(1))|Mission::Bomber(bomber::Task::Frame(1)))}
 }
 impl InitialWorld{
     pub(super) fn expire_engine_offers(&mut self,day:i64){self.armies.air.offers.retain(|_,p|day-p.day<=28);}
@@ -84,10 +84,14 @@ impl InitialWorld{
         let gov=self.jurisdiction_controller(p.district_id)?;
         let day=self.clock.current_day();
         if !self.player_directs(o) || !self.org_can_borrow_or_transfer_asset(o,&self.player)
-            || self.armies.air.offers.contains_key(works) || !self.technology_known_by(gov,fighter::TOPIC,day){return None;}
+            || self.armies.air.offers.contains_key(works){return None;}
         let b=self.military_airfields(gov,day+1).into_iter().find(|b|b.works==works)?;
-        if self.engine_supplier(&b)?.as_str()!=o || self.armies.air.logs.get(&b.trainer).is_some_and(|log|
-            log.iter().any(|e|e.job.engine())){return None;}
+        let log=self.armies.air.logs.get(&b.trainer).map(Vec::as_slice).unwrap_or_default();
+        let fighter=self.technology_known_by(gov,fighter::TOPIC,day)
+            && !log.iter().any(|e|matches!(e.job.mission,Mission::Fighter(fighter::Task::Frame(1))));
+        let bomber=self.technology_known_by(gov,bomber::TOPIC,day)
+            && !log.iter().any(|e|matches!(e.job.mission,Mission::Bomber(bomber::Task::Frame(1))));
+        if self.engine_supplier(&b)?.as_str()!=o || !(fighter || bomber){return None;}
         Some(Offer{maker:o.into(),owner:gov.into(),signer:self.player.clone(),day,works:works.into()})
     }
     pub(in crate::formal_bootstrap) fn air_engine_choices(&self,o:&str)->Vec<(String,String)>{

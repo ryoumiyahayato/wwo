@@ -388,6 +388,7 @@ impl InitialWorld {
         if self.support_study(owner){offer("air_ground_radio",Some(Category::Military),true);}
         if self.flak_candidate(owner){offer("anti_aircraft_guns",Some(Category::Military),true);}
         if self.fighter_study(owner){offer("fighter_aircraft",Some(Category::Military),true);}
+        if self.bomber_study(owner){offer("tactical_bombers",Some(Category::Military),true);}
         if self.radar_study(owner){offer("air_warning_radar",Some(Category::Military),true);}
         if self.board_study(owner){offer("military_switchboards",Some(Category::Military),true);}
         if self.net_study(owner){offer("air_defence_network",Some(Category::Military),true);}
@@ -667,6 +668,7 @@ impl InitialWorld {
         if id=="air_ground_radio" && !self.support_study(owner){return false;}
         if id=="anti_aircraft_guns" && !self.flak_candidate(owner){return false;}
         if id=="fighter_aircraft" && !self.fighter_study(owner){return false;}
+        if id=="tactical_bombers" && !self.bomber_study(owner){return false;}
         if id=="air_warning_radar" && !self.radar_study(owner){return false;}
         if id=="military_switchboards" && !self.board_study(owner){return false;}
         if id=="air_defence_network" && !self.net_study(owner){return false;}
@@ -1215,7 +1217,7 @@ impl InitialWorld {
                             .and_then(|r|self.ledger.payment_minute(&r.payment))
                             .is_none_or(|m|!self.completed_air_school(owner,m/MINUTES_PER_DAY)
                                 || !self.radio_record(owner,id,m/MINUTES_PER_DAY))
-                    } else if matches!(id.as_str(),"aerial_reconnaissance"|"anti_aircraft_guns"|"fighter_aircraft") {
+                    } else if matches!(id.as_str(),"aerial_reconnaissance"|"anti_aircraft_guns"|"fighter_aircraft"|"tactical_bombers") {
                         self.political_organization(owner).is_none() || state.appropriations.get(id)
                             .and_then(|r|self.ledger.payment_minute(&r.payment))
                             .is_none_or(|m|!self.completed_air_school(owner,m/MINUTES_PER_DAY))
