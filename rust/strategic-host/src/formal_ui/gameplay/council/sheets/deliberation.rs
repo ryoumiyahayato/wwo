@@ -419,6 +419,11 @@ impl Sheet {
                 self.text(label);
                 self.note("稿纸付款后不退。今晚须本会已掌握文化交流，并有能读原作的导师、学员和额外一小时，方能加练。");
             }
+            Decision::Liaison(key)=>{
+                let Some((_,label))=w.liaison_choices(id.as_str()).into_iter().find(|(k,_)|k==key) else{self.note("军令或纸价已变。");return;};
+                self.text(label);
+                self.note("本会即付即领。军费、补给、电力和电台均由军方另核。改令、失联或未排上值班不退会款。");
+            }
             Decision::PoolCover(q) => {
                 if w.pooled_application(id).as_ref()!=Some(q){self.note("条款已变化。");return;}
                 self.text(q.label());

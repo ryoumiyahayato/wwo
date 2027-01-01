@@ -75,6 +75,32 @@ impl OrganizationProcurement {
 }
 
 impl InitialWorld {
+    pub(in crate::formal_bootstrap) fn authorized_mobilization(&self,body:&str,actor:&str)->bool{
+        self.organization(body).is_some_and(|o|self.current_place(actor)==Some(o.place.as_str()))
+            && self.personal_signature_available(actor)
+            && self.authorize_procurement(body,&[actor],&OrganizationGoodsUse::Mobilization).is_ok()
+    }
+    pub(in crate::formal_bootstrap) fn mobilization_possible(&self,body:&str)->bool{
+        if self.labor_union(body).is_some(){
+            let members=self.organization_members(body);
+            let roll=members.iter().map(|m|m.person).collect::<Vec<_>>();
+            return !roll.is_empty() && roll.iter().all(|p|self.personal_signature_available(p))
+                && self.authorize_procurement(body,&roll,&OrganizationGoodsUse::Mobilization).is_ok();
+        }
+        self.active_coordinator(body).is_some_and(|p|self.authorized_mobilization(body,p))
+    }
+    pub(in crate::formal_bootstrap) fn mobilization_open(&self,key:&str)->bool{
+        !self.organization_members.procurements.contains_key(key)
+    }
+    pub(in crate::formal_bootstrap) fn mobilization_receipt(&self,body:&str,key:&str,station:&str,day:i64,n:i64,live:bool)->bool{
+        self.organization_members.procurements.get(key).is_some_and(|r|{
+            let q=&r.quote;
+            !r.printed && r.usage==OrganizationGoodsUse::Mobilization && q.organization.as_str()==body
+                && q.place==station && q.commodity=="paper" && q.quantity_milli==n && q.amount_centimes>0
+                && r.minute/crate::formal_clock::MINUTES_PER_DAY==day
+                && (!live || !self.ledger.disputed(&format!("purchase:{}",r.payment_reference(key))))
+        })
+    }
     /// Resolve the registered seat, never the ordering character's current market.
     /// A retired chapter keeps its registration for historical receipts.
     pub(in crate::formal_bootstrap) fn procurement_location(&self, id: &str) -> io::Result<(&str, &str, String)> {

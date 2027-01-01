@@ -4,6 +4,8 @@
 use super::*;
 #[path="group.rs"]
 mod group;
+#[path="liaison.rs"]
+mod liaison;
 
 const FIELD:&str="field_radio";
 const VEHICLE:&str="vehicle_radio";
@@ -22,7 +24,7 @@ pub(super) struct Radio {
 }
 
 #[derive(Clone,Copy,Debug,PartialEq,Eq,Serialize,Deserialize)]
-enum Task { Bench, Gain, Pack, Service, Send, Mount, Patrol, Rally }
+enum Task { Bench, Gain, Pack, Service, Send, Mount, Patrol, Rally, Liaison }
 impl Task {
     // Game quantities in thousandths of the market units, including
     // milli-sets for machinery. The receiver carries its own generator.
@@ -30,7 +32,7 @@ impl Task {
         match self {
             Self::Bench=>[4,8,60,50,0], Self::Gain=>[2,2,3,20,0],
             Self::Pack=>[3,8,10,30,4], Self::Mount=>[4,12,16,40,4],
-            Self::Service=>[1,1,1,10,4], Self::Send|Self::Patrol|Self::Rally=>[0,0,0,15,0],
+            Self::Service=>[1,1,1,10,4], Self::Send|Self::Patrol|Self::Rally|Self::Liaison=>[0,0,0,15,0],
         }
     }
     fn label(self)->&'static str {match self {
@@ -41,6 +43,7 @@ impl Task {
         Self::Service=>"驻站换管、检修并补4班油料",
         Self::Send=>"供电发令，接收机耗1班油料",
         Self::Patrol=>"侦察监听，随车发报机耗1班油料，未见敌照付",
+        Self::Liaison=>"地方联络，野战台耗1班油料",
         Self::Rally=>"集群联络，指挥车耗1班油料",
     }}
 }
@@ -55,6 +58,8 @@ struct Job {
     patrol:Option<String>,
     #[serde(default,skip_serializing_if="Option::is_none")]
     group:Option<group::Group>,
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    contact:Option<liaison::Contact>,
 }
 // Existing station invoices predate the optional vehicle serial.
 impl std::fmt::Debug for Job {
@@ -64,6 +69,7 @@ impl std::fmt::Debug for Job {
             .field("station",&self.station).field("center",&self.center).field("task",&self.task).field("message",&self.message);
         if let Some(s)=&self.vehicle {d.field("vehicle",s);}
         if let Some(s)=&self.patrol {d.field("patrol",s);}
+        if let Some(c)=&self.contact {d.field("contact",c);}
         if let Some(g)=&self.group {d.field("group",g);}
         d.finish()
     }
@@ -73,7 +79,7 @@ impl Job {
     fn range(&self)->f64 {if self.vehicle.is_some(){60_000.}else{40_000.}}
     fn batch(&self)->String{format!("army-set:{}:{}",self.owner,self.day)}
     fn key(&self,total:i64)->String{format!("motor:radio:{total}:{self:?}")}
-    fn topic(&self)->&'static str{if self.vehicle.is_some(){VEHICLE}else{FIELD}}
+    fn topic(&self)->&'static str{if self.contact.is_some(){"guerrilla_organization"}else if self.vehicle.is_some(){VEHICLE}else{FIELD}}
     fn lots(&self)->Vec<(&'static str,i64)> {
         GOODS.into_iter().zip(self.task.lots()).filter(|(_,n)|*n>0).collect()
     }
@@ -119,8 +125,8 @@ impl Kit{
             };
         }
         match j.task {
-            Task::Send if self.pack && self.fuel>0=>self.fuel-=1,
-            Task::Mount|Task::Send|Task::Patrol|Task::Rally=>return false,
+            Task::Send|Task::Liaison if self.pack && self.fuel>0=>self.fuel-=1,
+            Task::Mount|Task::Send|Task::Patrol|Task::Rally|Task::Liaison=>return false,
             _ if self.next()!=Some(j.task)=>return false,
             Task::Bench=>self.bench=true,
             Task::Gain=>self.gain=true,
@@ -134,7 +140,7 @@ impl Kit{
 }
 impl Radio {
     pub(super) fn recall(&mut self,id:&str){
-        self.permits.retain(|_,(j,_,_)|!(j.army==id && j.message.is_some()
+        self.permits.retain(|_,(j,_,_)|!(j.army==id && (j.message.is_some() || j.contact.is_some())
             || j.group.as_ref().is_some_and(|g|j.army==id || g.names(id))));
         self.sending.remove(id);
     }
@@ -270,7 +276,7 @@ impl InitialWorld {
                 }
             }else{kit.next()?}
         };
-        Some(Job{day,owner:o.clone(),army:id.into(),station:station.clone(),center,task,message,vehicle,patrol,group})
+        Some(Job{day,owner:o.clone(),army:id.into(),station:station.clone(),center,task,message,vehicle,patrol,group,contact:None})
     }
 
     fn radio_quote(&self,j:Job,live:bool)->Option<Quote>{
@@ -316,7 +322,7 @@ impl InitialWorld {
 
     pub(in crate::formal_bootstrap) fn radio_record(&self,o:&str,id:&str,day:i64)->bool{
         self.radios().log.values().flatten().any(|s|s.job.owner==o && s.job.day<=day
-            && (id==FIELD && s.job.task==Task::Gain || id==VEHICLE && s.job.task==Task::Pack))
+            && (id==FIELD && s.job.task==Task::Gain || matches!(id,VEHICLE|"guerrilla_organization") && s.job.task==Task::Pack))
     }
 
     fn authorized_set(&self,j:&Job)->bool {
@@ -365,6 +371,9 @@ impl InitialWorld {
             if let Some(x)=self.car_job(id,day,None).filter(|j|self.authorized_set(j))
                 .and_then(|j|self.radio_quote(j,false)){out.push(x);}
         }
+        if self.technology_known_by(o,"guerrilla_organization",day-1){
+            out.extend(self.contact_bids(o,day).into_iter().filter(|q|self.authorized_set(&q.s.job)));
+        }
         out.sort_by_key(|q|if q.s.job.message.is_some(){0}else if q.s.job.task==Task::Rally{1}else{2});
         out
     }
@@ -385,6 +394,7 @@ impl InitialWorld {
             if self.player_directs(&o)!=p.is_some(){continue;}
             let choices=self.radio_options(&o,day);
             for q in choices{
+                if q.s.job.contact.is_some() && !self.valid_contact(&q.s.job,true) {continue;}
                 if p.is_some_and(|(j,cap,signer)|*j!=q.s.job || *cap<q.total || signer!=&self.player)
                     || self.yard_shifts().any(|pool|pool==&q.s.pool) {continue;}
                 let Some(input)=local.get_mut(&q.s.job.center) else{continue;};
@@ -404,7 +414,8 @@ impl InitialWorld {
             let hours=input.resources.district_budget(hold.d).ok_or_else(||invalid("radio shift district"))?;
             *hours+=8.;
             input.hours+=8.;
-            let current=if j.scout(){self.scout_job(&j.army,day)}
+            let current=if j.contact.is_some(){self.renew_contact(j)}
+                else if j.scout(){self.scout_job(&j.army,day)}
                 else if j.vehicle.is_some(){self.car_job(&j.army,day,j.message.clone())}
                 else{self.radio_job(&j.army,day,j.message.clone())};
             if input.resources.combine_drivers.contains(&hold.s.pool) || !self.authorized_set(j)
@@ -496,8 +507,9 @@ impl InitialWorld {
         }else{
             for q in self.radio_options(o,self.clock.current_day()+1){
                 let j=&q.s.job;
-                let detail=j.group.as_ref().map(|g|g.detail()).or_else(||j.message.as_ref().map(|r|format!(" · 改赴 {:?}，失联照付",r.target))).unwrap_or_default();
-                let mode=if j.group.is_some(){"60公里内，近阵1.5公里。先前有供且当天足额点验，首接敌实扣随军弹药，断供照结"}
+                let detail=j.contact.as_ref().map(|c|c.detail()).or_else(||j.group.as_ref().map(|g|g.detail())).or_else(||j.message.as_ref().map(|r|format!(" · 改赴 {:?}，失联照付",r.target))).unwrap_or_default();
+                let mode=if j.contact.is_some(){"另在该组织概况签纸单。限本区40公里，当日足额补给，散兵与侦察展开取高"}
+                    else if j.group.is_some(){"60公里内，近阵1.5公里。先前有供且当天足额点验，首接敌实扣随军弹药，断供照结"}
                     else if j.scout(){"装甲侦察车60公里，先签巡察再签监听。每提前1小时多展开6名散兵，最多24名"}
                     else if j.vehicle.is_some(){"车载首段后60公里，收令占战车1次出勤"}else{"野战出发前40公里"};
                 rows.push((j.key(q.total),format!("{} · {} · {}{} · {} · 电工8小时，次晨限付{}",
@@ -527,6 +539,7 @@ impl InitialWorld {
                 if r.combined() && out.has("mechanized_combined_arms"){out.used("mechanized_combined_arms",j.day,&j.army,1,"次步炮协同");}
             }
             if !out.has(j.topic()){continue;}
+            if j.contact.is_some() && self.valid_contact(j,true){out.used(j.topic(),j.day,&j.army,1,"班实付联络值勤");}
             if matches!(j.task,Task::Pack|Task::Mount){out.installed(j.topic(),j.day,&j.station,&j.army);}
             if s.received.is_some(){out.used(j.topic(),j.day,&j.army,1,if j.task==Task::Patrol{"次侦察快报"}else{"次收令"});}
         }
@@ -548,7 +561,7 @@ impl InitialWorld {
                     && !same_space(m.old,m.target) && self.armies.units.contains_key(&m.enemy))
         };
         for (o,(j,cap,p)) in &self.radios().permits{
-            if j.owner!=*o || j.day!=now+1 || !valid(j) || !self.valid_group(j,None,None) || p.is_empty() || !(1..=MAX_AMOUNT).contains(cap)
+            if j.owner!=*o || j.day!=now+1 || !valid(j) || !self.valid_contact(j,false) || !self.valid_group(j,None,None) || p.is_empty() || !(1..=MAX_AMOUNT).contains(cap)
                 || j.message.is_some() && self.armies.motors.orders.permits.contains_key(o){return Err(bad());}
         }
         let mut pools=BTreeSet::new();
@@ -560,7 +573,7 @@ impl InitialWorld {
                 let j=&s.job;
                 let b=j.batch();
                 let tech=match j.task{Task::Bench=>"thermionic_diode",Task::Gain=>"thermionic_triode",_=>j.topic()};
-                if j.army!=*id || j.day<=previous || j.day>now || !valid(j) || s.totals().is_none()
+                if j.army!=*id || j.day<=previous || j.day>now || !valid(j) || !self.valid_contact(j,true) || s.totals().is_none()
                     || !self.valid_group(j,s.breach.as_ref(),s.received)
                     || s.pool.is_empty() || !pools.insert((j.day,&s.pool)) || !bills.insert(b.clone())
                     || !kits.entry(&j.owner).or_insert_with(Kit::default).add(j)

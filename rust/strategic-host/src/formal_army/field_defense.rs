@@ -116,7 +116,7 @@ impl InitialWorld {
 
     // Conservative issue allocation: cavalry may hold the first rifles.
     // Only actual infantry with the new pattern can train in extended order.
-    fn skirmishers(&self, id: &str, a: &StrategicArmy, day: i64) -> u64 {
+    pub(super) fn skirmishers(&self, id: &str, a: &StrategicArmy, day: i64) -> u64 {
         if a.condition.organization_bp < 7_500 || !self.technology_known_by(&a.government, "service_rifles", day)
             || self.military_refuses_orders(id)
             || !a.ordnance.rations.as_ref().is_some_and(|r| r.linked)
@@ -234,7 +234,7 @@ impl InitialWorld {
         let dispersed = if self.technology_known_by(&a.government, "open_order_tactics", day)
             && self.technology_known_by(&a.government, "field_telegraph", day) {
             let armed=self.skirmishers(id,a,day);
-            let early=self.scout_notice(id).min(armed);
+            let early=self.scout_notice(id).max(self.liaison_coverage(id,a,day)).min(armed);
             share(early)+(share(armed)-share(early))*u64::from(a.condition.organization_bp)/10_000
         } else { 0 };
         let mut defense = FieldDefense { armor_target, detached, tank_crew, sheltered, dispersed, ..Default::default() };

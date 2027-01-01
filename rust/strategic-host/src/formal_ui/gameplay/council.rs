@@ -71,6 +71,7 @@ enum Decision {
     Issue(Measure),
     Sponsor(usize, Measure),
     GuestAuthor(String),
+    Liaison(String),
     PoolCover(PoolQuote),
     IncomeCover((u64,String,String,i64,i64,i64,i64)),
     Pension(u64,u8,String),
@@ -515,6 +516,10 @@ fn commit(w: &mut InitialWorld, id: &OrgId, decision: Decision) -> io::Result<(T
         Decision::GuestAuthor(key) => {
             w.sign_guest_author(id.as_str(),&key)?;
             (Tab::Motions,"本人已付稿纸款，本小时撰写。译页仅限本日晚课。".into())
+        }
+        Decision::Liaison(key)=>{
+            w.sign_liaison(id.as_str(),&key)?;
+            (Tab::Motions,"本会已付款并交付动员纸。次晨军方另核值班。".into())
         }
         Decision::PoolCover(q) => {
             w.take_pooled_cover(id,&q)?;

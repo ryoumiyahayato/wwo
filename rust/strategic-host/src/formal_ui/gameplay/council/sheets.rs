@@ -142,6 +142,7 @@ impl Sheet {
         self.fact(w.principal_name(id, &Principal::Person(actor.clone())), role);
         for line in w.local_reading_lines(id.as_str()) { self.text(line); }
         if let Some((key,label))=w.guest_author_choice(raw){self.confirm(label,Decision::GuestAuthor(key));}
+        for (key,label) in w.liaison_choices(raw){self.confirm(label,Decision::Liaison(key));}
         if let Some(q)=w.pooled_application(id){self.confirm(q.label(),Decision::PoolCover(q));}
         if let Some(q)=w.income_application(id){
             self.confirm(format!("本人申请失业保障 · 预留 {} 分",q.5),Decision::IncomeCover(q));
