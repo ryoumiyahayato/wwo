@@ -1,12 +1,14 @@
 //! One separate news print. The outfit travels with its named operator.
 //! Only the public opening is filmed. No ticket buyer is identified.
 use super::*;
+#[path="studio.rs"]mod studio;
 #[path="montage.rs"]pub(super) mod montage;
 pub(super) const NEWS:&str="newsreels";
 #[derive(Serialize,Deserialize,Default)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Footage{
     #[serde(default,skip_serializing_if="Option::is_none")] cut:Option<montage::Cut>,
+    #[serde(default,skip_serializing_if="private")] funded:bool,
     lots:Vec<Cost>,request:Option<Request>,event:Option<Event>,
 }
 #[derive(Serialize,Deserialize)]
@@ -47,14 +49,14 @@ impl Footage{
         else{"待摄录 · 仅限已许可的首映或验收次日的公路端点".into()}
     }
     pub(super) fn work<'a>(&'a self,who:&'a str)->impl Iterator<Item=(&'a str,i64)>{
-        self.lots.iter().chain(self.editing()).map(move |c|(who,c.minute)).chain(self.event.iter().filter_map(move |e|
-            if let Event::Road{minute,..}=e{Some((who,*minute))}else{None}))
+        self.lots.iter().filter(move |_|!self.funded).chain(self.editing()).map(move |c|(who,c.minute)).chain(self.event.iter().filter_map(move |e|
+            if let Event::Road{minute,..}=e{(!self.funded).then_some((who,*minute))}else{None}))
     }
 }
 impl InitialWorld{
     fn camera_ready(&self,id:&str,now:i64)->Option<&Reel>{
         let x=self.character_actions.reels.get(id)?;
-        if crate::calendar::date_at_day(now/MINUTES_PER_DAY).0<1910 || x.shows.len()!=1 || x.trip.is_some() || x.booked.is_some() || !x.paid(id,self)
+        if crate::calendar::date_at_day(now/MINUTES_PER_DAY).0<1910 || x.shows.len()!=1 || x.trip.is_some() || x.dispatch.is_some() || x.booked.is_some() || !x.paid(id,self)
             || !self.operator_here(id,&x.operator,&x.home) || x.shows[0].order.close()>now
             || !self.technology_known_by(id,TOPIC,now/MINUTES_PER_DAY){return None;}
         if let Some(n)=&x.news{
@@ -75,7 +77,7 @@ impl InitialWorld{
     }
     fn news_lot(&self,id:&str,now:i64)->Option<(String,Cost,usize)>{
         let x=self.camera_ready(id,now)?;
-        if x.operator!=self.player || now%MINUTES_PER_DAY>MINUTES_PER_DAY-HOUR{return None;}
+        if x.news.as_ref().is_some_and(|n|n.funded) || x.operator!=self.player || now%MINUTES_PER_DAY>MINUTES_PER_DAY-HOUR{return None;}
         let blank=Footage::default();
         let n=x.news.as_ref().unwrap_or(&blank);
         let i=n.lots.len();
@@ -90,6 +92,7 @@ impl InitialWorld{
     pub(super) fn news_choices(&self,id:&str,rows:&mut Vec<(String,String)>){
         let now=self.clock.snapshot().total_minutes;
         let Some(x)=self.character_actions.reels.get(id).filter(|x|x.operator==self.player) else{return};
+        if x.news.as_ref().is_some_and(|n|n.funded){return;}
         self.edit_actions(id,rows);
         if let Some(req)=x.news.as_ref().and_then(|n|n.request.as_ref()){
             rows.push((format!("withdraw:shoot:{}",req.session),"撤销今晚现场拍摄，不退已购片料".into()));return;
@@ -143,6 +146,7 @@ impl InitialWorld{
             Some((id.clone(),x.news.as_mut()?.request.take()?))).collect::<Vec<_>>();
         for (id,request) in tickets{
             let Some(x)=self.camera_ready(&id,minute-1) else{continue};
+            if x.news.as_ref().is_some_and(|n|n.funded) && (self.exchange_cap(&id).is_none_or(|v|v<=0) || x.operator==self.player){continue;}
             let who=x.operator.clone();
             let Some(src)=self.character_actions.reels.get(&request.owner) else{continue};
             let Some(s)=src.shows.first() else{continue};
@@ -166,8 +170,7 @@ impl InitialWorld{
     }
     pub(super) fn travelling_story(&self,id:&str,x:&Reel)->Option<String>{
         let n=x.news.as_ref()?;
-        let t=x.trip.as_ref()?;
-        let paid=self.ledger.payment_minute(&format!("transport:fare:{}",t.id))?;
+        let paid=x.fare_minute(self)?;
         if n.lots.len()!=3 || n.lots[2].minute+HOUR>paid || n.receipts(id,&x.operator).any(|k|self.ledger.disputed(&k))
             || !n.event.as_ref()?.valid(self){return None;}
         n.title(self,id,x,paid)
@@ -178,15 +181,17 @@ impl InitialWorld{
         if !(1..=3).contains(&n.lots.len()) || n.event.is_some() && n.request.is_some(){return Err(bad());}
         let mut after=x.shows.first().ok_or_else(bad)?.order.close();
         let actor=&x.operator;
-        let wallet=self.ledger.default_account(actor).ok_or_else(bad)?;
+        if n.funded && (!x.funded || n.cut.is_some()){return Err(bad());}
+        let wallet=if n.funded{self.organization_fund(id)}else{self.ledger.default_account(actor)}.ok_or_else(bad)?;
         for (i,(c,key)) in n.lots.iter().zip(n.receipts(id,actor)).enumerate(){
             if !(after..=now).contains(&c.minute) || c.minute%MINUTES_PER_DAY>MINUTES_PER_DAY-HOUR
                 || crate::calendar::date_at_day(c.minute/MINUTES_PER_DAY).0<1910 || c.price<=0
                 || i>0 && !self.held_before_retirement(id,NEWS,c.minute/MINUTES_PER_DAY)
                 || self.ledger.payment_minute(&key)!=Some(c.minute)
                 || !self.ledger.has_payment(&key,wallet.account_id,&Ledger::market_account_id(&c.market),c.price,"goods",SHOPS[2+i].0){return Err(bad());}
-            work.push((actor,c.minute));
-            after=c.minute+HOUR;
+            if n.funded && (c.minute%MINUTES_PER_DAY!=0 || c.minute-HOUR<after){return Err(bad());}
+            work.push((actor,if n.funded{c.minute-HOUR}else{c.minute}));
+            after=c.minute+if n.funded{0}else{HOUR};
             if i==0{
                 if let Some(Event::Premiere{request,minute,place,visitors})=&n.event{
                     let src=self.character_actions.reels.get(&request.owner).ok_or_else(bad)?;
@@ -235,4 +240,10 @@ impl InitialWorld{
                 && s.audience.iter().any(|a|a==m.person)).then_some(line)
         })
     }
+}
+impl Reel{
+    pub(super) fn has_studio_copy(&self,at:i64)->bool{
+        self.news.as_ref().is_some_and(|n|n.funded && n.lots.len()==3 && n.lots[2].minute<at && n.event.is_some())
+    }
+    pub(super) fn studio_material(&self)->bool{self.news.as_ref().is_some_and(|n|n.funded)}
 }

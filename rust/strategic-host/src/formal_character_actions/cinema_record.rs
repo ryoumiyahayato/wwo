@@ -6,6 +6,7 @@ impl InitialWorld{
         self.character_actions.reels.iter().flat_map(|(id,x)|{
             let mut receipts=x.steps.iter().enumerate().map(|(i,c)|format!("{}:goods",c.batch(id,&x.operator,i))).collect::<Vec<_>>();
             if let Some(n)=&x.news{receipts.extend(n.receipts(id,&x.operator));receipts.extend(n.edit_receipts(id,x));}
+            if let Some(d)=&x.dispatch{receipts.push(d.receipt());}
             if let Some(t)=&x.trip{receipts.push(format!("transport:fare:{}",t.id));}
             for s in &x.shows{
                 let batch=s.order.key(id,&x.operator);
@@ -42,6 +43,7 @@ impl InitialWorld{
                 work.push((actor,if x.funded{c.minute-HOUR}else{c.minute}));
             }
             self.check_news(id,x,now,&mut work)?;
+            if x.dispatch.as_ref().is_some_and(|d|!fares.insert(d.ticket) || !self.check_dispatch(id,x,d,now)){return Err(bad());}
             if let Some(t)=&x.trip{
                 let key=format!("transport:fare:{}",t.id);
                 let paid=self.ledger.payment(&key).ok_or_else(bad)?;
@@ -52,14 +54,15 @@ impl InitialWorld{
             }
             for (i,(o,show)) in x.shows.iter().map(|s|(&s.order,Some(s))).chain(x.booked.iter().map(|o|(o,None))).enumerate(){
                 let day=o.signed/MINUTES_PER_DAY;
+                let operator=if i==0{actor}else{x.projectionist()};
                 if o.open && i>0 || !(earliest..=now).contains(&o.signed) || !x.ready(o.signed) || o.signed%MINUTES_PER_DAY>22*HOUR
                     || o.oil.minute!=o.close() || o.rent<=0 || o.oil.price<=0 || !o.issue.room || !o.issue.live(o.signed)
                     || !o.issue.live(o.close()-1) || !(1..=o.issue.copies).contains(&o.limit) || o.total(o.limit).is_none()
-                    || !rooms.insert((&o.host,day)) || !people.insert((actor,day)) || self.person(&o.officer).is_none()
+                    || !rooms.insert((&o.host,day)) || !people.insert((operator,day)) || self.person(&o.officer).is_none()
                     || !self.held_before_retirement(id,TOPIC,day)
                     || self.historical_sale(&o.host,&o.issue).is_none_or(|p|p.place!=o.place)
                     || if i==0 {o.place!=x.home || if x.funded{o.host==*id || o.officer==*actor}else{o.host!=*id || o.officer!=*actor}}
-                        else{x.trip.as_ref().is_none_or(|t|t.arrival>o.signed || t.place!=o.place)}
+                        else if let Some(d)=&x.dispatch{!d.matches(o)}else{x.trip.as_ref().is_none_or(|t|t.arrival>o.signed || t.place!=o.place)}
                     {return Err(bad());}
                 if o.seats.len() as i64>o.issue.copies || o.seats.iter().any(|p|p.person==*actor
                     || !(o.signed..=now.min(o.close()-HOUR)).contains(&p.signed) || self.person(&p.person).is_none()
@@ -97,8 +100,9 @@ impl InitialWorld{
         let mut rows=vec![];
         if let Some(x)=self.character_actions.reels.get(id){
             if let Some(n)=&x.news{rows.push(n.progress());}
+            if let Some(d)=&x.dispatch{rows.push(d.label());}
             let state=if x.shows.len()==2{"两地放映已结清"}else if x.booked.is_some(){"已申请包场，未付款"}
-                else if x.trip.is_some(){"同卷已抵达次城"}else if !x.shows.is_empty(){"待原操作员持普通客票直达另一城"}
+                else if x.dispatch.is_some(){"原卷已交运"}else if x.trip.is_some(){"同卷已抵达次城"}else if !x.shows.is_empty(){"待原操作员持普通客票直达另一城"}
                 else if x.ready(self.clock.snapshot().total_minutes){"试映训练完成，须本会独立掌握电影放映"}else{"实训中"};
             rows.push(format!("{TITLE} · {} / 6 · {state} · {}",x.steps.len(),if x.funded{"本会放映专款"}else{"本人自付"}));
         }

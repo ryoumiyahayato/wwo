@@ -7,6 +7,7 @@ use super::evening::Evening;
 #[path="cinema_seats.rs"]mod seats;
 use seats::Seat;
 #[path="newsreel.rs"]mod newsreel;
+#[path="film_dispatch.rs"]mod dispatch;
 #[path="cinema_fund.rs"]mod fund;
 fn private(p:&bool)->bool{!*p}
 const TOPIC:&str="film_projection";
@@ -27,6 +28,7 @@ const SHOPS:[(&str,i64,&str);6]=[
 pub(in crate::formal_bootstrap::character_actions) struct Reel{
     #[serde(default,skip_serializing_if="private")] funded:bool,
     #[serde(default,skip_serializing_if="Option::is_none")] news:Option<newsreel::Footage>,
+    #[serde(default,skip_serializing_if="Option::is_none")] dispatch:Option<dispatch::Dispatch>,
     operator:String, home:String, steps:Vec<Cost>,
     shows:Vec<Show>, trip:Option<Trip>, booked:Option<Order>,
 }
@@ -165,7 +167,7 @@ impl InitialWorld{
     fn buy_film_lot(&mut self,id:&str,actor:&str,place:String,i:usize,c:Cost,from:&str,funded:bool)->io::Result<()>{
         let key=c.batch(id,actor,i);
         self.pay_film_material(&place,&c,from,&key,i)?;
-            self.character_actions.reels.entry(id.into()).or_insert_with(||Reel{news:None,funded,operator:actor.into(),home:place,
+            self.character_actions.reels.entry(id.into()).or_insert_with(||Reel{dispatch:None,news:None,funded,operator:actor.into(),home:place,
                 steps:vec![],shows:vec![],trip:None,booked:None}).steps.push(c);
         Ok(())
     }
@@ -227,7 +229,7 @@ impl InitialWorld{
     fn screen_order(&self,id:&str,host:&str,now:i64)->Option<Order>{
         let x=self.character_actions.reels.get(id)?;
         let who=&x.operator;
-        if !x.ready(now) || !x.paid(id,self) || x.shows.len()>=2 || now%MINUTES_PER_DAY>22*HOUR
+        if x.dispatch.is_some() || !x.ready(now) || !x.paid(id,self) || x.shows.len()>=2 || now%MINUTES_PER_DAY>22*HOUR
             || self.character_actions.reels.values().any(|other|other.booked.as_ref().is_some_and(|o|o.host==host || other.operator==*who)){return None;}
         let (r,place,officer)=self.cinema_room(host,who,now)?;
         let close=(now/MINUTES_PER_DAY+1)*MINUTES_PER_DAY;
@@ -261,17 +263,22 @@ impl InitialWorld{
             || !self.ledger.has_payment(&format!("transport:fare:{ticket}"),account.account_id,TRANSPORT_ACCOUNT,
                 plan.fare_centimes(),"transport_fare",&format!("transport:{ticket}")){return;}
         if let Some(x)=self.character_actions.reels.values_mut().find(|x|x.operator==self.player && x.home==route.from
-            && x.shows.len()==1 && x.shows[0].order.close()<=paid && paid<=plan.departure_minute() && x.booked.is_none() && x.trip.is_none()){
+            && !x.studio_material() && x.dispatch.is_none() && x.shows.len()==1 && x.shows[0].order.close()<=paid && paid<=plan.departure_minute() && x.booked.is_none() && x.trip.is_none()){
             x.trip=Some(Trip{id:ticket,arrival:plan.arrival_minute(),place:route.to.clone()});
         }
     }
     fn audience_now(&self,id:&str,o:&mut Order,minute:i64,worked:&BTreeMap<String,String>,actions:&BTreeMap<String,i64>,
         plan:&Evening,lesson:bool)->Option<Vec<String>>{
         let x=self.character_actions.reels.get(id)?;
-        let who=&x.operator;
+        let who=x.projectionist();
+        let principal=if let Some(d)=&x.dispatch{
+            if !d.matches(o) || !self.dispatch_allowed(id,x,minute-1)
+                || self.exchange_cap(id).zip(o.total(o.limit)).is_none_or(|(cap,cost)|cost>cap){return None;}
+            o.host.as_str()
+        }else{id};
         let (r,place,officer)=self.cinema_room(&o.host,who,minute-1)?;
         if !self.film_authorized(id,x,o) || !self.technology_known_by(id,TOPIC,o.signed/MINUTES_PER_DAY) || o.close()!=minute || place!=o.place || officer!=o.officer || r.order()!=o.issue.order()
-            || !self.operator_here(id,who,place) || !self.free_press_shift(who,minute,worked,actions,&plan.occupied,lesson)
+            || !self.operator_here(principal,who,place) || !self.free_press_shift(who,minute,worked,actions,&plan.occupied,lesson)
             || !x.paid(id,self) || x.trip.as_ref().is_some_and(|t|self.ledger.disputed(&format!("transport:fare:{}",t.id)))
             || self.gallery_attended(&o.host,r.minute,minute/MINUTES_PER_DAY)
             || self.room_listening(&o.host,minute/MINUTES_PER_DAY-1)>0
@@ -280,7 +287,7 @@ impl InitialWorld{
             || self.ledger.personal_receipts(who).take_while(|a|a.minute>=o.signed).any(|a|!a.incoming && a.kind=="transport_fare")
             {return None;}
         let mut guests=self.audience_for(&o.host,who,place);
-        guests.retain(|p|!self.character_actions.reels.values().any(|r|r.operator==*p && r.booked.is_some()));
+        guests.retain(|p|!self.character_actions.reels.values().any(|r|r.projectionist()==p && r.booked.is_some()));
         guests.retain(|p|self.free_press_shift(p,minute,worked,actions,&plan.occupied,lesson)
             && !self.ledger.personal_receipts(p).take_while(|a|a.minute>=o.signed).any(|a|!a.incoming && a.kind=="transport_fare"));
         guests.retain(|p|!o.seats.iter().any(|s|s.person==*p));
@@ -325,11 +332,13 @@ impl InitialWorld{
             if self.pay_screen(&id,&order,audience.len() as i64).is_err(){continue;}
             let questions=self.film_questions(&id,&order,&audience);
             let x=self.character_actions.reels.get_mut(&id).unwrap();
-            for p in audience.iter().chain([&x.operator]){plan.occupied.insert(p.clone(),HOUR);}
+            for p in audience.iter().chain([x.projectionist()]){plan.occupied.insert(p.clone(),HOUR);}
             x.shows.push(Show{order,audience,questions});
         }
         self.finish_shoot(minute,worked,actions,plan,lesson);
         self.fund_cinema(minute,worked,actions,plan,lesson);
+        self.close_studios(minute,worked,actions,plan,lesson);
+        self.schedule_guest_shows(minute);
     }
 }
 

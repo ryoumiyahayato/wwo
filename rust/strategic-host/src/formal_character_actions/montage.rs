@@ -54,7 +54,7 @@ impl Footage{
 impl InitialWorld{
     pub(in crate::formal_bootstrap) fn montage_study_site(&self,id:&str)->bool{
         let now=self.clock.snapshot().total_minutes;
-        self.camera_ready(id,now).and_then(|x|x.news.as_ref()).is_some_and(|n|n.lots.len()==3
+        self.camera_ready(id,now).and_then(|x|x.news.as_ref()).is_some_and(|n|!n.funded && n.lots.len()==3
             && n.event.as_ref().is_some_and(|e|e.valid(self))) && self.news_study_site(id)
     }
     fn cut_bids(&self,id:&str)->Vec<(String,String,Lead,Cost,usize)>{
@@ -130,8 +130,7 @@ impl Questions{
 impl InitialWorld{
     pub(in crate::formal_bootstrap::character_actions::reading::cinema) fn film_questions(&self,id:&str,o:&Order,guests:&[String])->Option<Questions>{
         let x=self.character_actions.reels.get(id)?;
-        let trip=x.trip.as_ref()?;
-        let paid=self.ledger.payment_minute(&format!("transport:fare:{}",trip.id))?;
+        let paid=x.fare_minute(self)?;
         self.travelling_story(id,x)?;
         let n=x.news.as_ref()?;
         let lead=n.selected_copy(self,id,x,paid)?;

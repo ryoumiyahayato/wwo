@@ -7,7 +7,7 @@ impl InitialWorld{
         self.character_actions.reels.get(id).is_some_and(|x|x.funded && x.shows.is_empty()
             && self.character_actions.reels.iter().any(|(other,y)|other!=id && y.home==x.home && y.shows.len()==1 && y.trip.is_none()))
     }
-    pub(super) fn film_cap(&self,id:&str)->Option<i64>{
+    pub(in crate::formal_bootstrap) fn film_cap(&self,id:&str)->Option<i64>{
         let (_,_,net)=self.civic_research_surplus(id)?;
         if !self.organization(id)?.kind.is_civic(){return None;}
         Some(self.approved_member_target(id,"film_sessions")?.limit(net))
