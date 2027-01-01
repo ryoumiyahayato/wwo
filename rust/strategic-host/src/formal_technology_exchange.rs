@@ -89,6 +89,23 @@ pub(in crate::formal_bootstrap) fn shift_present(ledger:&crate::formal_ledger::L
         && ledger.has_payment(receipt,from,to,pay.amount,"goods",&site)
 }
 impl Workshop {
+    fn record_shift(&mut self,day:u32,receipt:String) {
+        self.shift_seals.push(ShiftSeal{day,receipt});
+        self.shift_days=if self.verified.is_none() {
+            self.shift_seals.len().min(4) as u8
+        } else {
+            self.shift_days.saturating_add(1).min(4)
+        };
+    }
+    fn valid_shift_progress(&self,day:i64)->bool {
+        if self.shift_days>4 {return false;}
+        if let Some(d)=self.verified {
+            return i64::from(d)<=day && self.shift_days>=self.required();
+        }
+        // Older continuations added sealed shifts to an unsealed legacy counter.
+        // The caller authenticates each seal before checking this counter.
+        self.shift_days<4 || ((1..=3).contains(&self.shift_seals.len()) && !self.earned_at(day))
+    }
     fn earned_at(&self,day:i64)->bool {
         let (shifts,assisted) = self.acceptances(day, |_| true);
         shifts >= 4 || assisted >= 3
@@ -339,8 +356,7 @@ impl InitialWorld {
                 return Err(invalid("unbacked workshop delivery or manufacturing shift"));
             }
             if self.operating_workshop(id).and_then(Trade::line)!=Some(w.trade) || id.len()>512 || !(w.independent || w.sample || w.demonstration || w.license.is_some())
-                || w.calibrated_exhibit && !w.sample || w.shift_days>4 || w.verified.is_some_and(|d| i64::from(d)>self.clock.current_day())
-                || w.verified.is_some() && w.shift_days<w.required() || w.verified.is_none() && w.shift_days>=4
+                || w.calibrated_exhibit && !w.sample || !w.valid_shift_progress(self.clock.current_day())
                 || w.license.as_ref().is_some_and(|l| l.grantor==*id || !l.grantor.starts_with("organization:")
                     || self.operating_workshop(&l.grantor).and_then(Trade::line)!=Some(w.trade)
                     || self.operating_workshop(id).and_then(|p|self.ledger.default_account(&p.firm())).is_none_or(|a|a.account_id!=l.payer)
@@ -644,8 +660,7 @@ impl InitialWorld {
             let w=self.technology_v2.workshops.entry(org).or_insert_with(|| {
                 let mut w=Workshop::new(t); w.independent=true; w.school_supervised=true; w
             });
-            w.shift_seals.push(ShiftSeal{day,receipt});
-            w.shift_days=w.shift_days.saturating_add(1).min(4);
+            w.record_shift(day,receipt);
             if w.verified.is_none() && w.earned_at(i64::from(day)) {
                 w.verified=Some(day);
                 if let Some(&country)=ids.get(&p.polity) {
@@ -792,6 +807,29 @@ mod b3_receipt_tests {
         assert!(w.last_production_close(&owner).is_none(), "no recorded posts");
         assert_eq!(cash, w.ledger.cash_conservation(), "learning must not move money");
         Ok(())
+    }
+
+    #[test]
+    fn v164_workshop_partial_legacy_counts_only_sealed_shifts() {
+        let mut w=Workshop::new(Trade::Machine);
+        w.independent=true;
+        w.shift_days=4;
+        assert!(!w.valid_shift_progress(4));
+        w.shift_days=3;
+        for day in 1..=3 {
+            w.record_shift(day,format!("fixture:{day}"));
+            assert_eq!(w.shift_days,day as u8);
+            assert!(!w.earned_at(4));
+            w.shift_days=4; // saturated mixed save before the next shift
+            assert!(w.valid_shift_progress(4));
+        }
+        w.license=Some(License{grantor:"a".into(),payer:"p".into(),payee:"q".into(),centimes:100,at:0});
+        assert!(!w.valid_shift_progress(4)); // three licensed shifts already qualify
+        w.license=None;
+        w.record_shift(4,"fixture:4".into());
+        assert!(!w.valid_shift_progress(4));
+        w.verified=Some(4);
+        assert!(w.valid_shift_progress(4));
     }
 
     #[test]
