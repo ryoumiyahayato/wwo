@@ -1928,11 +1928,10 @@ pub(super) fn match_centers(world: &InitialWorld, book: &MarketBook, policy: &Tr
     match_quotes(world, book, policy, None, None, orders, premiums, bids, None);
 }
 
-pub(super) fn current_premium(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy, center: &str, good: &str) -> i64 {
+pub(super) fn current_premium(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy, transport_restricted: bool, center: &str, good: &str) -> i64 {
     let net = world.transport.network();
     let place = center.strip_prefix("market:center:").or_else(|| net.area_node(&book.nodes[center].unit));
-    if !net.has_naval_restrictions() && net.restrictions().next().is_none()
-        && !place.is_some_and(|place| policy.embargo_target(place)) { return 0; }
+    if !transport_restricted && !place.is_some_and(|place| policy.embargo_target(place)) { return 0; }
     #[cfg(test)] super::step::settlement_tests::count(1, 1);
     let mut premiums = BTreeMap::new();
     match_quotes(world, book, policy, Some(&BTreeSet::from([good])), Some(center), None, Some(&mut premiums), None, None);

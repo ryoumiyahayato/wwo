@@ -976,14 +976,20 @@ impl MacroEconomy {
     }
 
     pub(crate) fn district_commodities(&self) -> impl Iterator<Item = DistrictCommodity<'_>> {
-        self.inputs.commodities.iter().filter_map(move |item| {
-            if item.category == "local_service" || item.unit_name_zh.is_empty() { return None; }
-            Some(DistrictCommodity {
-                id: &item.commodity_id, unit: &item.unit_name_zh, base_price_centimes: item.base_price_centimes,
-                basket_weight: item.base_daily_units_per_million,
-                demand_per_resident: item.base_daily_units_per_million / 1_000_000.,
-                target_stock_days: item.target_stock_days,
-            })
+        self.inputs.commodities.iter().filter_map(Self::district_terms)
+    }
+
+    pub(crate) fn district_commodity(&self, id: &str) -> Option<DistrictCommodity<'_>> {
+        Self::district_terms(&self.inputs.commodities[*self.inputs.indexes.get(id)?])
+    }
+
+    fn district_terms(item: &Commodity) -> Option<DistrictCommodity<'_>> {
+        if item.category == "local_service" || item.unit_name_zh.is_empty() { return None; }
+        Some(DistrictCommodity {
+            id: &item.commodity_id, unit: &item.unit_name_zh, base_price_centimes: item.base_price_centimes,
+            basket_weight: item.base_daily_units_per_million,
+            demand_per_resident: item.base_daily_units_per_million / 1_000_000.,
+            target_stock_days: item.target_stock_days,
         })
     }
 
