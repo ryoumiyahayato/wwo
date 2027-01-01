@@ -856,7 +856,8 @@ impl WorldBootstrap {
                     .copied().unwrap_or_default();
                 let opening = world.enterprises.material_stock("firm:branobel")
                     .and_then(|m| m.get("crude_petroleum")).copied().unwrap_or_default();
-                if !pipe.matches_still(batches,opening,world.enterprises.lines.get("firm:branobel")) {
+                if !pipe.matches_still(batches,opening,world.enterprises.lines.get("firm:branobel"),
+                    world.economic_opening.industry_balakhany_order()) {
                     return Err(invalid("unbacked Branobel field issue"));
                 }
             }

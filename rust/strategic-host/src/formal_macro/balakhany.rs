@@ -70,11 +70,14 @@ struct Deliveries {
     total: u64,
     last: u64,
     installation_shifts: u64,
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    restart_shifts: Option<std::num::NonZeroU64>,
     last_contract: Option<i64>,
 }
 
 impl Pipe {
-    pub(crate) fn matches_still(&self, batches: i64, opening: i64, line:Option<&crate::formal_enterprise::Line>) -> bool {
+    pub(crate) fn matches_still(&self, batches: i64, opening: i64, line:Option<&crate::formal_enterprise::Line>,
+        restart_orders: bool) -> bool {
         if let Some(d) = self.deliveries.as_ref().filter(|d|d.installation_shifts > 0) {
             let Some(line) = line else { return false };
             let mut count = 0;
@@ -88,7 +91,11 @@ impl Pipe {
             }
             if !matched || count < d.installation_shifts { return false; }
         }
-        batches > 0 && self.shifts.saturating_sub(self.deliveries.as_ref().map_or(0,|d|d.installation_shifts)) < batches as u64 && opening >= 0
+        let restarts = self.deliveries.as_ref().and_then(|d|d.restart_shifts).map_or(0, |n|n.get());
+        if restarts > 0 && !restart_orders { return false; }
+        let installed = self.deliveries.as_ref().map_or(0,|d|d.installation_shifts);
+        let Some(running) = self.shifts.checked_sub(installed).and_then(|n|n.checked_sub(restarts)) else { return false };
+        batches > 0 && running < batches as u64 && opening >= 0
             && self.cart_from_opening + opening as u64 <= 140_000
     }
 
@@ -115,6 +122,7 @@ impl Pipe {
                 || d.total - d.last > self.shifts.saturating_sub(1).saturating_mul(LOT)
                 || d.total - d.last < self.shifts.saturating_sub(1)
                 || d.installation_shifts > self.shifts
+                || d.restart_shifts.is_some_and(|n|n.get() > self.shifts - d.installation_shifts)
                 || (d.installation_shifts > 0) != d.last_contract.is_some()
                 || d.last_contract.is_some_and(|t| t <= 0 || t >= at) { return false; }
             total = d.total;
@@ -190,7 +198,93 @@ impl Pipe {
     }
 }
 
+pub(crate) struct OrderStart {
+    ordered: f64,
+    next_batch: f64,
+    bids: usize,
+}
+
 impl super::MacroEconomy {
+    pub(crate) fn field_order_start(&self) -> OrderStart {
+        let prior = self.industrial_orders.get(CENTER).and_then(|m|m.get(OIL)).copied().unwrap_or_default();
+        OrderStart {
+            ordered: prior.ordered,
+            next_batch: prior.next_batch,
+            bids: self.industrial_bids.get(CENTER).and_then(|m|m.get(OIL)).map_or(0,Vec::len),
+        }
+    }
+
+    // A final, funded order failed on crude alone. The next firing cannot
+    // use today's residue. Reprice the first batch with its installed inputs
+    // and the entire field payroll even when only a partial lot is needed.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn restart_field(&mut self, start: OrderStart, a: &super::PlantAssessment,
+        plant: &crate::formal_enterprise::IndustrialPlant, installed: &crate::formal_enterprise::IndustrialPlant,
+        wage_bp: u16, incoming: f64, minute: i64, ledger: &mut Ledger, input: &mut super::LocalInputs,
+        other: bool, bp: u16, watches: i64, hours: f64, adults: i64) -> std::io::Result<(i64,f64)> {
+        use crate::formal_enterprise::branobel::feed::{order_kg, FeedQuote};
+        let quote = || -> Option<(Working, std::num::NonZeroU64)> {
+            let [m] = a.missing_materials.as_slice() else { return None };
+            let batch = *installed.inputs.get(OIL)?;
+            if m.good != OIL || m.required_milli != batch || plant.inputs.get(OIL) != Some(&batch)
+                || a.center != CENTER || a.labor_batches <= 0 || a.replacement_margin <= 0.
+                || !a.commissioned_batches.is_some_and(|n|n > 0) || a.rounded_surplus < 0
+                || !a.available_cash.is_some_and(|cash|cash >= a.required_cash)
+                || !incoming.is_finite() || incoming < 0. { return None; }
+            let node = self.local.get(CENTER)?;
+            let pipe = node.balakhany.as_ref()?;
+            let count = pipe.deliveries.as_ref()?.restart_shifts.map_or(0, |n|n.get());
+            let prior = m.reserve_milli.checked_add(m.local_milli)?
+                .checked_add((incoming * 1000.).ceil() as i64)?;
+            let net = order_kg(batch, prior, 0, pipe.arriving())?;
+            let units = net as f64 / 1000.;
+            let current = self.field_order_start();
+            if current.ordered - start.ordered + 1e-9 < units
+                || current.next_batch - start.next_batch + 1e-9 < units
+                || self.free_indoor_tonnes(CENTER)? < units { return None; }
+            // Zero cart allowance requires two already fuelled watches.
+            let q = self.balakhany_quote(input,other,minute,bp,watches,ledger,0,hours,adults,
+                net as u64,batch as u64)?;
+            let saved = FeedQuote::new(net,q.cost,0)?.saving_milli(net,node.goods[OIL].input_price()) / 1000.;
+            if q.cart_kg != 0 || saved <= 0. { return None; }
+            let payroll = self.industrial_wage_bill(plant,CENTER,a.crew,wage_bp);
+            let mut cost = payroll;
+            let mut spot = 0.;
+            for (id,&kg) in &installed.inputs {
+                let row = node.goods.get(id)?;
+                let need = (kg - plant.remaining_material_milli(id) - if id == OIL {net} else {0}).max(0);
+                if id != OIL && need > (row.inventory * 1000.).floor() as i64 { return None; }
+                cost += row.input_price() * kg as f64 / 1000.;
+                spot += row.input_price() * need as f64 / 1000.;
+            }
+            let sale = plant.outputs.iter().map(|(id,&kg)|
+                node.goods[id].unit_price() * plant.output_lots(id,kg).total(1) as f64 / 1000.).sum::<f64>();
+            if sale <= cost - saved || sale.round() < spot.ceil() + payroll.round() + q.cost as f64
+                || ((ledger.operating_cash("account:branobel",OWNER) - q.cost) as f64) < spot.ceil() + payroll.round() {
+                return None;
+            }
+            Some((q, std::num::NonZeroU64::new(count.checked_add(1)?)?))
+        };
+        let Some((q,count)) = quote() else { return Ok((0,0.)) };
+        let units = q.net as f64 / 1000.;
+        let result = self.work_balakhany(minute,ledger,q,input,&mut 0,None)?;
+        if result.0 > 0 {
+            let pipe = self.local.get_mut(CENTER).unwrap().balakhany.as_mut().unwrap();
+            pipe.deliveries.as_mut().unwrap().restart_shifts = Some(count);
+            // Keep other firms' bids and the remaining days of this firm's
+            // weekly order. Today's cargo is still in the private pipe.
+            let order = self.industrial_orders.get_mut(CENTER).unwrap().get_mut(OIL).unwrap();
+            order.ordered = (order.ordered - units).max(start.ordered);
+            order.next_batch = (order.next_batch - units).max(start.next_batch);
+            if let Some(bid) = self.industrial_bids.get_mut(CENTER).and_then(|m|m.get_mut(OIL))
+                .and_then(|v|v.get_mut(start.bids)) {
+                let days = self.inputs.commodities[self.inputs.indexes[OIL]].target_stock_days.clamp(1.,7.);
+                bid.units_per_day = (bid.units_per_day - units / days).max(0.);
+            }
+        }
+        Ok(result)
+    }
+
     // The province's actual workforce is in Baku. Its mineral slot can still
     // be assigned to a different market. Use that slot's quota, never a second
     // copy of the same hours in both markets.

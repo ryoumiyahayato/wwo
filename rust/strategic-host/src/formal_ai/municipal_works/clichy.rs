@@ -142,6 +142,18 @@ impl InitialWorld {
         if self.ledger.room_for_receipt(&worker).unwrap_or(0) < wage.paid_centimes { return Ok(()); }
         let Some(input) = local.get_mut(lamps::CENTER) else { return Ok(()) };
         let Some(district) = AdminId::from_pixel(job.district()) else { return Ok(()) };
+        // Each of the three existing kiln watches spans eight hours. A
+        // shorter legal day needs relief within each watch, not another
+        // firing. Pay the original hours once, under the existing contract.
+        let relief = self.economic_opening.industry_clichy_relief();
+        let watches = |d, duration| {
+            if !relief { return 1; }
+            self.administrative_state.get(d)
+                .and_then(|area| area.controlling_government_org_id.as_deref())
+                .and_then(|government| self.enterprises.insurance.acts.get(government))
+                .map_or(1, |law| law.act.watches(duration))
+        };
+        let staff = job.staff() * watches(district, i64::from(job.hours().min(8)));
         let Some(hours) = input.resources.district_budget(district) else { return Ok(()) };
         let Some((adults,_,_)) = labor.get_mut(job.pool()) else { return Ok(()) };
         let work = f64::from(job.hours());
@@ -153,9 +165,14 @@ impl InitialWorld {
             else { plant.shift_capacity() };
         if light && batches <= 0 { return Ok(()); }
         let posts = plant.assigned_posts(batches, plant.workers_per_batch);
+        // Hold room for the station's actual roster. The factory pass
+        // alone assigns its skills and deducts the workers and hours.
+        let station_staff = if job == Job::Light {
+            posts * watches(plant.district_id, plant.shift_hours())
+        } else { 0 };
         let required = work + (posts * plant.shift_hours()) as f64;
         if work > *hours || input.hours < required || light && *hours < required
-            || *adults < job.staff() + if job == Job::Light { posts } else { 0 } { return Ok(()); }
+            || *adults < staff + station_staff { return Ok(()); }
         if job == Job::Light {
             if !lamps::arcs::evening_window(day, plant.shift_hours()) || ceiling <= wage.paid_centimes
                 || entry && square && !lamps::batignolles::dark_request(day) {
@@ -220,7 +237,7 @@ impl InitialWorld {
         }
         *hours -= work;
         input.hours -= work;
-        *adults -= job.staff();
+        *adults -= staff;
         Ok(())
     }
 }

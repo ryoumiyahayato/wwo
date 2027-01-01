@@ -42,6 +42,8 @@ impl Requests {
         routes: &mut BunkerRoutes) -> io::Result<()> {
         const GOOD: &str = "natural_rubber";
         if !world.economic_opening.industry_susu() { return Ok(()); }
+        let carts = world.economic_opening.industry_rubber_carts();
+        let mut calendars = BTreeMap::new();
         let mut retry = BTreeSet::new();
         for accumulate in [false, true] {
           if accumulate && retry.is_empty() { break; }
@@ -72,7 +74,7 @@ impl Requests {
             let float = *capital.entry(from.stock.clone()).or_insert_with(|| seller.producer_cash.floor());
             let wage = 0.72 * seller.goods[GOOD].unit_price();
             let room = (open - held).min(float / wage);
-            let (shift, delay, cart) = if accumulate {
+            let (shift, delay, cart) = if accumulate || carts {
                 let Some((q, days, fee)) = seller.short_legs.rubber_room_today(world.clock.current_day()) else { continue };
                 (room.min(q), days, fee)
             } else { economy.rubber_shift(&from.stock, input, room) };
@@ -80,44 +82,82 @@ impl Requests {
             let haul = *budgets.entry(from.unit.clone()).or_insert_with(|| economy.trade_budget(&from.unit, &world.ledger));
             if haul < cart { continue; }
             let now = world.clock.snapshot().total_minutes;
-            let (amount, next, haul_cost) = if accumulate {
+            let horizon = cover.min(days).min(120.).floor() as i64;
+            let deadline = now.saturating_add(horizon.saturating_mul(MINUTES_PER_DAY));
+            let windows = if carts {
+                if horizon < 1 { continue; }
                 let Some(store) = seller.warehouse.as_ref() else { continue };
-                let Some(projection) = accumulation::project(store, now, shelf, room,
-                    shift, delay, cart, haul, cover.min(days)) else { continue };
-                projection
+                let calendar = calendars.entry((from.stock.clone(), horizon)).or_insert_with(||
+                    economy.rubber_cart_window(&from.stock, world.clock.current_day(), horizon as usize));
+                let Some(calendar) = calendar.as_ref() else { continue };
+                let mut options = accumulation::windows(store, now, seller.bulk_inventory(GOOD),
+                    protected, room, shift, delay, cart, haul, calendar.clone(), accumulate);
+                if !accumulate && options.first().is_some_and(|w| room - w.first >= 0.001) {
+                    retry.insert(index);
+                }
+                options.retain(|w| w.next < deadline && w.amount > w.prior
+                    && w.yield_first > 0. && bid.can_cover_fare(w.amount));
+                // Keep the earliest indicative load, a larger intermediate
+                // load and the last. Actual departure and taxes can reject all.
+                if options.len() > 3 {
+                    let middle = options.len() / 2;
+                    let last = options.len() - 1;
+                    options = options.into_iter().enumerate().filter_map(|(i,w)|
+                        (i == 0 || i == middle || i == last).then_some(w)).collect();
+                }
+                options
             } else {
-                (open.min(held + shift), now + (2 + delay) * MINUTES_PER_DAY, cart)
+                let (amount, next, haul_cost) = if accumulate {
+                    let Some(store) = seller.warehouse.as_ref() else { continue };
+                    let Some(projection) = accumulation::project(store, now, shelf, room,
+                        shift, delay, cart, haul, cover.min(days)) else { continue };
+                    projection
+                } else {
+                    (open.min(held + shift), now + (2 + delay) * MINUTES_PER_DAY, cart)
+                };
+                vec![accumulation::Window { amount, next, haul_cost, prior: held, first: shift, yield_first: 1. }]
             };
-            let fees = *budgets.entry(to.unit.clone()).or_insert_with(|| economy.trade_budget(&to.unit, &world.ledger))
-                - if from.unit == to.unit { haul_cost } else { 0 };
+            if windows.is_empty() { continue; }
+            let available = *budgets.entry(to.unit.clone()).or_insert_with(|| economy.trade_budget(&to.unit, &world.ledger));
             let cash = *capital.entry(to.stock.clone()).or_insert_with(|| economy.local[&to.stock].producer_cash.floor());
             let reorder = *reorders.entry(to.stock.clone()).or_insert_with(|| economy.reorder_cash(&to.stock));
             let foreign = from.unit != to.unit;
             let separate = if foreign {
                 *imports.entry(to.unit.clone()).or_insert_with(|| economy.discretionary_import_budget(&to.unit))
             } else { MAX_AMOUNT };
-            let budget = fees.saturating_add(reorder).min(MAX_AMOUNT);
-            if budget <= 0 || cash < 1. { continue; }
-            let later = !accumulate && world.economic_opening.industry_rubber_lots() && amount < open;
-            if !bid.can_cover_fare(amount) {
-                if later { retry.insert(index); }
-                continue;
-            }
             let payer = payer.to_owned();
-            let Some(route) = bid.stock_route(world, routes, 1) else { continue };
+            let mut route = None;
             // Collect before production each day. Tomorrow's shift can load
             // the following day and must still complete the cart journey.
             let window = DeliveryWindow { cutoff: world.spot_cutoff(), ordinary: open };
-            let limit = LotLimit { mass: bid.mass, amount, ask: bid.ask, capital: cash,
-                budget, separate, whole_units: false };
-            let Some(lot) = bid.quote_path_at(world, &limit, &route, &mut false, window, next)? else {
-                if later { retry.insert(index); }
-                continue;
-            };
-            if accumulate && (lot.units <= held + shift || lot.plan.arrival_minute() >
-                now.saturating_add((cover.min(days) * MINUTES_PER_DAY as f64).floor() as i64)) { continue; }
-            let net = (lot.units - held).min(shift);
-            if net < 0.001 { continue; }
+            let mut selected = None;
+            for w in windows {
+                let fees = available - if foreign { 0 } else { w.haul_cost };
+                let budget = fees.saturating_add(reorder).min(MAX_AMOUNT);
+                if budget <= 0 || cash < 1. { continue; }
+                let later = !carts && !accumulate && world.economic_opening.industry_rubber_lots() && w.amount < open;
+                if !bid.can_cover_fare(w.amount) {
+                    if later { retry.insert(index); }
+                    continue;
+                }
+                if route.is_none() { route = bid.stock_route(world, routes, 1); }
+                let Some(path) = route.as_ref() else { break };
+                let limit = LotLimit { mass: bid.mass, amount: w.amount, ask: bid.ask, capital: cash,
+                    budget, separate, whole_units: false };
+                let Some(lot) = bid.quote_path_at(world, &limit, path, &mut false, window, w.next)? else {
+                    if later { retry.insert(index); }
+                    continue;
+                };
+                if carts {
+                    if lot.plan.arrival_minute() > deadline || lot.units <= w.prior { continue; }
+                } else if accumulate && (lot.units <= held + shift || lot.plan.arrival_minute() >
+                    now.saturating_add((cover.min(days) * MINUTES_PER_DAY as f64).floor() as i64)) { continue; }
+                let net = ((lot.units - w.prior) / w.yield_first).min(w.first);
+                if net < 0.001 { continue; }
+                selected = Some((lot, fees, net));
+                break;
+            }
+            let Some((lot, fees, net)) = selected else { continue };
             let dedicated = lot.value.min(separate);
             let shared = lot.landed - dedicated;
             let local = (shared - fees).max(0);

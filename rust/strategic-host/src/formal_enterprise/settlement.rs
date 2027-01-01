@@ -911,6 +911,10 @@ impl InitialWorld {
             }
             let mut still_cost = None;
             let record_still = !measuring && firm == "firm:branobel" && self.economic_opening.industry_still_cost();
+            let field_order = (record_still && self.economic_opening.industry_balakhany_order()
+                && !stopped && prior > 0 && grants.get(&firm).is_some_and(|g|g.batches > 0)
+                && field_shift.as_ref().is_some_and(|q|q.4 == 0 && q.6))
+                .then(||self.macro_economy.field_order_start());
             let run = self.macro_economy.process_industrial_shift(
                 plant,
                 &center,
@@ -1157,6 +1161,20 @@ impl InitialWorld {
                     }
                 }
                 self.enterprises.industry_batches.as_mut().unwrap().insert(firm, prior + completed);
+            } else if let (Some(start),Some((origin,bp,turns,_,_,_,_))) = (field_order,field_shift) {
+                let assessment = self.enterprises.industry_daily_stops.get(&firm)
+                    .filter(|s|s.day == day && s.reason == StopReason::MissingMaterials)
+                    .and_then(|s|s.assessment.as_ref());
+                if let (Some(a),Some(input),Some(book)) = (assessment,local.get_mut(&origin),inbound.as_ref()) {
+                    let due = book.all.get(&(center.clone(),"crude_petroleum".into())).copied().unwrap_or_default();
+                    let (posts,h) = self.macro_economy.restart_field(start,a,plant,original,wage_bp,due,minute,
+                        &mut self.ledger,input,origin != center,bp,turns,*remaining,*adults)?;
+                    *remaining -= h;
+                    *adults -= posts;
+                    if posts > 0 && !self.org_registry.allocation.stopped(&operator,"consumables") {
+                        service.push((center.clone(),operating_firm.to_owned(),firm.clone(),posts,operator.clone()));
+                    }
+                }
             }
         }
             if measuring {

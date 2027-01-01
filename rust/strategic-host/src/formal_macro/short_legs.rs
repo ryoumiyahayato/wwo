@@ -494,6 +494,41 @@ impl MacroEconomy {
         (tonnes * UNLOAD_HOURS_PER_TONNE) as u32
     }
 
+    /// Daily surviving rubber and residual dock tonnes at one collection point.
+    /// The first entry is tomorrow. Origin piles have no booked unloading date.
+    pub(crate) fn rubber_cart_window(&self, center: &str, today: i64, days: usize)
+        -> Option<Vec<(f64, f64)>> {
+        let node = self.local.get(center)?;
+        let book = &node.short_legs;
+        if book.last_day != Some(today) || days == 0 || days > 120 { return None; }
+        let capacity = book.unload_tonnes_per_shift.min(node.warehouse.as_ref()?.transfer_tonnes());
+        if capacity <= 0. { return None; }
+        let mut loads = book.arrivals.range(..=today.checked_add(days as i64)?)
+            .flat_map(|(due, goods)| goods.iter().map(move |(good,q)| (*due, good, *q, 0_usize)));
+        let mut next = loads.next();
+        let mut window = Vec::with_capacity(days);
+        for day in 1..=days {
+            let mut room = capacity;
+            let mut rubber = 0.;
+            while let Some((due, good, units, aged)) = next {
+                if due > today + day as i64 || room <= 0. { break; }
+                let mass = f64::from(self.inputs.commodities[self.inputs.indexes[good]].unit_mass_kg) / 1000.;
+                let rate = f64::from(super::warehouse::base_loss_bp(good)?) / 10_000.;
+                let surviving = units * (1. - rate).powi((day - aged) as i32);
+                let unload = surviving.min(room / mass);
+                if good == "natural_rubber" { rubber += unload; }
+                room = (room - unload * mass).max(0.);
+                if unload < surviving {
+                    next = Some((due, good, surviving - unload, day));
+                    break;
+                }
+                next = loads.next();
+            }
+            window.push((rubber, room.min(book.remaining_dock)));
+        }
+        Some(window)
+    }
+
     /// Only paid cart loads likely to be unloaded within the spot window are
     /// incoming cover. FIFO and shared dock/crew capacity match Book::step;
     /// an origin pile with a route but no booked cart is not an arrival.
