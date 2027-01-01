@@ -23,13 +23,32 @@ def amount(values):
     return sum((D(str(v)) for v in values), D(0))
 
 
+def turnover_fr(tape, ids):
+    # Match market_dashboard::physical_goods and its ordered f64 summation.
+    if tape is None:
+        return None
+    total = 0.
+    for good in sorted(ids):
+        if good not in tape:
+            return None
+        trade = tape[good]
+        if trade is not None:
+            if trade['turnover_centimes'] is None:
+                return None
+            total += trade['turnover_centimes'] / 100.
+    return f'{total:.2f}'
+
+
 def trade(snapshot, day):
     tape = snapshot['trade_tape']
     quantities = snapshot['consumption_by_class'] or {}
     for good, quote in snapshot['market_debug']['global'].items():
         meta = snapshot['goods'].get(good) or {}
         catalog = meta.get('catalog')
-        price = (tape or {}).get(good) or {}
+        price = (tape or {}).get(good)
+        if tape is not None and good in tape and price is None:
+            price = dict(volume=0, turnover_centimes=0)
+        price = price or {}
         consumption = quantities.get(good)
         yield dict(day=day, good=good, category=catalog[1] if catalog else None,
                    unit=catalog[2] if catalog else None, tonnes_per_unit=meta.get('tonnes_per_unit'),
@@ -66,11 +85,7 @@ def close(snapshot):
     owners = {p['owner_org']: p['technology']['local_study'] for p in plants}
     cash = {a['account_id']: a for p in plants if (a := p['firm_account']) is not None}
     tape = snapshot['trade_tape']
-    physical = [bar for g, bar in (tape or {}).items() if bar is not None
-                and snapshot['goods'].get(g, {}).get('tonnes_per_unit') is not None]
-    sum_trade = None
-    if tape is not None and all(b['turnover_centimes'] is not None for b in physical):
-        sum_trade = amount(b['turnover_centimes'] for b in physical)
+    freight = [g for g in debug['global'] if snapshot['goods'].get(g, {}).get('tonnes_per_unit') is not None]
     daily = dict(
         sites=len(plants), cash_difference_centimes=snapshot['cash_difference_centimes'],
         credit_difference_centimes=snapshot['credit_difference_centimes'],
@@ -111,7 +126,9 @@ def close(snapshot):
             unattributed_payments=sum(p['unattributed_payments'] for p in pay) if pay else None,
             commercial_loans_issued=len(advances), commercial_issued_centimes=sum(l['order']['principal'] for l in advances),
             retrofit_loans_issued=len(upgrades), retrofit_issued_centimes=sum(l['principal'] for l in upgrades),
-            physical_turnover_centimes=sum_trade, accepted_production_sites=sum(t['production_close'] is not None for t in tech),
+            dashboard_turnover_fr=turnover_fr(tape, debug['global']),
+            freight_turnover_fr=turnover_fr(tape, freight),
+            accepted_production_sites=sum(t['production_close'] is not None for t in tech),
             paid_commercial_shifts=sum(p['paid_commercial_shift'] is True for p in plants),
             owners_with_new_study=sum(any(row[2] == day for row in e) for e in owners.values()))
     return daily, methods
