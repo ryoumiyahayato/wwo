@@ -10,6 +10,9 @@ use rail_armor::Mission;
 
 const STOCK:&str="railway_equipment";
 const FIT:i64=32;
+// Game estimate: one of four eight-hour shifts fits the bearing by
+// hand. A paid finished part still needs the other three shifts.
+const MATCH_HOURS:i64=8;
 
 #[derive(Default,Serialize,Deserialize)]
 #[serde(default,deny_unknown_fields)]
@@ -25,6 +28,8 @@ struct Build {
     target:String,
     #[serde(default,skip_serializing_if="Option::is_none")]
     front:Option<String>,
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    bearing:Option<(String,i64)>,
 }
 
 #[derive(Debug,Clone,PartialEq,Eq,Serialize,Deserialize)]
@@ -44,15 +49,20 @@ impl Build {
     fn subject(&self)->&'static str {if self.front.is_some(){SUPPLY}else{RESCUE}}
     fn batch(&self)->String {format!("flatcar:{}:{}",self.slot,self.day)}
     fn key(&self)->String {format!("motor:chassis:rail:buy:{self:?}")}
+    fn hours(&self)->i64{if self.bearing.is_some(){FIT-MATCH_HOURS}else{FIT}}
     fn total(&self)->Option<i64> {
         if self.price<=0 || self.rate<=0 {return None;}
-        self.rate.checked_mul(FIT+1)?.checked_add(self.price).filter(|&n|n<=MAX_AMOUNT)
+        let cost=self.bearing.as_ref().map_or(0,|p|p.1);
+        if self.bearing.is_some() && !(1..self.rate.checked_mul(MATCH_HOURS)?).contains(&cost){return None;}
+        self.rate.checked_mul(self.hours()+1)?.checked_add(self.price)?.checked_add(cost).filter(|&n|n<=MAX_AMOUNT)
     }
     fn bills(&self,seller:String,workers:String,shop:String)->Vec<(String,String,i64,&'static str,String)> {
         let key=self.batch();
-        vec![(format!("{key}:equipment"),seller,self.price,"goods",STOCK.into()),
-            (format!("{key}:fit"),workers,self.rate*FIT,"wage",self.center.clone()),
-            (format!("{key}:shop"),shop,self.rate,"goods",self.shift.clone())]
+        let mut rows=vec![(format!("{key}:equipment"),seller,self.price,"goods",STOCK.into()),
+            (format!("{key}:fit"),workers,self.rate*self.hours(),"wage",self.center.clone()),
+            (format!("{key}:shop"),shop.clone(),self.rate,"goods",self.shift.clone())];
+        if let Some((id,n))=&self.bearing{rows.push((format!("{key}:bearing"),shop,*n,"goods",id.clone()));}
+        rows
     }
 }
 impl Dispatch {
@@ -194,7 +204,11 @@ impl InitialWorld {
         }
         let price=self.macro_economy.works_set_price(&center,STOCK)?;
         let rate=self.macro_economy.local.get(&center)?.paid_sector_work(at)[1].0?;
-        let b=Build{slot:o.slot(),job:o.day,day,maker:maker.into(),center,shift,price,rate,target,front};
+        let bearing=if v.rail.signed.values().any(|s|s.bearing.is_none()){None}else{
+            self.rail_bearing_quote(&o.owner,maker,&center,i64::from(day))
+                .filter(|(_,cost)|*cost<rate.saturating_mul(MATCH_HOURS))
+        };
+        let b=Build{slot:o.slot(),job:o.day,day,maker:maker.into(),center,shift,price,rate,target,front,bearing};
         self.rail_budget(o,b.total()?.checked_add(self.full_rail_cost(v,&b.center,i64::from(day))?)?).then_some(b)
     }
 
@@ -205,7 +219,7 @@ impl InitialWorld {
         let r=&self.armies.motors.chassis.tanks[&b.slot].rail;
         if !self.technology_known_by(&o.owner,b.subject(),day-1) || [&maker,&o.owner].iter().any(|who|
             r.signed.get(*who).map_or(self.player_directs(who),|s|s.maker!=b.maker || s.job!=b.job || s.center!=b.center
-                || s.target!=b.target || s.front!=b.front || s.total()<b.total() || !(1..=TERM).contains(&(day-i64::from(s.day))))) {return Ok(false);}
+                || s.target!=b.target || s.front!=b.front || s.bearing!=b.bearing || s.total()<b.total() || !(1..=TERM).contains(&(day-i64::from(s.day))))) {return Ok(false);}
         let node=&self.macro_economy.local[&b.center];
         let market=self.macro_economy.markets()[&node.unit].id.clone();
         let seller=Ledger::market_account_id(&market);
@@ -214,11 +228,13 @@ impl InitialWorld {
         if self.ledger.has_payment_batch(&b.batch()) || self.ledger.retired_order(&b.batch()) || MAX_AMOUNT-node.receipts_due<b.price
             || rows.iter().any(|(id,to,n,..)|self.ledger.payment(id).is_some() || self.ledger.retired_order(id)
                 || self.ledger.room_for_receipt(to).unwrap_or(if id.ends_with(":equipment"){MAX_AMOUNT}else{0})<*n)
-            || !self.rail_payment(o,b.total().unwrap(),&b.center,FIT,day,local)? {return Ok(false);}
+            || self.ledger.room_for_receipt(&p.account()).unwrap_or(0)<b.rate+b.bearing.as_ref().map_or(0,|p|p.1)
+            || !self.rail_payment(o,b.total().unwrap(),&b.center,b.hours(),day,local)? {return Ok(false);}
         let payer=self.ledger.treasury_account(&o.owner)?;
         let legs=rows.iter().map(|(id,to,n,kind,k)|PaymentLeg{id,from:&payer,to,amount:*n,kind,reference:k}).collect::<Vec<_>>();
         self.ledger.with_market_seller(&market,|l|l.batch_payment(&b.batch(),&legs,day*MINUTES_PER_DAY,&BTreeMap::new()))?;
         self.macro_economy.collect_flatcar_set(&b.center,b.price);
+        self.register_flatcar_part(&o.owner,&b.slot,&b.maker,&b.center,day,b.bearing.is_some());
         Ok(true)
     }
     pub(in crate::formal_bootstrap::army::motor::chassis) fn finish_flatcars(&mut self,day:u32,local:&mut BTreeMap<String,LocalInputs>)->io::Result<()> {
@@ -284,6 +300,7 @@ impl InitialWorld {
         let Some(b)=&r.purchase else{return false};
         let clean=|id:&str,parts:&[&str]|!self.ledger.disputed(id) && parts.iter().all(|s|!self.ledger.disputed(&format!("{id}:{s}")));
         !self.ledger.disputed(&b.shift) && clean(&b.batch(),&["equipment","fit","shop"])
+            && (b.bearing.is_none() || !self.ledger.disputed(&format!("{}:bearing",b.batch())))
             && r.runs.iter().all(|x|clean(&x.trip.batch(),&["haul","load"])
                 && !self.ledger.disputed(&format!("flatcar-unload:{}",x.id)))
     }
@@ -297,6 +314,22 @@ impl InitialWorld {
     pub(super) fn rail_delivered(&self,v:&Vehicle,serial:u32)->bool{
         self.clear_rail(&v.rail) && v.rail.runs.last().is_some_and(|r|r.trip.job==serial
             && r.trip.mission.rescue() && r.trip.load>0 && r.unloaded.is_some_and(|(day,_)|day<self.clock.current_day()))
+    }
+    pub(in crate::formal_bootstrap) fn flatcar_proof(&self,slot:&str,owner:&str,firm:&str,center:&str,
+        built:i64,unloaded:i64,live:bool)->bool{
+        let Some(v)=self.armies.motors.chassis.tanks.get(slot) else{return false};
+        let r=&v.rail;
+        let Some(b)=&r.purchase else{return false};
+        if b.slot!=slot || b.maker!=firm || b.center!=center || i64::from(b.day)!=built || b.bearing.is_some()
+            || !v.jobs.iter().any(|j|j.day==b.job && j.owner==owner)
+            || live && (!self.clear_rail(r) || !self.tank_paid(v)){return false;}
+        r.runs.iter().find(|x|x.trip.load>0 && x.unloaded.is_some()).map_or(0,|x|x.unloaded.unwrap().0)==unloaded
+    }
+    pub(in crate::formal_bootstrap) fn flatcar_part_matches(&self,slot:&str,firm:&str,center:&str,
+        id:&str,price:Option<i64>,made:i64)->bool{
+        self.armies.motors.chassis.tanks.get(slot).and_then(|v|v.rail.purchase.as_ref()).is_some_and(|b|
+            b.slot==slot && b.maker==firm && b.center==center && i64::from(b.day)>made
+                && b.bearing.as_ref().is_some_and(|(k,n)|k==id && Some(*n)==price))
     }
 
     fn rail_job(&self,v:&Vehicle,day:i64)->Option<(Dispatch,Option<Plan>)> {
@@ -367,6 +400,7 @@ impl InitialWorld {
             }else {
                 self.ledger.transfer(&key,&payer,&worker,amount,minute,"wage",&t.to)?;
                 r.runs.last_mut().unwrap().unloaded=Some((day,t.rate));
+                if r.runs.last().is_some_and(|r|r.trip.load>0){self.observe_loaded_flatcar(&slot,day);}
             }
         }
         for v in self.armies.motors.chassis.tanks.values_mut(){
@@ -398,6 +432,7 @@ impl InitialWorld {
         let Some(o)=v.jobs.last() else{return false;};
         let day=self.clock.current_day();
         b.job==o.day && self.rail_party(b,o,who) && !v.rail.signed.contains_key(who)
+            && (b.bearing.is_none() || self.rail_bearing_quote(&o.owner,&b.maker,&b.center,day+1)==b.bearing)
             && !self.ledger.disputed(&b.shift) && self.technology_known_by(&o.owner,b.subject(),day)
             && self.rail_demand(v,day+1).is_some_and(|(c,_,front)|c==b.target && front==b.front)
             && self.full_rail_cost(v,&b.center,day+1).and_then(|n|n.checked_add(b.total()?)).is_some_and(|n|self.rail_budget(o,n))
@@ -415,8 +450,10 @@ impl InitialWorld {
                 let sign=self.rail_can_sign(b,v,who);
                 let action=if !sign {"询价"} else if who==o.owner {"订购"} else {"承制"};
                 let purpose=b.front.as_ref().map_or_else(||"战损回收".to_string(),|f|format!("整车调防至{f}（车留站，部队另行）"));
+                let part=b.bearing.as_ref().map_or_else(||"改装32工时".into(),|(_,n)|format!(
+                    "实购厂存精磨轴承一件{}，免一班8小时配磨，改装24工时",self.organization_currency(&o.owner).amount(*n)));
                 rows.push((if sign {b.key()}else{String::new()},format!(
-                    "{action}{purpose}平车 · {} · {} · 铁路设备1标准车组（18吨）、改装32工时 · 28日限价{} · 空车调至{}、运费及装卸另签",
+                    "{action}{purpose}平车 · {} · {} · 铁路设备1标准车组（18吨）、{part} · 28日限价{} · 空车调至{}、运费及装卸另签",
                     b.maker,b.center,self.organization_currency(&o.owner).amount(b.total().unwrap()),b.target)));
             }
             if o.owner!=who || r.purchase.is_none(){continue;}
@@ -510,6 +547,8 @@ impl InitialWorld {
             let d=i64::from(b.day);
             let node=self.macro_economy.local.get(&b.center).ok_or_else(bad)?;
             if invalid_target || d>today || !purchased && today-d>TERM || b.slot!=slot || b.total().is_none()
+                || b.bearing.as_ref().is_some_and(|(id,_)|id.is_empty() || !self.technology_known_by(&o.owner,"precision_grinders",d-1)
+                    || purchased && !self.recorded_rail_bearing(&b.slot,d,id))
                 || p.recipe!="railway_works" || node.unit!=p.polity
                 || self.administrative_opening.station_district(self.transport.network(),b.center.strip_prefix("market:center:").ok_or_else(bad)?)!=Some(p.district_id)
                 || !shift_present(&self.ledger,p,b.day,&b.shift) {return Err(bad());}
@@ -611,7 +650,7 @@ impl InitialWorld {
 
 impl InitialWorld {
     pub(in crate::formal_bootstrap::army::motor) fn flatcar_adoption(&self,owner:&str,out:&mut crate::formal_bootstrap::tech::Adoption<'_>){
-        if !out.has(RESCUE) && !out.has(SUPPLY){return;}
+        if !out.has(RESCUE) && !out.has(SUPPLY) && !out.has("precision_grinders"){return;}
         for v in self.armies.motors.chassis.tanks.values().filter(|v|v.jobs.last().is_some_and(|o|o.owner==owner)) {
             let r=&v.rail;
             if let Some(t)=&r.order {
@@ -619,6 +658,9 @@ impl InitialWorld {
                 if out.has(id){out.signed(id,t.day-1,&t.edge,"平车调运或卸车单");}
             }
             let Some(b)=r.purchase.as_ref().filter(|_|self.clear_rail(r) && self.tank_paid(v)) else{continue};
+            if b.bearing.is_some() && out.has("precision_grinders"){
+                out.used("precision_grinders",i64::from(b.day),&b.center,1,"件军用平车轴承，免8工时配磨");
+            }
             if out.has(b.subject()){out.installed(b.subject(),i64::from(b.day),&b.center,format!("{}实交平车 · {}",b.maker,b.batch()));}
             for run in &r.runs {
                 if let Some((day,_))=run.unloaded.filter(|_|run.trip.load>0) {

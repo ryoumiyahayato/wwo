@@ -161,7 +161,7 @@ impl InitialWorld{
             || c.masters.iter().any(|(f,p)|*f!=p.order.maker || p.plate()<=0){
             return Err(invalid("仿形样板或机型不符"));
         }
-        for p in c.records().chain(g.stock.values()){
+        for p in c.records().chain(g.stock.values()).chain(g.rail.records()){
             let Some(t)=&p.trace else{continue};
             let o=&p.order;
             let m=self.funded_site_base(&o.maker).unwrap();
@@ -191,7 +191,7 @@ impl InitialWorld{
         }
         Ok(())
     }
-    fn copy_model(&self,o:&Order,day:i64)->Option<String>{
+    pub(super) fn copy_model(&self,o:&Order,day:i64)->Option<String>{
         let line=self.enterprises.lines.get(&o.buyer)?;
         let method=line.method_on(day)?;
         if method.recipe!="railway_works"{return None;}

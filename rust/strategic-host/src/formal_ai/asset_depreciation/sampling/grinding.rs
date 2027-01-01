@@ -4,6 +4,8 @@
 use super::*;
 #[path="grinding/copying.rs"]
 mod copying;
+#[path="grinding/rail.rs"]
+mod rail;
 use copying::COPY;
 
 const TECH:&str="precision_grinders";
@@ -19,6 +21,8 @@ pub(super) struct Grinding {
     stock:BTreeMap<String,Piece>,
     #[serde(skip_serializing_if="copying::Copies::empty")]
     copies:copying::Copies,
+    #[serde(skip_serializing_if="rail::RailOrders::empty")]
+    rail:rail::RailOrders,
 }
 #[derive(Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -47,16 +51,17 @@ impl Piece {
     }
 }
 impl Grinding {
-    pub(super) fn empty(&self)->bool{self.samples.is_empty() && self.signed.is_empty() && self.stock.is_empty() && self.copies.empty()}
+    pub(super) fn empty(&self)->bool{self.samples.is_empty() && self.signed.is_empty() && self.stock.is_empty() && self.copies.empty() && self.rail.empty()}
     pub(super) fn mastered(&self,owner:&str,id:&str,day:i64)->bool{
         id==TECH && self.samples.get(owner).is_some_and(|v|v.len()==STUDIES && v[STUDIES-1].closed<=day)
+            || id==TECH && self.rail.known(owner,day)
             || self.copies.known(owner,id,day)
     }
     pub(super) fn orders(&self)->impl Iterator<Item=&Order>{
-        self.samples.values().flatten().chain(self.stock.values().chain(self.copies.records()).map(|s|&s.order))
+        self.samples.values().flatten().chain(self.stock.values().chain(self.copies.records()).chain(self.rail.records()).map(|s|&s.order))
     }
     pub(super) fn receipts(&self)->impl Iterator<Item=String>+'_{
-        self.stock.values().chain(self.copies.records()).flat_map(|p|{
+        self.stock.values().chain(self.copies.records()).chain(self.rail.records()).flat_map(|p|{
             let mut v=vec![p.id(),p.output.clone()];
             v.extend(p.bills("","","").into_iter().map(|row|row.0));
             if let Some((day,_,_))=p.fitted{
@@ -180,7 +185,7 @@ impl InitialWorld {
                 return Err(invalid("精磨实收样本不符"));
             }
         }
-        for (f,p) in g.stock.iter().chain(g.copies.records().map(|p|(&p.order.buyer,p))){
+        for (f,p) in g.stock.iter().chain(g.copies.records().chain(g.rail.records()).map(|p|(&p.order.buyer,p))){
             let o=&p.order;
             let m=self.funded_site_base(&o.maker).unwrap();
             let buyer=self.funded_site_base(f).ok_or_else(||invalid("精磨客户不存在"))?;
@@ -212,7 +217,8 @@ impl InitialWorld {
                 }
             }
         }
-        self.validate_copying()
+        self.validate_copying()?;
+        self.validate_rail_grinding()
     }
     fn grinder_pair(&self,o:&Order,day:i64)->bool{
         let Some(m)=self.funded_site_base(&o.maker) else{return false};
@@ -347,9 +353,11 @@ impl InitialWorld {
         if v.len()<STUDIES && v.last().is_none_or(|p|o.closed-p.closed>=INTERVAL){v.push(o.clone());}
     }
     pub(in crate::formal_bootstrap) fn grinder_record(&self,owner:&str,day:i64)->bool{
+        if self.rail_grinder_record(owner,day){return true;}
         self.technology_v2.spares.grinding.samples.get(owner).and_then(|v|v.first()).is_some_and(|o|o.closed<=day)
     }
     pub(in crate::formal_bootstrap) fn grinder_site(&self,owner:&str)->bool{
+        if self.rail_grinder_site(owner){return true;}
         self.technology_v2.spares.grinding.samples.get(owner).into_iter().flatten().any(|o|{
             self.funded_site_base(&o.buyer).zip(self.funded_site_base(&o.maker))
                 .is_some_and(|(b,m)|m.organization()==owner && self.spare_pair(b,m,&o.center))
@@ -357,7 +365,7 @@ impl InitialWorld {
     }
     pub(in crate::formal_bootstrap) fn grinding_evidence(&self,owner:&str)
         ->Option<(&'static str,usize,u32,(&'static str,&'static str))>{
-        let v=self.technology_v2.spares.grinding.samples.get(owner)?;
+        let Some(v)=self.technology_v2.spares.grinding.samples.get(owner) else{return self.rail_grinder_evidence(owner)};
         Some((TECH,v.len(),v.last()?.closed as u32,("机车厂足量验收的本厂量规备件","单")))
     }
     pub(in crate::formal_bootstrap) fn pending_grinding(&self,owner:&str,id:&str,day:i64)->bool{
