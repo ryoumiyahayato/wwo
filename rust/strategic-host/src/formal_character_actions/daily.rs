@@ -179,7 +179,7 @@ impl InitialWorld {
         Ok(())
     }
 
-    fn free_press_shift(&self,who:&str,minute:i64,worked:&BTreeMap<String,String>,actions:&BTreeMap<String,i64>,
+    pub(super) fn free_press_shift(&self,who:&str,minute:i64,worked:&BTreeMap<String,String>,actions:&BTreeMap<String,i64>,
         occupied:&BTreeMap<String,i64>,lesson:bool)->bool {
         if actions.contains_key(who) || occupied.contains_key(who) || who==self.player && (lesson || self.player_day.booking.is_some())
             || self.work.industrial.contains_key(who) || self.work.dock.contains_key(who)

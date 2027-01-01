@@ -89,6 +89,7 @@ impl InitialWorld {
         self.welding_adoption(owner,&mut out);
         self.civic_adoption(owner, &mut out);
         self.consumer_adoption(owner,&mut out);
+        self.broadcast_adoption(owner,&mut out);
         self.administrative_adoption(owner,&mut out);
         out.finish()
     }

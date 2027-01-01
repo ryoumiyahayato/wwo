@@ -60,7 +60,7 @@ impl InitialWorld {
         }
         rows
     }
-    pub(super) fn checked_phone_bill(&self,site:&Site,w:&Shift,step:Stage,reference:&str)->Option<i64> {
+    pub(in super::super::super) fn checked_phone_bill(&self,site:&Site,w:&Shift,step:Stage,reference:&str)->Option<i64> {
         if w.step!=step || !(1..=1_000_000).contains(&w.rate) || w.prices.len()!=step.lots().len(){return None;}
         let b=site.batch(w.day);
         let wage=format!("{b}:pay");

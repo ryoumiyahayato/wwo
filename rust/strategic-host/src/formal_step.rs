@@ -721,6 +721,7 @@ impl InitialWorld {
         let mut evening = self.settle_evening_classes(minute, &work, &action_minutes);
         self.close_daily_press(minute,&work,&action_minutes,&mut evening.occupied,lesson.is_some());
         self.close_temporary_galleries(minute,&work,&action_minutes,&mut evening)?;
+        self.close_local_air(minute,&work,&action_minutes,&mut evening.occupied,lesson.is_some());
         let rest_by_person = self.identities.keys().map(|person| {
             let rest = if self.population.unit_for_person(person).is_none()
                 || self.service.named_target(person).is_some() || self.current_place(person).is_none()

@@ -250,6 +250,7 @@ impl InitialWorld {
     pub(in crate::formal_bootstrap) fn news_choices(&self,owner:&str)->Vec<(String,String)> {
         let now=self.clock.snapshot().total_minutes;
         let mut rows=self.daily_choices(owner);
+        rows.extend(self.microphone_choices(owner));
         rows.extend(self.letter_choices(owner));
         rows.extend(self.poster_choices(owner));
         rows.extend(self.gallery_choice(owner));
@@ -301,6 +302,7 @@ impl InitialWorld {
         if key.starts_with("gallery:") {return self.sign_gallery(owner,key);}
         if key.starts_with("poster:") {return self.sign_poster(owner,key);}
         if key.starts_with("press:") {return self.sign_brief(owner,key);}
+        if key.starts_with("air:"){return self.sign_microphone(owner,key);}
         if key.starts_with("daily") {return self.sign_daily(owner,key);}
         let bad=||invalid("报刊、签署人、时刻或稿费已变化");
         if key.is_empty() || !self.news_choices(owner).iter().any(|(k,_)|k==key) {return Err(bad());}

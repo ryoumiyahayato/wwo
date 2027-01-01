@@ -900,6 +900,7 @@ impl WorldBootstrap {
         world.resource_clues.finish_post_restore();
         world.telegraph = saved.world_telegraph;
         world.validate_phones()?;
+        world.validate_air_copy()?;
         world.validate_military_boards()?;
         world.restore_armistice_expiration_dispatches(compact_diplomacy)?;
         if let Some(archive) = saved.market_quotes {

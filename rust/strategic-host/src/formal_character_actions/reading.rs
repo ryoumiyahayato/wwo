@@ -3,6 +3,8 @@
 //! transfer pays for access to copies from that run only.
 #[path="adoption.rs"]
 mod adoption;
+#[path="air.rs"]
+pub(super) mod air;
 #[path="arts.rs"]
 mod arts;
 #[path="war_literature.rs"]
@@ -424,6 +426,7 @@ impl InitialWorld {
         let mut rows=self.postal_lines(id);
         rows.extend(self.letter_lines(id));
         rows.extend(self.gallery_result(id));
+        rows.extend(self.air_line(id));
         let Some((r,p))=self.current_reading(id) else {return rows};
         rows.extend(self.arts_result(id,r));
         rows.push(format!("本期订阅 · {} · {} 份 · 单价 {} · 在地读者 {} 人{}",
@@ -487,6 +490,7 @@ impl InitialWorld {
         self.validate_visits()?;
         self.validate_print_studies()?;
         self.validate_daily()?;
+
         self.validate_wire_news()?;
         let bad=||invalid("invalid paid local reading or print run");
         let now=self.clock.snapshot().total_minutes;
