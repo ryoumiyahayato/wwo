@@ -1,7 +1,13 @@
 //! Demand and physical feasibility are assessed at the same catchment that settles the plant.
 use super::super::finance::private_credit::{BankPolicy, BankStatus, LoanOrder, LoanPurpose};
+use super::super::production_methods::CommissionStatus;
 use super::*;
 use crate::formal_enterprise::IndustrialPlant;
+
+enum FactoryChoice {
+    Build(ConstructionStart),
+    Research(String),
+}
 
 pub(in crate::formal_bootstrap) struct Opportunity {
     pub center: String,
@@ -435,6 +441,37 @@ impl InitialWorld {
 
     pub(super) fn private_factory(&self, org: &Organization, cash: i64,
         parcels: &ReservedParcels) -> Option<EnterpriseOrder> {
+        let FactoryChoice::Build(project) = self.rank_private_factory(org, cash, parcels, false)? else { return None };
+        Some(EnterpriseOrder::Build { project, government: None })
+    }
+
+    pub(in crate::formal_bootstrap) fn new_factory_research_method(&self, owner: &str) -> Option<String> {
+        let day = self.clock.current_day();
+        if day < 7 { return None; }
+        // Calendar::open distributes the ordered enterprise directory across 28 days.
+        // Weekly investment reviews and the separate plant roster do not qualify.
+        let batch = &self.ai_calendar.days[((day - 1) % REVIEW_DAYS) as usize];
+        batch.enterprises.binary_search_by(|id| id.as_str().cmp(owner)).ok()?;
+        let org = self.organization(owner)?;
+        if org.kind != OrganizationKind::Enterprise || !org.is_merchant() || self.player_directs(owner)
+            || !self.organization_operating(owner) || self.allocation_room(owner) == 0 { return None; }
+        let EnterpriseAccounts { cash, profit, stopped, loss } = self.enterprise_accounts(org)?;
+        if stopped || loss || cash < 72 || self.private_credit().banks.contains_key(owner) { return None; }
+        if self.construction_records().any(|r| r.project.organization == owner
+            && r.transitions.first().is_some_and(|t| t.minute / crate::formal_clock::MINUTES_PER_DAY == day)) {
+            return None;
+        }
+        let parcels = ReservedParcels::current(self);
+        let FactoryChoice::Research(method) = self.rank_private_factory(org, cash, &parcels, true)? else { return None };
+        // A signable ordinary branch also wins the existing enterprise appointment.
+        if self.ordinary_construction(org, self.market_signal(org), &parcels, cash, profit).is_some() {
+            return None;
+        }
+        Some(method)
+    }
+
+    fn rank_private_factory(&self, org: &Organization, cash: i64,
+        parcels: &ReservedParcels, research: bool) -> Option<FactoryChoice> {
         let day = self.clock.current_day();
         if day < 7 || cash < 72 || !org.is_merchant() || parcels.active.contains(&org.id)
             || self.private_credit().banks.contains_key(&org.id) { return None; }
@@ -491,8 +528,14 @@ impl InitialWorld {
                     footprint_m2: 36,
                 };
                 let Some(invoice) = self.private_build_cost(&project, place) else { continue };
-                if invoice > cash / 2 || ((cash - invoice) as f64) < 7. * cost ||
-                    self.prepare_construction_economy(&project, None).is_err() { continue; }
+                if invoice > cash / 2 || ((cash - invoice) as f64) < 7. * cost { continue; }
+                if research {
+                    match self.private_factory_status(&project, place) {
+                        CommissionStatus::Authorized => return None,
+                        CommissionStatus::MissingKnowledge if project.kind == ConstructionKind::NewFactory => {}
+                        _ => continue,
+                    }
+                } else if self.prepare_construction_economy(&project, None).is_err() { continue; }
                 // Prefer steel-consuming projects where local steel exceeds
                 // a week's funded use. An unsold product never earns revenue.
                 let excess = node.goods["steel"].inventory - 7. * node.funded_daily_orders("steel");
@@ -502,7 +545,7 @@ impl InitialWorld {
                 let rank = (self.iron_priority(&center, &m.recipe, 100, crisis.wage_bp(district)), score);
                 if rank > best_return {
                     best_return = rank;
-                    best = Some(EnterpriseOrder::Build { project, government: None });
+                    best = Some(if research { FactoryChoice::Research(m.id.clone()) } else { FactoryChoice::Build(project) });
                 }
             }
         }
