@@ -629,6 +629,16 @@ impl InitialWorld {
         } else if self.recent_mixed_delivery(owner) {
             for id in self.missing_research(owner,["rail_dispatch"]){effects.insert(id,1);}
         }
+        // One capital review per merchant, shared by all candidate subjects.
+        // Assignment rebuilds the routes before charging for the selected study.
+        if self.organization(owner).is_some_and(|o| o.is_merchant() && o.principal().is_some()) {
+            if let Some(id) = self.new_factory_research_method(owner) {
+                if let Ok(method) = crate::tech_pm::catalog().method(&id) {
+                    let path = self.missing_research(owner, method.required_technologies());
+                    rank_method_path(&mut effects, path, None);
+                }
+            }
+        }
         if let Some((plant, current)) = self.research_line(owner) {
             let catalog = crate::tech_pm::catalog();
             // Copying the working line has its own capital review. Only a
