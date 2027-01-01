@@ -976,16 +976,16 @@ impl ResourceDay {
     }
 
     pub fn capacity(&self, good: usize, hours_per_unit: f64, district: Option<AdminId>) -> f64 {
-        if self.private_coal == Some(good) { return 0.; }
-        self.shift_capacity(good, hours_per_unit, district, false)
+        self.primary_capacity(good, hours_per_unit, district, None)
     }
 
     pub(super) fn local_primary_capacity(&self, good: usize, rate: f64, product: Option<&str>) -> f64 {
-        if product.is_none() { return self.capacity(good, rate, None); }
-        let key = ResourceKey::Commodity(good);
-        self.capacity_for(key, rate, None, |i, limit| {
-            if self.can_supply(i, product) { self.remaining_limit(i, key, limit) } else { 0. }
-        })
+        self.primary_capacity(good, rate, None, product)
+    }
+
+    fn primary_capacity(&self, good: usize, rate: f64, district: Option<AdminId>, product: Option<&str>) -> f64 {
+        if self.private_coal == Some(good) { return 0.; }
+        self.shift_capacity_for(good, rate, district, false, product)
     }
 
     // A connected inquiry uses the same filter as its incremental draw.
@@ -1025,6 +1025,11 @@ impl ResourceDay {
     }
 
     pub(crate) fn shift_capacity(&self, good: usize, hours_per_unit: f64, district: Option<AdminId>, pumped: bool) -> f64 {
+        self.shift_capacity_for(good, hours_per_unit, district, pumped, None)
+    }
+
+    fn shift_capacity_for(&self, good: usize, hours_per_unit: f64, district: Option<AdminId>,
+        pumped: bool, product: Option<&str>) -> f64 {
         if let Some(sites) = self.mines.get(&good) {
             if !hours_per_unit.is_finite() || hours_per_unit <= 0. {
                 return 0.;
@@ -1033,6 +1038,7 @@ impl ResourceDay {
             let mut total = 0;
             for site in sites {
                 if district.is_some_and(|id| self.slots.districts[site.slot].id != id) { continue; }
+                if !self.can_supply(site.slot, product) { continue; }
                 let hours = self.district_hours[site.slot];
                 let lot = site.capacity(hours.unwrap_or(shared), hours_per_unit, pumped);
                 if hours.is_none() { shared = (shared - site.hours(lot, hours_per_unit)).max(0.); }
@@ -1040,7 +1046,10 @@ impl ResourceDay {
             }
             return total as f64 / 1000.;
         }
-        self.daily_capacity(ResourceKey::Commodity(good), hours_per_unit, district)
+        let key = ResourceKey::Commodity(good);
+        self.capacity_for(key, hours_per_unit, district, |i, limit| {
+            if self.can_supply(i, product) { self.remaining_limit(i, key, limit) } else { 0. }
+        })
     }
 
     pub(super) fn sugar_crop_capacity(&self, hours_per_tonne: f64) -> f64 {
@@ -1110,7 +1119,7 @@ impl ResourceDay {
         let invoiced = district.map_or([0.; 2], |id|
             self.named_lift_cost(id, good, requested).map(|n| n as f64 / 1000.));
         let (output, hours, _) = self.extract_mine_shift(
-            good, requested, hours_per_unit, district, budget, pumped, invoiced);
+            good, requested, hours_per_unit, |id| district.is_none_or(|d| d == id), budget, pumped, invoiced);
         (output, hours)
     }
 
@@ -1138,16 +1147,24 @@ impl ResourceDay {
         &mut self, good: usize, requested: f64, hours_per_unit: f64,
         district: Option<AdminId>, budget: f64, supplies: [f64; 2],
     ) -> (f64, f64, [f64; 2]) {
+        self.extract_equipped_matching(good, requested, hours_per_unit,
+            |id| district.is_none_or(|d| d == id), budget, supplies)
+    }
+
+    pub(super) fn extract_equipped_matching(
+        &mut self, good: usize, requested: f64, hours_per_unit: f64,
+        accepts: impl Fn(AdminId) -> bool, budget: f64, supplies: [f64; 2],
+    ) -> (f64, f64, [f64; 2]) {
         if self.private_coal == Some(good) {
             self.last_draw.clear();
             return (0., 0., [0.; 2]);
         }
-        self.extract_mine_shift(good, requested, hours_per_unit, district, budget, false, supplies)
+        self.extract_mine_shift(good, requested, hours_per_unit, accepts, budget, false, supplies)
     }
 
     fn extract_mine_shift(
         &mut self, good: usize, requested: f64, hours_per_unit: f64,
-        district: Option<AdminId>, budget: f64, pumped: bool, supplies: [f64; 2],
+        accepts: impl Fn(AdminId) -> bool, budget: f64, pumped: bool, supplies: [f64; 2],
     ) -> (f64, f64, [f64; 2]) {
         self.last_draw.clear();
         // LocalMarket::produce has already weighted the request by orders,
@@ -1161,7 +1178,7 @@ impl ResourceDay {
             let (mut taken, mut worked) = (0, 0.);
             let mut spent = [0.; 2];
             for site in sites {
-                if district.is_some_and(|id| self.slots.districts[site.slot].id != id) { continue; }
+                if !accepts(self.slots.districts[site.slot].id) { continue; }
                 let hours = self.district_hours[site.slot].as_mut().unwrap_or(&mut self.unlocated_hours);
                 let mut lot = (wanted - taken).min(site.capacity(hours.min(budget - worked), hours_per_unit, pumped));
                 let rates = Self::lift_cost(site.lift);
@@ -1184,7 +1201,7 @@ impl ResourceDay {
             }
             return (taken as f64 / 1000., worked, spent);
         }
-        let extracted = self.extract_for(ResourceKey::Commodity(good), requested, hours_per_unit, district);
+        let extracted = self.extract_matching(ResourceKey::Commodity(good), requested, hours_per_unit, accepts);
         (extracted, extracted * hours_per_unit, [0.; 2])
     }
 
@@ -1393,6 +1410,47 @@ mod tests {
         assert!(day.last_draw.is_empty());
         assert_eq!(day.available_labor_hours(), 8.);
         assert_eq!(day.extract(timber, 4., 2., Some(stranded.id)), 4.);
+    }
+
+    #[test]
+    fn hub_mine_dispatch() {
+        use super::super::short_legs::Leg;
+        for (good, rate) in [("coal", 12.), ("iron_ore", 8.)] {
+            for (bound, connected) in [(true, false), (true, true), (false, true)] {
+                let (mut economy, mut inputs) = wheat_market(0., 0.);
+                let i = economy.inputs.indexes[good];
+                let stranded = district(1, 1., &[(i, 10.)]);
+                let pit = district(2, 1., &[(i, 2.)]);
+                let mut slots = Catchment::from(vec![stranded.clone(), pit.clone()]);
+                slots.collection = Some(connected.then_some((pit.id, Leg { effort_km: 3. }))
+                    .into_iter().collect());
+                let mut day = ResourceDay::new(0, &Arc::new(slots), 100, 1., &BTreeMap::new(), |_| true);
+                if bound {
+                    // A one-tonne shallow face at twice the nominal hours
+                    // takes half the order on the first pass and half on retry.
+                    let first = MineShift { slot: 0, sea_salt: 0, available: 10_000,
+                        shallow: 10_000, mined: 0, factor: 1., lift: 0. };
+                    let second = MineShift { slot: 1, shallow: 1000, factor: 2., ..first.clone() };
+                    day.mines.insert(i, vec![first, second]);
+                }
+                let expected = if !connected { 0. } else if bound { 1. } else { 2. };
+                assert_eq!(day.local_primary_capacity(i, rate, Some(good)), expected);
+                assert_eq!(day.clone().extract(i, 1., rate, Some(stranded.id)), 1.);
+                let input = inputs.get_mut("local").unwrap();
+                input.hours = day.available_labor_hours();
+                input.resources = day;
+                economy.local.get_mut("local").unwrap().set_test_factory_order(good, 5.);
+                economy.settle_local_markets(&inputs).unwrap();
+                let node = &economy.local["local"];
+                let pending = node.short_legs.pending_replenishment(&economy.inputs, &inputs["local"].resources);
+                assert_eq!(node.goods[good].inventory, 0.);
+                assert!((node.goods[good].produced - expected).abs() < 1e-9);
+                assert!((pending[i] - expected).abs() < 1e-9);
+                let worked = expected * rate * if bound { 2. } else { 1. };
+                assert!((node.worked_hours - worked).abs() < 1e-9);
+                assert!((node.paid_workshop_hours - worked).abs() < 1e-9);
+            }
+        }
     }
 
     #[test]
