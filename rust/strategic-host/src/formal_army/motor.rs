@@ -567,7 +567,7 @@ impl InitialWorld {
     }
 
     pub(super) fn validate_motors(&self)->io::Result<()> {
-        self.validate_field_orders()?;
+        self.validate_army_field_orders()?;
         self.validate_farm_sets()?;
         self.validate_chassis()?;
         self.validate_tows()?;

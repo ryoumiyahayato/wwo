@@ -85,7 +85,7 @@ impl InitialWorld {
         if enemy.strength==0 || !self.at_war(owner,&enemy.government)
             || self.declared_opponent(&enemy.government).is_none()
             || !self.military_counter_public(enemy) || self.army_unavailable_for_land(id)
-            || !self.home_commands_army(enemy) || self.relief_authority(self.deployed_district(enemy)?)!=Some(owner)
+            || !self.home_commands_army(enemy) || self.army_relief_authority(self.deployed_district(enemy)?)!=Some(owner)
         {return None;}
         Some(enemy.cell)
     }
@@ -147,8 +147,8 @@ impl InitialWorld {
 
     fn runner_options(&self,owner:&str,day:i64,manual:bool,signal:bool)->Vec<Request> {
         let mut out=Vec::new();
-        if !signal && self.armies.motors.orders.radio.transmitting(owner){return out;}
-        if self.player_directs(owner)!=manual || self.declared_opponent(owner).is_none() {return out;}
+        if !signal && self.armies.motors.orders.radio.transmitting(owner){return Vec::new();}
+        if self.player_directs(owner)!=manual || self.declared_opponent(owner).is_none() {return Vec::new();}
         for (enemy,b) in &self.armies.units {
             let Some(target)=self.runner_threat(owner,enemy) else{continue};
             for (id,a) in &self.armies.units {
@@ -292,7 +292,7 @@ impl InitialWorld {
         Ok(())
     }
 
-    pub(super) fn validate_field_orders(&self)->io::Result<()>{
+    pub(super) fn validate_army_field_orders(&self)->io::Result<()>{
         self.validate_radios()?;
         let b=&self.armies.motors.orders;
         let now=self.clock.snapshot().total_minutes;

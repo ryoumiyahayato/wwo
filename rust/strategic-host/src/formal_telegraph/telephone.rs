@@ -1,6 +1,6 @@
 //! Paid local switchboard qualification. No wire route, subscriber or
 //! operating slot follows from the existence of a telegraph office.
-use super::{AdminId,GameClock,InitialWorld,invalid,MINUTES_PER_DAY as DAY};
+use super::{AdminId,InitialWorld,invalid,MINUTES_PER_DAY as DAY};
 use crate::{formal_ledger::{Ledger,PaymentLeg,MAX_AMOUNT},formal_macro::LocalInputs};
 use serde::{Deserialize,Serialize};
 use std::{collections::{BTreeMap,BTreeSet},io};

@@ -194,7 +194,7 @@ impl InitialWorld {
         let c=a.effective_composition();
         a.government==owner && self.home_commands_army(a) && self.army_supplied_by_home(a)
             && !self.army_unavailable_for_land(id) && !self.military_refuses_orders(id)
-            && !self.armies.engaged(id) && !self.armies.pending.contains(id)
+            && !self.armies.engaged(id) && !self.armies.pending.iter().any(|k|k==id)
             && a.condition.organization_bp>=7500 && c.infantry>0
             && self.army_specialist_limit(id).is_some_and(|n|n>c.artillery.saturating_add(c.armor))
     }

@@ -71,7 +71,7 @@ impl InitialWorld {
         let now=self.clock.snapshot().total_minutes;
         if now<issue || now-issue>=ISSUE_INTERVAL {return None;}
         let day=now/MINUTES_PER_DAY;
-        self.world_telegraph().query(DispatchQuery{section:Some(Section::Military),from_day:Some(day-6),
+        self.player_telegraph(DispatchQuery{section:Some(Section::Military),from_day:Some(day-6),
             through_day:Some(day),..Default::default()}).find_map(|r|{
             r.source_id.strip_prefix("battle:")?.parse::<u64>().ok()?;
             let sides=r.organizations.get(..2)?;
@@ -87,7 +87,7 @@ impl InitialWorld {
     // bought, its original wording is carried by the paid writer's receipt
     // even when the public newspaper has rotated past this report.
     fn brief_source(&self,m:&Mandate)->bool {
-        self.world_telegraph().query(DispatchQuery{section:Some(Section::Military),from_day:Some(m.day),
+        self.player_telegraph(DispatchQuery{section:Some(Section::Military),from_day:Some(m.day),
             through_day:Some(m.day),..Default::default()}).any(|r|r.source_id==m.source
                 && r.organizations.get(..2).is_some_and(|sides|sides.contains(&m.government) && sides.contains(&m.enemy))
                 && format!("{} · {}",r.title,r.summary)==m.text)

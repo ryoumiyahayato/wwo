@@ -539,7 +539,7 @@ impl InitialWorld {
 
     // A change of military control alone cannot grant the occupier a
     // defensive mandate. Dependent administrations keep their own terms.
-    pub(super) fn relief_authority(&self,d:AdminId)->Option<&str>{
+    pub(super) fn army_relief_authority(&self,d:AdminId)->Option<&str>{
         if let Some(owner)=self.dominion_protector(d){return Some(owner);}
         if self.imperial_district(d).is_some(){return None;}
         let state=self.administration().get(d)?;
@@ -562,7 +562,7 @@ impl InitialWorld {
                 || self.army_unavailable_for_land(id) || !self.military_counter_public(enemy)
                 || !self.home_commands_army(enemy) { continue; }
             let Some(d) = self.deployed_district(enemy) else { continue };
-            let Some(owner) = self.relief_authority(d) else { continue };
+            let Some(owner) = self.army_relief_authority(d) else { continue };
             if self.at_war(owner, &enemy.government) && !self.player_directs(owner) {
                 threats.entry((d, enemy.cell)).or_insert_with(|| (owner.to_owned(), enemy.point));
             }
