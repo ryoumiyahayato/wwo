@@ -6,13 +6,18 @@ const HULL:&str="aircraft_carriers";
 #[path="deck_training.rs"]
 mod training;
 use training::{Duty,Work,TRAIN};
+#[path="deck_group.rs"]
+mod group;
+pub(super) use group::Cruise;
+use group::GROUP;
+use crate::formal_bootstrap::navy::Screen;
 type Lane=[[i32;2];2];
 type Point=[f64;2];
 #[derive(Clone,Debug,PartialEq,Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Ferry{edge:String,berth:Point,km:i64}
 #[derive(Clone,Debug,PartialEq,Serialize,Deserialize)]
-enum Task{Survey,Frame(u8),Kit,Trial,Repair,Service,Transfer(Ferry),OnDeck(Duty)}
+enum Task{Survey,Frame(u8),Kit,Trial,Repair,Service,Transfer(Ferry),OnDeck(Duty),Cover(Duty,Screen)}
 use Task::*;
 #[derive(Clone,Debug,PartialEq,Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -38,12 +43,12 @@ impl Ferry{
 impl Deck{
     pub(super) fn engine(&self)->bool{matches!(self.task,Frame(1))}
     pub(super) fn crew(&self)->[i64;4]{match self.task{
-        OnDeck(ref d)=>d.work.crew(),
+        Cover(ref d,_)|OnDeck(ref d)=>d.work.crew(),
         Survey=>[2,1,1,6],Frame(n)=>frame::hours(n),Kit|Repair=>[2,3,1,8],
         Trial=>[2,2,2,4],Service=>[1,2,1,6],Transfer(_)=>[2,3,2,6],
     }}
     pub(super) fn lots(&self)->Vec<(&'static str,i64)>{match self.task{
-        OnDeck(ref d)=>d.work.lots(),
+        Cover(ref d,_)|OnDeck(ref d)=>d.work.lots(),
         Survey=>vec![("lumber",120),("steel",20),("paper",3)],Frame(n)=>frame::frame(n),
         Kit=>vec![("lumber",46),("steel",28),("copper",3),("glass",2)],
         Trial=>vec![("paper",2)],Repair=>fighter::repair_lots(),
@@ -53,12 +58,14 @@ impl Deck{
     pub(super) fn wheels(&self,day:i64)->Option<[i64;2]>{
         let up=day*DAY+540;
         match &self.task{Trial=>Some([up,up+30]),Transfer(f)=>Some([up,up+2*f.km]),
+            Cover(_,s)=>Some([s.launch(day),s.launch(day)+30]),
             OnDeck(d) if d.work.flight()=>Some([up,up+30]),_=>None}
     }
     pub(super) fn fuel(&self,day:i64)->i64{self.wheels(day).map_or(0,|[a,z]|((z-a+15)*12+29)/30)}
     pub(super) fn label(&self,j:&Job)->String{
         let s=match &self.task{
             OnDeck(d)=>d.work.label(),
+            Cover(_,s)=>self.screen_label(j,s),
             Survey=>"实测水道和海军坡道".into(),
             Frame(k)=>format!("独立机架第{k}/13班{}",if *k==1{" · 原厂机械38千分组"}else{""}),
             Kit=>"装拆卸浮筒、甲板轮架和着舰钩".into(),
@@ -75,6 +82,8 @@ impl Deck{
     fn ready(&self,w:&InitialWorld,j:&Job)->bool{
         let Some(home)=w.carrier_home(&self.ship,&j.owner,j.day) else{return false;};
         if let OnDeck(d)=&self.task{return d.valid(w,home,j.day);}
+        if let Cover(d,s)=&self.task{return matches!(d.work,Work::Watch{..}) && d.valid(w,home,j.day)
+            && s.record(w,&self.ship,&j.owner,j.day);}
         if let Transfer(f)=&self.task{
             if Ferry::plan(w,&f.edge,home,self.lane,j.day).as_ref()!=Some(f){return false;}
         }
@@ -84,9 +93,11 @@ impl Deck{
     pub(super) fn qualified(&self,w:&InitialWorld,j:&Job)->bool{
         w.technology_known_by(&j.owner,HULL,j.day-1) && self.ready(w,j)
             && (!matches!(self.task,OnDeck(_)) || w.technology_known_by(&j.owner,TRAIN,j.day-1))
+            && (!matches!(self.task,Cover(..)) || w.technology_known_by(&j.owner,GROUP,j.day-1))
             && w.carrier_capacity(&self.ship).is_some_and(|(_,n)|self.slot>0 && usize::from(self.slot)<=n)
     }
     pub(super) fn live(&self,w:&InitialWorld,o:&str)->bool{
+        if let Cover(_,s)=&self.task{return s.together(w,&self.ship,o);}
         if let OnDeck(d)=&self.task{return w.carrier_at_home(&self.ship,o) && d.live(w,o);}
         let Transfer(f)=&self.task else{return true;};
         w.carrier_at_home(&self.ship,o) && w.deck_access(o,&f.edge)
@@ -94,6 +105,7 @@ impl Deck{
 }
 #[derive(Default)]
 struct History{
+    armed:bool,loaded_gun:bool,
     tests:u8,edge:Option<String>,
     lane:Option<Lane>,built:u8,kit:bool,trial:bool,damage:bool,wear:u8,aboard:bool,
 }
@@ -103,6 +115,7 @@ impl History{
         for e in v{
             let Some(p)=e.job.deck().filter(|p|p.ship==ship && p.slot==slot) else{continue;};
             match &p.task{
+                Cover(..)=>s.record_watch(e),
                 OnDeck(d)=>match d.work{
                     Work::Fix=>s.damage=false,
                     Work::Check=>s.wear=0,
@@ -146,6 +159,7 @@ impl Entry{
             s.at+(s.at-up).max(1));
         let elapsed=if self.loaded{t-up}else{(t-up).min(end-t)};
         match &p.task{
+            Cover(_,s)=>Some(s.point),
             OnDeck(d)=>Some(d.position(elapsed)),
             Trial=>Some(along(a,point(p.lane[1]),elapsed,15)),
             Transfer(f)=>Some(along(a,f.berth,elapsed,f.km)),
@@ -156,6 +170,10 @@ impl Entry{
         let j=&self.job;
         let Some(p)=j.deck() else{return !self.loaded;};
         let s=History::prior(v,&p.ship,p.slot);
+        if let Cover(d,_)=&p.task{
+            return !self.loaded && s.lane==Some(p.lane) && s.edge.as_ref()==Some(&d.edge)
+                && s.ready_to_sail() && s.watch()==d.work;
+        }
         if let OnDeck(d)=&p.task{
             return !self.loaded && s.aboard && s.lane==Some(p.lane) && s.edge.as_ref()==Some(&d.edge)
                 && s.duty()==Some(d.work);
@@ -268,6 +286,7 @@ impl InitialWorld{
     }
     pub(super) fn deck_adoption(&self,o:&str,out:&mut crate::formal_bootstrap::tech::Adoption<'_>){
         self.training_adoption(o,out);
+        self.group_adoption(o,out);
         if !out.has(HULL){return;}
         let now=self.clock.snapshot().total_minutes;
         for v in self.armies.air.logs.values(){

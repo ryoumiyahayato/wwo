@@ -5,18 +5,21 @@ use crate::administrative::AdminId;
 pub(super) const TRAIN:&str="carrier_aircrew_training";
 
 #[derive(Clone,Copy,Debug,PartialEq,Serialize,Deserialize)]
-pub(super) enum Work{Test(u8),Fix,Check}
+pub(super) enum Work{Test(u8),Fix,Check,Watch{fit:bool,load:bool}}
 impl Work{
     pub(super) fn flight(self)->bool{matches!(self,Self::Test(_))}
     pub(super) fn crew(self)->[i64;4]{match self{
+        Self::Watch{..}=>[3,4,2,8],
         Self::Test(_)=>[3,3,2,6],Self::Fix=>[2,3,1,8],Self::Check=>[1,2,1,6],
     }}
     pub(super) fn lots(self)->Vec<(&'static str,i64)>{match self{
+        Self::Watch{..}=>self.cover_lots(),
         Self::Test(_)=>vec![("paper",2),("cotton_cloth",1)],
         Self::Fix=>fighter::repair_lots(),
         Self::Check=>vec![("steel",5),("lumber",5),("copper",1)],
     }}
     pub(super) fn label(self)->String{match self{
+        Self::Watch{..}=>"远海空中掩护".into(),
         Self::Test(k)=>format!("舰上第{k}/3次考核（游戏标准）· 原机组及教员 · 09:00 三圈30分钟 · 实收无损才合格"),
         Self::Fix=>"本舰驻港修复受损飞机".into(),Self::Check=>"本舰驻港三架次检修".into(),
     }}
@@ -65,7 +68,7 @@ impl Job{
         self.aboard_duty().map_or(&self.base.pool,|d|&d.pool)
     }
     fn aboard_duty(&self)->Option<&Duty>{
-        if let OnDeck(d)=&self.deck()?.task{Some(d)}else{None}
+        match &self.deck()?.task{OnDeck(d)|Cover(d,_)=>Some(d),_=>None}
     }
     pub(in crate::formal_bootstrap::army::aviation) fn workplace(&self)->std::borrow::Cow<'_,AirBase>{
         let Some(d)=self.aboard_duty() else{return std::borrow::Cow::Borrowed(&self.base);};
@@ -84,6 +87,7 @@ impl Entry{
         Some(self.job.day*DAY+480+d.work.crew()[3]*60)
     }
     pub(in crate::formal_bootstrap::army::aviation) fn deck_recall(&self)->Option<i64>{
+        if let Some((_,s))=self.job.group(){return Some(s.launch(self.job.day)+15);}
         if self.job.aboard_duty().is_some_and(|d|d.work.flight()){Some(self.job.day*DAY+555)}else{self.transfer_time()}
     }
 }
@@ -107,7 +111,10 @@ impl InitialWorld{
                 let Transfer(f)=&p.task else{continue;};
                 if !self.carrier_at_home(&p.ship,o) || !self.deck_access(o,&f.edge){continue;}
                 let s=History::prior(log,&p.ship,p.slot);
-                let Some(work)=s.duty() else{continue;};
+                let work=if s.ready_to_sail(){
+                    if !study && !self.technology_known_by(o,GROUP,day-1){continue;}
+                    s.watch()
+                }else{let Some(work)=s.duty() else{continue;};work};
                 let Some(port)=self.carrier_home(&p.ship,o,day) else{continue;};
                 let Some((d,center,market))=Duty::site(self,port) else{continue;};
                 let Some(circuit)=self.deck_circuit(port,&f.edge) else{continue;};
@@ -123,6 +130,17 @@ impl InitialWorld{
                 };
                 let viable=|j:&Job|j.deck().is_some_and(|a|a.ready(self,j) && a.live(self,o)) && self.air_watch_quote(j.clone()).is_some();
                 let j=make(work);
+                if matches!(work,Work::Watch{..}){
+                    let Some(duty)=j.aboard_duty().filter(|d|d.live(self,o)) else{continue;};
+                    for screen in self.screen_options(&p.ship,o,day){
+                        let mut patrol=j.clone();
+                        patrol.mission=Mission::Deck(Deck{task:Cover(duty.clone(),screen),..p.clone()});
+                        if patrol.deck().is_some_and(|m|m.ready(self,&patrol)) && self.air_watch_quote(patrol.clone()).is_some(){
+                            out.push(patrol);
+                        }
+                    }
+                    continue;
+                }
                 if viable(&j) && (!study || work.flight() || viable(&make(Work::Test(1)))){out.push(j);}
             }
         }
@@ -130,7 +148,7 @@ impl InitialWorld{
     }
     pub(super) fn training_adoption(&self,o:&str,out:&mut crate::formal_bootstrap::tech::Adoption<'_>){
         if !out.has(TRAIN){return;}
-        if let Some(r)=self.armies.air.orders.get(o).filter(|r|r.job.aboard_duty().is_some()){
+        if let Some(r)=self.armies.air.orders.get(o).filter(|r|r.job.aboard_duty().is_some() && r.job.group().is_none()){
             out.signed(TRAIN,r.job.day-1,r.job.workplace().center.clone(),r.job.label());
         }
         for log in self.armies.air.logs.values(){

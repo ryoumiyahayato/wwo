@@ -207,13 +207,13 @@ impl Entry{
 impl Entry{
     pub(super) fn recall_time(&self,w:&InitialWorld)->Option<i64>{
         let log=w.armies.air.logs.get(self.recalled.as_ref()?)?;
-        Some(log[log.binary_search_by_key(&self.job.day,|r|r.job.day).ok()?].fire.as_ref()?.time)
+        Some(log[log.binary_search_by_key(&self.activity_day(),Entry::activity_day).ok()?].fire.as_ref()?.time)
     }
     pub(super) fn valid_battery(&self,w:&InitialWorld,prior:&[Entry],now:i64)->bool{
         let j=&self.job;
         if let Some(key)=&self.recalled{
             if !self.flew() || self.sight.is_some() || self.plates.is_some()
-                || !w.armies.air.logs.get(key).is_some_and(|v|v.binary_search_by_key(&j.day,|e|e.job.day).ok()
+                || !w.armies.air.logs.get(key).is_some_and(|v|v.binary_search_by_key(&self.activity_day(),Entry::activity_day).ok()
                     .and_then(|i|v[i].fire.as_ref()).is_some_and(|f|f.turned && f.aircraft==j.base.trainer)){return false;}
         }
         let Mission::Battery(task)=&j.mission else{return self.fire.is_none();};
@@ -222,7 +222,7 @@ impl Entry{
         if !p.valid(w,&j.base,j.day){return false;}
         let Some(f)=&self.fire else{return true;};
         let Some(v)=w.armies.air.logs.get(&f.aircraft) else{return false;};
-        let Ok(i)=v.binary_search_by_key(&j.day,|e|e.job.day) else{return false;};
+        let Ok(i)=v.binary_search_by_key(&j.day,Entry::activity_day) else{return false;};
         let target=&v[i];
         let d=ground_distance_metres(p.point,f.point);
         target.job.owner!=j.owner && target.airborne_before(w,f.time) && f.time<=now && f.time%5==0
@@ -244,7 +244,7 @@ impl InitialWorld{
         let today=self.clock.current_day();
         let mut until=0;
         let mut duty=false;
-        for r in self.armies.air.logs.values().filter_map(|v|v.last()).filter(|e|e.job.day==today){
+        for r in self.armies.air.logs.values().filter_map(|v|v.last()).filter(|e|e.activity_day()==today){
             if matches!(r.job.mission,Mission::Battery(Duty(_))) && r.fire.is_none(){duty=true;}
             else if r.flew() && !r.stopped(){if let Some([_,down])=r.wheels(){until=until.max(down);}}
         }
@@ -270,7 +270,7 @@ impl InitialWorld{
                 // Hold fire on an approaching aircraft while it is still
                 // beyond the inner zone. Do not use a future waypoint.
                 if d>STOP && target.air_position(t-5).is_some_and(|old|ground_distance_metres(p.point,old)>d){return None;}
-                (d<=COVER && sortie::dry(point,j.day)).then_some((d,serial,point))
+                (d<=COVER && sortie::dry(point,target.activity_day())).then_some((d,serial,point))
             }).min_by(|a,b|a.0.total_cmp(&b.0));
             if let Some((d,serial,point))=target{
                 if d<=STOP{stopped.insert(serial.clone());}

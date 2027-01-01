@@ -120,6 +120,8 @@ struct Entry{
     patched:bool,
     #[serde(default,skip_serializing_if="Option::is_none")]
     leg:Option<sortie::Leg>,
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    cruise:Option<deck::Cruise>,
 }
 impl Job{
     fn batch(&self)->String{format!("air-watch:{}:{}",self.base.trainer,self.day)}
@@ -175,8 +177,8 @@ impl Job{
             Mission::Survey(p,_)=>p.lots(),
         };
         if !self.base.petrol && self.fuel()>0{
-            v.push(("kerosene",self.fuel()+i64::from(self.front_call().is_some() || matches!(&self.mission,Mission::Support(q) if q.radio))));
-        }else if self.front_call().is_some(){
+            v.push(("kerosene",self.fuel()+i64::from(self.front_call().is_some() || self.group().is_some() || matches!(&self.mission,Mission::Support(q) if q.radio))));
+        }else if self.front_call().is_some() || self.group().is_some(){
             v.push(("kerosene",1));
         }
         v
@@ -216,12 +218,12 @@ impl Entry{
         if !(1..=1_000_000).contains(&self.rate) || self.prices.len()!=self.job.lots().len()
             || self.oil.is_some()!=(self.job.base.petrol && self.job.fuel()>0){return None;}
         self.prices.iter().copied().chain(self.oil.as_ref().map(|o|o.2))
-            .try_fold(self.rate*self.job.hours(),|v,n|v.checked_add(n).filter(|k|n>0 && *k<=MAX_AMOUNT))
+            .try_fold(self.rate*self.job.paid_hours(),|v,n|v.checked_add(n).filter(|k|n>0 && *k<=MAX_AMOUNT))
     }
     fn ids(&self)->impl Iterator<Item=String>+'_{
         let b=self.job.batch();
         let oil=self.oil.as_ref().map(|_|format!("{b}:oil"));
-        [b.clone(),format!("{b}:pay")].into_iter().chain(oil)
+        [b.clone(),format!("{b}:pay")].into_iter().chain(oil).chain(self.extension_ids())
             .chain((0..self.prices.len()).map(move|i|format!("{b}:{i}")))
     }
     fn clear(&self,w:&InitialWorld)->bool{self.ids().all(|k|!w.ledger.disputed(&k))
@@ -295,6 +297,7 @@ impl InitialWorld{
         }
         for j in self.photo_jobs(o,day){if !jobs.contains(&j){jobs.push(j);}}
         self.sequence_air_jobs(o,&mut jobs);
+        jobs.retain(|j|!self.armies.air.logs.get(&j.base.trainer).and_then(|v|v.last()).is_some_and(|e|e.open_duty(day-1)));
         jobs
     }
     pub(in crate::formal_bootstrap) fn air_watch_choices(&self,o:&str)->Vec<(String,String)>{
@@ -319,10 +322,11 @@ impl InitialWorld{
                     Some(sortie::Leg::Returned)=>" · 已返场",
                     None=>"",
                 };
-                rows.push((String::new(),format!("{} · 第{}日 · {}{}{}{}{}{}{}",r.job.workplace().center,r.job.day,r.job.label(),status,r.request_status(),r.flak_note(),r.fighter_note(),r.strike_note(),r.sea_note())));
+                rows.push((String::new(),format!("{} · 第{}日 · {}{}{}{}{}{}{}{}",r.job.workplace().center,r.job.day,r.job.label(),status,r.request_status(),r.flak_note(),r.fighter_note(),r.strike_note(),r.sea_note(),r.cover_note(day))));
             }
             if let Some(note)=log.iter().rev().find_map(|r|r.report(self,o)){rows.push((String::new(),note));}
         }
+        self.extra_rows(o,&mut rows);
         if let Some(p)=self.armies.air.orders.get(o){
             rows.push((format!("watch:cancel:{}",p.job.batch()),format!("撤回{}",p.job.label())));
         }else{
@@ -330,7 +334,7 @@ impl InitialWorld{
                 let Some(q)=self.air_watch_quote(job) else{continue;};
                 let Some(cost)=q.cost() else{continue;};
                 rows.push((q.job.key(cost),format!("{} · {} · {}人时，次日限付{}，民航先排",q.job.workplace().center,q.job.label(),
-                    q.job.hours(),self.organization_currency(o).amount(cost))));
+                    q.job.paid_hours(),self.organization_currency(o).amount(cost))));
             }
         }
         rows
@@ -341,6 +345,7 @@ impl InitialWorld{
         if key.is_empty() || !self.air_watch_choices(o).iter().any(|(k,_)|k==key){return Err(invalid("军机班次或报价已变"));}
         if key.starts_with("watch:cancel:"){self.armies.air.orders.remove(o);return Ok(());}
         if key.starts_with("watch:stop:"){return self.stop_air_watch(o,key);}
+        if key.starts_with("watch:delay:"){return self.pay_delay(o,key,true);}
         for j in self.air_jobs(o,self.clock.current_day()+1){
             let Some(q)=self.air_watch_quote(j) else{continue;};
             let Some(limit)=q.cost().filter(|n|q.job.key(*n)==key) else{continue;};

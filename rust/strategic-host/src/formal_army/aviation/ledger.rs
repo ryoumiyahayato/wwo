@@ -32,7 +32,8 @@ impl InitialWorld{
         }else{None};
         drop(b);
         let leg=(j.fuel()>0 && !j.network()).then_some(sortie::Leg::Booked);
-        let q=Entry{job:j,rate,prices,oil,order:None,sight:None,plates:None,brief:None,leg,sent:false,request:None,
+        let cruise=j.group().map(|_|deck::Cruise::default());
+        let q=Entry{job:j,cruise,rate,prices,oil,order:None,sight:None,plates:None,brief:None,leg,sent:false,request:None,
             fire:None,recalled:None,engine:None,challenge:None,intercepted:None,release:None,stand_down:None,screened:None,
             alert:None,signal:None,sea_report:None,loaded:false,patches:BTreeSet::new(),patched:false};
         q.cost()?;
@@ -131,10 +132,14 @@ impl InitialWorld{
                 || self.ledger.payment(&k).is_some()){return Ok(false);}
         let j=&r.job;
         let b=j.workplace();
+        let pair=if let Some((cv,s))=j.group(){
+            let Some(orders)=j.sailing(self) else{return Ok(false);};
+            Some((cv,s,orders))
+        }else{None};
         let payer=self.ledger.treasury_account(&j.owner)?;
         let Ok(worker)=self.ledger.opening_class_account(&b.center,0) else{return Ok(false);};
         let seller=Ledger::market_account_id(&b.market);
-        let wage=r.rate*j.hours();
+        let wage=r.rate*j.paid_hours();
         let gross=r.prices.iter().sum::<i64>();
         let node=&self.macro_economy.local[&b.center];
         let unit=node.unit.clone();
@@ -154,7 +159,7 @@ impl InitialWorld{
         if let Some((a,s,n))=&r.oil{
             legs.push(PaymentLeg{id:&oil,from:&payer,to:a,amount:*n,kind:"goods",reference:s});
         }
-        if let Err(e)=self.review_budget_bill(&j.owner,Bill::Army((j.hours() as u64).div_ceil(8))){
+        if let Err(e)=self.review_budget_bill(&j.owner,Bill::Army((j.paid_hours() as u64).div_ceil(8))){
             return if is_veto(&e){Ok(false)}else{Err(e)};
         }
         let l=&mut self.ledger;
@@ -168,6 +173,7 @@ impl InitialWorld{
         })?;
         if let Some((a,_,_))=&r.oil{self.collect_petrol(&b.center,j.fuel(),a,&oil);}
         if r.engine.is_some(){self.deliver_engine(&r);}
+        if let Some((cv,s,orders))=pair{self.launch_group(cv,s,orders);}
         let log=self.armies.air.logs.entry(b.trainer.clone()).or_default();
         drop(b);
         if matches!(j.mission,Mission::Survey(survey::Phase::Interpret,_)){
@@ -246,6 +252,7 @@ impl InitialWorld{
                     || !r.valid_signal(self,self.clock.snapshot().total_minutes)
                     || !r.valid_float(self,&log[..index],self.clock.snapshot().total_minutes)
                     || !r.valid_deck(self,&log[..index],self.clock.snapshot().total_minutes)
+                    || !r.valid_cruise(self,now)
                     || !r.valid_net(self,&log[..index],self.clock.snapshot().total_minutes)
                     || !r.guide_valid(&log[..index])
                     || !r.valid_survey(self,&log[..index]){return Err(bad());}
@@ -267,7 +274,7 @@ impl InitialWorld{
                     Mission::Survey(p,_) if p!=survey::Phase::Expose=>{},
                     _=>return Err(bad()),
                 }
-                previous=j.day;
+                previous=r.next_allowed_day(now);
                 let cost=r.cost().ok_or_else(bad)?;
                 if r.order.as_ref().is_some_and(|p|p.signer.is_empty() || p.job!=*j || !(cost..=MAX_AMOUNT).contains(&p.limit)){
                     return Err(bad());
@@ -278,7 +285,7 @@ impl InitialWorld{
                 let batch=j.batch();
                 let pay=format!("{batch}:pay");
                 if !self.ledger.has_payment_batch(&batch) || self.ledger.payment_minute(&pay)!=Some(j.day*DAY)
-                    || !self.ledger.has_payment(&pay,&payer,&worker,j.hours()*r.rate,"wage",&r.reference())
+                    || !self.ledger.has_payment(&pay,&payer,&worker,j.paid_hours()*r.rate,"wage",&r.reference())
                     || j.lots().iter().zip(&r.prices).enumerate().any(|(i,((g,_),&n))|{
                         let key=format!("{batch}:{i}");
                         self.ledger.payment_minute(&key)!=Some(j.day*DAY) || !self.ledger.has_payment(&key,&payer,&seller,n,"goods",g)

@@ -52,7 +52,7 @@ pub(super) fn foundation() -> io::Result<&'static Foundation> {
 // Durations are simulation assumptions, not claims about historical trials:
 // uniform personal equipment uses the steel helmet cycle, gun crew trials
 // use the survey and ranging cycle of the existing military mapping project.
-pub(super) const SERVICE_TRIALS: [(&str, &str); 68] = [
+pub(super) const SERVICE_TRIALS: [(&str, &str); 69] = [
     ("field_radio","naval_wireless"),
     ("guerrilla_organization","steel_helmet"),
     ("aerial_reconnaissance","military_aviation"),
@@ -81,6 +81,7 @@ pub(super) const SERVICE_TRIALS: [(&str, &str); 68] = [
     ("fast_battleships","naval_wireless"),
     ("aircraft_carriers","naval_wireless"),
     ("carrier_aircrew_training","military_aviation"),
+    ("carrier_task_groups","naval_wireless"),
     ("light_tanks","ambulance_trains"),
     ("infantry_tanks","ambulance_trains"),
     ("armoured_cars","ambulance_trains"),

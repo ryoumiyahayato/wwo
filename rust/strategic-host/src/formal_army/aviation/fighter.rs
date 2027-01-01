@@ -171,6 +171,7 @@ pub(super) struct Challenge{pub(super) t:i64,pub(super) target:String,site:[f64;
 pub(super) struct Deflected{pub(super) t:i64,pub(super) source:String,pub(super) damage:bool}
 impl Entry{
     pub(super) fn fighter_station(&self,t:i64)->Option<[f64;2]>{
+        if self.job.group().is_some(){return self.cover_position(t);}
         let Mission::Fighter(task)=&self.job.mission else{return None;};
         let (point,km)=task.post()?;
         let at=self.wheels()?[0]+km;
@@ -204,13 +205,13 @@ impl Entry{
         let prior=State::prior(log);
         if let Some(d)=&self.intercepted{
             if !self.flew() || self.recalled.is_some() || self.sight.is_some() || self.plates.is_some()
-                || !w.armies.air.logs.get(&d.source).is_some_and(|v|v.binary_search_by_key(&j.day,|e|e.job.day).ok()
+                || !w.armies.air.logs.get(&d.source).is_some_and(|v|v.binary_search_by_key(&self.activity_day(),Entry::activity_day).ok()
                     .and_then(|i|v[i].challenge.as_ref()).is_some_and(|c|c.target==j.base.trainer && c.t==d.t)){return false;}
         }
         if let Some(c)=&self.challenge{
             let Some(p)=self.fighter_station(c.t) else{return false;};
             let Some(v)=w.armies.air.logs.get(&c.target) else{return false;};
-            let Ok(i)=v.binary_search_by_key(&j.day,|e|e.job.day) else{return false;};
+            let Ok(i)=v.binary_search_by_key(&self.activity_day(),Entry::activity_day) else{return false;};
             let e=&v[i];
             let distance=ground_distance_metres(c.site,p);
             if c.t>now || c.t%5!=0 || !self.airborne_before(w,c.t) || !e.airborne_before(w,c.t)
@@ -231,8 +232,10 @@ impl InitialWorld{
         let t=(self.clock.snapshot().total_minutes/5+1)*5;
         self.armies.air.logs.values().filter_map(|v|{
             let e=v.last()?;
-            let Mission::Fighter(task)=&e.job.mission else{return None;};
-            let start=e.wheels()?[0]+task.post()?.1;
+            let start=if e.job.group().is_some(){e.wheels()?[0]}else{
+                let Mission::Fighter(task)=&e.job.mission else{return None;};
+                e.wheels()?[0]+task.post()?.1
+            };
             let next=t.max((start+4)/5*5);
             (e.leg==Some(sortie::Leg::Flying) && !e.stopped() && e.challenge.is_none() && next<start+30).then_some(next)
         }).min()
@@ -246,6 +249,7 @@ impl InitialWorld{
         for (key,log) in &self.armies.air.logs{
             let Some(e)=log.last() else{continue;};
             let Some(p)=e.fighter_station(t) else{continue;};
+            if e.embarked() && !e.group_live(self){continue;}
             if e.leg!=Some(sortie::Leg::Flying) || e.stopped() || e.challenge.is_some()
                 || log.iter().any(|r|!r.clear(self)){continue;}
             let target=self.armies.air.logs.iter().filter_map(|(k,v)|{

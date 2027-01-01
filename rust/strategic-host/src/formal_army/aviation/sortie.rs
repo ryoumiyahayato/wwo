@@ -80,6 +80,7 @@ impl InitialWorld{
         self.engage_air_posts(minute);
         self.encounter_fighters(minute);
         self.receive_deck_aircraft(minute);
+        self.deck_reports(minute);
         self.strike_posts(minute);
         self.take_air_plates(minute);
         if self.armies.air.marches.is_empty(){return;}
@@ -223,9 +224,10 @@ impl InitialWorld{
             let Some([from,to])=r.wheels() else{continue;};
             if minute!=from && minute!=to{continue;}
             let d=j.workplace().d;
-            let ok=self.jurisdiction_controller(d)==Some(j.owner.as_str()) && self.supply_controller(d)==Some(j.owner.as_str())
-                && self.administration().get(d).is_some_and(|a|!a.contested) && j.field_open(self)
-                && log.iter().all(|e|e.clear(self));
+            let ok=log.iter().all(|e|e.clear(self)) && if j.group().is_some(){r.group_live(self)}else{
+                self.jurisdiction_controller(d)==Some(j.owner.as_str()) && self.supply_controller(d)==Some(j.owner.as_str())
+                    && self.administration().get(d).is_some_and(|a|!a.contested) && j.field_open(self)
+            };
             let leg=if minute==from && r.leg==Some(Leg::Booked){
                 let wanted=match &j.mission{
                     Mission::Support(_)=>r.assigned(minute) && self.support_ready(r),
@@ -243,11 +245,12 @@ impl InitialWorld{
             }else if minute==to && r.leg==Some(Leg::Flying){
                 if ok || r.loaded{Leg::Returned}else{Leg::Interrupted}
             }else{continue;};
-            changed.push((key.clone(),leg));
+            changed.push((key.clone(),leg,(leg==Leg::Flying).then(||r.inspection(self)).flatten()));
         }
-        for (key,leg) in changed{
+        for (key,leg,inspection) in changed{
             let r=self.armies.air.logs.get_mut(&key).unwrap().last_mut().unwrap();
             r.leg=Some(leg);
+            if let Some(p)=inspection{r.sign_inspection(p);}
             if leg==Leg::Interrupted{r.plates=None;r.sight=None;}
         }
     }

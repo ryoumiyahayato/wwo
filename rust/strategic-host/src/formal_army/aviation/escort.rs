@@ -16,7 +16,7 @@ impl Entry{
         if !fighter::ready(prior){return false;}
         if let Some(d)=&self.screened{
             if !self.airborne_before(w,d.t) || self.recall_time(w)==Some(d.t)
-                || !w.armies.air.logs.get(&d.source).is_some_and(|v|v.binary_search_by_key(&self.job.day,|e|e.job.day).ok()
+                || !w.armies.air.logs.get(&d.source).is_some_and(|v|v.binary_search_by_key(&self.job.day,Entry::activity_day).ok()
                     .and_then(|i|v[i].challenge.as_ref()).is_some_and(|c|c.target==self.job.base.trainer && c.t==d.t)){
                 return false;
             }

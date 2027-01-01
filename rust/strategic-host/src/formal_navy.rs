@@ -28,6 +28,9 @@ mod convoy;
 #[path = "formal_navy/submarines.rs"]
 mod submarines;
 pub(super) use submarines::{SeaWatch,FleetFix,WaterReport};
+#[path="formal_navy/task_group.rs"]
+mod task_group;
+pub(super) use task_group::{Screen,StationPass};
 #[path = "formal_navy/sonar.rs"]
 mod sonar;
 #[path = "formal_navy/adoption.rs"]
@@ -194,6 +197,8 @@ pub(super) struct NavyBook {
     dreadnoughts:BTreeMap<String,destroyers::Commission>,
     #[serde(default,skip_serializing_if="BTreeMap::is_empty")]
     carriers:BTreeMap<String,destroyers::Commission>,
+    #[serde(default,skip_serializing_if="BTreeMap::is_empty")]
+    positions:BTreeMap<String,StationPass>,
     #[serde(skip_serializing_if="fast::Fast::empty")]
     fast:fast::Fast,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -520,6 +525,7 @@ impl InitialWorld {
             .filter(|f| f.government == owner)
             .ok_or_else(|| invalid("fleet command denied"))?;
         f.blockade_target = target.map(str::to_owned);
+        self.navy.positions.remove(fleet);
         self.refresh_naval_access()
     }
     pub(super) fn naval_segment_open(&self, owner: &str, edge: &str) -> bool {
@@ -629,6 +635,7 @@ impl InitialWorld {
         self.transport.network().has_sea_blockade(owner)
     }
     pub(super) fn validate_navy(&self) -> io::Result<()> {
+        if !self.valid_station_passes(){return Err(invalid("舰队新航令与实到航迹不符"));}
         self.validate_welding()?;
         self.validate_fast()?;
         let c = catalogue()?;

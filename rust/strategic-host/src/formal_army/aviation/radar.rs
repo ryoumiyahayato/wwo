@@ -58,7 +58,7 @@ impl Entry{
         if next(prior)!=stage{return false;}
         let Some(alert)=&self.alert else{return true;};
         let Some(log)=w.armies.air.logs.get(&alert.source) else{return false;};
-        let Ok(i)=log.binary_search_by_key(&j.day,|e|e.job.day) else{return false;};
+        let Ok(i)=log.binary_search_by_key(&j.day,Entry::activity_day) else{return false;};
         let r=&log[i];
         stage==Watch && alert.seen<=now && r.airborne_before(w,alert.seen) && r.job.owner!=j.owner
             && trace(&j.base,r,alert.seen).as_ref()==Some(alert)

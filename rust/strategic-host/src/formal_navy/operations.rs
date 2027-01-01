@@ -167,6 +167,7 @@ impl InitialWorld {
     ) -> io::Result<()> {
         self.check_fleet_voyage_fuel(id, &voyage)?;
         if self.deck_locked(id){return Err(invalid("转场、吊运或甲板工班尚未结束，暂不能离泊"));}
+        self.new_station_pass(id,&voyage);
         self.navy.fleets.get_mut(id).unwrap().voyage = Some(voyage);
         Ok(())
     }
@@ -749,6 +750,7 @@ impl InitialWorld {
                     if fire==0 || hull.integrity_bp==0{continue;}
                     let loss=(fire*1200/(hull.ships.tonnage()/120).max(1)).clamp(100,4000) as u16;
                     let zone=za.clone();
+                    let loss=self.cover_loss(target,if target==a{b}else{a},day,loss);
                     let n=damage.entry(target.clone()).or_default();
                     *n=n.saturating_add(loss);
                     self.navy.encounters.push(NavalEncounter{day,zone,fleets:[a.clone(),b.clone()],
@@ -870,6 +872,7 @@ impl InitialWorld {
             }
         }
         self.receive_sections(day);
+        self.return_groups(day)?;
         self.review_sections(day)?;
         self.review_series(&ids,day)?;
         self.review_destroyers(day,&ids)?;
@@ -885,6 +888,7 @@ impl InitialWorld {
         self.navy.last_day = Some(day);
         self.refresh_naval_access()?;
         self.advance_landings()?;
+        self.arrive_station_passes(day);
         self.trim_archived_landings();
         Ok(())
     }

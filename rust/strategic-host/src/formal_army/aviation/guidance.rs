@@ -37,7 +37,7 @@ impl Entry{
         let j=&self.job;
         let Some(post)=self.fighter_station(t) else{return false;};
         let Some(point)=target.air_position(t) else{return false;};
-        if !j.vector(){return sortie::dry(point,j.day) && sortie::dry(post,j.day);}
+        if !j.vector(){return sortie::dry(point,self.activity_day()) && sortie::dry(post,self.activity_day());}
         if !self.patched || self.alert.as_ref().is_none_or(|a|a.source!=target.job.base.trainer)
             || live && !self.net_live(w) || ground_distance_metres(point,post)>3000.
             || crop_day(j.day-1,point).shock==Shock::Flood || !target.airborne_before(w,t-5){return false;}

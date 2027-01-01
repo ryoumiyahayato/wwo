@@ -52,8 +52,10 @@ impl InitialWorld {
                 adults=adults.saturating_add(n.saturating_sub(serving));
             }
         }
-        engineers.saturating_sub(away)>=c as u64 && skilled.saturating_sub(engineers).saturating_sub(away)>=b as u64
-            && adults.saturating_sub(away)>=(a+b+c) as u64
+        let [hands,techs,pilots]=self.embarked_workers(pool);
+        engineers.saturating_sub(away).saturating_sub(pilots)>=c as u64
+            && skilled.saturating_sub(engineers).saturating_sub(away).saturating_sub(techs)>=b as u64
+            && adults.saturating_sub(away).saturating_sub(hands+techs+pilots)>=(a+b+c) as u64
     }
     pub(super) fn air_location(&self,f:&str,day:i64,petrol:bool)->io::Result<Option<Location>>{
         let Some(line)=self.enterprises.lines.get(f) else{return Ok(None)};
@@ -120,6 +122,7 @@ impl InitialWorld {
         }).chain(self.technology_v2.air.foreign.booked.iter().flat_map(|q|q.crews())
             .flat_map(|(p,[_,b,c,_])|std::iter::repeat(p).take((b+c) as usize)))
             .chain(self.technology_v2.air.water.crews().flat_map(|(p,[_,b,c,_])|std::iter::repeat(p).take((b+c) as usize)))
+            .chain(self.group_workers(true))
     }
     pub(in crate::formal_bootstrap) fn flight_labor(&self)->impl Iterator<Item=&String>{
         self.technology_v2.air.reserved.iter().flat_map(|(s,t)|std::iter::repeat(&s.pool).take(t.crew()[0] as usize)
@@ -128,6 +131,7 @@ impl InitialWorld {
             .chain(self.technology_v2.air.foreign.booked.iter().flat_map(|q|q.crews())
                 .flat_map(|(p,[a,_,_,_])|std::iter::repeat(p).take(a as usize)))
             .chain(self.technology_v2.air.water.crews().flat_map(|(p,[a,_,_,_])|std::iter::repeat(p).take(a as usize)))
+            .chain(self.group_workers(false))
     }
     pub(in crate::formal_bootstrap) fn flight_mentors(&self,pool:&str,day:i64)->u64{
         self.technology_v2.air.fields.values().filter_map(|f|{
