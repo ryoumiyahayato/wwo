@@ -234,6 +234,11 @@ impl InitialWorld {
         self.market_quotes.at(self.clock.snapshot().total_minutes - delay, source)
     }
 
+    /// All goods on this sheet arrived via the same wire or postal trip.
+    pub(super) fn delivered_sheet(&self, observer: &str, source: &str) -> Option<&[Option<MarketQuoteSnapshot>]> {
+        Some(&self.delivered(observer, source)?.goods)
+    }
+
     pub(super) fn delivered_shortage(&self, observer: &str, source: &str) -> Option<bool> {
         let mut quotes = self.delivered(observer, source)?.goods.iter().flatten().peekable();
         quotes.peek()?;

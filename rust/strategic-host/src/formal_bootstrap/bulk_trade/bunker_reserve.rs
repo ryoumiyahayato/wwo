@@ -142,17 +142,23 @@ impl Reserve {
         if paid > covered {
             book.quay_coal.insert(crate::formal_macro::aden::SHORE.into(), paid);
         }
-        let mut seen = BTreeSet::new();
+        let started = std::time::Instant::now();
+        let now = world.clock.snapshot().total_minutes;
+        let mut seen = vec![false; offers.len()];
+        let mut inbound = vec![None; buyers.len()];
+        let mut forecasts = Vec::new();
         let mut restarts = Vec::new();
         for &index in &self.failed {
             let o = &offers[index];
-            if !seen.insert(index) { continue; }
+            if std::mem::replace(&mut seen[index], true) { continue; }
             let Some(buyer) = buyers[o.target].as_ref() else { continue };
             let restart = !buyer.has_room();
             if restart && (!world.economic_opening.industry_rubber_reserve() || o.aggregate
                 || o.good.as_str() != "natural_rubber" || o.fallback.is_none()) { continue; }
             let d = &o.destination.pool;
-            let incoming = book.all.get(&(d.stock.clone(), o.good.as_ref().clone())).copied().unwrap_or_default();
+            let incoming = *inbound[o.target].get_or_insert_with(|| {
+                book.all.get(&(d.stock.clone(), o.good.as_ref().clone())).copied().unwrap_or_default()
+            });
             let amount = (o.need - incoming).min(o.supply - used[o.source]);
             let source = &world.macro_economy.local[&o.origin.pool.stock];
             let capital = world.macro_economy.local[&d.stock].producer_cash.floor();
@@ -183,8 +189,22 @@ impl Reserve {
             let Some(path) = world.transport.station_route(o.origin.station, o.destination.station, o.modes, 1) else { continue };
             if !path.route.legs.iter().any(|leg| leg.mode == TransportMode::Shipping) { continue; }
             let window = DeliveryWindow { cutoff: world.spot_cutoff(), ordinary: o.baseline - incoming };
-            let now = world.clock.snapshot().total_minutes;
-            let Some(lot) = o.price_path(world, &limit, &path, &mut false, window, now, true)? else { continue };
+            forecasts.push((index, account, limit, path, window));
+        }
+        crate::runtime_perf::stage(now - 15, "reserve.routes", started.elapsed());
+        let pricing = std::time::Instant::now();
+        // Failed sailings are inquiries against the same post-auction calendar.
+        // Only price in parallel. Apply each port claim in first-failure order,
+        // including the first error and the tie-breaking Aden forecast.
+        let quotes: Vec<_> = forecasts.par_iter().with_min_len(32).map(|(index, _, limit, path, window)| {
+            offers[*index].price_path(world, limit, path, &mut false, *window, now, true)
+        }).collect();
+        crate::runtime_perf::stage(now - 15, "reserve.quotes", pricing.elapsed());
+        for ((index, account, ..), result) in forecasts.into_iter().zip(quotes) {
+            let Some(lot) = result? else { continue; };
+            let o = &offers[index];
+            let d = &o.destination.pool;
+            let restart = account.is_some();
             let mut ports = BTreeMap::<String, (i64, i64)>::new();
             let mut first = None;
             let mut valid = true;

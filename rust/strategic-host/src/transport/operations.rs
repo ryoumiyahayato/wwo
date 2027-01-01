@@ -1330,16 +1330,22 @@ impl Operations {
         self.merchant_trees.extend(trees);
     }
 
-    pub(crate) fn merchant_sample(&mut self, from: &str, to: &str, modes: ModeSet, now: i64) -> Option<Plan> {
+    pub(crate) fn merchant_sample(&self, from: &str, to: &str, modes: ModeSet, now: i64) -> Option<Plan> {
         let net = &self.network;
-        if net.has_naval_restrictions() || modes.0 != ModeSet::ALL.0 {
-            return self.quote_service_from_origin(from, to, from, modes, 1, now, Traffic::PlayerFreight).ok();
-        }
         if now < self.now || from == to { return None; }
+        if net.has_naval_restrictions() || modes.0 != ModeSet::ALL.0 {
+            // Same one-slot PlayerFreight search, including both endpoints'
+            // blockades and the empty-weight bridge exclusions. No cache writes.
+            let route = net.land_dispatch(from, to, modes, &self.freight_technology)?;
+            return self.schedule(route, 1, now, Traffic::PlayerFreight, i64::MAX, Some(from)).ok();
+        }
         let start = *net.node_ids.get(net.routing_node(from)?)?;
         let end = *net.node_ids.get(net.routing_node(to)?)?;
-        let tree = self.merchant_trees.entry(start).or_insert_with(||
-            BulkTree::for_traffic(net, start, &self.freight_technology, 1, Traffic::PlayerFreight));
+        let fallback;
+        let tree = if let Some(tree) = self.merchant_trees.get(&start) { tree } else {
+            fallback = BulkTree::for_traffic(net, start, &self.freight_technology, 1, Traffic::PlayerFreight);
+            &fallback
+        };
         let path = tree.path(net, start, end)?;
         let route = net.describe(&TransportRequest {
             from: net.nodes[start].id.clone(), to: net.nodes[end].id.clone(),
