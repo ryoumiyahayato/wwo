@@ -112,14 +112,35 @@ fn v164_native_autonomous_research_continuity() -> io::Result<()> {
     let ordinary = w.enterprises.lines.values().find(|line|
         line.state.operating_id() == Some("coal_mine") && !line.plant.namdang_site()).expect("ordinary mine");
     assert!(w.research_conversion(&ordinary.plant, "coal_mine", pump));
-    let mut stills = 0;
+    let (mut stills, mut chemicals) = (0, 0);
     for (firm, &n) in &w.enterprises.industry_daily_batches {
         let Some(line) = w.enterprises.lines.get(firm) else { continue };
-        if line.state.operating_id() == Some("oil_refinery") && n > 0 && n <= line.plant.original_still_batches() {
-            assert!(!w.industrial_observations_started(&line.plant.organization(), "chemical_processing"), "{firm}");
+        let plant = &line.plant;
+        if n <= 0 || !matches!(plant.recipe.as_str(), "oil_refinery" | "chemical_works") { continue; }
+        let owner = plant.organization();
+        let method = line.method_on(1).expect("D1 production method");
+        if method.id == "oil_refinery" && n <= plant.original_still_batches() {
+            assert!(!w.industrial_observations_started(&owner, "chemical_processing"), "{firm}");
             stills += 1;
+        } else if method.recipe == "chemical_works" { chemicals += 1; }
+        else { continue; }
+        assert_eq!(w.last_production_close(&owner), Some((1, n)), "{owner}");
+        let expand = w.can_expand_industrial_line(plant);
+        let reinstall = w.can_commission_method(&owner, plant, &method.id);
+        for tech in method.required_technologies() {
+            let opening = w.technology_known_by(&owner, tech, 0);
+            let known = w.technology_known_by(&owner, tech, 1);
+            let observed = w.industrial_observations_started(&owner, tech);
+            eprintln!("V164 D1 owner={owner} batches={n} method={} tech={tech} known_d0={opening} known_d1={known} observed={observed} expand={expand} reinstall={reinstall}", method.id);
+            assert_eq!(known, opening, "{owner} {tech}");
+            assert!(known || (!expand && !reinstall), "{owner} {tech}");
+        }
+        for target in crate::tech_pm::catalog().methods().filter(|m| m.recipe == method.recipe && m.id != method.id) {
+            assert!(!w.can_commission_method(&owner, plant, &target.id)
+                || target.unlocked(w.clock, |tech| w.technology_known_by(&owner, tech, 0)), "{owner} {}", target.id);
         }
     }
+    assert!(stills > 0, "no settled original refinery shift");
     let (mut classes, mut fees, mut taught, mut practice) = (0, 0_i128, 0_u64, 0_u64);
     for (pool, c) in w.population.invoiced_classes() {
         assert!(w.verified_invoice(pool, c, true).is_some(), "{} {pool}", c.government);
@@ -130,7 +151,7 @@ fn v164_native_autonomous_research_continuity() -> io::Result<()> {
         practice += practical;
     }
     let active = w.technology.research.values().filter(|s| s.active.is_some()).count();
-    eprintln!("V164 native D1 active={active} original_still_shifts={stills} paid_classes={classes} school_paid={fees} theory_hours={taught} practical_hours={practice}");
+    eprintln!("V164 native D1 active={active} original_still_shifts={stills} chemical_shifts={chemicals} paid_classes={classes} school_paid={fees} theory_hours={taught} practical_hours={practice}");
 
     // Prefer an enterprise. If the native close only commissioned government
     // work, keep following it while seeking the first firm in this same cycle.
