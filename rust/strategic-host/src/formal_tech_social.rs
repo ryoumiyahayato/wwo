@@ -5,7 +5,7 @@ use crate::formal_population::skill_pipeline::TERM;
 
 enum Requirement { Brief, Higher, Demand, Roads, Settlement, Appeals, Accounts, Arts, HomeRule, Institute, Planning, Protection, Primary, Apprenticeship, Prices, Housing, Civic(MemberUse) }
 #[derive(Clone,Copy)]
-enum MemberUse { Pool, Pension, Income, Injury, Sector, Secret, Relief, Enforcement, Arbitration, Works, Bargaining, Federation, Branch, Recall, Delegation, Poll, Members, Press, Postal, Illustrated, Daily, Agency, Reporting, Library, Exchange, Evening, Adult }
+enum MemberUse { MineHours, Pool, Pension, Income, Injury, Sector, Secret, Relief, Enforcement, Arbitration, Works, Bargaining, Federation, Branch, Recall, Delegation, Poll, Members, Press, Postal, Illustrated, Daily, Agency, Reporting, Library, Exchange, Evening, Adult }
 
 pub(super) struct Trial {
     use_case: Requirement,
@@ -88,6 +88,8 @@ pub(super) const TRIALS: &[Trial] = &[
         days:crate::formal_bootstrap::council::MANDATE_DAYS, basis:"按会员决议三十日履约期核验调解人、建议和双方签收" },
     Trial { use_case:Requirement::Civic(MemberUse::Works), id:"works_councils", direction:"governance",
         days:crate::formal_bootstrap::council::MANDATE_DAYS, basis:"按会员决议三十日履约期核验车间代表和实名班薪" },
+    Trial { use_case:Requirement::Civic(MemberUse::MineHours), id:"eight_hour_day", direction:"labour_relations",
+        days:crate::formal_bootstrap::council::MANDATE_DAYS, basis:"沿用集体谈判三十日履约期核对矿厂普工实耗、换班名额和限产"},
     Trial { use_case:Requirement::Civic(MemberUse::Bargaining), id:"collective_bargaining", direction:"labour_relations",
         days:crate::formal_bootstrap::council::MANDATE_DAYS, basis:"沿用会员决议三十日履约期核对工种、议薪和雇主支付能力" },
     Trial { use_case:Requirement::Civic(MemberUse::Federation), id:"federated_associations", direction:"governance",
@@ -140,6 +142,7 @@ impl InitialWorld {
                 MemberUse::Arbitration=>self.arbitration_site(owner),
                 MemberUse::Works=>self.works_site(owner),
                 MemberUse::Bargaining=>self.bargaining_site(owner),
+                MemberUse::MineHours=>self.mine_hours_site(owner),
                 MemberUse::Federation=>self.federation_site(owner),
                 MemberUse::Branch=>self.branch_site(owner),
                 MemberUse::Recall=>self.recall_site(owner),

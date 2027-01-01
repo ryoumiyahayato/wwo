@@ -248,6 +248,10 @@ impl LocalMarket {
             && (r.owner_funded || r.private==0)).then_some((r.owner_funded,w.base_weight))
     }
 
+    pub(crate) fn ordinary_shift_hours(&self,site:&str,minute:i64)->Option<f64>{
+        Some(self.background_wages.named.get(&minute)?.get(site)?.shift.ordinary_hours)
+    }
+
     pub(crate) fn factory_operator(&self,site:&str,minute:i64)->Option<&str> {
         Some(&self.background_wages.named.get(&minute)?.get(site)?.shift.operator)
     }

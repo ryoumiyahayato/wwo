@@ -392,6 +392,7 @@ impl InitialWorld {
             if self.bargaining_agent(id)!=Some(self.player.as_str()) {
                 if let Some(draft)=self.consult_agenda(id).and_then(|m|schedule(lead,m)){return Some(draft);}
             }
+            if let Some(draft)=self.hours_agenda(id).filter(|_|!self.awaiting_sector_invite(id)).and_then(|m|schedule(lead,m)){return Some(draft);}
             if let Some(draft)=self.wage_agenda(id).filter(|_|!self.awaiting_sector_invite(id)).and_then(|m|schedule(lead,m)){return Some(draft);}
             if let Some(draft)=self.conference_start(id).and_then(|m|schedule(lead,m)) {return Some(draft);}
         }

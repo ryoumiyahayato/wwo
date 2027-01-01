@@ -257,6 +257,8 @@ impl InitialWorld {
         self.enterprises.industry_daily_batches.clear();
         let previous_stops = std::mem::take(&mut self.enterprises.industry_daily_stops);
         let day = boundary.current_day();
+        let mine_orders=self.mine_hour_orders(day);
+        let mut mine_relief=Vec::new();
         // Bind even idle sites before either direct or deferred production
         // sales can settle. An acquired plant uses the operator's real wallet.
         let sites = self.factory_roster();
@@ -465,7 +467,20 @@ impl InitialWorld {
             let skilled_slots=plant.method.as_ref().map_or(0,|m|m.labor.iter()
                 .filter(|l|l.occupation_id=="skilled_worker").map(|l|i64::from(l.workers)).sum::<i64>()).clamp(0,crew);
             let watches=act.watches(shift_hours);
-            let roster_crew=crew * watches;
+            // Only the ordinary share of the actual grade-adjusted hours
+            // is covered. Each relief worker shares the existing piece rate.
+            // Count additional residents in both bids and final hiring.
+            let relief=mine_orders.get(&operator).filter(|(site,_)|*site==plant.site())
+                .and_then(|&(_,n)|{
+                    let (good,units)=primary?;
+                    let actual=inputs.resources.mine_hours(plant.district_id,good,units,nominal_hours);
+                    let cap=if act.daily_hours==0 {8} else {i64::from(act.daily_hours.min(8))};
+                    let ordinary=plant.ordinary_posts();
+                    let required=(actual*ordinary as f64/crew as f64/cap as f64-1e-9).ceil() as i64;
+                    let extra=required-ordinary*watches;
+                    (extra>0).then_some((n,extra))
+                });
+            let roster_crew=crew * watches+relief.map_or(0,|(_,extra)|extra);
             let skilled_slots=skilled_slots * watches;
             let classified=*adults+documented;
             let regular=if skilled_slots==0 { classified/roster_crew } else {
@@ -697,6 +712,7 @@ impl InitialWorld {
                 }
                 // Named residents are excluded from both shift_labor and
                 // local_economic_inputs. Charge only the remaining positions.
+                if let Some((n,extra))=relief {mine_relief.push((n,completed*extra));}
                 let assigned = completed * roster_crew - named.len() as i64;
                 let classified = assigned.min(*adults);
                 let registered = (assigned - classified).min(documented);
@@ -716,6 +732,7 @@ impl InitialWorld {
             &mut self.ledger, boundary.snapshot().total_minutes, invoices, local,
         )?;
         self.settle_grid(day,grid,local)?;
+        self.mark_mine_hours(day,mine_relief);
         for (org,(capacity,completed)) in shift_receipts {
             self.org_registry.allocation.observe(&org,"production",day,capacity,completed,"批");
         }

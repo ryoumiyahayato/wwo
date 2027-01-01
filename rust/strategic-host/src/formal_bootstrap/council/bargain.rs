@@ -13,6 +13,8 @@ mod enforcement;
 use enforcement::{Complaint,ENFORCEMENT};
 mod arbitration;
 use arbitration::{ARBITRATION,Mediation};
+mod hours;
+use hours::{HOURS,Relief};
 mod works;
 use works::{ShopFloor,WORKS};
 
@@ -33,6 +35,8 @@ pub struct Bargain {
     mediation:Option<Mediation>,
     #[serde(default,skip_serializing_if="Option::is_none")]
     sector:Option<Sector>,
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    relief:Option<Relief>,
     hours:i64,
     limit:i64,
     seats:usize,
@@ -47,6 +51,7 @@ struct Trade {
 
 impl Bargain {
     pub(super) fn label(&self)->String {
+        if self.relief.is_some(){return format!("{} · 矿厂普工每日最多8小时，签后隔日起首个超时生产日增配轮休，缺员限产。原计件额按实耗人时分配",self.site);}
         if let Some(s)=&self.sector{return format!("{} · {} 小时 · {} 人 · {}",self.site,self.hours,self.seats,s.title());}
         if let Some(a)=&self.mediation{return format!("{} · {} 小时新班 · {} 人 · {}",self.site,self.hours,self.seats,a.title(self.limit));}
         if let Some(s)=&self.shop{return format!("{} · {} · 最多 {} 人，每人新班补降薪上限 {} 分",self.site,s.label(self.hours),self.seats,self.limit);}
@@ -125,7 +130,7 @@ impl InitialWorld {
         let charter=row.charter();
         let occupation=self.shift_occupation(person)?;
         if row.status()!=Status::Active{return None;}
-        let mut b=Bargain{operator,site,agent:agent.into(),officer,scope:Some(Trade{charter,occupation}),shop,mediation:None,sector:None,hours,limit:0,seats:0};
+        let mut b=Bargain{operator,site,agent:agent.into(),officer,scope:Some(Trade{charter,occupation}),shop,mediation:None,sector:None,relief:None,hours,limit:0,seats:0};
         let group=self.wage_group(id,&b);
         b.seats=group.len(); if b.seats>512{return None;}
         b.limit=(*group.values().max()?).min(self.workshop_license_budget(&b.operator)?/b.seats as i64);
@@ -134,7 +139,8 @@ impl InitialWorld {
     }
 
     pub(super) fn fresh_wage_draft(&self,id:&OrgId,slot:usize,b:&Bargain)->bool{
-        b.sector.as_ref().is_none_or(|s|s.waiting() && self.sector_agenda(id).as_ref()==Some(&Measure::Bargain(b.clone())))
+        b.relief.as_ref().is_none_or(|_|self.hours_agenda(id).as_ref()==Some(&Measure::Bargain(b.clone())))
+            && b.sector.as_ref().is_none_or(|s|s.waiting() && self.sector_agenda(id).as_ref()==Some(&Measure::Bargain(b.clone())))
             && b.mediation.as_ref().is_none_or(|a|a.pending() && self.arbitration_agenda(id).as_ref()==Some(&Measure::Bargain(b.clone())))
             && b.shop.as_ref().is_none_or(|s|s.has_voice(slot,&self.player)
             && self.works_agenda(id).as_ref()==Some(&Measure::Bargain(b.clone())))
@@ -150,6 +156,7 @@ impl InitialWorld {
     }
 
     pub(super) fn check_wage_offer(&self,id:&OrgId,b:&Bargain)->io::Result<()>{
+        if b.relief.is_some(){return self.check_hours_offer(id,b);}
         let key=OrgId::new(&b.operator)?;
         let officer=self.org_registry.office_person(&key)
             .or_else(||self.organization(&b.operator)?.principal()).unwrap_or(&b.operator);
@@ -177,7 +184,8 @@ impl InitialWorld {
         {
             let m=self.chamber_mut(id).motions.iter_mut().find(|m|m.number==n).unwrap();
             if let Measure::Bargain(inner)=&m.measure{
-                if inner.sector.as_ref().is_some_and(Sector::waiting){m.note="本会代表已签，待同业独立表决与签署，不占企业款".into();}
+                if inner.relief.is_some(){m.note="会员代表已签，待厂方接受普工八小时轮休与缺员限产".into();}
+                else if inner.sector.as_ref().is_some_and(Sector::waiting){m.note="本会代表已签，待同业独立表决与签署，不占企业款".into();}
                 else if inner.sector.is_none(){m.note="工会代表已签，待企业确认预留一班补薪".into();}
             }
         }
@@ -187,6 +195,7 @@ impl InitialWorld {
     fn fund_wage_offer(&mut self,id:&OrgId,n:u64,b:&Bargain)->io::Result<()>{
         if b.sector.as_ref().is_some_and(Sector::waiting){return Err(invalid("同业代表尚未共同签署"));}
         self.check_wage_offer(id,b)?;
+        if b.relief.is_some(){return self.sign_mine_hours(id,n,b);}
         let now=self.clock.snapshot().total_minutes;
         let group:BTreeSet<_>=self.wage_group(id,b).into_keys().collect();
         let book=&self.org_registry.councils;
@@ -224,11 +233,12 @@ impl InitialWorld {
             return self.close_motion(id,n,Stage::Revoked,"谈判或新班期限届满，未领款解冻");
         }
         if day<m.implementation_day() || o.is_some_and(|o|o.funded.is_some()){return Ok(());}
+        if b.relief.as_ref().is_some_and(|r|r.signed.is_some()){return Ok(());}
         let offered=o.is_some();
         let pending=self.chamber_mut(id).motions.iter_mut().find(|m|m.number==n).unwrap();
         pending.stage=Stage::Executing;
         if self.check_wage_offer(id,&b).is_err(){
-            self.chamber_mut(id).motions.iter_mut().find(|m|m.number==n).unwrap().note="待复核在岗名册、签署人及企业可付余款".into();
+            self.chamber_mut(id).motions.iter_mut().find(|m|m.number==n).unwrap().note=if b.relief.is_some(){"待复核实付矿班、超时工位与双方签署人"}else{"待复核在岗名册、签署人及企业可付余款"}.into();
             return Ok(());
         }
         if let Some(a)=b.mediation.as_ref().filter(|a|a.pending()){
@@ -249,7 +259,7 @@ impl InitialWorld {
         if b.sector.as_ref().is_some_and(Sector::waiting){return Ok(());}
         if b.officer!=self.player && !self.player_directs(&b.operator)
             && self.fund_wage_offer(id,n,&b).is_err(){
-            self.chamber_mut(id).motions.iter_mut().find(|m|m.number==n).unwrap().note="未能预留班款，原工资照旧".into();
+            self.chamber_mut(id).motions.iter_mut().find(|m|m.number==n).unwrap().note=if b.relief.is_some(){"轮班协议尚未生效，沿用原排班"}else{"未能预留班款，原工资照旧"}.into();
         }
         Ok(())
     }
@@ -266,6 +276,11 @@ impl InitialWorld {
                 || if firm { b.sector.as_ref().is_some_and(Sector::waiting) || b.operator!=id.as_str() || b.officer!=self.player }
                    else {b.agent!=self.player || offers.contains_key(&m.number)} {return;}
             if self.check_wage_offer(host,b).is_ok(){
+                if b.relief.is_some(){
+                    let action=if firm {"厂方签署换班协议"}else{"工会提交换班协议"};
+                    result.push((m.number,format!("{action} #{} · {} · {}",m.number,host.as_str(),b.label())));
+                    return;
+                }
                 let action=if firm {"企业签约并冻结一班总额"}else{"向雇主提交会员条件"};
                 result.push((m.number,format!("{action} #{} · {} · {} · 合计上限 {} 分",m.number,host.as_str(),b.label(),b.total().unwrap())));
             }
@@ -310,6 +325,17 @@ impl InitialWorld {
         let keys:Vec<_>=self.org_registry.councils.offers.keys().copied().collect();
         for n in keys{
             let o=&self.org_registry.councils.offers[&n];
+            if o.funded.is_none(){
+                let id=o.union.clone();
+                if let Measure::Bargain(b)=&self.motion(&id,n)?.measure {
+                    if let Some((day,extra))=b.relief.as_ref().and_then(|r|r.served){
+                        if day==self.clock.current_day(){
+                            self.close_motion(&id,n,Stage::Completed,&format!("矿厂按八小时上限增配普工 {extra} 人，原计件按实耗分摊"))?;
+                        }
+                    }
+                }
+                continue;
+            }
             let Some((at,account,people))=&o.funded else{continue};
             let id=o.union.clone();
             let Measure::Bargain(b)=&self.motion(&id,n)?.measure else{return Err(invalid("缺原授权"));};
@@ -374,16 +400,21 @@ impl InitialWorld {
             && b.shop.as_ref().is_none_or(|s|s.valid(b,m) && self.held_before_retirement(id.as_str(),WORKS,m.opened))
             && m.basis==Power::Members && b.agent.starts_with("person:") && b.agent!=b.officer
             && b.scope.as_ref().is_none_or(|s|matches!(s.occupation.as_str(),"farmer"|"laborer")) && !b.site.is_empty() && OrgId::new(&b.operator).is_ok() && id.as_str()!=b.operator
-            && (1..=24).contains(&b.hours) && (1..=512).contains(&b.seats) && b.limit>0 && b.total().is_some()
+            && (1..=24).contains(&b.hours) && (1..=512).contains(&b.seats) && b.total().is_some()
             && self.held_before_retirement(id.as_str(),TOPIC,m.opened)
             && (!(m.stage.binding() || m.stage==Stage::Completed) || m.tally.carried(false))
-            && (m.stage==Stage::Completed)==self.ledger.has_payment_batch(&payroll(m.number))
+            && b.relief.as_ref().map_or_else(||b.limit>0 && (m.stage==Stage::Completed)==self.ledger.has_payment_batch(&payroll(m.number)),|r|self.valid_mine_hours(id,m,b,r))
     }
 
     pub(super) fn wage_adoption(&self,id:&OrgId,out:&mut crate::formal_bootstrap::tech::Adoption<'_>){
-        if !out.has(SECTOR) && !out.has(TOPIC) && !out.has(WORKS) && !out.has(ARBITRATION) && !out.has(ENFORCEMENT){return;}
+        if !out.has(HOURS) && !out.has(SECTOR) && !out.has(TOPIC) && !out.has(WORKS) && !out.has(ARBITRATION) && !out.has(ENFORCEMENT){return;}
         for m in self.organization_motions(id){
             let Measure::Bargain(b)=&m.measure else{continue};
+            if let Some(r)=&b.relief {
+                if let Some((day,extra))=r.served{out.used(HOURS,day,b.site.clone(),extra,"名普工换班");}
+                else if let Some(at)=r.signed{out.signed(HOURS,at/MINUTES_PER_DAY,b.site.clone(),"双方已签八小时轮休");}
+                continue;
+            }
             if out.has(ENFORCEMENT){
                 if let Some(c)=self.org_registry.councils.offers.get(&m.number).and_then(|o|o.complaint.as_ref()){
                     out.signed(ENFORCEMENT,c.filed/MINUTES_PER_DAY,b.site.clone(),"已申诉，等普通工资结清");
@@ -423,6 +454,13 @@ impl InitialWorld {
             }
         }
         // Filter the small active attendance index before touching chambers.
+        if self.work.factory_staff.values().any(|b|b.end/MINUTES_PER_DAY==day) {
+            for (id,c) in &book.sessions {
+                if c.participation.keys().any(|p|self.work.factory_staff.contains_key(p)) && self.live_labor_topic(id,HOURS,day) && self.mine_hours_site(id.as_str()) {
+                    windows.entry(id.as_str().into()).or_default().insert(HOURS);
+                }
+            }
+        }
         if self.work.factory_staff.iter().any(|(p,b)|b.end/MINUTES_PER_DAY==day
             && self.work.factory_history.get(p).is_some_and(|v|v.len()>=2)){
             for (id,c) in &book.sessions{
@@ -443,6 +481,9 @@ impl InitialWorld {
         let mut result=Vec::new();
         if self.live_labor_topic(&id,ENFORCEMENT,day) && self.enforcement_site(owner){
             result.push((ENFORCEMENT,1,day as u32,("双签合同欠薪","班")));
+        }
+        if self.live_labor_topic(&id,HOURS,day) && self.mine_hours_site(owner){
+            result.push((HOURS,1,day as u32,("本矿已付末班及超额普工人时","班")));
         }
         if self.live_labor_topic(&id,WORKS,day){
             if let Some(b)=self.org_registry.councils.sessions.get(&id)
