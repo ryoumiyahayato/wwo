@@ -1962,11 +1962,11 @@ pub(super) fn current_premium(world: &InitialWorld, book: &MarketBook, policy: &
     if !transport_restricted && !place.is_some_and(|place| policy.embargo_target(place)) { return 0; }
     #[cfg(test)] super::step::settlement_tests::count(1, 1);
     super::step::observe_probe(super::step::Probe::Premium, || {
-        if world.macro_economy.last_settlement_hour() > 0 && fresh_terms(good).is_none() {
+        if fresh_terms(good).is_none() {
             return shelf_premium(world, book, policy, center, good, quote).unwrap_or_default();
         }
-        // Opening population estimates and perishable goods also need the
-        // census and cold-chain path in the multi-market quote book.
+        // Perishables use the radius, horizon and cold-chain checks in the
+        // multi-market quote book.
         let mut premiums = BTreeMap::new();
         match_quotes(world, book, policy, Some(&BTreeSet::from([good])), Some(center), None, Some(&mut premiums), None, None);
         premiums.get(center).and_then(|goods| goods.get(good)).copied().unwrap_or(0)
@@ -2020,19 +2020,29 @@ fn shelf_premium(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
     if !check_bans && common.as_ref().is_some_and(|live| nominal.iter().zip(live.iter()).all(|(a, b)| {
         a.is_none_or(|a| b.is_some_and(|b| a.fare >= b.fare && a.slots <= b.slots))
     })) { return None; }
+    // On opening day use today's census and the opening price curve.
+    // MarketBook::current_quote has already checked the population stamp.
+    let census = if economy.last_settlement_hour() == 0 { Some(economy.district_commodity(good)?) } else { None };
     let (mut normal, mut open) = (0.0_f64, 0.0_f64);
     for (key, seller) in &economy.local {
         let Some(row) = seller.goods.get(good) else { continue };
         let stock = row.inventory + seller.opening_oil_tonnes(good);
         if stock < 0.001 { continue; }
-        let ask = row.price_ticks_at(row.price_centimes) as f64 / PRICE_SCALE as f64;
+        let opening = if let Some(item) = &census {
+            let Some(node) = book.nodes.get(key) else { continue };
+            let Some(q) = MarketBook::base_quote(world, key, node, item) else { continue };
+            Some(q)
+        } else { None };
+        let price = opening.as_ref().map_or(row.price_centimes, |q| q.unit_centimes);
+        let ask = row.price_ticks_at(price) as f64 / PRICE_SCALE as f64;
         if local - ask <= normal.min(open) { continue; }
         let Some(node) = book.nodes.get(key) else { continue };
         let Some(from) = key.strip_prefix("market:center:").or_else(|| net.area_node(&node.unit)) else { continue };
         if from == to { continue; }
         let Some(start) = transport.freight_station(from) else { continue };
         if transport.freight_unit(from) != Some(node.unit.as_str()) { continue; }
-        let (demand, produced) = seller.public_flows(good);
+        let (demand, produced) = opening.map_or_else(|| seller.public_flows(good),
+            |q| (q.demand_units_per_day, q.production_units_per_day));
         let offered = seller.export_bids.get(good).copied().unwrap_or_default().min(produced);
         let supply = exportable(stock, SPOT_DAYS * demand, 0., offered, seller.reserve_shelf(good), 0., liquidity);
         if supply < 0.001 { continue; }
