@@ -5,6 +5,8 @@ use crate::formal_bootstrap::technology_v2::tariff_shift_present as shift_presen
 mod military;
 #[path="alloy/yard.rs"]
 mod yard;
+#[path="alloy/cutters.rs"]
+mod cutters;
 
 // One simulated 100 kg fitting. Coal, pig iron and lumber are the ordinary
 // non-steel kit. The last two inputs go into this order's melt only.
@@ -43,11 +45,13 @@ pub(in crate::formal_bootstrap) struct Book {
     samples:BTreeMap<String,military::Sample>,
     #[serde(skip_serializing_if="yard::Yard::empty")]
     yard:yard::Yard,
+    #[serde(skip_serializing_if="cutters::Cutters::empty")]
+    cutters:cutters::Cutters,
 }
 
 impl Book {
     pub(in crate::formal_bootstrap) fn empty(&self)->bool {
-        self.signed.is_empty() && self.bids.is_empty() && self.delivered.is_empty() && self.samples.is_empty() && self.yard.empty()
+        self.signed.is_empty() && self.bids.is_empty() && self.delivered.is_empty() && self.samples.is_empty() && self.yard.empty() && self.cutters.empty()
     }
 }
 
@@ -215,6 +219,7 @@ impl InitialWorld {
             .chain(book.delivered.values().map(Bid::batch))
             .chain(book.samples.values().flat_map(military::Sample::retained))
             .chain(book.yard.receipts())
+            .chain(book.cutters.receipts())
     }
 
     fn valid_alloy_bid(&self,bid:&Bid,paid:bool)->bool {
@@ -283,6 +288,7 @@ impl InitialWorld {
     // offer one named shop a 28-day slot. Nothing is debited on signature.
     pub(in crate::formal_bootstrap) fn alloy_adoption(&self,owner:&str,out:&mut crate::formal_bootstrap::tech::Adoption<'_>) {
         self.fitting_adoption(owner,out);
+        self.cutter_adoption(owner,out);
         let Some(firm)=self.organization(owner).and_then(|o|o.firm.as_deref()) else {return;};
         let Some(mill)=self.funded_site_base(firm).filter(|m|m.organization()==owner && m.recipe=="steelworks") else {return;};
         for bid in self.technology_v2.alloy.delivered.values().filter(|b|b.mill==firm) {
@@ -294,6 +300,7 @@ impl InitialWorld {
 
     pub(in crate::formal_bootstrap) fn alloy_choices(&self,owner:&str)->Vec<(String,String)> {
         let mut out=self.yard_choices(owner);
+        self.cutter_choices(owner,&mut out);
         let Some(f)=self.organization(owner).and_then(|o|o.firm.as_deref()) else {return out;};
         let Some(p)=self.funded_site_base(f) else {return out;};
         if p.organization()!=owner || !self.player_directs(owner)
@@ -342,6 +349,7 @@ impl InitialWorld {
             return Err(invalid("含铜件订单、厂权或可用款已变化"));
         }
         if let Some(k)=key.strip_prefix("yard:"){return self.sign_yard(owner,k);}
+        if let Some(k)=key.strip_prefix("cut:"){return self.sign_cutters(owner,k);}
         let f=self.organization(owner).unwrap().firm.clone().unwrap();
         let signed=self.clock.current_day();
         let permits=&mut self.technology_v2.alloy.signed;

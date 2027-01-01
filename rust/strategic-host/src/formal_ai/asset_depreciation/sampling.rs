@@ -181,6 +181,7 @@ impl InitialWorld {
         }
         self.technology_v2.spares.orders=orders;
         self.grind_spares(day,local,&mut busy)?;
+        self.settle_cutters(day,local,&mut busy)?;
         *trucks=busy;
         Ok(())
     }
@@ -516,6 +517,7 @@ impl InitialWorld {
             }
         }
         self.validate_grinding(trucks,&mut slots)?;
+        self.validate_cutters(trucks,&mut slots)?;
         self.validate_arsenal_parts()?;
         self.validate_comparisons()
     }

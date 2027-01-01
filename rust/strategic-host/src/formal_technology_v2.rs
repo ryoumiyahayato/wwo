@@ -324,6 +324,7 @@ impl InitialWorld {
             || self.classes_mastered(org,tech,day)
             || self.field_study_mastered(org,tech,day)
             || self.technology_v2.spares.mastered(org,tech,day)
+            || self.cutter_mastered(org,tech,day)
             || self.technology_v2.tariffs.mastered(org,tech,day)
             || self.technology_v2.drills.mastered(org,tech,day)
             || self.motor_mastered(org,tech,day)

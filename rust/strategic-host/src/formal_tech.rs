@@ -385,6 +385,7 @@ impl InitialWorld {
         if self.mobile_fuel_site(owner) {offer("mobile_fuel_depots",Some(Category::Military),true);}
         if let Some(id)=self.radio_topic(owner) {offer(id,Some(Category::Military),true);}
         if self.armory_alloy_site(owner) || self.yard_alloy_site(owner) {offer("alloy_steel",Some(Category::Military),true);}
+        if self.cutter_site(owner) {offer("carbide_cutting_tools",Some(Category::Military),true);}
         if self.yard_alloy_site(owner) {offer("supercharged_engines",Some(Category::Military),true);}
         if self.welding_site(owner) {offer("welded_hulls",Some(Category::Industry),true);}
         if self.section_site(owner) {offer("sectional_shipbuilding",Some(Category::Industry),true);}
@@ -490,6 +491,9 @@ impl InitialWorld {
         if self.copying_site(owner) {
             for id in self.missing_research(owner,["copying_machine_tools"]) {effects.insert(id,1);}
         }
+        if self.cutter_site(owner) {
+            for id in self.missing_research(owner,["carbide_cutting_tools"]) {effects.insert(id,1);}
+        }
         if self.grinder_site(owner) {
             for id in self.missing_research(owner,["precision_grinders"]) {effects.insert(id,1);}
         } else if self.grinder_customer_order(owner) {
@@ -578,6 +582,7 @@ impl InitialWorld {
         if id=="quick_freezing" && (!self.freezing_site(owner) || !self.freezing_record(owner,day)) {return false;}
         if id=="acceptance_sampling" && !self.spare_site(owner) {return false;}
         if id=="precision_grinders" && (!self.grinder_site(owner) || !self.grinder_record(owner,day)) {return false;}
+        if id=="carbide_cutting_tools" && (!self.cutter_site(owner) || !self.cutter_record(owner,day)) {return false;}
         if id=="copying_machine_tools" && (!self.copying_site(owner) || !self.copying_record(owner,day)) {return false;}
         if id=="interchangeable_parts_standards"
             && !(self.standard_site(owner) && self.standard_record(owner,day)
@@ -1139,6 +1144,9 @@ impl InitialWorld {
                             .is_none_or(|minute|!self.intermodal_record(owner,minute/MINUTES_PER_DAY))
                     } else if foundation::CARRIAGE_TRIALS.iter().any(|&(k,_)|k==id.as_str()) {
                         self.organization(owner).is_none_or(|o|!o.is_merchant())
+                    } else if id=="carbide_cutting_tools" {
+                        state.appropriations.get(id).and_then(|r|self.ledger.payment_minute(&r.payment))
+                            .is_none_or(|minute|!self.cutter_record(owner,minute/MINUTES_PER_DAY))
                     } else if id=="copying_machine_tools" {
                         state.appropriations.get(id).and_then(|r|self.ledger.payment_minute(&r.payment))
                             .is_none_or(|minute|!self.copying_record(owner,minute/MINUTES_PER_DAY))

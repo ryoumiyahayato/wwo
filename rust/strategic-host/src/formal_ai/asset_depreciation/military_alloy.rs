@@ -30,6 +30,7 @@ pub(super) struct Lot {
 impl InitialWorld {
     pub(in crate::formal_bootstrap) fn tag_armory_melt(&mut self,owner:&str,d:AdminId,firm:&str,
         day:i64,ahead:i64,n:i64,amount:i64) {
+        self.tag_cut_issue(owner,d,firm,day,ahead,n,amount);
         if n<2 || self.alloy_study_paid(owner) || self.technology_known_by(owner,"alloy_steel",day) {return;}
         let b=&self.technology_v2.alloy;
         let Some(repair)=b.delivered.get(firm) else {return};
@@ -44,6 +45,7 @@ impl InitialWorld {
     }
 
     pub(in crate::formal_bootstrap) fn draw_armory_melt(&mut self,owner:&str,d:AdminId,id:&str,n:i64) {
+        self.draw_cut_issue(owner,d,id,n);
         let Some(lot)=self.technology_v2.alloy.field.get_mut(&(owner.to_owned(),d)) else {return};
         let old=lot.ahead.min(n);
         lot.ahead-=old;
@@ -53,6 +55,7 @@ impl InitialWorld {
     }
 
     pub(in crate::formal_bootstrap) fn close_armory_melts(&mut self) {
+        self.close_cut_issues();
         for ((owner,d),lot) in std::mem::take(&mut self.technology_v2.alloy.field) {
             let s=lot.sample;
             if s.day!=self.clock.current_day() || self.alloy_study_paid(&owner)
