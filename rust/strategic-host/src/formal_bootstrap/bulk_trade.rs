@@ -41,7 +41,8 @@ fn restock_product(good: &str) -> bool {
 
 impl InitialWorld {
     fn named_restock_good(&self, good: &str) -> bool {
-        restock_product(good) || self.economic_opening.industry_rail_parts() && good == rail_parts::GOOD
+        restock_product(good) || good == rail_parts::GOOD && self.economic_opening.industry_rail_parts()
+            || good == "coke" && self.economic_opening.requires_process_equipment("coke_works")
     }
 
     fn named_restock_line(&self, plant: &crate::formal_enterprise::IndustrialPlant) -> Option<String> {
@@ -53,13 +54,18 @@ impl InitialWorld {
             }
             return self.operating_restock_line(plant);
         }
-        if !matches!(plant.recipe.as_str(), "oil_refinery" | "chemical_works" | "blast_furnace" | "steelworks") { return None; }
+        if !matches!(plant.recipe.as_str(), "oil_refinery" | "chemical_works" | "blast_furnace" | "steelworks")
+            && !(plant.recipe == "coke_works" && self.economic_opening.requires_process_equipment(&plant.recipe)) {
+            return None;
+        }
         self.operating_restock_line(plant)
     }
 
     fn operating_restock_line(&self, plant: &crate::formal_enterprise::IndustrialPlant) -> Option<String> {
         if plant.requires_still_market() && self.credit_center(plant).is_err() { return None; }
-        if plant.is_market_opening() { return None; }
+        // Opening coke plants have a registered firm, subscribed crew and
+        // daily lots. They buy their own coal at settlement.
+        if plant.is_market_opening() && plant.recipe != "coke_works" { return None; }
         let firm = plant.firm();
         let (operator, payer) = self.industrial_shift_principal(plant)?;
         if self.production_method(&firm).is_some_and(|pm| pm.operating_id().is_none())
@@ -508,8 +514,10 @@ impl InitialWorld {
             }
             let machinery = bid.good.as_str() == "machinery";
             let railway = rail_parts && bid.good.as_str() == rail_parts::GOOD;
-            if railway && bid.shift_supply.is_none() { continue; }
             let industrial = v3 && self.named_restock_good(&bid.good);
+            if bid.shift_supply.is_none() && (railway || industrial && self.economic_opening.industry_process_equipment()) {
+                continue;
+            }
             let chemical = chemical_lots && bid.good.as_str() == "industrial_chemicals";
             let compare_loads = chemical || bid.good.as_str() == "kerosene" && self.economic_opening.donbas_rail();
             let mut upkeep = inbound.upkeep_lot(&bid.destination.pool.stock, &bid.good);
@@ -545,7 +553,9 @@ impl InitialWorld {
             let lamps = self.raj_lamps(buyer, &bid.good);
             let daily = lamps.as_ref().map_or_else(|| buyer.funded_daily_orders(&bid.good), |oil| oil.purchase(1.));
             let spare = if metal_lots { (spare - metal_calls.held(bid.source)).max(0.) } else { spare };
-            let spare = if industrial {
+            // Coke nets both the shelf and prior calls in whole kg at source.
+            let coking = bid.good.as_str() == "coke" && self.economic_opening.industry_coke_load();
+            let spare = if industrial && !coking {
                 (spare - offered_stock.get(&bid.source).copied().unwrap_or_default()).max(0.)
             } else { spare };
             // Both the industrial tier and its ordinary fallback draw from
@@ -618,7 +628,7 @@ impl InitialWorld {
                 } else if !compare_loads {
                     gross = gross.min(bid.route_units);
                 }
-                if let Some(mut limit) = bid.shift_supply {
+                if let Some(mut limit) = bid.shift_supply.filter(|_| !coking) {
                     if railway {
                         let Some(&room) = rail_room.get(&bid.origin.pool.stock) else { continue };
                         // A maintenance shortfall supports one current order, never
@@ -659,7 +669,7 @@ impl InitialWorld {
                 }
                 // A consolidated load pays for its full rail slots and value.
                 // Only the short portion calls for production.
-                if bid.good.as_str() == "coke" && self.economic_opening.industry_coke_load() {
+                if coking {
                     if (daily <= 0. && carbon <= 0.) || gross < 0.001 { continue; }
                     let used = offered_stock.get(&bid.source).copied().unwrap_or_default();
                     let Some(charge) = coke::Charge::at_source(self, inbound, &bid, spare, used) else { continue };
@@ -2143,6 +2153,7 @@ fn match_quotes(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
     let mut potential_outputs = BTreeSet::new();
     let mut machine_works = BTreeSet::new();
     let v3 = world.economic_opening.joint_industry_rules();
+    let process_equipment = world.economic_opening.industry_process_equipment();
     let mut named_outputs = BTreeMap::<(&str, &str), f64>::new();
     let mut operating_workshops = BTreeSet::new();
     let metal_lots = world.economic_opening.industry_metal_lots();
@@ -2154,7 +2165,9 @@ fn match_quotes(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
             let mut outputs = Vec::new();
             let seller = &world.macro_economy.local[center];
             for recipe in crate::formal_population::workforce::production_recipes() {
-                if recipe.inputs.is_empty() { continue; }
+                if recipe.inputs.is_empty() || world.economic_opening.requires_process_equipment(&recipe.recipe_id) {
+                    continue;
+                }
                 if recipe.recipe_id == "oil_refinery" && (node.resources.named_oil_only
                     || world.economic_opening.industry_registered_stills()) { continue; }
                 // Qualify a joint process for each export separately. Only
@@ -2214,7 +2227,8 @@ fn match_quotes(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
             let market = book.plant_market(plant, domestic);
             if plant.requires_still_market() && market.is_none() { continue; }
             let center = market.unwrap_or(domestic);
-            if plant.outputs.contains_key("machinery") {
+            if plant.outputs.contains_key("machinery") && (!process_equipment
+                || crisis.as_ref().is_some_and(|effects| world.machine_shift_batches(plant, effects) > 0)) {
                 machine_works.insert(center);
             }
             let batches = crisis.as_ref().map_or(0, |effects| world.restock_batches(plant, effects));
@@ -2276,12 +2290,20 @@ fn match_quotes(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
                 let physical = q.allocated_stock_units + market.opening_oil_tonnes(good);
                 let supply = exportable(physical, reserve, one_off(key,good),
                     if lamps.is_some() { 0. } else { commissioned }, winter, bunker(key,good), liquidity);
+                // Yesterday's production and resource slots cannot stand in
+                // for an installed line. Physical stock remains saleable.
                 let potential = bids.is_some() && node.population.annual_civilian_labor_hours > 0
-                    && (potential_outputs.contains(&(*key, *good))
+                    && if process_equipment && *good == "machinery" {
+                        machine_works.contains(*key)
+                    } else if process_equipment && world.named_restock_good(good) {
+                        named_outputs.contains_key(&(*key, *good))
+                    } else {
+                        potential_outputs.contains(&(*key, *good))
                         || (*good == "salt" && node.resources.districts.iter().any(|d| d.sea_salt_milli > 0))
                         || (!crate::mineral_lifecycle::market_mineral(good)
                             && (q.production_units_per_day > 0.
-                                || world.macro_economy.commodity_index(good).is_some_and(|i| node.resources.produces(i)))));
+                                || world.macro_economy.commodity_index(good).is_some_and(|i| node.resources.produces(i))))
+                    };
                 if supply >= 0.001 || potential {
                     let ask = quote(market, good, q.unit_centimes);
                     let wholesale = if funded_only {

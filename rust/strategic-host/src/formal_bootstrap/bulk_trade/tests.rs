@@ -1705,6 +1705,27 @@ fn p496b_funded_coke_forward_order_retries_without_double_counting() {
     covered.soon.insert((dest.clone(), good.into()), 1.);
     w.place_restock_bids(vec![valid.clone()], &covered).unwrap();
     assert_eq!(posted(&w, &origin), 0.);
+    // Reuse the same freight fixture. A coal surplus is insufficient
+    // without a registered shift. Prior calls consume its output only once.
+    let opening = w.economic_opening;
+    w.economic_opening = crate::formal_bootstrap::EconomicOpening::JointIndustryRetailLamps1900V164;
+    let seller = &w.macro_economy.local[&origin];
+    let coal = seller.goods["coal"].inventory;
+    let surplus = (2. * seller.funded_daily_orders("coal")).max(seller.reserve_shelf("coal")) + 10.;
+    w.macro_economy.set_test_local_inventory(&origin, "coal", surplus);
+    assert!(coke::Charge::at_source(&w, b, &valid, 0., 0.).is_none());
+    w.place_restock_bids(vec![valid.clone()], b).unwrap();
+    assert_eq!(posted(&w, &origin), 0.);
+    let mut quoted = valid.clone();
+    quoted.shift_supply = Some(0.25);
+    w.macro_economy.local.get_mut(&origin).unwrap().export_bids.insert(good.into(), 0.1);
+    let room = coke::Charge::at_source(&w, b, &quoted, 0.2, 0.05).unwrap();
+    assert_eq!(room.limit(1.), Some(0.3));
+    assert_eq!(room.split(0.3), Some((0.15, 0.15)));
+    assert!(room.split(0.301).is_none());
+    w.macro_economy.local.get_mut(&origin).unwrap().export_bids.remove(good);
+    w.macro_economy.set_test_local_inventory(&origin, "coal", coal);
+    w.economic_opening = opening;
     // A paper session goes to the destination book only on acceptance.
     valid.good=Arc::new("paper".into());
     valid.mass=w.macro_economy.center_terms("paper").unwrap().0;

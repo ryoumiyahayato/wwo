@@ -247,7 +247,7 @@ pub(crate) struct MarketInputs {
     commodities: Vec<Commodity>,
     routes: Vec<TradeRoute>,
     processes: Vec<local::Process>,
-    registered_equipment_only: bool,
+    equipment_opening: Option<crate::formal_bootstrap::EconomicOpening>,
     pub(crate) separate_power_circuits: bool,
     pub(crate) metered_power: bool,
     pub(crate) industrial_feeders: bool,
@@ -2883,7 +2883,7 @@ impl MarketInputs {
             }
         }
         Ok(Self { countries, commodities: goods.commodities, routes, indexes, processes,
-            registered_equipment_only: false, separate_power_circuits: false, metered_power: false,
+            equipment_opening: None, separate_power_circuits: false, metered_power: false,
             industrial_feeders: false,
             industry_supply: false,
             industry_service: false,

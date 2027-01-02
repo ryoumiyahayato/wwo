@@ -808,7 +808,7 @@ impl WorldBootstrap {
         markets.industry_aden_coal = industrial_revision.industry_aden_coal();
         // Load one catalog for the selected alternate plus the unchanged legacy
         // anchor, not an extra full catalog in every ordinary single-player world.
-        let markets = if equipment_opening { markets.with_registered_equipment_only() } else { markets };
+        let markets = if equipment_opening { markets.with_registered_equipment_only(industrial_revision) } else { markets };
         let opening_cash = load_opening_cash()?;
         let map = load_map()?;
         let regimental_opening_stations = load_regimental_opening_stations(&map.places, &polities)?;

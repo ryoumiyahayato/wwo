@@ -988,6 +988,7 @@ impl Host {
             _ => ()
         }
         if !self.country_directory.search_active {
+            self.country_directory.composing = false;
             if let Some(window) = &self.window { window.set_ime_allowed(false); }
         }
         self.dirty = true;
