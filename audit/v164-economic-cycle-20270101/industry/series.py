@@ -1,4 +1,9 @@
-"""Compare closed V164 days, counting one shift per plant and quantities per SKU."""
+"""Compare closed V164 days, counting one shift per plant and quantities per SKU.
+
+Pass --resume DIR in chronological order. Each DIR opens on the previous
+segment's saved midnight. Only the preceding segment settled that day.
+Blank cells mean unavailable or inapplicable. Stage flows require every close.
+"""
 import argparse
 import csv
 import json
@@ -134,76 +139,228 @@ def close(snapshot):
     return daily, methods
 
 
-def load(root, n):
-    state, labor, inp, days, goods = {}, {}, {}, {}, {}
-    output = defaultdict(Counter)
-    loans = defaultdict(list)
-    prov = root / 'run-provenance.json'
-    if prov.exists():
-        inp['provenance'] = json.loads(prov.read_text(encoding='utf-8-sig'))
-    previous = None
-    for d in range(0, n + 1):
-        filename = root / f'd{d}.json'
-        if d == 0 and not filename.exists():
-            continue
-        with filename.open(encoding='utf-8-sig') as f:
-            x = json.load(f)
-        assert x['day'] == d and x['minute'] == 1440*d
-        assert x['cash_difference_centimes'] == x['credit_difference_centimes'] == 0
-        inp[filename.name] = dict(day=d, minute=x['minute'])
-        daily, methods = close(x)
+def today(day, minute):
+    return minute is not None and (day - 1) * 1440 < minute <= day * 1440
+
+
+def research_close(book, day, daily, projects):
+    if book is None:
+        return
+    active, started, completed, payments = set(), set(), set(), {}
+    unverified = 0
+    for owner, entry in book.items():
+        grants = entry.get('appropriations') or {}
+        finished = entry['completed']
+        current = {entry[s]['technology']: (s, entry[s]) for s in ('active', 'retired') if entry.get(s)}
+        for topic in sorted(grants.keys() | finished.keys() | current.keys()):
+            status, progress = current.get(topic, ('completed', {}))
+            grant = grants.get(topic, {})
+            ticket = grant.get('payment')
+            posted = grant.get('posted') or {}
+            start = grant.get('start_day', progress.get('start_day'))
+            # Agreement::leg appends :0 / :1 to the same joint payment batch.
+            joint = bool(grant.get('joint'))
+            project = ticket.rsplit(':', 1)[0] if joint else ticket
+            identity = project or (owner, topic)
+            if status == 'active':
+                active.add(identity)
+            if start == day:
+                started.add(identity)
+                if not posted:
+                    unverified += 1
+            if finished.get(topic) == day:
+                completed.add(identity)
+            if ticket and today(day, posted.get('minute')):
+                payments[ticket] = posted['amount_centimes']
+            key = owner, topic, ticket
+            row = projects.setdefault(key, dict(owner=owner, topic=topic, project=project,
+                payment=ticket, joint=joint if grant else None, payer=grant.get('payer'),
+                market=grant.get('market'), first_seen_day=day, start_day=start))
+            row.update(last_seen_day=day, last_status=status, completed_day=finished.get(topic))
+            if posted:
+                row.update(payment_minute=posted['minute'], paid_centimes=posted['amount_centimes'])
+            if 'elapsed_days' in progress:
+                row.update(last_progress_day=day, elapsed_days=progress['elapsed_days'],
+                           required_days=progress['required_days'])
+    daily['research_active'] = len(active)
+    if day:
+        daily.update(research_started=len(started), research_completed=len(completed),
+                     research_start_legs_without_posting=unverified,
+                     research_payments=None if unverified else len(payments),
+                     research_paid_centimes=None if unverified else sum(payments.values()))
+
+
+def capital_close(x, daily, previous, used):
+    day, plants = x['day'], x['plants']
+    firms = {p['firm'] for p in plants}
+    installed, upgraded = set(), set()
+    for p in plants:
+        tech = p['technology']
+        for job in tech['retrofits'] or []:
+            if job['remaining_days'] == 0:
+                key = p['firm'], job['started_minute']
+                installed.add(key)
+                if p['actual_daily_batches'] and tech.get('producing_method') == job['target_id']:
+                    upgraded.add(key)
+    lots = x['equipment']
+    installed_lots = [lot for lot in lots if lot['equipment'].get('installed_minute') is not None]
+    daily['installed_equipment_lots_in_book'] = len(installed_lots)
+    if day:
+        fitted = [lot for lot in installed_lots if today(day, lot['equipment']['installed_minute'])]
+        daily.update(equipment_lots_installed=len(fitted),
+                     equipment_orders_installed=len({lot['equipment']['hold'] for lot in fitted}),
+                     retrofits_started=sum(today(day, j['started_minute']) for p in plants
+                                           for j in p['technology']['retrofits'] or []))
         if previous is not None:
-            daily['method_changes'] = sum(methods[i] != previous[i] for i in methods.keys() & previous.keys())
-        previous = methods
-        days[d] = daily
-        for row in trade(x, d):
-            goods[d, row['good']] = row
-        if not d:
-            continue
-        for p in x['plants']:
-            k = d, p['firm']
-            assert k not in state
-            batches = p['actual_daily_batches']
-            reason = (p.get('stop') or {}).get('reason')
-            if batches is not None:
-                assert (batches > 0) == (not reason)
-            state[k] = dict(batches=batches, posts=p['last_staffed'] if batches else None,
-                            lifetime=p['lifetime_batches'], recipe=p['recipe'], center=p['center'],
-                            reason=reason or ('produced' if batches else None))
+            daily.update(new_sites=len(firms - previous['firms']),
+                         retrofits_installed=len(installed - previous['installed']),
+                         new_equipment_lots=len({l['id'] for l in lots} - previous['lots']),
+                         new_acquisition_receipts=len(set(x['acquisitions']['receipts']) - previous['receipts']))
+        if all('producing_method' in p['technology'] for p in plants):
+            daily.update(producing_method_sites=sum(bool(p['technology']['producing_method']) for p in plants),
+                         producing_retrofit_sites=len({firm for firm, _ in upgraded}),
+                         first_observed_retrofit_shifts=len(upgraded - used))
+            used.update(upgraded)
+        if all('workshop_founded_minute' in p for p in plants):
+            daily['workshops_founded'] = sum(today(day, p['workshop_founded_minute']) for p in plants)
+    if x.get('pending_kits') is not None:
+        kits = [k for k in x['pending_kits'].values() if k is not None]
+        daily.update(pending_kits=len(kits), ready_kits=sum(k['ready'] for k in kits),
+                     unresolved_kit_owners=len(x['pending_kits']) - len(kits))
+    if x.get('construction') is not None:
+        records = x['construction'].values()
+        phases = Counter(r['transitions'][-1]['phase'] for r in records)
+        daily.update(construction_building=phases['building'], construction_suspended=phases['suspended'])
+        if day:
+            done = [r for r in records if any(t['phase'] == 'completed' and today(day, t['minute'])
+                                              for t in r['transitions'])]
+            daily.update(construction_started=sum(today(day, r['transitions'][0]['minute']) for r in records),
+                         construction_completed=len(done),
+                         new_factories_completed=sum(r['kind'] == 'new_factory' and r['firm'] in firms for r in done),
+                         expansions_completed=sum(r['kind'] == 'expansion' for r in done))
+    return dict(firms=firms, installed=installed, lots={l['id'] for l in lots},
+                receipts=set(x['acquisitions']['receipts']))
+
+
+def segments(root, resumes, n):
+    first = 0
+    for folder in [*resumes, None]:
+        if folder is None:
+            yield root, first, n
+            return
+        # The restored dN.json has no settlement, even if it contains saved stocks.
+        boundary = min(int(f.stem[1:]) for f in folder.glob('d*.json') if f.stem[1:].isdigit())
+        if boundary <= first:
+            raise ValueError(f'expected a later restore day in {folder}')
+        yield root, first, min(boundary, n)
+        if boundary >= n:
+            return
+        first, root = boundary, folder
+
+
+def read_log(root, first, last, output, labor):
+    loans, timing = defaultdict(list), defaultdict(dict)
     with (root / 'run.stderr').open(encoding='utf-8-sig') as f:
         for s in f:
-            if s.startswith('CYCLE_LOAN '):
+            if s.startswith(('CHECKPOINT ', 'LAST_HOUR ')):
+                kind, day, seconds, *_ = s.split(maxsplit=3)
+                if first < int(day) <= last:
+                    key = 'last_hour_seconds' if kind == 'LAST_HOUR' else 'full_day_seconds'
+                    timing[int(day)][key] = D(seconds)
+            elif s.startswith('CYCLE_LOAN '):
                 loan = json.loads(s.split(' ', 1)[1])
-                if loan['fresh']:
-                    loans[(loan['minute'] + 1439) // 1440].append(loan)
+                d = (loan['minute'] + 1439) // 1440
+                if first < d <= last and loan['fresh']:
+                    loans[d].append(loan)
+            elif s.startswith('CYCLE_OUTPUT '):
+                x = json.loads(s.split(' ', 1)[1])
+                d, r = divmod(x['minute'], 1440)
+                if not first < d <= last:
+                    continue
+                k = d, x['firm']
+                g, qty = x['good'], x['quantity_milli']
+                assert r == 0 and qty > 0 and g not in output[k]
+                output[k][g] = qty
+                hours = tuple(D(str(x[t])) for t in ('plant_hours', 'supplier_hours', 'payroll_due_centimes'))
+                shift = (*hours, x['batches'], x['actual_posts'])
+                existing = labor.setdefault(k, shift)
+                assert existing == shift
+    return loans, timing
+
+
+def load(root, n, resumes, typ, plant_writer):
+    state, labor, inp, days, goods = {}, {}, {}, {}, {}
+    output, projects, used = defaultdict(Counter), {}, set()
+    previous, capital = None, None
+    for folder, first, last in segments(root, resumes, n):
+        segment = dict(directory=str(folder), opening_day=first, last_day=last)
+        prov = folder / 'run-provenance.json'
+        if prov.exists():
+            segment['provenance'] = json.loads(prov.read_text(encoding='utf-8-sig'))
+            if not first:
+                inp['provenance'] = segment['provenance']
+        inp.setdefault('segments', []).append(segment)
+        loans, timing = read_log(folder, first, last, output, labor)
+        start = first + 1 if first or not (folder / 'd0.json').exists() else 0
+        for d in range(start, last + 1):
+            filename = folder / f'd{d}.json'
+            with filename.open(encoding='utf-8-sig') as f:
+                x = json.load(f)
+            assert x['day'] == d and x['minute'] == 1440*d
+            assert x['cash_difference_centimes'] == x['credit_difference_centimes'] == 0
+            inp[filename.name] = dict(day=d, minute=x['minute'])
+            daily, methods = close(x)
+            if previous is not None:
+                daily['method_changes'] = sum(methods[i] != previous[i] for i in methods.keys() & previous.keys())
+            previous = methods
+            days[d] = daily
+            pop = x.get('population') or {}
+            daily.update(population_total=pop.get('total'), births=pop.get('births'), deaths=pop.get('deaths'),
+                         full_day_seconds=timing[d].get('full_day_seconds'),
+                         last_hour_seconds=timing[d].get('last_hour_seconds'))
+            research_close(x.get('research'), d, daily, projects)
+            capital = capital_close(x, daily, capital, used)
+            for row in trade(x, d):
+                goods[d, row['good']] = row
+            if not d:
                 continue
-            if not s.startswith('CYCLE_OUTPUT '):
-                continue
-            x = json.loads(s.split(' ', 1)[1])
-            d, r = divmod(x['minute'], 1440)
-            if d > n:
-                continue
-            k = d, x['firm']
-            site = state[k]
-            assert r == 0 and site['batches'] == x['batches'] and site['posts'] == x['actual_posts']
-            g, qty = x['good'], x['quantity_milli']
-            assert qty > 0 and g not in output[k]
-            output[k][g] = qty
-            hours = tuple(D(str(x[t])) for t in ('plant_hours', 'supplier_hours', 'payroll_due_centimes'))
-            assert labor.setdefault(k, hours) == hours
+            orders = loans[d]
+            errors = Counter(o['error'] for o in orders if o['error'] is not None)
+            daily.update(site_loan_requests=len(orders), site_loan_rejections=sum(errors.values()),
+                         site_loan_reasons=jd(errors), site_loan_amount_requested=sum(o['order']['principal'] for o in orders))
+            for p in x['plants']:
+                k = d, p['firm']
+                assert k not in state
+                batches = p['actual_daily_batches']
+                reason = (p.get('stop') or {}).get('reason')
+                if batches is not None:
+                    assert (batches > 0) == (not reason)
+                posts = p['last_staffed'] if batches else None
+                if batches:
+                    assert labor[k][3:] == (batches, posts)
+                state[k] = dict(batches=batches, posts=posts, lifetime=p['lifetime_batches'],
+                                recipe=p['recipe'], center=p['center'], reason=reason or ('produced' if batches else None))
+                tech = p['technology']
+                plant_writer.writerow(dict(run=typ, day=d, firm=p['firm'], site=p['site'], owner_org=p['owner_org'],
+                    operator=jd(p['operator']) if p['operator'] else None, **state[k],
+                    current_method=p['current_method'], operating_method=tech['operating_method'],
+                    producing_method=tech.get('producing_method'), removed=p.get('removed'), lines=p.get('lines'),
+                    workshop_founded_minute=p.get('workshop_founded_minute'),
+                    paid_commercial_shift=p['paid_commercial_shift'],
+                    outputs_milli=jd(output[k]) if k in output else None))
+            del x
     assert {k for k in state if state[k]['batches']} == set(output)
-    for d, daily in days.items():
-        if not d:
-            continue
-        orders = loans[d]
-        errors = Counter(o['error'] for o in orders if o['error'] is not None)
-        daily.update(site_loan_requests=len(orders), site_loan_rejections=sum(errors.values()),
-                     site_loan_reasons=jd(errors), site_loan_amount_requested=sum(o['order']['principal'] for o in orders))
-    return state, output, labor, inp, days, goods
+    return state, output, labor, inp, days, goods, projects
 
 
 def rows(typ, st, out, lab, days, goods):
     firmrows, summ, grows = [], [], []
+    active_by_day, stops_by_day = defaultdict(list), defaultdict(list)
+    for (day, firm), site in st.items():
+        if site['batches']:
+            active_by_day[day].append(firm)
+        elif site['batches'] == 0:
+            stops_by_day[day].append(site['reason'])
     for i in sorted({i for _, i in st}):
         pattern = ''.join('+' if st.get((d, i), {}).get('batches') else '-'
                           if st.get((d, i), {}).get('batches') == 0 else '.' for d in days if d)
@@ -213,8 +370,7 @@ def rows(typ, st, out, lab, days, goods):
                              d1_later_idle=pattern.startswith('+') and len(pattern) > 1 and set(pattern[1:]) == {'-'}))
     for d, daily in days.items():
         if d:
-            active = [i for (j, i), x in st.items() if j == d and x['batches']]
-            stops = [x['reason'] for (j, _), x in st.items() if j == d and x['batches'] == 0]
+            active, stops = active_by_day[d], stops_by_day[d]
             daily.update(active=len(active), unobserved=daily['sites'] - len(stops) - len(active),
                          batches=sum(st[d, i]['batches'] for i in active),
                          on_shift_posts=sum(st[d, i]['posts'] for i in active),
@@ -235,23 +391,76 @@ def rows(typ, st, out, lab, days, goods):
     return firmrows, summ, grows
 
 
+def stages(typ, days, goods):
+    flows = (
+        'births deaths last_hour_seconds full_day_seconds research_started research_payments '
+        'research_paid_centimes research_start_legs_without_posting research_completed '
+        'method_changes first_observed_retrofit_shifts '
+        'new_sites workshops_founded construction_started construction_completed new_factories_completed '
+        'expansions_completed new_equipment_lots equipment_lots_installed equipment_orders_installed '
+        'retrofits_started retrofits_installed new_acquisition_receipts batches factory_paid work_paid'
+    ).split()
+    stocks = (
+        'population_total sites active stopped unobserved research_active construction_building '
+        'construction_suspended pending_kits ready_kits equipment_lots_in_book installed_equipment_lots_in_book '
+        'installed_contracts installed_methods operable_methods producing_method_sites producing_retrofit_sites'
+    ).split()
+    through = max(days, default=0)
+    first = 1
+    for end in sorted({120, 180, 365, through}):
+        if not 0 < end <= through:
+            continue
+        row = dict(run=typ, first_day=first, last_day=end)
+        for key in flows:
+            values = [days[d].get(key) for d in range(first, end + 1)]
+            row[key] = sum(values) if None not in values else None
+        row.update({f'{key}_at_close': days[end].get(key) for key in stocks})
+        quantities = Counter()
+        for (d, sku), item in goods.items():
+            if first <= d <= end and 'actual_milli' in item:
+                quantities[sku] += item['actual_milli']
+        row['outputs_milli_by_sku'] = jd(quantities)
+        yield row
+        first = end + 1
+
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument('baseline', type=Path)
     p.add_argument('out', type=Path)
     p.add_argument('--candidate', type=Path)
+    p.add_argument('--resume', action='append', type=Path, default=[], help='next baseline directory, repeat in order')
+    p.add_argument('--candidate-resume', action='append', type=Path, default=[], help='next candidate directory')
     p.add_argument('--days', type=int, default=7)
     a = p.parse_args()
     a.out.mkdir(parents=True, exist_ok=True)
-    runs = [('baseline', a.baseline)] + ([('candidate', a.candidate)] if a.candidate else [])
+    runs = [('baseline', a.baseline, a.resume)]
+    if a.candidate:
+        runs.append(('candidate', a.candidate, a.candidate_resume))
+    elif a.candidate_resume:
+        p.error('--candidate-resume requires --candidate')
     allrows = [[], [], []]
     sources, states = {}, {}
-    for typ, root in runs:
-        st, out, lab, inp, days, goods = load(root, a.days)
-        sources[typ] = inp
-        states[typ] = st, out
-        for acc, part in zip(allrows, rows(typ, st, out, lab, days, goods)):
-            acc.extend(part)
+    stage_rows, research_rows = [], []
+    with (a.out / 'plants_daily.csv').open('w', newline='', encoding='utf-8') as f:
+        writer = csv.DictWriter(f, [
+            'run', 'day', 'firm', 'site', 'owner_org', 'operator', 'recipe', 'center', 'removed', 'lines',
+            'workshop_founded_minute', 'current_method', 'operating_method', 'producing_method',
+            'paid_commercial_shift', 'reason', 'posts', 'batches', 'lifetime', 'outputs_milli'])
+        writer.writeheader()
+        for typ, root, resumes in runs:
+            st, out, lab, inp, days, goods, projects = load(root, a.days, resumes, typ, writer)
+            sources[typ] = inp
+            states[typ] = st, out
+            for acc, part in zip(allrows, rows(typ, st, out, lab, days, goods)):
+                acc.extend(part)
+            stage_rows.extend(stages(typ, days, goods))
+            research_rows.extend(dict(run=typ, **row) for row in projects.values())
+    dump(a.out / 'stages.csv', stage_rows)
+    dump(a.out / 'research_projects.csv', research_rows, [
+        'run', 'owner', 'topic', 'project', 'joint', 'payment', 'payer', 'market', 'payment_minute',
+        'paid_centimes', 'start_day', 'completed_day', 'first_seen_day', 'last_seen_day', 'last_status',
+        'last_progress_day', 'elapsed_days', 'required_days'])
     for name, part in zip(['trajectory', 'daily', 'output_by_sku'], allrows):
         dump(a.out / f'{name}.csv', part)
     if a.candidate:
