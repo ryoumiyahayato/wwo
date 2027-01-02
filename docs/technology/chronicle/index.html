@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>人类里程碑 · 纪事号外 | WWO 受控演示</title>
+  <link rel="stylesheet" href="chronicle.css">
+</head>
+<body>
+  <div class="stage">
+    <header class="sky">
+      <span class="monogram">WWO</span>
+      <span class="notice">受控演示</span>
+      <button id="arc" type="button" aria-expanded="true" aria-controls="issue">
+        <svg class="scale" viewBox="0 0 1400 137" preserveAspectRatio="none" aria-hidden="true">
+          <g fill="none" stroke="currentColor">
+            <path stroke-width="1.5" d="M76 142 Q700 -87 1324 142"/>
+            <path d="M100 142 Q700 -71 1300 142"/>
+            <path stroke-width="7" stroke-dasharray="1 7.45" d="M112 142 Q700 -63 1288 142"/>
+            <path stroke-width="14" stroke-dasharray="1.5 49.2" d="M112 146 Q700 -59 1288 146"/>
+          </g>
+        </svg>
+        <svg class="star" viewBox="-32 -32 64 64" aria-hidden="true">
+          <path fill="currentColor" d="M0 -32 3 -7 21 -21 7 -3 32 0 7 3 21 21 3 7 0 32 -3 7 -21 21 -7 3 -32 0 -7 -3 -21 -21 -3 -7Z"/>
+          <path fill="white" d="M0 -10 2 -2 10 0 2 2 0 10 -2 2 -10 0 -2 -2Z"/>
+        </svg>
+        <span>人类里程碑</span>
+      </button>
+    </header>
+
+    <!-- Only the controlled case tech_rail_paid_dispatch_day_close_and_restore in
+         rust/strategic-host/src/formal_technology_v2/rail_tests.rs. D1 is the entry date. -->
+    <main id="issue" class="paper">
+      <header class="masthead">
+        <time datetime="1900-01-02">1900年1月2日</time>
+        <strong>纪事号外</strong>
+        <button type="button" data-open="history" aria-haspopup="dialog">历史脉络
+          <svg class="chevron" viewBox="0 0 16 24" aria-hidden="true"><path d="m3 3 9 9-9 9"/></svg>
+        </button>
+      </header>
+      <h1>铁路连通三区，<span>五票糖货悉数抵达</span></h1>
+      <article>
+        <img src="freight.png" width="1752" height="898" alt="版画插图，蒸汽货列驶入堆有货袋与木箱的车站">
+        <div class="column">
+          <section>
+            <h2>伦敦发运</h2>
+            <p>伦敦商户售予柏林商户的五票糖货，均已由铁路运抵。伯明翰收到三票，约克收到两票。</p>
+          </section>
+          <section>
+            <h2>货运所及</h2>
+            <p>三地分属三个地区，已通过同一铁路网完成货运。</p>
+          </section>
+          <button type="button" data-open="technology" aria-haspopup="dialog">
+            <span>相关技术　蒸汽铁路</span>
+            <svg class="chevron" viewBox="0 0 16 24" aria-hidden="true"><path d="m3 3 9 9-9 9"/></svg>
+          </button>
+        </div>
+      </article>
+      <div class="rule" aria-hidden="true"><i></i></div>
+    </main>
+  </div>
+
+  <dialog id="history" class="paper" aria-labelledby="history-title">
+    <h2 id="history-title">历史脉络</h2>
+    <form method="dialog">
+      <button class="entry" type="submit">
+        <span><time datetime="1900-01-02">1900年1月2日</time>
+          <b>铁路连通三区，五票糖货悉数抵达</b>
+        </span>
+        <svg class="chevron" viewBox="0 0 16 24" aria-hidden="true"><path d="m3 3 9 9-9 9"/></svg>
+      </button>
+      <button class="back" type="submit">返回号外</button>
+    </form>
+  </dialog>
+
+  <dialog id="technology" class="paper" aria-labelledby="technology-title">
+    <!-- steam_railway. The test checks eligibility at both stops of each journey. -->
+    <h2 id="technology-title">蒸汽铁路</h2>
+    <p>这五票糖货都从伦敦直达收货地。货物抵达后，伦敦、伯明翰和约克三地的货站都有了接触这项技术的记录。</p>
+    <p>这些记录可作为技术传播的依据。仅凭到货，尚不能认定买卖双方已掌握蒸汽铁路技术。</p>
+    <form method="dialog"><button class="back" type="submit">返回号外</button></form>
+  </dialog>
+
+  <script>
+    const arc = document.getElementById('arc');
+    const issue = document.getElementById('issue');
+    arc.addEventListener('click', () => {
+      issue.hidden = !issue.hidden;
+      arc.setAttribute('aria-expanded', String(!issue.hidden));
+    });
+    for (const link of document.querySelectorAll('[data-open]')) {
+      const sheet = document.getElementById(link.dataset.open);
+      link.addEventListener('click', () => sheet.showModal());
+      sheet.addEventListener('click', event => {
+        if (event.target !== sheet) return;
+        const bounds = sheet.getBoundingClientRect();
+        if (event.clientX < bounds.left || event.clientX > bounds.right ||
+            event.clientY < bounds.top || event.clientY > bounds.bottom) sheet.close();
+      });
+    }
+    document.addEventListener('keydown', event => {
+      if (event.key === 'Escape' && !document.querySelector('dialog[open]') && !issue.hidden) {
+        arc.click();
+        arc.focus();
+      }
+    });
+  </script>
+</body>
+</html>
