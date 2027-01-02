@@ -263,14 +263,31 @@ fn conversion_path(site: &str, recipe: &str, current: &str,
         && compatible_predecessor(current, &target.id)
 }
 
-fn rank_method_path<'a>(effects: &mut BTreeMap<&'a str, usize>, path: BTreeSet<&'a str>,
-    conversion_returns: Option<&BTreeMap<String, i128>>) {
-    let remaining = path.len();
+#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
+pub(super) struct ResearchRank {
+    gain: std::cmp::Reverse<i128>,
+    pub(super) distance: usize,
+}
+
+impl ResearchRank {
+    fn neutral(distance: usize) -> Self {
+        Self { gain: std::cmp::Reverse(0), distance }
+    }
+
+    pub(super) fn selection_key(self, days: u16, tech: &str) -> (Self, u16, &str) {
+        (self, days, tech)
+    }
+}
+
+fn rank_method_path<'a>(effects: &mut BTreeMap<&'a str, ResearchRank>, path: BTreeSet<&'a str>,
+    gain: Option<i128>) {
+    // A losing conversion cannot erase another use or lend it a shorter path.
+    let gain = gain.unwrap_or(0);
+    if gain < 0 { return; }
+    let route = ResearchRank { gain: std::cmp::Reverse(gain), distance: path.len() };
     for id in path {
-        // A losing conversion cannot erase another use of the same study.
-        if conversion_returns.and_then(|r| r.get(id)).is_some_and(|&n| n < 0) { continue; }
-        let rank = effects.entry(id).or_insert(remaining);
-        *rank = (*rank).min(remaining);
+        let rank = effects.entry(id).or_insert(route);
+        *rank = (*rank).min(route);
     }
 }
 
@@ -379,7 +396,7 @@ impl InitialWorld {
 
     /// Rank plant subjects by the fewest missing studies to a usable method.
     /// A shared prerequisite keeps its best route. General uses remain eligible.
-    fn research_effects(&self, owner: &str) -> BTreeMap<&str, usize> {
+    fn research_effects(&self, owner: &str) -> BTreeMap<&str, ResearchRank> {
         self.ranked_effects(owner,None)
     }
 
@@ -451,6 +468,7 @@ impl InitialWorld {
         if self.arsenal_parts_site(owner) {offer("interchangeable_parts_standards",Some(Category::Industry),true);}
         if self.teleprinter_site(owner) {offer("teleprinters",Some(Category::Transport),true);}
         if self.computer_study(owner,self.clock.current_day(),true){offer("electronic_computers",Some(Category::Industry),true);}
+        if self.birth_statistics_study(owner){offer("birth_statistics",Some(Category::AgriculturePopulation),true);}
         if self.long_phone_site(owner) {offer("long_distance_telephony",Some(Category::Transport),true);}
         if self.rail_study_site(owner) {offer("heavy_haul_rail",Some(Category::Transport),true);}
         if self.panel_study(owner,self.clock.current_day(),true){offer("prefabricated_housing",Some(Category::Transport),true);}
@@ -546,9 +564,10 @@ impl InitialWorld {
         general
     }
 
-    fn ranked_effects(&self,owner:&str,returns:Option<&BTreeMap<String,i128>>)->BTreeMap<&str,usize> {
+    fn ranked_effects(&self,owner:&str,returns:Option<&BTreeMap<String,i128>>)->BTreeMap<&str,ResearchRank> {
         if self.political_organization(owner).is_some() {
-            return self.government_routes(owner,None).into_iter().map(|(key,(_,rank))|(key,rank)).collect();
+            return self.government_routes(owner,None).into_iter()
+                .map(|(key,(_,rank))|(key,ResearchRank::neutral(rank))).collect();
         }
         let general=self.general_research_subjects(owner);
         let mut effects: BTreeMap<_, _> = self.missing_research(owner, general).into_iter()
@@ -629,6 +648,8 @@ impl InitialWorld {
         } else if self.recent_mixed_delivery(owner) {
             for id in self.missing_research(owner,["rail_dispatch"]){effects.insert(id,1);}
         }
+        let mut effects: BTreeMap<_, _> = effects.into_iter()
+            .map(|(id, distance)| (id, ResearchRank::neutral(distance))).collect();
         // One capital review per merchant, shared by all candidate subjects.
         // Assignment rebuilds the routes before charging for the selected study.
         if self.organization(owner).is_some_and(|o| o.is_merchant() && o.principal().is_some()) {
@@ -653,7 +674,7 @@ impl InitialWorld {
                 .filter(|m| self.research_conversion(plant, current, m))
             {
                 let path = self.missing_research(owner, method.required_technologies());
-                rank_method_path(&mut effects, path, returns);
+                rank_method_path(&mut effects, path, returns.and_then(|r| r.get(&method.id)).copied());
             }
         }
         effects
@@ -685,6 +706,7 @@ impl InitialWorld {
         if id=="prefabricated_housing" && !self.panel_study(owner,day,true){return false;}
         if id=="postwar_reconstruction" && !self.rebuilding_study(owner,day,true){return false;}
         if id=="electronic_computers" && !self.computer_study(owner,day,true){return false;}
+        if id=="birth_statistics" && !self.birth_statistics_study(owner){return false;}
         if id=="reinforced_concrete_bridges" && !self.bridge_study_site(owner,day,true) {return false;}
         if id=="heavy_haul_rail" && (!self.rail_study_site(owner) || !self.rail_record(owner,day)) {return false;}
         if id=="diesel_electric_locomotives" && (!self.diesel_study_site(owner) || !self.diesel_record(owner,day)){return false}
@@ -918,11 +940,11 @@ impl InitialWorld {
     }
 
     pub(super) fn eligible_research<'a>(&'a self, owner: &'a str) -> impl Iterator<Item = (&'a str, &'a Technology, usize)> {
-        self.ranked_research(owner,None)
+        self.ranked_research(owner,None).map(|(id, tech, rank)| (id, tech, rank.distance))
     }
 
     pub(super) fn ranked_research<'a>(&'a self, owner:&'a str, returns:Option<&BTreeMap<String,i128>>)
-        -> impl Iterator<Item=(&'a str,&'a Technology,usize)> {
+        -> impl Iterator<Item=(&'a str,&'a Technology,ResearchRank)> {
         let catalog = &self.technology.catalog;
         let state = self.technology.research.get(owner);
         let agenda = catalog.opening.get(owner);
@@ -932,10 +954,11 @@ impl InitialWorld {
         catalog.technologies.iter().filter_map(move |(id, tech)| {
             let empty = OwnerResearch::default();
             let s = state.unwrap_or(&empty);
-            let route = *effects.get(id.as_str())?;
+            let mut route = *effects.get(id.as_str())?;
             if s.active.is_some() || !self.can_study(owner, s, id, day, year) { return None; }
             let priority = agenda.and_then(|a| a.agenda.iter().position(|entry| entry == id)).unwrap_or(usize::MAX);
-            Some((id.as_str(), tech, route.min(priority)))
+            route.distance = route.distance.min(priority);
+            Some((id.as_str(), tech, route))
         })
     }
 
@@ -1086,6 +1109,7 @@ impl InitialWorld {
                 fee, minute, "research", id)?;
         }
         if id=="electronic_computers"{self.pin_computer_study(&owner);}
+        if id=="birth_statistics"{self.pin_birth_study(&owner);}
         self.withdraw_proposals(&owner);
         let project = Project { technology: id.to_owned(), start_day: next_full_day(self.clock),
             workshop_required: self.open_shop_project(&owner,id) };
@@ -1384,6 +1408,10 @@ impl InitialWorld {
                                 o.kind!=crate::formal_bootstrap::organization_registration::OrganizationKind::LaborUnion)
                             || state.appropriations.get(id).is_none_or(|r| self.organization_fund(owner)
                                 .is_none_or(|fund| fund.account_id != r.payer))
+                    } else if id=="birth_statistics" {
+                        self.political_organization(owner).is_none() || state.appropriations.get(id)
+                            .and_then(|r|self.ledger.payment_minute(&r.payment))
+                            .is_none_or(|m|!self.birth_study_record(owner,m/MINUTES_PER_DAY))
                     } else if id=="electronic_computers" {
                         self.political_organization(owner).is_none() || state.appropriations.get(id)
                             .and_then(|r|self.ledger.payment_minute(&r.payment))
@@ -1689,16 +1717,41 @@ mod tests {
 
     #[test]
     fn tech_route_expansion_rank_preserves_distinct_uses() {
-        let mut ranks = BTreeMap::from([("chemical_processing", 1)]);
+        let mut ranks = BTreeMap::from([("chemical_processing", ResearchRank::neutral(1))]);
         let copy = BTreeSet::from(["chemical_processing", "petroleum_distillation"]);
         rank_method_path(&mut ranks, copy, None);
-        assert_eq!(ranks, BTreeMap::from([("chemical_processing", 1), ("petroleum_distillation", 2)]));
+        assert_eq!(ranks["chemical_processing"], ResearchRank::neutral(1));
+        assert_eq!(ranks["petroleum_distillation"], ResearchRank::neutral(2));
         let conversion = BTreeSet::from(["petroleum_distillation", "refinery_cracking"]);
-        let losses = conversion.iter().map(|id| (id.to_string(), -1)).collect();
-        rank_method_path(&mut ranks, conversion, Some(&losses));
+        rank_method_path(&mut ranks, conversion, Some(-1));
         assert_eq!(ranks.len(), 2);
-        assert_eq!(ranks["petroleum_distillation"], 2);
+        assert_eq!(ranks["petroleum_distillation"], ResearchRank::neutral(2));
         assert!(!ranks.contains_key("refinery_cracking"));
+    }
+
+    #[test]
+    fn tech_route_shared_prerequisite_keeps_gain_and_distance_together() {
+        let short = BTreeSet::from(["machine_tools"]);
+        let long = BTreeSet::from(["machine_tools", "electric_generators", "abrasive_wheels"]);
+        for gain in [None, Some(0), Some(100)] {
+            let mut ranks = BTreeMap::new();
+            rank_method_path(&mut ranks, long.clone(), gain);
+            rank_method_path(&mut ranks, short.clone(), Some(-1));
+            // The per-subject maximum used to give the losing shortcut rank 1.
+            assert_eq!(ranks["machine_tools"].distance, 3);
+            assert_eq!(ranks["machine_tools"].gain.0, gain.unwrap_or(0));
+        }
+        let mut ranks = BTreeMap::new();
+        rank_method_path(&mut ranks, short.clone(), Some(50));
+        rank_method_path(&mut ranks, long, Some(100));
+        let best = ranks["machine_tools"];
+        assert_eq!((best.gain.0, best.distance), (100, 3));
+        assert!(best < ResearchRank::neutral(1));
+        rank_method_path(&mut ranks, short, Some(100));
+        assert_eq!(ranks["machine_tools"].distance, 1);
+        assert!(ranks["machine_tools"] < best);
+        assert!(best.selection_key(20, "machine_tools") < best.selection_key(21, "electric_generators"));
+        assert!(best.selection_key(20, "electric_generators") < best.selection_key(20, "machine_tools"));
     }
 
     #[test]

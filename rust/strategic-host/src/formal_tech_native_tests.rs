@@ -1,7 +1,244 @@
-//! One real close. The native wire must preserve the original factory
-//! payment and reject a different receipt even if the study is unfinished.
+//! Native research snapshots, paid projects and their original receipts.
 use crate::{formal_bootstrap::WorldBootstrap, formal_clock::MINUTES_PER_DAY};
 use std::{collections::BTreeMap, io};
+
+#[test]
+#[ignore = "set WWO_JOINT6_RESEARCH_SLOT to a joint6-month V164 .wwob"]
+fn v164_joint6_machine_tools_same_day_selection() -> io::Result<()> {
+    use super::{invalid, Category, ResearchRank};
+    use crate::formal_bootstrap::{ai::REVIEW_DAYS, organization_registration::OrganizationKind, EconomicOpening};
+    use crate::formal_save::{native_slot_summary, read_native_slot};
+    use std::cmp::Reverse;
+
+    let slot = std::path::PathBuf::from(std::env::var_os("WWO_JOINT6_RESEARCH_SLOT")
+        .ok_or_else(|| invalid("missing WWO_JOINT6_RESEARCH_SLOT"))?);
+    let summary = native_slot_summary(&slot)?;
+    assert!(summary.economic_opening == EconomicOpening::JointIndustryRetailLamps1900V164);
+    let data = crate::formal_population::default_data_directory()?;
+    let water = data.join("worldcrs84quad-15s-v2-hydrology/water-geometry.qwg");
+    let bootstrap = WorldBootstrap::load_current_game(&data, &water)?;
+    let w = read_native_slot(&slot, &bootstrap)?;
+    assert_eq!(w.clock.snapshot(), summary.clock);
+    let day = w.clock.current_day();
+    let year = w.clock.current_date().year;
+    let crisis = w.dynamic_crises.industry_effects(day);
+    let mut active = BTreeMap::<_, usize>::new();
+    let mut enterprise_projects = BTreeMap::<_, usize>::new();
+    let mut comparison = BTreeMap::<_, usize>::new();
+    let mut excluded = BTreeMap::new();
+    let (mut changed, mut priced_changes) = (0, 0);
+    let (mut tools_before, mut tools_after, mut funded_before, mut funded_after) = (0, 0, 0, 0);
+    const TOOLS: &str = "machine_tools";
+    let tools = &w.technologies()[TOOLS];
+    eprintln!("V164 D{day} year={year} machine_tools from={} days={} prerequisites={:?} government_key=(off_crisis,agenda_index,distance,days,id) MAX=unlisted_or_general",
+        tools.available_from, tools.research_days, tools.prerequisites);
+    // Count the registered merchants even if none currently hold a project.
+    // Their vacant seats can use the normal ranked iterator without changing the book.
+    let mut merchants = BTreeMap::<_, usize>::new();
+    for org in w.organizations().filter(|o| o.is_merchant()) {
+        let owner = org.id.as_str();
+        let actual = w.research_progress(owner).map(|p| p.technology);
+        let status = if actual.is_some() { "active" }
+            else if !w.organization_operating(owner) { "not_operating" }
+            else if w.autonomous_research_paused(owner) || w.patent_request(owner).is_some()
+                || !w.research_slot_available(owner, false) { "paused_patent_or_no_slot" }
+            else { "vacant" };
+        let mut choices = Vec::new();
+        let mut cap = None;
+        if status == "vacant" {
+            let routes = w.local_research_returns(owner, &crisis).unwrap_or_default();
+            choices = w.ranked_research(owner, Some(&routes))
+                .filter(|(id, _, _)| !w.defer_automatic_study(owner, id))
+                .map(|(id, row, rank)| rank.selection_key(row.research_days, id)).collect();
+            choices.sort_unstable();
+            if !choices.is_empty() {
+                cap = w.workshop_license_budget(owner);
+            }
+        }
+        let funded = cap.and_then(|n| choices.iter()
+            .find(|&&(_, days, id)| w.study_cost(owner, id, days) <= n).map(|key| key.2));
+        let has_cap = (!choices.is_empty()).then_some(cap.is_some());
+        *merchants.entry((status, actual, choices, has_cap, funded)).or_insert(0) += 1;
+    }
+    eprintln!("V164 D{day} registered_merchants={} by_status_actual_vacant_candidates_has_cap_funded={merchants:?}",
+        merchants.values().sum::<usize>());
+    for (owner, state) in &w.technology.research {
+        let Some(project) = &state.active else { continue };
+        let topic = project.technology.as_str();
+        let start = project.start_day;
+        let cohort = if start == day { "today" } else if start < day { "prior" } else { "future" };
+        let paid = state.appropriations.get(topic).and_then(|r| w.ledger.payment(&r.payment))
+            .map(|bill| (bill.minute, bill.amount));
+        let org = w.organization(owner);
+        let site = org.and_then(|o| o.firm.as_deref()).and_then(|f| w.funded_site_base(f));
+        let sector: &str = if w.political_organization(owner).is_some() { "government" }
+            else if let Some(p) = site { &p.recipe }
+            else if org.is_some_and(|o| o.is_merchant()) { "merchant" }
+            else if org.is_some_and(|o| o.kind == OrganizationKind::Enterprise) { "other_enterprise" }
+            else { "other" };
+        *active.entry((sector, topic)).or_insert(0) += 1;
+        if sector == "government" {
+            // The receipt's payee is not necessarily the reviewing jurisdiction.
+            // Match Calendar::open and the first tax review using current control.
+            // Neither the original market gaps nor pre-payment balances are saved.
+            let unit = w.ai_calendar.jurisdictions.keys().enumerate()
+                .filter(|(i, _)| start > 0 && *i as i64 % REVIEW_DAYS == (start - 1) % REVIEW_DAYS)
+                .map(|(_, unit)| unit).find(|unit| w.jurisdiction_shares(unit, None, true)
+                    .into_keys().flatten().any(|id| id == *owner));
+            let agenda = w.technology.catalog.opening.get(owner).map(|o| &o.agenda);
+            let cap = w.discretionary_cash(owner) / 2;
+            let pressure = w.fiscal_standing(owner).map(|s| s.under_pressure);
+            eprintln!("V164 D{day} government={owner} actual={topic} start={start} paid_minute_amount={paid:?} joint={} agenda={agenda:?} current_review_unit_for_start_slot={unit:?} current_cap={cap} mandate={} pressure={pressure:?} paused={}",
+                state.joint().is_some(), w.diplomatic_mandate(owner), w.autonomous_research_paused(owner));
+            let Some(area) = unit.and_then(|u| w.macro_economy.markets().get(u)) else { continue };
+            // evaluate_research also commissions a payment, so use only its
+            // market predicate and commission_government_study's solo ranking.
+            let gap = |goods: &[&str]| goods.iter().filter_map(|g| area.commodities.get(*g)).any(|r|
+                r.demanded > 0. && (r.unmet > 0.1 * r.demanded
+                    || r.inventory < r.demanded && r.produced < 0.75 * r.demanded));
+            let target = if w.active_opponent(owner).is_some() { Some(Category::Military) }
+                else if gap(&["wheat", "rice", "maize"]) { Some(Category::AgriculturePopulation) }
+                else if gap(&["coal", "iron_ore", "steel", "machinery"]) { Some(Category::Industry) }
+                else { None };
+            let mut candidates: Vec<_> = w.government_routes(owner, target).into_iter()
+                .filter(|(id, _)| w.can_study(owner, state, id, day, year) && !w.defer_automatic_study(owner, id))
+                .map(|(id, (other, distance))| {
+                    let position = agenda.and_then(|a| a.iter().position(|k| k == id)).unwrap_or(usize::MAX);
+                    (other, position, distance, w.technologies()[id].research_days, id)
+                }).collect();
+            candidates.sort_unstable();
+            let mut payable = candidates.iter().filter(|key| i64::from(key.3) <= cap);
+            let best = payable.next();
+            let decision = match (best, payable.next()) {
+                (None, _) => "none_funded",
+                (_, None) => "only_funded",
+                (Some(a), Some(b)) if a.0 != b.0 => "crisis",
+                (Some(a), Some(b)) if a.1 != b.1 => "agenda",
+                (Some(a), Some(b)) if a.2 != b.2 => "distance",
+                (Some(a), Some(b)) if a.3 != b.3 => "days",
+                _ => "id",
+            };
+            eprintln!("V164 D{day} government={owner} current_crisis={target:?} vacant_solo_candidates={candidates:?} vacant_solo_funded={:?} vs_runner_up={decision}", best.map(|key| key.4));
+            continue;
+        }
+        if !org.is_some_and(|o| o.kind == OrganizationKind::Enterprise) { continue; }
+        *enterprise_projects.entry((cohort, sector, topic)).or_insert(0) += 1;
+        if start == day {
+            eprintln!("V164 D{day} enterprise={owner} recipe={sector} actual={topic} start={start} paid_minute_amount={paid:?} joint={}", state.joint().is_some());
+        }
+        let Some((plant, current)) = w.research_line(owner) else {
+            *excluded.entry((cohort, sector, "no_conversion_line")).or_insert(0) += 1;
+            continue;
+        };
+        let Some((center, line)) = w.industrial_offer_line(plant) else {
+            *excluded.entry((cohort, sector, "no_offer")).or_insert(0) += 1;
+            continue;
+        };
+        // Uniform books suffice to recover the old zero-revenue branch. Do
+        // not infer a margin for mixed outputs or unquoted goods.
+        let orders = |goods: &mut dyn Iterator<Item = &String>| {
+            let mut book = None;
+            for good in goods {
+                let price = w.macro_economy.local.get(&center)?.goods.get(good)?.unit_price();
+                let (sold, open) = w.macro_economy.commissioned_orders(&center, good);
+                let n = sold + open;
+                if !price.is_finite() || price <= 0. || !n.is_finite() || n < 0.
+                    || book.is_some_and(|positive| positive != (n > 0.)) { return None; }
+                book = Some(n > 0.);
+            }
+            book
+        };
+        let baseline = orders(&mut line.outputs.iter().filter_map(|(g, &qty)|
+            (line.output_lots(g, qty).total(line.shift_capacity()) > 0).then_some(g)));
+        let quotes = w.local_research_returns(owner, &crisis).unwrap_or_default();
+        let mut prior = BTreeMap::<&str, i128>::new();
+        let (mut single, mut empty, mut unknown, mut ambiguous) = (false, false, false, false);
+        let mut single_empty = false;
+        for target in crate::tech_pm::catalog().methods().filter(|m| w.research_conversion(plant, current, m)) {
+            let path = w.missing_research(owner, target.required_technologies());
+            if path.is_empty() { continue; }
+            let sales = orders(&mut target.outputs_milli.keys());
+            let quote = quotes.get(&target.id).copied();
+            if path.contains(TOOLS) {
+                single |= path.len() == 1;
+                if let (Some(false), Some(gain)) = (sales, quote) {
+                    assert!(gain < 0, "{owner} {} zero-order conversion", target.id);
+                    empty = true;
+                    single_empty |= path.len() == 1;
+                }
+                unknown |= quote.is_none();
+            }
+            let old_gain = match (baseline, sales) {
+                (Some(false), _) | (_, Some(false)) => 0,
+                (Some(true), Some(true)) => quote.unwrap_or(0),
+                _ => { ambiguous = true; break; }
+            };
+            for id in path {
+                prior.entry(id).and_modify(|g| *g = (*g).max(old_gain)).or_insert(old_gain);
+            }
+        }
+        if ambiguous {
+            *excluded.entry((cohort, sector, "mixed_or_unquoted")).or_insert(0) += 1;
+            continue;
+        }
+        // Old: the best subject return authorized the shortest structural
+        // path. If every conversion lost money, only independent uses survived
+        // in both versions. Reuse the real graph for both cases.
+        let mut before = w.ranked_effects(owner, None);
+        let after = w.ranked_effects(owner, Some(&quotes));
+        before.retain(|id, rank| {
+            let Some(&gain) = prior.get(id) else { return true };
+            if gain < 0 {
+                let Some(&independent) = after.get(id) else { return false };
+                *rank = independent;
+            } else { rank.gain = Reverse(gain); }
+            true
+        });
+        // Compare only the choice stage as if the slot were vacant today.
+        // No refund, reassignment, date change or replay of the original start.
+        let cap = w.workshop_license_budget(owner);
+        let pick = |effects: &BTreeMap<&str, ResearchRank>, budget: i64| {
+            effects.iter().filter_map(|(&id, &rank)| {
+                let days = w.technologies()[id].research_days;
+                if !w.can_study(owner, state, id, day, year)
+                    || w.study_cost(owner, id, days) > budget || w.defer_automatic_study(owner, id) {
+                    return None;
+                }
+                // Opening agendas belong to governments, outside this comparison.
+                Some(rank.selection_key(days, id))
+            }).min().map(|(_, _, id)| id.to_owned())
+        };
+        let old = pick(&before, i64::MAX);
+        let new = pick(&after, i64::MAX);
+        let funded_old = cap.and_then(|n| pick(&before, n));
+        let funded_new = cap.and_then(|n| pick(&after, n));
+        tools_before += usize::from(old.as_deref() == Some(TOOLS));
+        tools_after += usize::from(new.as_deref() == Some(TOOLS));
+        funded_before += usize::from(funded_old.as_deref() == Some(TOOLS));
+        funded_after += usize::from(funded_new.as_deref() == Some(TOOLS));
+        changed += usize::from(old != new);
+        priced_changes += usize::from(funded_old != funded_new);
+        if old != new || funded_old != funded_new {
+            eprintln!("V164 D{day} owner={owner} recipe={sector} actual={topic} start={start} current={current} vacant_cap={cap:?} old={old:?} new={new:?} old_funded={funded_old:?} new_funded={funded_new:?} method_gains={quotes:?} before={before:?} after={after:?}");
+        }
+        let reason = if single_empty { "zero_orders_single_gap" } else if empty { "zero_orders" }
+            else if unknown { "missing_estimate" }
+            else if prior.contains_key(TOOLS) { "quoted" } else { "no_tools_conversion" };
+        *comparison.entry((cohort, sector, topic, single, reason, old, new, cap.is_some(), funded_old, funded_new))
+            .or_insert(0) += 1;
+    }
+    let total = active.values().sum::<usize>();
+    let tools = active.iter().filter(|((_, id), _)| *id == TOOLS).map(|(_, n)| n).sum::<usize>();
+    let compared = comparison.values().sum::<usize>();
+    eprintln!("V164 D{day} active={total} tools={tools} active_by_recipe_topic={active:?} excluded={excluded:?}");
+    eprintln!("V164 D{day} actual_enterprises_by_start_recipe_topic={enterprise_projects:?}");
+    eprintln!("V164 D{day} compared={compared} tools_before={tools_before} tools_after={tools_after} changed_before_budget={changed} funded_tools_before={funded_before} funded_tools_after={funded_after} changed_after_budget={priced_changes}");
+    for ((cohort, sector, topic, single, reason, old, new, cap, funded_old, funded_new), count) in &comparison {
+        eprintln!("V164 D{day} recipe={sector} start={cohort} actual={topic} tools_only_gap={single} tools_route={reason} vacant_old={old:?} new={new:?} cap_available={cap} old_funded={funded_old:?} new_funded={funded_new:?} n={count}");
+    }
+    assert!(!comparison.is_empty(), "no comparable active V164 plants");
+    Ok(())
+}
 
 #[test]
 #[ignore = "requires an isolated V164 batch3_joint_v2_branobel_supply D1 native slot"]

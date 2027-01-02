@@ -178,7 +178,7 @@ impl InitialWorld{
             if let Some(n)=certified.get_mut(&pool){*n+=posts;}
         }
         for b in self.technology_v2.statistics.bureaus.values_mut(){
-            b.queue.retain(|f|day-f.filed<=KEEP || b.computer.pinned(f));
+            b.prune_files(day);
             if b.computer.permit.as_ref().is_some_and(|p|day-p.day>TERM || p.run.is_some_and(|k|day-k>KEEP)){b.computer.permit=None;}
             if b.permit.as_ref().is_some_and(|p|day-p.day>TERM || day-p.filed>KEEP || !b.queue.iter().any(|f|f.filed==p.filed && !f.finished())){b.permit=None;}
         }
@@ -197,6 +197,7 @@ impl InitialWorld{
                 || !i.hours.is_finite() || i.hours<HOURS as f64 {continue;}
             let Some(h)=i.resources.civil_budget(s.d).filter(|v|v.is_finite() && **v>=HOURS as f64) else{continue};
             if !self.finish_statistics_shift(&o,day)?{continue;}
+            self.close_birth_table(&o,day);
             let s=&self.technology_v2.statistics.bureaus[&o].site;
             *h-=HOURS as f64;i.hours-=HOURS as f64;
             for (scope,row) in &mut labor {

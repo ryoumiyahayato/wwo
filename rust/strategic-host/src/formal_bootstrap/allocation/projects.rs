@@ -761,6 +761,7 @@ impl InitialWorld {
     }
 
     pub(in crate::formal_bootstrap) fn administrative_adoption(&self,owner:&str,out:&mut crate::formal_bootstrap::tech::Adoption<'_>) {
+        self.birth_statistics_adoption(owner,out);
         self.printer_adoption(owner,out);
         if out.has("telephone_repeaters") {
             if let Some((day,center))=self.repeater_installation(owner) {
