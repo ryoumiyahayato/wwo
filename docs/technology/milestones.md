@@ -48,6 +48,19 @@
 
 `formal_enterprise/settlement.rs`、`industry.rs` 和 `market_production.rs` 中，工厂可先领用预付料或旧库存，随后才结转新产品。市场按中心和商品并库。机械来源的最低量规则不覆盖化工品。仅有同日农场买入和化工厂出货，无法剔除旧货、其他厂货和转售。需要原交易保留可核的合成氮肥批次、生产厂和签收买方，才能解除这项限制。未改动商品、配方和结算。
 
+## 新候选的触发与恢复专项
+
+以下均为控制条件的局部测试。只报告测试实际执行的部分。
+
+| 用例 | 触发与复核 |
+|---|---|
+| `locomotive_two_days_same_unit_and_first_ticket_restore`、`locomotive_chronicle_restore_does_not_reannounce` | 先核对同一设备两日有载及首票恢复。另用约克的受控事实于 D5 入史，恢复后 D6 无重复 |
+| `tech_rail_chronicle_restore_across_days_and_invalid_archives` | 受控跨日车站记录在 D37 封存一次。取走消息后恢复，再收票仍只有原条目。已成史还保留半程证据、门槛不足和篡改标题均被拒绝 |
+| `tech_phone_fifth_call_midday_and_sealed_restore` | 受控伦敦、伯明翰两局。第五次接通在 D6，D7 日界确认。史册和待展示消息各一条。另测无应答、印字和争议不能替代通话 |
+| `tech_armour_two_paid_breaches_seal_once_and_restore` | 两支部队实扣费用，测试在 D2、D4 登记突击完成。D3 只有付款不计，D4 入史，恢复后 D5 未再报 |
+| `subsurface_service_requires_one_fleet_and_seals_once` | 用归港记录核对同一舰队，D6 形成一次，D7 恢复不重发。异舰队不合并 |
+| `statutory_pension_three_distinct_districts_once_after_restore` | 受控给付记录 D2、D3 同区，D4 第二区，D5 第三区才入史。恢复后 D6 无重复 |
+
 ## 史册、消息和恢复
 
 1. 研究完成由研究账和既有电报“研究告成”处理。生产能力见付款、交割及安装。实际生产见当班过账。首次实际应用按上表认定。后续传播、销量、节工和社会影响分别查领域记录。
