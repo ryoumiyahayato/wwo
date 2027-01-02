@@ -125,6 +125,108 @@ fn tech_rail_paid_dispatch_day_close_and_restore() -> io::Result<()> {
 }
 
 #[test]
+#[ignore = "V164 current game with WWO_DATA_DIR and QWG, two autonomous day closes"]
+fn tech_rail_v164_two_natural_closes() -> io::Result<()> {
+    use crate::tech_v2::diffusion::Path;
+
+    let data = crate::formal_population::default_data_directory()?;
+    let water = data.join("worldcrs84quad-15s-v2-hydrology/water-geometry.qwg");
+    let mut world = WorldBootstrap::load_current_game(&data, &water)?.create("country_fra")?;
+    assert!(world.economic_opening == crate::formal_bootstrap::EconomicOpening::JointIndustryRetailLamps1900V164);
+    assert_eq!(world.clock().snapshot().total_minutes, 0);
+    assert!(world.live_technology_v2().chronicle().entries().iter().all(|e| e.milestone_id != MILESTONE));
+    assert!(world.live_technology_v2().pending_comets().iter().all(|e| e.milestone_id != MILESTONE));
+    assert!(world.technology_v2.rail_evidence.is_empty());
+
+    // Keep the original order references across both days. The host clears
+    // its station counters as soon as the first network enters the chronicle.
+    let mut hubs = BTreeMap::<Origin, (BTreeSet<AdminId>, Vec<String>)>::new();
+    let mut orders = BTreeSet::new();
+    let mut tickets = BTreeSet::new();
+    let mut first = None;
+    for day in 1..=2 {
+        world.advance_migrated_domains(1440, &Default::default())?;
+        let minute = world.clock().snapshot().total_minutes;
+        assert_eq!(minute, day * MINUTES_PER_DAY);
+        assert_eq!(world.technology_v2.last_closed_day, Some(day as u32));
+        let rows = world.macro_economy.last_arrivals();
+        let lookup = countries(&world.sources).map(|(i, id)| (id, i)).collect();
+        let state = world.live_technology_v2();
+        let mut direct = 0;
+        for row in rows {
+            let Ok([from, to]) = paid_service(&world, row, minute, &lookup) else { continue };
+            let carriage = row.carriage.as_ref().expect("paid carriage");
+            assert!(orders.insert(row.id.clone()) && tickets.insert(carriage.reservation), "repeat {}", row.id);
+            direct += 1;
+            assert!(state.diffusion().eligible(from.site, "steam_railway"), "{}", row.id);
+            let received = state.diffusion().learning(to.site, "steam_railway").expect("rail contact");
+            assert!(received.eligible() || received.earned_basis_units(Path::DirectContact) > 0, "{}", row.id);
+            if first.is_some() || from.site.country != to.site.country { continue; }
+            let markets = carriage.stock_markets.as_ref().expect("contracted markets");
+            for (root, other) in [(&from, &to), (&to, &from)] {
+                let (regions, receipts) = hubs.entry(root.origin.clone()).or_default();
+                regions.insert(root.district);
+                let receipt = format!("D{day} {} carriage:{} {} {} -> {}",
+                    row.id, carriage.reservation, row.commodity, markets[0], markets[1]);
+                // Include the link to the third district even if it came after five freights.
+                if regions.insert(other.district) && regions.len() <= REGION_TARGET {
+                    receipts.insert(0, receipt);
+                } else {
+                    receipts.push(receipt);
+                }
+            }
+        }
+        let mut active = 0;
+        let mut machine_tools = 0;
+        for project in world.technology.research.keys().filter_map(|owner| world.research_progress(owner)) {
+            active += 1;
+            if project.technology == "machine_tools" { machine_tools += 1; }
+        }
+        let date = world.clock().current_date();
+        println!("V164 D{day} {:04}-{:02}-{:02} arrivals={} direct_rail={direct} active={active} machine_tools={machine_tools}",
+            date.year, date.month, date.day, rows.len());
+        // Simultaneous qualifying stations are ordered by stable site ID.
+        if first.is_none() {
+            first = hubs.iter().find(|(_, (regions, receipts))|
+                regions.len() >= REGION_TARGET && receipts.len() >= RAIL_RECEIPT_TARGET as usize)
+                .map(|(origin, _)| (day as i32, origin.clone()));
+        }
+        let entries: Vec<_> = state.chronicle().entries().iter().filter(|e| e.milestone_id == MILESTONE).collect();
+        let notices: Vec<_> = state.pending_comets().iter().filter(|e| e.milestone_id == MILESTONE).collect();
+        assert_eq!(entries.len(), usize::from(first.is_some()));
+        assert_eq!(notices.len(), entries.len());
+        if let Some((when, origin)) = &first {
+            let entry = entries[0];
+            let notice = notices[0];
+            assert_eq!((entry.day, &entry.origin, &entry.subject_id), (*when, origin, &origin.site_id));
+            assert_eq!(entry.evidence, ObservedFact::InterregionalRailNetwork {
+                regions_on_connected_rail_network: REGION_TARGET as u32,
+                completed_scheduled_interregional_freights: RAIL_RECEIPT_TARGET,
+            });
+            assert_eq!((notice.day, &notice.origin, &notice.title, &notice.chronicle_summary, notice.color),
+                (entry.day, &entry.origin, &entry.title, &entry.summary, entry.color));
+            if i64::from(entry.day) == day {
+                let (regions, receipts) = &hubs[origin];
+                println!("V164 first_rail=D{} {:04}-{:02}-{:02} station={} regions={regions:?} receipts={}",
+                    entry.day, date.year, date.month, date.day, entry.origin.site_id, receipts.len());
+                for receipt in receipts.iter().take(RAIL_RECEIPT_TARGET as usize) { println!("{receipt}"); }
+            }
+        }
+    }
+    assert!(first.is_some(), "no natural interregional railway milestone by D2");
+    let taken = world.technology_v2.state.take_comets();
+    assert_eq!(taken.iter().filter(|e| e.milestone_id == MILESTONE).count(), 1);
+    // The paid dispatch test covers full world restore. Round-trip the same
+    // native technology component here without constructing another world.
+    let mut restored: HostTechnology = serde_json::from_slice(&serde_json::to_vec(&world.technology_v2)?)?;
+    restored.validate_clock(world.clock(), &world.sources)?;
+    assert_eq!(restored.state.chronicle(), world.live_technology_v2().chronicle());
+    assert_eq!(restored.state.diffusion(), world.live_technology_v2().diffusion());
+    assert!(restored.state.take_comets().is_empty());
+    Ok(())
+}
+
+#[test]
 #[ignore = "read-only V164 native slot at a day boundary, WWO_DATA_DIR and WWO_TECH_RAIL_SLOT"]
 fn tech_rail_v164_arrival_observation_from_slot() -> io::Result<()> {
     let slot = std::env::var_os("WWO_TECH_RAIL_SLOT").ok_or_else(|| invalid("missing WWO_TECH_RAIL_SLOT"))?;
