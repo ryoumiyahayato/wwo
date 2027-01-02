@@ -21,6 +21,20 @@ fn opening() -> (WorldBootstrap, InitialWorld, TestPlans) {
     (b, w, plans)
 }
 
+// London's fuel merchant trades candles and matches. This workshop needs no
+// technology license and has the same recipe under legacy and current terms.
+const LONDON: (&str, &str, &str) = ("london", "reba:chandler:817", "british_isles_1900");
+const TREASURY_OWNER: &str = "organization:gov_british_isles_1900";
+
+fn funding_opening() -> (WorldBootstrap, InitialWorld, TestPlans) {
+    let mut b = three_continent_markets(&[
+        (531, "place:london", "administrative_region:gb_historic_surrey", LONDON.2, 2),
+    ]);
+    let plans = industrial_plans(&mut b, &[(LONDON.0, LONDON.1, 36)]);
+    let w = b.create(LONDON.2).unwrap();
+    (b, w, plans)
+}
+
 fn order(w: &mut InitialWorld, (city, key, unit): (&str, &str, &str)) -> (ConstructionStart, String, String) {
     let place = format!("place:{city}");
     w.register_arrival_organizations(&place).unwrap();
@@ -136,17 +150,18 @@ fn reserved_cash_cannot_pay_the_last_centime_of_an_order() {
 
 #[test]
 fn public_construction_charges_the_treasury_for_work_and_all_materials() {
-    let (b, mut w, _plans) = opening();
-    let (p, actor, center) = order(&mut w, CITIES[0]);
-    let owner = "organization:gov_german_empire";
+    let (b, mut w, _plans) = funding_opening();
+    let (p, actor, center) = order(&mut w, LONDON);
+    let owner = TREASURY_OWNER;
     let treasury = w.ledger.treasury_account(owner).unwrap();
-    w.macro_economy.fund_scenario_treasury(CITIES[0].2, &mut w.ledger, &treasury, 0, 1_000).unwrap();
+    w.macro_economy.fund_scenario_treasury(LONDON.2, &mut w.ledger, &treasury, 0, 1_000).unwrap();
     let firm = w.organization(&p.organization).unwrap().firm.clone().unwrap();
     let before = w.ledger.default_account(&firm).unwrap().cash;
     let funds = w.ledger.default_account(owner).unwrap().cash;
-    let market = w.macro_economy.markets()[CITIES[0].2].id.clone();
+    let market = w.macro_economy.markets()[LONDON.2].id.clone();
     let seller = w.ledger.market_cash(&market);
     w.start_funded_construction(&actor, p.clone(), Some(owner)).unwrap();
+    assert_eq!(w.delivery_minute(&p), Some(0));
     assert_eq!(w.construction_funding(&w.enterprises.construction.0[&p.id]), Some((owner, true, None)));
     assert_eq!(w.ledger.default_account(&firm).unwrap().cash, before);
     assert_eq!(funds - w.ledger.default_account(owner).unwrap().cash, 78);
@@ -157,7 +172,11 @@ fn public_construction_charges_the_treasury_for_work_and_all_materials() {
     }
     conserved(&w);
     w.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
-    let branch = w.enterprises.construction.0[&p.id].economy.as_ref().unwrap().plant.organization();
+    let record = &w.enterprises.construction.0[&p.id];
+    assert_eq!(record.phase(), ConstructionPhase::Completed);
+    let plant = &record.economy.as_ref().unwrap().plant;
+    assert_eq!(plant.recipe, "match_and_candle_works");
+    let branch = plant.organization();
     let basis = w.organization(&branch).unwrap().basis;
     assert_eq!(basis, "已竣工的生产车间，建设费由国库直接支付");
     let resumed = b.restore_native(serde_json::from_value(w.snapshot()).unwrap()).unwrap();
@@ -166,12 +185,12 @@ fn public_construction_charges_the_treasury_for_work_and_all_materials() {
 
 #[test]
 fn legacy_grant_and_contractor_payment_have_different_payers() {
-    let (_b, mut w, _plans) = opening();
-    let (mut p, actor, _) = order(&mut w, CITIES[0]);
+    let (_b, mut w, _plans) = funding_opening();
+    let (mut p, actor, _) = order(&mut w, LONDON);
     p.id = "construction:ai_legacy_grant".into();
-    let owner = "organization:gov_german_empire";
+    let owner = TREASURY_OWNER;
     let treasury = w.ledger.treasury_account(owner).unwrap();
-    w.macro_economy.fund_scenario_treasury(CITIES[0].2, &mut w.ledger, &treasury, 0, 1_000).unwrap();
+    w.macro_economy.fund_scenario_treasury(LONDON.2, &mut w.ledger, &treasury, 0, 1_000).unwrap();
     let firm = w.organization(&p.organization).unwrap().firm.clone().unwrap();
     let e = w.prepare_construction_economy(&p, None).unwrap();
     w.ledger.transfer(&p.id, &treasury, &e.payer, e.cost, 0, "public_construction", &p.id).unwrap();
@@ -183,11 +202,14 @@ fn legacy_grant_and_contractor_payment_have_different_payers() {
     });
     assert_eq!(w.construction_funding(&w.enterprises.construction.0[&p.id]), None);
     w.advance_enterprise_construction_day().unwrap();
+    assert_eq!(w.delivery_minute(&p), Some(0));
+    assert_eq!(w.enterprises.construction.0[&p.id].economy.as_ref().unwrap().plant, e.plant);
     assert_eq!(w.construction_funding(&w.enterprises.construction.0[&p.id]), Some((firm.as_str(), false, Some(owner))));
     assert!(w.ledger.has_payment(&format!("construction-capital:{}", p.id), &e.payer, &e.contractor,
         e.cost, "capital_equipment", &p.id));
     w.clock.advance_minutes(MINUTES_PER_DAY).unwrap();
     w.advance_enterprise_construction_day().unwrap();
+    assert_eq!(w.enterprises.construction.0[&p.id].phase(), ConstructionPhase::Completed);
     assert_eq!(w.organization(&e.plant.organization()).unwrap().basis, "已竣工的生产车间，企业获政府补助后支付建设费");
     conserved(&w);
 }
@@ -228,14 +250,15 @@ fn legacy_paid_work_waits_for_delivery_and_never_pays_twice() {
 
 #[test]
 fn native_slot_preserves_delivery_and_does_not_buy_again_on_resume() {
-    let (b, mut w, _plans) = opening();
-    let (p, actor, center) = order(&mut w, CITIES[1]);
+    let (b, mut w, _plans) = funding_opening();
+    let (p, actor, center) = order(&mut w, LONDON);
     w.start_enterprise_construction(&actor, p.clone()).unwrap();
     let path = std::env::temp_dir().join(format!("wwo-construction-materials-{}.json", std::process::id()));
     write_native_slot(&path, &w).unwrap();
     let restored = read_native_slot(&path, &b);
     fs::remove_file(path).unwrap();
     let mut restored = restored.unwrap();
+    assert_eq!(restored.delivery_minute(&p), Some(0));
     restored.start_enterprise_construction(&actor, p.clone()).unwrap();
     assert!(restored.ledger.snapshot() == w.ledger.snapshot());
     assert_eq!(serde_json::to_value(&restored.macro_economy.local[&center]).unwrap(),
