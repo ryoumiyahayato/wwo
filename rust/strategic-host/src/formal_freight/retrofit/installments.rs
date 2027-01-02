@@ -282,7 +282,8 @@ impl InitialWorld {
             let mut report = KitInquiry { brief: details.is_none(), preview: balance.preview, ..Default::default() };
             trial.equipment_milli.insert("machinery".into(), quantity as u32);
             let result = self.quote_kit_attempt::<false>(plant, center, &trial, lines, &plant.firm(),
-                budget, None, &mut [], &mut [], Some(&mut report), None, &live)?;
+                budget, None, &mut [], &mut [], Some(&mut report), None, &live,
+                #[cfg(feature = "cycle-observer")] None)?;
             let next = smaller(&report, quantity);
             if let Some(info) = details.as_deref_mut() {
                 if balance.paid > 0 && quantity == left && result.is_none() {

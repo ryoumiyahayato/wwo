@@ -248,6 +248,57 @@ fn incomplete(report: Option<&mut KitInquiry>, reason: &'static str) -> io::Resu
     Ok(None)
 }
 
+// One automatic, budget-limited request may already include a staggered retry.
+// Keep the passes separate. Neither the quote nor its partial matches are orders.
+#[cfg(feature = "cycle-observer")]
+#[derive(Default)]
+pub(in crate::formal_bootstrap) struct ReviewKitPass {
+    notes: KitInquiry,
+    staggered: bool,
+    detail: ReviewKitDetail,
+}
+
+#[cfg(feature = "cycle-observer")]
+#[derive(Default)]
+struct ReviewKitDetail {
+    remote_scanned: bool,
+    remaining_budget: i64,
+    stop: Option<&'static str>,
+    first_candidate_route: Option<(String, String, String)>,
+    wave: Option<(i64, i64, i64)>,
+}
+
+#[cfg(feature = "cycle-observer")]
+impl ReviewKitPass {
+    pub(in crate::formal_bootstrap) fn summary(&self) -> serde_json::Value {
+        let good = self.notes.quote.incomplete_good.as_ref();
+        let row = good.and_then(|id| self.notes.items.get(id));
+        let detail = &self.detail;
+        serde_json::json!({
+            "staggered": self.staggered, "outcome": self.notes.quote.outcome, "good": good,
+            "stop": detail.stop.unwrap_or(self.notes.quote.outcome),
+            "required_milli": row.map(|r| r.equipment_milli + r.startup_milli),
+            "equipment_milli": row.map(|r| r.equipment_milli),
+            "startup_milli": row.map(|r| r.startup_milli),
+            "matched_milli": row.map(|r| r.matched_milli),
+            "local_shelf_milli": row.map(|r| r.local_shelf_milli),
+            "local_quoted_milli": row.filter(|_| detail.wave.is_some() && good.is_some_and(|id| id == "machinery"))
+                .map(|r| r.local_quoted_milli),
+            "remote_shelf_milli": row.filter(|_| detail.remote_scanned).map(|r| r.remote_shelf_milli),
+            "remote_held_or_capped_milli": row.filter(|_| detail.remote_scanned).map(|r| r.remote_held_or_capped_milli),
+            "remote_offerable_milli": row.filter(|_| detail.remote_scanned).map(|r| r.remote_offerable_milli),
+            "remote_first_wave_quoted_milli": row.filter(|_| detail.wave.is_some()).map(|r| r.remote_first_wave_quoted_milli),
+            "limits": row.map(|r| &r.limits),
+            "first_candidate_route": detail.first_candidate_route.as_ref().map(|(source, from, to)|
+                serde_json::json!({"source": source, "from": from, "to": to})),
+            "remaining_budget_centimes": detail.remaining_budget,
+            "last_wave": detail.wave.map(|(need, wave, capacity)| serde_json::json!({
+                "need_milli": need, "wave_milli": wave, "independent_quotes_milli": capacity
+            }))
+        })
+    }
+}
+
 fn source_line<'a>(item: &'a mut Option<&mut KitItem>, source: &str) -> Option<&'a mut inquiry::SourceLine> {
     Some(item.as_deref_mut()?.sources.as_mut()?.at(source))
 }
@@ -1260,11 +1311,22 @@ impl InitialWorld {
 
     // Only the ordinary, measured call site uses this entry point. The slices
     // stay local to that single call and retain partial work on Ok(None).
+    #[cfg(not(feature = "cycle-observer"))]
     pub(in crate::formal_bootstrap) fn quote_kit_observed(
         &mut self, plant: &IndustrialPlant, center: &str, target: &ProductionMethod,
         lines: u32, owner: &str, budget: i64, phases: &mut [Duration; 3], work: &mut [u64; 4],
     ) -> io::Result<Option<Kit>> {
         self.quote_kit_inner::<true>(plant, center, target, lines, owner, budget, None, phases, work, None, None)
+    }
+
+    #[cfg(feature = "cycle-observer")]
+    pub(in crate::formal_bootstrap) fn quote_review_kit<const OBSERVE: bool>(
+        &mut self, plant: &IndustrialPlant, center: &str, target: &ProductionMethod,
+        lines: u32, owner: &str, budget: i64, phases: &mut [Duration], work: &mut [u64],
+        passes: Option<&mut Vec<ReviewKitPass>>,
+    ) -> io::Result<Option<Kit>> {
+        self.quote_kit_attempt::<OBSERVE>(plant, center, target, lines, owner, budget, None,
+            phases, work, None, None, &OnceCell::new(), passes)
     }
 
     pub(in crate::formal_bootstrap) fn quote_kit_arriving_by(
@@ -1281,7 +1343,8 @@ impl InitialWorld {
         inquiry: Option<&mut MachineInquiry<'_>>,
     ) -> io::Result<Option<Kit>> {
         self.quote_kit_attempt::<OBSERVE>(plant, center, target, lines, owner, budget, deadline,
-            phases, work, report, inquiry, &OnceCell::new())
+            phases, work, report, inquiry, &OnceCell::new(),
+            #[cfg(feature = "cycle-observer")] None)
     }
 
     fn quote_kit_attempt<const OBSERVE: bool>(
@@ -1289,10 +1352,12 @@ impl InitialWorld {
         lines: u32, owner: &str, budget: i64, deadline: Option<i64>,
         phases: &mut [Duration], work: &mut [u64], mut report: Option<&mut KitInquiry>,
         mut inquiry: Option<&mut MachineInquiry<'_>>, live: &OnceCell<KitFuel>,
+        #[cfg(feature = "cycle-observer")] mut passes: Option<&mut Vec<ReviewKitPass>>,
     ) -> io::Result<Option<Kit>> {
         let mut waves = MachineWaves::default();
         let first = self.quote_kit_pass::<OBSERVE>(plant, center, target, lines, owner, budget,
-            deadline, phases, work, report.as_deref_mut(), inquiry.as_deref_mut(), &mut waves, live)?;
+            deadline, phases, work, report.as_deref_mut(), inquiry.as_deref_mut(), &mut waves, live,
+            #[cfg(feature = "cycle-observer")] passes.as_deref_mut())?;
         if first.is_some() || !waves.can_defer || !waves.over_budget { return Ok(first); }
 
         // Keep the original diagnosis unless one complete alternative succeeds.
@@ -1303,7 +1368,8 @@ impl InitialWorld {
         if let Some(m) = &mut forecast { m.shortfall = None; m.delivered = None; }
         waves.stagger = true;
         let second = self.quote_kit_pass::<OBSERVE>(plant, center, target, lines, owner, budget,
-            deadline, phases, work, alternate.as_mut(), forecast.as_mut(), &mut waves, live)?;
+            deadline, phases, work, alternate.as_mut(), forecast.as_mut(), &mut waves, live,
+            #[cfg(feature = "cycle-observer")] passes)?;
         if let (Some(r), Some(mut a)) = (report, alternate) {
             if second.is_some() { std::mem::swap(&mut r.items, &mut a.items); }
             r.merge_sources(a);
@@ -1315,12 +1381,31 @@ impl InitialWorld {
     fn quote_kit_pass<const OBSERVE: bool>(
         &mut self, plant: &IndustrialPlant, center: &str, target: &ProductionMethod,
         lines: u32, owner: &str, budget: i64, deadline: Option<i64>,
-        phases: &mut [Duration], work: &mut [u64], mut report: Option<&mut KitInquiry>,
+        phases: &mut [Duration], work: &mut [u64], report: Option<&mut KitInquiry>,
         mut inquiry: Option<&mut MachineInquiry<'_>>, waves: &mut MachineWaves,
         live: &OnceCell<KitFuel>,
+        #[cfg(feature = "cycle-observer")] passes: Option<&mut Vec<ReviewKitPass>>,
     ) -> io::Result<Option<Kit>> {
+        // Resolve all inquiry-only behavior from the real request. A brief
+        // observer sink never opens per-source or bunker diagnostics.
+        let reporting = report.is_some();
+        let read_only = inquiry.is_some() || reporting;
+        let preview = report.as_ref().and_then(|r| r.preview);
+        let counter_only = report.as_ref().is_some_and(|r| r.counter_only);
+        #[cfg(not(feature = "cycle-observer"))]
+        let mut notes = report;
+        #[cfg(feature = "cycle-observer")]
+        let (mut notes, mut detail) = if let Some(passes) = passes {
+            passes.push(ReviewKitPass {
+                notes: KitInquiry { brief: true, ..Default::default() },
+                staggered: waves.stagger,
+                detail: ReviewKitDetail { remaining_budget: budget, ..Default::default() },
+            });
+            let pass = passes.last_mut().unwrap();
+            (Some(&mut pass.notes), Some(&mut pass.detail))
+        } else { (report, None) };
         let Some(to) = terminal(self, center) else {
-            return incomplete(report, "no_destination_terminal");
+            return incomplete(notes, "no_destination_terminal");
         };
         let local_terminal = (self.local_machine_orders() && center.starts_with("market:center:")
             && self.credit_center(plant).is_ok_and(|id| id == center))
@@ -1328,7 +1413,7 @@ impl InitialWorld {
             .flatten().filter(|p| self.market_unit_at(p) == Some(plant.polity.as_str()))
             .map(str::to_owned);
         let now = inquiry.as_ref().and_then(|m| m.future.map(|(_, _, ready)| ready).or(m.preview))
-            .or_else(|| report.as_ref().and_then(|r| r.preview))
+            .or(preview)
             .unwrap_or_else(|| self.clock.snapshot().total_minutes);
         let works = target.equipment_milli.len() > 1;
         let suffix = if works { "|works" } else { "" };
@@ -1351,11 +1436,10 @@ impl InitialWorld {
         let mut destinations = [None, None];
         let mut source_tariffs = BTreeMap::new();
         let requirements = bill(plant.method.as_ref().unwrap(), target, works);
-        let read_only = inquiry.is_some() || report.is_some();
         if inquiry.is_some() && (requirements.len() != 1 || !requirements.contains_key("machinery")) {
             return Ok(None);
         }
-        if let Some(r) = report.as_deref_mut() {
+        if let Some(r) = notes.as_deref_mut() {
             for (good, &qty) in &requirements {
                 let equipment = target.equipment_milli.get(good).copied().map(i64::from).unwrap_or_default();
                 r.items.insert(good.clone(), KitItem {
@@ -1364,9 +1448,12 @@ impl InitialWorld {
                 });
             }
         }
-        let counter_only = report.as_ref().is_some_and(|r| r.counter_only);
         for (good, mut qty) in requirements {
-            let mut item = report.as_deref_mut().map(|r| {
+            #[cfg(feature = "cycle-observer")]
+            if let Some(d) = detail.as_deref_mut() {
+                *d = ReviewKitDetail { remaining_budget: budget - kit.total, ..Default::default() };
+            }
+            let mut item = notes.as_deref_mut().map(|r| {
                 r.quote.incomplete_good = Some(good.clone());
                 let row = r.items.get_mut(&good).unwrap();
                 if let Some(stock) = self.macro_economy.local[center].goods.get(&good) {
@@ -1378,7 +1465,7 @@ impl InitialWorld {
                 row
             });
             let Some((mass, days, _)) = self.macro_economy.freight_terms(&good) else {
-                return incomplete(report, "no_freight_terms");
+                return incomplete(notes, "no_freight_terms");
             };
             let mut committed = BTreeMap::<String, i64>::new();
             let mut withdrawn = BTreeMap::<String, i64>::new();
@@ -1386,7 +1473,9 @@ impl InitialWorld {
             if qty <= 0 { continue; }
             if budget <= kit.total {
                 count_work::<OBSERVE>(work, 0, 1);
-                return incomplete(report, "budget");
+                #[cfg(feature = "cycle-observer")]
+                if let Some(d) = detail.as_deref_mut() { d.stop = Some("no_remaining_budget"); }
+                return incomplete(notes, "budget");
             }
             // This read-only inquiry cannot increase stock or change terminal
             // permissions. Keep market iteration order, including tied offers.
@@ -1444,12 +1533,16 @@ impl InitialWorld {
                 }
             }
             let staggerable = good == "machinery" && self.economic_opening.industrial_feeders();
+            #[cfg(feature = "cycle-observer")]
+            if let Some(d) = detail.as_deref_mut() { d.remote_scanned = true; }
             while qty > 0 {
                 count_work::<OBSERVE>(work, 0, 1);
                 let limit = budget - kit.total;
                 if limit <= 0 {
                     waves.over_budget = staggerable;
-                    return incomplete(report, "budget");
+                    #[cfg(feature = "cycle-observer")]
+                    if let Some(d) = detail.as_deref_mut() { d.stop = Some("no_remaining_budget"); }
+                    return incomplete(notes, "budget");
                 }
                 let supplier_phase = QuotePhase::begin::<OBSERVE>(phases, 0);
                 let mut sellers = Vec::new();
@@ -1528,6 +1621,11 @@ impl InitialWorld {
                                 route = wider;
                             }
                             count_work::<OBSERVE>(work, 2, 1);
+                            #[cfg(feature = "cycle-observer")]
+                            if let Some(d) = detail.as_deref_mut() {
+                                d.first_candidate_route.get_or_insert_with(||
+                                    (source.clone(), route.route.from.clone(), route.route.to.clone()));
+                            }
                             let plan = match self.quote_kit_freight(
                                 &route, modes, &mut bunker_routes,
                                 slots,
@@ -1601,18 +1699,25 @@ impl InitialWorld {
                         sellers.push(seller);
                     }
                 }
-                let capacity = if good == "machinery" || item.is_some() {
+                let quoted = if good == "machinery" || item.is_some() {
                     sellers.iter().map(|s| s.costs.len() as i64 - 1).sum::<i64>()
                 } else { 0 };
+                // The extra count for a non-machine observation is diagnostic
+                // only. Preserve the original capacity used by wave selection.
+                let capacity = if good == "machinery" || reporting { quoted } else { 0 };
                 let wave = if good == "machinery" { qty.min(capacity) } else { qty };
                 let wave = if staggerable { waves.size(&sellers, &stock, qty, wave) } else { wave };
+                #[cfg(feature = "cycle-observer")]
+                if let Some(d) = detail.as_deref_mut() { d.wave = Some((qty, wave, quoted)); }
                 if wave <= 0 {
                     waves.over_budget = staggerable && price_limited;
+                    #[cfg(feature = "cycle-observer")]
+                    if let Some(d) = detail.as_deref_mut() { d.stop = Some("no_quoted_wave"); }
                     if let Some(m) = inquiry.as_deref_mut() {
                         m.shortfall = Some(qty);
                     }
                     let reason = item.as_deref().map_or("incomplete_kit", KitItem::shortage);
-                    return incomplete(report, reason);
+                    return incomplete(notes, reason);
                 }
                 drop(supplier_phase);
                 let parts = {
@@ -1625,11 +1730,18 @@ impl InitialWorld {
                 };
                 let Some(parts) = parts else {
                     waves.over_budget = staggerable && capacity >= wave;
-                    let reason = if capacity >= wave { "budget" }
+                    #[cfg(feature = "cycle-observer")]
+                    if let Some(d) = detail.as_deref_mut() {
+                        d.stop = Some(if quoted >= wave { "no_combination_within_limit" }
+                            else { "quoted_capacity_below_wave" });
+                    }
+                    let reason = if quoted >= wave { "budget" }
                         else { item.as_deref().map_or("incomplete_kit", KitItem::shortage) };
-                    return incomplete(report, reason);
+                    return incomplete(notes, reason);
                 };
                 let _recheck_phase = QuotePhase::begin::<OBSERVE>(phases, 2);
+                #[cfg(feature = "cycle-observer")]
+                if let Some(d) = detail.as_deref_mut() { d.stop = Some("recheck"); }
                 qty -= wave;
                 for (index, qty) in parts {
                     let supplier = &mut sellers[index];
@@ -1654,7 +1766,7 @@ impl InitialWorld {
                             + crate::formal_macro::QUANTITY_EPSILON
                     {
                         note_limit(&mut item, source, "national_stock_limit");
-                        return incomplete(report, "national_stock_limit");
+                        return incomplete(notes, "national_stock_limit");
                     }
                     let (price, value) = if joint.is_some() || future.is_some_and(|(id, _, _)| id == source) {
                         future_machine_price(&self.macro_economy.local[source].goods[&good], qty)?
@@ -1666,7 +1778,7 @@ impl InitialWorld {
                             waves.over_budget = staggerable && value > budget - kit.total;
                             let reason = if value > budget - kit.total { "budget" } else { "local_price" };
                             note_limit(&mut item, source, reason);
-                            return incomplete(report, reason);
+                            return incomplete(notes, reason);
                         }
                         (None, local_terminal.clone().ok_or_else(|| invalid("missing local terminal"))?, Vec::new(), value)
                     } else {
@@ -1683,14 +1795,14 @@ impl InitialWorld {
                                     plan.route().legs.iter().any(|b| a.segment_id == b.segment_id)));
                         if reprice_fuel {
                             let Some(origin) = sources.iter().find(|o| o.market == source) else {
-                                return incomplete(report, "no_transport_route");
+                                return incomplete(notes, "no_transport_route");
                             };
                             let slots = plan.load_units();
                             let Some(route) = self.transport.bulk_route_for_load(
                                 &origin.terminal, &to, origin.modes, slots)
                             else {
                                 note_limit(&mut item, source, "no_load_capacity");
-                                return incomplete(report, "no_load_capacity");
+                                return incomplete(notes, "no_load_capacity");
                             };
                             let latest = if good == "machinery" && slots == mass.slots_milli(1)? {
                                 i64::MAX
@@ -1701,7 +1813,7 @@ impl InitialWorld {
                                 Ok(next) => next,
                                 Err(reason) => {
                                     note_limit(&mut item, source, reason);
-                                    return incomplete(report, reason);
+                                    return incomplete(notes, reason);
                                 }
                             };
                         }
@@ -1731,7 +1843,7 @@ impl InitialWorld {
                             let Some(modes)=self.equipment_trade_modes(&from,&to,&good,&policy)
                                 else {
                                     note_limit(&mut item, source, "trade_restricted");
-                                    return incomplete(report, "trade_restricted");
+                                    return incomplete(notes, "trade_restricted");
                                 };
                             let Some(route) = self.transport.bulk_route_for_load(
                                 &from,
@@ -1740,14 +1852,14 @@ impl InitialWorld {
                                 plan.load_units(),
                             ) else {
                                 note_limit(&mut item, source, "no_load_capacity");
-                                return incomplete(report, "no_load_capacity");
+                                return incomplete(notes, "no_load_capacity");
                             };
                             let later = match self.quote_kit_freight(&route, modes, &mut bunker_routes,
                                 plan.load_units(), at, deadline.unwrap_or(i64::MAX), source_line(&mut item, source), &fuel) {
                                 Ok(plan) => plan,
                                 Err(reason) => {
                                     note_limit(&mut item, source, reason);
-                                    return incomplete(report, reason);
+                                    return incomplete(notes, reason);
                                 }
                             };
                             if self.economic_opening.chemnitz_opening() && kit.cargo.iter()
@@ -1756,17 +1868,17 @@ impl InitialWorld {
                                     && earlier.route().legs.iter().any(|a|
                                         later.route().legs.iter().any(|b| a.segment_id == b.segment_id))) {
                                 note_limit(&mut item, source, "no_transport_slot");
-                                return incomplete(report, "no_transport_slot");
+                                return incomplete(notes, "no_transport_slot");
                             }
                             plan = later;
                         }
                         if reprice_fuel && (plan.fare_centimes() <= 0 || !plan.canal_dues_allowed(&self.ledger, true)) {
                             note_limit(&mut item, source, "no_carrier_fare");
-                            return incomplete(report, "no_carrier_fare");
+                            return incomplete(notes, "no_carrier_fare");
                         }
                         if deadline.is_some_and(|by| plan.arrival_minute() > by) {
                             note_limit(&mut item, source, "deadline");
-                            return incomplete(report, "deadline");
+                            return incomplete(notes, "deadline");
                         }
                         let from = terminal(self, source).unwrap();
                         let places = (source.starts_with("market:center:")
@@ -1781,7 +1893,7 @@ impl InitialWorld {
                             waves.over_budget = staggerable && cost > budget - kit.total;
                             let reason = if cost > budget - kit.total { "budget" } else { "landed_price" };
                             note_limit(&mut item, source, reason);
-                            return incomplete(report, reason);
+                            return incomplete(notes, reason);
                         }
                         let duties = dues
                             .into_iter()
@@ -1793,7 +1905,7 @@ impl InitialWorld {
                             .collect::<io::Result<_>>()?;
                         if !fuel.take(self, &plan) {
                             note_limit(&mut item, source, "no_bunker_quote");
-                            return incomplete(report, "no_bunker_quote");
+                            return incomplete(notes, "no_bunker_quote");
                         }
                         if plan.pooled_steam() && self.economic_opening.industry_kit_coal() {
                             bunker_routes = BunkerRoutes::default();
@@ -1805,6 +1917,8 @@ impl InitialWorld {
                     *receipts.entry(source.clone()).or_default() += value;
                     let seller = Ledger::market_account_id(&self.macro_economy.markets()[unit].id);
                     kit.total += cost;
+                    #[cfg(feature = "cycle-observer")]
+                    if let Some(d) = detail.as_deref_mut() { d.remaining_budget = budget - kit.total; }
                     let state = if plan.is_some() { FreightState::Purchased } else {
                         FreightState::Delivered { destination: origin.clone() }
                     };

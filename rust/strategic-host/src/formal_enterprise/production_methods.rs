@@ -1847,10 +1847,19 @@ impl InitialWorld {
                 });
                 // Only this ordinary, budget-limited request belongs to the AK
                 // population. The diagnostic and deadline requests below do not.
+                #[cfg(feature = "cycle-observer")]
+                let mut attempts = Vec::new();
+                #[cfg(feature = "cycle-observer")]
+                let capture = inputs.interest.is_none().then_some(&mut attempts);
                 let quote = if let Some(recording) = trace.recording() {
                     let mut phases = [Duration::ZERO; 3];
                     let mut work = [0u64; 4];
                     recording.phase(|s| &mut s.quote_kit_time);
+                    #[cfg(feature = "cycle-observer")]
+                    let quote = self.quote_review_kit::<true>(
+                        plant, &center, method, lines as u32, &owner, budget, &mut phases, &mut work, capture,
+                    )?;
+                    #[cfg(not(feature = "cycle-observer"))]
                     let quote = self.quote_kit_observed(
                         plant, &center, method, lines as u32, &owner, budget, &mut phases, &mut work,
                     )?;
@@ -1869,7 +1878,13 @@ impl InitialWorld {
                     }
                     quote
                 } else {
-                    self.quote_kit(plant, &center, method, lines as u32, &owner, budget)?
+                    #[cfg(feature = "cycle-observer")]
+                    let quote = self.quote_review_kit::<false>(
+                        plant, &center, method, lines as u32, &owner, budget, &mut [], &mut [], capture,
+                    )?;
+                    #[cfg(not(feature = "cycle-observer"))]
+                    let quote = self.quote_kit(plant, &center, method, lines as u32, &owner, budget)?;
+                    quote
                 };
                 #[cfg(test)]
                 if std::env::var_os("WWO_YEAR_DIR").is_some() {
@@ -1893,7 +1908,12 @@ impl InitialWorld {
                     eprintln!("P494B candidate day={} firm={firm} target={} active={active_estimate} cushion={cushion:?} own={own} full={full} limit={limit} budget={budget} invoice={invoice:?} quoted={}", clock.current_day(), method.id, quote.is_some());
                 }
                 let Some(mut kit) = quote else {
-                    observe!("quote", "no_budgeted_kit", "target" => method.id, "budget" => budget);
+                    observe!("quote", "no_budgeted_kit", "target" => method.id, "budget" => budget,
+                        "center" => center, "cash_after_installation_centimes" => full,
+                        "cushion_centimes" => cushion, "own_after_cushion_centimes" => cushion.map(|_| own),
+                        "credit_offer" => offer.is_some(),
+                        "equipment_budget_considered" => secured,
+                        "attempts" => attempts.iter().map(|pass| pass.summary()).collect::<Vec<_>>());
                     staged_candidate |= estimate.method_id == target;
                     next_candidate!()
                 };
