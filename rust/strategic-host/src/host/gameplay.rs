@@ -219,7 +219,8 @@ impl Host {
         // a settlement owns the simulation or a negotiation is being closed.
         self.dirty = true;
         self.published_desk = None;
-        if std::mem::take(&mut self.hud.desk.council.searching) {
+        if self.hud.desk.council.searching {
+            self.hud.desk.council.end_search();
             if let Some(window) = &self.window { window.set_ime_allowed(false); }
             return;
         }
@@ -281,6 +282,9 @@ impl Host {
         #[cfg(windows)]
         if let Err(e) = self.apply_gameplay(control) {
             self.hud.desk.message = e.to_string();
+        }
+        if self.hud.desk.drawer != Drawer::Council {
+            self.hud.desk.council.end_search();
         }
         let editing = self.hud.desk.council.searching;
         if editing != was_searching {
@@ -395,8 +399,15 @@ impl Host {
             Control::Research(i) => {
                 let order = desk.research_orders.get_mut().get(i)
                     .ok_or_else(|| invalid("研究委托已失效"))?;
+                let before = order.assignment_owner().and_then(|owner|
+                    w.player_research_funds(owner).map(|(cash, _)| (owner, cash)));
                 w.submit_research_order(order)?;
                 desk.message = order.confirmation().into();
+                if let Some((owner, cash)) = before {
+                    if let Some((after, _)) = w.player_research_funds(owner) {
+                        desk.message.push_str(&format!(" · 账户变动 {}", w.organization_currency(owner).signed(after - cash)));
+                    }
+                }
                 desk.patent_fare=None;
                 desk.research_orders.get_mut().clear();
             }

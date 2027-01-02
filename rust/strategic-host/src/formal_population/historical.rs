@@ -221,6 +221,10 @@ impl PopulationCatalogue {
 }
 
 pub(crate) fn default_data_directory() -> io::Result<PathBuf> {
+    #[cfg(windows)]
+    if let Some(paths) = crate::bundled_paths::PATHS.get() {
+        return Ok(paths.data.clone());
+    }
     if let Some(data) = std::env::var_os("WWO_DATA_DIR") {
         return Ok(PathBuf::from(data));
     }

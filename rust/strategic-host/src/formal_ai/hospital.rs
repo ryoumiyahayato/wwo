@@ -155,10 +155,7 @@ impl InitialWorld {
             ledger.with_market_seller(&w.market,|l|l.batch_payment(&key,&legs,w.day*MINUTES_PER_DAY,&BTreeMap::new()))
         })?;
         let n=self.macro_economy.local.get_mut(&q.center).unwrap();
-        let a=&mut n.class_accounts.as_mut().unwrap()[0];
-        a.cash+=w.wages as f64;
-        a.closing_income=Some(a.closing_income.unwrap_or(0)+w.wages);
-        n.household_cash+=w.wages as f64;
+        n.mirror_after_retail(0, w.wages)?;
         *district-=HOURS as f64;
         n.worked_hours+=HOURS as f64;
         let h=&mut self.character_actions.care.hospitals;

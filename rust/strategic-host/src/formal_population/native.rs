@@ -144,7 +144,60 @@ fn male_births(unit: &str, minute: i64, members: u64) -> u64 {
     ((u128::from(members) * 105 + u128::from(phase % 205)) / 205) as u64
 }
 
+#[cfg(test)]
+#[test]
+fn birth_statistics_pool_close_rollup_and_migration_gap() -> io::Result<()> {
+    let opening = || Population::initialize(BTreeMap::from([("a".into(), 8), ("b".into(), 2)]));
+    let mut p = opening();
+    p.record_anonymous_births("a", 3, MINUTES_PER_DAY)?;
+    p.record_named_birth("person:child", "a", MINUTES_PER_DAY + 1)?;
+    p.record_anonymous_births("b", 2, 2 * MINUTES_PER_DAY)?;
+    assert_eq!(p.registered_births("a", 1, 2), Some(4));
+    assert_eq!(p.registered_births("b", 1, 2), Some(0));
+    assert_eq!(p.registered_births("missing", 1, 2), None);
+    assert_eq!(p.registered_births("b", 2, 2), None);
+    p.close_population_history(5)?;
+    let loaded = opening().restore_native(p.snapshot(), 5 * MINUTES_PER_DAY)?;
+    assert_eq!(loaded.registered_births("a", 1, 5), Some(4));
+    assert_eq!(loaded.registered_births("b", 2, 5), Some(2));
+    assert_eq!(loaded.registered_births("a", 1, 32), None);
+    let mut migrated = opening().migrate_native(
+        BTreeMap::from([("a".into(), 7), ("b".into(), 3)]), std::iter::empty())?;
+    assert_eq!(migrated.registered_births("b", 1, 2), None);
+    migrated.record_anonymous_births("a", 3, 2 * MINUTES_PER_DAY)?;
+    assert_eq!(migrated.registered_births("a", 2, 3), None);
+    migrated.close_population_history(5)?;
+    assert_eq!(migrated.registered_births("b", 3, 5), Some(0));
+    Ok(())
+}
+
 impl Population {
+    // A local register covers one exact pool, never its statistical children.
+    // Only the caller with a delivered schedule may turn Some(0) into a return.
+    pub(crate) fn registered_births(&self, pool: &str, day: i64, today: i64) -> Option<u64> {
+        self.resident_pool(pool)?;
+        if day < 0 || !(1..=30).contains(&(today - day)) { return None; }
+        let history = &self.history;
+        let journal = &history.journal;
+        if self.has_migrated_population_baseline() {
+            // The first dated event can fall on the partial migration day.
+            let earlier = journal.first().is_some_and(|e| e.minute / MINUTES_PER_DAY < day)
+                || history.rollup.as_ref().is_some_and(|r|
+                    r.migration.keys().next().is_some_and(|&d| d < day)
+                    || r.daily.values().any(|days| days.keys().next().is_some_and(|&d| d < day)));
+            if !earlier { return None; }
+        }
+        let archived = history.rollup.as_ref().and_then(|r| r.daily.get(pool))
+            .and_then(|days| days.get(&day)).map_or(0, |&(births, _)| births);
+        let start = journal.partition_point(|e| e.minute / MINUTES_PER_DAY < day);
+        journal[start..].iter().take_while(|e| e.minute / MINUTES_PER_DAY == day)
+            .try_fold(archived, |n, e| n.checked_add(match &e.change {
+                Change::NamedBirth { unit, .. } if unit == pool => 1,
+                Change::AnonymousBirths { unit, members, .. } if unit == pool => *members,
+                _ => 0,
+            }))
+    }
+
     // Closed-day registrations for one resident pool. A compacted event
     // is counted in the rollup only, never a second time as a journal row.
     pub(crate) fn registered_deaths(&self,pool:&str,day:i64)->u64 {

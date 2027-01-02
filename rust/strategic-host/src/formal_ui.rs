@@ -131,6 +131,8 @@ pub struct SlotPreview {
     pub country: String,
     pub player_country: bool,
     pub build: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub economy: Option<u32>,
 }
 
 #[derive(Clone, Deserialize, serde::Serialize)]
@@ -1434,7 +1436,7 @@ impl Display<'_> {
         let state=self.session.map_or("Offline map".into(),|s|format!("R68 clock: {} min | {}",s.total_minutes,
             if s.paused{"paused".into()}else{format!("{}x",s.speed)}));
         let build=crate::build_identity::get();
-        let left_rows=[self.skin.choose("世界与版本", "World and build").into(),crate::build_identity::display().into(),format!("Source: {}",build.state),
+        let left_rows=[self.skin.choose("世界与版本", "World and build").into(),crate::build_identity::display().into(),format!("Source: {} · {}",build.short_commit(),build.state),
             build.commit.into(),state,format!("{level} / {}",self.mode.key()),
             format!("Center: {:.4}, {:.4}",pos[0],pos[1]),format!("Scale: {:.1} m/px",self.camera.mpp)];
         let mut right_rows=vec![self.skin.choose("资源与渲染", "Resources and renderer").into(),format!("Data: {}",self.resource_root.display())];
@@ -1663,9 +1665,10 @@ impl Display<'_> {
             self.skin.text(t,description,0,[x+8.,top],w-16.,p.muted);
             return;
         }
+        // The opening revision is a compatibility ID, never the writer's game version.
         let build = preview.and_then(|info|info.build).filter(|&n|n>0)
-            .map(|n|format!("Build {n}"))
-            .unwrap_or_else(||self.skin.choose("Build 未记录","Build unrecorded").into());
+            .map(|n|format!("{} {n}", self.skin.choose("原存档构建", "Saved build")))
+            .unwrap_or_default();
         let build_width = self.skin.width(&build,0)+2.;
         self.skin.text_scaled(t,&build,0,[x+w-9.,top,build_width],p.muted,1.,true);
         let role = if let Some(info) = preview {
@@ -1677,6 +1680,12 @@ impl Display<'_> {
         let space = w-build_width-36.;
         let scale = ((space-1.)/self.skin.width(&role,0).max(1.)).clamp(0.,1.);
         self.skin.text_scaled(t,&role,0,[x+9.,top+9.*(1.-scale),space],p.ivory,scale,false);
+    }
+
+    pub(crate) fn slot_program(&self, t: &mut Mesh, x: f32, y: f32, width: f32) {
+        let label = format!("{}  {}", self.skin.choose("当前程序", "Running"), crate::build_identity::display());
+        let scale = (width / (self.skin.width(&label, 0) + 1.)).min(1.);
+        self.skin.text_scaled(t, &label, 0, [x, y, width], palette().muted, scale, false);
     }
 
     pub(crate) fn settings(&self,m:&mut Mesh,t:&mut Mesh,hits:&mut Vec<Hit>,a:[f32;4],back:Command,slider:bool){
@@ -2418,10 +2427,14 @@ impl Display<'_> {
                         }
                         top+=55.;
                     }
-                    let error = &session.slot_error;
-                    self.skin.text(t,error,0,[x+14.,y+height-50.],width-140.,palette().ivory);
+                    self.slot_program(t, x+22., y+height-73., width-44.);
+                    let status = if session.saving { self.skin.choose("正在保存，请稍候…", "Saving game…") }
+                        else { &session.slot_error };
+                    self.skin.text(t,status,0,[x+14.,y+height-50.],width-140.,palette().ivory);
                 }else{self.skin.text(t,self.skin.choose("当前无法读取存档。","Saved games unavailable."),0,[x+24.,y+61.],width-48.,palette().muted);}
-                back_button(m,hits,[x+width-77.,y+height-49.,49.,29.],Action::Hud(Command::Menu(Menu::None)));
+                if !self.session.is_some_and(|s| s.saving) {
+                    back_button(m,hits,[x+width-77.,y+height-49.,49.,29.],Action::Hud(Command::Menu(Menu::None)));
+                }
             },
             Menu::Overwrite(slot)=>{
                 back_button(m,hits,[x+26.,y+65.,49.,28.],Action::Hud(Command::Menu(Menu::Save)));
@@ -2433,8 +2446,9 @@ impl Display<'_> {
                     self.row(m,t,hits,[x+14.+i as f32*137.,y+67.,128.,29.],label,(!pending).then_some(Action::Hud(Command::Departure(verb))),false);
                 }
                 if let Some(s)=self.session {
-                    let error = &s.slot_error;
-                    self.skin.text(t,error,0,[x+16.,y+107.],width-32.,palette().ivory);
+                    let status = if pending { self.skin.choose("正在完成当前操作并保存，请稍候…", "Finishing current action and saving…") }
+                        else { &s.slot_error };
+                    self.skin.text(t,status,0,[x+16.,y+107.],width-32.,palette().ivory);
                 }
             },
             Menu::None|Menu::Settings=>(),

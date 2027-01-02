@@ -532,7 +532,7 @@ impl MacroEconomy {
         let [retail, pending] = node.funded_household_orders(good);
         let materials = node.material_turnover.get(good).copied().unwrap_or_default();
         let requested = node.input_orders.get(good).copied().unwrap_or_default();
-        let turnover = retail + materials + node.paid_order_rate(good) + node.goods[good].exports;
+        let turnover = retail + materials + node.paid_order_rate(good) + node.funded_export_turnover(good);
         let open = pending + (requested - materials).max(0.)
             + node.export_bids.get(good).copied().unwrap_or_default();
         (turnover, open)
@@ -584,7 +584,7 @@ impl MacroEconomy {
 
     pub(crate) fn domestic_supply_shortfall(&self, center: &str, good: &str) -> f64 {
         let node = &self.local[center];
-        (node.funded_daily_orders(good) - node.bulk_inventory(good) - self.committed_output(center, good)).max(0.)
+        (node.funded_daily_orders(good) + node.shift_shelf_credit(good) - node.bulk_inventory(good) - self.committed_output(center, good)).max(0.)
     }
 
     // Free counter balance before any hypothetical output. A negative
@@ -596,9 +596,9 @@ impl MacroEconomy {
         let pending = self.industrial_orders.get(center).and_then(|rows| rows.get(good))
             .map_or(0., |order| order.pending_assets);
         let reserve = if industrial_buffer(good) {
-            6. * (turnover - node.goods[good].exports).max(0.)
+            6. * (turnover - node.funded_export_turnover(good)).max(0.)
         } else { 0. };
-        node.bulk_inventory(good) - reserve - turnover - open - pending
+        node.bulk_inventory(good) - reserve - turnover - open - pending - node.shift_shelf_credit(good)
     }
 
     pub(crate) fn commissioning_shortfall(&self, center: &str, good: &str) -> f64 {
@@ -611,7 +611,7 @@ impl MacroEconomy {
         // more days of local consumption. Count exports only once. Refill
         // at most one day's sales plus the uncovered open book per shift.
         let reserve = if industrial_buffer(good) {
-            6. * (turnover - self.local[center].goods[good].exports).max(0.)
+            6. * (turnover - self.local[center].funded_export_turnover(good)).max(0.)
         } else { 0. };
         let available = (shelf - reserve).max(0.);
         let pending = self.industrial_orders.get(center).and_then(|orders| orders.get(good))
@@ -620,6 +620,9 @@ impl MacroEconomy {
         // seven-day sales multiplier or compete a second time with cargo.
         let node = &self.local[center];
         let committed = self.committed_output(center, good);
+        // Open workshop bids are net of that shift's original shelf, whereas
+        // daily turnover, retail orders and equipment commitments are not.
+        let pending = pending + node.shift_shelf_credit(good);
         if node.net_restock.contains(good) {
             // The freight clearing already used all unprotected stock once
             // across buyers. Only domestic replacement still nets the shelf.
@@ -715,6 +718,7 @@ impl MacroEconomy {
         let days = self.target_stock_days(good).unwrap_or_default().max(1.);
         let stock = node.bulk_inventory(good);
         let committed = self.committed_output(center, good);
+        let credit = node.shift_shelf_credit(good);
         if self.inputs.industry_lamp_room && good == "kerosene" {
             if let Some(household) = node.joint_lamp_window(&self.inputs, self.last_settlement_hour / 24, days) {
                 let [sold, pending] = node.funded_household_orders(good);
@@ -723,7 +727,7 @@ impl MacroEconomy {
                 } else { 0. };
                 // Today's paid refill still releases the shelf once. Only
                 // the multi-day joint-output ceiling uses the burn window.
-                let domestic = household + (paid + open - sold - pending - export).max(0.) * days;
+                let domestic = household + (paid + open - sold - pending - export).max(0.) * days + credit;
                 let used = if node.net_restock.contains(good) { stock.min(domestic) } else { stock };
                 return (used + committed, domestic + export);
             }
@@ -732,10 +736,10 @@ impl MacroEconomy {
             // A net inquiry is a single lot, not a recurring daily order.
             // Existing stock cannot cover it again at the joint-output gate.
             let export = node.export_bids.get(good).copied().unwrap_or_default();
-            let domestic = (paid + open - export).max(0.) * days + self.paper_session(center, good);
+            let domestic = (paid + open - export).max(0.) * days + self.paper_session(center, good) + credit;
             return (stock.min(domestic) + committed, domestic + export);
         }
-        (stock + committed, (paid + open) * days + self.paper_session(center, good))
+        (stock + committed, (paid + open) * days + self.paper_session(center, good) + credit)
     }
 
     pub(crate) fn joint_capacity(&self, plant: &IndustrialPlant, center: &str, wages: f64) -> i64 {
@@ -822,7 +826,7 @@ impl MacroEconomy {
         &mut self,
         plant: &IndustrialPlant,
         center: &str,
-        shift: ShiftCapacity,
+        mut shift: ShiftCapacity,
         wage_bp: u16,
         operating: bool,
         mandate: Option<&SupplyMandate>,
@@ -877,6 +881,23 @@ impl MacroEconomy {
                 if good == "machinery" { ordinary.max(machine_batches) } else { ordinary }
             }).max().unwrap_or_default()
         });
+        // A shortage mandate still needs collection from the named source
+        // in both passes. An explicit zero commission remains a demand stop.
+        // Namdang uses its own order and dedicated coal route.
+        if self.last_settlement_hour > 0 && commission.is_none_or(|n| n > 0)
+            && !plant.namdang_site() && plant.outputs.len() == 1
+            && self.local.get(center).is_some_and(|node| node.short_legs.started())
+            && plant.outputs.first_key_value().is_some_and(|(good, &qty)| {
+                qty > 0 && matches!(good.as_str(), "timber" | "coal" | "iron_ore")
+                    && mandate.map_or(commission.is_some(), |m| m.good == *good && m.batches > 0)
+                    && plant.resource_lot().is_some_and(|(source, _)| source == good.as_str())
+                    && self.inputs.commodities[self.inputs.indexes[good]].unit_mass_kg > 0
+                    && suppliers.as_ref().is_some_and(|(input, _)| input.resources.short_legs_active()
+                        && input.resources.collection_leg(plant.district_id, good).is_none())
+            })
+        {
+            shift.limit(0, StopReason::CapacityLimit);
+        }
         let sale_limit = if metered && mandate.is_none() && commission.is_some() {
             self.power_sale_batches(plant, center)
         } else { f64::INFINITY };
@@ -1150,7 +1171,35 @@ impl MacroEconomy {
             if demand > 0 && grant.batches == 0 && operating {
                 // An exhausted public allocation cannot veto private capital, but
                 // zero granted batches must never spend even a cent from that pool.
-                if !shared && !can_front(1) { return Ok(stopped(StopReason::InsufficientBacking)); }
+                if !shared && !can_front(1) {
+                    // Measure emits no bid if this physically ready one-lot mandate is
+                    // stopped solely by its treasury ceiling. Its ordinary clearing cost
+                    // would be zero: do not classify it as a competing unfunded buyer.
+                    // This is attribution only. No grant, invoice or stock change follows.
+                    if let Some(policy) = mandate.filter(|_| demand == 1 && shift.labor_batches >= 1
+                        && shift.blocked_by.is_none() && feeder.is_none() && !metered
+                        && !mixed_still && !pay.shared && plant.resource_lot().is_none()) {
+                        let (invoice, draw, profit) = settlement(1);
+                        let premium = pay.total(1).round() as i64 - ordinary.total(1).round() as i64;
+                        if invoice > 0 && profit < -policy.budget && profit + premium < -policy.budget
+                            && available.is_some_and(|cash| (invoice as f64).max(draw) <= cash)
+                            && plant.inputs.iter().all(|(id, q)| input_lots(id, 1).saturating_mul(*q)
+                                <= plant.paid_charges(id).saturating_add(market_stock_milli(id))) {
+                            return Ok(stopped(StopReason::SubsidySuspended));
+                        }
+                    }
+                    // Measure never bids for a loss-making ordinary lot. With
+                    // only one commissioned lot, no larger run can offset it.
+                    if demand == 1 && commission.is_some() && mandate.is_none() {
+                        let (invoice, draw, profit) = settlement(1);
+                        let premium = pay.total(1).round() as i64 - ordinary.total(1).round() as i64;
+                        if profit < 0 && profit + premium <= buyer
+                            && available.is_some_and(|cash| (invoice as f64).max(draw) <= cash) {
+                            return Ok(stopped(StopReason::NegativeRoundedSurplus));
+                        }
+                    }
+                    return Ok(stopped(StopReason::InsufficientBacking));
+                }
                 while batches > 0 && !(viable(batches) && can_front(batches)) { batches -= 1; }
                 if shared && batches == 0 { return Ok(stopped(StopReason::InsufficientBacking)); }
             } else {
@@ -1673,16 +1722,19 @@ mod tests {
                 let [filled, pending] = node.funded_household_orders(good);
                 let taken = node.material_turnover.get(good).copied().unwrap_or_default();
                 let requested = node.input_orders.get(good).copied().unwrap_or_default();
-                let paid = filled + taken + node.paid_order_rate(good) + node.goods[good].exports
+                let paid = filled + taken + node.paid_order_rate(good) + node.funded_export_turnover(good)
                     + self.paid_carriage_units(&q.center, good);
                 let open = pending + (requested - taken).max(0.) + node.export_bids.get(good).copied().unwrap_or_default();
                 let committed = self.industrial_output_milli.get(&q.center).and_then(|rows| rows.get(good))
                     .copied().unwrap_or_default() as f64 / 1000.;
                 let shelf = if self.target_stock_days(good) == Some(0.) { 0. } else { node.bulk_inventory(good).max(0.) };
                 let horizon = if industrial_buffer(good) { 7. } else { 1. };
-                let exports = node.goods[good].exports;
-                let net = ((paid - exports) * horizon + exports + open - shelf).min(paid + open)
-                    + self.paper_session(&q.center,good);
+                let exports = node.funded_export_turnover(good);
+                // The workshop order already credited this shelf at close. The
+                // stock credit belongs to the next shift once, not the horizon.
+                let one_shift = node.shift_shelf_credit(good);
+                let net = ((paid - exports) * horizon + exports + open + one_shift - shelf)
+                    .min(paid + open + one_shift) + self.paper_session(&q.center,good);
                 let net = if node.net_restock.contains(good) {
                     let export = node.export_bids[good];
                     net.max(export)
@@ -1907,6 +1959,22 @@ mod tests {
         check(&mut market, InsufficientWorkingCash, 1);
         market.local.get_mut(&center).unwrap().goods.get_mut("cotton_cloth").unwrap().set_price(1.);
         check(&mut market, NegativeMargin, 1);
+
+        // The 108.444 sale covers 100.6 of inputs and wages before rounding.
+        // The three posted amounts leave 108 - 101 - 8 = -1, so no bid was due.
+        market.industrial_payroll.remove(&center);
+        market.set_test_local_inventory(&center, "coal", 0.);
+        let node = market.local.get_mut(&center).unwrap();
+        node.goods.get_mut("raw_cotton").unwrap().set_price(19.52);
+        node.goods.get_mut("coal").unwrap().set_price(3.);
+        node.goods.get_mut("cotton_cloth").unwrap().set_price(25.82);
+        let shift = ShiftCapacity { batches: 1, crew: plant.workers_per_batch, labor_batches: 1, blocked_by: None };
+        let run = market.process_industrial_shift(plant, &center, shift, 10_000, true, None, None,
+            &mut ledger, 2880, None, ShiftFunding::Granted(ShiftGrant::default()), None, false, 0, 0.,
+            None, &mut None, None).unwrap();
+        assert!(matches!(run, IndustrialRun::Stopped(NegativeRoundedSurplus, Some(q))
+            if q.commissioned_batches == Some(1) && q.replacement_margin > 0. && q.rounded_surplus == -1
+                && q.missing_materials.iter().any(|row| row.good == "coal")));
     }
 
     #[test]

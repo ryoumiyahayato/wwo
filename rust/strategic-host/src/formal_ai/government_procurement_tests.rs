@@ -636,6 +636,13 @@ fn active_supply_mandate_protects_the_first_unpaid_shift() -> io::Result<()> {
     let owner = &policy.government;
     let unit = &plant.polity;
     let treasury = fund(&mut world, unit, owner)?;
+    // This scenario changes the subscribed line, not only its opening catalogue.
+    if let Some(line) = world.enterprises.lines.get_mut(&plant.firm()) {
+        line.plant = plant.clone();
+    }
+    if let Some(site) = world.finance.private_credit.sites.get_mut(&plant.organization()) {
+        site.daily_capacity = plant.daily_capacity;
+    }
     let mut opening = crate::formal_enterprise::EnterpriseOpening::default();
     opening.industry.insert(plant.firm(), plant.clone());
     world.enterprise_opening = Arc::new(opening);

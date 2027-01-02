@@ -645,7 +645,7 @@ fn ranked_goods(global: &BTreeMap<String, MarketDebugQuote>, name: impl Fn(&str)
     rows
 }
 
-fn stop_label(reason: StopReason) -> Words {
+pub(crate) fn stop_label(reason: StopReason) -> Words {
     use StopReason::*;
     match reason {
         Retrofit => ("技改停工", "Retrofitting"),

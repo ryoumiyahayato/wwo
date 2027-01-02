@@ -32,6 +32,12 @@ impl Equipment{
     }
 }
 impl InitialWorld{
+    pub(in crate::formal_bootstrap::freight) fn diesel_unit_id(&self,owner:&str,day:i64,live:bool)->Option<String>{
+        let b=&self.freight.trains;
+        let e=b.engines.get(owner)?;
+        let k=b.fuel.equipment.kits.get(owner)?;
+        (k.day<day && (!live || k.clear(e,&self.ledger))).then(||k.id(e))
+    }
     pub(in crate::formal_bootstrap) fn installed_diesel_before(&self,owner:&str,day:i64)->bool{
         self.freight.trains.fuel.equipment.kits.get(owner).is_some_and(|k|k.day<day)
     }

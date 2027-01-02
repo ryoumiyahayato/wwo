@@ -180,6 +180,10 @@ impl QuickOpeningConfig {
     }
 
     fn remembered_path() -> Option<PathBuf> {
+        #[cfg(windows)]
+        if let Some(paths) = crate::bundled_paths::PATHS.get() {
+            return Some(paths.profile.join("character_quick_opening_v2.json"));
+        }
         let base = std::env::var_os("LOCALAPPDATA")
             .or_else(|| std::env::var_os("APPDATA"))
             .or_else(|| std::env::var_os("USERPROFILE"))?;

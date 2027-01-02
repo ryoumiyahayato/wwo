@@ -394,11 +394,15 @@ impl InitialWorld {
             .or_else(|| catalog().ok()?.query(&civic.polity, &civic.district).map(|p| p.distribution.basis_points()))
     }
     // Ideology priors belong to the opening population; annexation cannot reset them.
+    fn opening_identity(&self, district: AdminId) -> Option<(&str, &str)> {
+        let region = self.administrative_opening.region_id(district)?;
+        let polity = self.administrative_opening.initial.get(district)?.legal_polity_id.as_deref()?;
+        Some((polity.trim_start_matches("state:"), region))
+    }
+
     pub(super) fn district_identity(&self, district: AdminId) -> io::Result<(String, String)> {
-        if let Some(region) = self.administrative_opening.region_id(district) {
-            if let Some(polity) = self.administrative_opening.initial.get(district).and_then(|s| s.legal_polity_id.as_deref()) {
-                return Ok((polity.trim_start_matches("state:").into(), region.into()));
-            }
+        if let Some((polity, region)) = self.opening_identity(district) {
+            return Ok((polity.into(), region.into()));
         }
         // Static civic identities also resolve their registered districts in source-only checkouts.
         let civic = self.organizations().find_map(|o| self.civic_organization(&o.id).filter(|c| c.district_id == Some(district)))
@@ -406,11 +410,35 @@ impl InitialWorld {
         Ok((civic.polity.clone(), civic.district.clone()))
     }
     pub fn district_ideology_bps(&self, district: AdminId) -> io::Result<[u16; 5]> {
-        self.district_ideology_with_crises(district, || self.crisis_ideology_shift(district))
+        let base = self.district_civic_ideology_bps(district)?;
+        self.adjust_district_ideology(district, base, || self.crisis_ideology_shift(district))
     }
 
-    pub(super) fn district_ideology_with_crises(&self, district: AdminId, crisis_shift: impl FnOnce() -> u16) -> io::Result<[u16; 5]> {
-        let mut values = self.district_civic_ideology_bps(district)?;
+    // The sensor pass has a single immutable view of active organizations.
+    // Match find_map's first result and remember negative lookups only for this pass.
+    pub(super) fn crisis_ideology_reader(&self) -> impl Fn(AdminId, u16) -> Option<[u16; 5]> + Sync + '_ {
+        let fallback = OnceLock::new();
+        move |district, shift| {
+            let base = self.civic_baseline(district).or_else(|| {
+                let (polity, region) = self.opening_identity(district).or_else(|| {
+                    fallback.get_or_init(|| {
+                        let mut by_district = BTreeMap::new();
+                        for c in self.organizations().filter_map(|o| self.civic_organization(&o.id)) {
+                            if let Some(id) = c.district_id {
+                                by_district.entry(id).or_insert((c.polity.as_str(), c.district.as_str()));
+                            }
+                        }
+                        by_district
+                    }).get(&district).copied()
+                })?;
+                Some(catalog().ok()?.query(polity, region)?.distribution.basis_points())
+            })?;
+            self.adjust_district_ideology(district, base, || shift).ok()
+        }
+    }
+
+    fn adjust_district_ideology(&self, district: AdminId, mut values: [u16; 5],
+        crisis_shift: impl FnOnce() -> u16) -> io::Result<[u16; 5]> {
         if let Some(effects) = self.district_war_effects(district) {
             // Antiwar sentiment weakens militarism; radicalization amplifies the
             // locally stronger socialist/nationalist pole, not a universal ideology.
@@ -437,9 +465,12 @@ impl InitialWorld {
         self.intraday.civic.extend(added);
     }
 
+    fn civic_baseline(&self, district: AdminId) -> Option<[u16; 5]> {
+        self.character_actions.district_ideology.get(&district).or_else(|| self.intraday.civic.get(&district)).copied()
+    }
+
     pub(super) fn district_civic_ideology_bps(&self, district: AdminId) -> io::Result<[u16; 5]> {
-        if let Some(bps) = self.character_actions.district_ideology.get(&district) { return Ok(*bps); }
-        if let Some(bps) = self.intraday.civic.get(&district) { return Ok(*bps); }
+        if let Some(bps) = self.civic_baseline(district) { return Ok(bps); }
         let (polity, region) = self.district_identity(district)?;
         catalog()?.query(&polity, &region).map(|p| p.distribution.basis_points()).ok_or_else(|| invalid("district lacks ideology baseline"))
     }

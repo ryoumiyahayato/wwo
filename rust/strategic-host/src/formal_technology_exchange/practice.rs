@@ -1,9 +1,9 @@
 //! A production receipt is a dated observation at one physical line. Only
 //! separated observations of the same subject can establish independent use.
-use super::{exchange::{shift_present, ShiftSeal}, invalid, InitialWorld, MINUTES_PER_DAY};
-use crate::tech_pm::ProductionMethod;
+use super::{contacts::PracticeContact, exchange::shift_present, invalid, InitialWorld, MINUTES_PER_DAY};
+use crate::{formal_enterprise::IndustrialPlant, tech_pm::ProductionMethod};
 use serde::{Deserialize, Serialize};
-use std::{collections::{BTreeMap, BTreeSet}, io};
+use std::{borrow::Cow, collections::{BTreeMap, BTreeSet}, io};
 
 // Simulation rule: one discovery and four acceptance shifts, spread over
 // at least the catalogued study duration. No mastery flag or daily journal.
@@ -11,7 +11,31 @@ const OBSERVATIONS: usize = 5;
 
 #[derive(Default, Serialize, Deserialize)]
 #[serde(transparent)]
-pub(super) struct Practice(BTreeMap<String, BTreeMap<String, Vec<ShiftSeal>>>);
+pub(super) struct Practice(BTreeMap<String, BTreeMap<String, Vec<PracticeShift>>>);
+
+#[derive(Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PracticeShift {
+    pub day: u32,
+    pub receipt: String,
+    /// Absent on legacy seals. An empty list records a shift without support.
+    #[serde(default, skip_serializing_if = "Option::is_none", deserialize_with = "read_contacts")]
+    pub contacts: Option<Vec<PracticeContact>>,
+}
+
+fn read_contacts<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<Vec<PracticeContact>>, D::Error> {
+    let contacts = Vec::<PracticeContact>::deserialize(d)?;
+    if contacts.iter().enumerate().any(|(i, c)| contacts[..i].contains(c)) {
+        return Err(serde::de::Error::custom("duplicate industrial practice contact"));
+    }
+    // close_spot skips an already supported subject. Only commissioning
+    // runs later and can provide additional support for that same sample.
+    if contacts.contains(&PracticeContact::SpotPurchase) && contacts.iter().any(|c|
+        !matches!(c, PracticeContact::SpotPurchase | PracticeContact::Commissioning)) {
+        return Err(serde::de::Error::custom("conflicting spot practice contact"));
+    }
+    Ok(Some(contacts))
+}
 
 impl Practice {
     pub(super) fn empty(&self) -> bool { self.0.is_empty() }
@@ -22,7 +46,7 @@ impl Practice {
                 && i64::from(samples[OBSERVATIONS - 1].day) <= day)
     }
 
-    pub(super) fn observations(&self, owner: &str) -> impl Iterator<Item = (&str, &[ShiftSeal])> {
+    pub(super) fn observations(&self, owner: &str) -> impl Iterator<Item = (&str, &[PracticeShift])> {
         self.0.get(owner).into_iter().flat_map(|rows| rows.iter())
             .map(|(id, seals)| (id.as_str(), seals.as_slice()))
     }
@@ -40,6 +64,23 @@ fn requires_payroll(recipe:&str,id:&str)->bool {
     matches!(id,"continuous_rolling"|"synthetic_fibres") || rolling_dependency(recipe,id)
 }
 
+// The installed PM can still list a co-product absent from the first lots.
+// Only a completed batch beyond the original stills runs the added equipment.
+pub(super) fn working_method<'a>(plant: &'a IndustrialPlant, method: &'a ProductionMethod,
+    batches: Option<i64>) -> Cow<'a, ProductionMethod> {
+    if method.id != "oil_refinery" { return Cow::Borrowed(method); }
+    if plant.assam_original() {
+        return Cow::Borrowed(plant.method.as_deref().unwrap_or(method));
+    }
+    let good = "industrial_chemicals";
+    let mut working = Cow::Borrowed(method);
+    if plant.original_still_batches() > 0 && method.outputs_milli.get(good).is_some_and(|&qty|
+        batches.is_none_or(|n| plant.output_lots(good, i64::from(qty)).total(n) == 0)) {
+        working.to_mut().outputs_milli.remove(good);
+    }
+    working
+}
+
 // These links describe what the *working* process can teach. The downstream
 // method need not be installed. A parts purchase is never an observation.
 pub(super) fn subjects(method: &ProductionMethod) -> &'static [&'static str] {
@@ -48,8 +89,12 @@ pub(super) fn subjects(method: &ProductionMethod) -> &'static [&'static str] {
     let draws = |id: &str| method.source_kg.get(id).is_some_and(|&kg| kg > 0);
     if method.crew() == 0 || method.hours_per_worker == 0 { return &[]; }
     match method.recipe.as_str() {
-        "oil_refinery" if consumes("crude_petroleum") && makes("kerosene") && makes("industrial_chemicals") =>
-            &["petroleum_distillation", "refinery_cracking", "chemical_processing"],
+        "oil_refinery" if consumes("crude_petroleum") && makes("kerosene") =>
+            if makes("industrial_chemicals") {
+                &["petroleum_distillation", "refinery_cracking", "chemical_processing"]
+            } else {
+                &["petroleum_distillation", "refinery_cracking"]
+            },
         "machine_works" if consumes("steel") && consumes("copper") && makes("machinery") =>
             if consumes("electricity_service") {
                 &["metric_standards", "abrasive_wheels", "gauge_blocks", "individual_electric_drives",
@@ -93,6 +138,15 @@ pub(super) fn subjects(method: &ProductionMethod) -> &'static [&'static str] {
             &["chemical_processing", "superphosphate", "process_air_control"],
         "chemical_works" if consumes("coal") && (consumes("salt") || draws("air_water")) && makes("industrial_chemicals") =>
             &["chemical_processing", "process_air_control"],
+        // The boil and melt use the same chemical feed in both furnace variants.
+        // A coke oven only demonstrates recovery when it also yields chemicals.
+        "soap_works" if consumes("vegetable_oil") && consumes("industrial_chemicals")
+            && consumes("coal") && makes("soap") => &["chemical_processing"],
+        "glassworks" if consumes("limestone") && consumes("industrial_chemicals")
+            && consumes("coal") && makes("glass") => &["chemical_processing"],
+        "coke_works" if method.id == "coke_works.recovery" && consumes("coal")
+            && consumes("machinery") && makes("coke") && makes("industrial_chemicals") =>
+            &["chemical_processing"],
         "paper_mill" if consumes("paper_pulp") && consumes("industrial_chemicals") && makes("paper") =>
             &["process_air_control", "chemical_processing", "metric_standards"],
         "cotton_mill" if method.id=="cotton_mill.electric" && consumes("electricity_service")
@@ -120,7 +174,7 @@ fn spacing(days: u16) -> u32 {
     u32::from(days).div_ceil(OBSERVATIONS as u32 - 1)
 }
 
-fn due(samples: &[ShiftSeal], day: u32, days: u16, staff: i64, comparison: bool) -> bool {
+fn due(samples: &[PracticeShift], day: u32, days: u16, staff: i64, comparison: bool) -> bool {
     if samples.len() >= OBSERVATIONS || staff < 2 { return false; }
     // A small shift needs additional repetition before sampling. The fixed
     // minimum distance is independent of any transient headcount on restore.
@@ -130,6 +184,59 @@ fn due(samples: &[ShiftSeal], day: u32, days: u16, staff: i64, comparison: bool)
 }
 
 impl InitialWorld {
+    /// Only selected production observations, in settlement order. Does not
+    /// credit paid research, acceptance of a licence, or unselected contacts.
+    pub fn industrial_practice_sources(&self, owner: &str, subject: &str) -> &[PracticeShift] {
+        self.technology_v2.practice.0.get(owner).and_then(|topics| topics.get(subject))
+            .map_or(&[], Vec::as_slice)
+    }
+
+    /// A completed series is independent only when all five seals explicitly
+    /// record no support. One recorded contact suffices even in a mixed save.
+    pub fn industrial_practice_assisted(&self, owner: &str, subject: &str) -> Option<bool> {
+        let samples = self.industrial_practice_sources(owner, subject);
+        if samples.len() != OBSERVATIONS { return None; }
+        if samples.iter().any(|s| s.contacts.as_ref().is_some_and(|v| !v.is_empty())) {
+            return Some(true);
+        }
+        samples.iter().all(|s| s.contacts.is_some()).then_some(false)
+    }
+
+    // A paid worker can attest an old shift. Opening equipment applies only
+    // through the first signing day, even if a later job reinstalls the same PM.
+    pub(super) fn contact_method(&self, firm: &str, day: i64, closing_day: i64) -> Option<Cow<'_, ProductionMethod>> {
+        let line = self.enterprises.lines.get(firm)?;
+        let method = line.method_on(day)?;
+        if method.recipe != "oil_refinery" { return Some(Cow::Borrowed(method)); }
+        if day == closing_day {
+            let &batches = self.enterprises.industry_daily_batches.get(firm)?;
+            let current = line.plant.method.as_deref()?;
+            if batches <= 0 || current.id != method.id || line.state.operating_id() != Some(current.id.as_str()) {
+                return None;
+            }
+            return Some(working_method(&line.plant, current, Some(batches)));
+        }
+        if day > closing_day { return None; }
+        if line.state.contracts().next().is_some_and(|j| day > j.started_minute / MINUTES_PER_DAY) {
+            return Some(Cow::Borrowed(method));
+        }
+        let Some(base) = self.enterprise_opening.industry.get(firm) else { return Some(Cow::Borrowed(method)); };
+        // Compaction retains totals, not the date a mixed line ran. Neither
+        // today's capacity nor those totals establish a past chemical lot.
+        let owner = base.organization();
+        let credit = &self.finance.private_credit;
+        let batches = if base.original_still_batches() > 0 && credit.sites.contains_key(&owner) {
+            credit.production.iter().rev().find(|r| r.day == day && r.organization == owner).map(|r| r.batches)
+        } else { None };
+        // A transfer can retire part of the original battery. Use the dated
+        // retained units only for shifts after that transfer.
+        if base.original_still_batches() > 0 && base.historical_staff_site()
+            && batches.is_some_and(|n| n > line.plant.salin_batches_on(day)) {
+            return Some(Cow::Borrowed(method));
+        }
+        Some(working_method(base, method, batches))
+    }
+
     pub(super) fn rolling_practice_receipts(&self)->impl Iterator<Item=String>+'_ {
         self.technology_v2.practice.0.iter().flat_map(move |(owner,topics)|{
             topics.iter().filter_map(move |(id,seals)|{
@@ -157,7 +264,9 @@ impl InitialWorld {
         let Some(line)=self.enterprises.lines.get(firm) else {return false};
         let Some(method)=line.plant.method.as_deref() else {return false};
         let Some(staff)=self.staffed_technology_shift(firm) else {return false};
-        if staff<2 || line.state.operating_id()!=Some(method.id.as_str()) || !subjects(method).contains(&id)
+        let batches = self.enterprises.industry_daily_batches.get(firm).copied();
+        if staff<2 || line.state.operating_id()!=Some(method.id.as_str())
+            || !subjects(&working_method(&line.plant, method, batches)).contains(&id)
             || rolling_dependency(&line.plant.recipe,id) && (!self.extension_practice_site(owner,"automatic_regulators")
                 || !samples.iter().all(|s|self.rolling_practice_pair(&line.plant,i64::from(s.day),true)))
             || !samples.iter().all(|s|shift_present(&self.ledger,&line.plant,s.day,&s.receipt)
@@ -180,10 +289,11 @@ impl InitialWorld {
             let Some(line) = self.enterprises.lines.get(firm) else { continue };
             let plant = &line.plant;
             let Some(method) = plant.method.as_deref() else { continue };
-            let topics = subjects(method);
-            if topics.is_empty() || batches <= 0 || line.state.operating_id() != Some(method.id.as_str()) {
+            if batches <= 0 || line.state.operating_id() != Some(method.id.as_str()) {
                 continue;
             }
+            let topics = subjects(&working_method(plant, method, Some(batches)));
+            if topics.is_empty() { continue; }
             let Some(staff) = self.staffed_technology_shift(firm) else { continue };
 
             let owner = plant.organization();
@@ -209,12 +319,13 @@ impl InitialWorld {
             if !self.organization_operating(&owner)
                 || !self.industrial_shift_principal(plant).is_some_and(|(operator, payer)|
                     operator == owner && payer == *firm) { continue; }
-            let candidates = [plant.production_payment_reference(minute),wage.clone()];
+            let candidates = super::exchange::shift_receipts(plant, minute);
             let Some(receipt) = candidates.into_iter().find(|r| (!requires_payroll(&plant.recipe,subject) || r==&wage)
                 && !self.ledger.disputed(r) && shift_present(&self.ledger, plant, day, r))
                 else { continue };
+            let contacts = Some(contacts.sources(&owner, subject).collect());
             self.technology_v2.practice.0.entry(owner).or_default().entry(subject.to_owned())
-                .or_default().push(ShiftSeal { day, receipt });
+                .or_default().push(PracticeShift { day, receipt, contacts });
         }
     }
 
@@ -241,11 +352,26 @@ impl InitialWorld {
                 }
                 for s in samples {
                     let day = i64::from(s.day);
+                    let method = line.method_on(day).ok_or_else(|| invalid("missing practice method"))?;
+                    if let Some(contacts) = &s.contacts {
+                        if contacts.iter().any(|c| !c.applies(method, id))
+                            || contacts.contains(&PracticeContact::Commissioning)
+                                && !line.state.contracts().any(|job| {
+                                    job.remaining_days == 0 && job.machinery_milli > 0 && job.target_id == method.id
+                                        && job.started_minute == (day - i64::from(method.retrofit_days) - 1) * MINUTES_PER_DAY
+                                })
+                        {
+                            return Err(invalid("inapplicable industrial practice contact"));
+                        }
+                    }
                     if self.technology_known_by(owner, id, day - 1)
                         || committed.is_some_and(|start| start < day)
                         || !used.insert(s.day) || self.technology_v2.last_closed_day.is_none_or(|d| s.day > d)
                         || !self.practice_prerequisites(owner, id, s.day)
-                        || line.method_on(day).is_none_or(|m| !subjects(m).contains(&id.as_str()))
+                        // Legacy seals contain no lot count. Finance has not yet
+                        // been restored here. Preserve receipted catalogue-era
+                        // samples, never infer historical lots from today's plant.
+                        || !subjects(method).contains(&id.as_str())
                         || rolling_dependency(&plant.recipe,id) && !self.rolling_practice_pair(plant,day,false)
                         || requires_payroll(&plant.recipe,id) && s.receipt!=format!("private-wage:{}:{}",plant.site(),day*MINUTES_PER_DAY)
                         || !shift_present(&self.ledger, plant, s.day, &s.receipt)
@@ -265,15 +391,51 @@ impl InitialWorld {
 }
 
 #[cfg(test)]
+#[path = "practice/natural.rs"]
+mod natural;
+
+#[cfg(test)]
 mod tests {
     use super::*;
     use crate::formal_bootstrap::WorldBootstrap;
+
+    #[test]
+    #[ignore = "requires WWO_DATA_DIR with the installed regional atlas and water geometry"]
+    fn tech_practice_refinery_original_and_added_batches() -> io::Result<()> {
+        let data = crate::formal_population::default_data_directory()?;
+        let water = data.join("worldcrs84quad-15s-v2-hydrology/water-geometry.qwg");
+        let opening = WorldBootstrap::load_joint_industry_v164_candidate(&data, &water)?;
+        let catalog = crate::tech_pm::catalog();
+        let still = catalog.method("oil_refinery")?;
+        let cracked = catalog.method("oil_refinery.cracking")?;
+        let (mut scaled, mut original, mut multiple) = (false, false, false);
+        for plant in opening.enterprise_opening.industry.values() {
+            let first = plant.original_still_batches();
+            if first == 0 && !plant.assam_original() { continue; }
+            scaled |= plant.assam_original();
+            original |= plant.branobel_original;
+            multiple |= first > 1;
+            for lots in [None, Some(1), Some(first.max(1))] {
+                let method = working_method(plant, still, lots);
+                assert_eq!(subjects(&method), &["petroleum_distillation", "refinery_cracking"]);
+                assert!(!method.outputs_milli.contains_key("industrial_chemicals"));
+            }
+            if first > 0 {
+                assert!(subjects(&working_method(plant, still, Some(first + 1))).contains(&"chemical_processing"));
+            }
+            assert!(subjects(&working_method(plant, cracked, Some(1))).contains(&"chemical_processing"));
+        }
+        assert!(scaled && original && multiple);
+        Ok(())
+    }
 
     #[test]
     fn tech_practice_method_inputs_spacing_and_dated_mastery() -> io::Result<()> {
         let catalog = crate::tech_pm::catalog();
         let mut refinery = catalog.method("oil_refinery")?.clone();
         assert!(subjects(&refinery).contains(&"refinery_cracking"));
+        refinery.outputs_milli.remove("industrial_chemicals");
+        assert_eq!(subjects(&refinery), &["petroleum_distillation", "refinery_cracking"]);
         refinery.inputs_milli.remove("crude_petroleum");
         assert!(subjects(&refinery).is_empty());
         assert!(subjects(catalog.method("steelworks")?).contains(&"foundry_reference_samples"));
@@ -301,7 +463,7 @@ mod tests {
                 assert!(!due(series, day - 1, 200, 100, false));
                 assert!(!due(series, day, 200, 9, false));
             }
-            series.push(ShiftSeal { day, receipt: format!("fixture:{day}") });
+            series.push(PracticeShift { day, receipt: format!("fixture:{day}"), contacts: Some(vec![]) });
         }
         assert!(!due(series, 301, 200, 100, false));
         assert!(!practice.mastered("shop", "topic", 200));
@@ -315,15 +477,29 @@ mod tests {
         let mut contacts = super::super::contacts::Contacts::default();
         contacts.measured("host_shop");
         let supported = |org| contacts.supports(org, "metric_standards");
-        let mut samples = vec![ShiftSeal { day: 1, receipt: "first".into() }];
+        let mut samples = vec![PracticeShift { day: 1, receipt: "first".into(), contacts: None }];
         for day in [51, 101, 151, 201] {
             assert!(!due(&samples, day, 200, 9, supported("other")));
             assert!(!due(&samples, day - 1, 200, 9, supported("host_shop")));
             assert!(!due(&samples, day, 200, 1, supported("host_shop")));
             assert!(due(&samples, day, 200, 9, supported("host_shop")));
-            samples.push(ShiftSeal { day, receipt: format!("shift:{day}") });
+            samples.push(PracticeShift { day, receipt: format!("shift:{day}"), contacts: None });
         }
         assert!(!due(&samples, 251, 200, 9, supported("host_shop")));
+    }
+
+    #[test]
+    fn tech_practice_sources_reject_invalid_channel_lists() {
+        for contacts in [
+            serde_json::json!(null),
+            serde_json::json!(["unknown"]),
+            serde_json::json!(["worker_transfer", "worker_transfer"]),
+            serde_json::json!(["worker_transfer", "spot_purchase"]),
+            serde_json::json!([{"worker_transfer": "someone"}]),
+        ] {
+            let seal = serde_json::json!({"day": 1, "receipt": "fixture", "contacts": contacts});
+            assert!(serde_json::from_value::<PracticeShift>(seal).is_err());
+        }
     }
 
     #[test]

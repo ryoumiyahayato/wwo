@@ -389,11 +389,38 @@ Z7 水文按复杂度加密。QWG 含边界的单元、Natural Earth 的岸线�
 | 地理输入和来源记录 | `offline-map-sources` |
 | 单次临时观察输出 | `%TEMP%` 下的本次会话目录 |
 
-`wwo-cargo.ps1 build` 分配共享 Build 编号。Cargo 复用现有产物时保留原编号，编号在链接前分配并随程序嵌入。远端 `wwo-build-sequence` 保留已分配编号。首页、窗口标题、地图右下角和 `--version` 读取同一构建身份。F10 可查看完整 Git 提交、资源路径和数据来源。F10 打开后，F11 可重新读取主题、城市分片和资源目录下 `debug-resources` 的 `globe.wgsl`、`landscape.wgsl`、`land-material.png` 及 `urban_landscape_r40.glb`。加载失败会报告对应资源并保留有效版本。
+### 正式版本与构建编号
+
+游戏主版本只取 `rust/strategic-host/Cargo.toml` 的 `[package].version`。重大版本变更由用户决定。Cargo 使用三段版本。玩家看到前两段，正式编号至少三位。当前首个正式版本预留为 **WWO 1900 — 0.11 · Build 001**。后续依次为 Build 002、Build 003。组件版本、开局修订、协议和原生存档格式独立保留。
+
+主程序构建时，`tools/game_version.rs` 将同一文字写入 Windows 文件属性和程序。标题栏、首页、地图、存档页的当前程序行与 `--version` 共用该文字。F10 和诊断保留短提交及完整提交。旧存档没有写入程序版本时，不用当前版本或经济开局号补写。
+
+用户授权正式构建后，在 `main` 手动启动 `Main validation`（`workflow_dispatch`）。仅获准构建 0.11 Build 001 时，填 `official_release=true`、`archive_windows_game=false`、`expected_build=001`。构建前从 `wwo-build-sequence-<主版本>` 读取下一号，暂不登记。`expected_build` 仅核对序列，不能指定或重置编号。前置检查、二进制测试和交付目录准备成功后，登记时再按 Windows 文件属性核对版本。首次登记创建分支，后续只快进。每次写入后回读。旧 `wwo-build-sequence` 原样保留。
+
+私有仓库先登记，再通过 Actions 保留交付目录 `WWO-1900-0.11-Build-001`。`build.json` 记录版本、通道、编号、完整和短提交、工作流运行号。仅在另获授权并手动勾选 `archive_windows_game` 时创建 GitHub Release 草稿并上传程序和回执。普通主线、PR 及仅选归档的构建使用 Validation。日常 `wwo-cargo.ps1 build` 使用 Development。`-IsolatedLocal` 使用 Preview，历史本地序列仅作内部记录。这些构建、测试和观察器均不登记正式号。
+
+公开仓库还需将 `expected_main_sha` 填为获准的完整主线提交，`recipient_cert_der` 填为 RSA 公钥证书的 DER Base64。启动前用 OpenSSL 3 在仓库外的本机私有目录运行以下前三条命令。私钥仅留本机，保留到成功取回。
+
+公开仓库先将加密程序和回执暂存到 Actions，上传成功后才登记。上传失败不占号。构件 `WWO-1900-0.11-Build-001-encrypted-<run_id>-<run_attempt>` 公开可见，保留一天。每次重跑单独命名，不覆盖旧件。暂存成功不代表登记或交付成功。
+
+主控须确认当次工作流成功，并核对 `wwo-build-sequence-0.11` 分支头。首行须为 `WWO 0.11 Build 001`，`Source` 须与获准的主线提交一致，`Run` 须与当次 `<run_id>-<run_attempt>` 一致。遇冲突、回读失败或记录不符时停止交付，先查序列分支，禁止重复取号、复用已登记编号或跳号。
+
+核对一致后，下载当次构件并解开外层，运行第四条命令。仅在命令成功后解压内层 ZIP，取出 `wwo-map-lab.exe` 和 `build.json`，再清理临时私钥。
+
+```powershell
+openssl req -x509 -newkey rsa:3072 -days 2 -subj /CN=WWO -keyout recipient.key -out recipient.pem
+openssl x509 -in recipient.pem -outform DER -out recipient.der
+[Convert]::ToBase64String([IO.File]::ReadAllBytes((Resolve-Path recipient.der).Path))
+openssl cms -decrypt -binary -inform DER -in WWO-1900-0.11-Build-001.zip.cms -recip recipient.pem -inkey recipient.key -out WWO-1900-0.11-Build-001.zip
+```
+
+`Windows UI screenshots` 仍在匹配的主线提交上生成并核对九帧。公开仓库只有手动勾选 `publish_preview` 才上传截图及诊断并写回主线。
+
+F10 还能查看资源路径和数据来源。F10 打开后，F11 可重新读取主题、城市分片和资源目录下 `debug-resources` 的 `globe.wgsl`、`landscape.wgsl`、`land-material.png` 及 `urban_landscape_r40.glb`。加载失败会报告对应资源并保留有效版本。
 
 `wwo-cargo.ps1 build -ReleaseProfile --offline --bin wwo-map-lab` 使用共享缓存构建本机性能候选。候选不会触发正式程序更新。正式 Windows 构建仍由 GitHub CI 执行。
 
-`wwo-cargo.ps1 build -Restart` 构建后请求已安装程序正常退出。旧程序通过原退出对话框保存。新版渲染首个就绪画面后删除临时回退文件。更新期间写入的自动存档可由新版恢复。读取失败时，首页显示原因。
+`wwo-cargo.ps1 build -Restart` 继续用于显式授权的本机开发版替换。该操作会更换已安装程序，构建后先请求旧程序正常退出。旧程序通过原退出对话框保存。新版渲染首个就绪画面后删除临时回退文件。更新期间写入的自动存档可由新版恢复。读取失败时，首页显示原因。
 
 正式构建交付后，用独立档案确认启动、世界推进、地图切换和重启读档。保留当前发布、必要回退及对应数据，清理本次已退出的观察会话、重复打包和可再生构建输出。地貌构建的临时母栅格用于续建，只有当前预定层级生成并核验后才清理。移除已合并的临时工作树前，核对 `main`、远程引用、未提交和未跟踪文件，再用 `git worktree remove`。R68 和未合并的独立工作线保留原工程与资产。
 

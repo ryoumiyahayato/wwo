@@ -87,7 +87,9 @@ impl MacroEconomy {
         if working_limit <= 0 { return None; }
         plant.inputs.iter().filter_map(|(good, qty)| {
             let stock = plant.paid_charges(good);
-            let price = local.goods.get(good)?.price_ticks();
+            // Size the lot at the executable ask used by credit_spot_quote.
+            // A binding legal ceiling changes the invoice, not the public index.
+            let price = local.goods.get(good)?.ask_ticks();
             let affordable = (i128::from(working_limit) + i128::from(contribution)) * 1000 * i128::from(crate::formal_macro::PRICE_SCALE)
                 / i128::from(price);
             let available = (local.goods[good].inventory * 1000.).floor() as i64;

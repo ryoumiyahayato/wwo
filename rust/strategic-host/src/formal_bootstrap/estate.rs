@@ -438,6 +438,10 @@ mod tests {
     }
 
     fn die(w: &mut InitialWorld, id: &str) {
+        die_with_outstanding_cash(w, id, 0);
+    }
+
+    fn die_with_outstanding_cash(w: &mut InitialWorld, id: &str, pending: i64) {
         let minute = w.clock.snapshot().total_minutes;
         let before = w.ledger.cash_conservation();
         let vouchers = w.ledger.monetary_vouchers().len();
@@ -449,7 +453,7 @@ mod tests {
         assert_eq!(w.ledger.cash_conservation(), before);
         assert_eq!(before.0, before.1);
         assert_eq!(w.ledger.monetary_vouchers().len(), vouchers);
-        assert_eq!(cash(w, id), 0);
+        assert_eq!(cash(w, id), pending);
     }
 
     fn resume(b: &WorldBootstrap, w: &InitialWorld, case: &str) -> InitialWorld {
@@ -697,13 +701,27 @@ mod tests {
         let treasury = w.government_scaffold_for_polity("british_isles_1900").unwrap().organization.clone();
         let before = cash(&w, &treasury);
         let estate = cash(&w, npc);
-        assert_eq!(w.ledger.default_account(npc).unwrap().reserved, 100);
+        let account = w.ledger.default_account(npc).unwrap().account_id.to_owned();
+        let counter = |w: &InitialWorld| w.ledger.counter_holds().filter(|(_,p,_)| *p == account.as_str())
+            .map(|(k,_,n)| (k.to_owned(), n)).collect::<Vec<_>>();
+        let open_orders = counter(&w);
+        assert_eq!(open_orders.len(), 1);
+        let prior = open_orders[0].1;
+        assert!(prior > 0);
+        assert_eq!(w.ledger.default_account(npc).unwrap().reserved, 100 + prior);
+        let action_hold = format!("character-action-capital:{id}");
+        assert!(w.ledger.character_action_holds().any(|(k,p,n)| k == action_hold && p == account && n == 100));
         let player = cash(&w, &w.player);
-        die(&mut w, npc);
+        die_with_outstanding_cash(&mut w, npc, prior);
         assert_eq!(w.character_action(id).unwrap().outcome, ActionOutcome::Cancelled);
         assert_eq!(cash(&w, &w.player), player);
         assert_eq!(w.estate_owner(npc), treasury);
-        assert_eq!(cash(&w, &treasury), before + estate);
+        assert!(!w.ledger.character_action_holds().any(|(k,_,_)| k == action_hold));
+        assert_eq!(counter(&w), open_orders);
+        assert_eq!(w.ledger.default_account(npc).unwrap().reserved, prior);
+        // The existing counter order cannot be handed to the heir as free cash.
+        assert_eq!(cash(&w, npc), prior);
+        assert_eq!(cash(&w, &treasury), before + estate - prior);
         resume(&b, &w, "treasury");
     }
 

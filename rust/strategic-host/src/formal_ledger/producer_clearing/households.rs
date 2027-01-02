@@ -111,6 +111,36 @@ impl Ledger {
         Ok(books)
     }
 
+    /// A position in the live transaction journal, for one uninterrupted phase.
+    /// Its lifetime ends before close_receipts may compact that journal.
+    pub(crate) fn household_income_cursor(&self) -> super::HouseholdIncomeCursor { super::HouseholdIncomeCursor(self.transactions.len()) }
+
+    /// Do not treat outstanding payroll, a migration, merchandise redemption,
+    /// tax, named-worker leg, or anything at another center as this purse's income.
+    pub(crate) fn later_household_earnings(
+        &self, cursor: super::HouseholdIncomeCursor, minute: i64,
+    ) -> io::Result<BTreeMap<&str, [i64; 5]>> {
+        let rows = self.transactions.get(cursor.0..).ok_or_else(|| invalid("stale late-payroll cursor"))?;
+        let mut earnings = BTreeMap::<&str, [i64; 5]>::new();
+        for row in rows {
+            if !matches!(row.kind.as_ref(), "wage" | "dividend") { continue; }
+            let Some(owner) = row.to.strip_prefix("account:cohort:producers:") else { continue; };
+            let Some((center, digit)) = owner.rsplit_once(':') else { return Err(invalid("invalid household payee")); };
+            let c = match digit { "0" => 0, "1" => 1, "2" => 2, "3" => 3, "4" => 4,
+                _ => return Err(invalid("invalid household payee class")) };
+            if center.is_empty() || row.minute != minute || row.amount <= 0 {
+                return Err(invalid("invalid late household settlement"));
+            }
+            let account = self.accounts.get(row.to.as_ref()).ok_or_else(|| invalid("missing household payee"))?;
+            if account.owner.as_str() != &row.to["account:".len()..] || account.role != "r1_cohort" || account.denomination != CURRENCY {
+                return Err(invalid("invalid late household account"));
+            }
+            let sums = earnings.entry(center).or_default();
+            sums[c] = sums[c].checked_add(row.amount).ok_or_else(|| invalid("household earnings overflow"))?;
+        }
+        Ok(earnings)
+    }
+
     /// At the first retail close the ordinary checkout owns the same purses.
     /// Release their carry-in bids before pricing and paying actual deliveries.
     pub(crate) fn release_opening_retail_bids(&mut self) -> io::Result<()> {
@@ -220,21 +250,26 @@ impl Ledger {
     /// School payroll and both deliveries post atomically to their real recipients.
     pub(crate) fn pay_school_invoice(
         &mut self, payer: &str, market: &str, center: &str, pool: &str,
-        minute: i64, salary: i64, materials: &[i64],
+        minute: i64, instructors: u64, salary: i64, materials: &[i64],
     ) -> io::Result<()> {
-        self.pay_teaching_section(payer,market,center,pool,minute,salary,materials,false)
+        self.pay_teaching_section(payer,market,center,pool,minute,instructors,salary,materials,false)
     }
 
     pub(crate) fn pay_teaching_section(&mut self,payer:&str,market:&str,center:&str,pool:&str,
-        minute:i64,salary:i64,materials:&[i64],extra:bool)->io::Result<()> {
+        minute:i64,instructors:u64,salary:i64,materials:&[i64],extra:bool)->io::Result<()> {
+        if !(1..=1_000_000).contains(&instructors) || extra && instructors!=1
+            || salary<=0 || salary % instructors as i64!=0 {
+            return Err(invalid("invalid school term payroll"));
+        }
         let dest = self.opening_class_account(center, 2)?;
         let seller=Self::market_account_id(market);
         let prefix=if extra {"engineering-school"} else {"school"};
         let batch = format!("{prefix}:{payer}:{pool}:{minute}");
         let ids=["pay","paper","coal"].map(|k| format!("{batch}:{k}"));
         let [paper,coal] = materials else {return Err(invalid("school consignment incomplete"));};
+        let payroll = format!("school-term:{instructors}:{pool}");
         let legs=[
-            PaymentLeg{id:&ids[0],from:payer,to:&dest,amount:salary,kind:"wage",reference:pool},
+            PaymentLeg{id:&ids[0],from:payer,to:&dest,amount:salary,kind:"wage",reference:&payroll},
             PaymentLeg{id:&ids[1],from:payer,to:&seller,amount:*paper,kind:"goods",reference:pool},
             PaymentLeg{id:&ids[2],from:payer,to:&seller,amount:*coal,kind:"goods",reference:pool},
         ];

@@ -12,6 +12,19 @@ pub(crate) fn runtime_directory() -> io::Result<PathBuf> {
     Ok(PathBuf::from(local).join("WWO-Rust-Candidate"))
 }
 
+/// Share one decision between the early profile lock and resource selection.
+/// A damaged package must report its own missing files, not load another install.
+pub(crate) fn bundled_game() -> io::Result<bool> {
+    static BUNDLED: OnceLock<bool> = OnceLock::new();
+    let data = env::current_exe()?.with_file_name("data");
+    Ok(*BUNDLED.get_or_init(|| {
+        data.with_file_name("MANIFEST.json").is_file()
+            || data.with_file_name("Play-WWO.cmd").is_file()
+            || (data.join("type.json").is_file() && data.join("map-symbols.json").is_file()
+                && data.join(crate::terrain::HYDROLOGY_DIRECTORY).join("water-geometry.qwg").is_file())
+    }))
+}
+
 pub(crate) fn configured_data() -> io::Result<Option<PathBuf>> {
     #[derive(serde::Deserialize)]
     struct RuntimeConfig { data_directory: PathBuf, program_directory: Option<PathBuf> }
@@ -54,7 +67,7 @@ pub(crate) fn foreground_window() -> isize {
     unsafe { GetForegroundWindow() as isize }
 }
 
-fn window_handle(window: &winit::window::Window) -> Option<isize> {
+pub(crate) fn window_handle(window: &winit::window::Window) -> Option<isize> {
     use winit::raw_window_handle::{HasWindowHandle, RawWindowHandle};
     let RawWindowHandle::Win32(handle) = window.window_handle().ok()?.as_raw() else { return None; };
     Some(handle.hwnd.get())
@@ -215,7 +228,10 @@ fn pre_lock_slot() -> &'static Mutex<Option<(PathBuf, File)>> {
 }
 
 fn try_open_profile_lock() -> io::Result<(PathBuf, File, bool)> {
-    let profile = env::var("WWO_RUST_PROFILE").unwrap_or_else(|_| "Default".into());
+    let default_profile = if bundled_game()? {
+        concat!("Release", env!("CARGO_PKG_VERSION_MAJOR"), env!("CARGO_PKG_VERSION_MINOR"))
+    } else { "Default" };
+    let profile = env::var("WWO_RUST_PROFILE").unwrap_or_else(|_| default_profile.into());
     if profile.is_empty() || profile.len() > 40 || !profile.bytes().all(|c| c.is_ascii_alphanumeric() || matches!(c, b'_' | b'-')) {
         return Err(io::Error::other("WWO_RUST_PROFILE 无效。"));
     }
@@ -277,9 +293,10 @@ fn focus_existing_wwo_window() -> bool {
         let tlen = unsafe { GetWindowTextW(hwnd, title_buf.as_mut_ptr(), title_buf.len() as i32) };
         let title = if tlen > 0 { String::from_utf16_lossy(&title_buf[..tlen as usize]) } else { String::new() };
         let own_window = if option_env!("WWO_ISOLATED_LOCAL_ROOT").is_some() {
-            title.starts_with("WWO 组织 |")
+            title.starts_with(crate::build_identity::display()) || title.starts_with("WWO 组织 |")
         } else {
             class_name == "WWOStartupSplash" || title.starts_with("WWO |") || title == "WWO 运行诊断"
+                || (title.starts_with("WWO 1900 — ") && !title.contains(" · Preview"))
         };
         if own_window {
             let found = unsafe { &mut *(lparam as *mut isize) };
@@ -444,6 +461,7 @@ fn run_splash_window() {
     #[link(name = "user32")]
     unsafe extern "system" {
         fn RegisterClassExW(wc: *const WndClassExW) -> u16;
+        fn LoadIconW(inst: *mut c_void, name: *const u16) -> *mut c_void;
         fn CreateWindowExW(
             ex_style: u32, class_name: *const u16, title: *const u16, style: u32,
             x: i32, y: i32, w: i32, h: i32, parent: *mut c_void, menu: *mut c_void,
@@ -607,6 +625,8 @@ fn run_splash_window() {
     let title: Vec<u16> = "WWO\0".encode_utf16().collect();
     let inst = unsafe { GetModuleHandleW(std::ptr::null()) };
     let cursor = unsafe { LoadCursorW(std::ptr::null_mut(), 32512usize as *const u16) }; // IDC_ARROW
+    // The splash shares the desktop game's embedded historical globe.
+    let icon = unsafe { LoadIconW(inst, 101usize as *const u16) };
     let wc = WndClassExW {
         cb_size: std::mem::size_of::<WndClassExW>() as u32,
         style: 0x0003,
@@ -614,12 +634,12 @@ fn run_splash_window() {
         cb_cls_extra: 0,
         cb_wnd_extra: 0,
         h_instance: inst,
-        h_icon: std::ptr::null_mut(),
+        h_icon: icon,
         h_cursor: cursor,
         hbr_background: std::ptr::null_mut(),
         lpsz_menu_name: std::ptr::null(),
         lpsz_class_name: class_name.as_ptr(),
-        h_icon_sm: std::ptr::null_mut(),
+        h_icon_sm: icon,
     };
     unsafe { RegisterClassExW(&wc); }
     let w = SPLASH_W;

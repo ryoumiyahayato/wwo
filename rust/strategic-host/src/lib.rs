@@ -3,6 +3,24 @@ pub mod display_names;
 pub mod display_currency;
 pub mod diagnostics;
 pub mod runtime_perf;
+#[cfg(windows)]
+mod bundled_paths {
+    use std::{path::{Path, PathBuf}, sync::OnceLock};
+
+    pub(crate) struct Paths {
+        pub data: PathBuf,
+        pub profile: PathBuf,
+    }
+    pub(crate) static PATHS: OnceLock<Paths> = OnceLock::new();
+
+    /// The desktop host selects one data root and holds one profile lock for its lifetime.
+    pub fn set_bundled_paths(data: &Path, profile: &Path) {
+        PATHS.get_or_init(|| Paths { data: data.to_owned(), profile: profile.to_owned() });
+    }
+}
+#[cfg(windows)]
+pub use bundled_paths::set_bundled_paths;
+
 pub mod negotiation_balance;
 pub mod battlefield_terrain;
 pub mod land_battle;

@@ -29,8 +29,7 @@ impl InitialWorld {
         let students=skilled.saturating_sub(engineers).min(mentors).min(24);
         if students==0{return None;}
         let minute=self.clock.snapshot().total_minutes;
-        let hourly=node.paid_sector_work(minute).into_iter().filter_map(|(r,_)|r).max().filter(|n|*n>0)?;
-        let pay=hourly.checked_mul(TERM*LESSON_HOURS_PER_DAY as i64)?;
+        let pay=school_term_pay(node.sector_wage_samples(minute))?;
         let payer=self.ledger.default_account(owner)?.account_id.to_owned();
         if payer!=format!("account:treasury:{owner}"){return None;}
         let market=self.macro_economy.markets().get(&node.unit)?.id.clone();
@@ -103,7 +102,7 @@ impl InitialWorld {
             || self.ledger.household_wallets(center,minute)?[2].cash>MAX_AMOUNT-q.pay{return Ok(0);}
         let ledger=&mut self.ledger;
         self.macro_economy.purchase_construction_inputs(&q.unit,center,&[("paper",2),("coal",28)],|prices|{
-            ledger.pay_teaching_section(&q.payer,&q.market,center,pool,minute,q.pay,prices,parallel)
+            ledger.pay_teaching_section(&q.payer,&q.market,center,pool,minute,1,q.pay,prices,parallel)
         })?;
         self.macro_economy.local.get_mut(center).unwrap().post_public_instruction(q.pay)?;
         let mut term=SchoolTerm::booked([0,q.students,0],1);

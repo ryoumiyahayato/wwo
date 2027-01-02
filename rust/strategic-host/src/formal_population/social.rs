@@ -647,12 +647,13 @@ impl Population {
 
 // Tea, coffee, spirits, meat and sugar. Scenario sensitivities, with partial
 // observance. Unknown affiliations keep the regional basket.
-fn habit(label: &str) -> [f64; 5] {
+pub(super) fn habit(label: &str) -> [f64; 5] {
     match label {
         "Han Chinese regional cultures" | "Japanese" | "Korean" => [1.35, 0.7, 1., 1., 0.9],
         "Italian regional cultures" => [0.8, 1.35, 1.1, 1., 1.1],
-        "Muslim" | "Islam" | "Moslem" | "Mohammedan" => [1.2, 1.1, 0.15, 0.9, 1.15],
-        "Hindu" | "Hinduism" => [1.1, 1., 0.8, 0.5, 1.1],
+        "Muslim" | "Islam" | "Moslem" | "Mohammedan"
+        | "Muhammadans" | "Магометане" | "Mahometanos" => [1.2, 1.1, 0.15, 0.9, 1.15],
+        "Hindu" | "Hinduism" | "Hindus" => [1.1, 1., 0.8, 0.5, 1.1],
         _ => [1.; 5],
     }
 }

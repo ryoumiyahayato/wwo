@@ -1030,11 +1030,13 @@ mod tests {
         for (city, coordinates, id, scale) in cases {
             let mut world = bootstrap.create("empire_of_japan").unwrap();
             let coordinates = world.place_coordinates(&format!("place:{city}")).unwrap_or(coordinates);
-            let site = MilitaryCell::at(coordinates, 5).unwrap();
+            // The fixture and formal action must speak the same world's map addresses.
+            let topology = world.military_grid_topology();
+            let site = world.world_military_cell_at(coordinates, 5).unwrap();
             let target = site.center_lon_lat();
-            let objective = MilitaryCell::at(target, 1).unwrap();
+            let objective = world.world_military_cell_at(target, 1).unwrap();
             assert_eq!(objective.parent(), Some(site));
-            let cell = MilitaryCell::at(coordinates, scale.max(5)).unwrap();
+            let cell = world.world_military_cell_at(coordinates, scale.max(5)).unwrap();
             let region = objective.region();
             let id = AdminId::from_pixel(id).unwrap();
             let parcel = CityParcelId { city_id: city.into(), parcel_id: [34, -6] };
@@ -1042,7 +1044,7 @@ mod tests {
             let site_parcel = parcel.clone();
             let terrain = BattlefieldTerrain::from_game_parcels(50_000, vec![Default::default(); 4]).unwrap()
                 .with_world_sites(move |point| BattleWorldSite {
-                    admin_id: (MilitaryCell::at(point, 5) == Some(site)).then_some(id),
+                    admin_id: (MilitaryCell::at_with_topology(point, 5, topology) == Some(site)).then_some(id),
                     building_parcel: region.local_at(point).filter(|[px, pz]| {
                         (px - x).abs() < 10. && (1. ..10.).contains(&(pz - z))
                     }).map(|_| site_parcel.clone()),

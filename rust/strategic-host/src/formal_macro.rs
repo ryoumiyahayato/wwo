@@ -247,7 +247,7 @@ pub(crate) struct MarketInputs {
     commodities: Vec<Commodity>,
     routes: Vec<TradeRoute>,
     processes: Vec<local::Process>,
-    registered_equipment_only: bool,
+    equipment_opening: Option<crate::formal_bootstrap::EconomicOpening>,
     pub(crate) separate_power_circuits: bool,
     pub(crate) metered_power: bool,
     pub(crate) industrial_feeders: bool,
@@ -976,14 +976,20 @@ impl MacroEconomy {
     }
 
     pub(crate) fn district_commodities(&self) -> impl Iterator<Item = DistrictCommodity<'_>> {
-        self.inputs.commodities.iter().filter_map(move |item| {
-            if item.category == "local_service" || item.unit_name_zh.is_empty() { return None; }
-            Some(DistrictCommodity {
-                id: &item.commodity_id, unit: &item.unit_name_zh, base_price_centimes: item.base_price_centimes,
-                basket_weight: item.base_daily_units_per_million,
-                demand_per_resident: item.base_daily_units_per_million / 1_000_000.,
-                target_stock_days: item.target_stock_days,
-            })
+        self.inputs.commodities.iter().filter_map(Self::district_terms)
+    }
+
+    pub(crate) fn district_commodity(&self, id: &str) -> Option<DistrictCommodity<'_>> {
+        Self::district_terms(&self.inputs.commodities[*self.inputs.indexes.get(id)?])
+    }
+
+    fn district_terms(item: &Commodity) -> Option<DistrictCommodity<'_>> {
+        if item.category == "local_service" || item.unit_name_zh.is_empty() { return None; }
+        Some(DistrictCommodity {
+            id: &item.commodity_id, unit: &item.unit_name_zh, base_price_centimes: item.base_price_centimes,
+            basket_weight: item.base_daily_units_per_million,
+            demand_per_resident: item.base_daily_units_per_million / 1_000_000.,
+            target_stock_days: item.target_stock_days,
         })
     }
 
@@ -1141,7 +1147,7 @@ impl MacroEconomy {
     }
 
     pub fn commodity_info(&self, good: &str) -> Option<(&str, &str, &str)> {
-        let info = self.inputs.commodities.iter().find(|item| item.commodity_id == good)?;
+        let info = &self.inputs.commodities[*self.inputs.indexes.get(good)?];
         Some((&info.name_zh, &info.category, &info.unit_name_zh))
     }
 
@@ -1746,6 +1752,9 @@ impl MacroEconomy {
         let node = self.local.get_mut(source).unwrap();
         if !shipment.settlement().public() {
             *node.private_exports.entry(shipment.commodity.clone()).or_default() += units;
+            if matches!(shipment.settlement(), SettlementMode::DirectAllocation) {
+                *node.allocated_exports.entry(shipment.commodity.clone()).or_default() += units;
+            }
         }
         // The warehouse is distinct from shelf stock claimed by private owners.
         let issued = if shipment.commodity == "kerosene" && matches!(shipment.settlement(), SettlementMode::OpenMarket)
@@ -2874,7 +2883,7 @@ impl MarketInputs {
             }
         }
         Ok(Self { countries, commodities: goods.commodities, routes, indexes, processes,
-            registered_equipment_only: false, separate_power_circuits: false, metered_power: false,
+            equipment_opening: None, separate_power_circuits: false, metered_power: false,
             industrial_feeders: false,
             industry_supply: false,
             industry_service: false,

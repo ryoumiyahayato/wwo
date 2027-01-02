@@ -24,6 +24,8 @@ pub(super) struct Expedition {
     outward:Vec<Sailing>,
     homeward:Vec<Sailing>,
     departed:i64,
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    searched:Option<i64>,
     days_sailed:i64,
     departure_fuel:i64,
     #[serde(default)]
@@ -114,7 +116,7 @@ impl InitialWorld {
         }
         let outward=approaches.into_iter().min_by_key(|a|duration(a))?;
         let homeward=returns.into_iter().min_by_key(|a|duration(a))?;
-        Some(Expedition{outward,homeward,departed:self.clock.current_day(),days_sailed:0,departure_fuel:0,automatic:auto,boost:false})
+        Some(Expedition{outward,homeward,departed:self.clock.current_day(),searched:None,days_sailed:0,departure_fuel:0,automatic:auto,boost:false})
     }
 
     fn ocean_options(&self,key:&str,auto:bool,only:Option<&str>)->Vec<Expedition>{
@@ -211,10 +213,10 @@ impl InitialWorld {
         }
         let edge=e.edge().to_owned();
         let at=self.transport.migration_clock();
-        let contact=if days+1==out && b.readiness>=5000
+        let searched=days+1==out && b.readiness>=5000
             && self.public_works_authorized(owner,(!e.automatic).then_some(self.player.as_str()))
-            && (!e.automatic || !self.license_research_stopped(owner))
-        {
+            && (!e.automatic || !self.license_research_stopped(owner));
+        let contact=if searched {
             self.transport.reserved_legs(&edge).filter(|l|l.moving).find_map(|l|{
                 if !self.transport.ocean_contact_at(l.id,&edge,at) || !self.hostile_sailing(owner,l.id){return None;}
                 Some((l.id,owner.to_owned(),self.merchant_zone(l.id,&edge,at)?))
@@ -224,8 +226,13 @@ impl InitialWorld {
         let b=self.navy.submarines.get_mut(key).unwrap();
         b.fuel-=burn;
         if days==0 {b.service.sailed=Some(day);}
-        b.expedition.as_mut().unwrap().days_sailed+=1;
-        if done {b.expedition=None;}
+        let e=b.expedition.as_mut().unwrap();
+        e.days_sailed+=1;
+        if searched {e.searched=Some(day);}
+        if done {
+            let e=b.expedition.take().unwrap();
+            b.record_return(&self.navy.shipyards[key],e.departed,e.searched,day);
+        }
         if days+1==out || done {b.readiness=b.readiness.saturating_sub(1000);}
         if let Some((ticket,owner,zone))=contact {
             if !self.screen_submarine(&owner,ticket,&edge,zone,day) && self.transport.intercept_ocean_merchant(ticket,&edge){
@@ -247,6 +254,9 @@ impl InitialWorld {
             || e.departed<o.completes_day || e.departed>self.clock.current_day()
             || b.fill.as_ref().is_some_and(|p|p.minute/DAY>e.departed)
             || !(0..e.total()).contains(&e.days_sailed) || e.days_sailed>self.clock.current_day()-e.departed
+            || e.searched.is_some_and(|d|e.days_sailed<e.outbound() || d<e.departed+e.outbound()
+                || d>self.clock.current_day()-(e.days_sailed-e.outbound())
+                || b.service.sailed.is_none_or(|s|s<=e.departed || s>d))
             || !(1..DEEP_TANK/DAILY).contains(&e.total())
             || !(e.required()..=DEEP_TANK).contains(&e.departure_fuel)
             || e.departure_fuel-e.days_sailed*e.burn()!=b.fuel

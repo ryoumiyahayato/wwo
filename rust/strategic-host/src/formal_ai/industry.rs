@@ -1,7 +1,13 @@
 //! Demand and physical feasibility are assessed at the same catchment that settles the plant.
 use super::super::finance::private_credit::{BankPolicy, BankStatus, LoanOrder, LoanPurpose};
+use super::super::production_methods::CommissionStatus;
 use super::*;
 use crate::formal_enterprise::IndustrialPlant;
+
+enum FactoryChoice {
+    Build(ConstructionStart),
+    Research(String),
+}
 
 pub(in crate::formal_bootstrap) struct Opportunity {
     pub center: String,
@@ -435,6 +441,37 @@ impl InitialWorld {
 
     pub(super) fn private_factory(&self, org: &Organization, cash: i64,
         parcels: &ReservedParcels) -> Option<EnterpriseOrder> {
+        let FactoryChoice::Build(project) = self.rank_private_factory(org, cash, parcels, false)? else { return None };
+        Some(EnterpriseOrder::Build { project, government: None })
+    }
+
+    pub(in crate::formal_bootstrap) fn new_factory_research_method(&self, owner: &str) -> Option<String> {
+        let day = self.clock.current_day();
+        if day < 7 { return None; }
+        // Calendar::open distributes the ordered enterprise directory across 28 days.
+        // Weekly investment reviews and the separate plant roster do not qualify.
+        let batch = &self.ai_calendar.days[((day - 1) % REVIEW_DAYS) as usize];
+        batch.enterprises.binary_search_by(|id| id.as_str().cmp(owner)).ok()?;
+        let org = self.organization(owner)?;
+        if org.kind != OrganizationKind::Enterprise || !org.is_merchant() || self.player_directs(owner)
+            || !self.organization_operating(owner) || self.allocation_room(owner) == 0 { return None; }
+        let EnterpriseAccounts { cash, profit, stopped, loss } = self.enterprise_accounts(org)?;
+        if stopped || loss || cash < 72 || self.private_credit().banks.contains_key(owner) { return None; }
+        if self.construction_records().any(|r| r.project.organization == owner
+            && r.transitions.first().is_some_and(|t| t.minute / crate::formal_clock::MINUTES_PER_DAY == day)) {
+            return None;
+        }
+        let parcels = ReservedParcels::current(self);
+        let FactoryChoice::Research(method) = self.rank_private_factory(org, cash, &parcels, true)? else { return None };
+        // A signable ordinary branch also wins the existing enterprise appointment.
+        if self.ordinary_construction(org, self.market_signal(org), &parcels, cash, profit).is_some() {
+            return None;
+        }
+        Some(method)
+    }
+
+    fn rank_private_factory(&self, org: &Organization, cash: i64,
+        parcels: &ReservedParcels, research: bool) -> Option<FactoryChoice> {
         let day = self.clock.current_day();
         if day < 7 || cash < 72 || !org.is_merchant() || parcels.active.contains(&org.id)
             || self.private_credit().banks.contains_key(&org.id) { return None; }
@@ -491,8 +528,14 @@ impl InitialWorld {
                     footprint_m2: 36,
                 };
                 let Some(invoice) = self.private_build_cost(&project, place) else { continue };
-                if invoice > cash / 2 || ((cash - invoice) as f64) < 7. * cost ||
-                    self.prepare_construction_economy(&project, None).is_err() { continue; }
+                if invoice > cash / 2 || ((cash - invoice) as f64) < 7. * cost { continue; }
+                if research {
+                    match self.private_factory_status(&project, place) {
+                        CommissionStatus::Authorized => return None,
+                        CommissionStatus::MissingKnowledge if project.kind == ConstructionKind::NewFactory => {}
+                        _ => continue,
+                    }
+                } else if self.prepare_construction_economy(&project, None).is_err() { continue; }
                 // Prefer steel-consuming projects where local steel exceeds
                 // a week's funded use. An unsold product never earns revenue.
                 let excess = node.goods["steel"].inventory - 7. * node.funded_daily_orders("steel");
@@ -502,7 +545,7 @@ impl InitialWorld {
                 let rank = (self.iron_priority(&center, &m.recipe, 100, crisis.wage_bp(district)), score);
                 if rank > best_return {
                     best_return = rank;
-                    best = Some(EnterpriseOrder::Build { project, government: None });
+                    best = Some(if research { FactoryChoice::Research(m.id.clone()) } else { FactoryChoice::Build(project) });
                 }
             }
         }
@@ -554,6 +597,148 @@ impl InitialWorld {
         };
         self.dispatch_owned_equipment(org, &order.hold, quote)?;
         Ok(true)
+    }
+
+    fn capital_results(&self, account: &str, day: i64) -> (i128, i128) {
+        let result = self.ledger.operating_result(account, day - REVIEW_DAYS + 1);
+        let previous = if day >= 2 * REVIEW_DAYS {
+            self.ledger.operating_result(account, day - 2 * REVIEW_DAYS + 1) - result
+        } else { 0 };
+        (previous, result)
+    }
+
+    // A cash-rich processor with an incomplete earnings history may
+    // self-finance against repeated high-margin sales and a funded gap.
+    // A loss or an outstanding debt still vetoes this exception.
+    fn expansion_earnings(&self, plant: &IndustrialPlant, signal: &Opportunity,
+        previous: i128, result: i128) -> (bool, bool) {
+        let proven = previous > 0 && result > 0;
+        let reinvest = !proven && previous >= 0 && result >= 0
+            && signal.feasible && signal.expansion_margin > 0. && signal.gap >= 0.25 && !signal.glut
+            && plant.outputs.iter().any(|(good, qty)| {
+                let price = self.macro_economy.local[&signal.center].goods[good].unit_price();
+                let next = plant.output_lots(good, *qty).interval(plant.shift_capacity(), 1);
+                signal.still_full_outlet.unwrap_or_else(||
+                    self.macro_economy.plant_shortfall(plant, &signal.center, good) >= next as f64 / 1000.)
+                    && (self.sustained_gap(&signal.center, good) || signal.high_margin
+                        && self.sustained_sales(&signal.center, good, price - signal.expansion_margin * 1000. / next as f64))
+            });
+        (proven, reinvest)
+    }
+
+    // One machine at a self-financed limit. A missing shelf is not a sale.
+    // Use at most the normal equipment book value or today's higher ask.
+    fn new_machine_limit(&self, id: &str, day: i64, firm: &str, signal: &Opportunity,
+        cash: i64, projected: f64, annual_rate_bp: u16) -> Option<(String, i64)> {
+        let credit = self.private_credit();
+        if day < 2 * REVIEW_DAYS || credit.banks.contains_key(id)
+            || credit.investments.contains_key(&machine_id(id, day)) { return None; }
+        let ask = self.macro_economy.machine_limit_price(&signal.center);
+        let cap = self.equipment_book_value().max(ask)
+            .min(cash / 2).min(cash - signal.working_reserve);
+        if ask > 0 && cap >= ask
+            && expansion_principal(cap, cash, signal.working_reserve, projected, annual_rate_bp) == Some(0)
+            && !credit.sites.get(id).is_some_and(|s| s.equipment_value > crate::formal_ledger::MAX_AMOUNT - cap) {
+            let key = format!("machine-order:{day}|{firm}|{}", signal.center);
+            if !self.ledger.has_payment_batch(&key) { return Some((key, cap)); }
+        }
+        None
+    }
+
+    // Check the settled method, not merely the base recipe. The technology
+    // close follows this review, so use today's postings directly.
+    fn settled_expansion_method(&self, plant: &IndustrialPlant, day: i64) -> bool {
+        use crate::formal_bootstrap::technology_v2::tariff_shift_present;
+        let firm = plant.firm();
+        let Some(line) = self.enterprises.lines.get(&firm) else { return false };
+        let Some(method) = line.method_on(day) else { return false };
+        if plant.namdang_site() || line.plant.assam_original()
+            || self.macro_economy.last_settlement_hour() != day * 24
+            || line.state.operating_id() != Some(method.id.as_str()) || method.recipe != plant.recipe
+            || !crate::tech_pm::industrial::site_allows(plant.registered_key(), &method.id)
+            || self.settled_industry_posts(&firm, day).is_none() { return false; }
+        let minute = day * crate::formal_clock::MINUTES_PER_DAY;
+        let Ok(shift_day) = u32::try_from(day) else { return false };
+        // Enrollment adds the site to the invoice key and can occur after
+        // settlement. Both forms still require the exact site and payee.
+        let site = plant.site();
+        let account = plant.account();
+        let receipts = [format!("plant:{account}:{minute}"), format!("plant:{site}:{account}:{minute}"),
+            format!("private-wage:{site}:{minute}")];
+        if receipts.iter().any(|id| self.ledger.disputed(id))
+            || self.ledger.disputed(&format!("factory-spot-inputs:{site}:{minute}"))
+            || !receipts.iter().any(|id| tariff_shift_present(&self.ledger, &line.plant, shift_day, id)) {
+            return false;
+        }
+        // Keep the dated installation and site_pm_known_on market gates.
+        // Only possession of the required knowledge is left to research.
+        method.unlocked(self.clock, |tech| {
+            self.technologies().get(tech).is_some_and(|t| i64::from(t.available_from) <= self.clock.current_date().year)
+                && (!matches!(tech, "continuous_rolling" | "synthetic_fibres" | "automatic_regulators")
+                    || crate::tech_pm::expansion::trial(tech).is_some_and(|trial|
+                        crate::tech_pm::catalog().method(trial.method).is_ok_and(|m|
+                            m.recipe == plant.recipe && self.extension_market_ready(plant, m, true))))
+        })
+    }
+
+    /// Today's ordinary capital appointment can support a new, self-funded
+    /// copy of the working line. No purchase, reservation or loan is made.
+    pub(in crate::formal_bootstrap) fn has_expansion_research_use(&self, owner: &str, plant: &IndustrialPlant) -> bool {
+        use crate::formal_bootstrap::market_party::OrgId;
+        let day = self.clock.current_day();
+        if day < REVIEW_DAYS { return false; }
+        let slot = (day - 1) % REVIEW_DAYS;
+        if !self.ai_calendar.days[slot as usize].plants.iter().any(|id| id == owner)
+            && !(self.runtime_organizations.contains_key(owner)
+                && i64::from(crate::formal_population::ethos::regional_review_slot(owner)) == slot) {
+            return false;
+        }
+        let firm = plant.firm();
+        let Some(org) = self.organization(owner) else { return false };
+        if owner != plant.organization() || org.firm.as_ref() != Some(&firm)
+            || self.funded_site_base(&firm) != Some(plant) || self.player_directs(owner)
+            || self.org_registry.allocation.stopped(owner, "production")
+            || self.enterprises.stopped.contains(&firm) || self.enterprises.industry_restart_limits.contains_key(&firm)
+            || self.union_shift(owner).is_some_and(|s| s.striking > 0)
+            || self.retrofit_signer(plant).as_deref() != Some(owner) { return false; }
+        let Ok(key) = OrgId::new(owner) else { return false };
+        let actor = self.org_registry.office_person(&key).or_else(|| org.principal()).unwrap_or(owner);
+        if !self.enterprise_consent(owner, actor) || actor != owner && !self.personal_signature_available(actor)
+            || !self.settled_expansion_method(plant, day) { return false; }
+        let Some(balance) = self.ledger.default_account(&firm) else { return false };
+        let account = balance.account_id;
+        let credit = self.private_credit();
+        let site = credit.sites.get(owner);
+        if self.wages.unpaid_for(account) > 0 || balance.available <= 0
+            || site.map_or(plant.daily_capacity, |s| s.daily_capacity) <= 0
+            || site.map_or(plant.daily_capacity, |s| s.peak_capacity) >= 1000 { return false; }
+
+        let crisis = self.dynamic_crises.industry_effects(day);
+        let Some(signal) = self.industrial_opportunity(plant, &crisis) else { return false };
+        if self.supply_mandate(plant, owner, &signal.center).is_some()
+            || !signal.feasible || signal.glut || signal.gap <= 0. || signal.ordered_batches <= 0
+            || signal.margin <= 0. || signal.expansion_margin <= 0. { return false; }
+        let (previous, result) = self.capital_results(account, day);
+        let (proven, reinvest) = self.expansion_earnings(plant, &signal, previous, result);
+        if !proven && !reinvest || self.pending_kit(owner).is_some() || self.has_owned_equipment(owner)
+            || self.ledger.machine_holds().any(|(_, a, _)| a == account)
+            || !self.machine_orders().is_ok_and(|orders| !orders.contains_key(owner))
+            || credit.unavailable_industrial_operators(day).contains(owner)
+            || credit.retrofit_loans().any(|l| l.borrower == owner && l.remaining_principal() > 0)
+            || credit.investments.contains_key(&machine_id(owner, day)) || self.allocation_room(owner) == 0
+            || !self.macro_economy.local[&signal.center].goods.contains_key("machinery") { return false; }
+        let cash = balance.available;
+        let projected = projected_expansion_profit(&signal, reinvest, result);
+        let rate = expansion_rate_bp(&self.discount_rates(), &plant.polity);
+        // A positive principal is only a proposed application. A limit can
+        // fund a future order from day 56, but cannot certify delivery.
+        match self.industrial_machine_quote(&plant.polity, &signal.center, None, true, None) {
+            MachineSource::Local(price) => price > 0
+                && expansion_principal(price, cash, signal.working_reserve, projected, rate) == Some(0)
+                && site.is_none_or(|s| s.equipment_value <= crate::formal_ledger::MAX_AMOUNT - price),
+            MachineSource::Unavailable => self.new_machine_limit(owner, day, &firm, &signal, cash, projected, rate).is_some(),
+            MachineSource::Import(_) => false,
+        }
     }
 
     pub(super) fn review_industrial_capital(&mut self, batch: &Batch) -> io::Result<()> {
@@ -611,29 +796,13 @@ impl InitialWorld {
                 continue;
             };
             let firm = plant.firm();
-            let result = self.ledger.operating_result(&account, day - REVIEW_DAYS + 1);
-            let previous = if day >= 2 * REVIEW_DAYS {
-                self.ledger.operating_result(&account, day - 2 * REVIEW_DAYS + 1) - result
-            } else { 0 };
+            let (previous, result) = self.capital_results(&account, day);
             let repeated_loss = result < 0 && previous < 0;
             if self.supply_mandate(plant, &operator, &signal.center).is_some() {
                 // The next shift rechecks the appropriation against actual lots.
                 continue;
             }
-            // A cash-rich processor with an incomplete earnings history may
-            // self-finance against repeated high-margin sales and a funded gap.
-            // A loss or an outstanding debt still vetoes this exception.
-            let proven = previous > 0 && result > 0;
-            let reinvest = !proven && previous >= 0 && result >= 0
-                && signal.feasible && signal.expansion_margin > 0. && signal.gap >= 0.25 && !signal.glut
-                && plant.outputs.iter().any(|(good, qty)| {
-                    let price = self.macro_economy.local[&signal.center].goods[good].unit_price();
-                    let next = plant.output_lots(good, *qty).interval(plant.shift_capacity(), 1);
-                    signal.still_full_outlet.unwrap_or_else(||
-                        self.macro_economy.plant_shortfall(plant, &signal.center, good) >= next as f64 / 1000.)
-                        && (self.sustained_gap(&signal.center, good) || signal.high_margin
-                            && self.sustained_sales(&signal.center, good, price - signal.expansion_margin * 1000. / next as f64))
-                });
+            let (proven, reinvest) = self.expansion_earnings(plant, &signal, previous, result);
             // An early cancellation is not an extra policy review or closure.
             if held.is_some_and(|r| busy.contains(&operator) || self.enterprises.stopped.contains(&firm)
                 || self.enterprises.industry_restart_limits.contains_key(&firm)
@@ -693,10 +862,9 @@ impl InitialWorld {
             if held.is_none() && self.allocation_room(&operator) == 0 { continue; }
             let Some(balance) = self.ledger.default_account(&payer).filter(|b| b.account_id == account) else { continue };
             let cash = balance.available + held.map_or(0, |r| r.cap);
-            let projected = if reinvest { signal.expansion_margin * 0.5 }
-                else { signal.expansion_margin.min(result as f64 / REVIEW_DAYS as f64) };
+            let projected = projected_expansion_profit(&signal, reinvest, result);
             // Scenario loan spread over the local discount window.
-            let annual_rate_bp = (rates.get(&plant.polity).copied().unwrap_or(500) + 300) as u16;
+            let annual_rate_bp = expansion_rate_bp(&rates, &plant.polity);
             let site = self.private_credit().sites.get(id);
             if site.map_or(plant.daily_capacity, |s| s.peak_capacity) >= 1000 { continue; }
             if let Some(order) = held {
@@ -713,21 +881,10 @@ impl InitialWorld {
                     continue;
                 }
                 MachineSource::Unavailable => {
-                    if operator == *id && day >= 2 * REVIEW_DAYS && !self.private_credit().banks.contains_key(id)
-                        && !self.private_credit().investments.contains_key(&machine_id(id, day)) {
-                        // One machine at a self-financed limit. A missing shelf is
-                        // not a sale. Use at most the normal equipment book value
-                        // or today's higher ask, never borrow against a forecast.
-                        let ask = self.macro_economy.machine_limit_price(&signal.center);
-                        let cap = self.equipment_book_value().max(ask)
-                            .min(cash / 2).min(cash - signal.working_reserve);
-                        if ask > 0 && cap >= ask
-                            && expansion_principal(cap, cash, signal.working_reserve, projected, annual_rate_bp) == Some(0)
-                            && !site.is_some_and(|s| s.equipment_value > crate::formal_ledger::MAX_AMOUNT - cap) {
-                            let key = format!("machine-order:{day}|{firm}|{}", signal.center);
-                            if !self.ledger.has_payment_batch(&key) {
-                                self.ledger.reserve(&key, &account, cap)?;
-                            }
+                    if operator == *id {
+                        if let Some((key, cap)) = self.new_machine_limit(id, day, &firm, &signal,
+                            cash, projected, annual_rate_bp) {
+                            self.ledger.reserve(&key, &account, cap)?;
                         }
                     }
                     continue;
@@ -859,6 +1016,15 @@ impl InitialWorld {
 
 fn machine_id(org: &str, day: i64) -> String {
     format!("machine:ai_{}_{}", org.trim_start_matches("organization:"), day)
+}
+
+fn projected_expansion_profit(signal: &Opportunity, reinvest: bool, result: i128) -> f64 {
+    if reinvest { signal.expansion_margin * 0.5 }
+    else { signal.expansion_margin.min(result as f64 / REVIEW_DAYS as f64) }
+}
+
+fn expansion_rate_bp(rates: &BTreeMap<String, i64>, polity: &str) -> u16 {
+    (rates.get(polity).copied().unwrap_or(500) + 300) as u16
 }
 
 /// Four equal principal installments. Keep operating funds liquid and require both

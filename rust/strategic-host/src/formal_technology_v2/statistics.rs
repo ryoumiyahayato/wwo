@@ -7,6 +7,7 @@ use crate::{formal_ledger::{Ledger,PaymentLeg,MAX_AMOUNT},formal_macro::{civic_u
 #[path="statistics/work.rs"]mod work;
 #[path="statistics/history.rs"]mod history;
 #[path="statistics/equipment.rs"]mod equipment;
+#[path="statistics/births.rs"]mod births;
 const TAB:&str="census_tabulation";
 const TERM:i64=28;
 const KEEP:i64=TERM*3;
@@ -22,6 +23,7 @@ pub(super) struct Office {
 #[derive(Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Bureau{
+    #[serde(default,skip_serializing_if="Option::is_none")] birth_study:Option<i64>,
     #[serde(default)] computer:equipment::Computer,
     site:Site,
     queue:Vec<File>,
@@ -35,6 +37,9 @@ struct Site{d:AdminId,pool:String,center:String,unit:String,market:String}
 #[derive(Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
 struct File{
+    #[serde(default,skip_serializing_if="Option::is_none")] birth_table:Option<births::Totals>,
+    #[serde(default,skip_serializing_if="BTreeMap::is_empty")]
+    births:births::Returns,
     #[serde(default)] machine:Option<equipment::Job>,
     filed:i64,band:u8,good:String,rows:Vec<Row>,work:Vec<Shift>,
     #[serde(default)] applied:Option<i64>,
@@ -83,7 +88,12 @@ impl File{
     fn finished(&self)->bool{self.machine.is_some() || self.work.len()==self.required()}
     fn closed(&self)->Option<i64>{self.machine.as_ref().map(|j|j.day).or_else(||self.work.last().map(|w|w.day))}
     fn stamp(&self,o:&str,s:&Site,i:usize)->String{
-        if i==0 {format!("{}:{}:{}:{}:{}:{}:{}:{:?}",o,s.center,s.pool,s.d.index(),self.filed,self.band,self.good,self.rows)}
+        if i==0 {
+            let mut stamp=format!("{}:{}:{}:{}:{}:{}:{}:{:?}",o,s.center,s.pool,s.d.index(),self.filed,self.band,self.good,self.rows);
+            // Preserve the original wage reference on files with no birth schedules.
+            if !self.births.is_empty(){stamp.push_str(&format!(":births:{:?}",self.births));}
+            stamp
+        }
         else{format!("{}:{}:{}:{}",o,s.center,self.filed,i)}
     }
     fn clear(&self,l:&Ledger,o:&str)->bool{
@@ -167,15 +177,19 @@ impl InitialWorld{
         let Some(((band,good),mut rows))=groups.into_iter().filter(|(_,v)|v.len()>=4)
             .max_by_key(|(_,v)|v.len()) else{return};
         rows.sort_by(|a,b|a.center.cmp(&b.center));
-        let f=File{filed:day,band,good:good.into(),rows,work:vec![],applied:None,machine:None};
+        let mut f=File{filed:day,band,good:good.into(),rows,work:vec![],applied:None,machine:None,
+            births:BTreeMap::new(),birth_table:None};
         let b=&self.technology_v2.statistics.bureaus;
         let site=if let Some(b)=b.get(o){&b.site}else{
             let Some(site)=self.find_bureau(&f,unit,day) else{return};
             if !f.rows.iter().all(|r|r.paid(&self.ledger,o,&f,&site)) || !f.clear(&self.ledger,o){return;}
-            self.technology_v2.statistics.bureaus.insert(o.into(),Bureau{site,queue:vec![f],permit:None,stop:false,computer:Default::default()});
+            self.file_birth_returns(o,&site,&mut f);
+            self.technology_v2.statistics.bureaus.insert(o.into(),Bureau{site,queue:vec![f],permit:None,stop:false,
+                computer:Default::default(),birth_study:None});
             return;
         };
         if !f.rows.iter().all(|r|r.paid(&self.ledger,o,&f,site)) || !f.clear(&self.ledger,o){return;}
+        self.file_birth_returns(o,site,&mut f);
         self.technology_v2.statistics.bureaus.get_mut(o).unwrap().queue.push(f);
     }
 }

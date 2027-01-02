@@ -1,3 +1,6 @@
+#[path = "tools/game_version.rs"]
+mod game_version;
+
 use std::collections::BTreeMap;
 use std::fs::{self, File};
 use std::io::BufWriter;
@@ -126,6 +129,9 @@ fn compile_portraits(output: &Path) {
 
 fn main() {
     println!("cargo:rerun-if-changed=build.rs");
+    println!("cargo:rerun-if-changed=Cargo.toml");
+    println!("cargo:rerun-if-changed=tools/game_version.rs");
+    println!("cargo:rerun-if-env-changed=WWO_RELEASE_NUMBER");
     println!("cargo:rerun-if-env-changed=WWO_BUILD_SOURCE");
     println!("cargo:rerun-if-env-changed=WWO_BUILD_ALLOCATION");
     let output = PathBuf::from(std::env::var_os("OUT_DIR").unwrap());
@@ -192,6 +198,5 @@ fn main() {
     fs::write(output.join("flag_vectors.rs"), vectors).unwrap();
     index.push(']');
     fs::write(output.join("historical_flags.rs"), index).unwrap();
-    let source = std::env::var("WWO_BUILD_SOURCE").unwrap_or_else(|_| "unknown|unknown".into());
-    fs::write(output.join("wwo-build-id.txt"), format!("0|{source}")).unwrap();
+    game_version::emit(&output);
 }

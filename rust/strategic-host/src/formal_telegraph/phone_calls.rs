@@ -7,6 +7,8 @@ use crate::formal_bootstrap::council::WageTalk;
 mod printer;
 #[path="radio_switch.rs"]
 mod radio_switch;
+#[path="phone_history.rs"]
+mod history;
 const LONG:&str="long_distance_telephony";
 const CONNECT:i64=15;
 #[derive(Clone,Serialize,Deserialize,PartialEq,Eq)]
@@ -21,7 +23,7 @@ struct Meeting {
     consult:Option<WageTalk>,
     #[serde(default)] print:bool,
 }
-#[derive(Serialize,Deserialize)]
+#[derive(Clone,Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Session {meeting:Meeting,paid:BTreeMap<String,Shift>,result:Option<(i64,i64,bool)>}
 #[derive(Default,Serialize,Deserialize)]
@@ -30,6 +32,8 @@ pub(super) struct Desk {
     consent:BTreeMap<String,Meeting>,
     current:BTreeMap<String,Session>,
     copies:BTreeMap<String,Session>,
+    #[serde(skip_serializing_if="BTreeMap::is_empty")]
+    voice:BTreeMap<String,Vec<Session>>,
     // A shipment can justify one reservation. Declines and interruption
     // consume the telephone opportunity, never the normal trade history.
     attempted:BTreeMap<u64,i64>,
@@ -212,6 +216,7 @@ impl InitialWorld {
 
 
     pub(in crate::formal_bootstrap) fn reserve_calls(&mut self,day:i64,local:&mut BTreeMap<String,LocalInputs>) {
+        self.close_subscriber_calls(day);
         let desk=&mut self.telegraph.phones.trunks.desk;
         for (edge,s) in std::mem::take(&mut desk.current) {
             if s.meeting.consult.is_none() && s.result.is_some(){desk.copies.insert(edge,s);}
@@ -335,7 +340,8 @@ impl Lines {
 
 impl InitialWorld {
     pub(in super::super) fn duty_receipts(&self)->impl Iterator<Item=String>+'_ {
-        self.telegraph.phones.trunks.desk.current.values().chain(self.telegraph.phones.trunks.desk.copies.values()).flat_map(move |s|{
+        let desk=&self.telegraph.phones.trunks.desk;
+        desk.current.values().chain(desk.copies.values()).chain(desk.voice.values().flatten()).flat_map(move |s|{
             s.paid.keys().map(move |a|format!("{}:pay",self.telegraph.phones.stations[a].site.batch(s.meeting.day)))
                 .chain(s.result.map(|_|s.meeting.ids()[0].clone()))
         })
@@ -376,24 +382,29 @@ impl InitialWorld {
                 || m.consult.is_none() && desk.attempted.get(&m.lot)!=Some(&now) || &m.edge!=edge || !valid(m) || m.who.iter().any(|p|!busy.insert((now,&p.actor))) {
                 return Err(invalid("长途预约时段或双方不符"));
             }
-            let r=&net.trunks.lines[edge].route;
-            let treasury=format!("account:treasury:{}",r.gov);
-            for (a,w) in &s.paid {
-                let i=r.centers.iter().position(|v|v==a).ok_or_else(||invalid("接线端错置"))?;
-                let site=&net.stations[a].site;
-                let reference=format!("{}|{}",site.reference(m.stage()),m.reference());
-                if w.permit.is_some() || w.day!=now || self.checked_phone_bill(site,w,m.stage(),&reference)
-                    .is_none_or(|cost|cost>m.fee[i] || m.fee[i]>cost+cost/4)
-                    {return Err(invalid("电话值班票据不符"));}
-            }
-            if let Some((sale,buy,_))=s.result {
-                let reference=if m.consult.is_some(){m.reference()}else{format!("{}|{}|{sale}|{buy}",m.reference(),now*DAY)};
-                if self.clock.snapshot().total_minutes<now*DAY+m.wait() || s.paid.len()!=2 || !self.ledger.has_payment_batch(&m.batch())
-                    || m.ids().iter().enumerate().any(|(i,id)|self.ledger.payment_minute(id)!=Some(now*DAY+m.wait())
-                        || !self.ledger.has_payment(id,&m.who[i].account,&treasury,m.fee[i],"service_fee",&reference))
-                    {return Err(invalid("长途话费、时间或双方确认不符"));}
-            } else if self.ledger.has_payment_batch(&m.batch()){return Err(invalid("已接通电话缺收据"));}
+            self.validate_call_receipts(&net.trunks.lines[edge].route,s)?;
         }
+        self.validate_subscriber_calls(valid)
+    }
+    fn validate_call_receipts(&self,r:&Route,s:&Session)->io::Result<()> {
+        let m=&s.meeting;
+        let now=m.day;
+        let treasury=format!("account:treasury:{}",r.gov);
+        for (a,w) in &s.paid {
+            let i=r.centers.iter().position(|v|v==a).ok_or_else(||invalid("接线端错置"))?;
+            let site=&self.telegraph.phones.stations[a].site;
+            let reference=format!("{}|{}",site.reference(m.stage()),m.reference());
+            if w.permit.is_some() || w.day!=now || self.checked_phone_bill(site,w,m.stage(),&reference)
+                .is_none_or(|cost|cost>m.fee[i] || m.fee[i]>cost+cost/4)
+                {return Err(invalid("电话值班票据不符"));}
+        }
+        if let Some((sale,buy,_))=s.result {
+            let reference=if m.consult.is_some(){m.reference()}else{format!("{}|{}|{sale}|{buy}",m.reference(),now*DAY)};
+            if self.clock.snapshot().total_minutes<now*DAY+m.wait() || s.paid.len()!=2 || !self.ledger.has_payment_batch(&m.batch())
+                || m.ids().iter().enumerate().any(|(i,id)|self.ledger.payment_minute(id)!=Some(now*DAY+m.wait())
+                    || !self.ledger.has_payment(id,&m.who[i].account,&treasury,m.fee[i],"service_fee",&reference))
+                {return Err(invalid("长途话费、时间或双方确认不符"));}
+        } else if self.ledger.has_payment_batch(&m.batch()){return Err(invalid("已接通电话缺收据"));}
         Ok(())
     }
     pub(in super::super) fn duty_reference(&self,s:&Site)->Option<String> {

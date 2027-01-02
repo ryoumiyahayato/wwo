@@ -271,10 +271,7 @@ impl InitialWorld{
         })?;
         let n=self.macro_economy.local.get_mut(&q.center).unwrap();
         n.post_public_instruction(wage)?;
-        let worker=&mut n.class_accounts.as_mut().unwrap()[0];
-        worker.cash+=(2*wage) as f64;
-        worker.closing_income=Some(worker.closing_income.unwrap_or(0)+2*wage);
-        n.household_cash+=(2*wage) as f64;
+        n.mirror_after_retail(0, 2*wage)?;
         n.worked_hours+=(3*q.hours()) as f64;
         let a=self.armies.units.get_mut(id).unwrap();
         let recovered=1+u64::from(r.front);

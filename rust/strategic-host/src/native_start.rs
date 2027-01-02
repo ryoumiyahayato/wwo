@@ -2,7 +2,7 @@ mod organizations;
 
 use crate::{
     desktop_start::{lock_profile, TICK_INTERVAL},
-    formal_ui::{OralWorkFeedback, Session, Slot, SlotDiagnostic},
+    formal_ui::{OralWorkFeedback, Session, Slot, SlotDiagnostic, SlotPreview},
     lobby::Lobby,
     state::{Request, State},
     timeline::Date,
@@ -23,8 +23,11 @@ use wwo_map_lab::{
 
 // The worker owns a candidate only. Keep the current game, input, diagnostics
 // and graphics on the host until a fully validated world is available.
+type RestoredScene = Option<Box<crate::render::opening::RestoredMap>>;
 pub(crate) struct OpeningJob {
-    worker: std::thread::JoinHandle<io::Result<InitialWorld>>,
+    worker: std::thread::JoinHandle<io::Result<(InitialWorld, io::Result<RestoredScene>)>>,
+    progress: Option<std::sync::Arc<std::sync::atomic::AtomicU32>>,
+    displayed: std::cell::Cell<u32>,
     slot: Option<u8>,
     observer: bool,
 }
@@ -37,6 +40,14 @@ pub(crate) struct OpeningMap {
 
 impl OpeningJob {
     pub fn ready(&self) -> bool { self.worker.is_finished() }
+
+    pub fn progress(&self) -> Option<u32> {
+        self.progress.as_ref().map(|v| v.load(std::sync::atomic::Ordering::Relaxed))
+    }
+
+    pub fn progress_changed(&self) -> bool {
+        self.progress().is_some_and(|n| self.displayed.replace(n) != n)
+    }
 }
 
 pub struct NativeSession {
@@ -50,6 +61,7 @@ pub struct NativeSession {
     pending_view: Option<std::sync::mpsc::Receiver<TickView>>,
     pub(crate) published_battle: Option<crate::battle_view::PublishedBattle>,
     save_after_step: bool,
+    pending_save: Option<(u8, std::sync::mpsc::Receiver<io::Result<()>>)>,
     // Session capability, not part of the world or of any save/bridge format.
     observer: bool,
     pub revision: u64,
@@ -220,7 +232,13 @@ impl NativeSession {
         })
     }
 
+    fn saving(&self) -> bool {
+        self.save_after_step || self.pending_save.is_some()
+    }
+
     pub fn request_close(&self) {
+        // A confirmed save must reach publication before the host can exit.
+        if self.saving() { return; }
         if let Some(job) = &self.closing { job.request_close(); }
     }
 
@@ -281,6 +299,9 @@ impl NativeSession {
 
     pub fn start(data: &Path, water_geometry: &Path, resume:bool) -> io::Result<Self> {
         let (profile, lock) = lock_profile()?;
+        if crate::desktop_start::bundled_game()? {
+            wwo_map_lab::set_bundled_paths(data, &profile);
+        }
         let preferences = profile.join("WWO_R68_Candidate/interface_settings.cfg");
         let save_dir = profile.join("formal-world");
         fs::create_dir_all(&save_dir)
@@ -302,7 +323,7 @@ impl NativeSession {
                       preferences: PathBuf, lock: impl Into<std::sync::Arc<File>>) -> Self {
         Self {
             world_events: None, closes_day: false, borrowed_supply: None,
-            bootstrap: bootstrap.into(), world: None, closing: None, borrowed_sites: None, pending_view: None, published_battle: None, save_after_step: false, observer: false, revision: 0, save_dir, preferences, _lock: lock.into(),
+            bootstrap: bootstrap.into(), world: None, closing: None, borrowed_sites: None, pending_view: None, published_battle: None, save_after_step: false, pending_save: None, observer: false, revision: 0, save_dir, preferences, _lock: lock.into(),
             slots: Vec::new(), control: TimeControl::default(), next_tick: Instant::now(),
             clock_ack: 0, finance_page: 0, slot_open: false, slot_error: String::new(),
             lobby_status: String::new(), departure: None, exit: false, market: None, market_serial: 0,
@@ -416,16 +437,21 @@ impl NativeSession {
                     "save.slot.clock", "save.native", "save.slot", "无法读取该槽位的时间", error,
                 ).with_path(&path).with_record(row.opening.clone()).with_actual(format).into_io())?.current_date();
                 let country = names::entity_or("political_units", &row.opening, &polity.name_zh, false);
-                Ok(format!("{country} · {}-{:02}-{:02} {:02}:{:02}",
-                    date.year, date.month, date.day, date.hour, date.minute))
+                let game_time = format!("{}-{:02}-{:02} {:02}:{:02}",
+                    date.year, date.month, date.day, date.hour, date.minute);
+                // Native headers identify the opening revision, not the writer's
+                // build. Never label an old slot with the running executable.
+                let economy = row.economy_revision();
+                Ok(SlotPreview { game_time, polity: row.opening, country,
+                    player_country: false, build: None, economy })
             });
-            let (empty, can_read, description, diagnostic) = match preview {
-                Ok(description) => (false, true, description, None),
-                Err(error) if error.kind() == io::ErrorKind::NotFound => (true, false, "空".into(), None),
-                Err(error) => (false, false, "存档文件不可读取 · 点击查看诊断".into(),
+            let (empty, can_read, description, preview, diagnostic) = match preview {
+                Ok(info) => (false, true, format!("{} · {}", info.country, info.game_time), Some(info), None),
+                Err(error) if error.kind() == io::ErrorKind::NotFound => (true, false, "空".into(), None, None),
+                Err(error) => (false, false, "存档文件不可读取 · 点击查看诊断".into(), None,
                     Some(slot_diagnostic(&path, "save.slot", &error))),
             };
-            Slot { slot, name, empty, can_read, description, preview: None, diagnostic }
+            Slot { slot, name, empty, can_read, description, preview, diagnostic }
         }).collect();
         if slots.iter().any(|slot| slot.diagnostic.is_some()) {
             for slot in &slots {
@@ -483,7 +509,9 @@ impl NativeSession {
         self.install(Ok(world))
     }
 
-    pub(crate) fn begin_opening(&self, request: &Request<'_>) -> io::Result<Option<OpeningJob>> {
+    pub(crate) fn begin_opening(&self, request: &Request<'_>,
+        build_map: impl FnOnce() -> Option<crate::render::opening::ColdBuild>,
+    ) -> io::Result<Option<OpeningJob>> {
         if self.observer || self.closing.is_some() { return Ok(None); }
         let slot=match request {
             Request::Lobby {verb:"load", slot, ..} if self.world.is_none() && *slot<=4 => Some(*slot),
@@ -515,23 +543,37 @@ impl NativeSession {
                 _=>return Ok(None),
             }
         } else { return Ok(None); };
+        let build = slot.and_then(|_| build_map());
+        let progress = build.as_ref().map(|_| std::sync::Arc::new(std::sync::atomic::AtomicU32::new(0)));
+        let reporter = progress.as_ref().map(std::sync::Arc::downgrade);
         let worker=std::thread::Builder::new().name("world-opening".into()).stack_size(16*1024*1024).spawn(move || {
-            let mut world=prepare()?;
+            let mut world = std::thread::scope(|scope| {
+                // Failure to start this optional reader retains lazy loading.
+                let _reader = std::thread::Builder::new().name("road-catalog".into()).spawn_scoped(scope, || {
+                    let _span = wwo_map_lab::runtime_perf::span("opening.road_catalog");
+                    InitialWorld::preload_road_alignments();
+                });
+                prepare()
+            })?;
             if !world.administrative_markets_cached() {world.refresh_administrative_markets();}
-            Ok(world)
+            // Scene errors must not mark a correctly decoded slot as corrupt.
+            let scene = build.zip(reporter).map(|(b, p)| b.restore(&world, p)).transpose();
+            Ok((world, scene))
         })?;
-        Ok(Some(OpeningJob {worker,slot,observer}))
+        Ok(Some(OpeningJob {worker,slot,observer,progress,displayed:Default::default()}))
     }
 
-    pub(crate) fn complete_opening(&mut self, job: OpeningJob, state: &mut State) -> io::Result<()> {
+    pub(crate) fn complete_opening(&mut self, job: OpeningJob, state: &mut State) -> io::Result<RestoredScene> {
         let world=job.worker.join().map_err(|_|io::Error::other("开局读取任务中断"))?;
         // Report a bad slot on the live session. A valid read still has to
         // produce a full UI view before it can replace the running game.
+        let mut prepared = None;
         let result=(|| {
-            let world=match (job.slot,world) {
+            let (world,scene)=match (job.slot,world) {
                 (Some(slot),Err(error))=>return self.finish_load(slot,Err(error)),
                 (_,result)=>result?,
             };
+            prepared = scene?;
             let mut candidate=Self::from_bootstrap(self.bootstrap.clone(),self.save_dir.clone(),
                 self.preferences.clone(),self._lock.clone());
             candidate.world_events.clone_from(&self.world_events);
@@ -552,14 +594,21 @@ impl NativeSession {
             if self.world.is_none() {self.lobby_status=format!("无法进入世界：{error}");}
             else {self.slot_error=error.to_string();}
             self.update_view(state)?;
+            return Ok(None);
         }
-        Ok(())
+        Ok(prepared)
     }
 
     fn save(&mut self, slot: u8) -> io::Result<()> {
-        let world = self.world.as_ref().ok_or_else(|| io::Error::other("世界尚未创建。"))?;
-        write_native_slot(&self.slot_path(slot), world)?;
-        self.refresh_slots();
+        let path = self.slot_path(slot);
+        let (tx, rx) = std::sync::mpsc::channel();
+        // As with a panel read, the worker holds the only world. No deep copy,
+        // new revision or simulation step can overlap the write.
+        self.read_panel(move |world| {
+            let _span = wwo_map_lab::runtime_perf::span("save.slot");
+            let _ = tx.send(write_native_slot(&path, world));
+        })?;
+        self.pending_save = Some((slot, rx));
         Ok(())
     }
 
@@ -591,6 +640,12 @@ impl NativeSession {
                 Request::Clock { .. } => (),
                 _ => return Ok(()),
             }
+        }
+        if self.saving() {
+            if matches!(request, Request::HostAction { action: "system:quit" }) {
+                self.departure = Some(true);
+            }
+            return Ok(());
         }
         if let (Some(job), Request::HostAction { action }) = (&self.closing, &request) {
             match *action {
@@ -686,7 +741,7 @@ impl NativeSession {
             }
             "departure:cancel" => { self.departure = None; self.slot_error.clear(); return; }
             "departure:discard" if self.departure.is_some() => { self.leave(); return; }
-            "departure:save" if self.departure.is_some() => self.save(0).map(|_| self.leave()),
+            "departure:save" if self.departure.is_some() => self.save(0),
             _ => {
                 let Some((verb, index)) = action.strip_prefix("slot:").and_then(|key| key.split_once(':')) else { return; };
                 let Ok(slot) = index.parse::<u8>() else { return; };
@@ -698,6 +753,7 @@ impl NativeSession {
             }
         };
         match update {
+            Ok(()) if self.pending_save.is_some() => self.slot_error.clear(),
             Ok(()) => { self.slot_open = false; self.slot_error.clear(); }
             Err(error) => self.slot_error = error.to_string(),
         }
@@ -725,6 +781,24 @@ impl NativeSession {
             self.published_battle = None;
             let pending = self.pending_view.take();
             let save = std::mem::take(&mut self.save_after_step);
+            if let Some((slot, rx)) = self.pending_save.take() {
+                // The receipt precedes the world on the worker. Never block the frame.
+                let result = ready.and_then(|_| rx.try_recv()
+                    .unwrap_or_else(|_| Err(io::Error::other("未收到存档写入结果。"))));
+                match result {
+                    Ok(()) => {
+                        self.refresh_slots();
+                        self.slot_open = false;
+                        self.slot_error.clear();
+                        if slot == 0 { self.leave(); }
+                    }
+                    Err(error) => {
+                        self.control.paused = true;
+                        self.slot_error = format!("保存失败：{error}");
+                    }
+                }
+                return Ok(true);
+            }
             if let Err(error) = ready {
                 self.control.paused = true;
                 return Err(error);
@@ -1163,7 +1237,8 @@ impl NativeSession {
         if self.closing.is_some() {
             if let Some(view) = &mut state.session {
                 view.departure = self.departure.map_or("", |quit| if quit { "quit" } else { "main_menu" }).into();
-                view.saving = self.save_after_step;
+                view.saving = self.saving();
+                if view.saving { view.slot_error.clear(); }
                 view.clock_ack = self.clock_ack;
                 view.paused = self.control.paused;
                 view.speed = self.control.speed as u32;
@@ -1236,7 +1311,7 @@ impl NativeSession {
 
     pub fn update_after_tick(&mut self, state: &mut State, need_full_view: bool) -> io::Result<()> {
         if self.observer || self.world.is_none() || self.departure.is_some()
-            || state.session.as_ref().is_some_and(|s| !s.departure.is_empty()) {
+            || state.session.as_ref().is_some_and(|s| s.saving || !s.departure.is_empty()) {
             return self.update_view(state);
         }
         let world = self.world.as_ref().unwrap();

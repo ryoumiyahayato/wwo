@@ -642,16 +642,29 @@ fn character_actions_npc_death_cancels_work_and_releases_reserved_capital() {
     let bootstrap = WorldBootstrap::load().unwrap();
     let mut world = bootstrap.create("country_fra").unwrap();
     let npc = "person:formal_generated_british_isles_1900_0001";
+    let account = world.ledger.default_account(npc).unwrap().account_id.to_owned();
+    let counter = |w: &InitialWorld| w.ledger.counter_holds().filter(|(_,p,_)| *p == account.as_str())
+        .map(|(id,_,amount)| (id.to_owned(), amount)).collect::<Vec<_>>();
+    let opening = counter(&world);
+    assert_eq!(opening.len(), 1, "expected this customer's existing counter order");
+    let prior = opening[0].1;
+    assert!(prior > 0);
+    assert_eq!(world.ledger.default_account(npc).unwrap().reserved, prior);
     let id = world.start_character_action(npc, CharacterAction::FoundWorkshop { name: "London workshop".into(), recipe: "bakery".into(), capital: 100 }).unwrap();
     advance(&mut world, 37);
-    assert_eq!(world.ledger.default_account(npc).unwrap().reserved, 100);
+    let action = world.character_action(id).unwrap().hold();
+    assert!(world.ledger.character_action_holds().any(|(k,p,n)| k == action && p == account && n == 100));
+    assert_eq!(counter(&world), opening);
+    assert_eq!(world.ledger.default_account(npc).unwrap().reserved, prior + 100);
     let character = crate::formal_character::political_death(&world.player, &world.identities,
         world.character.day, &world.character, npc, "regression: named casualty").unwrap();
     world.settle_person_death(npc, 37).unwrap();
     world.character = character;
     assert_eq!(world.character_action(id).unwrap().outcome, ActionOutcome::Cancelled);
     assert_eq!(world.character_action(id).unwrap().completed_minute, Some(37));
-    assert_eq!(world.ledger.default_account(npc).unwrap().reserved, 0);
+    assert!(!world.ledger.character_action_holds().any(|(k,_,_)| k == action));
+    assert_eq!(counter(&world), opening);
+    assert_eq!(world.ledger.default_account(npc).unwrap().reserved, prior);
     assert!(world.next_character_action_minute().is_none());
     assert_restore(&bootstrap, &world);
 }

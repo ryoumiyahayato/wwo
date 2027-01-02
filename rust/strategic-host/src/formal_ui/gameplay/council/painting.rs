@@ -39,6 +39,53 @@ impl Book<'_,'_> {
         if let Some(action) = action { self.hits.push(Hit { area: r, action }); }
     }
 
+    fn search_field(&mut self, [x,y,w,h]: [f32;4]) {
+        let state = &self.screen.hud.desk.council;
+        let skin = self.screen.skin;
+        let p = palette();
+        let selection = state.range();
+        let composing = !state.preedit.is_empty();
+        let composed;
+        let (text, caret, mark) = if composing {
+            composed = format!("{}{}{}", &state.query[..selection.start], state.preedit, &state.query[selection.end..]);
+            let end = selection.start + state.preedit.len();
+            (composed.as_str(), end, selection.start..end)
+        } else { (state.query.as_str(), state.caret, selection) };
+        // Measure literal glyphs. Translating a partial name would desynchronize
+        // the highlight, hit regions and the UTF-8 selection.
+        let room = w - 12.;
+        let mut start = caret;
+        let mut left = 0.;
+        for (i, ch) in text[..caret].char_indices().rev() {
+            let next = left + skin.glyph(1, ch).advance;
+            if next > room { break; }
+            left = next;
+            start = i;
+        }
+        let base = x + 5.;
+        let mut pen = base;
+        let mut edge = x;
+        let mut end = start;
+        for (i, ch) in text[start..].char_indices() {
+            let next = pen + skin.glyph(1, ch).advance;
+            if next > base + room { break; }
+            let index = start+i;
+            if mark.contains(&index) {
+                if composing { self.m.rect(pen,y+h-4.,next-pen,1.,p.gold); }
+                else { self.m.rect(pen,y+3.,next-pen,h-6.,p.accent); }
+            }
+            let mid = (pen+next)*0.5;
+            self.hits.push(Hit { area: [edge,y,mid-edge,h], action: choice(Input::Caret(index)) });
+            edge = mid;
+            pen = next;
+            end = index + ch.len_utf8();
+        }
+        self.hits.push(Hit { area: [edge,y,x+w-edge,h], action: choice(Input::Caret(end)) });
+        self.m.rect(base+left,y+4.,1.5,h-8.,p.gold);
+        state.ime_position.set([base+left,y+3.]);
+        skin.text_raw(self.ink, &text[start..end], 1, [base,y+4.], room+1.,p.ivory);
+    }
+
     fn directory(&mut self, sheet: &Sheet, [x,y,w,h]: [f32;4]) {
         let p = palette();
         self.m.rect(x,y,w,h,skin1900::alpha(p.shade,170));
@@ -49,13 +96,13 @@ impl Book<'_,'_> {
             let field = [x+5.,y+3.,w-44.,29.];
             self.m.rect(field[0],field[1],field[2],field[3],p.raised);
             self.m.rect(field[0],field[1]+28.,field[2],1.,if edit { p.gold } else { p.line });
-            let query = if edit {
-                self.screen.skin.search_input(&state.query, field[2]-10.)
-            } else { format!("{}  ·  {}", state.query, sheet.total) };
-            self.hits.push(Hit { area: field, action: choice(Input::Search) });
             if edit {
-                self.screen.skin.text_raw(self.ink, &query, 1, [field[0]+5.,y+9.],field[2]-9.,p.ivory);
-            } else { self.label(&query,[x+10.,y+3.,w-54.,29.],p.ivory,0.91,false); }
+                self.search_field(field);
+            } else {
+                let query = format!("{}  ·  {}", state.query, sheet.total);
+                self.hits.push(Hit { area: field, action: choice(Input::Search) });
+                self.label(&query,[x+10.,y+3.,w-54.,29.],p.ivory,0.91,false);
+            }
             self.button([x+w-34.,y+3.,29.,29.],"×", Some(choice(Input::Clear)),false);
         } else {
             self.label(&format!("名录    {}",sheet.total),[x+11.,y+3.,w-74.,30.],p.gold,0.94,false);

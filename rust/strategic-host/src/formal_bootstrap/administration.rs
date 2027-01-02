@@ -49,9 +49,24 @@ impl InitialWorld {
         book.current_quote(self, center, good).ok_or_else(|| crate::formal_save::invalid("该本地市场没有有效商品报价。"))
     }
 
+    // A batch can follow a diplomatic review. Refresh route access once,
+    // without publishing a new market report or snapshotting the shelves.
+    pub(super) fn prepare_retail_policy(&mut self) {
+        if let Some(mut book) = self.administrative_market_book.take() {
+            book.prepare_retail_policy(self);
+            self.administrative_market_book = Some(book);
+        }
+    }
+
+    pub(crate) fn bulk_retail_floor(&self, center: &str, good: &str) -> Option<i64> {
+        self.administrative_market_book()?.bulk_retail_floor(self, center, good)
+    }
+
     pub(crate) fn retail_quote_at(&self, unit: &str, center: &str, good: &str, quantity: i64) -> std::io::Result<crate::formal_macro::RetailQuote> {
-        let price = self.local_market_quote(unit, center, good)?.unit_centimes;
-        self.macro_economy.retail_quote(unit, center, good, quantity, price)
+        super::step::observe_retail(|| {
+            let price = self.local_market_quote(unit, center, good)?.unit_centimes;
+            self.macro_economy.retail_quote(unit, center, good, quantity, price)
+        })
     }
 
     pub(crate) fn freight_bid_at(&self, unit: &str, center: &str, good: &str, quantity: i64) -> std::io::Result<crate::formal_macro::FreightBid> {
@@ -152,7 +167,9 @@ impl InitialWorld {
             || self.administrative_markets.is_none()
         {
             book.quote_view = view;
+            let start = std::time::Instant::now();
             self.publish_market_rows(selected, &book);
+            super::step::detail_since("markets.rows", start);
         }
         self.administrative_market_book = Some(book);
     }

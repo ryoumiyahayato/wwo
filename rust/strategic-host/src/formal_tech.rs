@@ -215,6 +215,14 @@ pub(super) struct OwnerResearch {
 
 pub(super) type ResearchBook = BTreeMap<String, OwnerResearch>;
 
+impl OwnerResearch {
+    fn finish_project(&mut self, day: i64) {
+        let project = self.active.take().expect("active research");
+        self.autonomous_research_paused = std::mem::take(&mut self.pause_after_project);
+        self.completed.insert(project.technology, day);
+    }
+}
+
 /// Only called when reading a genuine pre-receipt document (never on a new save).
 pub(super) fn mark_original_research_history(book:&mut ResearchBook) {
     for s in book.values_mut() {
@@ -253,6 +261,34 @@ fn conversion_path(site: &str, recipe: &str, current: &str,
     target.recipe == recipe && target.id != current && i64::from(target.available_from) <= year
         && installation_valid(site, &target.id) && site_allows(site, &target.id)
         && compatible_predecessor(current, &target.id)
+}
+
+#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
+pub(super) struct ResearchRank {
+    gain: std::cmp::Reverse<i128>,
+    pub(super) distance: usize,
+}
+
+impl ResearchRank {
+    fn neutral(distance: usize) -> Self {
+        Self { gain: std::cmp::Reverse(0), distance }
+    }
+
+    pub(super) fn selection_key(self, days: u16, tech: &str) -> (Self, u16, &str) {
+        (self, days, tech)
+    }
+}
+
+fn rank_method_path<'a>(effects: &mut BTreeMap<&'a str, ResearchRank>, path: BTreeSet<&'a str>,
+    gain: Option<i128>) {
+    // A losing conversion cannot erase another use or lend it a shorter path.
+    let gain = gain.unwrap_or(0);
+    if gain < 0 { return; }
+    let route = ResearchRank { gain: std::cmp::Reverse(gain), distance: path.len() };
+    for id in path {
+        let rank = effects.entry(id).or_insert(route);
+        *rank = (*rank).min(route);
+    }
 }
 
 fn next_full_day(clock: GameClock) -> i64 {
@@ -318,7 +354,9 @@ impl InitialWorld {
     }
     fn research_conversion(&self, plant: &crate::formal_enterprise::IndustrialPlant,
         current: &str, target: &crate::tech_pm::ProductionMethod) -> bool {
-        conversion_path(plant.registered_key(), &plant.recipe, current, target, self.clock.current_date().year)
+        // Match the permanent installation ban without requiring mastery before study.
+        plant.allows_new_method_contract()
+            && conversion_path(plant.registered_key(), &plant.recipe, current, target, self.clock.current_date().year)
             && self.extension_market_ready(plant, target, false)
             && (target.id != "arms_factory.field_sets" || self.administration().get(plant.district_id)
                 .and_then(|r| r.controlling_government_org_id.as_deref())
@@ -358,7 +396,7 @@ impl InitialWorld {
 
     /// Rank plant subjects by the fewest missing studies to a usable method.
     /// A shared prerequisite keeps its best route. General uses remain eligible.
-    fn research_effects(&self, owner: &str) -> BTreeMap<&str, usize> {
+    fn research_effects(&self, owner: &str) -> BTreeMap<&str, ResearchRank> {
         self.ranked_effects(owner,None)
     }
 
@@ -430,6 +468,7 @@ impl InitialWorld {
         if self.arsenal_parts_site(owner) {offer("interchangeable_parts_standards",Some(Category::Industry),true);}
         if self.teleprinter_site(owner) {offer("teleprinters",Some(Category::Transport),true);}
         if self.computer_study(owner,self.clock.current_day(),true){offer("electronic_computers",Some(Category::Industry),true);}
+        if self.birth_statistics_study(owner){offer("birth_statistics",Some(Category::AgriculturePopulation),true);}
         if self.long_phone_site(owner) {offer("long_distance_telephony",Some(Category::Transport),true);}
         if self.rail_study_site(owner) {offer("heavy_haul_rail",Some(Category::Transport),true);}
         if self.panel_study(owner,self.clock.current_day(),true){offer("prefabricated_housing",Some(Category::Transport),true);}
@@ -525,9 +564,10 @@ impl InitialWorld {
         general
     }
 
-    fn ranked_effects(&self,owner:&str,returns:Option<&BTreeMap<String,i128>>)->BTreeMap<&str,usize> {
+    fn ranked_effects(&self,owner:&str,returns:Option<&BTreeMap<String,i128>>)->BTreeMap<&str,ResearchRank> {
         if self.political_organization(owner).is_some() {
-            return self.government_routes(owner,None).into_iter().map(|(key,(_,rank))|(key,rank)).collect();
+            return self.government_routes(owner,None).into_iter()
+                .map(|(key,(_,rank))|(key,ResearchRank::neutral(rank))).collect();
         }
         let general=self.general_research_subjects(owner);
         let mut effects: BTreeMap<_, _> = self.missing_research(owner, general).into_iter()
@@ -608,19 +648,33 @@ impl InitialWorld {
         } else if self.recent_mixed_delivery(owner) {
             for id in self.missing_research(owner,["rail_dispatch"]){effects.insert(id,1);}
         }
+        let mut effects: BTreeMap<_, _> = effects.into_iter()
+            .map(|(id, distance)| (id, ResearchRank::neutral(distance))).collect();
+        // One capital review per merchant, shared by all candidate subjects.
+        // Assignment rebuilds the routes before charging for the selected study.
+        if self.organization(owner).is_some_and(|o| o.is_merchant() && o.principal().is_some()) {
+            if let Some(id) = self.new_factory_research_method(owner) {
+                if let Ok(method) = crate::tech_pm::catalog().method(&id) {
+                    let path = self.missing_research(owner, method.required_technologies());
+                    rank_method_path(&mut effects, path, None);
+                }
+            }
+        }
         if let Some((plant, current)) = self.research_line(owner) {
-            for method in crate::tech_pm::catalog().methods()
+            let catalog = crate::tech_pm::catalog();
+            // Copying the working line has its own capital review. Only a
+            // knowledge gap warrants it, both at selection and before payment.
+            if let Ok(installed) = catalog.method(current) {
+                let path = self.missing_research(owner, installed.required_technologies());
+                if !path.is_empty() && self.has_expansion_research_use(owner, plant) {
+                    rank_method_path(&mut effects, path, None);
+                }
+            }
+            for method in catalog.methods()
                 .filter(|m| self.research_conversion(plant, current, m))
             {
                 let path = self.missing_research(owner, method.required_technologies());
-                let remaining = path.len();
-                for id in path {
-                    // A losing conversion cannot confer priority or erase
-                    // a separate general use already recorded above.
-                    if returns.and_then(|r|r.get(id)).is_some_and(|&n|n<0) {continue;}
-                    let rank = effects.entry(id).or_insert(remaining);
-                    *rank = (*rank).min(remaining);
-                }
+                rank_method_path(&mut effects, path, returns.and_then(|r| r.get(&method.id)).copied());
             }
         }
         effects
@@ -652,6 +706,7 @@ impl InitialWorld {
         if id=="prefabricated_housing" && !self.panel_study(owner,day,true){return false;}
         if id=="postwar_reconstruction" && !self.rebuilding_study(owner,day,true){return false;}
         if id=="electronic_computers" && !self.computer_study(owner,day,true){return false;}
+        if id=="birth_statistics" && !self.birth_statistics_study(owner){return false;}
         if id=="reinforced_concrete_bridges" && !self.bridge_study_site(owner,day,true) {return false;}
         if id=="heavy_haul_rail" && (!self.rail_study_site(owner) || !self.rail_record(owner,day)) {return false;}
         if id=="diesel_electric_locomotives" && (!self.diesel_study_site(owner) || !self.diesel_record(owner,day)){return false}
@@ -885,11 +940,11 @@ impl InitialWorld {
     }
 
     pub(super) fn eligible_research<'a>(&'a self, owner: &'a str) -> impl Iterator<Item = (&'a str, &'a Technology, usize)> {
-        self.ranked_research(owner,None)
+        self.ranked_research(owner,None).map(|(id, tech, rank)| (id, tech, rank.distance))
     }
 
     pub(super) fn ranked_research<'a>(&'a self, owner:&'a str, returns:Option<&BTreeMap<String,i128>>)
-        -> impl Iterator<Item=(&'a str,&'a Technology,usize)> {
+        -> impl Iterator<Item=(&'a str,&'a Technology,ResearchRank)> {
         let catalog = &self.technology.catalog;
         let state = self.technology.research.get(owner);
         let agenda = catalog.opening.get(owner);
@@ -899,10 +954,11 @@ impl InitialWorld {
         catalog.technologies.iter().filter_map(move |(id, tech)| {
             let empty = OwnerResearch::default();
             let s = state.unwrap_or(&empty);
-            let route = *effects.get(id.as_str())?;
+            let mut route = *effects.get(id.as_str())?;
             if s.active.is_some() || !self.can_study(owner, s, id, day, year) { return None; }
             let priority = agenda.and_then(|a| a.agenda.iter().position(|entry| entry == id)).unwrap_or(usize::MAX);
-            Some((id.as_str(), tech, route.min(priority)))
+            route.distance = route.distance.min(priority);
+            Some((id.as_str(), tech, route))
         })
     }
 
@@ -1053,6 +1109,7 @@ impl InitialWorld {
                 fee, minute, "research", id)?;
         }
         if id=="electronic_computers"{self.pin_computer_study(&owner);}
+        if id=="birth_statistics"{self.pin_birth_study(&owner);}
         self.withdraw_proposals(&owner);
         let project = Project { technology: id.to_owned(), start_day: next_full_day(self.clock),
             workshop_required: self.open_shop_project(&owner,id) };
@@ -1069,7 +1126,6 @@ impl InitialWorld {
 
     pub(super) fn settle_research_day(&mut self, boundary: GameClock) {
         let day = boundary.current_day();
-        self.accept_returning_workshops(day);
         self.close_partnerships(day);
         let retired: BTreeSet<_> = self.technology.research.keys()
             .filter(|owner| self.political_successor(owner).is_some()).cloned().collect();
@@ -1089,17 +1145,17 @@ impl InitialWorld {
                 continue;
             }
             if let Some(project) = &state.active {
+                // Workshop shifts are verified later in this same close.
+                if project.workshop_required {continue;}
                 let duration = i64::from(catalog.technologies[&project.technology].research_days);
-                if project.workshop_required || day - project.start_day < duration {
+                if day - project.start_day < duration {
                     let verified=if state.legacy_unreceipted.contains(&project.technology){
                         self.technology_v2.workshop_verified(owner,&project.technology,day)
                     }else{self.technology_v2.earned_workshop_on(owner,&project.technology,day)};
                     if day<=project.start_day || !verified { continue; }
                     state.workshop_starts.insert(project.technology.clone(),project.start_day);
                 }
-                let project = state.active.take().expect("active research");
-                state.autonomous_research_paused = std::mem::take(&mut state.pause_after_project);
-                state.completed.insert(project.technology, day);
+                state.finish_project(day);
             }
         }
     }
@@ -1352,6 +1408,10 @@ impl InitialWorld {
                                 o.kind!=crate::formal_bootstrap::organization_registration::OrganizationKind::LaborUnion)
                             || state.appropriations.get(id).is_none_or(|r| self.organization_fund(owner)
                                 .is_none_or(|fund| fund.account_id != r.payer))
+                    } else if id=="birth_statistics" {
+                        self.political_organization(owner).is_none() || state.appropriations.get(id)
+                            .and_then(|r|self.ledger.payment_minute(&r.payment))
+                            .is_none_or(|m|!self.birth_study_record(owner,m/MINUTES_PER_DAY))
                     } else if id=="electronic_computers" {
                         self.political_organization(owner).is_none() || state.appropriations.get(id)
                             .and_then(|r|self.ledger.payment_minute(&r.payment))
@@ -1471,6 +1531,11 @@ impl InitialWorld {
                         .is_some_and(|minute| minute/MINUTES_PER_DAY<=last)),
                 None=>state.legacy_unreceipted.contains(id), // pre-receipt legacy history is unknown
             };
+            // A paid local shop cannot discard its shift requirement on reload.
+            // Automatic contracts and joint teaching schedules were checked above.
+            let needs_shop=|id:&str| !state.scheduled_shop(id)
+                && state.appropriations.get(id).is_some_and(|r|r.joint.is_none())
+                && self.shop_process_matches(owner,id);
             let mut intervals = Vec::new();
             for (id, &end) in &state.completed {
                 let row = catalog.technologies.get(id).ok_or_else(|| invalid("unknown completed technology"))?;
@@ -1484,6 +1549,8 @@ impl InitialWorld {
                         return Err(invalid("invalid industrial research proof"));
                     }
                     start
+                } else if needs_shop(id) {
+                    return Err(invalid("missing industrial research proof"));
                 } else if let Some(a)=state.appropriations.get(id).filter(|r|r.joint.is_some()) {a.start_day} else { end - i64::from(row.research_days) };
                 if !paid(id,start){return Err(invalid("invalid completed research payment"));}
                 if !state.scheduled_shop(id) {intervals.push((start, end, row));}
@@ -1493,6 +1560,7 @@ impl InitialWorld {
                 let row = catalog.technologies.get(id).ok_or_else(|| invalid("unknown research project"))?;
                 if project.start_day > next_full_day(self.clock) || retirement.is_some_and(|last|project.start_day>last+1)
                     || project.workshop_required && !self.shop_process_matches(owner,id)
+                    || !project.workshop_required && needs_shop(id)
                     || !project.workshop_required && state.joint().is_none() && if let Some(last)=retirement {last.saturating_sub(project.start_day)>i64::from(row.research_days)}
                         else {day.saturating_sub(project.start_day)>=i64::from(row.research_days)}
                     || catalog.unlocked_on(owner, state, id).is_some() {
@@ -1645,6 +1713,45 @@ mod tests {
             }
         }
         Ok(())
+    }
+
+    #[test]
+    fn tech_route_expansion_rank_preserves_distinct_uses() {
+        let mut ranks = BTreeMap::from([("chemical_processing", ResearchRank::neutral(1))]);
+        let copy = BTreeSet::from(["chemical_processing", "petroleum_distillation"]);
+        rank_method_path(&mut ranks, copy, None);
+        assert_eq!(ranks["chemical_processing"], ResearchRank::neutral(1));
+        assert_eq!(ranks["petroleum_distillation"], ResearchRank::neutral(2));
+        let conversion = BTreeSet::from(["petroleum_distillation", "refinery_cracking"]);
+        rank_method_path(&mut ranks, conversion, Some(-1));
+        assert_eq!(ranks.len(), 2);
+        assert_eq!(ranks["petroleum_distillation"], ResearchRank::neutral(2));
+        assert!(!ranks.contains_key("refinery_cracking"));
+    }
+
+    #[test]
+    fn tech_route_shared_prerequisite_keeps_gain_and_distance_together() {
+        let short = BTreeSet::from(["machine_tools"]);
+        let long = BTreeSet::from(["machine_tools", "electric_generators", "abrasive_wheels"]);
+        for gain in [None, Some(0), Some(100)] {
+            let mut ranks = BTreeMap::new();
+            rank_method_path(&mut ranks, long.clone(), gain);
+            rank_method_path(&mut ranks, short.clone(), Some(-1));
+            // The per-subject maximum used to give the losing shortcut rank 1.
+            assert_eq!(ranks["machine_tools"].distance, 3);
+            assert_eq!(ranks["machine_tools"].gain.0, gain.unwrap_or(0));
+        }
+        let mut ranks = BTreeMap::new();
+        rank_method_path(&mut ranks, short.clone(), Some(50));
+        rank_method_path(&mut ranks, long, Some(100));
+        let best = ranks["machine_tools"];
+        assert_eq!((best.gain.0, best.distance), (100, 3));
+        assert!(best < ResearchRank::neutral(1));
+        rank_method_path(&mut ranks, short, Some(100));
+        assert_eq!(ranks["machine_tools"].distance, 1);
+        assert!(ranks["machine_tools"] < best);
+        assert!(best.selection_key(20, "machine_tools") < best.selection_key(21, "electric_generators"));
+        assert!(best.selection_key(20, "electric_generators") < best.selection_key(20, "machine_tools"));
     }
 
     #[test]
@@ -2126,35 +2233,57 @@ mod tests {
     fn native_slot_restores_unlocks_and_active_research_and_migrates_legacy_slots() {
         let mut bootstrap = WorldBootstrap::load().unwrap();
         let catalog = Arc::get_mut(&mut bootstrap.technology_catalog).unwrap();
-        catalog.technologies.get_mut("field_trials").unwrap().research_days = 1;
-        catalog.technologies.get_mut("mendelian_breeding").unwrap().research_days = 2;
+        let first = "triangulation_mapping";
+        let second = "ac_distribution";
+        catalog.technologies.get_mut(first).unwrap().research_days = 1;
+        catalog.technologies.get_mut(second).unwrap().research_days = 2;
         let owner = "state:qing_empire";
+        let government = "organization:gov_qing_empire";
         let mut world = bootstrap.create("qing_empire").unwrap();
-        world.fund_research_fixture(owner, 1000);
-        world.start_research(owner, "field_trials").unwrap();
+        let opening = world.ledger.default_account(government).unwrap().cash;
+        assert!(!world.autonomous_research_has_effect(government, "field_trials"));
+        assert!(world.start_research(owner, "field_trials").is_err());
+        assert!(world.research_progress(owner).is_none());
+        assert_eq!(world.ledger.default_account(government).unwrap().cash, opening);
+        world.start_research(owner, first).unwrap();
+        assert_eq!(world.ledger.default_account(government).unwrap().cash, opening - 1);
         let managed = BTreeMap::new();
         world.advance_migrated_domains(MINUTES_PER_DAY, &managed).unwrap();
+        assert_eq!(world.technology_unlocked(owner, first), Some(true));
         // Save an active project independently of the government review date.
-        if world.research_progress(owner).is_none() { world.start_research(owner, "electric_tramway").unwrap(); }
-        assert_eq!(world.research_progress(owner).unwrap().technology, "electric_tramway");
+        if world.research_progress(owner).is_none() { world.start_research(owner, second).unwrap(); }
+        assert_eq!(world.research_progress(owner).unwrap().technology, second);
         world.advance_migrated_domains(MINUTES_PER_DAY + 7, &managed).unwrap();
+        assert_eq!(world.research_progress(owner).unwrap().elapsed_days, 1);
         let path = std::env::temp_dir().join(format!("wwo-tech-slot-{}.json", std::process::id()));
         write_native_slot(&path, &world).unwrap();
         let loaded = read_native_slot(&path, &bootstrap);
         std::fs::remove_file(path).unwrap();
         let mut loaded = loaded.unwrap();
         assert_eq!(loaded.research_progress(owner), world.research_progress(owner));
-        assert_eq!(loaded.technology_unlocked(owner, "field_trials"), Some(true));
+        assert_eq!(loaded.technology_unlocked(owner, first), Some(true));
+        assert_eq!(loaded.technology_unlocked(owner, second), Some(false));
+        for (id, start) in [(first, 0), (second, 1)] {
+            let receipt = &loaded.technology.research[government].appropriations[id];
+            assert!(loaded.verify_appropriation(government, id, receipt, start));
+            if let Some(payment) = loaded.ledger.payment(&receipt.payment) {
+                let completed = loaded.technology.research[government].completed.get(id);
+                let status = completed.map_or_else(|| "active".to_owned(), |day| format!("completed=D{day}"));
+                eprintln!("WWOB research reload_ok D{} owner={government} topic={id} {status} paid_day=D{} paid={}",
+                    loaded.clock.current_day(), payment.minute / MINUTES_PER_DAY, payment.amount);
+            }
+        }
         world.advance_migrated_domains(MINUTES_PER_DAY, &managed).unwrap();
         loaded.advance_migrated_domains(MINUTES_PER_DAY, &managed).unwrap();
         assert_eq!(loaded.snapshot()["technology"], world.snapshot()["technology"]);
+        assert_eq!(loaded.technology_unlocked(owner, second), Some(true));
+        eprintln!("WWOB research resumed D{} owner={government} completed={second}", loaded.clock.current_day());
 
         let mut invalid = loaded.snapshot();
-        invalid["technology"]["organization:gov_qing_empire"]["completed"]["mendelian_breeding"] = 2.into();
+        invalid["technology"][government]["completed"]["mendelian_breeding"] = 2.into();
         assert!(bootstrap.restore_native(serde_json::from_value(invalid).unwrap()).is_err());
-        // A pre-research slot also predates research payments and treasury accounts.
+        // No research payments before the first scheduled government review.
         let mut legacy = bootstrap.create("qing_empire").unwrap();
-        legacy.fund_research_fixture(owner, 1000);
         legacy.advance_migrated_domains(7, &managed).unwrap();
         let mut old = legacy.snapshot();
         old.as_object_mut().unwrap().remove("technology");
@@ -2164,10 +2293,21 @@ mod tests {
         assert_eq!(migrated.production_method("firm:fried_krupp").unwrap().current_id(), "steelworks");
         assert_eq!(migrated.technology_unlocked(owner, "ironworks"), Some(true));
         assert_eq!(migrated.technology_unlocked(owner, "field_trials"), Some(false));
+        assert_eq!(migrated.technology_unlocked(owner, first), Some(false));
+        assert_eq!(migrated.technology_unlocked(owner, second), Some(false));
         assert!(migrated.research_progress(owner).is_none());
         migrated.advance_migrated_domains(super::super::ai::REVIEW_DAYS * MINUTES_PER_DAY - 7, &managed).unwrap();
-        assert!(migrated.ledger.personal_receipts("organization:gov_qing_empire").any(|r| r.kind == "research"));
-        assert!(migrated.research_progress(owner).is_some() || migrated.technology_unlocked(owner, "field_trials") == Some(true));
+        let paid = migrated.ledger.personal_receipts(government)
+            .find(|r| !r.incoming && r.kind == "research").expect("government research payment after migration");
+        let state = &migrated.technology.research[government];
+        let receipt = &state.appropriations[paid.reference];
+        assert_eq!(receipt.payment, paid.id);
+        assert!(migrated.verify_appropriation(government, paid.reference, receipt, receipt.start_day));
+        assert!(migrated.research_progress(owner).is_some_and(|p| p.technology == paid.reference)
+            || state.completed.contains_key(paid.reference) && migrated.technology_unlocked(owner, paid.reference) == Some(true));
+        let status = if state.completed.contains_key(paid.reference) { "completed" } else { "active" };
+        eprintln!("WWOB legacy research D{} owner={government} {status}={} paid_day=D{} paid={}",
+            migrated.clock.current_day(), paid.reference, paid.minute / MINUTES_PER_DAY, paid.amount);
     }
 }
 

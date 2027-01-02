@@ -36,6 +36,14 @@ mod contacts;
 mod standards;
 #[path = "formal_technology_v2/aviation.rs"]
 mod aviation;
+#[path = "formal_technology_v2/formation.rs"]
+mod formation;
+#[path = "formal_technology_v2/subsurface.rs"]
+mod subsurface;
+#[path = "formal_technology_v2/rail.rs"]
+mod rail;
+#[path = "formal_technology_v2/locomotive.rs"]
+mod locomotive;
 #[path="formal_technology_v2/prefab.rs"]
 mod prefab;
 #[path="formal_technology_v2/reconstruction.rs"]
@@ -131,6 +139,8 @@ pub(super) struct HostTechnology {
     pub(super) spares:super::ai::asset_depreciation::sampling::Book,
     #[serde(default,skip_serializing_if="super::ai::industrial_grid::Grid::empty")]
     pub(super) grid:super::ai::industrial_grid::Grid,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub(super) pension_payments: BTreeMap<String, Vec<PensionPayment>>,
     #[serde(default,skip_serializing_if="super::ai::Tariffs::empty")]
     pub(super) tariffs:super::ai::Tariffs,
     #[serde(default, skip_serializing_if = "service::Drills::empty")]
@@ -149,8 +159,8 @@ pub(super) struct HostTechnology {
     pub(super) license_offers: BTreeSet<String>,
     #[serde(default,skip_serializing_if="exchange::LicenseDesk::empty")]
     licenses:exchange::LicenseDesk,
-    // Saturating values and a small, stable set of connected stations, never
-    // one row per delivery or clock tick. Omit sites that have no evidence.
+    // Preserve legacy station counters on restore. Ordinary freight cannot
+    // establish when a network was commissioned or its scheduled service began.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     rail_evidence: BTreeMap<String, RailEvidence>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -168,8 +178,18 @@ struct RailEvidence {
     accepted: u32,
 }
 
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct PensionPayment {
+    pub(super) district: AdminId,
+    pub(super) center: String,
+    pub(super) day: i64,
+    pub(super) eligible: [u64; 5],
+}
+
 const REGION_TARGET: usize = 3;
 const RAIL_RECEIPT_TARGET: u32 = 5;
+#[cfg(test)]
 fn rail_observation(origin: Origin, subject: &str, observed: &RailEvidence) -> MilestoneObservation {
     MilestoneObservation {
         origin,
@@ -217,17 +237,24 @@ impl HostTechnology {
             road_samples:Default::default(),
             spares: Default::default(),
             grid: Default::default(),
+            pension_payments: Default::default(),
             signatures:Some(Default::default()),
             furnace_remainder_kg: BTreeMap::new(), legacy_pm_cutoff:None,legacy_paid_pm:BTreeMap::new() })
     }
 
     pub(super) fn validate_clock(&self, clock: GameClock, sources: &WorldSources) -> io::Result<()> {
+        self.state.validate_live_chronicle(&catalogs()?.milestones).map_err(invalid)?;
         if !self.standards.valid(clock, sources) || self.last_closed_day.is_some_and(|d| i64::from(d) != clock.current_day())
             || self.last_workshop_shift_day.is_some_and(|d| Some(d) != self.last_closed_day)
             || !self.state.closed_on(self.last_closed_day)
             || !self.state.matches_countries(countries(sources))
-            || self.rail_evidence.values().any(|r| r.regions.len() > REGION_TARGET
-                || r.accepted == 0 || r.accepted > RAIL_RECEIPT_TARGET)
+            || (!self.rail_evidence.is_empty() && (self.last_closed_day.is_none()
+                || self.state.chronicle().entries().iter().any(|e| e.milestone_id == "interregional_rail_network")))
+            || self.rail_evidence.iter().any(|(station, r)| station.trim().is_empty()
+                || !(2..=REGION_TARGET).contains(&r.regions.len())
+                || !(1..=RAIL_RECEIPT_TARGET).contains(&r.accepted)
+                || (r.regions.len() == REGION_TARGET && r.accepted == RAIL_RECEIPT_TARGET)
+                || r.regions.len() > r.accepted as usize + 1)
             || self.furnace_remainder_kg.values().any(|q| !(1..1000).contains(q))
         {
             return Err(invalid("存档的技术日结与世界时间不符。"));
@@ -237,7 +264,7 @@ impl HostTechnology {
 }
 
 // Collected from already-paid deliveries; consumed by this same day's close.
-pub(super) struct DailyRailEvidence(BTreeMap<String, Origin>, contacts::Contacts);
+pub(super) struct DailyRailEvidence(contacts::Contacts);
 
 impl InitialWorld {
     /// Immutable native v2 history, including actual completed trials and milestones.
@@ -410,21 +437,6 @@ impl InitialWorld {
         has("metric_standards") && (!field || has("abrasive_wheels") && has("machine_tools"))
     }
 
-    fn technology_site_at(&self, place: &str, polity: &str,
-        lookup: &BTreeMap<&str, u16>,
-    ) -> Option<(AdminId, Site)> {
-        let district = self.administrative_opening.station_district(self.transport.network(), place)?;
-        let registered_country = self.administration().get(district)
-            .and_then(|row| row.legal_polity_id.as_deref())
-            .map(|id| id.strip_prefix("state:").unwrap_or(id))
-            .and_then(|id| lookup.get(id))
-            .copied();
-        let country = registered_country.or_else(|| self.sources.place_polity(place)
-            .and_then(|p| lookup.get(p.id.as_str()).copied()))
-            .or_else(|| lookup.get(polity).copied())?;
-        Some((district, Site { country, locality: district.index() as u32 }))
-    }
-
     fn constitutional_technology_facts(&self, minute: i64) -> Vec<MilestoneObservation> {
         use super::regime::{GovernmentAction, GovernmentProposal};
         if self.technology_v2.state.chronicle().entries().iter()
@@ -483,79 +495,19 @@ impl InitialWorld {
         // expansion passenger train or as prepaying its listed operating bill.
         let rail_contact_live = steam.operate.condition == "operating_rail_leg"
             && i64::from(steam.available_from) <= boundary.current_date().year;
-        let mut contacts = Vec::new();
-        let mut paid_rail = Vec::new();
-        let mut rail_origins = BTreeMap::new();
-        let list = countries(&self.sources).map(|(i, id)| (id, i)).collect::<BTreeMap<_, _>>();
-        let rail_witnessed = !self.technology_v2.state.chronicle().entries().iter()
-            .any(|entry| entry.milestone_id == "interregional_rail_network");
-        // begin_settlement has collected the just-closed day's actual arrivals.
-        // Interval partitions are disjoint, even if last_arrivals retains old data.
-        for delivery in self.macro_economy.last_arrivals() {
-            let Some(freight) = delivery.carriage.as_ref() else { continue };
-            if freight.arrival_minute <= minute - MINUTES_PER_DAY
-                || freight.arrival_minute > minute
-                || freight.held || freight.returning || freight.fare_centimes <= 0
-                || delivery.received_units() <= 0.0
-            {
-                continue;
-            }
-            let Some(destination)=self.macro_economy.markets().get(&delivery.destination) else {continue};
-            let Some(payer)=freight.settlement.payer(&destination.id) else {continue};
-            if !self.ledger.has_payment(&format!("carriage:{}",freight.reservation),&payer,
-                crate::formal_ledger::TRANSPORT_ACCOUNT,freight.fare_centimes,"freight",&delivery.id) {continue;}
-            let Some(segment) = self.transport.network().segment(&delivery.route_id) else { continue };
-            let (channel, technique) = match segment.mode {
-                TransportMode::Rail if rail_contact_live => (ContactChannel::RailCaravan, "steam_railway"),
-                _ => continue,
-            };
-            // Observe the actual contracted send/receive sites, not national
-            // average stock or whatever route happens to be open when read.
-            let Some([from, to]) = &freight.centers else { continue };
-            let Some(from) = from.strip_prefix("market:center:") else { continue };
-            let Some(to) = to.strip_prefix("market:center:") else { continue };
-            let Some((a, from_site)) = self.technology_site_at(from, &delivery.origin, &list) else { continue };
-            let Some((b, to_site)) = self.technology_site_at(to, &delivery.destination, &list) else { continue };
-            if a == b { continue; }
-            // Imported objects do not count as hands-on reverse engineering.
-            // A rail or ocean contact can teach the freight practice only
-            // where a real same-mode service has actually taken place.
-            contacts.push((from_site, to_site, channel, technique));
-            if rail_witnessed && matches!(channel, ContactChannel::RailCaravan)
-                && from_site.country == to_site.country
-                && (segment.from == from && segment.to == to || segment.from == to && segment.to == from)
-            {
-                // A star rooted at one real station is a connected railway
-                // subnetwork, without inferring links between unrelated stations.
-                for (root, next) in [(from, b), (to, a)] {
-                    let Some([lon, lat]) = self.transport.network().node_coordinates(root) else { continue };
-                    let Some(root_id) = self.administrative_opening.station_district(self.transport.network(), root) else { continue };
-                    rail_origins.entry(root.to_owned()).or_insert(Origin {
-                        site_id: root.to_owned(),
-                        longitude_e6: (lon * 1_000_000.0).round() as i32,
-                        latitude_e6: (lat * 1_000_000.0).round() as i32,
-                    });
-                    paid_rail.push((root.to_owned(), root_id, next));
-                }
-            }
-        }
+        let contacts = if rail_contact_live {
+            rail::arrivals(self, self.macro_economy.last_arrivals(), minute)
+        } else { Vec::new() };
         let book = &mut self.technology_v2;
-        for (station, here, there) in paid_rail {
-            let row = book.rail_evidence.entry(station).or_default();
-            for region in [here, there] {
-                if row.regions.len() < REGION_TARGET { row.regions.insert(region); }
-            }
-            row.accepted = (row.accepted + 1).min(RAIL_RECEIPT_TARGET);
-        }
         let mut snapshot = DaySnapshot::default();
-        // Milestone/learning entries are based on completed transport, so
-        // contact already cleared the boundary's physical and policy gates.
+        // An operating line can carry knowledge without proving a historical first.
         let practice_threshold = NonZeroU32::new(2).expect("two observed contacts");
         let rules: BTreeMap<_, _> = ["steam_railway"].into_iter().map(|id| (
             id.to_owned(),
             Thresholds { independent: practice_threshold, reverse: practice_threshold, contact: practice_threshold },
         )).collect();
-        for (index, (from, to, channel, technique)) in contacts.into_iter().enumerate() {
+        for (index, [departure, arrival]) in contacts.into_iter().enumerate() {
+            let (from, to, technique) = (departure.site, arrival.site, "steam_railway");
             // The physical dispatch attests the sending site's operating
             // practice; mere inventory or an expired timetable does not.
             book.state.attest_local_practice(from, technique);
@@ -564,7 +516,7 @@ impl InitialWorld {
                 at: to,
                 activity: Activity::Encounter(Contact {
                     from,
-                    channel,
+                    channel: ContactChannel::RailCaravan,
                     encounters: 1,
                     link_capacity: Openness::OPEN,
                     local_demand: true,
@@ -573,21 +525,34 @@ impl InitialWorld {
             });
         }
         book.state.advance_diffusion(day, &rules, &snapshot, &[]).map_err(core_error)?;
-        Ok(DailyRailEvidence(rail_origins, comparisons))
+        Ok(DailyRailEvidence(comparisons))
     }
 
-    // Close only after production posts actual paid batch counts and while
-    // the shift's installed method is still intact (before PM conversion).
+    #[cfg(test)]
     pub(super) fn close_technology_v2_evidence(
+        &mut self, boundary: GameClock, rail: DailyRailEvidence,
+    ) -> io::Result<()> {
+        let facts = self.collect_technology_v2_evidence(boundary, rail)?;
+        self.close_technology_v2_milestones(boundary, facts)
+    }
+
+    // Collect only after production posts actual paid batch counts and while
+    // the shift's installed method is still intact (before PM conversion).
+    pub(super) fn collect_technology_v2_evidence(
         &mut self,
         boundary: GameClock,
-        DailyRailEvidence(rail_origins, mut contacts): DailyRailEvidence,
-    ) -> io::Result<()> {
+        DailyRailEvidence(mut contacts): DailyRailEvidence,
+    ) -> io::Result<Vec<MilestoneObservation>> {
         let day = u32::try_from(boundary.current_day()).map_err(core_error)?;
         let minute = boundary.snapshot().total_minutes;
         let catalog = catalogs()?;
         let introductions=contacts.employees(self,minute);
+        let previous_shift=self.technology_v2.last_workshop_shift_day;
+        let returns=self.pending_workshop_returns(i64::from(day));
         self.verify_exchange_shifts(day,&introductions);
+        if self.technology_v2.last_workshop_shift_day!=previous_shift {
+            self.close_workshop_research(i64::from(day),&returns);
+        }
         self.review_delivered_licenses(minute,introductions)?;
 
         contacts.named_materials(self,minute);
@@ -597,6 +562,7 @@ impl InitialWorld {
         self.observe_field_work(i64::from(day));
         let mut milestone_facts = self.constitutional_technology_facts(minute);
         milestone_facts.extend(self.flight_facts(minute));
+        milestone_facts.extend(self.locomotive_facts(minute));
         // The furnace's installed recipe, paid batch counter and issued
         // pig iron attest operational practice. Ordinary ore inventory alone
         // is not an assay or a specialized research crew.
@@ -639,10 +605,21 @@ impl InitialWorld {
                 book.state.record_furnace_work(&holder, country, day, furnace_rule, total / 1000).map_err(core_error)?;
             }
         }
-        milestone_facts.extend(rail_origins.into_iter().filter_map(|(station, origin)| {
-            Some(rail_observation(origin, &station, book.rail_evidence.get(&station)?))
-        }));
-        book.state.close_milestone_day(i32::try_from(day).map_err(core_error)?, &milestone_facts, &catalog.milestones)
+        Ok(milestone_facts)
+    }
+
+    // Army contacts settle after the production shift. Seal all observations
+    // together, without carrying provisional evidence into the next day.
+    pub(super) fn close_technology_v2_milestones(
+        &mut self, boundary: GameClock, mut milestone_facts: Vec<MilestoneObservation>,
+    ) -> io::Result<()> {
+        let day = u32::try_from(boundary.current_day()).map_err(core_error)?;
+        self.observe_public_telephone(i64::from(day), &mut milestone_facts);
+        self.observe_armoured_formations(i64::from(day), &mut milestone_facts);
+        self.observe_subsurface_service(i64::from(day), &mut milestone_facts);
+        self.observe_statutory_pensions(i64::from(day), &mut milestone_facts);
+        let book = &mut self.technology_v2;
+        book.state.close_milestone_day(i32::try_from(day).map_err(core_error)?, &milestone_facts, &catalogs()?.milestones)
             .map_err(core_error)?;
         if book.state.chronicle().entries().iter().any(|entry| entry.milestone_id == "interregional_rail_network") {
             book.rail_evidence.clear();

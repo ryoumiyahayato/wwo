@@ -148,6 +148,26 @@ impl TransportNetwork {
         result
     }
 
+    // Read-only counterpart to route_with_weight for a one-slot inquiry.
+    // Check both catalogue endpoints, including a directed
+    // destination with no outgoing line. Resolve aliases only after blockades.
+    pub(super) fn one_slot_dispatch(&self, from: &str, to: &str, modes: ModeSet,
+        technology: &[u64], traffic: operations::Traffic) -> Option<Route> {
+        let mut blocked = self.blocked_for_trip(from, to);
+        // Station probes use the lower weight of a one-slot cargo (one
+        // gram, rounded up to one kg). An unweighed merchant blocks every bridge.
+        blocked.extend(self.bridge_limits.iter().filter(|(_, kg)| traffic != operations::Traffic::Trade
+            || operations::decks::EMPTY_KG + 1 > u64::from(**kg)).map(|(id, _)| id.clone()));
+        let (a, b) = (self.routing_node(from)?, self.routing_node(to)?);
+        if a == b { return None; }
+        let (start, end) = (*self.node_ids.get(a)?, *self.node_ids.get(b)?);
+        for (id, index) in [(a, start), (b, end)] {
+            if self.outgoing[index].is_empty() && self.catalogue.known(id) { return None; }
+        }
+        let request = TransportRequest { from: a.into(), to: b.into(), allowed_modes: modes, capacity_units: 1 };
+        self.search(&request, start, end, Some(traffic), technology, &blocked).0.ok()
+    }
+
     // Same land freight search as a booking, without populating the route cache
     // during an organisation's budget review.
     pub(super) fn land_dispatch(&self, from:&str, to:&str, modes:ModeSet, technology:&[u64])->Option<Route> {

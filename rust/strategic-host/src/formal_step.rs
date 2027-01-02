@@ -35,6 +35,10 @@ impl Drop for Completion {
 }
 
 thread_local! {
+    // Sum repeated retail reads on the settlement owner only. This overlaps the
+    // enclosing stage and never moves its clock.
+    static RETAIL: std::cell::Cell<std::time::Duration> = const { std::cell::Cell::new(std::time::Duration::ZERO) };
+    static PROBES: std::cell::Cell<[std::time::Duration; 4]> = const { std::cell::Cell::new([std::time::Duration::ZERO; 4]) };
     static PHASE: std::cell::Cell<&'static str> = const { std::cell::Cell::new("advance.clock") };
     static CONTROL: std::cell::RefCell<Option<Arc<Stop>>> = const { std::cell::RefCell::new(None) };
     static TIMING: std::cell::Cell<Option<(i64, std::time::Instant)>> = const { std::cell::Cell::new(None) };
@@ -90,10 +94,54 @@ pub(super) fn checkpoint() -> io::Result<()> {
     })
 }
 
+/// An interval within a parent stage, without moving the settlement cursor.
+pub(super) fn detail_since(stage: &'static str, start: std::time::Instant) {
+    if let Some((minute, _)) = TIMING.get() {
+        let elapsed = start.elapsed();
+        if elapsed >= std::time::Duration::from_millis(1) {
+            crate::runtime_perf::stage(minute, stage, elapsed);
+        }
+    }
+}
+
+pub(super) fn observe_retail<T>(read: impl FnOnce() -> T) -> T {
+    if TIMING.get().is_none() { return read(); }
+    let start = std::time::Instant::now();
+    let value = read();
+    RETAIL.set(RETAIL.get() + start.elapsed());
+    value
+}
+
+#[derive(Clone, Copy)]
+pub(super) enum Probe { Policy, Premium, Station, Bunkers }
+
+pub(super) fn observe_probe<T>(kind: Probe, read: impl FnOnce() -> T) -> T {
+    if TIMING.get().is_none() { return read(); }
+    let start = std::time::Instant::now();
+    let value = read();
+    let mut probes = PROBES.get();
+    probes[kind as usize] += start.elapsed();
+    PROBES.set(probes);
+    value
+}
+
+pub(super) fn detail_elapsed(stage: &'static str, elapsed: std::time::Duration) {
+    if let Some((minute, _)) = TIMING.get() {
+        if elapsed >= std::time::Duration::from_millis(1) {
+            crate::runtime_perf::stage(minute, stage, elapsed);
+        }
+    }
+}
+
 pub(super) fn mark(stage: &'static str) {
     #[cfg(test)] settlement_tests::mark(stage);
     if let Some((minute, start)) = TIMING.get() {
         let now = std::time::Instant::now();
+        detail_elapsed("markets.retail", RETAIL.take());
+        for (name, elapsed) in ["probe.policy", "probe.premium", "probe.station", "probe.bunkers"]
+            .into_iter().zip(PROBES.take()) {
+            detail_elapsed(name, elapsed);
+        }
         // Most transport boundaries cost microseconds. Keep slow events
         // and every close/preparation stage, plus the per-step total.
         if now - start >= std::time::Duration::from_millis(1) || !matches!(stage,
@@ -413,6 +461,7 @@ impl InitialWorld {
             }
             let daily = Some(minute) == day_boundary;
             let close = daily.then(std::time::Instant::now);
+            let mut milestone_facts = Vec::new();
             let productive_inputs = if daily {
                 // Reject a stale macro close before enabling incomplete-day quarantine.
                 if self.macro_economy.last_settlement_hour()
@@ -427,7 +476,7 @@ impl InitialWorld {
                 }
                 self.pending_day_start = Some(self.clock);
                 self.intraday.boundary_target_minute = Some(minute);
-                Some(phase!("settle_day", self.settle_day(boundary, managed_population))?)
+                Some(phase!("settle_day", self.settle_day(boundary, &mut milestone_facts, managed_population))?)
             } else {
                 // From the first transport write until every arrival/action at this
                 // minute finishes, the only recovery point is a previous complete slot.
@@ -463,7 +512,7 @@ impl InitialWorld {
             if Some(minute) == dock_start { self.run_dock_selection(); }
             #[cfg(feature = "baseline-profile")]
             day_measurement::mark_extra(&mut boundary_measure, 6);
-            if let Some((mut inputs, shift_offers)) = productive_inputs {
+            if let Some((mut inputs, shift_offers, payroll_cursor)) = productive_inputs {
                 // A landing can start a battle before the army settlement.
                 // Stop at that exact boundary, including its subminute clock.
                 let already_fighting = self.land_battle_in_progress();
@@ -476,11 +525,21 @@ impl InitialWorld {
                 self.reserve_trains(boundary.current_day(),&mut inputs);
                 mark("place_restock_bids");
                 checkpoint()?;
-                phase!("settle_arbitrage_with", self.settle_arbitrage_with(inbound))?;
-                phase!("settle_standing_routes", self.settle_standing_routes())?;
-                self.close_train_shifts(&mut inputs)?;
-                self.settle_distillate(boundary.current_day(),&mut inputs)?;
-                self.send_inquiries(minute)?;
+                timed_detail!("arbitrage.spot", {
+                    phase!("settle_arbitrage_with", self.settle_arbitrage_with(inbound))?;
+                });
+                timed_detail!("arbitrage.standing", {
+                    phase!("settle_standing_routes", self.settle_standing_routes())?;
+                });
+                timed_detail!("arbitrage.trains", {
+                    self.close_train_shifts(&mut inputs)?;
+                });
+                timed_detail!("arbitrage.distillate", {
+                    self.settle_distillate(boundary.current_day(),&mut inputs)?;
+                });
+                timed_detail!("arbitrage.inquiries", {
+                    self.send_inquiries(minute)?;
+                });
                 mark("arbitrage");
                 checkpoint()?;
                 phase!("settle_customs", self.settle_customs())?;
@@ -546,6 +605,7 @@ impl InitialWorld {
                 phase!("advance_army_day", self.advance_army_day())?;
                 self.close_rear(&mut inputs,rear);
                 mark("advance_army_day");
+                phase!("close_technology_v2_milestones", self.close_technology_v2_milestones(boundary, milestone_facts))?;
                 #[cfg(test)]
                 let mut allocations = day_measurement::start();
                 phase!("advance_allocations", self.advance_allocations())?;
@@ -575,6 +635,14 @@ impl InitialWorld {
                 // their original receipts, but the cash belongs to the current heir.
                 phase!("file_foreign_reports", self.file_foreign_reports())?;
                 phase!("sweep_estate_receipts", self.sweep_estate_receipts(minute))?;
+                // The day's retail is closed. Only later posted local payroll/dividends
+                // are new household income; already mirrored clinic/school wages stay single.
+                for (center, amounts) in self.ledger.later_household_earnings(payroll_cursor, minute)? {
+                    let cash = self.ledger.household_wallets(center, minute)?.map(|w| w.cash);
+                    let reserved = self.reserved_migration_cash(center);
+                    self.macro_economy.local.get_mut(center).ok_or_else(|| invalid("missing late wage market"))?
+                        .accept_late_earnings(amounts, cash, reserved)?;
+                }
                 phase!("close_receipts", self.close_receipts(minute))?;
                 mark("close_receipts");
                 #[cfg(test)]
@@ -629,8 +697,9 @@ impl InitialWorld {
     fn settle_day(
         &mut self,
         boundary: GameClock,
+        milestone_facts: &mut Vec<crate::tech_v2::milestones::Observation>,
         managed_population: &BTreeMap<String, u64>,
-    ) -> io::Result<(BTreeMap<String, crate::formal_macro::LocalInputs>,super::army::ShiftOffers)> {
+    ) -> io::Result<(BTreeMap<String, crate::formal_macro::LocalInputs>,super::army::ShiftOffers, crate::formal_ledger::producer_clearing::HouseholdIncomeCursor)> {
         // Recruiting invalidates catchments; opening registrations can also
         // outdate an existing population snapshot. Refresh once before the first
         // day's counter/livelihood batch, instead of rebuilding per buyer.
@@ -685,7 +754,9 @@ impl InitialWorld {
         day_measurement::mark(&mut measure, 1);
         // Succession can materialize a deputy; include that person in all of
         // the day's livelihood and recovery facts before advancing characters.
-        phase!("prepare_will_circle", self.prepare_will_circle())?;
+        timed_detail!("support.will", {
+            phase!("prepare_will_circle", self.prepare_will_circle())?;
+        });
         phase!("settle_official_support", self.settle_official_support(minute))?;
         mark("support");
         let player_shortfall = |world: &Self| world.person_livelihood(&world.player)
@@ -810,21 +881,35 @@ impl InitialWorld {
         checkpoint()?;
         let rail_evidence = phase!("settle_technology_v2_contacts", self.settle_technology_v2_contacts(boundary))?;
         mark("technology_diffusion");
+        let start = std::time::Instant::now();
         let mut local = phase!("local_economic_inputs", self.local_economic_inputs(&managed));
-        self.reserve_deck_crews(&mut local);
-        self.reserve_school_hours(&mut local);
-        self.reserve_research_posts(boundary.current_day(),&mut local);
-        phase!("prepare_mineral_shifts", self.prepare_mineral_shifts(boundary.current_day(), &mut local))?;
+        detail_since("inputs.local", start);
+        timed_detail!("inputs.staff", {
+            self.reserve_deck_crews(&mut local);
+            self.reserve_school_hours(&mut local);
+            self.reserve_research_posts(boundary.current_day(),&mut local);
+        });
+        timed_detail!("inputs.minerals", {
+            phase!("prepare_mineral_shifts", self.prepare_mineral_shifts(boundary.current_day(), &mut local))?;
+        });
+        let start = std::time::Instant::now();
         phase!("settle_corridor_works", self.settle_corridor_works(boundary.current_day(), minute, &mut local))?;
+        detail_since("inputs.corridors", start);
+        let start = std::time::Instant::now();
         self.reserve_welding(boundary.current_day(),&mut local)?;
         self.reserve_radio(boundary.current_day(),&mut local);
         self.reserve_phones(boundary.current_day(),&mut local)?;
         self.reserve_flights(boundary.current_day(),&mut local)?;
         self.reserve_air_watches(boundary.current_day(),&mut local);
         self.reserve_boats(boundary.current_day(),&mut local);
+        detail_since("inputs.services", start);
+        let start = std::time::Instant::now();
         self.dispatch_field_orders(boundary.current_day(),minute,&mut local)?;
         phase!("dispatch_factory_trucks", self.dispatch_factory_trucks(boundary, &mut local))?;
-        phase!("collect_short_legs", self.settle_dock_workers(minute, &mut local, &mut character))?;
+        detail_since("inputs.orders", start);
+        timed_detail!("inputs.docks", {
+            phase!("collect_short_legs", self.settle_dock_workers(minute, &mut local, &mut character))?;
+        });
         if self.economic_opening.industry_susu() {
             if let Some(input)=local.get_mut(crate::formal_macro::susu::CENTER) {
                 self.settle_susu_shift(minute,input)?;
@@ -897,6 +982,9 @@ impl InitialWorld {
         #[cfg(any(test, feature = "baseline-profile"))]
         day_measurement::mark(&mut measure, 4);
         mark("settle_population_day");
+        // Retail and class mobility have closed. No historical trade scan or
+        // saved checkpoint: incomplete daily boundaries are already quarantined.
+        let payroll_cursor = self.ledger.household_income_cursor();
         checkpoint()?;
         #[cfg(feature = "baseline-profile")]
         let mut tail_measure = day_measurement::start_extra();
@@ -920,7 +1008,7 @@ impl InitialWorld {
             phase!("service_retrofits", self.service_retrofits())?;
         });
         timed_detail!("research_succession.technology_evidence", {
-            phase!("close_technology_v2_evidence", self.close_technology_v2_evidence(boundary, rail_evidence))?;
+            *milestone_facts = phase!("close_technology_v2_evidence", self.collect_technology_v2_evidence(boundary, rail_evidence))?;
         });
         // Conversion remains a shift-close decision: use the actual completed
         // shift's inputs, wages, and outputs rather than rewriting them.
@@ -947,7 +1035,7 @@ impl InitialWorld {
         phase!("advance_commute", self.advance_commute(minute));
         #[cfg(feature = "baseline-profile")]
         day_measurement::mark_extra(&mut tail_measure, 0);
-        Ok((local,shift_offers))
+        Ok((local,shift_offers,payroll_cursor))
     }
 
     pub(in crate::formal_bootstrap) fn settle_person_death(&mut self, person: &str, minute: i64) -> io::Result<()> {

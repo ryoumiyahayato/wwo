@@ -1,0 +1,15 @@
+﻿WWO 0.11 Build 001 Windows x64 非商业开发测试版
+
+从同一正式发行页下载 WWO-Parts.ps1、完整 ZIP 的 .zip.sha256、分卷清单 .zip.parts.sha256，以及从 .zip.part001 开始的全部分卷。保留原名，放到同一个空文件夹。预留至少一份完整 ZIP 的空间。解压另需空间。
+
+在该文件夹打开 Windows PowerShell，核对脚本来源后运行
+
+powershell.exe -NoProfile -File .\WWO-Parts.ps1
+
+脚本会自动按序合并并核对每卷与整包的 SHA-256。成功后完整解压 WWO-0.11-Build001-Windows-x64.zip。不要单独解压分卷。先阅读解压目录中的 README-START.txt 和 licenses 文件夹内的许可，再双击 wwo-map-lab.exe 进入游戏。
+
+只校验分卷和整包、不写 ZIP 时运行
+
+powershell.exe -NoProfile -File .\WWO-Parts.ps1 -Mode Verify
+
+若提示缺卷或损坏，从原发行页重新下载对应文件。脚本不覆盖已有 ZIP。若系统阻止脚本，请先确认来源并遵守本机脚本执行策略。无需安装 Python 或开发工具。

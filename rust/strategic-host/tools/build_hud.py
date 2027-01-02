@@ -1,15 +1,99 @@
-"""Pack the existing R68 artwork and the Chinese glyphs used by the HUD."""
+"""Pack R68 artwork or rebuild just the HUD and map fonts from runtime indexes."""
+import argparse
 import json
 import re
 import shutil
-import sys
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
 
 base = Path(__file__).resolve().parents[1]
-r68 = Path(sys.argv[1])
-data = Path(sys.argv[2])
+fonts = base.parents[1] / "assets/fonts/map"
+HUD_SIZES = (15, 20, 24, 13, 10, 13, 11, 12)  # formal_ui::HUD_FONT_EMS
+MAP_SIZES = (17, 23, 35)
+
+
+def project_font(filename, size):
+    # Open the file ourselves so Pillow cannot search system font directories.
+    with (fonts / filename).open("rb") as source:
+        return ImageFont.truetype(source, size)
+
+
+def indexed_chars(path, sizes):
+    groups = {i: [] for i in range(len(sizes))}
+    for key in json.loads(path.read_text(encoding="utf-8")):
+        number, char = key.split(":", 1)
+        if len(char) != 1:
+            raise ValueError(f"Invalid glyph key in {path}: {key!r}")
+        groups[int(number)].append(char)
+    return groups
+
+
+def save_atlas(data, name, canvas, glyphs):
+    canvas.save(data / f"{name}.png")
+    (data / f"{name}.json").write_text(
+        json.dumps(glyphs, ensure_ascii=False, separators=(",", ":")), encoding="utf-8"
+    )
+
+
+def build_hud_type(data, groups):
+    glyphs = {}
+    canvas = Image.new("RGBA", (2048, 2048), (255, 255, 255, 0))
+    pen = ImageDraw.Draw(canvas)
+    x, y, row = 1, 1, 0
+    for font_id, size in enumerate(HUD_SIZES):
+        serif = project_font("SourceHanSerifCN-Regular.otf", size)
+        latin = project_font("EBGaramond-Medium.ttf", size) if 0 < font_id < 5 else serif
+        for char in sorted(groups[font_id]):
+            font = latin if char.isascii() else serif
+            width = max(1, round(font.getlength(char)))
+            cell_w = width + 6
+            cell_h = size + 7
+            if x + cell_w > canvas.width:
+                x, y, row = 1, y + row + 1, 0
+            if y + cell_h > canvas.height:
+                raise ValueError("HUD glyph atlas exceeds its page")
+            pen.text((x + 2, y + size + 2), char, font=font, anchor="ls", fill="white")
+            glyphs[f"{font_id}:{char}"] = [x, y, cell_w, cell_h, width]
+            x += cell_w + 1
+            row = max(row, cell_h)
+    save_atlas(data, "hud-type", canvas, glyphs)
+
+
+def build_map_type(data, groups):
+    # Each published ASCII variant starts a new row of 64 x 48 cells.
+    canvas = Image.new("RGBA", (1024, 1024))
+    pen = ImageDraw.Draw(canvas)
+    glyphs = {}
+    top = 0
+    for font_id, size in enumerate(MAP_SIZES):
+        font = project_font("EBGaramond-Medium.ttf", size)
+        for i, char in enumerate(sorted(groups[font_id])):
+            x, y = i % 16 * 64, top + i // 16 * 48
+            if y + 48 > canvas.height:
+                raise ValueError("Map glyph atlas exceeds its page")
+            pen.text((x + 4, y + size + 5), char, font=font, anchor="ls", fill="white")
+            glyphs[f"{font_id}:{char}"] = [x, y, float(round(font.getlength(char)))]
+        top += (len(groups[font_id]) + 15) // 16 * 48
+    save_atlas(data, "type", canvas, glyphs)
+
+
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("--fonts-only", action="store_true",
+                    help="read only hud-type.json and type.json keys and rebuild both PNG/JSON pairs")
+parser.add_argument("source", type=Path, help="R68 root, or runtime data directory with --fonts-only")
+parser.add_argument("data", type=Path, help="output data directory")
+args = parser.parse_args()
+data = args.data
+if args.fonts_only:
+    hud_chars = indexed_chars(args.source / "hud-type.json", HUD_SIZES)
+    map_chars = indexed_chars(args.source / "type.json", MAP_SIZES)
+    data.mkdir(parents=True, exist_ok=True)
+    build_hud_type(data, hud_chars)
+    build_map_type(data, map_chars)
+    raise SystemExit(0)
+
+r68 = args.source
 painting = Image.open(r68 / "assets/menu/paris_street_rainy_day_1877.jpg").convert("RGBA")
 painting.thumbnail((1600, 1000), Image.Resampling.LANCZOS)
 painting.save(data / "menu-painting.png")
@@ -126,30 +210,6 @@ for group in ("polities", "places"):
     for record in world[group]:
         chars.update(record.get("name_zh", ""))
 chars.update(chr(i) for i in range(32,127))
-font_path = r68 / "assets/fonts/map/SourceHanSerifCN-Regular.otf"
-latin_path = r68 / "assets/fonts/map/EBGaramond-Medium.ttf"
-glyphs = {}
-canvas = Image.new("RGBA", (2048, 2048), (255, 255, 255, 0))
-pen = ImageDraw.Draw(canvas)
-x, y, row = 1, 1, 0
 settings_chars = set("主音量地图名称开启关闭语言简体中文窗口全屏返回−＋·%?设置") | set(chr(i) for i in range(32,127))
-for font_id, size in enumerate((15, 20, 24, 13, 10, 13, 11, 12)):
-    serif = ImageFont.truetype(str(font_path), size)
-    latin = ImageFont.truetype(str(latin_path), size)
-    font_chars = chars if font_id < 3 else settings_chars if font_id >= 5 else "0123456789:/月日—?"
-    button_font = ImageFont.truetype("C:/Windows/Fonts/msyh.ttc", size) if font_id == 6 else None
-    for char in sorted(font_chars):
-        font = button_font or (latin if char.isascii() and 0 < font_id < 5 else serif)
-        width = max(1, round(font.getlength(char)))
-        cell_w = width + 6
-        cell_h = size + 7
-        if x + cell_w > canvas.width:
-            x, y, row = 1, y + row + 1, 0
-        if y + cell_h > canvas.height:
-            raise ValueError("HUD glyph atlas exceeds its page")
-        pen.text((x + 2, y + size + 2), char, font=font, anchor="ls", fill=(255,255,255,255))
-        glyphs[f"{font_id}:{char}"] = [x, y, cell_w, cell_h, width]
-        x += cell_w + 1
-        row = max(row, cell_h)
-canvas.save(data / "hud-type.png")
-(data / "hud-type.json").write_text(json.dumps(glyphs, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+date_chars = "0123456789:/月日—?"
+build_hud_type(data, [chars] * 3 + [date_chars] * 2 + [settings_chars] * 3)

@@ -119,7 +119,7 @@ impl Config {
         if start_game||!standalone {
             if standalone{return Err(io::Error::other("--play manages its own world; it cannot be combined with standalone map options"));}
             result.managed=true;
-            if !has_data_override {
+            if !has_data_override && !desktop_start::bundled_game()? {
                 if let Some(path) = desktop_start::configured_data()?
                     .or_else(|| std::env::var_os("WWO_DATA_DIR").map(PathBuf::from))
                 {

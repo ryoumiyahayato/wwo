@@ -18,6 +18,7 @@ impl InitialWorld{
                 || self.macro_economy.markets().get(&s.unit).is_none_or(|m|m.id!=s.market)
                 || !self.macro_economy.local.contains_key(&s.center)
                 || b.queue.windows(2).any(|p|p[1].filed.saturating_sub(p[0].filed)<TERM)
+                || b.birth_study.is_some_and(|d|!b.queue.iter().any(|f|f.filed==d && f.cross_district()))
                 || b.stop && b.permit.is_some(){return Err(bad());}
             let payer=format!("account:treasury:{o}");
             let worker=l.opening_class_account(&s.center,0)?;
@@ -28,10 +29,11 @@ impl InitialWorld{
                 || !b.queue.iter().any(|f|f.filed==p.filed && !f.finished())){return Err(bad());}
             let mut last=0;
             for f in &b.queue{
-                if !(1..=now).contains(&f.filed) || now-f.filed>KEEP && !b.computer.pinned(f) || !(4..=MAX_ROWS).contains(&f.rows.len())
+                if !(1..=now).contains(&f.filed) || now-f.filed>KEEP && !b.pinned(f) || !(4..=MAX_ROWS).contains(&f.rows.len())
                     || !HOUSING_GOODS.contains(&f.good.as_str()) || !self.technology_known_by(o,TAB,f.filed-1)
                     || f.rows.windows(2).any(|p|p[0].center>=p[1].center)
                     || f.rows.iter().any(|r|!r.valid(f.band) || !r.paid(l,o,f,s))
+                    || !self.valid_birth_returns(o,f,now)
                     || f.applied.is_some_and(|d|d>now || !f.finished() || f.closed().is_none_or(|t|t>=d))
                     || f.work.len()>f.required(){return Err(bad());}
                 let mut paid=BTreeMap::new();

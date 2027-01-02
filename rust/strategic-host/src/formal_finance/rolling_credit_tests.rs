@@ -68,6 +68,34 @@ fn different_credit_purposes_do_not_block_one_another() -> io::Result<()> {
     Ok(())
 }
 
+#[test]
+fn weekly_input_credit_uses_the_executable_capped_ask() -> io::Result<()> {
+    let mut w = fixture(&MILLS[..1], None);
+    let firm = MILLS[0].0;
+    let base = &w.enterprise_opening.industry[firm];
+    // Cotton is covered, one real coal lot is on the shelf. The only question
+    // here is how much an already underwritten working-capital limit can buy.
+    let paid = base.inputs.iter().filter(|(id, _)| id.as_str() != "coal")
+        .map(|(id, &qty)| (id.clone(), 7 * qty)).collect();
+    let plant = base.shift_stock(Some(&paid), None);
+    let center = w.credit_center(&plant)?;
+    let qty = plant.inputs["coal"];
+    assert!(qty > 0);
+    w.macro_economy.set_test_local_inventory(&center, "coal", qty as f64 / 1000.);
+    let shelf = &mut w.macro_economy.local.get_mut(&center).unwrap().goods;
+    shelf.get_mut("coal").unwrap().set_price(2000.);
+    shelf.get_mut("cotton_cloth").unwrap().set_price(100_000.);
+    let offer = |world: &InitialWorld, limit| world.macro_economy
+        .first_credit_purchase(&plant, &center, 1, 10_000, 0, 0, limit);
+    assert!(offer(&w, qty).is_none(), "uncapped lot exceeds the limit");
+    w.macro_economy.set_crisis_caps(&BTreeMap::from([((plant.polity.as_str(), "coal"), 1000)]));
+    assert_eq!(w.macro_economy.credit_spot_quote(&plant.polity, &center, "coal", qty)?.1, qty);
+    assert_eq!(offer(&w, qty), Some((LoanPurpose::WorkingCapital, "coal".into(), qty, qty)));
+    assert!(offer(&w, qty - 1).is_none(), "even one centime short cannot buy a whole batch");
+    assert_eq!(w.private_credit().loans().count(), 0, "a quote is not a loan");
+    Ok(())
+}
+
 // Restrict production to the named opening plants. Keep real accounts, labor,
 // catchments, recipes and fourteen days of opening inputs.
 fn fixture(lines: &[(&str, &str)], cash_ceiling: Option<i64>) -> InitialWorld {
