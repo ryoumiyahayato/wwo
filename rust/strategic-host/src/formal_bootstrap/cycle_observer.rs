@@ -1,9 +1,52 @@
 //! Closed-session observations for the independent economic comparison.
 use super::InitialWorld;
+use crate::formal_ledger::Ledger;
 use serde_json::{Value, json};
 use std::{collections::BTreeMap, io};
 
 impl InitialWorld {
+    // Use the persisted research book for project identity and completion. A study
+    // or a technology acquisition alone does not establish a research payment.
+    fn cycle_research(&self) -> io::Result<BTreeMap<&str, Value>> {
+        let mut projects = BTreeMap::new();
+        for (owner, entry) in &self.technology.research {
+            let mut row = serde_json::to_value(entry).map_err(io::Error::other)?;
+            if row["active"].is_null() && row["retired_project"].is_null()
+                && row["completed"].as_object().is_some_and(|m| m.is_empty())
+                && row.get("appropriations").is_none()
+            {
+                continue;
+            }
+            if let Some(active) = self.research_progress(owner) {
+                row["active"]["elapsed_days"] = json!(active.elapsed_days);
+                row["active"]["required_days"] = json!(active.required_days);
+            }
+            if let Some(funding) = row.get_mut("appropriations").and_then(Value::as_object_mut) {
+                for (topic, grant) in funding {
+                    let payment = grant["payment"].as_str().and_then(|id| {
+                        let market = Ledger::market_account_id(grant["market"].as_str()?);
+                        let amount = self.ledger.posted_amount(
+                            id, grant["payer"].as_str()?, &market, "research", topic,
+                        )?;
+                        Some(json!({
+                            "minute": self.ledger.payment_minute(id)?, "amount_centimes": amount
+                        }))
+                    });
+                    // Avoid repeating the whole institute placement and attendance history.
+                    if let Some(joint) = grant.get_mut("joint") {
+                        *joint = Value::Bool(true);
+                    }
+                    grant["posted"] = json!(payment);
+                }
+            }
+            projects.insert(owner.as_str(), json!({
+                "active": row["active"], "retired": row["retired_project"],
+                "completed": row["completed"], "appropriations": row["appropriations"]
+            }));
+        }
+        Ok(projects)
+    }
+
     pub fn cycle_observe(&self) -> io::Result<Value> {
         let day = self.clock.current_day();
         let minute = self.clock.snapshot().total_minutes;
@@ -29,8 +72,13 @@ impl InitialWorld {
             let batches = self.enterprises.industry_daily_batches.get(&firm).copied()
                 .or_else(|| (day > 0 && stop.is_some()).then_some(0));
             let contracts = line.map(|l| l.state.contracts().collect::<Vec<_>>());
+            // The closing operating method may have changed since the paid shift.
+            let produced = line.filter(|_| batches.is_some_and(|n| n > 0))
+                .and_then(|l| l.method_on(day));
             let technology = json!({
                 "operating_method": line.and_then(|l| l.state.operating_id()),
+                "producing_method": produced.map(|m| &m.id),
+                "producing_requires": produced.map(|m| m.required_technologies().collect::<Vec<_>>()),
                 "local_study": self.local_study_evidence(&owner),
                 "production_close": self.last_production_close(&owner),
                 "retrofits": contracts
@@ -39,6 +87,9 @@ impl InitialWorld {
                 "firm": firm, "site": site, "recipe": p.recipe, "polity": p.polity, "center": center,
                 "output_bill_milli": p.outputs, "input_bill_milli": p.inputs, "operator": principal,
                 "owner_org": owner, "current_method": line.map(|l| l.state.current_id()),
+                "workshop_founded_minute": self.enterprises.workshops.get(&firm).map(|w| w.founded_minute),
+                "removed": self.enterprises.construction.removed(&firm),
+                "lines": self.private_credit().sites.get(&owner).map_or(p.daily_capacity, |s| s.daily_capacity),
                 "actual_daily_batches": batches, "lifetime_batches": lifetime,
                 "assigned_posts_by_trade": self.settled_industry_posts(&firm, day),
                 "last_staffed": self.enterprises.industry_staffed_positions.get(&firm),
@@ -95,6 +146,26 @@ impl InitialWorld {
             "sites": credit.sites, "flows": credit.flows, "cases": credit.cases
         });
         let equipment: Vec<_> = self.allocation_lots().filter(|lot| lot.equipment_order().is_some()).collect();
+        let pending_kits = self.pending_kit_organizations().into_iter().map(|org| {
+            let order = self.pending_kit(&org).map(|k| {
+                let site = self.kit_site(&k.key);
+                json!({
+                    "hold": k.key, "site_org": site, "target": k.target, "lines": k.lines,
+                    "machinery_milli": k.machinery, "ready": k.ready,
+                    "matches_site": site.as_deref().map(|s| self.kit_manifest_matches_site(s, &k))
+                })
+            });
+            (org, order)
+        }).collect::<BTreeMap<_, _>>();
+        let construction = self.construction_records().map(|r| {
+            let plant = r.economy.as_ref().map(|e| &e.plant);
+            (&r.project.id, json!({
+                "kind": r.project.kind, "sponsor": r.project.organization,
+                "enterprise": r.enterprise_id, "expansion_site": r.expansion_site,
+                "firm": plant.map(|p| p.firm()), "recipe": plant.map(|p| &p.recipe),
+                "transitions": r.transitions
+            }))
+        }).collect::<BTreeMap<_, _>>();
         Ok(json!({
             "day": day, "minute": minute, "economic_opening": self.economic_opening,
             "player_home": self.player_home(), "cash_difference_centimes": self.ledger.cash_difference_centimes(),
@@ -102,6 +173,8 @@ impl InitialWorld {
             "market_debug": debug, "trade_tape": trade_tape, "households": households,
             "consumption_by_class": (!consumption.is_empty()).then_some(consumption), "goods": goods,
             "private_credit": private_credit, "equipment": equipment,
+            "research": self.cycle_research()?, "pending_kits": pending_kits,
+            "construction": construction,
             "acquisitions": self.live_technology_v2().acquisitions()
         }))
     }
