@@ -2,6 +2,11 @@ name: Windows UI screenshots
 
 on:
   workflow_dispatch:
+    inputs:
+      publish_preview:
+        description: Publish verified PNGs and diagnostics and commit the preview to main
+        type: boolean
+        default: false
   push:
     branches: [main]
     paths:
@@ -45,6 +50,7 @@ jobs:
   screenshots:
     name: Native Windows WARP screenshots
     if: github.ref == 'refs/heads/main'
+    concurrency: wwo-windows-${{ github.ref }}
     runs-on: windows-latest
     timeout-minutes: 70
     env:
@@ -55,6 +61,8 @@ jobs:
       PYTHONUTF8: '1'
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: ${{ github.event_name == 'workflow_dispatch' && inputs.publish_preview }}
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: rust/strategic-host -> target
@@ -133,7 +141,7 @@ jobs:
             --exe rust/strategic-host/target/release/wwo-map-lab.exe `
             --data (Join-Path $env:RUNNER_TEMP 'wwo-visual-runtime/data') --output $screenshots
           if ($LASTEXITCODE) { throw 'Native visual audit reported a failure. See the screenshot artifact for saved frames and audit-summary.txt.' }
-      - name: Publish the nine verified frames to the GitHub preview
+      - name: Verify all nine frames and prepare the GitHub preview
         shell: pwsh
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
@@ -166,7 +174,6 @@ jobs:
             "| [$($frames[$frame])]($frame) $($results[$frame])"
           }
 
-          git pull --rebase origin main
           $gallery = (Get-Content -LiteralPath $readme -Raw) -split '(?m)(?=^## 01 )', 2
           if ($gallery.Count -ne 2) { throw 'The Wave 10 README is missing its first image heading.' }
           $repoUrl = "$env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY"
@@ -188,6 +195,8 @@ jobs:
             Copy-Item -LiteralPath (Join-Path $screenshots $file) -Destination (Join-Path $preview $file) -Force
           }
 
+          if ($env:WANT_PREVIEW -ne 'true') { return }
+          # A newer main must reject this push instead of silently rebasing older frames.
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           $outputs = $files | ForEach-Object { "$preview/$_" }
@@ -196,8 +205,10 @@ jobs:
           if (!(git diff --cached --name-only -- $preview)) { return }
           git commit -m 'Update Windows UI screenshots [skip ci]'
           git push origin HEAD:refs/heads/main
+        env:
+          WANT_PREVIEW: ${{ github.event_name == 'workflow_dispatch' && inputs.publish_preview }}
       - name: Upload saved PNGs, audit summary and rendering diagnostics
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && (github.event.repository.private || (github.event_name == 'workflow_dispatch' && inputs.publish_preview)) }}
         uses: actions/upload-artifact@v4
         with:
           name: wave10-windows-screenshots

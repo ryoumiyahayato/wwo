@@ -395,9 +395,20 @@ Z7 水文按复杂度加密。QWG 含边界的单元、Natural Earth 的岸线�
 
 主程序构建时，`tools/game_version.rs` 将同一文字写入 Windows 文件属性和程序。标题栏、首页、地图、存档页的当前程序行与 `--version` 共用该文字。F10 和诊断保留短提交及完整提交。旧存档没有写入程序版本时，不用当前版本或经济开局号补写。
 
-仅在用户授权正式可玩 Release 后，在 `main` 手动启动 `Main validation` 并勾选 `official_release`。构建前读取该版本的下一个号。Windows 游戏生成、该作业的二进制测试和交付目录准备完成后，按程序文件属性核对并登记到 `wwo-build-sequence-<主版本>`。首次登记创建分支，后续只快进并回读。登记冲突时停止交付，不更改已链接程序的编号。登记后的号不复用，包括后续上传失败的情况。旧 `wwo-build-sequence` 原样保留。
+用户授权正式构建后，在 `main` 手动启动 `Main validation` 并勾选 `official_release`。程序从 `wwo-build-sequence-<主版本>` 读取下一个号。若只获准 Build 001，填 `expected_build=001`。该输入仅核对序列，不能指定或重置编号。前置检查、二进制测试和交付目录准备成功后，按 Windows 文件属性核对版本再登记。首次登记创建分支，后续只快进并回读。遇冲突或回读失败时停止交付。上传失败时先查分支上的运行号。已登记的号不复用。旧 `wwo-build-sequence` 原样保留。
 
-正式交付目录形如 `WWO-1900-0.11-Build-001`。随附 `build.json` 记录版本、通道、编号、完整和短提交、工作流运行号。正式版另存为 GitHub 发布草稿。普通主线或 PR 验证及仅选 `archive_windows_game` 的归档使用 Validation。日常 `wwo-cargo.ps1 build` 使用 Development。`-IsolatedLocal` 使用 Preview，历史本地序列仅作内部记录。以上路径及测试、观察器均不登记正式号。
+私有仓库通过 Actions 保留交付目录 `WWO-1900-0.11-Build-001`。`build.json` 记录版本、通道、编号、完整和短提交、工作流运行号。仅另行勾选 `archive_windows_game` 才会创建 GitHub Release 草稿并上传程序和回执。普通主线、PR 及仅选归档的构建使用 Validation。日常 `wwo-cargo.ps1 build` 使用 Development。`-IsolatedLocal` 使用 Preview，历史本地序列仅作内部记录。这些构建、测试和观察器均不登记正式号。
+
+公开仓库取回正式程序时，`expected_main_sha` 填获准的完整主线提交，`recipient_cert_der` 填 RSA 公钥证书的 DER Base64。用 OpenSSL 3 在仓库外的本机私有目录运行以下前三条命令。私钥仅留本机，保留到成功取回。Actions 构件 `WWO-1900-0.11-Build-001-encrypted` 公开可见，保留一天。下载解开外层后，运行第四条命令。仅在命令成功后解压内层 ZIP，取出 `wwo-map-lab.exe` 和 `build.json`，再清理临时私钥。
+
+```powershell
+openssl req -x509 -newkey rsa:3072 -days 2 -subj /CN=WWO -keyout recipient.key -out recipient.pem
+openssl x509 -in recipient.pem -outform DER -out recipient.der
+[Convert]::ToBase64String([IO.File]::ReadAllBytes((Resolve-Path recipient.der).Path))
+openssl cms -decrypt -binary -inform DER -in WWO-1900-0.11-Build-001.zip.cms -recip recipient.pem -inkey recipient.key -out WWO-1900-0.11-Build-001.zip
+```
+
+`Windows UI screenshots` 仍在匹配的主线提交上生成并核对九帧。公开仓库只有手动勾选 `publish_preview` 才上传截图及诊断并写回主线。
 
 F10 还能查看资源路径和数据来源。F10 打开后，F11 可重新读取主题、城市分片和资源目录下 `debug-resources` 的 `globe.wgsl`、`landscape.wgsl`、`land-material.png` 及 `urban_landscape_r40.glb`。加载失败会报告对应资源并保留有效版本。
 

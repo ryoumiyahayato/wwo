@@ -63,13 +63,18 @@ if ($head) {
 } else {
     $parent = $env:GITHUB_SHA
 }
+# An authorization can limit the next number, never select or override it.
+$digits = '{0:D3}' -f $number
+if ($env:WWO_EXPECTED_BUILD -and $env:WWO_EXPECTED_BUILD -cne $digits) {
+    throw "The next WWO build is $digits, outside this authorization."
+}
 # A failed build or test has not consumed the proposed number.
 if ($Plan) { return $number }
 
 $game = [Diagnostics.FileVersionInfo]::GetVersionInfo((Get-Item -LiteralPath $PublishGame).FullName)
-$digits = '{0:D3}' -f $number
+$label = "WWO 1900 — $version · Build $digits"
 if ("$($game.ProductMajorPart).$($game.ProductMinorPart)" -ne $version -or
-    $game.ProductPrivatePart -ne $number -or !$game.ProductVersion.EndsWith(" Build $digits")) {
+    $game.ProductPrivatePart -ne $number -or $game.ProductVersion -cne $label -or $game.FileVersion -cne $label) {
     throw 'The staged game no longer matches the next release. Do not publish this binary.'
 }
 if (!$head) { $tree = Invoke-SequenceApi @("$repo/commits/$parent", '--jq', '.tree.sha') }

@@ -9,11 +9,20 @@ on:
   workflow_dispatch:
     inputs:
       official_release:
-        description: Authorize the next numbered playable Windows Release on main and archive a draft
+        description: Authorize the next numbered Windows build on main without creating a GitHub Release
         type: boolean
         default: false
+      expected_main_sha:
+        description: Full main commit approved for the numbered build (required on public repositories)
+        type: string
+      expected_build:
+        description: Optional expected next number (e.g. 001), checked against the sequence without overriding it
+        type: string
+      recipient_cert_der:
+        description: Base64 DER public RSA certificate for encrypted retrieval (never submit a private key)
+        type: string
       archive_windows_game:
-        description: Save an unnumbered Windows validation EXE to an unpublished release draft
+        description: Separately authorize uploading the Windows EXE and build record to a GitHub Release draft
         type: boolean
         default: false
 
@@ -21,8 +30,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: main-validation-${{ inputs.official_release && 'official-release' || github.event.pull_request.number || github.ref }}
-  cancel-in-progress: ${{ !inputs.official_release }}
+  group: main-validation-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   source-checks:
@@ -119,6 +128,7 @@ jobs:
 
   rust-tests:
     name: Rust library tests (bootstrap and historical industry)
+    concurrency: wwo-windows-${{ github.event.pull_request.number || github.ref }}
     runs-on: windows-latest
     timeout-minutes: 65
     env:
@@ -224,6 +234,9 @@ jobs:
 
   rust-native-audits:
     name: Rust native thematic and AI audits
+    needs: rust-tests
+    if: ${{ !cancelled() }}
+    concurrency: wwo-windows-${{ github.event.pull_request.number || github.ref }}
     runs-on: windows-latest
     timeout-minutes: 60
     env:
@@ -329,8 +342,13 @@ jobs:
 
   rust-windows:
     name: Build Rust Windows game
+    needs: [source-checks, python-tests, rust-tests, rust-native-audits]
+    if: ${{ !cancelled() }}
+    concurrency: wwo-windows-${{ github.event.pull_request.number || github.ref }}
     env:
+      WWO_CHECKS_PASSED: ${{ needs.source-checks.result == 'success' && needs.python-tests.result == 'success' && needs.rust-tests.result == 'success' && needs.rust-native-audits.result == 'success' }}
       WWO_OFFICIAL_RELEASE: ${{ github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.official_release }}
+      WWO_EXPECTED_BUILD: ${{ inputs.expected_build }}
     runs-on: windows-latest
     timeout-minutes: 40
     permissions:
@@ -339,15 +357,36 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - name: Prepare numbered build delivery
+        if: env.WWO_OFFICIAL_RELEASE == 'true' && env.WWO_CHECKS_PASSED == 'true'
+        shell: pwsh
+        env:
+          EXPECTED_MAIN: ${{ inputs.expected_main_sha }}
+          RECIPIENT_CERT: ${{ inputs.recipient_cert_der }}
+          PRIVATE_REPOSITORY: ${{ github.event.repository.private }}
+        run: |
+          if (($env:EXPECTED_MAIN -or $env:PRIVATE_REPOSITORY -ne 'true') -and $env:EXPECTED_MAIN -ne $env:GITHUB_SHA) {
+            throw 'The approved main commit is missing or differs from the dispatch commit.'
+          }
+          if ($env:PRIVATE_REPOSITORY -eq 'true') { return }
+          $der = [Convert]::FromBase64String($env:RECIPIENT_CERT)
+          $cert = [Security.Cryptography.X509Certificates.X509CertificateLoader]::LoadCertificate($der)
+          $rsa = [Security.Cryptography.X509Certificates.RSACertificateExtensions]::GetRSAPublicKey($cert)
+          $now = Get-Date
+          if (!$rsa -or $rsa.KeySize -lt 2048 -or $cert.NotBefore -gt $now -or $cert.NotAfter -le $now) {
+            throw 'Supply a valid RSA public certificate for the numbered build.'
+          }
+          $cert.ExportCertificatePem() | Set-Content -LiteralPath (Join-Path $env:RUNNER_TEMP 'recipient.pem') -Encoding ascii
       - name: Build the formal game and state tool
         working-directory: rust/strategic-host
         shell: pwsh
         env:
-          GH_TOKEN: ${{ env.WWO_OFFICIAL_RELEASE == 'true' && github.token || '' }}
+          GH_TOKEN: ${{ env.WWO_OFFICIAL_RELEASE == 'true' && env.WWO_CHECKS_PASSED == 'true' && github.token || '' }}
         run: |
           . ./tools/wwo-build-context.ps1
-          $official = $env:WWO_OFFICIAL_RELEASE -eq 'true'
+          $official = $env:WWO_OFFICIAL_RELEASE -eq 'true' -and $env:WWO_CHECKS_PASSED -eq 'true'
           Set-WwoBuildContext $PWD.Path (Join-Path $PWD 'target') -Validation:(!$official) -OfficialRelease:$official
+          $env:GH_TOKEN = $null
           cargo +stable build --release --locked --bin wwo-map-lab --bin wwo-formal-state
       - name: Reuse official map test resources
         uses: actions/cache@v4
@@ -369,10 +408,11 @@ jobs:
           if ($LASTEXITCODE) { throw 'Windows game binary tests failed.' }
       - name: Stage the offline Windows build
         id: windows
-        if: github.ref == 'refs/heads/main'
+        if: github.ref == 'refs/heads/main' && env.WWO_CHECKS_PASSED == 'true'
         shell: pwsh
         env:
           GH_TOKEN: ${{ env.WWO_OFFICIAL_RELEASE == 'true' && github.token || '' }}
+          PRIVATE_REPOSITORY: ${{ github.event.repository.private }}
         run: |
           $exe = Get-Item -LiteralPath 'rust/strategic-host/target/release/wwo-map-lab.exe'
           $info = $exe.VersionInfo
@@ -400,18 +440,37 @@ jobs:
             run = "$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
           } | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $stage 'build.json') -Encoding utf8
           if ($official) {
+            if ($env:PRIVATE_REPOSITORY -ne 'true') {
+              # Only the game and receipt leave the runner, in one CMS envelope.
+              $zip = Join-Path $env:RUNNER_TEMP "$name.zip"
+              $encrypted = "$zip.cms"
+              $recipient = Join-Path $env:RUNNER_TEMP 'recipient.pem'
+              Compress-Archive -LiteralPath (Join-Path $stage 'wwo-map-lab.exe'), (Join-Path $stage 'build.json') -DestinationPath $zip
+              openssl cms -encrypt -binary -aes-256-gcm -in $zip -outform DER -out $encrypted -recip $recipient -keyopt rsa_padding_mode:oaep -keyopt rsa_oaep_md:sha256
+              if ($LASTEXITCODE -or !(Get-Item -LiteralPath $encrypted).Length) { throw 'Could not encrypt the numbered game for retrieval.' }
+            }
             ./rust/strategic-host/tools/allocate-wwo-build.ps1 -PublishGame (Join-Path $stage 'wwo-map-lab.exe')
+            if ($encrypted) { "encrypted=$encrypted" >> $env:GITHUB_OUTPUT }
           }
           "name=$name" >> $env:GITHUB_OUTPUT
           "stage=$stage" >> $env:GITHUB_OUTPUT
       - name: Retain the Windows build in private repositories
-        if: github.ref == 'refs/heads/main' && github.event.repository.private
+        if: steps.windows.outcome == 'success' && github.event.repository.private
         uses: actions/upload-artifact@v4
         with:
           name: ${{ steps.windows.outputs.name }}
           path: ${{ steps.windows.outputs.stage }}
+      - name: Retain only the encrypted numbered game and receipt on public repositories
+        if: steps.windows.outcome == 'success' && env.WWO_OFFICIAL_RELEASE == 'true' && !github.event.repository.private
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.windows.outputs.name }}-encrypted
+          path: ${{ steps.windows.outputs.encrypted }}
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
       - name: Archive the requested main Windows game in a release draft
-        if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && (inputs.official_release || inputs.archive_windows_game)
+        if: steps.windows.outcome == 'success' && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.archive_windows_game
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}

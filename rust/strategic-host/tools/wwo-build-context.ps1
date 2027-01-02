@@ -21,6 +21,25 @@ function Set-WwoBuildContext([string] $HostRoot, [string] $Target, [switch] $Val
     $env:WWO_RELEASE_NUMBER = $null
     $env:WWO_BUILD_RECEIPT = $null
     $env:WWO_BUILD_ALLOCATION = 'development'
+    if ($Validation -or $OfficialRelease) {
+        # Only the Windows delivery build inherits these settings. Keep file!()
+        # and panic locations useful without embedding the runner's local paths.
+        $env:WWO_ISOLATED_LOCAL_ROOT = $null
+        $cargoHome = if ($env:CARGO_HOME) { $env:CARGO_HOME } else { Join-Path $HOME '.cargo' }
+        $rustupHome = if ($env:RUSTUP_HOME) { $env:RUSTUP_HOME } else { Join-Path $HOME '.rustup' }
+        $root = Split-Path -Parent (Split-Path -Parent $HostRoot)
+        $flags = @(
+            if ($env:CARGO_ENCODED_RUSTFLAGS) { $env:CARGO_ENCODED_RUSTFLAGS }
+            elseif ($env:RUSTFLAGS) { $env:RUSTFLAGS.Trim() -split '\s+' }
+            "--remap-path-prefix=$root=wwo"
+            "--remap-path-prefix=$Target=build"
+            "--remap-path-prefix=$cargoHome=deps"
+            "--remap-path-prefix=$rustupHome=toolchain"
+            if ($env:RUNNER_TEMP) { "--remap-path-prefix=$env:RUNNER_TEMP=temp" }
+            '-Clink-arg=/DEBUG:NONE'
+        )
+        $env:CARGO_ENCODED_RUSTFLAGS = $flags -join [char]31
+    }
     if ($OfficialRelease) {
         if ($Validation -or $IsolatedLocal -or $dirty -ne 'clean' -or $commit -ne $env:GITHUB_SHA) {
             throw 'An official release requires the unmodified main dispatch commit.'
