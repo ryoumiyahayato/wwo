@@ -136,7 +136,7 @@ fn reserved_cash_cannot_pay_the_last_centime_of_an_order() {
 
 #[test]
 fn public_construction_charges_the_treasury_for_work_and_all_materials() {
-    let (_b, mut w, _plans) = opening();
+    let (b, mut w, _plans) = opening();
     let (p, actor, center) = order(&mut w, CITIES[0]);
     let owner = "organization:gov_german_empire";
     let treasury = w.ledger.treasury_account(owner).unwrap();
@@ -156,6 +156,12 @@ fn public_construction_charges_the_treasury_for_work_and_all_materials() {
             price, "public_construction", &reference(&center, good, milli)));
     }
     conserved(&w);
+    w.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
+    let branch = w.enterprises.construction.0[&p.id].economy.as_ref().unwrap().plant.organization();
+    let basis = w.organization(&branch).unwrap().basis;
+    assert_eq!(basis, "已竣工的生产车间，建设费由国库直接支付");
+    let resumed = b.restore_native(serde_json::from_value(w.snapshot()).unwrap()).unwrap();
+    assert_eq!(resumed.organization(&branch).unwrap().basis, basis);
 }
 
 #[test]
@@ -180,6 +186,9 @@ fn legacy_grant_and_contractor_payment_have_different_payers() {
     assert_eq!(w.construction_funding(&w.enterprises.construction.0[&p.id]), Some((firm.as_str(), false, Some(owner))));
     assert!(w.ledger.has_payment(&format!("construction-capital:{}", p.id), &e.payer, &e.contractor,
         e.cost, "capital_equipment", &p.id));
+    w.clock.advance_minutes(MINUTES_PER_DAY).unwrap();
+    w.advance_enterprise_construction_day().unwrap();
+    assert_eq!(w.organization(&e.plant.organization()).unwrap().basis, "已竣工的生产车间，企业获政府补助后支付建设费");
     conserved(&w);
 }
 
@@ -233,6 +242,9 @@ fn native_slot_preserves_delivery_and_does_not_buy_again_on_resume() {
         serde_json::to_value(&w.macro_economy.local[&center]).unwrap());
     restored.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
     assert_eq!(restored.enterprises.construction.0[&p.id].phase(), ConstructionPhase::Completed);
+    let branch = restored.enterprises.construction.0[&p.id].economy.as_ref().unwrap().plant.organization();
+    let basis = restored.organization(&branch).unwrap().basis;
+    assert_eq!(basis, "已竣工的生产车间，建设费由企业承担");
     conserved(&restored);
     let mut save = restored.snapshot();
     let round_trip = b.restore_native(serde_json::from_value(save.clone()).unwrap()).unwrap();
@@ -243,6 +255,7 @@ fn native_slot_preserves_delivery_and_does_not_buy_again_on_resume() {
     let compact = restored.snapshot();
     let resumed = b.restore_native(serde_json::from_value(compact.clone()).unwrap()).unwrap();
     assert_eq!(resumed.snapshot(), compact);
+    assert_eq!(resumed.organization(&branch).unwrap().basis, basis);
     assert_eq!(resumed.delivery_minute(&p), Some(0));
     // A balanced ledger still has to document the required steel delivery.
     let mut damaged = save.clone();

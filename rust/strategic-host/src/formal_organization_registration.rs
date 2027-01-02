@@ -1737,7 +1737,7 @@ mod tests {
 impl Organization {
     pub(super) fn runtime_factory(plant: &crate::formal_enterprise::IndustrialPlant, place: &str, sponsor: &Self) -> Self {
         Self { id: plant.organization(), name: plant.name.clone(), place: place.into(), unit: plant.polity.clone(),
-            kind: OrganizationKind::Enterprise, basis: "企业付费建设并已竣工的生产车间", firm: Some(plant.firm()),
+            kind: OrganizationKind::Enterprise, basis: "已竣工的生产车间", firm: Some(plant.firm()),
             site: Some(plant.site()), account: Some(plant.account()), goods: plant.outputs.keys().cloned().collect(),
             jobs: Vec::new(), officer: sponsor.officer.as_ref().map(|o| Officer {
                 person: o.person.clone(), name: o.name.clone(), role: OrganizationRole::Manager,
