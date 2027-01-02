@@ -39,7 +39,7 @@ fn tech_rail_paid_dispatch_day_close_and_restore() -> io::Result<()> {
     let source = world.stock_center(UNIT, LONDON);
     let from = source.strip_prefix("market:center:").expect("London warehouse");
     world.macro_economy.set_test_local_inventory(&source, "sugar", 10.);
-    let mut orders = BTreeSet::new();
+    let mut orders = BTreeMap::new();
     for place in [BIRMINGHAM, YORK, BIRMINGHAM, YORK, BIRMINGHAM] {
         let target = world.stock_center(UNIT, place);
         let to = target.strip_prefix("market:center:").expect("receiving warehouse");
@@ -55,17 +55,33 @@ fn tech_rail_paid_dispatch_day_close_and_restore() -> io::Result<()> {
         };
         world.macro_economy.dispatch_cargo(cargo, plan, agreement.clone(), 101,
             &mut world.transport, &mut world.ledger, 0)?;
-        orders.insert(world.macro_economy.shipments().last().unwrap().id.clone());
+        orders.insert(world.macro_economy.last_rail_order().unwrap().id.clone(), place);
     }
     assert_eq!(orders.len(), 5);
     assert!(world.macro_economy.last_arrivals().is_empty());
     assert!(arrivals(&world, world.macro_economy.shipments(), MINUTES_PER_DAY).is_empty());
     assert!(world.technology_v2.rail_evidence.is_empty());
     world.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new())?;
+    assert_eq!(world.clock().snapshot().total_minutes, MINUTES_PER_DAY);
+    assert_eq!(world.macro_economy.last_settlement_hour(), 24);
     let rows: Vec<_> = world.macro_economy.last_arrivals().iter()
-        .filter(|row| orders.contains(&row.id)).cloned().collect();
+        .filter(|row| orders.contains_key(&row.id)).cloned().collect();
+    assert_eq!(rows.len(), 5, "expected {orders:?}, received {:?}, still in transit {:?}, archived {:?}",
+        rows.iter().map(|r| &r.id).collect::<Vec<_>>(),
+        world.macro_economy.shipment_rows().filter(|r| orders.contains_key(&r.id)).collect::<Vec<_>>(),
+        world.macro_economy.settled_cargo().iter().filter(|r| orders.contains_key(&r.id)).collect::<Vec<_>>());
+    let lookup: BTreeMap<_, _> = countries(&world.sources).map(|(i, id)| (id, i)).collect();
+    for row in &rows {
+        let [departure, arrival] = paid_service(&world, row, MINUTES_PER_DAY, &lookup)
+            .unwrap_or_else(|reason| panic!("received but rejected: {reason}, {row:?}"));
+        for (stop, place) in [(departure, LONDON), (arrival, orders[&row.id])] {
+            assert_eq!(Some(stop.origin.site_id.as_str()), world.transport.freight_terminal(place), "{}", row.id);
+            assert_eq!(stop.district, world.administrative_opening.places[place], "{}", row.id);
+            assert_eq!(stop.site.country, lookup[UNIT], "{}", row.id);
+        }
+    }
     let calls = arrivals(&world, &rows, MINUTES_PER_DAY);
-    assert_eq!(calls.len(), 5);
+    assert_eq!(calls.len(), 5, "accepted receipts must have distinct shipment and ticket IDs");
     for (place, count) in [(BIRMINGHAM, 3), (YORK, 2)] {
         let station = world.transport.freight_terminal(place).unwrap();
         assert_eq!(calls.iter().filter(|[_, to]| to.origin.site_id == station).count(), count);
@@ -97,7 +113,7 @@ fn tech_rail_paid_dispatch_day_close_and_restore() -> io::Result<()> {
     }
     let mut restored = bootstrap.restore_native(serde_json::from_value(world.snapshot())?)?;
     let receipts: Vec<_> = restored.macro_economy.last_arrivals().iter()
-        .filter(|row| orders.contains(&row.id)).cloned().collect();
+        .filter(|row| orders.contains_key(&row.id)).cloned().collect();
     assert_eq!(receipts, rows);
     assert_eq!(arrivals(&restored, &receipts, MINUTES_PER_DAY).len(), 5);
     assert_eq!(restored.live_technology_v2().chronicle(), world.live_technology_v2().chronicle());
@@ -132,7 +148,14 @@ fn tech_rail_v164_arrival_observation_from_slot() -> io::Result<()> {
         .map(|(station, r)| (station, &r.regions, r.accepted));
     eprintln!("V164 observed day={} arrivals={} direct_rail={} stations={} best={best:?} observed_first={winner:?}",
         world.clock().current_day(), world.macro_economy.last_arrivals().len(), calls.len(), facts.len());
-    assert!(!calls.is_empty());
+    assert!(!calls.is_empty(), "no accepted service; first operating rail receipt and rejection: {:?}", {
+        let lookup = countries(&world.sources).map(|(i, id)| (id, i)).collect();
+        world.macro_economy.last_arrivals().iter().find_map(|row| {
+            let edge = world.transport.network().segment(&row.route_id)?;
+            if edge.mode != TransportMode::Rail || edge.prototype_only { return None; }
+            Some((row, paid_service(&world, row, minute, &lookup).err()?))
+        })
+    });
     assert_eq!(winner.is_some(), sample.rail_evidence.values()
         .any(|r| r.regions.len() == REGION_TARGET && r.accepted == RAIL_RECEIPT_TARGET));
     Ok(())
