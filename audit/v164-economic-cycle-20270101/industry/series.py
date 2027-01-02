@@ -18,6 +18,16 @@ FREIGHT = {
                       'interrupted', 'awaiting_installation', 'delivered_unsold'),
 }
 SITE_CASH = ('direct_wages_posted', 'spot_inputs_posted_centimes', 'production_receipts_centimes')
+COMMISSION_FLOWS = ('commission_baseline', 'commission_gained', 'commission_first_seen',
+                    'commission_first_gain', 'commission_lost')
+REVIEW_EVENTS = {
+    'retrofit_evaluated_site_days': ('evaluated', None),
+    'retrofit_recommended_site_days': ('evaluated', 'recommended'),
+    'retrofit_selection_site_days': ('procurement', 'selection'),
+    'retrofit_checkout_attempt_site_days': ('procurement', 'checkout_attempt'),
+    'retrofit_installation_started_site_days': ('conversion', 'installation_started'),
+    'retrofit_completed_site_days': ('conversion', 'completed'),
+}
 
 
 def dump(path, rows, fields=None):
@@ -253,6 +263,59 @@ def today(day, minute):
     return minute is not None and (day - 1) * 1440 < minute <= day * 1440
 
 
+def commission_close(plants, daily, history):
+    # Commission rights depend on the site and date as well as knowledge.
+    # The first observed list for each operator/site is a baseline, even
+    # after opening. Never turn a missing operator into an empty list.
+    observed = verified = authorized = retained = 0
+    baseline = gained = first_seen = lost = 0
+    for p in plants:
+        tech = p['technology']
+        if 'verified_retrofit_operator' not in tech or 'authorized_commission_method_ids' not in tech:
+            continue
+        observed += 1
+        operator = tech['verified_retrofit_operator']
+        ids = tech['authorized_commission_method_ids']
+        if operator is None or ids is None:
+            continue
+        verified += 1
+        key = operator, p['firm']
+        current = set(ids)
+        authorized += len(current)
+        previous, seen = history.get(key, (None, set()))
+        if previous is None:
+            baseline += len(current)
+        else:
+            retained += len(current & previous)
+            gained += len(current - previous)
+            lost += len(previous - current)
+        # First sightings include baseline rights and exclude restorations.
+        first_seen += len(current - seen)
+        seen.update(current)
+        history[key] = current, seen
+    daily.update(verified_retrofit_sites=verified if observed else None,
+                 authorized_commission_methods=authorized if verified else None,
+                 commission_retained=retained if verified else None,
+                 commission_baseline=baseline if verified else None,
+                 commission_gained=gained if verified else None,
+                 commission_first_seen=first_seen if verified else None,
+                 commission_first_gain=first_seen - baseline if verified else None,
+                 commission_lost=lost if verified else None)
+
+
+def review_close(events, daily):
+    # A residual pass can change the decision. Count each firm once per
+    # event, and once across all evaluation outcomes for the day.
+    reasons = defaultdict(dict)
+    for (stage, reason), firms in events.items():
+        reasons[stage][reason] = len(firms)
+    daily['retrofit_review_reasons'] = jd(reasons) if events else None
+    for field, (stage, reason) in REVIEW_EVENTS.items():
+        selected = (firms for (s, r), firms in events.items()
+                    if s == stage and (reason is None or reason == r))
+        daily[field] = len(set().union(*selected)) if events else None
+
+
 def research_close(book, day, daily, projects):
     if book is None:
         return
@@ -370,6 +433,7 @@ def segments(root, resumes, n):
 
 def read_log(root, first, last, output, labor):
     loans, timing = defaultdict(list), defaultdict(dict)
+    reviews = defaultdict(lambda: defaultdict(set))
     with (root / 'run.stderr').open(encoding='utf-8-sig') as f:
         for s in f:
             if s.startswith(('CHECKPOINT ', 'LAST_HOUR ')):
@@ -382,6 +446,11 @@ def read_log(root, first, last, output, labor):
                 d = (loan['minute'] + 1439) // 1440
                 if first < d <= last and loan['fresh']:
                     loans[d].append(loan)
+            elif s.startswith('CYCLE_RETROFIT_REVIEW '):
+                event = json.loads(s.split(' ', 1)[1])
+                d = event['day']
+                if first < d <= last:
+                    reviews[d][event['stage'], event['reason']].add(event['firm'])
             elif s.startswith('CYCLE_OUTPUT '):
                 x = json.loads(s.split(' ', 1)[1])
                 d, r = divmod(x['minute'], 1440)
@@ -395,12 +464,13 @@ def read_log(root, first, last, output, labor):
                 shift = (*hours, x['batches'], x['actual_posts'])
                 existing = labor.setdefault(k, shift)
                 assert existing == shift
-    return loans, timing
+    return loans, timing, reviews
 
 
 def load(root, n, resumes, typ, plant_writer):
     state, labor, inp, days, goods = {}, {}, {}, {}, {}
     output, projects, used = defaultdict(Counter), {}, set()
+    commission_history = {}
     previous, capital = None, None
     for folder, first, last in segments(root, resumes, n):
         segment = dict(directory=str(folder), opening_day=first, last_day=last)
@@ -410,7 +480,7 @@ def load(root, n, resumes, typ, plant_writer):
             if not first:
                 inp['provenance'] = segment['provenance']
         inp.setdefault('segments', []).append(segment)
-        loans, timing = read_log(folder, first, last, output, labor)
+        loans, timing, reviews = read_log(folder, first, last, output, labor)
         start = first + 1 if first or not (folder / 'd0.json').exists() else 0
         for d in range(start, last + 1):
             filename = folder / f'd{d}.json'
@@ -429,6 +499,8 @@ def load(root, n, resumes, typ, plant_writer):
                          full_day_seconds=timing[d].get('full_day_seconds'),
                          last_hour_seconds=timing[d].get('last_hour_seconds'))
             research_close(x.get('research'), d, daily, projects)
+            commission_close(x['plants'], daily, commission_history)
+            review_close(reviews.pop(d, {}), daily)
             capital = capital_close(x, daily, capital, used)
             accounts_close(x, daily)
             for row in trade(x, d):
@@ -457,6 +529,10 @@ def load(root, n, resumes, typ, plant_writer):
                     operator=jd(p['operator']) if p['operator'] else None, **state[k],
                     current_method=p['current_method'], operating_method=tech['operating_method'],
                     producing_method=tech.get('producing_method'), removed=p.get('removed'), lines=p.get('lines'),
+                    verified_retrofit_operator=tech.get('verified_retrofit_operator'),
+                    authorized_commission_method_ids=jd(tech['authorized_commission_method_ids'])
+                        if tech.get('authorized_commission_method_ids') is not None else None,
+                    producing_requires=jd(tech['producing_requires']) if tech.get('producing_requires') is not None else None,
                     workshop_founded_minute=p.get('workshop_founded_minute'),
                     paid_commercial_shift=p['paid_commercial_shift'],
                     outputs_milli=jd(output[k]) if k in output else None,
@@ -512,11 +588,12 @@ def stages(typ, days, goods):
         'new_sites workshops_founded construction_started construction_completed new_factories_completed '
         'expansions_completed new_equipment_lots equipment_lots_installed equipment_orders_installed '
         'retrofits_started retrofits_installed new_acquisition_receipts batches factory_paid work_paid'
-    ).split() + ['operating_result_centimes', *SITE_CASH]
+    ).split() + ['operating_result_centimes', *SITE_CASH, *COMMISSION_FLOWS, *REVIEW_EVENTS]
     stocks = (
         'population_total sites active stopped unobserved research_active construction_building '
         'construction_suspended pending_kits ready_kits equipment_lots_in_book installed_equipment_lots_in_book '
         'installed_contracts installed_methods operable_methods producing_method_sites producing_retrofit_sites '
+        'verified_retrofit_sites authorized_commission_methods commission_retained '
         'operating_accounts operating_loss_accounts operating_gain_accounts site_cash_observed '
         'supplier_credit_due_centimes prepaid_materials_milli_by_sku machinery_exportable_milli'
     ).split()
@@ -569,7 +646,8 @@ def main():
             'operator_org', 'payer_firm', 'firm_account_id', 'payer_account_id',
             'firm_cash_centimes', 'firm_available_centimes', 'payer_cash_centimes',
             'payer_available_centimes', 'payer_operating_result_centimes', *SITE_CASH,
-            'supplier_credit_account', 'supplier_credit_due_centimes', 'prepaid_materials_milli'])
+            'supplier_credit_account', 'supplier_credit_due_centimes', 'prepaid_materials_milli',
+            'verified_retrofit_operator', 'authorized_commission_method_ids', 'producing_requires'])
         writer.writeheader()
         for typ, root, resumes in runs:
             st, out, lab, inp, days, goods, projects = load(root, a.days, resumes, typ, writer)
