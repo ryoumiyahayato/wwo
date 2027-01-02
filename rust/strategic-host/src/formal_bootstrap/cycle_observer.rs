@@ -5,7 +5,11 @@ use crate::formal_macro::SettlementMode;
 use serde_json::{Value, json};
 use std::{collections::{BTreeMap, BTreeSet}, io};
 
-const MATERIALS: [&str; 6] = ["machinery", "railway_equipment", "copper", "steel", "coke", "coal"];
+const MATERIALS: [&str; 15] = [
+    "machinery", "railway_equipment", "copper", "steel", "coke", "coal",
+    "iron_ore", "limestone", "pig_iron", "raw_cotton", "industrial_chemicals",
+    "rice", "maize", "wheat", "flour",
+];
 
 #[derive(Default, serde::Serialize)]
 struct Movement<Q> {
@@ -367,6 +371,7 @@ impl InitialWorld {
             });
             households.insert(center, json!({
                 "unit": node.unit, "classes": classes, "checkout_recorded": node.class_checkout.is_some(),
+                "famine_deaths": node.famine_deaths,
                 "worked_hours": node.worked_hours, "staffed_jobs": node.staffed_jobs,
                 "producer_cash": node.producer_cash, "receipts_due": node.receipts_due,
                 "payroll": (day > 0).then(|| node.cycle_payroll(minute))
