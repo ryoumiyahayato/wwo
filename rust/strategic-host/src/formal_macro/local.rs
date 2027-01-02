@@ -5185,8 +5185,21 @@ mod migration_cash_tests {
         assert_eq!(rows.len(),1);
         assert_eq!(rows[center],[160,0,50,30,0]);
         let before=ledger.cash_conservation();
-        market.accept_late_earnings(rows[center]).unwrap();
+        // A remittance refreshes only its own class. The proprietor's
+        // dividend is still absent from the mirror and school pay is tagged.
+        let cash=ledger.household_wallets(center,1440).unwrap().map(|w|w.cash);
+        let accounts=market.class_accounts.as_mut().unwrap();
+        accounts[0].cash=cash[0] as f64;
+        market.household_cash=accounts.iter().map(|a|a.cash).sum();
+        // An old passenger manifest can still pin a fractional balance.
+        let mut frozen=market.clone();
+        frozen.class_accounts.as_mut().unwrap()[3].cash=30.5;
+        frozen.household_cash+=30.5;
+        frozen.accept_late_earnings(rows[center],cash,[0.,0.,0.,30.5,0.]).unwrap();
+        assert_eq!((frozen.class_accounts.unwrap()[3].cash,frozen.household_cash),(30.5,310.5));
+        market.accept_late_earnings(rows[center],cash,[0.;5]).unwrap();
         let a=market.class_accounts.unwrap();
+        assert_eq!((a[0].cash,a[3].cash,market.household_cash),(220.,30.,310.));
         assert_eq!(a.map(|r|r.closing_income.unwrap_or(0)),[160,0,50,30,0]);
         assert_eq!(a.map(|r|r.income as i64),[160,0,50,30,0]);
         assert_eq!(a[2].cash,60.); // no double school payment or credit.
@@ -5215,6 +5228,7 @@ mod migration_cash_tests {
         let mut restored=Ledger::restore(&ledger.snapshot(),true).unwrap();
         let restored_classes=serde_json::from_value(serde_json::to_value(a).unwrap()).unwrap();
         market.class_accounts=Some(restored_classes);
+        assert_eq!(market.class_accounts.unwrap().map(|a|a.cash),restored.household_wallets(center,2880).unwrap().map(|w|w.cash as f64));
         assert_eq!(ledger.household_wallets(center,2880).unwrap()[0].income,0); // old minute-only read.
         let mut shelf=[CommodityState{inventory:0.,price_centimes:100,..Default::default()}];
         let quote=|m:&mut LocalMarket,l:&mut Ledger,s:&mut [CommodityState],minute|

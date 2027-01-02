@@ -19,7 +19,7 @@ impl LocalMarket {
         Ok(())
     }
 
-    pub(super) fn accept_late_earnings(&mut self, amounts: [i64; 5]) -> io::Result<()> {
+    pub(crate) fn accept_late_earnings(&mut self, amounts: [i64; 5], cash: [i64; 5], reserved: [f64; 5]) -> io::Result<()> {
         let accounts = self.class_accounts.as_mut().ok_or_else(|| invalid("missing late household purses"))?;
         for (class, (a, amount)) in accounts.iter_mut().zip(amounts).enumerate() {
             if amount == 0 { continue; }
@@ -28,11 +28,10 @@ impl LocalMarket {
             let extra = amount - seen;
             let total = a.closing_income.unwrap_or(0).checked_add(extra)
                 .filter(|&n| n <= MAX_AMOUNT).ok_or_else(|| invalid("closing household income overflow"))?;
-            // Mirror only the previously unseen part. The full receipt is
-            // income of this day and is used in the next basket exactly once.
+            // Insurance or a remittance may already have refreshed the purse.
+            // Use the final balance with the same migration floor as retail.
             a.closing_income = (total > 0).then_some(total);
-            a.cash += extra as f64;
-            self.household_cash += extra as f64;
+            a.cash = (cash[class] as f64).max(reserved[class]);
             a.income += amount as f64;
             self.income += amount as f64;
             // Normal retail already closed its income-less-spending roll.
@@ -40,16 +39,7 @@ impl LocalMarket {
             if class < 4 { a.living.surplus = a.living.surplus.saturating_add(amount); }
             a.mirrored_after_retail = 0;
         }
-        Ok(())
-    }
-}
-
-impl MacroEconomy {
-    pub(crate) fn finish_late_payroll(&mut self, ledger: &Ledger, start: crate::formal_ledger::producer_clearing::HouseholdIncomeCursor, minute: i64) -> io::Result<()> {
-        for (center, amounts) in ledger.later_household_earnings(start, minute)? {
-            self.local.get_mut(center).ok_or_else(|| invalid("missing late wage market"))?
-                .accept_late_earnings(amounts)?;
-        }
+        self.household_cash = accounts.iter().map(|a| a.cash).sum();
         Ok(())
     }
 }

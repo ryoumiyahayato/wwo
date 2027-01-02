@@ -637,7 +637,12 @@ impl InitialWorld {
                 phase!("sweep_estate_receipts", self.sweep_estate_receipts(minute))?;
                 // The day's retail is closed. Only later posted local payroll/dividends
                 // are new household income; already mirrored clinic/school wages stay single.
-                self.macro_economy.finish_late_payroll(&self.ledger, payroll_cursor, minute)?;
+                for (center, amounts) in self.ledger.later_household_earnings(payroll_cursor, minute)? {
+                    let cash = self.ledger.household_wallets(center, minute)?.map(|w| w.cash);
+                    let reserved = self.reserved_migration_cash(center);
+                    self.macro_economy.local.get_mut(center).ok_or_else(|| invalid("missing late wage market"))?
+                        .accept_late_earnings(amounts, cash, reserved)?;
+                }
                 phase!("close_receipts", self.close_receipts(minute))?;
                 mark("close_receipts");
                 #[cfg(test)]
