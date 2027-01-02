@@ -370,7 +370,16 @@ jobs:
           }
           if ($env:PRIVATE_REPOSITORY -eq 'true') { return }
           $der = [Convert]::FromBase64String($env:RECIPIENT_CERT)
-          $cert = [Security.Cryptography.X509Certificates.X509CertificateLoader]::LoadCertificate($der)
+          $loader = 'System.Security.Cryptography.X509Certificates.X509CertificateLoader' -as [type]
+          if ($loader) {
+            $cert = $loader::LoadCertificate($der)
+          } else {
+            # PowerShell 7.4 uses .NET 8. Restrict the legacy constructor to a single certificate.
+            if ([Security.Cryptography.X509Certificates.X509Certificate2]::GetCertContentType($der) -ne [Security.Cryptography.X509Certificates.X509ContentType]::Cert) {
+              throw 'Supply a DER public certificate, not a key container.'
+            }
+            $cert = [Security.Cryptography.X509Certificates.X509Certificate2]::new($der)
+          }
           $rsa = [Security.Cryptography.X509Certificates.RSACertificateExtensions]::GetRSAPublicKey($cert)
           $now = Get-Date
           if (!$rsa -or $rsa.KeySize -lt 2048 -or $cert.NotBefore -gt $now -or $cert.NotAfter -le $now) {
@@ -411,7 +420,7 @@ jobs:
         if: github.ref == 'refs/heads/main' && env.WWO_CHECKS_PASSED == 'true'
         shell: pwsh
         env:
-          GH_TOKEN: ${{ env.WWO_OFFICIAL_RELEASE == 'true' && github.token || '' }}
+          GH_TOKEN: ${{ env.WWO_OFFICIAL_RELEASE == 'true' && github.event.repository.private && github.token || '' }}
           PRIVATE_REPOSITORY: ${{ github.event.repository.private }}
         run: |
           $exe = Get-Item -LiteralPath 'rust/strategic-host/target/release/wwo-map-lab.exe'
@@ -448,9 +457,10 @@ jobs:
               Compress-Archive -LiteralPath (Join-Path $stage 'wwo-map-lab.exe'), (Join-Path $stage 'build.json') -DestinationPath $zip
               openssl cms -encrypt -binary -aes-256-gcm -in $zip -outform DER -out $encrypted -recip $recipient -keyopt rsa_padding_mode:oaep -keyopt rsa_oaep_md:sha256
               if ($LASTEXITCODE -or !(Get-Item -LiteralPath $encrypted).Length) { throw 'Could not encrypt the numbered game for retrieval.' }
+              "encrypted=$encrypted" >> $env:GITHUB_OUTPUT
+            } else {
+              ./rust/strategic-host/tools/allocate-wwo-build.ps1 -PublishGame (Join-Path $stage 'wwo-map-lab.exe')
             }
-            ./rust/strategic-host/tools/allocate-wwo-build.ps1 -PublishGame (Join-Path $stage 'wwo-map-lab.exe')
-            if ($encrypted) { "encrypted=$encrypted" >> $env:GITHUB_OUTPUT }
           }
           "name=$name" >> $env:GITHUB_OUTPUT
           "stage=$stage" >> $env:GITHUB_OUTPUT
@@ -461,14 +471,26 @@ jobs:
           name: ${{ steps.windows.outputs.name }}
           path: ${{ steps.windows.outputs.stage }}
       - name: Retain only the encrypted numbered game and receipt on public repositories
+        id: encrypted
         if: steps.windows.outcome == 'success' && env.WWO_OFFICIAL_RELEASE == 'true' && !github.event.repository.private
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ steps.windows.outputs.name }}-encrypted
+          name: ${{ steps.windows.outputs.name }}-encrypted-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ steps.windows.outputs.encrypted }}
           if-no-files-found: error
           retention-days: 1
           compression-level: 0
+      - name: Register the public build after encrypted upload
+        if: >-
+          steps.windows.outcome == 'success' && steps.encrypted.outcome == 'success' &&
+          env.WWO_OFFICIAL_RELEASE == 'true' && env.WWO_CHECKS_PASSED == 'true' &&
+          !github.event.repository.private
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          STAGE: ${{ steps.windows.outputs.stage }}
+        run: |
+          ./rust/strategic-host/tools/allocate-wwo-build.ps1 -PublishGame (Join-Path $env:STAGE 'wwo-map-lab.exe')
       - name: Archive the requested main Windows game in a release draft
         if: steps.windows.outcome == 'success' && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.archive_windows_game
         shell: pwsh

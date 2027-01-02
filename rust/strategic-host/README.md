@@ -395,11 +395,17 @@ Z7 水文按复杂度加密。QWG 含边界的单元、Natural Earth 的岸线�
 
 主程序构建时，`tools/game_version.rs` 将同一文字写入 Windows 文件属性和程序。标题栏、首页、地图、存档页的当前程序行与 `--version` 共用该文字。F10 和诊断保留短提交及完整提交。旧存档没有写入程序版本时，不用当前版本或经济开局号补写。
 
-用户授权正式构建后，在 `main` 手动启动 `Main validation` 并勾选 `official_release`。程序从 `wwo-build-sequence-<主版本>` 读取下一个号。若只获准 Build 001，填 `expected_build=001`。该输入仅核对序列，不能指定或重置编号。前置检查、二进制测试和交付目录准备成功后，按 Windows 文件属性核对版本再登记。首次登记创建分支，后续只快进并回读。遇冲突或回读失败时停止交付。上传失败时先查分支上的运行号。已登记的号不复用。旧 `wwo-build-sequence` 原样保留。
+用户授权正式构建后，在 `main` 手动启动 `Main validation`（`workflow_dispatch`）。仅获准构建 0.11 Build 001 时，填 `official_release=true`、`archive_windows_game=false`、`expected_build=001`。构建前从 `wwo-build-sequence-<主版本>` 读取下一号，暂不登记。`expected_build` 仅核对序列，不能指定或重置编号。前置检查、二进制测试和交付目录准备成功后，登记时再按 Windows 文件属性核对版本。首次登记创建分支，后续只快进。每次写入后回读。旧 `wwo-build-sequence` 原样保留。
 
-私有仓库通过 Actions 保留交付目录 `WWO-1900-0.11-Build-001`。`build.json` 记录版本、通道、编号、完整和短提交、工作流运行号。仅另行勾选 `archive_windows_game` 才会创建 GitHub Release 草稿并上传程序和回执。普通主线、PR 及仅选归档的构建使用 Validation。日常 `wwo-cargo.ps1 build` 使用 Development。`-IsolatedLocal` 使用 Preview，历史本地序列仅作内部记录。这些构建、测试和观察器均不登记正式号。
+私有仓库先登记，再通过 Actions 保留交付目录 `WWO-1900-0.11-Build-001`。`build.json` 记录版本、通道、编号、完整和短提交、工作流运行号。仅在另获授权并手动勾选 `archive_windows_game` 时创建 GitHub Release 草稿并上传程序和回执。普通主线、PR 及仅选归档的构建使用 Validation。日常 `wwo-cargo.ps1 build` 使用 Development。`-IsolatedLocal` 使用 Preview，历史本地序列仅作内部记录。这些构建、测试和观察器均不登记正式号。
 
-公开仓库取回正式程序时，`expected_main_sha` 填获准的完整主线提交，`recipient_cert_der` 填 RSA 公钥证书的 DER Base64。用 OpenSSL 3 在仓库外的本机私有目录运行以下前三条命令。私钥仅留本机，保留到成功取回。Actions 构件 `WWO-1900-0.11-Build-001-encrypted` 公开可见，保留一天。下载解开外层后，运行第四条命令。仅在命令成功后解压内层 ZIP，取出 `wwo-map-lab.exe` 和 `build.json`，再清理临时私钥。
+公开仓库还需将 `expected_main_sha` 填为获准的完整主线提交，`recipient_cert_der` 填为 RSA 公钥证书的 DER Base64。启动前用 OpenSSL 3 在仓库外的本机私有目录运行以下前三条命令。私钥仅留本机，保留到成功取回。
+
+公开仓库先将加密程序和回执暂存到 Actions，上传成功后才登记。上传失败不占号。构件 `WWO-1900-0.11-Build-001-encrypted-<run_id>-<run_attempt>` 公开可见，保留一天。每次重跑单独命名，不覆盖旧件。暂存成功不代表登记或交付成功。
+
+主控须确认当次工作流成功，并核对 `wwo-build-sequence-0.11` 分支头。首行须为 `WWO 0.11 Build 001`，`Source` 须与获准的主线提交一致，`Run` 须与当次 `<run_id>-<run_attempt>` 一致。遇冲突、回读失败或记录不符时停止交付，先查序列分支，禁止重复取号、复用已登记编号或跳号。
+
+核对一致后，下载当次构件并解开外层，运行第四条命令。仅在命令成功后解压内层 ZIP，取出 `wwo-map-lab.exe` 和 `build.json`，再清理临时私钥。
 
 ```powershell
 openssl req -x509 -newkey rsa:3072 -days 2 -subj /CN=WWO -keyout recipient.key -out recipient.pem
