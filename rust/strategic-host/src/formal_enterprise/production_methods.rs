@@ -1360,8 +1360,23 @@ impl InitialWorld {
         trace: &mut impl ReviewTrace,
     ) -> io::Result<()> {
         let plant = &line.plant;
-        if !plant.allows_new_method_contract() { return Ok(()); }
         let clock = self.clock;
+        let residual = inputs.queue.as_ref().is_some_and(|q| q.residual());
+        macro_rules! observe {
+            ($stage:literal, $reason:literal $(, $key:literal => $value:expr)*) => {{
+                #[cfg(feature = "cycle-observer")]
+                if inputs.interest.is_none() {
+                    eprintln!("CYCLE_RETROFIT_REVIEW {}", serde_json::json!({
+                        "day": clock.current_day(), "firm": firm, "residual": residual,
+                        "stage": $stage, "reason": $reason $(, $key: $value)*
+                    }));
+                }
+            }};
+        }
+        if !plant.allows_new_method_contract() {
+            observe!("eligibility", "site_restricted");
+            return Ok(());
+        }
         let now = clock.snapshot().total_minutes;
         let org = plant.organization();
         if let Some(job) = line.state.retrofit() {
@@ -1382,6 +1397,7 @@ impl InitialWorld {
                 line.state.retain_commissioned_stock(carry);
                 line.plant = Line::project(base, &line.state)?;
                 line.project_salin_transfer(self.private_credit(), self.economic_opening.industry_still_credit());
+                observe!("conversion", "completed", "target" => line.state.current_id());
                 // For sites yet to produce, the projected bill supplies the first opening balance.
                 if self
                     .enterprises
@@ -1421,17 +1437,26 @@ impl InitialWorld {
                 )
             })
         {
+            observe!("eligibility", "site_unavailable");
             return Ok(());
         }
-        let Some(authority) = self.verified_retrofit_operator(plant, credit, None) else { return Ok(()) };
+        let Some(authority) = self.verified_retrofit_operator(plant, credit, None) else {
+            observe!("eligibility", "no_verified_operator");
+            return Ok(());
+        };
         let operator = authority.as_str();
+        observe!("authority", "verified_operator", "operator" => operator);
         let known = |id: &str| self.operator_pm_known_on(operator, plant, id, clock.current_day());
         let payer = site.map_or_else(|| plant.account(), |s| s.settlement_account.clone());
         let Some(owner) = self
             .organization(operator)
             .and_then(|o| o.firm.as_deref())
-        else { return Ok(()); };
+        else {
+            observe!("eligibility", "no_owner");
+            return Ok(());
+        };
         if self.player_directs(operator) && self.enterprises.stopped.contains(owner) {
+            observe!("eligibility", "player_stop");
             return Ok(());
         }
         let Some(cash) = self
@@ -1440,10 +1465,12 @@ impl InitialWorld {
             .filter(|b| b.account_id == payer)
             .map(|b| b.available - self.ledger.dividend_guard(&payer, firm))
         else {
+            observe!("eligibility", "no_payer_account");
             return Ok(());
         };
         let lines = site.map_or(plant.daily_capacity, |s| s.daily_capacity);
         if !(1..=1000).contains(&lines) || cash <= 0 {
+            observe!("eligibility", "capacity_or_cash", "lines" => lines, "cash" => cash);
             return Ok(());
         }
         let scale = plant.batch_scale();
@@ -1454,8 +1481,10 @@ impl InitialWorld {
             m.unlocked(clock, known)
                 && i64::from(m.retrofit_centimes) * lines <= cash * i64::from(scale)
         }) {
+            observe!("eligibility", "no_unlocked_affordable_method");
             return Ok(());
         }
+        observe!("eligibility", "unlocked_affordable_method");
         let kit_organizations = inputs.kit_organizations
             .get_or_insert_with(|| self.pending_kit_organizations());
         let pending = if kit_organizations.contains(&org) {
@@ -1470,26 +1499,32 @@ impl InitialWorld {
             if target.recipe != plant.recipe
                 || !crate::tech_pm::industrial::site_allows(plant.registered_key(), &order.target)
                 || !target.unlocked(clock, known) {
+                observe!("eligibility", "pending_target_blocked", "target" => order.target);
                 return Ok(());
             }
         }
-        let residual = inputs.queue.as_ref().is_some_and(|q| q.residual());
         if residual && pending.as_ref().is_some_and(|o| o.ready || !o.staged()) {
+            observe!("eligibility", "not_staged_remainder");
             return Ok(());
         }
         if (residual || pending.as_ref().is_some_and(|o| o.staged() && !o.ready))
             && inputs.queue.as_ref().is_some_and(|q|
                 !q.same_project(firm, pending.as_ref().map(|o| o.key.as_str())))
-        { return Ok(()); }
+        {
+            observe!("eligibility", "project_changed");
+            return Ok(());
+        }
         let preview = inputs.interest.as_ref().and_then(|book| book.close)
             .filter(|_| pending.as_ref().is_some_and(|o| o.staged() && !o.ready));
         let continuation = if let Some(order) = pending.as_ref().filter(|o| o.staged() && !o.ready) {
             let options = catalog().site_options(&plant.recipe, order.lines, scale);
             let method = options.method(&order.target)?;
             if (inputs.interest.is_none() && self.player_directs(operator)) || order.lines != lines as u32 {
+                observe!("eligibility", "manual_or_resized");
                 return Ok(());
             }
             let Some(balance) = self.staged_balance_for_shift(plant, method, order.lines, Some(order), preview) else {
+                observe!("eligibility", "no_staged_balance");
                 return Ok(());
             };
             Some(balance)
@@ -1504,6 +1539,7 @@ impl InitialWorld {
             { return Ok(()); }
         }
         if (pending.is_none() || continuation.is_some()) && self.org_registry.allocation.stopped(operator,"production") {
+            observe!("eligibility", "production_stopped");
             return Ok(());
         }
         if pending
@@ -1512,6 +1548,7 @@ impl InitialWorld {
                 || self.last_kit_day(o) == Some(preview.unwrap_or(now) / MINUTES_PER_DAY)
                 || self.org_registry.allocation.kit_stored(&o.key))
         {
+            observe!("eligibility", "pending_kit_blocked");
             return Ok(());
         }
 
@@ -1524,13 +1561,18 @@ impl InitialWorld {
                 .map(|(account, amount)| (account.to_owned(), amount)).collect()
         }).get(&payer).copied().unwrap_or_default();
         if unpaid != 0 {
+            observe!("eligibility", "unpaid_wages");
             return Ok(());
         }
         let market = self.macro_economy.markets()[&plant.polity].id.clone();
         let registered = self.administrative_market_book.as_ref().and_then(|b| b.plant_market(plant, &market));
-        if plant.requires_still_market() && registered.is_none() { return Ok(()); }
+        if plant.requires_still_market() && registered.is_none() {
+            observe!("eligibility", "unregistered_market");
+            return Ok(());
+        }
         let center = registered.unwrap_or(&market).to_owned();
         let Some(node) = self.macro_economy.local.get(&center) else {
+            observe!("eligibility", "no_local_market");
             return Ok(());
         };
         let wage_bp = inputs.crisis
@@ -1576,6 +1618,8 @@ impl InitialWorld {
             inputs.interest.as_ref().and_then(|book| book.measured_still.as_ref()))?;
         let target = decision.recommended_id();
         if target == line.state.current_id() {
+            observe!("evaluated", "keep_current", "target" => target,
+                "estimates" => decision.estimates.len(), "first_block" => decision.unavailable.first());
             if let Some(order) = pending.as_ref() {
                 let active = options.method(target)?;
                 if decision.estimates.iter().any(|e| e.method_id == order.target && e.horizon_gain_milli <= 0)
@@ -1590,6 +1634,7 @@ impl InitialWorld {
             return Ok(());
         }
         if !residual { trace.count(|s| s.recommended += 1); }
+        observe!("evaluated", "recommended", "target" => target);
         // Only a verified payment on this exact unfinished project can
         // replace the original reason to shop. Reprice the balance below.
         let paid_followup = self.economic_opening.industry_kit_followup()
@@ -1638,7 +1683,10 @@ impl InitialWorld {
                 options.methods().filter(|m| propensity::energy_saving(comparison, m, price))
                     .map(|m| m.id.as_str()).collect()
             };
-            if !paid_followup && !general_motive && energy_savers.is_empty() { return Ok(()); }
+            if !paid_followup && !general_motive && energy_savers.is_empty() {
+                observe!("adoption", "no_motive", "target" => target);
+                return Ok(());
+            }
             trace.phase(|s| &mut s.budget_select_time);
             let owner = owner.to_owned();
             let operator = operator.to_owned();
@@ -1760,6 +1808,7 @@ impl InitialWorld {
                 }};
             }
             if !residual { trace.count(|s| s.candidate_factories += 1); }
+            observe!("procurement", "selection", "target" => target);
             for estimate in decision
                 .estimates
                 .iter()
@@ -1825,6 +1874,7 @@ impl InitialWorld {
                     eprintln!("P494B candidate day={} firm={firm} target={} active={active_estimate} cushion={cushion:?} own={own} full={full} limit={limit} budget={budget} invoice={invoice:?} quoted={}", clock.current_day(), method.id, quote.is_some());
                 }
                 let Some(mut kit) = quote else {
+                    observe!("quote", "no_budgeted_kit", "target" => method.id, "budget" => budget);
                     staged_candidate |= estimate.method_id == target;
                     next_candidate!()
                 };
@@ -1887,7 +1937,10 @@ impl InitialWorld {
                             }
                         }
                     }
-                    let Some(contract) = contract else { next_candidate!() };
+                    let Some(contract) = contract else {
+                        observe!("quote", "no_credit_contract", "target" => method.id);
+                        next_candidate!()
+                    };
                     Some(contract)
                 } else {
                     None
@@ -1931,21 +1984,37 @@ impl InitialWorld {
                 && (paid_followup || general_motive || energy_savers.contains(target))
                 && crate::tech_pm::industrial::compatible_predecessor(&active.id, target)
             {
-                let Some(week) = cushion else { return Ok(()) };
+                let Some(week) = cushion else {
+                    observe!("installment", "no_weekly_estimate", "target" => target);
+                    return Ok(());
+                };
                 let Some(estimate) = decision.estimates.iter().find(|e| e.method_id == target
                     && e.horizon_gain_milli > 0 && e.daily_gain_milli > 0 && e.daily.margin_milli() > 0)
-                    else { return Ok(()) };
+                    else {
+                        observe!("installment", "insufficient_gain", "target" => target);
+                        return Ok(());
+                    };
                 let method = options.method(target)?;
                 let budget = cash - week - i64::from(method.retrofit_centimes);
-                if budget <= 0 { return Ok(()); }
+                if budget <= 0 {
+                    observe!("installment", "no_budget", "target" => target);
+                    return Ok(());
+                }
                 let Some(balance) = continuation.or_else(|| self.staged_balance(plant, method, lines as u32, None))
-                    else { return Ok(()) };
+                    else {
+                        observe!("installment", "no_balance", "target" => target);
+                        return Ok(());
+                    };
                 let need = i64::from(method.equipment_milli["machinery"]);
                 let complete_only = inputs.queue.is_some() && !residual;
                 if let Some(queue) = &mut inputs.queue {
-                    if residual && !queue.permits(firm, target, &payer, balance.paid) { return Ok(()); }
+                    if residual && !queue.permits(firm, target, &payer, balance.paid) {
+                        observe!("installment", "queue_blocked", "target" => target);
+                        return Ok(());
+                    }
                     if complete_only && balance.paid == 0 {
                         queue.defer(firm, target, &payer, 0);
+                        observe!("installment", "deferred", "target" => target);
                         return Ok(());
                     }
                 }
@@ -1955,6 +2024,7 @@ impl InitialWorld {
                     if complete_only {
                         inputs.queue.as_mut().unwrap().defer(firm, target, &payer, balance.paid);
                     }
+                    observe!("installment", "no_viable_kit", "target" => target, "deferred" => complete_only);
                     return Ok(());
                 };
                 if (balance.paid > 0 || kit.quantity() < need)
@@ -1972,6 +2042,7 @@ impl InitialWorld {
                     || !(kit.staged() && kit_organizations.contains(&org))
                         && (self.has_owned_equipment(&org)
                             || self.allocation_room(&operator) <= inputs.installing.get(&operator).copied().unwrap_or(0)) {
+                    observe!("procurement", "commitment_or_capacity", "order" => kit.key());
                     return Ok(());
                 }
                 trace.end();
@@ -1984,6 +2055,9 @@ impl InitialWorld {
                     }
                 });
                 trace.phase(|s| &mut s.checkout_time);
+                // The best quote can differ from the recommendation. A checkout
+                // attempt is not a receipt; match the order to the freight book.
+                observe!("procurement", "checkout_attempt", "order" => kit.key(), "cost" => kit.total);
                 self.checkout_kit(kit, &payer, loan)?;
                 trace.end();
                 // Ok can be a stale/no-capacity no-op. Count only a NEW signed
@@ -1996,22 +2070,29 @@ impl InitialWorld {
                 // Every lot in this quote belongs to plant.organization().
                 // A stale/no-op checkout gives only a harmless false positive.
                 kit_organizations.insert(org);
+            } else {
+                observe!("procurement", "no_viable_selection", "target" => target);
             }
             return Ok(());
         };
         trace.phase(|s| &mut s.verify_time);
         let method = options.method(target)?;
-        if order.target != target { return Ok(()); }
+        if order.target != target {
+            observe!("conversion", "target_mismatch", "target" => order.target);
+            return Ok(());
+        }
         if crate::tech_pm::industrial::installed_hull(options.method(line.state.current_id())?).is_some()
             && self.occupied_merchant_hulls(&plant.account()) != 0 {
             // The conversion stops the whole registered line. Its purchased
             // equipment waits in custody until all booked ships have returned.
+            observe!("conversion", "hulls_busy", "target" => target);
             return Ok(());
         }
         if !order.matches_bill(options.method(line.state.current_id())?, method) {
             return Err(invalid("delivered conversion materials do not match the contract"));
         }
         if let Err(error) = self.verify_kit_payment(&order, &payer, plant) {
+            observe!("conversion", "unverified_payment", "target" => target);
             if self.economic_opening.industry_lighting() { return Err(error); }
             return Ok(());
         }
@@ -2051,6 +2132,7 @@ impl InitialWorld {
         trace.phase(|s| &mut s.install_time);
         trace.count(|s| { s.funded += 1; s.install_attempts += 1; });
         self.install_kit(order, now);
+        observe!("conversion", "installation_started", "target" => target);
         trace.end();
         // This Order came from nonempty pending lots. begin_funded has paid,
         // and no operation removed the lots before installation.

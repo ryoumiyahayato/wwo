@@ -115,6 +115,15 @@ impl InitialWorld {
     }
 
     pub(super) fn review_institutional_research(&mut self,batch:&Batch,day:i64)->io::Result<()> {
+        macro_rules! observe {
+            ($owner:expr, $stage:literal, $reason:literal $(, $candidate:expr)?) => {{
+                #[cfg(feature = "cycle-observer")]
+                eprintln!("CYCLE_RESEARCH_REVIEW {}", serde_json::json!({
+                    "day": day, "owner": $owner, "stage": $stage, "reason": $reason
+                    $(, "candidate": $candidate)?
+                }));
+            }};
+        }
         let mut due:BTreeSet<_>=batch.enterprises.iter().chain(&batch.plants)
             .chain(&batch.civic_publishers).chain(&batch.mutual_aid_research).cloned().collect();
         due.extend(self.runtime_organizations.values().filter(|o|
@@ -132,18 +141,35 @@ impl InitialWorld {
         }
         for (id,topics) in windows {
             if due.contains(&id) || !self.vacant_unpaused_research(&id)
-                || self.patent_request(&id).is_some() || !self.research_slot_available(&id,false){continue;}
-            let Some((_,_,cap))=self.autonomous_civic_research_funds(&id) else{continue};
+                || self.patent_request(&id).is_some() || !self.research_slot_available(&id,false) {
+                observe!(id, "window", "regular_due_or_blocked");
+                continue;
+            }
+            let Some((_,_,cap))=self.autonomous_civic_research_funds(&id) else {
+                observe!(id, "window", "no_authorized_budget");
+                continue;
+            };
             let choice=self.ranked_research(&id,None).filter(|(key,t,_)|topics.contains(*key)
                 && i64::from(t.research_days)<=cap && !self.defer_automatic_study(&id,key))
                 .min_by_key(|(key,t,rank)|(*rank,t.research_days,*key)).map(|(key,_,_)|key.to_owned());
-            if let Some(key)=choice{self.start_research(&id,&key)?;}
+            if let Some(key)=choice {
+                self.start_research(&id,&key)?;
+                observe!(id, "window", "started", key);
+            } else {
+                observe!(id, "window", "no_eligible_topic");
+            }
         }
         let mut schools=BTreeMap::new();
         for id in due {
             self.review_patent_listing(&id);
-            if self.review_workshop_wait(&id,day) {continue;}
-            if !self.vacant_unpaused_research(&id) || self.patent_request(&id).is_some() {continue;}
+            if self.review_workshop_wait(&id,day) {
+                observe!(id, "review", "workshop_wait");
+                continue;
+            }
+            if !self.vacant_unpaused_research(&id) || self.patent_request(&id).is_some() {
+                observe!(id, "review", "paused_active_or_patent");
+                continue;
+            }
             let firm=self.organization(&id).is_some_and(|o|o.kind==OrganizationKind::Enterprise);
             if firm {
                 self.close_due_apprenticeship(&id,day);
@@ -151,21 +177,36 @@ impl InitialWorld {
             }
             let cap=if firm {self.enterprise_research_cap(&id,&arrears,&busy,&crisis)}
                 else {self.autonomous_civic_research_funds(&id).map(|(_,_,n)|n)};
-            let Some(cap)=cap else {continue};
-            if !self.research_slot_available(&id,false) {continue;}
+            let Some(cap)=cap else {
+                observe!(id, "review", "no_authorized_budget");
+                continue;
+            };
+            if !self.research_slot_available(&id,false) {
+                observe!(id, "review", "no_slot");
+                continue;
+            }
             let selection=self.choose_funded_research(&id,cap,&crisis);
             let subject=selection.as_ref().map(|(id,_)|id.as_str());
             let general=selection.as_ref().is_none_or(|(_,general)|*general);
             if firm && self.finance.private_credit.active_operator(&id)==Some(id.as_str()) {
-                if self.review_industrial_proposal(&id,subject,general,cap) {continue;}
+                if self.review_industrial_proposal(&id,subject,general,cap) {
+                    observe!(id, "choice", "proposal_pending", subject);
+                    continue;
+                }
                 // A genuine skill gap can precede a generic study. Never displace
                 // a specific conversion, a protected agenda or an existing order.
                 if general
-                    && self.offer_local_apprenticeship(&id,cap,&mut schools)? {continue;}
+                    && self.offer_local_apprenticeship(&id,cap,&mut schools)? {
+                    observe!(id, "choice", "apprenticeship", subject);
+                    continue;
+                }
             }
             if let Some(subject)=subject {
                 self.start_research(&id,subject)?;
                 if firm {self.mark_automatic_workshop(&id,subject);}
+                observe!(id, "choice", "started", subject);
+            } else {
+                observe!(id, "choice", "no_funded_topic");
             }
         }
         Ok(())
