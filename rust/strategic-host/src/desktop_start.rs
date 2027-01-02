@@ -277,9 +277,10 @@ fn focus_existing_wwo_window() -> bool {
         let tlen = unsafe { GetWindowTextW(hwnd, title_buf.as_mut_ptr(), title_buf.len() as i32) };
         let title = if tlen > 0 { String::from_utf16_lossy(&title_buf[..tlen as usize]) } else { String::new() };
         let own_window = if option_env!("WWO_ISOLATED_LOCAL_ROOT").is_some() {
-            title.starts_with("WWO 组织 |")
+            title.starts_with(crate::build_identity::display()) || title.starts_with("WWO 组织 |")
         } else {
             class_name == "WWOStartupSplash" || title.starts_with("WWO |") || title == "WWO 运行诊断"
+                || (title.starts_with("WWO 1900 — ") && !title.contains(" · Preview"))
         };
         if own_window {
             let found = unsafe { &mut *(lparam as *mut isize) };

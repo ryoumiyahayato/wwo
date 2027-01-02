@@ -115,7 +115,7 @@ $previousData = $env:WWO_DATA_DIR
 $previousRustFlags = $env:RUSTFLAGS
 $previousEncodedRustFlags = $env:CARGO_ENCODED_RUSTFLAGS
 $buildEnvironment = @{}
-foreach ($name in 'RUSTC_WORKSPACE_WRAPPER', 'WWO_BUILD_SOURCE', 'WWO_BUILD_ALLOCATION', 'WWO_BUILD_SHELL', 'WWO_BUILD_ALLOCATOR', 'WWO_BUILD_RECEIPT', 'WWO_ISOLATED_LOCAL_ROOT') {
+foreach ($name in 'RUSTC_WORKSPACE_WRAPPER', 'WWO_BUILD_SOURCE', 'WWO_BUILD_ALLOCATION', 'WWO_BUILD_SHELL', 'WWO_BUILD_ALLOCATOR', 'WWO_BUILD_RECEIPT', 'WWO_RELEASE_NUMBER', 'WWO_ISOLATED_LOCAL_ROOT') {
     $buildEnvironment[$name] = [Environment]::GetEnvironmentVariable($name)
 }
 . (Join-Path $PSScriptRoot 'wwo-build-context.ps1')
@@ -176,12 +176,9 @@ try {
         $retirement = 'already-retired'
     }
 
-    Set-WwoBuildContext $hostRoot $target.FullName
+    Set-WwoBuildContext $hostRoot $target.FullName -IsolatedLocal:$IsolatedLocal
     $env:WWO_ISOLATED_LOCAL_ROOT = $null
     if ($IsolatedLocal) {
-        # Number local builds within this worktree, without touching the shared sequence.
-        $env:WWO_BUILD_ALLOCATION = 'local'
-        $env:WWO_BUILD_SOURCE += '|local'
         if (!$LocalRecords) { $LocalRecords = Join-Path $workspace "$leaf-records" }
         $records = New-Item -ItemType Directory -Force -Path $LocalRecords
         $env:WWO_ISOLATED_LOCAL_ROOT = $records.FullName
@@ -208,7 +205,11 @@ try {
         Write-BuildUsage $target.FullName @{
             utc = [DateTime]::UtcNow.ToString('o')
             commit = $commit
-            build = if ([IO.File]::Exists($buildReceipt)) { [IO.File]::ReadAllText($buildReceipt) }
+            short_commit = $commit.Substring(0, 9)
+            game_version = Get-WwoGameVersion $hostRoot
+            channel = $env:WWO_BUILD_ALLOCATION
+            build = $null  # Official release numbers never originate in the local cache.
+            local_number = if ($buildReceipt -and [IO.File]::Exists($buildReceipt)) { [IO.File]::ReadAllText($buildReceipt) }
             command = $Command
             profile = $profile
             cargo_ms = $timer.ElapsedMilliseconds
@@ -228,7 +229,7 @@ try {
     if ($Restart -and !$code) {
         # Child startup reads the unified configuration instead of Cargo's developer data setting.
         $env:WWO_DATA_DIR = $previousData
-        Update-WwoProgram (Join-Path $profileDirectory 'wwo-map-lab.exe')
+        Update-WwoProgram (Join-Path $profileDirectory 'wwo-map-lab.exe') -Development
     }
     exit $code
 } finally {

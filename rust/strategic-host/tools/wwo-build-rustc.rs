@@ -11,7 +11,7 @@ fn run() -> io::Result<ExitCode> {
         .is_some_and(|kinds| kinds.split(',').any(|kind| kind == "link")));
     if linked && option("--crate-name") == Some("wwo_map_lab")
         && !args.iter().any(|arg| arg == "--test")
-        && env::var_os("WWO_BUILD_ALLOCATION").as_deref() != Some(std::ffi::OsStr::new("validation"))
+        && env::var_os("WWO_BUILD_ALLOCATION").as_deref() == Some(std::ffi::OsStr::new("local"))
     {
         let receipt = PathBuf::from(env::var_os("WWO_BUILD_RECEIPT")
             .ok_or_else(|| io::Error::other("WWO build receipt path missing"))?);
@@ -35,7 +35,7 @@ fn run() -> io::Result<ExitCode> {
         };
         let source = env::var("WWO_BUILD_SOURCE").map_err(io::Error::other)?;
         let out = PathBuf::from(env::var_os("OUT_DIR").ok_or_else(|| io::Error::other("WWO build output directory missing"))?);
-        let identity = format!("{number}|{source}");
+        let identity = format!("{number}|{source}|local");
         let destination = out.join("wwo-build-id.txt");
         if fs::read_to_string(&destination).as_deref().ok() != Some(&identity) {
             fs::write(destination, identity)?;

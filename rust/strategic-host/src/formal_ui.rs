@@ -1436,7 +1436,7 @@ impl Display<'_> {
         let state=self.session.map_or("Offline map".into(),|s|format!("R68 clock: {} min | {}",s.total_minutes,
             if s.paused{"paused".into()}else{format!("{}x",s.speed)}));
         let build=crate::build_identity::get();
-        let left_rows=[self.skin.choose("世界与版本", "World and build").into(),crate::build_identity::display().into(),format!("Source: {}",build.state),
+        let left_rows=[self.skin.choose("世界与版本", "World and build").into(),crate::build_identity::display().into(),format!("Source: {} · {}",build.short_commit(),build.state),
             build.commit.into(),state,format!("{level} / {}",self.mode.key()),
             format!("Center: {:.4}, {:.4}",pos[0],pos[1]),format!("Scale: {:.1} m/px",self.camera.mpp)];
         let mut right_rows=vec![self.skin.choose("资源与渲染", "Resources and renderer").into(),format!("Data: {}",self.resource_root.display())];
@@ -1665,10 +1665,9 @@ impl Display<'_> {
             self.skin.text(t,description,0,[x+8.,top],w-16.,p.muted);
             return;
         }
+        // The opening revision is a compatibility ID, never the writer's game version.
         let build = preview.and_then(|info|info.build).filter(|&n|n>0)
-            .map(|n|format!("Build {n}"))
-            .or_else(|| preview.and_then(|info| info.economy)
-                .map(|v| format!("{} V{v}", self.skin.choose("经济版本", "Economy"))))
+            .map(|n|format!("{} {n}", self.skin.choose("原存档构建", "Saved build")))
             .unwrap_or_default();
         let build_width = self.skin.width(&build,0)+2.;
         self.skin.text_scaled(t,&build,0,[x+w-9.,top,build_width],p.muted,1.,true);

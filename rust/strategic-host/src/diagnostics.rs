@@ -140,8 +140,10 @@ fn try_context() -> Option<MutexGuard<'static, RuntimeContext>> {
 }
 
 pub fn build_version() -> String {
-    format!("{} | {}", env!("CARGO_PKG_VERSION"),
-        include_str!(concat!(env!("OUT_DIR"), "/wwo-build-id.txt")).trim())
+    let raw = include_str!(concat!(env!("OUT_DIR"), "/wwo-build-id.txt")).trim();
+    let commit = raw.split('|').nth(1).unwrap_or("unknown");
+    let short = commit.get(..9).unwrap_or(commit);
+    format!("{} | {short} | {raw}", env!("WWO_DISPLAY_VERSION"))
 }
 
 fn absolute_path(path: &Path) -> PathBuf {

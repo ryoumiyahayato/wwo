@@ -8,8 +8,12 @@ on:
     branches: [main]
   workflow_dispatch:
     inputs:
+      official_release:
+        description: Authorize the next numbered playable Windows Release on main and archive a draft
+        type: boolean
+        default: false
       archive_windows_game:
-        description: Save the Windows game EXE to an unpublished release draft
+        description: Save an unnumbered Windows validation EXE to an unpublished release draft
         type: boolean
         default: false
 
@@ -17,8 +21,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: main-validation-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  group: main-validation-${{ inputs.official_release && 'official-release' || github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ !inputs.official_release }}
 
 jobs:
   source-checks:
@@ -325,6 +329,8 @@ jobs:
 
   rust-windows:
     name: Build Rust Windows game
+    env:
+      WWO_OFFICIAL_RELEASE: ${{ github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.official_release }}
     runs-on: windows-latest
     timeout-minutes: 40
     permissions:
@@ -337,10 +343,11 @@ jobs:
         working-directory: rust/strategic-host
         shell: pwsh
         env:
-          GH_TOKEN: ${{ github.ref == 'refs/heads/main' && github.token || '' }}
+          GH_TOKEN: ${{ env.WWO_OFFICIAL_RELEASE == 'true' && github.token || '' }}
         run: |
           . ./tools/wwo-build-context.ps1
-          Set-WwoBuildContext $PWD.Path (Join-Path $PWD 'target') -Validation:($env:GITHUB_REF -ne 'refs/heads/main')
+          $official = $env:WWO_OFFICIAL_RELEASE -eq 'true'
+          Set-WwoBuildContext $PWD.Path (Join-Path $PWD 'target') -Validation:(!$official) -OfficialRelease:$official
           cargo +stable build --release --locked --bin wwo-map-lab --bin wwo-formal-state
       - name: Reuse official map test resources
         uses: actions/cache@v4
@@ -361,32 +368,61 @@ jobs:
           cargo +stable test --locked --manifest-path rust/strategic-host/Cargo.toml --bins
           if ($LASTEXITCODE) { throw 'Windows game binary tests failed.' }
       - name: Stage the offline Windows build
+        id: windows
         if: github.ref == 'refs/heads/main'
         shell: pwsh
+        env:
+          GH_TOKEN: ${{ env.WWO_OFFICIAL_RELEASE == 'true' && github.token || '' }}
         run: |
-          $stage = Join-Path $env:RUNNER_TEMP 'wwo-rust-windows'
+          $exe = Get-Item -LiteralPath 'rust/strategic-host/target/release/wwo-map-lab.exe'
+          $info = $exe.VersionInfo
+          $version = "$($info.ProductMajorPart).$($info.ProductMinorPart)"
+          $official = $env:WWO_OFFICIAL_RELEASE -eq 'true'
+          $channel = if ($official) { 'release' } else { 'validation' }
+          $short = $env:GITHUB_SHA.Substring(0, 9)
+          $build = if ($official) { '{0:D3}' -f $info.ProductPrivatePart }
+          $suffix = if ($official) { "Build-$build" } else { "validation-$short" }
+          $name = "WWO-1900-$version-$suffix"
+          $stage = Join-Path $env:RUNNER_TEMP $name
           New-Item -ItemType Directory -Path $stage | Out-Null
-          Copy-Item rust/strategic-host/target/release/wwo-map-lab.exe -Destination $stage
+          Copy-Item -LiteralPath $exe.FullName -Destination $stage
           Copy-Item rust/strategic-host/target/release/wwo-formal-state.exe -Destination $stage
           ./rust/strategic-host/tools/package_population.ps1 -DataDirectory (Join-Path $stage 'data')
           Copy-Item data/menu-themes -Destination (Join-Path $stage 'data') -Recurse
           Copy-Item data/city-overlays -Destination (Join-Path $stage 'data') -Recurse
+          [ordered]@{
+            label = $info.ProductVersion
+            version = $version
+            channel = $channel
+            build = $build
+            commit = $env:GITHUB_SHA
+            short_commit = $short
+            run = "$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
+          } | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $stage 'build.json') -Encoding utf8
+          if ($official) {
+            ./rust/strategic-host/tools/allocate-wwo-build.ps1 -PublishGame (Join-Path $stage 'wwo-map-lab.exe')
+          }
+          "name=$name" >> $env:GITHUB_OUTPUT
+          "stage=$stage" >> $env:GITHUB_OUTPUT
       - name: Retain the Windows build in private repositories
         if: github.ref == 'refs/heads/main' && github.event.repository.private
         uses: actions/upload-artifact@v4
         with:
-          name: wwo-rust-windows
-          path: ${{ runner.temp }}/wwo-rust-windows
+          name: ${{ steps.windows.outputs.name }}
+          path: ${{ steps.windows.outputs.stage }}
       - name: Archive the requested main Windows game in a release draft
-        if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.archive_windows_game
+        if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && (inputs.official_release || inputs.archive_windows_game)
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
+          STAGE: ${{ steps.windows.outputs.stage }}
+          ARTIFACT: ${{ steps.windows.outputs.name }}
         run: |
-          $exe = Join-Path $env:RUNNER_TEMP 'wwo-rust-windows/wwo-map-lab.exe'
-          $shortCommit = $env:GITHUB_SHA.Substring(0, 10)
-          $tag = "wwo-rust-windows-$shortCommit-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
+          $exe = Join-Path $env:STAGE 'wwo-map-lab.exe'
+          $record = Join-Path $env:STAGE 'build.json'
+          $build = Get-Content -LiteralPath $record -Raw | ConvertFrom-Json
+          $tag = "$env:ARTIFACT-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
           $runUrl = "$env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/actions/runs/$env:GITHUB_RUN_ID"
-          gh release create $tag $exe --repo $env:GITHUB_REPOSITORY --draft `
-            --target $env:GITHUB_SHA --title "WWO Rust Windows $shortCommit" --notes "Main validation: $runUrl"
+          gh release create $tag $exe $record --repo $env:GITHUB_REPOSITORY --draft `
+            --target $env:GITHUB_SHA --title $build.label --notes "Source $($build.short_commit) | $runUrl"
           if ($LASTEXITCODE) { throw 'Could not save the Windows game to an unpublished release draft.' }

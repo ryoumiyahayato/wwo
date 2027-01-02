@@ -1,5 +1,7 @@
+param([switch] $Plan, [string] $PublishGame)
+
 $ErrorActionPreference = 'Stop'
-if ($env:WWO_BUILD_ALLOCATION -eq 'local') {
+if (!$Plan -and !$PublishGame -and $env:WWO_BUILD_ALLOCATION -eq 'local') {
     $directory = Split-Path -Parent $env:WWO_BUILD_RECEIPT
     if (!$directory -or $directory -ne $env:CARGO_TARGET_DIR -or
         (Split-Path -Leaf $directory) -eq '.wwo-historical-population-v31-target') {
@@ -16,8 +18,18 @@ if ($env:WWO_BUILD_ALLOCATION -eq 'local') {
     Write-Output $number
     exit 0
 }
+# Only a manually authorized main release can plan or publish a game number.
+if ((!$Plan -and !$PublishGame) -or ($Plan -and $PublishGame) -or
+    $env:GITHUB_ACTIONS -ne 'true' -or $env:GITHUB_EVENT_NAME -ne 'workflow_dispatch' -or
+    $env:GITHUB_REF -ne 'refs/heads/main' -or $env:WWO_OFFICIAL_RELEASE -ne 'true' -or
+    $env:GITHUB_REPOSITORY -ne 'ryoumiyahayato/wwo') {
+    throw 'Official numbers are reserved for the manual Windows release workflow on main.'
+}
+. (Join-Path $PSScriptRoot 'wwo-build-context.ps1')
+$version = Get-WwoGameVersion (Split-Path -Parent $PSScriptRoot)
 $repo = 'repos/ryoumiyahayato/wwo/git'
-$branch = 'heads/wwo-build-sequence'
+# A new game series starts with no ref. Never rewrite a previous sequence.
+$branch = "heads/wwo-build-sequence-$version"
 $ref = "refs/$branch"
 
 function Invoke-SequenceApi([string[]] $Arguments) {
@@ -36,39 +48,43 @@ function Read-SequenceHead {
     ($refs | ConvertFrom-Json | Where-Object { $_.ref -eq $ref }).object.sha
 }
 
-for ($attempt = 0; $attempt -lt 5; $attempt++) {
-    $head = Read-SequenceHead
-    $number = 1L
-    if ($head) {
-        $parent = $head
-        $body = Invoke-SequenceApi @("$repo/commits/$parent")
-        $base = $body | ConvertFrom-Json
-        if (($base.message -split "`n", 2)[0] -notmatch '^WWO Build ([1-9][0-9]*)$') {
-            throw 'The shared WWO build sequence has an invalid head.'
-        }
-        $tree = $base.tree.sha
-        $number = [long]$Matches[1] + 1L
-    } else {
-        $parent = Invoke-SequenceApi @("$repo/ref/heads/main", '--jq', '.object.sha')
-        $tree = Invoke-SequenceApi @("$repo/commits/$parent", '--jq', '.tree.sha')
+$head = Read-SequenceHead
+$number = 1
+if ($head) {
+    $parent = $head
+    $base = Invoke-SequenceApi @("$repo/commits/$parent") | ConvertFrom-Json
+    $series = [regex]::Escape($version)
+    if (($base.message -split "`n", 2)[0] -notmatch "^WWO $series Build ([0-9]{3,})$") {
+        throw 'The WWO game series has an invalid head.'
     }
-    $reservation = Split-Path -Leaf $env:WWO_BUILD_RECEIPT
-    $message = "WWO Build $number`n`nSource $env:WWO_BUILD_SOURCE`nReservation $reservation"
-    $candidate = Invoke-SequenceApi @('--method', 'POST', "$repo/commits", '-f', "message=$message",
-        '-f', "tree=$tree", '-f', "parents[]=$parent", '--jq', '.sha')
-    if ($head) {
-        # Two runners can read the same parent. Only its first child can fast-forward the ref.
-        $result = & gh api --method PATCH "$repo/refs/$branch" -f "sha=$candidate" -F 'force=false' 2>&1
-    } else {
-        $result = & gh api --method POST "$repo/refs" -f "ref=$ref" -f "sha=$candidate" 2>&1
-    }
-    if (!$LASTEXITCODE) {
-        # GitHub can accept a second identical commit as a successful no-op. The message
-        # includes the per-invocation receipt name to distinguish concurrent reservations.
-        Write-Output $number
-        exit 0
-    }
-    $next = Read-SequenceHead
-    if (!$next -or $next -eq $head) { throw "Cannot advance the shared WWO build sequence. $result" }
+    $number = [int]$Matches[1] + 1
+    if ($number -lt 2 -or $number -gt 65535) { throw 'Invalid Windows release number.' }
+    $tree = $base.tree.sha
+} else {
+    $parent = $env:GITHUB_SHA
 }
-throw 'The shared WWO build sequence changed during every allocation attempt.'
+# A failed build or test has not consumed the proposed number.
+if ($Plan) { return $number }
+
+$game = [Diagnostics.FileVersionInfo]::GetVersionInfo((Get-Item -LiteralPath $PublishGame).FullName)
+$digits = '{0:D3}' -f $number
+if ("$($game.ProductMajorPart).$($game.ProductMinorPart)" -ne $version -or
+    $game.ProductPrivatePart -ne $number -or !$game.ProductVersion.EndsWith(" Build $digits")) {
+    throw 'The staged game no longer matches the next release. Do not publish this binary.'
+}
+if (!$head) { $tree = Invoke-SequenceApi @("$repo/commits/$parent", '--jq', '.tree.sha') }
+$source = $env:GITHUB_SHA
+$short = $source.Substring(0, 9)
+$reservation = "$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
+$message = "WWO $version Build $digits`n`nSource $short ($source)`nRun $reservation"
+$candidate = Invoke-SequenceApi @('--method', 'POST', "$repo/commits", '-f', "message=$message",
+    '-f', "tree=$tree", '-f', "parents[]=$parent", '--jq', '.sha')
+# Refuse a racing reservation. Never re-number an already linked program.
+if ($head) {
+    $null = & gh api --method PATCH "$repo/refs/$branch" -f "sha=$candidate" -F 'force=false'
+} else {
+    $null = & gh api --method POST "$repo/refs" -f "ref=$ref" -f "sha=$candidate"
+}
+if ($LASTEXITCODE -or (Read-SequenceHead) -ne $candidate) {
+    throw 'The release number could not be confirmed on GitHub. Do not distribute the game.'
+}

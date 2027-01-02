@@ -143,7 +143,7 @@ fn main() {
         desktop_start::attach_parent_console();
     }
     if second.is_some_and(|arg| arg == "--version") {
-        println!("wwo-map-lab {}", build_identity::display());
+        println!("{}", build_identity::display());
         return;
     }
     let result = || -> Result<(), Box<dyn std::error::Error>> {

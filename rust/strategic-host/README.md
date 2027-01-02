@@ -389,11 +389,21 @@ Z7 水文按复杂度加密。QWG 含边界的单元、Natural Earth 的岸线�
 | 地理输入和来源记录 | `offline-map-sources` |
 | 单次临时观察输出 | `%TEMP%` 下的本次会话目录 |
 
-`wwo-cargo.ps1 build` 分配共享 Build 编号。Cargo 复用现有产物时保留原编号，编号在链接前分配并随程序嵌入。远端 `wwo-build-sequence` 保留已分配编号。首页、窗口标题、地图右下角和 `--version` 读取同一构建身份。F10 可查看完整 Git 提交、资源路径和数据来源。F10 打开后，F11 可重新读取主题、城市分片和资源目录下 `debug-resources` 的 `globe.wgsl`、`landscape.wgsl`、`land-material.png` 及 `urban_landscape_r40.glb`。加载失败会报告对应资源并保留有效版本。
+### 正式版本与构建编号
+
+游戏主版本只取 `rust/strategic-host/Cargo.toml` 的 `[package].version`。重大版本变更由用户决定。Cargo 使用三段版本。玩家看到前两段，正式编号至少三位。当前首个正式版本预留为 **WWO 1900 — 0.11 · Build 001**。后续依次为 Build 002、Build 003。组件版本、开局修订、协议和原生存档格式独立保留。
+
+主程序构建时，`tools/game_version.rs` 将同一文字写入 Windows 文件属性和程序。标题栏、首页、地图、存档页的当前程序行与 `--version` 共用该文字。F10 和诊断保留短提交及完整提交。旧存档没有写入程序版本时，不用当前版本或经济开局号补写。
+
+仅在用户授权正式可玩 Release 后，在 `main` 手动启动 `Main validation` 并勾选 `official_release`。构建前读取该版本的下一个号。Windows 游戏生成、该作业的二进制测试和交付目录准备完成后，按程序文件属性核对并登记到 `wwo-build-sequence-<主版本>`。首次登记创建分支，后续只快进并回读。登记冲突时停止交付，不更改已链接程序的编号。登记后的号不复用，包括后续上传失败的情况。旧 `wwo-build-sequence` 原样保留。
+
+正式交付目录形如 `WWO-1900-0.11-Build-001`。随附 `build.json` 记录版本、通道、编号、完整和短提交、工作流运行号。正式版另存为 GitHub 发布草稿。普通主线或 PR 验证及仅选 `archive_windows_game` 的归档使用 Validation。日常 `wwo-cargo.ps1 build` 使用 Development。`-IsolatedLocal` 使用 Preview，历史本地序列仅作内部记录。以上路径及测试、观察器均不登记正式号。
+
+F10 还能查看资源路径和数据来源。F10 打开后，F11 可重新读取主题、城市分片和资源目录下 `debug-resources` 的 `globe.wgsl`、`landscape.wgsl`、`land-material.png` 及 `urban_landscape_r40.glb`。加载失败会报告对应资源并保留有效版本。
 
 `wwo-cargo.ps1 build -ReleaseProfile --offline --bin wwo-map-lab` 使用共享缓存构建本机性能候选。候选不会触发正式程序更新。正式 Windows 构建仍由 GitHub CI 执行。
 
-`wwo-cargo.ps1 build -Restart` 构建后请求已安装程序正常退出。旧程序通过原退出对话框保存。新版渲染首个就绪画面后删除临时回退文件。更新期间写入的自动存档可由新版恢复。读取失败时，首页显示原因。
+`wwo-cargo.ps1 build -Restart` 继续用于显式授权的本机开发版替换。该操作会更换已安装程序，构建后先请求旧程序正常退出。旧程序通过原退出对话框保存。新版渲染首个就绪画面后删除临时回退文件。更新期间写入的自动存档可由新版恢复。读取失败时，首页显示原因。
 
 正式构建交付后，用独立档案确认启动、世界推进、地图切换和重启读档。保留当前发布、必要回退及对应数据，清理本次已退出的观察会话、重复打包和可再生构建输出。地貌构建的临时母栅格用于续建，只有当前预定层级生成并核验后才清理。移除已合并的临时工作树前，核对 `main`、远程引用、未提交和未跟踪文件，再用 `git worktree remove`。R68 和未合并的独立工作线保留原工程与资产。
 

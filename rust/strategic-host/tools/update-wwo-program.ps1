@@ -1,4 +1,4 @@
-function Update-WwoProgram([string] $Build) {
+function Update-WwoProgram([string] $Build, [switch] $Development) {
     $configPath = Join-Path $env:LOCALAPPDATA 'WWO-Rust-Candidate/runtime.json'
     $config = Get-Content -LiteralPath $configPath -Raw -Encoding UTF8 | ConvertFrom-Json
     if (![IO.Path]::IsPathRooted($config.program_directory)) {
@@ -10,8 +10,12 @@ function Update-WwoProgram([string] $Build) {
     if ($exe -eq [IO.Path]::GetFullPath($Build)) { throw 'Place the formal program outside Cargo output.' }
 
     $version = (& $Build --version | Out-String).Trim()
-    if ($LASTEXITCODE -or $version -notmatch '^wwo-map-lab .+ Build [1-9][0-9]*$') {
-        throw 'The completed build has no numbered program.'
+    $properties = [Diagnostics.FileVersionInfo]::GetVersionInfo([IO.Path]::GetFullPath($Build))
+    $number = $properties.ProductPrivatePart
+    $suffix = if ($Development) { 'Development' } else { 'Build {0:D3}' -f $number }
+    if ($LASTEXITCODE -or $version -cne $properties.ProductVersion -or
+        !$version.EndsWith(" $suffix") -or ($Development.IsPresent -ne ($number -eq 0))) {
+        throw 'The Windows program version does not match the requested build channel.'
     }
     $profile = if ($env:WWO_RUST_PROFILE) { $env:WWO_RUST_PROFILE } else { 'Default' }
     if ($profile -notmatch '^[A-Za-z0-9_-]{1,40}$') { throw 'Invalid WWO_RUST_PROFILE.' }
