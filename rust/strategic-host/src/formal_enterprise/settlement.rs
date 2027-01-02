@@ -2276,6 +2276,9 @@ mod tests {
                 founded_minute: 0, capital: 0, plant,
             });
         } else {
+            // Settlement staffs the installed line, so it must use the same
+            // one-worker pool as the opening fixture.
+            world.enterprises.lines.get_mut(&firm).unwrap().plant = plant.clone();
             opening.industry.insert(firm.clone(), plant);
         }
         world.enterprise_opening = Arc::new(opening);
