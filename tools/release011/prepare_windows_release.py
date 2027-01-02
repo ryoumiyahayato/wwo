@@ -388,6 +388,13 @@ class Plan:
     def rights(self,full):
         if not self.a.rights:self.problems.append('no release redistribution review/notice ledger');return
         r=unique_json(self.a.rights)
+        audience=getattr(self.a,'audience','redistribution')
+        internal=audience=='internal-test'
+        if r.get('audience','redistribution')!=audience:
+            self.problems.append('requested audience and rights ledger differ')
+        if not internal and 'public_distribution_authorized' in r and r['public_distribution_authorized'] is not True:
+            self.problems.append('rights ledger prohibits public distribution')
+        expected='project-internal-test-approved' if internal else 'redistribution-approved'
         if not full:self.problems.append('use --hash to verify rights snapshot');return
         licence_files=r.get('notices',{})
         if not licence_files:self.problems.append('no reviewed distributable notices')
@@ -403,9 +410,15 @@ class Plan:
         decisions=r.get('groups',{})
         for g,info in self.groups.items():
             d=decisions.get(g,{})
-            if d.get('decision')!='redistribution-approved' or not all(nonblank(d.get(k)) for k in ('source','license','reviewer')) or d.get('sha256')!=info['sha256'] or not isinstance(d.get('notices'),list) or not d['notices'] or not all(n in licence_files for n in d['notices']):
+            if d.get('decision')!=expected or not all(nonblank(d.get(k)) for k in ('source','license','reviewer')) or d.get('sha256')!=info['sha256'] or not isinstance(d.get('notices'),list) or not d['notices'] or not all(n in licence_files for n in d['notices']):
                 self.problems.append('rights or digest not verified for group: '+g)
-        if r.get('embedded_content_and_crate_licenses_reviewed') is not True or r.get('geographic_source_restrictions_reviewed') is not True:
+        if internal:
+            if (r.get('embedded_content_internal_use_reviewed') is not True
+                    or r.get('geographic_sources_internal_use_reviewed') is not True
+                    or r.get('public_distribution_authorized') is not False
+                    or not nonblank(r.get('public_distribution_pending'))):
+                self.problems.append('project-only review and explicit public distribution prohibition required')
+        elif r.get('embedded_content_and_crate_licenses_reviewed') is not True or r.get('geographic_source_restrictions_reviewed') is not True:
             self.problems.append('embedded assets, libraries and underlying geographical licences require explicit review')
     def identity(self):
         if not self.a.receipt or not self.a.binary_sha256 or not self.a.source_sha:
@@ -451,7 +464,7 @@ def publish_archive(tmp,target,sh,side):
                 pass
         raise
 
-def player_readme(label):
+def player_readme(label,internal=False):
     text = fr"""{label}
 Windows x64 非商业开发测试版
 
@@ -477,6 +490,8 @@ Windows x64 非商业开发测试版
 美术、旗帜与涂装见 Art-WWO.md、Art-Flags.md 和 Art-Liveries.md。
 Rust 依赖及其许可见 Rust-THIRD-PARTY.txt。
 """
+    if internal:
+        text=text.replace('Windows x64 非商业开发测试版','Windows x64 项目内部开发测试版：禁止公开下载、对外分发或转发整包。内部验收不构成对外发行许可。',1)
     return text.replace('\n','\r\n').encode('utf-8-sig')
 
 def write_archive(plan,a,meta):
@@ -485,11 +500,11 @@ def write_archive(plan,a,meta):
     name=f'WWO-0.11-Build{a.number:03}-Windows-x64.zip'
     target=destination(out/name,a,create_parents=True)
     side=destination(out/(name+'.sha256'),a)
-    generated={'Play-WWO.cmd':LAUNCH,'build.json':encoded(meta),'README-START.txt':player_readme(meta['label'])}
+    generated={'Play-WWO.cmd':LAUNCH,'build.json':encoded(meta),'README-START.txt':player_readme(meta['label'],a.audience=='internal-test')}
     rows={r['path']:r for r in plan.rows}
     for z,b in generated.items():rows[z]={'path':z,'bytes':len(b),'sha256':hashlib.sha256(b).hexdigest(),'group':'release-metadata'}
     # List the two metadata files as well, without a circular digest dependency.
-    manifest=encoded({'files':[rows[z] for z in sorted(rows)],'index_files':['MANIFEST.json','SHA256SUMS.txt']})
+    manifest=encoded({'audience':a.audience,'files':[rows[z] for z in sorted(rows)],'index_files':['MANIFEST.json','SHA256SUMS.txt']})
     generated['MANIFEST.json']=manifest
     sums={z:r['sha256'] for z,r in rows.items()};sums['MANIFEST.json']=hashlib.sha256(manifest).hexdigest()
     generated['SHA256SUMS.txt']=''.join(h+'  '+z+'\n' for z,h in sorted(sums.items())).encode('utf-8')
@@ -524,12 +539,13 @@ def main():
     p.add_argument('--source-sha');p.add_argument('--binary-sha256');p.add_argument('--dlls')
     p.add_argument('--vehicle');p.add_argument('--gaez');p.add_argument('--gaez-policy');p.add_argument('--rights');p.add_argument('--notices')
     p.add_argument('--hash',action='store_true');p.add_argument('--report');p.add_argument('--output')
+    p.add_argument('--audience',choices=('redistribution','internal-test'),default='redistribution',help='internal-test requires separate source-reviewed project-only rights ledger; never grants external distribution')
     a=p.parse_args()
     if not 1<=a.number<=65535:p.error('invalid build number')
     if a.mode=='pack' and not a.output:p.error('pack requires --output')
     full=a.hash or a.mode=='pack'
     o=Plan(a);o.catalogue_groups();o.executable();o.calculate(full);o.rights(full);meta=o.identity()
-    report=o.report()
+    report=o.report();report['audience']=a.audience
     if a.report:
         # Never overwrite old reports or inputs. Treat an unwritable path as a hard error.
         with destination(a.report,a).open('xb') as f:f.write(encoded(report))

@@ -20,3 +20,7 @@
 ## 可选本机机制、禁止信息
 
 独立包双击 EXE 时直接使用同级 data，跳过旧 runtime.json。人口资料查询沿用本次启动的数据目录。Play-WWO.cmd 同时设置 WWO_DATA_DIR 和 --data，固定使用 Release011 档案。用户偏好、诊断、同版存档写入 Windows 用户可写目录，禁止提前填充。已有开发机的绝对路径、session/run 记录、存档、私有内容不纳入。文件路径仅按已知实体/资产目录、受约束的目录成员及正式 PE 的直接/延迟依赖生成；不递归复制任意附加目录，不跟随 reparse、符号链接或危险路径段。文本、可执行文件与压缩人口引用有常见私人路径（包括各盘符、固定路径、重复斜杠与 JSON 转义）/凭据模式检测；不能替人工物权审阅、嵌入数据审阅或最终干净机动态取证。保留必需的同字节别名，逐项显示重复，兼顾路径语义。工具不捕获用户目录内容、系统字体或系统 DLL。严禁以未获权来源顶替缺项。
+
+## 仅限本地内部开发测试
+
+默认用途仍是对外分发的严格审阅。本地内测显式传入 `--audience internal-test`；其独立权益账的 `audience` 必须为 `internal-test`，逐组 `decision` 只能是 `project-internal-test-approved`。逐项来源、许可、审阅责任、告知与字节摘要要求不变。`embedded_content_internal_use_reviewed` 和 `geographic_sources_internal_use_reviewed` 应在限定范围实际复核后设为 true；`public_distribution_authorized` 必须为 false，`public_distribution_pending` 应列出外发未决事项。内测权益账不能用于默认分发模式，已有对外批准账也不能冒充内测账。ZIP 的清单和玩家须知均标记用途。游戏身份、文件完整性与路径和隐私检查全部保留；任何内部包均不得上传或对外分发。
