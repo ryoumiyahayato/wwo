@@ -3,12 +3,95 @@
 use super::*;
 use crate::formal_household::demand::{self, Account, Good, Tier};
 
+/// The paid reservation of an opening quote, not a sale, meal, or lamp burn.
+/// This is needed only until the first completed formal day. Exact class lots
+/// and quote ticks allow restoration to verify every original wallet hold.
+#[derive(Clone, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct OpeningRetailBid {
+    pub(super) price_ticks: u64,
+    pub(super) by_class_milli: [u64; 5],
+}
+
+impl LocalMarket {
+    pub(super) fn opening_retail_bid_amounts(&self, opening: bool) -> io::Result<[i64; 5]> {
+        let mut holds = [0i64; 5];
+        if !opening {
+            if !self.opening_retail_bids.is_empty() {
+                return Err(invalid("opening retail receipt survived the committed day"));
+            }
+            return Ok(holds);
+        }
+        // There has been no completed resident checkout in this phase. A
+        // carried bid must not impersonate a receipt of consumed goods.
+        if self.class_checkout.is_some() || self.funded_household.len() != self.opening_retail_bids.len() {
+            return Err(invalid("invalid unclosed opening retail orders"));
+        }
+        for (good, bid) in &self.opening_retail_bids {
+            if essential(good) || !self.goods.contains_key(good)
+                || !(PRICE_SCALE as u64..=(i64::from(i32::MAX) * PRICE_SCALE) as u64).contains(&bid.price_ticks) {
+                return Err(invalid("invalid opening retail bid terms"));
+            }
+            let total = bid.by_class_milli.iter().try_fold(0u64, |sum, q| sum.checked_add(*q))
+                .filter(|q| (1..=MAX_AMOUNT as u64).contains(q))
+                .ok_or_else(|| invalid("invalid opening retail bid quantity"))?;
+            if self.funded_household.get(good) != Some(&[0., total as f64 / 1000.]) {
+                return Err(invalid("opening retail pending quantity differs from its quote"));
+            }
+            for (held, quantity) in holds.iter_mut().zip(bid.by_class_milli) {
+                let cost = i64::try_from(demand::precise_expense(quantity, bid.price_ticks))
+                    .map_err(|_| invalid("opening retail bid exceeds cash limit"))?;
+                *held = held.checked_add(cost).filter(|n| *n <= MAX_AMOUNT)
+                    .ok_or_else(|| invalid("opening retail purse exceeds cash limit"))?;
+            }
+        }
+        Ok(holds)
+    }
+}
+
+impl MacroEconomy {
+    pub(super) fn opening_retail_phase(&self, minute: i64) -> bool {
+        self.last_settlement_hour() == 0 && (0..crate::formal_clock::MINUTES_PER_DAY).contains(&minute)
+    }
+
+    pub(super) fn validate_opening_retail_state_in(&self, local: &BTreeMap<String, LocalMarket>,
+        ledger: &Ledger, minute: i64) -> io::Result<()> {
+        let mut expected = BTreeMap::new();
+        let opening = self.opening_retail_phase(minute);
+        for (id, node) in local {
+            for (class, amount) in node.opening_retail_bid_amounts(opening)?.into_iter().enumerate()
+                .filter(|(_, amount)| *amount > 0) {
+                let account = ledger.opening_class_account(id, class)?;
+                if expected.insert(account, amount).is_some() {
+                    return Err(invalid("duplicate opening retail wallet"));
+                }
+            }
+        }
+        ledger.validate_opening_retail_bids(&expected)
+    }
+
+    pub(crate) fn validate_opening_retail_state(&self, ledger: &Ledger, minute: i64) -> io::Result<()> {
+        self.validate_opening_retail_state_in(&self.local, ledger, minute)
+    }
+
+    /// Clear only on the same infallible boundary as the first formal day
+    /// marker. A failed day keeps the evidence and cannot be saved/replayed.
+    pub(crate) fn commit_opening_retail_bids(&mut self, day: i64) {
+        if day == 1 {
+            for node in self.local.values_mut() { node.opening_retail_bids.clear(); }
+        }
+    }
+}
+
 impl MacroEconomy {
     pub(crate) fn open_carried_retail_orders(
         &mut self, people: &BTreeMap<String, LocalInputs>, ledger: &mut Ledger, residential_power: u64,
     ) -> io::Result<()> {
         let goods = &self.inputs.commodities;
         for (center, node) in &mut self.local {
+            if !node.opening_retail_bids.is_empty() || !node.funded_household.is_empty() {
+                return Err(invalid("opening retail bids have already been generated"));
+            }
             let pop = &people[center];
             if pop.people <= 0. { continue; }
             let wallets = ledger.household_wallets(center, 0)?;
@@ -73,14 +156,17 @@ impl MacroEconomy {
                     *hold = hold.checked_add(cost).filter(|&n| n <= MAX_AMOUNT)
                         .ok_or_else(|| invalid("opening retail purse exceeds cash limit"))?;
                 }
-                bids.push((id, total));
+                bids.push((id, total, OpeningRetailBid {
+                    price_ticks: quotes[i].price, by_class_milli: allocated,
+                }));
             }
             for (c, amount) in holds.into_iter().enumerate().filter(|(_, n)| *n > 0) {
                 let account = ledger.opening_class_account(center, c)?;
                 ledger.reserve(&format!("opening-retail-bid:{account}"), &account, amount)?;
             }
-            for (id, milli) in bids {
-                node.funded_household.entry(id.clone()).or_default()[1] += milli as f64 / 1000.;
+            for (id, milli, bid) in bids {
+                node.funded_household.insert(id.clone(), [0., milli as f64 / 1000.]);
+                node.opening_retail_bids.insert(id.clone(), bid);
             }
         }
         Ok(())

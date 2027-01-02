@@ -549,6 +549,9 @@ pub(crate) struct LocalMarket {
     /// Paid turnover and unfilled bids backed by the last clearing's wallets.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     funded_household: BTreeMap<String, [f64; 2]>,
+    /// Unfulfilled day-zero reservations only; never a completed checkout.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    opening_retail_bids: BTreeMap<String, opening_orders::OpeningRetailBid>,
     /// Only the most recent checkout. Each entry is [actual daily demand, actual use]
     /// by wallet, in catalogue units. None means no attributed receipt in this save.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -1632,7 +1635,7 @@ impl MacroEconomy {
                     repair_parts: None,
                     rubber_collection_bid: None,
                     paid_orders: BTreeMap::new(),
-                    funded_household: BTreeMap::new(), class_checkout: None,
+                    funded_household: BTreeMap::new(), opening_retail_bids: BTreeMap::new(), class_checkout: None,
                     household_remainders: BTreeMap::new(),
                     clichy_meter_prepayment: (self.inputs.industry_supply && id == "market:center:place:paris")
                         .then_some([0; 5]),
@@ -1810,6 +1813,8 @@ impl MacroEconomy {
         if self.local.keys().ne(local.keys()) {
             return Err(invalid("saved market catchments differ"));
         }
+        self.validate_opening_retail_state_in(&local, ledger, minute)?;
+        let opening_retail_phase = self.opening_retail_phase(minute);
         let mut stocks = BTreeMap::<(&str, &str), f64>::new();
         let mut factory_workers=BTreeSet::new();
         for (id, node) in &mut local {
@@ -1974,7 +1979,7 @@ impl MacroEconomy {
                 || node.private_exports.iter().any(|(id, q)| {
                     !q.is_finite() || *q < 0. || !node.goods.get(id).is_some_and(|row| *q <= row.exports)
                 })
-                || self.inputs.industry_lamp_room && (node.split_lamp_market(&self.inputs)
+                || !opening_retail_phase && self.inputs.industry_lamp_room && (node.split_lamp_market(&self.inputs)
                     || self.inputs.industry_retail_lamps && node.settled_retail_lamps())
                     && node.funded_household_orders("kerosene")[1] > 0.
                     && node.lamp_ticket(self.last_settlement_hour() / 24).is_none()
@@ -4541,6 +4546,132 @@ mod migration_cash_tests {
         assert_eq!(stock.input_price(), 260.);
     }
 
+    #[test]
+    fn opening_retail_receipts_bind_exact_wallet_holds_and_do_not_replace_lamp_tickets() -> io::Result<()> {
+        let (mut node, _) = household_fixture();
+        node.unit = "russian_empire".into();
+        node.goods.insert("kerosene".into(), CommodityState { price_centimes: 100, ..Default::default() });
+        node.funded_household.insert("kerosene".into(), [0., 0.155]);
+        node.opening_retail_bids.insert("kerosene".into(), opening_orders::OpeningRetailBid {
+            price_ticks: 100 * PRICE_SCALE as u64, by_class_milli: [120, 35, 0, 0, 0],
+        });
+        let costs = node.opening_retail_bid_amounts(true)?;
+        assert_eq!(costs, [12, 4, 0, 0, 0]); // 3.5 cents rounds up for the second class
+        assert!(node.lamp_ticket(0).is_none()); // not a completed checkout
+        let mut ledger = Ledger::initialize_people([])?;
+        ledger.open_household_accounts("town", [100; 5])?;
+        let accounts: Vec<_> = (0..5).map(|c| ledger.opening_class_account("town", c)).collect::<io::Result<_>>()?;
+        let key = |class: usize| format!("opening-retail-bid:{}", accounts[class]);
+        let mut expected = BTreeMap::new();
+        for (c, amount) in costs.into_iter().enumerate().filter(|(_, n)| *n > 0) {
+            ledger.reserve(&key(c), &accounts[c], amount)?;
+            expected.insert(accounts[c].clone(), amount);
+        }
+        ledger.validate_opening_retail_bids(&expected)?;
+        let preserved: LocalMarket = serde_json::from_value(serde_json::to_value(&node)?)?;
+        let saved_ledger = ledger.snapshot();
+        let restored = Ledger::restore(&saved_ledger, true)?;
+        assert_eq!(preserved.opening_retail_bid_amounts(true)?, costs);
+        restored.validate_opening_retail_bids(&expected)?;
+        assert_eq!(restored.snapshot(), saved_ledger);
+        let cash = restored.cash_conservation();
+        assert_eq!(cash.0, cash.1);
+
+        let mut bad = node.clone();
+        bad.opening_retail_bids.clear();
+        assert!(bad.opening_retail_bid_amounts(true).is_err());
+        let mut bad = node.clone();
+        bad.funded_household.clear();
+        assert!(bad.opening_retail_bid_amounts(true).is_err());
+        let mut bad = node.clone();
+        bad.funded_household.insert("kerosene".into(), [0., 0.156]);
+        assert!(bad.opening_retail_bid_amounts(true).is_err());
+        let mut bad = node.clone();
+        bad.funded_household.insert("kerosene".into(), [0.001, 0.155]);
+        assert!(bad.opening_retail_bid_amounts(true).is_err());
+        let mut bad = node.clone();
+        bad.class_checkout = Some(BTreeMap::from([("kerosene".into(), ClassCheckout {
+            lamp_pending_kg: Some((0, [120, 35, 0, 0, 0])), ..Default::default()
+        })]));
+        assert!(bad.opening_retail_bid_amounts(true).is_err());
+
+        for (class, wrong_account, wrong_amount) in [(0, 0, 0), (0, 0, 13), (0, 1, 12)] {
+            let mut bad = Ledger::restore(&saved_ledger, true)?;
+            bad.release(&key(class), costs[class])?;
+            if wrong_amount > 0 { bad.reserve(&key(class), &accounts[wrong_account], wrong_amount)?; }
+            assert!(bad.validate_opening_retail_bids(&expected).is_err());
+            assert_eq!(bad.cash_conservation(), cash);
+        }
+        let mut extra = Ledger::restore(&saved_ledger, true)?;
+        extra.reserve(&key(2), &accounts[2], 1)?;
+        assert!(extra.validate_opening_retail_bids(&expected).is_err());
+
+        // Day one may not retain the opening record or substitute it for
+        // the separately verified, actual lamp-clearing ticket.
+        assert!(node.opening_retail_bid_amounts(false).is_err());
+        node.opening_retail_bids.clear();
+        assert_eq!(node.opening_retail_bid_amounts(false)?, [0; 5]);
+        assert!(node.lamp_ticket(1).is_none());
+        node.class_checkout = Some(BTreeMap::from([("kerosene".into(), ClassCheckout {
+            lamp_pending_kg: Some((1, [120, 35, 0, 0, 0])), ..Default::default()
+        })]));
+        assert_eq!(node.lamp_ticket(1), Some([120, 35, 0, 0, 0]));
+        assert!(node.lamp_ticket(2).is_none());
+        node.class_checkout.as_mut().unwrap().get_mut("kerosene").unwrap()
+            .lamp_pending_kg = Some((1, [120, 34, 0, 0, 0]));
+        assert!(node.lamp_ticket(1).is_none());
+        Ok(())
+    }
+
+    #[test]
+    #[ignore = "requires the installed complete current game atlas and water data"]
+    fn v164_russian_day_zero_native_carried_retail_roundtrip() -> io::Result<()> {
+        use crate::formal_bootstrap::WorldBootstrap;
+        use crate::formal_save::{read_native_game_slot, write_native_slot};
+        use crate::formal_clock::MINUTES_PER_DAY;
+        let data = crate::formal_population::default_data_directory()?;
+        let water = data.join("worldcrs84quad-15s-v2-hydrology/water-geometry.qwg");
+        let bootstrap = WorldBootstrap::load_current_game(&data, &water)?;
+        let mut world = bootstrap.create("russian_empire")?;
+        world.advance_migrated_domains(120, &BTreeMap::new())?;
+        let center = "market:center:place:st_petersburg";
+        let node = &world.macro_economy().local[center];
+        assert!(node.funded_household_orders("kerosene")[1] > 0. && node.lamp_ticket(0).is_none());
+        let native_orders = serde_json::to_value(&node.opening_retail_bids)?;
+        let pending = node.funded_household_orders("kerosene");
+        let ledger = world.ledger().snapshot();
+        let cash = world.ledger().cash_conservation();
+        assert_eq!(cash.0, cash.1);
+        let path = std::env::temp_dir().join(format!("wwo-v164-russian-d0-{}-{}.wwob",
+            std::process::id(), std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()));
+        write_native_slot(&path, &world)?;
+        let recovered = read_native_game_slot(&path, &bootstrap);
+        std::fs::remove_file(&path)?;
+        let mut recovered = recovered?;
+        assert_eq!(world.clock(), recovered.clock());
+        assert_eq!(recovered.ledger().snapshot(), ledger);
+        assert_eq!(recovered.ledger().cash_conservation(), cash);
+        let node = &recovered.macro_economy().local[center];
+        assert_eq!(node.funded_household_orders("kerosene"), pending);
+        assert_eq!(serde_json::to_value(&node.opening_retail_bids)?, native_orders);
+        // Run only the first ordinary close; the original holds and short-lived
+        // opening orders must expire once, not be repaid or frozen on recovery.
+        recovered.advance_migrated_domains(MINUTES_PER_DAY - 120, &BTreeMap::new())?;
+        assert!(recovered.macro_economy().local.values().all(|m| m.opening_retail_bids.is_empty()));
+        recovered.ledger().validate_opening_retail_bids(&BTreeMap::new())?;
+        let after = recovered.ledger().cash_conservation();
+        assert_eq!(after.0, after.1);
+        let path = path.with_extension("day1.wwob");
+        write_native_slot(&path, &recovered)?;
+        let day_one = read_native_game_slot(&path, &bootstrap);
+        std::fs::remove_file(&path)?;
+        let day_one = day_one?;
+        assert_eq!(recovered.clock(), day_one.clock());
+        assert_eq!(recovered.ledger().snapshot(), day_one.ledger().snapshot());
+        assert!(day_one.macro_economy().local.values().all(|m| m.opening_retail_bids.is_empty()));
+        Ok(())
+    }
+
     fn household_fixture() -> (LocalMarket, Commodity) {
         let market = LocalMarket {
             power: None, last_clichy: None, lighting_oil: None, refinery_output: None, farm: Default::default(), staffed_jobs: None, disappointment: 0.,
@@ -4566,7 +4697,7 @@ mod migration_cash_tests {
             yuzovka_coke: None,
             avenue_carbons: None,
             unit: "fixture".into(), goods: BTreeMap::new(), input_orders: BTreeMap::new(), upstream_shelf_credit: BTreeMap::new(), export_bids: BTreeMap::new(), net_restock: Default::default(), workshop_runs: None, paper_forwarded:None, upkeep: None, repair_parts: None, rubber_collection_bid:None, paid_orders: BTreeMap::new(),
-            funded_household: BTreeMap::new(), class_checkout: None, household_remainders: BTreeMap::new(),
+            funded_household: BTreeMap::new(), opening_retail_bids: BTreeMap::new(), class_checkout: None, household_remainders: BTreeMap::new(),
             clichy_meter_prepayment: None,
             material_turnover: BTreeMap::new(), workshop_hourly_wages: BTreeMap::new(),
             background_wages: Default::default(), background_shifts: Default::default(),

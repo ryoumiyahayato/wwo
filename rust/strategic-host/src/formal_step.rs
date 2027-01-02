@@ -664,6 +664,7 @@ impl InitialWorld {
                 phase!("sync_market_quotes", self.sync_market_quotes());
                 #[cfg(feature = "baseline-profile")]
                 day_measurement::mark_extra(&mut refresh_measure, 5);
+                self.macro_economy.commit_opening_retail_bids(boundary.current_day());
                 // Publish the day marker LAST: population, carry, manifests, wallets,
                 // receipts, and transport tails already succeeded. No disk journal,
                 // full-world clone, second census pass, or replay on this instance.
