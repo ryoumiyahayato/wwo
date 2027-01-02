@@ -16,47 +16,6 @@ use crate::formal_save::invalid;
 use crate::formal_save::{field, integer, map, tagged};
 use serde::Serialize;
 use std::{collections::{BTreeMap, BTreeSet}, io};
-
-impl InitialWorld {
-    /// Last settled day by original plant, including stopped sites. This is a
-    /// read-only maintenance view. Do not use current recruitment or quote
-    /// calculations to reconstruct a historical shift.
-    pub fn inspect_industry_close(&self) -> io::Result<serde_json::Value> {
-        use serde_json::json;
-        let snapshot = self.market_debug_snapshot(None)?;
-        let minute = snapshot.last_settlement_hour * MINUTES_PER_HOUR;
-        let day = minute / crate::formal_clock::MINUTES_PER_DAY;
-        let mut plants = Vec::new();
-        for (plant, cumulative) in self.industrial_plants() {
-            let firm = plant.firm();
-            let site = plant.site();
-            let stop = self.stopped_plant_attributions().get(&firm);
-            let batches = self.enterprises.industry_daily_batches.get(&firm);
-            let center = stop.and_then(|s| s.assessment.as_ref()).map(|a| a.center.clone())
-                .or_else(|| self.credit_center(plant).ok());
-            let payroll = center.as_ref().and_then(|id| self.macro_economy.local.get(id))
-                .map(|m| m.factory_payroll_at(minute, &site));
-            plants.push(json!({
-                "firm": firm, "site": site, "organization": plant.organization(),
-                "operator_and_payer": self.industrial_shift_principal(plant),
-                "name": plant.name, "site_name": plant.site_name, "polity": plant.polity,
-                "district": plant.district, "labor_pool": plant.labor_pool, "center": center,
-                "recipe": plant.recipe, "outputs_milli_per_batch": plant.outputs,
-                "method": self.enterprises.lines.get(&firm).map(|l| l.state.current_id()),
-                "daily_capacity": plant.daily_capacity, "workers_per_batch": plant.workers_per_batch,
-                "completed": batches.copied().or_else(|| stop.map(|_| 0)), "cumulative": cumulative,
-                "stopped": stop, "last_staffed": self.enterprises.industry_staffed_positions.get(&firm),
-                "posts": self.settled_industry_posts(&firm, day), "payroll": payroll,
-            }));
-        }
-        Ok(json!({
-            "day": day, "minute": minute, "cash": snapshot.cash, "credit": snapshot.credit,
-            "credit_net": snapshot.calculated_credit_net,
-            "credit_difference": snapshot.credit_reconciliation_difference,
-            "industry": snapshot.industry, "plants": plants,
-        }))
-    }
-}
 use crate::administrative::{AdminId, DistrictMarketQuote};
 pub use super::administration::MarketPopulation;
 

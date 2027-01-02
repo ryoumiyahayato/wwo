@@ -114,27 +114,6 @@ fn row(source: Source, hours: f64, amounts: Shares) -> Accrual {
     Accrual { slot: None, carried_paid: [0; GROUPS], source, worked_hours: hours, payable: amounts, unpaid: amounts }
 }
 
-impl super::LocalMarket {
-    /// Read the closed books. Remittances can settle earlier work, and the
-    /// named portions are already included in the market payments.
-    pub(crate) fn factory_payroll_at(&self, minute: i64, site: &str) -> serde_json::Value {
-        let book = &self.background_wages;
-        let (paid, named, arrears) = book.factory_remittance(minute, site);
-        let claims: Vec<_> = book.accruals.get(&minute).into_iter().flatten()
-            .filter(|r| r.source.kind == WorkKind::Factory && r.source.operation == site)
-            .map(|r| serde_json::json!({
-                "hours": r.worked_hours, "payable": r.payable, "unpaid": r.unpaid,
-            })).collect();
-        let direct: Vec<_> = book.private_payments.values()
-            .filter(|p| p.minute == minute && p.site == site).collect();
-        serde_json::json!({
-            "claims": claims, "market_paid": paid, "named_in_market_paid": named,
-            "unpaid_all_dates": arrears, "direct_payments": direct,
-            "closing_fraction": book.factory_fraction(site),
-        })
-    }
-}
-
 impl BackgroundWages {
     // Two views of the same settled household entries. Industrial pay is
     // included in income, not added to it. Do not count claims or transfers.
