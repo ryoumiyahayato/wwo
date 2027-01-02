@@ -37,6 +37,8 @@ use propensity::HORIZON;
 use crate::runtime_perf::ProductionMethodsSummary;
 use std::time::{Duration, Instant};
 
+const SHARED_FUEL_WAIT: &str = "待补足新工艺首日燃料";
+
 pub(super) enum CommissionStatus {
     Authorized,
     MissingKnowledge,
@@ -1056,8 +1058,8 @@ impl InitialWorld {
                 .then(|| self.branobel_review_stock(line))
         };
         let original_stock = measured.or(reviewed.as_ref());
-        // Only consult ordinary mill stores if the public shelf alone would
-        // idle the installed line. Its replacement costs still use full prices.
+        // Both methods draw on the same verified balance, never on each other.
+        // Only consult mill stores for a shelf shortfall. Keep full replacement prices.
         let installed_stock = std::cell::OnceCell::new();
         let paid_fuel = |good: &str| -> u64 {
             if !self.economic_opening.industry_installed_fuel() { return 0; }
@@ -1088,6 +1090,13 @@ impl InitialWorld {
                 .get(id)
                 .map_or(0, |g| (g.inventory * 1000.).floor() as u64)
         };
+        let fuel_gap = |id: &str, qty: u32, batches: u16| {
+            if !matches!(id, "coal" | "coke" | "kerosene" | "crude_petroleum") {
+                return 0;
+            }
+            let gap = (u64::from(qty) * u64::from(batches)).saturating_sub(available(id));
+            if gap == 0 { 0 } else { gap.saturating_sub(paid_fuel(id)) }
+        };
         options.evaluate_supplied(
             &line.state,
             self.clock,
@@ -1116,12 +1125,7 @@ impl InitialWorld {
                                 return available(id).saturating_add(stock.remaining_material_milli(id) as u64)
                                     >= required * u64::from(m.batches_per_day);
                             }
-                            if !matches!(id.as_str(), "coal" | "coke" | "kerosene" | "crude_petroleum") {
-                                return true;
-                            }
-                            let gap = (u64::from(qty) * u64::from(m.batches_per_day))
-                                .saturating_sub(available(id));
-                            gap == 0 || paid_fuel(id) >= gap
+                            fuel_gap(id, qty, m.batches_per_day) == 0
                         })
                         .then_some(0);
                 }
@@ -1131,6 +1135,20 @@ impl InitialWorld {
                 .then_some(0)
             },
             |m| {
+                // V164. The kit supplies only newly introduced fuels. Compare
+                // each ordinary line at its own scale and daily batch count.
+                // Dedicated stills retain their separate tank and firing rules.
+                if self.economic_opening.industry_retail_lamps() && original_stock.is_none()
+                    && !plant.assam_original() && m.id != line.state.current_id() {
+                    for (id, &qty) in &m.inputs_milli {
+                        if !plant.inputs.contains_key(id) { continue; }
+                        let gap = fuel_gap(id, qty, m.batches_per_day);
+                        if gap > 0 {
+                            let name = self.macro_economy.commodity_info(id).map_or(id.as_str(), |v| v.0);
+                            return Err(invalid(format!("{SHARED_FUEL_WAIT}，{name}尚缺 {gap} 千克")));
+                        }
+                    }
+                }
                 let mut daily = m.daily_account(terms)?;
                 let catalogue_payroll = daily.payroll_milli;
                 if let Some(payroll) = plant.salin_payroll_milli(m, terms) {
@@ -1342,6 +1360,7 @@ impl InitialWorld {
                 }
                 Some("insufficient electricity or no local power quote") => "待当地供电及电价满足新工艺".into(),
                 Some(r) if r.starts_with("missing wage") => "待当地工种工资报价".into(),
+                Some(r) if r.starts_with(SHARED_FUEL_WAIT) => r.into(),
                 Some("insufficient supply or missing equipment quote") => "待军工生产资格与交战条件满足".into(),
                 Some(_) => "待当地投入品及产品报价齐备".into(),
                 None => "现有工艺不能直接改为合同工艺".into(),
@@ -2294,6 +2313,111 @@ mod tests {
             .unwrap()
             .started_minute
             / MINUTES_PER_DAY
+    }
+
+    #[test]
+    fn v164_shared_fuel_basf_waits_for_coal_and_can_switch_back() -> io::Result<()> {
+        const FIRM: &str = "firm:basf";
+        const BASE: &str = "chemical_works";
+        const TARGET: &str = "chemical_works.leblanc";
+        let data = crate::formal_population::default_data_directory()?;
+        let water = data.join("worldcrs84quad-15s-v2-hydrology/water-geometry.qwg");
+        let mut b = WorldBootstrap::load_joint_industry_v164_candidate(&data, &water)?;
+        *b.residents.get_mut(INVESTOR).unwrap() = 1_000_000;
+        let mut w = b.create("united_states_1900")?;
+        let plant = w.enterprises.lines[FIRM].plant.clone();
+        let org = plant.organization();
+        let center = w.credit_center(&plant)?;
+        let source = w.ledger.default_account(INVESTOR).unwrap().account_id.to_owned();
+        w.ledger.transfer("test:basf", &source, &plant.account(), 100_000, 0, "capital_equipment", FIRM)?;
+        let options = catalog().site_options(BASE, 1, plant.batch_scale());
+        let target = options.method(TARGET)?;
+        assert!(target.starting_fuel(options.method(BASE)?).is_empty());
+        // Exhaust the opening lot. Only the new method avoids expensive nitrates.
+        let mut depleted = plant.initial_materials().clone();
+        plant.withdraw_prepaid(14, &mut depleted, None);
+        assert_eq!(depleted["coal"], 0);
+        w.enterprises.industry_materials_milli.get_or_insert_with(BTreeMap::new).insert(FIRM.into(), depleted);
+        w.enterprises.industry_batches.as_mut().unwrap().insert(FIRM.into(), 14);
+        w.macro_economy.set_test_local_inventory(&center, "coal", 0.);
+        w.macro_economy.set_test_local_inventory(&center, "machinery", 10.);
+        let goods = &mut w.macro_economy.local.get_mut(&center).unwrap().goods;
+        for (good, price) in [("industrial_chemicals", 10_000.), ("nitrates", 50_000.), ("machinery", 100.)] {
+            goods.get_mut(good).unwrap().set_price(price);
+        }
+        let assess = |w: &InitialWorld| {
+            let node = &w.macro_economy.local[&center];
+            let terms = LocalTerms {
+                unit_centimes: &|id| node.goods.get(id).map(|g| g.price_centimes),
+                hourly_wage_milli: &w.macro_economy.pm_wages(&center, BASE, 10_000),
+                available_electricity_milli: 0,
+            };
+            w.conversion_decision(&w.enterprises.lines[FIRM], &org, &options, &terms,
+                |id| id == "chemical_processing", node, MAX_AMOUNT, None, None)
+        };
+        let dry = assess(&w)?;
+        assert_eq!(dry.recommended_id(), BASE);
+        assert!(dry.estimates.is_empty());
+        assert!(dry.unavailable.iter().any(|(id, reason)| *id == TARGET && reason.contains("3800 千克")));
+        assert!(w.enterprises.lines["firm:bayer"].plant.remaining_material_milli("coal") >= 3_800);
+        let cash = |w: &InitialWorld| w.ledger.default_account(FIRM).unwrap().available;
+        let before = cash(&w);
+        let mut line = w.enterprises.lines.remove(FIRM).unwrap();
+        w.review_method(FIRM, &mut line, &BTreeMap::new())?;
+        w.enterprises.lines.insert(FIRM.into(), line);
+        assert!(w.pending_kit(&org).is_none());
+        assert_eq!(cash(&w), before);
+
+        // A voluntary counter purchase can precede the fuel. Neither the
+        // installation fee nor an adverse profitability review is due yet.
+        let kit = w.quote_kit_arriving_by(&plant, &center, target, 1, FIRM, before,
+            w.clock.snapshot().total_minutes)?
+            .expect("local machinery");
+        let paid = kit.total;
+        w.order_kit(kit, &plant.account())?;
+        let order = w.pending_kit(&org).unwrap();
+        assert!(order.ready && paid > 0);
+        w.clock.advance_minutes(MINUTES_PER_DAY)?;
+        w.macro_economy.set_test_local_inventory(&center, "coal", 3.);
+        w.register_financed_plant(&org, &plant);
+        let site = w.finance.private_credit.sites.get_mut(&org).unwrap();
+        site.prepaid_materials_milli.insert("coal".into(), 800);
+        site.disposed_materials_milli.insert("coal".into(), 1);
+        let short = assess(&w)?;
+        assert_eq!(short.estimates.iter().map(|e| e.method_id).collect::<Vec<_>>(), [BASE]);
+        assert_eq!(w.kit_return(&org, &org), None);
+        assert!(w.allocation_view(&org)?.items.iter().any(|i| i.id == "equipment"
+            && i.detail.contains("煤炭尚缺 1 千克") && !i.detail.contains("军工")));
+        let mut line = w.enterprises.lines.remove(FIRM).unwrap();
+        let mut inputs = ReviewInputs::default();
+        w.review_method_in_round(FIRM, &mut line, &BTreeMap::new(), &mut inputs, &mut ())?;
+        assert!(inputs.uneconomic.is_empty() && line.state.retrofit().is_none());
+        assert_eq!(w.pending_kit(&org).unwrap().key, order.key);
+        assert_eq!(cash(&w), before - paid);
+
+        // Exactly 3,800 kg across both sources. Repricing consumes no stock.
+        w.macro_economy.set_test_local_inventory(&center, "coal", 3.001);
+        w.enterprises.lines.insert(FIRM.into(), line);
+        assert_eq!(assess(&w)?.recommended_id(), TARGET);
+        assert_eq!(w.kit_return(&org, &org), Some(true));
+        let mut line = w.enterprises.lines.remove(FIRM).unwrap();
+        w.review_method(FIRM, &mut line, &BTreeMap::new())?;
+        assert_eq!(line.state.retrofit().unwrap().target_id, TARGET);
+        assert_eq!(cash(&w), before - paid - i64::from(target.retrofit_centimes));
+        assert_eq!(w.private_credit().sites[&org].prepaid_materials_milli["coal"], 800);
+        assert_eq!(w.macro_economy.local[&center].goods["coal"].inventory, 3.001);
+        w.clock.advance_minutes(i64::from(target.retrofit_days) * MINUTES_PER_DAY)?;
+        w.review_method(FIRM, &mut line, &BTreeMap::new())?;
+        w.enterprises.lines.insert(FIRM.into(), line);
+        assert_eq!(w.production_method(FIRM).unwrap().operating_id(), Some(TARGET));
+        w.macro_economy.local.get_mut(&center).unwrap().goods.get_mut("nitrates").unwrap().set_price(1.);
+        w.macro_economy.set_test_local_inventory(&center, "coal", 0.);
+        assert_eq!(assess(&w)?.recommended_id(), TARGET);
+        w.macro_economy.set_test_local_inventory(&center, "coal", 0.201);
+        let saving = assess(&w)?;
+        assert!(saving.estimates.iter().all(|e| e.method_id != TARGET));
+        assert_eq!(saving.recommended_id(), BASE);
+        Ok(())
     }
 
     #[test]
