@@ -1,0 +1,19 @@
+diff --git a/rust/strategic-host/src/formal_freight/retrofit.rs b/rust/strategic-host/src/formal_freight/retrofit.rs
+index b806af165..89e97370a 100644
+--- a/rust/strategic-host/src/formal_freight/retrofit.rs
++++ b/rust/strategic-host/src/formal_freight/retrofit.rs
+@@ -2072,8 +2072,12 @@ impl InitialWorld {
+             if let Some(before) = before {
+                 let ticket = self.economic_opening.industry_machine_sales().then_some(lot.id);
+                 let mut marks = self.macro_economy.machine_issue(source, before, lot.quantity_milli, ticket);
+-                marks.retain(|firm, _| self.enterprises.lines.get(firm).is_some_and(|line|
+-                    self.credit_center(&line.plant).ok().as_ref() == Some(source)));
++                // method_round detaches the lines during automatic checkout.
++                // Only machine_issue proves output. The site register verifies its counter.
++                marks.retain(|firm, _| self.enterprises.lines.get(firm).map(|line| &line.plant)
++                    .or_else(|| self.funded_site_base(firm))
++                    .is_some_and(|plant| plant.recipe == "machine_works" && !plant.is_market_opening()
++                        && self.credit_center(plant).ok().as_ref() == Some(source)));
+                 lot.equipment.as_mut().unwrap().machine_sources = marks;
+             }
+             let id = lot.id;

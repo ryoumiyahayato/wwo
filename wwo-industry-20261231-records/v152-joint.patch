@@ -1,0 +1,41 @@
+diff --git a/rust/strategic-host/src/formal_freight/retrofit.rs b/rust/strategic-host/src/formal_freight/retrofit.rs
+index 8d5d9123a..b057cff93 100644
+--- a/rust/strategic-host/src/formal_freight/retrofit.rs
++++ b/rust/strategic-host/src/formal_freight/retrofit.rs
+@@ -732,12 +732,20 @@ impl InitialWorld {
+         (self.player_directs(&operator) && self.player_controls_research(&operator)).then_some(operator)
+     }
+ 
++    // method_round detaches lines during checkout. Use the same registered
++    // counter for individual and combined withdrawals from proven output.
++    fn machine_maker_at(&self, firm: &str, center: &str) -> bool {
++        self.enterprises.lines.get(firm).map(|line| &line.plant)
++            .or_else(|| self.funded_site_base(firm))
++            .is_some_and(|plant| plant.recipe == "machine_works" && !plant.is_market_opening()
++                && self.credit_center(plant).ok().as_deref() == Some(center))
++    }
++
+     pub(in crate::formal_bootstrap) fn finish_machine_sales(&mut self) {
+         let Some(close) = self.macro_economy.machine_close.take() else { return };
+         if !self.economic_opening.industry_machine_sales() { return; }
+         for (center, tickets, total, mut makers) in close.combined() {
+-            makers.retain(|firm, _| self.enterprises.lines.get(firm).is_some_and(|line|
+-                self.credit_center(&line.plant).ok().as_ref() == Some(&center)));
++            makers.retain(|firm, _| self.machine_maker_at(firm, &center));
+             if makers.is_empty() { continue; }
+             let Some(last) = tickets.last().and_then(|id| self.freight.lots.get_mut(id))
+                 .and_then(|lot| lot.equipment.as_mut()) else { continue };
+@@ -2070,12 +2078,7 @@ impl InitialWorld {
+             if let Some(before) = before {
+                 let ticket = self.economic_opening.industry_machine_sales().then_some(lot.id);
+                 let mut marks = self.macro_economy.machine_issue(source, before, lot.quantity_milli, ticket);
+-                // method_round detaches the lines during automatic checkout.
+-                // Only machine_issue proves output. The site register verifies its counter.
+-                marks.retain(|firm, _| self.enterprises.lines.get(firm).map(|line| &line.plant)
+-                    .or_else(|| self.funded_site_base(firm))
+-                    .is_some_and(|plant| plant.recipe == "machine_works" && !plant.is_market_opening()
+-                        && self.credit_center(plant).ok().as_ref() == Some(source)));
++                marks.retain(|firm, _| self.machine_maker_at(firm, source));
+                 lot.equipment.as_mut().unwrap().machine_sources = marks;
+             }
+             let id = lot.id;
