@@ -5,7 +5,7 @@ use super::l1_split_ledger::{self as split, Kind};
 use rayon::prelude::*;
 use std::collections::BTreeSet;
 use crate::formal_population::workforce::opening_recipes;
-use crate::formal_bootstrap::market_party::LocalPopulation;
+use crate::formal_bootstrap::{market_party::LocalPopulation, EconomicOpening};
 use crate::formal_ledger::producer_clearing::PlantInvoice;
 
 mod carryover;
@@ -1127,11 +1127,10 @@ impl Process {
     }
 }
 
-/// Only this candidate's new opening uses the reduced anonymous-process view.
-/// Old WWOBs hydrate their own complete historical opening catalog, including
-/// its trade and stock anchors. The named plant catalog itself is never edited.
+/// Restrict local shifts and quotes by opening revision. Registered plants
+/// keep their own recipes, equipment and payroll.
 impl MarketInputs {
-    pub(crate) fn with_registered_equipment_only(mut self) -> Self {
+    pub(crate) fn with_registered_equipment_only(mut self, revision: EconomicOpening) -> Self {
         // Selecting a restriction for production AFTER opening must not
         // silently replace the existing stock estimate with a larger seed
         // minimum. Freeze the same pre-restriction graph for opening stock
@@ -1139,7 +1138,7 @@ impl MarketInputs {
         if self.opening_stock_processes.is_none() {
             self.opening_stock_processes = Some(self.processes.clone());
         }
-        self.registered_equipment_only = true;
+        self.equipment_opening = Some(revision);
         // Filter after the full graph is linked: removing an output before then
         // could synthesize a fallback "primary" source or reject lawful users of
         // imported machinery. Importing, operating and making it are distinct.
@@ -1153,12 +1152,19 @@ impl MarketInputs {
         self.opening_stock_processes.as_deref().unwrap_or(&self.processes)
     }
 
-    pub(super) fn anonymous_quote_permitted(&self, recipe: &str) -> bool {
-        !self.registered_equipment_only || !(registered_equipment_recipe(recipe)
+    // A prior save can carry a wage observed before process-equipment
+    // enforcement. Keep that observation without admitting a new shift.
+    fn historical_workshop_recipe(&self, recipe: &str) -> bool {
+        self.equipment_opening.is_none() || !(registered_equipment_recipe(recipe)
             // A registered still already runs through its own plant invoice.
             // No district has a second, independently equipped anonymous line.
             || self.industry_registered_stills && recipe == "oil_refinery"
             || self.separate_power_circuits && recipe == "thermal_power")
+    }
+
+    pub(super) fn anonymous_quote_permitted(&self, recipe: &str) -> bool {
+        self.historical_workshop_recipe(recipe)
+            && !self.equipment_opening.is_some_and(|revision| revision.requires_process_equipment(recipe))
     }
 }
 
@@ -1171,7 +1177,7 @@ mod registered_equipment_tests {
     use super::*;
 
     #[test]
-    fn equipment_gate_excludes_only_two_anonymous_lines_not_goods_or_users() {
+    fn equipment_gate_preserves_goods_and_users_across_openings() {
         let original = MarketInputs::load(BTreeMap::new()).unwrap();
         let goods = original.indexes.clone();
         let before: Vec<_> = original.processes.iter().map(|p| p.recipe).collect();
@@ -1180,7 +1186,7 @@ mod registered_equipment_tests {
             assert!(before.contains(&Some(id)));
         }
         let named: Vec<_> = opening_recipes().iter().map(|r| r.recipe_id.as_str()).collect();
-        let candidate = original.with_registered_equipment_only();
+        let candidate = original.with_registered_equipment_only(EconomicOpening::EquipmentWorks1900V2);
         let after: Vec<_> = candidate.processes.iter().map(|p| p.recipe).collect();
         assert_eq!(before.len(), after.len() + 2);
         assert_eq!(after, before.into_iter().filter(|r| !r.is_some_and(registered_equipment_recipe)).collect::<Vec<_>>());
@@ -1193,9 +1199,32 @@ mod registered_equipment_tests {
             // At least one retained process may still take the real equipment.
             assert!(candidate.processes.iter().any(|p| p.inputs.iter().any(|&(j, _)| j == index)));
         }
-        for id in ["oil_refinery", "chemical_works", "blast_furnace", "steelworks", "sawmill", "oil_press"] {
+        for id in ["oil_refinery", "chemical_works", "blast_furnace", "steelworks", "coke_works", "sawmill", "oil_press"] {
             assert!(candidate.anonymous_quote_permitted(id));
             assert!(after.contains(&Some(id)), "unrelated background method {id} was lost");
+        }
+        for revision in [EconomicOpening::JointIndustryPowerEquipment1900V161,
+            EconomicOpening::JointIndustryProcessEquipment1900V162, EconomicOpening::JointIndustryRetailLamps1900V164] {
+            let mut catalog = MarketInputs::load(BTreeMap::new()).unwrap();
+            catalog.industry_registered_stills = revision.industry_registered_stills();
+            catalog.separate_power_circuits = revision.donbas_rail();
+            let catalog = catalog.with_registered_equipment_only(revision);
+            let legacy = revision == EconomicOpening::JointIndustryPowerEquipment1900V161;
+            assert_eq!(goods, catalog.indexes);
+            for (id, good) in [("blast_furnace", "pig_iron"), ("steelworks", "steel"),
+                ("chemical_works", "industrial_chemicals"), ("coke_works", "coke")] {
+                assert!(named.contains(&id) && catalog.historical_workshop_recipe(id));
+                assert_eq!(catalog.anonymous_quote_permitted(id), legacy);
+                let i = catalog.indexes[good];
+                assert_eq!(catalog.processes.iter().any(|p| p.outputs.iter().any(|&(j, _)| j == i)), legacy);
+                assert!(catalog.direct_primary_posting(i).is_none());
+            }
+            for id in ["oil_refinery", "thermal_power", "machine_works", "railway_works"] {
+                assert!(!catalog.anonymous_quote_permitted(id));
+            }
+            for id in ["sawmill", "oil_press", "soap_works"] {
+                assert!(catalog.processes.iter().any(|p| p.recipe == Some(id)));
+            }
         }
     }
 
@@ -1214,13 +1243,14 @@ mod registered_equipment_tests {
             let catalog = MarketInputs::load(BTreeMap::from([(COUNTRY.to_owned(), country)])).unwrap();
             let catalog = if gate {
                 // A repeated selection must not overwrite the full historical graph.
-                catalog.with_registered_equipment_only().with_registered_equipment_only()
+                let revision = EconomicOpening::JointIndustryRetailLamps1900V164;
+                catalog.with_registered_equipment_only(revision).with_registered_equipment_only(revision)
             } else { catalog };
             assert_eq!(gate, !catalog.anonymous_quote_permitted("machine_works"));
             assert_eq!(gate, !catalog.anonymous_quote_permitted("railway_works"));
             if gate {
                 assert!(catalog.processes.iter().all(|p| !p.recipe.is_some_and(registered_equipment_recipe)));
-                assert_eq!(catalog.opening_stock_processes().len(), catalog.processes.len() + 2);
+                assert_eq!(catalog.opening_stock_processes().len(), catalog.processes.len() + 6);
             }
             let mut economy = MacroEconomy::initialize(std::sync::Arc::new(catalog),
                 &BTreeMap::from([(COUNTRY.to_owned(), 2000)]));
@@ -1969,7 +1999,8 @@ impl MacroEconomy {
                 || node.workshop_hourly_wages.iter().any(|(recipe, wage)| {
                     !wage.is_finite() || *wage <= 0.
                         || matches!(recipe.as_str(), "oil_well" | "oil_refinery") && self.named_oil_center(id)
-                        || !self.inputs.processes.iter().any(|process| process.recipe == Some(recipe.as_str()))
+                        || !self.inputs.historical_workshop_recipe(recipe)
+                        || !self.inputs.opening_stock_processes().iter().any(|process| process.recipe == Some(recipe.as_str()))
                 })
                 || expected.unit != node.unit
                 || node.goods.keys().ne(expected.goods.keys())
@@ -3336,6 +3367,9 @@ impl LocalMarket {
         for &(product, resource, fraction, _) in WORKSHOPS {
             if fraction == 0. { continue; }
             let i = catalog.indexes[product];
+            // A deposit cannot commission a speculative batch on a missing line.
+            if matches!(product, "coke" | "pig_iron" | "steel")
+                && !processes.iter().any(|p| p.outputs[0].0 == i) { continue; }
             let (share, days) = match product {
                 "nitrates" => (0.15, 30.),
                 "sulfur" | "phosphate_guano" => (0.03, 14.),

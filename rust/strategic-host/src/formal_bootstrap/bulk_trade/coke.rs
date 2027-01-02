@@ -38,6 +38,11 @@ impl Charge {
             .max(seller.reserve_shelf("coal")).max(inbound.bunkers.target(center, "coal"));
         let coal = kg(seller.bulk_inventory("coal") - reserve - inbound.upkeep_lot(center, "coal"));
         let output = (coal as f64 * product.units / feed.units).floor() as u64;
+        // Registered shift quantities come from integral plant output lots.
+        // A coal shelf alone cannot qualify a district for a new firing.
+        let output = if world.economic_opening.requires_process_equipment("coke_works") {
+            output.min((bid.shift_supply? * 1000.).round() as u64)
+        } else { output };
         // Earlier accepted calls include only net new coke. Reuse their
         // sum, never count new coal inquiries as another available charge.
         let called = seller.export_bids.get("coke").copied().unwrap_or_default();
