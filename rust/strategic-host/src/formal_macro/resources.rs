@@ -1981,7 +1981,11 @@ mod tests {
             node.goods.clone_from(&prices);
             node.producer_cash = 1e9;
             node.nutrition = if day == 91 { 0.7 } else { 1. };
-            node.goods.get_mut("tea").unwrap().set_price(prices["tea"].unit_price() * 10.);
+            // At zero tax, 10x tea still nets 0.9 * 0.72 * 11000 / 2567 = 2.78
+            // per hour, below 1.2 * 120 / 40 = 3.60 for wheat. Use the ordinary
+            // quote ceiling and floor for the profitable case (1.11 > 0.90).
+            node.goods.get_mut("tea").unwrap().set_price(prices["tea"].unit_price() * 4.);
+            node.goods.get_mut("wheat").unwrap().set_price(prices["wheat"].unit_price() / 4.);
             node.set_test_factory_order("tea", 0.1);
             economy.settle_local_markets(&pop).unwrap();
             let node = &economy.local["local"];
