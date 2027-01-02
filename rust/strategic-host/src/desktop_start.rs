@@ -12,6 +12,19 @@ pub(crate) fn runtime_directory() -> io::Result<PathBuf> {
     Ok(PathBuf::from(local).join("WWO-Rust-Candidate"))
 }
 
+/// Share one decision between the early profile lock and resource selection.
+/// A damaged package must report its own missing files, not load another install.
+pub(crate) fn bundled_game() -> io::Result<bool> {
+    static BUNDLED: OnceLock<bool> = OnceLock::new();
+    let data = env::current_exe()?.with_file_name("data");
+    Ok(*BUNDLED.get_or_init(|| {
+        data.with_file_name("MANIFEST.json").is_file()
+            || data.with_file_name("Play-WWO.cmd").is_file()
+            || (data.join("type.json").is_file() && data.join("map-symbols.json").is_file()
+                && data.join(crate::terrain::HYDROLOGY_DIRECTORY).join("water-geometry.qwg").is_file())
+    }))
+}
+
 pub(crate) fn configured_data() -> io::Result<Option<PathBuf>> {
     #[derive(serde::Deserialize)]
     struct RuntimeConfig { data_directory: PathBuf, program_directory: Option<PathBuf> }
@@ -215,7 +228,10 @@ fn pre_lock_slot() -> &'static Mutex<Option<(PathBuf, File)>> {
 }
 
 fn try_open_profile_lock() -> io::Result<(PathBuf, File, bool)> {
-    let profile = env::var("WWO_RUST_PROFILE").unwrap_or_else(|_| "Default".into());
+    let default_profile = if bundled_game()? {
+        concat!("Release", env!("CARGO_PKG_VERSION_MAJOR"), env!("CARGO_PKG_VERSION_MINOR"))
+    } else { "Default" };
+    let profile = env::var("WWO_RUST_PROFILE").unwrap_or_else(|_| default_profile.into());
     if profile.is_empty() || profile.len() > 40 || !profile.bytes().all(|c| c.is_ascii_alphanumeric() || matches!(c, b'_' | b'-')) {
         return Err(io::Error::other("WWO_RUST_PROFILE 无效。"));
     }

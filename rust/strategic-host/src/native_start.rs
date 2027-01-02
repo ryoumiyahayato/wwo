@@ -299,6 +299,9 @@ impl NativeSession {
 
     pub fn start(data: &Path, water_geometry: &Path, resume:bool) -> io::Result<Self> {
         let (profile, lock) = lock_profile()?;
+        if crate::desktop_start::bundled_game()? {
+            wwo_map_lab::set_bundled_paths(data, &profile);
+        }
         let preferences = profile.join("WWO_R68_Candidate/interface_settings.cfg");
         let save_dir = profile.join("formal-world");
         fs::create_dir_all(&save_dir)

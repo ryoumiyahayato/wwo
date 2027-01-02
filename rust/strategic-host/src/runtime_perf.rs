@@ -8,7 +8,7 @@ use std::{
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
-const DIRECTORY: &str = r"D:\programs\WWO\logs";
+const DIRECTORY: &str = "WWO-Rust-Candidate/logs";
 const SPIKE: Duration = Duration::from_millis(30);
 static OUT: OnceLock<SyncSender<Message>> = OnceLock::new();
 static MINUTE: AtomicU64 = AtomicU64::new(u64::MAX);
@@ -211,7 +211,10 @@ fn consume(rx: mpsc::Receiver<Message>, threads: usize) -> io::Result<()> {
     let directory = if let Some(base) = option_env!("WWO_ISOLATED_LOCAL_ROOT") {
         let started = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_millis();
         Path::new(base).join("performance").join(format!("{started}-{}", std::process::id()))
-    } else { Path::new(DIRECTORY).to_owned() };
+    } else {
+        std::env::var_os("LOCALAPPDATA").filter(|value| !value.is_empty())
+            .map(std::path::PathBuf::from).unwrap_or_else(std::env::temp_dir).join(DIRECTORY)
+    };
     fs::create_dir_all(&directory)?;
     let latest = directory.join("wwo-perf-latest.log");
     if latest.try_exists()? {
@@ -333,6 +336,6 @@ mod tests {
             "unix_ms=123 game=1900-02-01T23:45 spike stage=region_click ms=30.001");
         assert!(text.contains("heartbeat fps=") && text.contains(" speed=") && text.contains(" sim_ms="));
         assert!(text.contains(" rayon=8 max_frame_ms=") && text.contains(" dropped="));
-        assert!(DIRECTORY.starts_with(r"D:\"));
+        assert!(Path::new(DIRECTORY).is_relative());
     }
 }
