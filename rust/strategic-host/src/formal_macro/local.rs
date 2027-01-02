@@ -3606,6 +3606,10 @@ impl LocalMarket {
         // payroll and shift unused. Offer the remaining hours and cash once
         // to the unstarted fraction of the same plans, in production order.
         let mut finished = vec![0.; plans.len()];
+        // The market's off-market book also contains named lots. Observe
+        // only the unincorporated staple flows at their actual destinations.
+        #[cfg(feature = "cycle-observer")]
+        let (mut shelved, mut awaiting_haul) = (BTreeMap::<&str, f64>::new(), BTreeMap::<&str, f64>::new());
         for retry in [false, true] {
             let fraction = if retry { 1. - share } else { share };
             if fraction <= 0. && !retry { continue; }
@@ -3716,6 +3720,9 @@ impl LocalMarket {
                 }
                 for &(i, q) in &process.outputs {
                     let output = actual * q;
+                    #[cfg(feature = "cycle-observer")]
+                    let harvest = rations.cycle_source.is_some() && process.inputs.is_empty()
+                        && goods[i].category == "agricultural_food" && staple(&goods[i].commodity_id);
                     #[cfg(test)]
                     let retained = if process.inputs.is_empty()
                         && goods[i].category == "agricultural_food" && staple(&goods[i].commodity_id)
@@ -3766,6 +3773,8 @@ impl LocalMarket {
                         #[cfg(test)]
                         split::post(None,&goods[i].commodity_id,Kind::TransferOut,saleable);
                         *self.off_market_output.entry(goods[i].commodity_id.clone()).or_default() += saleable;
+                        #[cfg(feature = "cycle-observer")]
+                        if harvest { *awaiting_haul.entry(&goods[i].commodity_id).or_default() += saleable; }
                         let total:f64=resources.last_draw.iter().map(|p|p.1).sum();
                         let mut left=saleable;
                         #[cfg(feature = "cycle-observer")]
@@ -3819,6 +3828,8 @@ impl LocalMarket {
                             rows[i].manufactured_here = true;
                         }
                         rows[i].add_output_with_hold(saleable, protected);
+                        #[cfg(feature = "cycle-observer")]
+                        if harvest && saleable > 0. { *shelved.entry(&goods[i].commodity_id).or_default() += saleable; }
                         // Both passes share the opening hold. Only this workshop's
                         // shelf increment can fill the gap before the next recipe.
                         if let Some(hold) = hold {
@@ -3874,6 +3885,25 @@ impl LocalMarket {
                     Some(pop.hours - self.worked_hours));
                 if spare.0 >= catalog.rubber_draw_minimum() { self.short_legs.rubber_room = Some(spare); }
             }
+        }
+        #[cfg(feature = "cycle-observer")]
+        if let Some((center, minute)) = &rations.cycle_source {
+            // Direct suppliers are already charged to plant_hours.
+            let hours = |kind: WorkKind| self.background_shifts.iter()
+                .filter(|(source, _)| source.kind == kind && !source.operation.starts_with("direct:"))
+                .map(|(_, shift)| shift.hours).sum::<f64>();
+            let (total, named, local) = pop.resources.cycle_cropland_m2(&resources);
+            let eaten: BTreeMap<_, _> = goods.iter().zip(&rations.eaten)
+                .filter(|(_, q)| **q > 0.).map(|(g, q)| (g.commodity_id.as_str(), *q)).collect();
+            eprintln!("CYCLE_HOUSEHOLD {}", serde_json::json!({
+                "day": *minute / MINUTES_PER_DAY, "center": center,
+                "supply_hours": pop.hours, "plant_hours": plant_hours, "worked_hours": self.worked_hours,
+                "farm_hours": hours(WorkKind::Farm), "mine_hours": hours(WorkKind::Mine),
+                "workshop_hours": hours(WorkKind::Workshop),
+                "cropland_total_m2": total, "cropland_after_named_m2": named, "cropland_after_local_m2": local,
+                "eaten": eaten, "retained": self.seasonal.retained,
+                "shelved": shelved, "awaiting_haul": awaiting_haul
+            }));
         }
         (wages, input_orders, inputs_used, material_gap, resources.mine_lots(), resources.take_labor())
     }

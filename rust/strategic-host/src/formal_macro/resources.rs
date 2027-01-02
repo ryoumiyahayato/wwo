@@ -1224,6 +1224,13 @@ impl ResourceDay {
         self.draw_crop_or_resource(ResourceKey::Commodity(good), requested, rate, |_| true, true, product)
     }
 
+    #[cfg(feature = "cycle-observer")]
+    pub(super) fn cycle_cropland_m2(&self, after_local: &Self) -> (u64, u64, u64) {
+        (self.slots.districts.iter().map(|slot| slot.cropland_m2).sum(),
+            self.cropland_remaining_m2.iter().sum(),
+            after_local.cropland_remaining_m2.iter().sum())
+    }
+
     // Walk the actual dispatch order backwards once. A witness is a snapshot
     // after this entire draw, not additional production or a funded cart.
     #[cfg(feature = "cycle-observer")]
