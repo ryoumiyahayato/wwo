@@ -1363,6 +1363,36 @@ mod tests {
     }
 
     #[test]
+    fn hub_cash_crops_need_collection_but_local_meals_and_direct_supply_do_not() {
+        use super::super::short_legs::Leg;
+        for good in ["oilseeds", "raw_cotton"] {
+            for connected in [false, true] {
+                let (mut economy, mut inputs) = wheat_market(10., 1.);
+                let catalog = &economy.inputs;
+                let (i, rate) = catalog.primary_labor(&catalog.countries["german_empire"], good).unwrap();
+                let stranded = district(1, 1., &[(i, 10.), (catalog.indexes["wheat"], 10.)]);
+                let field = district(2, 1., &[(i, 2.)]);
+                let mut slots = Catchment::from(vec![stranded.clone(), field.clone()]);
+                slots.collection = Some(connected.then_some((field.id, Leg { effort_km: 3. }))
+                    .into_iter().collect());
+                let day = ResourceDay::new(0, &Arc::new(slots), 100_000, 1., &BTreeMap::new(), |_| true);
+                // A mill at the stranded site can still draw its own inputs.
+                assert_eq!(day.clone().extract_equipped(i, 1., rate, Some(stranded.id), rate, [0.; 2]).0, 1.);
+                inputs.get_mut("local").unwrap().resources = day;
+                economy.local.get_mut("local").unwrap().set_test_factory_order(good, 5.);
+                economy.settle_local_markets(&inputs).unwrap();
+                let node = &economy.local["local"];
+                let pending = node.short_legs.pending_replenishment(&economy.inputs, &inputs["local"].resources);
+                let expected = if connected { 2. } else { 0. };
+                assert_eq!(node.goods[good].produced, expected, "{good}");
+                assert_eq!(pending[i], expected, "{good}");
+                assert_eq!(node.goods[good].inventory, 0.);
+                assert_eq!(economy.household_flows("local").unwrap().0.available_to_retain_kg, 1000.);
+            }
+        }
+    }
+
+    #[test]
     fn named_timber_keeps_hub_orders_but_needs_collection_after_opening() {
         use crate::formal_macro::{IndustrialRun, ShiftCapacity, ShiftFunding, StopReason};
         let world = crate::formal_bootstrap::WorldBootstrap::load().unwrap().create("united_states_1900").unwrap();
