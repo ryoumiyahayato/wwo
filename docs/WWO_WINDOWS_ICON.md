@@ -17,3 +17,19 @@ The local copy used for internal testing is not included in this public-source c
 This is no claim of third-party public redistribution permission; a remote numbered build
 must have an independently authorized input, or stop. Do not upload private/local graphics
 just to make CI pass. No development-computer path is stored in the executable or source.
+
+## Optional authorized draft input for the numbered GitHub workflow
+
+If the exact icon is not available in the source tree, an owner may independently
+authorize an already existing same-repository unpublished release draft and its specific
+asset as the source for internal numbered builds. Configure both repository **secrets**
+WWO_ICON_DRAFT_RELEASE_ID and WWO_ICON_DRAFT_ASSET_ID with their numeric IDs, not public
+workflow inputs. This step runs only after genuine required validation and only for manual
+numbered main builds. It verifies the draft and membership, downloads the single asset
+to runner temporary storage through the authenticated API, verifies its byte length and
+fixed SHA-256, rechecks draft status/membership, and hands only that local file to the
+resource compiler. No icon source file, release metadata or locator is put into the
+public build cache, downloadable artifact, or source tree. The existing encrypted game
+delivery remains the separate internal delivery path. Do not configure an unapproved
+asset or create a draft merely to silence a gate. This change does not create or configure
+that draft; until an authorized exact input exists, the numbered workflow fails closed.

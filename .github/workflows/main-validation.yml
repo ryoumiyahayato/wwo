@@ -448,6 +448,14 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - name: Verify the authorized historical icon for numbered delivery
+        if: env.WWO_OFFICIAL_RELEASE == 'true' && env.WWO_CHECKS_PASSED == 'true'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WWO_ICON_DRAFT_RELEASE_ID: ${{ secrets.WWO_ICON_DRAFT_RELEASE_ID }}
+          WWO_ICON_DRAFT_ASSET_ID: ${{ secrets.WWO_ICON_DRAFT_ASSET_ID }}
+        run: ./rust/strategic-host/tools/prepare-wwo-icon.ps1
       - name: Prepare numbered build delivery
         if: env.WWO_OFFICIAL_RELEASE == 'true' && env.WWO_CHECKS_PASSED == 'true'
         shell: pwsh
