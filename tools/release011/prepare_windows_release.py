@@ -22,7 +22,53 @@ BASE = '''type.json type.png hud-art.json hud-art.png hud-type.json hud-type.png
 REFERENCE = '''cities_1900.jsonl.gz geography_1900.jsonl.gz population_1900.jsonl.gz demography_1900.jsonl.gz structure_coverage_1900.json sources.json collections/pop_traits/traits.jsonl collections/pop_traits/sources.json'''.split()
 OS_DLL = set('advapi32 bcrypt bcryptprimitives cfgmgr32 comctl32 comdlg32 crypt32 d3d11 d3d12 dcomp dbghelp dnsapi dwmapi dwrite dxgi gdi32 gdi32full glu32 imm32 iphlpapi kernel32 kernelbase msvcrt ntdll ole32 oleaut32 opengl32 powrprof propsys psapi rpcrt4 runtimeobject sechost secur32 setupapi shcore shell32 shlwapi user32 userenv uxtheme version win32u windowscodecs winhttp winmm ws2_32 wsock32'.split())
 LAUNCH = b'@echo off\r\nsetlocal DisableDelayedExpansion\r\nset "WWO_RUST_PROFILE=Release011"\r\nset "WWO_DATA_DIR=%~dp0data"\r\n"%~dp0wwo-map-lab.exe" --play --data "%~dp0data"\r\nexit /b %errorlevel%\r\n'
-PRIVATE = re.compile(rb'(?:[a-z]:[\\/](?:users|programs[\\/]WWO|actions-runner|a[\\/]wwo)[\\/]|/home/(?:runner|agent)/|-----BEGIN (?:[A-Z ]+ )?PRIVATE KEY-----|(?:ghp_|github_pat_)[A-Za-z0-9_]{25,}|AKIA[A-Z0-9]{16})', re.I)
+# A fixed drive root is not an acceptable portable resource reference, regardless
+# of drive letter or directory name. Require a token boundary to distinguish
+# HTTP(S)/other ordinary URI schemes and paths inside a URL or relative path.
+WINDOWS_ROOT = rb'(?<![A-Za-z0-9_./\\-])(?:(?:file:[\\/]+)|(?:[\\/]+[.?][\\/]+))?[a-z]:[\\/]'
+SENSITIVE = rb'/home/+(?:runner|agent)/+|-----BEGIN (?:[A-Z ]+ )?PRIVATE KEY-----|(?:ghp_|github_pat_)[A-Za-z0-9_]{25,}|AKIA[A-Z0-9]{16}'
+PRIVATE = re.compile(WINDOWS_ROOT+rb'|'+SENSITIVE, re.I)
+PRIVATE_BINARY = re.compile(rb'[a-z]:[\\/]+(?:users|programs[\\/]+WWO|actions-runner|a[\\/]+wwo)[\\/]+|'+SENSITIVE,re.I)
+DRIVE_PREFIX = re.compile(WINDOWS_ROOT,re.I)
+BINARY_STOP = re.compile(rb'[\x00-\x1f"<>:|?*]')
+WIDE_STRINGS = (re.compile(rb'(?:[\x20-\x7e]\x00){3,}'),re.compile(rb'(?:\x00[\x20-\x7e]){3,}'))
+# Also inspect escaped JSON text: escaped slash, drive, colon and other printable
+# ASCII can hide a path from a byte-only matcher. This is pattern detection, not
+# a substitute for provenance review of arbitrary binary/compressed contents.
+JSON_ESCAPE = re.compile(rb'\\u00([0-7][0-9a-fA-F])|\\/')
+def unescape_private(data):
+    def unescape(match):
+        g=match.group(1)
+        return bytes((int(g,16),)) if g and 32<=int(g,16)<=126 else b'/' if g is None else match.group()
+    return JSON_ESCAPE.sub(unescape,data)
+def private_content(raw,binary=False,normalize=True):
+    def text(data):
+        return bool(PRIVATE.search(data) or (b'\\u00' in data or b'\\/' in data) and PRIVATE.search(unescape_private(data)))
+    if not binary:
+        return text(raw) or b'\0' in raw and text(raw.replace(b'\0',b''))
+    # PE and PDF data are not ordinary text. Don't classify an arbitrary
+    # occurrence of three drive-root bytes amid binary as a developer path.
+    # Check known private prefixes, valid printable drive-path tokens, and
+    # contiguous UTF16 string runs (never concatenate unrelated binary bytes).
+    if PRIVATE_BINARY.search(raw):return True
+    for match in DRIVE_PREFIX.finditer(raw):
+        tail=raw[match.end():match.end()+256].lstrip(b'\\/')
+        stop=BINARY_STOP.search(tail)
+        if stop is None:continue
+        try: token=tail[:stop.start()].decode('utf-8')
+        except UnicodeDecodeError:continue
+        before=raw[max(0,match.start()-1):match.start()]
+        clean_boundary=not before or before in b'\x00\r\n"\''
+        if token.isprintable() and (clean_boundary and tail[stop.start()]==0 or len(token)>=6 and ('\\' in token or '/' in token or tail[stop.start()]==0)):
+            return True
+    if b'\0' in raw:
+        for parity,pattern in enumerate(WIDE_STRINGS):
+            if any(text(m.group()[parity::2]) for m in pattern.finditer(raw)):return True
+    # JSON-like escaped path strings can be embedded byte-for-byte.
+    if normalize and (b'\\u00' in raw or b'\\/' in raw):
+        decoded=unescape_private(raw)
+        if decoded!=raw and private_content(decoded,True,False):return True
+    return False
 def encoded(obj):
     return (json.dumps(obj, ensure_ascii=False, sort_keys=True, indent=2)+'\n').encode('utf-8')
 def safe_rel(s):
@@ -54,7 +100,7 @@ def digest(f,out=None,scan=False):
         h.update(b); n+=len(b)
         if scan:
             raw=carry+b
-            if PRIVATE.search(raw) or PRIVATE.search(raw.replace(b'\0',b'')): raise ValueError('embedded developer path or credential pattern; omit or rebuild, do not redact binary')
+            if private_content(raw,binary=scan=='binary'): raise ValueError('embedded developer path or credential pattern; omit or rebuild, do not redact binary')
             carry=raw[-512:]
         if out is not None: out.write(b)
     return h.hexdigest(),n
@@ -210,7 +256,7 @@ class Plan:
             if full:
                 try:
                     with p.open('rb') as f:
-                        row['sha256'],n=digest(f,scan=(z.endswith(('.exe','.dll','.json','.geojson','.jsonl','.txt','.md','.csv'))))
+                        row['sha256'],n=digest(f,scan='binary' if z.endswith(('.exe','.dll')) else z.endswith(('.json','.geojson','.jsonl','.txt','.md','.csv')))
                     if n!=row['bytes']:raise ValueError('size changed during review')
                     if z.endswith('.jsonl.gz'):
                         # Independently check decoded text, not only compressed bytes or filename.
@@ -218,7 +264,7 @@ class Plan:
                             c=b''; consumed=0
                             while chunk:=inp.read(1024*1024):
                                 consumed+=len(chunk)
-                                if consumed>2**31 or PRIVATE.search(c+chunk):raise ValueError('unsafe compressed reference text')
+                                if consumed>2**31 or private_content(c+chunk):raise ValueError('unsafe compressed reference text')
                                 c=chunk[-512:]
                 except (OSError,ValueError) as e:
                     self.problems.append(f'{z}: {e}');continue
@@ -237,7 +283,7 @@ class Plan:
             if not re.fullmatch('[0-9a-f]{64}',h):raise ValueError('invalid approved notice hash')
             p=Path(self.a.notices)/n; self.register(p,'licenses/'+n,'notices')
             if ('licenses/'+n) in self.files:
-                with p.open('rb') as f:actual,length=digest(f,scan=True)
+                with p.open('rb') as f:actual,length=digest(f,scan='binary' if n.endswith('.pdf') else True)
                 if actual!=h:self.problems.append('notice hash mismatch: '+n)
                 self.rows.append({'path':'licenses/'+n,'group':'notices','bytes':length,'sha256':actual})
         decisions=r.get('groups',{})
@@ -270,6 +316,22 @@ class Plan:
         return {'files':self.rows,'groups':self.groups,'input_bytes':sum(r['bytes'] for r in self.rows),
                 'identical_content':[v for v in by.values() if len(v)>1],
                 'pe_imports_including_delay':self.imports,'blockers':self.problems}
+def publish_archive(tmp,target,sh,side):
+    # The two file names cannot be published as one filesystem operation. If
+    # the second link fails, remove only link(s) to our verified staging files.
+    # Never remove an independently created checksum or unrelated destination.
+    try:
+        os.link(tmp,target)
+        os.link(sh,side)
+    except BaseException:
+        for original,published in ((sh,side),(tmp,target)):
+            try:
+                if os.path.samestat(original.stat(),published.lstat()):
+                    published.unlink()
+            except FileNotFoundError:
+                pass
+        raise
+
 def write_archive(plan,a,meta):
     if plan.problems:raise ValueError('blocked plan cannot produce an archive')
     out=Path(a.output);out.mkdir(exist_ok=True,parents=True)
@@ -302,7 +364,7 @@ def write_archive(plan,a,meta):
         # Hard links publish verified bytes without overwriting, renumbering or a second multi-GiB copy.
         # Requires an NTFS/filesystem supporting hard links on the build/output host, not the player host.
         sh=Path(temp)/(name+'.sha256');sh.write_text(h+'  '+name+'\n',encoding='ascii')
-        os.link(tmp,target);os.link(sh,side)
+        publish_archive(tmp,target,sh,side)
         print(f'Verified ZIP: {name}, {n} bytes, SHA-256 {h}')
         if n>=2**31:print('Delivery warning: single GitHub Release asset cannot hold this ZIP. Do not publish a truncated package.',file=sys.stderr)
 def main():
