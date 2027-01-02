@@ -213,6 +213,10 @@ impl InitialWorld {
         let economy = &self.macro_economy;
         let mut plants = Vec::new();
         let mut operating_accounts = BTreeMap::new();
+        // FirmSummary groups by calendar day. A closed session instead includes
+        // the closing midnight and excludes the previous midnight.
+        let close = day * MINUTES_PER_DAY;
+        let in_session = |at: i64| at > close - MINUTES_PER_DAY && at <= close;
         for (p, lifetime) in self.industrial_plants() {
             let firm = p.firm();
             let site = p.site();
@@ -222,25 +226,33 @@ impl InitialWorld {
             let account = self.ledger.default_account(&firm);
             let principal = self.industrial_shift_principal(p);
             let payer = principal.as_ref().and_then(|(_, f)| self.ledger.default_account(f));
-            // The ledger buckets trading results by posting day. An operator
-            // can pay several sites and own an original plant of its own.
+            // Match FirmSummary::record's operating kinds once per distinct wallet.
             for a in account.iter().chain(payer.iter()).filter(|_| day > 0) {
-                operating_accounts.entry(a.account_id).or_insert_with(||
-                    self.ledger.operating_result(a.account_id, day));
+                operating_accounts.entry(a.account_id).or_insert_with(|| {
+                    self.ledger.account_receipts(a)
+                        .filter(|r| in_session(r.minute) && matches!(r.kind,
+                            "purchase" | "goods" | "wage" | "freight" | "freight_sale" | "service_fee" | "lease_rent"))
+                        .map(|r| if r.incoming { i128::from(r.amount) } else { -i128::from(r.amount) })
+                        .sum::<i128>()
+                });
             }
             let cash = payer.as_ref().filter(|_| day > 0).map(|a| {
                 let mut wages = 0_i128;
                 let mut inputs = 0_i128;
                 let mut receipts = 0_i128;
-                let input_id = format!("factory-spot-inputs:{site}:{minute}");
-                for r in self.ledger.account_receipts(a)
-                    .filter(|r| r.minute > minute - MINUTES_PER_DAY && r.minute <= minute) {
+                for r in self.ledger.account_receipts(a).filter(|r| in_session(r.minute)) {
+                    let at = r.minute;
                     if !r.incoming && r.kind == "wage" && r.reference == site {
-                        wages += i128::from(r.amount);
-                    } else if !r.incoming && r.kind == "goods" && r.id == input_id {
+                        let wage = format!("private-wage:{site}:{at}");
+                        if r.id == wage || r.id.starts_with(&format!("{wage}:worker:")) {
+                            wages += i128::from(r.amount);
+                        }
+                    } else if !r.incoming && r.kind == "goods" && r.id == format!("factory-spot-inputs:{site}:{at}") {
                         inputs += i128::from(r.amount);
                     } else if r.incoming && r.kind == "goods" && r.reference == site
-                        && (r.id.starts_with("plant:") || r.id.starts_with("settled-supplier-credit:")) {
+                        && (r.id == format!("plant:{}:{at}", a.account_id)
+                            || r.id == format!("plant:{site}:{}:{at}", a.account_id)
+                            || r.id == format!("settled-supplier-credit:{site}:{at}")) {
                         receipts += i128::from(r.amount);
                     }
                 }
