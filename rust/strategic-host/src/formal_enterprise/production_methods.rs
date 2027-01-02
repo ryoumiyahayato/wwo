@@ -43,6 +43,14 @@ pub(super) enum CommissionStatus {
     Ineligible,
 }
 
+impl crate::formal_enterprise::IndustrialPlant {
+    /// Checks only permanent site restrictions. Callers still verify the operator,
+    /// method mastery, technical evidence and market conditions.
+    pub(crate) fn allows_new_method_contract(&self) -> bool {
+        !self.namdang_site()
+    }
+}
+
 // Select a monomorphized sink once at shift close. The () path neither builds
 // a summary nor evaluates the counter closures (including their observations).
 type Bucket = fn(&mut ProductionMethodsSummary) -> &mut Duration;
@@ -602,7 +610,7 @@ impl InitialWorld {
     // A new investment needs today's operator even on an older opening.
     // Running an installed line confers no right to copy it.
     pub(super) fn can_expand_industrial_line(&self, plant: &crate::formal_enterprise::IndustrialPlant) -> bool {
-        if plant.namdang_site() { return false; }
+        if !plant.allows_new_method_contract() { return false; }
         if plant.assam_site() && self.enterprises.lines.get(&plant.firm()).is_none_or(|line| line.plant.assam_original()) {
             return false;
         }
@@ -626,7 +634,7 @@ impl InitialWorld {
         plant: &crate::formal_enterprise::IndustrialPlant, id: &str,
     ) -> CommissionStatus {
         use CommissionStatus::*;
-        if plant.namdang_site() { return Ineligible; }
+        if !plant.allows_new_method_contract() { return Ineligible; }
         if self.funded_site_base(&plant.firm()).is_some()
             && self.verified_retrofit_operator(plant, self.private_credit(), None).as_deref() != Some(operator) {
             return Ineligible;
@@ -1352,7 +1360,7 @@ impl InitialWorld {
         trace: &mut impl ReviewTrace,
     ) -> io::Result<()> {
         let plant = &line.plant;
-        if plant.namdang_site() { return Ok(()); }
+        if !plant.allows_new_method_contract() { return Ok(()); }
         let clock = self.clock;
         let now = clock.snapshot().total_minutes;
         let org = plant.organization();
