@@ -5,20 +5,79 @@ use std::{collections::BTreeMap, io};
 #[test]
 #[ignore = "set WWO_JOINT6_RESEARCH_SLOT to a joint6-month V164 .wwob"]
 fn v164_joint6_machine_tools_same_day_selection() -> io::Result<()> {
-    use super::{invalid, Category, ResearchRank};
-    use crate::formal_bootstrap::{ai::REVIEW_DAYS, organization_registration::OrganizationKind, EconomicOpening};
+    use super::invalid;
+    use crate::formal_bootstrap::EconomicOpening;
     use crate::formal_save::{native_slot_summary, read_native_slot};
-    use std::cmp::Reverse;
 
     let slot = std::path::PathBuf::from(std::env::var_os("WWO_JOINT6_RESEARCH_SLOT")
         .ok_or_else(|| invalid("missing WWO_JOINT6_RESEARCH_SLOT"))?);
-    let summary = native_slot_summary(&slot)?;
-    assert!(summary.economic_opening == EconomicOpening::JointIndustryRetailLamps1900V164);
     let data = crate::formal_population::default_data_directory()?;
     let water = data.join("worldcrs84quad-15s-v2-hydrology/water-geometry.qwg");
     let bootstrap = WorldBootstrap::load_current_game(&data, &water)?;
-    let w = read_native_slot(&slot, &bootstrap)?;
-    assert_eq!(w.clock.snapshot(), summary.clock);
+    let load = |path: &std::path::Path, day: Option<i64>| -> io::Result<_> {
+        let summary = native_slot_summary(path)?;
+        assert!(summary.economic_opening == EconomicOpening::JointIndustryRetailLamps1900V164);
+        if let Some(d) = day {
+            assert_eq!((summary.clock.total_minutes, summary.clock.subminute_millis), (d * MINUTES_PER_DAY, 0));
+        }
+        let w = read_native_slot(path, &bootstrap)?;
+        assert_eq!(w.clock.snapshot(), summary.clock);
+        Ok(w)
+    };
+    let payment_days = std::env::var("WWO_JOINT6_PAYMENT_DAYS").as_deref() == Ok("1");
+    let w = load(&slot, payment_days.then_some(35))?;
+    let mut totals = BTreeMap::new();
+    if !payment_days {
+        review_joint6_day(&w, None, &mut totals);
+    } else {
+        // First closing snapshot at or after the receipt. start_day can be one day later.
+        let mut days = BTreeMap::<i64, Joint6Receipts>::new();
+        for (owner, state) in &w.technology.research {
+            let Some(project) = &state.active else { continue };
+            let topic = &project.technology;
+            let Some(bill) = state.appropriations.get(topic).and_then(|r| w.ledger.payment(&r.payment)) else {
+                eprintln!("V164 D35 missing_payment owner={owner} actual={topic}");
+                continue;
+            };
+            let day = bill.minute / MINUTES_PER_DAY + i64::from(bill.minute % MINUTES_PER_DAY != 0);
+            days.entry(day).or_default().insert(owner.clone(), (topic.clone(), bill.id.to_owned(), bill.minute, bill.amount));
+        }
+        eprintln!("V164 D35 payment_days={} receipts={} closing_balances_no_refund vacant_selection_only",
+            days.len(), days.values().map(BTreeMap::len).sum::<usize>());
+        let mut last = days.contains_key(&35).then_some(w);
+        for (day, receipts) in days.into_iter().rev() {
+            let snapshot = if day == 35 { last.take().unwrap() }
+                else { load(&slot.with_file_name(format!("d{day}.wwob")), Some(day))? };
+            review_joint6_day(&snapshot, Some(&receipts), &mut totals);
+        }
+        for (recipe, counts) in &totals {
+            eprintln!("V164 D35 payment_days recipe={recipe} {counts:?}");
+        }
+    }
+    assert!(totals.values().any(|row| row.comparable > 0), "no comparable active V164 plants");
+    Ok(())
+}
+
+type Joint6Receipts = BTreeMap<String, (String, String, i64, i64)>;
+
+#[derive(Default, Debug)]
+struct Joint6Picks {
+    old_matches_actual: usize, old_tools: usize, new_tools: usize, changed: usize,
+    new_topics: BTreeMap<Option<String>, usize>,
+    new_for_matched_tools: BTreeMap<Option<String>, usize>,
+}
+
+#[derive(Default, Debug)]
+struct Joint6Recipe {
+    enterprises: usize, actual_tools: usize, comparable: usize, comparable_tools: usize,
+    before_budget: Joint6Picks, after_budget: Joint6Picks,
+}
+
+fn review_joint6_day(w: &super::InitialWorld, receipts: Option<&Joint6Receipts>, totals: &mut BTreeMap<String, Joint6Recipe>) {
+    use super::{Category, ResearchRank};
+    use crate::formal_bootstrap::{ai::REVIEW_DAYS, organization_registration::OrganizationKind};
+    use std::cmp::Reverse;
+
     let day = w.clock.current_day();
     let year = w.clock.current_date().year;
     let crisis = w.dynamic_crises.industry_effects(day);
@@ -35,7 +94,7 @@ fn v164_joint6_machine_tools_same_day_selection() -> io::Result<()> {
     // Count the registered merchants even if none currently hold a project.
     // Their vacant seats can use the normal ranked iterator without changing the book.
     let mut merchants = BTreeMap::<_, usize>::new();
-    for org in w.organizations().filter(|o| o.is_merchant()) {
+    for org in w.organizations().take_while(|_| receipts.is_none()).filter(|o| o.is_merchant()) {
         let owner = org.id.as_str();
         let actual = w.research_progress(owner).map(|p| p.technology);
         let status = if actual.is_some() { "active" }
@@ -60,15 +119,23 @@ fn v164_joint6_machine_tools_same_day_selection() -> io::Result<()> {
         let has_cap = (!choices.is_empty()).then_some(cap.is_some());
         *merchants.entry((status, actual, choices, has_cap, funded)).or_insert(0) += 1;
     }
-    eprintln!("V164 D{day} registered_merchants={} by_status_actual_vacant_candidates_has_cap_funded={merchants:?}",
-        merchants.values().sum::<usize>());
+    if receipts.is_none() {
+        eprintln!("V164 D{day} registered_merchants={} by_status_actual_vacant_candidates_has_cap_funded={merchants:?}",
+            merchants.values().sum::<usize>());
+    }
     for (owner, state) in &w.technology.research {
         let Some(project) = &state.active else { continue };
         let topic = project.technology.as_str();
+        let expected = receipts.and_then(|rows| rows.get(owner));
+        if receipts.is_some() && expected.is_none() { continue; }
+        let bill = state.appropriations.get(topic).and_then(|r| w.ledger.payment(&r.payment));
+        if let Some((id, payment, minute, amount)) = expected {
+            assert_eq!((topic, bill.as_ref().map(|b| (b.id, b.minute, b.amount))),
+                (id.as_str(), Some((payment.as_str(), *minute, *amount))), "D{day} {owner} vs D35");
+        }
         let start = project.start_day;
         let cohort = if start == day { "today" } else if start < day { "prior" } else { "future" };
-        let paid = state.appropriations.get(topic).and_then(|r| w.ledger.payment(&r.payment))
-            .map(|bill| (bill.minute, bill.amount));
+        let paid = bill.map(|bill| (bill.minute, bill.amount));
         let org = w.organization(owner);
         let site = org.and_then(|o| o.firm.as_deref()).and_then(|f| w.funded_site_base(f));
         let sector: &str = if w.political_organization(owner).is_some() { "government" }
@@ -81,14 +148,16 @@ fn v164_joint6_machine_tools_same_day_selection() -> io::Result<()> {
             // The receipt's payee is not necessarily the reviewing jurisdiction.
             // Match Calendar::open and the first tax review using current control.
             // Neither the original market gaps nor pre-payment balances are saved.
+            let review_day = if receipts.is_some() { day } else { start };
             let unit = w.ai_calendar.jurisdictions.keys().enumerate()
-                .filter(|(i, _)| start > 0 && *i as i64 % REVIEW_DAYS == (start - 1) % REVIEW_DAYS)
+                .filter(|(i, _)| review_day > 0 && *i as i64 % REVIEW_DAYS == (review_day - 1) % REVIEW_DAYS)
                 .map(|(_, unit)| unit).find(|unit| w.jurisdiction_shares(unit, None, true)
                     .into_keys().flatten().any(|id| id == *owner));
             let agenda = w.technology.catalog.opening.get(owner).map(|o| &o.agenda);
             let cap = w.discretionary_cash(owner) / 2;
             let pressure = w.fiscal_standing(owner).map(|s| s.under_pressure);
-            eprintln!("V164 D{day} government={owner} actual={topic} start={start} paid_minute_amount={paid:?} joint={} agenda={agenda:?} current_review_unit_for_start_slot={unit:?} current_cap={cap} mandate={} pressure={pressure:?} paused={}",
+            let origin = if receipts.is_some() { "payment" } else { "start" };
+            eprintln!("V164 D{day} government={owner} actual={topic} start={start} paid_minute_amount={paid:?} joint={} agenda={agenda:?} current_review_unit_for_{origin}_slot={unit:?} current_cap={cap} mandate={} pressure={pressure:?} paused={}",
                 state.joint().is_some(), w.diplomatic_mandate(owner), w.autonomous_research_paused(owner));
             let Some(area) = unit.and_then(|u| w.macro_economy.markets().get(u)) else { continue };
             // evaluate_research also commissions a payment, so use only its
@@ -122,8 +191,11 @@ fn v164_joint6_machine_tools_same_day_selection() -> io::Result<()> {
             continue;
         }
         if !org.is_some_and(|o| o.kind == OrganizationKind::Enterprise) { continue; }
+        let counts = totals.entry(sector.to_owned()).or_default();
+        counts.enterprises += 1;
+        counts.actual_tools += usize::from(topic == TOOLS);
         *enterprise_projects.entry((cohort, sector, topic)).or_insert(0) += 1;
-        if start == day {
+        if start == day || receipts.is_some() {
             eprintln!("V164 D{day} enterprise={owner} recipe={sector} actual={topic} start={start} paid_minute_amount={paid:?} joint={}", state.joint().is_some());
         }
         let Some((plant, current)) = w.research_line(owner) else {
@@ -212,6 +284,19 @@ fn v164_joint6_machine_tools_same_day_selection() -> io::Result<()> {
         let new = pick(&after, i64::MAX);
         let funded_old = cap.and_then(|n| pick(&before, n));
         let funded_new = cap.and_then(|n| pick(&after, n));
+        counts.comparable += 1;
+        counts.comparable_tools += usize::from(topic == TOOLS);
+        for (picks, previous, next) in [(&mut counts.before_budget, &old, &new),
+            (&mut counts.after_budget, &funded_old, &funded_new)] {
+            picks.old_matches_actual += usize::from(previous.as_deref() == Some(topic));
+            picks.old_tools += usize::from(previous.as_deref() == Some(TOOLS));
+            picks.new_tools += usize::from(next.as_deref() == Some(TOOLS));
+            picks.changed += usize::from(previous != next);
+            *picks.new_topics.entry(next.clone()).or_default() += 1;
+            if topic == TOOLS && previous.as_deref() == Some(TOOLS) {
+                *picks.new_for_matched_tools.entry(next.clone()).or_default() += 1;
+            }
+        }
         tools_before += usize::from(old.as_deref() == Some(TOOLS));
         tools_after += usize::from(new.as_deref() == Some(TOOLS));
         funded_before += usize::from(funded_old.as_deref() == Some(TOOLS));
@@ -228,6 +313,9 @@ fn v164_joint6_machine_tools_same_day_selection() -> io::Result<()> {
             .or_insert(0) += 1;
     }
     let total = active.values().sum::<usize>();
+    if let Some(expected) = receipts {
+        assert_eq!(total, expected.len(), "D{day} missing D35 paid projects");
+    }
     let tools = active.iter().filter(|((_, id), _)| *id == TOOLS).map(|(_, n)| n).sum::<usize>();
     let compared = comparison.values().sum::<usize>();
     eprintln!("V164 D{day} active={total} tools={tools} active_by_recipe_topic={active:?} excluded={excluded:?}");
@@ -236,8 +324,6 @@ fn v164_joint6_machine_tools_same_day_selection() -> io::Result<()> {
     for ((cohort, sector, topic, single, reason, old, new, cap, funded_old, funded_new), count) in &comparison {
         eprintln!("V164 D{day} recipe={sector} start={cohort} actual={topic} tools_only_gap={single} tools_route={reason} vacant_old={old:?} new={new:?} cap_available={cap} old_funded={funded_old:?} new_funded={funded_new:?} n={count}");
     }
-    assert!(!comparison.is_empty(), "no comparable active V164 plants");
-    Ok(())
 }
 
 #[test]
