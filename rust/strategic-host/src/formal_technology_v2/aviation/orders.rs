@@ -77,7 +77,8 @@ impl InitialWorld{
         // A failed first roster allows a single automatic restart. Never
         // keep paying for partial terms after two disrupted starts.
         if book.fields.get(&s.works).is_some_and(|f|f.restart_requires_order(day,t)){return false;}
-        !self.player_directs(&s.owner) && self.public_works_authorized(&s.owner,None)
+        let agent=self.player_directs(&s.owner).then_some(self.player.as_str());
+        !book.cancelled.contains_key(&s.owner) && self.public_works_authorized(&s.owner,agent)
             && self.fiscal_standing(&s.owner).is_some_and(|r|!r.under_pressure) && cost<=cash/TERM
     }
 
@@ -156,10 +157,40 @@ impl InitialWorld{
         let a=&mut self.technology_v2.air;
         match p{
             Some(p) if key.starts_with("supply:")=>{a.suppliers.insert(p.site.works.clone(),p);}
-            Some(p)=>{a.signed.insert(owner.into(),p);}
+            Some(p)=>{a.cancelled.remove(owner);a.signed.insert(owner.into(),p);}
             None if key.starts_with("withdraw:")=>{a.suppliers.remove(&firm.ok_or_else(||invalid("机件供方已变"))?);}
-            None=>{a.signed.remove(owner);}
+            None=>{if let Some(p)=a.signed.remove(owner){a.cancelled.insert(owner.into(),p.day);}}
         }
         Ok(())
     }
+}
+
+#[test]
+fn flight_autonomy_honors_budget_order_and_withdrawal()->io::Result<()>{
+    let mut w=crate::formal_bootstrap::WorldBootstrap::load()?.create_sovereign("british_isles_1900")?;
+    let owner="organization:gov_british_isles_1900";
+    let day=crate::calendar::year_start_day(1903)-crate::calendar::year_start_day(1900);
+    w.clock.advance_minutes(day*DAY)?;
+    assert!(w.player_directs(owner));
+    let payer=w.ledger.default_account(owner).unwrap().account_id.to_owned();
+    let source=w.ledger.cash_accounts().filter(|(_,role,n)|*role=="r1_cohort" && *n>=10_000_000)
+        .max_by_key(|(_,_,n)|*n).unwrap().0.to_owned();
+    w.ledger.transfer("fixture:flight:cash",&source,&payer,10_000_000,day*DAY,"service_fee",owner)?;
+    // Isolate authority from terrain, material availability and payroll.
+    let site=Location{owner:owner.into(),works:"fixture".into(),center:String::new(),market:String::new(),
+        d:AdminId::from_pixel(1).unwrap(),pool:String::new(),strip:[[0;2];2],petrol:false};
+    assert!(w.air_authorized(&site,Survey,day+1,1));
+    assert!(!w.air_authorized(&site,Survey,day+1,w.discretionary_cash(owner)/TERM+1));
+    w.technology_v2.air.signed.insert(owner.into(),Permit{site:site.clone(),day,signer:w.player.clone(),
+        through:1,limit:1,dest:None});
+    assert!(!w.air_authorized(&site,Survey,day+1,2));
+    assert!(!w.air_authorized(&site,Frame(2),day+1,1));
+    w.sign_flight(owner,&format!("stop:fixture:{day}"))?;
+    w.technology_v2.air=serde_json::from_value(serde_json::to_value(&w.technology_v2.air)?)?;
+    assert!(!w.technology_v2.air.empty());
+    w.reserve_flights(day+TERM,&mut BTreeMap::new())?;
+    assert!(!w.air_authorized(&site,Survey,day+TERM,1));
+    w.reserve_flights(day+TERM+1,&mut BTreeMap::new())?;
+    assert!(w.air_authorized(&site,Survey,day+TERM+1,1));
+    Ok(())
 }

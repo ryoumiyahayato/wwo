@@ -193,7 +193,7 @@ fn eligible(w:&InitialWorld,o:&str,day:i64)->bool{
 }
 
 impl InitialWorld{
-    pub(super) fn photo_jobs(&self,o:&str,day:i64)->Vec<Job>{
+    pub(super) fn photo_jobs(&self,o:&str,day:i64,autonomous:bool)->Vec<Job>{
         let mut out=Vec::new();
         if !eligible(self,o,day){return out;}
         let known=self.technology_known_by(o,MAP,day-1);
@@ -203,7 +203,7 @@ impl InitialWorld{
             if log.iter().any(|r|!r.clear(self)){continue;}
             let Some(p)=next(log,day,known,read) else{continue;};
             if p==Expose && !self.air_dry(&b,day){continue;}
-            if !self.player_directs(o) && (self.autonomous_research_paused(o) && !known ||
+            if autonomous && (self.autonomous_research_paused(o) && !known ||
                 known && self.declared_opponent(o).is_none() && p==Expose && sheets(log).count()>=3){continue;}
             let Some(c)=Control::measure(self,&b).filter(Control::tie) else{continue;};
             let job=|mission|Job{day,owner:o.into(),base:b.clone(),mission};
