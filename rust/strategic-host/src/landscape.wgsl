@@ -2920,11 +2920,12 @@ fn natural_strata(base:vec3f,ll:vec2f,world:vec3f,land:LandCover,
 }
 
 // Ground colour and cold forest placement share the field mask.
-fn historical_fields(ll:vec2f, cover:LandCover, grade:f32, height:f32, mpp:f32) -> vec2f {
+fn historical_fields(ll:vec2f, cover:LandCover, grade:f32, height:f32, mpp:f32) -> vec3f {
     // Use continuous historical cropland across isolated legacy cover
     // cells. Preserve urban, bare and permanent snow cover.
     var farm=0.;
     var rice=0.;
+    var built_loss=0.;
     if mpp<145. && grade<.13 && height<2200. {
         // Keep historical acreage authoritative. In partially cultivated
         // districts, continuous crop cover softens the transition to pasture.
@@ -2933,11 +2934,14 @@ fn historical_fields(ll:vec2f, cover:LandCover, grade:f32, height:f32, mpp:f32) 
         rice=area.z/max(.001,arable);
         let fields=max(smoothstep(.048,.33,arable),
             .67*smoothstep(.012,.16,arable)*smoothstep(.22,.81,cover.crop));
-        farm=fields*(1.-smoothstep(.03,.13,grade))
-            *(1.-smoothstep(80.,145.,mpp))*(1.-smoothstep(1600.,2200.,height))
-            *(1.-smoothstep(.14,.56,cover.urban+cover.bare+cover.snow));
+        let potential=fields*(1.-smoothstep(.03,.13,grade))
+            *(1.-smoothstep(80.,145.,mpp))*(1.-smoothstep(1600.,2200.,height));
+        farm=potential*(1.-smoothstep(.14,.56,cover.urban+cover.bare+cover.snow));
+        // Only the loss attributable to modern built cover, never a
+        // source of parcels, crop area or model placement.
+        built_loss=potential*(1.-smoothstep(.14,.56,cover.bare+cover.snow))-farm;
     }
-    return vec2f(farm,rice);
+    return vec3f(farm,rice,built_loss);
 }
 
 fn historical_farm(ll:vec2f, cover:LandCover, grade:f32, height:f32, mpp:f32) -> f32 {
@@ -3360,7 +3364,17 @@ fn natural_relief(base: vec3f, ll: vec2f, world: vec3f, water: f32, mpp: f32,
             *(1.-smoothstep(.12,.60,cover.forest+cover.snow))
             *(1.-smoothstep(.30,.72,cover.bare))
             *(1.-smoothstep(.01,.32,water));
-        farm_site.x=mix(suitable,.21,farm)*ground_gain;
+        var wash=mix(suitable,.21,farm);
+        if cultivation.z>0. && abs(ll.y)>=23.5 {
+            // Match the winter component of fields_1900. Losing a parcel
+            // to the modern mask must not replace its exposed substrate
+            // with a stronger fallow wash in either rendering style.
+            let winter_weight=1.-smoothstep(.20,.80,abs(local_season(ll.y)-3.));
+            let lowland=(1.-smoothstep(465.,1230.,height/weight))*(1.-smoothstep(.035,.13,grade));
+            let dry=1.-smoothstep(0.,.12,cover.forest+cover.damp+cover.snow+farm_site.y+cover.bare);
+            wash-=max(0.,suitable-.21)*cultivation.z*winter_weight*lowland*dry;
+        }
+        farm_site.x=wash*ground_gain;
     }
     let lit=ground_temperature(ground,world,water,mpp,cover.damp,smoothstep(.015,.28,grade));
     var painted=mix(fallback,lit,ground_gain);
