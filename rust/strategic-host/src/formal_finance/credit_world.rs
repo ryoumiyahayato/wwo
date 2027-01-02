@@ -261,10 +261,10 @@ impl InitialWorld {
         let observed = (order.clone(), !self.finance.private_credit.loans.contains_key(&order.id));
         let result = self.issue_site_loan(order, target);
         #[cfg(feature = "cycle-observer")]
-        eprintln!("CYCLE_LOAN {}", serde_json::json!({
+        eprintln!("{}", format!("CYCLE_LOAN {}", serde_json::json!({
             "minute": self.clock.snapshot().total_minutes, "order": observed.0,
             "fresh": observed.1, "target": target, "error": result.as_ref().err().map(ToString::to_string)
-        }));
+        })));
         result
     }
 

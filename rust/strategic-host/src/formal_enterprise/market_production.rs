@@ -903,7 +903,7 @@ impl MacroEconomy {
                     "oil_refill": oil_refill, "mandate": mandate.is_some(), "operating": operating,
                     "joint_capacity": joint_capacity, "last_settlement_hour": self.last_settlement_hour
                 });
-                eprintln!("CYCLE_DEMAND {}", serde_json::json!({
+                eprintln!("{}", format!("CYCLE_DEMAND {}", serde_json::json!({
                     "minute": minute, "center": center, "firm": plant.firm(), "site": plant.site(),
                     "good": good, "lot_milli": lot, "turnover": turnover, "open": open,
                     "pending_assets": pending, "raw_orders": turnover + open + pending,
@@ -916,7 +916,7 @@ impl MacroEconomy {
                     "shortfall": self.plant_shortfall(plant, center, good),
                     "ordinary_batches": self.plant_commission(plant, center, good, lot),
                     "commission": commission, "rules": rules
-                }));
+                })));
             }
         }
         // A shortage mandate still needs collection from the named source
@@ -1679,14 +1679,14 @@ impl MacroEconomy {
             }
             *outputs.entry(good.clone()).or_default() += quantity;
             #[cfg(feature = "cycle-observer")]
-            eprintln!("CYCLE_OUTPUT {}", serde_json::json!({
+            eprintln!("{}", format!("CYCLE_OUTPUT {}", serde_json::json!({
                 "minute": minute, "center": center, "firm": plant.firm(), "site": plant.site(),
                 "good": good, "quantity_milli": quantity, "batches": batches,
                 "actual_posts": plant.assigned_posts(batches, crew), "plant_hours": plant_hours,
                 "named_hours": named_hours, "supplier_hours": supplier_hours, "supplier_wages": supplier_wages,
                 "payroll_due_centimes": pay.total(batches), "wage_premium_centimes": premium,
                 "own_funded": own_funded, "market_payroll_centimes": unpaid_payroll
-            }));
+            })));
         }
         Ok(IndustrialRun::Produced(batches))
     }

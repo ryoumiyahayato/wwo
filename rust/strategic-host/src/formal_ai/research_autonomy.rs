@@ -118,10 +118,10 @@ impl InitialWorld {
         macro_rules! observe {
             ($owner:expr, $stage:literal, $reason:literal $(, $candidate:expr)?) => {{
                 #[cfg(feature = "cycle-observer")]
-                eprintln!("CYCLE_RESEARCH_REVIEW {}", serde_json::json!({
+                eprintln!("{}", format!("CYCLE_RESEARCH_REVIEW {}", serde_json::json!({
                     "day": day, "owner": $owner, "stage": $stage, "reason": $reason
                     $(, "candidate": $candidate)?
-                }));
+                })));
             }};
         }
         let mut due:BTreeSet<_>=batch.enterprises.iter().chain(&batch.plants)

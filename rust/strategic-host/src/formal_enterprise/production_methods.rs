@@ -1366,10 +1366,10 @@ impl InitialWorld {
             ($stage:literal, $reason:literal $(, $key:literal => $value:expr)*) => {{
                 #[cfg(feature = "cycle-observer")]
                 if inputs.interest.is_none() {
-                    eprintln!("CYCLE_RETROFIT_REVIEW {}", serde_json::json!({
+                    eprintln!("{}", format!("CYCLE_RETROFIT_REVIEW {}", serde_json::json!({
                         "day": clock.current_day(), "firm": firm, "residual": residual,
                         "stage": $stage, "reason": $reason $(, $key: $value)*
-                    }));
+                    })));
                 }
             }};
         }

@@ -733,7 +733,7 @@ impl MacroEconomy {
                         .map(|item| f64::from(item.unit_mass_kg) / 1000.);
                     row.unloaded_units = received.get(good).copied().unwrap_or_default();
                 }
-                eprintln!("CYCLE_HAUL {}", serde_json::json!({
+                eprintln!("{}", format!("CYCLE_HAUL {}", serde_json::json!({
                     "minute": minute, "day": day, "center": center, "market": market.id,
                     "unit": node.unit, "carrier": carrier, "available_centimes": cash,
                     "paid_centimes": fee, "remaining_centimes": cash - fee,
@@ -741,7 +741,7 @@ impl MacroEconomy {
                     "early_load_tonnes": node.short_legs.early_load, "named_unload_hours": worked,
                     "remaining_dock_tonnes": plan.remaining_dock, "remaining_hours": crews.hours,
                     "shift": observed
-                }));
+                })));
             }
             node.short_legs=plan;
             input.resources=crews.resources;

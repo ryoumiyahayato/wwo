@@ -3804,14 +3804,14 @@ impl LocalMarket {
                                 let rate = hours / (batches * batch);
                                 let (no_leg, alternatives) = resources.cycle_sources(
                                     primary, &goods[i].commodity_id, rate, q / batch, &missing);
-                                eprintln!("CYCLE_SOURCE {}", serde_json::json!({
+                                eprintln!("{}", format!("CYCLE_SOURCE {}", serde_json::json!({
                                     "minute": minute, "day": *minute / MINUTES_PER_DAY,
                                     "center": center, "unit": self.unit, "retry": retry,
                                     "good": goods[i].commodity_id, "resource": goods[primary].commodity_id,
                                     "units_per_resource": q / batch,
                                     "tonnes_per_unit": f64::from(goods[i].unit_mass_kg) / 1000.,
                                     "no_leg": no_leg, "alternatives": alternatives
-                                }));
+                                })));
                             }
                         }
                     } else {
@@ -3895,7 +3895,7 @@ impl LocalMarket {
             let (total, named, local) = pop.resources.cycle_cropland_m2(&resources);
             let eaten: BTreeMap<_, _> = goods.iter().zip(&rations.eaten)
                 .filter(|(_, q)| **q > 0.).map(|(g, q)| (g.commodity_id.as_str(), *q)).collect();
-            eprintln!("CYCLE_HOUSEHOLD {}", serde_json::json!({
+            eprintln!("{}", format!("CYCLE_HOUSEHOLD {}", serde_json::json!({
                 "day": *minute / MINUTES_PER_DAY, "center": center,
                 "supply_hours": pop.hours, "plant_hours": plant_hours, "worked_hours": self.worked_hours,
                 "farm_hours": hours(WorkKind::Farm), "mine_hours": hours(WorkKind::Mine),
@@ -3903,7 +3903,7 @@ impl LocalMarket {
                 "cropland_total_m2": total, "cropland_after_named_m2": named, "cropland_after_local_m2": local,
                 "eaten": eaten, "retained": self.seasonal.retained,
                 "shelved": shelved, "awaiting_haul": awaiting_haul
-            }));
+            })));
         }
         (wages, input_orders, inputs_used, material_gap, resources.mine_lots(), resources.take_labor())
     }

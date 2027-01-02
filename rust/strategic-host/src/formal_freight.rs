@@ -1085,11 +1085,11 @@ impl InitialWorld {
             if let FreightState::Delivered { destination } = &lot.state {
                 if lot.quantity_milli > 0 && (lot.equipment.is_some() || matches!(lot.good.as_str(),
                     "machinery" | "railway_equipment" | "steel" | "copper" | "coal" | "coke")) {
-                    eprintln!("CYCLE_DELIVERY {}", serde_json::json!({
+                    eprintln!("{}", format!("CYCLE_DELIVERY {}", serde_json::json!({
                         "minute": now, "lot_id": id, "destination": destination,
                         "reservation_id": reservation_id, "good": lot.good, "owner": lot.owner,
                         "quantity_milli": lot.quantity_milli, "has_carrier": lot.carrier_account_id.is_some()
-                    }));
+                    })));
                 }
             }
             self.freight.moving.remove(&reservation_id);

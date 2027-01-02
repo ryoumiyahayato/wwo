@@ -408,11 +408,11 @@ impl InitialWorld {
                 // Statistical aggregates have a scope parent but no residence of their own.
                 let parent = self.population.parent_unit(pool).or_else(|| labor.keys().map(String::as_str)
                     .find(|&id| id != pool && self.population.pool_in_scope(pool, id)));
-                eprintln!("CYCLE_LABOR_POOL {}", serde_json::json!({
+                eprintln!("{}", format!("CYCLE_LABOR_POOL {}", serde_json::json!({
                     "day": day, "labor_pool": pool, "opening": supply(pool),
                     "parent": parent.filter(|&id| id != pool).and_then(supply),
                     "subtotal": subtotal.filter(|&id| Some(id) != parent).and_then(supply)
-                }));
+                })));
             }
         }
         let mut certified:BTreeMap<_,_>=labor.keys().filter_map(|pool| {
@@ -1492,7 +1492,7 @@ impl InitialWorld {
                         "market_hours_left": *remaining
                     });
                     if let Some(draw) = extraction { row["extraction"] = draw; }
-                    eprintln!("CYCLE_LABOR {}", row);
+                    eprintln!("{}", format!("CYCLE_LABOR {}", row));
                 }
                 if let Some((origin,bp,turns,opened,cart,batch,revised)) = field_shift.filter(|&(_,_,_,_,_,_,v50)| (completed == 1 || v50 && completed > 0) && self.enterprises.still_cost.as_ref()
                     .is_some_and(|r| r.commission_batches.is_some_and(|n| n > 0))) {

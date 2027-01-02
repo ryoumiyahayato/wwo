@@ -63,7 +63,7 @@ struct WeeklyQuote(serde_json::Value);
 #[cfg(feature = "cycle-observer")]
 impl Drop for WeeklyQuote {
     fn drop(&mut self) {
-        eprintln!("CYCLE_CREDIT_QUOTE {}", self.0);
+        eprintln!("{}", format!("CYCLE_CREDIT_QUOTE {}", self.0));
     }
 }
 
@@ -181,10 +181,10 @@ impl InitialWorld {
                 "purpose": purposes[a.portfolio],
                 "principal": a.principal, "paid": a.paid
             })).collect::<Vec<_>>();
-            eprintln!("CYCLE_CREDIT_REVIEW {}", serde_json::json!({
+            eprintln!("{}", format!("CYCLE_CREDIT_REVIEW {}", serde_json::json!({
                 "day": day, "previous_day": prior.map(|s| s.day), "shortages": shortages,
                 "candidates": observed_candidates, "applicants": applications
-            }));
+            })));
         }
         let mut applications = BTreeMap::<_, BTreeMap<_,_>>::new();
         for (borrower, a) in branch.applicants {
