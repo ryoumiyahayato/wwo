@@ -12,7 +12,8 @@ import sys
 import struct
 import tempfile
 import zipfile
-from pathlib import Path, PurePosixPath
+import zlib
+from pathlib import Path, PureWindowsPath
 
 MAP = 'maps/regional-2026-11-14'
 HYD = 'worldcrs84quad-15s-v2-hydrology'
@@ -78,14 +79,76 @@ def safe_rel(s):
 def leaf(s,pattern):
     if not re.fullmatch(pattern,safe_rel(s)): raise ValueError(f'unexpected name: {s}')
     return s
-def regular(p):
-    p=Path(p).absolute()
+def local_path(value):
+    # Validate before absolute() or mkdir() can normalise an unsafe component.
+    p=Path(value)
+    if '..' in p.parts or not os.fspath(value):
+        raise ValueError(f'unsafe path: {value}')
+    if os.name=='nt':
+        if p.anchor and not re.fullmatch(r'[A-Za-z]:\\',p.anchor):
+            raise ValueError('use a local absolute path or a relative path')
+        for part in p.parts[1 if p.anchor else 0:]:
+            reserved=os.path.isreserved(part) if hasattr(os.path,'isreserved') else PureWindowsPath(part).is_reserved()
+            if part.endswith((' ','.')) or ':' in part or reserved:
+                raise ValueError(f'unsafe Windows path component: {part}')
+    return p.absolute()
+
+def checked_stat(p):
+    st=p.lstat()
+    if stat.S_ISLNK(st.st_mode) or getattr(st,'st_file_attributes',0)&stat.FILE_ATTRIBUTE_REPARSE_POINT:
+        raise ValueError(f'link/reparse not allowed: {p}')
+    return st
+
+def directory(p,create=False,protected=()):
+    p=local_path(p)
     for q in [*reversed(p.parents),p]:
-        st=q.lstat()
-        if stat.S_ISLNK(st.st_mode) or getattr(st,'st_file_attributes',0)&0x400:
-            raise ValueError(f'link/reparse not allowed: {q.name}')
+        try: st=checked_stat(q)
+        except FileNotFoundError:
+            if not create: raise
+            q.mkdir()
+            st=checked_stat(q)
+        if not stat.S_ISDIR(st.st_mode):raise ValueError(f'not a directory: {q}')
+        if any(os.path.samestat(st,source) for source in protected):
+            raise ValueError(f'output inside source directory: {q}')
+    return p
+
+def destination(value,a,create_parents=False):
+    p=local_path(value)
+    protected=[]
+    for root in (a.data,a.dlls,a.gaez,a.notices):
+        if not root:continue
+        if p.is_relative_to(local_path(root)):
+            raise ValueError(f'output inside source directory: {p}')
+        try:protected.append(checked_stat(directory(root)))
+        except FileNotFoundError:pass
+    # Check directory identity too, so a Windows short-name alias cannot bypass the path test.
+    directory(p.parent,create=create_parents,protected=protected)
+    try: checked_stat(p)
+    except FileNotFoundError: return p
+    raise FileExistsError(f'output exists: {p}')
+
+def regular(p):
+    p=local_path(p)
+    directory(p.parent)
+    st=checked_stat(p)
     if not stat.S_ISREG(st.st_mode) or st.st_size==0: raise ValueError(f'not a nonempty file: {p.name}')
     return p
+
+def nonblank(value):
+    return isinstance(value,str) and bool(value.strip())
+
+def validate_band(p):
+    # Match suitability.rs and the 5′ import geometry. Require one complete zlib stream.
+    pixels=4320*2160
+    decoder=zlib.decompressobj()
+    with regular(p).open('rb') as src:
+        while chunk:=src.read(65536):
+            data=decoder.decompress(chunk,pixels+1)
+            pixels-=len(data)
+            if pixels<0 or decoder.unused_data or decoder.unconsumed_tail or max(data,default=0)>9:
+                raise ValueError('invalid GAEZ pixel count, class or trailing data')
+    if not decoder.eof or pixels:
+        raise ValueError('incomplete GAEZ zlib stream or incorrect pixel count')
 def unique_json(p):
     def pairs(its):
         d={}
@@ -104,10 +167,15 @@ def digest(f,out=None,scan=False):
             carry=raw[-512:]
         if out is not None: out.write(b)
     return h.hexdigest(),n
-def pe_dlls(path):
+def pe_dlls(path,*,expect_dll=None):
     b=regular(path).read_bytes(); u=lambda off: struct.unpack_from('<I',b,off)[0]; h=lambda off: struct.unpack_from('<H',b,off)[0]
     pe=u(60); opt=pe+24
     if b[:2]!=b'MZ' or b[pe:pe+4]!=b'PE\0\0' or h(pe+4)!=0x8664 or h(opt)!=0x20b: raise ValueError('not Windows x64 PE32+')
+    flags=h(pe+22)
+    if expect_dll is not None and (not flags&0x0002 or bool(flags&0x2000)!=expect_dll):
+        raise ValueError('expected executable x64 DLL' if expect_dll else 'expected x64 application')
+    if not h(pe+6) or h(pe+20)<112 or u(opt+108)>(h(pe+20)-112)//8:
+        raise ValueError('invalid PE sections or optional header size')
     sec=opt+h(pe+20); ranges=[]
     for i in range(h(pe+6)):
         j=sec+40*i; ranges.append((u(j+12),u(j+16),u(j+20)))
@@ -147,15 +215,22 @@ def version_info(p):
     if n<52:raise ValueError('truncated VERSIONINFO')
     ints=struct.unpack('<13I',ctypes.string_at(v,52))
     if ints[0]!=0xfeef04bd:raise ValueError('bad VERSIONINFO')
+    if ints[2:4]!=ints[4:6] or ints[9]!=1:raise ValueError('inconsistent file/product version or not a Windows application')
     num=(ints[4]>>16,ints[4]&65535,ints[5]>>16,ints[5]&65535)
-    val,_=query('\\StringFileInfo\\040904B0\\ProductVersion')
-    return num,ctypes.wstring_at(val)
+    def field(key):
+        val,n=query('\\StringFileInfo\\040904B0\\'+key)
+        return ctypes.wstring_at(val,n).rstrip('\0')
+    label=field('ProductVersion')
+    if field('FileVersion')!=label or field('OriginalFilename')!='wwo-map-lab.exe' or field('ProductName')!='WWO 1900':
+        raise ValueError('unexpected game name or inconsistent Windows file version')
+    return num,label
 
 class Plan:
     def __init__(self,a):
-        self.a=a; self.root=Path(a.data); self.files={}; self.case={}; self.problems=[]; self.rows=[];self.groups={};self.imports={}
+        self.a=a; self.root=directory(a.data); self.files={}; self.case={}; self.problems=[]; self.rows=[];self.groups={};self.imports={}
+        self.gaez={};self.city_counts={}
     def register(self,p,z,g,required=True):
-        z=safe_rel(z);p=Path(p).absolute()
+        z=safe_rel(z);p=local_path(p)
         if z.casefold() in self.case:
             old=self.case[z.casefold()]
             if old!=z or self.files[old]!=(p,g):raise ValueError(f'conflicting package entry: {z}')
@@ -178,21 +253,38 @@ class Plan:
             try:fn()
             except (OSError,ValueError,KeyError,TypeError) as e:self.problems.append(f'{g} catalogue: {e}')
         self.data('models/kestrel_scout.glb','battle-model',Path(self.a.vehicle) if self.a.vehicle else None)
+        self.suitability()
+    def suitability(self):
+        crops=unique_json(Path(__file__).absolute().parents[2]/'data/resource-geography/gaez-crops.json')
+        codes=[entry['code'] for entry in crops]
+        if len(codes)!=34 or set(codes)!=set(CROPS):raise ValueError('unexpected embedded GAEZ crop catalogue')
         policy=unique_json(self.a.gaez_policy) if self.a.gaez_policy else {}
-        available=set(); expected={f'{c}-{s}' for c in CROPS for s in 'rg'}
+        if not isinstance(policy,dict):raise ValueError('invalid GAEZ coverage policy')
+        available=set(); expected={f'{c}-{s}' for c in codes for s in 'rg'}
         if set(policy)-expected: self.problems.append('unknown GAEZ code in approved coverage')
         if not policy:self.problems.append('missing sourced GAEZ coverage decision (34 named crops, two potential bands each)')
         for key in sorted(expected):
             n='resource-geography/gaez-v4/'+key+'.u8.z'; p=Path(self.a.gaez)/Path(n).name if self.a.gaez else self.root/n
             chosen=policy.get(key,{})
             if not isinstance(chosen,dict):raise ValueError('invalid GAEZ decision')
-            if p.exists():
-                self.data(n,'gaez',p); available.add(key)
+            try: regular(p)
+            except FileNotFoundError:
+                documented=chosen.get('status')=='upstream-unavailable' and nonblank(chosen.get('source'))
+                self.gaez[key]='upstream-unavailable' if documented else 'missing-unverified'
+                if policy and not documented:self.problems.append('missing or unverified GAEZ band: '+key)
+                continue
+            self.data(n,'gaez',p)
+            try:validate_band(p)
+            except (OSError,ValueError,zlib.error) as e:
+                self.gaez[key]='invalid'
+                self.problems.append(f'{key}: {e}')
+            else:
+                available.add(key)
+                self.gaez[key]='include' if chosen.get('status')=='include' else 'present-unreviewed'
                 if policy and chosen.get('status')!='include':self.problems.append('unapproved existing GAEZ band: '+key)
-            elif policy and not (chosen.get('status')=='upstream-unavailable' and chosen.get('source')):
-                self.problems.append('missing or unverified GAEZ band: '+key)
         if any(k.endswith('-g') and k[:-1]+'r' not in available for k in available):self.problems.append('irrigated band without selectable rainfed counterpart')
         if not any(k.endswith('-r') for k in available): self.problems.append('no selectable rainfed GAEZ band; crop suitability feature absent')
+        if not any(k.endswith('-g') for k in available): self.problems.append('no gravity-irrigated GAEZ band; irrigation feature absent')
     def map(self):
         world=self.catalogue(MAP+'/world.json','regional-map'); tiles=world['tiles']
         names=[leaf(i['path'],r'(?:tiles/)?[A-Za-z0-9_+-]+\.wcm') for i in tiles]
@@ -201,12 +293,29 @@ class Plan:
     def cities(self):
         c=self.catalogue('city-models/catalogue.json','city-models')
         if c.get('version') not in ('wwo-city-models-v1','wwo-city-models-v2') or not c['cities']:raise ValueError('empty/unknown city catalogue')
-        count=0
+        plans={};unplanned=[];tiles=set()
         for city in c['cities']:
-            if city.get('plan'):self.data('city-models/'+leaf(city['plan'],r'[\w+-]+\.geojson'),'city-models')
+            if city.get('plan') is not None:
+                plan=leaf(city['plan'],r'[A-Za-z0-9_.-]+\.geojson')
+                city_id=city.get('id')
+                if not nonblank(city_id) or city_id in plans or plan in plans.values():
+                    raise ValueError(f'missing or duplicate city plan identity: {plan}')
+                plans[city_id]=plan
+                name='city-models/'+plan
+                self.data(name,'city-models')
+                if 'data/'+name in self.files:
+                    doc=unique_json(self.root/name)
+                    if doc.get('type')!='FeatureCollection' or doc['wwo']['city_id']!=city_id:
+                        self.problems.append('wrong city plan identity: '+plan)
+            else:unplanned.append(city['name'])
             for t in city['tiles']:
-                self.data('city-models/'+leaf(t['file'],r'[\w+-]+\.wcb'),'city-models');count+=1
-        if not count:raise ValueError('empty building tile inventory')
+                tile=leaf(t['file'],r'[A-Za-z0-9_.-]+\.wcb')
+                if tile in tiles:raise ValueError('duplicate city tile: '+tile)
+                tiles.add(tile)
+                self.data('city-models/'+tile,'city-models')
+        self.city_counts={'entries':len(c['cities']),'plans':len(plans),'without_plan':unplanned,'tiles':len(tiles)}
+        if len(c['cities'])!=303 or len(plans)!=301 or sorted(unplanned)!=['London','Paris'] or len(tiles)!=23303:
+            raise ValueError('expected 303 city entries, 301 plans, London and Paris without plans, 23303 city tiles')
     def overlays(self):
         tiles=self.catalogue('city-overlays/catalogue.json','city-overlays')['tiles']
         if not tiles:raise ValueError('empty city overlay catalogue')
@@ -239,7 +348,7 @@ class Plan:
             z,p=pending.pop()
             if z in visited:continue
             visited.add(z)
-            try:dep=pe_dlls(p)
+            try:dep=pe_dlls(p,expect_dll=z.endswith('.dll'))
             except (ValueError,struct.error,IndexError) as e:
                 self.problems.append(f'{z}: invalid import metadata ({e})');continue
             self.imports[z]=dep
@@ -252,7 +361,7 @@ class Plan:
     def calculate(self,full):
         groups=collections.defaultdict(list)
         for z,(p,g) in sorted(self.files.items()):
-            row={'path':z,'group':g,'bytes':p.stat().st_size}
+            row={'path':z,'group':g,'bytes':checked_stat(regular(p)).st_size}
             if full:
                 try:
                     with p.open('rb') as f:
@@ -289,7 +398,7 @@ class Plan:
         decisions=r.get('groups',{})
         for g,info in self.groups.items():
             d=decisions.get(g,{})
-            if d.get('decision')!='redistribution-approved' or not d.get('source') or not d.get('license') or not d.get('reviewer') or d.get('sha256')!=info['sha256'] or not isinstance(d.get('notices'),list) or not all(n in licence_files for n in d['notices']):
+            if d.get('decision')!='redistribution-approved' or not all(nonblank(d.get(k)) for k in ('source','license','reviewer')) or d.get('sha256')!=info['sha256'] or not isinstance(d.get('notices'),list) or not d['notices'] or not all(n in licence_files for n in d['notices']):
                 self.problems.append('rights or digest not verified for group: '+g)
         if r.get('embedded_content_and_crate_licenses_reviewed') is not True or r.get('geographic_source_restrictions_reviewed') is not True:
             self.problems.append('embedded assets, libraries and underlying geographical licences require explicit review')
@@ -298,7 +407,11 @@ class Plan:
             self.problems.append('missing independent release build receipt, verified binary SHA-256 or source SHA');return {}
         meta=unique_json(self.a.receipt)
         product=f'WWO 1900 — 0.11 · Build {self.a.number:03}'
-        if not (re.fullmatch('[0-9a-f]{40}',self.a.source_sha) and meta.get('commit')==self.a.source_sha and meta.get('channel')=='release' and meta.get('version')=='0.11' and meta.get('label')==product and str(meta.get('build'))==f'{self.a.number:03}' and re.fullmatch(r'\d+-\d+',str(meta.get('run','')))):
+        if not (re.fullmatch('[0-9a-f]{40}',self.a.source_sha)
+                and meta.get('commit')==self.a.source_sha and meta.get('short_commit')==self.a.source_sha[:9]
+                and meta.get('channel')=='release' and meta.get('version')=='0.11'
+                and meta.get('label')==product and meta.get('build')==f'{self.a.number:03}'
+                and isinstance(meta.get('run'),str) and re.fullmatch(r'[1-9][0-9]*-[1-9][0-9]*',meta['run'])):
             self.problems.append('build receipt is not for this numbered, identified Release')
         actual=next((r.get('sha256') for r in self.rows if r['path']=='wwo-map-lab.exe'),None)
         if not re.fullmatch('[0-9a-f]{64}',self.a.binary_sha256) or actual!=self.a.binary_sha256:
@@ -306,15 +419,16 @@ class Plan:
         if 'wwo-map-lab.exe' in self.files and re.fullmatch('[0-9a-f]{40}',self.a.source_sha):
             marker=f'{self.a.number}|{self.a.source_sha}|clean|release'.encode('ascii')
             import mmap
-            with self.files['wwo-map-lab.exe'][0].open('rb') as binary, mmap.mmap(binary.fileno(),0,access=mmap.ACCESS_READ) as raw:
+            with regular(self.files['wwo-map-lab.exe'][0]).open('rb') as binary, mmap.mmap(binary.fileno(),0,access=mmap.ACCESS_READ) as raw:
                 if raw.find(marker)<0:self.problems.append('formal embedded identity does not match receipt/source')
-        return {k:meta[k] for k in ('label','version','channel','commit','build','run') if k in meta}
+        return {k:meta[k] for k in ('label','version','channel','commit','short_commit','build','run') if k in meta}
     def report(self):
         by=collections.defaultdict(list)
         for row in self.rows:
             if row.get('sha256'):by[row['sha256']].append(row['path'])
         return {'files':self.rows,'groups':self.groups,'input_bytes':sum(r['bytes'] for r in self.rows),
                 'identical_content':[v for v in by.values() if len(v)>1],
+                'city_catalogue':self.city_counts,'gaez_bands':self.gaez,
                 'pe_imports_including_delay':self.imports,'blockers':self.problems}
 def publish_archive(tmp,target,sh,side):
     # The two file names cannot be published as one filesystem operation. If
@@ -334,14 +448,15 @@ def publish_archive(tmp,target,sh,side):
 
 def write_archive(plan,a,meta):
     if plan.problems:raise ValueError('blocked plan cannot produce an archive')
-    out=Path(a.output);out.mkdir(exist_ok=True,parents=True)
+    out=local_path(a.output)
     name=f'WWO-0.11-Build{a.number:03}-Windows-x64.zip'
-    target=out/name; side=out/(name+'.sha256')
-    if target.exists() or side.exists():raise ValueError('output already exists; refusing to overwrite')
+    target=destination(out/name,a,create_parents=True)
+    side=destination(out/(name+'.sha256'),a)
     generated={'Play-WWO.cmd':LAUNCH,'build.json':encoded(meta),'README-START.txt':('运行 Play-WWO.cmd。程序使用本包 data；个人存档在当前用户的本地应用数据目录 Release011 档案中，不在发行包内。需要 Windows x64 和支持 Vulkan 的显卡驱动。\r\n').encode('utf-8-sig')}
     rows={r['path']:r for r in plan.rows}
     for z,b in generated.items():rows[z]={'path':z,'bytes':len(b),'sha256':hashlib.sha256(b).hexdigest(),'group':'release-metadata'}
-    manifest=encoded({'files':[rows[z] for z in sorted(rows)]})
+    # List the two metadata files as well, without a circular digest dependency.
+    manifest=encoded({'files':[rows[z] for z in sorted(rows)],'index_files':['MANIFEST.json','SHA256SUMS.txt']})
     generated['MANIFEST.json']=manifest
     sums={z:r['sha256'] for z,r in rows.items()};sums['MANIFEST.json']=hashlib.sha256(manifest).hexdigest()
     generated['SHA256SUMS.txt']=''.join(h+'  '+z+'\n' for z,h in sorted(sums.items())).encode('utf-8')
@@ -363,7 +478,9 @@ def write_archive(plan,a,meta):
         with tmp.open('rb') as f:h,n=digest(f)
         # Hard links publish verified bytes without overwriting, renumbering or a second multi-GiB copy.
         # Requires an NTFS/filesystem supporting hard links on the build/output host, not the player host.
-        sh=Path(temp)/(name+'.sha256');sh.write_text(h+'  '+name+'\n',encoding='ascii')
+        sh=Path(temp)/(name+'.sha256')
+        with sh.open('x',encoding='ascii') as f:f.write(h+'  '+name+'\n')
+        directory(out)
         publish_archive(tmp,target,sh,side)
         print(f'Verified ZIP: {name}, {n} bytes, SHA-256 {h}')
         if n>=2**31:print('Delivery warning: single GitHub Release asset cannot hold this ZIP. Do not publish a truncated package.',file=sys.stderr)
@@ -382,7 +499,7 @@ def main():
     report=o.report()
     if a.report:
         # Never overwrite old reports or inputs. Treat an unwritable path as a hard error.
-        with Path(a.report).open('xb') as f:f.write(encoded(report))
+        with destination(a.report,a).open('xb') as f:f.write(encoded(report))
     print(json.dumps({'files':len(o.rows),'input_bytes':report['input_bytes'],'groups':o.groups,'blockers':o.problems[:100],
                      'blocker_count':len(o.problems),'identical_groups':len(report['identical_content'])},ensure_ascii=True,indent=2))
     if o.problems:return 2
@@ -390,5 +507,5 @@ def main():
     return 0
 if __name__=='__main__':
     try:raise SystemExit(main())
-    except (OSError,ValueError,TypeError,KeyError,struct.error) as e:
+    except (OSError,ValueError,TypeError,KeyError,AttributeError,EOFError,zlib.error,struct.error) as e:
         raise SystemExit('STOP: '+str(e))
