@@ -2816,6 +2816,7 @@ impl LocalMarket {
                 }
             }
         }
+        let country = &catalog.countries[&self.unit];
         let mut forecast = rows
             .iter()
             .enumerate()
@@ -2823,7 +2824,18 @@ impl LocalMarket {
                 let local = if staple(&goods[i].commodity_id)
                     || catalog.heating.iter().any(|r| r.fuel == goods[i].commodity_id || r.alternative == goods[i].commodity_id)
                 {
-                    pop.resources.capacity(i, 1., None)
+                    // Use the surviving single-output shift and its collection
+                    // route. A resource slot alone cannot supply the household.
+                    processes.iter().find_map(|p| {
+                        let hours = p.primary_hours(i)?;
+                        let factor = match goods[i].category.as_str() {
+                            "mineral_raw" | "energy_raw" => (country.industry as f64 / 100.).max(0.03),
+                            _ if goods[i].commodity_id == "timber" => (country.agriculture as f64 / 100.).max(0.05),
+                            _ => country.production_factor(&goods[i]),
+                        };
+                        let product = p.collection_product(goods, &pop.resources);
+                        Some(pop.resources.local_primary_capacity(i, hours / factor, product))
+                    }).unwrap_or(0.)
                 } else {
                     0.
                 };

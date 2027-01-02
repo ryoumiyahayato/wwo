@@ -1979,6 +1979,34 @@ mod tests {
     }
 
     #[test]
+    fn v164_household_forecast_limits_wheat_by_district_hours() {
+        use crate::formal_macro::local::energy;
+
+        for (hours, harvest, gap) in [(20, 0.5, 1.), (60, 1.5, 0.)] {
+            let (mut economy, mut inputs) = wheat_market(10., 2.);
+            let wheat = economy.inputs.indexes["wheat"];
+            let maize = economy.inputs.indexes["maize"];
+            let slots = Arc::new(Catchment::from(vec![
+                district(1, 1., &[(wheat, 10.)]),
+                district(2, 1., &[(maize, 10.)]),
+            ]));
+            let census = BTreeMap::from([(AdminId::from_pixel(1).unwrap(), hours)]);
+            let pop = inputs.get_mut("local").unwrap();
+            pop.resources = ResourceDay::new(0, &slots, hours + 100, 1., &census, |_| true);
+            pop.hours = pop.resources.available_labor_hours();
+            // At 40 h/t, 20 hours add only 0.5 t to the 0.25 t opening stock
+            // and 0.25 t delivery. At 1 h/t both shifts would quote all 10 t.
+            economy.local.get_mut("local").unwrap().goods.get_mut("wheat").unwrap().inventory = 0.25;
+            economy.industrial_output_milli.insert("local".into(), BTreeMap::from([("wheat".into(), 250)]));
+            economy.settle_local_markets(&inputs).unwrap();
+            let (meals, _) = economy.household_flows("local").unwrap();
+            let maize_needed = gap * energy("wheat") / energy("maize");
+            assert!((meals.available_to_retain_kg - (harvest + maize_needed) * 1000.).abs() < 1e-8);
+            assert!((economy.local["local"].goods["wheat"].produced - (harvest + 0.25)).abs() < 1e-8);
+        }
+    }
+
+    #[test]
     fn p69_harvest_feeds_smallholders_before_cash_checkout() {
         for (limit, kept, shortage) in [(0.5, 0.5, 0.5), (10., 1., 0.)] {
             let (mut economy, pop) = wheat_market(limit, 1.);
