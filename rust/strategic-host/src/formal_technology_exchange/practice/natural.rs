@@ -63,7 +63,7 @@ fn close_shift(w: &mut InitialWorld, day: i64, idle: Option<&str>) -> io::Result
 }
 
 fn close_practice(w: &mut InitialWorld) -> io::Result<()> {
-    w.close_technology_v2_evidence(w.clock, DailyRailEvidence(BTreeMap::new(), Default::default()))
+    w.close_technology_v2_evidence(w.clock, DailyRailEvidence(Default::default()))
 }
 
 #[test]

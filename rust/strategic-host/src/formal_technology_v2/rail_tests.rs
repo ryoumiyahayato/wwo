@@ -7,6 +7,13 @@ use crate::{
 
 const MILESTONE: &str = "interregional_rail_network";
 
+fn assert_no_network_first(world: &InitialWorld) {
+    let state = world.live_technology_v2();
+    assert!(state.chronicle().entries().iter().all(|e| e.milestone_id != MILESTONE));
+    assert!(state.pending_comets().iter().all(|e| e.milestone_id != MILESTONE));
+    assert!(world.technology_v2.rail_evidence.is_empty());
+}
+
 #[test]
 fn tech_rail_paid_dispatch_day_close_and_restore() -> io::Result<()> {
     // Controlled orders on actual lines. The host advances and settles one day.
@@ -97,15 +104,9 @@ fn tech_rail_paid_dispatch_day_close_and_restore() -> io::Result<()> {
     let mut through = rows[0].clone();
     through.route_id = rows.iter().find(|r| r.route_id != through.route_id).unwrap().route_id.clone();
     assert!(arrivals(&world, &[wrong_goods, wrong_ticket, missing_station, through], MINUTES_PER_DAY).is_empty());
-    let rail = world.live_technology_v2().chronicle().entries().iter()
-        .filter(|e| e.milestone_id == MILESTONE).collect::<Vec<_>>();
-    assert_eq!(rail.len(), 1);
-    assert_eq!(rail[0].day, 1);
-    assert_eq!(rail[0].origin, calls[0][0].origin);
-    assert_eq!(rail[0].evidence, ObservedFact::InterregionalRailNetwork {
-        regions_on_connected_rail_network: 3, completed_scheduled_interregional_freights: 5,
-    });
-    assert!(world.technology_v2.rail_evidence.is_empty());
+    // Five deliveries through three districts do not date a network's opening.
+    assert_eq!(calls.iter().flatten().map(|s| s.district).collect::<BTreeSet<_>>().len(), 3);
+    assert_no_network_first(&world);
     for [a, b] in &calls {
         for stop in [a, b] {
             assert!(world.live_technology_v2().diffusion().eligible(stop.site, "steam_railway"));
@@ -118,8 +119,7 @@ fn tech_rail_paid_dispatch_day_close_and_restore() -> io::Result<()> {
     assert_eq!(arrivals(&restored, &receipts, MINUTES_PER_DAY).len(), 5);
     assert_eq!(restored.live_technology_v2().chronicle(), world.live_technology_v2().chronicle());
     assert_eq!(restored.live_technology_v2().diffusion(), world.live_technology_v2().diffusion());
-    assert!(record(&mut restored.technology_v2, &calls).is_empty());
-    assert!(restored.technology_v2.rail_evidence.is_empty());
+    assert_no_network_first(&restored);
     assert!(restored.settle_technology_v2_contacts(restored.clock()).is_err());
     Ok(())
 }
@@ -134,12 +134,9 @@ fn tech_rail_v164_two_natural_closes() -> io::Result<()> {
     let mut world = WorldBootstrap::load_current_game(&data, &water)?.create("country_fra")?;
     assert!(world.economic_opening == crate::formal_bootstrap::EconomicOpening::JointIndustryRetailLamps1900V164);
     assert_eq!(world.clock().snapshot().total_minutes, 0);
-    assert!(world.live_technology_v2().chronicle().entries().iter().all(|e| e.milestone_id != MILESTONE));
-    assert!(world.live_technology_v2().pending_comets().iter().all(|e| e.milestone_id != MILESTONE));
-    assert!(world.technology_v2.rail_evidence.is_empty());
+    assert_no_network_first(&world);
 
-    // Keep the original order references across both days. The host clears
-    // its station counters as soon as the first network enters the chronicle.
+    // Independently check that normal traffic still reaches the old threshold.
     let mut hubs = BTreeMap::<Origin, (BTreeSet<AdminId>, Vec<String>)>::new();
     let mut orders = BTreeSet::new();
     let mut tickets = BTreeSet::new();
@@ -191,31 +188,19 @@ fn tech_rail_v164_two_natural_closes() -> io::Result<()> {
                 regions.len() >= REGION_TARGET && receipts.len() >= RAIL_RECEIPT_TARGET as usize)
                 .map(|(origin, _)| (day as i32, origin.clone()));
         }
-        let entries: Vec<_> = state.chronicle().entries().iter().filter(|e| e.milestone_id == MILESTONE).collect();
-        let notices: Vec<_> = state.pending_comets().iter().filter(|e| e.milestone_id == MILESTONE).collect();
-        assert_eq!(entries.len(), usize::from(first.is_some()));
-        assert_eq!(notices.len(), entries.len());
+        assert_no_network_first(&world);
         if let Some((when, origin)) = &first {
-            let entry = entries[0];
-            let notice = notices[0];
-            assert_eq!((entry.day, &entry.origin, &entry.subject_id), (*when, origin, &origin.site_id));
-            assert_eq!(entry.evidence, ObservedFact::InterregionalRailNetwork {
-                regions_on_connected_rail_network: REGION_TARGET as u32,
-                completed_scheduled_interregional_freights: RAIL_RECEIPT_TARGET,
-            });
-            assert_eq!((notice.day, &notice.origin, &notice.title, &notice.chronicle_summary, notice.color),
-                (entry.day, &entry.origin, &entry.title, &entry.summary, entry.color));
-            if i64::from(entry.day) == day {
+            if i64::from(*when) == day {
                 let (regions, receipts) = &hubs[origin];
-                println!("V164 first_rail=D{} {:04}-{:02}-{:02} station={} regions={regions:?} receipts={}",
-                    entry.day, date.year, date.month, date.day, entry.origin.site_id, receipts.len());
+                println!("V164 ordinary_rail=D{} {:04}-{:02}-{:02} station={} regions={regions:?} receipts={}",
+                    when, date.year, date.month, date.day, origin.site_id, receipts.len());
                 for receipt in receipts.iter().take(RAIL_RECEIPT_TARGET as usize) { println!("{receipt}"); }
             }
         }
     }
-    assert!(first.is_some(), "no natural interregional railway milestone by D2");
+    assert!(first.is_some(), "expected ordinary service through three districts with five receipts by D2");
     let taken = world.technology_v2.state.take_comets();
-    assert_eq!(taken.iter().filter(|e| e.milestone_id == MILESTONE).count(), 1);
+    assert_eq!(taken.iter().filter(|e| e.milestone_id == MILESTONE).count(), 0);
     // The paid dispatch test covers full world restore. Round-trip the same
     // native technology component here without constructing another world.
     let mut restored: HostTechnology = serde_json::from_slice(&serde_json::to_vec(&world.technology_v2)?)?;
@@ -238,17 +223,17 @@ fn tech_rail_v164_arrival_observation_from_slot() -> io::Result<()> {
     let minute = world.clock().snapshot().total_minutes;
     assert_eq!(minute % MINUTES_PER_DAY, 0);
     let calls = arrivals(&world, world.macro_economy.last_arrivals(), minute);
-    // Re-observe the archived arrivals in isolation. Never change or advance the loaded world.
+    // Reconstruct the old threshold in isolation. Never change or advance the loaded world.
     let mut sample = HostTechnology::opening(&world.sources)?;
-    let origins = record(&mut sample, &calls);
+    let origins = legacy_record(&mut sample, &calls);
     let facts = origins.into_iter().map(|(id, origin)| rail_observation(origin, &id, &sample.rail_evidence[&id]))
         .collect::<Vec<_>>();
     sample.state.close_milestone_day(world.clock().current_day() as i32, &facts, &catalogs()?.milestones)
         .map_err(core_error)?;
-    let winner = sample.state.chronicle().entries().iter().find(|e| e.milestone_id == MILESTONE);
+    let legacy = sample.state.chronicle().entries().iter().any(|e| e.milestone_id == MILESTONE);
     let best = sample.rail_evidence.iter().max_by_key(|(_, r)| (r.regions.len(), r.accepted))
         .map(|(station, r)| (station, &r.regions, r.accepted));
-    eprintln!("V164 observed day={} arrivals={} direct_rail={} stations={} best={best:?} observed_first={winner:?}",
+    eprintln!("V164 observed day={} arrivals={} direct_rail={} stations={} best={best:?}",
         world.clock().current_day(), world.macro_economy.last_arrivals().len(), calls.len(), facts.len());
     assert!(!calls.is_empty(), "no accepted service; first operating rail receipt and rejection: {:?}", {
         let lookup = countries(&world.sources).map(|(i, id)| (id, i)).collect();
@@ -258,7 +243,7 @@ fn tech_rail_v164_arrival_observation_from_slot() -> io::Result<()> {
             Some((row, paid_service(&world, row, minute, &lookup).err()?))
         })
     });
-    assert_eq!(winner.is_some(), sample.rail_evidence.values()
+    assert_eq!(legacy, sample.rail_evidence.values()
         .any(|r| r.regions.len() == REGION_TARGET && r.accepted == RAIL_RECEIPT_TARGET));
     Ok(())
 }
@@ -267,7 +252,7 @@ fn tech_rail_v164_arrival_observation_from_slot() -> io::Result<()> {
 fn tech_rail_chronicle_restore_across_days_and_invalid_archives() -> io::Result<()> {
     use serde_json::{json, Value};
 
-    // Supply terminal observations directly. The dispatch test covers their invoices.
+    // Recreate a legacy archive, including already-recorded historical entries.
     fn close(world: &mut InitialWorld, destinations: &[u16]) -> io::Result<()> {
         world.clock.advance_minutes(MINUTES_PER_DAY)?;
         let day = world.clock.current_day() as u32;
@@ -282,7 +267,7 @@ fn tech_rail_chronicle_restore_across_days_and_invalid_archives() -> io::Result<
         let book = &mut world.technology_v2;
         book.state.advance_diffusion(day, &BTreeMap::new(), &DaySnapshot::default(), &[])
             .map_err(core_error)?;
-        let facts = record(book, &calls).into_iter().map(|(id, origin)|
+        let facts = legacy_record(book, &calls).into_iter().map(|(id, origin)|
             rail_observation(origin, &id, &book.rail_evidence[&id])).collect();
         world.close_technology_v2_milestones(world.clock, facts)
     }
@@ -321,8 +306,17 @@ fn tech_rail_chronicle_restore_across_days_and_invalid_archives() -> io::Result<
     assert_eq!(history.entries().len(), 1);
     assert_eq!(history.entries()[0].milestone_id, MILESTONE);
     assert_eq!(history.entries()[0].day, 37);
+    let entry = &history.entries()[0];
+    assert_eq!((entry.origin.site_id.as_str(), entry.subject_id.as_str()), ("station:531", "station:531"));
+    assert_eq!(entry.evidence, ObservedFact::InterregionalRailNetwork {
+        regions_on_connected_rail_network: 3, completed_scheduled_interregional_freights: 5,
+    });
     // Consume the notice so metadata validation cannot rely on a pending comet.
-    assert_eq!(world.technology_v2.state.take_comets().len(), 1);
+    let notices = world.technology_v2.state.take_comets();
+    assert_eq!(notices.len(), 1);
+    let notice = &notices[0];
+    assert_eq!((notice.day, &notice.origin, &notice.title, &notice.chronicle_summary, notice.color),
+        (entry.day, &entry.origin, &entry.title, &entry.summary, entry.color));
     let saved = serde_json::to_value(&world.technology_v2)?;
     let mut stale = saved.clone();
     stale["rail_evidence"] = partial["rail_evidence"].clone();

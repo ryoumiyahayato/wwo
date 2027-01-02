@@ -159,8 +159,8 @@ pub(super) struct HostTechnology {
     pub(super) license_offers: BTreeSet<String>,
     #[serde(default,skip_serializing_if="exchange::LicenseDesk::empty")]
     licenses:exchange::LicenseDesk,
-    // Saturating values and a small, stable set of connected stations, never
-    // one row per delivery or clock tick. Omit sites that have no evidence.
+    // Preserve legacy station counters on restore. Ordinary freight cannot
+    // establish when a network was commissioned or its scheduled service began.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     rail_evidence: BTreeMap<String, RailEvidence>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -189,6 +189,7 @@ pub(super) struct PensionPayment {
 
 const REGION_TARGET: usize = 3;
 const RAIL_RECEIPT_TARGET: u32 = 5;
+#[cfg(test)]
 fn rail_observation(origin: Origin, subject: &str, observed: &RailEvidence) -> MilestoneObservation {
     MilestoneObservation {
         origin,
@@ -263,7 +264,7 @@ impl HostTechnology {
 }
 
 // Collected from already-paid deliveries; consumed by this same day's close.
-pub(super) struct DailyRailEvidence(BTreeMap<String, Origin>, contacts::Contacts);
+pub(super) struct DailyRailEvidence(contacts::Contacts);
 
 impl InitialWorld {
     /// Immutable native v2 history, including actual completed trials and milestones.
@@ -498,10 +499,8 @@ impl InitialWorld {
             rail::arrivals(self, self.macro_economy.last_arrivals(), minute)
         } else { Vec::new() };
         let book = &mut self.technology_v2;
-        let rail_origins = rail::record(book, &contacts);
         let mut snapshot = DaySnapshot::default();
-        // Milestone/learning entries are based on completed transport, so
-        // contact already cleared the boundary's physical and policy gates.
+        // An operating line can carry knowledge without proving a historical first.
         let practice_threshold = NonZeroU32::new(2).expect("two observed contacts");
         let rules: BTreeMap<_, _> = ["steam_railway"].into_iter().map(|id| (
             id.to_owned(),
@@ -526,7 +525,7 @@ impl InitialWorld {
             });
         }
         book.state.advance_diffusion(day, &rules, &snapshot, &[]).map_err(core_error)?;
-        Ok(DailyRailEvidence(rail_origins, comparisons))
+        Ok(DailyRailEvidence(comparisons))
     }
 
     #[cfg(test)]
@@ -542,7 +541,7 @@ impl InitialWorld {
     pub(super) fn collect_technology_v2_evidence(
         &mut self,
         boundary: GameClock,
-        DailyRailEvidence(rail_origins, mut contacts): DailyRailEvidence,
+        DailyRailEvidence(mut contacts): DailyRailEvidence,
     ) -> io::Result<Vec<MilestoneObservation>> {
         let day = u32::try_from(boundary.current_day()).map_err(core_error)?;
         let minute = boundary.snapshot().total_minutes;
@@ -606,9 +605,6 @@ impl InitialWorld {
                 book.state.record_furnace_work(&holder, country, day, furnace_rule, total / 1000).map_err(core_error)?;
             }
         }
-        milestone_facts.extend(rail_origins.into_iter().filter_map(|(station, origin)| {
-            Some(rail_observation(origin, &station, book.rail_evidence.get(&station)?))
-        }));
         Ok(milestone_facts)
     }
 

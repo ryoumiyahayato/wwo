@@ -7,6 +7,7 @@ use crate::formal_macro::{SettlementMode, Shipment};
 mod tests;
 
 pub(super) struct Stop {
+    #[cfg(test)]
     origin: Origin,
     district: AdminId,
     pub(super) site: Site,
@@ -46,15 +47,16 @@ fn station_polity(world: &InitialWorld, district: AdminId) -> Option<&str> {
 
 fn stop(world: &InitialWorld, station: &str, lookup: &BTreeMap<&str, u16>) -> Option<Stop> {
     let network = world.transport.network();
-    let [lon, lat] = network.node_coordinates(station)?;
+    let [_lon, _lat] = network.node_coordinates(station)?;
     let district = world.administrative_opening.station_district(network, station)?;
     let polity = station_polity(world, district)?;
     let country = *lookup.get(polity.strip_prefix("state:").unwrap_or(polity))?;
     Some(Stop {
+        #[cfg(test)]
         origin: Origin {
             site_id: station.to_owned(),
-            longitude_e6: (lon * 1_000_000.0).round() as i32,
-            latitude_e6: (lat * 1_000_000.0).round() as i32,
+            longitude_e6: (_lon * 1_000_000.0).round() as i32,
+            latitude_e6: (_lat * 1_000_000.0).round() as i32,
         },
         district,
         site: Site { country, locality: district.index() as u32 },
@@ -131,7 +133,9 @@ pub(super) fn arrivals(world: &InitialWorld, rows: &[Shipment], minute: i64) -> 
     }).collect()
 }
 
-pub(super) fn record(book: &mut HostTechnology, contacts: &[[Stop; 2]]) -> BTreeMap<String, Origin> {
+// Reconstruct the old station counters solely for archive compatibility tests.
+#[cfg(test)]
+fn legacy_record(book: &mut HostTechnology, contacts: &[[Stop; 2]]) -> BTreeMap<String, Origin> {
     let mut origins = BTreeMap::new();
     if book.state.chronicle().entries().iter().any(|e| e.milestone_id == "interregional_rail_network") {
         return origins;
