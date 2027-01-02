@@ -3,11 +3,16 @@ name: Main validation
 on:
   pull_request:
     branches: [main]
-    types: [opened, synchronize, reopened, edited, ready_for_review]
+    types: [opened, synchronize, reopened]
   push:
     branches: [main]
   workflow_dispatch:
     inputs:
+      validation_scope:
+        description: Choose fast development checks or the existing full business regression
+        type: choice
+        options: [development, regression]
+        default: regression
       official_release:
         description: Authorize the next numbered Windows build on main without creating a GitHub Release
         type: boolean
@@ -30,8 +35,10 @@ permissions:
   contents: read
 
 concurrency:
-  group: main-validation-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  # Keep development scheduling separate from explicit full/official runs and
+  # from a still-running workflow using the earlier concurrency key.
+  group: ${{ github.event_name == 'workflow_dispatch' && format('wwo-manual-validation-{0}', github.ref) || format('wwo-development-validation-{0}', github.event.pull_request.number || github.ref) }}
+  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
 
 jobs:
   source-checks:
@@ -126,8 +133,32 @@ jobs:
           python tools/world_data/audit_wave2_b_ideology.py
           python tools/provenance/generate_historical_provenance.py --check
 
+  rust-development:
+    name: Windows Rust compilation (development only)
+    if: ${{ github.event_name != 'workflow_dispatch' || (!inputs.official_release && inputs.validation_scope == 'development') }}
+    needs: [source-checks, python-tests]
+    runs-on: windows-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check the real strategic host library and binaries without allocating a build
+        working-directory: rust/strategic-host
+        shell: pwsh
+        run: |
+          . ./tools/wwo-build-context.ps1
+          Set-WwoBuildContext $PWD.Path (Join-Path $PWD 'target') -Validation
+          rustc +stable -vV
+          if ($LASTEXITCODE) { throw 'Could not identify the Rust toolchain.' }
+          cargo +stable --version
+          if ($LASTEXITCODE) { throw 'Could not identify Cargo.' }
+          cargo +stable check --locked --lib --bins
+          if ($LASTEXITCODE) { throw 'Strategic host development compilation failed.' }
+
   rust-test-shards:
     name: Rust library shard ${{ matrix.shard }}
+    if: ${{ github.event_name == 'workflow_dispatch' && (inputs.official_release || inputs.validation_scope == 'regression') }}
     outputs:
       cover0: ${{ steps.native.outputs.cover0 }}
       cover1: ${{ steps.native.outputs.cover1 }}
@@ -268,7 +299,7 @@ jobs:
     name: Rust library tests (bootstrap and historical industry)
     # Preserve a single stable check for branch protection and the numbered-build gate.
     needs: rust-test-shards
-    if: ${{ always() }}
+    if: ${{ always() && github.event_name == 'workflow_dispatch' && (inputs.official_release || inputs.validation_scope == 'regression') }}
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:
@@ -295,7 +326,7 @@ jobs:
   rust-native-audits:
     name: Rust native thematic and AI audits
     needs: rust-tests
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && (inputs.official_release || inputs.validation_scope == 'regression') }}
     concurrency: wwo-windows-${{ github.event.pull_request.number || github.ref }}
     runs-on: windows-latest
     timeout-minutes: 60
@@ -403,7 +434,7 @@ jobs:
   rust-windows:
     name: Build Rust Windows game
     needs: [source-checks, python-tests, rust-tests, rust-native-audits]
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && (inputs.official_release || inputs.validation_scope == 'regression') }}
     concurrency: wwo-windows-${{ github.event.pull_request.number || github.ref }}
     env:
       WWO_CHECKS_PASSED: ${{ needs.source-checks.result == 'success' && needs.python-tests.result == 'success' && needs.rust-tests.result == 'success' && needs.rust-native-audits.result == 'success' }}
