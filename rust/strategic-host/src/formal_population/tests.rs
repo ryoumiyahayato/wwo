@@ -276,6 +276,14 @@ fn rural_market_population_audit_counts_only_settled_crossings() {
 
 #[test]
 fn p495c_habits_change_market_baskets() {
+    for label in ["Muhammadans", "Магометане", "Mahometanos"] {
+        assert_eq!(social::habit(label), social::habit("Muslim"), "{label}");
+    }
+    assert_eq!(social::habit("Hindus"), social::habit("Hindu"));
+    for label in ["Unknown", "Non-Muslim", "New Hindu Vedantists"] {
+        assert_eq!(social::habit(label), [1.; 5], "{label}");
+    }
+
     let pop = Population::initialize(["empire_of_japan", "kingdom_of_italy",
         "khedivate_of_egypt", "united_states_1900"].map(|id| (id.to_string(), 10000)).into());
     let basket = |id| pop.market_household_inputs(id, 10000, GameClock::default(),0, |_| 0,
