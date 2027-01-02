@@ -24,6 +24,55 @@ pub(super) fn reserve_shift_post(available: &mut i64) -> bool {
     true
 }
 
+type ShiftLabor = BTreeMap<String, (i64, i64, i64)>;
+
+// These are overlapping ceilings on one supply. Hiring at the broader
+// level does not identify a residence, so never split its hires among children.
+#[derive(Default)]
+struct AdultScopes(BTreeMap<String, Vec<String>>);
+
+#[must_use]
+struct AdultClaim<'a> {
+    pool: &'a str,
+    parents: &'a [String],
+    offered: i64,
+    withheld: i64,
+}
+
+impl AdultScopes {
+    fn available(&self, labor: &ShiftLabor, pool: &str) -> i64 {
+        let local = labor.get(pool).map_or(0, |row| row.0);
+        self.0.get(pool).into_iter().flatten().fold(local, |n, parent| n.min(labor[parent].0))
+    }
+
+    fn begin<'a>(&'a self, labor: &mut ShiftLabor, pool: &'a str) -> AdultClaim<'a> {
+        let Some(parents) = self.0.get(pool) else {
+            return AdultClaim { pool, parents: &[], offered: 0, withheld: 0 };
+        };
+        let ceiling = parents.iter().map(|p| labor[p].0).min().unwrap();
+        let row = labor.get_mut(pool).unwrap();
+        let withheld = (row.0 - ceiling).max(0);
+        row.0 -= withheld;
+        AdultClaim { pool, parents, offered: row.0, withheld }
+    }
+}
+
+impl AdultClaim<'_> {
+    // Only the net change during this job counts. Earlier reservations, named
+    // receipts, and the temporary ceiling must not become new adult charges.
+    fn finish(self, labor: &mut ShiftLabor) {
+        if self.parents.is_empty() { return; }
+        let row = labor.get_mut(self.pool).unwrap();
+        let used = self.offered - row.0;
+        row.0 += self.withheld;
+        if used > 0 {
+            for parent in self.parents {
+                labor.get_mut(parent).unwrap().0 -= used;
+            }
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub(in crate::formal_bootstrap) enum Recruitment {
     HiringBid,
@@ -204,7 +253,7 @@ impl InitialWorld {
     // Build employment supply once per shift. A residence contributes to
     // itself, its owning unit and its immediate statistical subtotal. Keep
     // the census order and round only after summing each hiring pool.
-    fn shift_labor(&self, boundary: GameClock) -> BTreeMap<String, (i64, i64, i64)> {
+    fn shift_labor(&self, boundary: GameClock) -> (ShiftLabor, AdultScopes) {
         use crate::formal_population::households::age_share;
         use rayon::prelude::*;
         let pools: Vec<_> = self.population.resident_pools().collect();
@@ -240,7 +289,18 @@ impl InitialWorld {
             (scopes, adults.saturating_sub(booked), unknown, self.migration_reserved_at(id), fractions)
         }).collect();
         let mut totals = BTreeMap::<&str, (u64, u64, u64, f64)>::new();
+        let mut coverage = AdultScopes::default();
         for (scopes, adults, unknown, reserved, fractions) in supply {
+            // Reuse exactly the scopes credited below, including a subtotal's
+            // owning unit where the census places that subtotal inside it.
+            if scopes.len() > 1 {
+                coverage.0.insert(scopes[0].to_owned(), scopes[1..].iter().map(|p| (*p).to_owned()).collect());
+            }
+            if let [_, owner, subtotal] = scopes.as_slice() {
+                if !coverage.0.contains_key(*subtotal) && self.population.pool_in_scope(subtotal, owner) {
+                    coverage.0.insert((*subtotal).to_owned(), vec![(*owner).to_owned()]);
+                }
+            }
             for scope in scopes {
                 let group = totals.entry(scope).or_default();
                 group.0 += adults;
@@ -250,9 +310,10 @@ impl InitialWorld {
                 for &fraction in &fractions { group.3 += fraction; }
             }
         }
-        totals.into_iter().map(|(scope, (adults, unknown, reserved, recruitable))|
+        let labor = totals.into_iter().map(|(scope, (adults, unknown, reserved, recruitable))|
             (scope.to_owned(), (adults as i64, unknown.saturating_sub(reserved) as i64, recruitable.floor() as i64))
-        ).collect()
+        ).collect();
+        (labor, coverage)
     }
 
     #[cfg(test)]
@@ -393,7 +454,7 @@ impl InitialWorld {
         self.refresh_named_restock();
         self.open_local_meters(boundary.current_day(), local)?;
         let day = boundary.current_day();
-        let mut labor = self.shift_labor(boundary);
+        let (mut labor, coverage) = self.shift_labor(boundary);
         let mut certified:BTreeMap<_,_>=labor.keys().filter_map(|pool| {
             let workers=self.population.school_qualifications(pool)[0];
             (workers>0).then(||(pool.clone(),workers.saturating_sub(self.migration_reserved_at(pool))
@@ -430,7 +491,10 @@ impl InitialWorld {
         // Only a net adult can be hired for municipal work. Both industrial
         // passes start from the same roster and the same post-hire hours.
         if self.economic_opening.industry_clichy_arcs() {
+            use crate::formal_macro::paris_lighting::carbon::{PARIS_POOL, WORKS_POOL};
+            let jobs = [PARIS_POOL, WORKS_POOL].map(|pool| coverage.begin(&mut labor, pool));
             self.avenue_job(day, local, &mut labor)?;
+            for job in jobs { job.finish(&mut labor); }
         }
         if !matches!(self.economic_opening, super::EconomicOpening::Legacy | super::EconomicOpening::BatchX) {
             self.macro_economy.begin_repairs(boundary.current_day());
@@ -545,8 +609,10 @@ impl InitialWorld {
             .chain(self.enterprises.workshops.values().map(|workshop| &workshop.plant))
             .chain(self.enterprises.construction.registered_plants()) {
             if !labor.contains_key(&plant.labor_pool) { labor.insert(plant.labor_pool.clone(), (0, 0, 0)); }
-            if let (Some(absence),Some(pool)) = (self.enterprises.insurance.sites.get(&plant.firm())
-                .filter(|s|s.day + 1 == day), labor.get_mut(&plant.labor_pool)) {
+            if let Some(absence) = self.enterprises.insurance.sites.get(&plant.firm())
+                .filter(|s|s.day + 1 == day) {
+                let absent = coverage.begin(&mut labor, &plant.labor_pool);
+                let pool = labor.get_mut(&plant.labor_pool).unwrap();
                 if plant.langkat_site() || plant.assam_site() || plant.namdang_site() {
                     let langkat = if plant.assam_site() || plant.namdang_site() { &mut assam } else { &mut langkat };
                     let adults = absence.absent_next.min(langkat[0]);
@@ -558,6 +624,7 @@ impl InitialWorld {
                 } else {
                     pool.0=pool.0.saturating_sub(absence.absent_next).max(0);
                 }
+                absent.finish(&mut labor);
             }
             let firm = plant.firm();
             let recruiting = private_distribution::hiring_bid(previous_stops.get(&firm), day)
@@ -805,7 +872,7 @@ impl InitialWorld {
                         let bp = crisis.wage_bp(district).max(crisis.wage_bp(plant.district_id));
                         let crew = line.workers_per_batch;
                         let left = hours[&center] - (crew * line.shift_hours()) as f64;
-                        let spare = labor[&line.labor_pool].0 - crew * act.watches(line.shift_hours());
+                        let spare = coverage.available(&labor, &line.labor_pool) - crew * act.watches(line.shift_hours());
                         let net = batch.min(10_000);
                         if let Some(q) = local.get(origin).and_then(|input| self.macro_economy.balakhany_quote(
                             input, origin != &center, minute, bp, act.watches(8), &self.ledger, opened, left, spare,
@@ -843,6 +910,7 @@ impl InitialWorld {
             let remaining = hours
                 .get_mut(center.as_str())
                 .expect("registered industrial catchment");
+            let claim = coverage.begin(&mut labor, &plant.labor_pool);
             let (adults, unclassified, recruitable) = labor.get_mut(plant.labor_pool.as_str())
                 .expect("registered industrial labor pool");
             let government = self.administrative_state.get(plant.district_id)
@@ -1160,6 +1228,7 @@ impl InitialWorld {
                 }
             }
             if measuring {
+                claim.finish(&mut labor);
                 feeders.quote(&mut self.macro_economy, &firm, &costs);
                 if self.economic_opening.metered_power() && plant.clichy_meter() {
                     if let Some(circuits) = self.macro_economy.local.get_mut(&center)
@@ -1204,7 +1273,10 @@ impl InitialWorld {
                 receipts.1=receipts.1.saturating_add(completed);
             }
             if stopped {
-                if completed == 0 { continue; }
+                if completed == 0 {
+                    claim.finish(&mut labor);
+                    continue;
+                }
                 self.enterprises.stopped.remove(&firm);
             }
             let worked_posts = plant.assigned_posts(completed, crew);
@@ -1491,6 +1563,7 @@ impl InitialWorld {
                     }
                 }
             }
+            claim.finish(&mut labor);
         }
             for (stage, time) in ["industry.operator", "industry.mandates", "industry.crew", "industry.process"].into_iter().zip(work_time) {
                 crate::formal_bootstrap::step::detail_elapsed(stage, time);
@@ -1540,12 +1613,15 @@ impl InitialWorld {
             } else if let Some((plant, center, batches, watches, wage_bp, work, authorized)) = yard {
                 // Only labour left after every ordinary plant and its direct suppliers.
                 let available = hours.get_mut(&center).expect("settled BASF market");
+                let claim = coverage.begin(&mut labor, &plant.labor_pool);
                 let adults = &mut labor.get_mut(&plant.labor_pool).expect("settled BASF workforce").0;
                 let loads = work.as_ref().map_or_else(Vec::new, |r| self.basf_coal_receipts(&plant, &center, r));
                 self.macro_economy.settle_basf_lighting(&mut self.ledger, minute, &plant, &center,
                     batches, watches, wage_bp, work.as_ref(), &loads, authorized, available, adults)?;
+                claim.finish(&mut labor);
             }
             if !measuring && self.economic_opening.industry_field_supply() {
+                let claim = coverage.begin(&mut labor, crate::formal_enterprise::branobel::works::POOL);
                 if let Some((origin, pool, q, signed)) = self.reopening_field_order(boundary,local,&hours,&labor) {
                     let center = crate::formal_macro::balakhany::CENTER;
                     let (posts,worked) = self.macro_economy.work_balakhany(minute,&mut self.ledger,
@@ -1557,8 +1633,10 @@ impl InitialWorld {
                             posts,"organization:branobel".into()));
                     }
                 }
+                claim.finish(&mut labor);
             }
             if let Some((plant, act, bp)) = digboi {
+                let claim = coverage.begin(&mut labor, &plant.labor_pool);
                 let center = crate::formal_macro::assam::CENTER;
                 let due = inbound.as_ref().unwrap().all.get(&(center.into(), "crude_petroleum".into()))
                     .copied().unwrap_or_default();
@@ -1569,6 +1647,7 @@ impl InitialWorld {
                     local.get_mut(center).unwrap(), hours.get_mut(center).unwrap(),
                     labor.get_mut(&plant.labor_pool).unwrap(), assam, act.watches(8),
                     act.certified_adults_only, bp, due, digboi_order)?;
+                claim.finish(&mut labor);
                 if posts > 0 && !self.org_registry.allocation.stopped(&plant.organization(), "consumables") {
                     if let Some(item) = service.iter_mut().find(|item| item.2 == plant.firm()) {
                         item.3 += posts;
@@ -1590,6 +1669,7 @@ impl InitialWorld {
                     let repeat=self.economic_opening.industry_yuzovka_heat();
                     let plan=order.filter(|_|repeat).map(|a|
                         self.macro_economy.chamber_need(&plant,a,coke.unwrap()));
+                    let claim = coverage.begin(&mut labor, &plant.labor_pool);
                     let posts = if self.economic_opening.industry_yuzovka_coke()
                         && self.macro_economy.local[center].yuzovka.is_some() {
                         let weather = self.district_crop_day(plant.district_id,boundary.current_day());
@@ -1606,6 +1686,7 @@ impl InitialWorld {
                             &mut self.ledger,bp,watches,hours.get_mut(center).unwrap(),
                             &mut labor.get_mut(&plant.labor_pool).unwrap().0,protected,plan)?
                     };
+                    claim.finish(&mut labor);
                     if posts > 0 {
                         if let Some(item) = service.iter_mut().find(|item| item.2 == plant.firm()) {
                             item.3 += posts;
@@ -1621,7 +1702,7 @@ impl InitialWorld {
                     let due = inbound.as_ref()?.all.get(&(center.clone(), "crude_petroleum".into()))
                         .copied().unwrap_or_default();
                     let stop = self.enterprises.industry_daily_stops.get(&plant.firm()).filter(|s| s.day == day);
-                    let adults = labor.get(&plant.labor_pool)?.0;
+                    let adults = coverage.available(&labor, &plant.labor_pool);
                     let available = hours.get(origin)?.min(*hours.get(&center)?);
                     Some(self.macro_economy.kumazawa_request(&plant, day, origin, &center, stop, due,
                         local.get(origin)?, bp, watches, adults, available, authorized, completed, &self.ledger))
@@ -1631,10 +1712,12 @@ impl InitialWorld {
                 let center = crate::formal_macro::balakhany::CENTER;
                 let pool = crate::formal_enterprise::branobel::works::POOL;
                 self.enterprises.black_town_free = labor.get(pool).zip(hours.get(center))
-                    .map(|(group,available)|(day,group.0.max(0),available.max(0.).floor() as i64));
+                    .map(|(_,available)|(day,coverage.available(&labor, pool).max(0),available.max(0.).floor() as i64));
             }
             if !measuring && self.economic_opening.industry_halles() {
+                let claim = coverage.begin(&mut labor, crate::formal_macro::paris_lighting::carbon::PARIS_POOL);
                 self.halles_day_watch(day, local, &mut hours, &mut labor, &crisis)?;
+                claim.finish(&mut labor);
             }
             if !measuring {
                 balances = Some((labor, certified, hours));
@@ -1762,9 +1845,70 @@ mod tests {
     };
     use std::sync::Arc;
 
+    #[test]
+    fn shared_adult_supply_istanbul_and_empire_in_either_order() {
+        const CITY: &str = "ottoman_1897_istanbul";
+        const EMPIRE: &str = "ottoman_empire";
+        let world = three_continent_bootstrap().create("german_empire").unwrap();
+        let (_, coverage) = world.shift_labor(world.clock());
+        // D244: both cotton plantations saw the same 42 classified adults.
+        let opening = ShiftLabor::from([
+            (CITY.to_owned(), (42, 12, 352_071)),
+            (EMPIRE.to_owned(), (42, 10_137_498, 6_269_705)),
+        ]);
+        for (first, second) in [(CITY, EMPIRE), (EMPIRE, CITY)] {
+            let mut labor = opening.clone();
+            let claim = coverage.begin(&mut labor, first);
+            assert_eq!(labor[first].0, 42);
+            labor.get_mut(first).unwrap().0 -= 42;
+            claim.finish(&mut labor);
+            let next = coverage.begin(&mut labor, second);
+            assert_eq!(labor[second].0, 0);
+            next.finish(&mut labor);
+            assert_eq!(labor[EMPIRE].0, 0);
+            for pool in [CITY, EMPIRE] {
+                assert_eq!((labor[pool].1, labor[pool].2), (opening[pool].1, opening[pool].2));
+            }
+        }
+    }
+
+    #[test]
+    fn shared_adult_supply_subtotal_limits_only_the_covered_jobs() {
+        let coverage = AdultScopes(BTreeMap::from([
+            ("a".into(), vec!["unit".into(), "district".into()]),
+            ("b".into(), vec!["unit".into(), "district".into()]),
+            ("c".into(), vec!["unit".into()]),
+            ("district".into(), vec!["unit".into()]),
+        ]));
+        let mut labor = ShiftLabor::from([
+            ("unit".into(), (14, 0, 0)), ("district".into(), (10, 0, 0)),
+            ("a".into(), (6, 0, 0)), ("b".into(), (4, 0, 0)),
+            ("c".into(), (4, 0, 0)), ("other".into(), (12, 0, 0)),
+        ]);
+        // A reservation already withheld from all three levels.
+        for pool in ["a", "district", "unit"] {
+            assert!(reserve_shift_post(&mut labor.get_mut(pool).unwrap().0));
+        }
+        let district = coverage.begin(&mut labor, "district");
+        labor.get_mut("district").unwrap().0 -= 6;
+        district.finish(&mut labor);
+        assert_eq!(coverage.available(&labor, "a"), 3);
+        assert_eq!(coverage.available(&labor, "b"), 3);
+        // A quote or named post alone takes no anonymous adult.
+        coverage.begin(&mut labor, "a").finish(&mut labor);
+        assert_eq!((labor["a"].0, labor["district"].0, labor["unit"].0), (5, 3, 7));
+        let job = coverage.begin(&mut labor, "b");
+        labor.get_mut("b").unwrap().0 -= 2;
+        labor.get_mut("b").unwrap().0 -= 1; // supplementary post
+        job.finish(&mut labor);
+        assert_eq!(coverage.available(&labor, "a"), 0);
+        assert_eq!(coverage.available(&labor, "c"), 4);
+        assert_eq!((labor["district"].0, labor["unit"].0, labor["other"].0), (0, 4, 12));
+    }
+
     fn hiring_mills(world: &mut InitialWorld) -> Vec<String> {
         let local = world.local_economic_inputs(&BTreeMap::new());
-        let labor = world.shift_labor(world.clock());
+        let (labor, _) = world.shift_labor(world.clock());
         let mut candidates = Vec::new();
         for (plant, _) in world.industrial_plants() {
             if plant.recipe != "flour_mill" || plant.outputs.get("flour").copied().unwrap_or(0) <= 0
@@ -1851,7 +1995,7 @@ mod tests {
     }
 
     fn vacancies(world: &InitialWorld) -> BTreeMap<String, (String, i64)> {
-        let indexed = world.shift_labor(world.clock());
+        let (indexed, _) = world.shift_labor(world.clock());
         let mut vacancies = BTreeMap::new();
         for (plant, _) in world.industrial_plants() {
             let Some(stop) = world.stopped_plant_attributions().get(&plant.firm()) else { continue };
