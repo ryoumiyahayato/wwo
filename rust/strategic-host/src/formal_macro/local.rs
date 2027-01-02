@@ -1109,7 +1109,7 @@ impl Process {
             [(i, _)] => {
                 let id = goods[*i].commodity_id.as_str();
                 matches!(id, "milk" | "fish" | "timber" | "coal" | "iron_ore"
-                    | "wool" | "tea" | "coffee" | "oilseeds" | "raw_cotton").then_some(id)
+                    | "wool" | "tea" | "coffee" | "oilseeds" | "raw_cotton" | "tobacco").then_some(id)
             }
             [(a, _), (b, _)] if self.recipe == Some("farm_livestock") => {
                 match (goods[*a].commodity_id.as_str(), goods[*b].commodity_id.as_str()) {
@@ -4505,7 +4505,7 @@ mod migration_cash_tests {
         let shift = |id: &str| catalog.processes.iter().find(|p| p.inputs.is_empty()
             && p.outputs.iter().any(|&(i, _)| i == catalog.indexes[id])).unwrap();
         let product = |p: &Process| p.collection_product(&catalog.commodities, &active);
-        for id in ["milk", "wool", "tea", "coffee", "oilseeds", "raw_cotton"] {
+        for id in ["milk", "wool", "tea", "coffee", "oilseeds", "raw_cotton", "tobacco"] {
             assert_eq!(product(shift(id)), Some(id));
             assert_eq!(shift(id).collection_product(&catalog.commodities, &inactive), None);
         }
