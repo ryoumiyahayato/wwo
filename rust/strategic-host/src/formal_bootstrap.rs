@@ -1923,6 +1923,7 @@ impl InitialWorld {
     pub(crate) fn ensure_native_save_ready(&self) -> io::Result<()> {
         self.ensure_no_incomplete_day()?;
         self.verify_p114_day()?;
+        self.macro_economy.validate_opening_retail_state(&self.ledger, self.clock.snapshot().total_minutes)?;
         // Explicit save only; never scan wallets/banks or the reservation union on every tick.
         self.check_opening_institution_cash()?;
         self.preflight_p114_migrations(true)?;

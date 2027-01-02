@@ -141,6 +141,24 @@ impl Ledger {
         Ok(earnings)
     }
 
+    /// A frozen quote does not produce income. Require a bijection between
+    /// the exact recorded opening basket costs and the real cohort holds.
+    pub(crate) fn validate_opening_retail_bids(&self, expected: &BTreeMap<String, i64>) -> io::Result<()> {
+        const PREFIX: &str = "opening-retail-bid:";
+        let mut matched = 0;
+        for (id, hold) in self.regional.iter().flat_map(|r| r.reservations.range(PREFIX.to_owned()..))
+            .take_while(|(id, _)| id.starts_with(PREFIX)) {
+            if id.strip_prefix(PREFIX) != Some(hold.account_id.as_str())
+                || !hold.account_id.starts_with("account:cohort:producers:")
+                || expected.get(&hold.account_id) != Some(&hold.amount) {
+                return Err(invalid("opening retail reservation differs from its quote and wallet"));
+            }
+            matched += 1;
+        }
+        if matched != expected.len() { return Err(invalid("missing opening retail reservation")); }
+        Ok(())
+    }
+
     /// At the first retail close the ordinary checkout owns the same purses.
     /// Release their carry-in bids before pricing and paying actual deliveries.
     pub(crate) fn release_opening_retail_bids(&mut self) -> io::Result<()> {
