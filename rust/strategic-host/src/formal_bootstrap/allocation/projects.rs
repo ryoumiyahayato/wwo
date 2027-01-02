@@ -690,7 +690,12 @@ fn research_replacement_requires_room_after_downgrade() -> io::Result<()> {
     // competing public projects and a directly authorized signatory.
     let mut w = data.create_sovereign("qing_empire")?;
     let shop = "organization:gov_qing_empire";
-    let signer = w.player.clone();
+    assert_eq!(w.player, "person:historical_guangxu");
+    assert!(!w.player_commands_government(shop), "the head of state is not the cabinet signatory");
+    let signer = w.government_mandate(shop).unwrap().signatory.expect("actual Qing signatory").to_owned();
+    assert_eq!(signer, "person:historical_cixi");
+    // Select the already authorized actor; do not change the constitution or grant any office.
+    w.player = signer.clone();
     assert!(w.player_commands_government(shop));
     w.fund_research_fixture(shop, 1_000);
     let id = OrgId::new(shop)?;

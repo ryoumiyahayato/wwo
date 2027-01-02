@@ -447,7 +447,7 @@ fn household_wealth_report_preserves_regional_staples_and_service_identity() {
         for scope in ["empire_of_japan","united_states_1900"] {
             let report = world.inspect_population_brief(scope).unwrap();
             let needs = world.population_household_needs(&report).unwrap();
-            assert!(needs.basis.contains("income and savings"));
+            assert_eq!(needs.basis, "地区家庭需求与收支");
             let get = |id| needs.needs.iter().find(|r| r.id == id).unwrap();
             rice.push(get("rice").quantity / needs.residents as f64);
             for id in ["household_furnishings","cultural_visits"] {
@@ -483,7 +483,7 @@ fn household_aggregate_uses_its_country_means_instead_of_world_wealth() {
         }
         let report = world.inspect_population_brief(scope).unwrap();
         let needs = world.population_household_needs(&report).unwrap();
-        assert!(needs.basis.contains("income and savings"));
+        assert_eq!(needs.basis, "地区家庭需求与收支");
         let affluent = needs.needs.iter().find(|n| n.id == "fine_clothing").unwrap();
         assert_eq!(affluent.quantity > 0.,country_rich);
     }

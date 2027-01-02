@@ -42,6 +42,14 @@ fn supply_fixture(funded: bool) -> (InitialWorld, Vec<(IndustrialPlant, String, 
         node.input_orders.insert("flour".into(), 1.);
         node.goods.get_mut("wheat").unwrap().set_price(300.);
         node.goods.get_mut("flour").unwrap().set_price(240.);
+        // Price the one-batch wheat contract, not a permitted cheaper cereal.
+        // No quantities, eligibility, or alternative-grain production rules change.
+        let wheat_price = node.goods["wheat"].input_price();
+        for other in ["rye", "maize", "rice"] {
+            let row = node.goods.get_mut(other).unwrap();
+            row.set_price(row.unit_price().max(wheat_price));
+        }
+        assert!(world.macro_economy.shift_recipe(&plant, &center, None).is_none());
         let Some(m) = world.supply_mandate(&plant, &plant.organization(), &center) else { continue };
         let treasury = world.ledger.treasury_account(&m.government).unwrap();
         let account = format!("account:fiscal_fixture_{}", selected.len());
@@ -53,8 +61,23 @@ fn supply_fixture(funded: bool) -> (InitialWorld, Vec<(IndustrialPlant, String, 
         }
         let m = world.supply_mandate(&plant, &plant.organization(), &center).unwrap();
         assert_eq!(m.price, 166.5);
-        world.enterprises.set_operating(&plant.firm(), false);
-        opening.industry.insert(plant.firm(), plant.clone());
+        let firm = plant.firm();
+        // The one-batch scenario has one installed recipe and one material balance.
+        // Do not leave the old projected line in front of the scenario catalogue.
+        if let Some(line) = world.enterprises.lines.get_mut(&firm) {
+            line.plant = plant.clone();
+        }
+        if let Some(site) = world.finance.private_credit.sites.get_mut(&plant.organization()) {
+            site.daily_capacity = plant.daily_capacity;
+            // Finance-paid wheat must never be added to the fixture's prepaid wheat twice.
+            assert_eq!(site.prepaid_materials_milli.get("wheat").copied().unwrap_or(0), 0);
+            assert_eq!(site.disposed_materials_milli.get("wheat").copied().unwrap_or(0), 0);
+        }
+        if let Some(stocks) = world.enterprises.industry_materials_milli.as_mut() {
+            stocks.insert(firm.clone(), BTreeMap::from([("wheat".into(), prepaid)]));
+        }
+        world.enterprises.set_operating(&firm, false);
+        opening.industry.insert(firm, plant.clone());
         selected.insert(continent.clone(), (plant, center, m));
         if selected.len() == 3 { break; }
     }
@@ -74,24 +97,35 @@ fn designated_supply_reopens_at_capped_price_with_exact_treasury_compensation() 
         world.ledger.default_account(&p.firm()).unwrap().cash,
         world.macro_economy.local[center].producer_cash,
         world.macro_economy.industrial_wage_bill(p, center, 1, 10_000).round() as i64,
+        world.macro_economy.industrial_input_price(center, "wheat"),
+        world.macro_economy.local[center].goods["flour"].unit_price(),
+        ["rye", "maize", "rice"].map(|g| world.macro_economy.local[center].goods[g].inventory),
     )).collect();
     let mut inputs = world.local_economic_inputs(&BTreeMap::new());
     world.settle_industrial_plants(world.clock(), &mut inputs).unwrap();
-    for ((plant, center, policy), (treasury, cash, till, wage)) in plants.iter().zip(balances) {
+    for ((plant, center, policy), (treasury, cash, till, wage, wheat_price, posted_price, other_stock)) in plants.iter().zip(balances) {
         let firm = plant.firm();
         let reference = plant.production_payment_reference(MINUTES_PER_DAY);
         let purchased = 1000 - plant.remaining_material_milli("wheat");
-        let loss = 300 * purchased / 1000 + wage - 167;
+        let loss = (wheat_price * purchased as f64 / 1000.).round() as i64 + wage - policy.price.round() as i64;
+        assert!(loss > 0);
+        assert_eq!(other_stock, ["rye", "maize", "rice"].map(|g| world.macro_economy.local[center].goods[g].inventory));
         let payer = world.ledger.default_account(&policy.government).unwrap();
-        assert_eq!(treasury - payer.cash, loss);
+        assert_eq!(treasury - payer.cash, loss, "contract {firm} at {center}: batches {:?}, stop {:?}",
+            world.enterprises.industry_daily_batches.get(&firm), world.enterprises.industry_daily_stops.get(&firm));
         assert!(world.ledger.has_payment(&format!("subsidy:{reference}"), payer.account_id, &plant.account(),
             loss, "production_subsidy", &reference));
+        assert!(world.ledger.has_payment(&format!("shortfall:{reference}"), &plant.account(),
+            crate::formal_ledger::SOURCE, loss, "goods", center));
         assert_eq!(world.ledger.operating_result(&plant.account(), 1), -i128::from(loss));
         assert_eq!(world.ledger.default_account(&firm).unwrap().cash, cash);
         assert_eq!(world.enterprises.industry_daily_batches[&firm], 1);
         assert!(!world.enterprises.stopped.contains(&firm));
         let node = &world.macro_economy.local[center];
-        assert_eq!(node.goods["flour"].unit_price(), policy.price);
+        // The treasury underwrote this specific lot at the capped invoice price
+        // (proven by its two exact payments). It did not reprice the entire shelf.
+        assert!(policy.price < posted_price);
+        assert_eq!(node.goods["flour"].unit_price(), posted_price);
         assert_eq!(node.goods["wheat"].inventory, 10. - purchased as f64 / 1000.);
         assert_eq!(node.producer_cash, till + loss as f64);
         assert!(world.ledger.settle_production_subsidy(&policy.government, &plant.account(),
@@ -105,21 +139,65 @@ fn designated_supply_reopens_at_capped_price_with_exact_treasury_compensation() 
 
 #[test]
 fn insufficient_unreserved_treasury_suspends_the_entire_shift() {
-    let (mut world, plants) = supply_fixture(false);
-    let before = world.ledger.snapshot();
-    let mut inputs = world.local_economic_inputs(&BTreeMap::new());
-    world.settle_industrial_plants(world.clock(), &mut inputs).unwrap();
-    for (plant, center, policy) in plants {
-        assert!(policy.budget <= 1);
-        let firm = plant.firm();
-        assert_eq!(world.stopped_plant_attributions()[&firm].reason, StopReason::SubsidySuspended);
-        assert!(!world.enterprises.industry_daily_batches.contains_key(&firm));
-        let node = &world.macro_economy.local[&center];
-        assert_eq!(node.goods["wheat"].inventory, 10.);
-        assert_eq!(node.goods["flour"].unit_price(), 240.);
+    for has_labor in [true, false] {
+        let (mut world, plants) = supply_fixture(false);
+        let before = world.ledger.snapshot();
+        let protected: Vec<_> = plants.iter().flat_map(|(p, _, m)| [p.firm(), m.government.clone()])
+            .map(|id| { let w = world.ledger.default_account(&id).unwrap(); (id, w.cash, w.available) }).collect();
+        let mut inputs = world.local_economic_inputs(&BTreeMap::new());
+        if !has_labor {
+            for (_, center, _) in &plants { inputs.get_mut(center).unwrap().hours = 0.; }
+        }
+        world.settle_industrial_plants(world.clock(), &mut inputs).unwrap();
+        for (plant, center, policy) in plants {
+            assert!(policy.budget <= 1);
+            let firm = plant.firm();
+            let stop = &world.stopped_plant_attributions()[&firm];
+            let seen = stop.assessment.as_ref().expect("physical and financial gate evidence");
+            if has_labor {
+                assert!(seen.labor_batches >= 1 && seen.missing_materials.is_empty()
+                    && seen.available_cash.is_some_and(|n| n >= seen.required_cash) && seen.rounded_surplus < -policy.budget,
+                    "treasury must be the isolated shortfall, not scarce work, stock, or private cash: {seen:?}");
+                assert_eq!(stop.reason, StopReason::SubsidySuspended);
+            } else {
+                assert_eq!(seen.labor_batches, 0);
+                assert_ne!(stop.reason, StopReason::SubsidySuspended, "absent labor is a real co-constraint");
+            }
+            assert!(!world.enterprises.industry_daily_batches.contains_key(&firm));
+            let node = &world.macro_economy.local[&center];
+            assert_eq!(node.goods["wheat"].inventory, 10.);
+            assert_eq!(node.goods["flour"].unit_price(), 240.);
+        }
+        for (id, cash, available) in &protected {
+            let wallet = world.ledger.default_account(id).unwrap();
+            assert_eq!((wallet.cash, wallet.available), (*cash, *available), "rejected contract affected {id}");
+        }
+        let after = world.ledger.snapshot();
+        conserved(&world.ledger);
+        if after != before {
+            // Isolate identical system-wide bookkeeping, rather than silently
+            // exempting accounts or transaction types from the exact comparison.
+            let (mut control, setup) = supply_fixture(false);
+            assert!(control.ledger.snapshot() == before, "control has a different opening ledger");
+            control.enterprise_opening = Arc::new(EnterpriseOpening::default());
+            let mut baseline = control.local_economic_inputs(&BTreeMap::new());
+            if !has_labor {
+                for (_, center, _) in &setup { baseline.get_mut(center).unwrap().hours = 0.; }
+            }
+            control.settle_industrial_plants(control.clock(), &mut baseline).unwrap();
+            let without_contracts = control.ledger.snapshot();
+            let fields = |lhs: &serde_json::Value, rhs: &serde_json::Value| -> Vec<String> {
+                let mut keys = std::collections::BTreeSet::new();
+                for x in [lhs, rhs] { for row in x[1].as_array().unwrap() { keys.insert(row[0].as_str().unwrap().to_owned()); } }
+                keys.into_iter().filter(|k| lhs[1].as_array().unwrap().iter().find(|r| r[0].as_str() == Some(k))
+                    != rhs[1].as_array().unwrap().iter().find(|r| r[0].as_str() == Some(k))).collect()
+            };
+            eprintln!("system-only ledger sections: {:?}", fields(&before, &without_contracts));
+            assert!(after == without_contracts, "rejected contract affected ledger sections {:?}",
+                fields(&after, &without_contracts));
+            conserved(&control.ledger);
+        }
     }
-    assert!(world.ledger.snapshot() == before);
-    conserved(&world.ledger);
 }
 
 const FIRM: &str = "firm:carnegie_steel";
