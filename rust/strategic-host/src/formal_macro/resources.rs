@@ -1953,6 +1953,32 @@ mod tests {
     }
 
     #[test]
+    fn v164_household_forecast_counts_only_available_named_deliveries() {
+        use crate::formal_macro::{local::energy, MaterialOrder};
+
+        for (origin_milli, held, rice_on_shelf) in [(0, 0., 1.), (1000, 0., 0.), (0, 0.5, 0.5)] {
+            // The named rice harvest is complete. Only wheat remains to be grown.
+            let (mut economy, mut inputs) = wheat_market(10., 0.);
+            inputs.get_mut("local").unwrap().basket = BTreeMap::from([("rice", 2.)]);
+            economy.industrial_output_milli.insert("local".into(), BTreeMap::from([("rice".into(), 1000)]));
+            if origin_milli > 0 {
+                economy.local.get_mut("local").unwrap().named_origin_milli.insert("rice".into(), origin_milli);
+            }
+            if held > 0. {
+                economy.industrial_orders.entry("local".into()).or_default().insert("rice".into(),
+                    MaterialOrder { ordered: held, next_batch: held, ..Default::default() });
+            }
+            economy.settle_local_markets(&inputs).unwrap();
+            let (meals, _) = economy.household_flows("local").unwrap();
+            let rice = &economy.inputs.commodities[economy.inputs.indexes["rice"]];
+            let wheat_kg = (2. - rice_on_shelf) * f64::from(rice.unit_mass_kg) * energy("rice") / energy("wheat");
+            assert!((meals.available_to_retain_kg - wheat_kg).abs() < 1e-8,
+                "rice on shelf {rice_on_shelf}, retained {} kg instead of {wheat_kg}", meals.available_to_retain_kg);
+            assert_eq!(economy.local["local"].goods["rice"].produced, 1.);
+        }
+    }
+
+    #[test]
     fn p69_harvest_feeds_smallholders_before_cash_checkout() {
         for (limit, kept, shortage) in [(0.5, 0.5, 0.5), (10., 1., 0.)] {
             let (mut economy, pop) = wheat_market(limit, 1.);

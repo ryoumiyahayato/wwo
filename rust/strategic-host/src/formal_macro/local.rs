@@ -2827,7 +2827,9 @@ impl LocalMarket {
                 } else {
                     0.
                 };
-                r.inventory + r.produced.max(local)
+                // The shelf already includes named deliveries net of batch holds.
+                // ResourceDay offers only capacity left after the named shifts.
+                r.inventory + local
             })
             .collect::<Vec<_>>();
         // Reserve against the primary basket first. Forecast flour and bread
