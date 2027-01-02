@@ -778,6 +778,7 @@ impl Host {
                         || self.opening_nav.map_area.is_some()
                         || self.opening_nav.drawer;
                     if has_place {
+                        if self.opening_nav.drawer { self.lobby_action(lobby::Command::Back); }
                         self.opening_nav.reset_place();
                         let polity = &self.world.polities[self.lobby_country];
                         let (target, mpp) = self.visuals.record(self.lobby_country).focus(self.size)

@@ -472,6 +472,7 @@ fn polity_label<'a>(p: &'a Polity, opening: Option<&'a Opening>, english: bool) 
 #[derive(Default)]
 pub struct Directory {
     pub search_active: bool,
+    pub composing: bool,
     pub query: String,
     pub drag: Option<f32>,
     offset: f32,

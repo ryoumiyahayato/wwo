@@ -93,6 +93,13 @@ impl Host {
         }
     }
 
+    fn country_typing(&self) -> bool {
+        use lobby::SelectionStage;
+        self.country_directory.search_active && self.in_lobby() && self.lobby_page == lobby::Page::Selection
+            && (self.opening_nav.stage == SelectionStage::Directory
+                || (self.opening_nav.stage == SelectionStage::Profile && self.opening_nav.drawer))
+    }
+
     fn council_typing(&self) -> bool {
         self.hud.desk.council.searching && self.gameplay_visible() && !self.gameplay_modal()
             && self.hud.desk.drawer == formal_ui::gameplay::Drawer::Council
@@ -256,7 +263,24 @@ impl Host {
             return;
         }
         if self.in_lobby(){
-            if self.country_directory.search_active {
+            if self.country_typing() {
+                if self.country_directory.composing || self.modifiers.alt_key() || self.modifiers.super_key() {
+                    return;
+                }
+                let ctrl = self.modifiers.control_key();
+                if (ctrl && matches!(&key, Key::Character(ch) if ch.eq_ignore_ascii_case("v")))
+                    || (!ctrl && self.modifiers.shift_key() && key == Key::Named(NamedKey::Insert))
+                {
+                    #[cfg(windows)]
+                    if let Some(text) = self.window.as_deref()
+                        .filter(|window| crate::desktop_start::is_foreground(window))
+                        .and_then(clipboard::read)
+                    {
+                        self.type_country_search(&text);
+                    }
+                    return;
+                }
+                if ctrl { return; }
                 match key {
                     Key::Named(NamedKey::Escape|NamedKey::Enter)=>{
                         self.country_directory.search_active=false;
@@ -1575,7 +1599,17 @@ impl ApplicationHandler<HostEvent> for Host {
                 && self.keyboard_window()==Some(self.hud.page_kind(self.state.session.as_ref()))=>self.type_market_search(&text),
             WindowEvent::Ime(winit::event::Ime::Commit(text)) if self.hud.transport_directory.is_some()
                 && self.keyboard_window()==Some(ui::floating::Kind::Page(HudPage::Travel))=>self.type_transport_search(&text),
-            WindowEvent::Ime(winit::event::Ime::Commit(text)) if self.country_directory.search_active=>self.type_country_search(&text),
+            WindowEvent::Ime(winit::event::Ime::Preedit(text, _)) if self.country_typing() => {
+                self.country_directory.composing = !text.is_empty();
+            }
+            WindowEvent::Ime(winit::event::Ime::Disabled) if self.country_directory.composing => {
+                self.country_directory.composing = false;
+            }
+            WindowEvent::Ime(winit::event::Ime::Commit(text)) if self.country_typing() => {
+                self.country_directory.composing = false;
+                self.type_country_search(&text);
+            }
+            WindowEvent::KeyboardInput { is_synthetic: true, .. } if self.country_typing() => {}
             WindowEvent::KeyboardInput {event, is_synthetic:true, ..}
                 if event.logical_key==Key::Named(NamedKey::Escape) => {}
             WindowEvent::KeyboardInput {event, ..} if self.battle_view.is_some() => {
@@ -1602,6 +1636,7 @@ impl ApplicationHandler<HostEvent> for Host {
             }
             WindowEvent::Focused(false)=>{
                 self.modifiers = Default::default();
+                self.country_directory.composing = false;
                 self.hud.desk.council.preedit.clear();
                 if let Some(m)=self.meeting_mut(){m.cancel();self.dirty=true;}
                 if let Some(view) = &mut self.battle_view {view.clear_controls();}
