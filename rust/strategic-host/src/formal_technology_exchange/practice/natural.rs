@@ -160,13 +160,14 @@ fn tech_practice_soap_copy_buys_machinery_and_runs_two_batches() -> io::Result<(
     assert!(!w.player_directs(owner));
     assert!(!w.technology_known_by(owner, CHEMISTRY, 0));
 
-    // Extend the prepaid order by two lots before any production. The local
-    // seller has one machine at a controlled quote. No plant cash is added.
+    // The workshop buys spare parts from the same shelf as the expansion.
+    // Allow up to two milli-units per 450-worker shift beside the whole machine.
     w.clock.advance_minutes(MINUTES_PER_DAY)?;
     let lot = plant.outputs["soap"] as f64 / 1000.;
     let price = w.macro_economy.local[&center].goods["soap"].unit_price();
     w.prepay_test_order(firm, &center, "soap", (2. * lot * price).ceil() as i64);
-    w.macro_economy.set_test_local_inventory(&center, "machinery", 1.);
+    let opening_machinery = 1. + 2. * OBSERVATIONS as f64 / 1000.;
+    w.macro_economy.set_test_local_inventory(&center, "machinery", opening_machinery);
     let node = w.macro_economy.local.get_mut(&center).unwrap();
     node.goods.get_mut("machinery").unwrap().set_price(100.);
     node.set_test_factory_order("soap", (OBSERVATIONS + 2) as f64 * lot);
@@ -175,9 +176,17 @@ fn tech_practice_soap_copy_buys_machinery_and_runs_two_batches() -> io::Result<(
     for i in 0..OBSERVATIONS {
         close_shift(&mut w, 8 + i as i64 * gap, None)?;
         assert_eq!(w.enterprises.industry_daily_batches.get(firm), Some(&1));
+        assert_eq!(w.research_committed_from(owner, CHEMISTRY), None);
+        let balances = w.enterprises.material_stock(firm).unwrap();
+        for (good, amount) in &plant.inputs {
+            assert_eq!(balances[good], plant.remaining_material_milli(good) - *amount * (i as i64 + 1));
+        }
         if i + 1 < OBSERVATIONS { close_practice(&mut w)?; }
     }
     let day = w.clock.current_day();
+    assert_eq!(w.credit_center(w.credit_plant(owner)?)?, center);
+    let before_purchase = w.macro_economy.local[&center].goods["machinery"].inventory;
+    assert!((1.0..opening_machinery).contains(&before_purchase));
     let market = w.macro_economy.markets()[&plant.polity].id.clone();
     let seller = crate::formal_ledger::Ledger::market_account_id(&market);
     let (_, cost) = w.macro_economy.credit_spot_quote(&plant.polity, &center, "machinery", 1000)?;
@@ -206,7 +215,7 @@ fn tech_practice_soap_copy_buys_machinery_and_runs_two_batches() -> io::Result<(
     assert!(!w.private_credit().investments.contains_key(order));
     assert!(w.ledger.payment(&receipt).is_none());
     assert_eq!(w.ledger.default_account(firm).unwrap().available, buyer_cash);
-    assert_eq!(w.macro_economy.local[&center].goods["machinery"].inventory, 1.);
+    assert_eq!(w.macro_economy.local[&center].goods["machinery"].inventory, before_purchase);
 
     w.expand_at_operated_site(order, owner, owner)?;
     let purchase = &w.private_credit().investments[order];
@@ -216,7 +225,7 @@ fn tech_practice_soap_copy_buys_machinery_and_runs_two_batches() -> io::Result<(
     assert_eq!(w.ledger.default_account(firm).unwrap().available, buyer_cash - cost);
     assert_eq!(w.ledger.market_cash(&market), seller_cash + cost);
     assert_eq!(w.ledger.cash_conservation(), conservation);
-    assert_eq!(w.macro_economy.local[&center].goods["machinery"].inventory, 0.);
+    assert_eq!(w.macro_economy.local[&center].goods["machinery"].inventory, before_purchase - 1.);
     let site = &w.private_credit().sites[owner];
     assert_eq!((site.daily_capacity, site.peak_capacity), (2, 2));
     assert_eq!(site.equipment_value, w.equipment_book_value() + cost);
@@ -225,6 +234,7 @@ fn tech_practice_soap_copy_buys_machinery_and_runs_two_batches() -> io::Result<(
 
     close_shift(&mut w, day + 1, Some(&center))?;
     assert!(!w.enterprises.industry_daily_batches.contains_key(firm));
+    assert_eq!(w.private_credit().sites[owner].employed, 0);
     assert_eq!(w.enterprises.material_stock(firm), Some(&stock));
     assert_eq!(w.macro_economy.pending_factory_output(&center, "soap").0, made);
     close_shift(&mut w, day + 2, None)?;
