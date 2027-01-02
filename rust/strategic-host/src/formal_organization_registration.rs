@@ -521,18 +521,13 @@ impl InitialWorld {
         }
         let unit = self.market_unit_for_person(person)?;
         let center = self.stock_center(unit, self.current_place(person)?);
-        let mut offers = crate::formal_livelihood::MEAL_GOODS.iter().filter_map(|&good| {
-            let row = self.macro_economy.local_good(&center, good)?;
-            let stock = (row.inventory * 1000.).floor() as i64;
-            let price = self.retail_quote_at(unit, &center, good, 1).ok()?.unit_centimes;
-            (stock > 0 && price > 0).then_some((row.ask_ticks_at(price), price, good, stock))
-        }).collect::<Vec<_>>();
-        offers.sort_unstable();
+        use crate::formal_livelihood::{MealOffers, MEAL_GOODS};
+        let mut offers = MealOffers::new(self, unit, &center, &MEAL_GOODS, 1);
         let mut remaining = target;
         let mut cost = 0_i64;
-        for (_, _, good, stock) in offers {
+        while let Some((_, price, good, stock)) = offers.next(self) {
             let quantity = remaining.min(stock);
-            cost = cost.checked_add(self.retail_quote_at(unit, &center, good, quantity).ok()?.amount_centimes)?;
+            cost = cost.checked_add(self.macro_economy.retail_quote(unit, &center, good, quantity, price).ok()?.amount_centimes)?;
             remaining -= quantity;
             if remaining == 0 { break; }
         }
@@ -637,8 +632,13 @@ impl InitialWorld {
 
     pub(super) fn settle_official_support(&mut self, minute: i64) -> io::Result<()> {
         let day = minute / super::MINUTES_PER_DAY;
-        let claims: Vec<_> = self.named_people().filter_map(|person| {
-            let government = self.regime_office_for(person)?;
+        let cabinets = self.current_cabinet_seats();
+        // Read-only assessment can share the same world. Preserve the
+        // original resident order for every treasury withdrawal below.
+        use rayon::prelude::*;
+        let people: Vec<_> = self.named_people().collect();
+        let claims: Vec<_> = people.into_par_iter().filter_map(|person| {
+            let &government = cabinets.get(person)?;
             let budget = self.ledger.default_account(person)?;
             // Deduct today's actual portion only from today's payment. A
             // delivered counter order is stock, not a second claim for cash.

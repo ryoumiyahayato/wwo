@@ -682,6 +682,7 @@ impl Display<'_> {
                 skin1900::back(&mut panels,back,!busy);
                 if !busy {hits.push(Hit{area:back,action:action(Command::Page(Page::Home))});}
                 self.skin.text(&mut text,"加载",1,[x+62.,y+15.],width-82.,palette().ivory);
+                self.slot_program(&mut text, x+28., y+332., width-56.);
                 if let Some(s)=state {
                     for (i,slot) in s.slots.iter().enumerate(){
                         let top=y+52.+i as f32*55.;

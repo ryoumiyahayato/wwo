@@ -143,7 +143,9 @@ impl Plan {
                     continue;
                 }
                 let rate = productivity * units / p.hours;
-                let capacity = pop.resources.capacity(i, 1. / rate, None);
+                // Check collection before giving up grain hours and retained meals.
+                let product = p.collection_product(goods, &pop.resources);
+                let capacity = pop.resources.local_primary_capacity(i, 1. / rate, product);
                 let limit = (requirements[i] * g.target_stock_days.max(1.) - row.inventory)
                     .min(capacity)
                     - plans[k].0 * units;

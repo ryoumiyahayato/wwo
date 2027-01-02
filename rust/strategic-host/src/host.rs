@@ -180,6 +180,7 @@ impl GlyphPacing {
 }
 
 struct Host {
+    modifiers: winit::keyboard::ModifiersState,
     published_map: Option<PublishedMap>,
     military_edges: ui::SiteEdges,
     published_military_grid_topology: GridTopology,
@@ -470,6 +471,7 @@ impl Host {
             .map(|input|input.id).unwrap_or_default();
         let resources=crate::resource_map::State::new(&config.root);
         let mut host = Self {flag_frames,base_pixels:Some((pixels,texture)),natural,events:events.create_proxy(),landmarks,city_models,city_reloading:false,city_elevation,transport_scene:None,transport_selection:None,transport_detail:None,resources,logistics:Default::default(),logistics_ui:Default::default(),thematic:crate::thematic_map::State::default(),config,map_root,map_signature,fatal_error:None,resource_warnings,world,visuals,index,reader,state,camera,atlas,started,base:None,window:None,renderer:None,
+            modifiers: Default::default(),
             city_roofs:Vec::new(),
             cached:HashMap::new(),failed:HashSet::new(),candidate:Vec::new(),visible:Vec::new(),tile_view:None,
             size:VIEW_SIZE,mode,map_style_theme:preferences.map_style_theme,labels,selected:None,details:false,country:None,country_click:None,search:None,history:Vec::new(),focus:None,site:0,
@@ -503,7 +505,11 @@ impl Host {
         #[cfg(windows)]
         if let Some(native)=&mut self.config.native {
             if self.opening_job.is_some() {return;}
-            match native.begin_opening(&request) {
+            match native.begin_opening(&request, || {
+                let renderer = self.renderer.as_ref().filter(|r| !r.has_cold_scene())?;
+                renderer.cold_build(&self.world.places, self.base.as_ref()?, self.world.tiles.first()?,
+                    self.landmarks.as_ref(), self.city_elevation.as_ref())
+            }) {
                 Ok(Some(job))=>{
                     self.opening_job=Some(job);
                     self.opening_nav.departure_cloud=None;
@@ -1711,11 +1717,14 @@ impl Host {
         let transport_route = None;
         if let Some(world)=transport_world {
             if self.transport_scene.is_none() {
+                let scene_span = wwo_map_lab::runtime_perf::span("scene.transport");
                 let mut scene=transport_scene::TransportScene::new(world.transport())?;
+                drop(scene_span);
                 let renderer = self.renderer.as_mut().unwrap();
                 if renderer.has_cold_scene() {
                     renderer.reuse_cold_rails(&mut scene);
                 } else {
+                    let _span = wwo_map_lab::runtime_perf::span("scene.cold_upload");
                     let districts=world.district_plant_counts();
                     renderer.startup_cold_upload(
                         world.transport(),&districts,&self.world.places,self.base.as_ref().unwrap(),
@@ -1951,8 +1960,21 @@ impl Host {
             city_sources:self.city_models.as_ref().map_or(&[],|catalogue|catalogue.sources.as_slice()),
             debug:self.debug.then_some(&self.perf),population_debug:self.population_debug.is_some(),search_open:self.search.is_some()};
         let seconds=self.started.elapsed().as_secs_f32();
+        #[cfg(windows)]
+        let restoration = self.opening_job.as_ref().and_then(|job| job.progress());
+        #[cfg(not(windows))]
+        let restoration: Option<u32> = None;
         let (mut meshes,mut hits,reference)=if let Some(stage) = &self.selection_warmup {
             (Vec::from(formal.loading_screen(self.menu_themes.aspect, seconds, stage.progress(&self.skin))), Vec::new(), None)
+        }else if let Some(progress) = restoration {
+            let label = match progress {
+                0..=11 => self.skin.choose("读取存档与市场", "Restoring world and markets"),
+                12..=28 => self.skin.choose("恢复交通与聚落", "Restoring transport and settlements"),
+                29..=64 => self.skin.choose("铺设道路与街区", "Building roads and districts"),
+                65..=78 => self.skin.choose("准备交通与森林", "Preparing traffic and forests"),
+                _ => self.skin.choose("上传城市场景", "Uploading cities"),
+            };
+            (Vec::from(formal.loading_screen(self.menu_themes.aspect, seconds, (label, progress as f32 / 100.))), Vec::new(), None)
         }else if flying {
             (vec![(overlay::Mesh::default(), ui::Ink::Solid)], Vec::new(), None)
         }else if loading {

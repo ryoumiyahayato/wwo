@@ -87,6 +87,7 @@ impl KitInvoice {
 #[derive(Default)]
 pub struct FactoryStatement {
     pub minute: i64,
+    pub workshop_founded_minute: Option<i64>,
     pub current_cash: i64,
     pub prior_cash: i64,
     pub current_due: i64,
@@ -773,7 +774,11 @@ impl InitialWorld {
         let market = &self.macro_economy.markets()[&plant.polity].id;
         let center = self.credit_center(plant).unwrap_or_else(|_| market.clone());
         let seller = Ledger::market_account_id(market);
-        let mut row = FactoryStatement { minute, ..Default::default() };
+        let mut row = FactoryStatement {
+            minute,
+            workshop_founded_minute: self.enterprises.workshops.get(firm).map(|w| w.founded_minute),
+            ..Default::default()
+        };
         if let Some(assessment) = self.stopped_plant_attributions().get(firm)
             .filter(|stop| stop.day == self.clock.current_day())
             .and_then(|stop| stop.assessment.as_ref()).filter(|a| a.center == center) {
@@ -1020,10 +1025,16 @@ impl InitialWorld {
     /// Nothing is reserved and no credit, payment or stock movement is posted.
     pub fn player_retrofit_cash_quote(&mut self, firm: &str, target: &str)
         -> io::Result<Option<RetrofitCashQuote>> {
-        Ok(self.player_cash_order(firm, target)?.map(|(quote, _)| quote))
+        Ok(self.player_cash_order(firm, target, false)?.map(|(quote, _)| quote))
     }
 
-    fn player_cash_order(&mut self, firm: &str, target: &str)
+    /// Give the authorized player the first reason the ordinary quote was declined.
+    pub fn inquire_player_retrofit(&mut self, firm: &str, target: &str) -> io::Result<RetrofitCashQuote> {
+        self.player_cash_order(firm, target, true)?.map(|(quote, _)| quote)
+            .ok_or_else(|| invalid("厂址、经营方或研发权限已变，请重新选择工厂。"))
+    }
+
+    fn player_cash_order(&mut self, firm: &str, target: &str, explain: bool)
         -> io::Result<Option<(RetrofitCashQuote, Option<Kit>)>> {
         self.ensure_no_incomplete_day()?;
         let Some(line) = self.enterprises.lines.get(firm) else { return Ok(None) };
@@ -1034,7 +1045,7 @@ impl InitialWorld {
         let org = line.plant.organization();
         let current = line.state.current_id().to_owned();
         let scale = line.plant.batch_scale();
-        let Some((report, kit)) = self.prepare_retrofit(firm, target)? else { return Ok(None) };
+        let Some((report, kit)) = self.prepare_retrofit_with_reason(firm, target, explain)? else { return Ok(None) };
         let mut quote = report.quote;
         let Some(kit) = kit else { return Ok(Some((quote, None))) };
         quote.selected_sources_milli = kit.public_sources(self);
@@ -1089,7 +1100,7 @@ impl InitialWorld {
         if !quote.can_sign() {
             return Err(invalid(quote.signing_block.unwrap_or("未取得可签购的整套报价")));
         }
-        let Some((fresh, Some(kit))) = self.player_cash_order(&quote.firm, &quote.target)? else {
+        let Some((fresh, Some(kit))) = self.player_cash_order(&quote.firm, &quote.target, false)? else {
             return Err(invalid("经营权、工艺资格、余款或整套供货已变，请重新询价"));
         };
         if let Some(reason) = fresh.signing_block { return Err(invalid(reason)); }
@@ -1123,32 +1134,54 @@ impl InitialWorld {
 
     fn prepare_retrofit(&mut self, firm: &str, target: &str)
         -> io::Result<Option<(KitInquiry, Option<Kit>)>> {
-        let Some(line) = self.enterprises.lines.get(firm) else { return Ok(None) };
+        self.prepare_retrofit_with_reason(firm, target, false)
+    }
+
+    fn prepare_retrofit_with_reason(&mut self, firm: &str, target: &str, explain: bool)
+        -> io::Result<Option<(KitInquiry, Option<Kit>)>> {
+        let unavailable = |reason: &str| if explain { Err(invalid(reason)) } else { Ok(None) };
+        let Some(line) = self.enterprises.lines.get(firm) else { return unavailable("该厂已无生产线。") };
         let plant = &line.plant;
-        if plant.namdang_site() { return Ok(None); }
-        let Some((operator, owner, payer)) = self.industrial_principal(plant) else { return Ok(None) };
+        if plant.namdang_site() { return unavailable("本厂采用专用设备规则，不能通过普通渠道改装。"); }
+        let Some((operator, owner, payer)) = self.industrial_principal(plant)
+            else { return unavailable("本厂经营及付款主体待确认。") };
         let org = plant.organization();
         if self.verified_retrofit_operator(plant, self.private_credit(), None)
-            .as_deref() != Some(operator.as_str()) { return Ok(None); }
+            .as_deref() != Some(operator.as_str()) { return unavailable("经营方未通过本厂设备投资资格复核。"); }
         let prior = self.pending_kit(&org);
-        if line.state.operating_id().is_none_or(|active| active == target)
-            || plant.method.is_none() || prior.as_ref().is_some_and(|o| !o.staged() || o.target != target)
-            || self.wages.unpaid_for(&payer) > 0
-            || self.enterprises.stopped.contains(firm)
-            || self.player_directs(&operator) && self.enterprises.stopped.contains(&owner)
-            || self.org_registry.allocation.stopped(&operator, "production")
-            || self.administrative_state.get(plant.district_id).is_some_and(|s| s.contested) {
-            return Ok(None);
+        let Some(active) = line.state.operating_id() else { return unavailable("本厂目前没有可改装的在用工艺。") };
+        if active == target { return unavailable("本厂已在使用此工艺。"); }
+        if plant.method.is_none() { return unavailable("本厂尚未登记原工艺。"); }
+        if prior.as_ref().is_some_and(|o| !o.staged() || o.target != target) {
+            return unavailable("已有待结设备订单，请先查看设备进度。");
+        }
+        if self.wages.unpaid_for(&payer) > 0 { return unavailable("付款方仍有欠薪，请先清偿。"); }
+        if self.enterprises.stopped.contains(firm)
+            || self.player_directs(&operator) && self.enterprises.stopped.contains(&owner) {
+            return unavailable("本厂或所属企业已停业。");
+        }
+        if self.org_registry.allocation.stopped(&operator, "production") {
+            return unavailable("经营方已暂停生产任务。");
+        }
+        if self.administrative_state.get(plant.district_id).is_some_and(|s| s.contested) {
+            return unavailable("厂址所在地区的控制权仍有争议。");
         }
         let lines = self.private_credit().sites.get(&org).map_or(plant.daily_capacity, |s| s.daily_capacity);
-        if !(1..=1000).contains(&lines) { return Ok(None); }
+        if !(1..=1000).contains(&lines) { return unavailable("本厂产能超出可询价范围。"); }
         let options = catalog().site_options(&plant.recipe, lines as u32, plant.batch_scale());
-        let Ok(method) = options.method(target) else { return Ok(None) };
-        if method.recipe != plant.recipe || !crate::tech_pm::industrial::site_allows(plant.registered_key(), target)
-            || !method.unlocked(self.clock, |tech| self.operator_pm_known_on(
-                &operator, plant, tech, self.clock.current_day())) { return Ok(None); }
+        let Ok(method) = options.method(target) else { return unavailable("该工艺不适用于当前生产线。") };
+        if method.recipe != plant.recipe || !crate::tech_pm::industrial::site_allows(plant.registered_key(), target) {
+            return unavailable("本厂产品或场址不符合该工艺要求。");
+        }
+        if !method.unlocked(self.clock, |tech| self.operator_pm_known_on(
+                &operator, plant, tech, self.clock.current_day())) {
+            if self.clock.current_date().year < i64::from(method.available_from) {
+                return unavailable(&format!("该工艺最早于 {} 年开放。", method.available_from));
+            }
+            return unavailable("经营方尚未满足本厂应用该工艺所需的技术条件。");
+        }
         let Some(account) = self.ledger.default_account(&owner).filter(|a| a.account_id == payer)
-            else { return Ok(None) };
+            else { return unavailable("经营方付款账户与登记不符。") };
         let budget = account.available - self.ledger.dividend_guard(&payer, firm) - i64::from(method.retrofit_centimes);
         let center = self.credit_center(plant).unwrap_or_else(|_| self.macro_economy.markets()[&plant.polity].id.clone());
         let plant = plant.clone();
@@ -1188,8 +1221,8 @@ impl InitialWorld {
                         report.quote.installment_milli = Some(batch.quantity());
                         report.quote.previously_paid_milli = Some(balance.paid);
                     }
-                } else if prior.is_some() { return Ok(None); }
-            } else if prior.is_some() { return Ok(None); }
+                } else if prior.is_some() { return unavailable("分期订单的周转资金条件无法核定。"); }
+            } else if prior.is_some() { return unavailable("分期订单余量无法核定，请查看设备进度。"); }
         }
         if let Some(machine) = report.items.get("machinery") {
             report.quote.local_machine_offer = machine.local_quoted_milli > 0;

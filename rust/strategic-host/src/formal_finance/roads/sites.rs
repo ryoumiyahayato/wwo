@@ -157,14 +157,24 @@ impl InitialWorld {
         (1..=1_000_000).contains(&metres).then(||Site{source:source.into(),ends,districts,crosses,metres,span_mm,
             banks:a.river.map(|r|r.banks),approaches:a.river.map(|r|r.approaches)})
     }
+    fn road_alignments() -> &'static io::Result<BTreeMap<String, Alignment>> {
+        static RAW: std::sync::OnceLock<io::Result<BTreeMap<String, Alignment>>> = std::sync::OnceLock::new();
+        RAW.get_or_init(read)
+    }
+
+    /// Only decode immutable, embedded alignments. Actual site surveys depend
+    /// on the selected world's geography and stay in their original order.
+    pub fn preload_road_alignments() {
+        let _ = Self::road_alignments();
+    }
+
     fn road_survey(&self)->&Survey {
-        static RAW:std::sync::OnceLock<io::Result<BTreeMap<String,Alignment>>>=std::sync::OnceLock::new();
         self.finance.roads.sites.get_or_init(||{
             let mut out=Survey::default();
             if !self.administrative_opening.has_road_geography() {
                 out.issue=Some("道路勘测缺行政栅格或正式水域资料".into());
             } else {
-                match RAW.get_or_init(read) {
+                match Self::road_alignments() {
                     Err(e)=>out.issue=Some(format!("廊道或桥位资料读取失败 · {e}")),
                     Ok(raw)=>for (key,a) in raw {
                         if let Some(site)=self.survey_road(key,a,&mut out.issue) {out.sites.insert(key.clone(),site);}

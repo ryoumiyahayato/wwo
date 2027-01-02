@@ -283,7 +283,7 @@ impl Renderer {
 
 /// Share the resident meshes, masks and picking IDs across frames. Only the
 /// small set of opening sites and the two scenario texture layers are copied.
-pub(super) struct ColdBuild {
+pub(crate) struct ColdBuild {
     device: wgpu::Device,
     queue: wgpu::Queue,
     format: wgpu::TextureFormat,
@@ -310,7 +310,7 @@ pub(super) struct PreparedScene {
 }
 
 impl Renderer {
-    pub(super) fn cold_build(&self, places: &[crate::world::Place], base: &Page, tile: &Tile,
+    pub(crate) fn cold_build(&self, places: &[crate::world::Place], base: &Page, tile: &Tile,
         legacy: Option<&landmarks::Landmarks>, elevation: Option<&crate::terrain::SharedElevation>,
     ) -> Option<ColdBuild> {
         Some(ColdBuild {
@@ -354,6 +354,40 @@ impl ColdBuild {
         let district_bytes = masks.len() / if blocks::supported(&self.device) { 4 } else { 1 };
         let encode_ms = indexing.elapsed().as_secs_f64() * 1000.;
         Ok(PreparedScene { scene, words, bands, atlas, district_bytes, encode_ms })
+    }
+}
+
+// A slot has its own network and plant districts, which may differ from
+// the new-game map. Build from the decoded candidate before publishing it.
+#[cfg(windows)]
+pub(crate) struct RestoredMap(PreparedScene, crate::transport_scene::TransportScene);
+
+#[cfg(windows)]
+impl ColdBuild {
+    pub(crate) fn restore(self, world: &wwo_map_lab::formal_bootstrap::InitialWorld,
+        progress: std::sync::Weak<std::sync::atomic::AtomicU32>,
+    ) -> io::Result<Box<RestoredMap>> {
+        let report = |value| {
+            let target = progress.upgrade().ok_or_else(||
+                io::Error::new(io::ErrorKind::Interrupted, "已取消读档"))?;
+            target.store(value, Ordering::Relaxed);
+            Ok(())
+        };
+        report(12)?;
+        let _span = wwo_map_lab::runtime_perf::span("restore.map");
+        let mut scene = crate::transport_scene::TransportScene::new(world.transport())?;
+        let prepared = self.run(world.transport(), &world.district_plant_counts(), &mut scene, &report)?;
+        report(96)?;
+        Ok(Box::new(RestoredMap(prepared, scene)))
+    }
+}
+
+#[cfg(windows)]
+impl RestoredMap {
+    pub(crate) fn install(self: Box<Self>, renderer: &mut Renderer) -> crate::transport_scene::TransportScene {
+        let Self(prepared, transport) = *self;
+        renderer.install_cold_scene(prepared, false);
+        transport
     }
 }
 

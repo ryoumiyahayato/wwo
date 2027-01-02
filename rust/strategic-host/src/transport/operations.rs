@@ -1330,16 +1330,22 @@ impl Operations {
         self.merchant_trees.extend(trees);
     }
 
-    pub(crate) fn merchant_sample(&mut self, from: &str, to: &str, modes: ModeSet, now: i64) -> Option<Plan> {
+    pub(crate) fn merchant_sample(&self, from: &str, to: &str, modes: ModeSet, now: i64) -> Option<Plan> {
         let net = &self.network;
-        if net.has_naval_restrictions() || modes.0 != ModeSet::ALL.0 {
-            return self.quote_service_from_origin(from, to, from, modes, 1, now, Traffic::PlayerFreight).ok();
-        }
         if now < self.now || from == to { return None; }
+        if net.has_naval_restrictions() || modes.0 != ModeSet::ALL.0 {
+            // Same one-slot PlayerFreight search, including both endpoints'
+            // blockades and the empty-weight bridge exclusions. No cache writes.
+            let route = net.one_slot_dispatch(from, to, modes, &self.freight_technology, Traffic::PlayerFreight)?;
+            return self.schedule(route, 1, now, Traffic::PlayerFreight, i64::MAX, Some(from)).ok();
+        }
         let start = *net.node_ids.get(net.routing_node(from)?)?;
         let end = *net.node_ids.get(net.routing_node(to)?)?;
-        let tree = self.merchant_trees.entry(start).or_insert_with(||
-            BulkTree::for_traffic(net, start, &self.freight_technology, 1, Traffic::PlayerFreight));
+        let fallback;
+        let tree = if let Some(tree) = self.merchant_trees.get(&start) { tree } else {
+            fallback = BulkTree::for_traffic(net, start, &self.freight_technology, 1, Traffic::PlayerFreight);
+            &fallback
+        };
         let path = tree.path(net, start, end)?;
         let route = net.describe(&TransportRequest {
             from: net.nodes[start].id.clone(), to: net.nodes[end].id.clone(),
@@ -1527,43 +1533,76 @@ impl Operations {
         result
     }
 
+    // The calendar and bunker stock still belong to the ordered auction. Only
+    // the topology lookup (including failed connections) has a shared result.
+    pub(crate) fn prepare_station_quotes(&mut self, pairs: &[(usize, usize, ModeSet)]) {
+        use rayon::prelude::*;
+        let mut keys: Vec<_> = pairs.iter().map(|&(a, b, modes)| (a, b, modes.0, 1_u32))
+            .filter(|key| !self.bulk_routes.contains_key(key)).collect();
+        if keys.is_empty() { return; }
+        keys.sort_unstable();
+        keys.dedup();
+        let net = &self.network;
+        let ordinary = !net.has_naval_restrictions();
+        let routes: Vec<_> = keys.par_iter().with_min_len(8).filter_map(|&key| {
+            let (start, end, modes, load) = key;
+            let mode = ModeSet(modes);
+            let route = if ordinary && mode == ModeSet::ALL {
+                // Missing trees use the normal lazy path in station_route.
+                let tree = self.bulk_trees.get(&(start, load))?;
+                self.tree_route(tree, start, end, mode, load)
+            } else {
+                net.one_slot_dispatch(&net.nodes[start].id, &net.nodes[end].id, mode,
+                    &self.freight_technology, Traffic::Trade).map(|route| self.quoted_route(route))
+            };
+            Some((key, route))
+        }).collect();
+        self.bulk_routes.extend(routes);
+    }
+
+    fn tree_route(&self, tree: &BulkTree, start: usize, end: usize, modes: ModeSet, load: u32) -> Option<Arc<BulkRoute>> {
+        tree.path(&self.network, start, end).map(|path| {
+            let net = &self.network;
+            let mut route = net.describe(&TransportRequest {
+                from: net.nodes[start].id.clone(), to: net.nodes[end].id.clone(),
+                allowed_modes: modes, capacity_units: load,
+            }, &path);
+            let lines: Vec<_> = path.iter().map(|&(_, i, _)| i).collect();
+            let departures: Vec<_> = path.iter().map(|&(node, _, _)| node).collect();
+            let ceiling = Self::bulk_ceiling(net, &self.freight_technology, &lines, &departures);
+            let mut capacity = u32::MAX;
+            for (leg, &i) in route.legs.iter_mut().zip(&lines) {
+                leg.profile = net.segments[i].profile;
+                capacity = capacity.min(leg.profile.capacity_units);
+            }
+            route.capacity_units = Some(capacity);
+            Arc::new(BulkRoute { heavy:BTreeMap::new(),route: Arc::new(route), lines, departures, ceiling })
+        })
+    }
+
+    fn quoted_route(&self, mut route: Route) -> Arc<BulkRoute> {
+        self.nominal_profiles(&mut route);
+        let ceiling = self.route_load_limit(&route, Traffic::Trade).min(route.legs.iter()
+            .filter_map(|l|self.network.bridge_limits.get(&l.segment_id))
+            .map(|kg|(kg-decks::EMPTY_KG as u32).div_ceil(1000)).min().unwrap_or(u32::MAX));
+        let lines = route.legs.iter().map(|leg| self.network.segment_ids[&leg.segment_id]).collect();
+        let departures = route.legs.iter().map(|leg| self.network.node_ids[&leg.from]).collect();
+        Arc::new(BulkRoute { heavy:BTreeMap::new(),route: Arc::new(route), lines, departures, ceiling })
+    }
+
     pub(crate) fn station_route(&mut self, start: usize, end: usize, modes: ModeSet, load: u32) -> Option<Arc<BulkRoute>> {
         let key = (start, end, modes.0, load);
         if let Some(route) = self.bulk_routes.get(&key) { return route.clone(); }
         let result = if load >= 1 && modes.0 == ModeSet::ALL.0 && !self.network.has_naval_restrictions() {
-            let tree = self.bulk_trees.entry((start, load))
+            self.bulk_trees.entry((start, load))
                 .or_insert_with(|| BulkTree::build(&self.network, start, &self.freight_technology, load));
-            tree.path(&self.network, start, end).map(|path| {
-                let net = &self.network;
-                let mut route = net.describe(&TransportRequest {
-                    from: net.nodes[start].id.clone(), to: net.nodes[end].id.clone(),
-                    allowed_modes: modes, capacity_units: load,
-                }, &path);
-                let lines: Vec<_> = path.iter().map(|&(_, i, _)| i).collect();
-                let departures: Vec<_> = path.iter().map(|&(node, _, _)| node).collect();
-                let ceiling = Self::bulk_ceiling(net, &self.freight_technology, &lines, &departures);
-                let mut capacity = u32::MAX;
-                for (leg, &i) in route.legs.iter_mut().zip(&lines) {
-                    leg.profile = net.segments[i].profile;
-                    capacity = capacity.min(leg.profile.capacity_units);
-                }
-                route.capacity_units = Some(capacity);
-                Arc::new(BulkRoute { heavy:BTreeMap::new(),route: Arc::new(route), lines, departures, ceiling })
-            })
+            self.tree_route(&self.bulk_trees[&(start, load)], start, end, modes, load)
         } else {
             let from = self.network.nodes[start].id.clone();
             let to = self.network.nodes[end].id.clone();
             self.network.route_with_weight(&TransportRequest { from, to,
                 allowed_modes: modes, capacity_units: load }, Some(Traffic::Trade), &self.freight_technology,None,Some(u64::from(load.saturating_sub(1))*1_000_000+1)).ok()
-            .filter(|route| !route.legs.is_empty()).map(|mut route| {
-                self.nominal_profiles(&mut route);
-                let ceiling = self.route_load_limit(&route, Traffic::Trade).min(route.legs.iter()
-                    .filter_map(|l|self.network.bridge_limits.get(&l.segment_id))
-                    .map(|kg|(kg-decks::EMPTY_KG as u32).div_ceil(1000)).min().unwrap_or(u32::MAX));
-                let lines = route.legs.iter().map(|leg| self.network.segment_ids[&leg.segment_id]).collect();
-                let departures = route.legs.iter().map(|leg| self.network.node_ids[&leg.from]).collect();
-                Arc::new(BulkRoute { heavy:BTreeMap::new(),route: Arc::new(route), lines, departures, ceiling })
-            })
+            .filter(|route| !route.legs.is_empty()).map(|route| self.quoted_route(route))
         };
         self.bulk_routes.insert(key, result.clone());
         result

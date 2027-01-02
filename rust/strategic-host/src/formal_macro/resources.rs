@@ -399,6 +399,7 @@ impl Catchment {
             (s.id,super::short_legs::Leg::from_site(s.id,s.point,hub)))).collect());
         self.station=station.map(str::to_owned);
     }
+
     pub fn produces(&self, good: usize) -> bool {
         self.by_resource.contains_key(&ResourceKey::Commodity(good))
     }
@@ -840,13 +841,19 @@ impl ResourceDay {
         self.district_hours.iter().flatten().sum::<f64>() + self.unlocated_hours + self.non_extractive_hours + self.civilian_districts.values().sum::<f64>()
     }
 
+    // Skip unreachable sites without changing the existing scarcity order.
+    fn can_supply(&self, i: usize, product: Option<&str>) -> bool {
+        product.is_none_or(|id| self.collection_leg(self.slots.districts[i].id, id).is_some())
+    }
+
     // Weight the normal daily harvest plan by each open district's baseline yield.
     // The district limit below applies independently, before any hours are paid.
-    pub(super) fn harvest_factor(&self, good: ResourceKey) -> f64 {
+    pub(super) fn harvest_factor(&self, good: ResourceKey, product: Option<&str>) -> f64 {
         let Some(sites) = self.slots.by_resource.get(&good) else { return 1. };
         let mut base = 0.;
         let mut harvest = 0.;
         for &(i, limit) in sites {
+            if !self.can_supply(i, product) { continue; }
             if !limit.crop && matches!(limit.renewable, RenewableSeason::Steady) { return 1.; }
             if self.district_hours[i].unwrap_or(self.unlocated_hours) > 0. {
                 base += limit.base;
@@ -964,8 +971,16 @@ impl ResourceDay {
     }
 
     pub fn capacity(&self, good: usize, hours_per_unit: f64, district: Option<AdminId>) -> f64 {
+        self.primary_capacity(good, hours_per_unit, district, None)
+    }
+
+    pub(super) fn local_primary_capacity(&self, good: usize, rate: f64, product: Option<&str>) -> f64 {
+        self.primary_capacity(good, rate, None, product)
+    }
+
+    fn primary_capacity(&self, good: usize, rate: f64, district: Option<AdminId>, product: Option<&str>) -> f64 {
         if self.private_coal == Some(good) { return 0.; }
-        self.shift_capacity(good, hours_per_unit, district, false)
+        self.shift_capacity_for(good, rate, district, false, product)
     }
 
     // A connected inquiry uses the same filter as its incremental draw.
@@ -1005,6 +1020,11 @@ impl ResourceDay {
     }
 
     pub(crate) fn shift_capacity(&self, good: usize, hours_per_unit: f64, district: Option<AdminId>, pumped: bool) -> f64 {
+        self.shift_capacity_for(good, hours_per_unit, district, pumped, None)
+    }
+
+    fn shift_capacity_for(&self, good: usize, hours_per_unit: f64, district: Option<AdminId>,
+        pumped: bool, product: Option<&str>) -> f64 {
         if let Some(sites) = self.mines.get(&good) {
             if !hours_per_unit.is_finite() || hours_per_unit <= 0. {
                 return 0.;
@@ -1013,6 +1033,7 @@ impl ResourceDay {
             let mut total = 0;
             for site in sites {
                 if district.is_some_and(|id| self.slots.districts[site.slot].id != id) { continue; }
+                if !self.can_supply(site.slot, product) { continue; }
                 let hours = self.district_hours[site.slot];
                 let lot = site.capacity(hours.unwrap_or(shared), hours_per_unit, pumped);
                 if hours.is_none() { shared = (shared - site.hours(lot, hours_per_unit)).max(0.); }
@@ -1020,7 +1041,10 @@ impl ResourceDay {
             }
             return total as f64 / 1000.;
         }
-        self.daily_capacity(ResourceKey::Commodity(good), hours_per_unit, district)
+        let key = ResourceKey::Commodity(good);
+        self.capacity_for(key, hours_per_unit, district, |i, limit| {
+            if self.can_supply(i, product) { self.remaining_limit(i, key, limit) } else { 0. }
+        })
     }
 
     pub(super) fn sugar_crop_capacity(&self, hours_per_tonne: f64) -> f64 {
@@ -1090,7 +1114,7 @@ impl ResourceDay {
         let invoiced = district.map_or([0.; 2], |id|
             self.named_lift_cost(id, good, requested).map(|n| n as f64 / 1000.));
         let (output, hours, _) = self.extract_mine_shift(
-            good, requested, hours_per_unit, district, budget, pumped, invoiced);
+            good, requested, hours_per_unit, |id| district.is_none_or(|d| d == id), budget, pumped, invoiced);
         (output, hours)
     }
 
@@ -1118,16 +1142,24 @@ impl ResourceDay {
         &mut self, good: usize, requested: f64, hours_per_unit: f64,
         district: Option<AdminId>, budget: f64, supplies: [f64; 2],
     ) -> (f64, f64, [f64; 2]) {
+        self.extract_equipped_matching(good, requested, hours_per_unit,
+            |id| district.is_none_or(|d| d == id), budget, supplies)
+    }
+
+    pub(super) fn extract_equipped_matching(
+        &mut self, good: usize, requested: f64, hours_per_unit: f64,
+        accepts: impl Fn(AdminId) -> bool, budget: f64, supplies: [f64; 2],
+    ) -> (f64, f64, [f64; 2]) {
         if self.private_coal == Some(good) {
             self.last_draw.clear();
             return (0., 0., [0.; 2]);
         }
-        self.extract_mine_shift(good, requested, hours_per_unit, district, budget, false, supplies)
+        self.extract_mine_shift(good, requested, hours_per_unit, accepts, budget, false, supplies)
     }
 
     fn extract_mine_shift(
         &mut self, good: usize, requested: f64, hours_per_unit: f64,
-        district: Option<AdminId>, budget: f64, pumped: bool, supplies: [f64; 2],
+        accepts: impl Fn(AdminId) -> bool, budget: f64, pumped: bool, supplies: [f64; 2],
     ) -> (f64, f64, [f64; 2]) {
         self.last_draw.clear();
         // LocalMarket::produce has already weighted the request by orders,
@@ -1141,7 +1173,7 @@ impl ResourceDay {
             let (mut taken, mut worked) = (0, 0.);
             let mut spent = [0.; 2];
             for site in sites {
-                if district.is_some_and(|id| self.slots.districts[site.slot].id != id) { continue; }
+                if !accepts(self.slots.districts[site.slot].id) { continue; }
                 let hours = self.district_hours[site.slot].as_mut().unwrap_or(&mut self.unlocated_hours);
                 let mut lot = (wanted - taken).min(site.capacity(hours.min(budget - worked), hours_per_unit, pumped));
                 let rates = Self::lift_cost(site.lift);
@@ -1164,7 +1196,7 @@ impl ResourceDay {
             }
             return (taken as f64 / 1000., worked, spent);
         }
-        let extracted = self.extract_for(ResourceKey::Commodity(good), requested, hours_per_unit, district);
+        let extracted = self.extract_matching(ResourceKey::Commodity(good), requested, hours_per_unit, accepts);
         (extracted, extracted * hours_per_unit, [0.; 2])
     }
 
@@ -1178,16 +1210,17 @@ impl ResourceDay {
 
     fn extract_matching(&mut self, good: ResourceKey, requested: f64, hours_per_unit: f64,
         accepts: impl Fn(AdminId) -> bool) -> f64 {
-        self.draw_crop_or_resource(good, requested, hours_per_unit, accepts, false).0
+        self.draw_crop_or_resource(good, requested, hours_per_unit, accepts, false, None).0
     }
 
-    pub(super) fn local_primary_shift(&mut self, good: usize, requested: f64, rate: f64) -> (f64, f64) {
+    pub(super) fn local_primary_shift(&mut self, good: usize, requested: f64, rate: f64,
+        product: Option<&str>) -> (f64, f64) {
         self.last_draw.clear();
-        self.draw_crop_or_resource(ResourceKey::Commodity(good), requested, rate, |_| true, true)
+        self.draw_crop_or_resource(ResourceKey::Commodity(good), requested, rate, |_| true, true, product)
     }
 
     fn draw_crop_or_resource(&mut self, good: ResourceKey, requested: f64, hours_per_unit: f64,
-        accepts: impl Fn(AdminId) -> bool, local: bool) -> (f64, f64) {
+        accepts: impl Fn(AdminId) -> bool, local: bool, product: Option<&str>) -> (f64, f64) {
         if !requested.is_finite() || requested <= 0. || !hours_per_unit.is_finite() || hours_per_unit <= 0. {
             return (0.,0.);
         }
@@ -1198,7 +1231,7 @@ impl ResourceDay {
         };
         for &(i, cap) in entries {
             let id = self.slots.districts[i].id;
-            if !accepts(id) {
+            if !accepts(id) || !self.can_supply(i, product) {
                 continue;
             }
             let limit = self.remaining_limit(i, good, cap);
@@ -1307,6 +1340,119 @@ mod tests {
         assert_eq!(day.mine_lots(), vec![(rock.id, 0, 1000)]);
         assert_eq!(day.available_labor_hours(), 2.);
         assert_eq!(day.capacity(0, 2., None), 0.);
+    }
+
+    #[test]
+    fn hub_timber_cannot_use_stranded_sites_on_the_first_shift_or_retry() {
+        use super::super::short_legs::Leg;
+        let timber = 0;
+        let product = Some("timber");
+        let stranded = district(1, 1., &[(timber, 10.)]);
+        let connected = district(2, 1., &[(timber, 2.)]);
+        let mut slots = Catchment::from(vec![stranded.clone(), connected.clone()]);
+        slots.collection = Some(BTreeMap::from([(connected.id, Leg { effort_km: 3. })]));
+        let mut day = ResourceDay::new(0, &Arc::new(slots), 12, 1., &BTreeMap::new(), |_| true);
+        assert_eq!(day.local_primary_capacity(timber, 2., product), 2.);
+        assert_eq!(day.local_primary_shift(timber, 3., 2., product), (2., 0.));
+        assert_eq!(day.last_draw, vec![(connected.id, 2.)]);
+        assert_eq!(day.local_primary_capacity(timber, 2., product), 0.);
+        assert_eq!(day.local_primary_shift(timber, 1., 2., product), (0., 0.));
+        assert!(day.last_draw.is_empty());
+        assert_eq!(day.available_labor_hours(), 8.);
+        assert_eq!(day.extract(timber, 4., 2., Some(stranded.id)), 4.);
+    }
+
+    #[test]
+    fn named_timber_keeps_hub_orders_but_needs_collection_after_opening() {
+        use crate::formal_macro::{IndustrialRun, ShiftCapacity, ShiftFunding, StopReason};
+        let world = crate::formal_bootstrap::WorldBootstrap::load().unwrap().create("united_states_1900").unwrap();
+        let (plant, _) = world.industrial_plants().find(|(p, _)| p.firm() == "firm:finch_pruyn_forest").unwrap();
+        let mut market = MacroEconomy::initialize(world.macro_economy().inputs.clone(), world.population().totals());
+        let unit = &plant.polity;
+        let center = market.markets[unit].id.clone();
+        market.open_local(std::iter::once((center.as_str(), unit.as_str(), world.population().totals()[unit])));
+        let lot = plant.outputs["timber"] as f64 / 1000.;
+        let crew = plant.workers_per_batch;
+        let wage = market.industrial_wage_bill(plant, &center, crew, 10_000);
+        market.set_test_local_inventory(&center, "timber", 0.);
+        let node = market.local.get_mut(&center).unwrap();
+        node.goods.get_mut("timber").unwrap().set_price(2. * wage / lot);
+        node.set_test_factory_order("timber", lot);
+        let timber = market.inputs.indexes["timber"];
+        let site = district(plant.district_id.index() as u16, 1., &[(timber, lot)]);
+        let mut slots = Catchment::from(vec![site]);
+        let hours = (crew * plant.shift_hours()) as u64;
+        let resources = |slots| ResourceDay::new(1, &Arc::new(slots), hours, 1., &BTreeMap::new(), |_| true);
+        slots.locate_hub(None, None, |_, _| false);
+        let mut input = LocalInputs {
+            resources: resources(slots.clone()), hours: hours as f64, people: crew as f64,
+            classes: [0., 1., 0., 0., 0.], reserved_household_cash: [0.; 5],
+            basket: BTreeMap::new(), technology: Productivity::default(),
+        };
+        node.short_legs.step(1, 0., 0, &mut input, &market.inputs).unwrap();
+        let shift = || ShiftCapacity { batches: 1, crew, labor_batches: 1, blocked_by: None };
+        let mut ledger = Ledger::initialize_people(std::iter::empty()).unwrap();
+        let quote = |market: &mut MacroEconomy, input: &mut LocalInputs, ledger: &mut Ledger| {
+            let (mut costs, mut ready, mut remaining) = (Vec::new(), false, input.hours);
+            market.process_industrial_shift(plant, &center, shift(), 10_000, true, None,
+                Some((input, &mut remaining)), ledger, 2880, None, ShiftFunding::Measure(&mut costs, &mut ready),
+                None, false, 0, 0., None, &mut None, None).unwrap();
+            (ready, costs.len())
+        };
+        assert_eq!(quote(&mut market, &mut input, &mut ledger), (true, 1));
+        market.last_settlement_hour = 24;
+        assert_eq!(quote(&mut market, &mut input, &mut ledger), (false, 0));
+        let mut remaining = input.hours;
+        let run = market.process_industrial_materials_with_wages(plant, &center, shift(), 10_000, true, None,
+            Some((&mut input, &mut remaining)), &mut ledger, 2880, None).unwrap();
+        assert!(matches!(run, IndustrialRun::Stopped(StopReason::CapacityLimit, Some(q))
+            if q.commissioned_batches == Some(1)));
+        assert_eq!(market.local[&center].short_legs.off_shelf("timber"), 0.);
+        assert_eq!(input.resources.capacity(timber, remaining / lot, Some(plant.district_id)), lot);
+        slots.locate_hub(Some([0., 0.]), None, |_, _| true);
+        input.resources = resources(slots);
+        assert_eq!(quote(&mut market, &mut input, &mut ledger), (true, 1));
+    }
+
+    #[test]
+    fn hub_mine_dispatch() {
+        use super::super::short_legs::Leg;
+        for (good, rate) in [("coal", 12.), ("iron_ore", 8.)] {
+            for (bound, connected) in [(true, false), (true, true), (false, true)] {
+                let (mut economy, mut inputs) = wheat_market(0., 0.);
+                let i = economy.inputs.indexes[good];
+                let stranded = district(1, 1., &[(i, 10.)]);
+                let pit = district(2, 1., &[(i, 2.)]);
+                let mut slots = Catchment::from(vec![stranded.clone(), pit.clone()]);
+                slots.collection = Some(connected.then_some((pit.id, Leg { effort_km: 3. }))
+                    .into_iter().collect());
+                let mut day = ResourceDay::new(0, &Arc::new(slots), 100, 1., &BTreeMap::new(), |_| true);
+                if bound {
+                    // A one-tonne shallow face at twice the nominal hours
+                    // takes half the order on the first pass and half on retry.
+                    let first = MineShift { slot: 0, sea_salt: 0, available: 10_000,
+                        shallow: 10_000, mined: 0, factor: 1., lift: 0. };
+                    let second = MineShift { slot: 1, shallow: 1000, factor: 2., ..first.clone() };
+                    day.mines.insert(i, vec![first, second]);
+                }
+                let expected = if !connected { 0. } else if bound { 1. } else { 2. };
+                assert_eq!(day.local_primary_capacity(i, rate, Some(good)), expected);
+                assert_eq!(day.clone().extract(i, 1., rate, Some(stranded.id)), 1.);
+                let input = inputs.get_mut("local").unwrap();
+                input.hours = day.available_labor_hours();
+                input.resources = day;
+                economy.local.get_mut("local").unwrap().set_test_factory_order(good, 5.);
+                economy.settle_local_markets(&inputs).unwrap();
+                let node = &economy.local["local"];
+                let pending = node.short_legs.pending_replenishment(&economy.inputs, &inputs["local"].resources);
+                assert_eq!(node.goods[good].inventory, 0.);
+                assert!((node.goods[good].produced - expected).abs() < 1e-9);
+                assert!((pending[i] - expected).abs() < 1e-9);
+                let worked = expected * rate * if bound { 2. } else { 1. };
+                assert!((node.worked_hours - worked).abs() < 1e-9);
+                assert!((node.paid_workshop_hours - worked).abs() < 1e-9);
+            }
+        }
     }
 
     #[test]
@@ -1785,7 +1931,11 @@ mod tests {
             node.goods.clone_from(&prices);
             node.producer_cash = 1e9;
             node.nutrition = if day == 91 { 0.7 } else { 1. };
-            node.goods.get_mut("tea").unwrap().set_price(prices["tea"].unit_price() * 10.);
+            // At zero tax, 10x tea still nets 0.9 * 0.72 * 11000 / 2567 = 2.78
+            // per hour, below 1.2 * 120 / 40 = 3.60 for wheat. Use the ordinary
+            // quote ceiling and floor for the profitable case (1.11 > 0.90).
+            node.goods.get_mut("tea").unwrap().set_price(prices["tea"].unit_price() * 4.);
+            node.goods.get_mut("wheat").unwrap().set_price(prices["wheat"].unit_price() / 4.);
             node.set_test_factory_order("tea", 0.1);
             economy.settle_local_markets(&pop).unwrap();
             let node = &economy.local["local"];

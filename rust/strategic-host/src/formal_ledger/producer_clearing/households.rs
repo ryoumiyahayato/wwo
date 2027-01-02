@@ -111,6 +111,36 @@ impl Ledger {
         Ok(books)
     }
 
+    /// A position in the live transaction journal, for one uninterrupted phase.
+    /// Its lifetime ends before close_receipts may compact that journal.
+    pub(crate) fn household_income_cursor(&self) -> super::HouseholdIncomeCursor { super::HouseholdIncomeCursor(self.transactions.len()) }
+
+    /// Do not treat outstanding payroll, a migration, merchandise redemption,
+    /// tax, named-worker leg, or anything at another center as this purse's income.
+    pub(crate) fn later_household_earnings(
+        &self, cursor: super::HouseholdIncomeCursor, minute: i64,
+    ) -> io::Result<BTreeMap<&str, [i64; 5]>> {
+        let rows = self.transactions.get(cursor.0..).ok_or_else(|| invalid("stale late-payroll cursor"))?;
+        let mut earnings = BTreeMap::<&str, [i64; 5]>::new();
+        for row in rows {
+            if !matches!(row.kind.as_ref(), "wage" | "dividend") { continue; }
+            let Some(owner) = row.to.strip_prefix("account:cohort:producers:") else { continue; };
+            let Some((center, digit)) = owner.rsplit_once(':') else { return Err(invalid("invalid household payee")); };
+            let c = match digit { "0" => 0, "1" => 1, "2" => 2, "3" => 3, "4" => 4,
+                _ => return Err(invalid("invalid household payee class")) };
+            if center.is_empty() || row.minute != minute || row.amount <= 0 {
+                return Err(invalid("invalid late household settlement"));
+            }
+            let account = self.accounts.get(row.to.as_ref()).ok_or_else(|| invalid("missing household payee"))?;
+            if account.owner.as_str() != &row.to["account:".len()..] || account.role != "r1_cohort" || account.denomination != CURRENCY {
+                return Err(invalid("invalid late household account"));
+            }
+            let sums = earnings.entry(center).or_default();
+            sums[c] = sums[c].checked_add(row.amount).ok_or_else(|| invalid("household earnings overflow"))?;
+        }
+        Ok(earnings)
+    }
+
     /// At the first retail close the ordinary checkout owns the same purses.
     /// Release their carry-in bids before pricing and paying actual deliveries.
     pub(crate) fn release_opening_retail_bids(&mut self) -> io::Result<()> {

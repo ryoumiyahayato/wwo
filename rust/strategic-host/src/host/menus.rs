@@ -56,6 +56,10 @@ impl Host {
     }
 
     pub(super) fn hud_action(&mut self,command:HudCommand) {
+        if self.state.session.as_ref().is_some_and(|s| s.saving)
+            && !matches!(command, HudCommand::Quit | HudCommand::Departure("system:quit")) {
+            return;
+        }
         // Also gate keyboard shortcuts and lingering hits from the prior frame.
         if self.observing() && !matches!(command,
             HudCommand::Page(HudPage::Map) | HudCommand::Clock(_) | HudCommand::Market("open", _)
@@ -340,7 +344,11 @@ impl Host {
                         return v.matching_sites(query).count();
                     }
                     match self.hud.market_chooser.unwrap_or(&v.content){
-                        "places"=>v.places.len(),"countries"=>v.countries.len(),
+                        which @ ("places"|"countries")=>{
+                            let len=if which=="places" {v.places.len()} else {v.countries.len()};
+                            let body=formal_ui::page_rect(&self.hud,self.size,Some(s)).map_or(0.,|r|r[3]-194.);
+                            len.saturating_sub(crate::market_ui::choice_page_size(body)-1)
+                        }
                         "good"=>v.offers.iter().filter(|o|o.good==v.good).count(),
                         "goods"|"quotes"=>{
                             let catalog=v.content=="goods";

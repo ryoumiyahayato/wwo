@@ -360,11 +360,29 @@ impl Display<'_> {
         }
         if let Some(which)=self.hud.market_chooser {
             let list=if which=="places"{&v.places}else{&v.countries};
-            let rows=((floor-top)/30.) as usize;
+            if list.is_empty() {
+                self.ledger_text(t,self.skin.choose("暂无可选项","No choices available"),[bx,top,bw],theme.muted,false);
+                return;
+            }
+            let rows=choice_page_size(floor-top);
+            let last=list.len().saturating_sub(rows);
+            let first=first.min(last);
+            let end=(first+rows).min(list.len());
             for (i,row) in list.iter().enumerate().skip(first).take(rows){
                 let label = names::entity_or(if which == "places" { "places" } else { "political_units" },
                     &row.id, &row.label, self.skin.english());
-                self.row(m,t,hits,[bx,top+(i-first) as f32*30.,bw,27.],&label,command(if which=="places"{"region"}else{"country"},i),false);
+                self.row(m,t,hits,[bx,top+(i-first) as f32*30.,bw-17.,27.],&label,command(if which=="places"{"region"}else{"country"},i),false);
+            }
+            if let Some((track,thumb))=crate::formal_ui::drawer_scrollbar([bx,top,bw,rows as f32*30.],end-first,list.len(),first) {
+                m.rect(track[0],track[1],track[2],track[3],theme.shade);
+                m.rect(thumb[0]+3.,thumb[1],thumb[2]-6.,thumb[3],theme.gold);
+            }
+            let range=format!("{} – {end} / {}",first+1,list.len());
+            self.ledger_text(t,&range,[bx,floor-26.,bw-90.],theme.ivory,false);
+            let prev=if first==last {first.saturating_sub(1)/rows*rows} else {first.saturating_sub(rows)};
+            for (i,(label,offset,enabled)) in [("<",prev,first>0),(">",end.min(last),end<list.len())].into_iter().enumerate() {
+                self.market_tab(m,t,hits,[bx+bw-84.+44.*i as f32,floor-30.,40.,27.],label,
+                    enabled.then(||command("book_page",offset)).flatten(),false);
             }
             return;
         }
@@ -528,6 +546,10 @@ fn book_layout(h:f32,catalog:bool)->(f32,f32,f32) {
     let (lift,drop)=if catalog && h<295. {(10.,6.)} else {(0.,0.)};
     let start=if catalog {59.-lift} else {27.};
     (start,h-30.+drop,pitch)
+}
+
+pub(crate) fn choice_page_size(h:f32)->usize {
+    (((h-30.)/30.) as usize).max(1)
 }
 
 pub(crate) fn book_page_size(h:f32,catalog:bool)->usize {

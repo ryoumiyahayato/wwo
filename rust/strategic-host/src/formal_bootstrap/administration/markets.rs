@@ -416,7 +416,7 @@ pub(in crate::formal_bootstrap) struct MarketBook {
     // Retain the quote book's stamp separately. A treaty change does
     // not make yesterday's quantities current.
     policy_stamp: Option<(i64, u64, u64, usize)>,
-    restricted: bool,
+    transport_restricted: bool,
     pub(super) quote_view: Option<(String, i64)>,
 }
 
@@ -1009,7 +1009,7 @@ impl MarketBook {
             arrivals: 0,
             policy: Arc::default(),
             policy_stamp: None,
-            restricted: false,
+            transport_restricted: false,
             quote_view: None,
         }
     }
@@ -1056,7 +1056,7 @@ impl MarketBook {
                     let quote = Arc::make_mut(quote);
                     quote.allocated_stock_units = economy.local[&center].goods[good].inventory;
                     quote.observed_minute = world.clock().snapshot().total_minutes;
-                    if self.restricted { goods.insert(good.as_str()); }
+                    if self.transport_restricted || !self.policy.is_empty() { goods.insert(good.as_str()); }
                 }
                 if !goods.is_empty() { changed |= self.refresh_premiums(world, &goods); }
             } else {
@@ -1151,6 +1151,7 @@ impl MarketBook {
         let stamp = Self::current_population_stamp(world);
         if self.population_stamp == Some(stamp) { return; }
         self.population_stamp = Some(stamp);
+        let start = std::time::Instant::now();
         let economy = &world.macro_economy;
         for node in self.nodes.values_mut() {
             node.population = MarketPopulation::default();
@@ -1188,6 +1189,8 @@ impl MarketBook {
                 before += n;
             }
         }
+        crate::formal_bootstrap::step::detail_since("markets.population_groups", start);
+        let start = std::time::Instant::now();
         let districts = &self.pool_districts;
         let district_shares = &self.district_shares;
         let populations: Vec<_> = grouped.into_par_iter().map(|(market, rows)| {
@@ -1260,6 +1263,21 @@ impl MarketBook {
                 self.nodes.get_mut(id).unwrap().population.pending_arrivals += members;
             }
         }
+        crate::formal_bootstrap::step::detail_since("markets.population_totals", start);
+    }
+
+    // Bound only fresh bulk calculations. A still-valid quote or a stale
+    // opening census goes through current_quote unchanged.
+    pub(super) fn bulk_retail_floor(&self, world: &InitialWorld, center: &str, id: &str) -> Option<i64> {
+        let economy = &world.macro_economy;
+        economy.bulk_terms(id)?;
+        if self.stamp == Some(Self::current_stamp(world)) { return None; }
+        if economy.last_settlement_hour() != 0 {
+            return economy.local_good(center, id).map(|row| row.price_centimes);
+        }
+        if self.population_stamp != Some(Self::current_population_stamp(world)) { return None; }
+        let good = economy.district_commodity(id)?;
+        Some(Self::base_quote(world, center, self.nodes.get(center)?, &good)?.unit_centimes)
     }
 
     /// Resolve execution terms from the current market book, never from a delivered report.
@@ -1274,12 +1292,13 @@ impl MarketBook {
             return current.current_quote(world, center, id);
         }
         let node = self.nodes.get(center)?;
-        if self.stamp == Some(Self::current_stamp(world)) {
+        let stamp = Self::current_stamp(world);
+        if self.stamp == Some(stamp) {
             if let Some(quote) = node.quotes.get(id).filter(|q| q.valid_at(world.clock().snapshot().total_minutes)) {
                 return Some((**quote).clone());
             }
         }
-        let good = world.macro_economy.district_commodities().find(|good| good.id == id)?;
+        let good = world.macro_economy.district_commodity(id)?;
         let mut quote = Self::base_quote(world, center, node, &good)?;
         if let Some((_, days, liquidity)) = world.macro_economy.bulk_terms(id) {
             let spot = days.min(crate::formal_macro::SPOT_DAYS);
@@ -1289,17 +1308,20 @@ impl MarketBook {
             // A birth, transfer of workers or sale invalidates the quantity
             // above, not the controllers or treaties. Keep one policy across
             // all those purchases, including on the monthly census boundary.
-            let stamp = Self::current_stamp(world);
+            // Only a network revision can change a route closure, capacity
+            // limit or naval blockade. Do not rescan all edges for each sale.
             let fresh;
-            let policy = if self.policy_stamp == Some(Self::policy_key(stamp)) {
-                if !self.restricted { return Some(quote); }
-                self.policy.as_ref()
+            let (policy, restricted) = if self.policy_stamp == Some(Self::policy_key(stamp)) {
+                (self.policy.as_ref(), self.transport_restricted)
             } else {
-                fresh = world.trade_policy();
-                if !Self::has_restrictions(world, &fresh) { return Some(quote); }
-                &fresh
+                use super::super::step::{observe_probe, Probe};
+                let (new_policy, restricted) = observe_probe(Probe::Policy,
+                    || (world.trade_policy(), Self::transport_restricted(world)));
+                fresh = new_policy;
+                (&fresh, restricted)
             };
-            quote.unit_centimes += super::super::bulk_trade::current_premium(world, self, policy, center, id);
+            if !restricted && policy.is_empty() { return Some(quote); }
+            quote.unit_centimes += super::super::bulk_trade::current_premium(world, self, policy, restricted, center, id, &quote);
             quote.price_index_bp = (quote.unit_centimes as f64 / good.base_price_centimes as f64 * 10_000.).round() as i64;
         }
         Some(quote)
@@ -1338,9 +1360,9 @@ impl MarketBook {
         })
     }
 
-    fn has_restrictions(world: &InitialWorld, policy: &TradePolicy) -> bool {
+    fn transport_restricted(world: &InitialWorld) -> bool {
         let net = world.transport.network();
-        !policy.is_empty() || net.has_naval_restrictions() || net.restrictions().next().is_some()
+        net.has_naval_restrictions() || net.restrictions().next().is_some()
     }
 
     fn policy_key((day, _, _, _, _, network, diplomacy, territory): Stamp) -> (i64, u64, u64, usize) {
@@ -1351,13 +1373,16 @@ impl MarketBook {
         let stamp = Self::policy_key(Self::current_stamp(world));
         if self.policy_stamp != Some(stamp) {
             self.policy = Arc::new(world.trade_policy());
-            self.restricted = Self::has_restrictions(world, &self.policy);
+            self.transport_restricted = Self::transport_restricted(world);
             self.policy_stamp = Some(stamp);
         }
     }
 
     fn recalculate(&mut self, world: &InitialWorld) {
+        let start = std::time::Instant::now();
         self.collect_population(world);
+        crate::formal_bootstrap::step::detail_since("markets.population", start);
+        let start = std::time::Instant::now();
         let economy = &world.macro_economy;
         // The national baskets use the entire catalogue in the same order;
         // a local basket below includes only goods with an actual quote.
@@ -1402,12 +1427,17 @@ impl MarketBook {
             }
             node.index = price_index(cost, base_cost);
         });
+        crate::formal_bootstrap::step::detail_since("markets.baskets", start);
+        let start = std::time::Instant::now();
         self.policy = Arc::new(world.trade_policy());
         self.policy_stamp = Some(Self::policy_key(Self::current_stamp(world)));
-        self.restricted = Self::has_restrictions(world, &self.policy);
-        if self.restricted {
+        self.transport_restricted = Self::transport_restricted(world);
+        crate::formal_bootstrap::step::detail_since("markets.policy", start);
+        if self.transport_restricted || !self.policy.is_empty() {
+            let start = std::time::Instant::now();
             let mut premiums = BTreeMap::new();
             super::super::bulk_trade::match_centers(world, self, &self.policy, None, Some(&mut premiums), None);
+            crate::formal_bootstrap::step::detail_since("markets.premiums", start);
             for (center, changes) in premiums {
                 let node = self.nodes.get_mut(&center).expect("quoted center");
                 let (mut cost, mut base) = (0., 0.);

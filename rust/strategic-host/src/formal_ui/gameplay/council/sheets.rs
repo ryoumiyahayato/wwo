@@ -110,7 +110,9 @@ impl Sheet {
             else { self.note("已开班，午夜按实际生产结算。"); }
         }
         let history = w.factory_pay_history();
-        if !history.is_empty() {
+        if history.is_empty() {
+            self.note("本人暂无工厂出勤和工资记录。");
+        } else {
             self.section("本人出勤与工资");
             self.note("列出近七日和更早未清的欠薪。分摊余量留待同一市场、同一雇主的同类工资再分，不计入欠薪。");
             for line in history { self.text(line); }
@@ -182,7 +184,16 @@ impl Sheet {
         } else {
             self.note("当前为公开阅览。任职、入会和出资条件由组织分别确定。");
         }
-        self.button("本区工厂上工与本人薪资", Choice::Detail(Page::FactoryWork));
+        if let Some(firm) = w.organization(raw).and_then(|o| o.firm.as_deref()) {
+            if w.player_retrofit_operator(firm).is_some() {
+                self.fact("工厂权限", "可办理设备改装，签购前须复核条件");
+            } else if w.player_factory_operator(firm).is_some() {
+                self.fact("工厂权限", "可查生产账，当前不开放设备改装");
+            } else if w.council_access(id) >= 75 && w.industrial_plants().any(|(p, _)| p.firm() == firm) {
+                self.note("本人无可用的工厂签字权。上工与持股均不自动取得经营权，设备改装须由现经营方授权。");
+            }
+        }
+        self.button("本人所在区的工厂班次与工资", Choice::Detail(Page::FactoryWork));
         if let Some(offer) = w.dock_work_offer(raw) {
             self.section("到站卸货班");
             self.fact("上工", format!("{} 23:00 至午夜", date(offer.day - 1)));
