@@ -954,7 +954,12 @@ impl ApplicationHandler<HostEvent> for Host {
                 // winit 0.30.12 forces activation via synthetic Alt input if
                 // fullscreen is set at creation, even on a hidden Win32 window.
                 #[cfg(windows)]
-                { attributes=attributes.with_active(false); }
+                {
+                    use winit::platform::windows::{IconExtWindows, WindowAttributesExtWindows};
+                    let icon = winit::window::Icon::from_resource(101, None).ok();
+                    attributes=attributes.with_active(false)
+                        .with_window_icon(icon.clone()).with_taskbar_icon(icon);
+                }
                 #[cfg(not(windows))]
                 { attributes=attributes.with_fullscreen((self.hud.fullscreen&&!self.config.background).then_some(winit::window::Fullscreen::Borderless(None))); }
                 if self.config.background {attributes=attributes.with_active(false).with_position(winit::dpi::PhysicalPosition::new(10000,10000));}

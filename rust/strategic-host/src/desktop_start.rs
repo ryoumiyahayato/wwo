@@ -461,6 +461,7 @@ fn run_splash_window() {
     #[link(name = "user32")]
     unsafe extern "system" {
         fn RegisterClassExW(wc: *const WndClassExW) -> u16;
+        fn LoadIconW(inst: *mut c_void, name: *const u16) -> *mut c_void;
         fn CreateWindowExW(
             ex_style: u32, class_name: *const u16, title: *const u16, style: u32,
             x: i32, y: i32, w: i32, h: i32, parent: *mut c_void, menu: *mut c_void,
@@ -624,6 +625,8 @@ fn run_splash_window() {
     let title: Vec<u16> = "WWO\0".encode_utf16().collect();
     let inst = unsafe { GetModuleHandleW(std::ptr::null()) };
     let cursor = unsafe { LoadCursorW(std::ptr::null_mut(), 32512usize as *const u16) }; // IDC_ARROW
+    // The splash shares the desktop game's embedded historical globe.
+    let icon = unsafe { LoadIconW(inst, 101usize as *const u16) };
     let wc = WndClassExW {
         cb_size: std::mem::size_of::<WndClassExW>() as u32,
         style: 0x0003,
@@ -631,12 +634,12 @@ fn run_splash_window() {
         cb_cls_extra: 0,
         cb_wnd_extra: 0,
         h_instance: inst,
-        h_icon: std::ptr::null_mut(),
+        h_icon: icon,
         h_cursor: cursor,
         hbr_background: std::ptr::null_mut(),
         lpsz_menu_name: std::ptr::null(),
         lpsz_class_name: class_name.as_ptr(),
-        h_icon_sm: std::ptr::null_mut(),
+        h_icon_sm: icon,
     };
     unsafe { RegisterClassExW(&wc); }
     let w = SPLASH_W;
