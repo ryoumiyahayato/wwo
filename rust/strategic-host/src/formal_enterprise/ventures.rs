@@ -46,7 +46,13 @@ impl IndustrialPlant {
             if small { "1/100" } else { "whole" });
         let mut plant = Self::catalogue_plant(key, name, polity, district, district_id, pool, recipe, small, source)?;
         let units = plant.outputs[&output.commodity_id] as f64 / 1000.;
-        plant.daily_capacity = ((demand / units).ceil() as i64).min(1000)
+        // In f64, 0.10 * 7.2 / 0.072 rounds up to eleven. Cap the integer batch count.
+        let limit = if small && matches!(recipe.recipe_id.as_str(), "sawmill" | "coke_works" | "cement_works") {
+            10
+        } else {
+            1000
+        };
+        plant.daily_capacity = ((demand / units).ceil() as i64).min(limit)
             .min(available_workers / plant.workers_per_batch);
         if plant.daily_capacity == 0 { return Ok(None); }
         Ok(Some(plant))
@@ -100,5 +106,22 @@ impl IndustrialPlant {
             inputs, outputs,
             opening_stock_milli: BTreeMap::new(),
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn opening_coke_works_caps_rounded_demand_at_ten_small_batches() -> io::Result<()> {
+        let recipe = crate::formal_population::workforce::opening_recipe("coke_works").unwrap();
+        let demand = 0.10 * recipe.outputs[0].units;
+        let plant = IndustrialPlant::market_plant("market", "Workshop", "polity", "district",
+            AdminId::from_pixel(1).unwrap(), "pool", recipe, demand, 100_000)?.unwrap();
+        assert_eq!(plant.outputs["coke"], 72);
+        assert_eq!((demand / 0.072).ceil(), 11.);
+        assert_eq!(plant.daily_capacity, 10);
+        Ok(())
     }
 }
