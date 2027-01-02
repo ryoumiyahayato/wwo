@@ -247,12 +247,17 @@ class Plan:
     def catalogue_groups(self):
         for n in BASE: self.data(n,'menu-art' if n=='menu-painting.png' else 'ui-opening')
         for n in ('terrain_albedo_height.png','terrain_normal_rough_ao.png','ocean_surface.png','ATTRIBUTION-CC0.md','manifest.json'): self.data('materials/'+n,'materials')
-        for n in ['index.json','river-topology.u32','water-geometry.qwg','hydrology-color.qhw','river-centrelines.qhl','landscape-cover-v2.qsc','terrain-detail-v1.qdt',*[f'{i}.qpk' for i in range(8)]]: self.data(HYD+'/'+n,'terrain')
+        for n in ['index.json','river-topology.u32','water-geometry.qwg','hydrology-color.qhw','river-centrelines.qhl',
+                  'landscape-cover-v2.qsc','regional-land-cover.qsc','terrain-detail-v1.qdt',*[f'{i}.qpk' for i in range(8)]]:
+            self.data(HYD+'/'+n,'terrain')
         selections={'map':self.map,'cities':self.cities,'overlays':self.overlays,'paintings':self.paintings,'population':self.population}
         for g,fn in selections.items():
             try:fn()
             except (OSError,ValueError,KeyError,TypeError) as e:self.problems.append(f'{g} catalogue: {e}')
         self.data('models/kestrel_scout.glb','battle-model',Path(self.a.vehicle) if self.a.vehicle else None)
+        # Distribute the machine-readable copy of the embedded CRU CL 2.0 layer.
+        climate='data/resource-geography/cru-cl-2.rgba.zst'
+        self.register(Path(__file__).absolute().parents[2]/climate,climate,'climate')
         self.suitability()
     def suitability(self):
         crops=unique_json(Path(__file__).absolute().parents[2]/'data/resource-geography/gaez-crops.json')
@@ -446,13 +451,41 @@ def publish_archive(tmp,target,sh,side):
                 pass
         raise
 
+def player_readme(label):
+    text = fr"""{label}
+Windows x64 非商业开发测试版
+
+开始游戏
+1. 将整个 ZIP 解压到一个新文件夹。保留 data、licenses 和程序旁的其他文件。
+2. 运行前请阅读 licenses 文件夹中的许可和署名说明。第三方许可汇总见 Third-Party.md。
+   HydroSHEDS 水文组件的最终用户条款详见 Terrain.md 和 HydroSHEDS-License.pdf。
+   这些条款不影响开放数据和开源软件各自的许可。
+3. 双击解压后的 wwo-map-lab.exe 进入首页。需要支持 Vulkan 的显卡和驱动。
+   游戏默认读取同目录的 data，无需修改旧版 runtime.json。
+
+个人存档
+将下一行复制到文件资源管理器地址栏，按回车打开默认存档目录。
+%LOCALAPPDATA%\WWO-Rust-Candidate\profiles\Release011\formal-world
+双击 Play-WWO.cmd 也可启动游戏，固定使用 Release011 档案。
+如果你设置过 WWO_RUST_PROFILE，直接双击 EXE 会使用指定档案。请将路径中的 Release011 换成该档案名。
+
+数据与素材署名（许可文件均在 licenses 文件夹内）
+部分地图数据 © OpenStreetMap contributors，巴黎街区和道路来自 Paris Time Machine，开放数据库许可 ODbL 1.0，详见 Cities.md。
+地图与人口资料见 Map-Population.md。地貌和水文见 Terrain.md。作物适宜性见 GAEZ.md。
+地理、交通和 CRU CL 2.0 气候资料见 Geography-Transport.md。
+气候衍生数据库按 ODbL 1.0 随包提供，文件为 data/resource-geography/cru-cl-2.rgba.zst。
+美术、旗帜与涂装见 Art-WWO.md、Art-Flags.md 和 Art-Liveries.md。
+Rust 依赖及其许可见 Rust-THIRD-PARTY.txt。
+"""
+    return text.replace('\n','\r\n').encode('utf-8-sig')
+
 def write_archive(plan,a,meta):
     if plan.problems:raise ValueError('blocked plan cannot produce an archive')
     out=local_path(a.output)
     name=f'WWO-0.11-Build{a.number:03}-Windows-x64.zip'
     target=destination(out/name,a,create_parents=True)
     side=destination(out/(name+'.sha256'),a)
-    generated={'Play-WWO.cmd':LAUNCH,'build.json':encoded(meta),'README-START.txt':('运行 Play-WWO.cmd。程序使用本包 data；个人存档在当前用户的本地应用数据目录 Release011 档案中，不在发行包内。需要 Windows x64 和支持 Vulkan 的显卡驱动。\r\n').encode('utf-8-sig')}
+    generated={'Play-WWO.cmd':LAUNCH,'build.json':encoded(meta),'README-START.txt':player_readme(meta['label'])}
     rows={r['path']:r for r in plan.rows}
     for z,b in generated.items():rows[z]={'path':z,'bytes':len(b),'sha256':hashlib.sha256(b).hexdigest(),'group':'release-metadata'}
     # List the two metadata files as well, without a circular digest dependency.

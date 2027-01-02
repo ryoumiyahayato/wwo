@@ -6,6 +6,14 @@
 
 ## 构建输入与分卷
 
+`plan` 和 `pack` 均要求 `terrain` 组包含 16 个文件。原盘点的 15 件全部保留。按[宿主的正式水文资源说明](../../rust/strategic-host/README.md#正式水文资源)，将归档附件 `regional-land-cover-rural.qsc` 保存为 `data/worldcrs84quad-15s-v2-hydrology/regional-land-cover.qsc`。区域覆盖和 `landscape-cover-v2.qsc` 都必须随包。缺件时计划报告列出路径，打包停止。
+
+`climate` 组从打包器所在仓库读取 `data/resource-geography/cru-cl-2.rgba.zst`，按原路径随包提供 CRU CL 2.0 的机读衍生库。该项单独登记，许可说明见包内 `licenses/Geography-Transport.md`。游戏仍读取 EXE 内嵌数据。
+
+ZIP 根目录的 `README-START.txt` 使用正式构建收据中的版本名。玩家完整解压后先阅读 `licenses` 下的许可，再双击 `wwo-map-lab.exe`。当前宿主通过同目录的 `MANIFEST.json`、`Play-WWO.cmd` 或成套数据识别独立包。双击 EXE 时直接使用同级 `data`，跳过旧 `runtime.json` 和 `WWO_DATA_DIR`。开发时显式传入的 `--data` 仍优先。未识别为独立包的安装保留原配置逻辑。
+
+个人存档默认位于 `%LOCALAPPDATA%\WWO-Rust-Candidate\profiles\Release011\formal-world`。直接启动 EXE 时可用 `WWO_RUST_PROFILE` 指定档案。`Play-WWO.cmd` 固定使用 `Release011`。人口资料查询使用本次启动的数据目录，角色开局偏好写入当前档案。实现见 [desktop_start.rs](../../rust/strategic-host/src/desktop_start.rs)、[host/config.rs](../../rust/strategic-host/src/host/config.rs) 和 [native_start.rs](../../rust/strategic-host/src/native_start.rs)。
+
 在正式源码树内使用打包器。它按 Rust 内嵌的 `data/resource-geography/gaez-crops.json` 核对 34 个代码。每个代码分别列雨养和重力灌溉。报告的 `gaez_bands` 记录 68 项的实物及来源审核状态，`city_catalogue` 记录城市、规划、无规划城市及瓦片数。城市目录须含 303 条和 23,303 个不同的 WCB。London、Paris 无规划。其余 301 条分别核对 GeoJSON 的 `wwo.city_id`。
 
 打包器路径用本机绝对路径或不含 `..` 的相对路径。报告父目录须已存在。报告和发行目录放在 data、GAEZ、DLL、告知目录之外。拒绝重解析点，不覆盖原文件。CI 收据必须保留原 `short_commit` 和 `run`。工具检查文件版本与产品版本、原始文件名、PE 机器类型、应用与 DLL 标志，再递归读取普通和延迟导入。ZIP 中 `MANIFEST.json` 的 `files` 列出载荷，`index_files` 列出两个索引文件。`SHA256SUMS.txt` 覆盖除自身之外的所有文件。包外摘要覆盖完整 ZIP。
@@ -21,7 +29,7 @@ powershell.exe -NoProfile -File .\WWO-Parts.ps1 -Mode Verify -Directory "D:\发�
 - `.zip.parts.sha256` 第一行是原 ZIP 摘要，其后按卷号记录每卷 SHA-256。清单最后写入。中断后若缺清单或校验失败，禁止分发该批分卷。
 - 向玩家提供所有分卷、两份摘要、`WWO-Parts.ps1` 和 [分卷使用说明](分卷使用说明.txt)。默认合并脚本所在目录的分卷。脚本在合并时逐卷校验，核对拼接字节和回读 ZIP 后才改为正式文件名。已有 ZIP 时停止。仅复核分卷用 `-Mode Verify`。
 
-## 从正式入口倒查
+## 从正式入口倒查（原候选盘点，地貌和启动规则已按上节修订）
 
 以 rust/strategic-host/src 为下列行号基准。① main.rs:127–169，Windows 直接打开或 `--play` → host/config.rs:33–41,115–138 → NativeSession::start → formal_bootstrap/opening.rs:40–48,739,867：从实际 data 创建正式世界及读取同版本存档。② host/config.rs:164–230 检查图像、UI、就业表、人口、地图、地貌包；host.rs:389–430、472 进入正式地图、城市、资源图，未接入的工具不作为游戏依赖。③ 一些资源在玩家选图/城市/战斗时才读，进主菜单并非完整性证明。
 
@@ -36,7 +44,7 @@ powershell.exe -NoProfile -File .\WWO-Parts.ps1 -Mode Verify -Directory "D:\发�
 |陆战车辆可选美术，外置/回退|正式选中战斗 → prepare_battle → data/models/kestrel_scout.glb；缺失回退程序模型，不意味着陆战整体坏。已知旧本机保留同名源文件，但未证明版本、可再分发性；完整画质目标不以程序回退冒充。continuous/assets、ridgevale 是独立训练工具，不在此包。|host.rs:1256–1283；battle_render.rs:314–327；battlefield_terrain.rs:84–109；bin/wwo-formal-state.rs|
 |已嵌入|WGSL、历史旗帜/涂装、头像、地标、部分交通/植被/产业模型、气候/资源栅格、正式经济/组织/技术基础资料等在编译期装入；不要从玩家机器找 Cargo 路径，不要复制其整个仓库。权利审核必须同时覆盖 EXE 内素材。|render.rs:545,1810,3032；battle_render.rs:243；build.rs:74–204；resource_geography.rs:209,317；l0_seasons.rs:91；landmarks.rs:8–37；formal_bootstrap 与 embedded Cargo 路径依赖|
 |字体/图形与音频|UI 有位图/内嵌补充字库；国名字体可从 Windows Fonts 取楷体或拉丁衬线（不能从开发机抄商业字体）。正式桌面使用 Vulkan 后端、图形驱动及系统组件，不是 WARP 测试渲染；不能靠 PE 静态导入表宣称 GPU 驱动齐备。在扫描到的正式宿主/依赖未找到外置曲库或音效文件播放器；volume 配置不是已接线音乐，不纳入私有/许可未知音频。|ui/country_labels/fonts.rs:12–32；formal_ui/system_glyphs.rs；host.rs:328–345；render.rs:2841–2860；interface.rs:69,98|
-|配置、读写、外部路径|裸 EXE 默认同级 data，环境/已有 %LOCALAPPDATA%/WWO-Rust-Candidate/runtime.json 可改向绝对路径，program_directory 检查能拒绝现目录。WWO_ISOLATED_LOCAL_ROOT 是编译期本机覆写。启动器固定同级 data（CLI+WWO_DATA_DIR 两种途径）、独立 Release011 档案名，不复制/删除旧配置；%LOCALAPPDATA% 等可写目录仍需正常 Windows 权限。角色偏好 WWO/character_quick_opening_v2.json 是运行时个人数据，非发行输入。|host/config.rs:33–41,119–139；desktop_start.rs:10–43,214–251；main.rs:129–139；formal_character/levers.rs:181–202|
+|配置、读写、外部路径|原候选双击 EXE 时，旧 runtime.json 可改向绝对路径，program_directory 检查可拒绝现目录。当前独立包已修复这一冲突，见上节。WWO_ISOLATED_LOCAL_ROOT 是编译期本机覆写。启动器固定同级 data（CLI+WWO_DATA_DIR 两种途径）、独立 Release011 档案名，不复制或删除旧配置。%LOCALAPPDATA% 等可写目录仍需正常 Windows 权限。原候选角色偏好 WWO/character_quick_opening_v2.json 属个人数据，排除在发行输入外。|host/config.rs:33–41,119–139；desktop_start.rs:10–43,214–251；main.rs:129–139；formal_character/levers.rs:181–202|
 |不随正式包|根目录普通 political-flags*.png/json、galactic-chart.png 是旧/非版本化视图分支；标准正式读 .wwo。land-objects.json / land-layout.rgba.z 为 land-test 情形；formal-france-opening.json.z 未发现正式入口读取。debug-resources 的 F10 热替换落空以嵌入 shader 为准。不得附带 .git、源代码、target、观察器、模拟/存档、日志、截图、私人配置和凭据。|host.rs:389–411,437–448；host/events.rs:465–506,968–1015；render.rs:3144–3162|
 
 **状态边界。** 代码/目录核查不等于所有玩家操作已重现。附 source-input-sites.csv 是静态索引，包含测试、观察器、宏模板和运行时文件操作，不能据行数认定所有项都是正式外置文件。程序化宏与编译生成资源不具有逐一外置副本。CLI 工具、旧版和不可达文件均不添加为发行负担。将来改数据调用点必须同步修订收集器。
@@ -57,7 +65,7 @@ powershell.exe -NoProfile -File .\WWO-Parts.ps1 -Mode Verify -Directory "D:\发�
 2. 后续构建阶段再加入 `--game <wwo-map-lab.exe> --receipt <CI生成的build.json> --source-sha <可信正式源40位SHA> --binary-sha256 <经独立核对的完整64位摘要> --number 1`。工具比较 Win32 VERSIONINFO/内部 clean|release 标识/CI票据；旧 Local、validation 或人工改名均不能发。只输入生产 EXE，不含 wwo-formal-state.exe。设置 `--dlls <专门的redistributable目录>`，仅加载递归 PE 导入所需要的非系统 DLL。用 `--vehicle <已核权原件> --gaez <目录> --gaez-policy <JSON>` 提供两种外置专题能力。资源清单动态目录引用包括地图、人口、城市/规划、菜单画等。
 3. `plan --hash` 指纹覆盖准发资产及重复字节；不自动删同内容别名（有些名字是调用约定）。按计划的分组 SHA，将每组确定的来源、允许再分发、署名/许可说明登记到 `--rights <JSON> --notices <专门的声明目录>`。可以让多组引用不同的公告文件，每组声明只对本批确切文件与哈希有效。不得为了让检查通过填写没有证据的“批准”。政策模板参见 POLICY.md。
 4. 单独授权的正式任务才将 `plan` 改为 `pack` 并指定 `--output <新发行目录>`；参数同上。生成 `WWO-0.11-Build001-Windows-x64.zip` 和同名 .sha256。仅按快照逐流读取并写入，输入变化、非白名单文件、路径冲突及发行收据不符均拦截；压缩后逐项读回并比 SHA。ZIP 内提供 build.json、MANIFEST.json、SHA256SUMS.txt、许可告知及 Play-WWO.cmd。整体摘要在包外；ZIP 的清单不自含自己的哈希。输出采用同卷 NTFS 硬链接原子占位，不需玩家机器支持硬链接；不要用不支持硬链接的 FAT/exFAT 当发布器工作输出盘。读回失败没有正式归档。若发布两个硬链接中的任一步失败，清理仅属本次暂存文件的输出链接，保留他人先存文件；系统突然断电仍须以 ZIP 与外部校验同时存在、摘要吻合为准。本次未发布，未修改已有 workflow；将来旧 CI “单 EXE/附带工具”的 stage 不应作为新 ZIP 发布入口。
-5. 干净机复核：从获准介质重新下载、重组（若分卷）、验签/对摘要，解到非固定盘符含空格/中文路径；在离开源码、Cargo、旧 data 和 runtime.json 条件下用 Play-WWO.cmd 开局、查看城市图层和适宜性、进可达陆战画面，退出/重启/同版续档；复测已有开发机旧绝对路径配置但不改旧档。裸 EXE 双击在新机无旧配置时默认同目录；有旧配置时不承诺裸 EXE 双击免冲突。最终观察跟踪工具记录包外文件打开，区分系统组件及个人写入与漏装的运行资产。本阶段未执行以上验收。
+5. 干净机复核时，从获准介质重新下载、重组（若分卷）、验签或核对摘要，解到非固定盘符含空格或中文的路径。在没有源码、Cargo、旧 data 和 runtime.json 的环境中双击 wwo-map-lab.exe 开局，查看城市图层和适宜性，进入可达陆战画面，退出后重启并续档。保留开发机已有的绝对路径配置和旧档，复核双击 EXE 与 Play-WWO.cmd 均从解压目录读取 data。最终观察跟踪工具记录包外文件打开，区分系统组件及个人写入与漏装的运行资产。本阶段未执行以上验收。
 
 ### 原候选的核查回执
 固定候选的静态源索引覆盖取回的宿主及两个本地依赖共 1,107 个 Rust 文件（含工具源码）；529 处嵌入/宏、208 处读取/定位候选，另人工核对上表可达路径。不能用这两个计数代替完整游戏验证。

@@ -6,7 +6,7 @@
 ## rights.json
 
 根字段：
-- `groups`：键为本批 plan 的 group 标识（如 terrain、city-models、menu-art、population、regional-map、materials、gaez、battle-model、release-binary、redistributables、ui-opening、city-overlays）。每项必须有 `decision`（只有实际获准才填写 `redistribution-approved`）、`sha256`（完整资产组摘要）、`source`（来源与可检索审查回执）、`license`（准确条款与用途范围）、`reviewer`（授权责任方或可核工单）与 `notices`（关联下述告知的文件名数组）。整组确定仅限相同内容与路径；不同权利来源的群组要在源材料审批记录中列明每项子集，不能用统一一句“网上公开”替代。
+- `groups`：键为本批 plan 的 group 标识（如 terrain、climate、city-models、menu-art、population、regional-map、materials、gaez、battle-model、release-binary、redistributables、ui-opening、city-overlays）。每项必须有 `decision`（只有实际获准才填写 `redistribution-approved`）、`sha256`（完整资产组摘要）、`source`（来源与可检索审查回执）、`license`（准确条款与用途范围）、`reviewer`（授权责任方或可核工单）与 `notices`（关联下述告知的文件名数组）。整组确定仅限相同内容与路径；不同权利来源的群组要在源材料审批记录中列明每项子集，不能用统一一句“网上公开”替代。
 - `notices`：映射 `{"exact-notice-name.txt":"<64位小写SHA256>"}`。只允许专门 notices 目录内的单个 .txt/.md/.pdf 文件。不接受整个目录递归。为实际使用的地图、底层数据、EXE 内贴图/字库、第三方库与 DLL 附上必要完整条款、署名等。至少一项。工具只做结构及摘要验证，不提供法律许可。
 - `embedded_content_and_crate_licenses_reviewed` 与 `geographic_source_restrictions_reviewed`：应当在逐一完成两项审查后才设 JSON 布尔值 true。
 - 组摘要为路径字典序逐行 UTF-8 `sha256 + 两空格 + ZIP相对路径 + LF` 连接后的 SHA-256。源文件分发许可只在该具体字节和使用范围内生效。SHA 不等于著作权。
@@ -19,4 +19,4 @@
 
 ## 可选本机机制、禁止信息
 
-Windows 发行包启动器显式传随包 data 而非让旧注册文件取得优先；个别 UI 人口参考还会直取 WWO_DATA_DIR，因此环境变量与 CLI 均设。用户偏好、诊断、同版存档写入 Windows 用户可写目录，禁止提前填充。已有开发机的绝对路径、session/run 记录、存档、私有内容不纳入。文件路径仅按已知实体/资产目录、受约束的目录成员及正式 PE 的直接/延迟依赖生成；不递归复制任意附加目录，不跟随 reparse、符号链接或危险路径段。文本、可执行文件与压缩人口引用有常见私人路径（包括各盘符、固定路径、重复斜杠与 JSON 转义）/凭据模式检测；不能替人工物权审阅、嵌入数据审阅或最终干净机动态取证。保留必需的同字节别名，逐项显示重复，兼顾路径语义。工具不捕获用户目录内容、系统字体或系统 DLL。严禁以未获权来源顶替缺项。
+独立包双击 EXE 时直接使用同级 data，跳过旧 runtime.json。人口资料查询沿用本次启动的数据目录。Play-WWO.cmd 同时设置 WWO_DATA_DIR 和 --data，固定使用 Release011 档案。用户偏好、诊断、同版存档写入 Windows 用户可写目录，禁止提前填充。已有开发机的绝对路径、session/run 记录、存档、私有内容不纳入。文件路径仅按已知实体/资产目录、受约束的目录成员及正式 PE 的直接/延迟依赖生成；不递归复制任意附加目录，不跟随 reparse、符号链接或危险路径段。文本、可执行文件与压缩人口引用有常见私人路径（包括各盘符、固定路径、重复斜杠与 JSON 转义）/凭据模式检测；不能替人工物权审阅、嵌入数据审阅或最终干净机动态取证。保留必需的同字节别名，逐项显示重复，兼顾路径语义。工具不捕获用户目录内容、系统字体或系统 DLL。严禁以未获权来源顶替缺项。
