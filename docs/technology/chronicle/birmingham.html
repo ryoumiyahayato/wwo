@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>人类里程碑 · 纪事号外 | WWO 原票试印</title>
+  <link rel="stylesheet" href="chronicle.css">
+</head>
+<body>
+  <div class="stage">
+    <header class="sky">
+      <span class="monogram">WWO</span>
+      <span class="notice">原票试印</span>
+      <button id="arc" type="button" aria-expanded="true" aria-controls="issue">
+        <svg class="scale" viewBox="0 0 1400 137" preserveAspectRatio="none" aria-hidden="true">
+          <g fill="none" stroke="currentColor">
+            <path stroke-width="1.5" d="M76 142 Q700 -87 1324 142"/>
+            <path d="M100 142 Q700 -71 1300 142"/>
+            <path stroke-width="7" stroke-dasharray="1 7.45" d="M112 142 Q700 -63 1288 142"/>
+            <path stroke-width="14" stroke-dasharray="1.5 49.2" d="M112 146 Q700 -59 1288 146"/>
+          </g>
+        </svg>
+        <svg class="star" viewBox="-32 -32 64 64" aria-hidden="true">
+          <path fill="currentColor" d="M0 -32 3 -7 21 -21 7 -3 32 0 7 3 21 21 3 7 0 32 -3 7 -21 21 -7 3 -32 0 -7 -3 -21 -21 -3 -7Z"/>
+          <path fill="white" d="M0 -10 2 -2 10 0 2 2 0 10 -2 2 -10 0 -2 -2Z"/>
+        </svg>
+        <span>人类里程碑</span>
+      </button>
+    </header>
+
+    <!-- 第六组 D2，按新规则回看原档。03-joint6-d2.log 单号 166、401、966、183、659。 -->
+    <main id="issue" class="paper">
+      <header class="masthead">
+        <time datetime="1900-01-03">1900年1月3日</time>
+        <strong>纪事号外</strong>
+        <button type="button" data-open="history" aria-haspopup="dialog">历史脉络
+          <svg class="chevron" viewBox="0 0 16 24" aria-hidden="true"><path d="m3 3 9 9-9 9"/></svg>
+        </button>
+      </header>
+      <h1>伯明翰铁路货运，<span>三地互通有无</span></h1>
+      <article>
+        <img src="freight.png" width="1752" height="898" alt="版画插图，蒸汽货列驶入堆有货袋与木箱的车站">
+        <div class="column">
+          <section>
+            <h2>昨晨来货</h2>
+            <p>利物浦运来羊毛、玻璃各一票，伦敦亦运来羊毛一票。</p>
+          </section>
+          <section>
+            <h2>本埠发货</h2>
+            <p>肥皂发往利物浦，生铁发往伦敦，各一票。这五票，英国市场已付承运方运费 1,041 生丁。</p>
+          </section>
+          <button type="button" data-open="technology" aria-haspopup="dialog">
+            <span>相关技术　蒸汽铁路</span>
+            <svg class="chevron" viewBox="0 0 16 24" aria-hidden="true"><path d="m3 3 9 9-9 9"/></svg>
+          </button>
+        </div>
+      </article>
+      <div class="rule" aria-hidden="true"><i></i></div>
+    </main>
+  </div>
+
+  <dialog id="history" class="paper" aria-labelledby="history-title">
+    <h2 id="history-title">历史脉络</h2>
+    <p><time datetime="1900-01-02">1900年1月2日清晨</time>，伯明翰与利物浦、伦敦两地均有货物往来。本报从当日货票中摘录五票，票中未列货主姓名。</p>
+    <p>按新规核对原票，1月3日结账时，三地货运首次达到跨区铁路网的记载条件。</p>
+    <form method="dialog" style="margin-top: 1em">
+      <button class="entry" type="submit">
+        <span><time datetime="1900-01-03">1900年1月3日</time>
+          <b>伯明翰铁路货运，三地互通有无</b>
+        </span>
+        <svg class="chevron" viewBox="0 0 16 24" aria-hidden="true"><path d="m3 3 9 9-9 9"/></svg>
+      </button>
+      <button class="back" type="submit">返回号外</button>
+    </form>
+  </dialog>
+
+  <dialog id="technology" class="paper" aria-labelledby="technology-title">
+    <!-- steam_railway -->
+    <h2 id="technology-title">蒸汽铁路</h2>
+    <p>同一铁路网上，伯明翰收进两地的羊毛，又把肥皂与生铁分送两地。三地间的蒸汽铁路已用于双向货运。</p>
+    <p>这五票的运费共计 1,041 生丁，已由英国市场账户付入运输账户。</p>
+    <form method="dialog"><button class="back" type="submit">返回号外</button></form>
+  </dialog>
+
+  <script>
+    const arc = document.getElementById('arc');
+    const issue = document.getElementById('issue');
+    arc.addEventListener('click', () => {
+      issue.hidden = !issue.hidden;
+      arc.setAttribute('aria-expanded', String(!issue.hidden));
+    });
+    for (const link of document.querySelectorAll('[data-open]')) {
+      const sheet = document.getElementById(link.dataset.open);
+      link.addEventListener('click', () => sheet.showModal());
+      sheet.addEventListener('click', event => {
+        if (event.target !== sheet) return;
+        const bounds = sheet.getBoundingClientRect();
+        if (event.clientX < bounds.left || event.clientX > bounds.right ||
+            event.clientY < bounds.top || event.clientY > bounds.bottom) sheet.close();
+      });
+    }
+    document.addEventListener('keydown', event => {
+      if (event.key === 'Escape' && !document.querySelector('dialog[open]') && !issue.hidden) {
+        arc.click();
+        arc.focus();
+      }
+    });
+  </script>
+</body>
+</html>

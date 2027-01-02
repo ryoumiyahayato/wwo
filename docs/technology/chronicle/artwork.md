@@ -1,6 +1,6 @@
 # 纪事号外插图
 
-以下四幅图由内置 image_gen 生成。第一幅是构图参考。其余三幅以第一幅为参考，独立生成。插图不代表实测画面。页面文字以 [受控铁路货运用例](../../../rust/strategic-host/src/formal_technology_v2/rail_tests.rs) 为准。
+以下四幅图由内置 image_gen 生成。第一幅是构图参考。其余三幅以第一幅为参考，独立生成。插图不代表实测画面。[伦敦糖货](index.html)依据[受控铁路货运用例](../../../rust/strategic-host/src/formal_technology_v2/rail_tests.rs)。[伯明翰试印](birmingham.html)采用[第六组 D2 原票](../milestones.md#自然世界的原票能否触发)。两页分别预览，不在同一世界并列触发。
 
 ## [版面概念稿](concept.png)
 
