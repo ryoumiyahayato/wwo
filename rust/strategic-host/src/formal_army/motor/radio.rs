@@ -104,6 +104,20 @@ impl Shift {
         std::iter::once(b.clone()).chain(self.job.lots().into_iter().map(|(g,_)|g).chain(["pay"]).map(move |g|format!("{b}:{g}")))
     }
     fn clear(&self,w:&InitialWorld)->bool {self.ids().all(|s|!w.ledger.disputed(&s))}
+    fn paid(&self,w:&InitialWorld,b:&str)->io::Result<bool>{
+        let j=&self.job;
+        let payer=format!("account:treasury:{}",j.owner);
+        let worker=w.ledger.opening_class_account(&j.center,0)?;
+        let seller=Ledger::market_account_id(&self.market);
+        let pay=format!("{b}:pay");
+        Ok(w.ledger.has_payment(&pay,&payer,&worker,self.rate*8,"wage",&format!("{:?}:{}",j,self.pool))
+            && w.ledger.payment_minute(&pay)==Some(j.day*MINUTES_PER_DAY)
+            && j.lots().into_iter().zip(&self.prices).all(|((g,_),&n)|{
+                let k=format!("{b}:{g}");
+                w.ledger.has_payment(&k,&payer,&seller,n,"goods",g)
+                    && w.ledger.payment_minute(&k)==Some(j.day*MINUTES_PER_DAY)
+            }))
+    }
 }
 #[derive(Default)]
 struct Kit{bench:bool,gain:bool,pack:bool,fuel:u8,cars:BTreeMap<String,u8>}
@@ -639,17 +653,7 @@ impl InitialWorld {
                         || ground_distance_metres(origin,p)>j.range(){return Err(bad());}
                 }
                 previous=j.day;
-                let payer=format!("account:treasury:{}",j.owner);
-                let worker=self.ledger.opening_class_account(&j.center,0)?;
-                let seller=Ledger::market_account_id(&s.market);
-                let pay=format!("{b}:pay");
-                if !self.ledger.has_payment(&pay,&payer,&worker,s.rate*8,"wage",&format!("{:?}:{}",j,s.pool))
-                    || self.ledger.payment_minute(&pay)!=Some(j.day*MINUTES_PER_DAY)
-                    || j.lots().into_iter().zip(&s.prices).any(|((g,_),&n)|{
-                        let k=format!("{b}:{g}");
-                        !self.ledger.has_payment(&k,&payer,&seller,n,"goods",g)
-                            || self.ledger.payment_minute(&k)!=Some(j.day*MINUTES_PER_DAY)
-                    }) {return Err(bad());}
+                if !s.paid(self,&b)? {return Err(bad());}
             }
         }
         Ok(())

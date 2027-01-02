@@ -5,6 +5,8 @@ use super::*;
 mod ocean;
 #[path="track.rs"]
 mod track;
+#[path="subsurface_service.rs"]
+mod subsurface_service;
 pub(in crate::formal_bootstrap) use track::{SeaWatch,FleetFix,WaterReport};
 use ocean::{DEEP,DEEP_TANK,deep_slip};
 use crate::{formal_clock::MINUTES_PER_DAY as DAY, formal_ledger::{Ledger,PaymentLeg,MAX_AMOUNT},
@@ -19,7 +21,7 @@ const TANK:i64=12*BURN;
 const DAYS:i64=60;
 fn slip()->ShipComposition {ShipComposition{escorts:1,..Default::default()}}
 
-#[derive(Serialize,Deserialize)]
+#[derive(Clone,Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Purchase {
     pub(super) batch:String,
@@ -53,6 +55,8 @@ struct Patrol {
 pub(super) struct Boat {
     #[serde(default)]
     pub(super) service:adoption::Service,
+    #[serde(default,skip_serializing_if="Option::is_none")]
+    first_service:Option<subsurface_service::Completed>,
     build:Purchase,
     #[serde(default)]
     pub(super) ocean:bool,
@@ -128,7 +132,8 @@ impl InitialWorld {
 
     pub(super) fn submarine_receipts(&self)->impl Iterator<Item=String>+'_ {
         self.navy.submarines.values().flat_map(|b|HULL.map(|(g,_)|format!("{}:{g}",b.build.batch))
-            .into_iter().chain(b.fill.as_ref().map(|p|format!("{}:{OIL}",p.batch))))
+            .into_iter().chain(b.fill.as_ref().map(|p|format!("{}:{OIL}",p.batch)))
+            .chain(b.first_service.as_ref().map(|s|format!("{}:{OIL}",s.bunker.batch))))
     }
 
     fn boat_offer(&self,id:&str,auto:bool,ocean:bool)->io::Result<Offer> {
@@ -178,7 +183,7 @@ impl InitialWorld {
         let key=build.batch.clone();
         self.navy.shipyards.insert(key.clone(),ShipyardOrder{id:key.clone(),fleet:id.into(),port_id:port,
             ships,completes_day:self.clock.current_day()+days,completed:false});
-        self.navy.submarines.insert(key,Boat{build,ocean,service:Default::default(),expedition:None,fill:None,fuel:0,loaded:0,readiness:0,patrol:None,last_interception:None});
+        self.navy.submarines.insert(key,Boat{build,ocean,service:Default::default(),first_service:None,expedition:None,fill:None,fuel:0,loaded:0,readiness:0,patrol:None,last_interception:None});
         Ok(())
     }
 
@@ -335,9 +340,13 @@ impl InitialWorld {
         let access=self.naval_harbour_access(owner,port) && self.passage_open(owner,&edge);
         if returning {
             if access && b.fuel>=BURN && p.wake.as_ref().is_none_or(track::Wake::back) {
+                let departed=p.departed;
                 let b=self.navy.submarines.get_mut(key).unwrap();
                 b.fuel-=BURN;
                 b.patrol=None;
+                // Coastal sailed is set only on a completed search shift.
+                let searched=b.service.sailed.filter(|&d|d==departed+1);
+                b.record_return(&self.navy.shipyards[key],departed,searched,day);
                 self.accept_naval_return(key);
             }
             return Ok(());
@@ -433,6 +442,8 @@ impl InitialWorld {
             let (ships,days,prefix,lots)=if b.ocean{(deep_slip(),2*DAYS,"ocean",&DEEP)}else{(slip(),DAYS,"ss",&HULL)};
             if key!=&b.build.batch || !self.paid_yard(owner,&b.build,prefix,lots)
                 || !b.service.valid(o,day,false) || b.service.sailed.is_some() && b.fill.is_none()
+                || b.first_service.as_ref().is_some_and(|s|!s.valid(b,o,day)
+                    || !self.paid_yard(owner,&s.bunker,&format!("bunker:{key}"),&[(OIL,s.loaded)]))
                 || b.ocean && (b.patrol.is_some() || !["ocean_submarines","naval_wireless"].into_iter().all(|t|self.technology_known_by(owner,t,start)))
                 || !self.valid_expedition(o,b)
                 || !["compression_ignition","coastal_submarines"].into_iter().all(|t|self.technology_known_by(owner,t,start))

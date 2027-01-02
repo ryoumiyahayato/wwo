@@ -418,6 +418,7 @@ impl InitialWorld {
         live.ids.extend(self.workshop_license_receipts());
         live.ids.extend(self.destroyer_receipts());
         live.ids.extend(self.phone_receipts());
+        live.ids.extend(self.pension_receipts());
         live.ids.extend(self.bridge_receipts());
         live.references.extend(self.transport.reservation_ids().map(|id| format!("transport:{id}")));
         live.ids.extend(self.transport.reservation_ids().flat_map(|id|
