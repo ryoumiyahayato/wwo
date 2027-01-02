@@ -269,7 +269,17 @@ impl InitialWorld {
             // The closing operating method may have changed since the paid shift.
             let produced = line.filter(|_| batches.is_some_and(|n| n > 0))
                 .and_then(|l| l.method_on(day));
+            // Closing rights only. Null means no verified operator, [] means none authorized.
+            let retrofit_operator = self.verified_retrofit_operator(p, self.private_credit(), None);
+            let authorized_methods = retrofit_operator.as_deref().map(|operator| {
+                crate::tech_pm::catalog().methods()
+                    .filter(|m| m.recipe == p.recipe && self.can_commission_method(operator, p, &m.id))
+                    .map(|m| m.id.as_str())
+                    .collect::<Vec<_>>()
+            });
             let technology = json!({
+                "verified_retrofit_operator": retrofit_operator,
+                "authorized_commission_method_ids": authorized_methods,
                 "operating_method": line.and_then(|l| l.state.operating_id()),
                 "producing_method": produced.map(|m| &m.id),
                 "producing_requires": produced.map(|m| m.required_technologies().collect::<Vec<_>>()),
