@@ -178,17 +178,20 @@ impl InitialWorld {
         evidence.extend(book.sea_trials.observations(owner).map(|(id,n,d)|(id,n,d,("舰艇实付返航","次"))));
         evidence.extend(book.comparisons.observations(owner).map(|(id,n,d)|(id,n,d,("商号异地交收","批"))));
         let (Some(day),Some(plant))=(book.last_closed_day,self.operating_workshop(owner)) else{return evidence};
-        let workshop = book.workshops.get(owner).map(|w| (w.trade.tech(), w.shift_seals.as_slice()));
-        evidence.extend(book.practice.observations(owner).chain(workshop).filter_map(|(subject, samples)| {
-            let mut count = 0;
-            let mut last = None;
-            for s in samples {
-                if s.day <= day && shift_present(&self.ledger, plant, s.day, &s.receipt) {
-                    count += 1;
-                    last = Some(s.day);
-                }
-            }
-            Some((subject,count,last?,("本厂验收","班")))
+        fn summary(mut days: impl DoubleEndedIterator<Item = u32>) -> Option<(usize, u32)> {
+            let last = days.next_back()?;
+            Some((days.count() + 1, last))
+        }
+        let accepted = |d, receipt: &str| d <= day && shift_present(&self.ledger, plant, d, receipt);
+        let practice = book.practice.observations(owner).map(|(id, samples)| {
+            (id, summary(samples.iter().filter_map(|s| accepted(s.day, &s.receipt).then_some(s.day))))
+        });
+        let workshop = book.workshops.get(owner).map(|w| {
+            (w.trade.tech(), summary(w.shift_seals.iter().filter_map(|s| accepted(s.day, &s.receipt).then_some(s.day))))
+        });
+        evidence.extend(practice.chain(workshop).filter_map(|(subject, counts)| {
+            let (count, last) = counts?;
+            Some((subject,count,last,("本厂验收","班")))
         }));
         evidence
     }
@@ -513,6 +516,7 @@ impl InitialWorld {
             (seal.arrived==minute && w.license.is_none() && w.shift_seals.is_empty()
                 && self.technology_v2.license_offers.contains(&seal.seller)
                 && self.research_progress(org).is_some_and(|p|p.technology==w.trade.tech())
+                && !self.ledger.disputed(&seal.goods) && !self.ledger.disputed(&seal.carriage)
                 && self.valid_delivered_sample(seal,w.trade))
                 .then(||(org.clone(),seal.seller.clone()))
         }));
@@ -593,9 +597,11 @@ impl InitialWorld {
             // Forward estimates include signed reservations that start next shift.
             let priority_day=pool.is_none().then_some(day);
             let signed=self.paid_workshop_priority(&org,t.tech(),priority_day)
-                .or_else(||self.returning_workshop(&org,t.tech(),i64::from(day)))
-                .unwrap_or(i64::MAX);
-            queue.push((signed,firm.clone(),t,receipt));
+                .or_else(||self.returning_workshop(&org,t.tech(),i64::from(day)));
+            // A paid contract still needs its own sealed shifts. A spontaneous
+            // comparison cannot teach an existing holder the same process.
+            if signed.is_none() && self.technology_known_by(&org,t.tech(),i64::from(day)) {continue;}
+            queue.push((signed.unwrap_or(i64::MAX),firm.clone(),t,receipt));
         }
         queue.sort_by_key(|row|row.0);
         queue

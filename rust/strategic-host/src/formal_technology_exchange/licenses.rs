@@ -4,6 +4,10 @@ use super::*;
 use std::collections::BTreeSet;
 use crate::formal_bootstrap::market_party::OrgId;
 
+#[cfg(test)]
+#[path="licenses_tests.rs"]
+mod tests;
+
 #[derive(Default,Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(in crate::formal_bootstrap::technology_v2) struct LicenseDesk {
@@ -58,8 +62,7 @@ impl InitialWorld {
         let book=&self.technology_v2;
         if !book.license_offers.contains(seller) || !self.may_supply_drawings(seller,t) {return false;}
         if let Some(person)=book.licenses.automatic.get(seller) {
-            return !self.player_directs(seller) && person!=&self.player
-                && self.patent_signatory(seller)==Some(person.as_str());
+            return self.patent_signatory(seller)==Some(person.as_str());
         }
         if let Some(person)=book.licenses.signed.get(seller) {
             return self.enterprise_consent(seller,person);
@@ -95,7 +98,8 @@ impl InitialWorld {
         let automatic=self.automatic_patent(id);
         if self.technology_v2.licenses.withdrawn.contains(id)
             || !automatic && self.technology_v2.license_offers.contains(id) {return;}
-        let signer=self.patent_signatory(id).filter(|&who|who!=self.player && !self.player_directs(id));
+        // A change of avatar does not revoke a firm's operating mandate.
+        let signer=self.patent_signatory(id);
         // Registered foreign works of the same trade are public. Never query
         // a potential buyer's knowledge, account, staffing or order book.
         let list=signer.is_some() && self.may_supply_drawings(id,t) && self.paid_commercial_shift(p)
