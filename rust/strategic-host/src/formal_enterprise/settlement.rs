@@ -394,6 +394,27 @@ impl InitialWorld {
         self.open_local_meters(boundary.current_day(), local)?;
         let day = boundary.current_day();
         let mut labor = self.shift_labor(boundary);
+        #[cfg(feature = "cycle-observer")]
+        {
+            // Capture the original supply once per hiring pool, before other services reserve posts.
+            let mut seen = std::collections::BTreeSet::new();
+            let supply = |id: &str| labor.get(id).map(|&(adults, unclassified, recruitable)|
+                serde_json::json!({"pool": id, "adults": adults, "unclassified": unclassified,
+                    "recruitable": recruitable}));
+            for (plant, _) in self.industrial_plants() {
+                let pool = plant.labor_pool.as_str();
+                if !seen.insert(pool) { continue; }
+                let subtotal = self.population.opening_geography(pool).into_iter().rev().nth(1).map(|(id, _)| id);
+                // Statistical aggregates have a scope parent but no residence of their own.
+                let parent = self.population.parent_unit(pool).or_else(|| labor.keys().map(String::as_str)
+                    .find(|&id| id != pool && self.population.pool_in_scope(pool, id)));
+                eprintln!("CYCLE_LABOR_POOL {}", serde_json::json!({
+                    "day": day, "labor_pool": pool, "opening": supply(pool),
+                    "parent": parent.filter(|&id| id != pool).and_then(supply),
+                    "subtotal": subtotal.filter(|&id| Some(id) != parent).and_then(supply)
+                }));
+            }
+        }
         let mut certified:BTreeMap<_,_>=labor.keys().filter_map(|pool| {
             let workers=self.population.school_qualifications(pool)[0];
             (workers>0).then(||(pool.clone(),workers.saturating_sub(self.migration_reserved_at(pool))
@@ -1120,6 +1141,8 @@ impl InitialWorld {
                 else {grid.reserve(&mut self.macro_economy,&center,plant,shift.batches)};
             work_time[2] += start.elapsed();
             let start = std::time::Instant::now();
+            #[cfg(feature = "cycle-observer")]
+            let (market_hours_opening, market_hours_before) = (inputs.hours, *remaining);
             let run = self.macro_economy.process_industrial_shift(
                 plant,
                 &center,
@@ -1399,17 +1422,26 @@ impl InitialWorld {
                 }
                 let mut worked = if mixed { (worked_posts * shift_hours) as f64 }
                     else { completed as f64 * nominal_hours };
+                #[cfg(feature = "cycle-observer")]
+                let mut extraction = None;
                 if let Some((good, units)) = primary {
+                    let requested = completed as f64 * units;
                     let (taken, cost) = inputs.resources.extract_staffed_shift(
                         good,
-                        completed as f64 * units,
+                        requested,
                         nominal_hours / units,
                         plant.district_id,
                         *remaining, pumped, named_hours,
                     );
                     if inputs.resources.is_mineral(good) { worked = cost; }
-                    if inputs.resources.is_mineral(good) && taken + 1e-8 < completed as f64 * units {
+                    if inputs.resources.is_mineral(good) && taken + 1e-8 < requested {
                         return Err(crate::formal_save::invalid("industrial extraction below committed lot"));
+                    }
+                    #[cfg(feature = "cycle-observer")]
+                    {
+                        extraction = Some(serde_json::json!({
+                            "good": resource.map(|r| r.0), "requested": requested, "taken": taken
+                        }));
                     }
                 }
                 let assigned = worked_posts;
@@ -1446,6 +1478,22 @@ impl InitialWorld {
                 let recruited=assigned - classified - registered;
                 *recruitable -= recruited;
                 *eligible=eligible.saturating_sub(recruited).max(0);
+                #[cfg(feature = "cycle-observer")]
+                {
+                    let mut row = serde_json::json!({
+                        "day": day, "minute": minute, "firm": firm, "center": center,
+                        "district": plant.district_id.index(), "labor_pool": plant.labor_pool,
+                        "batches": completed, "posts": worked_posts, "watches": watches, "background_count": assigned,
+                        "adults_used": classified, "unclassified_used": registered, "recruitable_used": recruited,
+                        "adults_left": *adults, "unclassified_left": *unclassified, "recruitable_left": *recruitable,
+                        "named_count": named.len(), "named_people": named.iter().map(|r| &r.person).collect::<Vec<_>>(),
+                        "named_hours": named_hours, "worked_hours": worked,
+                        "market_hours_opening": market_hours_opening, "market_hours_before": market_hours_before,
+                        "market_hours_left": *remaining
+                    });
+                    if let Some(draw) = extraction { row["extraction"] = draw; }
+                    eprintln!("CYCLE_LABOR {}", row);
+                }
                 if let Some((origin,bp,turns,opened,cart,batch,revised)) = field_shift.filter(|&(_,_,_,_,_,_,v50)| (completed == 1 || v50 && completed > 0) && self.enterprises.still_cost.as_ref()
                     .is_some_and(|r| r.commission_batches.is_some_and(|n| n > 0))) {
                     let left = (plant.remaining_material_milli("crude_petroleum") - batch.saturating_mul(completed)).max(0);
