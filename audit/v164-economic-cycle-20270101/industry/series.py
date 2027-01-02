@@ -12,6 +12,14 @@ from decimal import Decimal as D
 from pathlib import Path
 
 
+FREIGHT = {
+    'public_units': ('inbound', 'held', 'returning', 'no_eta', 'delivered_today'),
+    'private_milli': ('awaiting_dispatch', 'inbound', 'held', 'awaiting_release', 'no_eta',
+                      'interrupted', 'awaiting_installation', 'delivered_unsold'),
+}
+SITE_CASH = ('direct_wages_posted', 'spot_inputs_posted_centimes', 'production_receipts_centimes')
+
+
 def dump(path, rows, fields=None):
     with path.open('w', newline='', encoding='utf-8') as f:
         fields = fields or list(dict.fromkeys(field for row in rows for field in row))
@@ -26,6 +34,56 @@ def jd(obj):
 
 def amount(values):
     return sum((D(str(v)) for v in values), D(0))
+
+
+def site_cash(plant):
+    # Before the site receipts were added, direct_wages_posted covered the
+    # entire payer wallet and could be repeated at several plants.
+    return {key: plant.get(key) for key in SITE_CASH
+            if key != 'direct_wages_posted' or 'production_receipts_centimes' in plant}
+
+
+def plant_accounts(plant, results):
+    operator, payer_firm = plant.get('operator') or (None, None)
+    firm = plant.get('firm_account') or {}
+    payer = plant.get('payer_account') or {}
+    credit = plant.get('supplier_credit_due') or {}
+    prepaid = plant.get('prepaid_materials_milli')
+    # Wallet results are repeated for identification only. Sum the original
+    # account map once per close, never the wallet columns of the plant rows.
+    return dict(operator_org=operator, payer_firm=payer_firm,
+                firm_account_id=firm.get('account_id'), payer_account_id=payer.get('account_id'),
+                firm_cash_centimes=firm.get('cash'), firm_available_centimes=firm.get('available'),
+                payer_cash_centimes=payer.get('cash'), payer_available_centimes=payer.get('available'),
+                payer_operating_result_centimes=results.get(payer.get('account_id')),
+                supplier_credit_account=credit.get('account'), supplier_credit_due_centimes=credit.get('centimes'),
+                prepaid_materials_milli=jd(prepaid) if prepaid is not None else None, **site_cash(plant))
+
+
+def accounts_close(snapshot, daily):
+    plants = snapshot['plants']
+    prepaid = [p['prepaid_materials_milli'] for p in plants if p.get('prepaid_materials_milli') is not None]
+    balances = Counter()
+    for stock in prepaid:
+        balances.update(stock)
+    daily['prepaid_materials_milli_by_sku'] = jd(balances) if prepaid else None
+    due = [p['supplier_credit_due']['centimes'] for p in plants if p.get('supplier_credit_due') is not None]
+    daily['supplier_credit_due_centimes'] = sum(due) if due else None
+    if not snapshot['day']:
+        return
+    results = snapshot.get('operating_result_centimes_by_account')
+    daily.update(operating_accounts=len(results) if results else None,
+                 operating_result_centimes=sum(results.values()) if results else None,
+                 operating_result_centimes_by_account=jd(results) if results else None,
+                 operating_loss_accounts=sum(v < 0 for v in results.values()) if results else None,
+                 operating_gain_accounts=sum(v > 0 for v in results.values()) if results else None)
+    # Site entries are cash postings only, independent of the payroll claims.
+    # A missing payer supplies no posting data. Keep the coverage alongside sums.
+    cash = [site_cash(p) for p in plants if p.get('payer_account') is not None]
+    daily['site_cash_observed'] = sum(all(r.get(k) is not None for k in SITE_CASH) for r in cash) or None
+    for key in SITE_CASH:
+        values = [r.get(key) for r in cash]
+        daily[key] = sum(values) if values and None not in values else None
 
 
 def turnover_fr(tape, ids):
@@ -51,7 +109,7 @@ def trade(snapshot, day):
         meta = snapshot['goods'].get(good) or {}
         catalog = meta.get('catalog')
         price = (tape or {}).get(good)
-        if tape is not None and good in tape and price is None:
+        if day and tape is not None and good in tape and price is None:
             price = dict(volume=0, turnover_centimes=0)
         price = price or {}
         consumption = quantities.get(good)
@@ -64,6 +122,58 @@ def trade(snapshot, day):
                    unfilled=quote['unfilled_funded'] if day else None,
                    household_use=amount(a[1] for a in consumption) if consumption else None,
                    household_demand=amount(a[0] for a in consumption) if consumption else None)
+
+
+def custody_close(snapshot, daily, goods):
+    day = snapshot['day']
+
+    def sku(good):
+        return goods.setdefault((day, good), dict(day=day, good=good))
+
+    # A present book is a sparse census. Only lot counts have a common unit.
+    # Public arrivals are a flow, all other global states are closing stocks.
+    freight = snapshot.get('freight') or {}
+    for book, states in FREIGHT.items():
+        movements = freight.get(book)
+        source, unit = book.split('_')
+        for state in states:
+            key = f'{source}_{state}'
+            if movements is None or (state == 'delivered_today' and not day):
+                daily[f'{key}_lots'] = None
+                continue
+            lots = 0
+            for good, flows in movements.items():
+                if state in flows:
+                    movement = flows[state]
+                    lots += movement['lots']
+                    row = sku(good)
+                    row[f'{key}_lots'] = movement['lots']
+                    row[f'{key}_{unit}'] = movement['quantity']
+            daily[f'{key}_lots'] = lots
+
+    # Exportable stock is after market reserves and before route or buyer checks.
+    shelves = [s['machinery'].get('exportable_milli') for s in (snapshot.get('material_shelves') or {}).values()
+               if 'machinery' in s]
+    exportable = sum(shelves) if shelves and None not in shelves else None
+    daily['machinery_exportable_milli'] = exportable
+    if shelves:
+        sku('machinery')['exportable_milli'] = exportable
+
+    # Equipment is also part of the private lot book. Do not add the books.
+    equipment = defaultdict(list)
+    for lot in snapshot['equipment']:
+        equipment[lot['good']].append(lot)
+    for good, lots in equipment.items():
+        installed = [lot for lot in lots if lot['equipment'].get('installed_minute') is not None]
+        row = sku(good)
+        row.update(equipment_lots_in_book=len(lots), installed_equipment_lots_in_book=len(installed))
+        if all(lot.get('quantity_milli') is not None for lot in lots):
+            row['equipment_milli_in_book'] = sum(lot['quantity_milli'] for lot in lots)
+        if day:
+            fitted = [lot for lot in installed if today(day, lot['equipment']['installed_minute'])]
+            row['equipment_lots_installed'] = len(fitted)
+            if 'equipment_milli_in_book' in row:
+                row['equipment_installed_milli'] = sum(lot['quantity_milli'] for lot in fitted)
 
 
 def close(snapshot):
@@ -320,8 +430,10 @@ def load(root, n, resumes, typ, plant_writer):
                          last_hour_seconds=timing[d].get('last_hour_seconds'))
             research_close(x.get('research'), d, daily, projects)
             capital = capital_close(x, daily, capital, used)
+            accounts_close(x, daily)
             for row in trade(x, d):
                 goods[d, row['good']] = row
+            custody_close(x, daily, goods)
             if not d:
                 continue
             orders = loans[d]
@@ -347,7 +459,8 @@ def load(root, n, resumes, typ, plant_writer):
                     producing_method=tech.get('producing_method'), removed=p.get('removed'), lines=p.get('lines'),
                     workshop_founded_minute=p.get('workshop_founded_minute'),
                     paid_commercial_shift=p['paid_commercial_shift'],
-                    outputs_milli=jd(output[k]) if k in output else None))
+                    outputs_milli=jd(output[k]) if k in output else None,
+                    **plant_accounts(p, x.get('operating_result_centimes_by_account') or {})))
             del x
     assert {k for k in state if state[k]['batches']} == set(output)
     return state, output, labor, inp, days, goods, projects
@@ -399,12 +512,18 @@ def stages(typ, days, goods):
         'new_sites workshops_founded construction_started construction_completed new_factories_completed '
         'expansions_completed new_equipment_lots equipment_lots_installed equipment_orders_installed '
         'retrofits_started retrofits_installed new_acquisition_receipts batches factory_paid work_paid'
-    ).split()
+    ).split() + ['operating_result_centimes', *SITE_CASH]
     stocks = (
         'population_total sites active stopped unobserved research_active construction_building '
         'construction_suspended pending_kits ready_kits equipment_lots_in_book installed_equipment_lots_in_book '
-        'installed_contracts installed_methods operable_methods producing_method_sites producing_retrofit_sites'
+        'installed_contracts installed_methods operable_methods producing_method_sites producing_retrofit_sites '
+        'operating_accounts operating_loss_accounts operating_gain_accounts site_cash_observed '
+        'supplier_credit_due_centimes prepaid_materials_milli_by_sku machinery_exportable_milli'
     ).split()
+    for book, states in FREIGHT.items():
+        for state in states:
+            keys = flows if state == 'delivered_today' else stocks
+            keys.append(f'{book.split("_")[0]}_{state}_lots')
     through = max(days, default=0)
     first = 1
     for end in sorted({120, 180, 365, through}):
@@ -446,7 +565,11 @@ def main():
         writer = csv.DictWriter(f, [
             'run', 'day', 'firm', 'site', 'owner_org', 'operator', 'recipe', 'center', 'removed', 'lines',
             'workshop_founded_minute', 'current_method', 'operating_method', 'producing_method',
-            'paid_commercial_shift', 'reason', 'posts', 'batches', 'lifetime', 'outputs_milli'])
+            'paid_commercial_shift', 'reason', 'posts', 'batches', 'lifetime', 'outputs_milli',
+            'operator_org', 'payer_firm', 'firm_account_id', 'payer_account_id',
+            'firm_cash_centimes', 'firm_available_centimes', 'payer_cash_centimes',
+            'payer_available_centimes', 'payer_operating_result_centimes', *SITE_CASH,
+            'supplier_credit_account', 'supplier_credit_due_centimes', 'prepaid_materials_milli'])
         writer.writeheader()
         for typ, root, resumes in runs:
             st, out, lab, inp, days, goods, projects = load(root, a.days, resumes, typ, writer)
