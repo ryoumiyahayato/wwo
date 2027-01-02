@@ -187,6 +187,9 @@ impl InitialWorld {
         if assigned && armor>=6 {
             defense.tanks=self.tank_sorties(id);
             defense.model=self.tank_model(id);
+            if defense.model==crate::land_battle::TankModel::Medium {
+                defense.medium_road=self.medium_approach(id);
+            }
             defense.wet_approach=self.deployed_district(a).and_then(crate::resource_geography::district_natural_traits)
                 .and_then(|r|r.water_availability_index).is_some_and(|v|v>=0.85);
             defense.strength=a.strength;

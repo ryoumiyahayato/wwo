@@ -388,6 +388,7 @@ impl TacticalBattle {
         let protection=if defender.ammunition_milli>0 && self.entry.forces[1-i].supplies_milli.values()
             .all(|&n|n>=i64::from(self.turn)) {enemy.cover(target.terrain(own),force.ordinary_fire().artillery)} else {0};
         let mut support=force.defense;
+        if support.medium_road.is_some_and(|ends|!ends.contains(&own.cell)) {support.medium_road=None;}
         support.tanks=support.tanks.saturating_sub(side.tank_sorties);
         if side.tank_lost {support.tanks=0;}
         if side.route_index>0 || side.marching {support.sheltered=0;support.guns=0;}
@@ -448,6 +449,12 @@ impl TacticalBattle {
         let loss = (effect * u128::from(BASIS_POINTS + bonus))
             .div_ceil(16 * 100 * u128::from(BASIS_POINTS).pow(3) * cover);
         let mut protection = defense.cover(terrain, force.ordinary_fire().artillery);
+        if defense.model==TankModel::Medium && self.sides[target].moved
+            && defense.medium_road.is_some_and(|ends|ends.contains(&self.tile(target).cell))
+            && self.burst_order(target).is_some_and(|(role,_)|role==BurstRole::Tank)
+            && !self.burst_order(i).is_some_and(|(role,_)|matches!(role,BurstRole::Gun|BurstRole::Launcher|BurstRole::AntiArmor)) {
+            protection+=2500*6/self.sides[target].surviving.max(6);
+        }
         if defense.model==TankModel::Infantry && self.sides[target].moved
             && self.burst_order(target).is_some_and(|(role,_)|role==BurstRole::Tank) {
             let escorted=self.entry.forces[target].composition.infantry.min(12).min(self.sides[target].surviving.saturating_sub(6));

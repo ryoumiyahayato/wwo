@@ -304,10 +304,11 @@ impl InitialWorld {
         for (center,firms) in makers {
             let Some(input)=local.get_mut(center) else {continue};
             let mut options=firms.iter().filter(|f|!used.contains(*f))
-                .flat_map(|f|[TankModel::Early,TankModel::Light,TankModel::Infantry].into_iter().map(move |m|(f,m)))
+                .flat_map(|f|[TankModel::Early,TankModel::Light,TankModel::Infantry,TankModel::Medium].into_iter().map(move |m|(f,m)))
                 .flat_map(|(f,m)|[self.chassis_quote(day,center,f,false,m),self.chassis_quote(day,center,f,true,m)])
                 .flatten().collect::<Vec<_>>();
             for o in &mut options {self.specify_plate(o,input.hours);}
+            options.retain(|o|o.plate.is_some() || o.kit.as_ref().is_none_or(|k|k.target.model!=TankModel::Medium));
             options.sort_by_key(|o|{
                 let shop=self.funded_site_base(&o.maker).unwrap().organization();
                 (!self.chassis_permitted(o,&shop) || !self.chassis_permitted(o,&o.owner),
@@ -399,6 +400,7 @@ impl InitialWorld {
                 continue;
             }
             if let Some(k)=&o.kit {
+                if let Some(edge)=&k.target.exit {action.push_str(&format!("（出厂路 {edge}）"));}
                 out.push((if can_sign {o.key()} else {String::new()},format!(
                     "{action}{}{} · {} → {} · {}驻地 · 装甲兵6人 · 机械1组、钢{}千克、{}{}千克、{}工时 · 28日总限额{} · {}，每次耗油{}千克，6次后返厂",
                     k.target.model.label(),k.target.task(),p.name,o.army,o.center,k.steel(),k.target.fuel_name(),k.target.model.fill(),o.hours(),
