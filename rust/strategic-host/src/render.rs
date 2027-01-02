@@ -660,6 +660,7 @@ struct GroundTarget {
 
 #[derive(PartialEq)]
 struct GroundKey {
+    season_day: f32,
     axes: [[f32;4];3],
     origin: [f32;4],
     viewport: [f32;4],
@@ -718,6 +719,7 @@ impl NearGround {
             let small=tx.abs()<key.viewport[0]*0.06 && ty.abs()<key.viewport[1]*0.06
                 && (sx-1.).abs()<0.04 && (sy-1.).abs()<0.04
                 && prev.axes==key.axes && prev.theme==key.theme && prev.level==key.level
+                && prev.season_day==key.season_day
                 && prev.road_layer==key.road_layer && prev.pages==key.pages && prev.water==key.water;
             if small && (prev.origin!=key.origin || prev.viewport!=key.viewport)
                 && target.moving.as_ref()!=Some(&key) {
@@ -3262,6 +3264,7 @@ impl Renderer {
                 && view.selection[1]==0. && view.selection[2]==0. && view.road_layer[1]==0;
             let near=if let (true,Some(terrain),Some(water))=(use_near,&self.terrain,&self.water_pages) {
                 let key=GroundKey {
+                    season_day:view.settings[0],
                     axes:view.projection_axes,origin:view.projection_origin,viewport:view.viewport,
                     theme:view.settings[3],level:view.map_style[2],lod:view.natural_lod,close:view.close_sample,
                     road_layer:view.road_layer[0],pages:terrain.ground_revision(),water:water.revision(),

@@ -1751,10 +1751,18 @@ fn fields_1900(base:vec3f,ll:vec2f,world:vec3f,mpp:f32,root:u32) -> vec3f {
     // Offset alternate boundaries without shearing the field rows.
     let u=p.x*(count-1.)+.22+.56*landscape_random(row+401u);
     let seed=landscape_random(row+u32(u)*8971u+1703u);
-    let wheat=select(vec3f(.665,.575,.397),vec3f(.68,.615,.49),prairie);
-    let green=select(vec3f(.405,.483,.315),vec3f(.37,.465,.446),paddy);
+    // GameClock calendar day normalised to 365 days, with opposite seasons
+    // south of the equator. Stagger neighbouring plots by up to two weeks.
+    let day=fract((view.settings.x-1.)/365.+select(0.,.5,ll.y<0.)+.08*(seed-.5))*365.;
     let soil=select(vec3f(.401,.308,.232),vec3f(.49,.378,.266),east);
-    let pigment=select(select(soil,green,seed>.27),wheat,seed>.62);
+    let winter=mix(soil,vec3f(.71,.61,.39),.18+.74*seed);
+    let spring=mix(soil*.84,vec3f(.53,.65,.32),smoothstep(.24,.77,seed));
+    let summer=mix(vec3f(.23,.405,.17),select(vec3f(.49,.64,.26),vec3f(.36,.61,.38),paddy),seed);
+    let harvest=mix(vec3f(.61,.445,.20),vec3f(.88,.725,.32),seed);
+    var pigment=mix(winter,spring,smoothstep(38.,106.,day));
+    pigment=mix(pigment,summer,smoothstep(106.,181.,day));
+    pigment=mix(pigment,harvest,smoothstep(213.,278.,day));
+    pigment=mix(pigment,winter,smoothstep(278.,348.,day));
     let margin=(.5-abs(fract(vec2f(u,v))-.5))/vec2f(count-1.,rows);
     let boundary=min(min(p.x,1.-p.x),min(margin.x,margin.y));
     let bank=1.-smoothstep(.0007,max(.002,mpp*.00032),boundary);
