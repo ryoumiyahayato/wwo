@@ -282,11 +282,26 @@ impl InitialWorld {
         Ok(())
     }
 
+    fn constructed_organization(&self, record: &ConstructionRecord, economy: &ConstructionEconomy) -> io::Result<Organization> {
+        let sponsor = self.organization(&record.project.organization).ok_or_else(|| invalid("missing factory sponsor"))?;
+        let mut organization = Organization::runtime_factory(&economy.plant, &economy.place, sponsor);
+        organization.basis = match self.construction_funding(record) {
+            Some((_, true, None)) => "已竣工的生产车间，建设费由国库直接支付",
+            Some((payer, false, grant)) if payer == record.enterprise_id && economy.kind == "capital_equipment" => match grant {
+                Some(_) => "已竣工的生产车间，企业获政府补助后支付建设费",
+                None if economy.payment_id == record.project.id => "已竣工的生产车间，建设费由企业承担",
+                // A separate grant receipt may have left the ledger window.
+                None => "已竣工的生产车间，企业支付建设费，补助情况不详",
+            },
+            _ => organization.basis,
+        };
+        Ok(organization)
+    }
+
     pub(super) fn commission_constructed_enterprise(&mut self, id: &str) -> io::Result<()> {
         let record = &self.enterprises.construction.0[id];
         let economy = record.economy.as_ref().expect("economic construction");
-        let sponsor = self.organization(&record.project.organization).ok_or_else(|| invalid("missing factory sponsor"))?;
-        let organization = Organization::runtime_factory(&economy.plant, &economy.place, sponsor);
+        let organization = self.constructed_organization(record, economy)?;
         if self.organization(&organization.id).is_some() {
             return Err(invalid("construction factory has already been commissioned"));
         }
@@ -354,8 +369,7 @@ impl InitialWorld {
                 {
                     return Err(invalid("commissioned construction lacks completed work, account or valid production"));
                 }
-                let sponsor = self.organization(&record.project.organization).ok_or_else(|| invalid("missing factory sponsor"))?;
-                let organization = Organization::runtime_factory(&e.plant, &e.place, sponsor);
+                let organization = self.constructed_organization(record, e)?;
                 if self.runtime_organizations.insert(organization.id.clone(), organization).is_some() {
                     return Err(invalid("duplicate commissioned factory organization"));
                 }
