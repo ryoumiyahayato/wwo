@@ -1,5 +1,32 @@
 use super::*;
 
+fn watch_budget(mission:&Mission,directed:bool,ordered:bool,cash:i128)->Option<i128>{
+    if ordered{return directed.then_some(cash);}
+    // Only the existing survey sequence and its trainer work can be paid
+    // without a command in a directed government.
+    if directed && !matches!(mission,Mission::Survey(..)|Mission::Convert|Mission::Overhaul|Mission::RepairTrainer){
+        return None;
+    }
+    Some(cash/28)
+}
+
+#[test]
+fn flight_autonomy_watch_limits_and_cancelled_day()->io::Result<()>{
+    let patrol=Mission::Watch{army:"unit".into(),station:"station".into(),point:[0.;2],km:5};
+    assert_eq!(watch_budget(&patrol,true,false,2800),None);
+    assert_eq!(watch_budget(&patrol,false,false,2800),Some(100));
+    assert_eq!(watch_budget(&patrol,true,true,2800),Some(2800));
+    assert_eq!(watch_budget(&patrol,false,true,2800),None);
+    assert_eq!(watch_budget(&Mission::Overhaul,true,false,2800),Some(100));
+    let mut section:AirSection=serde_json::from_str("{}")?;
+    assert!(section.empty());
+    section.cancelled.insert("owner".into(),42);
+    assert!(!section.empty());
+    let restored:AirSection=serde_json::from_value(serde_json::to_value(&section)?)?;
+    assert_eq!(restored.cancelled.get("owner"),Some(&42));
+    Ok(())
+}
+
 impl Entry{
     fn reference(&self)->String{
         let mut text=format!("watch:{:?}:{:?}",self.job,self.order.as_ref().map(|p|(&p.signer,p.limit)));
@@ -43,16 +70,16 @@ impl InitialWorld{
         let Some(cost)=r.cost() else{return false;};
         let j=&r.job;
         let o=&j.owner;
-        let manual=self.player_directs(o);
+        let directed=self.player_directs(o);
         let Some(a)=self.ledger.default_account(o) else{return false;};
         let cash=i128::from(self.discretionary_cash(o))-i128::from(self.wages.unpaid_for(a.account_id));
-        if a.available<cost || i128::from(cost)>cash/if manual{1}else{28}
+        if a.available<cost || watch_budget(&j.mission,directed,r.order.is_some(),cash).is_none_or(|cap|i128::from(cost)>cap)
             || self.military_pay_overdue(o) || !j.qualified(self)
-            || !self.public_works_authorized(o,manual.then_some(self.player.as_str())){return false;}
+            || !self.public_works_authorized(o,directed.then_some(self.player.as_str())){return false;}
         if let Some(p)=&r.order{
-            return manual && p.signer==self.player && p.limit>=cost && p.job==*j;
+            return directed && p.signer==self.player && p.limit>=cost && p.job==*j;
         }
-        if manual || self.government_cabinet(o).is_some_and(|g|g.leader.as_ref()==Some(&self.player))
+        if (!directed && self.government_cabinet(o).is_some_and(|g|g.leader.as_ref()==Some(&self.player)))
             || !self.fiscal_standing(o).is_some_and(|f|!f.under_pressure){return false;}
         // One patrol per week while mobilised. A quiet sector does not
         // generate a daily bill. Do not inspect hidden enemy movements.
@@ -73,16 +100,17 @@ impl InitialWorld{
         self.armies.air.marches.clear();
         self.expire_engine_offers(day);
         let orders=std::mem::take(&mut self.armies.air.orders);
+        let cancelled=std::mem::take(&mut self.armies.air.cancelled);
         if crate::calendar::date_at_day(day-1).0<1911{return;}
         let mut states=orders.keys().cloned().collect::<BTreeSet<_>>();
         for g in self.government_roster(){
             let o=&g.identity.id;
-            if !self.player_directs(o) && self.technology_known_by(o,"military_aviation",day-1){
+            if cancelled.get(o)!=Some(&day) && self.technology_known_by(o,"military_aviation",day-1){
                 states.insert(o.clone());
             }
         }
         for o in states{
-            for j in self.air_jobs(&o,day){
+            for j in self.air_jobs(&o,day,orders.contains_key(&o)){
                 let Some(mut r)=self.air_watch_quote(j) else{continue;};
                 r.order=orders.get(&o).cloned();
                 let b=r.job.workplace();
@@ -109,7 +137,7 @@ impl InitialWorld{
             let b=hold.job.workplace();
             let i=local.get_mut(&b.center).ok_or_else(||invalid("军航工班市场缺失"))?;
             if (!hold.job.engine() || !used.contains(&b.works)) && !i.resources.combine_drivers.contains(&b.pool)
-                && self.air_jobs(&hold.job.owner,day).contains(&hold.job) && self.pay_air_watch(&hold)?{
+                && self.air_jobs(&hold.job.owner,day,hold.order.is_some()).contains(&hold.job) && self.pay_air_watch(&hold)?{
                 if hold.job.engine(){used.insert(b.works.clone());}
                 continue;
             }
@@ -295,6 +323,10 @@ impl InitialWorld{
                     || !self.ledger.has_payment(&oil,&payer,a,*n,"goods",s)
                     || !self.valid_petrol_delivery(&b.center,j.fuel(),a,&oil,s)){return Err(bad());}
             }
+        }
+        for (o,&day) in &self.armies.air.cancelled{
+            if day!=now+1 || self.armies.air.orders.contains_key(o) || self.political_organization(o).is_none()
+                || !self.technology_known_by(o,"military_aviation",now){return Err(bad());}
         }
         for (o,p) in &self.armies.air.orders{
             let j=&p.job;

@@ -78,6 +78,7 @@ impl InitialWorld{
             a.reserved.clear();
             a.ground.clear();
             a.signed.retain(|_,p|day-p.day<=TERM);
+            a.cancelled.retain(|_,start|day-*start<=TERM);
             a.suppliers.retain(|_,p|day-p.day<=TERM);
         }
         if crate::calendar::date_at_day(day-1).0<1903{return Ok(());}
@@ -91,7 +92,7 @@ impl InitialWorld{
                 let p=&line.plant;
                 if p.recipe!="machine_works"{continue;}
                 let Some(gov)=self.jurisdiction_controller(p.district_id) else{continue};
-                if self.player_directs(gov) || active.contains(gov){continue;}
+                if active.contains(gov) || a.signed.contains_key(gov) || a.cancelled.contains_key(gov){continue;}
                 sites.push((key.clone(),false));
             }
         }

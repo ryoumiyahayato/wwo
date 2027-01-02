@@ -242,6 +242,31 @@ impl TryFrom<ObserverArchive> for MilestoneObserver {
     }
 }
 
+impl super::TechV2State {
+    // The host supplies its scenario catalog. Generic observers can also be
+    // restored with custom definitions or a silent, pre-scenario history.
+    pub(crate) fn validate_live_chronicle(&self, catalog: &MilestoneCatalog) -> Result<(), String> {
+        let observer = &self.0.milestones;
+        if observer.last_closed_day.is_some_and(|day| day < 0 || !observer.live_started) {
+            return Err("invalid live milestone clock".into());
+        }
+        for entry in observer.chronicle.entries() {
+            let id = &entry.milestone_id;
+            let Some(def) = catalog.0.get(id) else {
+                return Err(format!("undefined milestone {id}"));
+            };
+            if !entry.evidence.satisfies(&def.requires)
+                || entry.title != def.title
+                || entry.summary != def.summary
+                || entry.color != def.category.color()
+            {
+                return Err(format!("chronicle entry does not match milestone {id}"));
+            }
+        }
+        Ok(())
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct MilestoneCometEvent {

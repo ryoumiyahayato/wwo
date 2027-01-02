@@ -10,6 +10,10 @@ use crate::{
 };
 use std::{collections::{BTreeMap,BTreeSet}, io};
 
+#[path = "labor_insurance/pensions.rs"]
+mod pensions;
+use pensions::Pensioners;
+
 fn hold(center:&str,g:&str)->String { format!("factory-mutual:{}:{center}:{g}",center.len()) }
 fn wallet(center:&str,c:usize)->String { format!("account:cohort:producers:{center}:{c}") }
 
@@ -141,7 +145,7 @@ impl InitialWorld {
         // Project pensioners once across the due centers, never once per plant.
         let due:BTreeSet<_>=pending.iter().map(|(c,g)|(c.as_str(),g.as_str())).collect();
         let centers:BTreeSet<_>=pending.iter().map(|(c,_)|c.as_str()).collect();
-        let mut elders=BTreeMap::<(String,String),[u64;5]>::new();
+        let mut elders=BTreeMap::<(String,String),Pensioners>::new();
         if !centers.is_empty() {
             if let Some(book)=self.administrative_market_book.as_ref() {
                 for (pool,n) in self.population.resident_pools().filter(|(_,n)|*n>0) {
@@ -161,18 +165,13 @@ impl InitialWorld {
                         if !due.contains(&(c.as_str(),g)) {continue}
                         let share=u128::from(old)*u128::from(residents)/u128::from(n);
                         let row=elders.entry((c.clone(),g.into())).or_default();
-                        let mut prefix=0;
-                        for (sum,w) in row.iter_mut().zip(classes) {
-                            let next=prefix+u128::from(w);
-                            *sum+=(share*next/denom-share*prefix/denom) as u64;
-                            prefix=next;
-                        }
+                        row.apportion(district,share,classes,denom);
                     }
                 }
             }
         }
         for (center,g) in pending {
-            let old=elders.get(&(center.clone(),g.clone())).copied().unwrap_or_default();
+            let old=elders.remove(&(center.clone(),g.clone())).unwrap_or_default();
             self.pay_factory_benefits(&center,&g,old,minute,month)?;
         }
         Ok(())
@@ -188,7 +187,8 @@ impl InitialWorld {
         Ok(())
     }
 
-    fn pay_factory_benefits(&mut self,c:&str,g:&str,old:[u64;5],minute:i64,month:i64)->io::Result<()> {
+    fn pay_factory_benefits(&mut self,c:&str,g:&str,elders:Pensioners,minute:i64,month:i64)->io::Result<()> {
+        let old=elders.classes;
         let row=self.enterprises.insurance.funds.get_mut(c).unwrap().get_mut(g).unwrap();
         let treasury=self.ledger.default_account(g).ok_or_else(||invalid("保险金库不存在。"))?.account_id.to_owned();
         // Statutory cash benefits, payable only against funded contributions.
@@ -222,7 +222,9 @@ impl InitialWorld {
 
         }
         row.injury_claim_centimes=claims-used_a;row.injured=0;row.last_close=Some(month);
-        self.refresh_insured_households(c)
+        self.refresh_insured_households(c)?;
+        self.note_statutory_pension(c,g,elders,used_p,used_a);
+        Ok(())
     }
 
     pub(in crate::formal_bootstrap) fn validate_factory_insurance(&self)->io::Result<()> {
@@ -245,7 +247,7 @@ impl InitialWorld {
                 {return Err(invalid("保险缴款与金库预留不符。"))}
             }
         }
-        Ok(())
+        self.validate_statutory_pensions()
     }
 }
 

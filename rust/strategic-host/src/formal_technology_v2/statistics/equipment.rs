@@ -212,7 +212,7 @@ impl InitialWorld{
         if let Some(key)=run{
             b.queue.iter_mut().find(|f|f.filed==key).unwrap().machine=Some(j);
             b.computer.last_run=Some(key);
-            b.queue.retain(|f|day-f.filed<=KEEP || b.computer.pinned(f));
+            b.prune_files(day);
             b.computer.permit=None;
         }else{
             let done=idx+1==j.model.steps();
@@ -236,7 +236,7 @@ impl InitialWorld{
             && !f.finished() && f.clear(&self.ledger,o) && f.valid_places(self,o,&b.site.unit)).map(|f|f.filed);
         let b=self.technology_v2.statistics.bureaus.get_mut(o).unwrap();
         b.computer.study=key;
-        b.queue.retain(|f|day-f.filed<=KEEP || b.computer.pinned(f));
+        b.prune_files(day);
     }
     fn machine_quote(&self,o:&str,b:&Bureau,day:i64,live:bool)->Option<(Job,Option<i64>)>{
         let c=&b.computer;

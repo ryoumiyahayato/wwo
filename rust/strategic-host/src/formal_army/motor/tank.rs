@@ -202,6 +202,24 @@ impl InitialWorld {
         self.armies.motors.chassis.tanks.values().any(|v|v.crew()==id)
     }
 
+    // A committed car can have no remaining sorties or be damaged in the
+    // ensuing battle. Read its posted use, never tomorrow's readiness.
+    pub(in crate::formal_bootstrap::army::motor) fn group_sorties_posted(&self,id:&str,owner:&str,day:i64,n:u64)->bool{
+        self.armies.motors.chassis.tanks.values().any(|v|v.crew()==id
+            && v.last==Some(day) && v.sorties>=n
+            && v.jobs.last().is_some_and(|o|o.owner==owner && v.operations.get(&o.day)==Some(&day)))
+    }
+
+    #[cfg(test)]
+    pub(in crate::formal_bootstrap::army::motor) fn fixture_group_tank(&mut self,id:&str,center:&str){
+        let target=Target{fitting:None,model:TankModel::Early,exit:None,convert:false,army:id.into(),
+            fuel:"crude_petroleum".into(),refinery:None,repair:false,rebuild:false};
+        let job=Order{plate:None,car:false,owner:self.armies.units[id].government.clone(),
+            maker:"fixture".into(),center:center.into(),army:id.into(),day:1,output:id.into(),base:1,steel:1,rate:1,
+            kit:Some(Kit{target,oil:1,reference:None})};
+        self.armies.motors.chassis.tanks.insert(job.slot(),Vehicle{jobs:vec![job],..Default::default()});
+    }
+
     // The mount remains on its original hull through routine service only.
     // A reconstruction or conversion has a separate paid serial.
     pub(in crate::formal_bootstrap::army::motor) fn radio_hull(&self,id:&str,day:i64)->Option<String>{

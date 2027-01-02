@@ -39,6 +39,9 @@ pub(super) struct Hangars{
     foreign:foreign::Book,
     fields:BTreeMap<String,Field>,
     signed:BTreeMap<String,Permit>,
+    // Withdrawing a term suspends unattended shifts through its original end.
+    #[serde(skip_serializing_if="BTreeMap::is_empty")]
+    cancelled:BTreeMap<String,i64>,
     suppliers:BTreeMap<String,Permit>,
     #[serde(skip)]
     reserved:Vec<(Location,Task)>,
@@ -46,7 +49,8 @@ pub(super) struct Hangars{
     ground:BTreeMap<String,civil::Detail>,
 }
 impl Hangars{
-    pub(super) fn empty(&self)->bool{self.fields.is_empty() && self.signed.is_empty() && self.suppliers.is_empty() && self.foreign.empty() && self.water.empty()}
+    pub(super) fn empty(&self)->bool{self.fields.is_empty() && self.signed.is_empty() && self.cancelled.is_empty()
+        && self.suppliers.is_empty() && self.foreign.empty() && self.water.empty()}
 }
 
 #[derive(Clone,Serialize,Deserialize,PartialEq,Eq)]

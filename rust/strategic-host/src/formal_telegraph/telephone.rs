@@ -53,7 +53,7 @@ struct Site { owner:String, district:AdminId, center:String, market:String, pool
 #[derive(Clone,Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Permit { site:Site, signed:i64, signer:String, step:Stage, limit:i64, #[serde(default,skip_serializing_if="Option::is_none")]link:Option<broadcast::relay::Link> }
-#[derive(Serialize,Deserialize)]
+#[derive(Clone,Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Shift { day:i64, step:Stage, rate:i64, prices:Vec<i64>, permit:Option<Permit> }
 #[derive(Serialize,Deserialize)]

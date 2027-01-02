@@ -105,6 +105,12 @@ impl InitialWorld{
         self.validate_fighter_issues(trucks,slots)?;
         self.validate_boats(trucks,slots)?;
         self.validate_air_exchange(&mut copies)?;
+        for (o,&start) in &book.cancelled{
+            if book.signed.contains_key(o) || self.political_organization(o).is_none()
+                || !(0..=now).contains(&start) || now-start>TERM || crate::calendar::date_at_day(start).0<1903{
+                return Err(invalid("飞行场撤单期限或政府不符"));
+            }
+        }
         for (supplier,key,o) in book.signed.iter().map(|(k,o)|(false,k,o)).chain(book.suppliers.iter().map(|(k,o)|(true,k,o))){
             let s=&o.site;
             let t=book.fields.get(&s.works).map_or(Some(Survey),|f|f.next(now+1));

@@ -107,11 +107,8 @@ impl InitialWorld {
         self.ranked_research(id,Some(&routes))
             // Rank once per institutional review. Manual orders use the full graph.
             .filter(|(key,t,_)| self.study_cost(id,key,t.research_days)<=cap && !self.defer_automatic_study(id,key))
-            .min_by_key(|(tech,t,rank)| {
-                let gain=routes.get(*tech).copied().unwrap_or_default().max(0);
-                (std::cmp::Reverse(gain),*rank,t.research_days,*tech)
-            })
-            .map(|(tech,_,rank)|(tech.to_owned(),rank==usize::MAX && !routes.contains_key(tech)))
+            .min_by_key(|(tech,t,rank)| rank.selection_key(t.research_days,*tech))
+            .map(|(tech,_,rank)|(tech.to_owned(),rank.distance==usize::MAX))
     }
 
     pub(super) fn review_institutional_research(&mut self,batch:&Batch,day:i64)->io::Result<()> {
@@ -243,6 +240,19 @@ mod tests {
         assert!(ranks["metric_standards"] <= ranks["electric_generators"]);
         assert!(!ranks.contains_key("abrasive_wheels"));
         assert!(!ranks.contains_key("machine_tools"));
+        // The same conversion is quoted twice. Its loss leaves the independent
+        // steel-input use of standards, and its profit ranks all three gaps together.
+        let quoted = |gain| {
+            let returns = BTreeMap::from([("machine_works.ground".to_owned(), gain)]);
+            w.ranked_research(shop, Some(&returns))
+                .map(|(id, _, rank)| (id.to_owned(), rank)).collect::<BTreeMap<_, _>>()
+        };
+        let profitable = quoted(100);
+        let losing = quoted(-1);
+        assert_eq!(profitable["metric_standards"], profitable["electric_generators"]);
+        assert_eq!(profitable["metric_standards"].distance, 3);
+        assert!(profitable["metric_standards"] < losing["metric_standards"]);
+        assert!(w.eligible_research(shop).any(|(id, _, _)| id == "electric_generators"));
         assert_eq!(w.choose_institutional_subject(shop, i64::MAX).as_deref(), Some("metric_standards"));
         let refinery = "organization:standard_oil_nj";
         assert!(!w.eligible_research(refinery).any(|(id, _, _)| id == "refinery_cracking"));
@@ -362,6 +372,7 @@ mod tests {
     }
 
     fn civic_needs_enacted_purpose_and_never_drains_relief(b:&WorldBootstrap)->io::Result<()> {
+        use crate::formal_bootstrap::organization_registration::OrganizationGoodsUse;
         let mut w=b.create("british_isles_1900")?;
         let id="organization:opening_london_association";
         let actor=w.appointed_coordinator(id).or_else(||w.civic_leader(id)).unwrap().to_owned();
@@ -379,20 +390,40 @@ mod tests {
         assert!(w.autonomous_civic_research_funds(id).is_none());
         let fund=w.organization_fund(id).unwrap();
         assert_eq!((fund.cash,fund.available,fund.reserved),(30,0,30));
-        // An actual additional contribution can only fund an authorized,
-        // useful subject; the preexisting member relief remains reserved.
+        // Dues and a budget alone do not establish a use for member audits.
         let existing=w.balance().unwrap().account_id.to_owned();
         let total=w.ledger.cash_conservation();
-        budget(&mut w,&existing,1_000_000)?;
-        w.post_organization_payment("research_contribution",id,&avatar,1_000_000,FundPayment::Dues)?;
+        let paper=w.quote_organization_goods(id,"paper",1)?;
+        let contribution=1_000_000+paper.amount_centimes;
+        budget(&mut w,&existing,contribution)?;
+        w.post_organization_payment("research_contribution",id,&avatar,contribution,FundPayment::Dues)?;
+        let batch=Batch{mutual_aid_research:vec![id.into()],..Default::default()};
+        assert!(w.autonomous_civic_research_funds(id).is_some());
+        assert!(!w.audit_research_site(id));
+        w.review_institutional_research(&batch,1)?;
+        assert!(w.research_progress(id).is_none());
+        assert_eq!(w.organization_fund(id).unwrap().available,contribution);
+
+        // Settle and issue actual office forms. Even with a use, a suspended
+        // appropriation must leave both the residual cash and relief untouched.
+        w.apply_allocation(id,AllocationChange::Stop(key.clone()))?;
+        w.settle_allocated_goods(paper,OrganizationGoodsUse::Office)?;
+        w.post_printed_issue(id,"office",w.clock.current_day());
+        assert!(w.audit_research_site(id));
+        assert!(w.autonomous_civic_research_funds(id).is_none());
+        w.review_institutional_research(&batch,1)?;
+        assert!(w.research_progress(id).is_none());
+        let fund=w.organization_fund(id).unwrap();
+        assert_eq!((fund.available,fund.reserved),(1_000_000,30));
+        w.apply_allocation(id,AllocationChange::Resume(key.clone()))?;
         let minute=w.clock.snapshot().total_minutes;
         let (payer,market,cap)=w.autonomous_civic_research_funds(id).expect("authorized residual budget");
         assert!(cap<=500_000);
-        let batch=Batch{mutual_aid_research:vec![id.into()],..Default::default()};
         w.review_institutional_research(&batch,1)?;
         let project=w.research_progress(id).expect("authorized civic spending");
         let fee=i64::from(project.required_days);
         let subject=project.technology;
+        assert_eq!(subject,"professional_civil_service","first prerequisite of budget_audit for member_audits");
         assert!(fee<=cap);
         assert!(w.ledger.has_payment(&format!("research:{id}:{subject}:{minute}:0"),&payer,
             &format!("account:market_receipts:{market}"),fee,"research",subject));

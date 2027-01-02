@@ -1,10 +1,26 @@
 //! One close only. A comparison may guide a paid local shift, never replace it.
 use super::{practice::{subjects, working_method}, InitialWorld, MINUTES_PER_DAY};
 use crate::{formal_work::FactoryBooking, tech_pm::ProductionMethod};
+use serde::{Deserialize, Serialize};
 use std::{borrow::Cow, collections::{BTreeMap, BTreeSet}};
 
+// The closing shift can have several comparisons. Record only their kinds:
+// an installation or an open-market purchase does not identify an instructor.
+#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PracticeContact {
+    WorkerTransfer,
+    SpotPurchase,
+    NamedMaterials,
+    NamedEquipment,
+    Commissioning,
+    CalibratedExhibit,
+}
+
+type Comparisons = BTreeMap<&'static str, BTreeSet<PracticeContact>>;
+
 #[derive(Default)]
-pub(super) struct Contacts(BTreeMap<String, BTreeSet<&'static str>>, SpotSamples);
+pub(super) struct Contacts(BTreeMap<String, Comparisons>, SpotSamples);
 
 // The goods posting dates release from stock. A replacement carriage can
 // have a later ticket, but the surviving fare must be paid by arrival.
@@ -75,16 +91,24 @@ fn operating_shift<'a>(w:&'a InitialWorld,party:&crate::formal_bootstrap::market
 }
 
 impl Contacts {
+    fn record(&mut self, org: &str, id: &'static str, contact: PracticeContact) {
+        self.0.entry(org.into()).or_default().entry(id).or_default().insert(contact);
+    }
+
+    pub(super) fn sources(&self, org: &str, id: &str) -> impl Iterator<Item = PracticeContact> + '_ {
+        self.0.get(org).and_then(|topics| topics.get(id)).into_iter().flatten().copied()
+    }
+
     pub(super) fn supports(&self, org: &str, id: &str) -> bool {
-        self.0.get(org).is_some_and(|topics| topics.contains(id))
+        self.sources(org, id).next().is_some()
     }
 
     pub(super) fn measured(&mut self, shop: &str) {
-        self.0.entry(shop.into()).or_default().insert("metric_standards");
+        self.record(shop, "metric_standards", PracticeContact::CalibratedExhibit);
     }
 
     fn compare(&mut self, buyer: &str, source: &ProductionMethod, local: &ProductionMethod,
-               known: impl Fn(&str) -> bool) {
+               contact: PracticeContact, known: impl Fn(&str) -> bool) {
         if source.recipe != local.recipe { return; }
         // The advanced operator has actually run the corresponding downstream
         // process. The receiving shop must still work the exact powered base.
@@ -94,14 +118,14 @@ impl Contacts {
                             ("steelworks.regulated","individual_electric_drives"),
                             ("cotton_mill.blended","synthetic_fibres")] {
             if source.id==method && subjects(local).contains(&id) && known(id) {
-                self.0.entry(buyer.into()).or_default().insert(id);
+                self.record(buyer, id, contact);
             }
         }
         for &id in subjects(source) {
             if !matches!(id,"continuous_rolling"|"synthetic_fibres")
                 && !(source.recipe=="steelworks" && matches!(id,"automatic_regulators"|"individual_electric_drives"))
                 && subjects(local).contains(&id) && known(id) {
-                self.0.entry(buyer.into()).or_default().insert(id);
+                self.record(buyer, id, contact);
             }
         }
     }
@@ -111,28 +135,20 @@ impl Contacts {
         let line = |org: &str| w.enterprises.lines.get(w.organization(org)?.firm.as_deref()?);
         let Some(source) = line(seller).and_then(|l| l.method_on(day + 1)) else { return };
         let Some(local) = line(buyer).and_then(|l| l.plant.method.as_deref()) else { return };
-        self.compare(buyer, source, local, |id| w.technology_known_by(seller, id, day));
+        self.compare(buyer, source, local, PracticeContact::NamedEquipment,
+            |id| w.technology_known_by(seller, id, day));
     }
 
 
     // The shared task is bounded by both working recipes and by the material
     // connecting them. A generic "machinery" label cannot confer a patent.
     fn compare_operation(&mut self, buyer:&str, source:&ProductionMethod, local:&ProductionMethod,
-                         good:&str, known:impl Fn(&str)->bool) {
+                         good:&str, contact:PracticeContact, known:impl Fn(&str)->bool) {
         if source.recipe==local.recipe || source.outputs_milli.get(good).is_none_or(|&n|n==0)
             || local.inputs_milli.get(good).is_none_or(|&n|n==0) {return;}
-        let operations:&[&'static str]=match good {
-            "steel"|"copper"|"copper_ore"=>&["metric_standards","foundry_reference_samples"],
-            "pig_iron"=>&["ironworks","foundry_reference_samples"],
-            "machinery"=>&["metric_standards","gauge_blocks","abrasive_wheels","self_aligning_bearings"],
-            "industrial_chemicals"=>&["chemical_processing","process_air_control"],
-            "wheat"=>&["grain_grading"],
-            "meat"=>&["meat_inspection"],
-            _=>return,
-        };
-        for &id in operations {
+        for &id in material_operations(good) {
             if subjects(source).contains(&id) && subjects(local).contains(&id) && known(id) {
-                self.0.entry(buyer.to_owned()).or_default().insert(id);
+                self.record(buyer, id, contact);
             }
         }
     }
@@ -165,7 +181,7 @@ impl Contacts {
                 || w.contact_method(&terms.seller.firm, day+1, minute/MINUTES_PER_DAY)
                     .is_none_or(|m|m.id!=source.id || m.recipe=="oil_refinery"
                         && m.outputs_milli.get(good).is_none_or(|&n|n==0)) {continue;}
-            self.compare_operation(terms.buyer.org.as_str(),&source,&local,good,
+            self.compare_operation(terms.buyer.org.as_str(),&source,&local,good,PracticeContact::NamedMaterials,
                 |id|w.technology_known_by(terms.seller.org.as_str(),id,day-1));
         }
     }
@@ -176,9 +192,8 @@ impl Contacts {
             // Installation supports calibration and mechanical operation only.
             // The usual shift receipt, staffing, date and study minimum still apply.
             for &id in subjects(m) {
-                if matches!(id,"metric_standards"|"gauge_blocks"|"abrasive_wheels"|"self_aligning_bearings"
-                    |"individual_electric_drives"|"mechanical_reaping"|"process_air_control"|"turbine_generation") {
-                    self.0.entry(owner.clone()).or_default().insert(id);
+                if commissioning_subject(id) {
+                    self.record(&owner, id, PracticeContact::Commissioning);
                 }
             }
         }
@@ -201,11 +216,11 @@ impl Contacts {
                 }
                 if source.recipe!=local.recipe {
                     for good in source.outputs_milli.keys() {
-                        self.compare_operation(&current.operator,&source,&local,good,
+                        self.compare_operation(&current.operator,&source,&local,good,PracticeContact::WorkerTransfer,
                             |id|w.technology_known_by(&old.operator,id,old.end/MINUTES_PER_DAY-1));
                     }
                 }
-                self.compare(&current.operator, &source, &local, |id|
+                self.compare(&current.operator, &source, &local, PracticeContact::WorkerTransfer, |id|
                     w.technology_known_by(&old.operator, id, old.end / MINUTES_PER_DAY - 1));
             }
         }
@@ -227,6 +242,39 @@ struct SpotOpening {
     method:String,
     account:String,
     retained:BTreeMap<String,i64>,
+}
+
+fn material_operations(good: &str) -> &'static [&'static str] {
+    match good {
+        "steel" | "copper" | "copper_ore" => &["metric_standards", "foundry_reference_samples"],
+        "pig_iron" => &["ironworks", "foundry_reference_samples"],
+        "machinery" => &["metric_standards", "gauge_blocks", "abrasive_wheels", "self_aligning_bearings"],
+        "industrial_chemicals" => &["chemical_processing", "process_air_control"],
+        "wheat" => &["grain_grading"],
+        "meat" => &["meat_inspection"],
+        _ => &[],
+    }
+}
+
+fn commissioning_subject(id: &str) -> bool {
+    matches!(id, "metric_standards" | "gauge_blocks" | "abrasive_wheels" | "self_aligning_bearings"
+        | "individual_electric_drives" | "mechanical_reaping" | "process_air_control" | "turbine_generation")
+}
+
+// Restore can check the historical local method. Transient arrivals and staff
+// bookings are not retained for every old shift. Never infer a missing contact.
+impl PracticeContact {
+    pub(super) fn applies(self, method: &ProductionMethod, id: &str) -> bool {
+        let workshop = matches!(method.recipe.as_str(), "machine_works" | "railway_works");
+        match self {
+            Self::WorkerTransfer => true,
+            Self::SpotPurchase => method.inputs_milli.iter().any(|(g, &n)| n > 0 && comparison_subject(g) == Some(id)),
+            Self::NamedMaterials => method.inputs_milli.iter().any(|(g, &n)| n > 0 && material_operations(g).contains(&id)),
+            Self::NamedEquipment => workshop,
+            Self::Commissioning => commissioning_subject(id),
+            Self::CalibratedExhibit => workshop && id == "metric_standards",
+        }
+    }
 }
 
 fn comparison_subject(good:&str)->Option<&'static str> {
@@ -321,11 +369,11 @@ impl Contacts {
                 let Some(&q)=p.inputs.get(&good) else {continue};
                 let Some(left)=lots.get_mut(&good) else {continue};
                 if q<=0 || *left<q || own<0 || q.checked_mul(batches).is_none_or(|n|n-own<q)
-                    || self.0.get(&owner).is_some_and(|t|t.contains(id))
+                    || self.0.get(&owner).is_some_and(|t|t.contains_key(id))
                     || w.technology_known_by(&owner,id,minute/MINUTES_PER_DAY)
                     || w.research_committed_from(&owner,id).is_some() {continue;}
                 *left-=q;
-                self.0.entry(owner.clone()).or_default().insert(id);
+                self.record(&owner, id, PracticeContact::SpotPurchase);
                 break;
             }
         }
@@ -371,31 +419,89 @@ mod tests {
         let machine = catalog.method("machine_works")?;
         let rail = catalog.method("railway_works")?;
         let mut c = Contacts::default();
-        c.compare("a", machine, rail, |_| true);
+        use PracticeContact::{NamedMaterials, WorkerTransfer};
+        c.compare("a", machine, rail, WorkerTransfer, |_| true);
         assert!(!c.supports("a", "metric_standards"));
-        c.compare("a", machine, machine, |id| id == "abrasive_wheels");
+        c.compare("a", machine, machine, WorkerTransfer, |id| id == "abrasive_wheels");
         assert!(c.supports("a", "abrasive_wheels"));
         assert!(!c.supports("a", "metric_standards"));
-        c.compare_operation("mill",catalog.method("farm_wheat")?,catalog.method("flour_mill")?,"wheat",|_|true);
+        c.compare_operation("mill",catalog.method("farm_wheat")?,catalog.method("flour_mill")?,"wheat",NamedMaterials,|_|true);
         assert!(c.supports("mill","grain_grading"));
         assert!(!c.supports("mill","seed_testing"));
-        c.compare_operation("other",machine,rail,"steel",|_|true);
+        c.compare_operation("other",machine,rail,"steel",NamedMaterials,|_|true);
         assert!(!c.supports("other","metric_standards"));
         let mixed = catalog.method("oil_refinery")?;
         let mut original = mixed.clone();
         original.outputs_milli.remove("industrial_chemicals");
-        c.compare("still", mixed, &original, |_| true);
-        c.compare("still", &original, mixed, |_| true);
+        c.compare("still", mixed, &original, WorkerTransfer, |_| true);
+        c.compare("still", &original, mixed, WorkerTransfer, |_| true);
         assert!(c.supports("still", "petroleum_distillation"));
         assert!(!c.supports("still", "chemical_processing"));
         let paper = catalog.method("paper_mill")?;
-        c.compare_operation("paper", &original, paper, "industrial_chemicals", |_| true);
+        c.compare_operation("paper", &original, paper, "industrial_chemicals", NamedMaterials, |_| true);
         assert!(!c.supports("paper", "chemical_processing"));
-        c.compare_operation("paper", mixed, paper, "industrial_chemicals", |_| true);
+        c.compare_operation("paper", mixed, paper, "industrial_chemicals", NamedMaterials, |_| true);
         assert!(c.supports("paper", "chemical_processing"));
         c.measured("b");
         assert!(c.supports("b", "metric_standards"));
         assert!(!c.supports("b", "abrasive_wheels"));
+        Ok(())
+    }
+
+    #[test]
+    fn tech_practice_sources_keep_each_matching_channel_once() -> std::io::Result<()> {
+        use PracticeContact::{CalibratedExhibit, NamedEquipment, NamedMaterials, WorkerTransfer};
+        let catalog = crate::tech_pm::catalog();
+        let machine = catalog.method("machine_works")?;
+        let steel = catalog.method("steelworks")?;
+        let mut c = Contacts::default();
+        for _ in 0..2 {
+            c.measured("shop");
+            c.compare("shop", machine, machine, NamedEquipment, |id| id == "metric_standards");
+            c.compare_operation("shop", steel, machine, "steel", NamedMaterials, |_| true);
+            c.compare_operation("shop", steel, machine, "steel", WorkerTransfer, |_| true);
+        }
+        assert_eq!(c.sources("shop", "metric_standards").collect::<Vec<_>>(),
+            [WorkerTransfer, NamedMaterials, NamedEquipment, CalibratedExhibit]);
+        assert!(!c.supports("shop", "gauge_blocks"));
+        assert!(!c.supports("other", "metric_standards"));
+        Ok(())
+    }
+
+    #[test]
+    fn tech_practice_sources_attach_only_to_selected_paid_shifts() -> std::io::Result<()> {
+        use crate::formal_bootstrap::WorldBootstrap;
+        let mut w = WorldBootstrap::load()?.create("german_empire")?;
+        w.clock.advance_minutes(MINUTES_PER_DAY)?;
+        let mut local = w.local_economic_inputs(&BTreeMap::new());
+        w.settle_industrial_plants(w.clock, &mut local)?;
+        // Supply comparisons at the observer boundary. This fixture does
+        // not create workers or claim to exercise the transfer payroll.
+        let mut contacts = Contacts::default();
+        for line in w.enterprises.lines.values() {
+            let Some(m) = line.plant.method.as_deref() else { continue };
+            for &id in subjects(m) {
+                contacts.record(&line.plant.organization(), id, PracticeContact::WorkerTransfer);
+            }
+        }
+        w.observe_industrial_practice(1, &contacts);
+        w.technology_v2.last_closed_day = Some(1);
+        w.validate_industrial_practice()?;
+        let mut selected = 0;
+        for (org, topics) in &contacts.0 {
+            let mut count = 0;
+            for &id in topics.keys() {
+                for sample in w.industrial_practice_sources(org, id) {
+                    assert_eq!(sample.contacts.as_deref(), Some(&[PracticeContact::WorkerTransfer][..]));
+                    assert_eq!(w.ledger.payment_minute(&sample.receipt), Some(MINUTES_PER_DAY));
+                    assert_eq!(w.industrial_practice_assisted(org, id), None);
+                    count += 1;
+                }
+            }
+            assert!(count <= 1);
+            selected += count;
+        }
+        assert!(selected > 0);
         Ok(())
     }
 

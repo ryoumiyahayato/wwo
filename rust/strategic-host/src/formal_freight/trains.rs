@@ -9,6 +9,8 @@ use std::collections::BTreeSet;
 mod learning;
 #[path="trains/works.rs"]
 mod works;
+#[path="trains/haulage.rs"]
+mod haulage;
 #[path="trains/fuel.rs"]
 mod fuel;
 
@@ -27,6 +29,9 @@ pub(in crate::formal_bootstrap::freight) struct Trains{
     engines:BTreeMap<String,Engine>,
     #[serde(skip_serializing_if="BTreeMap::is_empty")]
     arrivals:BTreeMap<u64,String>,
+    // Keep the first outgoing ticket per powered unit until a repeat is witnessed.
+    #[serde(skip_serializing_if="BTreeMap::is_empty")]
+    first_hauls:BTreeMap<String,u64>,
     runs:BTreeMap<u64,Run>, // outgoing ticket, not the lot's latest dispatch
     #[serde(skip)] crews:BTreeMap<u64,(i64,i64)>,
     #[serde(skip)] funds:BTreeMap<u64,i64>,
@@ -117,7 +122,7 @@ impl Trains{
         l.dispatches.first().and_then(|leg|self.runs.get(&leg.reservation_id)).is_some_and(|r|r.lot==l.id
             && self.engines.get(&r.owner).is_some_and(|e|e.firm==l.owner && e.account==payer))
     }
-    pub(in crate::formal_bootstrap::freight) fn empty(&self)->bool{self.engines.is_empty() && self.permits.is_empty() && self.runs.is_empty() && self.arrivals.is_empty() && self.fuel.empty()}
+    pub(in crate::formal_bootstrap::freight) fn empty(&self)->bool{self.engines.is_empty() && self.permits.is_empty() && self.runs.is_empty() && self.arrivals.is_empty() && self.first_hauls.is_empty() && self.fuel.empty()}
     pub(in crate::formal_bootstrap::freight) fn returns(&self)->impl Iterator<Item=u64>+'_{
         self.runs.values().filter(|r|r.done.is_none()).filter_map(|r|Some(r.back.as_ref()?.ticket))
             .chain(self.fuel.moving())
@@ -128,6 +133,7 @@ impl Trains{
     pub(in crate::formal_bootstrap::freight) fn pins(&self)->impl Iterator<Item=u64>+'_{
         self.engines.values().flat_map(|e|[Some(e.proof),e.last.and_then(|t|self.runs.get(&t)).map(|r|r.lot)].into_iter().flatten())
             .chain(self.fuel.proofs().filter_map(|t|self.runs.get(&t).map(|r|r.lot)))
+            .chain(self.first_hauls.values().filter_map(|t|self.runs.get(t).map(|r|r.lot)))
     }
     pub(in crate::formal_bootstrap::freight) fn retain(&mut self,lots:&BTreeMap<u64,FreightLot>,live:&mut crate::formal_ledger::Retention){
         self.fuel.retain(&self.engines,live);
@@ -317,7 +323,8 @@ impl InitialWorld{
         }
         self.validate_fuel()?;
         self.valid_diesel_equipment()?;
-        self.validate_metered_oil()
+        self.validate_metered_oil()?;
+        self.validate_first_hauls()
     }
     pub(super) fn depart_train(&mut self,t:u64,r:Run,unit:&str,center:&str)->io::Result<()>{
         self.charge_train_shift(r.route,center,HOURS,r.cost(),r.back_limit)?;

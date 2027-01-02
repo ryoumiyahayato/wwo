@@ -1,6 +1,6 @@
 //! A production receipt is a dated observation at one physical line. Only
 //! separated observations of the same subject can establish independent use.
-use super::{exchange::{shift_present, ShiftSeal}, invalid, InitialWorld, MINUTES_PER_DAY};
+use super::{contacts::PracticeContact, exchange::shift_present, invalid, InitialWorld, MINUTES_PER_DAY};
 use crate::{formal_enterprise::IndustrialPlant, tech_pm::ProductionMethod};
 use serde::{Deserialize, Serialize};
 use std::{borrow::Cow, collections::{BTreeMap, BTreeSet}, io};
@@ -11,7 +11,31 @@ const OBSERVATIONS: usize = 5;
 
 #[derive(Default, Serialize, Deserialize)]
 #[serde(transparent)]
-pub(super) struct Practice(BTreeMap<String, BTreeMap<String, Vec<ShiftSeal>>>);
+pub(super) struct Practice(BTreeMap<String, BTreeMap<String, Vec<PracticeShift>>>);
+
+#[derive(Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PracticeShift {
+    pub day: u32,
+    pub receipt: String,
+    /// Absent on legacy seals. An empty list records a shift without support.
+    #[serde(default, skip_serializing_if = "Option::is_none", deserialize_with = "read_contacts")]
+    pub contacts: Option<Vec<PracticeContact>>,
+}
+
+fn read_contacts<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<Vec<PracticeContact>>, D::Error> {
+    let contacts = Vec::<PracticeContact>::deserialize(d)?;
+    if contacts.iter().enumerate().any(|(i, c)| contacts[..i].contains(c)) {
+        return Err(serde::de::Error::custom("duplicate industrial practice contact"));
+    }
+    // close_spot skips an already supported subject. Only commissioning
+    // runs later and can provide additional support for that same sample.
+    if contacts.contains(&PracticeContact::SpotPurchase) && contacts.iter().any(|c|
+        !matches!(c, PracticeContact::SpotPurchase | PracticeContact::Commissioning)) {
+        return Err(serde::de::Error::custom("conflicting spot practice contact"));
+    }
+    Ok(Some(contacts))
+}
 
 impl Practice {
     pub(super) fn empty(&self) -> bool { self.0.is_empty() }
@@ -22,7 +46,7 @@ impl Practice {
                 && i64::from(samples[OBSERVATIONS - 1].day) <= day)
     }
 
-    pub(super) fn observations(&self, owner: &str) -> impl Iterator<Item = (&str, &[ShiftSeal])> {
+    pub(super) fn observations(&self, owner: &str) -> impl Iterator<Item = (&str, &[PracticeShift])> {
         self.0.get(owner).into_iter().flat_map(|rows| rows.iter())
             .map(|(id, seals)| (id.as_str(), seals.as_slice()))
     }
@@ -114,6 +138,15 @@ pub(super) fn subjects(method: &ProductionMethod) -> &'static [&'static str] {
             &["chemical_processing", "superphosphate", "process_air_control"],
         "chemical_works" if consumes("coal") && (consumes("salt") || draws("air_water")) && makes("industrial_chemicals") =>
             &["chemical_processing", "process_air_control"],
+        // The boil and melt use the same chemical feed in both furnace variants.
+        // A coke oven only demonstrates recovery when it also yields chemicals.
+        "soap_works" if consumes("vegetable_oil") && consumes("industrial_chemicals")
+            && consumes("coal") && makes("soap") => &["chemical_processing"],
+        "glassworks" if consumes("limestone") && consumes("industrial_chemicals")
+            && consumes("coal") && makes("glass") => &["chemical_processing"],
+        "coke_works" if method.id == "coke_works.recovery" && consumes("coal")
+            && consumes("machinery") && makes("coke") && makes("industrial_chemicals") =>
+            &["chemical_processing"],
         "paper_mill" if consumes("paper_pulp") && consumes("industrial_chemicals") && makes("paper") =>
             &["process_air_control", "chemical_processing", "metric_standards"],
         "cotton_mill" if method.id=="cotton_mill.electric" && consumes("electricity_service")
@@ -141,7 +174,7 @@ fn spacing(days: u16) -> u32 {
     u32::from(days).div_ceil(OBSERVATIONS as u32 - 1)
 }
 
-fn due(samples: &[ShiftSeal], day: u32, days: u16, staff: i64, comparison: bool) -> bool {
+fn due(samples: &[PracticeShift], day: u32, days: u16, staff: i64, comparison: bool) -> bool {
     if samples.len() >= OBSERVATIONS || staff < 2 { return false; }
     // A small shift needs additional repetition before sampling. The fixed
     // minimum distance is independent of any transient headcount on restore.
@@ -151,6 +184,24 @@ fn due(samples: &[ShiftSeal], day: u32, days: u16, staff: i64, comparison: bool)
 }
 
 impl InitialWorld {
+    /// Only selected production observations, in settlement order. Does not
+    /// credit paid research, acceptance of a licence, or unselected contacts.
+    pub fn industrial_practice_sources(&self, owner: &str, subject: &str) -> &[PracticeShift] {
+        self.technology_v2.practice.0.get(owner).and_then(|topics| topics.get(subject))
+            .map_or(&[], Vec::as_slice)
+    }
+
+    /// A completed series is independent only when all five seals explicitly
+    /// record no support. One recorded contact suffices even in a mixed save.
+    pub fn industrial_practice_assisted(&self, owner: &str, subject: &str) -> Option<bool> {
+        let samples = self.industrial_practice_sources(owner, subject);
+        if samples.len() != OBSERVATIONS { return None; }
+        if samples.iter().any(|s| s.contacts.as_ref().is_some_and(|v| !v.is_empty())) {
+            return Some(true);
+        }
+        samples.iter().all(|s| s.contacts.is_some()).then_some(false)
+    }
+
     // A paid worker can attest an old shift. Opening equipment applies only
     // through the first signing day, even if a later job reinstalls the same PM.
     pub(super) fn contact_method(&self, firm: &str, day: i64, closing_day: i64) -> Option<Cow<'_, ProductionMethod>> {
@@ -272,8 +323,9 @@ impl InitialWorld {
             let Some(receipt) = candidates.into_iter().find(|r| (!requires_payroll(&plant.recipe,subject) || r==&wage)
                 && !self.ledger.disputed(r) && shift_present(&self.ledger, plant, day, r))
                 else { continue };
+            let contacts = Some(contacts.sources(&owner, subject).collect());
             self.technology_v2.practice.0.entry(owner).or_default().entry(subject.to_owned())
-                .or_default().push(ShiftSeal { day, receipt });
+                .or_default().push(PracticeShift { day, receipt, contacts });
         }
     }
 
@@ -300,6 +352,18 @@ impl InitialWorld {
                 }
                 for s in samples {
                     let day = i64::from(s.day);
+                    let method = line.method_on(day).ok_or_else(|| invalid("missing practice method"))?;
+                    if let Some(contacts) = &s.contacts {
+                        if contacts.iter().any(|c| !c.applies(method, id))
+                            || contacts.contains(&PracticeContact::Commissioning)
+                                && !line.state.contracts().any(|job| {
+                                    job.remaining_days == 0 && job.machinery_milli > 0 && job.target_id == method.id
+                                        && job.started_minute == (day - i64::from(method.retrofit_days) - 1) * MINUTES_PER_DAY
+                                })
+                        {
+                            return Err(invalid("inapplicable industrial practice contact"));
+                        }
+                    }
                     if self.technology_known_by(owner, id, day - 1)
                         || committed.is_some_and(|start| start < day)
                         || !used.insert(s.day) || self.technology_v2.last_closed_day.is_none_or(|d| s.day > d)
@@ -307,7 +371,7 @@ impl InitialWorld {
                         // Legacy seals contain no lot count. Finance has not yet
                         // been restored here. Preserve receipted catalogue-era
                         // samples, never infer historical lots from today's plant.
-                        || line.method_on(day).is_none_or(|m| !subjects(m).contains(&id.as_str()))
+                        || !subjects(method).contains(&id.as_str())
                         || rolling_dependency(&plant.recipe,id) && !self.rolling_practice_pair(plant,day,false)
                         || requires_payroll(&plant.recipe,id) && s.receipt!=format!("private-wage:{}:{}",plant.site(),day*MINUTES_PER_DAY)
                         || !shift_present(&self.ledger, plant, s.day, &s.receipt)
@@ -325,6 +389,10 @@ impl InitialWorld {
         Ok(())
     }
 }
+
+#[cfg(test)]
+#[path = "practice/natural.rs"]
+mod natural;
 
 #[cfg(test)]
 mod tests {
@@ -395,7 +463,7 @@ mod tests {
                 assert!(!due(series, day - 1, 200, 100, false));
                 assert!(!due(series, day, 200, 9, false));
             }
-            series.push(ShiftSeal { day, receipt: format!("fixture:{day}") });
+            series.push(PracticeShift { day, receipt: format!("fixture:{day}"), contacts: Some(vec![]) });
         }
         assert!(!due(series, 301, 200, 100, false));
         assert!(!practice.mastered("shop", "topic", 200));
@@ -409,15 +477,29 @@ mod tests {
         let mut contacts = super::super::contacts::Contacts::default();
         contacts.measured("host_shop");
         let supported = |org| contacts.supports(org, "metric_standards");
-        let mut samples = vec![ShiftSeal { day: 1, receipt: "first".into() }];
+        let mut samples = vec![PracticeShift { day: 1, receipt: "first".into(), contacts: None }];
         for day in [51, 101, 151, 201] {
             assert!(!due(&samples, day, 200, 9, supported("other")));
             assert!(!due(&samples, day - 1, 200, 9, supported("host_shop")));
             assert!(!due(&samples, day, 200, 1, supported("host_shop")));
             assert!(due(&samples, day, 200, 9, supported("host_shop")));
-            samples.push(ShiftSeal { day, receipt: format!("shift:{day}") });
+            samples.push(PracticeShift { day, receipt: format!("shift:{day}"), contacts: None });
         }
         assert!(!due(&samples, 251, 200, 9, supported("host_shop")));
+    }
+
+    #[test]
+    fn tech_practice_sources_reject_invalid_channel_lists() {
+        for contacts in [
+            serde_json::json!(null),
+            serde_json::json!(["unknown"]),
+            serde_json::json!(["worker_transfer", "worker_transfer"]),
+            serde_json::json!(["worker_transfer", "spot_purchase"]),
+            serde_json::json!([{"worker_transfer": "someone"}]),
+        ] {
+            let seal = serde_json::json!({"day": 1, "receipt": "fixture", "contacts": contacts});
+            assert!(serde_json::from_value::<PracticeShift>(seal).is_err());
+        }
     }
 
     #[test]

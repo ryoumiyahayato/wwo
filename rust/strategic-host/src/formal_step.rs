@@ -461,6 +461,7 @@ impl InitialWorld {
             }
             let daily = Some(minute) == day_boundary;
             let close = daily.then(std::time::Instant::now);
+            let mut milestone_facts = Vec::new();
             let productive_inputs = if daily {
                 // Reject a stale macro close before enabling incomplete-day quarantine.
                 if self.macro_economy.last_settlement_hour()
@@ -475,7 +476,7 @@ impl InitialWorld {
                 }
                 self.pending_day_start = Some(self.clock);
                 self.intraday.boundary_target_minute = Some(minute);
-                Some(phase!("settle_day", self.settle_day(boundary, managed_population))?)
+                Some(phase!("settle_day", self.settle_day(boundary, &mut milestone_facts, managed_population))?)
             } else {
                 // From the first transport write until every arrival/action at this
                 // minute finishes, the only recovery point is a previous complete slot.
@@ -604,6 +605,7 @@ impl InitialWorld {
                 phase!("advance_army_day", self.advance_army_day())?;
                 self.close_rear(&mut inputs,rear);
                 mark("advance_army_day");
+                phase!("close_technology_v2_milestones", self.close_technology_v2_milestones(boundary, milestone_facts))?;
                 #[cfg(test)]
                 let mut allocations = day_measurement::start();
                 phase!("advance_allocations", self.advance_allocations())?;
@@ -690,6 +692,7 @@ impl InitialWorld {
     fn settle_day(
         &mut self,
         boundary: GameClock,
+        milestone_facts: &mut Vec<crate::tech_v2::milestones::Observation>,
         managed_population: &BTreeMap<String, u64>,
     ) -> io::Result<(BTreeMap<String, crate::formal_macro::LocalInputs>,super::army::ShiftOffers, crate::formal_ledger::producer_clearing::HouseholdIncomeCursor)> {
         // Recruiting invalidates catchments; opening registrations can also
@@ -1000,7 +1003,7 @@ impl InitialWorld {
             phase!("service_retrofits", self.service_retrofits())?;
         });
         timed_detail!("research_succession.technology_evidence", {
-            phase!("close_technology_v2_evidence", self.close_technology_v2_evidence(boundary, rail_evidence))?;
+            *milestone_facts = phase!("close_technology_v2_evidence", self.collect_technology_v2_evidence(boundary, rail_evidence))?;
         });
         // Conversion remains a shift-close decision: use the actual completed
         // shift's inputs, wages, and outputs rather than rewriting them.

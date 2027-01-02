@@ -3,6 +3,10 @@
 use super::*;
 use crate::land_battle::TankModel;
 
+#[cfg(test)]
+#[path="group_tests.rs"]
+mod tests;
+
 const COLUMN:&str="armoured_formations";
 const TEAM:&str="mechanized_combined_arms";
 
@@ -224,21 +228,25 @@ impl InitialWorld {
             let s=self.radios().log[&id].last().unwrap();
             let Some(result)=self.opening_breach(s,marches,issues) else{continue;};
             let g=s.job.group.clone().unwrap();
-            let pos=self.armies.units[&id].point;
-            self.armies.units.get_mut(&g.enemy).unwrap().breach_post(result.places);
-            for (k,n) in [(&id,1),(&g.wing,1+i64::from(result.combined))] {
-                spend(self.armies.units.get_mut(k).unwrap(),n);
-                self.record_tank_use(k,1);
-            }
-            if result.combined{
-                let c=g.lift.as_ref().unwrap();
-                spend(self.armies.units.get_mut(c).unwrap(),1);
-                self.unload_carrier(c);
-            }
-            let log=self.armies.motors.orders.radio.log.get_mut(&id).unwrap().last_mut().unwrap();
-            log.received=Some(pos);
-            log.breach=Some(result);
+            self.record_breach(&id,g,result);
         }
+    }
+
+    fn record_breach(&mut self,id:&str,g:Group,result:Breach){
+        let pos=self.armies.units[id].point;
+        self.armies.units.get_mut(&g.enemy).unwrap().breach_post(result.places);
+        for (k,n) in [(id,1),(g.wing.as_str(),1+i64::from(result.combined))] {
+            spend(self.armies.units.get_mut(k).unwrap(),n);
+            self.record_tank_use(k,1);
+        }
+        if result.combined{
+            let c=g.lift.as_ref().unwrap();
+            spend(self.armies.units.get_mut(c).unwrap(),1);
+            self.unload_carrier(c);
+        }
+        let log=self.armies.motors.orders.radio.log.get_mut(id).unwrap().last_mut().unwrap();
+        log.received=Some(pos);
+        log.breach=Some(result);
     }
 
     pub(in crate::formal_bootstrap::army) fn group_spent(&self,id:&str)->(bool,bool){
@@ -250,6 +258,45 @@ impl InitialWorld {
             let wing=g.wing==id;
             (s.job.army==id || wing).then_some((true,wing && r.combined))
         }).unwrap_or_default()
+    }
+
+    // Only record_breach writes both fields, after charging ammunition and
+    // posting a sortie to each car. A paid watch can finish without either.
+    fn completed_rally(&self,s:&Shift)->bool{
+        let j=&s.job;
+        let (Some(p),Some(serial),Some(shot))=(s.received,&j.vehicle,&s.breach) else{return false;};
+        let batch=j.batch();
+        j.day>0 && j.task==Task::Rally && good(p)
+            && self.place_coordinates(&j.station).is_some_and(|site|ground_distance_metres(site,p)<=j.range())
+            && self.valid_group(j,Some(shot),Some(p))
+            && self.radio_hull_record(&j.army,&j.owner,serial,j.day)
+            && s.totals().is_some() && s.clear(self) && self.ledger.has_payment_batch(&batch)
+            && s.paid(self,&batch).unwrap_or(false)
+    }
+
+    pub(in crate::formal_bootstrap) fn completed_armoured_formations(&self,day:i64)
+        ->impl Iterator<Item=(&str,&str,&str,[f64;2],u32)> {
+        self.radios().log.iter().filter_map(move |(id,log)|{
+            let (today,prior)=log.split_last()?;
+            let j=&today.job;
+            let wing=&j.group.as_ref()?.wing;
+            if j.day!=day || j.army!=*id || !self.completed_rally(today){return None;}
+            // One paid radio batch per treasury per day. Never merge
+            // different commands, substitute wings, or count a replay twice.
+            let mut batches=BTreeSet::from([j.batch()]);
+            for s in prior {
+                let old=&s.job;
+                if old.day<day && old.owner==j.owner && old.army==*id
+                    && old.group.as_ref().is_some_and(|g|g.wing==*wing)
+                    && self.completed_rally(s){batches.insert(old.batch());}
+            }
+            let n=u32::try_from(batches.len()).ok()?;
+            for army in [id,wing] {
+                if self.armies.units.get(army)?.government!=j.owner
+                    || !self.group_sorties_posted(army,&j.owner,day,u64::from(n)){return None;}
+            }
+            Some((j.owner.as_str(),id.as_str(),wing.as_str(),today.received?,n))
+        })
     }
 
     pub(super) fn valid_group(&self,j:&Job,shot:Option<&Breach>,received:Option<[f64;2]>)->bool{

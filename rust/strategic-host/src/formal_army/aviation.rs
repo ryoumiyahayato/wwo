@@ -48,6 +48,8 @@ const RECON:&str="aerial_reconnaissance";
 pub(super) struct AirSection{
     orders:BTreeMap<String,Permit>,
     #[serde(skip_serializing_if="BTreeMap::is_empty")]
+    cancelled:BTreeMap<String,i64>,
+    #[serde(skip_serializing_if="BTreeMap::is_empty")]
     offers:BTreeMap<String,frame::Offer>,
     logs:BTreeMap<String,Vec<Entry>>,
     #[serde(skip_serializing_if="BTreeMap::is_empty")]
@@ -232,7 +234,7 @@ impl Entry{
         && self.engine.as_ref().is_none_or(|e|!w.ledger.disputed(&e.source))}
 }
 impl AirSection{
-    pub(super) fn empty(&self)->bool{self.orders.is_empty() && self.logs.is_empty() && self.offers.is_empty()}
+    pub(super) fn empty(&self)->bool{self.orders.is_empty() && self.cancelled.is_empty() && self.logs.is_empty() && self.offers.is_empty()}
     pub(in crate::formal_bootstrap) fn receipts(&self)->impl Iterator<Item=String>+'_{
         self.logs.values().flatten().flat_map(|e|e.ids().chain(e.engine.as_ref().map(|v|v.source.clone())))
     }
@@ -284,7 +286,7 @@ impl InitialWorld{
         crate::calendar::date_at_day(day-1).0>=1911 && self.technology_known_by(o,"military_aviation",day-1)
             && self.patrol_jobs(o,day,true).into_iter().any(|j|self.air_watch_quote(j).is_some())
     }
-    fn air_jobs(&self,o:&str,day:i64)->Vec<Job>{
+    fn operational_air_jobs(&self,o:&str,day:i64)->Vec<Job>{
         let mut jobs=self.support_jobs(o,day,false);
         jobs.extend(self.battery_jobs(o,day,false));
         jobs.extend(self.fighter_jobs(o,day,false));
@@ -300,7 +302,13 @@ impl InitialWorld{
         if self.technology_known_by(o,RECON,day-1){
             for j in self.patrol_jobs(o,day,false){if !jobs.contains(&j){jobs.push(j);}}
         }
-        for j in self.photo_jobs(o,day){if !jobs.contains(&j){jobs.push(j);}}
+        jobs
+    }
+    fn air_jobs(&self,o:&str,day:i64,manual:bool)->Vec<Job>{
+        // A directed government can continue the survey school's work.
+        // Never select a tactical mission on its behalf.
+        let mut jobs=if manual || !self.player_directs(o){self.operational_air_jobs(o,day)}else{Vec::new()};
+        for j in self.photo_jobs(o,day,!manual){if !jobs.contains(&j){jobs.push(j);}}
         self.sequence_air_jobs(o,&mut jobs);
         jobs.retain(|j|!self.armies.air.logs.get(&j.base.trainer).and_then(|v|v.last()).is_some_and(|e|e.open_duty(day-1)));
         jobs
@@ -335,7 +343,7 @@ impl InitialWorld{
         if let Some(p)=self.armies.air.orders.get(o){
             rows.push((format!("watch:cancel:{}",p.job.batch()),format!("撤回{}",p.job.label())));
         }else{
-            for job in self.air_jobs(o,day+1){
+            for job in self.air_jobs(o,day+1,true){
                 let Some(q)=self.air_watch_quote(job) else{continue;};
                 let Some(cost)=q.cost() else{continue;};
                 rows.push((q.job.key(cost),format!("{} · {} · {}人时，次日限付{}，民航先排",q.job.workplace().center,q.job.label(),
@@ -348,12 +356,18 @@ impl InitialWorld{
         self.ensure_no_incomplete_day()?;
         if key.starts_with("watch:engine:") || key.starts_with("watch:withdraw:"){return self.sign_engine(o,key);}
         if key.is_empty() || !self.air_watch_choices(o).iter().any(|(k,_)|k==key){return Err(invalid("军机班次或报价已变"));}
-        if key.starts_with("watch:cancel:"){self.armies.air.orders.remove(o);return Ok(());}
+        if key.starts_with("watch:cancel:"){
+            if let Some(p)=self.armies.air.orders.remove(o){
+                self.armies.air.cancelled.insert(o.into(),p.job.day);
+            }
+            return Ok(());
+        }
         if key.starts_with("watch:stop:"){return self.stop_air_watch(o,key);}
         if key.starts_with("watch:delay:"){return self.pay_delay(o,key,true);}
-        for j in self.air_jobs(o,self.clock.current_day()+1){
+        for j in self.air_jobs(o,self.clock.current_day()+1,true){
             let Some(q)=self.air_watch_quote(j) else{continue;};
             let Some(limit)=q.cost().filter(|n|q.job.key(*n)==key) else{continue;};
+            self.armies.air.cancelled.remove(o);
             self.armies.air.orders.insert(o.into(),Permit{job:q.job,limit,signer:self.player.clone()});
             return Ok(());
         }

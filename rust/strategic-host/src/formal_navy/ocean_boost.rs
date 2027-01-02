@@ -14,7 +14,7 @@ impl Expedition {
     }
     pub(super) fn faster(&self)->Option<Self>{
         let e=Self{outward:self.outward.clone(),homeward:self.homeward.clone(),departed:self.departed,
-            days_sailed:0,departure_fuel:self.departure_fuel,automatic:self.automatic,boost:true};
+            searched:None,days_sailed:0,departure_fuel:self.departure_fuel,automatic:self.automatic,boost:true};
         if e.total()>=self.total() || e.required()>DEEP_TANK{return None;}
         Some(e)
     }

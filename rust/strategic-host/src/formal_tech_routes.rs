@@ -51,8 +51,18 @@ fn research_margin(method:&ProductionMethod, terms:&LocalTerms<'_>,
         }
         daily.payroll_milli
     };
-    if revenue<=0. {return None;}
+    // A priced output with no buyers earns zero. Inputs and labor still cost money.
     Some(revenue.round() as i128-inputs.round() as i128-payroll)
+}
+
+fn conversion_return(estimate:Option<i128>, target:&ProductionMethod, study:i128,
+    sale:impl Fn(&str,i64)->Option<f64>) -> Option<i128> {
+    estimate.or_else(|| {
+        // Even if the kit is unavailable, the study fee alone bounds the
+        // return when every output has a known, empty order book.
+        target.outputs_milli.iter().all(|(good,&qty)| sale(good,i64::from(qty))==Some(0.))
+            .then_some(-study*1000)
+    })
 }
 
 impl InitialWorld {
@@ -137,7 +147,16 @@ impl InitialWorld {
         let sale=|good:&str,qty:i64| {
             let value=price(good,false)?;
             let (sold,open)=self.macro_economy.commissioned_orders(&center,good);
-            Some(value*(qty as f64).min((sold+open).max(0.)*1000.))
+            let orders=sold+open;
+            if !orders.is_finite() || orders<0. {return None;}
+            // Before the first clearing, an empty book has no sales history.
+            // A separate circuit or one-off order also precludes a zero-sales
+            // conclusion, without projecting a one-off sale over three years.
+            if orders==0. && (self.macro_economy.last_settlement_hour()==0
+                || self.macro_economy.circuit_orders(Some(&line),&center,good)
+                    .map_or_else(||self.macro_economy.commissioning_shortfall(&center,good),
+                        |(gross,_)|gross)>0.) {return None;}
+            Some(value*(qty as f64).min(orders*1000.))
         };
         let cost=|good:&str,qty:f64| {
             let public=price(good,true)?;
@@ -147,7 +166,7 @@ impl InitialWorld {
             Some(public*qty-saving)
         };
         let offset=self.macro_economy.clichy_cement_offset(&line,&center);
-        let baseline=research_margin(active,&terms,Some((&line,offset)),sale,cost)?;
+        let baseline=research_margin(active,&terms,Some((&line,offset)),sale,cost);
         let mut returns=BTreeMap::new();
         for target in options.methods().filter(|m| self.research_conversion(plant,current,m)) {
             let path=self.missing_research(owner,target.required_technologies());
@@ -156,6 +175,7 @@ impl InitialWorld {
             // Scarcity is provisional. Leave the structural prerequisite route
             // available without claiming any profit from absent prices or stock.
             let estimate=||->Option<i128> {
+                let baseline=baseline?;
                 let future=research_margin(target,&terms,None,sale,cost)?;
                 let mut capital=i128::from(target.retrofit_centimes)*1000;
                 // A new kit needs its own purchase. The installed line's net
@@ -169,12 +189,9 @@ impl InitialWorld {
                         +i128::from(target.equipment_milli.get(g).copied().unwrap_or(0))) {return None;}
                 Some(net_gain(baseline,future,study,target.retrofit_days,capital))
             };
-            // Neutral rank for a missing quote. A shared prerequisite is
-            // excluded only when every route has a known negative return.
-            let gain=estimate().unwrap_or(0);
-            for id in path {
-                let best=returns.entry(id.to_owned()).or_insert(gain);
-                *best=(*best).max(gain);
+            // Keep each estimate with the method whose missing studies it priced.
+            if let Some(gain)=conversion_return(estimate(),target,study,sale) {
+                returns.insert(target.id.clone(),gain);
             }
         }
         Some(returns)
@@ -211,6 +228,29 @@ mod tests {
         assert_eq!(research_margin(full,&terms,Some((&line,0)),sale,cost),Some(first+added));
         assert_eq!(research_margin(full,&terms,None,sale,cost),Some(2*added));
         assert_eq!(research_margin(full,&terms,None,sale,|_,_|None),None);
+    }
+
+    #[test]
+    fn tech_route_zero_orders_are_distinct_from_missing_quotes_and_stock() {
+        let target=catalog().method("oil_refinery").unwrap();
+        let terms=LocalTerms {unit_centimes:&|_|Some(1),hourly_wage_milli:&|_,_|Some(1),
+            available_electricity_milli:0};
+        let cost=|_:&str,n:f64|Some(n);
+        let empty=|_:&str,_:i64|Some(0.);
+        let unknown=|_:&str,_:i64|None;
+        let joint=|good:&str,n:i64|Some(if good=="kerosene" {0.} else {100.*n as f64});
+        // At zero sales the old margin was None, neutralizing the entire loss.
+        let margin=research_margin(target,&terms,None,empty,cost);
+        assert_eq!(margin,Some(-10500-900*8));
+        assert_eq!(research_margin(target,&terms,None,unknown,cost),None);
+        assert_eq!(research_margin(target,&terms,None,joint,cost),Some(500*100-10500-900*8));
+        let loss=net_gain(0,margin.unwrap(),30,0,0);
+        assert!(loss<0);
+        assert_eq!(conversion_return(Some(loss),target,30,empty),Some(loss));
+        assert_eq!(conversion_return(None,target,30,empty),Some(-30_000));
+        assert_eq!(conversion_return(None,target,30,unknown),None);
+        assert_eq!(conversion_return(None,target,30,joint),None);
+        assert_eq!(conversion_return(Some(100),target,30,joint),Some(100));
     }
 
     #[test]
