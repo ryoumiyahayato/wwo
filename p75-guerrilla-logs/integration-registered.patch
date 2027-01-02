@@ -1,0 +1,341 @@
+diff --git a/rust/strategic-host/src/formal_army.rs b/rust/strategic-host/src/formal_army.rs
+index 8910f32..3023960 100644
+--- a/rust/strategic-host/src/formal_army.rs
++++ b/rust/strategic-host/src/formal_army.rs
+@@ -335,6 +335,9 @@ impl InitialWorld {
+         let (district, pool) = self
+             .army_recruitment_site(place)
+             .ok_or_else(|| invalid("place lacks a district population pool"))?;
++        if !self.registration_allows_recruitment(district) {
++            return Err(invalid("cannot recruit in contested or occupied districts"));
++        }
+         if self
+             .administration()
+             .get(district)
+@@ -440,6 +443,7 @@ impl InitialWorld {
+         let start = self.armies.units[id].point;
+         let crosses_water = || invalid("land march crosses water; use an explicit naval transport order");
+         let end = self.land_march_point(destination)?.ok_or_else(crosses_water)?;
++        self.validate_concession_entry(owner, end)?;
+         if !self.land_march_connected(start, end)? {
+             return Err(crosses_water());
+         }
+@@ -560,9 +564,11 @@ impl InitialWorld {
+         if !self.administrative_state.has_controller(&army.government) {
+             return None;
+         }
+-        sites.objective(cell, |id| {
++        sites.objective_at(cell, |point, id| {
+             self.administration()
+                 .get(id)
++                .filter(|r| r.concessions.iter().all(|lease| lease.cell != point)
++                    && r.occupied_sites.iter().all(|(site, who)| *site != point || *who != army.government))
+                 .and_then(|r| r.controlling_government_org_id.as_deref())
+                 .is_some_and(|owner| {
+                     defender.is_none_or(|d| d == owner) && self.at_war(&army.government, owner)
+@@ -622,6 +628,10 @@ impl InitialWorld {
+                 }
+                 let allowance = budget_metres.min(MARCH_LEG_METRES);
+                 let (next, arrived) = march_leg(army.point, end, allowance as f64);
++                if let Err(error) = self.validate_concession_entry(&army.government, next) {
++                    self.cancel_invalid_army_march(id, error);
++                    break;
++                }
+                 let Some(cell) = MilitaryCell::at(next, goal.size_km) else {
+                     self.cancel_invalid_army_march(id, "march leaves the supported military map");
+                     break;
+diff --git a/rust/strategic-host/src/formal_battle.rs b/rust/strategic-host/src/formal_battle.rs
+index 0ce63f3..e524634 100644
+--- a/rust/strategic-host/src/formal_battle.rs
++++ b/rust/strategic-host/src/formal_battle.rs
+@@ -353,6 +353,10 @@ impl InitialWorld {
+         if objective.is_some() && !terrain.has_world_sites() {
+             return Err(io::Error::other("active land engagement world sites unavailable"));
+         }
++        let keys = match objective {
++            Some((_, district)) => self.military_district_keys(district)?,
++            None => BTreeSet::new(),
++        };
+         let mut modifiers = self.land_combat_modifiers();
+         for _ in 0..steps {
+             let previous = self.clock;
+@@ -381,7 +385,7 @@ impl InitialWorld {
+                         side.mobility_readiness = formation.mobility_readiness;
+                     }
+                 }
+-                controls = self.apply_land_step(terrain, controls, modifiers);
++                controls = self.apply_land_step(terrain, controls, modifiers, &keys);
+                 self.apply_army_losses()?;
+                 if let Some(outcome) = self.land_battle().and_then(|b| b.outcome) {
+                     self.finish_army_battle(outcome)?;
+@@ -440,7 +444,8 @@ impl InitialWorld {
+         })
+     }
+ 
+-    fn apply_land_step(&mut self, terrain: &BattlefieldTerrain, controls: LandBattleControls, modifiers: [LandCombatModifiers; 2]) -> LandBattleControls {
++    fn apply_land_step(&mut self, terrain: &BattlefieldTerrain, controls: LandBattleControls,
++        modifiers: [LandCombatModifiers; 2], keys: &BTreeSet<MilitaryCell>) -> LandBattleControls {
+         self.review_active_engagement(controls.manual);
+         let state = self.land_battle.as_mut().expect("active land battle");
+         let mut impacts = Vec::new();
+@@ -448,11 +453,12 @@ impl InitialWorld {
+         let region = state.region;
+         let contests = &mut state.contested;
+         let formal = state.engagement.is_some();
++        let objective = state.engagement.as_ref().map(|e| (e.objective, e.admin_id));
+         let controls = state.battle.advance_reporting(1, terrain, controls, modifiers, |activity| {
+             if !formal { return; }
+             let (position, impact) = match activity {
+                 LandBattleActivity::Fired(position) => (position, false),
+-                LandBattleActivity::Impact(position) => (position, true),
++                LandBattleActivity::Impact(position, artillery) => (position, artillery),
+             };
+             let lon_lat = region.local_to_lon_lat(position.map(f64::from));
+             if MilitaryCell::at(lon_lat, 50) != Some(region) { return; }
+@@ -460,7 +466,9 @@ impl InitialWorld {
+             if let Some(id) = admin_id.filter(|id| administrative.get(*id).is_some()) {
+                 if contests.insert(id) { AdminStateTable::set_contested(administrative, id, true); }
+             }
+-            if impact {
++            if impact && objective.is_some_and(|(key, district)|
++                key.size_km == 5 && keys.contains(&key) && admin_id == Some(district)
++                && MilitaryCell::at(lon_lat, 5) == Some(key)) {
+                 if let Some(parcel) = building_parcel.filter(|parcel| !parcel.city_id.trim().is_empty()) {
+                     impacts.push(parcel);
+                 }
+@@ -472,7 +480,7 @@ impl InitialWorld {
+                 engagement.attacker_won(outcome) && engagement.objective_is_held(&state.battle, terrain)
+             }) {
+                 let change = engagement.control_change(self.clock.snapshot());
+-                if AdminStateTable::apply_battle_control(administrative, &change) {
++                if AdminStateTable::capture_site(administrative, &change, keys) == Some(true) {
+                     state.control_change = Some(change);
+                     control_changed = true;
+                 }
+@@ -575,7 +583,7 @@ mod tests {
+         let cases = [
+             ("new_york", [-74.006, 40.713], 257, 50),
+             ("cairo", [31.235, 30.044], 516, 25),
+-            ("tokyo", [139.767, 35.681], 810, 5),
++            ("tokyo", [139.767, 35.681], 9544, 5),
+             ("sydney", [151.209, -33.869], 1027, 1),
+         ];
+         let mut regions = Vec::new();
+@@ -585,15 +593,18 @@ mod tests {
+         let defender = |city: &str| if city == "new_york" { "organization:gov_united_states_1900".into() }
+             else { format!("government:{city}") };
+         let mut register = |name: &str, id: u16, government: &str| {
+-            regions.push(serde_json::json!({ "id": name, "admin_id": id }));
+-            rows.push(serde_json::json!({ "region_id": name, "admin_id": id, "state": {
++            // The registered office validates a real seat against its historical district.
++            let region = if name == "tokyo" { "administrative_region:codh_jp_13" } else { name };
++            regions.push(serde_json::json!({ "id": region, "admin_id": id }));
++            rows.push(serde_json::json!({ "region_id": region, "admin_id": id, "state": {
+                 "legal_polity_id": format!("state:{name}"), "controlling_government_org_id": government,
+                 "occupation": "unoccupied"
+             }}));
+         };
+         register("attacker_home", 1, attacker);
+         for (city, _, id, _) in cases { register(city, id, &defender(city)); }
+-        let asset = serde_json::json!({ "admin": regions, "admin_state": rows });
++        let places: BTreeMap<_,_> = cases.iter().map(|(city,_,id,_)| (format!("place:{city}"),*id)).collect();
++        let asset = serde_json::json!({ "admin": regions, "admin_state": rows, "administrative_places": places });
+         let path = std::env::temp_dir().join(format!("wwo-land-engagement-{}.json", std::process::id()));
+         std::fs::write(&path, serde_json::to_vec(&asset).unwrap()).unwrap();
+         let opening = AdministrativeOpening::open(&path);
+@@ -603,9 +614,10 @@ mod tests {
+ 
+         for (city, coordinates, id, scale) in cases {
+             let mut world = bootstrap.create("empire_of_japan").unwrap();
+-            let objective = MilitaryCell::at(coordinates, 1).unwrap();
++            let coordinates = world.place_coordinates(&format!("place:{city}")).unwrap_or(coordinates);
++            let objective = MilitaryCell::at(coordinates, 5).unwrap();
+             let target = objective.center_lon_lat();
+-            let cell = MilitaryCell::at(coordinates, scale).unwrap();
++            let cell = MilitaryCell::at(coordinates, scale.max(5)).unwrap();
+             let region = objective.region();
+             let id = AdminId::from_pixel(id).unwrap();
+             let parcel = CityParcelId { city_id: city.into(), parcel_id: [34, -6] };
+@@ -613,7 +625,7 @@ mod tests {
+             let site_parcel = parcel.clone();
+             let terrain = BattlefieldTerrain::from_game_parcels(50_000, vec![Default::default(); 4]).unwrap()
+                 .with_world_sites(move |point| BattleWorldSite {
+-                    admin_id: (MilitaryCell::at(point, 1) == Some(objective)).then_some(id),
++                    admin_id: (MilitaryCell::at(point, 5) == Some(objective)).then_some(id),
+                     building_parcel: region.local_at(point).filter(|[px, pz]| {
+                         (px - x).abs() < 10. && (1. ..10.).contains(&(pz - z))
+                     }).map(|_| site_parcel.clone()),
+@@ -626,6 +638,17 @@ mod tests {
+             battle.units[loser].position = [x, z + if z > 25_000. { -1_300. } else { 1_300. }];
+             battle.units[loser].health = 30;
+             battle.units[loser].ammo = 0;
++            let mut ordinary = bootstrap.create("empire_of_japan").unwrap();
++            let mut infantry = battle.clone();
++            infantry.units[loser].position = [x,z + 8.];
++            ordinary.start_land_engagement(cell, target, LandTeam::Friendly, attacker, &terrain, infantry).unwrap();
++            ordinary.advance_active_land_battle(1, Some((region, &terrain)), LandBattleControls {
++                manual: true, fire_once: true, ..Default::default()
++            }).unwrap();
++            assert!(ordinary.city_parcel_battle_event(&parcel).is_none());
++            // This authored scenario supplies an explicit source identity.
++            // Mixed or unidentified strategic forces receive no such label.
++            battle.units[0].artillery = true;
+             world.start_land_engagement(cell, target, LandTeam::Friendly, attacker, &terrain, battle).unwrap();
+ 
+             if city == "new_york" {
+diff --git a/rust/strategic-host/src/formal_finance.rs b/rust/strategic-host/src/formal_finance.rs
+index 96a8d3d..4f0f404 100644
+--- a/rust/strategic-host/src/formal_finance.rs
++++ b/rust/strategic-host/src/formal_finance.rs
+@@ -642,7 +642,15 @@ impl InitialWorld {
+             for (center, districts) in centers {
+                 let weight = unlocated + local_value(center) / districts.len() as f64;
+                 for id in districts {
+-                    *weights.entry(self.district_owner(id).map(str::to_owned)).or_default() += weight;
++                    let share_bp = self.occupation_tax_share_bp(id);
++                    let collectable = if share_bp == 10_000 { weight } else {
++                        let reduced = weight * f64::from(share_bp) / 10_000.;
++                        // Retain the original denominator. Untaxable activity is not
++                        // redistributed to any other district, government or treasury.
++                        *weights.entry(None).or_default() += weight - reduced;
++                        reduced
++                    };
++                    *weights.entry(self.district_owner(id).map(str::to_owned)).or_default() += collectable;
+                 }
+             }
+         }
+diff --git a/rust/strategic-host/src/formal_freight.rs b/rust/strategic-host/src/formal_freight.rs
+index 969919b..295730a 100644
+--- a/rust/strategic-host/src/formal_freight.rs
++++ b/rust/strategic-host/src/formal_freight.rs
+@@ -1261,7 +1261,7 @@ impl InitialWorld {
+ 
+     pub fn announce_army_uprising(&mut self, army: &str) -> io::Result<()> {
+         let unit = self.armies().get(army)
+-            .filter(|a| a.strength > 0 && self.player_directs(a.organization.as_str()))
++            .filter(|a| a.strength > 0 && self.player_commands_army(army))
+             .ok_or_else(|| invalid("only a serving military commander can announce an uprising"))?;
+         let org = unit.organization.clone();
+         self.armies.military_organizations.amend(&org, Amendment::Openness(Percent::new(100)?))
+diff --git a/rust/strategic-host/src/formal_organization_registration.rs b/rust/strategic-host/src/formal_organization_registration.rs
+index b0bdc38..0db9522 100644
+--- a/rust/strategic-host/src/formal_organization_registration.rs
++++ b/rust/strategic-host/src/formal_organization_registration.rs
+@@ -258,6 +258,7 @@ impl InitialWorld {
+         let row = self.organization_members.military_reserves.get_mut(id).unwrap();
+         row.governance_at_release = governance_at_release;
+         row.released = Some((actor.into(), now));
++        crate::administrative::AdminStateTable::release_concession(&mut self.administrative_state, id);
+         self.parcel_revision = super::next_parcel_revision();
+         Ok(())
+     }
+diff --git a/rust/strategic-host/src/formal_save_native.rs b/rust/strategic-host/src/formal_save_native.rs
+index 86737f4..7df99bb 100644
+--- a/rust/strategic-host/src/formal_save_native.rs
++++ b/rust/strategic-host/src/formal_save_native.rs
+@@ -443,6 +443,7 @@ impl WorldBootstrap {
+         world.restore_army_supply()?;
+         world.migrate_legacy_army_organizations()?;
+         world.validate_armies()?;
++        world.validate_military_freight()?;
+         // Weekly industrial credit observations reference local market centers.
+         // Rebuild and restore those markets before validating the finance book.
+         world.administrative_market_book = None;
+diff --git a/rust/strategic-host/src/formal_tactical_2d.rs b/rust/strategic-host/src/formal_tactical_2d.rs
+index bfb990c..09b03da 100644
+--- a/rust/strategic-host/src/formal_tactical_2d.rs
++++ b/rust/strategic-host/src/formal_tactical_2d.rs
+@@ -513,15 +513,19 @@ impl TacticalWritebackDelta {
+         // Check both sides and stage the district transition before the first debit.
+         let settled = self.settled_roster(state)?;
+         let mut admin = world.administrative_state.clone();
++        let mut transferred = false;
+         if let Some(change) = self.control_change() {
+             if !state
+                 .engagement
+                 .as_ref()
+                 .is_some_and(|e| e.attacker_won(self.outcome) && e.objective_is_held(&settled, &terrain))
+-                || !AdminStateTable::apply_battle_control(&mut admin, change)
++
+             {
+                 return Err(invalid("tactical control transfer rejected"));
+             }
++            let keys = world.military_district_keys(change.admin_id)?;
++            transferred = AdminStateTable::capture_site(&mut admin, change, &keys)
++                .ok_or_else(|| invalid("invalid or leased tactical site"))?;
+         }
+         for team in TEAMS {
+             let Some(id) = &self.entry.force(team).army_id else {
+@@ -567,11 +571,11 @@ impl TacticalWritebackDelta {
+         }
+         let state = world.land_battle.as_mut().unwrap();
+         state.battle = settled;
+-        state.control_change = self.control_change().cloned();
++        state.control_change = self.control_change().filter(|_| transferred).cloned();
+         state.record_end(world.clock);
+         InitialWorld::clear_battle_contests(state, &mut admin);
+         world.administrative_state = admin;
+-        if self.control_change().is_some() {
++        if transferred {
+             world.refresh_crisis_response_governments();
+             world.refresh_transport_technology();
+         }
+diff --git a/rust/strategic-host/src/land_battle.rs b/rust/strategic-host/src/land_battle.rs
+index 7de1346..adb9b7c 100644
+--- a/rust/strategic-host/src/land_battle.rs
++++ b/rust/strategic-host/src/land_battle.rs
+@@ -111,6 +111,10 @@ pub struct LandUnit {
+     pub id: UnitId,
+     pub team: LandTeam,
+     pub formation: u8,
++    // An authored tactical identity, not inferred from a strategic percentage.
++    // Unclassified pieces (including older saves) cannot damage city parcels.
++    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
++    pub(crate) artillery: bool,
+     pub position: [f32; 2],
+     pub heading: f32,
+     pub turret_heading: f32,
+@@ -167,7 +171,7 @@ pub struct LandBattleControls {
+ 
+ pub(crate) enum LandBattleActivity {
+     Fired([f32; 2]),
+-    Impact([f32; 2]),
++    Impact([f32; 2], bool),
+ }
+ 
+ #[derive(Clone, Copy, Debug, Default)]
+@@ -217,6 +221,7 @@ impl LandBattle {
+                     id: UnitId((units.len() + 1) as u32),
+                     team,
+                     formation: formation as u8,
++                    artillery: false,
+                     position: position.to_array(),
+                     heading,
+                     turret_heading: heading,
+@@ -631,7 +636,7 @@ impl LandBattle {
+                 .min_by(|left, right| left.1.total_cmp(&right.1));
+             if let Some((index, impact)) = target {
+                 let point = from.lerp(to, impact);
+-                activity(LandBattleActivity::Impact([point.x, point.z]));
++                activity(LandBattleActivity::Impact([point.x, point.z], units[shot.source.0 as usize - 1].artillery));
+                 if units[index].team != shot.team {
+                     let shooter = shot.source.0 as usize - 1;
+                     let damage = modifiers[shot.team.index()]
+@@ -648,7 +653,7 @@ impl LandBattle {
+             }
+             if obstruction <= 1.0 {
+                 let point = from.lerp(to, obstruction);
+-                activity(LandBattleActivity::Impact([point.x, point.z]));
++                activity(LandBattleActivity::Impact([point.x, point.z], units[shot.source.0 as usize - 1].artillery));
+             }
+             shot.previous_position = shot.position;
+             shot.position = to.to_array();
+@@ -869,7 +874,7 @@ mod tests {
+ 
+         let mut impacts = Vec::new();
+         battle.update_projectiles(&terrain, [LandCombatModifiers::default(); 2], &mut |event| {
+-            if let LandBattleActivity::Impact(point) = event { impacts.push(point); }
++            if let LandBattleActivity::Impact(point, _) = event { impacts.push(point); }
+         });
+ 
+         assert_eq!(battle.units[UNIT_COUNT / 2].health, HEALTH - HIT_DAMAGE);

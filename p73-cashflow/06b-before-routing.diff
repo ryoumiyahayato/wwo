@@ -1,0 +1,1494 @@
+diff --git a/rust/strategic-host/src/formal_ai.rs b/rust/strategic-host/src/formal_ai.rs
+index 3f0ede72..1c15231c 100644
+--- a/rust/strategic-host/src/formal_ai.rs
++++ b/rust/strategic-host/src/formal_ai.rs
+@@ -22,6 +22,26 @@ use std::{
+     sync::Arc,
+ };
+ 
++#[cfg(test)]
++impl InitialWorld {
++    // Positive production fixtures use synthetic bids without a retail cash
++    // cycle. Pay the wholesale desk first, then mirror only that actual credit
++    // in the local order budget, just as for a settled sale.
++    fn prepay_test_order(&mut self, firm: &str, center: &str, good: &str, amount: i64) {
++        use crate::formal_ledger::Ledger;
++        let minute = self.clock.snapshot().total_minutes;
++        let market = &self.macro_economy.markets()[&self.macro_economy.local[center].unit].id;
++        let buyer = self.ledger.cash_accounts().filter(|(_, role, _)| *role == "r1_cohort")
++            .max_by_key(|(_, _, cash)| *cash).unwrap().0.to_owned();
++        let before = self.ledger.cash_conservation();
++        self.ledger.ensure_market_seller(market).unwrap();
++        self.ledger.transfer(&format!("fixture:advance:{firm}:{minute}"), &buyer,
++            &Ledger::market_account_id(market), amount, minute, "goods", good).unwrap();
++        assert_eq!(self.ledger.cash_conservation(), before);
++        self.macro_economy.local.get_mut(center).unwrap().producer_cash += amount as f64;
++    }
++}
++
+ #[path = "formal_ai/industry.rs"]
+ mod industry;
+ #[path = "formal_ai/asset_depreciation.rs"]
+diff --git a/rust/strategic-host/src/formal_ai/asset_depreciation_tests.rs b/rust/strategic-host/src/formal_ai/asset_depreciation_tests.rs
+index cf25de15..8a61824b 100644
+--- a/rust/strategic-host/src/formal_ai/asset_depreciation_tests.rs
++++ b/rust/strategic-host/src/formal_ai/asset_depreciation_tests.rs
+@@ -31,6 +31,10 @@ fn fixture(firms: &[&str]) -> InitialWorld {
+         let node = world.macro_economy.local.get_mut(&center).unwrap();
+         node.producer_cash = 10_000_000.;
+         node.set_test_factory_order("steel", 100.);
++        // These isolated shifts do not run the retail cycle. Back the fixture's
++        // standing order from existing buyer funds rather than minting a new
++        // voucher on each of its 20 lines. Even the longest case spans <100 days.
++        world.prepay_test_order(firm, &center, "steel", 1_000_000);
+         opening.industry.insert(firm.to_owned(), plant);
+     }
+     world.enterprise_opening = Arc::new(opening);
+@@ -246,6 +250,7 @@ fn native_slot_replays_unpaid_wear_and_rounding_and_legacy_starts_intact() -> io
+             world.macro_economy.set_test_local_inventory(&center, good, stock);
+             world.macro_economy.local.get_mut(&center).unwrap().goods.get_mut(good).unwrap().set_price(price);
+         }
++        world.prepay_test_order(FIRM, &center, "cotton_cloth", 100 * 1_100);
+         world.macro_economy.local.get_mut(&center).unwrap().set_test_factory_order("cotton_cloth", 100.);
+         world.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new())?;
+         assert!(world.enterprises.industry_daily_batches.contains_key(FIRM), "day {day}");
+diff --git a/rust/strategic-host/src/formal_ai/industry.rs b/rust/strategic-host/src/formal_ai/industry.rs
+index be92cdca..bdedca6f 100644
+--- a/rust/strategic-host/src/formal_ai/industry.rs
++++ b/rust/strategic-host/src/formal_ai/industry.rs
+@@ -189,10 +189,14 @@ impl InitialWorld {
+             // The firm receives only a positive net wholesale payout. Its ledger
+             // can therefore show zero while its producer pool bears a current
+             // operating loss; review that margin directly at this AI boundary.
+-            if signal.glut || signal.margin <= 0. || repeated_loss && !recovery {
++            if signal.margin <= 0. || repeated_loss && !recovery {
+                 self.enterprises.set_operating(&firm, false);
+                 continue;
+             }
++            // Sufficient stock is a pause in orders, not an operator closure.
++            // The shift still needs a funded *net* commission every morning.
++            // Never authorize expansion into an already covered book.
++            if signal.glut { continue; }
+             // Old losses restrict expansion below, but must not veto a currently
+             // profitable, demanded and physically possible recovery batch.
+             if self.enterprises.stopped.contains(&firm) && recovery {
+@@ -375,6 +379,8 @@ mod tests {
+             // forward quote in all three cases to isolate cash and history.
+             for (prior, price) in [(0, 15_000.), (2, 5_000.)] {
+                 world.clock.advance_minutes(REVIEW_DAYS * MINUTES_PER_DAY).unwrap();
++                let bill = (2. * plant.outputs["steel"] as f64 * price / 1000.).ceil() as i64;
++                world.prepay_test_order(firm, &center, "steel", bill);
+                 let node = world.macro_economy.local.get_mut(&center).unwrap();
+                 node.goods.get_mut("steel").unwrap().set_price(price);
+                 node.set_test_factory_order("steel", 100.);
+@@ -396,6 +402,22 @@ mod tests {
+                         world.clock.snapshot().total_minutes, "goods", "pig_iron")
+                 }).unwrap();
+             }
++            // Under net commissioning the 1,000 tonnes on the shelf
++            // already cover the 100-tonne bid. A profitable quotation
++            // alone must not warrant expansion. Actually clear the stock
++            // from an existing buyer's wallet before the forward review.
++            assert_eq!(world.macro_economy.commissioning_shortfall(&center, "steel"), 0.);
++            let buyer = world.ledger.cash_accounts().filter(|(_, role, _)| *role == "r1_cohort")
++                .max_by_key(|(_, _, cash)| *cash).unwrap().0.to_owned();
++            let before_sale = world.ledger.cash_conservation();
++            let receipt = format!("account:market_receipts:{seller}");
++            let minute = world.clock.snapshot().total_minutes;
++            let (_, paid) = world.macro_economy.credit_purchase(&plant.polity, &center, "steel",
++                1_000_000, |amount| world.ledger.transfer("test:shelf", &buyer, &receipt, amount,
++                    minute, "goods", "steel")).unwrap();
++            assert!(paid > 0);
++            assert_eq!(world.ledger.cash_conservation(), before_sale);
++            assert_eq!(world.macro_economy.local[&center].goods["steel"].inventory, 0.);
+             let signal = world.industrial_opportunity(&plant, &world.dynamic_crises.industry_effects(56)).unwrap();
+             assert!(signal.gap > 0. && signal.feasible && signal.margin > 0.);
+             assert_eq!(world.ledger.operating_result(&account, 29) < 0, case == "loss");
+diff --git a/rust/strategic-host/src/formal_bootstrap/bulk_trade.rs b/rust/strategic-host/src/formal_bootstrap/bulk_trade.rs
+index b9c9cc66..a138df98 100644
+--- a/rust/strategic-host/src/formal_bootstrap/bulk_trade.rs
++++ b/rust/strategic-host/src/formal_bootstrap/bulk_trade.rs
+@@ -229,6 +229,7 @@ impl InitialWorld {
+         for node in self.macro_economy.local.values_mut() { node.export_bids.clear(); }
+         let mut capital = BTreeMap::new();
+         let mut budgets = BTreeMap::new();
++        let mut imports = BTreeMap::new();
+         let next = self.clock.snapshot().total_minutes + MINUTES_PER_DAY;
+         for bid in bids {
+             let key = (bid.destination.pool.stock.clone(), bid.good.as_ref().clone());
+@@ -256,12 +257,18 @@ impl InitialWorld {
+             if *cash < 1. || *fees <= 0 { continue; }
+             let Some(path) = self.transport.bulk_route(&bid.origin.place, &bid.destination.place, bid.modes) else { continue };
+             let (mass, _, _) = self.macro_economy.freight_terms(&bid.good).expect("freight bid");
+-            let limit = LotLimit { mass, amount, ask: bid.ask, capital: *cash, budget: *fees, whole_units: false };
++            let foreign = bid.destination.pool.unit != bid.origin.pool.unit;
++            let drawer = imports.entry(bid.destination.pool.unit.clone())
++                .or_insert_with(|| self.macro_economy.markets()[&bid.destination.pool.unit].import_budget());
++            let separate = if foreign { *drawer } else { MAX_AMOUNT };
++            let limit = LotLimit { mass, amount, ask: bid.ask, capital: *cash, budget: *fees, separate, whole_units: false };
+             let Some(lot) = limit.quote_at(self, &path, next, |value| bid.duties(value))? else { continue };
+             if lot.plan.arrival_minute() > self.spot_cutoff() && lot.units > bid.need - incoming { continue; }
+             if lot.landed as f64 >= bid.bid * lot.units { continue; }
+             *cash -= lot.value as f64;
+-            *fees -= lot.landed - lot.value;
++            let dedicated = lot.value.min(separate);
++            if foreign { *drawer -= dedicated; }
++            *fees -= lot.landed - dedicated;
+             *self.macro_economy.local.get_mut(&bid.origin.pool.stock).unwrap()
+                 .export_bids.entry(Arc::unwrap_or_clone(bid.good)).or_default() += lot.units;
+         }
+@@ -354,7 +361,7 @@ impl InitialWorld {
+             let start = std::time::Instant::now();
+             let limits: Vec<_> = batch.par_iter().with_min_len(32).map(|(candidate, amount, budget)| {
+                 let offer = &offers[candidate.index];
+-                offer.limit(inventory[offer.source].unwrap(), capital[offer.target % n], *amount, *budget)
++                offer.limit(self, inventory[offer.source].unwrap(), capital[offer.target % n], *amount, *budget)
+             }).collect();
+             let wide: Vec<_> = batch.par_iter().zip(&limits).with_min_len(32).filter_map(|((candidate, ..), limit)| {
+                 if !candidate.spot { return None; }
+@@ -428,7 +435,7 @@ impl InitialWorld {
+                     let amount = (offer.supply - used[offer.source]).min(candidate.need - covered);
+                     let budget = *budgets[offer.destination.budget_index]
+                         .get_or_insert_with(|| self.macro_economy.trade_budget(&offer.destination.pool.unit, &self.ledger));
+-                    let Some(limit) = offer.limit(inventory[offer.source].unwrap(), capital[offer.target % n], amount, budget) else { continue };
++                    let Some(limit) = offer.limit(self, inventory[offer.source].unwrap(), capital[offer.target % n], amount, budget) else { continue };
+                     offer.quote_stock(self, limit, candidate.spot, path)?
+                 };
+                 #[cfg(test)] super::step::settlement_tests::count(3, 1);
+@@ -580,8 +587,9 @@ struct LotLimit {
+     mass: FreightMass,
+     amount: f64,
+     ask: f64,
+-    // book_trade debits the importer's working capital for goods. Only
+-    // haulage and entry duties draw on the market's unencumbered balance.
++    // Internal transfers do not settle a second goods leg; imports must
++    // fund the price too, except the part covered by dedicated specie.
++    separate: i64,
+     capital: f64,
+     budget: i64,
+     whole_units: bool,
+@@ -642,7 +650,7 @@ impl LotLimit {
+             // Duties are assessed and paid through the ledger on arrival.
+             let fees = plan.fare_centimes().saturating_add(duties(value));
+             let landed = value.saturating_add(fees);
+-            if fees > self.budget || landed > MAX_AMOUNT { return Ok(None); }
++            if landed - value.min(self.separate) > self.budget || landed > MAX_AMOUNT { return Ok(None); }
+             let plan = if take_plan { last.take().unwrap().1.unwrap() } else { plan.clone() };
+             Ok(Some(Lot { units, value, landed, plan }))
+         };
+@@ -707,11 +715,14 @@ impl Offer {
+         can_pay_freight(amount, self.ask, self.bid, self.mass, self.fare_floor, self.duty_bp)
+     }
+ 
+-    fn limit(&self, inventory: f64, capital: f64, amount: f64, budget: i64) -> Option<LotLimit> {
++    fn limit(&self, world: &InitialWorld, inventory: f64, capital: f64, amount: f64, budget: i64) -> Option<LotLimit> {
+         let amount = amount.min(inventory);
+         if !self.can_cover_fare(amount) { return None; }
+         if capital < 1. || budget <= 0 { return None; }
+-        Some(LotLimit { mass: self.mass, amount, ask: self.ask, capital, budget, whole_units: false })
++        let separate = if self.origin.pool.unit == self.destination.pool.unit { MAX_AMOUNT } else {
++            world.macro_economy.markets()[&self.destination.pool.unit].import_budget()
++        };
++        Some(LotLimit { mass: self.mass, amount, ask: self.ask, capital, budget, separate, whole_units: false })
+     }
+ 
+     fn quote_path(&self, world: &InitialWorld, limit: &LotLimit, route: &BulkRoute, full: &mut bool) -> io::Result<Option<Lot>> {
+diff --git a/rust/strategic-host/src/formal_bootstrap/bulk_trade/tests.rs b/rust/strategic-host/src/formal_bootstrap/bulk_trade/tests.rs
+index 840d5eb9..b6e95311 100644
+--- a/rust/strategic-host/src/formal_bootstrap/bulk_trade/tests.rs
++++ b/rust/strategic-host/src/formal_bootstrap/bulk_trade/tests.rs
+@@ -462,7 +462,7 @@ fn freight_lot_shrinks_to_fit_duties_without_charging_for_quotes() {
+         let assessed = w.import_duties(&offer.origin.pool.unit, &offer.destination.pool.unit, Some((&offer.origin.place, &offer.destination.place)), value);
+         assert_eq!(offer.duties(value), assessed.iter().map(|(_, amount)| amount).sum::<i64>());
+     }
+-    let limit = LotLimit { mass, amount: 2., ask: 100., capital: 200., budget, whole_units: true };
++    let limit = LotLimit { mass, amount: 2., ask: 100., capital: 200., budget, separate: 200, whole_units: true };
+     let before = w.ledger.cash_conservation();
+     let lot = limit.quote(&w, &path, |value| offer.duties(value)).unwrap().unwrap();
+     assert_eq!(lot.units, 1.);
+@@ -474,6 +474,8 @@ fn freight_lot_shrinks_to_fit_duties_without_charging_for_quotes() {
+     let partial = fractional.quote(&w, &path, |value| offer.duties(value)).unwrap().unwrap();
+     assert_eq!(partial.units, 0.116);
+     assert!(partial.units <= fractional.amount);
++    let unbacked = LotLimit { budget: fees, separate: 0, ..limit };
++    assert!(unbacked.quote(&w, &path, |value| offer.duties(value)).unwrap().is_none());
+     let insufficient = LotLimit { budget: fees - 1, ..limit };
+     assert!(insufficient.quote(&w, &path, |value| offer.duties(value)).unwrap().is_none());
+     let unfunded = LotLimit { capital: 99., ..limit };
+diff --git a/rust/strategic-host/src/formal_enterprise/credit_market.rs b/rust/strategic-host/src/formal_enterprise/credit_market.rs
+index 3b85a467..4a09896a 100644
+--- a/rust/strategic-host/src/formal_enterprise/credit_market.rs
++++ b/rust/strategic-host/src/formal_enterprise/credit_market.rs
+@@ -126,7 +126,9 @@ impl MacroEconomy {
+         self.stock_revision += 1;
+     }
+     pub(crate) fn credit_liquidation_sale(&mut self, unit: &str, center: &str, good: &str, offered_milli: i64,
+-        pay: impl FnOnce(i64) -> io::Result<bool>) -> io::Result<(i64, i64)> {
++        ledger: &mut crate::formal_ledger::Ledger,
++        pay: impl FnOnce(&mut crate::formal_ledger::Ledger, &mut super::Market, i64, i64)
++            -> io::Result<bool>) -> io::Result<(i64, i64)> {
+         let node = self.local.get(center).filter(|n| n.unit == unit).ok_or_else(|| invalid("unknown liquidation market"))?;
+         let stock = node.goods.get(good).ok_or_else(|| invalid("unknown liquidation commodity"))?;
+         let price = stock.price_centimes;
+@@ -139,7 +141,7 @@ impl MacroEconomy {
+         }
+         // This purchaser is the plant's local producer pool. National market
+         // receipts belong to existing sellers and cannot fund a second purchase.
+-        let budget = (node.producer_cash.floor() as i64).min(MAX_AMOUNT);
++        let budget = (node.producer_cash.floor() as i64).min(self.trade_budget(unit, ledger));
+         // 70% of the local quote. A cash-short market buys only the funded part.
+         let dust = offered_milli > 0 && i128::from(offered_milli) * i128::from(price) * 7 < 10_000;
+         let quantity = if dust { offered_milli } else {
+@@ -150,7 +152,10 @@ impl MacroEconomy {
+         // The final sub-minor-unit lot passes to the market at zero cash value.
+         // It still leaves the estate's physical inventory; no zero-value receipt
+         // or perpetual liquidation is created for unsellable rounding dust.
+-        if amount > 0 && !pay(amount)? { return Ok((0, 0)); }
++        let due = Self::producer_receipts_due(&self.producer_receipts, unit);
++        if amount > 0 && !pay(ledger, self.markets.get_mut(unit).unwrap(), due, amount)? {
++            return Ok((0, 0));
++        }
+         let local = self.local.get_mut(center).unwrap();
+         #[cfg(test)]
+         super::soak::resale(good, quantity, amount);
+diff --git a/rust/strategic-host/src/formal_enterprise/industry.rs b/rust/strategic-host/src/formal_enterprise/industry.rs
+index cbe35179..c35cec2d 100644
+--- a/rust/strategic-host/src/formal_enterprise/industry.rs
++++ b/rust/strategic-host/src/formal_enterprise/industry.rs
+@@ -257,7 +257,7 @@ impl EnterpriseOpening {
+ 
+     pub(crate) fn has_market_subscriptions(ledger: &Ledger) -> bool {
+         ledger.opening_subscriptions() || ledger.monetary_vouchers().iter().any(|v| v.minute == 0
+-            && v.id.starts_with("issuance:reserve_conversion:") && v.id.contains(":market_subscription:firm:market_opening_"))
++            && (v.id.starts_with("issuance:reserve_conversion:") || v.id.starts_with("issuance:opening_cash:")) && v.id.contains(":market_subscription:firm:market_opening_"))
+     }
+ 
+     pub(crate) fn with_market_plants(
+@@ -295,12 +295,10 @@ impl EnterpriseOpening {
+                 if economy.local[center].producer_cash < amount as f64 {
+                     return Err(invalid("insufficient local producer capital"));
+                 }
+-                // As in industrial settlement, convert statistical cash to a posted
+-                // payment exactly once, debiting its originating catchment on success.
+-                ledger.pay_with_market_reserve(&market, amount, &id, 0, |ledger, _| {
++                let till = &mut economy.local.get_mut(center).unwrap().producer_cash;
++                ledger.subscribe_opening_capital(&market, till, amount, &id, |ledger, _| {
+                     ledger.transfer(&id, &payer, &account, amount, 0, "equity_issue", center)
+                 })?;
+-                economy.local.get_mut(center).unwrap().producer_cash -= amount as f64;
+             }
+             for (good, quote) in purchases {
+                 let purchase = format!("market_material:{firm}:{good}");
+diff --git a/rust/strategic-host/src/formal_enterprise/market_production.rs b/rust/strategic-host/src/formal_enterprise/market_production.rs
+index 86ceefb1..f4bc8d90 100644
+--- a/rust/strategic-host/src/formal_enterprise/market_production.rs
++++ b/rust/strategic-host/src/formal_enterprise/market_production.rs
+@@ -29,6 +29,7 @@ pub enum StopReason {
+     Strike,
+     MissingMarket,
+     SubsidySuspended,
++    InsufficientBacking,
+ }
+ 
+ #[derive(Debug, PartialEq, Serialize, Deserialize)]
+@@ -441,13 +442,13 @@ impl MacroEconomy {
+         suppliers: Option<(&mut super::LocalInputs, &mut f64)>,
+         ledger: &mut crate::formal_ledger::Ledger,
+         minute: i64,
+-        clearing: Option<(&mut Vec<PlantInvoice>, u16)>,
++        clearing: Option<(&mut Vec<PlantInvoice>, u16, &mut i64)>,
+     ) -> std::io::Result<IndustrialRun> {
+         let crew = shift.crew;
+         let wages = self.industrial_wage_bill(plant, center, crew, wage_bp);
+         let joint_capacity = self.joint_capacity(plant, center, wages);
+-        let ordinary = clearing.as_ref().filter(|(_, base)| *base < wage_bp)
+-            .map_or(wages, |(_, base)| self.industrial_wage_bill(plant, center, crew, *base));
++        let ordinary = clearing.as_ref().filter(|(_, base, _)| *base < wage_bp)
++            .map_or(wages, |(_, base, _)| self.industrial_wage_bill(plant, center, crew, *base));
+         let commission = (self.last_settlement_hour > 0 && self.local.contains_key(center)).then(|| {
+             plant.outputs.iter().map(|(good, qty)| {
+                 self.commission_batches(center, good, *qty)
+@@ -459,6 +460,11 @@ impl MacroEconomy {
+         // The local wholesaler finances commissioned batches. Material purchases
+         // return to its producers; the value added funds wages and proprietor income.
+         let local = self.local.get(center);
++        let due = Self::producer_receipts_due(&self.producer_receipts, &plant.polity);
++        // An indivisible invoice needs a solvent buyer. Do not pre-sell
++        // today's output to finance itself or count the same till twice.
++        let buyer = market.available_trade_budget(ledger, due)
++            .max(clearing.as_ref().map_or(0, |(_, _, room)| **room));
+         let stock = |good: &str| local.map_or(&market.commodities[good], |node| &node.goods[good]);
+         let market_stock_milli = |good: &str| (stock(good).inventory.max(0.) * 1000.).floor() as i64;
+         let revenue = plant.outputs.iter().map(|(good, qty)| {
+@@ -511,12 +517,16 @@ impl MacroEconomy {
+             // Check funds for the gross commission before netting the inputs.
+             while batches > 0 {
+                 let (invoice, cash_draw, profit) = settlement(batches);
+-                if (profit >= 0 || mandate.is_some()) && available.is_none_or(|cash| (invoice as f64).max(cash_draw) <= cash) {
++                let premium = (wages * batches as f64).round() as i64 - (ordinary * batches as f64).round() as i64;
++                if (profit >= 0 || mandate.is_some()) && available.is_none_or(|cash|
++                    (invoice as f64).max(cash_draw) <= cash && profit + premium <= buyer) {
+                     break;
+                 }
+                 if batches == 1 {
+                     rejected = Some(if profit < 0 && mandate.is_none() {
+                         StopReason::NegativeRoundedSurplus
++                    } else if profit + premium > buyer && available.is_some_and(|cash| (invoice as f64).max(cash_draw) <= cash) {
++                        StopReason::InsufficientBacking
+                     } else {
+                         StopReason::InsufficientWorkingCash
+                     });
+@@ -652,12 +662,18 @@ impl MacroEconomy {
+                 ledger.settle_production_subsidy(&policy.government, &plant.account(), center, &reference, loss, minute)?;
+                 self.local.get_mut(center).unwrap().producer_cash += loss as f64;
+             } else if surplus > 0 {
+-                // Reserve now; private invoices share seller clearing at the end of the shift.
+                 let invoice = PlantInvoice { account: plant.account(), site: plant.site(), reference, surplus, premium };
+-                if let Some((pending, _)) = clearing {
++                if clearing.as_ref().is_none_or(|(_, _, room)| **room < surplus) {
++                    // Finalize cash or genuinely backed specie before stock
++                    // mutation. No delayed invoice may fall back to issuance.
++                    let order = format!("industrial:{}", invoice.reference);
++                    market.pay_order(ledger, surplus, due, &order, minute, |ledger, market| {
++                        invoice.pay(ledger, market, minute, surplus)
++                    })?;
++                }
++                if let Some((pending, _, room)) = clearing {
++                    if *room >= surplus { *room -= surplus; }
+                     pending.push(invoice);
+-                } else {
+-                    invoice.pay(ledger, &market.id, minute, 0)?;
+                 }
+                 self.local.get_mut(center).unwrap().producer_cash -= surplus as f64;
+             }
+@@ -835,6 +851,37 @@ mod tests {
+         check(&mut market, NegativeMargin, 1);
+     }
+ 
++    #[test]
++    fn p73b_statistical_working_capital_cannot_pay_factory_invoices() {
++        let world = WorldBootstrap::load().unwrap().create("country_fra").unwrap();
++        let (plant, _) = world.industrial_plants().find(|(p, _)| p.firm() == "firm:amoskeag").unwrap();
++        let mut economy = MacroEconomy::initialize(
++            world.macro_economy().inputs.clone(), world.population().totals(),
++        );
++        let unit = &plant.polity;
++        let center = economy.markets[unit].id.clone();
++        economy.open_local(std::iter::once((center.as_str(), unit.as_str(), world.population().totals()[unit])));
++        let mut ledger = crate::formal_ledger::Ledger::initialize_people([]).unwrap();
++        ledger.open_firm(&plant.firm(), &plant.account(), 0).unwrap();
++        let before = ledger.snapshot();
++        let node = economy.local.get_mut(&center).unwrap();
++        node.producer_cash = 10_000_000.;
++        node.goods.get_mut("cotton_cloth").unwrap().set_price(5_000.);
++        node.set_test_factory_order("cotton_cloth", 100.);
++        let input = node.goods["raw_cotton"].inventory;
++        let market = economy.markets.get_mut(unit).unwrap();
++        market.withdraw_float(market.gold_reserve_units);
++        market.gold_reserve_units = 10_000_000.; // statistical inflow, not backing
++        let shift = ShiftCapacity { batches: 1, crew: plant.workers_per_batch, labor_batches: 1, blocked_by: None };
++        let run = economy.process_industrial_materials_with_wages(plant, &center, shift,
++            10_000, true, None, None, &mut ledger, 1440, None).unwrap();
++        assert!(matches!(run, IndustrialRun::Stopped(StopReason::InsufficientBacking, _)));
++        assert_eq!(ledger.snapshot(), before);
++        assert_eq!(economy.local[&center].goods["raw_cotton"].inventory,input);
++        assert_eq!(economy.local[&center].producer_cash,10_000_000.);
++        assert!(economy.industrial_output_milli.is_empty());
++    }
++
+     #[test]
+     fn p69_mandate_prices_only_the_covered_batch() {
+         let world = WorldBootstrap::load().unwrap().create("country_fra").unwrap();
+@@ -854,7 +901,7 @@ mod tests {
+         let shift = ShiftCapacity { batches: 2, crew: plant.workers_per_batch, labor_batches: 2, blocked_by: None };
+         let mut invoices = Vec::new();
+         let run = economy.process_industrial_materials_with_wages(plant, &center, shift,
+-            10_000, true, Some(&policy), None, &mut ledger, 1440, Some((&mut invoices, 10_000))).unwrap();
++            10_000, true, Some(&policy), None, &mut ledger, 1440, Some((&mut invoices, 10_000, &mut 0))).unwrap();
+         assert!(matches!(run, IndustrialRun::Produced(1)));
+         let sale = (plant.outputs[good] as f64 * policy.price / 1000.).round() as i64;
+         let wage = economy.industrial_wage_bill(plant, &center, plant.workers_per_batch, 10_000);
+diff --git a/rust/strategic-host/src/formal_enterprise/private_distribution.rs b/rust/strategic-host/src/formal_enterprise/private_distribution.rs
+index 4a8fe84a..f6ab5fbc 100644
+--- a/rust/strategic-host/src/formal_enterprise/private_distribution.rs
++++ b/rust/strategic-host/src/formal_enterprise/private_distribution.rs
+@@ -1,6 +1,6 @@
+-//! Development assumptions: review weekly, pay at most half the weaker of
+-//! two positive operating weeks, and reserve a week's shift costs plus one
+-//! machine. The hiring premium is capped at 5% and a quarter of unit margin.
++//! Development assumptions: review weekly, retain a week's shift costs
++//! plus one machine and never distribute debt or subscribed capital.
++//! Hiring remains capped at 5% and a quarter of unit margin.
+ use crate::{
+     formal_clock::MINUTES_PER_DAY, formal_enterprise::IndustrialPlant,
+     formal_ledger::Ledger, formal_macro::{MacroEconomy, StopReason, StoppedPlantAttribution},
+@@ -90,14 +90,22 @@ impl Distribution {
+         if free <= 0 { return Ok(()); }
+         let week = ledger.operating_result(&self.account, day - WEEK + 1);
+         let previous = ledger.operating_result(&self.account, day - 2 * WEEK + 1) - week;
+-        let cap = (week.min(previous) / 2).min(i128::from(free));
+-        if cap <= 0 { return Ok(()); }
+-        // Exclude opening subscriptions, borrowings and subsequent capital
+-        // raises. Past payouts and losses reduce retained profit on replay.
++        // Pay only from the real, cumulative operating surplus. Losses,
++        // wages, old dividends and reserved cash stay senior. Do not base
++        // the size of a distribution solely on last week's production.
+         let retained = ledger.retained_for_dividend(&self.account, minute);
+-        if retained > 0 {
+-            ledger.pay_private_income(&self.account, &self.center, &self.firm, minute,
+-                cap.min(retained) as i64, "dividend")?;
++        let liquid = i128::from(free).min(retained);
++        if liquid <= 0 { return Ok(()); }
++        let regular = week.min(previous).max(0) / 2;
++        // Every four weeks let older profits return gradually even if the
++        // review day is idle. Exclude the two latest weeks; a current loss
++        // defers the catch-up, not merely a lack of production.
++        let backlog = if day % (4 * WEEK) == 0 && week >= 0 && previous >= 0 {
++            (retained - week - previous).max(0) / 2
++        } else { 0 };
++        let cap = liquid.min(regular + backlog);
++        if cap > 0 {
++            ledger.pay_private_income(&self.account, &self.center, &self.firm, minute, cap as i64, "dividend")?;
+         }
+         Ok(())
+     }
+@@ -108,6 +116,25 @@ mod tests {
+     use super::*;
+     use crate::formal_ledger::producer_clearing::PlantInvoice;
+ 
++    #[test]
++    fn p73b_idle_review_releases_only_prior_earnings_once() {
++        let mut ledger = Ledger::initialize_people([("person:customer", 800)]).unwrap();
++        ledger.open_firm("firm:mill", "account:mill", 400).unwrap();
++        let plan = Distribution { firm: "firm:mill".into(), account: "account:mill".into(),
++            center: "town".into(), reserve: 400 };
++        let from = ledger.default_account("person:customer").unwrap().account_id.to_owned();
++        ledger.transfer("past", &from, &plan.account, 600, MINUTES_PER_DAY, "goods", "mill").unwrap();
++        ledger.reserve("materials", &plan.account, 400).unwrap();
++        let mark = 28 * MINUTES_PER_DAY;
++        plan.settle(&mut ledger, mark).unwrap();
++        assert_eq!(ledger.default_account("cohort:producers:town:3").unwrap().cash,200);
++        assert_eq!(ledger.default_account(&plan.firm).unwrap().available,400);
++        let mut restored = Ledger::restore(&ledger.snapshot(),true).unwrap();
++        plan.settle(&mut restored,mark).unwrap();
++        assert_eq!(restored.snapshot(),ledger.snapshot());
++        assert_eq!(restored.cash_conservation(),(1200,1200));
++    }
++
+     #[test]
+     fn resident_payout_requires_two_profitable_weeks_and_preserves_reserves() {
+         let mut ledger = Ledger::initialize_people([("person:customer", 1000)]).unwrap();
+diff --git a/rust/strategic-host/src/formal_enterprise/settlement.rs b/rust/strategic-host/src/formal_enterprise/settlement.rs
+index dd3243ce..f093984b 100644
+--- a/rust/strategic-host/src/formal_enterprise/settlement.rs
++++ b/rust/strategic-host/src/formal_enterprise/settlement.rs
+@@ -114,7 +114,16 @@ impl InitialWorld {
+                 .is_some_and(|org| org.kind == OrganizationKind::Government)
+         }).filter_map(|org| org.account.clone()).collect();
+         let mut invoices = BTreeMap::new();
++        // This book stays fixed through the shift. A claim on yesterday's
++        // net receipts may back a private invoice only after accrued payroll.
++        let mut room = self.ledger.producer_budgets(boundary.snapshot().total_minutes);
++        for (id, amount) in &mut room {
++            let prior = self.macro_economy.local[id].class_accounts.unwrap_or_default()
++                .iter().map(|a| a.unpaid_income.unwrap_or(a.income).ceil() as i64).sum::<i64>();
++            *amount = (*amount - prior).max(0);
++        }
+         let mut distributions = Vec::new();
++        let mut service = Vec::new();
+         let crisis = self.dynamic_crises.industry_effects(boundary.current_day());
+         self.enterprises.industry_daily_batches.clear();
+         let previous_stops = std::mem::take(&mut self.enterprises.industry_daily_stops);
+@@ -181,9 +190,13 @@ impl InitialWorld {
+             // one trial batch for the original AI operator. The shift below
+             // checks net margin with today's productive crew, not the nominal
+             // headcount used in capital reviews. Only production reopens it.
++            // The capital review checks shelf stock only. A trial may also
++            // source a real missing lot at the mine today. The shift enforces
++            // contest, crew, resources, margin, demand and payment before
++            // extracting anything, and only a completed batch reopens it.
+             let trial = stopped && operator == plant.organization()
+-                && self.industrial_opportunity(plant, &crisis)
+-                    .is_some_and(|s| s.gap > 0. && s.can_restart);
++                && !crisis.strikes(plant.district_id)
++                && self.industrial_opportunity(plant, &crisis).is_some_and(|s| s.gap > 0.);
+             let autonomous = review && !self.player_directs(&operator)
+                 && !self.enterprises.equity.contains_key(&operator)
+                 && !self.enterprises.industry_restart_limits.contains_key(&firm)
+@@ -248,6 +261,14 @@ impl InitialWorld {
+             let labor_batches = if wage_bp > base_bp {
+                 ((*adults + documented + *recruitable) / crew).min(hours_limit)
+             } else { regular };
++            // Review private retained earnings before the scheduling decision.
++            // A missed shift is not a cancellation of prior sales. Exclude
++            // player/equity decisions, troubled credit, takeovers and debt.
++            if review && private && autonomous && !borrowers.contains(&plant.account()) && inputs.classes[3] > 0. {
++                distributions.push(private_distribution::Distribution::for_shift(
++                    &self.macro_economy, plant, &center, crew, wage_bp, plant.daily_capacity,
++                ));
++            }
+             let mut shift = ShiftCapacity {
+                 batches: plant.daily_capacity, crew, labor_batches,
+                 blocked_by: (plant.daily_capacity <= 0).then_some(StopReason::CapacityLimit),
+@@ -301,7 +322,7 @@ impl InitialWorld {
+                 Some((inputs, remaining)),
+                 &mut self.ledger,
+                 boundary.snapshot().total_minutes,
+-                private.then(|| (invoices.entry(center.clone()).or_default(), base_bp)),
++                private.then(|| (invoices.entry(center.clone()).or_default(), base_bp, room.entry(center.clone()).or_default())),
+             )?;
+             let completed = match run {
+                 IndustrialRun::Produced(batches) => batches,
+@@ -348,11 +369,6 @@ impl InitialWorld {
+             }
+             if completed > 0 {
+                 if mandate.is_some() { self.enterprises.stopped.remove(&firm); }
+-                if private && autonomous && !borrowers.contains(&plant.account()) && inputs.classes[3] > 0. {
+-                    distributions.push(private_distribution::Distribution::for_shift(
+-                        &self.macro_economy, plant, &center, crew, wage_bp, completed,
+-                    ));
+-                }
+                 if let Some(limit) = self.enterprises.industry_restart_limits.get_mut(&firm) {
+                     // Grow only from an actually completed recovery shift. Normal
+                     // operating factories have no restart limit.
+@@ -372,6 +388,13 @@ impl InitialWorld {
+                     );
+                 }
+                 let assigned = completed * crew;
++                // Routine shop supplies are distinct from the major overhaul:
++                // a shift of 40 workers wears 1 kg of steel fittings; 350
++                // worker-shifts wear 3.5 kg (one milli-unit) of machine parts.
++                // Quantize down, never charge for an unworked shift.
++                if assigned >= 40 {
++                    service.push((center.clone(), operating_firm.to_owned(), firm.clone(), assigned));
++                }
+                 let classified = assigned.min(*adults);
+                 let registered = (assigned - classified).min(documented);
+                 *remaining -= (assigned * 8) as f64;
+@@ -383,9 +406,15 @@ impl InitialWorld {
+         }
+         crate::formal_bootstrap::step::mark("industrial_shifts");
+         self.macro_economy.settle_producer_payouts(
+-            &mut self.ledger, boundary.snapshot().total_minutes, invoices,
++            &mut self.ledger, boundary.snapshot().total_minutes, invoices, local,
+         )?;
+         crate::formal_bootstrap::step::mark("settle_producer_payouts");
++        let minute = boundary.snapshot().total_minutes;
++        for (center, operator, firm, worked) in service {
++            self.macro_economy.service_consumables(&mut self.ledger, &center, &operator,
++                crate::formal_ledger::MAX_AMOUNT, &format!("facility-service:{firm}:{day}"), minute,
++                &[("steel", worked / 40), ("machinery", worked / 350)])?;
++        }
+         for payment in distributions {
+             payment.settle(&mut self.ledger, boundary.snapshot().total_minutes)?;
+         }
+@@ -458,7 +487,7 @@ mod tests {
+         use StopReason::*;
+ 
+         let mut world = WorldBootstrap::load().unwrap().create("united_states_1900").unwrap();
+-        let mut counts = [0_u64; 17];
++        let mut counts = [0_u64; 18];
+         let mut observed = [0_u64; 5];
+         let mut cloth_sales = 0;
+         let mut cloth_batches = 0;
+@@ -530,7 +559,7 @@ mod tests {
+                     ZeroMargin => 6, NegativeRoundedSurplus => 7, InactiveOperator => 8,
+                     Removed => 9, CreditSuspension => 10, Contested => 11, CapacityLimit => 12,
+                     ResourceLimit => 13, Strike => 14, MissingMarket => 15,
+-                    SubsidySuspended => 16,
++                    SubsidySuspended => 16, InsufficientBacking => 17,
+                 };
+                 counts[index] += 1;
+                 let Some(q) = &stop.assessment else {
+@@ -555,6 +584,11 @@ mod tests {
+                 if matches!(stop.reason, MissingMaterials | InsufficientWorkingCash) {
+                     assert_ne!(q.commissioned_batches, Some(0));
+                 }
++                if stop.reason == InsufficientBacking {
++                    assert!(q.available_cash.is_some_and(|cash| cash >= q.required_cash));
++                    assert_ne!(q.commissioned_batches, Some(0));
++                    assert!(q.labor_batches > 0);
++                }
+                 if stop.reason == ZeroMargin { assert_eq!(q.replacement_margin, 0.); }
+                 if stop.reason == NegativeRoundedSurplus { assert!(q.rounded_surplus < 0); }
+             }
+diff --git a/rust/strategic-host/src/formal_finance/credit_liquidation.rs b/rust/strategic-host/src/formal_finance/credit_liquidation.rs
+index c1111770..39487b4b 100644
+--- a/rust/strategic-host/src/formal_finance/credit_liquidation.rs
++++ b/rust/strategic-host/src/formal_finance/credit_liquidation.rs
+@@ -5,10 +5,10 @@ use std::io;
+ 
+ /// Convert exactly the local purchaser's payment into the formal ledger. The
+ /// market receipt balance is only a bridge; existing sellers retain every unit.
+-fn pay_liquidation_purchase(credit: &mut PrivateCredit, ledger: &mut Ledger, market: &str,
++fn pay_liquidation_purchase(credit: &mut PrivateCredit, ledger: &mut Ledger, market: &mut crate::formal_macro::Market, due: i64,
+     suffix: &str, to: &str, amount: i64, minute: i64, kind: &str, estate: &str) -> io::Result<bool> {
+     let id = format!("private_credit:{suffix}");
+-    let from = format!("account:market_receipts:{market}");
++    let from = format!("account:market_receipts:{}", market.id);
+     if credit.flows.contains_key(&id) {
+         return credit.pay(ledger, suffix, &from, to, amount, minute, kind, estate);
+     }
+@@ -16,7 +16,7 @@ fn pay_liquidation_purchase(credit: &mut PrivateCredit, ledger: &mut Ledger, mar
+     if !(1..=MAX_AMOUNT).contains(&amount) || case.proceeds > MAX_AMOUNT - amount {
+         return Err(invalid("liquidation proceeds exceed numeric bounds"));
+     }
+-    ledger.pay_with_market_reserve(market, amount, &id, minute, |ledger, _| {
++    market.pay_order(ledger, amount, due, &id, minute, |ledger, _| {
+         if credit.pay(ledger, suffix, &from, to, amount, minute, kind, estate)? {
+             Ok(())
+         } else {
+@@ -71,8 +71,6 @@ impl InitialWorld {
+             return Ok(true);
+         }
+         let center = self.credit_center(&plant)?;
+-        let market = self.macro_economy.markets().get(&plant.polity)
+-            .ok_or_else(|| invalid("unknown liquidation polity market"))?.id.clone();
+         let minute = self.ledger.last_minute().max(day * MINUTES_PER_DAY);
+         let mut complete = true;
+         for good in plant.inputs.keys() {
+@@ -91,8 +89,8 @@ impl InitialWorld {
+             }
+             let credit = &mut self.finance.private_credit;
+             let ledger = &mut self.ledger;
+-            let (sold, amount) = self.macro_economy.credit_liquidation_sale(&plant.polity, &center, good, offered,
+-                |amount| pay_liquidation_purchase(credit, ledger, &market, &suffix, &to, amount, minute, "goods", estate))?;
++            let (sold, amount) = self.macro_economy.credit_liquidation_sale(&plant.polity, &center, good, offered, ledger,
++                |ledger, market, due, amount| pay_liquidation_purchase(credit, ledger, market, due, &suffix, &to, amount, minute, "goods", estate))?;
+             if sold > 0 {
+                 *credit.sites.get_mut(asset).unwrap().disposed_materials_milli.entry(good.clone()).or_default() += sold;
+                 credit.cases.get_mut(estate).unwrap().proceeds += amount;
+@@ -114,8 +112,8 @@ impl InitialWorld {
+             .ok_or_else(|| invalid("liquidation market has no machinery quote"))?.price_centimes;
+         let credit = &mut self.finance.private_credit;
+         let ledger = &mut self.ledger;
+-        let (sold, amount) = self.macro_economy.credit_liquidation_sale(&plant.polity, &center, "machinery", offered,
+-            |amount| pay_liquidation_purchase(credit, ledger, &market, &suffix, &to, amount, minute, "asset_trade", estate))?;
++        let (sold, amount) = self.macro_economy.credit_liquidation_sale(&plant.polity, &center, "machinery", offered, ledger,
++            |ledger, market, due, amount| pay_liquidation_purchase(credit, ledger, market, due, &suffix, &to, amount, minute, "asset_trade", estate))?;
+         if sold > 0 {
+             let cumulative_book = i128::from(equipment_value) * (disposed_quantity + i128::from(sold))
+                 / i128::from(equipment_quantity);
+@@ -163,9 +161,9 @@ mod tests {
+         let estate_cash = world.ledger.default_account(FOREST_FIRM).unwrap().cash;
+         let ledger_cash = world.ledger.cash_conservation().0;
+         let ledger = &mut world.ledger;
+-        let sold = world.macro_economy.credit_liquidation_sale(&plant.polity, &center, "machinery", 1_000, |amount| {
++        let sold = world.macro_economy.credit_liquidation_sale(&plant.polity, &center, "machinery", 1_000, ledger, |ledger, market, due, amount| {
+             assert_eq!(amount, 700);
+-            ledger.pay_with_market_reserve(&market, amount, "local_liquidation_test", 0, |ledger, _| {
++            market.pay_order(ledger, amount, due, "local_liquidation_test", 0, |ledger, _| {
+                 ledger.transfer("local_liquidation_test", &seller, &plant.account(), amount, 0, "asset_trade", FOREST)
+             })?;
+             Ok(true)
+@@ -194,8 +192,8 @@ mod tests {
+         let before = serde_json::to_value(&world.macro_economy.local).unwrap();
+         let stock = world.macro_economy.markets()[&plant.polity].commodities["machinery"].inventory;
+         let ledger = world.ledger.snapshot();
+-        assert_eq!(world.macro_economy.credit_liquidation_sale(&plant.polity, &center, "machinery", 1_000,
+-            |amount| { assert_eq!(amount, 700); Ok(false) }).unwrap(), (0, 0));
++        assert_eq!(world.macro_economy.credit_liquidation_sale(&plant.polity, &center, "machinery", 1_000, &mut world.ledger,
++            |_, _, _, amount| { assert_eq!(amount, 700); Ok(false) }).unwrap(), (0, 0));
+         assert_eq!(serde_json::to_value(&world.macro_economy.local).unwrap(), before);
+         assert_eq!(world.macro_economy.markets()[&plant.polity].commodities["machinery"].inventory, stock);
+         assert_eq!(world.ledger.snapshot(), ledger);
+diff --git a/rust/strategic-host/src/formal_finance/credit_tests.rs b/rust/strategic-host/src/formal_finance/credit_tests.rs
+index 0a2118dd..563037c1 100644
+--- a/rust/strategic-host/src/formal_finance/credit_tests.rs
++++ b/rust/strategic-host/src/formal_finance/credit_tests.rs
+@@ -408,8 +408,8 @@ fn private_credit_liquidation_clears_sub_minor_unit_stock_without_minting_cash()
+     world.macro_economy.local.get_mut(&center).unwrap().goods.get_mut("pig_iron").unwrap().set_price(100.);
+     let before = world.ledger.cash_conservation();
+     let stock = world.macro_economy.local[&center].goods["pig_iron"].inventory;
+-    let result = world.macro_economy.credit_liquidation_sale(&plant.polity, &center, "pig_iron", 1,
+-        |_| panic!("a sub-minor-unit lot cannot create a cash receipt")).unwrap();
++    let result = world.macro_economy.credit_liquidation_sale(&plant.polity, &center, "pig_iron", 1, &mut world.ledger,
++        |_, _, _, _| panic!("a sub-minor-unit lot cannot create a cash receipt")).unwrap();
+     assert_eq!(result, (1, 0)); // One thousandth at a 70-minor-unit price is below one minor unit.
+     assert!((world.macro_economy.local[&center].goods["pig_iron"].inventory - stock - 0.001).abs() < 1e-9);
+     assert_eq!(world.ledger.cash_conservation(), before);
+diff --git a/rust/strategic-host/src/formal_ledger.rs b/rust/strategic-host/src/formal_ledger.rs
+index b878fa21..bdc54af8 100644
+--- a/rust/strategic-host/src/formal_ledger.rs
++++ b/rust/strategic-host/src/formal_ledger.rs
+@@ -241,6 +241,38 @@ impl Ledger {
+     #[cfg(test)]
+     pub(crate) fn posting_count(&self) -> usize { self.transactions.len() }
+ 
++    #[cfg(test)]
++    pub(crate) fn p73_consumables(&self, day: i64) -> ([i64; 2], [u64; 3]) {
++        let minute = day * crate::formal_clock::MINUTES_PER_DAY;
++        let mut cost = [0; 2];
++        let mut deliveries = [0; 3];
++        for r in self.transactions.iter().rev().take_while(|r| r.minute == minute) {
++            let payer = if r.id.starts_with("facility-service:") { 0 }
++                else if r.id.starts_with("line-service:") { 1 } else { continue };
++            let good = match r.reference.as_ref() {
++                "steel" => 0, "machinery" => 1, "railway_equipment" => 2,
++                _ => panic!("unexpected maintenance input"),
++            };
++            assert!(r.amount > 0 && r.to.starts_with("account:market_receipts:"));
++            cost[payer] += r.amount;
++            deliveries[good] += 1;
++        }
++        (cost, deliveries)
++    }
++
++    /// P70 audit definition: actual receipts to the manual wallet. A settlement
++    /// boundary can share its timestamp with the following day's first posting.
++    #[cfg(test)]
++    pub(crate) fn p73_manual_receipts(&self, day: i64, skip: usize) -> (usize, i64) {
++        let end = day * crate::formal_clock::MINUTES_PER_DAY;
++        let start = self.transactions.partition_point(|r| r.minute < end - crate::formal_clock::MINUTES_PER_DAY);
++        let amount = self.transactions.iter().skip(start + skip).filter(|r| {
++            r.currency.as_ref() == CURRENCY && r.to.starts_with("account:cohort:producers:")
++                && r.to.ends_with(":0") && matches!(r.kind.as_ref(), "wage" | "dividend" | "producer_receipts")
++        }).map(|r| r.amount).sum();
++        (self.transactions.iter().rev().take_while(|r| r.minute == end).count(), amount)
++    }
++
+     /// Account-only reads must not materialize the historical journal.
+     pub(crate) fn cash_accounts(&self) -> impl Iterator<Item = (&str, &str, i64)> {
+         self.accounts.iter().filter(|(_, a)| a.denomination == CURRENCY)
+@@ -599,17 +631,40 @@ impl Ledger {
+         self.last_minute = previous;
+     }
+ 
+-    /// Fund one atomic payment or payment batch from the statistical reserve.
+-    /// The callback must leave the ledger unchanged on failure.
++    /// Whole-world initialization only. The subscription converts a specific
++    /// opening endowment; it is not an ongoing line of wholesale credit.
++    pub(crate) fn subscribe_opening_capital(&mut self, market: &str, till: &mut f64, amount: i64,
++        reference: &str, pay: impl FnOnce(&mut Self, &str) -> io::Result<()>) -> io::Result<()> {
++        if self.last_minute != 0 || !reference.starts_with("market_subscription:firm:market_opening_")
++            || !(1..=MAX_AMOUNT).contains(&amount) || !till.is_finite() || *till < amount as f64 {
++            return Err(invalid("insufficient or invalid opening capital"));
++        }
++        self.post_conversion(market, amount, reference, 0, "opening_cash", pay)?;
++        *till -= amount as f64;
++        Ok(())
++    }
++
++    /// The callback must leave the ledger unchanged on failure. Never debit
++    /// backing until both the issuance and the actual payment have succeeded.
+     pub(crate) fn pay_with_market_reserve(
+-        &mut self, market: &str, reserve: i64, reference: &str, minute: i64,
+-        pay: impl FnOnce(&mut Self, &str) -> io::Result<()>,
++        &mut self, market: &str, stock: &mut crate::formal_macro::Redeemable, reserve: i64,
++        reference: &str, minute: i64, pay: impl FnOnce(&mut Self, &str) -> io::Result<()>,
+     ) -> io::Result<()> {
++        if !(0..=stock.amount().min(MAX_AMOUNT)).contains(&reserve) {
++            return Err(invalid("insufficient redeemable wholesale reserve"));
++        }
+         if reserve == 0 { return pay(self, market); }
+-        let id = format!("reserve_conversion:{market}:{reference}");
++        self.post_conversion(market, reserve, reference, minute, "reserve_conversion", pay)?;
++        stock.spend(reserve);
++        Ok(())
++    }
++
++    fn post_conversion(&mut self, market: &str, reserve: i64, reference: &str, minute: i64,
++        kind: &str, pay: impl FnOnce(&mut Self, &str) -> io::Result<()>) -> io::Result<()> {
++        let id = format!("{kind}:{market}:{reference}");
+         let (account, created) = self.market_receipts_account(market)?;
+         let previous_minute = self.last_minute;
+-        if let Err(error) = self.fund_from_issue(&id, &account, reserve, minute, "reserve_conversion", market) {
++        if let Err(error) = self.fund_from_issue(&id, &account, reserve, minute, kind, market) {
+             if created { self.remove_account(&account); }
+             return Err(error);
+         }
+@@ -1464,7 +1519,7 @@ mod tests {
+         let market = format!("account:market_receipts:{owner}");
+         assert_eq!(ledger.default_account(owner).unwrap().account_id, treasury);
+         assert!(ledger.ensure_market_seller(owner).is_err());
+-        assert!(ledger.pay_with_market_reserve(owner, 1, "account_index", 0, |_, _| {
++        assert!(ledger.pay_with_market_reserve(owner, &mut crate::formal_macro::Redeemable::fixture(1), 1, "account_index", 0, |_, _| {
+             panic!("ambiguous owner reached settlement")
+         }).is_err());
+         assert_eq!(ledger.default_account(owner).unwrap().account_id, treasury);
+@@ -1533,14 +1588,19 @@ mod tests {
+         let before = ledger.snapshot();
+         let market = "market:destination";
+         let reference = "freight-lot:1:destination";
+-        assert!(ledger.pay_with_market_reserve(market, 100, reference, 10, |ledger, market| {
++        let mut stock = crate::formal_macro::Redeemable::fixture(100);
++        assert!(ledger.pay_with_market_reserve(market, &mut stock, 100, reference, 10, |ledger, market| {
+             ledger.pay_market_bid(market, "person:unknown", reference, 100, 10)
+         }).is_err());
+         assert_eq!(ledger.snapshot(), before);
+ 
+-        ledger.pay_with_market_reserve(market, 100, reference, 10, |ledger, market| {
++        assert_eq!(stock.amount(),100);
++        ledger.pay_with_market_reserve(market, &mut stock, 100, reference, 10, |ledger, market| {
+             ledger.pay_market_bid(market, "person:seller", reference, 100, 10)
+         }).unwrap();
++        assert_eq!(stock.amount(),0);
++        assert!(ledger.pay_with_market_reserve(market, &mut stock, 1, "next", 11,
++            |_, _| panic!("no backing")).is_err());
+         assert_eq!(ledger.default_account("person:seller").unwrap().cash, 120);
+         let after = ledger.snapshot();
+         assert_eq!(Ledger::restore(&after, false).unwrap().cash_conservation(), (120, 120));
+diff --git a/rust/strategic-host/src/formal_ledger/finality.rs b/rust/strategic-host/src/formal_ledger/finality.rs
+index 3bfac0f7..368cb1e0 100644
+--- a/rust/strategic-host/src/formal_ledger/finality.rs
++++ b/rust/strategic-host/src/formal_ledger/finality.rs
+@@ -474,7 +474,7 @@ impl Ledger {
+             money.ids.remove(&v.id);
+             carry.last_minute = carry.last_minute.max(v.minute);
+             carry.subscriptions |= v.minute == 0
+-                && v.id.starts_with("issuance:reserve_conversion:")
++                && (v.id.starts_with("issuance:reserve_conversion:") || v.id.starts_with("issuance:opening_cash:"))
+                 && v.id.contains(":market_subscription:firm:market_opening_");
+             let signed = if v.kind == CurrencyRetirement { -v.amount } else { v.amount };
+             *carry.balances.entry(v.account).or_default() += signed;
+diff --git a/rust/strategic-host/src/formal_ledger/producer_clearing.rs b/rust/strategic-host/src/formal_ledger/producer_clearing.rs
+index b6f85a17..99b05263 100644
+--- a/rust/strategic-host/src/formal_ledger/producer_clearing.rs
++++ b/rust/strategic-host/src/formal_ledger/producer_clearing.rs
+@@ -74,12 +74,9 @@ pub(crate) struct PlantInvoice {
+ 
+ impl PlantInvoice {
+     pub(crate) fn pay(&self, ledger: &mut Ledger, market: &str, minute: i64, funded: i64) -> io::Result<()> {
+-        // Existing plant payments convert statistical working cash. Only the
+-        // uncovered part still needs conversion. Keep one original goods receipt.
+-        ledger.pay_with_market_reserve(market, self.surplus - funded, &self.reference, minute, |ledger, _| {
+-            ledger.transfer(&self.reference, &Ledger::market_account_id(market),
+-                &self.account, self.surplus, minute, "goods", &self.site)
+-        })
++        if funded != self.surplus { return Err(invalid("unfunded plant invoice")); }
++        ledger.transfer(&self.reference, &Ledger::market_account_id(market),
++            &self.account, self.surplus, minute, "goods", &self.site)
+     }
+ }
+ 
+@@ -134,6 +131,9 @@ impl Ledger {
+             return Err(invalid("invalid producer claims"));
+         }
+         let due = claims.iter().map(|&n| i128::from(n)).sum::<i128>() + i128::from(business);
++        if business > 0 && due > i128::from(budget) {
++            return Err(invalid("producer budget cannot cover contracted invoices"));
++        }
+         let payout = i128::from(budget).min(due) as i64;
+         let mut shares = apportion(payout, claims.into_iter().chain([business]));
+         let earnings = std::array::from_fn::<_, 5, _>(|_| shares.next().unwrap());
+@@ -167,6 +167,25 @@ impl Ledger {
+         Ok(earnings)
+     }
+ 
++    /// Finance real market restocking out of the collector's posted sales.
++    /// Neither an unpaid seller's claim nor tomorrow's carry is free cash.
++    pub(crate) fn wholesale_cash(&mut self, center: &str, market: &str, minute: i64,
++        maximum: i64, protected: i64) -> io::Result<i64> {
++        if maximum < 0 || protected < 0 { return Err(invalid("invalid wholesale claim")); }
++        let Some(sale) = self.payment(&format!("producer-receipts:retail:{center}:{minute}"))
++            else { return Ok(0); };
++        let source = &self.accounts[SOURCE];
++        let net = self.producer_clearing.sellers.get(center).map_or(0, |s| s.net);
++        let limit = maximum.min(sale.amount).min(source.balance - source.reserved);
++        let free = (net - i128::from(protected)).clamp(0, i128::from(limit)) as i64;
++        let batch = format!("wholesale-funding:{center}:{minute}");
++        if self.has_payment_batch(&batch) { return Err(invalid("wholesale already funded")); }
++        if free > 0 {
++            self.post_producer_payout(&batch, center, market, minute, [0; 5], free)?;
++        }
++        Ok(free)
++    }
++
+     fn post_producer_payout(&mut self, batch: &str, center: &str, market: &str, minute: i64,
+         earnings: [i64; 5], working_cash: i64) -> io::Result<()> {
+         let indices = [0, 1, 2, 3, 4];
+@@ -316,6 +335,20 @@ mod tests {
+         assert_eq!(restored.cash_conservation(), (1_000, 1_000));
+     }
+ 
++    #[test]
++    fn p73b_only_earned_wholesale_cash_can_leave_the_clearing_account() {
++        let mut book = ledger();
++        book.redeem_producer_receipts(MARKET, CENTER, 500, DAY).unwrap();
++        book.settle_producer_income(CENTER, MARKET, 2 * DAY, 500, [500,0,0,0,0], &[]).unwrap();
++        book.pay_household_orders(LocalPopulation {center:CENTER},MARKET,2*DAY,[400,0,0,0,0]).unwrap();
++        let market_cash = book.market_cash(MARKET);
++        assert_eq!(book.wholesale_cash(CENTER, MARKET, 2*DAY, 100, 370).unwrap(), 30);
++        assert_eq!(book.market_cash(MARKET), market_cash + 30);
++        assert_eq!(cash(&book, SOURCE_OWNER),370);
++        assert!(book.wholesale_cash(CENTER, MARKET, 2*DAY, 100, 0).is_err());
++        assert_eq!(book.cash_conservation(),(1000,1000));
++    }
++
+     #[test]
+     fn failed_payout_keeps_accounts_and_unpaid_claims_intact() {
+         let mut ledger = ledger();
+diff --git a/rust/strategic-host/src/formal_macro.rs b/rust/strategic-host/src/formal_macro.rs
+index 741eb76b..91f79123 100644
+--- a/rust/strategic-host/src/formal_macro.rs
++++ b/rust/strategic-host/src/formal_macro.rs
+@@ -6,6 +6,7 @@ pub(crate) use market_production::{IndustrialRun, ShiftCapacity, CARRIAGE};
+ use crate::formal_bootstrap::market_stability_soak as soak;
+ mod catalog;
+ mod settlement;
++mod service;
+ mod detention;
+ pub use settlement::{Agreement, SettlementMode};
+ #[path = "formal_enterprise/credit_market.rs"]
+@@ -226,10 +227,26 @@ impl DistrictCommodity<'_> {
+     }
+ }
+ 
++/// A non-clonable right to redeem a specific, already existing stock of
++/// wholesale specie. Statistical sales and turnover never create this right.
++pub(crate) struct Redeemable(i64);
++
++impl Redeemable {
++    pub(crate) fn amount(&self) -> i64 { self.0 }
++    pub(crate) fn spend(&mut self, n: i64) {
++        assert!((0..=self.0).contains(&n));
++        self.0 -= n;
++    }
++    #[cfg(test)]
++    pub(crate) fn fixture(n: i64) -> Self { Self(n) }
++}
++
+ pub struct Market {
+     pub id: String,
+     pub commodities: BTreeMap<String, CommodityState>,
+     pub gold_reserve_units: f64,
++    convertible: Redeemable,
++    import_specie: Redeemable,
+     pub trade_balance_centimes: i64,
+     pub tariff_revenue_centimes: i64,
+     daily_totals: Option<DailyTotals>,
+@@ -350,10 +367,17 @@ impl MacroEconomy {
+             }).collect();
+             let confidence = (country.confidence as f64 / BASIS_POINTS as f64).max(0.1);
+             let gold_reserve_units = (population as f64 * country.income as f64 * confidence / 1_000_000.0).max(1.0);
++            // One day's imported goods float out of the existing seven-day
++            // wholesale reserve (same horizon as local working advances).
++            // Remove that day's backing from the general till, not in addition.
++            let imports = gold_reserve_units.floor() as i64 / 7;
++            let gold_reserve_units = gold_reserve_units - imports as f64;
+             markets.insert(unit.clone(), Market {
+                 id: format!("market:legacy_aggregate:{unit}"),
+                 commodities,
+                 gold_reserve_units,
++                convertible: Redeemable(gold_reserve_units.floor() as i64),
++                import_specie: Redeemable(imports),
+                 trade_balance_centimes: 0,
+                 tariff_revenue_centimes: 0,
+                 daily_totals: None,
+@@ -1336,6 +1360,47 @@ mod producer_receipts_tests {
+     use super::*;
+     use crate::formal_bootstrap::WorldBootstrap;
+ 
++    #[test]
++    fn p73b_backing_is_one_stock_not_recharged_by_turnover() {
++        let world = WorldBootstrap::load().unwrap().create("country_fra").unwrap();
++        let unit = world.player_market_unit().unwrap();
++        let people = world.population_units();
++        let mut economy = MacroEconomy::initialize(Arc::clone(&world.macro_economy().inputs), people);
++        let country = &economy.inputs.countries[unit];
++        let opening = (people[unit] as f64 * country.income as f64 *
++            (country.confidence as f64 / BASIS_POINTS as f64).max(0.1) / 1_000_000.).max(1.);
++        let market = economy.markets.get_mut(unit).unwrap();
++        assert_eq!(market.convertible() + market.import_budget(), opening.floor() as i64);
++        let mut book = Ledger::initialize_people([("person:buyer", 31), ("person:seller", 0)]).unwrap();
++        book.buy_from_market("person:buyer", &market.id, "stock", 31, 0).unwrap();
++        let initial = market.convertible();
++        market.pay_order(&mut book,31,0,"ordinary",1,|l,id|
++            l.pay_market_bid(id,"person:seller","ordinary",31,1)).unwrap();
++        assert_eq!((market.convertible(),book.base_money()),(initial,31));
++        let saved = book.snapshot();
++        assert!(market.pay_order(&mut book,initial + 1,0,"excess",2,|_,_| panic!()).is_err());
++        assert!(market.pay_order(&mut book,1,0,"sale",2,|_,_| Err(invalid("cancel"))).is_err());
++        assert_eq!((book.snapshot(),market.convertible()),(saved,initial));
++        market.pay_order(&mut book,1,0,"sale",2,|l,id|
++            l.pay_market_bid(id,"person:seller","sale",1,2)).unwrap();
++        assert_eq!((book.base_money(),market.convertible()),(32,initial - 1));
++        market.gold_reserve_units += 100_000.;
++        assert_eq!(market.convertible(),initial - 1);
++        let row = market.snapshot(unit,0);
++        market.restore(map(&row).unwrap()).unwrap();
++        assert_eq!(market.convertible(),initial - 1);
++        assert_eq!(book.cash_conservation(),(32,32));
++        // A high statistical balance in the payload must not permit even
++        // one extra centime of domestic or import backing.
++        for (field, cap) in [("remaining_specie", initial), ("import_specie", market.import_budget())] {
++            let mut bad = row.clone();
++            let fields = bad[1].as_array_mut().unwrap();
++            fields.iter_mut().find(|r| r[0] == field).unwrap()[1] = typed_int(cap + 1);
++            assert!(market.restore(map(&bad).unwrap()).is_err());
++            assert_eq!(market.convertible(), initial - 1);
++        }
++    }
++
+     #[test]
+     fn producer_totals_follow_posting_redemption_and_rebuild() {
+         let world = WorldBootstrap::load().unwrap().create("country_fra").unwrap();
+@@ -1363,23 +1428,37 @@ impl Market {
+         self.available_trade_budget(ledger, 0)
+     }
+ 
++    pub(crate) fn import_budget(&self) -> i64 { self.import_specie.amount() }
++
++    pub(crate) fn convertible(&self) -> i64 {
++        self.convertible.amount().min(self.gold_reserve_units.floor() as i64)
++    }
++
++    // Loss of actual float (rebate or working advance) can only lower the
++    // remaining backing. A future accounting inflow cannot undo that loss.
++    fn withdraw_float(&mut self, amount: f64) {
++        self.gold_reserve_units -= amount;
++        self.convertible.0 = self.convertible();
++    }
++
+     fn available_cash(&self, ledger: &Ledger, receipts_due: i64) -> i64 {
+         ledger.market_cash(&self.id).saturating_sub(receipts_due).max(0)
+     }
+ 
+     fn available_trade_budget(&self, ledger: &Ledger, receipts_due: i64) -> i64 {
+         self.available_cash(ledger, receipts_due)
+-            .saturating_add(self.gold_reserve_units.floor() as i64).min(MAX_AMOUNT)
++            .saturating_add(self.convertible()).min(MAX_AMOUNT)
+     }
+ 
+-    fn pay_order(
++    pub(crate) fn pay_order(
+         &mut self, ledger: &mut Ledger, amount: i64, receipts_due: i64, reference: &str, now: i64,
+         pay: impl FnOnce(&mut Ledger, &str) -> io::Result<()>,
+     ) -> io::Result<()> {
++        if !(0..=MAX_AMOUNT).contains(&amount) { return Err(invalid("invalid order amount")); }
+         let shortfall = (amount - self.available_cash(ledger, receipts_due)).max(0);
+-        if shortfall > self.gold_reserve_units.floor() as i64 { return Err(invalid("market cannot fund the purchase")); }
+-        ledger.pay_with_market_reserve(&self.id, shortfall, reference, now, pay)?;
+-        self.gold_reserve_units -= shortfall as f64;
++        if shortfall > self.convertible() { return Err(invalid("market cannot fund the purchase")); }
++        ledger.pay_with_market_reserve(&self.id, &mut self.convertible, shortfall, reference, now, pay)?;
++        self.withdraw_float(shortfall as f64);
+         Ok(())
+     }
+ 
+@@ -1410,6 +1489,15 @@ impl Market {
+             }
+         }
+         self.gold_reserve_units = nonnegative(row, "gold_reserve_units")?;
++        // Older saves do not carry the provenance of their statistical float.
++        // It is still working capital, never a fresh issuance entitlement.
++        let domestic = lookup(row, "remaining_specie").map(integer).transpose()?.unwrap_or(0);
++        let imports = lookup(row, "import_specie").map(integer).transpose()?.unwrap_or(0);
++        if !(0..=self.convertible()).contains(&domestic) || !(0..=self.import_budget()).contains(&imports) {
++            return Err(invalid("saved specie exceeds wholesale backing"));
++        }
++        self.convertible.0 = domestic;
++        self.import_specie.0 = imports;
+         self.wholesale_reserve_audit = None;
+         self.trade_balance_centimes = integer(field(row, "trade_balance_centimes")?)?;
+         self.tariff_revenue_centimes = integer(field(row, "tariff_revenue_centimes")?)?;
+@@ -1452,6 +1540,8 @@ impl Market {
+             ("daily_metrics", metrics),
+             ("daily_totals", totals),
+             ("gold_reserve_units", encode_number(self.gold_reserve_units)),
++            ("remaining_specie", typed_int(self.convertible())),
++            ("import_specie", typed_int(self.import_budget())),
+             ("trade_balance_centimes", typed_int(self.trade_balance_centimes)),
+             ("tariff_revenue_centimes", typed_int(self.tariff_revenue_centimes)),
+             ("last_settlement_hour", typed_int(hour)),
+diff --git a/rust/strategic-host/src/formal_macro/local.rs b/rust/strategic-host/src/formal_macro/local.rs
+index 8573d32a..c3462a37 100644
+--- a/rust/strategic-host/src/formal_macro/local.rs
++++ b/rust/strategic-host/src/formal_macro/local.rs
+@@ -8,6 +8,46 @@ use crate::formal_ledger::producer_clearing::PlantInvoice;
+ 
+ mod carryover;
+ 
++/// Development assumptions for background producers only. The payroll pool
++/// comes from completed work. Allocate it independently of the residual sales
++/// pool so that a proprietary draw cannot dilute an already earned wage.
++/// Class order: manual, smallholder, salaried, proprietor, unclassified.
++fn earned_shares(shares: [f64; 5], wages: f64, sales: f64) -> [f64; 5] {
++    let mut earned = [0.; 5];
++    for (pool, weights) in [
++        (wages, [1.30, 0.55, 1.55, 0.35, 1.]),
++        (sales, [1.10, 1.45, 0.80, 1.65, 1.]),
++    ] {
++        let sum = (0..5).map(|i| shares[i] * weights[i]).sum::<f64>();
++        if sum > 0. && pool > 0. {
++            for i in 0..5 {
++                earned[i] += pool * (shares[i] * weights[i] / sum);
++            }
++        }
++    }
++    earned
++}
++
++/// Accrue a draw only on actual checkout proceeds, never on gross output or
++/// outstanding orders. Keep the next payroll and any prior claims intact.
++/// The ledger still limits what can be paid by this center's net redemption.
++fn accrue_retail_draw(accounts: &mut [ClassAccount; 5], shares: [f64; 5],
++    sales: &mut f64, payroll: f64, tax: f64) -> f64 {
++    let owed: f64 = accounts.iter().map(|a| a.unpaid_income.unwrap_or_default()).sum();
++    // One more shift at the observed payroll, plus the already accrued pay.
++    let draw = (*sales - owed - payroll).max(0.).floor();
++    if draw == 0. || shares.iter().all(|n| *n == 0.) { return 0.; }
++    let withheld = draw * tax;
++    let earned = earned_shares(shares, 0., draw - withheld);
++    for (a, income) in accounts.iter_mut().zip(earned) {
++        *a.unpaid_income.get_or_insert(0.) += income;
++    }
++    // Only the remainder can be carried as sales into tomorrow's accrual
++    // and as producer working capital. The same lot cannot pay twice.
++    *sales -= draw;
++    withheld
++}
++
+ // A fixed recipe cannot discard its slowest output. Allow one indivisible
+ // startup lot, then value excess stock down to zero at twice the target.
+ pub(super) fn joint_limit(outputs: impl Iterator<Item = (f64, f64, f64, f64)>, cost: f64) -> f64 {
+@@ -666,19 +706,52 @@ impl MacroEconomy {
+     /// incomes (including smallholder draws) and completed private shifts
+     /// can claim funds. Orders, unsold production and new receipts cannot.
+     pub(crate) fn settle_producer_payouts(
+-        &self, ledger: &mut Ledger, minute: i64, invoices: BTreeMap<String, Vec<PlantInvoice>>,
++        &mut self, ledger: &mut Ledger, minute: i64, mut invoices: BTreeMap<String, Vec<PlantInvoice>>,
++        inputs: &BTreeMap<String, LocalInputs>,
+     ) -> io::Result<()> {
+         let mut budgets = ledger.producer_budgets(minute);
+         for center in invoices.keys() {
+             budgets.entry(center.clone()).or_default();
+         }
+         for (center, budget) in budgets {
+-            let node = self.local.get(&center).ok_or_else(|| invalid("missing producer settlement market"))?;
+-            let bills = invoices.get(&center).map(Vec::as_slice).unwrap_or_default();
++            let node = self.local.get_mut(&center).ok_or_else(|| invalid("missing producer settlement market"))?;
++            let market = &self.markets[&node.unit].id;
++            let mut bills = Vec::new();
++            for row in invoices.remove(&center).unwrap_or_default() {
++                if ledger.has_payment(&row.reference, &Ledger::market_account_id(market), &row.account,
++                    row.surplus, "goods", &row.site) {
++                    if row.premium > 0 {
++                        ledger.pay_private_income(&row.account, &center, &row.site, minute, row.premium, "wage")?;
++                    }
++                } else {
++                    bills.push(row);
++                }
++            }
+             if budget == 0 && bills.is_empty() { continue; }
+             let cents = |n: f64| n.floor().clamp(0., MAX_AMOUNT as f64) as i64;
+-            let classes = node.class_accounts.unwrap_or_default().map(|a| cents(a.unpaid_income.unwrap_or(a.income)));
+-            ledger.settle_producer_income(&center, &self.markets[&node.unit].id, minute, budget, classes, bills)?;
++            let mut classes = node.class_accounts.unwrap_or_default().map(|a| cents(a.unpaid_income.unwrap_or(a.income)));
++            // Reconcile older net seller balances weekly. The collector's
++            // budget already excludes fresh redemptions and merchant advances.
++            // Never touch another center's balance, an accrued wage, the next
++            // sales draw or a shift of working capital.
++            let mut paid = 0;
++            if minute > 0 && minute % (7 * MINUTES_PER_DAY) == 0 {
++                let business: i64 = bills.iter().map(|b| b.surplus).sum();
++                let prior = classes.iter().sum::<i64>() + business;
++                let reserve = node.sales.ceil() + node.income.ceil();
++                let free = (budget - prior - cents(reserve)).max(0)
++                    .min(cents(node.producer_cash - reserve));
++                if free > 0 {
++                    let due = earned_shares(inputs[&center].classes, 0., free as f64);
++                    for (class, amount) in classes.iter_mut().zip(due) {
++                        let credit = cents(amount).min(free - paid);
++                        *class += credit;
++                        paid += credit;
++                    }
++                }
++            }
++            ledger.settle_producer_income(&center, &self.markets[&node.unit].id, minute, budget, classes, &bills)?;
++            node.producer_cash -= paid as f64;
+         }
+         Ok(())
+     }
+@@ -767,23 +840,31 @@ impl MacroEconomy {
+             let population = &inputs[id];
+             let market = self.markets.get_mut(&node.unit).unwrap();
+             let (commission, withholding) = result?;
++            let mut wholesale = commission + withholding;
+             if let Some((ledger, minute)) = &mut payment {
+                 ledger.pay_household_orders(LocalPopulation { center: id }, &market.id, *minute, spent)?;
+                 node.close_retail_income(ledger, id, &market.id, *minute)?;
++                let due = node.class_accounts.unwrap_or_default().iter()
++                    .map(|a| a.unpaid_income.unwrap_or_default()).sum::<f64>();
++                // The received portion is now actual cash in the market's
++                // account. Do not also add it to the wholesale float.
++                wholesale -= ledger.wholesale_cash(id, &market.id, *minute,
++                    wholesale.floor() as i64, (node.sales + due).ceil() as i64)? as f64;
+             }
+             for (i, price, units) in fills {
+                 node.history.fill(&mut self.trade_sequence, i, price, units);
+             }
+             // Surplus wholesale float returns to the producers who supplied this market.
+-            let reserve_target = 7. * node.sales;
++            // Gross sales, not the portion still awaiting distribution.
++            let reserve_target = 7. * commission * (0.98 / 0.02);
+             let rebate = commission.min((market.gold_reserve_units - reserve_target).max(0.));
+             node.producer_cash += rebate;
+             node.sales += rebate;
+-            market.gold_reserve_units -= rebate;
+-            market.gold_reserve_units += commission + withholding;
++            market.withdraw_float(rebate);
++            market.gold_reserve_units += wholesale;
+             let audit = market.wholesale_reserve_audit.as_mut().unwrap();
+             audit.rebate -= audit.post(-rebate);
+-            audit.inflow += audit.post(commission + withholding);
++            audit.inflow += audit.post(wholesale);
+             *weighted.entry(node.unit.clone()).or_default() += population.people;
+             let totals = market.daily_totals.as_mut().unwrap();
+             for (i, (g, row)) in catalog.commodities.iter().zip(rows).enumerate() {
+@@ -850,7 +931,7 @@ impl MacroEconomy {
+                     .min(market.gold_reserve_units.max(0.));
+                 // Internal financing is not a new sale that proprietors may
+                 // withdraw as yesterday's profit.
+-                market.gold_reserve_units -= returned;
++                market.withdraw_float(returned);
+                 self.local.get_mut(&id).unwrap().producer_cash += returned;
+                 let audit = market.wholesale_reserve_audit.as_mut().unwrap();
+                 audit.working_capital -= audit.post(-returned);
+@@ -1183,13 +1264,10 @@ impl LocalMarket {
+         // A wage share of realized work plus smallholders' draw on yesterday's sales.
+         // Both are funded by the same till that receives today's retail payments.
+         let wages = smallholder_wages + plant_wages;
+-        let proprietor_income = if self.worked_hours > 0. {
+-            (self.sales - wages).max(0.)
+-        } else {
+-            0.
+-        };
++        // A sold inventory lot still belongs to its producers on a day off.
++        let proprietor_income = (self.sales - wages).max(0.);
+         let gross = (wages + proprietor_income).min(self.producer_cash);
+-        let withholding = gross * pop.technology.tax;
++        let mut withholding = gross * pop.technology.tax;
+         self.income = gross - withholding;
+         self.producer_cash -= gross;
+         let shelf: Vec<_> = rows.iter().map(|r| r.inventory).collect();
+@@ -1284,6 +1362,9 @@ impl LocalMarket {
+         // The distributor retains its retail commission to finance freight and replenishment.
+         let commission = spending * 0.02;
+         self.sales = spending - commission;
++        if let Some(accounts) = self.class_accounts.as_mut().filter(|a| a[0].unpaid_income.is_some()) {
++            withholding += accrue_retail_draw(accounts, pop.classes, &mut self.sales, wages, pop.technology.tax);
++        }
+         self.producer_cash += self.sales;
+         self.reserve_upstream_orders(catalog, &processes, rows, (pop.hours - plant_hours).max(0.));
+         Ok((commission, withholding))
+@@ -1605,11 +1686,7 @@ impl LocalMarket {
+         };
+         let mut accounts = self.class_accounts.unwrap_or_else(|| shares.map(|share|
+             ClassAccount { cash: share * self.household_cash, ..Default::default() }));
+-        let wages_by_class = [1., 0.85, 1.8, 1.5, 1.];
+-        let sales_by_class = [0.18, 1.8, 0.55, 7., 1.];
+-        let claims = std::array::from_fn::<_, 5, _>(|c| {
+-            shares[c] * (wages_by_class[c] * wages + sales_by_class[c] * proprietor_income)
+-        });
++        let claims = earned_shares(shares, wages, proprietor_income);
+         let claimed: f64 = claims.iter().sum();
+         for (c, a) in accounts.iter_mut().enumerate() {
+             let accrued = if claimed > 0. {
+@@ -1860,6 +1937,52 @@ mod migration_cash_tests {
+         (market, coal)
+     }
+ 
++    #[test]
++    fn p73b_retail_draw_follows_real_inventory_sales_and_does_not_pay_again() {
++        let (mut town, _) = household_fixture();
++        let mut book = Ledger::initialize_people([]).unwrap();
++        book.open_firm("firm:mill", "account:mill", 0).unwrap();
++        book.open_household_accounts("town", [1000, 0, 0, 0, 0]).unwrap();
++        let minute = MINUTES_PER_DAY;
++        let mut accounts = [ClassAccount { unpaid_income: Some(0.), ..Default::default() }; 5];
++        accounts[0].unpaid_income = Some(100.);
++        accounts[0].spending = 1000.;
++        let mut net = 980.;
++        let shares = [0.5,0.5,0.,0.,0.];
++        let tax = accrue_retail_draw(&mut accounts, shares, &mut net, 200., 0.1);
++        assert_eq!((net,tax), (300.,68.));
++        // A pre-existing wage and a future shift reduce the distributable sale.
++        let accrued = accounts.iter().map(|a| a.unpaid_income.unwrap()).sum::<f64>();
++        assert!((accrued - 712.).abs() < 1e-8);
++        assert_eq!(accrue_retail_draw(&mut accounts, shares, &mut net, 200., 0.1), 0.);
++        town.class_accounts = Some(accounts);
++        town.close_retail_income(&mut book, "town", "market", minute).unwrap();
++        assert_eq!(town.household_cash, 0., "no ledger sale, no payout");
++        book.pay_household_orders(LocalPopulation { center: "town" }, "market", minute, [1000,0,0,0,0]).unwrap();
++        let base = book.base_money();
++        town.close_retail_income(&mut book, "town", "market", minute).unwrap();
++        assert!((711. ..=712.).contains(&town.household_cash));
++        assert!(town.class_accounts.unwrap()[1].cash > 0.);
++        assert_eq!(book.cash_conservation(), (1000,1000));
++        assert_eq!(book.base_money(),base);
++        let mut restored = Ledger::restore(&book.snapshot(), true).unwrap();
++        assert!(town.close_retail_income(&mut restored, "town", "market", minute).is_err());
++        assert_eq!(restored.snapshot(),book.snapshot());
++    }
++
++    #[test]
++    fn p73b_operating_income_cannot_dilute_wages_or_pay_absent_classes() {
++        let shares = [0.45,0.4,0.1,0.05,0.];
++        let wages = earned_shares(shares, 500., 0.);
++        let sales = earned_shares(shares, 0., 200.);
++        let together = earned_shares(shares, 500., 200.);
++        for i in 0..5 { assert!((together[i]-wages[i]-sales[i]).abs() < 1e-9); }
++        assert!(wages[0] > 250. && sales[1] > sales[3]);
++        assert_eq!(together[4],0.);
++        assert!((together.iter().sum::<f64>()-700.).abs()<1e-9);
++        assert_eq!(earned_shares(shares,0.,0.),[0.;5]);
++    }
++
+     #[test]
+     fn small_cohort_carries_clothing_salt_and_scaled_orders_to_ledger_checkout() {
+         let (mut market, _) = household_fixture();
+diff --git a/rust/strategic-host/src/formal_macro/settlement.rs b/rust/strategic-host/src/formal_macro/settlement.rs
+index c30fad31..03b4405c 100644
+--- a/rust/strategic-host/src/formal_macro/settlement.rs
++++ b/rust/strategic-host/src/formal_macro/settlement.rs
+@@ -130,14 +130,23 @@ impl MacroEconomy {
+         let pay = |ledger: &mut Ledger, _: &str| {
+             ledger.batch_payment(id, if internal { &legs[1..] } else { &legs }, now, &BTreeMap::new())
+         };
+-        // Spend imported working capital first. Protect producer receipts when funding the remaining fare.
++        // Free posted cash goes first. Only a foreign goods leg may call on
++        // the dedicated import drawer; neither leg can pledge seller receipts.
+         if internal {
+             market.pay_order(ledger, fare, receipts_due, id, now, pay)?;
+         } else {
+-            let market_id = market.id.clone();
+-            ledger.pay_with_market_reserve(&market_id, value, &goods_id, now, |ledger, _| {
+-                market.pay_order(ledger, value + fare, receipts_due, id, now, pay)
++            let total = value.checked_add(fare).filter(|n| (0..=MAX_AMOUNT).contains(n))
++                .ok_or_else(|| invalid("invalid landed cost"))?;
++            let deficit = (total - market.available_cash(ledger, receipts_due)).max(0);
++            let imports = deficit.min(value).min(market.import_budget());
++            let regular = deficit - imports;
++            if regular > market.convertible() { return Err(invalid("import not funded")); }
++            let id_market = &market.id;
++            let ordinary = &mut market.convertible;
++            ledger.pay_with_market_reserve(id_market, &mut market.import_specie, imports, &goods_id, now, |ledger, _| {
++                ledger.pay_with_market_reserve(id_market, ordinary, regular, id, now, pay)
+             })?;
++            market.withdraw_float(regular as f64);
+         }
+         self.local.get_mut(destination).unwrap().producer_cash -= value as f64;
+         let producer = self.local.get_mut(source).unwrap();
+diff --git a/rust/strategic-host/src/formal_p73_alignment_tests.rs b/rust/strategic-host/src/formal_p73_alignment_tests.rs
+index d55f5786..2b54fd47 100644
+--- a/rust/strategic-host/src/formal_p73_alignment_tests.rs
++++ b/rust/strategic-host/src/formal_p73_alignment_tests.rs
+@@ -1,6 +1,8 @@
+ //! Installed-world regression. No probes in the matching, settlement or production paths.
+ use super::*;
+ use std::collections::BTreeSet;
++#[path = "formal_p73_cash_audit.rs"]
++mod cash_audit;
+ 
+ const CITIES: [&str; 7] = [
+     "beijing", "tianjin", "shanghai", "nanking", "hankow", "canton", "berlin",
+@@ -319,8 +321,11 @@ fn p73_formal_90days() -> io::Result<()> {
+     let slot = logs.join(format!("p73-{suffix}-15.bin"));
+     let original = logs.join(format!("p73-{suffix}-30.bin"));
+     let replay = logs.join(format!("p73-{suffix}-15plus15.bin"));
++    let mut audit = cash_audit::Audit::default();
++    audit.sample(&world, 0);
+     for day in 1..=90 {
+         advance(&mut world, day, "continuous")?;
++        audit.sample(&world, day);
+         if day == 15 {
+             write_native_slot(&slot, &world)?;
+             assert!(std::fs::read(&slot)?.starts_with(b"WWOB\x02"));
+diff --git a/rust/strategic-host/src/formal_save_native.rs b/rust/strategic-host/src/formal_save_native.rs
+index 19e31915..9d922e5a 100644
+--- a/rust/strategic-host/src/formal_save_native.rs
++++ b/rust/strategic-host/src/formal_save_native.rs
+@@ -249,6 +249,10 @@ impl WorldBootstrap {
+         let dead = deaths.iter().map(|notice| notice.person_id.as_str()).collect::<BTreeSet<_>>();
+         if dead.iter().any(|id| saved.work.has_contract(id))
+         { return Err(invalid("formal population or employment disagrees with mortality")); }
++        // Use exactly the same endowment census as opening_with_controller.
++        // For versions before the frozen calibration, retain the reconstructed
++        // opening totals before applying the saved day's demographic changes.
++        let legacy_market_seed = (version.unwrap_or_default() < 5).then(|| world.population.totals().clone());
+         world.population = match saved.population {
+             NativePopulation::Versioned(snapshot) => world.population.restore_native(snapshot, saved.clock.total_minutes)?,
+             NativePopulation::Legacy(totals) => world.population.migrate_native(totals, dead.iter().copied())?,
+@@ -262,7 +266,8 @@ impl WorldBootstrap {
+         {
+             return Err(invalid("population and character death dates differ"));
+         }
+-        world.macro_economy = MacroEconomy::restore(Arc::clone(&self.markets), world.population.totals(), &saved.markets, clock)?;
++        let market_seed = legacy_market_seed.as_ref().unwrap_or(&self.market_opening_population);
++        world.macro_economy = MacroEconomy::restore(Arc::clone(&self.markets), market_seed, &saved.markets, clock)?;
+         world.macro_economy.restore_arrivals(saved.last_arrivals, saved.settled_cargo, clock.snapshot().total_minutes)?;
+         ledger.ensure_transport_account()?;
+         catalog_migration.open_accounts(&self.enterprise_opening, &mut ledger)?;
+diff --git a/rust/strategic-host/src/formal_trade_arbitrage.rs b/rust/strategic-host/src/formal_trade_arbitrage.rs
+index 919a85b3..2330f729 100644
+--- a/rust/strategic-host/src/formal_trade_arbitrage.rs
++++ b/rust/strategic-host/src/formal_trade_arbitrage.rs
+@@ -146,7 +146,7 @@ impl InitialWorld {
+     // reserve into newly issued money or draw on receipts owed to producers.
+     fn spot_cash(&self, unit: &str) -> i64 {
+         let market = &self.macro_economy.markets()[unit];
+-        (self.macro_economy.trade_budget(unit, &self.ledger) - market.gold_reserve_units.floor() as i64).max(0)
++        (self.macro_economy.trade_budget(unit, &self.ledger) - market.convertible()).max(0)
+     }
+ 
+     // Producer receipts cleared by begin_settlement are already in the
+diff --git a/rust/strategic-host/src/pop_debug_ui.rs b/rust/strategic-host/src/pop_debug_ui.rs
+index ee74eaf6..1c2be462 100644
+--- a/rust/strategic-host/src/pop_debug_ui.rs
++++ b/rust/strategic-host/src/pop_debug_ui.rs
+@@ -431,6 +431,7 @@ fn stop_label(reason: StopReason) -> Words {
+         Removed => ("已移除", "Removed"),
+         CreditSuspension => ("信贷暂停", "Credit suspended"),
+         SubsidySuspended => ("国库不足，断补限产", "Treasury shortfall, subsidy suspended"),
++        InsufficientBacking => ("买方结算余额不足", "Buyer settlement shortfall"),
+         Contested => ("争议中", "Contested"),
+         CapacityLimit => ("产能受限", "Capacity limit"),
+         ResourceLimit => ("资源受限", "Resource limit"),
+diff --git a/rust/strategic-host/src/transport/operations/fleet.rs b/rust/strategic-host/src/transport/operations/fleet.rs
+index 86841fcd..a37712fc 100644
+--- a/rust/strategic-host/src/transport/operations/fleet.rs
++++ b/rust/strategic-host/src/transport/operations/fleet.rs
+@@ -41,6 +41,25 @@ fn eligible(mode: TransportMode) -> bool {
+     )
+ }
+ 
++// Working assumptions, per occupied tonne-slot day, not nominal route
++// capacity. Fittings weigh 1 kg, machine spares 3.5 kg, rail sections
++// 18 kg per milli-unit. Ships do not consume track.
++fn running_parts(mode: TransportMode, slot_days: f64) -> [(&'static str, i64); 3] {
++    let load = slot_days.max(0.).floor() as i64;
++    let rails = matches!(mode, TransportMode::Rail);
++    [("steel", if rails { load / 2 } else { load }),
++     ("machinery", load / 10),
++     ("railway_equipment", if rails { load / 25 } else { 0 })]
++}
++
++#[cfg(test)]
++#[test]
++fn p73b_maintenance_depends_on_carriage_not_nameplate_capacity() {
++    assert_eq!(running_parts(TransportMode::Rail,0.).map(|x| x.1), [0,0,0]);
++    assert_eq!(running_parts(TransportMode::Rail,100.).map(|x| x.1), [50,10,4]);
++    assert_eq!(running_parts(TransportMode::Shipping,100.).map(|x| x.1), [100,10,0]);
++}
++
+ impl Fleet {
+     pub(super) fn empty(&self) -> bool {
+         self.lines.is_empty() && self.through == 0
+@@ -301,6 +320,16 @@ impl Operations {
+                 line.idle = 0;
+                 changed.push(i);
+             }
++            // Routine running repairs, never an expansion or a capacity
++            // bonus. Only active, fare-earning lines buy at the recorded
++            // supplier, out of their own remaining share of completed fares.
++            if used > 0. && line.retained > 0 && !line.supplier.is_empty() {
++                let parts = running_parts(edge.mode, used);
++                let cost = economy.service_consumables(ledger, &line.supplier,
++                    "service:formal_transport", line.retained, &format!("line-service:{day}:{id}"),
++                    now, &parts)?;
++                line.retained -= cost;
++            }
+             if line.busy < 7 || room == 0 || line.retained == 0 {
+                 continue;
+             }

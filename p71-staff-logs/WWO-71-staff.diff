@@ -1,0 +1,1093 @@
+diff --git a/rust/strategic-host/src/battle_render.rs b/rust/strategic-host/src/battle_render.rs
+index 6fb2ab76..0a70d562 100644
+--- a/rust/strategic-host/src/battle_render.rs
++++ b/rust/strategic-host/src/battle_render.rs
+@@ -318,7 +318,7 @@ impl Scene {
+ 
+     pub fn draw(
+         &mut self, device: &wgpu::Device, queue: &wgpu::Queue, encoder: &mut wgpu::CommandEncoder,
+-        image: &wgpu::TextureView, size: [u32; 2], camera: &Camera, battle: &LandBattle, terrain: &BattlefieldTerrain,
++        image: &wgpu::TextureView, size: [u32; 2], camera: &Camera, battle: &LandBattle, terrain: &BattlefieldTerrain, exercise: bool,
+     ) {
+         queue.write_buffer(&self.view, 0, bytemuck::bytes_of(&View {
+             clip: camera.view_projection(size).to_cols_array_2d(),
+@@ -326,7 +326,9 @@ impl Scene {
+         }));
+         self.visible.clear();
+         self.visible.push(Instance::new(Mat4::IDENTITY, [0.; 4], 0.));
+-        for unit in battle.units.iter().filter(|_| camera.view == Scale::Vehicle) {
++        // Formal slots are group markers, not an equipment inventory. Only
++        // the explicit exercise has a vehicle per slot (including wrecks).
++        for unit in battle.units.iter().filter(|_| exercise && camera.view == Scale::Vehicle) {
+             let point = Vec2::from_array(unit.position);
+             if point.distance(camera.center) > camera.span * 1.5 { continue; }
+             let height = ground_height(terrain, point);
+diff --git a/rust/strategic-host/src/battle_view.rs b/rust/strategic-host/src/battle_view.rs
+index cbc0e7e1..468b39f9 100644
+--- a/rust/strategic-host/src/battle_view.rs
++++ b/rust/strategic-host/src/battle_view.rs
+@@ -7,6 +7,7 @@ use glam::{Mat4, Vec2, Vec3};
+ use winit::{event::ElementState, keyboard::{Key, NamedKey}};
+ use wwo_map_lab::{
+     battlefield_terrain::{BattlefieldTerrain, REGION_BOUNDS},
++    formal_bootstrap::{army::StrategicArmy, InitialWorld, WorldLandBattle},
+     land_battle::{LandBattle, LandBattleControls, LandBattleOutcome, LandTeam, UnitId},
+     military_grid::MilitaryCell,
+ };
+@@ -290,8 +291,49 @@ fn buttons([width, _]: [u32; 2]) -> [([f32; 4], &'static str, Command); 7] {
+     ]
+ }
+ 
++pub struct Roster<'a> {
++    pub exercise: bool,
++    sides: [Option<&'a StrategicArmy>; 2],
++}
++
++impl<'a> Roster<'a> {
++    pub fn read(world: &'a InitialWorld, record: &WorldLandBattle, session: Option<&crate::formal_ui::Session>) -> Self {
++        let readable = crate::formal_ui::record_readable(Some(world), session);
++        let sides = [LandTeam::Friendly, LandTeam::Opposing].map(|team| {
++            world.staff_contact().filter(|b| b.id == record.id)?;
++            world.armies().get(world.staff_force(team)?)
++                .filter(|a| readable || world.player_commands_government(&a.organization))
++        });
++        Self { exercise: record.battle.outcome.is_none() && world.staff_contact().is_none(), sides }
++    }
++
++    fn army(&self, team: LandTeam) -> Option<&StrategicArmy> {
++        self.sides[usize::from(team == LandTeam::Opposing)]
++    }
++
++    fn count(&self, team: LandTeam, battle: &LandBattle, missing: &str) -> String {
++        if self.exercise {
++            battle.report(team).operational.to_string()
++        } else {
++            self.army(team).map_or_else(|| missing.to_owned(), |a| a.strength.to_string())
++        }
++    }
++}
++
++fn composition(a: &StrategicArmy, english: bool) -> String {
++    let c = a.effective_composition();
++    let [i, k, g, t, kit, ammo] = if english {
++        ["Inf", "Cav", "Art", "Arm. pers.", "Kit", "Ammo (milli)"]
++    } else {
++        ["步", "骑", "炮", "装甲兵", "装备", "余弹(毫单位)"]
++    };
++    format!("{i} {}  {k} {}  {g} {}  {t} {}  {kit} {:.1}%  {ammo} {}",
++        c.infantry, c.cavalry, c.artillery, c.armor, f32::from(a.ordnance.equipment_bp) / 100.,
++        a.ordnance.field_stores_milli.get("ammunition").copied().unwrap_or(0))
++}
++
+ pub fn hud(
+-    size: [u32; 2], skin: &Skin, view: &View, fixture: &wwo_map_lab::formal_bootstrap::WorldLandBattle,
++    size: [u32; 2], skin: &Skin, view: &View, fixture: &WorldLandBattle, roster: &Roster<'_>,
+     terrain: &BattlefieldTerrain, original_model: bool, fps: Option<f64>, clock: Option<&crate::formal_ui::Session>,
+ ) -> Layers {
+     let battle = &fixture.battle;
+@@ -304,20 +346,25 @@ pub fn hud(
+     let panel = [13, 21, 23, 239];
+     solid.rect(0., 0., width, 87., panel);
+     solid.rect(0., height - 74., width, 74., panel);
+-    let blue = battle.report(LandTeam::Friendly);
+-    let red = battle.report(LandTeam::Opposing);
++    let label = |team| roster.count(team, battle, skin.choose("无可读编制", "No roster"));
+     let tactical = battle.elapsed_seconds() as u64;
+     let time = clock.map_or_else(String::new, |clock| {
+         let speed = if clock.paused { skin.choose("暂停", "Paused").to_owned() } else { format!("{}×", clock.speed) };
+         format!("   {:02}:{:02} {speed}", clock.hour, clock.minute)
+     });
+-    let headline = format!("{} #{}    {:02}:{:02}{time}    Blue {}   Red {}", skin.choose("测试编组", "Training fixture"),
+-        fixture.id, tactical / 60, tactical % 60, blue.operational, red.operational);
++    let title = if roster.exercise { skin.choose("演习标记", "Exercise markers") }
++        else { skin.choose("陆战 · 现役人数", "Battle · personnel") };
++    let headline = format!("{title} #{}    {:02}:{:02}{time}    {} {}   {} {}",
++        fixture.id, tactical / 60, tactical % 60, skin.choose("甲方", "A"), label(LandTeam::Friendly),
++        skin.choose("乙方", "B"), label(LandTeam::Opposing));
+     let heading = if let Some(fps) = fps { format!("{headline}   {fps:.1} FPS") } else { headline };
+     skin.text(text, &heading, 0, [16., 13.], width - 32., IVORY);
+     for ([x, y, w, h], label, command) in buttons(size) {
+         let color = if matches!(command, Command::View(scale) if scale == view.camera.view) { BRASS } else { [60, 74, 70, 255] };
+         solid.rect(x, y, w, h, color);
++        let label = if !roster.exercise && matches!(command, Command::View(Scale::Vehicle)) {
++            skin.choose("3  近景", "3  Detail")
++        } else { label };
+         skin.text(text, label, 0, [x + 8., y + 5.], w - 12., IVORY);
+     }
+     let status = if let Some(outcome) = battle.outcome {
+@@ -327,6 +374,9 @@ pub fn hud(
+             LandBattleOutcome::Disengaged => "Battle ended",
+             LandBattleOutcome::Draw => "Draw",
+         }.to_owned()
++    } else if !roster.exercise {
++        roster.army(LandTeam::Friendly).map_or_else(String::new,
++            |a| format!("A    {}", composition(a, skin.english())))
+     } else if let Some(unit) = battle.selected_unit() {
+         format!("Unit {}   Group {}   {:.0} km/h   Health {}   Ammo {}",
+             unit.id.0, unit.formation, unit.speed * 3.6, unit.health, unit.ammo)
+@@ -334,14 +384,17 @@ pub fn hud(
+         "No controllable vehicles".into()
+     };
+     skin.text(text, &status, 0, [16., height - 66.], width - 32., IVORY);
+-    let detail = if battle.outcome.is_some() {
+-        format!("Blue lost {} / ammo {} / hits {}   Red lost {} / ammo {} / hits {}",
+-            blue.destroyed, blue.ammunition, blue.hits, red.destroyed, red.ammunition, red.hits)
++    let detail = if !roster.exercise {
++        roster.army(LandTeam::Opposing).map_or_else(String::new,
++            |a| format!("B    {}", composition(a, skin.english())))
+     } else {
+         "WASD drive   Q/E turret   Space/left fire   Right order   +/- clock speed   Wheel zoom   Arrows pan".into()
+     };
+     skin.text(text, &detail, 0, [16., height - 44.], width - 32., MUTED);
+-    if !original_model {
++    if !roster.exercise {
++        skin.text(text, skin.choose("战术标记代表编组，非车辆数。", "Markers represent groups, not vehicles."),
++            0, [16., height - 22.], width - 32., MUTED);
++    } else if !original_model {
+         skin.text(text, "Vehicle asset unavailable", 0, [16., height - 22.], width - 32., MUTED);
+     }
+     let matrix = view.camera.view_projection(size);
+@@ -354,8 +407,32 @@ pub fn hud(
+         let y = (1. - ndc.y) * height * 0.5;
+         if !(0.0..=1.).contains(&ndc.z) || !(-1.0..=1.).contains(&ndc.x) || !(89.0..height - 76.).contains(&y) { continue; }
+         let color = if unit.team == LandTeam::Friendly { [102, 181, 230, 255] } else { [221, 108, 84, 255] };
+-        if current == Some(unit.id) { solid.rect(x - 5., y - 6., 10., 8., IVORY); }
+-        solid.rect(x - 3., y - 4., 6., 4., color);
++        if let Some(army) = roster.army(unit.team) {
++            if current == Some(unit.id) { solid.rect(x - 10., y + 10., 20., 2., IVORY); }
++            crate::staff_map::tactical_mark(solid, [x, y], color, army.effective_composition());
++        } else {
++            if current == Some(unit.id) { solid.rect(x - 5., y - 6., 10., 8., IVORY); }
++            solid.rect(x - 3., y - 4., 6., 4., color);
++        }
+     }
+     layers
+ }
++
++#[test]
++fn staff_formal_counts_are_neither_exercise_slots_nor_vehicles() {
++    let a: StrategicArmy = serde_json::from_value(serde_json::json!({
++        "organization":"owner","recruiting_place":"town","district":1,"pool":"pool",
++        "strength":143,"morale":61,"supply":"Connected","cell":{"size_km":5,"east":0,"north":0},
++        "point":[2.0,4.0],"destination":null,
++        "composition":{"infantry":130,"cavalry":9,"artillery":4,"armor":0},
++        "ordnance":{"field_stores_milli":{"ammunition":35},"equipment_bp":8700}
++    })).unwrap();
++    let formal = Roster { exercise:false, sides:[Some(&a),None] };
++    let training = Roster { exercise:true, sides:[None,None] };
++    let board = LandBattle::new([0., 0.]);
++    assert_eq!(formal.count(LandTeam::Friendly, &board, "?"), "143");
++    assert_eq!(formal.count(LandTeam::Opposing, &board, "?"), "?");
++    assert_ne!(training.count(LandTeam::Friendly, &board, "?"), "143");
++    let text = composition(&a, false);
++    assert_eq!(text, "步 130  骑 9  炮 4  装甲兵 0  装备 87.0%  余弹(毫单位) 35");
++}
+diff --git a/rust/strategic-host/src/formal_army.rs b/rust/strategic-host/src/formal_army.rs
+index 04e4ae79..8b640d41 100644
+--- a/rust/strategic-host/src/formal_army.rs
++++ b/rust/strategic-host/src/formal_army.rs
+@@ -15,6 +15,7 @@ use std::{
+ 
+ #[path = "formal_army/board.rs"]
+ mod board;
++pub use board::facts::StaffReadings;
+ #[path = "formal_army/condition.rs"]
+ mod condition;
+ #[path = "formal_army/supply.rs"]
+diff --git a/rust/strategic-host/src/formal_army/board.rs b/rust/strategic-host/src/formal_army/board.rs
+index f8f48ffb..8efa50a1 100644
+--- a/rust/strategic-host/src/formal_army/board.rs
++++ b/rust/strategic-host/src/formal_army/board.rs
+@@ -7,6 +7,16 @@ use std::sync::Arc;
+ 
+ #[path = "../staff_map/read.rs"]
+ mod staff_read;
++#[path = "../staff_map/facts.rs"]
++pub(super) mod facts;
++
++const SPACING: u32 = 250;
++const WIDTH: usize = 50_000 / SPACING as usize + 1;
++
++fn parcel_index([x, z]: [f32; 2]) -> usize {
++    let sample = |v: f32| ((f64::from(v) - REGION_BOUNDS[0]) / f64::from(SPACING)).round() as usize;
++    sample(x).min(WIDTH - 1) + sample(z).min(WIDTH - 1) * WIDTH
++}
+ 
+ // The political layer admits only registered game sites. A blank or ambiguous
+ // cell can host a field battle, but cannot transfer an administrative district.
+@@ -119,13 +129,7 @@ impl Sites {
+     ) -> io::Result<BattlefieldTerrain> {
+         // A local game grid. Streets use the same procedural town pattern in
+         // every registered settlement; no survey, imagery or real buildings enter it.
+-        const SPACING: u32 = 250;
+-        let width = 50_000 / SPACING as usize + 1;
+-        let to_index = move |[x, z]: [f32; 2]| {
+-            let sample =
+-                |v: f32| ((f64::from(v) - REGION_BOUNDS[0]) / f64::from(SPACING)).round() as usize;
+-            sample(x).min(width - 1) + sample(z).min(width - 1) * width
+-        };
++        let width = WIDTH;
+         let mut parcels = vec![GameParcel::default(); width * width];
+         let mut districts = self.districts.get(&region).cloned().unwrap_or_default();
+         if let Some((objective, id)) = saved_site {
+@@ -135,7 +139,7 @@ impl Sites {
+             let Some(center) = cell.interior_point().and_then(|p| region.local_at(p)) else {
+                 continue;
+             };
+-            let index = to_index(center);
++            let index = parcel_index(center);
+             let (x, z) = (index % width, index / width);
+             for i in x.saturating_sub(1)..=(x + 1).min(width - 1) {
+                 parcels[z * width + i].ground = GameGround::Street;
+@@ -149,7 +153,7 @@ impl Sites {
+             let Some(local) = region.local_at(*point) else {
+                 continue;
+             };
+-            let index = to_index(local);
++            let index = parcel_index(local);
+             parcels[index].building = *state;
+             // Multiple parcels in one board sample have no unique damage recipient.
+             buildings
+@@ -164,7 +168,7 @@ impl Sites {
+                         .and_then(|c| districts.get(&c).copied().flatten()),
+                     building_parcel: region
+                         .local_at(point)
+-                        .and_then(|local| buildings.get(&to_index(local))?.clone()),
++                        .and_then(|local| buildings.get(&parcel_index(local))?.clone()),
+                 },
+             ),
+         )
+diff --git a/rust/strategic-host/src/formal_army/tests.rs b/rust/strategic-host/src/formal_army/tests.rs
+index 4f484cac..6097676d 100644
+--- a/rust/strategic-host/src/formal_army/tests.rs
++++ b/rust/strategic-host/src/formal_army/tests.rs
+@@ -18,21 +18,21 @@ const CASES: [(&str, &str, u16, u8); 3] = [
+     (
+         "place:london",
+         "organization:gov_british_isles_1900",
+-        257,
++        531,
+         50,
+     ),
+-    ("place:tokyo", "organization:gov_empire_of_japan", 516, 25),
++    ("place:tokyo", "organization:gov_empire_of_japan", 9544, 25),
+     (
+         "place:new_york",
+         "organization:gov_united_states_1900",
+-        810,
++        9671,
+         5,
+     ),
+ ];
+ const LAND_MARCH_CASES: [(&str, &str, u16, u8); 3] = [
+     CASES[0],
+-    ("place:kyoto", "organization:gov_empire_of_japan", 516, 25),
+-    ("place:washington", "organization:gov_united_states_1900", 810, 5),
++    ("place:kyoto", "organization:gov_empire_of_japan", 9557, 25),
++    ("place:washington", "organization:gov_united_states_1900", 9643, 5),
+ ];
+ const WARLORD: &str = "organization:gov_army_test";
+ 
+@@ -45,11 +45,23 @@ fn opening_for(cases: [(&str, &str, u16, u8); 3]) -> WorldBootstrap {
+     let mut regions = Vec::new();
+     let mut rows = Vec::new();
+     let mut places = BTreeMap::new();
+-    // Source-only checkouts have no released world.json. Bind the real opening
+-    // settlements and their real census pools through the formal region decoder.
++    // The officer registry validates seats against the real opening districts.
++    // Keep a second domestic district for secession without inventing admin IDs.
++    let registry: BTreeMap<String, u16> = serde_json::from_slice(include_bytes!(
++        "../../../../data/world_map/historical/admin_id_registry.json"
++    )).unwrap();
++    let names: BTreeMap<_, _> = registry.iter().map(|(name, &id)| (id, name)).collect();
+     for (place, owner, id, _) in cases {
+-        for number in [id, id + 1] {
+-            let name = format!("district_{number}");
++        let other = match place {
++            "place:london" => registry["administrative_region:gb_historic_middlesex"],
++            "place:tokyo" => LAND_MARCH_CASES[1].2,
++            "place:kyoto" => CASES[1].2,
++            "place:new_york" => LAND_MARCH_CASES[2].2,
++            "place:washington" => CASES[2].2,
++            _ => unreachable!(),
++        };
++        for number in [id, other] {
++            let name = names[&number];
+             regions.push(json!({"id": name, "admin_id": number, "level": 2}));
+             rows.push(json!({"region_id": name, "admin_id": number, "state": {
+                 "controlling_government_org_id": owner, "occupation": "unoccupied"
+@@ -855,3 +867,84 @@ fn military_market_procurement_and_demobilization_over_60_days() {
+     assert_eq!((spending[1], volume[1], stores[1]), (0, 0, 0));
+     println!("spending={spending:?} volume={volume:?} stores={stores:?} cash={cash} population={residents}");
+ }
++
++#[test]
++fn staff_real_stocks_change_one_day_cover_but_never_credit_a_field_issue() {
++    use crate::formal_livelihood::STAPLES;
++    let mut w = opening().create("empire_of_japan").unwrap();
++    let (place, owner, _, size) = CASES[2];
++    let id = "army:food_cover";
++    w.recruit_army(id, owner, place, 1000, size).unwrap();
++    w.refresh_administrative_markets();
++    let cold = w.staff_readings(id, std::iter::empty()).unwrap();
++    let sites = w.army_sites().unwrap();
++    assert_eq!(w.staff_readings(id, std::iter::empty()).unwrap(), cold);
++    let sources = sites.procurement_sources(&w, &w.armies()[id]);
++    assert!(!sources.is_empty());
++    for (_, center, _) in &sources {
++        for good in STAPLES {
++            if w.macro_economy.local_good(center, good).is_some() {
++                w.macro_economy.set_test_local_inventory(center, good, 0.);
++            }
++        }
++    }
++    let center = &sources[0].1;
++    let target = w.staple_weight_target() as f64;
++    for (stock, expected) in [(target * 2., 10_000), (target / 4., 2500), (0., 0)] {
++        w.macro_economy.set_test_local_inventory(center, "potatoes", stock);
++        let revision = w.macro_economy.stock_revision();
++        let before = w.ledger.default_account(owner).map(|a| a.available);
++        let facts = w.staff_readings(id, std::iter::empty()).unwrap();
++        assert_eq!(facts.reachable_food_bp, Some(expected));
++        assert_eq!(facts.field_rations_bp, None);
++        assert_eq!(w.ledger.default_account(owner).map(|a| a.available), before);
++        assert_eq!(w.macro_economy.stock_revision(), revision);
++        assert!(w.armies()[id].ordnance.field_stores_milli.is_empty());
++    }
++    w.macro_economy.set_test_local_inventory(center, "potatoes", target * 2.);
++    w.armies.units.get_mut(id).unwrap().supply = ArmySupply::CutOff;
++    assert_eq!(w.staff_readings(id, std::iter::empty()).unwrap().reachable_food_bp, Some(0));
++}
++
++#[test]
++fn staff_fort_is_local_to_the_defender_and_does_not_grant_phantom_cover() {
++    let mut w = opening().create("empire_of_japan").unwrap();
++    let (place, owner, id, scale) = CASES[2];
++    let point = w.place_coordinates(place).unwrap();
++    let district = AdminId::from_pixel(id).unwrap();
++    let objective = MilitaryCell::at(point, 1).unwrap();
++    let attacker = "army:earlier";
++    let defender = "army:later";
++    w.recruit_army(attacker, owner, place, 113, scale).unwrap();
++    territory(&mut w, "secede", TerritorialChange::Secede {
++        regions: [district].into(),
++        from: owner.into(),
++        founded: PoliticalOrganizationSeed {
++            id: WARLORD.into(),
++            name: "Test council".into(),
++            kind: PoliticalOrganizationKind::Warlord,
++        },
++    });
++    w.recruit_army(defender, WARLORD, place, 79, scale).unwrap();
++    diplomacy(&mut w, "war", owner, WARLORD, DiplomaticAction::DeclareWar);
++    let cell = w.armies()[attacker].cell;
++    w.deploy_armies(attacker, Some(defender), cell, Some((objective, district))).unwrap();
++    // On the source-only opening, the place register supplies the district.
++    let at = |id| w.staff_readings(id, [(place, point)].into_iter()).unwrap();
++    assert_eq!(at(attacker).friendly_fort, Some(false));
++    assert!(!at(attacker).defending_objective);
++    let held = at(defender);
++    assert!(held.defending_objective);
++    assert!(held.fort_on_tile);
++    assert_eq!(held.friendly_fort, Some(true));
++    assert_eq!(held.cover_reduction_bp, Some(0));
++    let other = objective.same_band_neighbors().into_iter().flatten().next().unwrap();
++    let away = [(place, other.interior_point().unwrap())];
++    assert_eq!(w.staff_readings(defender, away.into_iter()).unwrap().friendly_fort, Some(false));
++    let none = w.staff_readings(defender, std::iter::empty()).unwrap();
++    assert!(!none.fort_on_tile);
++    assert_eq!(none.friendly_fort, Some(false));
++    assert_eq!(w.armies()[w.staff_force(LandTeam::Friendly).unwrap()].strength, 113);
++    assert_eq!(w.armies()[w.staff_force(LandTeam::Opposing).unwrap()].strength, 79);
++    assert_ne!(w.land_battle().unwrap().report(LandTeam::Friendly).operational, 113);
++}
+diff --git a/rust/strategic-host/src/formal_tactical_2d.rs b/rust/strategic-host/src/formal_tactical_2d.rs
+index 80a12b44..bfb990c3 100644
+--- a/rust/strategic-host/src/formal_tactical_2d.rs
++++ b/rust/strategic-host/src/formal_tactical_2d.rs
+@@ -14,6 +14,12 @@ use std::{
+     io,
+ };
+ 
++// Read-only inspection uses the same pre-rounding loss divisor, not
++// a second set of defence rules or a new fort bonus.
++pub(crate) fn cover_divisor(ground: GameParcel) -> u128 {
++    if ground.provides_cover() { 2 } else { 1 }
++}
++
+ const TEAMS: [LandTeam; 2] = [LandTeam::Friendly, LandTeam::Opposing];
+ 
+ fn index(team: LandTeam) -> usize {
+@@ -305,7 +311,7 @@ impl TacticalBattle {
+         }
+         let terrain = self.tile(i).terrain(self.tile(1 - i));
+         let power = force.composition.modifiers(force.rail).firepower_bp(terrain);
+-        let cover = if self.tile(1 - i).ground.provides_cover() { 2 } else { 1 };
++        let cover = cover_divisor(self.tile(1 - i).ground);
+         let effect = u128::from(side.surviving)
+             * u128::from(power)
+             * u128::from(force.readiness_bp)
+diff --git a/rust/strategic-host/src/host.rs b/rust/strategic-host/src/host.rs
+index 26e2e654..2d558b5e 100644
+--- a/rust/strategic-host/src/host.rs
++++ b/rust/strategic-host/src/host.rs
+@@ -1192,7 +1192,7 @@ impl Host {
+         let mut hits=hits;
+         let mut journal = Vec::new();
+         if let Some(world)=transport_world.filter(|_| self.staff_visible()) {
+-            let staff=crate::staff_map::View{world,camera:&self.camera,size:self.size,skin:&self.skin,
++            let staff=crate::staff_map::View{world,places:&self.world.places,date:&date,camera:&self.camera,size:self.size,skin:&self.skin,
+                 phase:self.water_phase as f32,readable:may_read};
+             self.staff_map.draw(staff,&hits,&mut meshes[0].0,&mut journal,|id|{
+                 let i=self.world.polities.iter().position(|p|p.id==id)?;
+@@ -1386,10 +1386,14 @@ impl Host {
+             return Ok(());
+         }
+         #[cfg(windows)]
+-        let fixture = self.config.native.as_ref().and_then(native_start::NativeSession::active_world)
+-            .and_then(|world| world.land_battle_record());
++        let world = self.config.native.as_ref().and_then(native_start::NativeSession::active_world);
+         #[cfg(not(windows))]
+-        let fixture: Option<&wwo_map_lab::formal_bootstrap::WorldLandBattle> = None;
++        let world: Option<&wwo_map_lab::formal_bootstrap::InitialWorld> = None;
++        let Some(world) = world else {
++            self.leave_battle_view();
++            return Ok(());
++        };
++        let fixture = world.land_battle_record();
+         let (Some(view), Some(terrain), Some(fixture)) = (
+             self.battle_view.as_ref(), self.battle_terrain.as_ref().map(|(_,terrain)|terrain.as_ref()), fixture,
+         ) else {
+@@ -1401,10 +1405,11 @@ impl Host {
+             return Ok(());
+         }
+         let renderer = self.renderer.as_mut().unwrap();
+-        let meshes = battle_view::hud(self.size, &self.skin, view, fixture, terrain, renderer.battle_uses_original_model(),
++        let roster = battle_view::Roster::read(world, fixture, self.state.session.as_ref());
++        let meshes = battle_view::hud(self.size, &self.skin, view, fixture, &roster, terrain, renderer.battle_uses_original_model(),
+             self.debug.then_some(self.perf.rate), self.state.session.as_ref());
+         let map_view = View::new(&self.camera, self.size);
+-        let battle_frame = render::BattleFrame { view: &view.camera, state: &fixture.battle, terrain };
++        let battle_frame = render::BattleFrame { view: &view.camera, state: &fixture.battle, terrain, exercise: roster.exercise };
+         let capture=self.screenshot.as_ref().or_else(||self.trial.captures.front().map(|request|&request.png))
+             .map(PathBuf::as_path);
+         let has_capture=capture.is_some();
+diff --git a/rust/strategic-host/src/render.rs b/rust/strategic-host/src/render.rs
+index 9097c0f1..0a96e012 100644
+--- a/rust/strategic-host/src/render.rs
++++ b/rust/strategic-host/src/render.rs
+@@ -552,6 +552,7 @@ pub struct Renderer {
+ }
+ 
+ pub struct BattleFrame<'a> {
++    pub exercise: bool,
+     pub view: &'a crate::battle_view::Camera,
+     pub state: &'a wwo_map_lab::land_battle::LandBattle,
+     pub terrain: &'a wwo_map_lab::battlefield_terrain::BattlefieldTerrain,
+@@ -2747,7 +2748,7 @@ impl Renderer {
+         }
+         if let Some(battle) = battle {
+             let scene = self.battle.as_mut().ok_or_else(|| io::Error::other("battle renderer not initialized"))?;
+-            scene.draw(&self.device, &self.queue, &mut encoder, &image, size, battle.view, battle.state, battle.terrain);
++            scene.draw(&self.device, &self.queue, &mut encoder, &image, size, battle.view, battle.state, battle.terrain, battle.exercise);
+         } else if audit_overview && show_map {
+             let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                 label: Some("WWO audit world overview"),
+diff --git a/rust/strategic-host/src/staff_map.rs b/rust/strategic-host/src/staff_map.rs
+index 9c047532..646965ee 100644
+--- a/rust/strategic-host/src/staff_map.rs
++++ b/rust/strategic-host/src/staff_map.rs
+@@ -28,6 +28,8 @@ const SIDE: [LandTeam; 2] = [LandTeam::Friendly, LandTeam::Opposing];
+ 
+ pub(crate) struct View<'a> {
+     pub world: &'a InitialWorld,
++    pub places: &'a [crate::world::Place],
++    pub date: &'a str,
+     pub camera: &'a Camera,
+     pub size: [u32; 2],
+     pub skin: &'a Skin,
+@@ -57,6 +59,7 @@ pub(crate) struct Layer {
+     hits: Vec<(Rect, Target)>,
+     selected: Option<Target>,
+     panel: Option<Rect>,
++    readings: report::Cache,
+ }
+ 
+ #[derive(Clone, Copy)]
+@@ -135,6 +138,7 @@ fn place([x, y]: [f32; 2], lod: Lod, size: [u32; 2], blocked: &[Rect]) -> Option
+ impl Layer {
+     pub fn hide(&mut self) {
+         self.hits.clear();
++        self.readings.clear();
+         self.selected = None;
+         self.panel = None;
+     }
+@@ -154,9 +158,11 @@ impl Layer {
+             }
+         }
+         if let Some((_, target)) = self.hits.iter().rev().find(|(r, _)| contains(*r, p)) {
++            self.readings.clear();
+             self.selected = Some(target.clone());
+             return true;
+         }
++        self.readings.clear();
+         self.selected = None;
+         self.panel = None;
+         false
+@@ -255,8 +261,9 @@ impl Layer {
+             .as_ref()
+             .filter(|t| self.hits.iter().any(|(_, found)| found == *t))
+         {
+-            self.panel = report::draw(&v, target, journal);
++            self.panel = report::draw(&v, target, journal, &mut self.readings);
+         } else {
++            self.readings.clear();
+             self.selected = None;
+         }
+     }
+@@ -301,6 +308,12 @@ fn emblem(c: ArmyComposition) -> Emblem {
+     kinds[largest]
+ }
+ 
++// A tactical marker represents a group, never a vehicle count.
++pub(crate) fn tactical_mark(mesh: &mut Mesh, point: [f32; 2], tint: Color, composition: ArmyComposition) {
++    circle(mesh, point, 9., 16, tint);
++    mark(mesh, point, 6., emblem(composition));
++}
++
+ fn circle(m: &mut Mesh, [x, y]: [f32; 2], r: f32, n: usize, c: Color) {
+     let point = |i: usize| {
+         let a = i as f32 * std::f32::consts::TAU / n as f32;
+diff --git a/rust/strategic-host/src/staff_map/facts.rs b/rust/strategic-host/src/staff_map/facts.rs
+new file mode 100644
+index 00000000..e62822af
+--- /dev/null
++++ b/rust/strategic-host/src/staff_map/facts.rs
+@@ -0,0 +1,253 @@
++//! One inspection of a strategic army. No new save fields, board generation,
++//! procurement or transfer: unreserved food is never an issue receipt.
++use super::{parcel_index, GameParcel, Sites};
++use crate::{
++    formal_bootstrap::{
++        army::{ArmyOrdnance, ArmySupply},
++        tactical_2d, InitialWorld,
++    },
++    formal_livelihood::STAPLES,
++    land_battle::LandTeam,
++    military_grid::MilitaryCell,
++};
++
++#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
++pub struct StaffReadings {
++    /// Today's remaining, recorded food issues / recorded food demand.
++    /// This branch only procures industrial goods, so an absent record is not 0%.
++    pub field_rations_bp: Option<u16>,
++    /// Uncommitted food on the exact procurement routes / one day of staple needs.
++    /// An availability ceiling, not an allocation, purchase or affordability claim.
++    pub reachable_food_bp: Option<u16>,
++    pub defending_objective: bool,
++    pub fort_on_tile: bool,
++    pub friendly_fort: Option<bool>,
++    pub blocked_tile: bool,
++    /// Terrain only, before integer rounding in the 2D solver. Never stacked with forts.
++    pub cover_reduction_bp: Option<u16>,
++}
++
++fn coverage(stock: u128, need: u128) -> Option<u16> {
++    (need > 0).then(|| (stock.min(need) * 10_000 / need) as u16)
++}
++
++fn issued(o: &ArmyOrdnance, day: i64) -> Option<u16> {
++    if o.last_day != Some(day) {
++        return None;
++    }
++    let sum = |stores: &std::collections::BTreeMap<String, i64>| {
++        STAPLES
++            .iter()
++            .filter_map(|&good| stores.get(good))
++            .map(|&n| n.max(0) as u128)
++            .sum()
++    };
++    coverage(sum(&o.field_stores_milli), sum(&o.last_demand_milli))
++}
++
++impl Sites {
++    // Exactly the sample addressed by the 2D board at the centre of a 1 km
++    // tile. Streets do not give cover. Do not count a building elsewhere in
++    // the same province, or regenerate the 50 km terrain inside a draw pass.
++    fn tile_ground(&self, cell: MilitaryCell) -> Option<GameParcel> {
++        let region = cell.region();
++        let index = parcel_index(region.local_at(cell.interior_point()?)?);
++        let mut ground = GameParcel::default();
++        for (_, point, state) in self.parcels.get(&region).into_iter().flatten() {
++            if region.local_at(*point).map(parcel_index) == Some(index) {
++                ground.building = *state;
++            }
++        }
++        Some(ground)
++    }
++}
++
++fn cover_reduction(ground: GameParcel) -> Option<u16> {
++    // A standing building gives cover geometrically but cannot be entered by
++    // the 2D solver. Do not award a bonus at an impassable objective.
++    ground
++        .passable()
++        .then(|| (10_000 - 10_000 / tactical_2d::cover_divisor(ground)) as u16)
++}
++
++impl InitialWorld {
++    pub fn staff_reading_revision(&self) -> (u64, u64, bool, bool) {
++        (
++            self.parcel_revision,
++            self.macro_economy.stock_revision(),
++            self.armies.cache.revision == Some(self.parcel_revision),
++            self.administrative_markets_cached(),
++        )
++    }
++
++    /// Map symbols are filtered for dated, active military forts by the view.
++    /// Require the very same cell AND controlling district, not a name match.
++    pub fn staff_readings<'a>(
++        &self,
++        id: &str,
++        forts: impl Iterator<Item = (&'a str, [f64; 2])>,
++    ) -> Option<StaffReadings> {
++        let a = self.armies().get(id)?;
++        if !self.staff_deployed(id) || a.strength == 0 {
++            return None;
++        }
++        let mut result = StaffReadings {
++            field_rations_bp: issued(&a.ordnance, self.clock.current_day()),
++            ..Default::default()
++        };
++        let cache = &self.armies.cache;
++        // A cold save can lack the transient board cache. Building a sites
++        // index without occupied parcels is memory-only. Otherwise wait for
++        // the simulation's authoritative cache rather than opening city files.
++        let cold;
++        let sites = if cache.revision == Some(self.parcel_revision) {
++            Some(cache.sites.as_ref())
++        } else if !self
++            .military_reserve_uses()
++            .any(|(_, r)| r.released.is_none())
++            && !self
++                .construction_records()
++                .any(|p| p.phase().holds_parcel())
++        {
++            cold = Sites::from_world(self).ok();
++            cold.as_ref()
++        } else {
++            None
++        };
++        if a.supply == ArmySupply::CutOff {
++            result.reachable_food_bp = Some(0);
++        } else if let Some(sites) = sites.filter(|_| self.administrative_markets_cached()) {
++            let mut stock = 0u128;
++            // procurement_sources already checks ownership, blockades and
++            // connectivity, and de-duplicates local centres. Catalogue tonnes
++            // become whole milli-units just as in procurement.
++            for (_, center, _) in sites.procurement_sources(self, a) {
++                for good in STAPLES {
++                    if let Some(row) = self.macro_economy.local_good(&center, good) {
++                        if row.inventory.is_finite() && row.inventory > 0. {
++                            stock += (row.inventory * 1000.).floor() as u64 as u128;
++                        }
++                    }
++                }
++            }
++            result.reachable_food_bp = coverage(
++                stock,
++                u128::from(a.strength) * self.staple_weight_target() as u128,
++            );
++        }
++
++        let target = self
++            .staff_contact()
++            .and_then(|b| b.active_parties())
++            .and_then(|(_, owner, attacker, cell, district)| {
++                let defender = match attacker {
++                    LandTeam::Friendly => LandTeam::Opposing,
++                    LandTeam::Opposing => LandTeam::Friendly,
++                };
++                (self.staff_force(defender) == Some(id) && a.organization == owner)
++                    .then_some((cell, district))
++            });
++        result.defending_objective = target.is_some();
++        let (cell, district) = if let Some((cell, district)) = target {
++            (cell, Some(district))
++        } else {
++            (MilitaryCell::at(a.point, 1)?, self.deployed_district(a))
++        };
++        if let Some(ground) = sites.and_then(|s| s.tile_ground(cell)) {
++            result.blocked_tile = !ground.passable();
++            result.cover_reduction_bp = cover_reduction(ground);
++        }
++        let mut fort = Some(false);
++        for (place, point) in forts.filter(|(_, p)| MilitaryCell::at(*p, 1) == Some(cell)) {
++            result.fort_on_tile = true;
++            let registered = self
++                .administrative_opening
++                .district_at(point)
++                .or_else(|| self.administrative_opening.places.get(place).copied());
++            let Some((here, there)) = district.zip(registered) else {
++                fort = None;
++                continue;
++            };
++            if here != there {
++                continue;
++            }
++            match self
++                .administration()
++                .get(here)
++                .and_then(|state| state.controlling_government_org_id.as_deref())
++            {
++                Some(owner) if owner == a.organization => {
++                    fort = Some(true);
++                    break;
++                }
++                Some(_) => {}
++                None => fort = None,
++            }
++        }
++        result.friendly_fort = fort;
++        Some(result)
++    }
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    #[test]
++    fn staff_cover_reads_the_same_tile_as_the_solver_not_the_entire_district() {
++        use crate::battlefield_terrain::{BuildingState, CityParcelId};
++        let cell = MilitaryCell::at([2., 46.], 1).unwrap();
++        let point = cell.interior_point().unwrap();
++        let region = cell.region();
++        let [x, z] = region.local_at(point).unwrap().map(f64::from);
++        let parcel = CityParcelId {
++            city_id: "city".into(),
++            parcel_id: [2, 1],
++        };
++        let mut sites = Sites::default();
++        assert_eq!(sites.tile_ground(cell).and_then(cover_reduction), Some(0));
++        for (state, expected) in [
++            (BuildingState::Standing, None),
++            (BuildingState::Damaged, Some(5000)),
++            (BuildingState::Cleared, Some(0)),
++        ] {
++            sites
++                .parcels
++                .insert(region, vec![(parcel.clone(), point, state)]);
++            let board = sites.board(region, None).unwrap();
++            let tile = board.parcel_at(x, z).unwrap();
++            assert_eq!(sites.tile_ground(cell), Some(tile));
++            assert_eq!(cover_reduction(tile), expected);
++            let neighbor = cell
++                .same_band_neighbors()
++                .into_iter()
++                .flatten()
++                .next()
++                .unwrap();
++            assert_eq!(
++                sites.tile_ground(neighbor).and_then(cover_reduction),
++                Some(0)
++            );
++        }
++    }
++
++    #[test]
++    fn staff_ration_records_need_real_demand_and_current_unspent_stock() {
++        // Synthetic input contract only: the current industrial issue schema
++        // has no recorded staple lines and must not report them as issued.
++        let mut o = ArmyOrdnance::default();
++        o.last_day = Some(3);
++        o.field_stores_milli.insert("coal".into(), 999);
++        o.last_demand_milli.insert("coal".into(), 999);
++        assert_eq!(issued(&o, 3), None);
++        o.last_demand_milli.insert("rice".into(), 100);
++        o.last_bought_milli.insert("rice".into(), 100);
++        o.field_stores_milli.insert("rice".into(), 100);
++        assert_eq!(issued(&o, 3), Some(10_000));
++        o.field_stores_milli.insert("rice".into(), 23);
++        assert_eq!(issued(&o, 3), Some(2_300));
++        o.field_stores_milli.remove("rice");
++        assert_eq!(issued(&o, 3), Some(0));
++        assert_eq!(issued(&o, 4), None);
++    }
++}
+diff --git a/rust/strategic-host/src/staff_map/report.rs b/rust/strategic-host/src/staff_map/report.rs
+index 1f731363..326d6e42 100644
+--- a/rust/strategic-host/src/staff_map/report.rs
++++ b/rust/strategic-host/src/staff_map/report.rs
+@@ -1,6 +1,76 @@
+ //! Inspection never selects a commandable unit or issues a battle order.
+ use super::*;
+-use wwo_map_lab::formal_bootstrap::army::ArmySupply;
++use std::sync::{Arc, Weak};
++use wwo_map_lab::administrative::AdminStateTable;
++use wwo_map_lab::formal_bootstrap::army::{ArmySupply, StaffReadings};
++
++fn active_fort(p: &crate::world::Place, date: &str) -> bool {
++    p.symbol == "fort"
++        && p.military_facility_active
++        && p.facility_active != Some(false)
++        && crate::ui::active(date, &p.from_date, &p.to_date)
++}
++
++// At most two selected sides. Do not walk the supply graph at frame rate.
++// Clicking again refreshes immediately, even within a paused minute.
++#[derive(Default)]
++pub(super) struct Cache {
++    state: Weak<AdminStateTable>,
++    stamp: (i64, (u64, u64, bool, bool), Option<u64>),
++    rows: Vec<(String, u64, [f64; 2], ArmySupply, StaffReadings)>,
++}
++
++impl Cache {
++    pub(super) fn clear(&mut self) {
++        self.rows.clear();
++    }
++    fn read(&mut self, v: &View<'_>, id: &str, a: &StrategicArmy) -> Option<StaffReadings> {
++        let state = Arc::downgrade(v.world.administration());
++        let stamp = (
++            v.world.clock().snapshot().total_minutes,
++            v.world.staff_reading_revision(),
++            v.world.staff_contact().map(|b| b.id),
++        );
++        if self.stamp != stamp || !self.state.ptr_eq(&state) {
++            self.clear();
++            self.state = state;
++            self.stamp = stamp;
++        }
++        if let Some(row) = self.rows.iter().find(|(k, n, point, supply, _)| {
++            k == id && *n == a.strength && *point == a.staff_position() && *supply == a.supply
++        }) {
++            return Some(row.4);
++        }
++        let forts = v
++            .places
++            .iter()
++            .filter(|p| active_fort(p, v.date))
++            .map(|p| (p.id.as_str(), p.coordinates));
++        let facts = v.world.staff_readings(id, forts)?;
++        self.rows.retain(|row| row.0 != id);
++        self.rows.push((
++            id.to_owned(),
++            a.strength,
++            a.staff_position(),
++            a.supply,
++            facts,
++        ));
++        Some(facts)
++    }
++}
++
++fn bp(value: Option<u16>, absent: &str) -> String {
++    value.map_or_else(
++        || absent.to_owned(),
++        |n| {
++            if n % 100 == 0 {
++                format!("{}%", n / 100)
++            } else {
++                format!("{}.{:02}%", n / 100, n % 100)
++            }
++        },
++    )
++}
+ 
+ pub(super) fn ratio(stock: i64, target: Option<&i64>) -> Option<f32> {
+     target
+@@ -19,7 +89,13 @@ fn range([a, b]: [u64; 2]) -> String {
+     }
+ }
+ 
+-fn force(rows: &mut Vec<(String, Color)>, v: &View<'_>, id: &str, team: Option<LandTeam>) {
++fn force(
++    rows: &mut Vec<(String, Color)>,
++    v: &View<'_>,
++    id: &str,
++    team: Option<LandTeam>,
++    cache: &mut Cache,
++) {
+     let Some(a) = v.world.armies().get(id).filter(|a| v.permitted(a)) else {
+         return;
+     };
+@@ -31,6 +107,9 @@ fn force(rows: &mut Vec<(String, Color)>, v: &View<'_>, id: &str, team: Option<L
+         .map_or(a.organization.as_str(), |g| {
+             v.skin.choose(g.name.as_str(), g.polity.as_str())
+         });
++    let Some(facts) = cache.read(v, id, a) else {
++        return;
++    };
+     let o = &a.ordnance;
+     let c = a.effective_composition();
+     let [fit, morale, supply] = status(a).map(percent);
+@@ -69,7 +148,7 @@ fn force(rows: &mut Vec<(String, Color)>, v: &View<'_>, id: &str, team: Option<L
+         c.cavalry,
+         l("炮", "Art"),
+         c.artillery,
+-        l("装甲", "Arm"),
++        l("装甲兵", "Arm. pers."),
+         c.armor
+     ));
+     let link = match a.supply {
+@@ -91,12 +170,43 @@ fn force(rows: &mut Vec<(String, Color)>, v: &View<'_>, id: &str, team: Option<L
+         }
+     ));
+     row(format!(
+-        "{} {}   {} {}   {} —",
++        "{} {}   {} {}   {} {:.1}%",
+         l("余弹/日需", "Ammo/day"),
+         percent(ammo),
+         l("步枪配齐", "Rifles"),
+         percent(arms),
+-        l("口粮", "Rations")
++        l("装备", "Kit"),
++        f32::from(o.equipment_bp) / 100.
++    ));
++    row(format!(
++        "{} {}   {} {}",
++        l("随军口粮满足率", "Field rations"),
++        bp(facts.field_rations_bp, l("未记账", "unrecorded")),
++        l("一日粮源覆盖（未预留）", "1-day stores (unreserved)"),
++        bp(facts.reachable_food_bp, l("待核", "pending"))
++    ));
++    row(format!(
++        "{} · {}   {} {}",
++        if facts.defending_objective {
++            l("目标格", "Objective")
++        } else {
++            l("驻地格", "Station")
++        },
++        match facts.friendly_fort {
++            Some(true) => l("己方要塞", "Friendly fort"),
++            Some(false) if facts.fort_on_tile => l("非己方要塞", "No friendly fort"),
++            Some(false) => l("无要塞", "No fort"),
++            None => l("要塞归属待核", "Fort unverified"),
++        },
++        l("2D 地形掩护减损", "2D cover reduction"),
++        bp(
++            facts.cover_reduction_bp,
++            if facts.blocked_tile {
++                l("不可驻守", "blocked")
++            } else {
++                l("待核", "pending")
++            }
++        )
+     ));
+     let deaths = v
+         .world
+@@ -119,24 +229,15 @@ fn force(rows: &mut Vec<(String, Color)>, v: &View<'_>, id: &str, team: Option<L
+             l("火力系数", "Power"),
+             range(p)
+         ));
+-    } else {
+-        row(l("地形下机动 / 火力系数  —", "Terrain mobility / power  —").into());
+-    }
+-    if let Some((team, b)) = team.zip(v.world.staff_contact()) {
+-        let units = b.battle.report(team);
+-        row(format!(
+-            "{} {}   {} {}   {} {}",
+-            l("战场单位", "Pieces"),
+-            units.operational,
+-            l("损失单位", "Lost"),
+-            units.destroyed,
+-            l("战场余弹", "Ammo"),
+-            units.ammunition
+-        ));
+     }
+ }
+ 
+-pub(super) fn draw(v: &View<'_>, target: &Target, journal: &mut Vec<(Mesh, Ink)>) -> Option<Rect> {
++pub(super) fn draw(
++    v: &View<'_>,
++    target: &Target,
++    journal: &mut Vec<(Mesh, Ink)>,
++    cache: &mut Cache,
++) -> Option<Rect> {
+     let l = |zh, en| v.skin.choose(zh, en);
+     let mut rows = Vec::new();
+     let title = match target {
+@@ -144,34 +245,21 @@ pub(super) fn draw(v: &View<'_>, target: &Target, journal: &mut Vec<(Mesh, Ink)>
+             let side = SIDE
+                 .into_iter()
+                 .find(|t| v.world.staff_force(*t) == Some(id.as_str()));
+-            force(&mut rows, v, id, side);
++            force(&mut rows, v, id, side, cache);
+             l("陆军兵牌  /  只读", "ARMY   /   INSPECT")
+         }
+         Target::Contact(id) => {
+             v.world.staff_contact().filter(|b| b.id == *id)?;
+             for team in SIDE {
+                 if let Some(army) = v.world.staff_force(team) {
+-                    force(&mut rows, v, army, Some(team));
++                    force(&mut rows, v, army, Some(team), cache);
+                 }
+             }
+             if rows.is_empty() && v.readable {
+-                let battle = &v.world.staff_contact()?.battle;
+-                for (i, t) in SIDE.into_iter().enumerate() {
+-                    let units = battle.report(t);
+-                    rows.push((
+-                        format!(
+-                            "{} · {} {}   {} {}   {} {}",
+-                            ["A", "B"][i],
+-                            l("战场单位", "Pieces"),
+-                            units.operational,
+-                            l("损失", "lost"),
+-                            units.destroyed,
+-                            l("余弹", "ammo"),
+-                            units.ammunition
+-                        ),
+-                        IVORY,
+-                    ));
+-                }
++                rows.push((
++                    l("本次交战未关联军团编制", "No linked army roster").into(),
++                    IVORY,
++                ));
+             }
+             l("交战记录  /  只读", "CONTACT   /   INSPECT")
+         }
+@@ -181,8 +269,8 @@ pub(super) fn draw(v: &View<'_>, target: &Target, journal: &mut Vec<(Mesh, Ink)>
+     }
+     rows.push((
+         l(
+-            "要塞修正 —  ·  破折号表示无独立记录或未结算",
+-            "Fort —  ·  Dash: no separate reading / pending",
++            "编制按人计 · 要塞无独立加成 · 粮源非已发口粮",
++            "Personnel · No separate fort bonus · Stores not issued",
+         )
+         .into(),
+         [182, 195, 206, 255],
+@@ -228,3 +316,28 @@ pub(super) fn draw(v: &View<'_>, target: &Target, journal: &mut Vec<(Mesh, Ink)>
+     journal.extend([(m, Ink::Solid), (text, Ink::HudText)]);
+     Some([x, y, width, height])
+ }
++
++#[test]
++fn staff_only_dated_active_military_forts_qualify() {
++    let mut p: crate::world::Place = serde_json::from_value(serde_json::json!({
++        "id":"site", "name":"fixture", "symbol":"fort", "coordinates":[2., 46.],
++        "rank":1, "max_mpp":10., "military_facility_active":true,
++        "from_date":"1900-01-01", "to_date":"1901-01-01"
++    }))
++    .unwrap();
++    let date = "1900-01-01";
++    assert!(active_fort(&p, date));
++    assert!(!active_fort(&p, "1899-12-31"));
++    assert!(!active_fort(&p, "1901-01-01"));
++    p.facility_active = Some(false);
++    assert!(!active_fort(&p, date));
++    p.facility_active = Some(true);
++    p.military_facility_active = false;
++    assert!(!active_fort(&p, date));
++    p.military_facility_active = true;
++    p.symbol = "military_base".into();
++    assert!(!active_fort(&p, date));
++    assert_eq!(bp(None, "未记账"), "未记账");
++    assert_eq!(bp(Some(0), "未记账"), "0%");
++    assert_eq!(bp(Some(1234), "未记账"), "12.34%");
++}

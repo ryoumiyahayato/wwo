@@ -1,0 +1,97 @@
+diff --git a/rust/strategic-host/src/formal_army.rs b/rust/strategic-host/src/formal_army.rs
+index 8910f327..74d92ede 100644
+--- a/rust/strategic-host/src/formal_army.rs
++++ b/rust/strategic-host/src/formal_army.rs
+@@ -380,7 +380,7 @@ impl InitialWorld {
+                 "insufficient unassigned adult residents in district pool",
+             ));
+         }
+-        let parent = self.market_org_id(owner)?;
++        let parent = self.military_parent_id(owner)?;
+         let organization = self.armies.register_unit(id, parent)?;
+         let target = ServiceTarget::Strategic(id.into());
+         for (cohort, take, committed) in assignments {
+@@ -420,6 +420,7 @@ impl InitialWorld {
+     /// Command eligibility shared by autonomous planning and the domain order.
+     pub(in crate::formal_bootstrap) fn can_order_army_march(&self, owner: &str, id: &str) -> bool {
+         self.political_successor(owner).is_none()
++            && !self.military_refuses_orders(id)
+             && !self.armies.engaged(id)
+             && !self.army_unavailable_for_land(id)
+             && self.armies.units.get(id).is_some_and(|a| a.government == owner && a.strength > 0)
+diff --git a/rust/strategic-host/src/formal_army/tests.rs b/rust/strategic-host/src/formal_army/tests.rs
+index c4ed1dc9..4e816ba1 100644
+--- a/rust/strategic-host/src/formal_army/tests.rs
++++ b/rust/strategic-host/src/formal_army/tests.rs
+@@ -36,7 +36,7 @@ const LAND_MARCH_CASES: [(&str, &str, u16, u8); 3] = [
+ ];
+ const WARLORD: &str = "organization:gov_army_test";
+ 
+-fn opening() -> WorldBootstrap {
++pub(super) fn opening() -> WorldBootstrap {
+     opening_for(CASES)
+ }
+ 
+diff --git a/rust/strategic-host/src/formal_character_actions/intrigue.rs b/rust/strategic-host/src/formal_character_actions/intrigue.rs
+index f532a54b..13c7630f 100644
+--- a/rust/strategic-host/src/formal_character_actions/intrigue.rs
++++ b/rust/strategic-host/src/formal_character_actions/intrigue.rs
+@@ -194,7 +194,7 @@ impl InitialWorld {
+                 let from_account = self.ledger.default_account(&record.actor).ok_or_else(|| invalid("行动人账户不存在"))?.account_id.to_owned();
+                 let reference = format!("character-subversion:{}", record.id);
+                 let hold = record.hold();
+-                let military_parent = self.market_org_id(government)?;
++                let military_parent = self.military_parent_id(government)?;
+                 self.ledger.batch_payment(&reference, &[PaymentLeg { id: &reference, from: &from_account,
+                     to: SERVICE_ACCOUNT, amount: record.quote.capital, kind: "service_fee", reference: army }], now,
+                     &BTreeMap::from([(hold.as_str(), record.quote.capital)]))?;
+diff --git a/rust/strategic-host/src/formal_finance.rs b/rust/strategic-host/src/formal_finance.rs
+index 96a8d3d0..9e1778c7 100644
+--- a/rust/strategic-host/src/formal_finance.rs
++++ b/rust/strategic-host/src/formal_finance.rs
+@@ -670,9 +670,7 @@ impl InitialWorld {
+             } else {
+                 assessment
+             };
+-            let treasury = self.ledger.treasury_account(&owner)?;
+-            self.macro_economy
+-                .remit_levy(&area.unit, &mut self.ledger, &treasury, day, amount)?;
++            self.remit_garrison_levy(&area.unit, &area.districts, &owner, day, amount)?;
+             owners.push(owner);
+         }
+         Ok(owners)
+diff --git a/rust/strategic-host/src/formal_save_native.rs b/rust/strategic-host/src/formal_save_native.rs
+index 86737f42..7f25d5e7 100644
+--- a/rust/strategic-host/src/formal_save_native.rs
++++ b/rust/strategic-host/src/formal_save_native.rs
+@@ -312,7 +312,7 @@ impl WorldBootstrap {
+         // Keep the input slot's header migration evidence before other domain
+         // migrations register residents and replace the typed character state.
+         let legacy_written_access = world.character.legacy_written_access();
+-        world.wages = WageClaims::restore_shifts(saved.wages, &world.work_opening, &ledger, clock, |actor| world.identities.contains_key(actor))?;
++        world.wages = WageClaims::restore_shifts(saved.wages, &world.work_opening, &ledger, clock, |actor| world.identities.contains_key(actor), &saved.armies.units)?;
+         world.ledger = ledger;
+         world.holdings = saved.holdings;
+         world.next_living_record = saved.next_living_record;
+@@ -442,6 +442,7 @@ impl WorldBootstrap {
+         world.refresh_naval_access()?;
+         world.restore_army_supply()?;
+         world.migrate_legacy_army_organizations()?;
++        world.validate_military_finance()?;
+         world.validate_armies()?;
+         // Weekly industrial credit observations reference local market centers.
+         // Rebuild and restore those markets before validating the finance book.
+diff --git a/rust/strategic-host/src/formal_step.rs b/rust/strategic-host/src/formal_step.rs
+index b66cbaf9..90e954a9 100644
+--- a/rust/strategic-host/src/formal_step.rs
++++ b/rust/strategic-host/src/formal_step.rs
+@@ -433,7 +433,9 @@ impl InitialWorld {
+             let job = self.work.contract(&self.work_opening, worker).expect("booking has a live contract");
+             self.wages.record_shift(worker, job, i64::from(day), &self.ledger)?;
+         }
++        self.record_volunteer_watch(i64::from(day), |_| true, true)?;
+         self.wages.settle_due(&mut self.ledger, boundary, |_| false)?;
++        self.post_military_mood(i64::from(day))?;
+         mark("prep_wages");
+         checkpoint()?;
+         #[cfg(any(test, feature = "baseline-profile"))]

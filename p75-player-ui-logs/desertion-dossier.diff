@@ -1,0 +1,428 @@
+diff --git a/rust/strategic-host/src/formal_army/player_service.rs b/rust/strategic-host/src/formal_army/player_service.rs
+index c82f613f..46a7e627 100644
+--- a/rust/strategic-host/src/formal_army/player_service.rs
++++ b/rust/strategic-host/src/formal_army/player_service.rs
+@@ -2,7 +2,9 @@
+ //! their owning domains. No named person is added to the statistical cohorts.
+ use super::*;
+ use crate::{
++    formal_bootstrap::character_actions::{LeverageDossier, LeverageSource, LEVERAGE_LIFETIME},
+     formal_clock::MINUTES_PER_DAY,
++    formal_ledger::MAX_AMOUNT,
+     formal_negotiation::{BreachLeverage, NegotiationVerdict},
+     formal_service::{DutyCondition, FieldDuty},
+     org_core::{Alignment, Amendment, DemandKind, Engagement, Leader, Outcome, Percent, Side},
+@@ -45,8 +47,8 @@ pub struct ArmyBargain {
+     pub use_arrears: bool,
+ }
+ 
+-/// A service record is not a crisis. Keep its real issuer and formation pair
+-/// as provenance until the intrigue book accepts a service-specific source.
++/// One roster event backs one personal dossier, never a second offence or a
++/// fabricated investigation. Pre-dossier records lack a contemporaneous grant.
+ #[derive(Debug, Clone, Eq, PartialEq, Deserialize, Serialize)]
+ #[serde(deny_unknown_fields)]
+ pub struct Desertion {
+@@ -56,6 +58,42 @@ pub struct Desertion {
+     pub to: String,
+     pub collected_minute: i64,
+     pub expires_minute: i64,
++    #[serde(default, skip_serializing_if = "Option::is_none")]
++    grant: Option<DesertionGrant>,
++}
++
++#[derive(Debug, Clone, Eq, PartialEq, Deserialize, Serialize)]
++#[serde(deny_unknown_fields)]
++struct DesertionGrant {
++    id: u64,
++    government: String,
++    // Save the actual named principal, not just a vacant or rotating title.
++    signer: DesertionSigner,
++}
++
++#[derive(Debug, Clone, Eq, PartialEq, Deserialize, Serialize)]
++#[serde(tag = "role", rename_all = "snake_case", deny_unknown_fields)]
++enum DesertionSigner {
++    Executive { person: String },
++    Cabinet { leader: String, office_history: usize },
++}
++
++impl Desertion {
++    fn dossier(&self, grant: &DesertionGrant) -> LeverageDossier {
++        LeverageDossier {
++            id: grant.id,
++            owner: self.owner.clone(),
++            government: grant.government.clone(),
++            source: LeverageSource::ArmyDesertion {
++                person: self.person.clone(),
++                from: self.from.clone(),
++                to: self.to.clone(),
++            },
++            collected_minute: self.collected_minute,
++            expires_minute: self.expires_minute,
++            used: None,
++        }
++    }
+ }
+ 
+ pub(super) fn available(army: &StrategicArmy, state: DutyCondition) -> u64 {
+@@ -551,18 +589,39 @@ impl InitialWorld {
+             point,
+             destination: None,
+         };
+-        let dossier = Desertion {
++        let parent = self.armies.military_organizations.live(&old.organization)?;
++        let government = parent.parent().map_or(old.government.as_str(), |p| p.as_str());
++        let signer = if let Some(Leader::Historical { person, .. }) = parent.executive() {
++            DesertionSigner::Executive { person: person.clone() }
++        } else {
++            DesertionSigner::Cabinet {
++                leader: commander.clone(),
++                office_history: self.office_history_count(government)
++                    .ok_or_else(|| invalid("unregistered military signer"))?,
++            }
++        };
++        // Reserve the next ID in the existing character sequence before
++        // transferring anyone. No synthetic investigation or dice roll.
++        let grant = DesertionGrant {
++            id: self.character_actions.sequence.checked_add(1)
++                .filter(|id| *id <= MAX_AMOUNT as u64 && !self.character_actions.leverage.contains_key(id))
++                .ok_or_else(|| invalid("dossier sequence exhausted"))?,
++            government: government.to_owned(),
++            signer,
++        };
++        let event = Desertion {
+             owner: commander,
+             person: actor.clone(),
+             from: id.clone(),
+             to: fresh.clone(),
+             collected_minute: minute,
+             expires_minute: minute
+-                .checked_add(30 * MINUTES_PER_DAY)
++                .checked_add(LEVERAGE_LIFETIME)
++                .filter(|&n| n <= MAX_AMOUNT)
+                 .ok_or_else(|| invalid("evidence time overflow"))?,
++            grant: Some(grant.clone()),
+         };
+         // Inherit the charter, not command seats, equipment or the treasury.
+-        let parent = self.armies.military_organizations.live(&old.organization)?;
+         let shell = Org::new(
+             Holdings::Organization(org.clone()),
+             Kind::MilitaryUnit,
+@@ -596,12 +655,39 @@ impl InitialWorld {
+                 priority: SupplyPriority::Normal,
+             },
+         );
+-        self.armies.desertions.push(dossier);
+         self.assign_player_executive(&fresh, 0)?;
++        self.character_actions.sequence = grant.id;
++        self.character_actions.leverage.insert(grant.id, event.dossier(&grant));
++        self.armies.desertions.push(event);
+         self.administrative_market_book = None;
+         Ok(fresh)
+     }
+ 
++    pub(in crate::formal_bootstrap) fn desertion_dossier_ids(&self) -> io::Result<BTreeSet<u64>> {
++        let book = &self.character_actions;
++        let mut ids = BTreeSet::new();
++        for event in &self.armies.desertions {
++            // The old record did not contain a grant or office history.
++            // Keep it as history, but never infer a signer from today's army.
++            let Some(grant) = &event.grant else { continue };
++            let issued = match &grant.signer {
++                DesertionSigner::Executive { person } => *person == event.owner,
++                DesertionSigner::Cabinet { leader, office_history } => {
++                    *leader == event.owner && self.held_office_at(
++                        &grant.government, leader, event.collected_minute, Some(*office_history))
++                }
++            };
++            if !issued || grant.id == 0 || grant.id > book.sequence || !ids.insert(grant.id)
++                || book.records.contains_key(&grant.id) || book.offers.contains_key(&grant.id)
++                || self.political_organization(&grant.government).is_none()
++                || book.leverage.get(&grant.id) != Some(&event.dossier(grant))
++            {
++                return Err(invalid("invalid personal desertion dossier or signer"));
++            }
++        }
++        Ok(ids)
++    }
++
+     pub(super) fn validate_command_history(&self) -> io::Result<()> {
+         if self
+             .armies
+@@ -624,7 +710,7 @@ impl InitialWorld {
+                 || !self.armies.units.contains_key(from)
+                 || !self.armies.units.contains_key(to)
+                 || !(0..=self.clock.snapshot().total_minutes).contains(&d.collected_minute)
+-                || d.collected_minute.checked_add(30 * MINUTES_PER_DAY) != Some(d.expires_minute)
++                || d.collected_minute.checked_add(LEVERAGE_LIFETIME) != Some(d.expires_minute)
+             {
+                 return Err(invalid("invalid desertion record"));
+             }
+diff --git a/rust/strategic-host/src/formal_army/player_service_tests.rs b/rust/strategic-host/src/formal_army/player_service_tests.rs
+index 65dc45e2..69213f68 100644
+--- a/rust/strategic-host/src/formal_army/player_service_tests.rs
++++ b/rust/strategic-host/src/formal_army/player_service_tests.rs
+@@ -263,6 +263,72 @@ fn desertion_transfers_only_the_enlisted_person_and_no_treasury() {
+     assert_eq!(reloaded.army_desertion_records(&commander).count(), 1);
+ }
+ 
++#[test]
++fn p75_dossier_one_real_transfer_one_private_holder_no_government_pressure() {
++    use crate::formal_bootstrap::character_actions::{LeverageSource, LEVERAGE_LIFETIME};
++
++    let (b, mut w) = service_world();
++    let owner = w.army_signatory(UNIT).unwrap().to_owned();
++    let person = w.player.clone();
++    let sequence = w.character_actions.sequence;
++    assert!(w.desert_player_army().is_err());
++    assert_eq!(w.character_actions.sequence, sequence);
++    w.enlist_player_army(UNIT).unwrap();
++    let new = w.desert_player_army().unwrap();
++    assert!(w.desert_player_army().is_err());
++    let id = sequence + 1;
++    assert_eq!(w.character_actions.sequence, id);
++    assert_eq!(w.army_desertion_records(&owner).count(), 1);
++    assert_eq!(w.character_leverage(&owner).count(), 1);
++    let d = w.character_leverage(&owner).next().unwrap();
++    assert_eq!(d.id, id);
++    assert_eq!(d.government, GOV);
++    assert_eq!(d.collected_minute, w.clock().snapshot().total_minutes);
++    assert_eq!(d.expires_minute - d.collected_minute, LEVERAGE_LIFETIME);
++    assert_eq!(d.source, LeverageSource::ArmyDesertion {
++        person: person.clone(), from: UNIT.into(), to: new,
++    });
++    assert!(w.personal_leverage_available(&owner, &person, id));
++    assert!(!w.personal_leverage_available(&person, &owner, id));
++    assert!(!w.personal_leverage_available(&owner, &owner, id));
++    assert!(!w.character_leverage_available(&owner, id));
++    assert!(!w.character_actions.records.contains_key(&id));
++    let restored = resume(&b, &w);
++    assert_eq!(restored.character_leverage(&owner).next(), Some(d));
++    assert!(restored.personal_leverage_available(&owner, &person, id));
++    assert!(!restored.character_leverage_available(&owner, id));
++}
++
++#[test]
++fn p75_dossier_rejects_forgery_but_old_roster_history_does_not_issue_new_evidence() {
++    let (b, mut w) = service_world();
++    let owner = w.army_signatory(UNIT).unwrap().to_owned();
++    let sequence = w.character_actions.sequence;
++    w.enlist_player_army(UNIT).unwrap();
++    w.desert_player_army().unwrap();
++    let key = (sequence + 1).to_string();
++    let saved = w.snapshot();
++    let mut wrong = saved.clone();
++    wrong["character_actions"]["leverage"][&key]["source"]["person"] = serde_json::json!(owner);
++    assert!(b.restore_native(serde_json::from_value(wrong).unwrap()).is_err());
++    let mut wrong_issuer = saved.clone();
++    wrong_issuer["armies"]["desertions"][0]["grant"]["signer"]["leader"] = serde_json::json!(w.player);
++    assert!(b.restore_native(serde_json::from_value(wrong_issuer).unwrap()).is_err());
++    let mut orphan = saved.clone();
++    orphan["armies"]["desertions"][0].as_object_mut().unwrap().remove("grant").unwrap();
++    assert!(b.restore_native(serde_json::from_value(orphan.clone()).unwrap()).is_err());
++    let mut missing = saved;
++    missing["character_actions"]["leverage"].as_object_mut().unwrap().remove(&key).unwrap();
++    assert!(b.restore_native(serde_json::from_value(missing).unwrap()).is_err());
++
++    orphan["character_actions"]["leverage"].as_object_mut().unwrap().remove(&key).unwrap();
++    orphan["character_actions"]["sequence"] = sequence.into();
++    let legacy = b.restore_native(serde_json::from_value(orphan).unwrap()).unwrap();
++    assert_eq!(legacy.army_desertion_records(&owner).count(), 1);
++    assert_eq!(legacy.character_leverage(&owner).count(), 0);
++    assert_eq!(legacy.character_actions.sequence, sequence);
++}
++
+ #[test]
+ fn named_loss_draw_has_exact_partitions_and_no_extra_casualty() {
+     use FieldOutcome::*;
+diff --git a/rust/strategic-host/src/formal_character_actions.rs b/rust/strategic-host/src/formal_character_actions.rs
+index 092604b2..d616aa5f 100644
+--- a/rust/strategic-host/src/formal_character_actions.rs
++++ b/rust/strategic-host/src/formal_character_actions.rs
+@@ -12,6 +12,7 @@ mod restore;
+ #[path = "formal_character_actions/intrigue.rs"]
+ mod intrigue;
+ pub use intrigue::{LeverageDossier, LeverageSource, LeverageUse, SubversionTarget};
++pub(super) use intrigue::LEVERAGE_LIFETIME;
+ #[cfg(test)]
+ #[path = "formal_character_actions/tests.rs"]
+ mod tests;
+diff --git a/rust/strategic-host/src/formal_character_actions/intrigue.rs b/rust/strategic-host/src/formal_character_actions/intrigue.rs
+index 13c7630f..1241483f 100644
+--- a/rust/strategic-host/src/formal_character_actions/intrigue.rs
++++ b/rust/strategic-host/src/formal_character_actions/intrigue.rs
+@@ -6,22 +6,29 @@ use crate::{formal_bootstrap::{army::ArmySupply, dynamic_crises::{CrisisKind, Sc
+     organization_diplomacy::{Conflict, DiplomaticOrder, ProposalAssessment}},
+     formal_ledger::{MAX_AMOUNT, PaymentLeg}, negotiation_balance::{meeting::Choices, ChipKind, Pan}};
+ 
+-const LEVERAGE_LIFETIME: i64 = 30 * MINUTES_PER_DAY;
++pub(in crate::formal_bootstrap) const LEVERAGE_LIFETIME: i64 = 30 * MINUTES_PER_DAY;
+ const LEVERAGE_WEIGHT: f64 = 12.;
+ 
+ #[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
+ #[serde(tag = "source", rename_all = "snake_case", deny_unknown_fields)]
+-pub enum LeverageSource { DynamicCrisis { crisis: u64, kind: CrisisKind } }
++pub enum LeverageSource {
++    DynamicCrisis { crisis: u64, kind: CrisisKind },
++    /// A named service transfer, not misconduct by the original government.
++    ArmyDesertion { person: String, from: String, to: String },
++}
+ impl LeverageSource {
+     pub fn label(&self) -> &'static str {
+-        match self { Self::DynamicCrisis { kind, .. } => match kind {
+-            CrisisKind::Famine => "饥荒与赈济压力资料",
+-            CrisisKind::GeneralStrike => "罢工与劳资争议资料",
+-            CrisisKind::BankingPanic => "银行挤兑与偿付压力资料",
+-            CrisisKind::IndustrialMonopoly => "市场垄断与管制压力资料",
+-            CrisisKind::RevolutionaryUpheaval => "政局动荡资料",
+-            CrisisKind::TechFirstBreakthrough => "科技首报资料",
+-        }}
++        match self {
++            Self::ArmyDesertion { .. } => "脱队记录（仅针对本人）",
++            Self::DynamicCrisis { kind, .. } => match kind {
++                CrisisKind::Famine => "饥荒与赈济压力资料",
++                CrisisKind::GeneralStrike => "罢工与劳资争议资料",
++                CrisisKind::BankingPanic => "银行挤兑与偿付压力资料",
++                CrisisKind::IndustrialMonopoly => "市场垄断与管制压力资料",
++                CrisisKind::RevolutionaryUpheaval => "政局动荡资料",
++                CrisisKind::TechFirstBreakthrough => "科技首报资料",
++            },
++        }
+     }
+ }
+ 
+@@ -48,6 +55,15 @@ pub struct LeverageDossier {
+     #[serde(default)] pub used: Option<LeverageUse>,
+ }
+ 
++impl LeverageDossier {
++    pub(crate) fn targets(&self, person: &str, organization: &str) -> bool {
++        match &self.source {
++            LeverageSource::DynamicCrisis { .. } => self.government == organization,
++            LeverageSource::ArmyDesertion { person: subject, .. } => subject == person,
++        }
++    }
++}
++
+ #[derive(Clone, Debug)]
+ pub struct SubversionTarget { pub army: String, pub government: String, pub funds: i64 }
+ 
+@@ -70,6 +86,18 @@ impl InitialWorld {
+         self.character_actions.leverage.values().filter(move |dossier| dossier.owner == actor)
+     }
+ 
++    /// The named holder may present this service record only against its subject.
++    /// An old cabinet colleague, successor, or government cannot inherit it.
++    pub fn personal_leverage_available(&self, actor: &str, subject: &str, id: u64) -> bool {
++        let Some(d) = self.character_actions.leverage.get(&id) else { return false };
++        matches!(&d.source, LeverageSource::ArmyDesertion { person, .. } if person == subject)
++            && d.id == id && d.owner == actor && d.used.is_none()
++            && self.population.unit_for_person(actor).is_some()
++            && self.population.unit_for_person(subject).is_some()
++            && (d.collected_minute..d.expires_minute).contains(&self.clock.snapshot().total_minutes)
++    }
++
++    /// Government diplomacy requires a current crisis, never a private offence.
+     pub fn character_leverage_available(&self, actor: &str, id: u64) -> bool {
+         self.character_actions.leverage.get(&id).is_some_and(|dossier| dossier.owner == actor && dossier.used.is_none()
+             && (dossier.collected_minute..dossier.expires_minute).contains(&self.clock.snapshot().total_minutes)
+@@ -89,7 +117,7 @@ impl InitialWorld {
+     }
+ 
+     fn crisis_source_exists(&self, source: &LeverageSource, government: &str, minute: i64) -> bool {
+-        let LeverageSource::DynamicCrisis { crisis, kind } = source;
++        let LeverageSource::DynamicCrisis { crisis, kind } = source else { return false };
+         *kind != CrisisKind::TechFirstBreakthrough && self.dynamic_crisis_log().iter().any(|row|
+             row.id == *crisis && row.signal.kind == *kind && row.signal.government == government
+                 && row.opened_day <= minute / MINUTES_PER_DAY
+@@ -97,7 +125,7 @@ impl InitialWorld {
+     }
+ 
+     fn current_crisis_source(&self, source: &LeverageSource, government: &str) -> bool {
+-        let LeverageSource::DynamicCrisis { crisis, kind } = source;
++        let LeverageSource::DynamicCrisis { crisis, kind } = source else { return false };
+         self.diplomatic_actor(government) && self.active_dynamic_crises().any(|row|
+             row.id == *crisis && row.signal.kind == *kind && row.signal.government == government
+                 && row.response_government.as_deref().unwrap_or(&row.signal.government) == government)
+@@ -258,7 +286,7 @@ impl InitialWorld {
+     }
+ 
+     pub(super) fn validate_character_intrigue(&self) -> io::Result<()> {
+-        let mut dossiers = BTreeSet::new();
++        let mut dossiers = self.desertion_dossier_ids()?;
+         let mut sources = BTreeSet::new();
+         let mut proposals = BTreeSet::new();
+         let mut loyalties: BTreeMap<&str, (&str, i64)> = BTreeMap::new();
+@@ -278,9 +306,11 @@ impl InitialWorld {
+                         || dossier.expires_minute > MAX_AMOUNT || !self.crisis_source_exists(source, government, minute) {
+                         return Err(invalid("资料库存与正式调查结果不符"));
+                     }
+-                    let LeverageSource::DynamicCrisis { crisis, .. } = source;
++                    let LeverageSource::DynamicCrisis { crisis, .. } = source else {
++                        return Err(invalid("个人脱队记录不能作为政府危机入库"));
++                    };
+                     if !sources.insert((&record.actor, government, crisis)) { return Err(invalid("同一事实重复生成了个人资料")); }
+-                    dossiers.insert(record.id);
++                    if !dossiers.insert(record.id) { return Err(invalid("同一资料编号不能对应多个来源")); }
+                     if let Some(used) = &dossier.used {
+                         if !(minute..dossier.expires_minute).contains(&used.minute) || used.minute > self.clock.snapshot().total_minutes
+                             || used.order.counterparty != dossier.government || used.choices[ChipKind::LeverageThreat.index()] != Some(true)
+diff --git a/rust/strategic-host/src/formal_negotiation.rs b/rust/strategic-host/src/formal_negotiation.rs
+index 03ac17e4..6ed0bf10 100644
+--- a/rust/strategic-host/src/formal_negotiation.rs
++++ b/rust/strategic-host/src/formal_negotiation.rs
+@@ -277,7 +277,7 @@ impl Negotiator {
+             LeverageRef::Dossier(id) => self.dossiers.get(&id).is_some_and(|d| {
+                 d.id == id
+                     && d.owner == self.person
+-                    && d.government == against.organization
++                    && d.targets(&against.person, &against.organization)
+                     && d.used.is_none()
+                     && (d.collected_minute..d.expires_minute).contains(&minute)
+             }),
+@@ -748,6 +748,27 @@ mod tests {
+         assert!(settle_negotiation(&ctx).is_none());
+     }
+ 
++    #[test]
++    fn p75_dossier_desertion_follows_the_person_not_their_former_government() {
++        let mut ctx = proposal(38);
++        let evidence = LeverageRef::Dossier(7);
++        ctx.proposer.dossiers.insert(7, LeverageDossier {
++            id: 7, owner: "a".into(), government: "org:former".into(),
++            source: LeverageSource::ArmyDesertion {
++                person: "b".into(), from: "army:old".into(), to: "army:new".into(),
++            },
++            collected_minute: 10, expires_minute: 20, used: None,
++        });
++        ctx.offered.push(Leverage(evidence));
++        assert_eq!(settle_negotiation(&ctx).unwrap().consumed_leverage, [("a".into(), evidence)]);
++        ctx.respondent.person = "c".into();
++        ctx.respondent.organization = "org:former".into();
++        assert_eq!(evaluate_negotiation(&ctx).decision, Decision::Blocked(BlockReason::UnavailableLeverage));
++        ctx.respondent.person = "b".into();
++        ctx.minute = 20;
++        assert!(settle_negotiation(&ctx).is_none());
++    }
++
+     #[test]
+     fn dossier_must_be_live_owned_targeted_and_spent_only_once() {
+         let mut ctx = proposal(38);
+diff --git a/rust/strategic-host/src/formal_ui/gameplay/operations/actions.rs b/rust/strategic-host/src/formal_ui/gameplay/operations/actions.rs
+index 2fd5ea77..921eab3b 100644
+--- a/rust/strategic-host/src/formal_ui/gameplay/operations/actions.rs
++++ b/rust/strategic-host/src/formal_ui/gameplay/operations/actions.rs
+@@ -132,6 +132,12 @@ fn intrigue(list: &mut List, state: &State, map: &World, w: &InitialWorld) {
+     let mut count=0;
+     for dossier in w.character_leverage(actor(w)) {
+         count+=1;
++        if let wwo_map_lab::formal_bootstrap::character_actions::LeverageSource::ArmyDesertion { person, .. } = &dossier.source {
++            let status = if w.personal_leverage_available(actor(w), person, dossier.id) { "不可用于政府外交" } else { "已失效" };
++            list.text(format!("{} · {}", person_name(w, person), dossier.source.label()));
++            list.note(format!("{status} · 最迟有效至 {}", super::super::pages::instant(dossier.expires_minute)));
++            continue;
++        }
+         list.text(format!("{} · {}",org_name(w,&dossier.government),dossier.source.label()));
+         let usable=w.character_leverage_available(actor(w),dossier.id);
+         list.note(format!("{} · 最迟有效至 {}",if dossier.used.is_some() {"已使用"} else if usable {"可用"} else {"已失效"},super::super::pages::instant(dossier.expires_minute)));

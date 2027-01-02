@@ -1,0 +1,2019 @@
+diff --git a/data/alpha/tech_pm_1900_1925.json b/data/alpha/tech_pm_1900_1925.json
+index 4aeade20..a5834e96 100644
+--- a/data/alpha/tech_pm_1900_1925.json
++++ b/data/alpha/tech_pm_1900_1925.json
+@@ -1,265 +1,598 @@
+ {
+-  "basis": "1900–1925 游戏估计。数量为每批千分之一商品单位，工时为每人每批，设备为一次性投入的通用机械。原配方 ID 保留开局毛产量。详见 docs/tech_pm.md。",
++  "basis": "1900–1925 游戏估计。每批投入、可售产出、取得后损耗和一次性安装设备均用商品千分单位。工种人数为每批每班独立岗位，工程技能岗另计薪。",
+   "methods": [
+     {
+       "id": "steelworks", "recipe": "steelworks", "name_zh": "钢铁厂原有生产线",
+       "requires": ["ironworks"],
+       "inputs_milli": {"pig_iron": 8000, "coke": 2000, "limestone": 1000},
+-      "outputs_milli": {"steel": 7400},
+-      "source_kg": {}, "residue_kg": 3600,
+-      "crew": 1200, "hours_per_worker": 8, "batches_per_day": 1,
++      "labor": [
++        {"occupation_id": "laborer", "workers": 830},
++        {"occupation_id": "skilled_worker", "workers": 340},
++        {"occupation_id": "skilled_worker", "skill_id": "engineering", "workers": 30}
++      ],
++      "hours_per_worker": 8, "batches_per_day": 1,
++      "primary_output": "steel", "outputs_milli": {"steel": 7400},
++      "losses_milli": {}, "source_kg": {}, "residue_kg": 3600,
+       "retrofit_centimes": 18000, "retrofit_days": 28,
+-      "equipment_zh": "焦炭炉与轧机", "machinery_milli": 3000
++      "equipment_zh": "焦炭炉与轧机", "equipment_milli": {"machinery": 3000}
+     },
+     {
+       "id": "steelworks.puddling", "recipe": "steelworks", "name_zh": "搅炼与锻轧",
+       "requires": ["ironworks"],
+       "inputs_milli": {"pig_iron": 8000, "coal": 4100, "limestone": 400},
+-      "outputs_milli": {"steel": 6900},
+-      "source_kg": {}, "residue_kg": 5600,
+-      "crew": 1380, "hours_per_worker": 8, "batches_per_day": 1,
++      "labor": [
++        {"occupation_id": "laborer", "workers": 1080},
++        {"occupation_id": "skilled_worker", "workers": 280},
++        {"occupation_id": "skilled_worker", "skill_id": "engineering", "workers": 20}
++      ],
++      "hours_per_worker": 8, "batches_per_day": 1,
++      "primary_output": "steel", "outputs_milli": {"steel": 6900},
++      "losses_milli": {}, "source_kg": {}, "residue_kg": 5600,
+       "retrofit_centimes": 9500, "retrofit_days": 18,
+-      "equipment_zh": "搅炼炉与锻锤", "machinery_milli": 1800
++      "equipment_zh": "搅炼炉与锻锤", "equipment_milli": {"machinery": 1800}
+     },
+     {
+       "id": "steelworks.converter", "recipe": "steelworks", "name_zh": "空气转炉",
+       "requires": ["ironworks", "machine_tools"],
+       "inputs_milli": {"pig_iron": 8000, "coal": 600, "limestone": 500},
+-      "outputs_milli": {"steel": 7100},
+-      "source_kg": {}, "residue_kg": 2000,
+-      "crew": 840, "hours_per_worker": 8, "batches_per_day": 2,
++      "labor": [
++        {"occupation_id": "laborer", "workers": 435},
++        {"occupation_id": "skilled_worker", "workers": 360},
++        {"occupation_id": "skilled_worker", "skill_id": "engineering", "workers": 45}
++      ],
++      "hours_per_worker": 8, "batches_per_day": 2,
++      "primary_output": "steel", "outputs_milli": {"steel": 7100},
++      "losses_milli": {}, "source_kg": {}, "residue_kg": 2000,
+       "retrofit_centimes": 35000, "retrofit_days": 40,
+-      "equipment_zh": "倾动转炉与鼓风机", "machinery_milli": 5000
++      "equipment_zh": "倾动转炉与鼓风机", "equipment_milli": {"machinery": 5000}
+     },
+     {
+       "id": "steelworks.open_hearth", "recipe": "steelworks", "name_zh": "蓄热式平炉",
+       "requires": ["ironworks", "foundry_reference_samples"],
+       "inputs_milli": {"pig_iron": 8000, "coal": 1650, "limestone": 600},
+-      "outputs_milli": {"steel": 7700},
+-      "source_kg": {}, "residue_kg": 2550,
+-      "crew": 730, "hours_per_worker": 8, "batches_per_day": 2,
++      "labor": [
++        {"occupation_id": "laborer", "workers": 315},
++        {"occupation_id": "skilled_worker", "workers": 350},
++        {"occupation_id": "skilled_worker", "skill_id": "engineering", "workers": 65}
++      ],
++      "hours_per_worker": 8, "batches_per_day": 2,
++      "primary_output": "steel", "outputs_milli": {"steel": 7700},
++      "losses_milli": {}, "source_kg": {}, "residue_kg": 2550,
+       "retrofit_centimes": 46000, "retrofit_days": 55,
+-      "equipment_zh": "蓄热炉与装料机", "machinery_milli": 6500
++      "equipment_zh": "蓄热炉与装料机", "equipment_milli": {"machinery": 6500}
+     },
+     {
+       "id": "steelworks.electric_arc", "recipe": "steelworks", "name_zh": "电弧炉",
+       "requires": ["ironworks", "synthetic_graphite", "ac_distribution"],
+-      "inputs_milli": {"pig_iron": 8000, "limestone": 350, "electricity_service": 5200},
+-      "outputs_milli": {"steel": 7800},
+-      "source_kg": {}, "residue_kg": 550,
+-      "crew": 480, "hours_per_worker": 8, "batches_per_day": 3,
++      "inputs_milli": {"pig_iron": 8000, "limestone": 350, "electricity_service": 5200, "machinery": 10},
++      "labor": [
++        {"occupation_id": "laborer", "workers": 90},
++        {"occupation_id": "skilled_worker", "workers": 280},
++        {"occupation_id": "skilled_worker", "skill_id": "engineering", "workers": 110}
++      ],
++      "hours_per_worker": 8, "batches_per_day": 3,
++      "primary_output": "steel", "outputs_milli": {"steel": 7800},
++      "losses_milli": {}, "source_kg": {}, "residue_kg": 585,
+       "retrofit_centimes": 72000, "retrofit_days": 65,
+-      "equipment_zh": "电弧炉、变压器与电极升降机", "machinery_milli": 9000
++      "equipment_zh": "电弧炉、变压器与电极升降机", "equipment_milli": {"machinery": 9000}
+     },
+     {
+       "id": "chemical_works", "recipe": "chemical_works", "name_zh": "基础化工原有生产线",
+       "requires": ["chemical_processing"],
+       "inputs_milli": {"sulfur": 2000, "nitrates": 2000, "phosphate_guano": 2000, "coal": 1000},
+-      "outputs_milli": {"industrial_chemicals": 5000},
+-      "source_kg": {}, "residue_kg": 2000,
+-      "crew": 900, "hours_per_worker": 8, "batches_per_day": 1,
++      "labor": [
++        {"occupation_id": "laborer", "workers": 560},
++        {"occupation_id": "skilled_worker", "workers": 305},
++        {"occupation_id": "skilled_worker", "skill_id": "engineering", "workers": 35}
++      ],
++      "hours_per_worker": 8, "batches_per_day": 1,
++      "primary_output": "industrial_chemicals", "outputs_milli": {"industrial_chemicals": 5000},
++      "losses_milli": {}, "source_kg": {}, "residue_kg": 2000,
+       "retrofit_centimes": 13500, "retrofit_days": 25,
+-      "equipment_zh": "反应釜与焙烧炉", "machinery_milli": 2200
++      "equipment_zh": "反应釜与焙烧炉", "equipment_milli": {"machinery": 2200}
+     },
+     {
+       "id": "chemical_works.leblanc", "recipe": "chemical_works", "name_zh": "路布兰制碱",
+       "requires": ["chemical_processing"],
+       "inputs_milli": {"salt": 4800, "sulfur": 1400, "limestone": 4600, "coal": 3800},
+-      "outputs_milli": {"industrial_chemicals": 4000},
+-      "source_kg": {}, "residue_kg": 10600,
+-      "crew": 940, "hours_per_worker": 8, "batches_per_day": 1,
++      "labor": [
++        {"occupation_id": "laborer", "workers": 620},
++        {"occupation_id": "skilled_worker", "workers": 290},
++        {"occupation_id": "skilled_worker", "skill_id": "engineering", "workers": 30}
++      ],
++      "hours_per_worker": 8, "batches_per_day": 1,
++      "primary_output": "industrial_chemicals", "outputs_milli": {"industrial_chemicals": 4000},
++      "losses_milli": {}, "source_kg": {}, "residue_kg": 10600,
+       "retrofit_centimes": 12000, "retrofit_days": 25,
+-      "equipment_zh": "盐饼炉与黑灰炉", "machinery_milli": 2000
++      "equipment_zh": "盐饼炉与黑灰炉", "equipment_milli": {"machinery": 2000}
+     },
+     {
+       "id": "chemical_works.solvay", "recipe": "chemical_works", "name_zh": "索尔维氨碱法",
+       "requires": ["chemical_processing", "machine_tools"],
+       "inputs_milli": {"salt": 4600, "limestone": 4100, "coal": 1700, "industrial_chemicals": 80},
+-      "outputs_milli": {"industrial_chemicals": 4000},
+-      "source_kg": {}, "residue_kg": 6480,
+-      "crew": 650, "hours_per_worker": 8, "batches_per_day": 2,
++      "labor": [
++        {"occupation_id": "laborer", "workers": 265},
++        {"occupation_id": "skilled_worker", "workers": 315},
++        {"occupation_id": "skilled_worker", "skill_id": "engineering", "workers": 70}
++      ],
++      "hours_per_worker": 8, "batches_per_day": 2,
++      "primary_output": "industrial_chemicals", "outputs_milli": {"industrial_chemicals": 4000},
++      "losses_milli": {}, "source_kg": {}, "residue_kg": 6480,
+       "retrofit_centimes": 33000, "retrofit_days": 44,
+-      "equipment_zh": "碳化塔与氨回收设备", "machinery_milli": 5000
++      "equipment_zh": "碳化塔与氨回收设备", "equipment_milli": {"machinery": 5000}
+     },
+     {
+       "id": "chemical_works.haber", "recipe": "chemical_works", "name_zh": "哈伯合成氨制氮肥",
+       "requires": ["synthetic_nitrogen", "high_pressure_catalysis"],
+-      "inputs_milli": {"coal": 6000, "electricity_service": 4500},
+-      "outputs_milli": {"industrial_chemicals": 4000},
+-      "source_kg": {"air_water": 4000}, "residue_kg": 6000,
+-      "crew": 510, "hours_per_worker": 8, "batches_per_day": 2,
++      "inputs_milli": {"coal": 6000, "electricity_service": 4500, "machinery": 10},
++      "labor": [
++        {"occupation_id": "laborer", "workers": 115},
++        {"occupation_id": "skilled_worker", "workers": 265},
++        {"occupation_id": "skilled_worker", "skill_id": "engineering", "workers": 130}
++      ],
++      "hours_per_worker": 8, "batches_per_day": 2,
++      "primary_output": "industrial_chemicals", "outputs_milli": {"industrial_chemicals": 4000},
++      "losses_milli": {}, "source_kg": {"air_water": 4000}, "residue_kg": 6035,
+       "retrofit_centimes": 66000, "retrofit_days": 90,
+-      "equipment_zh": "制气机、高压压缩机与合成塔", "machinery_milli": 8500
++      "equipment_zh": "制气机、高压压缩机与合成塔", "equipment_milli": {"machinery": 8500}
+     },
+     {
+       "id": "paper_mill", "recipe": "paper_mill", "name_zh": "燃煤造纸",
+       "requires": ["machine_tools"],
+       "inputs_milli": {"paper_pulp": 5000, "industrial_chemicals": 200, "coal": 500},
+-      "outputs_milli": {"paper": 4400},
+-      "source_kg": {}, "residue_kg": 1300,
+-      "crew": 700, "hours_per_worker": 8, "batches_per_day": 1,
++      "labor": [
++        {"occupation_id": "laborer", "workers": 475},
++        {"occupation_id": "skilled_worker", "workers": 205},
++        {"occupation_id": "skilled_worker", "skill_id": "engineering", "workers": 20}
++      ],
++      "hours_per_worker": 8, "batches_per_day": 1,
++      "primary_output": "paper", "outputs_milli": {"paper": 4400},
++      "losses_milli": {}, "source_kg": {}, "residue_kg": 1300,
+       "retrofit_centimes": 11000, "retrofit_days": 21,
+-      "equipment_zh": "蒸汽纸机与烘缸", "machinery_milli": 2000
++      "equipment_zh": "蒸汽纸机与烘缸", "equipment_milli": {"machinery": 2000}
+     },
+     {
+       "id": "paper_mill.electric", "recipe": "paper_mill", "name_zh": "电驱连续抄纸",
+       "requires": ["machine_tools", "ac_distribution", "process_air_control"],
+-      "inputs_milli": {"paper_pulp": 5000, "industrial_chemicals": 150, "electricity_service": 1600},
+-      "outputs_milli": {"paper": 4700},
+-      "source_kg": {}, "residue_kg": 450,
+-      "crew": 480, "hours_per_worker": 8, "batches_per_day": 2,
++      "inputs_milli": {"paper_pulp": 5000, "industrial_chemicals": 150, "electricity_service": 1600, "machinery": 10},
++      "labor": [
++        {"occupation_id": "laborer", "workers": 180},
++        {"occupation_id": "skilled_worker", "workers": 250},
++        {"occupation_id": "skilled_worker", "skill_id": "engineering", "workers": 50}
++      ],
++      "hours_per_worker": 8, "batches_per_day": 2,
++      "primary_output": "paper", "outputs_milli": {"paper": 4700},
++      "losses_milli": {}, "source_kg": {}, "residue_kg": 485,
+       "retrofit_centimes": 27500, "retrofit_days": 35,
+-      "equipment_zh": "电驱长网纸机与调湿设备", "machinery_milli": 4000
++      "equipment_zh": "电驱长网纸机与调湿设备", "equipment_milli": {"machinery": 4000}
+     },
+     {
+       "id": "machine_works", "recipe": "machine_works", "name_zh": "蒸汽机床加工",
+       "requires": ["machine_tools"],
+       "inputs_milli": {"steel": 3000, "copper": 300, "coal": 500, "natural_rubber": 50},
+-      "outputs_milli": {"machinery": 1000},
+-      "source_kg": {}, "residue_kg": 350,
+-      "crew": 1200, "hours_per_worker": 8, "batches_per_day": 1,
++      "labor": [
++        {"occupation_id": "laborer", "workers": 590},
++        {"occupation_id": "skilled_worker", "workers": 555},
++        {"occupation_id": "skilled_worker", "skill_id": "engineering", "workers": 55}
++      ],
++      "hours_per_worker": 8, "batches_per_day": 1,
++      "primary_output": "machinery", "outputs_milli": {"machinery": 1000},
++      "losses_milli": {}, "source_kg": {}, "residue_kg": 350,
+       "retrofit_centimes": 16000, "retrofit_days": 27,
+-      "equipment_zh": "皮带传动机床组", "machinery_milli": 2500
++      "equipment_zh": "皮带传动机床组", "equipment_milli": {"machinery": 2500}
+     },
+     {
+       "id": "machine_works.assembly", "recipe": "machine_works", "name_zh": "互换件流水装配",
+       "requires": ["moving_assembly", "gauge_blocks"],
+-      "inputs_milli": {"steel": 3300, "copper": 250, "natural_rubber": 50, "electricity_service": 1300},
+-      "outputs_milli": {"machinery": 1000},
+-      "source_kg": {}, "residue_kg": 100,
+-      "crew": 670, "hours_per_worker": 8, "batches_per_day": 2,
++      "inputs_milli": {"steel": 3300, "copper": 250, "natural_rubber": 50, "electricity_service": 1300, "machinery": 10},
++      "labor": [
++        {"occupation_id": "laborer", "workers": 190},
++        {"occupation_id": "skilled_worker", "workers": 395},
++        {"occupation_id": "skilled_worker", "skill_id": "engineering", "workers": 85}
++      ],
++      "hours_per_worker": 8, "batches_per_day": 2,
++      "primary_output": "machinery", "outputs_milli": {"machinery": 1000},
++      "losses_milli": {}, "source_kg": {}, "residue_kg": 135,
+       "retrofit_centimes": 41000, "retrofit_days": 46,
+-      "equipment_zh": "精密机床与电动输送线", "machinery_milli": 6000
++      "equipment_zh": "精密机床与电动输送线", "equipment_milli": {"machinery": 6000}
+     },
+     {
+       "id": "machine_works.inspected", "recipe": "machine_works", "name_zh": "工序抽检与返工回收",
+       "requires": ["moving_assembly", "statistical_process_control"],
+       "inputs_milli": {"steel": 3250, "copper": 240, "natural_rubber": 50, "electricity_service": 1150},
+-      "outputs_milli": {"machinery": 1000},
+-      "source_kg": {}, "residue_kg": 40,
+-      "crew": 610, "hours_per_worker": 8, "batches_per_day": 2,
++      "labor": [
++        {"occupation_id": "laborer", "workers": 140},
++        {"occupation_id": "skilled_worker", "workers": 350},
++        {"occupation_id": "skilled_worker", "skill_id": "engineering", "workers": 120}
++      ],
++      "hours_per_worker": 8, "batches_per_day": 2,
++      "primary_output": "machinery", "outputs_milli": {"machinery": 1000},
++      "losses_milli": {}, "source_kg": {}, "residue_kg": 40,
+       "retrofit_centimes": 42500, "retrofit_days": 38,
+-      "equipment_zh": "量规、检测台与返工机组", "machinery_milli": 6200
++      "equipment_zh": "量规、检测台与返工机组", "equipment_milli": {"machinery": 6200}
+     },
+     {
+       "id": "coal_mine", "recipe": "coal_mine", "name_zh": "煤矿人工开采",
+       "requires": ["ironworks"],
+       "inputs_milli": {},
+-      "outputs_milli": {"coal": 25000},
+-      "source_kg": {"deposit": 25000}, "residue_kg": 0,
+-      "crew": 900, "hours_per_worker": 8, "batches_per_day": 1,
++      "labor": [
++        {"occupation_id": "laborer", "workers": 770},
++        {"occupation_id": "skilled_worker", "workers": 115},
++        {"occupation_id": "skilled_worker", "skill_id": "engineering", "workers": 15}
++      ],
++      "hours_per_worker": 8, "batches_per_day": 1,
++      "primary_output": "coal", "outputs_milli": {"coal": 25000},
++      "losses_milli": {}, "source_kg": {"deposit": 25000}, "residue_kg": 0,
+       "retrofit_centimes": 6000, "retrofit_days": 15,
+-      "equipment_zh": "绞盘与矿车", "machinery_milli": 900
++      "equipment_zh": "绞盘与矿车", "equipment_milli": {"machinery": 900}
+     },
+     {
+       "id": "coal_mine.electric", "recipe": "coal_mine", "name_zh": "煤矿电力提升",
+       "requires": ["machine_tools", "ac_distribution"],
+-      "inputs_milli": {"timber": 400, "electricity_service": 2300},
+-      "outputs_milli": {"coal": 25000},
+-      "source_kg": {"deposit": 25000}, "residue_kg": 400,
+-      "crew": 580, "hours_per_worker": 8, "batches_per_day": 2,
++      "inputs_milli": {"timber": 400, "electricity_service": 2300, "machinery": 10},
++      "labor": [
++        {"occupation_id": "laborer", "workers": 290},
++        {"occupation_id": "skilled_worker", "workers": 240},
++        {"occupation_id": "skilled_worker", "skill_id": "engineering", "workers": 50}
++      ],
++      "hours_per_worker": 8, "batches_per_day": 2,
++      "primary_output": "coal", "outputs_milli": {"coal": 25000},
++      "losses_milli": {}, "source_kg": {"deposit": 25000}, "residue_kg": 435,
+       "retrofit_centimes": 25000, "retrofit_days": 31,
+-      "equipment_zh": "电动卷扬机与排水泵", "machinery_milli": 3800
++      "equipment_zh": "电动卷扬机与排水泵", "equipment_milli": {"machinery": 3800}
+     },
+     {
+       "id": "iron_mine", "recipe": "iron_mine", "name_zh": "铁矿人工开采",
+       "requires": ["ironworks"],
+       "inputs_milli": {},
+-      "outputs_milli": {"iron_ore": 22000},
+-      "source_kg": {"deposit": 22000}, "residue_kg": 0,
+-      "crew": 850, "hours_per_worker": 8, "batches_per_day": 1,
++      "labor": [
++        {"occupation_id": "laborer", "workers": 715},
++        {"occupation_id": "skilled_worker", "workers": 115},
++        {"occupation_id": "skilled_worker", "skill_id": "engineering", "workers": 20}
++      ],
++      "hours_per_worker": 8, "batches_per_day": 1,
++      "primary_output": "iron_ore", "outputs_milli": {"iron_ore": 22000},
++      "losses_milli": {}, "source_kg": {"deposit": 22000}, "residue_kg": 0,
+       "retrofit_centimes": 6000, "retrofit_days": 15,
+-      "equipment_zh": "绞盘与矿车", "machinery_milli": 900
++      "equipment_zh": "绞盘与矿车", "equipment_milli": {"machinery": 900}
+     },
+     {
+       "id": "iron_mine.electric", "recipe": "iron_mine", "name_zh": "铁矿电力提升",
+       "requires": ["machine_tools", "ac_distribution"],
+-      "inputs_milli": {"timber": 400, "electricity_service": 2300},
+-      "outputs_milli": {"iron_ore": 22000},
+-      "source_kg": {"deposit": 22000}, "residue_kg": 400,
+-      "crew": 530, "hours_per_worker": 8, "batches_per_day": 2,
++      "inputs_milli": {"timber": 400, "electricity_service": 2300, "machinery": 10},
++      "labor": [
++        {"occupation_id": "laborer", "workers": 245},
++        {"occupation_id": "skilled_worker", "workers": 225},
++        {"occupation_id": "skilled_worker", "skill_id": "engineering", "workers": 60}
++      ],
++      "hours_per_worker": 8, "batches_per_day": 2,
++      "primary_output": "iron_ore", "outputs_milli": {"iron_ore": 22000},
++      "losses_milli": {}, "source_kg": {"deposit": 22000}, "residue_kg": 435,
+       "retrofit_centimes": 25000, "retrofit_days": 31,
+-      "equipment_zh": "电动卷扬机与排水泵", "machinery_milli": 3800
++      "equipment_zh": "电动卷扬机与排水泵", "equipment_milli": {"machinery": 3800}
+     },
+     {
+       "id": "copper_mine", "recipe": "copper_mine", "name_zh": "铜矿人工开采",
+       "requires": ["ironworks"],
+       "inputs_milli": {},
+-      "outputs_milli": {"copper_ore": 12000},
+-      "source_kg": {"deposit": 12000}, "residue_kg": 0,
+-      "crew": 800, "hours_per_worker": 8, "batches_per_day": 1,
++      "labor": [
++        {"occupation_id": "laborer", "workers": 660},
++        {"occupation_id": "skilled_worker", "workers": 115},
++        {"occupation_id": "skilled_worker", "skill_id": "engineering", "workers": 25}
++      ],
++      "hours_per_worker": 8, "batches_per_day": 1,
++      "primary_output": "copper_ore", "outputs_milli": {"copper_ore": 12000},
++      "losses_milli": {}, "source_kg": {"deposit": 12000}, "residue_kg": 0,
+       "retrofit_centimes": 6000, "retrofit_days": 15,
+-      "equipment_zh": "绞盘与矿车", "machinery_milli": 900
++      "equipment_zh": "绞盘与矿车", "equipment_milli": {"machinery": 900}
+     },
+     {
+       "id": "copper_mine.electric", "recipe": "copper_mine", "name_zh": "铜矿电力提升",
+       "requires": ["machine_tools", "ac_distribution"],
+-      "inputs_milli": {"timber": 400, "electricity_service": 2300},
+-      "outputs_milli": {"copper_ore": 12000},
+-      "source_kg": {"deposit": 12000}, "residue_kg": 400,
+-      "crew": 480, "hours_per_worker": 8, "batches_per_day": 2,
++      "inputs_milli": {"timber": 400, "electricity_service": 2300, "machinery": 10},
++      "labor": [
++        {"occupation_id": "laborer", "workers": 195},
++        {"occupation_id": "skilled_worker", "workers": 220},
++        {"occupation_id": "skilled_worker", "skill_id": "engineering", "workers": 65}
++      ],
++      "hours_per_worker": 8, "batches_per_day": 2,
++      "primary_output": "copper_ore", "outputs_milli": {"copper_ore": 12000},
++      "losses_milli": {}, "source_kg": {"deposit": 12000}, "residue_kg": 435,
+       "retrofit_centimes": 25000, "retrofit_days": 31,
+-      "equipment_zh": "电动卷扬机与排水泵", "machinery_milli": 3800
++      "equipment_zh": "电动卷扬机与排水泵", "equipment_milli": {"machinery": 3800}
+     },
+     {
+       "id": "farm_wheat", "recipe": "farm_wheat", "name_zh": "传统麦作",
+       "requires": ["field_trials"],
+       "inputs_milli": {},
+-      "outputs_milli": {"wheat": 20000},
+-      "source_kg": {"field": 23000}, "residue_kg": 3000,
+-      "crew": 700, "hours_per_worker": 8, "batches_per_day": 1,
++      "labor": [
++        {"occupation_id": "laborer", "workers": 230},
++        {"occupation_id": "skilled_worker", "workers": 10},
++        {"occupation_id": "farmer", "workers": 460}
++      ],
++      "hours_per_worker": 8, "batches_per_day": 1,
++      "primary_output": "wheat", "outputs_milli": {"wheat": 20000},
++      "losses_milli": {}, "source_kg": {"field": 23000}, "residue_kg": 3000,
+       "retrofit_centimes": 2300, "retrofit_days": 7,
+-      "equipment_zh": "犁具与脱粒工具", "machinery_milli": 250
++      "equipment_zh": "犁具与脱粒工具", "equipment_milli": {"machinery": 250}
+     },
+     {
+       "id": "farm_wheat.reaper", "recipe": "farm_wheat", "name_zh": "畜力收割与磷肥",
+       "requires": ["mechanical_reaping", "superphosphate"],
+       "inputs_milli": {"phosphate_guano": 850, "wheat": 900},
+-      "outputs_milli": {"wheat": 21700},
+-      "source_kg": {"field": 23000}, "residue_kg": 3050,
+-      "crew": 490, "hours_per_worker": 8, "batches_per_day": 1,
++      "labor": [
++        {"occupation_id": "laborer", "workers": 155},
++        {"occupation_id": "skilled_worker", "workers": 55},
++        {"occupation_id": "skilled_worker", "skill_id": "engineering", "workers": 5},
++        {"occupation_id": "farmer", "workers": 275}
++      ],
++      "hours_per_worker": 8, "batches_per_day": 1,
++      "primary_output": "wheat", "outputs_milli": {"wheat": 21700},
++      "losses_milli": {}, "source_kg": {"field": 23000}, "residue_kg": 3050,
+       "retrofit_centimes": 6700, "retrofit_days": 11,
+-      "equipment_zh": "畜力收割机与脱粒机", "machinery_milli": 1200
++      "equipment_zh": "畜力收割机与脱粒机", "equipment_milli": {"machinery": 1200}
+     },
+     {
+       "id": "farm_wheat.tractor", "recipe": "farm_wheat", "name_zh": "拖拉机耕作与合成氮肥",
+       "requires": ["farm_tractors", "synthetic_nitrogen"],
+-      "inputs_milli": {"wheat": 800, "industrial_chemicals": 550, "kerosene": 700},
+-      "outputs_milli": {"wheat": 21000},
+-      "source_kg": {"field": 23000}, "residue_kg": 4050,
+-      "crew": 270, "hours_per_worker": 8, "batches_per_day": 2,
++      "inputs_milli": {"wheat": 800, "industrial_chemicals": 550, "kerosene": 700, "machinery": 10},
++      "labor": [
++        {"occupation_id": "laborer", "workers": 60},
++        {"occupation_id": "skilled_worker", "workers": 65},
++        {"occupation_id": "skilled_worker", "skill_id": "engineering", "workers": 15},
++        {"occupation_id": "farmer", "workers": 130}
++      ],
++      "hours_per_worker": 8, "batches_per_day": 2,
++      "primary_output": "wheat", "outputs_milli": {"wheat": 21000},
++      "losses_milli": {}, "source_kg": {"field": 23000}, "residue_kg": 4085,
+       "retrofit_centimes": 16000, "retrofit_days": 18,
+-      "equipment_zh": "拖拉机、播种机与施肥机", "machinery_milli": 2800
++      "equipment_zh": "拖拉机、播种机与施肥机", "equipment_milli": {"machinery": 2800}
+     },
+     {
+       "id": "farm_wheat.precision", "recipe": "farm_wheat", "name_zh": "田间试验分区施肥",
+       "requires": ["farm_tractors", "synthetic_nitrogen", "experimental_plot_statistics"],
+-      "inputs_milli": {"wheat": 750, "industrial_chemicals": 400, "kerosene": 620},
+-      "outputs_milli": {"wheat": 21000},
+-      "source_kg": {"field": 23000}, "residue_kg": 3770,
+-      "crew": 260, "hours_per_worker": 8, "batches_per_day": 2,
++      "inputs_milli": {"wheat": 750, "industrial_chemicals": 400, "kerosene": 620, "machinery": 10},
++      "labor": [
++        {"occupation_id": "laborer", "workers": 40},
++        {"occupation_id": "skilled_worker", "workers": 55},
++        {"occupation_id": "skilled_worker", "skill_id": "engineering", "workers": 35},
++        {"occupation_id": "farmer", "workers": 130}
++      ],
++      "hours_per_worker": 8, "batches_per_day": 2,
++      "primary_output": "wheat", "outputs_milli": {"wheat": 21000},
++      "losses_milli": {}, "source_kg": {"field": 23000}, "residue_kg": 3805,
+       "retrofit_centimes": 17200, "retrofit_days": 14,
+-      "equipment_zh": "分区施肥机与拖拉机", "machinery_milli": 2900
++      "equipment_zh": "分区施肥机与拖拉机", "equipment_milli": {"machinery": 2900}
+     },
+     {
+       "id": "farm_livestock", "recipe": "farm_livestock", "name_zh": "牧场常温集乳",
+       "requires": ["butterfat_testing"],
+       "inputs_milli": {},
+-      "outputs_milli": {"livestock": 1000, "milk": 6000, "hides": 200}, "milk_loss_bp": 1200,
+-      "source_kg": {"pasture": 56200}, "residue_kg": 0,
+-      "crew": 1000, "hours_per_worker": 8, "batches_per_day": 1,
++      "labor": [
++        {"occupation_id": "laborer", "workers": 290},
++        {"occupation_id": "skilled_worker", "workers": 70},
++        {"occupation_id": "skilled_worker", "skill_id": "engineering", "workers": 10},
++        {"occupation_id": "farmer", "workers": 630}
++      ],
++      "hours_per_worker": 8, "batches_per_day": 1,
++      "primary_output": "livestock", "outputs_milli": {"livestock": 1000, "milk": 5280, "hides": 200},
++      "losses_milli": {"milk": 720}, "source_kg": {"pasture": 56200}, "residue_kg": 0,
+       "retrofit_centimes": 4800, "retrofit_days": 9,
+-      "equipment_zh": "集乳罐与乳脂计", "machinery_milli": 500
++      "equipment_zh": "集乳罐与乳脂计", "equipment_milli": {"machinery": 500}
+     },
+     {
+-      "id": "farm_livestock.chilled", "recipe": "farm_livestock", "name_zh": "机械制冷鲜奶冷链",
++      "id": "farm_livestock.dairy", "recipe": "farm_livestock", "name_zh": "乳用牧场常温集乳",
++      "requires": ["butterfat_testing"],
++      "inputs_milli": {"maize": 850},
++      "labor": [
++        {"occupation_id": "laborer", "workers": 40},
++        {"occupation_id": "skilled_worker", "workers": 25},
++        {"occupation_id": "skilled_worker", "skill_id": "engineering", "workers": 5},
++        {"occupation_id": "farmer", "workers": 190}
++      ],
++      "hours_per_worker": 8, "batches_per_day": 1,
++      "primary_output": "milk", "outputs_milli": {"milk": 5280},
++      "losses_milli": {"milk": 720}, "source_kg": {"pasture": 6000}, "residue_kg": 850,
++      "retrofit_centimes": 3400, "retrofit_days": 8,
++      "equipment_zh": "挤奶台与集乳罐", "equipment_milli": {"machinery": 350}
++    },
++    {
++      "id": "farm_livestock.chilled", "recipe": "farm_livestock", "name_zh": "乳用牧场机械冷链",
+       "requires": ["centrifugal_chillers", "butterfat_testing"],
+-      "inputs_milli": {"electricity_service": 320},
+-      "outputs_milli": {"livestock": 1000, "milk": 6000, "hides": 200}, "milk_loss_bp": 200,
+-      "source_kg": {"pasture": 56200}, "residue_kg": 0,
+-      "crew": 920, "hours_per_worker": 8, "batches_per_day": 1,
++      "inputs_milli": {"maize": 850, "electricity_service": 320, "machinery": 4},
++      "labor": [
++        {"occupation_id": "laborer", "workers": 15},
++        {"occupation_id": "skilled_worker", "workers": 55},
++        {"occupation_id": "skilled_worker", "skill_id": "engineering", "workers": 20},
++        {"occupation_id": "farmer", "workers": 120}
++      ],
++      "hours_per_worker": 8, "batches_per_day": 1,
++      "primary_output": "milk", "outputs_milli": {"milk": 5880},
++      "losses_milli": {"milk": 120}, "source_kg": {"pasture": 6000}, "residue_kg": 864,
+       "retrofit_centimes": 12800, "retrofit_days": 18,
+-      "equipment_zh": "离心冷水机与保温乳罐", "machinery_milli": 1800
++      "equipment_zh": "离心冷水机与保温乳罐", "equipment_milli": {"machinery": 1800}
++    },
++    {
++      "id": "farm_livestock.beef", "recipe": "farm_livestock", "name_zh": "肉用牧场与剥皮",
++      "requires": ["meat_inspection"],
++      "inputs_milli": {"maize": 1700, "salt": 50},
++      "labor": [
++        {"occupation_id": "laborer", "workers": 90},
++        {"occupation_id": "skilled_worker", "workers": 60},
++        {"occupation_id": "skilled_worker", "skill_id": "engineering", "workers": 10},
++        {"occupation_id": "farmer", "workers": 160}
++      ],
++      "hours_per_worker": 8, "batches_per_day": 1,
++      "primary_output": "meat", "outputs_milli": {"meat": 1500, "hides": 100},
++      "losses_milli": {}, "source_kg": {"pasture": 6250}, "residue_kg": 6400,
++      "retrofit_centimes": 7800, "retrofit_days": 14,
++      "equipment_zh": "分割台与剥皮机", "equipment_milli": {"machinery": 1100}
++    },
++    {
++      "id": "coke_works", "recipe": "coke_works", "name_zh": "蜂窝焦炉",
++      "requires": ["ironworks"],
++      "inputs_milli": {"coal": 10000},
++      "labor": [
++        {"occupation_id": "laborer", "workers": 520},
++        {"occupation_id": "skilled_worker", "workers": 115},
++        {"occupation_id": "skilled_worker", "skill_id": "engineering", "workers": 15}
++      ],
++      "hours_per_worker": 8, "batches_per_day": 1,
++      "primary_output": "coke", "outputs_milli": {"coke": 7200},
++      "losses_milli": {}, "source_kg": {}, "residue_kg": 2800,
++      "retrofit_centimes": 9500, "retrofit_days": 22,
++      "equipment_zh": "焦炉与推焦车", "equipment_milli": {"machinery": 1300}
++    },
++    {
++      "id": "coke_works.recovery", "recipe": "coke_works", "name_zh": "副产回收焦炉",
++      "requires": ["chemical_processing", "machine_tools"],
++      "inputs_milli": {"coal": 10000, "machinery": 6},
++      "labor": [
++        {"occupation_id": "laborer", "workers": 165},
++        {"occupation_id": "skilled_worker", "workers": 210},
++        {"occupation_id": "skilled_worker", "skill_id": "engineering", "workers": 55}
++      ],
++      "hours_per_worker": 8, "batches_per_day": 2,
++      "primary_output": "coke", "outputs_milli": {"coke": 7400, "industrial_chemicals": 320},
++      "losses_milli": {}, "source_kg": {}, "residue_kg": 2301,
++      "retrofit_centimes": 24000, "retrofit_days": 35,
++      "equipment_zh": "密闭焦炉、冷凝器与洗涤塔", "equipment_milli": {"machinery": 3800}
++    },
++    {
++      "id": "cotton_mill", "recipe": "cotton_mill", "name_zh": "蒸汽棉纺织",
++      "requires": ["machine_tools"],
++      "inputs_milli": {"raw_cotton": 5000, "coal": 1000},
++      "labor": [
++        {"occupation_id": "laborer", "workers": 670},
++        {"occupation_id": "skilled_worker", "workers": 260},
++        {"occupation_id": "skilled_worker", "skill_id": "engineering", "workers": 20}
++      ],
++      "hours_per_worker": 8, "batches_per_day": 1,
++      "primary_output": "cotton_cloth", "outputs_milli": {"cotton_cloth": 4200},
++      "losses_milli": {}, "source_kg": {}, "residue_kg": 1800,
++      "retrofit_centimes": 10500, "retrofit_days": 20,
++      "equipment_zh": "蒸汽传动棉纺机组", "equipment_milli": {"machinery": 1800}
++    },
++    {
++      "id": "cotton_mill.electric", "recipe": "cotton_mill", "name_zh": "电驱调湿棉纺",
++      "requires": ["ac_distribution", "process_air_control"],
++      "inputs_milli": {"raw_cotton": 5000, "electricity_service": 2100, "machinery": 12},
++      "labor": [
++        {"occupation_id": "laborer", "workers": 230},
++        {"occupation_id": "skilled_worker", "workers": 305},
++        {"occupation_id": "skilled_worker", "skill_id": "engineering", "workers": 65}
++      ],
++      "hours_per_worker": 8, "batches_per_day": 2,
++      "primary_output": "cotton_cloth", "outputs_milli": {"cotton_cloth": 4400},
++      "losses_milli": {}, "source_kg": {}, "residue_kg": 642,
++      "retrofit_centimes": 28500, "retrofit_days": 32,
++      "equipment_zh": "电锭、织机与调湿机", "equipment_milli": {"machinery": 4250}
++    },
++    {
++      "id": "wool_mill", "recipe": "wool_mill", "name_zh": "蒸汽毛纺织",
++      "requires": ["machine_tools"],
++      "inputs_milli": {"wool": 5000, "coal": 1000},
++      "labor": [
++        {"occupation_id": "laborer", "workers": 540},
++        {"occupation_id": "skilled_worker", "workers": 280},
++        {"occupation_id": "skilled_worker", "skill_id": "engineering", "workers": 30}
++      ],
++      "hours_per_worker": 8, "batches_per_day": 1,
++      "primary_output": "wool_cloth", "outputs_milli": {"wool_cloth": 4000},
++      "losses_milli": {}, "source_kg": {}, "residue_kg": 2000,
++      "retrofit_centimes": 12000, "retrofit_days": 24,
++      "equipment_zh": "洗毛槽与梳毛机", "equipment_milli": {"machinery": 2200}
++    },
++    {
++      "id": "wool_mill.electric", "recipe": "wool_mill", "name_zh": "电驱精梳毛纺",
++      "requires": ["ac_distribution", "self_aligning_bearings"],
++      "inputs_milli": {"wool": 5000, "electricity_service": 1800, "machinery": 10},
++      "labor": [
++        {"occupation_id": "laborer", "workers": 205},
++        {"occupation_id": "skilled_worker", "workers": 320},
++        {"occupation_id": "skilled_worker", "skill_id": "engineering", "workers": 55}
++      ],
++      "hours_per_worker": 8, "batches_per_day": 2,
++      "primary_output": "wool_cloth", "outputs_milli": {"wool_cloth": 4280},
++      "losses_milli": {}, "source_kg": {}, "residue_kg": 755,
++      "retrofit_centimes": 24500, "retrofit_days": 28,
++      "equipment_zh": "电动精梳机与纺机", "equipment_milli": {"machinery": 3600}
++    },
++    {
++      "id": "cement_works", "recipe": "cement_works", "name_zh": "水泥与周转麻袋补充",
++      "requires": ["machine_tools"],
++      "inputs_milli": {"limestone": 10000, "coal": 3000, "jute": 40},
++      "labor": [
++        {"occupation_id": "laborer", "workers": 530},
++        {"occupation_id": "skilled_worker", "workers": 200},
++        {"occupation_id": "skilled_worker", "skill_id": "engineering", "workers": 20}
++      ],
++      "hours_per_worker": 8, "batches_per_day": 1,
++      "primary_output": "cement", "outputs_milli": {"cement": 8000},
++      "losses_milli": {}, "source_kg": {}, "residue_kg": 5040,
++      "retrofit_centimes": 12500, "retrofit_days": 25,
++      "equipment_zh": "窑炉与灌包台", "equipment_milli": {"machinery": 2000}
++    },
++    {
++      "id": "cement_works.jute_sacks", "recipe": "cement_works", "name_zh": "黄麻织袋与水泥灌装",
++      "requires": ["machine_tools", "ac_distribution"],
++      "inputs_milli": {"limestone": 10000, "coal": 2600, "jute": 80, "electricity_service": 480, "machinery": 6},
++      "labor": [
++        {"occupation_id": "laborer", "workers": 245},
++        {"occupation_id": "skilled_worker", "workers": 230},
++        {"occupation_id": "skilled_worker", "skill_id": "engineering", "workers": 45}
++      ],
++      "hours_per_worker": 8, "batches_per_day": 2,
++      "primary_output": "cement", "outputs_milli": {"cement": 8000},
++      "losses_milli": {}, "source_kg": {}, "residue_kg": 4701,
++      "packaging": {"sacks": 160, "jute_grams_per_sack": 500, "cement_kg_per_sack": 50},
++      "retrofit_centimes": 21500, "retrofit_days": 25,
++      "equipment_zh": "黄麻织机、缝袋机与灌包机", "equipment_milli": {"machinery": 3250}
++    },
++    {
++      "id": "thermal_power", "recipe": "thermal_power", "name_zh": "往复式蒸汽发电",
++      "requires": ["electric_generators"],
++      "inputs_milli": {"coal": 5000, "cement": 50},
++      "labor": [
++        {"occupation_id": "laborer", "workers": 525},
++        {"occupation_id": "skilled_worker", "workers": 190},
++        {"occupation_id": "skilled_worker", "skill_id": "engineering", "workers": 35}
++      ],
++      "hours_per_worker": 8, "batches_per_day": 1,
++      "primary_output": "electricity_service", "outputs_milli": {"electricity_service": 45000},
++      "losses_milli": {}, "source_kg": {}, "residue_kg": 5050,
++      "retrofit_centimes": 27000, "retrofit_days": 28,
++      "equipment_zh": "往复式蒸汽机与发电机", "equipment_milli": {"machinery": 3800}
++    },
++    {
++      "id": "thermal_power.turbine", "recipe": "thermal_power", "name_zh": "燃煤汽轮发电",
++      "requires": ["turbine_generation"],
++      "inputs_milli": {"coal": 4200, "cement": 40, "machinery": 12},
++      "labor": [
++        {"occupation_id": "laborer", "workers": 170},
++        {"occupation_id": "skilled_worker", "workers": 255},
++        {"occupation_id": "skilled_worker", "skill_id": "engineering", "workers": 85}
++      ],
++      "hours_per_worker": 8, "batches_per_day": 2,
++      "primary_output": "electricity_service", "outputs_milli": {"electricity_service": 45000},
++      "losses_milli": {}, "source_kg": {}, "residue_kg": 4282,
++      "retrofit_centimes": 58000, "retrofit_days": 56,
++      "equipment_zh": "汽轮机与凝汽器", "equipment_milli": {"machinery": 7200}
++    },
++    {
++      "id": "thermal_power.diesel", "recipe": "thermal_power", "name_zh": "内燃机发电",
++      "requires": ["electric_generators", "compression_ignition"],
++      "inputs_milli": {"crude_petroleum": 1800, "machinery": 20},
++      "labor": [
++        {"occupation_id": "laborer", "workers": 90},
++        {"occupation_id": "skilled_worker", "workers": 165},
++        {"occupation_id": "skilled_worker", "skill_id": "engineering", "workers": 65}
++      ],
++      "hours_per_worker": 8, "batches_per_day": 1,
++      "primary_output": "electricity_service", "outputs_milli": {"electricity_service": 29000},
++      "losses_milli": {}, "source_kg": {}, "residue_kg": 1870,
++      "retrofit_centimes": 19500, "retrofit_days": 16,
++      "equipment_zh": "柴油发电机与滤油设备", "equipment_milli": {"machinery": 2200}
+     }
+   ]
+ }
+diff --git a/docs/tech_pm.md b/docs/tech_pm.md
+index ebae6ff3..23b466c9 100644
+--- a/docs/tech_pm.md
++++ b/docs/tech_pm.md
+@@ -1,30 +1,52 @@
+ # 1900–1925 生产方式
+ 
+-[工艺目录](../data/alpha/tech_pm_1900_1925.json)按旧配方分组。每条记录的 `requires` 全部满足才可改造。采用年份取[科技树](../data/world_map/historical/tech_tree_1900.json)所列技术最晚的 `available_from`。科技 ID 表示游戏采用条件。独立模块不读取科技基点，也不改原科技树的效果。
+-
+-| 原配方 | 工艺选择与投入变化 |
+-| --- | --- |
+-| steelworks | 保留原线。搅炼消耗煤和较多人工，转炉减少燃煤，平炉提高金属回收量，电弧炉改用电力。搅炼锻轧品归入现有钢材大类。 |
+-| chemical_works | 保留原线。路布兰用盐、硫、石灰石和煤。索尔维减少煤耗，补充循环用化学品。哈伯用煤制气和高压合成，替代天然含氮原料。碱和氮肥共用现有基础化学品 ID。 |
+-| paper_mill | 电驱与调湿替代燃煤，减少浆料损耗。 |
+-| machine_works | 流水装配以电力替代蒸汽机传动。工序抽检进一步减少废料。 |
+-| coal_mine、iron_mine、copper_mine | 电动提升增加电力和坑木投入，减少单批人工。每批仍需扣减矿源。 |
+-| farm_wheat | 传统麦作、畜力收割加磷肥、拖拉机加合成氮肥、田间试验分区施肥。种麦计入投入。 |
+-| farm_livestock | 每批毛产鲜奶 6 吨。常温按原表一天损耗 12%，冷链消耗 0.32 兆瓦时，损耗降到 2%。可售量分别为 5.28 和 5.88 吨。 |
++[工艺目录](../data/alpha/tech_pm_1900_1925.json)包含 39 条工艺，按 14 个旧配方分组。科技只决定可选工艺。采用年份取前置科技最晚的 `available_from`，同时要求 `requires` 全部解锁。旧厂可继续运行已安装的生产线。
++
++[旧加成迁移清单](tech_pm_migration.md)逐项列出 48 项科技的 49 条生产加成。23 项科技已作为 PM 直接前置，25 项保留待迁移去向。旧市场公式尚未接入新目录。
++
++## 每批生产表
++
++`FacilityPmState::operating_method` 按当前工艺 ID 整体取出三张表。改造期返回空，投产时一次替换全部表。空投入表表示无需购买商品，仍需满足矿源、土地或牧场条件。副产品不会从旧工艺继承。
+ 
+-## 计量与边界
++| 表 | 口径 |
++|---|---|
++| `inputs_milli` | 每批购买并消耗的商品。机械耗件按 `machinery` 千分机组计入经常成本。 |
++| `labor` | 每批每班各岗位独立人数。工资键由 `occupation_id` 和可选 `skill_id` 组成。岗位互斥，工程技能岗不重复计入一般熟练工。 |
++| `outputs_milli` | 每批可售量。`primary_output` 指定主产品，其他项都是可售副产品。`losses_milli` 只参与物量核算。 |
+ 
+-新增参数为开发估计。原线保留[开局商品表](../data/alpha/commodity_market_1900.json)的每批投入、毛产出、班组和八小时班次。工艺以一条标准生产线计，`batches_per_day` 为满负荷日产批数。厂址规模、工场缩放、可用劳力、资源限额和库存由后续结算端处理。
++职业和技能取自 [人物生成目录](../data/characters/character_generation.json)。该目录没有独立工程师职业，使用 `skilled_worker` 下的 `engineering` 技能岗单独计薪。班次和以下参数是开发估计。表内单位为每批人数，均为每人 8 小时。
+ 
+-- 货量和设备量为商品单位的千分之一。设备文字说明用途，库存统一扣 `machinery`。设备投入为一次性专用安装，不返还旧设备。
+-- 每批商品投入质量加矿源、田间生物量、牧场产物或空气和水等非交易来源，等于毛产出质量加残余。按商品表单位质量核算，电力质量为零。残余包含燃料消耗和损耗，无销售收入。鲜奶从毛产出扣一次集乳损耗。此处按商品总质量核算，不做元素平衡。
+-- `evaluate_market` 读取正式科技与单一市场的现价或已送达快照。`evaluate` 接受同口径的只读函数。价格用分，时薪和计算结果用千分之一分。缺价或非正报价返回错误。日毛利等于每批可售收入减材料费，再乘日批数并扣全日人工。
+-- 按旧线正毛利和停产两者较高值作基准。改造投资含现金和设备当地重置价值。回本天数等于停工天数加上（投资与停工损失之和除以日增益）向上取整。日增益非正则无回本期。评估期内净增益最高且为正才建议切换。报价不保证成交。
++| 钢铁厂工艺 | 普通工 | 熟练工 | 工程技能岗 | 日批数 |
++|---|---:|---:|---:|---:|
++| 原线 | 830 | 340 | 30 | 1 |
++| 搅炼与锻轧 | 1080 | 280 | 20 | 1 |
++| 空气转炉 | 435 | 360 | 45 | 2 |
++| 平炉 | 315 | 350 | 65 | 2 |
++| 电弧炉 | 90 | 280 | 110 | 3 |
++
++## 商品和联产
++
++[开局商品表](../data/alpha/commodity_market_1900.json)决定计量单位、质量和开局基价。货量以千分之一商品单位记录。14 个基础工艺保留原投入、毛产出、总人数和班次。
++
++| 旧配方 | 可用路线与核算边界 |
++|---|---|
++| steelworks | 搅炼锻轧品归入钢材大类。电弧炉每批需 5.2 兆瓦时和 0.01 机组耗件，满载每天需 15.6 兆瓦时。 |
++| coke_works、chemical_works | 回收焦炉每批卖 7.4 吨焦炭和 0.32 吨基础化学品。路布兰、索尔维、哈伯采用不同原料。原表将碱、合成氮肥和回收化工品合并至基础化学品。 |
++| cotton_mill、wool_mill、cement_works | 棉纺和毛纺各有蒸汽与电驱路线。原表只有黄麻商品。织袋灌装线每批消耗 80 千克黄麻，织 160 个袋，每袋装 50 千克水泥。袋在厂内用完，仅对外出售 8 吨水泥。 |
++| paper_mill、machine_works | 电驱造纸改变燃料和浆料损耗。流水装配与工序抽检改变材料、工程岗位和班组规模。 |
++| coal_mine、iron_mine、copper_mine | 人工开采或电力提升。后者增加电力、坑木和机械耗件。每批均标明矿源用量。 |
++| farm_wheat | 传统麦作、畜力收割加磷肥、拖拉机加合成氮肥、田间试验分区施肥。种麦计入投入。 |
++| farm_livestock | 原线保留旧联产。乳用路线只卖奶，常温每批可售 5.28 吨、损耗 0.72 吨，冷链可售 5.88 吨、损耗 0.12 吨。肉皮路线只卖 1.5 吨肉和 0.1 吨皮。 |
++| thermal_power | 往复式蒸汽、燃煤汽轮和内燃机发电。输出电力服务，不将电量计入实物质量。 |
+ 
+-## 厂址状态
++每批商品投入质量加非交易来源 `source_kg`，等于可售产出、明确损耗和残余 `residue_kg` 之和。残余含燃料消耗及废料，不计收入。按商品总质量核算，不做元素平衡。设备安装量 `equipment_milli` 单独记账。
+ 
+-`FacilityPmState::from_legacy` 接收厂址 key 和原配方。旧字段投影 `{key, recipe}` 或 `{key, recipe_id}` 可反序列化为 `FacilitySnapshot`，由 `restore` 检查。新快照用 `current_id` 和可选 `retrofit`。在建记录按厂址、开工分钟、收付款账户、工艺和金额核对账本收据。
++## 当地决策与改造
+ 
+-`begin_retrofit` 需要调用方提供对应厂址截至当前分钟的旧线结清数据、已授权账户与未预留设备量。批次、预留料、未交产出和欠款均须清零。开工时通过 Ledger 转账一次，扣设备，停工。停工期 `operating_id()` 返回空。`advance` 按 GameClock 经过的完整天数推进，投产前复核科技。
++- `evaluate_market` 读取当地现价或同一观察者已收到的市场快照。当地用分配库存，快照用公布库存，作为可供电量上限。`evaluate` 也接受调用方给定的报价、可供电量和各岗位时薪。仅有电价不能证明可供电。无电、供电不足、缺价或缺工资的候选均不能获推荐。
++- 日毛利等于每日可售收入减每日材料费和每日工资。每个岗位按人数、工时、时薪和日批数分别计算。单价用分，时薪和计算结果用千分之一分。估算按单条标准线满负荷生产，未模拟成交或库存预留。
++- 旧线亏损时以停工为比较基准。旧线无电或联产缺报价时标为不可用，仍可独立比较其他路线。日增益等于新线日毛利减基准日毛利。投资含现金技改费和设备当地重置价值。回本日数为停工天数加上投资与停工损失之和除以日增益后向上取整。日增益非正时无回本期。只推荐评估期净增益最高且为正的方案。
++- `begin_retrofit` 核对评估的厂址、当前工艺、推荐目标及游戏分钟，再核对科技、旧线结清和可用设备。调用方负责提供已授权账户、当前工资和同一时点的结清数据。开工前批次、预留料、未交产出和欠款须清零。通过 Ledger 支付一次并扣除现有设备。设备重置价值仅用于决策，不重复扣款。
++- `advance` 按 GameClock 完整天数推进，投产前复核科技。旧字段投影 `{key, recipe}` 或 `{key, recipe_id}` 可读为 `FacilitySnapshot`。新快照保存 `current_id`、`as_of_minute` 和可选 `retrofit`。恢复在建记录时核对账本收据、设备量和剩余天数。
+ 
+-本阶段未把组件写入正式世界存档，未调用生产、采购或日结热路径。后续接入时须由厂址持有状态，沿用同一账本、库存和时钟，避免重复扣设备或重复计鲜奶损耗。
++组件尚未写入正式世界存档，也未接管生产、采购或日结。后续接入须复用厂址、账本、劳力、资源上限与库存，避免重复扣设备或重复计鲜奶损耗。
+diff --git a/docs/tech_pm_migration.md b/docs/tech_pm_migration.md
+new file mode 100644
+index 00000000..9100fb01
+--- /dev/null
++++ b/docs/tech_pm_migration.md
+@@ -0,0 +1,67 @@
++# 生产科技基点迁移清单
++
++基线为 `005da228`。[原科技树](../data/world_map/historical/tech_tree_1900.json)有 48 项科技涉及生产，合计 49 条加成。工业产能 14 条，生产效率 21 条，作物产量 14 条。`synthetic_nitrogen` 同时占两列。下表数字单位为基点，100 基点相当于 1%。
++
++## 已有代码路径
++
++1. [formal_tech.rs](../rust/strategic-host/src/formal_tech.rs#L185) 汇总开局和截至指定日已完成科技的 `modifiers`。
++2. [economic_population.rs](../rust/strategic-host/src/formal_bootstrap/economic_population.rs#L84) 按市场内各所有者份额加权，除以 10,000 后写入 `efficiency`、`industry`、`crops`。
++3. [formal_macro/local.rs](../rust/strategic-host/src/formal_macro/local.rs#L1354) 将效率和行业加成乘入统计产能。[market_production.rs](../rust/strategic-host/src/formal_enterprise/market_production.rs#L106) 用效率和作物加成折算初级品工时。
++4. [settlement.rs](../rust/strategic-host/src/formal_enterprise/settlement.rs#L224) 按生产率反算班组人数并向上取整。农业取作物项，加工取工业项，采掘只取通用效率。
++
++迁移时按厂址选择一条计算路径。已使用 PM 表的厂址应直接读取工种人数、班次、投入和可售产出，移除上述三类科技乘数，避免重复计入。危机、组织、运输、健康、税务等独立因素须分别处理。本次保留既有公式及原数据。
++
++## 完整清单
++
++最后一列列出 [PM 目录](../data/alpha/tech_pm_1900_1925.json) 的直接前置关系。同一工艺可能还需要其他科技。标记“待迁移”的行只有设计去向，不授予新工艺。旧科技树中的 27 条运输能力加成不在这三类生产加成中。`meat_inspection` 只在原树提供人口健康效果，在 PM 目录同时作为肉皮路线的采用条件。
++
++| 科技 ID | 名称 | 工业产能 | 生产效率 | 作物产量 | 直接解锁的 PM 或待迁移去向 |
++|---|---|---:|---:|---:|---|
++| `ironworks` | 近代高炉炼铁 | +180 | — | — | `steelworks`、`steelworks.puddling`、`steelworks.converter`、`steelworks.open_hearth`、`steelworks.electric_arc`、`coal_mine`、`iron_mine`、`copper_mine`、`coke_works` |
++| `turbine_generation` | 汽轮发电机组 | +120 | — | — | `thermal_power.turbine` |
++| `metric_standards` | 公制长度基准传递 | — | +40 | — | 待迁移。量块校准的前置。精加工按机床、量具和技师列账。 |
++| `abrasive_wheels` | 碳化硅磨料加工 | — | +65 | — | 待迁移。磨料精加工。按磨耗件与返工废料列账。 |
++| `synthetic_graphite` | 电炉人造石墨 | +70 | — | — | `steelworks.electric_arc` |
++| `electrolytic_aluminium` | 电解炼铝 | +105 | — | — | 待迁移。电解铝。缺铝土矿及铝商品，暂缓。 |
++| `gauge_blocks` | 组合量块校准 | — | +70 | — | `machine_works.assembly` |
++| `process_air_control` | 车间空气调湿 | — | +70 | — | `paper_mill.electric`、`cotton_mill.electric` |
++| `thermionic_diode` | 热电子整流管 | +45 | — | — | 待迁移。整流设备装配。缺电子元件商品，暂缓。 |
++| `froth_flotation` | 泡沫浮选选矿 | — | +90 | — | 待迁移。铜矿浮选。需区分原矿与精矿。 |
++| `foundry_reference_samples` | 铸铁成分标准样品 | — | +55 | — | `steelworks.open_hearth` |
++| `phenolic_moulding` | 酚醛树脂模塑 | +90 | — | — | 待迁移。酚醛模塑件。需定义树脂与零件用途。 |
++| `self_aligning_bearings` | 调心球轴承 | — | +75 | — | `wool_mill.electric` |
++| `electrostatic_collection` | 工业烟尘静电捕集 | — | +60 | — | 待迁移。水泥窑收尘回用。按捕集物和用电量列账。 |
++| `moving_assembly` | 移动装配线 | — | +220 | — | `machine_works.assembly`、`machine_works.inspected` |
++| `stainless_steel` | 耐蚀铬钢冶炼 | +90 | — | — | 待迁移。铬钢冶炼。需先补合金原料与钢种。 |
++| `refinery_cracking` | 炼油厂热裂化 | +100 | — | — | 待迁移。热裂化炼油。按油品及残余分别计量。 |
++| `telephone_repeaters` | 长途电话电子管中继 | — | +55 | — | 待迁移。转交通信服务目录，取消对一般生产的影响。 |
++| `crystal_analysis` | X射线晶体结构分析 | — | +50 | — | 待迁移。材料检验。需有检验用工和废品去向。 |
++| `centrifugal_chillers` | 离心式集中制冷 | +85 | — | — | `farm_livestock.chilled` |
++| `statistical_process_control` | 生产质量控制图 | — | +95 | — | `machine_works.inspected` |
++| `electrical_recording` | 唱片电气录音 | +50 | — | — | 待迁移。录音服务。无录音商品，暂缓。 |
++| `field_trials` | 农事试验站与田间对照 | — | — | +100 | `farm_wheat` |
++| `mendelian_breeding` | 孟德尔作物杂交育种 | — | — | +140 | 待迁移。育种制种。按良种、留种和田间工时列账。 |
++| `qanat_irrigation` | 坎儿井自流灌溉 | — | — | +95 | 待迁移。自流灌溉。需水源和维护工时约束。 |
++| `soil_survey` | 农业土壤调查制图 | — | — | +75 | 待迁移。分区施肥的研究前置。按地块列肥料和工时。 |
++| `seed_testing` | 种子纯度与发芽检验 | — | — | +65 | 待迁移。种子筛检。按合格种、淘汰种列账。 |
++| `cream_separator` | 乳品离心分离 | — | +70 | — | 待迁移。乳脂分离。需同时计入脱脂乳去向。 |
++| `butterfat_testing` | 收奶乳脂定量检验 | — | +40 | — | `farm_livestock`、`farm_livestock.dairy`、`farm_livestock.chilled` |
++| `early_wheat` | 短生育期春小麦选育 | — | — | +95 | 待迁移。早熟春麦。需接入生长期和收获季节。 |
++| `synthetic_nitrogen` | 合成氨氮肥工业 | +50 | — | +240 | `chemical_works.haber`、`farm_wheat.tractor`、`farm_wheat.precision` |
++| `farm_extension` | 农业试验与推广网络 | — | — | +95 | 待迁移。保留知识传播，移除所有农场的统一增产。 |
++| `grain_grading` | 商品谷物统一分级 | — | +65 | — | 待迁移。谷物分级。需区分各等级去向。 |
++| `farm_tractors` | 批量制造农用拖拉机 | — | — | +110 | `farm_wheat.tractor`、`farm_wheat.precision` |
++| `double_cross_maize` | 玉米双交制种 | — | — | +120 | 待迁移。玉米制种与播种。需区分亲本和商品玉米。 |
++| `row_crop_tractors` | 中耕作物通用拖拉机 | — | — | +85 | 待迁移。中耕作物机械化。按燃料、维修和驾驶岗位列账。 |
++| `experimental_plot_statistics` | 田间试验方差分析 | — | — | +80 | `farm_wheat.precision` |
++| `machine_tools` | 机床与互换零件 | — | +60 | — | `steelworks.converter`、`chemical_works.solvay`、`paper_mill`、`paper_mill.electric`、`machine_works`、`coal_mine.electric`、`iron_mine.electric`、`copper_mine.electric`、`coke_works.recovery`、`cotton_mill`、`wool_mill`、`cement_works`、`cement_works.jute_sacks` |
++| `electric_generators` | 发电机与城市供电 | +45 | — | — | `thermal_power`、`thermal_power.diesel` |
++| `ac_distribution` | 交流输配电 | +60 | — | — | `steelworks.electric_arc`、`paper_mill.electric`、`coal_mine.electric`、`iron_mine.electric`、`copper_mine.electric`、`cotton_mill.electric`、`wool_mill.electric`、`cement_works.jute_sacks` |
++| `chemical_processing` | 基础化工与染料工艺 | — | +55 | — | `chemical_works`、`chemical_works.leblanc`、`chemical_works.solvay`、`coke_works.recovery` |
++| `petroleum_distillation` | 石油分馏炼制 | +55 | — | — | 待迁移。分馏炼制。按原油和各馏分列账。 |
++| `internal_combustion` | 四冲程内燃机 | — | +65 | — | 待迁移。压燃机和拖拉机的研究前置。燃料与机修在终端工艺列账。 |
++| `compression_ignition` | 实用压燃柴油机 | — | +60 | — | `thermal_power.diesel` |
++| `thermionic_triode` | 三极管信号放大 | — | +45 | — | 待迁移。放大器装配。缺电子元件商品，暂缓。 |
++| `high_pressure_catalysis` | 工业高压催化设备 | — | +55 | — | `chemical_works.haber` |
++| `mechanical_reaping` | 畜力收割与脱粒机械 | — | — | +65 | `farm_wheat.reaper` |
++| `superphosphate` | 过磷酸钙施肥 | — | — | +65 | `farm_wheat.reaper` |
+diff --git a/rust/strategic-host/src/tech_pm/economics.rs b/rust/strategic-host/src/tech_pm/economics.rs
+index 18d50bdd..1f81dcff 100644
+--- a/rust/strategic-host/src/tech_pm/economics.rs
++++ b/rust/strategic-host/src/tech_pm/economics.rs
+@@ -9,47 +9,110 @@ pub enum MarketPrices<'a> {
+     Snapshot { observer: &'a str, center: &'a str },
+ }
+ 
+-/// All money here is in 1/1000 centime. One standard line at full utilization.
++/// Wage per worker hour in thousandths of a centime. No default rate for missing skills.
++pub type WageLookup<'a> = dyn Fn(&str, Option<&str>) -> Option<u32> + 'a;
++
++pub struct LocalTerms<'a> {
++    pub unit_centimes: &'a dyn Fn(&str) -> Option<i64>,
++    pub hourly_wage_milli: &'a WageLookup<'a>,
++    /// Available for a full day, in 1/1000 MWh. A published price alone proves no supply.
++    pub available_electricity_milli: u64,
++}
++
++impl LocalTerms<'_> {
++    fn price(&self, id: &str) -> io::Result<i128> {
++        (self.unit_centimes)(id)
++            .filter(|p| *p > 0)
++            .map(i128::from)
++            .ok_or_else(|| invalid(format!("missing or invalid local quote: {id}")))
++    }
++    fn value(&self, basket: &std::collections::BTreeMap<String, u32>) -> io::Result<i128> {
++        basket.iter().try_fold(0, |sum, (id, &qty)| {
++            Ok(sum + self.price(id)? * i128::from(qty))
++        })
++    }
++}
++
++/// All money is in 1/1000 centime. One standard line at full utilization.
++#[derive(Debug, Default, PartialEq, Eq)]
++pub struct DailyAccount {
++    pub revenue_milli: i128,
++    pub inputs_milli: i128,
++    pub payroll_milli: i128,
++}
++
++impl DailyAccount {
++    pub fn margin_milli(&self) -> i128 {
++        self.revenue_milli - self.inputs_milli - self.payroll_milli
++    }
++}
++
+ #[derive(Debug, PartialEq, Eq)]
+ pub struct Estimate<'a> {
+     pub method_id: &'a str,
+-    pub daily_margin_milli: i128,
++    pub daily: DailyAccount,
+     /// Increment over keeping the old line or idling it if it loses money.
+     pub daily_gain_milli: i128,
+     pub investment_milli: i128,
+-    /// Calendar days from shutdown, including the missed contribution of the old line.
+     pub payback_days: Option<i128>,
+     pub horizon_gain_milli: i128,
+ }
+ 
+ #[derive(Debug)]
+ pub struct Decision<'a> {
+-    pub recommended_id: &'a str,
++    site: String,
++    current_id: &'a str,
++    minute: i64,
++    recommended_id: &'a str,
+     pub estimates: Vec<Estimate<'a>>,
++    pub unavailable: Vec<(&'a str, String)>,
+ }
+ 
+-fn price(quote: &impl Fn(&str) -> Option<i64>, id: &str) -> io::Result<i128> {
+-    quote(id)
+-        .filter(|p| *p > 0)
+-        .map(i128::from)
+-        .ok_or_else(|| invalid(format!("missing or invalid local quote: {id}")))
++impl Decision<'_> {
++    pub fn recommended_id(&self) -> &str {
++        self.recommended_id
++    }
++
++    pub(super) fn authorizes(&self, site: &str, current: &str, target: &str, now: i64) -> bool {
++        self.site == site
++            && self.current_id == current
++            && self.minute == now
++            && self.recommended_id == target
++    }
+ }
+ 
+ impl ProductionMethod {
+-    pub(super) fn daily_margin(
+-        &self,
+-        quote: &impl Fn(&str) -> Option<i64>,
+-        hourly_wage_milli: u32,
+-    ) -> io::Result<i128> {
+-        let mut margin = 0;
+-        for id in self.outputs_milli.keys() {
+-            margin += price(quote, id)? * i128::from(self.saleable_milli(id));
++    fn powered(&self, terms: &LocalTerms<'_>) -> bool {
++        let Some(&qty) = self.inputs_milli.get("electricity_service") else {
++            return true;
++        };
++        u64::from(qty) * u64::from(self.batches_per_day) <= terms.available_electricity_milli
++            && terms.price("electricity_service").is_ok()
++    }
++
++    pub fn daily_account(&self, terms: &LocalTerms<'_>) -> io::Result<DailyAccount> {
++        if !self.powered(terms) {
++            return Err(invalid("insufficient electricity or no local power quote"));
+         }
+-        for (id, &qty) in &self.inputs_milli {
+-            margin -= price(quote, id)? * i128::from(qty);
++        let batches = i128::from(self.batches_per_day);
++        let mut payroll = 0;
++        for post in &self.labor {
++            let wage = (terms.hourly_wage_milli)(&post.occupation_id, post.skill_id.as_deref())
++                .filter(|rate| *rate > 0)
++                .ok_or_else(|| {
++                    invalid(format!(
++                        "missing wage: {} {:?}",
++                        post.occupation_id, post.skill_id
++                    ))
++                })?;
++            payroll +=
++                i128::from(wage) * i128::from(post.workers) * i128::from(self.hours_per_worker);
+         }
+-        Ok(margin * i128::from(self.batches_per_day)
+-            - i128::from(hourly_wage_milli) * i128::from(self.daily_hours()))
++        Ok(DailyAccount {
++            revenue_milli: terms.value(&self.outputs_milli)? * batches,
++            inputs_milli: terms.value(&self.inputs_milli)? * batches,
++            payroll_milli: payroll * batches,
++        })
+     }
+ }
+ 
+@@ -60,85 +123,118 @@ impl ProductionMethodCatalog {
+         world: &InitialWorld,
+         owner: &str,
+         market: MarketPrices<'_>,
+-        hourly_wage_milli: u32,
++        wages: &WageLookup<'_>,
+         horizon_days: u32,
+     ) -> io::Result<Decision<'a>> {
++        let quote = |good: &str| match market {
++            MarketPrices::Local { unit, center } => world
++                .local_market_quote(unit, center, good)
++                .ok()
++                .map(|q| (q.unit_centimes, q.allocated_stock_units)),
++            MarketPrices::Snapshot { observer, center } => world
++                .market_quote_snapshot(observer, center, good)
++                .map(|q| (q.unit_centimes, q.inventory)),
++        };
++        let supply =
++            quote("electricity_service").map_or(0, |(_, units)| (units * 1000.).floor() as u64);
+         self.evaluate(
+             facility,
+             world.clock(),
+             |id| world.technology_unlocked(owner, id) == Some(true),
+-            |good| match market {
+-                MarketPrices::Local { unit, center } => world
+-                    .local_market_quote(unit, center, good)
+-                    .ok()
+-                    .map(|q| q.unit_centimes),
+-                MarketPrices::Snapshot { observer, center } => world
+-                    .market_quote_snapshot(observer, center, good)
+-                    .map(|q| q.unit_centimes),
++            &LocalTerms {
++                unit_centimes: &|id| quote(id).map(|q| q.0),
++                hourly_wage_milli: wages,
++                available_electricity_milli: supply,
+             },
+-            hourly_wage_milli,
+             horizon_days,
+         )
+     }
+ 
+-    /// Pass the local spot price or snapshot's unit_centimes. No base-price fallback.
+     /// Keeping the installed line wins ties. No automated order or payment is issued.
+     pub fn evaluate<'a>(
+         &'a self,
+         facility: &FacilityPmState,
+         clock: GameClock,
+         knows: impl Fn(&str) -> bool,
+-        quote: impl Fn(&str) -> Option<i64>,
+-        hourly_wage_milli: u32,
++        terms: &LocalTerms<'_>,
+         horizon_days: u32,
+     ) -> io::Result<Decision<'a>> {
+-        let active = self.method(
+-            facility
+-                .operating_id()
+-                .ok_or_else(|| invalid("plant under retrofit"))?,
+-        )?;
+-        let current = active.daily_margin(&quote, hourly_wage_milli)?;
++        let active = facility
++            .operating_method(self)?
++            .ok_or_else(|| invalid("plant under retrofit"))?;
++        let mut decision = Decision {
++            site: facility.key().to_owned(),
++            current_id: &active.id,
++            minute: clock.snapshot().total_minutes,
++            recommended_id: &active.id,
++            estimates: Vec::new(),
++            unavailable: Vec::new(),
++        };
++        // An idle joint line must not prevent comparison of independent routes.
++        // Never assign a zero price to a missing co-product.
++        let mut current = 0;
++        let unavailable = if !active.powered(terms) {
++            Some("installed line without power".to_owned())
++        } else if active.outputs_milli.len() > 1 {
++            terms
++                .value(&active.outputs_milli)
++                .err()
++                .map(|e| e.to_string())
++        } else {
++            None
++        };
++        if let Some(reason) = unavailable {
++            decision.unavailable.push((&active.id, reason));
++        } else {
++            let daily = active.daily_account(terms)?;
++            current = daily.margin_milli().max(0);
++            decision.estimates.push(Estimate {
++                method_id: &active.id,
++                daily,
++                daily_gain_milli: 0,
++                investment_milli: 0,
++                payback_days: Some(0),
++                horizon_gain_milli: 0,
++            });
++        }
++        let horizon = i128::from(horizon_days);
+         let mut best = 0;
+-        let mut recommended_id = active.id.as_str();
+-        let mut estimates = vec![Estimate {
+-            method_id: recommended_id,
+-            daily_margin_milli: current,
+-            daily_gain_milli: 0,
+-            investment_milli: 0,
+-            payback_days: Some(0),
+-            horizon_gain_milli: 0,
+-        }];
+         for m in self
+             .methods()
+             .filter(|m| m.recipe == active.recipe && m.id != active.id && m.unlocked(clock, &knows))
+         {
+-            let margin = m.daily_margin(&quote, hourly_wage_milli)?;
+-            let gain = margin - current.max(0);
+-            let investment = i128::from(m.retrofit_centimes) * 1000
+-                + i128::from(m.machinery_milli) * price(&quote, "machinery")?;
++            let result = m.daily_account(terms).and_then(|daily| {
++                Ok((
++                    daily,
++                    i128::from(m.retrofit_centimes) * 1000 + terms.value(&m.equipment_milli)?,
++                ))
++            });
++            let (daily, investment) = match result {
++                Ok(pair) => pair,
++                Err(e) => {
++                    decision.unavailable.push((&m.id, e.to_string()));
++                    continue;
++                }
++            };
++            let gain = daily.margin_milli() - current;
+             let down = i128::from(m.retrofit_days);
+-            // A loss-making plant could idle. Stopping its losses is not retrofit revenue.
+-            let burden = investment + down * current.max(0);
+-            let payback_days = (margin > 0 && gain > 0).then(|| down + (burden + gain - 1) / gain);
+-            let horizon = i128::from(horizon_days);
++            let burden = investment + down * current;
++            let payback_days = (gain > 0).then(|| down + (burden + gain - 1) / gain);
+             let horizon_gain_milli =
+-                (horizon - down).max(0) * gain - investment - horizon.min(down) * current.max(0);
+-            if payback_days.is_some() && horizon_gain_milli > best {
++                (horizon - down).max(0) * gain - investment - horizon.min(down) * current;
++            if horizon_gain_milli > best {
+                 best = horizon_gain_milli;
+-                recommended_id = &m.id;
++                decision.recommended_id = &m.id;
+             }
+-            estimates.push(Estimate {
++            decision.estimates.push(Estimate {
+                 method_id: &m.id,
+-                daily_margin_milli: margin,
++                daily,
+                 daily_gain_milli: gain,
+                 investment_milli: investment,
+                 payback_days,
+                 horizon_gain_milli,
+             });
+         }
+-        Ok(Decision {
+-            recommended_id,
+-            estimates,
+-        })
++        Ok(decision)
+     }
+ }
+diff --git a/rust/strategic-host/src/tech_pm/mod.rs b/rust/strategic-host/src/tech_pm/mod.rs
+index 09647446..0e1a3da0 100644
+--- a/rust/strategic-host/src/tech_pm/mod.rs
++++ b/rust/strategic-host/src/tech_pm/mod.rs
+@@ -1,11 +1,14 @@
+ //! Standalone production methods. No production, order or clock hooks.
+ use crate::{formal_clock::GameClock, formal_save::invalid};
+ use serde::Deserialize;
+-use std::{collections::BTreeMap, io};
++use std::{
++    collections::{BTreeMap, BTreeSet},
++    io,
++};
+ 
+ mod economics;
+ mod state;
+-pub use economics::{Decision, Estimate, MarketPrices};
++pub use economics::{DailyAccount, Decision, Estimate, LocalTerms, MarketPrices};
+ pub use state::{FacilityPmState, FacilitySnapshot, OldMethodClose, Retrofit, RetrofitResources};
+ 
+ #[cfg(test)]
+@@ -14,6 +17,24 @@ mod tests;
+ const DATA: &str = include_str!("../../../../data/alpha/tech_pm_1900_1925.json");
+ const MARKET: &str = include_str!("../../../../data/alpha/commodity_market_1900.json");
+ const TECH: &str = include_str!("../../../../data/world_map/historical/tech_tree_1900.json");
++const JOBS: &str = include_str!("../../../../data/characters/character_generation.json");
++
++#[derive(Debug, Deserialize, PartialEq, Eq)]
++#[serde(deny_unknown_fields)]
++pub struct Labor {
++    pub occupation_id: String,
++    pub skill_id: Option<String>,
++    pub workers: u32,
++}
++
++/// Bags are woven and used on site. Only the contents are sold.
++#[derive(Debug, Deserialize)]
++#[serde(deny_unknown_fields)]
++pub struct Packaging {
++    pub sacks: u32,
++    pub jute_grams_per_sack: u32,
++    pub cement_kg_per_sack: u32,
++}
+ 
+ #[derive(Debug, Deserialize)]
+ #[serde(deny_unknown_fields)]
+@@ -26,19 +47,20 @@ pub struct ProductionMethod {
+     #[serde(skip)]
+     pub available_from: u16,
+     pub inputs_milli: BTreeMap<String, u32>,
+-    /// Gross output, before the single collection/transport loss.
++    pub labor: Vec<Labor>,
++    pub primary_output: String,
++    /// Exact saleable quantities. All entries except primary_output are co-products.
+     pub outputs_milli: BTreeMap<String, u32>,
+-    #[serde(default)]
+-    pub milk_loss_bp: u16,
++    pub losses_milli: BTreeMap<String, u32>,
++    pub packaging: Option<Packaging>,
+     pub source_kg: BTreeMap<String, u32>,
+     pub residue_kg: u32,
+-    pub crew: u32,
+     pub hours_per_worker: u8,
+     pub batches_per_day: u16,
+     pub retrofit_centimes: u32,
+     pub retrofit_days: u16,
+     pub equipment_zh: String,
+-    pub machinery_milli: u32,
++    pub equipment_milli: BTreeMap<String, u32>,
+ }
+ 
+ impl ProductionMethod {
+@@ -47,17 +69,12 @@ impl ProductionMethod {
+             && self.requires.iter().all(|id| knows(id))
+     }
+ 
+-    pub fn saleable_milli(&self, good: &str) -> u32 {
+-        let units = self.outputs_milli.get(good).copied().unwrap_or(0);
+-        if good == "milk" {
+-            (u64::from(units) * u64::from(10_000 - self.milk_loss_bp) / 10_000) as u32
+-        } else {
+-            units
+-        }
++    pub fn crew(&self) -> i64 {
++        self.labor.iter().map(|job| i64::from(job.workers)).sum()
+     }
+ 
+     pub fn daily_hours(&self) -> i64 {
+-        i64::from(self.crew) * i64::from(self.hours_per_worker) * i64::from(self.batches_per_day)
++        self.crew() * i64::from(self.hours_per_worker) * i64::from(self.batches_per_day)
+     }
+ }
+ 
+@@ -91,6 +108,16 @@ impl ProductionMethodCatalog {
+             technologies: BTreeMap<String, Tech>,
+         }
+         #[derive(Deserialize)]
++        struct Occupation {
++            id: String,
++            skill_bases: BTreeMap<String, u32>,
++        }
++        #[derive(Deserialize)]
++        struct Jobs {
++            occupations: Vec<Occupation>,
++            skill_keys: BTreeSet<String>,
++        }
++        #[derive(Deserialize)]
+         #[serde(deny_unknown_fields)]
+         struct File {
+             #[serde(rename = "basis")]
+@@ -105,6 +132,7 @@ impl ProductionMethodCatalog {
+             .map(|g| (g.commodity_id.as_str(), g))
+             .collect();
+         let tree: Tree = serde_json::from_str(TECH)?;
++        let jobs: Jobs = serde_json::from_str(JOBS)?;
+         let file: File = serde_json::from_str(data)?;
+         let mut methods = BTreeMap::new();
+         for mut m in file.methods {
+@@ -114,20 +142,49 @@ impl ProductionMethodCatalog {
+                 || m.requires.is_empty()
+                 || m.name_zh.is_empty()
+                 || m.equipment_zh.is_empty()
+-                || m.outputs_milli.is_empty()
+-                || m.crew == 0
++                || !m.outputs_milli.contains_key(&m.primary_output)
++                || m.labor.len() < 2
+                 || !(1..=24).contains(&m.hours_per_worker)
+                 || m.batches_per_day == 0
+                 || m.retrofit_centimes == 0
+                 || m.retrofit_days == 0
+-                || m.machinery_milli == 0
+-                || m.milk_loss_bp >= 10_000
+-                || (m.milk_loss_bp > 0 && !m.outputs_milli.contains_key("milk"))
++                || m.equipment_milli
++                    .keys()
++                    .map(String::as_str)
++                    .ne(["machinery"])
++                || m.equipment_milli["machinery"] == 0
+                 || !goods.contains_key("machinery")
+                 || crate::formal_population::workforce::production_recipe(&m.recipe).is_none()
+             {
+                 return Err(bad());
+             }
++            let mut posts = BTreeSet::new();
++            for post in &m.labor {
++                let job = jobs
++                    .occupations
++                    .iter()
++                    .find(|j| j.id == post.occupation_id)
++                    .ok_or_else(bad)?;
++                if post.workers == 0
++                    || !posts.insert((&post.occupation_id, &post.skill_id))
++                    || post.skill_id.as_ref().is_some_and(|s| {
++                        !jobs.skill_keys.contains(s) || !job.skill_bases.contains_key(s)
++                    })
++                {
++                    return Err(bad());
++                }
++            }
++            if let Some(bag) = &m.packaging {
++                if bag.sacks == 0
++                    || m.recipe != "cement_works"
++                    || u64::from(bag.sacks) * u64::from(bag.jute_grams_per_sack)
++                        != u64::from(*m.inputs_milli.get("jute").ok_or_else(bad)?) * 1000
++                    || u64::from(bag.sacks) * u64::from(bag.cement_kg_per_sack)
++                        != u64::from(*m.outputs_milli.get("cement").ok_or_else(bad)?)
++                {
++                    return Err(bad());
++                }
++            }
+             for key in &m.requires {
+                 let tech = tree
+                     .technologies
+@@ -162,12 +219,20 @@ impl ProductionMethodCatalog {
+                         .values()
+                         .map(|&kg| i128::from(kg) * 1000)
+                         .sum::<i128>()
+-                    != mass(&m.outputs_milli)? + i128::from(m.residue_kg) * 1000
++                    != mass(&m.outputs_milli)?
++                        + mass(&m.losses_milli)?
++                        + i128::from(m.residue_kg) * 1000
+             {
+                 return Err(bad());
+             }
+-            let opening = m.daily_margin(&|id| goods.get(id).map(|g| g.base_price_centimes), 0)?;
+-            if opening <= 0 {
++            let value = |rows: &BTreeMap<String, u32>| {
++                rows.iter()
++                    .map(|(id, &q)| {
++                        i128::from(goods[id.as_str()].base_price_centimes) * i128::from(q)
++                    })
++                    .sum::<i128>()
++            };
++            if value(&m.outputs_milli) <= value(&m.inputs_milli) {
+                 return Err(bad());
+             }
+             methods.insert(m.id.clone(), m);
+diff --git a/rust/strategic-host/src/tech_pm/state.rs b/rust/strategic-host/src/tech_pm/state.rs
+index 9c4ef7a3..e6f71d57 100644
+--- a/rust/strategic-host/src/tech_pm/state.rs
++++ b/rust/strategic-host/src/tech_pm/state.rs
+@@ -57,7 +57,7 @@ impl Retrofit {
+             || target.recipe != catalog.method(&state.current_id)?.recipe
+             || target.id == state.current_id
+             || self.paid_centimes != target.retrofit_centimes
+-            || self.machinery_milli != target.machinery_milli
++            || self.machinery_milli != target.equipment_milli["machinery"]
+             || self.remaining_days == 0
+             || i64::from(self.remaining_days)
+                 != i64::from(target.retrofit_days)
+@@ -152,6 +152,18 @@ impl FacilityPmState {
+     pub fn current_id(&self) -> &str {
+         &self.0.current_id
+     }
++    pub fn key(&self) -> &str {
++        &self.0.key
++    }
++
++    /// Resolve a single immutable row for all three tables. No merging with prior inputs,
++    /// staff or co-products. No row can be used for production during downtime.
++    pub fn operating_method<'a>(
++        &self,
++        catalog: &'a ProductionMethodCatalog,
++    ) -> io::Result<Option<&'a super::ProductionMethod>> {
++        self.operating_id().map(|id| catalog.method(id)).transpose()
++    }
+     pub fn retrofit(&self) -> Option<&Retrofit> {
+         self.0.retrofit.as_ref()
+     }
+@@ -165,6 +177,7 @@ impl FacilityPmState {
+         &mut self,
+         catalog: &ProductionMethodCatalog,
+         target_id: &str,
++        decision: &super::Decision<'_>,
+         clock: GameClock,
+         knows: impl Fn(&str) -> bool,
+         close: OldMethodClose<'_>,
+@@ -194,7 +207,12 @@ impl FacilityPmState {
+                 "old production method has not settled through this minute",
+             ));
+         }
+-        if *resources.free_machinery_milli < i64::from(target.machinery_milli) {
++        if !decision.authorizes(self.key(), self.current_id(), target_id, now) {
++            return Err(invalid(
++                "no current profitable recommendation for this facility and method",
++            ));
++        }
++        if *resources.free_machinery_milli < i64::from(target.equipment_milli["machinery"]) {
+             return Err(invalid("insufficient free machinery"));
+         }
+         let job = Retrofit {
+@@ -202,7 +220,7 @@ impl FacilityPmState {
+             remaining_days: target.retrofit_days,
+             started_minute: now,
+             paid_centimes: target.retrofit_centimes,
+-            machinery_milli: target.machinery_milli,
++            machinery_milli: target.equipment_milli["machinery"],
+             payer: resources.payer.to_owned(),
+             contractor: resources.contractor.to_owned(),
+         };
+diff --git a/rust/strategic-host/src/tech_pm/tests.rs b/rust/strategic-host/src/tech_pm/tests.rs
+index 8feaa09e..aa58e6fd 100644
+--- a/rust/strategic-host/src/tech_pm/tests.rs
++++ b/rust/strategic-host/src/tech_pm/tests.rs
+@@ -65,6 +65,17 @@ fn catalogue_rejects_unknown_ids_duplicates_mass_errors_and_inverted_prices() {
+         ("inputs_milli", json!({"copper":11000})),
+         ("id", json!("paper_mill")),
+         ("retrofit_days", json!(0)),
++        ("output_bonus_bp", json!(1000)),
++        ("milk_loss_bp", json!(20)),
++        ("equipment_milli", json!({"unlisted":10})),
++        (
++            "labor",
++            json!([{"occupation_id":"laborer","workers":1},{"occupation_id":"unknown","workers":5}]),
++        ),
++        (
++            "labor",
++            json!([{"occupation_id":"laborer","workers":1},{"occupation_id":"skilled_worker","skill_id":"unknown","workers":5}]),
++        ),
+     ] {
+         data["methods"][0] = first.clone();
+         data["methods"][0][key] = value;
+@@ -98,7 +109,7 @@ fn legacy_plant_projection_preserves_opening_recipe_and_idle_state() {
+         (
+             base.inputs_milli["pig_iron"],
+             base.outputs_milli["steel"],
+-            base.crew
++            base.crew()
+         ),
+         (8000, 7400, 1200)
+     );
+@@ -125,6 +136,7 @@ fn rejects_locked_early_cross_sector_unsettled_and_unfunded_orders_atomically()
+     let mut cash = ledger(100_000);
+     let mut stock = 10_000;
+     let now = GameClock::default();
++    let decision = arc_plan(&c, &site);
+     let original = cash.snapshot();
+     for (target, missing) in [
+         (ARC, "synthetic_graphite"),
+@@ -137,6 +149,7 @@ fn rejects_locked_early_cross_sector_unsettled_and_unfunded_orders_atomically()
+             .begin_retrofit(
+                 &c,
+                 target,
++                &decision,
+                 now,
+                 |id| id != missing,
+                 closed(),
+@@ -175,7 +188,15 @@ fn rejects_locked_early_cross_sector_unsettled_and_unfunded_orders_atomically()
+         },
+     ] {
+         assert!(site
+-            .begin_retrofit(&c, ARC, now, |_| true, close, funds(&mut cash, &mut stock))
++            .begin_retrofit(
++                &c,
++                ARC,
++                &decision,
++                now,
++                |_| true,
++                close,
++                funds(&mut cash, &mut stock)
++            )
+             .is_err());
+     }
+     assert_eq!(cash.snapshot(), original);
+@@ -185,6 +206,7 @@ fn rejects_locked_early_cross_sector_unsettled_and_unfunded_orders_atomically()
+         .begin_retrofit(
+             &c,
+             ARC,
++            &decision,
+             now,
+             |_| true,
+             closed(),
+@@ -198,6 +220,7 @@ fn rejects_locked_early_cross_sector_unsettled_and_unfunded_orders_atomically()
+         .begin_retrofit(
+             &c,
+             ARC,
++            &decision,
+             now,
+             |_| true,
+             closed(),
+@@ -216,9 +239,11 @@ fn retrofit_transfers_once_stops_restores_and_commissions_after_full_days() -> i
+     let mut cash = ledger(100_000);
+     let mut stock = 10_000;
+     let mut now = GameClock::default();
++    let decision = arc_plan(&c, &site);
+     site.begin_retrofit(
+         &c,
+         ARC,
++        &decision,
+         now,
+         |_| true,
+         closed(),
+@@ -233,6 +258,7 @@ fn retrofit_transfers_once_stops_restores_and_commissions_after_full_days() -> i
+         .begin_retrofit(
+             &c,
+             ARC,
++            &decision,
+             now,
+             |_| true,
+             closed(),
+@@ -243,6 +269,7 @@ fn retrofit_transfers_once_stops_restores_and_commissions_after_full_days() -> i
+         .begin_retrofit(
+             &c,
+             ARC,
++            &decision,
+             now,
+             |_| true,
+             closed(),
+@@ -250,7 +277,7 @@ fn retrofit_transfers_once_stops_restores_and_commissions_after_full_days() -> i
+         )
+         .is_err());
+     assert!(c
+-        .evaluate(&site, now, |_| true, |_| Some(1), 0, 365)
++        .evaluate(&site, now, |_| true, &terms(&|_| Some(1)), 365)
+         .is_err());
+     now.advance_minutes(32 * MINUTES_PER_DAY + 13)?;
+     site.advance(&c, now, |_| true)?;
+@@ -283,6 +310,11 @@ fn retrofit_transfers_once_stops_restores_and_commissions_after_full_days() -> i
+     loaded.advance(&c, now, |_| true)?;
+     loaded.advance(&c, now, |_| true)?;
+     assert_eq!(loaded.operating_id(), Some(ARC));
++    let row = loaded.operating_method(&c)?.unwrap();
++    assert!(!row.inputs_milli.contains_key("coke"));
++    assert_eq!(row.inputs_milli["electricity_service"], 5200);
++    assert_eq!(row.crew(), 480);
++    assert_eq!(row.outputs_milli["steel"], 7800);
+     assert!(loaded.retrofit().is_none());
+     let finished = serde_json::from_value(serde_json::to_value(&loaded)?)?;
+     assert_eq!(FacilityPmState::restore(&c, finished, &cash, now)?, loaded);
+@@ -291,32 +323,64 @@ fn retrofit_transfers_once_stops_restores_and_commissions_after_full_days() -> i
+     Ok(())
+ }
+ 
++fn wage(id: &str, skill: Option<&str>) -> Option<u32> {
++    match (id, skill) {
++        ("laborer", None) => Some(20),
++        ("farmer", None) => Some(25),
++        ("skilled_worker", None) => Some(40),
++        ("skilled_worker", Some("engineering")) => Some(80),
++        _ => None,
++    }
++}
++
++fn terms(quote: &dyn Fn(&str) -> Option<i64>) -> LocalTerms<'_> {
++    LocalTerms {
++        unit_centimes: quote,
++        hourly_wage_milli: &wage,
++        available_electricity_milli: 15600,
++    }
++}
++
++fn arc_plan<'a>(c: &'a ProductionMethodCatalog, site: &FacilityPmState) -> Decision<'a> {
++    let mut p = prices();
++    p.insert("electricity_service".into(), 15);
++    let plan = c
++        .evaluate(
++            site,
++            GameClock::default(),
++            |_| true,
++            &terms(&|id| p.get(id).copied()),
++            365,
++        )
++        .unwrap();
++    assert_eq!(plan.recommended_id(), ARC);
++    plan
++}
++
+ #[test]
+-fn local_electricity_wages_equipment_and_downtime_drive_payback() -> io::Result<()> {
++fn local_power_and_skill_prices_change_real_payroll_and_recommendation() -> io::Result<()> {
+     let c = ProductionMethodCatalog::load()?;
+     let site = mill(&c);
+-    let mut p = prices();
+     let now = GameClock::default();
+-    let decide = |prices: &BTreeMap<String, i64>, horizon| {
+-        c.evaluate(
+-            &site,
+-            now,
+-            |_| true,
+-            |id| prices.get(id).copied(),
+-            30,
+-            horizon,
+-        )
+-    };
+-    p.insert("electricity_service".into(), 15);
+-    let cheap = decide(&p, 365)?;
+-    assert_eq!(cheap.recommended_id, ARC);
++    let cheap = arc_plan(&c, &site);
+     let arc = cheap.estimates.iter().find(|m| m.method_id == ARC).unwrap();
+-    let old = 7400 * 430 - 8000 * 260 - 2000 * 145 - 1000 * 38 - 1200 * 8 * 30;
+-    let new = (7800 * 430 - 8000 * 260 - 350 * 38 - 5200 * 15 - 480 * 8 * 30) * 3;
++    let old =
++        7400 * 430 - 8000 * 260 - 2000 * 145 - 1000 * 38 - (830 * 20 + 340 * 40 + 30 * 80) * 8;
++    let new = (7800 * 430
++        - 8000 * 260
++        - 350 * 38
++        - 5200 * 15
++        - 10 * 2600
++        - (90 * 20 + 280 * 40 + 110 * 80) * 8)
++        * 3;
+     let cost = 72_000_000 + 9000 * 2600;
++    assert_eq!(
++        arc.daily.payroll_milli,
++        (90 * 20 + 280 * 40 + 110 * 80) * 8 * 3
++    );
+     assert_eq!(
+         (
+-            arc.daily_margin_milli,
++            arc.daily.margin_milli(),
+             arc.daily_gain_milli,
+             arc.investment_milli
+         ),
+@@ -326,13 +390,55 @@ fn local_electricity_wages_equipment_and_downtime_drive_payback() -> io::Result<
+         arc.payback_days,
+         Some(65 + (cost + 65 * old + (new - old) - 1) / (new - old))
+     );
+-    assert_eq!(decide(&p, 10)?.recommended_id, "steelworks");
++    let mut p = prices();
++    p.insert("electricity_service".into(), 15);
++    let scarce = |id: &str, skill: Option<&str>| {
++        if skill == Some("engineering") {
++            Some(1000)
++        } else {
++            wage(id, skill)
++        }
++    };
++    let priced = c.evaluate(
++        &site,
++        now,
++        |_| true,
++        &LocalTerms {
++            hourly_wage_milli: &scarce,
++            ..terms(&|id| p.get(id).copied())
++        },
++        365,
++    )?;
++    assert_eq!(priced.recommended_id(), "steelworks.converter");
++    let missing = |id: &str, skill: Option<&str>| {
++        if skill.is_some() {
++            None
++        } else {
++            wage(id, skill)
++        }
++    };
++    assert!(c
++        .evaluate(
++            &site,
++            now,
++            |_| true,
++            &LocalTerms {
++                hourly_wage_milli: &missing,
++                ..terms(&|id| p.get(id).copied())
++            },
++            365
++        )
++        .is_err());
++    let decide = |p: &BTreeMap<String, i64>, days| {
++        c.evaluate(&site, now, |_| true, &terms(&|id| p.get(id).copied()), days)
++    };
++    assert_eq!(decide(&p, 10)?.recommended_id(), "steelworks");
+     p.insert("machinery".into(), 1_000_000);
+-    assert_eq!(decide(&p, 365)?.recommended_id, "steelworks");
++    assert_eq!(decide(&p, 365)?.recommended_id(), "steelworks");
+     p.insert("machinery".into(), 2600);
+     p.insert("electricity_service".into(), 900);
+     let expensive = decide(&p, 365)?;
+-    assert_ne!(expensive.recommended_id, ARC);
++    assert_ne!(expensive.recommended_id(), ARC);
+     assert_eq!(
+         expensive
+             .estimates
+@@ -343,28 +449,162 @@ fn local_electricity_wages_equipment_and_downtime_drive_payback() -> io::Result<
+         None
+     );
+     p.remove("electricity_service");
+-    assert!(decide(&p, 365).is_err());
+-    let locked = c.evaluate(&site, now, |_| false, |id| p.get(id).copied(), 30, 365)?;
++    let no_quote = decide(&p, 365)?;
++    assert!(no_quote.unavailable.iter().any(|(id, _)| *id == ARC));
++    let locked = c.evaluate(&site, now, |_| false, &terms(&|id| p.get(id).copied()), 365)?;
+     assert_eq!(locked.estimates.len(), 1);
+-    assert_eq!(locked.recommended_id, "steelworks");
++    assert_eq!(locked.recommended_id(), "steelworks");
++    Ok(())
++}
++
++#[test]
++fn cannot_force_rejected_unpowered_stale_or_other_site_decision() -> io::Result<()> {
++    let c = ProductionMethodCatalog::load()?;
++    let mut site = mill(&c);
++    let mut cash = ledger(100_000);
++    let mut stock = 10_000;
++    let before = cash.snapshot();
++    let mut p = prices();
++    let mut now = GameClock::default();
++    for (price, power) in [(15, 0), (15, 15599), (0, 15600), (900, 15600)] {
++        p.insert("electricity_service".into(), price);
++        let decision = c.evaluate(
++            &site,
++            now,
++            |_| true,
++            &LocalTerms {
++                available_electricity_milli: power,
++                ..terms(&|id| p.get(id).copied())
++            },
++            365,
++        )?;
++        assert_ne!(decision.recommended_id(), ARC);
++        assert!(site
++            .begin_retrofit(
++                &c,
++                ARC,
++                &decision,
++                now,
++                |_| true,
++                closed(),
++                funds(&mut cash, &mut stock)
++            )
++            .is_err());
++    }
++    let other = FacilityPmState::from_legacy(&c, "elsewhere", "steelworks")?;
++    assert!(site
++        .begin_retrofit(
++            &c,
++            ARC,
++            &arc_plan(&c, &other),
++            now,
++            |_| true,
++            closed(),
++            funds(&mut cash, &mut stock)
++        )
++        .is_err());
++    let stale = arc_plan(&c, &site);
++    now.advance_minutes(1)?;
++    assert!(site
++        .begin_retrofit(
++            &c,
++            ARC,
++            &stale,
++            now,
++            |_| true,
++            OldMethodClose {
++                through_minute: 1,
++                ..closed()
++            },
++            funds(&mut cash, &mut stock)
++        )
++        .is_err());
++    assert_eq!(cash.snapshot(), before);
++    assert_eq!(stock, 10_000);
++    assert_eq!(site, mill(&c));
+     Ok(())
+ }
+ 
+ #[test]
+-fn chilling_saves_milk_without_creating_gross_output() -> io::Result<()> {
++fn dedicated_dairy_and_beef_do_not_require_each_others_markets() -> io::Result<()> {
+     let c = ProductionMethodCatalog::load()?;
+-    let old = c.method("farm_livestock")?;
++    let dairy = c.method("farm_livestock.dairy")?;
+     let cold = c.method("farm_livestock.chilled")?;
+-    assert_eq!(cold.outputs_milli, old.outputs_milli);
++    let beef = c.method("farm_livestock.beef")?;
+     assert_eq!(
+-        (old.saleable_milli("milk"), cold.saleable_milli("milk")),
++        (dairy.outputs_milli["milk"], cold.outputs_milli["milk"]),
+         (5280, 5880)
+     );
+-    assert_eq!(cold.saleable_milli("hides"), 200);
+-    assert!(cold.inputs_milli["electricity_service"] > 0);
++    for m in [dairy, cold] {
++        assert_eq!(m.outputs_milli.len(), 1);
++        assert_eq!(m.outputs_milli["milk"] + m.losses_milli["milk"], 6000);
++        m.daily_account(&terms(&|id| {
++            (!matches!(id, "livestock" | "meat" | "hides")).then_some(100)
++        }))?;
++    }
++    assert_eq!(
++        beef.outputs_milli
++            .keys()
++            .map(String::as_str)
++            .collect::<Vec<_>>(),
++        ["hides", "meat"]
++    );
++    beef.daily_account(&terms(&|id| (id != "milk").then_some(100)))?;
+     let mut now = GameClock::default();
+     assert!(!cold.unlocked(now, |_| true));
+     now.advance_minutes(25 * 366 * MINUTES_PER_DAY)?;
+     assert!(cold.unlocked(now, |_| true));
++    let site = FacilityPmState::from_legacy(&c, "ranch", "farm_livestock")?;
++    for (missing, expected) in [
++        ("hides", "farm_livestock.dairy"),
++        ("milk", "farm_livestock.beef"),
++    ] {
++        let mut p = prices();
++        p.remove(missing);
++        let decision = c.evaluate(
++            &site,
++            now,
++            |_| true,
++            &LocalTerms {
++                available_electricity_milli: 0,
++                ..terms(&|id| p.get(id).copied())
++            },
++            365,
++        )?;
++        assert_eq!(decision.recommended_id(), expected);
++        assert!(decision
++            .unavailable
++            .iter()
++            .any(|(id, _)| *id == "farm_livestock"));
++    }
++    Ok(())
++}
++
++#[test]
++fn coke_byproducts_and_woven_jute_sacks_are_accounted_once() -> io::Result<()> {
++    let c = ProductionMethodCatalog::load()?;
++    let p = prices();
++    let q = |id: &str| p.get(id).copied();
++    let row = c.method("coke_works.recovery")?;
++    assert_eq!(
++        row.daily_account(&terms(&q))?.revenue_milli,
++        (7400 * 145 + 320 * 680) * 2
++    );
++    let bags = c.method("cement_works.jute_sacks")?;
++    assert_eq!(bags.packaging.as_ref().unwrap().sacks, 160);
++    assert_eq!(bags.inputs_milli["jute"], 80);
++    assert_eq!(
++        bags.daily_account(&terms(&q))?.revenue_milli,
++        8000 * 125 * 2
++    );
++    let mut broken: Value = serde_json::from_str(DATA)?;
++    let row = broken["methods"]
++        .as_array_mut()
++        .unwrap()
++        .iter_mut()
++        .find(|m| m["id"] == "cement_works.jute_sacks")
++        .unwrap();
++    row["packaging"]["sacks"] = json!(159);
++    assert!(ProductionMethodCatalog::parse(&broken.to_string()).is_err());
+     Ok(())
+ }
+diff --git a/scripts/validate_tech_pm.py b/scripts/validate_tech_pm.py
+index 65995bef..bc2bc4c2 100644
+--- a/scripts/validate_tech_pm.py
++++ b/scripts/validate_tech_pm.py
+@@ -1,9 +1,15 @@
+-"""Validate only the standalone 1900–1925 production methods. Python 3.10+."""
++"""Validate the standalone PM data against the shipped catalogs. Python 3.10+."""
+ import json
+ from decimal import Decimal
++from fractions import Fraction
+ from pathlib import Path
+ 
+ DATA = Path(__file__).resolve().parents[1] / "data"
++FIELDS = set("""
++    id recipe name_zh requires inputs_milli labor hours_per_worker batches_per_day
++    primary_output outputs_milli losses_milli source_kg residue_kg
++    retrofit_centimes retrofit_days equipment_zh equipment_milli
++""".split())
+ 
+ 
+ def require(ok, message):
+@@ -24,55 +30,88 @@ def read(path):
+                       object_pairs_hook=unique)
+ 
+ 
++def positive(n):
++    return type(n) is int and n > 0
++
++
+ def validate():
+     market = read("alpha/commodity_market_1900.json")
+     goods = {g["commodity_id"]: g for g in market["commodities"]}
+     recipes = {r["recipe_id"]: r for r in market["recipes"]}
+     tech = read("world_map/historical/tech_tree_1900.json")["technologies"]
+-    rows = read("alpha/tech_pm_1900_1925.json")["methods"]
+-    methods = unique((m["id"], m) for m in rows)
+-    groups = {m["recipe"] for m in rows}
+-    require(groups and groups <= recipes.keys() and "machinery" in goods, "unknown recipe or equipment")
+-    for group in groups:
+-        base, original = methods[group], recipes[group]
+-        require(base["recipe"] == group and base["crew"] == original["workers_per_batch"]
+-                and base["hours_per_worker"] == 8 and base["batches_per_day"] == 1, group)
+-        for side in ("inputs", "outputs"):
+-            expected = {r["commodity_id"]: r["units"] * 1000 for r in original[side]}
+-            require(base[side + "_milli"] == expected, f"{group} legacy {side} changed")
++    people = read("characters/character_generation.json")
++    jobs = {o["id"]: o["skill_bases"] for o in people["occupations"]}
++    catalog = read("alpha/tech_pm_1900_1925.json")
++    require(catalog.keys() == {"basis", "methods"}, "unknown catalog field")
++    methods = unique((m["id"], m) for m in catalog["methods"])
++    groups = {m["recipe"] for m in methods.values()}
++    require(groups and groups <= recipes.keys(), "unknown recipe")
++    mixes = set()
++
++    def total(amounts, field):
++        return sum(q * goods[g][field] for g, q in amounts.items())
++
+     for key, m in methods.items():
+-        base = methods[m["recipe"]]
++        require(FIELDS <= m.keys() <= FIELDS | {"packaging"}, f"{key} missing or unexpected fields")
+         require(m["requires"] and set(m["requires"]) <= tech.keys(), f"{key} technology")
+         require(all(1900 <= tech[t]["available_from"] <= 1925 for t in m["requires"]), key)
+         require(m["equipment_zh"] and m["name_zh"] and m["hours_per_worker"] <= 24, key)
+         inputs, outputs = m["inputs_milli"], m["outputs_milli"]
+-        require(inputs.keys() | outputs.keys() <= goods.keys(), f"{key} unknown commodity")
+-        require(outputs and outputs.keys() >= base["outputs_milli"].keys(), f"{key} products")
+-        for n in (m["crew"], m["hours_per_worker"], m["batches_per_day"], m["retrofit_days"],
+-                  m["retrofit_centimes"], m["machinery_milli"], *inputs.values(),
+-                  *outputs.values(), *m["source_kg"].values()):
+-            require(type(n) is int and n > 0, f"{key} quantity {n}")
+-
+-        def total(amounts, field):
+-            return sum(q * goods[g][field] for g, q in amounts.items())
+-
+-        loss = m.get("milk_loss_bp", 0)
+-        require(type(loss) is int and 0 <= loss < 10000 and (not loss or "milk" in outputs), key)
++        lost, kit = m["losses_milli"], m["equipment_milli"]
++        require(kit.keys() == {"machinery"}, f"{key} unsupported equipment")
++        require(inputs.keys() | outputs.keys() | lost.keys() | kit.keys() <= goods.keys(),
++                f"{key} unknown commodity")
++        require(m["primary_output"] in outputs, f"{key} no main product")
++        require(m["source_kg"].keys() <= {"deposit", "air_water", "pasture", "field"}, key)
++        for n in (m["hours_per_worker"], m["batches_per_day"], m["retrofit_days"],
++                  m["retrofit_centimes"], *kit.values(), *inputs.values(),
++                  *outputs.values(), *lost.values(), *m["source_kg"].values()):
++            require(positive(n), f"{key} quantity {n}")
++        roles = {}
++        for post in m["labor"]:
++            require(post.keys() <= {"occupation_id", "skill_id", "workers"}, f"{key} labor fields")
++            job, skill = post["occupation_id"], post.get("skill_id", "")
++            require(job in jobs and positive(post["workers"]), f"{key} occupation {job}")
++            if "skill_id" in post:
++                require(skill in people["skill_keys"] and skill in jobs[job], f"{key} skill {skill}")
++            require((job, skill) not in roles, f"{key} repeated job")
++            roles[job, skill] = post["workers"]
++        crew = sum(roles.values())
++        mix = (m["recipe"], tuple(sorted((role, Fraction(n, crew)) for role, n in roles.items())))
++        require(len(roles) >= 2 and mix not in mixes, f"{key} missing or proportional staffing")
++        mixes.add(mix)
++
++        if key == m["recipe"]:
++            original = recipes[key]
++            require(crew == original["workers_per_batch"] and m["hours_per_worker"] == 8
++                    and m["batches_per_day"] == 1, f"{key} legacy workforce")
++            gross = outputs.copy()
++            for product, n in lost.items():
++                gross[product] = gross.get(product, 0) + n
++            for side, actual in (("inputs", inputs), ("outputs", gross)):
++                expected = {r["commodity_id"]: r["units"] * 1000 for r in original[side]}
++                require(actual == expected, f"{key} legacy {side} changed")
++        if "packaging" in m:
++            pack = m["packaging"]
++            require(pack.keys() == {"sacks", "jute_grams_per_sack", "cement_kg_per_sack"}
++                    and all(map(positive, pack.values())), key)
++            require(pack["sacks"] * pack["jute_grams_per_sack"] == inputs["jute"] * 1000
++                    and pack["sacks"] * pack["cement_kg_per_sack"] == outputs["cement"], key)
+         require(type(m["residue_kg"]) is int and m["residue_kg"] >= 0, key)
+         gross_mass = total(inputs, "unit_mass_kg") + 1000 * sum(m["source_kg"].values())
+-        require(gross_mass == total(outputs, "unit_mass_kg") + 1000 * m["residue_kg"], f"{key} mass")
+-        sold = outputs.copy()
+-        if "milk" in sold:
+-            sold["milk"] = sold["milk"] * (10000 - loss) // 10000
+-        margin = total(sold, "base_price_centimes") - total(inputs, "base_price_centimes")
++        sold_mass = total(outputs, "unit_mass_kg")
++        require(gross_mass == sold_mass + total(lost, "unit_mass_kg") + 1000 * m["residue_kg"],
++                f"{key} mass")
++        margin = total(outputs, "base_price_centimes") - total(inputs, "base_price_centimes")
+         require(margin > 0, f"{key} nonpositive opening material margin")
+-        if key != m["recipe"]:
+-            require(inputs != base["inputs_milli"] or m["crew"] < base["crew"]
+-                    or loss < base.get("milk_loss_bp", 0), f"{key} output-only upgrade")
+-    milk = methods["farm_livestock"]["milk_loss_bp"]
+-    require(milk == goods["milk"]["spoilage_bp_per_day"]
+-            and methods["farm_livestock.chilled"]["milk_loss_bp"] < milk, "milk loss")
+-    print(f"{len(rows)} methods, {len(groups)} legacy recipes. Mass and base-price margins OK.")
++
++    require(all(methods[g]["recipe"] == g for g in groups), "missing base method")
++    for method in ("farm_livestock.dairy", "farm_livestock.chilled"):
++        row = methods[method]
++        require(row["outputs_milli"].keys() == {"milk"}
++                and row["outputs_milli"]["milk"] + row["losses_milli"]["milk"] == 6000, method)
++    require(methods["farm_livestock.beef"]["outputs_milli"].keys() == {"meat", "hides"}, "beef")
++    print(f"{len(methods)} methods, {len(groups)} legacy recipes. IDs, staffing, mass and margins OK.")
+ 
+ 
+ if __name__ == "__main__":

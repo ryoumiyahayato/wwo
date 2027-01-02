@@ -1,0 +1,970 @@
+diff --git a/rust/strategic-host/src/bargaining_balance_ui.rs b/rust/strategic-host/src/bargaining_balance_ui.rs
+index 6fed8cc4..efad25a2 100644
+--- a/rust/strategic-host/src/bargaining_balance_ui.rs
++++ b/rust/strategic-host/src/bargaining_balance_ui.rs
+@@ -5,8 +5,8 @@ use std::f32::consts::TAU;
+ use wwo_map_lab::negotiation_balance::{
+     drawing::{self, Canvas, Color},
+     meeting::{self, Meeting, Point},
+-    tuning::{ARM, DESIGN_SIZE, MAX_TILT_RADIANS},
+-    ChipKind, Pan,
++    tuning::{DESIGN_SIZE, MAX_TILT_RADIANS},
++    Pan,
+ };
+ 
+ const BRASS_SHADOW: Color = [75, 48, 25, 255];
+@@ -22,14 +22,10 @@ const BRASS_BANDS: [(f32, Color); 6] = [
+ ];
+ 
+ struct MeetingLayout {
+-    width: f32,
+-    height: f32,
+     scale: f32,
+-    portrait_top: f32,
+     angle: f32,
+     pivot: Point,
+     pans: [Point; 2],
+-    shared_foot_offset: f32,
+ }
+ 
+ impl MeetingLayout {
+@@ -37,25 +33,22 @@ impl MeetingLayout {
+         let [left, top, width, _] = meeting::viewport(size);
+         let scale = width / DESIGN_SIZE[0];
+         let at = |[x, y]: Point| [left + x * scale, top + y * scale];
+-        let neutral = [Pan::Left, Pan::Right].map(|pan| meeting::pan_floor(pan, 0.));
+-        let pivot = at([DESIGN_SIZE[0] * 0.5, neutral[0][1] + 37.]);
++        let neutral = meeting::pan_floor(Pan::Left, 0.);
++        let pivot = at([DESIGN_SIZE[0] * 0.5, neutral[1] + BEARING]);
+         let pans = [Pan::Left, Pan::Right].map(|pan| at(meeting::pan_floor(pan, angle)));
+-        let shared_foot_offset = 14. * scale * (neutral[1][0] - neutral[0][0]) / (2. * ARM);
+-        // Allow room below the lowest tilted pan, including its hover ring.
+-        let lowest_pan = meeting::pan_floor(Pan::Right, MAX_TILT_RADIANS)[1];
+-        let portrait_top = at([0., lowest_pan + 38.])[1];
+-        Self { width: size[0] as f32, height: size[1] as f32, scale, portrait_top,
+-            angle, pivot, pans, shared_foot_offset }
++        Self { scale, angle, pivot, pans }
+     }
+ }
+ 
+-#[derive(Clone, Copy)]
+-enum InstrumentPass {
+-    Waiting,
+-    Start,
+-    Casting(Pan),
+-    Chips(Pan),
+-    Done,
++// Measure directly along the descending half of the beam. Every mark is
++// a ray from the spindle intersecting the same shallow half ellipse.
++const BEARING: f32 = 15.;
++const DIAL: Point = [133., 53.];
++
++fn dial_ray(side: Pan, angle: f32, inset: f32) -> Point {
++    let (sine, cosine) = angle.sin_cos();
++    let r = (cosine / DIAL[0]).hypot(sine / DIAL[1]).recip() - inset;
++    [side.sign() * r * cosine, r * sine]
+ }
+ 
+ struct HudCanvas<'a> {
+@@ -64,10 +57,6 @@ struct HudCanvas<'a> {
+     skin: &'a Skin,
+     meeting: &'a Meeting,
+     layout: MeetingLayout,
+-    portrait_start: usize,
+-    portraits: usize,
+-    right_cards: usize,
+-    instrument: InstrumentPass,
+ }
+ /// Select the nearest size already present in the game's Chinese HUD atlas.
+ fn font_size(size: f32) -> (usize, f32) {
+@@ -97,14 +86,12 @@ impl HudCanvas<'_> {
+             self.solid.shape(&leaf, BRASS_SHADOW);
+             self.stroke(leaf[0], leaf[1], s, GLEAM);
+         }
++        self.dial();
+         self.turned_brass([x, y], &[
+             (-10., 13.), (-4., 20.), (4., 19.), (10., 13.), (18., 13.),
+             (27., 17.), (34., 21.), (38., 30.), (44., 32.),
+         ]);
+-        self.dial();
+-        for pan in self.layout.pans {
+-            self.curved_arm(pan);
+-        }
++        self.beam();
+         self.oval([x, y], [16. * s, 16. * s], GLEAM, BRASS_SHADOW);
+         self.oval([x, y], [12. * s, 12. * s], BRASS_SHADOW, BRASS);
+         self.oval([x, y], [7. * s, 7. * s], GLEAM, BRASS);
+@@ -114,62 +101,40 @@ impl HudCanvas<'_> {
+     fn dial(&mut self) {
+         let [x, y] = self.layout.pivot;
+         let s = self.layout.scale;
+-        let point = |angle: f32, radius: f32| {
+-            let (sine, cosine) = angle.sin_cos();
+-            [x + radius * s * sine, y - radius * s * cosine]
+-        };
+-        // A solid cast sector with an inset dark enamel face and gilt flange.
+-        for (radius, half_angle, inset, top, bottom) in [
+-            (91., 0.66, 1., GLEAM, BRASS_SHADOW),
+-            (86., 0.61, 7., [55, 45, 32, 255], [24, 23, 22, 255]),
++        let at = |[dx, dy]: Point| [x + dx * s, y + dy * s];
++        for (inset, top, bottom) in [
++            (0., GLEAM, BRASS_SHADOW),
++            (3., [26, 29, 32, 255], [54, 46, 35, 255]),
+         ] {
+-            let mut sector: [Point; 33] = std::array::from_fn(|i| {
+-                point(half_angle * (i as f32 / 15.5 - 1.), radius)
++            let sector: [Point; 65] = std::array::from_fn(|i| {
++                let (sin, cos) = (TAU * i as f32 / 128.).sin_cos();
++                at([(DIAL[0] - inset) * cos, (DIAL[1] - inset) * sin])
+             });
+-            sector[32] = point(0., inset);
+-            self.shaded(&sector, y - radius * s, y - inset * s, top, bottom);
++            self.shaded(&sector, y, y + (DIAL[1] - inset) * s, top, bottom);
+         }
+-        let crown = [point(0., 102.), [x + 9. * s, y - 89. * s],
+-            point(0., 86.), [x - 9. * s, y - 89. * s]];
+-        self.shaded(&crown, y - 102. * s, y - 86. * s, GLEAM, BRASS);
+-        for tick in -4i32..=4 {
+-            let angle = tick as f32 * 0.1275;
+-            let major = tick % 2 == 0;
+-            self.stroke(point(angle, if major { 69. } else { 74. }), point(angle, 80.),
+-                if major { 1.8 * s } else { s }, if major { GLEAM } else { BRASS });
++        for side in [Pan::Left, Pan::Right] {
++            for tick in 0..=6 {
++                let angle = MAX_TILT_RADIANS * tick as f32 / 6.;
++                let major = tick % 3 == 0;
++                self.stroke(at(dial_ray(side, angle, if major { 22. } else { 14. })),
++                    at(dial_ray(side, angle, 4.)), if major { 1.6 * s } else { s },
++                    if major { GLEAM } else { BRASS });
++            }
+         }
+-        let index = self.layout.angle / MAX_TILT_RADIANS * 0.51;
+-        self.stroke(point(index, 56.), point(index, 65.), 3. * s, [255, 226, 151, 255]);
+     }
+ 
+-    fn curved_arm(&mut self, [end_x, pan_y]: Point) {
+-        let [x, y] = self.layout.pivot;
++    fn beam(&mut self) {
+         let s = self.layout.scale;
+-        let end_y = pan_y + 15. * s;
+-        let dy = end_y - y;
+-        let dx = end_x - x;
+-        // Cast S-profile with an eased shoulder and a raised bearing under the tray.
+-        let section = |t: f32| {
+-            let u = 1. - t;
+-            let rise = (3. * u * u * t * 39. - 3. * u * t * t * 16.) * s;
+-            let slope = dy + (3. * u * (1. - 3. * t) * 39.
+-                - 3. * t * (2. - 3. * t) * 16.) * s;
+-            let half = (11. - 5. * t) * s;
+-            let normal = [-slope * dx.signum(), dx.abs()];
+-            let width = half / dx.hypot(slope);
+-            let center = [x + dx * t, y + dy * t + rise];
+-            BRASS_BANDS.map(|(fraction, color)| {
+-                let shift = (fraction * 2. - 1.) * width;
+-                ([center[0] + normal[0] * shift, center[1] + normal[1] * shift], color)
+-            })
++        let (sin, cos) = self.layout.angle.sin_cos();
++        // Both tray bearings are collinear with the spindle even at full tilt.
++        let band = |[x, y]: Point, (t, color): (f32, Color)| {
++            let offset = (t - 0.5) * 8. * s;
++            ([x - offset * sin, y + BEARING * s + offset * cos], color)
+         };
+-        let mut previous = section(0.);
+-        for i in 1..=26 {
+-            let next = section(i as f32 / 26.);
+-            for j in 0..BRASS_BANDS.len() - 1 {
+-                self.colored_quad([previous[j], next[j], next[j + 1], previous[j + 1]]);
+-            }
+-            previous = next;
++        let [left, right] = self.layout.pans;
++        for stops in BRASS_BANDS.windows(2) {
++            self.colored_quad([band(left, stops[0]), band(right, stops[0]),
++                band(right, stops[1]), band(left, stops[1])]);
+         }
+     }
+ 
+@@ -244,56 +209,6 @@ impl HudCanvas<'_> {
+         }
+     }
+ 
+-    fn shared_tray_foot(&self, points: &[Point], pan: Pan) -> bool {
+-        // The shared painter's final tray polygon is the little elliptical foot.
+-        // Its center lets us resume those same animated chip sprites immediately above it.
+-        let [x, y] = self.layout.pans[pan.index()];
+-        points.len() == 80
+-            && ((points[0][0] + points[40][0]) * 0.5 - x).abs() < 0.1 * self.layout.scale
+-            && ((points[0][1] + points[40][1]) * 0.5 - y - self.layout.shared_foot_offset).abs()
+-                < 0.1 * self.layout.scale
+-    }
+-
+-    fn place_portrait(&mut self, side: Pan, color: Color) {
+-        let vertices = &mut self.solid.vertices[self.portrait_start..];
+-        let ([left, top], [right, bottom]) = vertices.iter().fold(
+-            ([f32::INFINITY; 2], [f32::NEG_INFINITY; 2]),
+-            |([left, top], [right, bottom]), vertex| {
+-                let [x, y] = vertex.position;
+-                ([left.min(x), top.min(y)], [right.max(x), bottom.max(y)])
+-            },
+-        );
+-        if right <= left || bottom <= top {
+-            return;
+-        }
+-        let scale = self.layout.scale;
+-        let sidebar = self.layout.width / 6.;
+-        let caption = (sidebar - 10. * scale).min(176. * scale);
+-        let inset = 12. * scale + caption * 0.5;
+-        let center = if side == Pan::Left { sidebar + inset } else { 5. * sidebar - inset };
+-        let portrait_width = (88. * scale).min(caption);
+-        let magnification = portrait_width / (right - left);
+-        let portrait_top = self.layout.portrait_top;
+-        for vertex in vertices {
+-            let [x, y] = vertex.position;
+-            vertex.position = [center + (x - (left + right) * 0.5) * magnification,
+-                portrait_top + (y - top) * magnification];
+-            vertex.color[3] = vertex.color[3].saturating_add(vertex.color[3] / 3);
+-        }
+-
+-        let person = &self.meeting.people[side.index()];
+-        let mut y = portrait_top + (bottom - top) * magnification + 8. * scale;
+-        for value in [person.name.trim(), person.office.trim()] {
+-            if value.is_empty() { continue; }
+-            let font = 1;
+-            let width = self.skin.width(value, font);
+-            let text_scale = (0.92 * scale).min((caption - 1.) / width.max(1.));
+-            let left = center - width * text_scale * 0.5;
+-            self.skin.text_scaled(self.text, value, font, [left, y, caption], color, text_scale, false);
+-            y += 23. * text_scale;
+-        }
+-    }
+-
+     fn stroke(&mut self, from: Point, to: Point, width: f32, color: Color) {
+         // A one-physical-pixel coverage fringe keeps the fine brass engravings smooth at any DPI.
+         let [dx, dy] = [to[0] - from[0], to[1] - from[1]];
+@@ -335,48 +250,22 @@ impl HudCanvas<'_> {
+ }
+ 
+ impl Canvas for HudCanvas<'_> {
++    fn meeting_hardware(&mut self) -> bool {
++        self.instrument();
++        self.tray(Pan::Left);
++        self.tray(Pan::Right);
++        true
++    }
++
+     fn polygon(&mut self, points: &[Point], color: Color) {
+-        match self.instrument {
+-            InstrumentPass::Start => {
+-                // The shadow is the first geometry after the condition cards.
+-                self.instrument();
+-                self.instrument = InstrumentPass::Casting(Pan::Left);
+-            }
+-            InstrumentPass::Casting(pan) => {
+-                if self.shared_tray_foot(points, pan) {
+-                    self.tray(pan);
+-                    self.instrument = InstrumentPass::Chips(pan);
+-                }
+-            }
+-            _ => {
+-                self.solid.shape(points, color);
+-                // The full-height sidebar immediately precedes its engraving.
+-                if self.portraits < 2 && points.len() == 4
+-                    && points.iter().any(|p| p[1].abs() < 0.5)
+-                    && points.iter().any(|p| (p[1] - self.layout.height).abs() < 0.5)
+-                {
+-                    self.portrait_start = self.solid.vertices.len();
+-                }
+-            }
+-        }
++        self.solid.shape(points, color);
+     }
+ 
+     fn line(&mut self, from: Point, to: Point, width: f32, color: Color) {
+-        match self.instrument {
+-            InstrumentPass::Casting(_) => {}
+-            // All left chip motion stays on its side of the spindle. The
+-            // first stroke on the right starts its shared tray hardware.
+-            InstrumentPass::Chips(Pan::Left)
+-                if from[0].min(to[0]) > self.layout.pivot[0] =>
+-            {
+-                self.instrument = InstrumentPass::Casting(Pan::Right);
+-            }
+-            _ => self.stroke(from, to, width, color),
+-        }
++        self.stroke(from, to, width, color);
+     }
+ 
+     fn wash(&mut self, [x, y, w, h]: [f32; 4], top: Color, bottom: Color) {
+-        if matches!(self.instrument, InstrumentPass::Casting(_)) { return; }
+         let start = self.solid.vertices.len();
+         self.solid.rect(x, y, w, h, top);
+         for vertex in &mut self.solid.vertices[start..] {
+@@ -385,13 +274,13 @@ impl Canvas for HudCanvas<'_> {
+             }
+         }
+     }
+-    fn person_name(&mut self, _: &str, _: [f32; 4], _: f32, color: Color) {
+-        let side = [Pan::Left, Pan::Right][self.portraits];
+-        self.place_portrait(side, color);
+-        self.portraits += 1;
+-        if side == Pan::Right && self.right_cards == 0 {
+-            self.instrument = InstrumentPass::Start;
+-        }
++    fn person_name(&mut self, name: &str, bounds: [f32; 4], size: f32, color: Color) {
++        let (font, em) = font_size(size);
++        self.skin.fitted_label(self.text, name, font, bounds, color, size / em, true);
++    }
++    fn condition_text(&mut self, value: &str, bounds: [f32; 4], size: f32, color: Color) {
++        let (font, em) = font_size(size);
++        self.skin.fitted_label(self.text, value, font, bounds, color, size / em, false);
+     }
+     fn text_center(&mut self, value: &str, [x, y]: [f32; 2], size: f32, width: f32, color: Color) {
+         let (font, em) = font_size(size);
+@@ -400,20 +289,6 @@ impl Canvas for HudCanvas<'_> {
+         self.skin.text_scaled(self.text, value, font, [x - width * 0.5, y, width], color, scale, false);
+     }
+     fn text_right(&mut self, value: &str, end: [f32; 2], size: f32, width: f32, color: Color) {
+-        // Right-side cards each end with their weight. The next right-aligned
+-        // text after the hardware belongs to the pan totals.
+-        match self.instrument {
+-            InstrumentPass::Chips(_) | InstrumentPass::Casting(_) => {
+-                self.instrument = InstrumentPass::Done;
+-            }
+-            InstrumentPass::Waiting if self.portraits == 2 => {
+-                self.right_cards -= 1;
+-                if self.right_cards == 0 {
+-                    self.instrument = InstrumentPass::Start;
+-                }
+-            }
+-            _ => {}
+-        }
+         let (font, em) = font_size(size);
+         self.skin.text_scaled(self.text, value, font, [end[0], end[1], width], color, size / em, true);
+     }
+@@ -443,11 +318,6 @@ pub fn meeting_layers(
+         skin,
+         meeting,
+         layout: MeetingLayout::new(size, meeting.frame().angle),
+-        portrait_start: 0,
+-        portraits: 0,
+-        right_cards: ChipKind::ALL.into_iter()
+-            .filter(|kind| meeting.choices()[kind.index()] != Some(Pan::Left)).count(),
+-        instrument: InstrumentPass::Waiting,
+     };
+     drawing::draw_meeting(
+         meeting,
+@@ -459,3 +329,20 @@ pub fn meeting_layers(
+     );
+     layers
+ }
++
++#[test]
++fn hud_polish_beam_reads_the_lowered_scale_through_both_bearings() {
++    for size in [[800, 480], [1120, 700], [1280, 960], [2560, 1080]] {
++        for side in [Pan::Left, Pan::Right] {
++            for tick in 0..=6 {
++                let angle = MAX_TILT_RADIANS * tick as f32 / 6.;
++                let layout = MeetingLayout::new(size, angle * side.sign());
++                let [dx, dy] = dial_ray(side, angle, 0.);
++                assert!(((dx / DIAL[0]).hypot(dy / DIAL[1]) - 1.).abs() < 0.0001);
++                let [x, y] = layout.pans[side.index()];
++                let slope = (y + BEARING * layout.scale - layout.pivot[1]) / (x - layout.pivot[0]);
++                assert!((slope - dy / dx).abs() < 0.0001);
++            }
++        }
++    }
++}
+diff --git a/rust/strategic-host/src/formal_ui.rs b/rust/strategic-host/src/formal_ui.rs
+index 3f37ac58..95527887 100644
+--- a/rust/strategic-host/src/formal_ui.rs
++++ b/rust/strategic-host/src/formal_ui.rs
+@@ -547,6 +547,12 @@ impl Skin {
+     /// Fit a complete name and any attached title into one or two lines.
+     pub(crate) fn person_name(&self, mesh: &mut Mesh, value: &str, font: usize,
+                              [x, y, width, height]: [f32; 4], color: [u8; 4], max_scale: f32) -> f32 {
++        self.fitted_label(mesh, value, font, [x, y, width, height], color, max_scale, false)
++    }
++
++    pub(crate) fn fitted_label(&self, mesh: &mut Mesh, value: &str, font: usize,
++                              [x, y, width, height]: [f32; 4], color: [u8; 4],
++                              max_scale: f32, centered: bool) -> f32 {
+         if width <= 1. || height <= 0. || max_scale <= 0. { return 0.; }
+         let value = self.localized(value).replace(['\r', '\n'], " ");
+         let name = value.trim();
+@@ -587,9 +593,11 @@ impl Skin {
+         let span = if second.is_empty() { total } else { measure(first).max(measure(second)) };
+         let block_height = if second.is_empty() { line_height } else { line_height + step };
+         let scale = max_scale.min(height / block_height).min(available / span.max(1.));
+-        self.draw_line(mesh, first, font, [x, y, width], color, scale, false, false);
+-        if !second.is_empty() {
+-            self.draw_line(mesh, second, font, [x, y + step * scale, width], color, scale, false, false);
++        for (row, line) in [first, second].into_iter().enumerate() {
++            if line.is_empty() { continue; }
++            let inset = if centered { (width - measure(line) * scale) * 0.5 } else { 0. };
++            self.draw_line(mesh, line, font, [x + inset, y + row as f32 * step * scale, width - inset],
++                color, scale, false, false);
+         }
+         block_height * scale
+     }
+@@ -869,18 +877,7 @@ impl Display<'_> {
+         let observer=s.is_some_and(|s|s.observer);
+         let visual=self.skin;
+         if let Some(slot)=self.flags {
+-            let area = [14., 22., 88., 44.];
+-            flags.flag_wave(area, slot, 1., 255.);
+-            if s.is_some() && !observer {
+-                let open = self.hud.page == Page::Map && self.hud.desk.drawer != gameplay::Drawer::Closed;
+-                let command = if self.written_world.is_some() {
+-                    let drawer = if open { gameplay::Drawer::Closed } else { gameplay::Drawer::Register };
+-                    Command::Gameplay(gameplay::Control::Open(drawer))
+-                } else {
+-                    Command::PlayerCountry
+-                };
+-                Self::hit(hits, area, command);
+-            }
++            gameplay::player_flag(slot, s, self.written_world.is_some(), flags, hits);
+         }
+         self.draw_clock(art,clock,text,hits);
+         if self.hud.menu.modal(){self.menu(panels,text,hits);return;}
+@@ -1422,7 +1419,7 @@ impl Display<'_> {
+             self.mask_record(m,t,[x,y,w,if has_contacts || has_referral {90.} else {157.}]);
+             if has_contacts {
+                 let offset=self.hud.market_offset.min(character.oral_contacts.len()-1);
+-                self.skin.paragraph(t,&character.oral_contacts[offset],0,[x+22.,y+87.,w-44.,53.],IVORY,1.);
++                self.skin.person_name(t,&character.oral_contacts[offset],0,[x+22.,y+87.,w-44.,53.],IVORY,1.);
+                 if character.oral_contacts.len()>1 {
+                     for (i,(label,step,enabled)) in [
+                         (say("向上","Up"),-1,offset>0),
+@@ -1436,8 +1433,9 @@ impl Display<'_> {
+             if let Some(office)=&character.oral_referral {
+                 let label=format!("{} · {}",office.label,say("请人介绍工作","Ask for a referral"));
+                 let top=if character.oral_contacts.len()>1 {174.} else if has_contacts {142.} else {92.};
+-                self.row(m,t,hits,[x+22.,y+top,(w-44.).min(410.),27.],&label,
+-                    Some(Action::Hud(Command::OralReferral)),false);
++                let area=[x+22.,y+top,(w-44.).min(410.),27.];
++                self.row(m,t,hits,area,"",Some(Action::Hud(Command::OralReferral)),false);
++                skin.person_name(t,&label,0,[area[0]+8.,area[1]+2.,area[2]-16.,23.],IVORY,1.);
+             }
+             self.personal_activities(m,t,hits,[x,y+149.,w,h-149.]);
+             return;
+diff --git a/rust/strategic-host/src/formal_ui/gameplay.rs b/rust/strategic-host/src/formal_ui/gameplay.rs
+index 7179852d..f974d211 100644
+--- a/rust/strategic-host/src/formal_ui/gameplay.rs
++++ b/rust/strategic-host/src/formal_ui/gameplay.rs
+@@ -41,6 +41,7 @@ pub enum Control {
+     Operations(operations::Control),
+     Briefings(briefings::Control),
+     Open(Drawer),
++    ToggleRegister,
+     FocusCrisis,
+     Category(usize),
+     Scroll(usize),
+@@ -85,6 +86,10 @@ pub struct Desk {
+ }
+ 
+ impl Desk {
++    pub(crate) fn toggle_register(&mut self) {
++        self.open(if self.drawer == Drawer::Closed { Drawer::Register } else { Drawer::Closed });
++    }
++
+     pub fn open(&mut self, drawer: Drawer) {
+         if self.drawer != drawer {
+             while self.operations.dismiss() {}
+@@ -152,8 +157,27 @@ pub fn drawer_rect([w, h]: [u32; 2]) -> [f32; 4] {
+     [22., 84., (w as f32 * 0.44).clamp(250., 416.), (h as f32 - 264.).max(120.)]
+ }
+ 
++/// The artwork is the sole drawer switch. Resolve open/close at click time:
++/// two presses may arrive before the renderer has rebuilt its hit list.
++pub(super) fn player_flag(slot: u8, session: Option<&super::Session>, native: bool,
++                          flags: &mut Mesh, hits: &mut Vec<Hit>) {
++    let area = [14., 22., 88., 44.];
++    flags.flag_wave(area, slot, 1., 255.);
++    if session.is_some_and(|s| !s.observer) {
++        let action = if native { act(Control::ToggleRegister) } else { Action::Hud(Command::PlayerCountry) };
++        hits.push(Hit { area, action });
++    }
++}
++
+ pub(super) fn crisis_badge_bounds(width: f32) -> [f32; 4] {
+-    [width - super::clock_radius(width) - 70., 3., 56., 56.]
++    [width - super::clock_radius(width) - 70., 1., 56., 56.]
++}
++
++/// Use the two actual discs for hover, map drag exclusion and click dispatch.
++pub(crate) fn crisis_badge_hit([x, y, w, h]: [f32; 4], cursor: [f64; 2]) -> bool {
++    let dx = cursor[0] as f32 - x - w * 0.5;
++    let dy = cursor[1] as f32 - y - h * 0.5;
++    dx.hypot(dy) <= w * 0.5 || (dx - 18.).hypot(dy + 17.) <= 10.
+ }
+ 
+ fn medallion_disc(mesh: &mut Mesh, [x, y]: [f32; 2], radius: f32, color: [u8; 4]) {
+@@ -320,7 +344,7 @@ impl Display<'_> {
+         let radius = bounds[2] * 0.5;
+         let center = [bounds[0] + radius, bounds[1] + radius];
+         let [x, y] = center;
+-        let hovering = (self.cursor[0] as f32 - x).hypot(self.cursor[1] as f32 - y) <= radius;
++        let hovering = crisis_badge_hit(bounds, self.cursor);
+         let selected = self.hud.desk.drawer == Drawer::Crises;
+         medallion_disc(m, [x, y + 2.], radius + 1., [5, 8, 12, 210]);
+         medallion_disc(m, center, radius - 2., if selected || hovering { [40, 48, 52, 255] } else { [16, 29, 40, 255] });
+@@ -454,3 +478,6 @@ impl Display<'_> {
+         }
+     }
+ }
++
++#[cfg(test)]
++mod hud_polish;
+diff --git a/rust/strategic-host/src/formal_ui/gameplay/hud_polish.rs b/rust/strategic-host/src/formal_ui/gameplay/hud_polish.rs
+new file mode 100644
+index 00000000..90b8d130
+--- /dev/null
++++ b/rust/strategic-host/src/formal_ui/gameplay/hud_polish.rs
+@@ -0,0 +1,230 @@
++use super::*;
++use crate::formal_ui::{Hud, Session, Skin};
++use wwo_map_lab::negotiation_balance::{
++    meeting::{self, Meeting, Participant},
++    tuning::DESIGN_SIZE,
++    Chip, ChipKind, Pan,
++};
++
++fn session() -> Meeting {
++    let labels = [
++        "维持现有边界",
++        "缔结双边同盟 · 第 200 日到期",
++        "双边关系 +50",
++        "无现行施压条件",
++    ];
++    Meeting::new(
++        ChipKind::ALL.map(|kind| Chip {
++            kind,
++            label: labels[kind.index()].into(),
++            weight: 25.,
++        }),
++        50.,
++        [
++            Participant {
++                name: "亚历山大·米哈伊洛维奇·戈尔恰科夫".into(),
++                office: "特命全权代表".into(),
++                ..Participant::default()
++            },
++            Participant {
++                name: "Alexander Mikhailovich Gorchakov".into(),
++                office: "Plenipotentiary".into(),
++                ..Participant::default()
++            },
++        ],
++        String::new(),
++        true,
++    )
++}
++
++fn released_skin() -> Skin {
++    Skin::open(&std::path::PathBuf::from(
++        std::env::var_os("WWO_DATA_DIR").unwrap(),
++    ))
++    .unwrap()
++}
++
++#[test]
++fn flag_dispatches_one_live_toggle_and_never_enables_observers() {
++    let mut player = Session::default();
++    let mut flags = Mesh::default();
++    let mut hits = Vec::new();
++    player_flag(7, Some(&player), true, &mut flags, &mut hits);
++    assert_eq!(flags.vertices.len(), 4);
++    assert_eq!(hits.len(), 1);
++    assert_eq!(hits[0].area, [14., 22., 88., 44.]);
++    assert!(matches!(
++        hits[0].action,
++        Action::Hud(Command::Gameplay(Control::ToggleRegister))
++    ));
++    let mut desk = Desk::default();
++    for expected in [Drawer::Register, Drawer::Closed] {
++        desk.toggle_register();
++        assert_eq!(desk.drawer, expected);
++    }
++    desk.open(Drawer::Diplomacy);
++    desk.offset = 12;
++    desk.toggle_register();
++    assert_eq!((desk.drawer, desk.offset), (Drawer::Closed, 0));
++    player.observer = true;
++    hits.clear();
++    for who in [Some(&player), None] {
++        player_flag(7, who, true, &mut flags, &mut hits);
++        assert!(hits.is_empty());
++    }
++}
++
++#[test]
++fn both_card_columns_stay_in_their_top_halves_and_accept_the_visible_click() {
++    for size in [[800, 480], [1120, 700], [1280, 960], [2560, 1080]] {
++        let [x, y, width, _] = meeting::viewport(size);
++        let scale = width / DESIGN_SIZE[0];
++        let [w, h] = size.map(|n| n as f32);
++        for side in [Pan::Left, Pan::Right] {
++            let mut scene = session();
++            for kind in ChipKind::ALL {
++                let [l, t, a, b] = scene.card_rect(size, side, kind);
++                let left = x + l * scale;
++                let top = y + t * scale;
++                let bar = side.index() as f32 * 5. * w / 6.;
++                assert!(left > bar && left + a * scale < bar + w / 6.);
++                assert!(top > 0. && top + b * scale < h * 0.5);
++                let screen = [left + a * scale * 0.5, top + b * scale * 0.5];
++                let cursor = meeting::logical(size, screen.map(f64::from));
++                scene.press(size, cursor);
++                scene.release(size, cursor).unwrap();
++                assert_eq!(scene.choices()[kind.index()], Some(side));
++            }
++            assert_eq!(scene.frame().totals[side.index()], 100.);
++        }
++    }
++}
++
++#[test]
++#[ignore = "requires WWO_DATA_DIR with the released HUD atlas"]
++fn crisis_zero_has_no_mesh_or_hit_and_active_badge_locates() {
++    let skin = released_skin();
++    let hud = Hud::default();
++    let size = [1280, 720];
++    let camera = crate::camera::Camera::new(size);
++    let view = Display {
++        skin: &skin,
++        hud: &hud,
++        session: None,
++        date: crate::timeline::Date::new(1900, 1, 1),
++        camera: &camera,
++        size,
++        mode: Mode::Political,
++        flags: None,
++        cursor: [0., 0.],
++        source: "",
++        feedback: "",
++        labels: true,
++        modern_terrain: false,
++        military_grid_km: None,
++        saved_battle_feedback: None,
++        surveyed_terrain: false,
++        sea_relation_visible: false,
++        resource_root: std::path::Path::new("."),
++        resource_warnings: &[],
++        city_sources: &[],
++        country: None,
++        written_world: None,
++        managed: false,
++        debug: None,
++        population_debug: false,
++        search_open: false,
++    };
++    for count in [0, 1, 1200, 0] {
++        let (mut solid, mut text, mut hits) = (Mesh::default(), Mesh::default(), Vec::new());
++        view.crisis_badge(count, &mut solid, &mut text, &mut hits);
++        assert_eq!(solid.vertices.is_empty(), count == 0);
++        assert_eq!(text.vertices.is_empty(), count == 0);
++        assert_eq!(hits.len(), usize::from(count != 0));
++        if count == 0 {
++            continue;
++        }
++        assert!(matches!(
++            hits[0].action,
++            Action::Hud(Command::Gameplay(Control::FocusCrisis))
++        ));
++        let [x, y, w, h] = hits[0].area;
++        assert!(y <= 1. && x + w < size[0] as f32 - super::super::clock_radius(1280.));
++        assert_eq!(w, h);
++        for (dx, dy, expected) in [(28., 28., true), (54., 11., true), (1., 1., false)] {
++            assert_eq!(
++                crisis_badge_hit(hits[0].area, [(x + dx) as f64, (y + dy) as f64]),
++                expected
++            );
++        }
++    }
++}
++
++#[test]
++#[ignore = "requires WWO_DATA_DIR with the released HUD atlas"]
++fn long_name_and_title_keep_every_character_without_ellipsis() {
++    let mut skin = released_skin();
++    for (english, value) in [
++        (false, "大清钦差全权大臣直隶总督兼北洋通商大臣李鸿章"),
++        (true, "BaronAlexanderMikhailovichGorchakov"),
++    ] {
++        skin.set_english(english);
++        let mut text = Mesh::default();
++        let height = skin.fitted_label(&mut text, value, 1, [10., 20., 156., 56.], IVORY, 1., true);
++        assert!(height > 0. && height <= 56.);
++        assert_eq!(text.vertices.len(), value.chars().count() * 4);
++        assert!(text
++            .vertices
++            .iter()
++            .all(|v| (10. ..=166.).contains(&v.position[0])));
++        assert!(text.vertices.last().unwrap().position[1] > text.vertices[2].position[1]);
++        for (ch, quad) in value.chars().zip(text.vertices.chunks_exact(4)) {
++            let expected = skin.glyph(1, ch).map_quad().1;
++            assert_eq!(quad[0].uv[1], expected[1]);
++            assert!((quad[0].uv[0] - expected[0]).abs() < 0.002);
++        }
++    }
++}
++
++#[test]
++#[ignore = "requires WWO_DATA_DIR with the released HUD atlas"]
++fn real_overlay_preserves_the_map_and_has_two_full_height_bars_no_flags_or_top_number() {
++    let skin = released_skin();
++    for size in [[800, 480], [1120, 700], [1280, 960], [2560, 1080]] {
++        let [w, h] = size.map(|n| n as f32);
++        let mut scene = session();
++        for chosen in 0..=4 {
++            let layers =
++                crate::bargaining_balance_ui::meeting_layers(size, &skin, &scene, chosen >= 2, "", false);
++            assert!(layers
++                .iter()
++                .all(|(mesh, ink)| !matches!(ink, crate::ui::Ink::Flag) || mesh.vertices.is_empty()));
++            let curtain = &layers[5].0.vertices;
++            assert_eq!(curtain.len(), 4);
++            assert!(curtain.iter().all(|v| v.color[3] > 0 && v.color[3] < 255));
++            let solid = &layers[6].0.vertices;
++            let bars: Vec<_> = solid.iter().filter(|v| v.color == [23, 25, 28, 166]).collect();
++            assert_eq!(bars.len(), 8);
++            for (i, bar) in bars.chunks_exact(4).enumerate() {
++                let left = i as f32 * w * 5. / 6.;
++                assert!((bar[0].position[0] - left).abs() < 0.01 && bar[0].position[1].abs() < 0.01);
++                assert!((bar[2].position[0] - left - w / 6.).abs() < 0.01);
++                assert!((bar[2].position[1] - h).abs() < 0.01);
++            }
++            let middle = |x: f32| x > w / 6. && x < w * 5. / 6.;
++            assert!(solid
++                .iter()
++                .any(|v| middle(v.position[0]) && v.color == [237, 211, 146, 255]));
++            assert!(!layers[12]
++                .0
++                .vertices
++                .iter()
++                .any(|v| middle(v.position[0]) && v.position[1] < h * 0.5));
++            if let Some(&kind) = ChipKind::ALL.get(chosen) {
++                let [x, y, ..] = scene.card_rect(size, Pan::Left, kind);
++                scene.press(size, [x + 4., y + 4.]);
++                scene.release(size, [x + 4., y + 4.]).unwrap();
++            }
++        }
++    }
++}
+diff --git a/rust/strategic-host/src/host/gameplay.rs b/rust/strategic-host/src/host/gameplay.rs
+index 6189d7a3..1a160774 100644
+--- a/rust/strategic-host/src/host/gameplay.rs
++++ b/rust/strategic-host/src/host/gameplay.rs
+@@ -180,9 +180,10 @@ impl Host {
+     }
+     pub(super) fn gameplay_action(&mut self, control: Control) {
+         self.stop_map_drag();
+-        if matches!(control, Control::Open(_) | Control::FocusCrisis) {
++        if matches!(control, Control::Open(_) | Control::ToggleRegister | Control::FocusCrisis) {
++            let hidden_register = matches!(control, Control::ToggleRegister) && !self.gameplay_visible();
+             self.select_transport(None);
+-            if self.hud.page != Page::Map {
++            if self.hud.page != Page::Map || hidden_register {
+                 self.hud_action(formal_ui::Command::Page(Page::Map));
+             }
+             if self.hud.menu != Menu::None {
+@@ -217,7 +218,7 @@ impl Host {
+         match control {
+             Control::Operations(c) => gameplay::operations::apply(c,desk,w,&self.world)?,
+             Control::Briefings(c) => locate=gameplay::briefings::apply(c,desk,w,&self.world)?,
+-            Control::Open(_) | Control::FocusCrisis => {
++            Control::Open(_) | Control::ToggleRegister | Control::FocusCrisis => {
+                 self.country = None;
+                 self.country_click = None;
+                 self.details = false;
+@@ -225,6 +226,8 @@ impl Host {
+                 self.transport_detail = None;
+                 if let Control::Open(d) = control {
+                     desk.open(if desk.drawer == d { Drawer::Closed } else { d });
++                } else if matches!(control, Control::ToggleRegister) {
++                    desk.toggle_register();
+                 } else {
+                     locate = gameplay::briefings::focus_active(desk, w, &self.world);
+                 }
+diff --git a/rust/strategic-host/src/host/map.rs b/rust/strategic-host/src/host/map.rs
+index ac21467e..be6aa323 100644
+--- a/rust/strategic-host/src/host/map.rs
++++ b/rust/strategic-host/src/host/map.rs
+@@ -3,6 +3,11 @@ use crate::{camera::{self, Camera}, formal_ui::{self, Command as HudCommand, Men
+ use std::time::Instant;
+ use wwo_map_lab::display_names as names;
+ 
++fn medallion_hit(hit: &ui::Hit, cursor: [f64; 2]) -> bool {
++    !matches!(hit.action, Action::Hud(HudCommand::Gameplay(formal_ui::gameplay::Control::FocusCrisis)))
++        || formal_ui::gameplay::crisis_badge_hit(hit.area, cursor)
++}
++
+ impl Host {
+     pub(super) fn available(&self,object:Object)->bool {
+         let day=self.state.date.to_string();
+@@ -438,7 +443,7 @@ impl Host {
+             let gear=matches!(h.action,Action::Hud(HudCommand::Menu(HudMenu::System)))&&h.area[1]==0.;
+             let portrait=match h.action{Action::Hud(HudCommand::PortraitAction(i,_))=>formal_ui::portrait_action_hit(i,self.size[1] as f32,p),_=>true};
+             contains(h.area)&&(!gear||formal_ui::gear_hit(p,self.size[0]))
+-                &&portrait
++                &&portrait && medallion_hit(h,p)
+                 &&(!in_thematic||matches!(h.action,Action::Thematic(_)))
+                 &&(!in_clock||!matches!(h.action,Action::Country(_)|Action::Select(_)))
+                 &&(!in_menu||!matches!(h.action,Action::Country(_)|Action::Select(_)))
+@@ -712,7 +717,8 @@ impl Host {
+             (self.hud.messages&&contains(formal_ui::message_rect([w,h],((h+16.)*0.5).max(190.))))||
+             self.hits.iter().any(|hit|{
+                 let gear=matches!(hit.action,Action::Hud(HudCommand::Menu(HudMenu::System)))&&hit.area[1]==0.;
+-                !matches!(hit.action,Action::Select(_)|Action::Resources(crate::resource_map::Command::Site(_)))&&contains(hit.area)&&(!gear||formal_ui::gear_hit(p,self.size[0]))
++                !matches!(hit.action,Action::Select(_)|Action::Resources(crate::resource_map::Command::Site(_)))
++                    && contains(hit.area) && medallion_hit(hit,p) && (!gear||formal_ui::gear_hit(p,self.size[0]))
+             })||
+             self.place_card_bounds().is_some_and(contains)
+     }
+diff --git a/rust/strategic-host/src/negotiation_balance/drawing.rs b/rust/strategic-host/src/negotiation_balance/drawing.rs
+index ab3026c1..db1c0a5b 100644
+--- a/rust/strategic-host/src/negotiation_balance/drawing.rs
++++ b/rust/strategic-host/src/negotiation_balance/drawing.rs
+@@ -12,6 +12,12 @@ pub trait Canvas {
+     fn polygon(&mut self, points: &[Point], color: Color);
+     fn line(&mut self, from: Point, to: Point, width: f32, color: Color);
+     fn text(&mut self, text: &str, origin: Point, size: f32, width: f32, color: Color);
++    /// Native hosts can supply the scale and both pans. The chips still use the
++    /// shared physics, poses and hit-test anchors, independent of hardware art.
++    fn meeting_hardware(&mut self) -> bool { false }
++    fn condition_text(&mut self, text: &str, [x, y, w, h]: Rect, size: f32, color: Color) {
++        self.text(text, [x, y + (h - size) * 0.5], size, w, color);
++    }
+     fn person_name(&mut self, text: &str, [x, y, w, _]: Rect, size: f32, color: Color) {
+         self.text(text, [x, y], size, w, color);
+     }
+@@ -318,29 +324,33 @@ fn instrument<C: Canvas>(p: &mut Paint<C>, balance: &Balance, threshold: f64, ho
+         p.ellipse([a, b - 1.], [73., 7.], GLEAM);
+         p.ellipse([a, b - 1.], [68., 4.5], BRASS);
+         p.ellipse([a, b + 14.], [4., 3.], PATINA);
+-        for e in balance.entries.iter().filter(|e| e.pan == pan) {
+-            let (sample, op) = e.pose(balance.reduced_motion);
+-            let bx = a + [0., -34., 34.][e.slot % 3];
+-            let by = b - 3. - (e.slot / 3) as f32 * 15.;
+-            if sample.flash > 0. {
+-                p.arc(
+-                    [a, b],
+-                    [73., 8.],
+-                    0.,
+-                    PI,
+-                    2.8,
+-                    alpha(
+-                        if e.chip.kind == ChipKind::LeverageThreat {
+-                            CLARET
+-                        } else {
+-                            GLEAM
+-                        },
+-                        sample.flash * op,
+-                    ),
+-                );
+-            }
+-            symbol(p, e.chip.kind, [bx, by], sample, op, 0.92);
++        pan_chips(p, balance, pan, [a, b]);
++    }
++}
++
++fn pan_chips<C: Canvas>(p: &mut Paint<C>, balance: &Balance, pan: Pan, [a, b]: Point) {
++    for e in balance.entries.iter().filter(|e| e.pan == pan) {
++        let (sample, op) = e.pose(balance.reduced_motion);
++        let bx = a + [0., -34., 34.][e.slot % 3];
++        let by = b - 3. - (e.slot / 3) as f32 * 15.;
++        if sample.flash > 0. {
++            p.arc(
++                [a, b],
++                [73., 8.],
++                0.,
++                PI,
++                2.8,
++                alpha(
++                    if e.chip.kind == ChipKind::LeverageThreat {
++                        CLARET
++                    } else {
++                        GLEAM
++                    },
++                    sample.flash * op,
++                ),
++            );
+         }
++        symbol(p, e.chip.kind, [bx, by], sample, op, 0.92);
+     }
+ }
+ 
+@@ -439,9 +449,9 @@ fn chip_card<C: Canvas>(p: &mut Paint<C>, [x, y, w, h]: Rect, kind: ChipKind,
+     let color = if highlighted { [72, 60, 41, 171] } else { [27, 33, 37, 136] };
+     p.rect([x, y, w, h], color);
+     symbol(p, kind, [x + 16., y + h * 0.67], still(kind), 0.95, 0.49);
+-    let label = chip.label.split(" · ").next().unwrap_or(&chip.label);
++    let [left, top] = p.at([x + 30., y + 2.]);
+     let baseline = y + (h - 20.) * 0.5;
+-    p.text(label, [x + 30., baseline], 14., w - 79., PAPER);
++    p.c.condition_text(&chip.label, [left, top, (w - 79.) * p.s, (h - 4.) * p.s], 14. * p.s, PAPER);
+     p.aligned_text(&format!("{:.1}", chip.weight), [x + w - 8., baseline],
+         14., 41., GLEAM, true);
+ }
+@@ -456,19 +466,28 @@ pub fn draw_meeting<C: Canvas>(
+ 
+     for side in [Pan::Left, Pan::Right] {
+         let bounds = meeting::condition_bar(size, side);
+-        let [x, y, w, _] = bounds;
+-        p.rect(bounds, [19, 21, 24, 140]);
++        let [x, y, w, h] = bounds;
++        p.rect(bounds, [23, 25, 28, 166]);
++        let mid = x + w * 0.5;
++        let heading = if side == Pan::Left { tr("我方条件", "Our terms") } else { tr("对方条件", "Their terms") };
++        let origin = p.at([mid, y + 13.]);
++        p.c.text_center(heading, origin, 17. * p.s, (w - 20.) * p.s, GLEAM);
++        p.line([x + 10., y + 38.], [x + w - 10., y + 38.], 1., alpha(BRASS, 0.7));
++
++        // Keep each delegate in the lower half of their own bar; the pan
++        // totals stay unobstructed at the narrowest design aspect ratio.
+         let person = &m.people[side.index()];
+-        let origin = p.at([x + 32., y + 39.]);
+-        let mut portrait = Paint { c: &mut *p.c, origin, s: p.s * 0.36 };
++        let portrait_y = y + h * 0.62;
++        let origin = p.at([mid, portrait_y]);
++        let mut portrait = Paint { c: &mut *p.c, origin, s: p.s * 0.70 };
+         engraving(&mut portrait, [0., 0.], side == Pan::Left);
+         let name = if person.office.is_empty() {
+             person.name.clone()
+         } else {
+             format!("{} · {}", person.name, person.office)
+         };
+-        let origin = p.at([x + 62., y + 16.]);
+-        p.c.person_name(&name, [origin[0], origin[1], (w - 72.) * p.s, 55. * p.s], 17. * p.s, PAPER);
++        let origin = p.at([x + 12., portrait_y + 72.]);
++        p.c.person_name(&name, [origin[0], origin[1], (w - 24.) * p.s, 60. * p.s], 18. * p.s, PAPER);
+         for kind in ChipKind::ALL {
+             let placement = choices[kind.index()];
+             if side == Pan::Right && placement == Some(Pan::Left) { continue; }
+@@ -481,7 +500,13 @@ pub fn draw_meeting<C: Canvas>(
+     let hover = m.dragging().and_then(|_| meeting::pan_at(m.cursor, frame.angle));
+     let origin = p.at(meeting::INSTRUMENT_OFFSET);
+     let mut stage = Paint { c: &mut *p.c, origin, s: p.s * meeting::INSTRUMENT_SCALE };
+-    instrument(&mut stage, &m.balance, m.threshold, hover);
++    if stage.c.meeting_hardware() {
++        for pan in [Pan::Left, Pan::Right] {
++            pan_chips(&mut stage, &m.balance, pan, meeting::instrument_pan_floor(pan, frame.angle));
++        }
++    } else {
++        instrument(&mut stage, &m.balance, m.threshold, hover);
++    }
+     for (i, pan, x) in [(0, Pan::Left, 398.), (1, Pan::Right, 820.)] {
+         p.aligned_text(&format!("{:.1}", frame.totals[i]), [x, 509.], 22., 74.,
+             if m.click_pan == pan { GLEAM } else { PAPER }, true);
+diff --git a/rust/strategic-host/src/negotiation_balance/meeting.rs b/rust/strategic-host/src/negotiation_balance/meeting.rs
+index e4c6097d..dc85e5d2 100644
+--- a/rust/strategic-host/src/negotiation_balance/meeting.rs
++++ b/rust/strategic-host/src/negotiation_balance/meeting.rs
+@@ -156,7 +156,7 @@ impl Meeting {
+         let progress = smooth((self.age - i as f64 * CARD_STAGGER) / TRAY_SECONDS) as f32;
+         [
+             x + 10.,
+-            y + 10.
++            y + 48.
+                 + 46. * (if side == Pan::Right {
+                     self.choices[..i].iter().filter(|&&pan| pan != Some(Pan::Left)).count()
+                 } else {

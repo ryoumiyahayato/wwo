@@ -1,0 +1,1225 @@
+diff --git a/rust/strategic-host/src/formal_bootstrap/administration/markets.rs b/rust/strategic-host/src/formal_bootstrap/administration/markets.rs
+index e433850e..223c1722 100644
+--- a/rust/strategic-host/src/formal_bootstrap/administration/markets.rs
++++ b/rust/strategic-host/src/formal_bootstrap/administration/markets.rs
+@@ -12,6 +12,8 @@ use std::{
+ use super::InitialWorld;
+ use super::super::bulk_trade::TradePolicy;
+ 
++mod alignment;
++
+ type Stamp = (i64, usize, u64, u64, u64, u64, usize, usize);
+ 
+ #[derive(Clone, Default)]
+@@ -60,6 +62,9 @@ pub(in crate::formal_bootstrap) struct MarketBook {
+     pub(super) readable: BTreeSet<String>,
+     pub(super) domestic_prices: BTreeMap<String, i64>,
+     pub(in crate::formal_bootstrap) pool_markets: BTreeMap<String, String>,
++    // Only broad census pools have multiple shares. Original pool IDs remain
++    // authoritative for named residents, migration, cohorts and native saves.
++    pool_shares: BTreeMap<String, Vec<(String, u64)>>,
+     pool_districts: BTreeMap<String,AdminId>,
+     population_stamp: Option<(i64, bool, bool, usize, u64, u64)>,
+     stamp: Option<Stamp>,
+@@ -310,14 +315,13 @@ impl MarketBook {
+             }
+             pool_markets.insert(pool.to_owned(), center);
+         }
+-        // A nearby city is only a geographic anchor, not evidence that a
+-        // census pool lives there. If it has no resident-pool binding, use the
+-        // domestic catchment that actually holds the unlocated population for
+-        // both the district's resources and its published economic facts.
+-        // Keep the old node: native saves may still own stock or shipments there.
++        let slots = &world.district_resources.districts;
++        let installed = !slots.is_empty() && slots.keys().all(|id| opening.market_regions.contains_key(id));
++        // Keep the legacy fallback for mapless openings and partial atlases:
++        // an incomplete set of map districts cannot replace real coverage.
+         let population_centers: BTreeSet<_> = pool_markets.values().cloned().collect();
+         for (center, scope) in districts.values_mut() {
+-            if population_centers.contains(center) {
++            if installed || population_centers.contains(center) {
+                 continue;
+             }
+             let domestic = &economy[&nodes[center].unit].id;
+@@ -365,6 +369,15 @@ impl MarketBook {
+             });
+             if let Some(center) = center { resource_centers.insert(id,center.clone()); district_slots.entry(center.clone()).or_default().push(Arc::clone(slot)); }
+         }
++        let mut pool_shares = BTreeMap::new();
++        if installed {
++            pool_shares = alignment::align(world, &nodes, &mut districts, &mut resource_centers,
++                &mut pool_markets, &mut census_districts);
++            district_slots.clear();
++            for (&id, center) in &resource_centers {
++                district_slots.entry(center.clone()).or_default().push(Arc::clone(&slots[&id]));
++            }
++        }
+         for (center, resources) in district_slots {
+             nodes.get_mut(&center).expect("district resource market").resources = Arc::new(resources.into());
+         }
+@@ -373,6 +386,7 @@ impl MarketBook {
+             resource_centers,
+             nodes,
+             pool_markets,
++            pool_shares,
+             pool_districts:census_districts,
+             readable: BTreeSet::new(),
+             domestic_prices: BTreeMap::new(),
+@@ -522,16 +536,28 @@ impl MarketBook {
+         // Only additions to the same market share a floating-point accumulator.
+         // Group in census order before folding the markets independently.
+         let mut grouped = BTreeMap::new();
+-        for (pool, residents, market_id, hours, needs, classes) in contributions {
+-            grouped.entry(market_id).or_insert_with(Vec::new).push((pool, residents, hours, needs, classes));
++        for (pool, residents, market_id, hours, needs, classes) in &contributions {
++            let mut classes = *classes;
++            let named = world.population.named_in_pool(pool);
++            let mut before = 0;
++            for (center, background) in self.portions(pool, market_id, residents - named) {
++                let n = background + if center == *market_id { named } else { 0 };
++                if n == 0 { continue; }
++                let labor = alignment::pro_rata(*hours, before, before + n, *residents);
++                let counts = alignment::split_classes(&mut classes, n);
++                let ratio = n as f64 / *residents as f64;
++                grouped.entry(center).or_insert_with(Vec::new)
++                    .push((*pool, n, labor, needs, counts, background, ratio));
++                before += n;
++            }
+         }
+         let districts = &self.pool_districts;
+         let populations: Vec<_> = grouped.into_par_iter().map(|(market, rows)| {
+             let mut population = MarketPopulation::default();
+-            for (pool, residents, hours, needs, classes) in rows {
++            for (pool, residents, hours, needs, classes, background, ratio) in rows {
+                 for (count, n) in population.classes.iter_mut().zip(classes) { *count += n; }
+                 population.residents += residents;
+-                population.background += residents - world.population.named_in_pool(pool);
++                population.background += background;
+                 population.annual_civilian_labor_hours += hours;
+                 if let Some(&district) = districts.get(pool) { *population.district_hours.entry(district).or_default() += hours; }
+                 for need in needs {
+@@ -541,13 +567,13 @@ impl MarketBook {
+                         NeedPeriod::Year => need.quantity / 365.0,
+                         NeedPeriod::Occupancy => continue,
+                     };
+-                    *population.household_demand.entry(good).or_default() += daily;
++                    *population.household_demand.entry(good).or_default() += daily * ratio;
+                 }
+             }
+-            (market, population)
++            (market.clone(), population)
+         }).collect();
+         for (market, population) in populations {
+-            self.nodes.get_mut(market).unwrap().population = population;
++            self.nodes.get_mut(&market).unwrap().population = population;
+         }
+         for (source, destination, members) in world.market_migrations() {
+             if self.pool_markets.get(source) == self.pool_markets.get(destination) {
+diff --git a/rust/strategic-host/src/formal_bootstrap/administration/markets/alignment.rs b/rust/strategic-host/src/formal_bootstrap/administration/markets/alignment.rs
+new file mode 100644
+index 00000000..8d19deb2
+--- /dev/null
++++ b/rust/strategic-host/src/formal_bootstrap/administration/markets/alignment.rs
+@@ -0,0 +1,703 @@
++//! Opening geography only. The census owns people and household identities; the
++//! atlas owns district slots. Join the two once, in their common economic unit.
++use super::*;
++
++type DistrictMarkets = BTreeMap<AdminId, (String, Arc<MarketScope>)>;
++type Centers = BTreeMap<AdminId, String>;
++type Shares = BTreeMap<String, Vec<(String, u64)>>;
++
++// Read only the physical areas and the historical label crosswalk. Neither
++// regional headcounts nor balances are taken from this reference: the loaded
++// census (including later disaggregations) alone supplies those values.
++#[derive(Default)]
++struct Sources {
++    areas: BTreeMap<AdminId, (f64, f64)>,
++    historical: BTreeMap<String, String>,
++}
++
++fn sources() -> &'static Sources {
++    use serde::Deserialize;
++    use std::sync::OnceLock;
++    #[derive(Deserialize)]
++    struct Areas {
++        districts: Vec<(AdminId, String, f64, f64, f64, f64, f64, f64)>,
++    }
++    #[derive(Deserialize)]
++    struct Countries {
++        countries: Vec<Country>,
++    }
++    #[derive(Deserialize)]
++    struct Country {
++        entity_id: String,
++        units: Vec<String>,
++    }
++    #[derive(Deserialize)]
++    struct Catalogue {
++        groups: Vec<Group>,
++    }
++    #[derive(Deserialize)]
++    struct Group {
++        unit_id: String,
++        units: Vec<Row>,
++        #[serde(default)]
++        statistical_aggregates: Vec<Row>,
++    }
++    #[derive(Deserialize)]
++    struct Row {
++        unit_id: String,
++        wwo_admin_label: Option<String>,
++    }
++    static CACHE: OnceLock<Sources> = OnceLock::new();
++    CACHE.get_or_init(|| {
++        let mut source = Sources::default();
++        let area: Areas = serde_json::from_slice(include_bytes!(
++            "../../../../../../data/world_map/historical/district_resources_1900.json"
++        ))
++        .expect("validated regional land registry");
++        for (id, _, _, _, crops, forest, pasture, coast) in area.districts {
++            source.areas.insert(id, (crops, crops + forest + pasture + coast));
++        }
++        let countries: Countries = serde_json::from_slice(include_bytes!(
++            "../../../../../../data/world_map/historical/historical_admin1_1900.json"
++        ))
++        .expect("historical administrative names");
++        let mut index = BTreeMap::new();
++        for country in countries.countries {
++            for (i, name) in country.units.into_iter().enumerate() {
++                index.insert(format!("{}:label:{}", country.entity_id, i + 1), name);
++            }
++        }
++        // The current manifest inherits these dated geographic labels through
++        // the v43 reference. Only join an actual member of that same root.
++        let reference: Catalogue = serde_json::from_slice(include_bytes!(
++            "../../../../../../data/historical_population_1900/opening_v43.json"
++        ))
++        .expect("historical administrative label keys");
++        for group in reference.groups {
++            for row in group.units.into_iter().chain(group.statistical_aggregates) {
++                let Some(id) = row.wwo_admin_label else { continue };
++                if id
++                    .split_once(":label:")
++                    .is_some_and(|(root, _)| root == group.unit_id)
++                {
++                    if let Some(name) = index.get(&id) {
++                        source.historical.insert(row.unit_id, label(name));
++                    }
++                }
++            }
++        }
++        source
++    })
++}
++
++fn usable(id: AdminId) -> bool {
++    sources().areas.get(&id).is_some_and(|&(_, land)| land > 0.)
++}
++
++fn routed(world: &InitialWorld, unit: &str, place: &str) -> bool {
++    world.transport.freight_station(place).is_some() && world.transport.freight_unit(place) == Some(unit)
++}
++
++// An administrative point and a historical freight hub can be two names for
++// one city. Keep both node IDs (stock, shipments), but only one physical owner.
++fn sites<'a>(
++    world: &InitialWorld,
++    nodes: &'a BTreeMap<String, Node>,
++    unit: &str,
++) -> BTreeMap<&'a str, [f64; 2]> {
++    let net = world.transport.network();
++    let mut points = BTreeMap::new();
++    for (id, node) in nodes {
++        if node.unit != unit {
++            continue;
++        }
++        let Some(place) = id.strip_prefix("market:center:") else {
++            continue;
++        };
++        let Some(point) = world.place_coordinates(place) else {
++            continue;
++        };
++        if !routed(world, unit, place) {
++            continue;
++        }
++        let route = net.routing_node(place).unwrap_or(place);
++        let best = points.entry(route).or_insert((id.as_str(), point));
++        if place.starts_with("place:") && !best.0.starts_with("market:center:place:") {
++            *best = (id, point);
++        }
++    }
++    points.into_values().collect()
++}
++
++fn locate(
++    world: &InitialWorld,
++    unit: &str,
++    ids: &[AdminId],
++    sites: &BTreeMap<&str, [f64; 2]>,
++    centers: &mut Centers,
++) {
++    let domestic = &world.macro_economy.markets()[unit].id;
++    let rural_route = world
++        .transport
++        .network()
++        .area_node(unit)
++        .is_some_and(|p| routed(world, unit, p));
++    let slots = &world.district_resources.districts;
++    // Same angular radius as source-only market catchments. A remote area
++    // uses its real area station rather than donating all farms to a capital.
++    let radius = 1_f64.to_radians().sin().powi(2);
++    let atlas = &world.administrative_opening;
++    for &id in ids {
++        // A district's explicit census parent and a registered local station
++        // together outrank the atlas' alphabetical tie-break. This picks a
++        // service market, not an estimate of the station town's population.
++        if let Some(parent) = slots[&id].parent.as_deref() {
++            let mut exact = sites.keys().copied().filter(|center| {
++                let place = center.strip_prefix("market:center:").unwrap();
++                atlas.places.get(place) == Some(&id) && world.population.partition_at(place) == Some(parent)
++            });
++            if let (Some(center), None) = (exact.next(), exact.next()) {
++                #[cfg(test)]
++                if centers[&id] != center {
++                    eprintln!(
++                        "P73 CROSSWALK district={} pool={parent} old={} new={center}",
++                        id.index(),
++                        centers[&id]
++                    );
++                }
++                centers.insert(id, center.to_owned());
++                continue;
++            }
++        }
++        // Keep the atlas' chosen local city when the same district registers
++        // several towns. A centroid is not better evidence than that binding.
++        if sites.contains_key(centers[&id].as_str())
++            && centers[&id]
++                .strip_prefix("market:center:")
++                .and_then(|p| atlas.places.get(p))
++                == Some(&id)
++        {
++            continue;
++        }
++        let point = slots[&id].point;
++        let nearest = sites
++            .iter()
++            .map(|(&center, &p)| {
++                let registered = center
++                    .strip_prefix("market:center:")
++                    .and_then(|place| atlas.places.get(place))
++                    == Some(&id);
++                (!registered, distance_order(point, p), center)
++            })
++            .min_by(|a, b| a.0.cmp(&b.0).then(a.1.total_cmp(&b.1)).then(a.2.cmp(b.2)));
++        let center = nearest
++            .filter(|(outside, d, _)| !*outside || !rural_route || *d <= radius)
++            .map_or(domestic.as_str(), |(_, _, center)| center);
++        centers.insert(id, center.to_owned());
++    }
++    // Two registered towns may be in the same coarse polygon. A neighbouring,
++    // unanchored district within normal reach may supply the second catchment.
++    // Never duplicate a slot or evict another town from its only district.
++    let mut counts = BTreeMap::<String, usize>::new();
++    for id in ids {
++        *counts.entry(centers[id].clone()).or_default() += 1;
++    }
++    for (&center, &p) in sites {
++        if counts.contains_key(center) {
++            continue;
++        }
++        let nearest = ids
++            .iter()
++            .filter_map(|id| {
++                let old = &centers[id];
++                if counts[old] <= 1 || !usable(*id) {
++                    return None;
++                }
++                if old
++                    .strip_prefix("market:center:")
++                    .and_then(|place| atlas.places.get(place))
++                    == Some(id)
++                {
++                    return None;
++                }
++                let d = distance_order(slots[id].point, p);
++                (d <= radius).then_some((*id, d))
++            })
++            .min_by(|a, b| a.1.total_cmp(&b.1));
++        if let Some((id, _)) = nearest {
++            let old = centers.insert(id, center.to_owned()).unwrap();
++            *counts.get_mut(&old).unwrap() -= 1;
++            counts.insert(center.to_owned(), 1);
++        }
++    }
++}
++
++fn label(name: &str) -> String {
++    name.trim()
++        .to_lowercase()
++        .trim_end_matches(" province")
++        .chars()
++        .filter(|ch| ch.is_alphanumeric())
++        .collect()
++}
++
++#[derive(Default)]
++struct Crosswalk {
++    keys: BTreeMap<String, BTreeSet<AdminId>>,
++    labels: BTreeMap<String, BTreeSet<AdminId>>,
++    registered: BTreeSet<AdminId>,
++}
++
++impl Crosswalk {
++    fn build(world: &InitialWorld, ids: &[AdminId]) -> Self {
++        let mut map = Self::default();
++        let opening = &world.administrative_opening;
++        map.registered.extend(ids);
++        for &id in ids {
++            let slot = &world.district_resources.districts[&id];
++            let region = opening.region_id(id);
++            let parent = region.and_then(|key| world.population.administrative_parent(key).ok().flatten());
++            for key in [
++                region,
++                slot.parent.as_deref(),
++                parent,
++                world.sources.district_census.get(&id).map(String::as_str),
++            ]
++            .into_iter()
++            .flatten()
++            {
++                map.keys.entry(key.into()).or_default().insert(id);
++            }
++            for name in [
++                opening.market_regions.get(&id).map(|r| r.name.as_str()),
++                region.and_then(|r| crate::display_names::entity_ref("admin1", r, true)),
++            ]
++            .into_iter()
++            .flatten()
++            {
++                map.labels.entry(label(name)).or_default().insert(id);
++            }
++        }
++        map
++    }
++
++    fn key(&self, world: &InitialWorld, key: &str) -> Option<Vec<AdminId>> {
++        if let Some(ids) = self.keys.get(key) {
++            return Some(ids.iter().copied().collect());
++        }
++        let &id = world.district_resources.by_region.get(key)?;
++        self.registered.contains(&id).then_some(vec![id])
++    }
++
++    fn territory(&self, world: &InitialWorld, pool: &str, unit: &str) -> Option<Vec<AdminId>> {
++        if pool == unit {
++            return None;
++        }
++        if let Some(ids) = self.key(world, pool) {
++            return Some(ids);
++        }
++        // A named city within a statistical province is a separate observed
++        // leaf. The remainder of that province uses the statistical parent.
++        let net = world.transport.network();
++        let explicit: Vec<_> = world
++            .administrative_opening
++            .places
++            .iter()
++            .filter_map(|(place, &id)| {
++                (self.registered.contains(&id)
++                    && (world.population.partition_at(place) == Some(pool)
++                        || net.population_at(place) == Some(pool)))
++                .then_some(id)
++            })
++            .collect();
++        if !explicit.is_empty() {
++            return Some(explicit);
++        }
++        let path = world.population.opening_geography(pool);
++        for &(key, _) in path.iter().rev().skip(1) {
++            if let Some(ids) = self.key(world, key) {
++                return Some(ids);
++            }
++        }
++        for &(key, _) in path.iter().rev() {
++            if let Some(ids) = sources()
++                .historical
++                .get(key)
++                .and_then(|name| self.labels.get(name))
++            {
++                // A historical district can contain several registered cities.
++                // Use their actual adjacent cells, not duplicated land records.
++                return Some(ids.iter().copied().collect());
++            }
++        }
++        // Only match within this unit and only when the name is unambiguous.
++        for &(_, name) in path.iter().rev() {
++            if let Some(ids) = self.labels.get(&label(name)).filter(|ids| ids.len() == 1) {
++                return Some(ids.iter().copied().collect());
++            }
++        }
++        None
++    }
++}
++
++// Integer area weights, not synthetic persons. A non-arable fishing, mining
++// or pastoral catchment retains its recorded physical endowment.
++fn weights(ids: &[AdminId], centers: &Centers) -> Vec<(String, u64)> {
++    let mut areas = BTreeMap::<&str, (f64, f64)>::new();
++    for &id in ids {
++        let (crop, land) = sources().areas[&id];
++        let area = areas.entry(&centers[&id]).or_default();
++        area.0 += crop;
++        area.1 += land;
++    }
++    let mut shares: Vec<_> = areas
++        .into_iter()
++        .filter_map(|(id, (crop, land))| {
++            let measure = if crop > 0. { crop } else { land };
++            let area = (measure * 100.).round() as u64;
++            (area > 0).then(|| (id.to_owned(), area))
++        })
++        .collect();
++    shares.sort_by_key(|(_, area)| *area);
++    shares
++}
++
++pub(super) fn align(
++    world: &InitialWorld,
++    nodes: &BTreeMap<String, Node>,
++    districts: &mut DistrictMarkets,
++    centers: &mut Centers,
++    primary: &mut BTreeMap<String, String>,
++    fixed: &mut BTreeMap<String, AdminId>,
++) -> Shares {
++    let mut shares = Shares::new();
++    let mut grouped = BTreeMap::<&str, Vec<AdminId>>::new();
++    for (&id, center) in centers.iter() {
++        grouped.entry(&nodes[center].unit).or_default().push(id);
++    }
++    let mut pools = BTreeMap::<&str, Vec<(&str, u64)>>::new();
++    for (pool, n) in world.population.resident_pools() {
++        if let Some(unit) = world.market_unit_for_population(pool) {
++            let count = world.population.admitted_opening(pool).map_or(n, |estimate| {
++                if pool == unit && world.population.residence_parent(pool).is_none() {
++                    0
++                } else {
++                    estimate
++                        .research_unlocated_balance
++                        .unwrap_or(estimate.population_value)
++                }
++            });
++            pools.entry(unit).or_default().push((pool, count));
++        }
++    }
++    for (unit, ids) in grouped {
++        let Some(rows) = pools.get(unit) else {
++            continue;
++        };
++        let city = sites(world, nodes, unit);
++        locate(world, unit, &ids, &city, centers);
++        let map = Crosswalk::build(world, &ids);
++        let mut served = BTreeSet::new();
++        let mut observed = BTreeSet::new();
++        let mut plan = Vec::new();
++        for &(pool, n) in rows {
++            let mut territory = map.territory(world, pool, unit);
++            // Explicitly registered municipal leaves have priority over a
++            // province-wide label; an area's default node is never a town.
++            if pool != unit && map.key(world, pool).is_none() {
++                let net = world.transport.network();
++                let station = net
++                    .population_node(pool)
++                    .and_then(|p| net.routing_node(p))
++                    .filter(|&p| {
++                        net.population_at(p) == Some(pool)
++                            && net.node(p).is_some_and(|x| x.kind == NodeKind::City)
++                    });
++                if let Some(route) = station {
++                    if let Some((&center, &point)) = city.iter().find(|(s, _)| {
++                        s.strip_prefix("market:center:").and_then(|p| net.routing_node(p)) == Some(route)
++                    }) {
++                        let local = ids
++                            .iter()
++                            .filter(|id| centers[*id] == center && usable(**id))
++                            .map(|&id| {
++                                (
++                                    id,
++                                    distance_order(world.district_resources.districts[&id].point, point),
++                                )
++                            })
++                            .min_by(|a, b| a.1.total_cmp(&b.1));
++                        if let Some((id, _)) = local {
++                            territory = Some(vec![id]);
++                        }
++                    }
++                }
++            }
++            if n > 0 {
++                if let Some(districts) = &territory {
++                    observed.extend(districts.iter().copied());
++                }
++            }
++            plan.push((pool, n, territory));
++        }
++        // Multiple registered towns can share one historical polygon. Their
++        // adjacent unclaimed physical cells participate in that same province;
++        // never double-count a parcel or swallow another census observation.
++        let mut adjacent = BTreeSet::new();
++        for (pool, _, territory) in &mut plan {
++            let Some(cells) = territory else {
++                continue;
++            };
++            if !world
++                .population
++                .opening_geography(pool)
++                .iter()
++                .any(|(id, _)| sources().historical.contains_key(*id))
++            {
++                continue;
++            }
++            let siblings: BTreeSet<_> = city
++                .keys()
++                .copied()
++                .filter(|center| {
++                    center
++                        .strip_prefix("market:center:")
++                        .and_then(|p| world.administrative_opening.places.get(p))
++                        .is_some_and(|id| cells.contains(id))
++                })
++                .collect();
++            if siblings.len() < 2 {
++                continue;
++            }
++            for &id in &ids {
++                if !observed.contains(&id) && siblings.contains(centers[&id].as_str()) {
++                    cells.push(id);
++                    adjacent.insert(id);
++                }
++            }
++        }
++        observed.extend(adjacent);
++        // A residual population is not a second national census. Prefer the
++        // as-yet unclaimed land of the unit. No state- or city-specific rule.
++        let residual: Vec<_> = ids.iter().copied().filter(|id| !observed.contains(id)).collect();
++        let mut fallback = weights(&residual, centers);
++        let share = |rows: &[(String, u64)]| rows.iter().map(|(_, w)| u128::from(*w)).sum::<u128>();
++        let total = rows.iter().map(|(_, n)| u128::from(*n)).sum::<u128>();
++        let unplaced = plan
++            .iter()
++            .filter(|(_, _, land)| land.is_none())
++            .map(|(_, n, _)| u128::from(*n))
++            .sum::<u128>();
++        let entire = weights(&ids, centers);
++        // A tiny unclaimed sliver is not evidence that all unlocated residents
++        // live there. Fall back to the complete in-country support footprint.
++        if fallback.is_empty() || share(&fallback) * total < share(&entire) * unplaced {
++            fallback = entire;
++        }
++        for (pool, n, territory) in plan {
++            let mut row = territory
++                .as_deref()
++                .map(|ids| weights(ids, centers))
++                .unwrap_or_default();
++            let net = world.transport.network();
++            let station = net
++                .population_node(pool)
++                .and_then(|id| net.routing_node(id))
++                .filter(|&id| {
++                    net.unit_at(id) == Some(unit) && net.node(id).is_some_and(|x| x.kind == NodeKind::City)
++                });
++            if row.is_empty() && pool != unit {
++                if let Some(point) = station.and_then(|p| world.place_coordinates(p)) {
++                    if let Some((id, _)) = ids
++                        .iter()
++                        .filter_map(|id| {
++                            let slot = &world.district_resources.districts[id];
++                            usable(*id).then_some((id, distance_order(slot.point, point)))
++                        })
++                        .min_by(|a, b| a.1.total_cmp(&b.1))
++                    {
++                        row.push((centers[id].clone(), 1));
++                    }
++                }
++            }
++            if row.is_empty() {
++                row.clone_from(&fallback);
++            }
++            let Some((main, _)) = row.last() else {
++                continue;
++            };
++            primary.insert(pool.to_owned(), main.clone());
++            // Keep exact pre-existing district assignments only. A provincial
++            // representative must not lock all its workers to a single site.
++            if row.len() > 1 || fixed.get(pool).is_some_and(|id| centers.get(id) != Some(main)) {
++                fixed.remove(pool);
++            }
++            if n > 0 {
++                served.extend(row.iter().map(|(id, _)| id.clone()));
++            }
++            if row.len() > 1 {
++                shares.insert(pool.to_owned(), row);
++            }
++        }
++        // If the census is exhaustive, genuinely uninhabited land can still
++        // supply a neighbouring inhabited market. Keep all original stock IDs.
++        let domestic = &world.macro_economy.markets()[unit].id;
++        for &id in &ids {
++            let current = &centers[&id];
++            if served.contains(current) || served.is_empty() {
++                continue;
++            }
++            let point = world.district_resources.districts[&id].point;
++            let nearby = served
++                .iter()
++                .filter_map(|s| {
++                    let p = city.get(s.as_str())?;
++                    Some((s, distance_order(point, *p)))
++                })
++                .min_by(|a, b| a.1.total_cmp(&b.1));
++            let to = nearby
++                .filter(|(_, d)| !served.contains(domestic) || *d <= 1_f64.to_radians().sin().powi(2))
++                .map(|(s, _)| s)
++                .or_else(|| served.get(domestic))
++                .or_else(|| served.first())
++                .unwrap();
++            centers.insert(id, to.clone());
++        }
++        for id in ids {
++            let center = &centers[&id];
++            let place = center.strip_prefix("market:center:").map(str::to_owned);
++            let level = if place.is_none() {
++                MarketLevel::Domestic
++            } else if place
++                .as_ref()
++                .and_then(|p| world.administrative_opening.places.get(p))
++                == Some(&id)
++            {
++                MarketLevel::District
++            } else {
++                MarketLevel::Regional
++            };
++            districts.insert(
++                id,
++                (
++                    center.clone(),
++                    Arc::new(MarketScope {
++                        level,
++                        center_place: place,
++                        domestic_market_id: domestic.clone(),
++                    }),
++                ),
++            );
++        }
++    }
++    shares
++}
++
++// Prefix differences retain every last resident and hour. All products are
++// widened before division; the largest cell is last to receive the remainder.
++fn portion(n: u64, weight: u64, sum: u64) -> u64 {
++    (u128::from(n) * u128::from(weight) / u128::from(sum.max(1))) as u64
++}
++
++impl MarketBook {
++    #[cfg(test)]
++    pub(in crate::formal_bootstrap) fn p73_land(id: AdminId) -> (f64, f64) {
++        sources().areas[&id]
++    }
++
++    /// Read the same local scenario rates the unsplit census pool would see.
++    /// Aggregate before daily rounding: the source pool still has exactly one
++    /// exposure, carry, cohort posting and journal identity.
++    pub(in crate::formal_bootstrap) fn local_rates(
++        &self,
++        pool: &str,
++        primary: &String,
++        exposure: u64,
++        sample: impl Fn(&str) -> [f64; 3],
++    ) -> [f64; 3] {
++        if exposure == 0 || !self.pool_shares.contains_key(pool) {
++            return sample(primary);
++        }
++        let mut rates = [0.; 3];
++        for (center, n) in self.portions(pool, primary, exposure) {
++            if n == 0 {
++                continue;
++            }
++            let fraction = n as f64 / exposure as f64;
++            for (sum, local) in rates.iter_mut().zip(sample(center)) {
++                *sum += fraction * local;
++            }
++        }
++        rates
++    }
++
++    pub(in crate::formal_bootstrap) fn portions<'a>(
++        &'a self,
++        pool: &str,
++        primary: &'a String,
++        n: u64,
++    ) -> Vec<(&'a String, u64)> {
++        let Some(row) = self.pool_shares.get(pool) else {
++            return vec![(primary, n)];
++        };
++        let sum = row.iter().map(|(_, w)| w).sum();
++        let mut prefix = 0;
++        let mut previous = 0;
++        row.iter()
++            .map(|(center, w)| {
++                prefix += w;
++                let end = portion(n, prefix, sum);
++                let slice = end - previous;
++                previous = end;
++                (center, slice)
++            })
++            .collect()
++    }
++}
++
++// Consume exactly a row's share of the remaining class totals. This preserves
++// both margins: every class count and every market's assigned head count.
++pub(super) fn split_classes(classes: &mut [u64; 5], take: u64) -> [u64; 5] {
++    let total = classes.iter().sum();
++    let mut prefix = 0;
++    let mut previous = 0;
++    std::array::from_fn(|i| {
++        prefix += classes[i];
++        let end = portion(take, prefix, total);
++        let slice = end - previous;
++        classes[i] -= slice;
++        previous = end;
++        slice
++    })
++}
++
++pub(super) fn pro_rata(n: u64, before: u64, after: u64, sum: u64) -> u64 {
++    portion(n, after, sum) - portion(n, before, sum)
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    #[test]
++    fn p73_alignment_apportionment_preserves_both_margins() {
++        for classes in [[7, 5, 3, 2, 1], [0, 0, 0, 0, 3], [900_000_000, 6, 4, 1, 1]] {
++            let n = classes.iter().sum::<u64>();
++            let mut left = classes;
++            let mut sums = [0; 5];
++            let mut hours = 0;
++            let mut before = 0;
++            for end in [n / 7, n / 3, n / 2, n] {
++                let part = split_classes(&mut left, end - before);
++                assert_eq!(part.iter().sum::<u64>(), end - before);
++                for i in 0..5 {
++                    sums[i] += part[i];
++                }
++                hours += pro_rata(u64::MAX, before, end, n);
++                before = end;
++            }
++            assert_eq!(sums, classes);
++            assert_eq!(hours, u64::MAX);
++        }
++    }
++}
+diff --git a/rust/strategic-host/src/formal_bootstrap/economic_population.rs b/rust/strategic-host/src/formal_bootstrap/economic_population.rs
+index 3ffa7439..0304e827 100644
+--- a/rust/strategic-host/src/formal_bootstrap/economic_population.rs
++++ b/rust/strategic-host/src/formal_bootstrap/economic_population.rs
+@@ -165,15 +165,18 @@ impl InitialWorld {
+             let Exposure { groups, mothers, available } = cached.unwrap_or_else(|| self.pool_exposure(pool, boundary));
+             let exposure = available.saturating_sub(external);
+             // Monthly scenario rates. Persistent undernutrition suppresses births and elevates mortality.
+-            let health = 1. + inputs[center].technology.health;
+-            let rates = [
+-                0.14 * mothers / available.max(1) as f64 * 30. / 365.
+-                    * node.nutrition
+-                    * node.satisfaction.sqrt(),
+-                0.023 * 30. / 365. / health,
+-                0.035 * ((0.8 - node.nutrition).max(0.) / 0.8).powi(2) / health
+-                    * if self.crisis_famine_at(center) {1.25} else {1.},
+-            ];
++            let rates = book.local_rates(pool, center, exposure, |center| {
++                let node = &self.macro_economy.local[center];
++                let health = 1. + inputs[center].technology.health;
++                [
++                    0.14 * mothers / available.max(1) as f64 * 30. / 365.
++                        * node.nutrition
++                        * node.satisfaction.sqrt(),
++                    0.023 * 30. / 365. / health,
++                    0.035 * ((0.8 - node.nutrition).max(0.) / 0.8).powi(2) / health
++                        * if self.crisis_famine_at(center) {1.25} else {1.},
++                ]
++            });
+             let mut carry = node.demographic_remainders.get(pool).copied().unwrap_or_default();
+             let [births, natural, famine] = daily_vitals(exposure, rates, &mut carry, day);
+             let deaths = (natural + famine).min(exposure);
+diff --git a/rust/strategic-host/src/formal_p73_alignment_tests.rs b/rust/strategic-host/src/formal_p73_alignment_tests.rs
+new file mode 100644
+index 00000000..d55f5786
+--- /dev/null
++++ b/rust/strategic-host/src/formal_p73_alignment_tests.rs
+@@ -0,0 +1,350 @@
++//! Installed-world regression. No probes in the matching, settlement or production paths.
++use super::*;
++use std::collections::BTreeSet;
++
++const CITIES: [&str; 7] = [
++    "beijing", "tianjin", "shanghai", "nanking", "hankow", "canton", "berlin",
++];
++const AREAS: [&str; 4] = [
++    "united_states_1900",
++    "ottoman_empire",
++    "russian_empire",
++    "qing_empire",
++];
++
++fn installed() -> io::Result<(WorldBootstrap, InitialWorld)> {
++    let root = PathBuf::from(std::env::var_os("WWO_FORMAL_MAP_DATA").expect("WWO_FORMAL_MAP_DATA"));
++    let bootstrap = WorldBootstrap::load_from(&root)?;
++    let world = bootstrap.create("british_isles_1900")?;
++    assert_eq!(world.administrative_opening.market_regions.len(), 9058);
++    assert_eq!(
++        world.macro_economy.local.len(),
++        331,
++        "retain all nodes, including legacy stock owners"
++    );
++    eprintln!(
++        "P73 source=british_isles_1900 regions={} markets={} rayon={} factories={}",
++        world.administrative_opening.market_regions.len(),
++        world.macro_economy.local.len(),
++        rayon::current_num_threads(),
++        world.industrial_plants().count()
++    );
++    Ok((bootstrap, world))
++}
++
++// P70 household calorie series: demand and consumption both include meals in kind.
++// Read the posted household rows; do not mistake smoothed nutrition for today's gap.
++fn food(world: &InitialWorld, center: &str) -> (f64, f64) {
++    let node = &world.macro_economy.local[center];
++    let mut need = 0.;
++    let mut gap = 0.;
++    for (good, kcal) in [
++        ("bread", 2570.),
++        ("flour", 3640.),
++        ("maize", 3640.),
++        ("rice", 3560.),
++        ("rye", 3380.),
++        ("potatoes", 770.),
++        ("vegetable_oil", 8840.),
++        ("wheat", 3400.),
++        ("pulses", 3400.),
++    ] {
++        let row = &node.goods[good];
++        let scale = kcal
++            * f64::from(
++                world
++                    .macro_economy
++                    .household_catalogue_rate(good)
++                    .unwrap()
++                    .mass_kg,
++            );
++        need += row.demanded * scale;
++        gap += (row.demanded - row.consumed) * scale;
++    }
++    (need, gap)
++}
++
++fn inspect(world: &InitialWorld, day: i64, hours: &BTreeMap<String, f64>) {
++    let book = world.administrative_market_book().unwrap();
++    let mut empty = [0; 3];
++    let mut empty_covered = Vec::new();
++    let mut unlocated = Vec::new();
++    let mut stranded = Vec::new();
++    let mut seen = BTreeSet::new();
++    let mut placed = BTreeMap::new();
++    for (id, node) in &book.nodes {
++        let pop = &node.population;
++        let count = node.resources.districts.len();
++        let (crops, land) = node
++            .resources
++            .districts
++            .iter()
++            .map(|slot| crate::formal_bootstrap::administration::MarketBook::p73_land(slot.id))
++            .fold((0., 0.), |(a, b), (c, d)| (a + c, b + d));
++        let endpoint = id
++            .strip_prefix("market:center:")
++            .or_else(|| world.transport.network().area_node(&node.unit));
++        let routed = endpoint.is_some_and(|p| {
++            world.transport.freight_station(p).is_some()
++                && world.transport.freight_unit(p) == Some(&node.unit)
++        });
++        for slot in &node.resources.districts {
++            assert_eq!(
++                world.sources.polity_population_bindings().get(&slot.polity),
++                Some(&node.unit)
++            );
++            assert!(seen.insert(slot.id), "district {} counted twice", slot.id.index());
++            assert_eq!(book.resource_centers.get(&slot.id), Some(id));
++            if let Some((owner, _)) = book.districts.get(&slot.id) {
++                assert_eq!(
++                    owner,
++                    id,
++                    "resource and administrative scope differ for {}",
++                    slot.id.index()
++                );
++            }
++        }
++        if pop.residents == 0 {
++            empty[if id.starts_with("market:center:place:") {
++                0
++            } else if id.starts_with("market:center:hub:") {
++                1
++            } else {
++                2
++            }] += 1;
++            if count > 0 {
++                empty_covered.push(id);
++            }
++            eprintln!("P73 EMPTY day={day} id={id} physical={count} endpoint={endpoint:?} routed={routed}");
++        } else {
++            if count == 0 || land <= 0. {
++                unlocated.push(id);
++            }
++            if !routed {
++                stranded.push(id);
++            }
++            assert_eq!(pop.classes.iter().sum::<u64>(), pop.residents, "class drift {id}");
++            assert!(pop.annual_civilian_labor_hours > 0, "no hours {id}");
++            assert!(pop.district_hours.values().sum::<u64>() <= pop.annual_civilian_labor_hours);
++        }
++        *placed.entry(node.unit.as_str()).or_insert(0u64) += pop.residents;
++        if CITIES
++            .iter()
++            .any(|city| id == &format!("market:center:place:{city}"))
++            || AREAS
++                .iter()
++                .any(|unit| id == &format!("market:legacy_aggregate:{unit}"))
++        {
++            let (need, gap) = food(world, id);
++            let available = hours.get(id).copied().unwrap_or_default();
++            let worked = world.macro_economy.local[id].worked_hours;
++            let util = (available > 0.).then(|| worked / available);
++            let shortage = (need > 0.).then(|| gap / need);
++            eprintln!("P73 DETAIL day={day} id={id} residents={} slots={count} crops_km2={crops:.2} land_equivalent={land:.2} annual_hours={} available={available} worked={worked} util={util:?} need_kcal={need} gap_kcal={gap} gap={shortage:?} endpoint={endpoint:?} routed={routed}", pop.residents, pop.annual_civilian_labor_hours);
++        }
++    }
++    eprintln!("P73 SUMMARY day={day} zeros={} place_hub_domestic={empty:?} empty_covered={empty_covered:?} unlocated={unlocated:?} stranded={stranded:?} physical={}",
++        empty.iter().sum::<usize>(), seen.len());
++    let mut census = BTreeMap::new();
++    let mut qing = 0;
++    let mut persons = 0;
++    let mut allocated_hours = BTreeMap::<&str, u64>::new();
++    let clock = world.clock();
++    for (pool, residents) in world.population.resident_pools() {
++        let Some(unit) = world.market_unit_for_population(pool) else {
++            continue;
++        };
++        let primary = &book.pool_markets[pool];
++        assert_eq!(book.nodes[primary].unit, unit);
++        *census.entry(unit).or_insert(0u64) += residents;
++        if residents == 0 {
++            continue;
++        }
++        let parts = book.portions(pool, primary, residents);
++        assert_eq!(parts.iter().map(|(_, n)| n).sum::<u64>(), residents);
++        for (id, n) in &parts {
++            assert_eq!(book.nodes[*id].unit, unit);
++            if *n != 0 {
++                assert!(
++                    !book.nodes[*id].resources.districts.is_empty(),
++                    "unlocated pool {pool}"
++                );
++            }
++        }
++        if unit == "qing_empire" && pool != unit {
++            qing += 1;
++        }
++        if pool == "administrative_region:germany_preussen" {
++            let cities = parts
++                .iter()
++                .filter(|(id, n)| id.starts_with("market:center:") && *n > 0)
++                .count();
++            assert!(cities >= 2, "whole province assigned to only one city");
++            let observed = book.local_rates(pool, primary, residents, |id| {
++                if id == primary {
++                    [1., 0., 1.]
++                } else {
++                    [0., 1., 1.]
++                }
++            });
++            let home = parts.iter().find(|(id, _)| *id == primary).unwrap().1;
++            assert!((observed[0] - home as f64 / residents as f64).abs() < 1e-12);
++            assert!(observed[1] > 0. && (observed[2] - 1.).abs() < 1e-12);
++            eprintln!("P73 PRUSSIA day={day} shares={parts:?}");
++        }
++        persons += residents;
++        let (work, _) = world.population.market_household_inputs(
++            pool,
++            residents,
++            clock,
++            world.migration_reserved_at(pool),
++            |cohort| {
++                world.service.cohort_serving(pool, cohort)
++                    + world.migration_reserved_cohort(pool, Some(cohort))
++            },
++            |id| world.macro_economy.household_catalogue_rate(id),
++        );
++        *allocated_hours.entry(unit).or_default() += work;
++    }
++    for (unit, n) in census {
++        assert_eq!(placed[unit], n, "cross-border drift {unit}");
++        let local = book
++            .nodes
++            .values()
++            .filter(|node| node.unit == unit)
++            .map(|node| node.population.annual_civilian_labor_hours)
++            .sum::<u64>();
++        assert_eq!(local, allocated_hours[unit], "lost or duplicated hours {unit}");
++    }
++    assert_eq!(qing, 89);
++    // A documented census-parent link beats the alphabetically first of
++    // several registered towns. The district's tally is not an urban count.
++    let center = &book.pool_markets["raj_agra_benares"];
++    assert_eq!(center, "market:center:place:benares");
++    assert!(book.nodes[center]
++        .resources
++        .districts
++        .iter()
++        .any(|s| s.parent.as_deref() == Some("raj_agra_benares")));
++    eprintln!(
++        "P73 BENARES day={day} census={} market={}",
++        world.population.resident_pool("raj_agra_benares").unwrap(),
++        book.nodes[center].population.residents
++    );
++    eprintln!("P73 TOTAL day={day} persons={persons} qing_leaves={qing} exact_hours=true");
++    assert_eq!(
++        seen.len(),
++        world
++            .district_resources
++            .districts
++            .values()
++            .filter(|r| world
++                .sources
++                .polity_population_bindings()
++                .get(&r.polity)
++                .is_some_and(|u| world.macro_economy.markets().contains_key(u)))
++            .count()
++    );
++    for city in CITIES {
++        let residents = book.nodes[&format!("market:center:place:{city}")]
++            .population
++            .residents;
++        assert!(residents > 0, "empty {city}");
++        if city == "berlin" {
++            assert!(residents < 34_012_516, "Prussia has not been divided");
++        }
++    }
++    assert!(
++        empty_covered.is_empty(),
++        "empty physical markets: {empty_covered:?}"
++    );
++    assert!(
++        unlocated.is_empty(),
++        "markets detached from physical resources: {unlocated:?}"
++    );
++    assert!(
++        stranded.is_empty(),
++        "residents without a freight terminal: {stranded:?}"
++    );
++}
++
++#[test]
++#[ignore = "requires the installed 1900 atlas"]
++fn geography() -> io::Result<()> {
++    let (_, world) = installed()?;
++    inspect(&world, 0, &BTreeMap::new());
++    Ok(())
++}
++
++fn advance(world: &mut InitialWorld, day: i64, path: &str) -> io::Result<()> {
++    for _ in 0..95 {
++        world.advance_migrated_domains(15, &BTreeMap::new())?;
++    }
++    let sample = path == "continuous" && matches!(day, 1 | 90);
++    let mut hours = BTreeMap::new();
++    if sample {
++        let managed = world.managed_residents(&BTreeMap::new())?;
++        hours = world
++            .local_economic_inputs(&managed)
++            .into_iter()
++            .map(|(id, row)| (id, row.hours))
++            .collect();
++    }
++    world.advance_migrated_domains(15, &BTreeMap::new())?;
++    let (cash, budget) = world.ledger.cash_conservation();
++    let deaths = world
++        .macro_economy
++        .local
++        .values()
++        .map(|n| n.famine_deaths)
++        .sum::<u64>();
++    eprintln!("P73 DAILY path={path} day={day} cash={cash} budget={budget} difference={} cumulative_famine={deaths}", cash - budget);
++    assert_eq!(cash, budget, "{path} day={day}");
++    assert_eq!(world.clock().snapshot().total_minutes, day * MINUTES_PER_DAY);
++    if sample {
++        inspect(world, day, &hours);
++    }
++    Ok(())
++}
++
++#[test]
++#[ignore = "installed map: 90 days + 15-day native replay"]
++fn p73_formal_90days() -> io::Result<()> {
++    let (bootstrap, mut world) = installed()?;
++    let logs = PathBuf::from(std::env::var_os("WWO_P73_SCRATCH").expect("WWO_P73_SCRATCH"));
++    let suffix = std::time::SystemTime::now()
++        .duration_since(std::time::UNIX_EPOCH)
++        .unwrap()
++        .as_nanos();
++    let slot = logs.join(format!("p73-{suffix}-15.bin"));
++    let original = logs.join(format!("p73-{suffix}-30.bin"));
++    let replay = logs.join(format!("p73-{suffix}-15plus15.bin"));
++    for day in 1..=90 {
++        advance(&mut world, day, "continuous")?;
++        if day == 15 {
++            write_native_slot(&slot, &world)?;
++            assert!(std::fs::read(&slot)?.starts_with(b"WWOB\x02"));
++        }
++        if day == 30 {
++            write_native_slot(&original, &world)?;
++        }
++    }
++    drop(world);
++    let mut restored = read_native_slot(&slot, &bootstrap)?;
++    assert_eq!(restored.clock().snapshot().total_minutes, 15 * MINUTES_PER_DAY);
++    for day in 16..=30 {
++        advance(&mut restored, day, "replay")?;
++    }
++    write_native_slot(&replay, &restored)?;
++    let expected = std::fs::read(&original)?;
++    let actual = std::fs::read(&replay)?;
++    assert!(
++        expected.starts_with(b"WWOB\x02") && expected == actual,
++        "native 15+15 differs"
++    );
++    eprintln!("P73 REPLAY WWOB v2 15+15 byte-identical: {} bytes", actual.len());
++    for file in [slot, original, replay] {
++        std::fs::remove_file(file)?;
++    }
++    Ok(())
++}
+diff --git a/rust/strategic-host/src/formal_settlement_tests.rs b/rust/strategic-host/src/formal_settlement_tests.rs
+index 3cbbfaa7..8c8a5b72 100644
+--- a/rust/strategic-host/src/formal_settlement_tests.rs
++++ b/rust/strategic-host/src/formal_settlement_tests.rs
+@@ -1,3 +1,6 @@
++#[path = "formal_p73_alignment_tests.rs"]
++mod p73_alignment;
++
+ use super::*;
+ use crate::formal_bootstrap::{WorldBootstrap, OPENINGS};
+ use crate::formal_save::{read_native_slot, write_native_slot};

@@ -1,0 +1,184 @@
+diff --git a/rust/strategic-host/src/formal_army/ordnance.rs b/rust/strategic-host/src/formal_army/ordnance.rs
+index 5be4e6af..da6d4f20 100644
+--- a/rust/strategic-host/src/formal_army/ordnance.rs
++++ b/rust/strategic-host/src/formal_army/ordnance.rs
+@@ -113,6 +113,34 @@ impl StrategicArmy {
+     }
+ }
+ impl InitialWorld {
++    // No stock is an ordinary shortage. A malformed local offer is not: reject
++    // that lot, leave its stock/cash untouched and expose the reason via the
++    // host's diagnostic report. Other suppliers and the daily close may proceed.
++    pub(super) fn army_supply_price(
++        &self,
++        id: &str,
++        unit: &str,
++        center: &str,
++        good: &str,
++    ) -> Option<i64> {
++        let cause = match self.local_market_quote(unit, center, good) {
++            Ok(quote) if quote.unit_centimes > 0 => return Some(quote.unit_centimes),
++            Ok(quote) => format!("invalid unit_centimes={}", quote.unit_centimes),
++            Err(error) => error.to_string(),
++        };
++        let warning = crate::diagnostics::Diagnostic::warning(
++            "ARMY_SUPPLY_QUOTE_REJECTED", "army.supply", "simulation.army_day",
++            "本批补给报价无效，未扣款扣货；其余货源继续结算。",
++            format!("day={} unit={unit}: {cause}", self.clock.current_day()),
++        )
++        .with_record(id)
++        .with_field(good)
++        .with_dependency(center)
++        .with_expected("valid local quote, unit_centimes > 0");
++        crate::diagnostics::record(warning);
++        None
++    }
++
+     pub(super) fn army_delivery_delayed(&self, id: &str) -> bool {
+         let ordnance = &self.armies.units[id].ordnance;
+         ordnance.last_day == Some(self.clock.current_day())
+@@ -191,8 +219,8 @@ impl InitialWorld {
+                 if left <= 0 { continue; }
+                 let Some(stock) = self.macro_economy.local_good(&center, good) else { continue };
+                 let available = (stock.inventory * 1000.).floor().clamp(0., MAX_AMOUNT as f64) as i64;
+-                let Ok(price) = self.local_market_quote(&source, &center, good).map(|q| q.unit_centimes) else { continue };
+-                if price <= 0 { continue; }
++                if available == 0 { continue; }
++                let Some(price) = self.army_supply_price(id, &source, &center, good) else { continue };
+                 let cash = self.ledger.default_account(&owner).unwrap().available;
+                 // Invert the same ceiling invoice used by the seller. The displayed
+                 // price alone can overdraw a tight treasury by a centime.
+diff --git a/rust/strategic-host/src/formal_army/ration_tests.rs b/rust/strategic-host/src/formal_army/ration_tests.rs
+index 7a878530..921deb94 100644
+--- a/rust/strategic-host/src/formal_army/ration_tests.rs
++++ b/rust/strategic-host/src/formal_army/ration_tests.rs
+@@ -283,3 +283,57 @@ fn treasury_with_no_unreserved_funds_does_not_take_food_on_credit() {
+     assert_eq!(facts.field_rations_bp, Some(0));
+     assert_eq!(facts.reachable_food_bp, Some(10_000));
+ }
++
++#[test]
++fn invalid_supply_quotes_are_reported_without_debit_or_blocking_valid_lots() {
++    let b = opening();
++    let (place, owner, _, scale) = CASES[0];
++    let mut w = b.create("empire_of_japan").unwrap();
++    wave5::fund(&mut w, owner, 1_000_000, "quote_errors");
++    // Settle once so the real book consults local prices rather than opening estimates.
++    w.advance_migrated_domains(MINUTES_PER_DAY, &BTreeMap::new()).unwrap();
++    w.recruit_army(ID, owner, place, 1000, scale).unwrap();
++    w.refresh_administrative_markets();
++    let sites = w.army_sites().unwrap();
++    let sources = sites.procurement_sources(&w, &w.armies()[ID]);
++    assert_eq!(sources.len(), 1);
++    let (unit, center, _) = &sources[0];
++    for good in STAPLES.into_iter().chain(MILITARY_GOODS) {
++        let available = if matches!(good, "ammunition" | "bread" | "rice") { 10. } else { 0. };
++        w.macro_economy.set_test_local_inventory(center, good, available);
++    }
++    // A wrong market returns an error; zero prices are otherwise valid reads.
++    assert!(w.army_supply_price(ID, "missing-unit", center, "rice").is_none());
++    for good in ["ammunition", "bread"] {
++        w.macro_economy.local.get_mut(center).unwrap().goods.get_mut(good).unwrap().price_centimes = 0;
++    }
++    let opening = w.ledger.default_account(owner).unwrap().cash;
++    let balance = w.ledger.cash_conservation();
++    w.procure_army_day(ID, &sites).unwrap();
++    let report = crate::diagnostics::current_report();
++    for (good, cause) in [("rice", "unit=missing-unit"), ("ammunition", "unit_centimes=0"), ("bread", "unit_centimes=0")] {
++        assert!(report.diagnostics.iter().any(|d| {
++            d.code == "ARMY_SUPPLY_QUOTE_REJECTED" && d.record_id.as_deref() == Some(ID)
++                && d.dependency_id.as_deref() == Some(center.as_str())
++                && d.field.as_deref() == Some(good) && d.cause.contains(cause)
++                && d.cause.contains(&format!("day={}", w.clock.current_day()))
++                && (good == "rice" || d.cause.contains(unit.as_str()))
++        }), "missing quote diagnostic for {good}: {report}");
++    }
++    let o = &w.armies()[ID].ordnance;
++    assert_eq!(o.last_day, Some(w.clock.current_day()));
++    assert!(!o.last_bought_milli.contains_key("ammunition"));
++    for good in ["ammunition", "bread"] {
++        assert_eq!(inventory(&w, center, good), 10_000);
++    }
++    let food = o.rations.as_ref().unwrap();
++    assert!(food.spending() > 0);
++    assert_eq!(food.lots.len(), 1);
++    assert_eq!(food.lots[0].good, "rice");
++    assert_eq!(10_000 - inventory(&w, center, "rice"), food.issued_milli());
++    assert_eq!(opening - w.ledger.default_account(owner).unwrap().cash, food.spending());
++    assert_eq!(w.ledger.cash_conservation(), balance);
++    let settled = w.snapshot();
++    w.procure_army_day(ID, &sites).unwrap();
++    assert!(w.snapshot() == settled, "successful daily close must not issue twice");
++}
+diff --git a/rust/strategic-host/src/formal_army/rations.rs b/rust/strategic-host/src/formal_army/rations.rs
+index b5900da6..505af57e 100644
+--- a/rust/strategic-host/src/formal_army/rations.rs
++++ b/rust/strategic-host/src/formal_army/rations.rs
+@@ -156,15 +156,10 @@ impl InitialWorld {
+                 if !stock.inventory.is_finite() || stock.inventory < 0.001 {
+                     continue;
+                 }
+-                let Ok(q) = self.local_market_quote(unit, center, good) else {
+-                    continue;
+-                };
+-                if q.unit_centimes <= 0 {
+-                    continue;
+-                }
+-                let ticks = stock.price_ticks_at(q.unit_centimes);
++                let Some(price) = self.army_supply_price(id, unit, center, good) else { continue };
++                let ticks = stock.price_ticks_at(price);
+                 let available = (stock.inventory * 1000.).floor().min(MAX_AMOUNT as f64) as i64;
+-                offers.push((ticks, rank, good, available, q.unit_centimes));
++                offers.push((ticks, rank, good, available, price));
+             }
+         }
+         offers.sort_unstable();
+diff --git a/rust/strategic-host/src/formal_army/tests.rs b/rust/strategic-host/src/formal_army/tests.rs
+index dc10d086..795a2f9c 100644
+--- a/rust/strategic-host/src/formal_army/tests.rs
++++ b/rust/strategic-host/src/formal_army/tests.rs
+@@ -269,7 +269,20 @@ fn three_continents_recruit_march_and_resume_occupation_on_the_host_clock() {
+             away
+         };
+         let pool = w.armies()[army].pool.clone();
+-        let population = w.population().resident_pool(&pool);
++        // The host clock settles civilian births, deaths and migration on the
++        // march. Reconcile the exact pool against journal flows, not today's
++        // observed balance. A parent scope includes its separate leaf pools.
++        let opening = w.population().resident_pool(&pool).unwrap();
++        let journal_net = |world: &InitialWorld| {
++            let net = |scope: &str| {
++                let rows = world.population().recorded_population_days(Some(scope), world.clock(), 31);
++                assert_eq!(rows.len() as i64, world.clock().current_day() + 1);
++                assert!(rows.iter().all(|row| row.journal_covers_day));
++                rows.iter().map(|row| row.net()).sum::<i64>()
++            };
++            net(&pool) - world.population().partitions(&pool).map(|(leaf, _, _)| net(leaf)).sum::<i64>()
++        };
++        let initial_net = journal_net(&w);
+         let serving = |w: &InitialWorld| {
+             w.service
+                 .assigned_cohorts(&pool, &ServiceTarget::Strategic(army.into()))
+@@ -309,7 +322,22 @@ fn three_continents_recruit_march_and_resume_occupation_on_the_host_clock() {
+         }
+         assert!(w.land_battle_in_progress());
+         assert_eq!(w.clock().snapshot().total_minutes, contact_minute);
++        let delta = journal_net(&w) - initial_net;
++        let population = Some(opening.checked_add_signed(delta).unwrap());
++        assert_eq!(w.population().resident_pool(&pool), population);
++        assert_eq!(serving(&w), 13);
++        println!("{place}: residents={opening} journal_net={delta} at_contact={population:?}");
++        // One engagement takes one registered site. Make this the decisive
++        // victory and carry the earlier minority through the native save.
++        let (_, _, _, objective, target) = w.land_battle_record().unwrap().active_parties().unwrap();
++        assert_eq!(target, district);
++        super::super::battle::stage_previous_site_victories(&mut w, district, objective, owner);
++        let total = w.military_district_keys(district).unwrap().len();
++        let previous = w.administration().get(district).unwrap().occupied_sites.clone();
++        assert_eq!(previous.len(), total / 2);
++        assert!(previous.iter().all(|(site, who)| *site != objective && who == owner));
+         let mut loaded = resume(&b, &w, id);
++        assert_eq!(loaded.administration().get(district).unwrap().occupied_sites, previous);
+         for game in [&mut w, &mut loaded] {
+             game.advance_active_land_battle(1, None, Default::default())
+                 .unwrap();

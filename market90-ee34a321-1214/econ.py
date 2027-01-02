@@ -1,0 +1,23 @@
+from tables import *
+def value(k,d=0):
+ return sum((stats[d,g] if d else a[g])[k]*cat[g]['base_price_centimes'] for g in cat)
+for d in D+[0]:
+ s=b[d] if d else total(b.values())
+ print(d,'value',*(per(ratio(value(k,d),value(j,d))) for k,j in [('op','fund'),('openLocal','dom'),('unmet','dem'),('hu','unmet'),('iu','op'),('xb','op'),('hu','op'),('free','cons'),('smallholder','h')]),'zero/traded',sum(stats[d,g]['t_volume']<.001 for g in cat) if d else '')
+print('zero',[(n(g),count(g,'t_volume'),count(g,'prod'),slow(g)) for g in cat if count(g,'t_volume')<end or slow(g)>30])
+print('top demand gap',[(n(g),round(100*valueg/value('op'),2)) for valueg,g in sorted([(a[g]['op']*cat[g]['base_price_centimes'],g) for g in cat],reverse=True)[:15]])
+print('class cash',[(n(g),q(a[g]['smallholder']),q(a[g]['h']),q(a[g]['free']),q(a[g]['unpaid']),q(a[g]['overbid'])) for g in cat if g in ('wheat','rice','bread','milk','clothing','flour','maize')])
+print('high',[(n(g),a[g]['up'],a[g]['ceil'],a[g]['floor'],dmax(ups,g),dmax(high,g),dmax(low,g)) for g in cat if a[g]['up']+a[g]['ceil']+a[g]['floor']>0])
+print('stock',[(n(g),over(g),q(stockdays(g) or 0),q(stats[end,g]['stock']-stats[1,g]['stock'])) for g in cat if goods90(g) and (over(g)>30 or (stockdays(g) or 0)>cat[g]['target_stock_days'])])
+print('streak',[(n(g),usd(g),len([k for k,v in streak[g].items() if v>=30])) for g in cat if usd(g)>=30])
+print('no flow',sum(1 for k in chronic if chronic[k]>=60),sorted([(lastobs[k],k,chronic[k]) for k in chronic if chronic[k]>=60],reverse=True)[:6])
+print('remote',agg('remote'),costsamples[:3])
+print('blocked',[(k,agg('block_'+k)) for k in ['margin','resource','RESOURCE','CASH','LABOR']])
+print('top full',[(n(g),a[g]['r_full'],a[g]['full'],a[g]['full2'],a[g]['r_cash'],a[g]['cash']) for g in sorted(cat,key=lambda k:-a[k]['r_full'])[:6]])
+print('unmet',[(n(g),q(a[g]['unmet']),q(a[g]['hu']),q(a[g]['left']),per(ratio(a[g]['unmet'],a[g]['dem']))) for g in cat if a[g]['unmet']>0 and (ratio(a[g]['unmet'],a[g]['dem'])>10 or a[g]['unmet']>1e6)])
+print('rates',[(g,k,v) for (g,k),v in sorted(high.items(),key=lambda p:-p[1])[:5]])
+print('net',[(n(g),q(a[g]['prod']),q(a[g]['t_volume']),q(a[g]['t_workshop_internal_excluded']),q(a[g]['stock']/end),q(a[g]['flowdiff'])) for g in cat if not goods90(g)])
+print('vwap',sorted([(abs(z['t_day_pct']),n(g),d,z['t_day_pct']) for (d,g),z in stats.items()],reverse=True)[:6])
+print('zero holder',Counter(r[3] for r in other['A'] if r[1]=='r1_cohort'))
+print('raw duty',[(n(g),a[g]['taxed'],a[g]['arrtax'],q(a[g]['arrval'])) for g in sorted(cat,key=lambda x:-a[x]['arrtax'])[:6]])
+print('loans',[(g,top(miss[g],3))for g in cat if miss[g]])

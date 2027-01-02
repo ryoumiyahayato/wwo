@@ -1,0 +1,1113 @@
+diff --git a/data/alpha/commodity_market_1900.json b/data/alpha/commodity_market_1900.json
+index 919756b4..766aede9 100644
+--- a/data/alpha/commodity_market_1900.json
++++ b/data/alpha/commodity_market_1900.json
+@@ -3,6 +3,10 @@
+   "schema_id": "alpha_commodity_market_1900_v1",
+   "calibration_year": 1900,
+   "calibration_notice_zh": "消费率与价格是以1900年前后统计资料约束的游戏校准值，不是所有国家和阶层的统一历史真值。包装、机械配件和设施维护按批次折算耗材。用量与目录设施产能均为游戏估计。",
++  "milling_grains": ["wheat", "rye", "maize", "rice"],
++  "heating_substitutes": [
++    { "fuel": "coal", "alternative": "timber", "units_per_fuel": 2, "crop_residue_recovery_bp": 5000 }
++  ],
+   "policies": {
+     "population_unit": 1000000,
+     "basis_points": 10000,
+diff --git a/rust/strategic-host/src/formal_ai/asset_depreciation.rs b/rust/strategic-host/src/formal_ai/asset_depreciation.rs
+index 1a75bb04..be293ce1 100644
+--- a/rust/strategic-host/src/formal_ai/asset_depreciation.rs
++++ b/rust/strategic-host/src/formal_ai/asset_depreciation.rs
+@@ -211,6 +211,24 @@ fn purchase_upkeep(
+     if ledger.has_payment_batch(&prefix) {
+         return Ok(false);
+     }
++    // A failed all-or-nothing checkout used to leave no upstream order.
++    // Only solicit missing goods if the operator can afford the complete
++    // kit at today's prices. No payment, service or wear reset on a bid.
++    let mut room = budget as u64;
++    let mut missing = Vec::new();
++    for (good, per_line) in UPKEEP {
++        let milli = lines * per_line;
++        let stock = node.goods[good];
++        let cost = crate::formal_household::demand::precise_expense(milli as u64, stock.price_ticks() as u64);
++        if cost > room { return Ok(false); }
++        room -= cost;
++        let short = milli - (stock.inventory * 1000.).floor() as i64;
++        if short > 0 { missing.push((good, short)); }
++    }
++    if !missing.is_empty() {
++        market.request_upkeep(center, missing);
++        return Ok(false);
++    }
+     let mut lots = Vec::with_capacity(UPKEEP.len());
+     for (good, per_line) in UPKEEP {
+         let milli = lines * per_line;
+diff --git a/rust/strategic-host/src/formal_ai/industry.rs b/rust/strategic-host/src/formal_ai/industry.rs
+index 336ec303..4d360b2b 100644
+--- a/rust/strategic-host/src/formal_ai/industry.rs
++++ b/rust/strategic-host/src/formal_ai/industry.rs
+@@ -35,6 +35,8 @@ impl InitialWorld {
+             .get(&plant.organization())
+             .map(|s| plant.financed(s, completed));
+         let plant = financed.as_ref().unwrap_or(plant);
++        let alternative = self.macro_economy.shift_recipe(plant, &center, completed, None);
++        let plant = alternative.as_ref().unwrap_or(plant);
+         let mut gap = 0.0_f64;
+         let mut premium = 0.0_f64;
+         let mut revenue = 0.;
+diff --git a/rust/strategic-host/src/formal_bootstrap/bulk_trade.rs b/rust/strategic-host/src/formal_bootstrap/bulk_trade.rs
+index 03ab16fb..14b2c250 100644
+--- a/rust/strategic-host/src/formal_bootstrap/bulk_trade.rs
++++ b/rust/strategic-host/src/formal_bootstrap/bulk_trade.rs
+@@ -140,6 +140,23 @@ impl InitialWorld {
+         self.assess_arrivals(first)
+     }
+ 
++    // Use current shelves and route access before the shift. Nothing
++    // carries across a save boundary or reserves a second cargo slot.
++    pub(super) fn observe_replacement_costs(&mut self) {
++        let Some(book) = self.administrative_market_book() else { return };
++        if self.macro_economy.last_settlement_hour() == 0 { return; }
++        let goods = self.macro_economy.local.values().flat_map(|node| {
++            node.goods.iter().filter_map(|(id, stock)| {
++                let orders = node.funded_daily_orders(id);
++                (orders > stock.inventory && orders > stock.produced).then_some(id.as_str())
++            })
++        }).collect::<BTreeSet<_>>();
++        let quotes = match_quotes(self, book, &self.trade_policy(), Some(&goods), None, None, None, None);
++        for (center, good, cost) in quotes {
++            self.macro_economy.note_replacement_cost(center, good, cost);
++        }
++    }
++
+     pub(super) fn settle_market_orders(&mut self) -> io::Result<()> {
+         let now = self.clock.snapshot().total_minutes;
+         let policy = self.trade_policy();
+@@ -549,7 +566,9 @@ pub(super) fn arrival_premiums(world: &InitialWorld, book: &MarketBook, policy:
+ fn match_quotes(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
+     current_goods: Option<&BTreeSet<&str>>, only_target: Option<&str>,
+     mut orders: Option<&mut Vec<Offer>>, mut premiums: Option<&mut Premiums>, mut bids: Option<&mut Vec<Offer>>,
+-) {
++) -> Vec<(String, String, f64)> {
++    let mut replacement_quotes = Vec::new();
++    let pricing = orders.is_none() && premiums.is_none() && bids.is_none();
+     let net = world.transport.network();
+     let current = current_goods.map(|goods| world.macro_economy.district_commodities()
+         .filter(|good| goods.contains(good.id)).collect::<Vec<_>>());
+@@ -576,16 +595,25 @@ fn match_quotes(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
+         for &(center, ..) in &centers {
+             let seller = &world.macro_economy.local[center];
+             for recipe in crate::formal_population::workforce::production_recipes() {
+-                let [out] = recipe.outputs.as_slice() else { continue };
+                 if recipe.inputs.is_empty() { continue; }
+-                let price = seller.goods[&out.commodity_id].unit_price();
+-                let inputs = recipe.inputs.iter().map(|item| {
+-                    let stock = seller.goods[&item.commodity_id];
+-                    if stock.inventory < item.units / out.units { return f64::INFINITY; }
+-                    stock.unit_price() * item.units
+-                }).sum::<f64>();
+-                if inputs < price * out.units && seller.producer_cash >= price {
+-                    potential_outputs.insert((center, out.commodity_id.as_str()));
++                // Qualify a joint process for each export separately. Only
++                // existing local orders can cover its other outputs.
++                for out in &recipe.outputs {
++                    let price = seller.goods[&out.commodity_id].unit_price();
++                    let inputs = recipe.inputs.iter().map(|item| {
++                        let stock = seller.goods[&item.commodity_id];
++                        if stock.inventory < item.units / out.units { return f64::INFINITY; }
++                        stock.input_price() * item.units
++                    }).sum::<f64>();
++                    let other = recipe.outputs.iter().filter(|p| p.commodity_id != out.commodity_id)
++                        .map(|p| {
++                            let row = seller.goods[&p.commodity_id];
++                            let need = (seller.funded_daily_orders(&p.commodity_id) - row.inventory).max(0.);
++                            row.unit_price() * p.units.min(need * out.units)
++                        }).sum::<f64>();
++                    if inputs < price * out.units + other && seller.producer_cash >= price {
++                        potential_outputs.insert((center, out.commodity_id.as_str()));
++                    }
+                 }
+             }
+         }
+@@ -597,7 +625,7 @@ fn match_quotes(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
+             }
+         }
+     }
+-    let funded_only = world.macro_economy.last_settlement_hour() > 0 && bids.is_some();
++    let funded_only = world.macro_economy.last_settlement_hour() > 0 && (pricing || bids.is_some());
+     let demand = |center: &str, good: &str, opening: f64| {
+         if !funded_only { opening }
+         else { world.macro_economy.local[center].funded_daily_orders(good) }
+@@ -635,9 +663,9 @@ fn match_quotes(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
+     let indices = world.stock_indices();
+     let center_indices: Vec<_> = centers.iter().map(|(k, ..)| indices[*k]).collect();
+     let origin_sensitive = net.has_naval_restrictions();
+-    let embargo_only = orders.is_none() && bids.is_none() && !origin_sensitive && net.restrictions().next().is_none();
++    let embargo_only = !pricing && orders.is_none() && bids.is_none() && !origin_sensitive && net.restrictions().next().is_none();
+     // Intern each stock address once. Most quotations never become a shipment.
+-    let endpoints: Vec<_> = if orders.is_none() && bids.is_none() { Vec::new() } else {
++    let endpoints: Vec<_> = if !pricing && orders.is_none() && bids.is_none() { Vec::new() } else {
+         centers.iter().map(|(key, place, _, node, _)| Arc::new(Endpoint {
+             stock: (*key).into(), place: (*place).into(), unit: node.unit.clone(),
+             customs: world.customs_endpoint(&node.unit, place),
+@@ -689,11 +717,16 @@ fn match_quotes(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
+             let mut open_saving = 0.0_f64;
+             let mut normal_saving = 0.0_f64;
+             let mut best: Option<(f64, Offer)> = None;
++            let mut replacement = f64::INFINITY;
++            let seek_quote = pricing && restock >= 0.001 && daily_deficit > 0.
++                && q.allocated_stock_units < funded;
++            if pricing && !seek_quote { continue; }
+             let offset = world.macro_economy.commodity_index(good).unwrap() * indices.len();
+             for &(index, from, route, ask, wholesale, supply, potential) in sources {
+                 let ordinary = ask < local_price;
+                 let available = restock >= 0.001 && supply >= 0.001 && wholesale < local_price;
+-                if from == *to || !ordinary && industrial.is_none() && !available { continue; }
++                let quote_stock = seek_quote && supply >= 0.001;
++                if from == *to || !ordinary && industrial.is_none() && !available && !quote_stock { continue; }
+                 // Economic sanctions decide whether these parties may trade. Only
+                 // the transport network's actual naval control closes sea routes.
+                 let modes = ModeSet::ALL;
+@@ -718,7 +751,7 @@ fn match_quotes(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
+                 let Some(rate) = access.as_ref() else { continue };
+                 let landed = cost(rate.fare);
+                 open_saving = open_saving.max(saving(rate));
+-                if orders.is_none() && bids.is_none() { continue; }
++                if !pricing && orders.is_none() && bids.is_none() { continue; }
+                 let route_units = mass.units_fitting(rate.slots);
+                 let offer = |price, bid, quantity| Offer {
+                     source: offset + center_indices[index], target: offset + center_indices[target_index], aggregate: false, pair: target_index * centers.len() + index,
+@@ -727,6 +760,20 @@ fn match_quotes(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
+                     margin: bid - price - mass.tonnes(1.) * rate.fare as f64, supply, need: quantity,
+                     minutes: rate.minutes, route_units,
+                 };
++                // An empty shelf may have no local price discovery. Keep
++                // the cheapest indicative landed offer for actual surplus.
++                // No reservation, purchase or income until a trade clears.
++                if quote_stock {
++                    let units = restock.min(route_units).min(supply);
++                    if units >= 0.001 {
++                        let value = (units * wholesale).ceil() as i64;
++                        let freight = mass.tonnes(units).ceil() * rate.fare as f64;
++                        let duty = endpoints[target_index].customs.duty_from(&endpoints[index].customs,
++                            endpoints[index].unit == endpoints[target_index].unit, value);
++                        replacement = replacement.min((value as f64 + freight + duty as f64) / units);
++                    }
++                }
++                if pricing { continue; }
+                 if available && (!ordinary || wholesale < ask) && industrial.is_none_or(|(quantity, _)| quantity < restock)
+                     && local_price - wholesale - mass.tonnes(1.) * rate.fare as f64 > 0. {
+                     if let Some(list) = orders.as_deref_mut() {
+@@ -757,6 +804,9 @@ fn match_quotes(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
+                     }
+                 }
+             }
++            if replacement.is_finite() && replacement > local_price {
++                replacement_quotes.push(((*key).to_owned(), (*good).to_owned(), replacement));
++            }
+             if let (Some((_, offer)), Some(list)) = (best, bids.as_deref_mut()) {
+                 list.push(offer);
+             }
+@@ -770,4 +820,5 @@ fn match_quotes(world: &InitialWorld, book: &MarketBook, policy: &TradePolicy,
+             }
+         }
+     }
++    replacement_quotes
+ }
+diff --git a/rust/strategic-host/src/formal_enterprise/market_production.rs b/rust/strategic-host/src/formal_enterprise/market_production.rs
+index a7d0818b..1011c535 100644
+--- a/rust/strategic-host/src/formal_enterprise/market_production.rs
++++ b/rust/strategic-host/src/formal_enterprise/market_production.rs
+@@ -93,9 +93,10 @@ impl super::MarketInputs {
+         technology: super::Productivity,
+         id: &str,
+     ) -> Option<(usize, f64)> {
+-        let recipe = crate::formal_population::workforce::production_recipes().iter()
+-            .find(|r| r.inputs.is_empty() && r.outputs.len() == 1 && r.outputs[0].commodity_id == id)?;
+         let index = self.indexes[id];
++        // Untabled smallholders use the very same labor estimate as in
++        // workshop clearing. A direct order does not create a new source.
++        let hours = self.processes.iter().find_map(|p| p.primary_hours(index))?;
+         let good = &self.commodities[index];
+         let factor = match good.category.as_str() {
+             "mineral_raw" | "energy_raw" => (country.industry as f64 / 100.).max(0.03),
+@@ -104,7 +105,7 @@ impl super::MarketInputs {
+         };
+         let capacity = factor * (1. + technology.efficiency)
+             * if good.category.starts_with("agricultural") { 1. + technology.crops } else { 1. };
+-        (capacity > 0.).then(|| (index, 8. * recipe.workers_per_batch as f64 / (capacity * recipe.outputs[0].units)))
++        (capacity > 0.).then(|| (index, hours / capacity))
+     }
+ 
+     pub(crate) fn lists_industrial_good(&self, id: &str) -> bool {
+@@ -113,6 +114,79 @@ impl super::MarketInputs {
+ }
+ 
+ impl MacroEconomy {
++    pub(crate) fn request_upkeep(&mut self, center: &str, missing: Vec<(&str, i64)>) {
++        let orders = self.industrial_orders.entry(center.to_owned()).or_default();
++        for (id, milli) in missing {
++            orders.entry(id.to_owned()).or_default().ordered += milli as f64 / 1000.;
++        }
++    }
++
++    /// Choose the shift's actual bill of materials before quoting wages,
++    /// replacement margin or freight. The plant and its prepaid lots stay intact.
++    pub(crate) fn shift_recipe(&self, plant: &IndustrialPlant, center: &str, prior: i64,
++        resources: Option<&super::resources::ResourceDay>) -> Option<IndustrialPlant> {
++        let node = self.local.get(center)?;
++        let recipe = crate::formal_population::workforce::production_recipe(&plant.recipe)?;
++        let feed = &recipe.inputs.first()?.commodity_id;
++        let mut changed = None;
++        let catalog = &self.inputs;
++        let product = &recipe.outputs.first()?.commodity_id;
++        let output = catalog.indexes[product];
++        let available = |id: &str, milli: i64| {
++            let short = milli as f64 / 1000. - node.goods[id].inventory;
++            short <= 0. || resources.is_some_and(|r| {
++                catalog.primary_labor(&catalog.countries[&node.unit], Default::default(), id)
++                    .is_some_and(|(i,h)| r.capacity(i, h, None) >= short)
++            })
++        };
++        // A mill can grind other locally deliverable cereals. Keep
++        // the original yield and pay for the actual grain by mass.
++        if catalog.milling_grains.contains(feed) && plant.outputs.len() == 1
++            && catalog.commodities[output].category == "processed_food"
++            && plant.remaining_material_milli(feed, prior) == 0 {
++            let qty = *plant.inputs.get(feed)?;
++            if !available(feed, qty) || node.goods[feed].input_price() * qty as f64
++                >= node.goods[product].unit_price() * plant.outputs[product] as f64 {
++                let alternative = catalog.milling_grains.iter().filter(|id| {
++                    !plant.inputs.contains_key(*id) && available(id, qty)
++                        && (!available(feed, qty) || node.goods[*id].input_price() < node.goods[feed].input_price())
++                        && catalog.commodities[catalog.indexes[*id]].unit_mass_kg
++                            == catalog.commodities[catalog.indexes[feed]].unit_mass_kg
++                }).min_by(|a,b| node.goods[*a].input_price().total_cmp(&node.goods[*b].input_price()));
++                if let Some(id) = alternative {
++                    let mut line = plant.clone();
++                    line.inputs.remove(feed);
++                    line.inputs.insert(id.clone(), qty);
++                    changed = Some(line);
++                }
++            }
++        }
++        for rule in &catalog.heating {
++            if !recipe.inputs.iter().skip(1).any(|i| i.commodity_id == rule.fuel)
++                || plant.remaining_material_milli(&rule.fuel, prior) > 0
++                || plant.remaining_material_milli(&rule.alternative, prior) > 0 {
++                continue;
++            }
++            let Some(&qty) = plant.inputs.get(&rule.fuel) else { continue };
++            if node.goods[&rule.fuel].inventory * 1000. >= qty as f64 { continue; }
++            if plant.inputs.len() == 2 && plant.outputs.len() == 1
++                && rule.covers_heat(catalog, catalog.indexes[feed], plant.inputs[feed] as f64,
++                    output, plant.outputs[product] as f64, qty as f64) {
++                changed.get_or_insert_with(|| plant.clone()).inputs.remove(&rule.fuel);
++                break;
++            }
++            let alt = &rule.alternative;
++            let required = qty.checked_mul(rule.units_per_fuel)?
++                .checked_add(plant.inputs.get(alt).copied().unwrap_or_default())?;
++            if !available(alt, required) { continue; }
++            let line = changed.get_or_insert_with(|| plant.clone());
++            line.inputs.remove(&rule.fuel);
++            line.inputs.insert(alt.clone(), required);
++            break;
++        }
++        changed
++    }
++
+     pub(crate) fn agricultural_recipe(&self, id: &str) -> bool {
+         crate::formal_population::workforce::production_recipe(id)
+             .and_then(|r| r.outputs.first())
+@@ -170,24 +244,28 @@ impl MacroEconomy {
+                 let taken = node.material_turnover.get(id).copied().unwrap_or_default();
+                 (requested - taken).max(0.)
+             };
+-            for recipe in production_recipes().iter().filter(|r| !r.inputs.is_empty() && r.outputs.len() == 1) {
++            for recipe in production_recipes().iter().filter(|r| !r.inputs.is_empty()) {
+                 if cash <= 0. { break; }
+-                let product = &recipe.outputs[0];
+-                let id = &product.commodity_id;
+-                let [paid, pending] = node.funded_household_orders(id);
+-                let pending = open(id) + paid + pending + node.paid_order_rate(id)
+-                    + node.export_bids.get(id).copied().unwrap_or_default();
+-                if pending <= 0. { continue; }
+-                let committed = self.industrial_output_milli.get(center).and_then(|rows| rows.get(id))
+-                    .copied().unwrap_or_default() as f64 / 1000.;
+-                let need = pending - committed - node.goods[id].inventory;
+-                if need <= 0. { continue; }
+-                let sale = node.goods[id].unit_price() * product.units;
++                // A joint process can replenish any deficient product.
++                // Count receipts only for the part of each output already
++                // covered by orders, never for an unsold co-product.
++                let supported = |product: &crate::formal_population::workforce::RecipeOutput| {
++                    let id = &product.commodity_id;
++                    let [paid, pending] = node.funded_household_orders(id);
++                    let demand = open(id) + paid + pending + node.paid_order_rate(id)
++                        + node.export_bids.get(id).copied().unwrap_or_default();
++                    let committed = self.industrial_output_milli.get(center).and_then(|rows| rows.get(id))
++                        .copied().unwrap_or_default() as f64 / 1000.;
++                    (demand - committed - node.goods[id].inventory).max(0.) / product.units
++                };
++                let needed = recipe.outputs.iter().map(supported).fold(0., f64::max);
++                if needed <= 0. { continue; }
++                let sale = recipe.outputs.iter().map(|p| {
++                    node.goods[&p.commodity_id].unit_price() * p.units * (supported(p) / needed)
++                }).sum::<f64>();
+                 let cost = recipe.inputs.iter().map(|i| node.goods[&i.commodity_id].input_price() * i.units).sum::<f64>();
+                 if cost >= sale { continue; }
+-                // Several empty shelves must not suppress each other's orders.
+-                // Share ONE freight allowance across the missing ingredients.
+-                let batches = (need / product.units).min(cash / sale);
++                let batches = needed.min(cash / sale);
+                 let short = |i: &crate::formal_population::workforce::RecipeOutput| {
+                     let good = &i.commodity_id;
+                     (batches * i.units - node.goods[good].inventory).min(open(good)).max(0.)
+@@ -420,7 +498,13 @@ impl MacroEconomy {
+             } else {
+                 0.
+             };
+-            if order > 0. { orders.entry(good.clone()).or_default()[0] += order; }
++            if order > 0. {
++                let book = orders.entry(good.clone()).or_default();
++                book.ordered += order;
++                if operating && reserve < funded.saturating_mul(*per_batch) {
++                    book.next_batch += order.min(*per_batch as f64 / 1000.);
++                }
++            }
+             if order > 0. && needs_import(good, *per_batch) {
+                 // Reserve half the prospective margin for the factory. The other
+                 // half may cover freight and duties even above the local quote.
+@@ -526,8 +610,11 @@ impl MacroEconomy {
+             let reserve = plant.remaining_material_milli(good, prior);
+             let withdrawal = (batches * per_batch - reserve).max(0);
+             // Direct lots were consumed at source and never entered the warehouse.
+-            orders.entry(good.clone()).or_default()[1] += withdrawal as f64 / 1000.;
+-            let amount = (withdrawal - direct.get(good).copied().unwrap_or_default()) as f64 / 1000.;
++            let delivered = direct.get(good).copied().unwrap_or_default();
++            let book = orders.entry(good.clone()).or_default();
++            book.taken += withdrawal as f64 / 1000.;
++            book.direct += delivered as f64 / 1000.;
++            let amount = (withdrawal - delivered) as f64 / 1000.;
+             if let Some(node) = self.local.get_mut(center) {
+                 if withdrawal > 0 {
+                     node.history.fill(&mut self.trade_sequence, self.inputs.indexes[good],
+@@ -712,7 +799,7 @@ mod tests {
+         assert_eq!(economy.process_industrial_materials(
+             plant, &center, 0, 1, plant.workers_per_batch, &mut ledger, 1440,
+         ).unwrap(), 1);
+-        let [ordered, taken] = economy.industrial_orders[&center]["raw_cotton"];
++        let super::super::MaterialOrder { ordered, taken, .. } = economy.industrial_orders[&center]["raw_cotton"];
+         assert!(ordered > 0.);
+         assert_eq!(taken, 0.);
+         assert_eq!(economy.local[&center].goods["raw_cotton"].inventory, stock);
+diff --git a/rust/strategic-host/src/formal_enterprise/settlement.rs b/rust/strategic-host/src/formal_enterprise/settlement.rs
+index 80733a8a..bb56cfcb 100644
+--- a/rust/strategic-host/src/formal_enterprise/settlement.rs
++++ b/rust/strategic-host/src/formal_enterprise/settlement.rs
+@@ -172,6 +172,12 @@ impl InitialWorld {
+             // A funded mandate can reopen an AI stop. A player's stop, an
+             // inactive operator and credit suspension still take precedence.
+             let stopped = stopped && mandate.is_none();
++            // A funded order can arrive between capital reviews. Allow
++            // one trial batch for the original AI operator under the same
++            // recovery conditions. Only actual production reopens the site.
++            let trial = stopped && operator == plant.organization()
++                && self.industrial_opportunity(plant, &crisis)
++                    .is_some_and(|s| s.margin > 0. && s.gap > 0. && s.can_restart);
+             let autonomous = review && !self.player_directs(&operator)
+                 && !self.enterprises.equity.contains_key(&operator)
+                 && !self.enterprises.industry_restart_limits.contains_key(&firm)
+@@ -204,6 +210,8 @@ impl InitialWorld {
+                 .expect("registered industrial labor pool");
+             let documented = (*unclassified).min(i64::from(plant.crew_from_unclassified));
+             let inputs = local.get_mut(&center).expect("industrial market");
++            let alternative = self.macro_economy.shift_recipe(plant, &center, prior, Some(&inputs.resources));
++            let plant = alternative.as_ref().unwrap_or(plant);
+             let crop = extraction && self.macro_economy.agricultural_recipe(&plant.recipe);
+             let technology = &inputs.technology;
+             let organization_bonus = crisis.industry_bonus(&operator);
+@@ -283,7 +291,7 @@ impl InitialWorld {
+                 prior,
+                 shift,
+                 wage_bp,
+-                !stopped,
++                !stopped || trial,
+                 mandate.as_ref(),
+                 Some((inputs, remaining)),
+                 &mut self.ledger,
+@@ -311,7 +319,10 @@ impl InitialWorld {
+                     0
+                 }
+             };
+-            if stopped { continue; }
++            if stopped {
++                if completed == 0 { continue; }
++                self.enterprises.stopped.remove(&firm);
++            }
+             if let Some(state) = credit {
+                 state.employed = completed * crew;
+                 if completed > 0 { state.staffed_positions = state.employed; }
+diff --git a/rust/strategic-host/src/formal_macro.rs b/rust/strategic-host/src/formal_macro.rs
+index 34add74d..5e4f33de 100644
+--- a/rust/strategic-host/src/formal_macro.rs
++++ b/rust/strategic-host/src/formal_macro.rs
+@@ -95,7 +95,37 @@ struct TradeRoute {
+     duration_hours: i64,
+ }
+ 
++// Scenario heat equivalents in catalogue units. Only auxiliary heat is
++// interchangeable. Never replace a feedstock or transform warehouse stock.
++#[derive(Deserialize)]
++struct HeatingSubstitute {
++    fuel: String,
++    alternative: String,
++    units_per_fuel: i64,
++    crop_residue_recovery_bp: u32,
++}
++
++impl HeatingSubstitute {
++    // A dry crop press or mill can burn its own husks. Only the
++    // unrepresented mass left after ALL saleable output is deducted
++    // qualifies. No fuel or by-product is credited to the warehouse.
++    fn covers_heat(&self, catalog: &MarketInputs, feed: usize, units: f64,
++        product: usize, yield_units: f64, fuel: f64) -> bool {
++        let input = &catalog.commodities[feed];
++        let output = &catalog.commodities[product];
++        if !input.category.starts_with("agricultural") || output.category != "processed_food" {
++            return false;
++        }
++        let residue = units * input.unit_mass_kg as f64 - yield_units * output.unit_mass_kg as f64;
++        let dry = residue * self.crop_residue_recovery_bp as f64 / 10_000.;
++        let mass = catalog.commodities[catalog.indexes[&self.alternative]].unit_mass_kg;
++        dry >= fuel * self.units_per_fuel as f64 * mass as f64
++    }
++}
++
+ pub(crate) struct MarketInputs {
++    heating: Vec<HeatingSubstitute>,
++    milling_grains: Vec<String>,
+     countries: BTreeMap<String, CountryInputs>,
+     commodities: Vec<Commodity>,
+     routes: Vec<TradeRoute>,
+@@ -103,6 +133,15 @@ pub(crate) struct MarketInputs {
+     indexes: BTreeMap<String, usize>,
+ }
+ 
++#[derive(Clone, Copy, Default)]
++struct MaterialOrder {
++    ordered: f64,
++    taken: f64,
++    direct: f64,
++    next_batch: f64,
++    replacement_cost: f64,
++}
++
+ pub struct MacroEconomy {
+     trade_sequence: u64,
+     inputs: Arc<MarketInputs>,
+@@ -116,7 +155,7 @@ pub struct MacroEconomy {
+     // Derived from the per-center amounts and reconstructed on load.
+     producer_receipts: BTreeMap<String, i128>,
+     industrial_output_milli: BTreeMap<String, BTreeMap<String, i64>>,
+-    industrial_orders: BTreeMap<String,BTreeMap<String,[f64;2]>>,
++    industrial_orders: BTreeMap<String, BTreeMap<String, MaterialOrder>>,
+     industrial_bids: BTreeMap<String, BTreeMap<String, IndustrialBid>>,
+     industrial_payroll: BTreeMap<String,f64>,
+     industrial_hours: BTreeMap<String,f64>,
+@@ -362,6 +401,15 @@ impl MacroEconomy {
+         self.inputs.indexes.get(good).map(|&index| self.inputs.commodities[index].target_stock_days)
+     }
+ 
++    pub(crate) fn note_replacement_cost(&mut self, center: String, good: String, cost: f64) {
++        // Day-local observation. Never use an unaffordable offer above
++        // the scenario ceiling to justify a new bid or a market price.
++        if cost <= 4. * self.inputs.commodities[self.inputs.indexes[&good]].base_price_centimes as f64 {
++            self.industrial_orders.entry(center).or_default().entry(good)
++                .or_default().replacement_cost = cost;
++        }
++    }
++
+     pub(crate) fn industrial_freight_bid(&self, center: &str, good: &str) -> Option<(f64, f64)> {
+         let bid = self.industrial_bids.get(center)?.get(good)?;
+         Some((bid.units_per_day, bid.landed_limit))
+@@ -381,7 +429,14 @@ impl MacroEconomy {
+             Some(recipe.inputs.iter().map(|i| node.goods[&i.commodity_id].input_price() * i.units)
+                 .sum::<f64>() / out.units)
+         });
+-        let Some(inputs) = costs.next() else { return posted };
++        let inputs = match costs.next() {
++            Some(cost) => cost,
++            // Raw suppliers also have a wage bill but no purchased
++            // ingredients. Discount only real surplus, never forecast output.
++            None if self.inputs.processes.iter().any(|p|
++                p.primary_hours(self.inputs.indexes[good]).is_some()) => 0.,
++            None => return posted,
++        };
+         // A mixed output or an ambiguous recipe has no unique replacement cost.
+         if costs.next().is_some() || inputs >= posted { return posted; }
+         let floor = (inputs + 0.72 * (posted - inputs)).max(stock.landed_unit_cost.unwrap_or_default());
+@@ -1118,7 +1173,7 @@ impl CommodityState {
+         ticks.saturating_add(fraction).max(PRICE_SCALE)
+     }
+ 
+-    fn input_price(self) -> f64 {
++    pub(crate) fn input_price(self) -> f64 {
+         self.landed_unit_cost.filter(|_| self.inventory > QUANTITY_EPSILON)
+             .unwrap_or_else(|| self.unit_price()).max(self.unit_price())
+     }
+@@ -1435,6 +1490,8 @@ impl MarketInputs {
+         struct Goods {
+             schema_id: String,
+             commodities: Vec<Commodity>,
++            heating_substitutes: Vec<HeatingSubstitute>,
++            milling_grains: Vec<String>,
+         }
+         let goods: Goods = serde_json::from_slice(include_bytes!("../../../data/alpha/commodity_market_1900.json"))?;
+         if goods.schema_id != "alpha_commodity_market_1900_v1" || goods.commodities.is_empty() {
+@@ -1453,7 +1510,21 @@ impl MarketInputs {
+         let routes = load_routes(&countries)?;
+         let indexes = goods.commodities.iter().enumerate().map(|(i,g)| (g.commodity_id.clone(), i)).collect();
+         let processes = local::processes(&goods.commodities, &indexes)?;
+-        Ok(Self { countries, commodities: goods.commodities, routes, indexes, processes })
++        for grain in &goods.milling_grains {
++            let Some(&i) = indexes.get(grain) else { return Err(invalid("unknown milling grain")); };
++            if goods.commodities[i].category != "agricultural_food" || local::energy(grain) <= 0. {
++                return Err(invalid("invalid milling grain"));
++            }
++        }
++        for rule in &goods.heating_substitutes {
++            if !indexes.contains_key(&rule.fuel) || !indexes.contains_key(&rule.alternative)
++                || rule.crop_residue_recovery_bp > 10_000
++                || rule.fuel == rule.alternative || !(1..=1000).contains(&rule.units_per_fuel) {
++                return Err(invalid("invalid heating substitution"));
++            }
++        }
++        Ok(Self { countries, commodities: goods.commodities, routes, indexes, processes,
++            heating: goods.heating_substitutes, milling_grains: goods.milling_grains })
+     }
+ }
+ 
+diff --git a/rust/strategic-host/src/formal_macro/local.rs b/rust/strategic-host/src/formal_macro/local.rs
+index e17e4977..43d2dbeb 100644
+--- a/rust/strategic-host/src/formal_macro/local.rs
++++ b/rust/strategic-host/src/formal_macro/local.rs
+@@ -201,6 +201,7 @@ impl LocalMarket {
+     }
+ }
+ 
++#[derive(Clone)]
+ pub(super) struct Process {
+     recipe: Option<&'static str>,
+     inputs: Vec<(usize, f64)>,
+@@ -208,6 +209,13 @@ pub(super) struct Process {
+     hours: f64,
+ }
+ 
++impl Process {
++    pub(super) fn primary_hours(&self, index: usize) -> Option<f64> {
++        let [(product, units)] = self.outputs.as_slice() else { return None };
++        (self.inputs.is_empty() && *product == index).then(|| self.hours / units)
++    }
++}
++
+ pub(super) fn processes(
+     goods: &[Commodity],
+     index: &BTreeMap<String, usize>,
+@@ -795,14 +803,15 @@ fn substitute(catalog: &MarketInputs, rows: &[CommodityState], needs: &mut [f64]
+             deficit -= replaced;
+         }
+     }
+-    let coal = catalog.indexes["coal"];
+-    let wood = catalog.indexes["timber"];
+-    // Air-dry wood provides roughly half the heat per tonne of coal.
+-    let replacement = (needs[coal] - supply[coal])
+-        .max(0.)
+-        .min((supply[wood] - needs[wood]).max(0.) / 2.);
+-    needs[coal] -= replacement;
+-    needs[wood] += 2. * replacement;
++    for rule in &catalog.heating {
++        let fuel = catalog.indexes[&rule.fuel];
++        let other = catalog.indexes[&rule.alternative];
++        let ratio = rule.units_per_fuel as f64;
++        let replacement = (needs[fuel] - supply[fuel]).max(0.)
++            .min((supply[other] - needs[other]).max(0.) / ratio);
++        needs[fuel] -= replacement;
++        needs[other] += ratio * replacement;
++    }
+ }
+ 
+ /// When the preferred diet exceeds a family's purse, switch food purchases
+@@ -866,7 +875,7 @@ impl LocalMarket {
+         plant: &BTreeMap<String, i64>,
+         plant_hours: f64,
+         plant_wages: f64,
+-        material_orders: BTreeMap<String, [f64; 2]>,
++        material_orders: BTreeMap<String, MaterialOrder>,
+         carriage: f64,
+         checkout: Option<Checkout<'_>>,
+     ) -> io::Result<(f64, f64)> {
+@@ -890,12 +899,68 @@ impl LocalMarket {
+             row.inventory += row.produced;
+         }
+         // Yesterday's funded discretionary orders guide the next shift and its upstream purchases.
++        // Preserve at most one shift of funded replacement inputs. Otherwise
++        // workshop and household checkout can empty the shelf every night
++        // before a whole industrial batch can accumulate. The stock remains
++        // in the warehouse, with no withdrawal or income until actually used.
++        let mut held = Vec::new();
++        for (id, book) in &material_orders {
++            let i = catalog.indexes[id];
++            let units = book.next_batch.min(rows[i].inventory).max(0.);
++            if units > 0. {
++                rows[i].inventory -= units;
++                held.push((i, units));
++            }
++        }
++        let mut processes = catalog.processes.clone();
++        for process in &mut processes {
++            let [(out, _)] = process.outputs.as_slice() else { continue };
++            if goods[*out].category != "processed_food" { continue; }
++            let Some((feed, qty)) = process.inputs.first_mut() else { continue };
++            if !catalog.milling_grains.contains(&goods[*feed].commodity_id)
++                || rows[*feed].inventory >= *qty { continue; }
++            if let Some(alt) = catalog.milling_grains.iter().map(|g| catalog.indexes[g])
++                .filter(|&i| goods[i].unit_mass_kg == goods[*feed].unit_mass_kg
++                    && rows[i].inventory >= *qty + household[i])
++                .min_by(|&a,&b| rows[a].unit_price().total_cmp(&rows[b].unit_price())) {
++                *feed = alt;
++            }
++        }
++        for rule in &catalog.heating {
++            let fuel = catalog.indexes[&rule.fuel];
++            let alt = catalog.indexes[&rule.alternative];
++            let local_alt = rows[alt].inventory > 0. || pop.resources.capacity(alt, 1., None) > 0.;
++            for process in &mut processes {
++                // The first ingredient is feedstock. Change only the heat
++                // input, and plan, price and withdraw the same physical kit.
++                let Some(i) = process.inputs.iter().skip(1).position(|&(j,_)| j == fuel)
++                    .map(|n| n+1) else { continue };
++                let qty = process.inputs[i].1;
++                if rows[fuel].inventory >= qty + household[fuel] { continue; }
++                if let ([(feed, units), _], [(product, out)]) =
++                    (process.inputs.as_slice(), process.outputs.as_slice()) {
++                    if rule.covers_heat(catalog, *feed, *units, *product, *out, qty) {
++                        process.inputs.remove(i);
++                        continue;
++                    }
++                }
++                if !local_alt || rows[fuel].inventory >= qty &&
++                    rows[alt].inventory < household[alt] + qty * rule.units_per_fuel as f64 { continue; }
++                let replacement = qty * rule.units_per_fuel as f64;
++                process.inputs.remove(i);
++                if let Some((_, q)) = process.inputs.iter_mut().find(|(j,_)| *j == alt) {
++                    *q += replacement;
++                } else {
++                    process.inputs.push((alt, replacement));
++                }
++            }
++        }
+         let mut forecast = rows
+             .iter()
+             .enumerate()
+             .map(|(i, r)| {
+                 let local = if staple(&goods[i].commodity_id)
+-                    || matches!(goods[i].commodity_id.as_str(), "timber" | "coal")
++                    || catalog.heating.iter().any(|r| r.fuel == goods[i].commodity_id || r.alternative == goods[i].commodity_id)
+                 {
+                     pop.resources.capacity(i, 1., None)
+                 } else {
+@@ -904,7 +969,7 @@ impl LocalMarket {
+                 r.inventory + r.produced.max(local)
+             })
+             .collect::<Vec<_>>();
+-        for process in catalog.processes.iter().filter(|p| !p.inputs.is_empty()) {
++        for process in processes.iter().filter(|p| !p.inputs.is_empty()) {
+             let (i, qty) = process.outputs[0];
+             if staple(&goods[i].commodity_id) {
+                 let batches = process
+@@ -934,7 +999,7 @@ impl LocalMarket {
+                         .get(&good.commodity_id)
+                         .copied()
+                         .unwrap_or(0.)
+-                    + material_orders.get(&good.commodity_id).map_or(0., |q| q[0])
++                    + material_orders.get(&good.commodity_id).map_or(0., |q| q.ordered)
+             })
+             .collect();
+         // Carriers already received the fare. Use the same paid volume as
+@@ -944,16 +1009,21 @@ impl LocalMarket {
+         }
+         let dispatched: Vec<_> = rows.iter().map(|row| row.exports).collect();
+         let (smallholder_wages, mut input_orders, mut inputs_used, material_gap) =
+-            self.produce(catalog, pop, rows, &orders, plant_hours, plant_wages);
++            self.produce(catalog, &processes, pop, rows, &orders, plant_hours, plant_wages);
+         // Workshop inputs clear at the local price. Named plants already posted
+         // their withdrawals at the actual input price, before these books merge.
+         for (i, &units) in inputs_used.iter().enumerate() {
+             if units > 0. { self.history.fill(trade_sequence, i, rows[i].unit_price(), units); }
+         }
+-        for (id, [ordered, bought]) in material_orders {
++        let mut import_quotes = vec![0.; goods.len()];
++        for (id, book) in material_orders {
+             let i = catalog.indexes[&id];
+-            input_orders[i] += ordered;
+-            inputs_used[i] += bought;
++            import_quotes[i] = book.replacement_cost;
++            input_orders[i] += book.ordered;
++            inputs_used[i] += book.taken;
++            // Direct primary lots were extracted and consumed at source.
++            // Count the output once without adding it to the shelf.
++            rows[i].produced += book.direct;
+         }
+         // A wage share of realized work plus smallholders' draw on yesterday's sales.
+         // Both are funded by the same till that receives today's retail payments.
+@@ -983,6 +1053,7 @@ impl LocalMarket {
+             proprietor_income,
+             checkout,
+         )?;
++        for (i, units) in held { rows[i].inventory += units; }
+         self.relief_food.retain(|_,q|*q>0.);
+         self.input_orders.clear();
+         self.material_turnover.clear();
+@@ -1019,7 +1090,13 @@ impl LocalMarket {
+             let traded = paid + inputs_used[i] + dispatched[i];
+             let open_bids = open + (input_orders[i] - inputs_used[i]).max(0.)
+                 + self.export_bids.get(&g.commodity_id).copied().unwrap_or_default();
+-            row.clear_price(g, traded, open_bids, previous[i], material_gap[i].unwrap_or_default());
++            let mut gap = material_gap[i].unwrap_or_default();
++            // Only a currently funded shortage may respond to a physical
++            // seller. Apply the same markup and bounds as local input costs.
++            if open_bids > 0. && import_quotes[i] > row.unit_price() {
++                gap = gap.max(1. - row.unit_price() / import_quotes[i]);
++            }
++            row.clear_price(g, traded, open_bids, previous[i], gap);
+         }
+         let fulfillment = |[bought, needed]: [f64; 2]| {
+             if needed > 0. {
+@@ -1034,28 +1111,37 @@ impl LocalMarket {
+         let commission = spending * 0.02;
+         self.sales = spending - commission;
+         self.producer_cash += self.sales;
+-        self.reserve_upstream_orders(catalog, rows, (pop.hours - plant_hours).max(0.));
++        self.reserve_upstream_orders(catalog, &processes, rows, (pop.hours - plant_hours).max(0.));
+         Ok((commission, withholding))
+     }
+ 
+-    fn reserve_upstream_orders(&mut self, catalog: &MarketInputs, rows: &[CommodityState], mut hours: f64) {
++    fn reserve_upstream_orders(&mut self, catalog: &MarketInputs, processes: &[Process], rows: &[CommodityState], mut hours: f64) {
+         let goods = &catalog.commodities;
+         let mut requirements: Vec<_> = goods.iter().map(|good| {
+             let [sold, pending] = self.funded_household_orders(&good.commodity_id);
+             sold + pending + self.paid_order_rate(&good.commodity_id)
++                + self.export_bids.get(&good.commodity_id).copied().unwrap_or_default()
+         }).collect();
+         let mut reserved = vec![0.; goods.len()];
+         let mut cash = self.producer_cash;
+         // Carry newly cleared sales upstream before the next named shift.
+         // These matched plans share one working-capital and labor budget.
+-        for process in catalog.processes.iter().rev().filter(|process| !process.inputs.is_empty()) {
+-            let (product, units) = process.outputs[0];
+-            let daily = requirements[product];
+-            let gap = (daily * goods[product].target_stock_days.max(1.) - rows[product].inventory).max(0.);
+-            let needs = daily.min(gap) / units;
++        for process in processes.iter().rev().filter(|process| !process.inputs.is_empty()) {
++            // The binding output can change from one day to the next.
++            // One batch replenishes all co-products. Do not sum the runs
++            // or pledge unsold co-products as working capital.
++            let needed = |&(product, units): &(usize, f64)| {
++                let daily = requirements[product];
++                let gap = (daily * goods[product].target_stock_days.max(1.) - rows[product].inventory).max(0.);
++                daily.min(gap) / units
++            };
++            let needs = process.outputs.iter().map(needed).fold(0., f64::max);
+             if needs <= 0. || cash <= 0. || hours <= 0. { continue; }
+-            let materials = process.inputs.iter().map(|&(input, quantity)| quantity * rows[input].unit_price()).sum::<f64>();
+-            let receipts = process.outputs.iter().map(|&(output, quantity)| quantity * rows[output].unit_price()).sum::<f64>();
++            let materials = process.inputs.iter().map(|&(input, quantity)| quantity * rows[input].input_price()).sum::<f64>();
++            let receipts = process.outputs.iter().map(|item| {
++                let (output, quantity) = *item;
++                quantity * rows[output].unit_price() * (needed(item) / needs)
++            }).sum::<f64>();
+             let wage = process.recipe.and_then(|recipe| self.workshop_hourly_wages.get(recipe))
+                 .map_or(0.72 * (receipts - materials).max(0.), |rate| rate * process.hours);
+             let cost = materials + wage;
+@@ -1081,6 +1167,7 @@ impl LocalMarket {
+     fn produce(
+         &mut self,
+         catalog: &MarketInputs,
++        processes: &[Process],
+         pop: &LocalInputs,
+         rows: &mut [CommodityState],
+         household: &[f64],
+@@ -1095,12 +1182,12 @@ impl LocalMarket {
+             .map(|(q, row)| q + std::mem::take(&mut row.exports))
+             .collect();
+         let mut resources = pop.resources.clone();
+-        let mut plans = vec![(0., 0.); catalog.processes.len()];
++        let mut plans = vec![(0., 0.); processes.len()];
+         let mut material_gap = vec![None::<f64>; goods.len()];
+         let mut labor = 0.;
+         let mut payroll = 0.;
+         // Work backwards from retail and intermediate orders before allocating scarce hours.
+-        for (process, plan) in catalog.processes.iter().zip(&mut plans).rev() {
++        for (process, plan) in processes.iter().zip(&mut plans).rev() {
+             let (i, _) = process.outputs[0];
+             let g = &goods[i];
+             // Geological availability is entirely district-local. Historical
+@@ -1163,13 +1250,20 @@ impl LocalMarket {
+                     } else {
+                         1.
+                     };
+-                    requirements[j] * (1.4 - 0.4 * coverage).clamp(0., 1.6) / qty
++                    // A named plant has already delivered into this shelf.
++                    (requirements[j] * (1.25 - 0.25 * coverage).clamp(0., 1.25)
++                        - rows[j].produced).max(0.) / qty
+                 })
+                 .fold(0., f64::max);
+-            let mut batches = orders * capacity.sqrt() * margin.sqrt();
+-            if !process.inputs.is_empty() || matches!(g.category.as_str(), "mineral_raw" | "energy_raw") {
+-                // A mine also faces a finite warehouse target. Account for
+-                // existing inventory and named output before allocating labor.
++            // Capacity already determines hours per batch. Multiplying the
++            // order by it again idles labor even on an empty shelf. Refill at
++            // the daily replacement rate and use margin for buffer stock only.
++            let mut batches = if margin > 0. {
++                orders * (1. + 0.25 * (margin.sqrt() - 1.).clamp(-1., 1.))
++            } else { 0. };
++            if g.category != "local_service" {
++                // Primary crops and processed goods share the same finite
++                // warehouse target. Do not pay to fill it a second time.
+                 let remaining = process.outputs.iter().map(|&(j, qty)| {
+                     let target = goods[j].target_stock_days.max(1.) * requirements[j];
+                     ((target - rows[j].inventory).max(0.)) / qty
+@@ -1209,16 +1303,9 @@ impl LocalMarket {
+         // to the unstarted fraction of the same plans, in production order.
+         let mut finished = vec![0.; plans.len()];
+         for retry in [false, true] {
+-            let fraction = if retry {
+-                if share >= 1. || labor <= 0. { break; }
+-                let time = (pop.hours - self.worked_hours).max(0.) / labor;
+-                let cash = if payroll > 0. {
+-                    (self.producer_cash - plant_wages - wages).max(0.) / payroll
+-                } else { 1. };
+-                (1. - share).min(time).min(cash)
+-            } else { share };
++            let fraction = if retry { 1. - share } else { share };
+             if fraction <= 0. { break; }
+-            for ((process, &(batches, hours)), completed) in catalog.processes.iter().zip(&plans).zip(&mut finished) {
++            for ((process, &(batches, hours)), completed) in processes.iter().zip(&plans).zip(&mut finished) {
+                 if batches <= 0. {
+                     continue;
+                 }
+@@ -1227,6 +1314,17 @@ impl LocalMarket {
+                     if !retry { input_orders[i] += batches * share * q; }
+                     actual = actual.min(rows[i].inventory / q);
+                 }
++                if retry {
++                    // Failed kits have no claim on unspent wages or hours.
++                    // Recheck both constraints as each feasible line draws.
++                    let value = |items: &[(usize, f64)]| items.iter()
++                        .map(|&(i, q)| q * rows[i].unit_price()).sum::<f64>();
++                    let rate = 0.72 * (value(&process.outputs) - value(&process.inputs)).max(0.);
++                    actual = actual.min((pop.hours - self.worked_hours).max(0.) * batches / hours);
++                    if rate > 0. {
++                        actual = actual.min((self.producer_cash - plant_wages - wages).max(0.) / rate);
++                    }
++                }
+                 if process.inputs.is_empty() {
+                     let (primary, units) = process.outputs[0];
+                     actual =
+@@ -1416,19 +1514,37 @@ impl CommodityState {
+             .iter().all(|x| x.is_finite() && *x >= 0.) {
+             return;
+         }
+-        // Stock divided by target days is the daily turnover it can cover.
+-        // Yesterday's book buffers one quiet day but cannot support idle stock
+-        // indefinitely. Services expire each day and have no stock target.
++        // A warehouse balance is not a new offer. With no new supply
++        // or funded orders there is no observation to reprice against.
++        if orders <= 0. && supply <= 0. { return; }
++        // A large inherited balance is weak evidence if today's inflow
++        // cannot even replace actual withdrawals.
+         let covered = self.inventory / good.target_stock_days.max(1.);
+         let turnover = orders.max(previous);
+         let overhang = if good.target_stock_days > 0. {
++            let excess = (supply - traded).max(0.);
+             (covered - turnover).max(0.) / (covered + turnover + QUANTITY_EPSILON)
++                * (excess / (supply + QUANTITY_EPSILON))
+         } else {
+             0.
+         };
+         // Count unfilled funded bids and sales drawing down a thin shelf.
+         // Physical needs without a buyer's funds never bid the quote up.
+-        let gap = open_bids + (traded - supply).max(0.);
++        // Reposting yesterday's unfilled book on an empty market does
++        // not discover a higher price. Count new volume and bids confirmed
++        // by actual turnover. Keep the full book for production and freight.
++        let new_volume = (orders - previous).max(0.);
++        // Replenishment can bid for up to the same week of demonstrated
++        // turnover used by wholesale buyers. A silent book cannot do so.
++        let horizon = good.target_stock_days.clamp(1., 7.);
++        // Fresh offers or a quoted loss on every processing route are
++        // supply-side evidence even if the first batch has yet to clear.
++        let confirmed = if supply > 0. || material_gap > 0. {
++            open_bids
++        } else {
++            open_bids.min(traded * horizon + new_volume)
++        };
++        let gap = confirmed + (traded - supply).max(0.);
+         let thin = (orders - covered).max(0.) / (orders + covered + QUANTITY_EPSILON);
+         let scarcity = thin * (gap / (orders + QUANTITY_EPSILON));
+         let price = self.unit_price();
+@@ -1707,7 +1823,7 @@ mod dynamic_pricing_tests {
+     const UNITS: [&str; 3] = ["united_states_1900", "german_empire", "empire_of_japan"];
+ 
+     #[test]
+-    fn bounded_quotes_require_funded_demand_and_idle_stock_clears_gradually() {
++    fn bounded_quotes_require_new_orders_or_new_supply() {
+         let good = Commodity {
+             commodity_id: "milk".into(), name_zh: "鲜奶".into(), category: "processed_food".into(),
+             unit_name_zh: "吨".into(), unit_mass_kg: 1000, base_price_centimes: 110,
+@@ -1726,8 +1842,12 @@ mod dynamic_pricing_tests {
+         row.set_price(f64::INFINITY);
+         row.clear_price(&good, f64::MAX, f64::MAX, 0., 0.);
+         assert_eq!(row.unit_price(), 110.);
++        row.inventory = 100.;
++        row.clear_price(&good, 0., 0., 0., 0.);
++        assert_eq!(row.unit_price(), 110.);
+         for (inventory, bids, limit) in [(0., 100., 440.), (100., 0., 27.5)] {
+             row.inventory = inventory;
++            row.produced = inventory;
+             for _ in 0..100 {
+                 let before = row.price_ticks();
+                 row.clear_price(&good, 0., bids, 0., 0.);
+@@ -1737,6 +1857,7 @@ mod dynamic_pricing_tests {
+             assert_eq!(row.unit_price(), limit);
+         }
+         row.set_price(110.);
++        row.produced = 0.;
+         row.inventory = 1.;
+         row.imports = 1.;
+         row.clear_price(&good, 1., 0., 0., 0.);
+diff --git a/rust/strategic-host/src/formal_settlement_tests.rs b/rust/strategic-host/src/formal_settlement_tests.rs
+index ab714c0b..2e875939 100644
+--- a/rust/strategic-host/src/formal_settlement_tests.rs
++++ b/rust/strategic-host/src/formal_settlement_tests.rs
+@@ -193,11 +193,104 @@ fn formal_freight_90_days() -> io::Result<()> {
+         assert_eq!(cash - budget, 0, "day {day}");
+         Ok(())
+     };
++    // Keep diagnostics out of the simulated state and native save.
++    let mut month = BTreeMap::<String, [f64; 5]>::new();
++    let mut quiet = BTreeMap::new();
++    let mut prior = BTreeMap::new();
++    let mut at_42 = BTreeMap::new();
+     let mut days = BTreeMap::new();
+     for day in 1..=90 {
+         advance(&mut world, day)?;
+         let snapshot = world.market_debug_snapshot(None)?;
+         assert_eq!(snapshot.global.len(), 67);
++        let industry = &snapshot.industry;
++        let mut transition = BTreeMap::<_, usize>::new();
++        let mut shortages = BTreeMap::<_, usize>::new();
++        let mut current = BTreeMap::new();
++        let mut reasons = BTreeMap::<_, usize>::new();
++        let mut cohorts = BTreeMap::<_, usize>::new();
++        for (plant, _) in world.industrial_plants() {
++            let firm = plant.firm();
++            let stop = world.stopped_plant_attributions().get(&firm);
++            let state = stop.map(|s| s.reason);
++            if let Some(a) = stop.and_then(|s| s.assessment.as_ref()) {
++                if state == Some(crate::formal_macro::StopReason::MissingMaterials) {
++                    for m in &a.missing_materials {
++                        *shortages.entry(&m.good).or_default() += 1;
++                    }
++                }
++            }
++            if prior.get(&firm) != Some(&state) {
++                *transition.entry(format!("{:?}->{state:?}", prior.get(&firm))).or_default() += 1;
++            }
++            if day == 52 && at_42.get(&firm) != Some(&state) {
++                *cohorts.entry(format!("{:?}->{state:?}", at_42.get(&firm))).or_default() += 1;
++            }
++            if let Some(stop) = stop {
++                let why = match &stop.assessment {
++                    Some(a) if a.replacement_margin <= 0. => "margin",
++                    Some(a) if a.commissioned_batches == Some(0) => "orders",
++                    Some(a) if a.available_cash.is_some_and(|c| c < a.required_cash) => "cash",
++                    Some(a) if !a.missing_materials.is_empty() => "materials",
++                    _ => "other",
++                };
++                *reasons.entry(format!("{:?}/{why}/{}", stop.reason, plant.recipe)).or_default() += 1;
++            }
++            current.insert(firm, state);
++        }
++        if day == 42 { at_42 = current.clone(); }
++        if day == 52 { eprintln!("COHORT 42-52 {cohorts:?}"); }
++        if matches!(day, 30 | 42 | 47 | 52 | 60 | 90) { eprintln!("CAUSE {day} {reasons:?}"); }
++        prior = current;
++        eprintln!("SHIFT {day} {} {} cash={} {:?} missing={shortages:?} changes={transition:?}",
++            industry.operating, industry.stopped, snapshot.cash.conservation_difference, industry.by_reason);
++        // Floor subsets: no executions for 30 days, also no funded orders,
++        // then the residual stock and never-traded subsets of that intersection.
++        let mut totals = BTreeMap::<_, [usize; 6]>::new();
++        let mut flows = BTreeMap::<_, [f64; 6]>::new();
++        for (center, node) in &world.macro_economy.local {
++            for (id, q) in world.market_debug_local_quotes(center) {
++                let row = &node.goods[&id];
++                let [paid, pending] = node.funded_household_orders(&id);
++                let home = node.funded_daily_orders(&id) - node.paid_order_rate(&id);
++                let f = flows.entry(id.clone()).or_default();
++                for (v, add) in f.iter_mut().zip([home, paid, pending, row.exports, row.demanded]) { *v += add; }
++                let idle = quiet.entry((center.clone(), id.clone())).or_insert(0);
++                *idle = if q.funded_demand <= 1e-9 { *idle + 1 } else { 0 };
++                let counts = totals.entry(id.clone()).or_default();
++                counts[0] += usize::from(q.change_bp == 30000);
++                if q.change_bp != -7500 { continue; }
++                counts[1] += 1;
++                if matches!(day, 30 | 60 | 90) {
++                    let tape = world.macro_economy.daily_trades(crate::formal_macro::MarketScope::Local(center), &id);
++                    if tape.len() >= 30 && tape.iter().rev().take(30).all(|(_, fill)| fill.is_none()) {
++                        counts[2] += 1;
++                        if *idle >= 30 {
++                            counts[3] += 1;
++                            counts[4] += usize::from(q.inventory > 0.);
++                            counts[5] += usize::from(tape.iter().all(|(_, fill)| fill.is_none()));
++                        }
++                    }
++                }
++            }
++        }
++        if day > 60 {
++            for (id, q) in &snapshot.global {
++                let [home, paid, pending, exports, ..] = flows[id];
++                let sum = month.entry(id.clone()).or_default();
++                for (v, add) in sum.iter_mut().zip([q.produced, home, paid, pending, exports]) { *v += add; }
++                if day == 90 { eprintln!("MONTH {id} {sum:?}"); }
++            }
++        }
++        if matches!(day, 1 | 30 | 42 | 52 | 60 | 90) {
++            for (id, q) in &snapshot.global {
++                // Tape includes paid spot withdrawals (e.g. upkeep) omitted from the rolling forecast.
++                let tape = world.macro_economy.daily_trades(crate::formal_macro::MarketScope::Global, id);
++                flows.get_mut(id).unwrap()[5] = tape.last().and_then(|(_, bar)| *bar).map_or(0., |bar| bar.volume);
++                eprintln!("GOOD {day} {id} {:.6} {:.6} {:.6} {:.6} {:.6} {:?} {:?}",
++                    q.produced, q.funded_demand, q.inventory, q.traded, q.unfilled_funded, flows[id], totals[id]);
++            }
++        }
+         for (id, q) in &snapshot.global {
+             *days.entry(id.clone()).or_insert(0) += i32::from(q.traded > 0.);
+         }
+diff --git a/rust/strategic-host/src/formal_step.rs b/rust/strategic-host/src/formal_step.rs
+index d2989ab8..6e98e7e1 100644
+--- a/rust/strategic-host/src/formal_step.rs
++++ b/rust/strategic-host/src/formal_step.rs
+@@ -315,6 +315,7 @@ impl InitialWorld {
+         )?;
+         let mut local = self.local_economic_inputs(&managed);
+         #[cfg(test)] settlement_tests::mark("arrivals_inputs");
++        self.observe_replacement_costs();
+         self.settle_factory_shifts(boundary, &mut local)?;
+         #[cfg(test)] settlement_tests::mark("factories");
+         self.macro_economy.finish_resident_settlement(boundary, &local, &mut self.ledger)?;

@@ -1,0 +1,135 @@
+diff --git a/rust/strategic-host/src/battle.wgsl b/rust/strategic-host/src/battle.wgsl
+index 9385f85..9e2ccfc 100644
+--- a/rust/strategic-host/src/battle.wgsl
++++ b/rust/strategic-host/src/battle.wgsl
+@@ -75,6 +75,14 @@ fn ground_color(p: vec2f, normal: vec3f, dx: vec2f, dy: vec2f, distance: f32) ->
+     if input.kind < .5 {
+         color = ground_color(input.world.xz, normal, dx, dy, distance);
+     }
+-    let fog = smoothstep(view.span * .48, view.span * 1.4, distance) * .25;
++    var fog = smoothstep(view.span * .48, view.span * 1.4, distance) * .25;
++    if view.padding > .5 && input.kind < .5 {
++        // Fade before near-view tile culling, including the extrapolated apron.
++        let reach = min(view.span * 3., 6000.);
++        fog = max(fog, smoothstep(reach * .55, reach * .95, distance));
++        let outside = length(input.world.xz - clamp(input.world.xz, vec2f(-22500.), vec2f(27500.)));
++        // Do not extrude a painted road/building as a stripe into the distance.
++        color = mix(color, vec3f(.38, .42, .33), smoothstep(0., 450., outside));
++    }
+     return vec4f(mix(color * light, vec3f(.65, .73, .78), fog), 1.);
+ }
+diff --git a/rust/strategic-host/src/battle_horizon.rs b/rust/strategic-host/src/battle_horizon.rs
+new file mode 100644
+index 0000000..8504259
+--- /dev/null
++++ b/rust/strategic-host/src/battle_horizon.rs
+@@ -0,0 +1,53 @@
++// Render-only finite apron. The exterior is extrapolation, not surveyed terrain.
++pub(super) fn ring(bounds: [f32; 4], cells: usize, reach: f32)
++    -> (Vec<([f32; 2], [f32; 2])>, Vec<u32>)
++{
++    let [w, s, e, n] = bounds;
++    let mut points = Vec::with_capacity(8 * cells);
++    let mut indices = Vec::with_capacity(24 * cells);
++    for side in 0..4 {
++        for i in 0..cells {
++            // Positions in metres are computed on the same spacing as the core.
++            let x = i as f32 * ((e - w) / cells as f32);
++            let z = i as f32 * ((n - s) / cells as f32);
++            let p = match side {
++                0 => [w + x, s], 1 => [e, s + z],
++                2 => [e - x, n], _ => [w, n - z],
++            };
++            let dx = (2. * (p[0] - w) / (e - w) - 1.) * reach;
++            let dz = (2. * (p[1] - s) / (n - s) - 1.) * reach;
++            points.push((p, p));
++            points.push(([p[0] + dx, p[1] + dz], p));
++            let a = (points.len() - 2) as u32;
++            let b = (a + 2) % (8 * cells) as u32;
++            indices.extend([a, b, a+1, a+1, b, b+1]);
++        }
++    }
++    (points, indices)
++}
++
++#[cfg(test)]
++mod tests {
++    use super::ring;
++    #[test]
++    fn exact_four_edges_and_bounded_mesh() {
++        let (p, ix) = ring([-22500.,-22500.,27500.,27500.], 200, 16000.);
++        assert_eq!((p.len(), ix.len()/3), (1600,1600));
++        let mut seen = std::collections::HashSet::new();
++        for pair in p.chunks_exact(2) {
++            let (a,s) = pair[0];
++            assert_eq!(a,s); assert_eq!(pair[1].1,s);
++            seen.insert((a[0] as i32, a[1] as i32));
++            let b=pair[1].0;
++            assert!(b.iter().any(|&v| v == -38500. || v == 43500.));
++        }
++        for i in 0..=200 {
++            let v=-22500+i*250;
++            for a in [(-22500,v),(27500,v),(v,-22500),(v,27500)] {assert!(seen.contains(&a));}
++        }
++        for t in ix.chunks_exact(3) {
++            let [a,b,c]=[p[t[0] as usize].0,p[t[1] as usize].0,p[t[2] as usize].0];
++            assert!((b[1]-a[1])*(c[0]-a[0])-(b[0]-a[0])*(c[1]-a[1]) > 0.);
++        }
++    }
++}
+\ No newline at end of file
+diff --git a/rust/strategic-host/src/battle_render.rs b/rust/strategic-host/src/battle_render.rs
+index 6fb2ab7..e72e129 100644
+--- a/rust/strategic-host/src/battle_render.rs
++++ b/rust/strategic-host/src/battle_render.rs
+@@ -1,3 +1,5 @@
++#[path = "battle_horizon.rs"]
++mod horizon;
+ use crate::battle_view::{Camera, Scale};
+ use wwo_map_lab::{
+     battlefield_terrain::{BattlefieldTerrain, REGION_BOUNDS},
+@@ -197,6 +199,7 @@ fn ground_height(terrain: &BattlefieldTerrain, point: Vec2) -> f32 {
+ }
+ 
+ struct Ground {
++    apron: Mesh,
+     vertices: Vec<wgpu::Buffer>,
+     indices: Indices,
+ }
+@@ -207,10 +210,26 @@ impl Ground {
+             .map(|index| Tile::at(index, REGION_BOUNDS[0] as f32, REGION_TILE)
+                 .vertices(device, GROUND_GRID, |point| ground_height(terrain, point)))
+             .collect();
+-        Self { vertices, indices: tile_indices(device, GROUND_GRID) }
++        let (points, indices) = horizon::ring(REGION_BOUNDS.map(|v| v as f32), TILE_COLUMNS * GROUND_GRID, 16_000.);
++        let step = REGION_TILE / GROUND_GRID as f32;
++        let vertices_apron = points.into_iter().map(|(position, sample)| {
++            let p = Vec2::from_array(sample);
++            let h = |p| ground_height(terrain, p);
++            let normal = Vec3::new(h(p-Vec2::X*step)-h(p+Vec2::X*step), step*2.,
++                                   h(p-Vec2::Y*step)-h(p+Vec2::Y*step)).normalize();
++            Vertex::new(Vec3::new(position[0], h(p), position[1]), normal, [0.;3])
++        }).collect();
++        let apron = Mesh::new(device, Geometry { vertices: vertices_apron, indices });
++        Self { vertices, indices: tile_indices(device, GROUND_GRID), apron }
+     }
+ 
+     fn draw(&self, pass: &mut wgpu::RenderPass<'_>, camera: &Camera) {
++        let [w,s,e,n] = REGION_BOUNDS.map(|v| v as f32);
++        let edge_distance = (camera.center.x-w).min(e-camera.center.x)
++            .min(camera.center.y-s).min(n-camera.center.y);
++        if camera.view == Scale::Vehicle && edge_distance < (camera.span * 3.).max(6_000.) {
++            self.apron.draw(pass, 0..1);
++        }
+         for (index, vertices) in self.vertices.iter().enumerate() {
+             let tile = Tile::at(index, REGION_BOUNDS[0] as f32, REGION_TILE);
+             if camera.view == Scale::Vehicle && tile.distance(camera.center) > (camera.span * 3.).max(6_000.) {
+@@ -322,7 +341,7 @@ impl Scene {
+     ) {
+         queue.write_buffer(&self.view, 0, bytemuck::bytes_of(&View {
+             clip: camera.view_projection(size).to_cols_array_2d(),
+-            camera_center: camera.center.to_array(), span: camera.span, padding: 0.,
++            camera_center: camera.center.to_array(), span: camera.span, padding: if camera.view == Scale::Vehicle { 1. } else { 0. },
+         }));
+         self.visible.clear();
+         self.visible.push(Instance::new(Mat4::IDENTITY, [0.; 4], 0.));
