@@ -1098,14 +1098,27 @@ impl Process {
         }
     }
 
-    // These anonymous shifts send their entire output to the hub. Milk
-    // requires a cart, but shares its livestock limit with other shifts.
+    // These shifts send their entire output to the hub. Livestock and hides
+    // use the same ordinary collection leg. Milk shares their pasture limit.
     fn collection_product<'a>(&self, goods: &'a [Commodity], resources: &resources::ResourceDay) -> Option<&'a str> {
-        let [(i, _)] = self.outputs.as_slice() else { return None };
-        let good = &goods[*i];
-        let id = good.commodity_id.as_str();
-        (self.inputs.is_empty() && resources.short_legs_active() && good.unit_mass_kg > 0
-            && matches!(id, "milk" | "fish" | "timber" | "coal" | "iron_ore")).then_some(id)
+        if !self.inputs.is_empty() || !resources.short_legs_active()
+            || self.outputs.iter().any(|&(i, _)| goods[i].unit_mass_kg == 0) {
+            return None;
+        }
+        match self.outputs.as_slice() {
+            [(i, _)] => {
+                let id = goods[*i].commodity_id.as_str();
+                matches!(id, "milk" | "fish" | "timber" | "coal" | "iron_ore"
+                    | "wool" | "tea" | "coffee").then_some(id)
+            }
+            [(a, _), (b, _)] if self.recipe == Some("farm_livestock") => {
+                match (goods[*a].commodity_id.as_str(), goods[*b].commodity_id.as_str()) {
+                    ("livestock", "hides") | ("hides", "livestock") => Some("livestock"),
+                    _ => None,
+                }
+            }
+            _ => None,
+        }
     }
 
     pub(super) fn primary_hours(&self, index: usize) -> Option<f64> {
@@ -2122,11 +2135,13 @@ impl MacroEconomy {
             }
             node.background_wages.accrue(minute, operating_income("weekly_residual"), 0., reserve_draw)?;
             let named=node.background_wages.accept_posted(ledger, &center, minute, WageWindow::Producer, posted)?;
-            // Checkout later retires the cohort's own receipts. The part sent
-            // directly to workers has already cleared the same class debt.
-            if let Some(accounts)=&mut node.class_accounts {
-                for (a,n) in accounts.iter_mut().zip(named) {
-                    if n>0 {a.unpaid_income=Some((a.unpaid_income.unwrap_or(a.income)-n as f64).max(0.));}
+            // Checkout retires the full cohort receipt, including the weekly
+            // draw. Mirror that claim here and retire only direct worker pay.
+            if let Some(accounts) = &mut node.class_accounts {
+                for ((a, draw), n) in accounts.iter_mut().zip(reserve_draw).zip(named) {
+                    if draw > 0. || n > 0 {
+                        a.unpaid_income = Some((a.unpaid_income.unwrap_or(a.income) + draw - n as f64).max(0.));
+                    }
                 }
             }
             for row in bills.iter().filter(|row| row.premium > 0) {
@@ -4432,6 +4447,38 @@ mod migration_cash_tests {
     }
 
     #[test]
+    fn hub_collection_recognizes_split_pasture_and_single_cash_crops() {
+        use crate::formal_macro::resources::{Catchment, ResourceDay};
+        let mut catalog = MarketInputs::load(BTreeMap::new()).unwrap();
+        let mut sites = Catchment::default();
+        let inactive = ResourceDay::new(0, &Default::default(), 0, 1., &BTreeMap::new(), |_| true);
+        sites.locate_hub(None, None, |_, _| false);
+        let active = ResourceDay::new(0, &sites.into(), 0, 1., &BTreeMap::new(), |_| true);
+        let shift = |id: &str| catalog.processes.iter().find(|p| p.inputs.is_empty()
+            && p.outputs.iter().any(|&(i, _)| i == catalog.indexes[id])).unwrap();
+        let product = |p: &Process| p.collection_product(&catalog.commodities, &active);
+        for id in ["milk", "wool", "tea", "coffee"] {
+            assert_eq!(product(shift(id)), Some(id));
+        }
+        assert_eq!(product(shift("wheat")), None);
+        let joint = shift("livestock");
+        assert_eq!(product(joint), Some("livestock"));
+        assert_eq!(joint.resource(&catalog), shift("milk").resource(&catalog));
+        assert_eq!(joint.collection_product(&catalog.commodities, &inactive), None);
+        let mut other = joint.clone();
+        other.recipe = None;
+        assert_eq!(product(&other), None);
+        other = joint.clone();
+        other.outputs[1] = shift("milk").outputs[0];
+        assert_eq!(product(&other), None);
+        other = joint.clone();
+        other.inputs.push((catalog.indexes["wheat"], 1.));
+        assert_eq!(product(&other), None);
+        catalog.commodities[catalog.indexes["hides"]].unit_mass_kg = 0;
+        assert_eq!(joint.collection_product(&catalog.commodities, &active), None);
+    }
+
+    #[test]
     fn p70_milk_shortage_cannot_pay_for_glutted_joint_output() {
         let limit = |animals, hides| joint_limit([
             (1., 850., animals, 10.), (6., 110., 0., 12.), (0.2, 440., hides, 9.),
@@ -5021,6 +5068,46 @@ mod migration_cash_tests {
         assert_eq!(worker.unpaid_income, Some(9940.));
         assert_eq!(ledger.default_account("cohort:producers:town:0").unwrap().cash, 60);
         assert_eq!(ledger.cash_conservation(), (150, 150));
+    }
+
+    #[test]
+    fn v164_weekly_residual_preserves_unpaid_wage_fraction() {
+        let (mut town, coal) = household_fixture();
+        let country = CountryInputs {
+            income: 2200, confidence: 10_000, agriculture: 100, industry: 100, minerals: [70; 5],
+        };
+        let catalog = MarketInputs::load(BTreeMap::from([(town.unit.clone(), country)])).unwrap();
+        let mut economy = MacroEconomy::initialize(Arc::new(catalog), &BTreeMap::from([(town.unit.clone(), 1)]));
+        let market = economy.markets[&town.unit].id.clone();
+        let pop = LocalInputs {
+            resources: resources::ResourceDay::new(0, &Default::default(), 0, 1., &BTreeMap::new(), |_| true),
+            people: 1., hours: 0., classes: [1., 0., 0., 0., 0.], reserved_household_cash: [0.; 5],
+            basket: BTreeMap::new(), technology: Productivity::default(),
+        };
+        let mut ledger = Ledger::initialize_people([]).unwrap();
+        ledger.open_firm("firm:mill", "account:mill", 0).unwrap();
+        ledger.open_household_accounts("town", [11, 0, 0, 0, 0]).unwrap();
+        let minute = 7 * MINUTES_PER_DAY;
+        let prior = minute - MINUTES_PER_DAY;
+        ledger.pay_household_orders(LocalPopulation { center: "town" }, &market, prior, [11, 0, 0, 0, 0]).unwrap();
+        let wage = [2.75, 0., 0., 0., 0.];
+        town.background_wages.accrue(prior, WorkSource { kind: WorkKind::Factory, operation: "mill".into() }, 1., wage).unwrap();
+        town.class_accounts = Some(wage.map(|q| ClassAccount { unpaid_income: Some(q), ..Default::default() }));
+        town.household_cash = 0.;
+        town.producer_cash = 8.;
+        economy.local.insert("town".into(), town);
+        let shares = pop.classes;
+        economy.settle_producer_payouts(&mut ledger, minute, BTreeMap::new(), &BTreeMap::from([("town".into(), pop)])).unwrap();
+        let town = economy.local.get_mut("town").unwrap();
+        assert_eq!(town.class_accounts.unwrap()[0].unpaid_income, Some(10.75));
+        let mut shelf = [CommodityState { price_centimes: 100, ..Default::default() }];
+        town.settle_class_purchases(&[coal], &mut shelf, &[1.], None, shares, [0.; 5], 0., 0.,
+            Some(Checkout::Direct { ledger: &mut ledger, center: "town", market: &market, minute })).unwrap();
+        let worker = town.class_accounts.unwrap()[0];
+        assert_eq!((worker.income, worker.cash, town.producer_cash), (10., 10., 0.));
+        assert_eq!(worker.unpaid_income, Some(0.75));
+        assert_eq!(town.background_wages.factory_fraction("mill")[0], 0.75);
+        assert_eq!(ledger.cash_conservation(), (11, 11));
     }
 
     #[test]
