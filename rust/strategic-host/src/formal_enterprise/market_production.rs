@@ -1172,6 +1172,22 @@ impl MacroEconomy {
                 // An exhausted public allocation cannot veto private capital, but
                 // zero granted batches must never spend even a cent from that pool.
                 if !shared && !can_front(1) {
+                    // Measure emits no bid if this physically ready one-lot mandate is
+                    // stopped solely by its treasury ceiling. Its ordinary clearing cost
+                    // would be zero: do not classify it as a competing unfunded buyer.
+                    // This is attribution only. No grant, invoice or stock change follows.
+                    if let Some(policy) = mandate.filter(|_| demand == 1 && shift.labor_batches >= 1
+                        && shift.blocked_by.is_none() && feeder.is_none() && !metered
+                        && !mixed_still && !pay.shared && plant.resource_lot().is_none()) {
+                        let (invoice, draw, profit) = settlement(1);
+                        let premium = pay.total(1).round() as i64 - ordinary.total(1).round() as i64;
+                        if invoice > 0 && profit < -policy.budget && profit + premium < -policy.budget
+                            && available.is_some_and(|cash| (invoice as f64).max(draw) <= cash)
+                            && plant.inputs.iter().all(|(id, q)| input_lots(id, 1).saturating_mul(*q)
+                                <= plant.paid_charges(id).saturating_add(market_stock_milli(id))) {
+                            return Ok(stopped(StopReason::SubsidySuspended));
+                        }
+                    }
                     // Measure never bids for a loss-making ordinary lot. With
                     // only one commissioned lot, no larger run can offset it.
                     if demand == 1 && commission.is_some() && mandate.is_none() {
